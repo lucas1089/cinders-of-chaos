@@ -1930,10 +1930,11 @@ jobs:
       - name: The idle loop nodes follow the pair 92 gate (install_idle_loops.py, step idleloops, O787; synthetic items.otb, shipped item_wire_idle.csv)
         run: python3 -I server/tools/install_idle_loops_test.py
 
-      - name: Christmas decor items and rows (install_xmas_decor.py step xmasdecor behind pair 93; check_xmas_decor.py step xmascheck on a stand-in map; O792)
+      - name: Christmas decor items and rows (install_xmas_decor.py step xmasdecor behind pair 93; check_xmas_decor.py step xmascheck and the planner plan_xmas_decor.py on stand-in maps; O792)
         run: |
           python3 -I server/tools/install_xmas_decor_test.py
           python3 -I server/tools/check_xmas_decor_test.py
+          python3 -I server/tools/plan_xmas_decor_test.py
 
       - name: Creature refresh on a tile cannot strand a creature (server src-patch 0083, guard)
         run: python3 -I server/tools/creature_refresh_patch_test.py

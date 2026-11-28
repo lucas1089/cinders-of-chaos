@@ -54,19 +54,19 @@ check(readFile("README.md"):find("| 7103180 - 7103189 |", 1, true) ~= nil, "the 
 local rows, problems = D.parseRows(cfg, ids)
 eq(#problems, 0, "the committed rows parse: " .. tostring(problems[1]))
 eq(#rows, #cfg.rows, "every row kept")
-check(#rows >= 200, "the city is dressed: " .. #rows .. " rows")
+check(#rows >= 1000, "the city is dressed: " .. #rows .. " rows")
 local zones, used = {}, {}
 for _, r in ipairs(rows) do
 	zones[r.zone] = true
 	used[r.key] = true
 	check(r.x >= 32290 and r.x <= 32450 and r.y >= 32170 and r.y <= 32320 and r.z == 7, r.key .. ": inside Cinderhold")
 end
-for _, z in ipairs({"temple", "depot", "hall", "market"}) do
+for _, z in ipairs({"temple", "depot", "hall", "market", "gates", "fountains"}) do
 	check(zones[z], "a zone " .. z)
 end
 local distinct = 0
 for _ in pairs(used) do distinct = distinct + 1 end
-check(distinct >= 200, "many pieces of the pack: " .. distinct)
+check(distinct >= 450, "many pieces of the pack: " .. distinct)
 for _, b in ipairs(cfg.keepClear) do
 	check(#b == 6 and b[1] <= b[3] and b[2] <= b[4], "a keepClear box")
 end

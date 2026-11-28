@@ -39949,7 +39949,7 @@ than one phase. Nothing is added to the map, no item, no name, no light changes.
 
 Owner 2026-11-28: "De uma redecorada na cidade com itens em tema de natal. Pode usar tudo do pacote." Cinderhold (temple
 32369,32241 z7) gets Christmas decor every season: presents, trees, garlands, string lights that twinkle, wreaths, snowmen,
-market stalls and two arches, from a purchased decoration pack (docs/CREDITS.md; no picture of it is in git).
+market stalls, snowmen, town trees and arches, from a purchased decoration pack (docs/CREDITS.md; no picture of it is in git).
 
 - **Items (pair 93).** `client/tools/sprites/gen_xmas_decor.py` (client/MANIFEST.md "Christmas decor (O792)") appends 658 items
   to pair 93 after the 44,605 of pair 92: client ids 44606-45263, server ids 48606-49263 (client id + 4000). Three kinds by the
@@ -39969,16 +39969,30 @@ market stalls and two arches, from a purchased decoration pack (docs/CREDITS.md;
   checks the tile again (there, not a house, no teleport or floor change; a floor piece on ground with nothing blocking and no
   creature on its footprint; a wall piece on a tile that blocks) and skips the row otherwise (counted in the status, tried
   again at the next placing). A row whose item already stands there counts (a script reload does not place twice).
-- **Rows.** 511 rows in nine zones: the temple, the depot, the teleport hall's entrance, the market street, the north street,
-  the fountain squares, the west, east and south streets; 269 wall pieces, 240 floor pieces, 2 arches, 263 lit, 352 different
-  pieces of the pack. Planned against the installed map and held by `check_xmas_decor.py DATA_DIR` (read only): a row is
+- **Rows.** 1,196 rows (owner 2026-11-28, "Pode decorar mais a cidade."; 511 before): 590 wall pieces, 590 floor pieces,
+  16 arches, 595 lit, 470 of the 500 designs (525 of the 658 items). Zones: the temple (inside and out), the teleport hall's
+  entrance, the depot, the market street, the fountain squares, the north, west, east and south streets, the outer ring and
+  the town gates (round the guards of the spawn file). The rows are generated, not written by hand:
+  `python3 -I server/tools/plan_xmas_decor.py DATA_DIR [--map FILE] [--write] [--seed N]` reads the installed map, the spawn
+  file and the pack table (family, footprint, orientation, lit) and lays out themed groups: every wall run of a street gets
+  one design along it (lit strings as light lines, garlands with a wreath every fourth tile, wreaths and lit motifs taking
+  turns; a wall with a lamp, a torch or a sign is left alone); the two 3 x 3 town trees go where the squares are most open
+  (the fountain square and the temple front), presents and lights round them; floor groups by place: tree squares, a
+  present market (stalls, carts, presents), snow yards, light gardens, garland fences, parlours of indoor pieces on the
+  protection zone floor of the temple, the depot and the shops, a gate welcome at each guard (lamp posts, braziers,
+  signposts), a little group at NPC fronts; arches across the way at the gates, the hall, the temple, the depot and the
+  market. Each piece is the least-used design that fits, so the city shows most of the pack. On top of the checker's rules
+  the planner keeps a blocking piece 3 free tiles of street ahead of it, 2 tiles off doors, teleports, stairs and NPCs, and
+  never next to a locker, a counter, a mailbox or a sign. The same map and seed give the same rows (seed 792); `--write`
+  replaces the `C.rows` block of `xmas_decor_config.lua`. Test: `server/tools/plan_xmas_decor_test.py` (a stand-in town).
+  Every row is held by `check_xmas_decor.py DATA_DIR` (read only): a row is
   refused on a missing or house tile, a door, a teleport or a floor change, a spawn centre or creature's place; a floor piece
   needs plain free floor with no door, teleport or floor change next to it; a blocking piece must stand against something
   of the map that already blocks (a wall, a pillar, a fountain) and must not cut the walk (the walkable tiles round its
   footprint stay joined within 4 tiles, every blocking row in the way); a wall piece needs a wall of its side and the
   street in front of it; nothing in a `keepClear` box (the temple's portal gallery, the teleport hall's stands, the temple
   tile and altar) or next to a place a server script names. Step `xmascheck` (after `decorflamesmap`) runs it behind
-  `chaosClientPair >= 93` and reports a refused row as a WARNING. On the installed map: 511 rows, 0 refused.
+  `chaosClientPair >= 93` and reports a refused row as a WARNING. On the installed map: 1,196 rows, 0 refused.
 - **Staff.** `/natal` (group 4) prints the state in pt-BR; `/natal on | off | auto` (group 5) forces it until set back to
   auto (global storage 7103180, "Storage keys"). The admin panel's Events > Christmas decor does the same (the admin app runs
   panel actions through its remote commands). The config switch `mode = "on"` / `"off"` overrides both.
@@ -39986,4 +40000,5 @@ market stalls and two arches, from a purchased decoration pack (docs/CREDITS.md;
   (shell: `chaos-ctl.sh client-pair set 93`), then the install update runs `xmasdecor` and `xmascheck`; the decor shows on
   1 December by itself. Until then the steps print a warning and the layer places nothing.
 - **Tests.** `server/tools/install_xmas_decor_test.py`, `server/tools/check_xmas_decor_test.py` (a stand-in map),
+  `server/tools/plan_xmas_decor_test.py` (the planner on a stand-in town),
   `server/tests/xmas_decor_test.lua` (the core and the engine on a mock, in the server loop).
