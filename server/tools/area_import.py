@@ -240,20 +240,10 @@ def _tables(assets):
 
 def xml_teleports(path):
     """the item ids of type "teleport" in items.xml (the engine takes a teleport from there; the otb group is not always
-    7: the magic forcefield 1387 is group 0), as install_content_areas.item_kinds reads them"""
-    out = set()
-    if not os.path.isfile(path):
-        return out
-    text = open(path, encoding='latin-1').read()
-    for m in re.finditer(r'<item\b([^>]*?)(?<!/)>(.*?)</item>', text, re.S):
-        if not re.search(r'key="type"\s+value="teleport"', m.group(2)):
-            continue
-        a = dict(re.findall(r'(\w+)="([^"]*)"', m.group(1)))
-        if 'id' in a:
-            out.add(int(a['id']))
-        elif 'fromid' in a and 'toid' in a:
-            out.update(range(int(a['fromid']), int(a['toid']) + 1))
-    return out
+    7: the magic forcefield 1387 is group 0); a self-closing item before one is not one (O791). The shared reader
+    items_xml.py (O793) does the reading for every map tool"""
+    import items_xml
+    return items_xml.teleport_ids(path)
 
 
 def teleport_ids(db):

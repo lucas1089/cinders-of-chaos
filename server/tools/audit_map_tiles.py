@@ -203,18 +203,10 @@ def load_tables(config=AREAGEN_CONFIG, dark=None):
 
 # ------------------------------------------------------------------------------------------------ items
 def xml_type_ids(xml_path, type_name):
-    """ids of the items.xml entries with attribute type = type_name (door, teleport)"""
-    out = set()
-    if xml_path and os.path.isfile(xml_path):
-        text = open(xml_path, encoding='latin-1').read()
-        for mm in re.finditer(r'<item\b([^>]*?)>(.*?)</item>', text, re.S):
-            if re.search(r'key="type"\s+value="%s"' % type_name, mm.group(2)):
-                a = dict(re.findall(r'(\w+)="([^"]*)"', mm.group(1)))
-                if 'id' in a:
-                    out.add(int(a['id']))
-                elif 'fromid' in a and 'toid' in a:
-                    out.update(range(int(a['fromid']), int(a['toid']) + 1))
-    return out
+    """ids of the items.xml entries with attribute type = type_name (door, teleport); the shared reader items_xml.py
+    (O793): a self-closing item before a door or teleport is not one"""
+    import items_xml
+    return items_xml.ids_of_type(xml_path, type_name)
 
 
 def roof_ids_of_patch():

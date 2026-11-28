@@ -35366,9 +35366,11 @@ spawn file and manifest; refused on the protection zone or out of reach of the a
 goes, `stats.teleports_removed`). The four O335 hunts keep their bytes (held by sha256).
 
 Not done: not seen in a client yet (looks of the cuts, the Wyvern and Lich in their cells, the fight in the aisle). Found in
-passing: `install_content_areas.item_kinds`, `audit_map_tiles.xml_type_ids`, `audit_hunt_transitions.py` and
-`check_hunt_returns.py` read items.xml with a pattern that takes the self-closing item before a door or teleport for one;
-the audit numbers above use a fixed reader.
+passing and fixed in O793: `install_content_areas.item_kinds`, `audit_map_tiles.xml_type_ids`,
+`audit_hunt_transitions.py` and `check_hunt_returns.py` read items.xml with a pattern that took the self-closing item
+before a door or teleport for one. All five map tools read items.xml through one reader now, `tools/items_xml.py`: an
+entry with a body only (a tag closed by `/>` is skipped), fromid / toid ranges whole (the last two tools skipped ranges
+before). `area_import.py` keeps its bytes (the hunt chunks held by sha256). Test: `tools/items_xml_test.py`.
 
 ## Hunt survival by class (O367) (`tools/survival_model.py`, `tools/survival_numbers.lua`, `chaos/survival_balance_config.lua`; Ninja guard in `thief_combat.lua`)
 Owner 2026-11-02 (pt-BR): a level 757 Ascended Ninja cannot hunt level 750 monsters (Cursed Ape, Gallows Oak 750, Grove

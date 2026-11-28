@@ -1638,6 +1638,7 @@ jobs:
           python3 -I server/tools/area_plan_plateau_test.py   # plateaus and cliffs over several floors with ramps (O744): shapes, cliff and lip, the highland example, QA
           python3 -I server/tools/area_import_test.py   # imported hunts (O335): chunks, spawns, exit, boxes
           python3 -I server/tools/install_import_rooms_test.py   # install step importrooms (O791): imported rooms, spawn blocks, map write guard
+          python3 -I server/tools/items_xml_test.py   # the shared items.xml reader of the map tools (O793): a self-closing item before a door or teleport is not one, ranges, the five tools agree
           python3 -I server/tools/area_inbox_test.py   # the map inbox (O192): new, build (deterministic), publish, promote
           python3 -I server/tools/area_inbox.py check  # every inbox entry validates and compiles
           python3 -I server/tools/gen_spawn_density_test.py   # the hunt fill (tools/spawn_density.json); same numpy

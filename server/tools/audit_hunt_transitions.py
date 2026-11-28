@@ -30,7 +30,7 @@ Writes (all deterministic, no dates)
   --csv  FILE                       every transition found, one row each (for review)
 Exit 0 on success, 1 on a refusal. Python 3 and numpy (tools/map/otbm.py, itemdb.py).
 """
-import csv, os, re, sys
+import csv, os, sys
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -200,15 +200,9 @@ def level_label(n):
 def teleport_ids(db, items_xml=None):
     """item ids of teleports: otb group 7 and the items.xml entries of type teleport (check_hunt_returns.py does the same)"""
     import numpy as np
+    import items_xml as IX  # O793: the shared reader (a self-closing item before a teleport is not one; ranges too)
     ids = {int(i) for i in np.flatnonzero(db.group == TELEPORT_GROUP)}
-    if items_xml and os.path.isfile(items_xml):
-        text = open(items_xml, encoding='latin-1').read()
-        for mm in re.finditer(r'<item\b([^>]*?)>(.*?)</item>', text, re.S):
-            if re.search(r'key="type"\s+value="teleport"', mm.group(2)):
-                a = dict(re.findall(r'(\w+)="([^"]*)"', mm.group(1)))
-                if 'id' in a:
-                    ids.add(int(a['id']))
-    return ids
+    return ids | IX.teleport_ids(items_xml)
 
 
 def find_transitions(m, kinds, db, items_xml=None):
