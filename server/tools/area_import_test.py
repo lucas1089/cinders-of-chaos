@@ -22,6 +22,13 @@ Checks, on the committed plans and chunks (no source map needed):
     cut; a room's teleport row with "to": null removes it (stats teleports_removed); "pz" rectangles are the exact
     protection zone; the room's "boss" block: plan, validate, spawn file and manifest; refused on the protection zone
     or out of reach; the committed imported rooms (areaplan/import_rooms/) validate and compile to the same bytes
+  - O791 arena (area_import_arena.py, owner 2026-11-28 "aumenta a sala do Ormathulak"): the committed Molten Altar is what
+    its arena spec gives (build --check: overlay chunk and plan byte for byte), the donor's cut keeps its bytes, the room
+    fills its box, the overlay replaces the cut's east wall (doors of floor), every wall piece is map_tile_rules.wall_piece
+    of its neighbours (the cut's walls counted), every border piece on a lava tile is map_tile_rules.border_pieces of the
+    rock round it, the boss in the middle of the arena on bare floor, 450-700 walkable tiles of fighting floor; on a
+    synthetic cut: the build, the merge in compile, validate on a missing overlay chunk, the refusals (an id on neither
+    list, a boss off the floor, a door off the ring, an arena that reaches into the cut), a second build writes the same
 """
 import glob, hashlib, json, os, re, struct, sys, tempfile, types
 
@@ -97,6 +104,9 @@ HELD_COMPILED = {
     'rimewind_isle.json': 'cc1466487dd610a5324010bb3f502e8da8d842916a6e97faac80340607d2177a',
     'rimewind_isle.otbm': '407e1ea3929823956d01841a49d9570d80225686310abbffbc13b835b8662205',
 }
+
+
+CUT_SHA = '4bedec1117f19a87e3982a94e83265dbe1c46ab78b42d9e9d2b5c1b6428125b0'   # the donor's cut of the Molten Altar (O791): the arena never touches it
 
 
 def sha(path):
@@ -396,11 +406,141 @@ def o791_checks():
         check(max(ids) <= 29926, '%s: only ids of the base items range (max %d)' % (rp['id'], max(ids)))
 
 
+def arena_spec_small():
+    """an arena of 5 x 3 east of a synthetic cut of 6 x 5 (hall walls 50, floor 10, lava 20)"""
+    return dict(room='syn_altar', chunk='syn_altar_arena.otbm.xz', box=[100, 98, 113, 106], takeover_x=105, interior=[106, 100],
+                rows=['..r..', '.r~r.', '.....'], doors=[[105, 101]], boss=[108, 102], floor=[[10, 1], [11, 1]], rock=[[30, 1]],
+                lava=[[20, 1]], walls=dict(pole=51, horizontal=52, vertical=53, corner=54), wall_ids=[50, 51, 52, 53, 54],
+                border=dict(n=61, e=62, s=63, w=64, cnw=65, cne=66, csw=67, cse=68, dnw=69, dne=70, dsw=71, dse=72),
+                props=dict(o=[80], c=[81]), blocking=[20, 50, 51, 52, 53, 54, 80, 81],
+                walkable=[10, 11, 30, 1387] + list(range(61, 73)), seed='syn')
+
+
+def arena_checks():
+    import area_import_arena as AA
+    import map_tile_rules as MR
+    # the committed Molten Altar
+    spec_path = os.path.join(HERE, 'areaplan', 'imports', 'molten_altar.arena')
+    ok, plan, overlay = AA.build(spec_path, check=True, log=lambda s: None)
+    check(ok, 'O791 arena: the committed overlay chunk and plan are what molten_altar.arena gives (area_import_arena.py build --check)')
+    check(sha(os.path.join(HERE, 'areaplan', 'imports', 'molten_altar.otbm.xz')) == '%s' % CUT_SHA, 'O791 arena: the donor\'s cut keeps its bytes')
+    spec = json.load(open(spec_path, encoding='utf-8'))
+    path = os.path.join(HERE, 'areaplan', 'import_rooms', 'molten_altar.json')
+    _h, tiles, problems = PC.read_otbm_full(A.merged_chunk(plan, path))
+    cut = AA.read_tiles(os.path.join(HERE, 'areaplan', 'imports', plan['chunk']))
+    w, h = plan['size']
+    o = plan['origin']
+    check(not problems and len(tiles) == w * h == plan['stats']['tiles'], 'O791 arena: the room fills its box %s (%d tiles)' % (plan['size'], len(tiles)))
+    check(all((x, y, o['z']) in tiles for x in range(o['x'], o['x'] + w) for y in range(o['y'], o['y'] + h)), 'O791 arena: no hole in the box')
+    check(set(cut) - set(overlay) <= set(tiles) and all(tiles[p] == cut[p] for p in set(cut) - set(overlay)),
+          'O791 arena: every cut tile west of the arena stays as the donor drew it')
+    wall_ids = set(spec['wall_ids'])
+    for d in spec['doors']:
+        t = tiles[(d[0], d[1], o['z'])]
+        check(t['ground'] in [g for g, _w in spec['floor']] and not t['items'], 'O791 arena: the door %s is bare floor' % d)
+
+    def wall(x, y):
+        t = tiles.get((x, y, o['z']))
+        return t is not None and any(i in wall_ids for i, _a in t['items'])
+    inv = {v: k for k, v in spec['walls'].items()}
+    bad = [p for p, t in overlay.items() for i, _a in t['items'] if i in inv
+           and inv[i] != MR.wall_piece(wall(p[0], p[1] - 1), wall(p[0] + 1, p[1]), wall(p[0], p[1] + 1), wall(p[0] - 1, p[1]))]
+    check(not bad, 'O791 arena: every wall piece of the overlay is wall_piece of its neighbours (%s)' % bad[:3])
+    rock = {g for g, _w in spec['rock']}
+    binv = {v: k for k, v in spec['border'].items()}
+
+    def rk(x, y):
+        t = tiles.get((x, y, o['z']))
+        return t is not None and t['ground'] in rock
+    bad = []
+    for (x, y, z), t in overlay.items():
+        got = sorted(binv[i] for i, _a in t['items'] if i in binv)
+        want = sorted(MR.border_pieces(rk(x, y - 1), rk(x + 1, y), rk(x, y + 1), rk(x - 1, y), rk(x + 1, y - 1), rk(x - 1, y - 1),
+                                       rk(x + 1, y + 1), rk(x - 1, y + 1))) if t['ground'] in {g for g, _w in spec['lava']} else []
+        if got != want:
+            bad.append((x, y))
+    check(not bad, 'O791 arena: every border piece is border_pieces of the rock round its lava tile (%s)' % bad[:3])
+    a = plan['overlay']['arena']
+    bp = tuple(plan['boss']['at'])
+    check(450 <= a['walkable'] <= 700 and a['near_boss'] >= 100, 'O791 arena: 450-700 walkable tiles of fighting floor, 100 near the boss (%s)' % a)
+    check(2 * bp[0] == a['box'][0] + a['box'][2] and 2 * bp[1] == a['box'][1] + a['box'][3] and tiles[bp]['items'] == [],
+          'O791 arena: the boss on bare floor in the middle of the arena %s' % (bp,))
+    check(plan['stats']['joined'] == plan['stats']['walkable'] and plan['stats']['pz'] == 21, 'O791 arena: every walkable tile joined, the antechamber as it was')
+    # a synthetic cut
+    tmp = tempfile.mkdtemp()
+    rooms, chunks = os.path.join(tmp, 'areaplan', 'import_rooms'), os.path.join(tmp, 'areaplan', 'imports')
+    os.makedirs(rooms)
+    os.makedirs(chunks)
+    z = 7
+    cut = {}
+    for x in range(100, 106):
+        for y in range(99, 104):
+            edge = x in (100, 105) or y in (99, 103)
+            cut[(x, y, z)] = dict(ground=20 if edge else 10, items=[(50, {})] if edge else [], flags=1 if (x, y) == (101, 101) else 0)
+    import lzma
+    with lzma.open(os.path.join(chunks, 'syn_altar.otbm.xz'), 'wb') as f:
+        f.write(PC.otbm_bytes('Syn', 'syn_altar', 'cut', cut, 's.xml', 'h.xml'))
+    base = dict(schema=A.SCHEMA, kind='room', id='syn_altar', name='Syn Altar', biome='lava', size=[6, 5], floors=1,
+                origin=dict(x=100, y=99, z=z), arrival=[101, 101, z], entry={'zone': 'imported'}, zones=[], chunk='syn_altar.otbm.xz',
+                source=dict(map='synthetic', z=z, rect=[0, 0, 5, 4]), spawns=[], teleports=[], notes='',
+                stats=dict(tiles=30, walkable=12, joined=12, pz=1, nologout=0, teleports=0),
+                boss=dict(monster='Ormathulak', at=[103, 101, z], respawn=14400), level=[620, 720])
+    pp = os.path.join(rooms, 'syn_altar.json')
+    open(pp, 'w').write(json.dumps(base, indent=1) + '\n')
+    sp = os.path.join(chunks, 'syn_altar.arena')
+    sspec = arena_spec_small()
+    open(sp, 'w').write(json.dumps(sspec))
+    ok, sp_plan, sov = AA.build(sp, plans=rooms, chunks=chunks, log=lambda s: None)
+    check(ok and sp_plan['size'] == [14, 9] and sp_plan['origin']['y'] == 98 and sp_plan['boss']['at'] == [108, 102, z],
+          'arena (synthetic): the box grows to the spec, the boss moves (%s %s)' % (sp_plan['size'], sp_plan['boss']))
+    check(A.validate(sp_plan, pp) == [], 'arena (synthetic): the plan validates (%s)' % A.validate(sp_plan, pp))
+    out = os.path.join(tmp, 'out')
+    A.compile_plan(pp, out)
+    _h, st, _p = PC.read_otbm_full(open(os.path.join(out, 'syn_altar.otbm'), 'rb').read())
+    check(len(st) == 14 * 9 and st[(105, 101, z)]['items'] == [] and st[(105, 101, z)]['ground'] in (10, 11),
+          'arena (synthetic): compile lays the overlay over the cut, the door is floor (%d tiles)' % len(st))
+    check(st[(101, 101, z)] == cut[(101, 101, z)] and st[(100, 101, z)] == cut[(100, 101, z)], 'arena (synthetic): the cut west of takeover_x stays')
+    check([i for i, _a in st[(105, 99, z)]['items']] == [52] and [i for i, _a in st[(105, 103, z)]['items']] == [54],
+          'arena (synthetic): where the hall walls meet the arena wall (%s %s)' % (st[(105, 99, z)], st[(105, 103, z)]))
+    check([i for i, _a in st[(105, 100, z)]['items']] == [53] and [i for i, _a in st[(111, 99, z)]['items']] == [52]
+          and [i for i, _a in st[(111, 103, z)]['items']] == [54], 'arena (synthetic): walls by wall_piece')
+    got = sorted(i for i, _a in st[(108, 101, z)]['items'])
+    check(got == sorted(spec_pieces(MR, sspec, ['n', 'e', 'w'])), 'arena (synthetic): the pool\'s border pieces (%s)' % got)
+    check(sp_plan['stats']['walkable'] == sp_plan['stats']['joined'] == 12 + 1 + 14 and sp_plan['overlay']['arena']['walkable'] == 14,
+          'arena (synthetic): the walkable counts (%s, %s)' % (sp_plan['stats'], sp_plan['overlay']['arena']))
+    before = (open(pp, 'rb').read(), open(os.path.join(chunks, 'syn_altar_arena.otbm.xz'), 'rb').read())
+    ok2, _p2, _o2 = AA.build(sp, plans=rooms, chunks=chunks, check=True, log=lambda s: None)
+    AA.build(sp, plans=rooms, chunks=chunks, log=lambda s: None)
+    check(ok2 and before == (open(pp, 'rb').read(), open(os.path.join(chunks, 'syn_altar_arena.otbm.xz'), 'rb').read()),
+          'arena (synthetic): a second build gives the same bytes, --check passes')
+    # refusals
+    for change, word in ((dict(walkable=[10, 11, 1387]), 'neither'), (dict(boss=[107, 101]), 'bare floor'),
+                         (dict(doors=[[108, 102]]), 'ring'), (dict(takeover_x=107), 'touch the cut')):
+        bad_spec = dict(sspec, **change)
+        open(sp, 'w').write(json.dumps(bad_spec))
+        try:
+            AA.build(sp, plans=rooms, chunks=chunks, log=lambda s: None)
+            err = None
+        except AA.ArenaError as e:
+            err = str(e)
+        check(err is not None and word in err, 'arena (synthetic): refused: %s (%s)' % (word, err))
+    os.remove(os.path.join(chunks, 'syn_altar_arena.otbm.xz'))
+    check(any('overlay chunk' in e for e in A.validate(sp_plan, pp)), 'arena (synthetic): validate names a missing overlay chunk')
+    check(any('overlay' in e for e in A.validate(dict(sp_plan, overlay={'chunk': 'syn_altar.otbm.xz'}))), 'arena (synthetic): the overlay is a chunk of its own')
+
+
+def spec_pieces(MR, spec, sides):
+    """the border ids of a lava tile whose rock neighbours are `sides`"""
+    f = {k: k in sides for k in ('n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw')}
+    return [spec['border'][k] for k in MR.border_pieces(f['n'], f['e'], f['s'], f['w'], f['ne'], f['nw'], f['se'], f['sw'])]
+
+
 def main():
     imp = plans()
     held_hunts(imp)
     room_checks()
     o791_checks()
+    arena_checks()
     check(len(imp) >= 4, 'at least four imported plans (%d)' % len(imp))
     known = monster_names()
     others = boxes()

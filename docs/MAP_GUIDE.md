@@ -842,9 +842,20 @@ A room of a donated or free map (`area_import.py` room mode, O790) is a plan of 
 chunk in `imports/` beside the hunts'. Install step `importrooms` (`install_import_rooms.py`) places it at its origin byte for
 byte through the map write guard and puts its boss block into the spawn file. The spec may name `pz` (source rectangles: the
 exact protection zone), a `boss` (`monster`, source `at`, `respawn`) and teleport rows with `"to": null` (that gate goes).
-The first is the Molten Altar (`molten_altar`, 30 x 19, origin 16000, 15500, 5 in the annex row, levels 620-720): a portal
-hall over a lava lake, 90 walkable tiles, a protected antechamber of 21 tiles, Ormathulak's lair off the Emberwell Grotto
-(bosslair_config.lua). Its three west gates lead to the grotto; the thirteen others of the source are gone.
+The first is the Molten Altar (`molten_altar`, levels 620-720): a portal hall over a lava lake, cut 30 x 19 with 90 walkable
+tiles and a protected antechamber of 21 tiles, Ormathulak's lair off the Emberwell Grotto (bosslair_config.lua). Its three
+west gates lead to the grotto; the thirteen others of the source are gone. The hall was too small for the boss (owner
+2026-11-28), so an arena of our own tiles opens east of it: 27 x 25 tiles of slate, four lava pools in a rim of rock, four lit
+pillars, four coal basins, 615 walkable tiles of fighting floor, the boss in the middle. The room is now 58 x 37 (origin
+16000, 15491, 5), 708 walkable tiles.
+
+A room that is too small for its use gets an arena overlay: `area_import_arena.py` draws our own tiles from an arena spec
+(`imports/<id>.arena`: the rows of the arena floor, its doors, the boss, the ground weights, the wall family of the cut, the
+border pieces, the props, the blocking and walkable ids) into a second chunk (`imports/<id>_arena.otbm.xz`), and `compile`
+lays it over the cut. The donor's chunk never changes. Walls go round the arena on the outside ring as the cut's own walls do,
+each piece by the wall rule of its neighbours (the cut's walls counted); a lava pool sits in a rim of rock floor so its
+border pieces (our `dark_rock` set) are right by the border rule. Keep a lava frame round the room (the client sees 9 x 7
+tiles beyond a player). `build --check` holds the committed files to the spec.
 
 What the cut does (`area_import.py extract`): keeps ground, border, wall and decoration items of known ids; drops unknown ids,
 containers, doors, keys, signs, fields, fluids, teleports, all action and unique ids, all tile flags; removes floor changes

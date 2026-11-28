@@ -48,6 +48,8 @@ extract  developer step, needs the source map (never in git), numpy, scipy and t
              on a walkable tile outside the protection zone. The plan gets "boss": {"monster", "at": [x, y, z] ours, "respawn"}.
 compile  writes OUT_DIR/<id>.otbm, <id>.json (the manifest install_content_areas.py reads) and <id>-spawn.xml.
          A room's spawn file holds only its boss (empty without one) and its manifest has no exit and its teleports.
+         A room plan with an "overlay" block (O791, area_import_arena.py) compiles to the cut with our own tiles of the
+         overlay chunk laid over it; a room spec with "arena": "<file>" runs that build after its extract.
          Rooms are placed by install_import_rooms.py (install_all.py step importrooms) from server/tools/areaplan/import_rooms/.
 Python 3 standard library for compile and validate.
 """
@@ -86,8 +88,26 @@ def kind_of(plan):
     return plan.get('kind', 'hunt')
 
 
-def chunk_path(plan, plan_path):
-    return os.path.join(os.path.dirname(os.path.abspath(plan_path)), '..', 'imports', plan['chunk'])
+def chunk_path(plan, plan_path, name=None):
+    return os.path.join(os.path.dirname(os.path.abspath(plan_path)), '..', 'imports', name or plan['chunk'])
+
+
+def merged_chunk(plan, plan_path):
+    """the room's OTBM bytes: the cut's chunk, or (a room with an "overlay" block, area_import_arena.py) the cut with the
+    overlay's tiles laid over it, a tile of the overlay replacing the cut's tile on the same place"""
+    data = read_chunk(chunk_path(plan, plan_path))
+    ov = plan.get('overlay')
+    if not ov:
+        return data
+    import area_plan_compile as PC
+    _h, tiles, problems = PC.read_otbm_full(data)
+    _h2, over, problems2 = PC.read_otbm_full(read_chunk(chunk_path(plan, plan_path, ov['chunk'])))
+    if problems or problems2:
+        raise ImportError_('%s: a chunk is not a planner OTBM: %s' % (plan['id'], (problems + problems2)[0]))
+    tiles.update(over)
+    o = plan['origin']
+    return PC.otbm_bytes(plan['name'], plan['id'], 'imported cut at %d,%d,%d with our arena' % (o['x'], o['y'], o['z']), tiles,
+                         plan['id'] + '-spawn.xml', plan['id'] + '-house.xml')
 
 
 # ------------------------------------------------------------------------------------------------ validate / compile
@@ -162,10 +182,17 @@ def validate_room(plan, plan_path=None):
             errs.append('the boss %s has no respawn time (60 s or more)' % b['monster'])
         elif list(b['at']) == list(plan['arrival']):
             errs.append('the boss %s stands on the arrival' % b['monster'])
+    ov = plan.get('overlay')
+    if ov is not None and not (isinstance(ov, dict) and isinstance(ov.get('chunk'), str) and ov['chunk'].endswith('.otbm.xz')
+                               and ov['chunk'] != plan['chunk']):
+        errs.append('the overlay names no chunk of its own (<id>_arena.otbm.xz)')
+        ov = None
     if plan_path:
         cp = chunk_path(plan, plan_path)
         if not os.path.isfile(cp):
             errs.append('chunk %s is missing' % plan['chunk'])
+        if ov and not os.path.isfile(chunk_path(plan, plan_path, ov['chunk'])):
+            errs.append('overlay chunk %s is missing' % ov['chunk'])
     return errs
 
 
@@ -199,7 +226,7 @@ def compile_plan(plan_path, out_dir):
         raise ImportError_('%s: %s' % (plan.get('id'), '; '.join(errs)))
     os.makedirs(out_dir, exist_ok=True)
     pid = plan['id']
-    data = read_chunk(chunk_path(plan, plan_path))
+    data = merged_chunk(plan, plan_path) if kind_of(plan) == 'room' else read_chunk(chunk_path(plan, plan_path))
     with open(os.path.join(out_dir, pid + '.otbm'), 'wb') as f:
         f.write(data)
     with open(os.path.join(out_dir, pid + '-spawn.xml'), 'w', encoding='utf-8', newline='\n') as f:
@@ -563,6 +590,9 @@ def extract_room(spec, m, db, it, analyze, itemdb, otbm, out_plans, out_chunks, 
     with open(os.path.join(out_plans, spec['id'] + '.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(plan, f, indent=1, sort_keys=False)
         f.write('\n')
+    if spec.get('arena'):  # our own arena beside the cut (area_import_arena.py): its overlay and the plan's box, boss, stats
+        import area_import_arena
+        _ok, plan, _ov = area_import_arena.build(os.path.join(CHUNKS, spec['arena']), plans=out_plans, chunks=out_chunks, log=log)
     return plan
 
 

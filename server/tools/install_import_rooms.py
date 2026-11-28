@@ -7,7 +7,8 @@ An imported room is a plan of server/tools/areaplan/import_rooms/ with schema "c
 (tools/area_import.py, O790): a cut of a donated or free map, kept as a chunk in areaplan/imports/. Its tiles go to the
 plan's origin as they are, its teleports with their rewritten destinations, its protection zone flags, and its boss (the
 plan's "boss" block, O791) gets one spawn block in the map's spawn file, tagged chaosroom="<id>". There is no teleport
-in the hall and no places file: the way in is the room's own business (a lair's portal, bosslair_config.lua).
+in the hall and no places file: the way in is the room's own business (a lair's portal, bosslair_config.lua). A room with an
+arena overlay (area_import_arena.py) is placed as area_import.py compiles it: the cut with our tiles laid over it.
 
 Each room is in one of four states:
   todo     none of its tiles is on the map: they are added

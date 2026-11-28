@@ -11,6 +11,7 @@
  "pz": [[648, 1098, 650, 1104]],
  "boss": {"monster": "Ormathulak", "at": [658, 1101], "respawn": 14400},
  "source": {"map": "donated map B", "author": "donated to the owner"},
+ "arena": "molten_altar.arena",
  "teleports": [
   {"from": [1000, 1002, 6], "to": [18605, 14361, 11]},
   {"from": [649, 1101, 4], "to": null},
@@ -27,5 +28,5 @@
   {"from": [1780, 16753, 6], "to": null},
   {"from": [566, 1663, 10], "to": null}
  ],
- "notes": "A portal hall over a lava lake: a protected antechamber, a carpeted aisle between twelve empty alcoves, Ormathulak's lair off the Emberwell Grotto (bosslair_config.lua). The three west gates lead back to the grotto; every other gate of the source map is gone. Cut of a map donated to the owner (docs/CREDITS.md)."
+ "notes": "A portal hall over a lava lake: a protected antechamber, a carpeted aisle between twelve empty alcoves, and east of it an arena of our own tiles (molten_altar.arena, area_import_arena.py), Ormathulak's lair off the Emberwell Grotto (bosslair_config.lua). The three west gates lead back to the grotto; every other gate of the source map is gone. Cut of a map donated to the owner (docs/CREDITS.md)."
 }

@@ -5,13 +5,13 @@
  "name": "The Molten Altar",
  "biome": "lava",
  "size": [
-  30,
-  19
+  58,
+  37
  ],
  "floors": 1,
  "origin": {
   "x": 16000,
-  "y": 15500,
+  "y": 15491,
   "z": 5
  },
  "arrival": [
@@ -92,11 +92,11 @@
    "how": "mapped"
   }
  ],
- "notes": "A portal hall over a lava lake: a protected antechamber, a carpeted aisle between twelve empty alcoves, Ormathulak's lair off the Emberwell Grotto (bosslair_config.lua). The three west gates lead back to the grotto; every other gate of the source map is gone. Cut of a map donated to the owner (docs/CREDITS.md).",
+ "notes": "A portal hall over a lava lake: a protected antechamber, a carpeted aisle between twelve empty alcoves, and east of it an arena of our own tiles (molten_altar.arena, area_import_arena.py), Ormathulak's lair off the Emberwell Grotto (bosslair_config.lua). The three west gates lead back to the grotto; every other gate of the source map is gone. Cut of a map donated to the owner (docs/CREDITS.md).",
  "stats": {
-  "tiles": 570,
-  "walkable": 90,
-  "joined": 90,
+  "tiles": 2146,
+  "walkable": 708,
+  "joined": 708,
   "pz": 21,
   "nologout": 0,
   "teleports": 3,
@@ -105,7 +105,7 @@
  "boss": {
   "monster": "Ormathulak",
   "at": [
-   16017,
+   16038,
    15509,
    5
   ],
@@ -114,5 +114,26 @@
  "level": [
   620,
   720
- ]
+ ],
+ "overlay": {
+  "chunk": "molten_altar_arena.otbm.xz",
+  "spec": "molten_altar.arena",
+  "tiles": 1690,
+  "arena": {
+   "box": [
+    16025,
+    15497,
+    16051,
+    15521
+   ],
+   "walkable": 615,
+   "floor": 519,
+   "rock": 96,
+   "lava": 52,
+   "pillars": 4,
+   "basins": 4,
+   "doors": 3,
+   "near_boss": 189
+  }
+ }
 }

@@ -14,7 +14,9 @@ mechanics are fair for (boss_mechanics_config.lua).
 An imported lair (O791, Ormathulak's Molten Altar) is a room of server/tools/areaplan/import_rooms/ (area_import.py room
 mode, install step importrooms) instead: it validates, is read by install_import_rooms.py, its boss block is the lair's,
 players arrive in its protection zone, the boss stands outside it, every teleport leads inside the room or to `back`,
-and it has IMPORT_ROOM walkable tiles or more (the donor's own hall: smaller than a planned boss room). Its hunt may be
+and it has IMPORT_ROOM walkable tiles or more. The Molten Altar's own hall had 90: an arena of our own tiles beside it
+(area_import_arena.py, an overlay laid over the cut) holds IMPORT_ROOM-IMPORT_ROOM_MAX walkable tiles of fighting floor
+with cover (pillars, basins, lava pools), the boss in its middle with NEAR walkable tiles within 7. Its hunt may be
 an imported hunt (areaplan/plans/, schema chaos-area-import/1): the portal and the way back are bare ground tiles of its
 chunk (no item, no flag), three tiles or more from a spawn point; that they walk was checked at extraction against the
 installed items.otb, which is not in git.
@@ -38,7 +40,10 @@ APART = 40          # tiles between a lair and any other planned area
 ROOM = 250          # walkable tiles of a boss room, at least
 NEAR = 100          # walkable tiles within 7 tiles of the boss (Winter Ring reaches 7), at least
 IMPORT_ROOMS = os.path.join(HERE, 'areaplan', 'import_rooms')
-IMPORT_ROOM = 60    # walkable tiles of an imported boss room, at least: the owner chose the donor's portal hall (O791)
+IMPORT_ROOM = 450   # walkable tiles of the fighting floor of an imported boss room, at least: the donor's portal hall had 90,
+                    # too small for the fight (owner 2026-11-28 "aumenta a sala do Ormathulak"): an arena of our own tiles
+                    # beside it (area_import_arena.py) holds the fight
+IMPORT_ROOM_MAX = 700   # and at most (the owner asked for about 450-700)
 
 failures = []
 
@@ -92,7 +97,7 @@ def apart_checks(k, plan):
 
 def import_tiles(path, plan):
     import area_plan_compile as PC
-    _h, tiles, problems = PC.read_otbm_full(AI.read_chunk(AI.chunk_path(plan, path)))
+    _h, tiles, problems = PC.read_otbm_full(AI.merged_chunk(plan, path))  # a room: the cut with its arena overlay
     check(not problems, '%s: the chunk is a planner OTBM (%s)' % (plan['id'], problems[:1]))
     return tiles
 
@@ -125,6 +130,15 @@ def imported_lair(r):
     st = plan.get('stats', {})
     check(st.get('walkable', 0) >= IMPORT_ROOM and st.get('joined') == st.get('walkable'),
           '%s: %d walkable tiles, every one reached from the arrival (%s)' % (k, IMPORT_ROOM, st))
+    arena = (plan.get('overlay') or {}).get('arena') or {}
+    box = arena.get('box') or [0, 0, -1, -1]
+    check(IMPORT_ROOM <= arena.get('walkable', 0) <= IMPORT_ROOM_MAX,
+          '%s: the arena has %d-%d walkable tiles of fighting floor (%s)' % (k, IMPORT_ROOM, IMPORT_ROOM_MAX, arena.get('walkable')))
+    check(box[0] <= bp[0] <= box[2] and box[1] <= bp[1] <= box[3] and abs(2 * bp[0] - box[0] - box[2]) <= 1
+          and abs(2 * bp[1] - box[1] - box[3]) <= 1, '%s: the boss stands in the middle of the arena %s' % (k, box))
+    check(arena.get('near_boss', 0) >= NEAR, '%s: %d walkable tiles within 7 of the boss, at least %d' % (k, arena.get('near_boss', 0), NEAR))
+    check(arena.get('pillars', 0) + arena.get('basins', 0) >= 4 and arena.get('lava', 0) > 0, '%s: cover in the arena: pillars, basins, lava pools' % k)
+    check(bp in tiles and tiles[bp]['items'] == [], '%s: the boss spawns on a bare tile' % k)
     tele = plan['teleports']
     check(any(t['how'] == 'mapped' and tuple(t['to']) == r['back'] for t in tele), '%s: a gate of the room leads to `back` %s' % (k, r['back']))
     check(all(t['how'] == 'inside' or tuple(t['to']) == r['back'] for t in tele), '%s: every other gate stays inside the room' % k)

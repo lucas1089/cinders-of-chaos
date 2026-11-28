@@ -12,6 +12,9 @@ Run: python3 -I server/tools/install_import_rooms_test.py. Needs numpy (the map 
   - a writer that also cuts a far tile is refused by the guard, the map as it was (map_guard_testkit.fault_check)
   - the committed rooms of server/tools/areaplan/import_rooms/: each validates, has a boss, compiles, and lies apart
     from every other plan box
+  - a room grown by an arena overlay (area_import_arena.py, O791 follow-up): on a map that holds the room as it was
+    before the arena it is refused (only part of the bigger room is there), nothing written; on a fresh map it is added
+    with the overlay's tiles over the cut's (the east wall opened), then done; the committed rooms fill their box
 """
 import glob, json, lzma, os, shutil, sys, tempfile
 
@@ -68,6 +71,19 @@ def make_room(root, rid='test_room', variant=0):
                 stats=dict(tiles=48, walkable=24, joined=24, pz=4, nologout=0, teleports=1))
     json.dump(plan, open(os.path.join(rooms, rid + '.json'), 'w', encoding='utf-8'), indent=1)
     return rooms, tiles
+
+
+def arena_spec(rid='test_room'):
+    """an arena of 3 x 4 east of the synthetic room, its east wall opened at the room's middle row"""
+    ox, oy, _oz = ORIGIN
+    return dict(room=rid, chunk=rid + '_arena.otbm.xz', box=[ox, oy, ox + 12, oy + 5], takeover_x=ox + 7, interior=[ox + 8, oy + 1],
+                rows=['...', '.~.', '...', '...'], doors=[[ox + 7, oy + 2]], boss=[ox + 9, oy + 3], floor=[[GROUND, 1]],
+                rock=[[GROUND + 5, 1]], lava=[[GROUND + 6, 1]],
+                walls=dict(pole=WALL + 1, horizontal=WALL + 2, vertical=WALL + 3, corner=WALL + 4),
+                wall_ids=[WALL, WALL + 1, WALL + 2, WALL + 3, WALL + 4], border={k: 300 for k in
+                ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dsw', 'dse')}, props={},
+                blocking=[GROUND + 6, WALL, WALL + 1, WALL + 2, WALL + 3, WALL + 4], walkable=[GROUND, GROUND + 1, GROUND + 5, TELE, 300],
+                seed='t')
 
 
 def world_tiles(extra=None):
@@ -171,6 +187,37 @@ def main():
               'spawn merge: the room\'s old block replaced, a gone room\'s block left, the rest kept')
         check(any('gone_room' in n and 'left as they are' in n for n in notes), 'spawn merge: the gone room is logged (%s)' % notes)
         check(R.merge_spawns(out, {'test_room': [new_block]})[0] == out, 'spawn merge: a second merge changes nothing')
+        # a room grown by an arena overlay: refused over the room as it was, added on a fresh map
+        import area_import_arena as AA
+        spec_p = os.path.join(root, 'areaplan', 'imports', 'test_room.arena')
+        json.dump(arena_spec(), open(spec_p, 'w'))
+        _ok, grown, overlay = AA.build(spec_p, plans=rooms, chunks=os.path.join(root, 'areaplan', 'imports'), log=log)
+        check(grown['size'] == [13, 6] and grown['stats']['tiles'] == 78 and grown['boss']['at'][0] == ORIGIN[0] + 9,
+              'arena: the room grows to 13 x 6, the boss moves into the arena (%s %s)' % (grown['size'], grown['boss']))
+        b_old = read(mp)
+        try:
+            R.run(data, map_path=mp, rooms_dir=rooms, log=log)
+            check(False, 'the grown room over the room as it was is refused')
+        except R.RoomError as e:
+            check('of its 78 tiles' in str(e), 'the grown room over the room as it was: refused, only part of it there (%s)' % e)
+        check(read(mp) == b_old, 'refused: the map as it was')
+        d4 = os.path.join(root, 'data4')
+        mp4 = make_world(d4)
+        check(R.run(d4, map_path=mp4, rooms_dir=rooms, log=log) == {'test_room': 'todo'}, 'the grown room on a fresh map: todo')
+        out4 = tempfile.mkdtemp()
+        try:
+            gt, gxml = R.compiled_tiles(os.path.join(rooms, 'test_room.json'), out4)
+        finally:
+            shutil.rmtree(out4, ignore_errors=True)
+        got = placed_tiles(mp4, gt)
+        door = (ORIGIN[0] + 7, ORIGIN[1] + 2, ORIGIN[2])
+        check(len(got) == 78 and all(got[p] == IC.tile_node_bytes(p, gt[p]) for p in gt) and gt[door]['items'] == []
+              and all(gt[p] == overlay[p] for p in overlay), 'the grown room on the map: the overlay over the cut, the door open')
+        check('centerx="%d"' % (ORIGIN[0] + 9) in gxml, 'the boss block at the arena')
+        check(R.run(d4, map_path=mp4, rooms_dir=rooms, log=log) == {'test_room': 'done'}, 'the grown room: then done')
+        os.remove(spec_p)
+        make_room(root)
+        os.remove(os.path.join(root, 'areaplan', 'imports', 'test_room_arena.otbm.xz'))
         # the guard (O512)
         K.fault_check(check, IC, lambda p: open(p, 'wb').write(K.build(world_tiles())),
                       lambda d, p: R.run(d, map_path=p, rooms_dir=rooms, log=log), root, 'import rooms')
@@ -194,6 +241,8 @@ def main():
         finally:
             shutil.rmtree(out, ignore_errors=True)
         check(len(t) == plan['stats']['tiles'], '%s: compiles to its %d tiles' % (pid, plan['stats']['tiles']))
+        if plan.get('overlay'):
+            check(len(t) == plan['size'][0] * plan['size'][1], '%s: the room with its arena fills its box %s' % (pid, plan['size']))
         check(xml.count('<monster ') == 1 and 'name="%s"' % plan['boss']['monster'] in xml, '%s: the spawn file holds the boss only' % pid)
         o, sz = plan['origin'], plan['size']
         for oid, x0, y0, x1, y1, _z in boxes:

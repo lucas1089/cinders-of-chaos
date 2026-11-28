@@ -216,10 +216,11 @@ return {
 		{key = "lair_malgrath", category = "lair", name = "Malgrath, the Drowned Crown", monster = "Malgrath, the Drowned Crown", minPair = 74,
 			level = 800, loc = "The Drowned Throne", note = "A tide on the Hollow Shelf of the Nightrend Abyss",
 			pos = {x = 16641, y = 16021, z = 11}, radius = 24, rule = {type = "timer", seconds = 14400}},
-		-- O791: Ormathulak, the fire boss of the donor set, in a portal hall cut of a map donated to the owner; a stock look, no pair
+		-- O791: Ormathulak, the fire boss of the donor set, in a portal hall cut of a map donated to the owner; a stock look, no pair;
+		-- tracked in the arena of our own tiles east of the hall and in the hall itself (radius 34 from the arena's middle)
 		{key = "lair_ormathulak", category = "lair", name = "Ormathulak", monster = "Ormathulak", level = 650,
 			loc = "The Molten Altar", note = "A gate of fire in the Emberwell Grotto",
-			pos = {x = 16017, y = 15509, z = 5}, radius = 16, rule = {type = "timer", seconds = 14400}},
+			pos = {x = 16038, y = 15509, z = 5}, radius = 34, rule = {type = "timer", seconds = 14400}},
 
 		-- ------------------------------------------------------------------ rifts and omens (rift_config.lua)
 		{key = "rift_guardian", category = "omen", name = "Rift Guardian", loc = "Rift (instance)", level = 100,

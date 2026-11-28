@@ -210,6 +210,17 @@ eq(tonumber(oplan:match('"boss"%s*:%s*{[^}]-"respawn"%s*:%s*(%d+)')), orm.respaw
 check(oplan:find('"biome"%s*:%s*"lava"') ~= nil, "a lava room")
 local ox2, oy2, oz2 = oplan:match('"origin"%s*:%s*{%s*"x"%s*:%s*(%d+),%s*"y"%s*:%s*(%d+),%s*"z"%s*:%s*(%d+)')
 eq(ox2 .. "," .. oy2 .. "," .. oz2, orm.at.x .. "," .. orm.at.y .. "," .. orm.at.z, "the config's `at` is the plan's origin")
+-- O791 follow-up (owner 2026-11-28 "aumenta a sala do Ormathulak"): an arena of our own tiles beside the donor's hall
+-- (area_import_arena.py, the plan's "overlay" block); the boss spawns in its middle
+check(oplan:find('"overlay"%s*:%s*{%s*"chunk"%s*:%s*"molten_altar_arena%.otbm%.xz"') ~= nil, "the arena is an overlay chunk of our own")
+local awalk = tonumber(oplan:match('"arena"%s*:%s*{.-"walkable"%s*:%s*(%d+)'))
+check(awalk and awalk >= 450 and awalk <= 700, "the arena has 450-700 walkable tiles of fighting floor (" .. tostring(awalk) .. ")")
+local bx, by, bz = oplan:match('"boss"%s*:%s*{%s*"monster"%s*:%s*"[^"]+",%s*"at"%s*:%s*%[%s*(%d+),%s*(%d+),%s*(%d+)')
+local obp0 = L.bossPos(orm)
+eq(tostring(bx) .. "," .. tostring(by) .. "," .. tostring(bz), obp0.x .. "," .. obp0.y .. "," .. obp0.z, "the config's boss offset is the plan's boss point")
+local ax1, ay1, ax2, ay2 = oplan:match('"arena"%s*:%s*{%s*"box"%s*:%s*%[%s*(%d+),%s*(%d+),%s*(%d+),%s*(%d+)')
+check(ax1 ~= nil and (tonumber(ax1) + tonumber(ax2)) == 2 * obp0.x and (tonumber(ay1) + tonumber(ay2)) == 2 * obp0.y,
+	"the boss stands in the middle of the arena")
 local oxml = read("data/monster/monsters/chaos/ormathulak.xml")
 eq(tonumber(oxml:match('<monster name="Ormathulak"[^>]-speed="(%d+)"')), 280, "Ormathulak walks as Talath (800 was the donor's)")
 local om = find(mech, "ormathulak", 0)

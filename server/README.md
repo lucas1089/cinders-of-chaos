@@ -35348,15 +35348,43 @@ thirteen other gates (other floors and places of the donor map) are removed (`"t
 donor set, was dormant: 22M health, Cataclysm, Rain of Fire and the Infernal Seals, fair for level 650 (refLevel), so the
 lair asks level 500 and reads H at 650, respawns in 4 hours, is listed in the Boss Spawns window (`lair_ormathulak`) and
 walks at 280 like Talath (the donor's 800 was three times our bosses'; `tune_monsters.py`). Its look 1091 is stock: no pair
-gate. The room is small for a boss of its size; the owner chose this hall. `tools/boss_lair_test.py` checks the imported
-lair (60 walkable tiles at least, every gate inside or to `back`, the arrival in the protection zone, the boss outside it).
+gate. `tools/boss_lair_test.py` checks the imported lair (every gate inside or to `back`, the arrival in the protection zone,
+the boss outside it, 450-700 walkable tiles of fighting floor in the arena, the boss in its middle with 100 or more walkable
+tiles within 7, cover in it).
+
+**The arena of the Molten Altar (O791 follow-up, owner 2026-11-28: "aumenta a sala do Ormathulak").** The hall had 90
+walkable tiles, too few for a 22M boss with Cataclysm (back off 4 sqm) and Rain of Fire. East of it is now an arena of our own
+tiles, drawn by `tools/area_import_arena.py` from `tools/areaplan/imports/molten_altar.arena` into a second chunk,
+`molten_altar_arena.otbm.xz`; the donor's chunk keeps its bytes. `area_import.py compile` lays the overlay over the cut (a tile
+of the overlay replaces the cut's tile on its place). The hall's east wall becomes the arena's west wall, open on the aisle
+(3 tiles, 16024, 15508-15510); the arena floor is 27 x 25 tiles of slate (16025-16051, 15497-15521, the hall's own grounds
+10766-10774 by the planner's slate weights), with four lava pools in a rim of rock floor (rock 9068-9073; the lava keeps our
+`dark_rock` border pieces 7079-7090 by `map_tile_rules.border_pieces`), four lit stone pillars (8538 with the hall's sparks and
+wall lamp) round the middle and four coal basins in the corners (1484 with its flames, as the hall's). Walls of the hall's own
+family go round it (pole 10652, horizontal 10686, vertical 10674, corner 10677, the piece of each by `map_tile_rules.wall_piece`
+of its neighbours, the hall's walls counted), and a lava frame of 5 tiles goes round the whole room. Numbers: arena 615
+walkable tiles (519 slate, 96 rock rim; 52 lava, 4 pillars, 4 basins), 189 of them within 7 of the boss; room 58 x 37 (origin
+16000, 15491, 5), 2146 tiles, 708 walkable (90 before), all joined to the arrival, the 21 protection zone tiles of the
+antechamber as they were. Ormathulak spawns in the arena's middle (16038, 15509, 5); `bosslair_config.lua` (`at`, `arrival`,
+`boss`) and the Boss Spawns entry (`pos`, radius 34: the arena and the hall) follow. The lair has no arena box or reset area
+of its own (the boss returns to its spawn as every boss does), and `boss_length_model.py` does not read the room.
+`python3 -I tools/area_import_arena.py build tools/areaplan/imports/molten_altar.arena [--check]` writes (or checks) the overlay
+chunk and the plan's box, boss, stats and `overlay` block; `show` prints the room as text. A new extract of the cut runs the
+build again (the spec names its arena). The ids of the room are on the spec's `blocking` / `walkable` lists (read from the
+installed items.otb), so the counts need no items.otb; the build refuses an id on neither list. Install: the room is not on any
+map yet; on a map that holds the old 30 x 19 hall `importrooms` refuses (only part of the bigger room is there): restore the map
+from `<map>.otbm.bak` first. Run on a copy of the rig's installed map: 2146 tiles added, the guard passed, a second run `done`;
+the tile audit of the box finds only the three gates whose grotto is not on that copy. Tests: `tools/area_import_test.py` (the
+committed arena is what its spec gives, wall and border pieces by the rules, the donor's cut unchanged, a synthetic arena and
+its refusals), `tools/install_import_rooms_test.py` (a grown room refused over the old one, added on a fresh map),
+`tools/boss_lair_test.py`, `tests/bosslair_test.lua`.
 
 **Install step `importrooms`** (`tools/install_import_rooms.py`, after `apexhunts`): places every room of
 `tools/areaplan/import_rooms/` at its origin byte for byte (todo / done / update; a room partly on the map or on a house
 tile is refused, nothing written), through `install_content_areas.write_map` and so the map write guard (O512), keeps
 `<map>.otbm.bak` on its first write, and puts the boss block tagged `chaosroom="<id>"` into the spawn file. Idempotent;
-`--dry-run` writes nothing. Run on a copy of the rig's installed map: 570 tiles added, the guard passed, a second run
-`done`. `tools/install_import_rooms_test.py` (CI).
+`--dry-run` writes nothing. Run on a copy of the rig's installed map: 2146 tiles added with the arena (570 before it), the
+guard passed, a second run `done`. `tools/install_import_rooms_test.py` (CI).
 
 **`area_import.py` changes.** A teleport is otb group 7 or items.xml type `teleport` (the donated map's gates are magic
 forcefields 1387 of otb group 0, which O790 missed). A hunt cut drops every teleport and every pickupable item (otb flag
