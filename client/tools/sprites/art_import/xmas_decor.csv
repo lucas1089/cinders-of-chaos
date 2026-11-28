@@ -1,0 +1,659 @@
+key,design,family,orientation,client_id,server_id,name,w,h,fw,fh,phases,ms,blocking,kind,flags,otb_group,otb_flags,top_order,light_level,light_color,src
+gift_small_red,gift_small_red,gifts,,44606,48606,small red present,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b1e5c2206fb9
+gift_small_green,gift_small_green,gifts,,44607,48607,small green present,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,646f7e00e8b1
+gift_flat_blue,gift_flat_blue,gifts,,44608,48608,flat blue present,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,42bb2704f22c
+gift_tall_gold,gift_tall_gold,gifts,,44609,48609,tall gold present,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,76871b3ed006
+gift_hatbox,gift_hatbox,gifts,,44610,48610,round hatbox,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,d745d1362307
+gift_tube,gift_tube,gifts,,44611,48611,wrapped tube,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,26cae28af732
+gift_brown_paper,gift_brown_paper,gifts,,44612,48612,brown paper parcel,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b4450f97fef7
+gift_stack_three,gift_stack_three,gifts,,44613,48613,stack of three,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,529fcb108b8e
+gift_open_box,gift_open_box,gifts,,44614,48614,opened present,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,9cdcb7be48a5
+gift_sack,gift_sack,gifts,,44615,48615,gift sack,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,be6872dd1707
+gift_hamper,gift_hamper,gifts,,44616,48616,winter hamper,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,99315ee518e6
+gift_wagon,gift_wagon,gifts,,44617,48617,toy wagon of gifts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,91399b69daef
+gift_pile_large,gift_pile_large,gifts,,44618,48618,great pile of presents,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2b66b2f63365
+gift_giant,gift_giant,gifts,,44619,48619,giant present,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,d94f00408b02
+gift_pyramid_ribbon,gift_pyramid_ribbon,gifts,,44620,48620,ribboned gift pyramid,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,a08d3f15aac7
+gift_sled_bundle,gift_sled_bundle,gifts,,44621,48621,mini sled of presents,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c14e1ab00acb
+gift_toy_drum,gift_toy_drum,gifts,,44622,48622,wrapped parade drum,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,17dbf991d50b
+gift_velvet_chest,gift_velvet_chest,gifts,,44623,48623,velvet gift chest,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,e740ca8de1e3
+gift_wooden_crate,gift_wooden_crate,gifts,,44624,48624,toymaker's gift crate,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,34ec68d6f0a6
+gift_stocking_giant,gift_stocking_giant,gifts,,44625,48625,stuffed giant stocking,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,41710e72690e
+gift_heart_box,gift_heart_box,gifts,,44626,48626,heart velvet gift box,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2b312fe4bb1c
+gift_star_box,gift_star_box,gifts,,44627,48627,golden star gift box,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,a285761b77e9
+gift_bottle_duo,gift_bottle_duo,gifts,,44628,48628,wrapped wine twin-pack,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,54b5ce0c6bce
+gift_hatbox_trio,gift_hatbox_trio,gifts,,44629,48629,stacked hatboxes and parcel,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f34b8dbe4829
+gift_wheelbarrow,gift_wheelbarrow,gifts,,44630,48630,wheelbarrow of presents,2,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,a21e474baa0e
+gift_advent_chest,gift_advent_chest,gifts,,44631,48631,numbered drawer gift chest,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,5d3eeca966a5
+gift_hexagon_emerald,gift_hexagon_emerald,gifts,,44632,48632,hexagonal emerald gift box,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,d4301be14e11
+gift_octagon_ruby,gift_octagon_ruby,gifts,,44633,48633,octagonal ruby hatbox,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b171810aef33
+gift_hexagon_trio,gift_hexagon_trio,gifts,,44634,48634,tiered honeycomb gift stack,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2ccef71974cd
+gift_book_bundle,gift_book_bundle,gifts,,44635,48635,ribbon-tied storybook stack,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,e92f838d15d6
+gift_music_instrument,gift_music_instrument,gifts,,44636,48636,wrapped lute gift case,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,402e84bb71ab
+gift_tea_caddy_set,gift_tea_caddy_set,gifts,,44637,48637,spiced tea tin trio,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f805413ee712
+gift_cheese_hamper,gift_cheese_hamper,gifts,,44638,48638,festive waxed cheese basket,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,0e4277f270c6
+gift_sweet_jar_duo,gift_sweet_jar_duo,gifts,,44639,48639,ribboned candy jar pair,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4a2ede5742fd
+gift_lantern_box,gift_lantern_box,gifts,,44640,48640,windowed keepsake gift box,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,23c7317d72ec
+gift_pillow_parcel,gift_pillow_parcel,gifts,,44641,48641,curved pillow-pack duo,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,dad9911d01bb
+gift_cracker_bundle,gift_cracker_bundle,gifts,,44642,48642,festive party cracker stack,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,cc199f4f59c0
+gift_cracker_giant,gift_cracker_giant,gifts,,44643,48643,oversized jubilee cracker,3,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c0bb3869a200
+gift_trunk_steamer,gift_trunk_steamer,gifts,,44644,48644,banded holiday steamer trunk,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,9c46f3db3c66
+gift_basket_overflow,gift_basket_overflow,gifts,,44645,48645,two-handled banquet hamper,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,e80ef6b98f11
+gift_mail_sack_pair,gift_mail_sack_pair,gifts,,44646,48646,twin north-post mailbags,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f02d552820c1
+gift_scroll_tubes,gift_scroll_tubes,gifts,,44647,48647,quiver of ribboned scrolls,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,dba2004b50a0
+gift_teddy_box,gift_teddy_box,gifts,,44648,48648,open plush-bear gift box,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,fe79f2d8ec1e
+gift_train_parcel,gift_train_parcel,gifts,,44649,48649,wrapped wooden engine parcel,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,5b6857c84419
+gift_clockwork_box,gift_clockwork_box,gifts,,44650,48650,key-wound mystery gift cube,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,0d61b2253e84
+gift_crown_cushion,gift_crown_cushion,gifts,,44651,48651,velvet crown presentation box,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,08c6c07a5183
+gift_cookie_tin_tower,gift_cookie_tin_tower,gifts,,44652,48652,embossed biscuit tin tower,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,282954772c12
+gift_mittens_box,gift_mittens_box,gifts,,44653,48653,open knitwear gift box,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,9b927a700231
+gift_globe_wrapped,gift_globe_wrapped,gifts,,44654,48654,half-wrapped brass globe,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,66ae3820b27f
+gift_barrel_mini,gift_barrel_mini,gifts,,44655,48655,ribboned spiced cider keg,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c4c86f52b902
+gift_skate_parcel,gift_skate_parcel,gifts,,44656,48656,parcel with tied ice skates,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f1dc95b1f0c9
+gift_bell_box,gift_bell_box,gifts,,44657,48657,open velvet sleigh-bell case,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b23a2b378226
+gift_house_tin,gift_house_tin,gifts,,44658,48658,painted cottage gift tin,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,3614ccafefbd
+gift_carousel_tin,gift_carousel_tin,gifts,,44659,48659,striped carousel musical tin,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,bad68066fd35
+gift_cone_cornucopia,gift_cone_cornucopia,gifts,,44660,48660,wicker gift cornucopia,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c5d5ab1c1c36
+gift_fabric_furoshiki,gift_fabric_furoshiki,gifts,,44661,48661,knotted velvet cloth bundle,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b5ccc4c10d39
+gift_fabric_trio,gift_fabric_trio,gifts,,44662,48662,three knotted silk parcels,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,a941467a8bab
+gift_pallet_cargo,gift_pallet_cargo,gifts,,44663,48663,timber pallet of parcels,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,3b227544bc85
+gift_handcart_presents,gift_handcart_presents,gifts,,44664,48664,two-wheel handcart of gifts,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,106d5999b64f
+gift_arch_pile,gift_arch_pile,gifts,,44665,48665,stepped gift mountain,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4d824ea1d56b
+gift_suitcase_stack,gift_suitcase_stack,gifts,,44666,48666,stacked vintage gift cases,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7ef3d166e85b
+gift_birdcage_ribbons,gift_birdcage_ribbons,gifts,,44667,48667,gilded gift birdcage,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,85172196b2b7
+gift_apple_bushel,gift_apple_bushel,gifts,,44668,48668,ribboned winter apple bushel,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,087137aca525
+gift_royal_casket,gift_royal_casket,gifts,,44669,48669,filigree jewel gift casket,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2d081ad5771e
+tree_tabletop,tree_tabletop,trees,,44670,48670,tabletop tree,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,d3242ca90870
+tree_sapling_bauble,tree_sapling_bauble,trees,,44671,48671,sapling with one bauble,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,80ee5751742b
+tree_classic,tree_classic,trees,,44672,48672,classic red and gold tree,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,f85e89b695e8
+tree_frost,tree_frost,trees,,44673,48673,frost blue and silver tree,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:95,0,16777221,0,2,95,bc99521c68bd
+tree_candy,tree_candy,trees,,44674,48674,candy tree,4,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,e84fcdef9048
+tree_rustic,tree_rustic,trees,,44675,48675,rustic straw-star tree,4,4,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b4ec2f9aa098
+tree_white_flocked,tree_white_flocked,trees,,44676,48676,white flocked tree,4,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,29c1ed28ceb9
+tree_royal_gold,tree_royal_gold,trees,,44677,48677,golden royal tree,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,8e4bbafe90fe
+tree_bare_snowy,tree_bare_snowy,trees,,44678,48678,"snowy fir, undecorated",3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,77972ff5352c
+tree_netted,tree_netted,trees,,44679,48679,netted tree for sale,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,902ad5b28c93
+tree_lot_rack,tree_lot_rack,trees,,44680,48680,tree seller's rack,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,1ae0e4adc6c7
+tree_town_giant,tree_town_giant,trees,,44681,48681,great town tree,6,6,3,3,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,31e92dc2d15f
+tree_potted_pair,tree_potted_pair,trees,,44682,48682,twin porch firs,3,2,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,69dbc35b52c9
+tree_spiral_topiary,tree_spiral_topiary,trees,,44683,48683,spiral ribbon topiary,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,d90ff63d69d4
+tree_gingerbread,tree_gingerbread,trees,,44684,48684,gingerbread cookie tree,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,ceacafff871d
+tree_icicle_crystal,tree_icicle_crystal,trees,,44685,48685,crystal icicle tree,3,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:101,0,16777221,0,2,101,5f22dfc8372e
+tree_advent_tier,tree_advent_tier,trees,,44686,48686,wooden candle tree,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,d03510aebece
+tree_snowy_trio,tree_snowy_trio,trees,,44687,48687,snowy sapling cluster,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,459469b46681
+tree_ribbon_cascade,tree_ribbon_cascade,trees,,44688,48688,cascading ribbon fir,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,5f4398150723
+tree_berry_holly,tree_berry_holly,trees,,44689,48689,woodland holly and cone tree,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f2b3aa58f2a2
+tree_pastel_sweet,tree_pastel_sweet,trees,,44690,48690,sugarplum pastel tree,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:196,0,16777221,0,2,196,4ebfe91f7d43
+tree_barrel_rustic,tree_barrel_rustic,trees,,44691,48691,cask-planted tavern fir,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,116f4e3c2698
+tree_feather_vintage,tree_feather_vintage,trees,,44692,48692,vintage goose-feather tree,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,560a9a62cd78
+tree_stump_sprout,tree_stump_sprout,trees,,44693,48693,decorated stump and sapling,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,d8078ee54dd7
+tree_copper_lantern,tree_copper_lantern,trees,,44694,48694,copper-lantern spruce,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,36b0828beb7e
+tree_crimson_velvet,tree_crimson_velvet,trees,,44695,48695,all-crimson velvet bow tree,3,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,abe045da8410
+tree_sapphire_star,tree_sapphire_star,trees,,44696,48696,midnight blue and silver fir,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:101,0,16777221,0,2,101,8e1a95688b3d
+tree_nutcracker_toy,tree_nutcracker_toy,trees,,44697,48697,toymaker's ornament tree,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,3f520bda2d5d
+tree_tinsel_cascade,tree_tinsel_cascade,trees,,44698,48698,silver tinsel icicle fir,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,85a29d7f343f
+tree_poinsettia_bloom,tree_poinsettia_bloom,trees,,44699,48699,crimson blossom tree,4,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,43fa8f851891
+tree_patchwork_quilt,tree_patchwork_quilt,trees,,44700,48700,quilted folk-art tree,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2ae5d15e23db
+tree_pinecone_tower,tree_pinecone_tower,trees,,44701,48701,stacked pinecone pyramid tree,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,51f063d35517
+tree_bauble_pyramid,tree_bauble_pyramid,trees,,44702,48702,stacked glass-bauble tree,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,cf0beb5e0b09
+tree_book_stack,tree_book_stack,trees,,44703,48703,scholar's stacked-book tree,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,a8e588bc02bb
+tree_driftwood_coastal,tree_driftwood_coastal,trees,,44704,48704,tiered driftwood holiday tree,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,8bbb84407ae6
+tree_rosemary_pot,tree_rosemary_pot,trees,,44705,48705,clipped herb cone in terracotta,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,6d4c758ba376
+tree_topiary_ball_trio,tree_topiary_ball_trio,trees,,44706,48706,three-sphere potted topiary,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,9d38197d8cb9
+tree_bonsai_festive,tree_bonsai_festive,trees,,44707,48707,snowy winter bonsai pine,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,ebb530371e9c
+tree_sled_mounted,tree_sled_mounted,trees,,44708,48708,fresh-cut fir on wooden sled,3,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,269c418609b8
+tree_wheelbarrow_sapling,tree_wheelbarrow_sapling,trees,,44709,48709,balled sapling in wheelbarrow,2,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7a4e4766f4a6
+tree_bucket_galvanised,tree_bucket_galvanised,trees,,44710,48710,porch spruce in zinc tub,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,63ea6e5b9281
+tree_bell_spire,tree_bell_spire,trees,,44711,48711,gilded bell-tier tree,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2a11a9a78c87
+tree_ribbon_cone_trio,tree_ribbon_cone_trio,trees,,44712,48712,ribbon-wrapped cone trio,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,55261615c01a
+tree_paper_honeycomb,tree_paper_honeycomb,trees,,44713,48713,folded paper accordion tree,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,541287e2d8e2
+tree_macaron_patisserie,tree_macaron_patisserie,trees,,44714,48714,patisserie confection tower,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c9186a424f77
+tree_orange_clove_cone,tree_orange_clove_cone,trees,,44715,48715,spiced citrus and laurel cone,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,96426cc2ff28
+tree_wire_spiral_gold,tree_wire_spiral_gold,trees,,44716,48716,gilded scrollwork wire tree,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,6e739fdd2fe6
+tree_stained_glass,tree_stained_glass,trees,,44717,48717,stained-glass pyramid tree,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,d44e64a7156b
+tree_birch_branch_lit,tree_birch_branch_lit,trees,,44718,48718,lit white-birch twig tree,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:101,0,16777221,0,2,101,3ed8a0f4f14c
+tree_weeping_spruce,tree_weeping_spruce,trees,,44719,48719,weeping frosted alpine fir,4,4,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,046813fa6fcc
+tree_emerald_peacock,tree_emerald_peacock,trees,,44720,48720,teal and gold jewel fir,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,a119d1042184
+tree_candy_cane_spiral,tree_candy_cane_spiral,trees,,44721,48721,peppermint twist tree,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,cecd33ada0e5
+tree_candle_chimes,tree_candle_chimes,trees,,44722,48722,brass chime and candle fir,4,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,1afdfda1ce80
+tree_twin_arch_entry,tree_twin_arch_entry,trees,,44723,48723,potted fir garland archway,3,3,2,1,4,167,walk_behind,xmas_arch,top notmoveable light:2:187,0,16785408,3,2,187,56e514cb341b
+tree_nursery_rows,tree_nursery_rows,trees,,44724,48724,snowy tree-lot seedling bed,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c6dc5823135a
+tree_wrapping_funnel,tree_wrapping_funnel,trees,,44725,48725,tree-netting funnel and fir,3,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,5270403c220c
+tree_crate_display,tree_crate_display,trees,,44726,48726,stepped crate tree display,2,2,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,3bd38c819399
+tree_cathedral_grand,tree_cathedral_grand,trees,,44727,48727,grand golden square fir,5,5,3,3,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,2808d3ad45b5
+tree_yarn_pom,tree_yarn_pom,trees,,44728,48728,knitted wool and pom-pom tree,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,d529702bffaa
+tree_ceramic_vintage,tree_ceramic_vintage,trees,,44729,48729,glazed ceramic tabletop tree,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4cafabeb474f
+chain_paper_wall_h,chain_paper_wall,garlands,h,44730,48730,"paper chain, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,3176c7efa1ad
+chain_paper_wall_v,chain_paper_wall,garlands,v,44731,48731,"paper chain, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,81a97bf47d73
+chain_paper_posts_h,chain_paper_posts,garlands,h,44732,48732,paper chain on posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,774d45692818
+chain_paper_posts_v,chain_paper_posts,garlands,v,44733,48733,paper chain on posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,638d60ec4605
+chain_paper_double_h,chain_paper_double,garlands,h,44734,48734,"double paper chain, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,9589e30afbb1
+chain_paper_double_v,chain_paper_double,garlands,v,44735,48735,"double paper chain, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,a16acc8d158a
+tinsel_gold_wall_h,tinsel_gold_wall,garlands,h,44736,48736,"gold tinsel, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,af0c8073620b
+tinsel_gold_wall_v,tinsel_gold_wall,garlands,v,44737,48737,"gold tinsel, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,ae30a6231b3c
+tinsel_silver_wall_h,tinsel_silver_wall,garlands,h,44738,48738,"silver tinsel, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,bc1c6be1385c
+tinsel_silver_wall_v,tinsel_silver_wall,garlands,v,44739,48739,"silver tinsel, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,50105709be5c
+tinsel_red_posts_h,tinsel_red_posts,garlands,h,44740,48740,red tinsel on posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,5d5d47995ac4
+tinsel_red_posts_v,tinsel_red_posts,garlands,v,44741,48741,red tinsel on posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,8ef702a61e6c
+fir_garland_wall_h,fir_garland_wall,garlands,h,44742,48742,"fir garland with bows, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,570804c1bfca
+fir_garland_wall_v,fir_garland_wall,garlands,v,44743,48743,"fir garland with bows, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,47a0222d3938
+fir_garland_fence_h,fir_garland_fence,garlands,h,44744,48744,fir garland on a fence,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,9ab6661b1cd7
+fir_garland_fence_v,fir_garland_fence,garlands,v,44745,48745,fir garland on a fence,1,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,1382d643fec6
+fir_garland_corner_h,fir_garland_corner,garlands,h,44746,48746,"fir garland, corner piece",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,8bd40841d56e
+fir_garland_corner_v,fir_garland_corner,garlands,v,44747,48747,"fir garland, corner piece",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,99a5cb9ae213
+popcorn_string_wall_h,popcorn_string_wall,garlands,h,44748,48748,popcorn and cranberry string,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,ac35dcab9171
+popcorn_string_wall_v,popcorn_string_wall,garlands,v,44749,48749,popcorn and cranberry string,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,95a4620e5a2d
+bunting_wall_h,bunting_wall,garlands,h,44750,48750,"festive bunting, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,e934ee26cfc3
+bunting_wall_v,bunting_wall,garlands,v,44751,48751,"festive bunting, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,826330b28c43
+bunting_posts_h,bunting_posts,garlands,h,44752,48752,festive bunting on posts,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,757f535d11be
+bunting_posts_v,bunting_posts,garlands,v,44753,48753,festive bunting on posts,1,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c1133ad5a958
+ribbon_bells_wall_h,ribbon_bells_wall,garlands,h,44754,48754,ribbon swag with bells,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,0fe10541bc0a
+ribbon_bells_wall_v,ribbon_bells_wall,garlands,v,44755,48755,ribbon swag with bells,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,f7d8944ebcca
+snowflake_string_wall_h,snowflake_string_wall,garlands,h,44756,48756,paper snowflake string,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,55dfd330ab77
+snowflake_string_wall_v,snowflake_string_wall,garlands,v,44757,48757,paper snowflake string,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,cde6b52e457f
+holly_garland_wall_h,holly_garland_wall,garlands,h,44758,48758,"holly and berry swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,ad2937a210b3
+holly_garland_wall_v,holly_garland_wall,garlands,v,44759,48759,"holly and berry swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,7386bccfed80
+icicle_fringe_wall_h,icicle_fringe_wall,garlands,h,44760,48760,"frozen icicle fringe, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,755ccbdd8f10
+icicle_fringe_wall_v,icicle_fringe_wall,garlands,v,44761,48761,"frozen icicle fringe, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,a272418af29c
+candy_garland_wall_h,candy_garland_wall,garlands,h,44762,48762,"peppermint candy garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,ba50453f22ab
+candy_garland_wall_v,candy_garland_wall,garlands,v,44763,48763,"peppermint candy garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,65241e511abb
+dried_orange_wall_h,dried_orange_wall,garlands,h,44764,48764,dried orange and pine swag,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,b179b33d3c7b
+dried_orange_wall_v,dried_orange_wall,garlands,v,44765,48765,dried orange and pine swag,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,758d491baa95
+pinecone_swag_posts_h,pinecone_swag_posts,garlands,h,44766,48766,pinecone garland on posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,86da6aa65865
+pinecone_swag_posts_v,pinecone_swag_posts,garlands,v,44767,48767,pinecone garland on posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,89a512d2357c
+ribbon_lattice_fence_h,ribbon_lattice_fence,garlands,h,44768,48768,festive ribbon fence,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,d2b2a160fc4a
+ribbon_lattice_fence_v,ribbon_lattice_fence,garlands,v,44769,48769,festive ribbon fence,1,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,18623e1f3abd
+bell_trio_swag_wall_h,bell_trio_swag_wall,garlands,h,44770,48770,"triple brass bell swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,348e0bee9f67
+bell_trio_swag_wall_v,bell_trio_swag_wall,garlands,v,44771,48771,"triple brass bell swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,70d74e6cff89
+velvet_drape_wall_h,velvet_drape_wall,garlands,h,44772,48772,"pleated velvet valance, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,946a20e96386
+velvet_drape_wall_v,velvet_drape_wall,garlands,v,44773,48773,"pleated velvet valance, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,8b1afb5db90a
+gingerbread_swag_wall_h,gingerbread_swag_wall,garlands,h,44774,48774,"gingerbread cookie string, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,d7dbf529f0f3
+gingerbread_swag_wall_v,gingerbread_swag_wall,garlands,v,44775,48775,"gingerbread cookie string, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,fc9562593067
+bauble_swag_wall_h,bauble_swag_wall,garlands,h,44776,48776,"jewelled bauble garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,7a4babc9103d
+bauble_swag_wall_v,bauble_swag_wall,garlands,v,44777,48777,"jewelled bauble garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,85183e20b285
+candy_cane_fence_h,candy_cane_fence,garlands,h,44778,48778,candy-cane picket fence,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,16e1bbb22cc5
+candy_cane_fence_v,candy_cane_fence,garlands,v,44779,48779,candy-cane picket fence,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,ced3c101dfd7
+evergreen_arch_posts_h,evergreen_arch_posts,garlands,h,44780,48780,bowed fir post gate,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,18ff499d1687
+evergreen_arch_posts_v,evergreen_arch_posts,garlands,v,44781,48781,bowed fir post gate,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c6c05bbad532
+chain_foil_gold_wall_h,chain_foil_gold_wall,garlands,h,44782,48782,"gold and red foil chain, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,6f33ad74ad8a
+chain_foil_gold_wall_v,chain_foil_gold_wall,garlands,v,44783,48783,"gold and red foil chain, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,25de4f785e10
+chain_pastel_wall_h,chain_pastel_wall,garlands,h,44784,48784,"pastel paper chain, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,39b489430f87
+chain_pastel_wall_v,chain_pastel_wall,garlands,v,44785,48785,"pastel paper chain, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,495714c1ae84
+tinsel_emerald_wall_h,tinsel_emerald_wall,garlands,h,44786,48786,"emerald and red tinsel, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,784e0ed62492
+tinsel_emerald_wall_v,tinsel_emerald_wall,garlands,v,44787,48787,"emerald and red tinsel, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,f6fa7275569e
+tinsel_ice_blue_wall_h,tinsel_ice_blue_wall,garlands,h,44788,48788,"frosted ice-blue tinsel, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,75cd40d306cd
+tinsel_ice_blue_wall_v,tinsel_ice_blue_wall,garlands,v,44789,48789,"frosted ice-blue tinsel, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,3ed0fbc74545
+pinecone_cluster_wall_h,pinecone_cluster_wall,garlands,h,44790,48790,"heavy pinecone swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,4ede7990931d
+pinecone_cluster_wall_v,pinecone_cluster_wall,garlands,v,44791,48791,"heavy pinecone swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,54b7e017e226
+mitten_line_wall_h,mitten_line_wall,garlands,h,44792,48792,"clothesline of mittens, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,9b210242570b
+mitten_line_wall_v,mitten_line_wall,garlands,v,44793,48793,"clothesline of mittens, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,8ac657daf214
+stocking_mini_line_wall_h,stocking_mini_line_wall,garlands,h,44794,48794,"mini advent stockings row, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,092e26608439
+stocking_mini_line_wall_v,stocking_mini_line_wall,garlands,v,44795,48795,"mini advent stockings row, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,3f1f48ad1d80
+wooden_bead_swag_wall_h,wooden_bead_swag_wall,garlands,h,44796,48796,"turned wood-bead garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,834589ab0ffc
+wooden_bead_swag_wall_v,wooden_bead_swag_wall,garlands,v,44797,48797,"turned wood-bead garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,909e39df4171
+felt_holly_chain_wall_h,felt_holly_chain_wall,garlands,h,44798,48798,"stitched felt holly swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,65f0de96a237
+felt_holly_chain_wall_v,felt_holly_chain_wall,garlands,v,44799,48799,"stitched felt holly swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,e773df1a54df
+brass_horn_swag_wall_h,brass_horn_swag_wall,garlands,h,44800,48800,"brass horn and pine swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,18d1fa803157
+brass_horn_swag_wall_v,brass_horn_swag_wall,garlands,v,44801,48801,"brass horn and pine swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,852e4d9bf139
+tartan_bunting_wall_h,tartan_bunting_wall,garlands,h,44802,48802,"plaid pennant bunting, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,f2e0df9e34c9
+tartan_bunting_wall_v,tartan_bunting_wall,garlands,v,44803,48803,"plaid pennant bunting, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,fe3f1ea30c36
+star_streamer_wall_h,star_streamer_wall,garlands,h,44804,48804,"gilded star-garland swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,65505e0f27e4
+star_streamer_wall_v,star_streamer_wall,garlands,v,44805,48805,"gilded star-garland swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,901cacf57504
+cranberry_popcorn_double_wall_h,cranberry_popcorn_double_wall,garlands,h,44806,48806,triple berry and popcorn swag,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,69032c4d46e5
+cranberry_popcorn_double_wall_v,cranberry_popcorn_double_wall,garlands,v,44807,48807,triple berry and popcorn swag,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,cd40f0644857
+velvet_rope_posts_h,velvet_rope_posts,garlands,h,44808,48808,brass stanchions with velvet rope,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,fd727473a0c5
+velvet_rope_posts_v,velvet_rope_posts,garlands,v,44809,48809,brass stanchions with velvet rope,1,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,19dd35e86599
+holly_swag_fence_h,holly_swag_fence,garlands,h,44810,48810,timber fence with holly swag,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,87437d8ab24c
+holly_swag_fence_v,holly_swag_fence,garlands,v,44811,48811,timber fence with holly swag,1,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b08194cdadeb
+bell_garland_posts_h,bell_garland_posts,garlands,h,44812,48812,sleigh-bell garland on posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,82ba8b89dfb5
+bell_garland_posts_v,bell_garland_posts,garlands,v,44813,48813,sleigh-bell garland on posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,ef24eda49818
+snowflake_bunting_posts_h,snowflake_bunting_posts,garlands,h,44814,48814,snowflake pennant posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,07bf146be0ab
+snowflake_bunting_posts_v,snowflake_bunting_posts,garlands,v,44815,48815,snowflake pennant posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,95bb339e5a6b
+bauble_chain_posts_h,bauble_chain_posts,garlands,h,44816,48816,jewel bauble rope on posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b1f8dbcb948b
+bauble_chain_posts_v,bauble_chain_posts,garlands,v,44817,48817,jewel bauble rope on posts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,164bf4b7cc85
+wicker_hurdle_festive_h,wicker_hurdle_festive,garlands,h,44818,48818,woven willow hurdle with swag,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2379a0910521
+wicker_hurdle_festive_v,wicker_hurdle_festive,garlands,v,44819,48819,woven willow hurdle with swag,1,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,db81a20e274e
+paper_lantern_unlit_wall_h,paper_lantern_unlit_wall,garlands,h,44820,48820,"folded paper orbs garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,ebf749c833c6
+paper_lantern_unlit_wall_v,paper_lantern_unlit_wall,garlands,v,44821,48821,"folded paper orbs garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,3f5e7f79a9c4
+pretzel_cookie_wall_h,pretzel_cookie_wall,garlands,h,44822,48822,bakery pretzel and heart string,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,b1a1965ad1ed
+pretzel_cookie_wall_v,pretzel_cookie_wall,garlands,v,44823,48823,bakery pretzel and heart string,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,7310716eb315
+icicle_glass_prism_wall_h,icicle_glass_prism_wall,garlands,h,44824,48824,"glass-icicle prism fringe, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,99b297b5a15e
+icicle_glass_prism_wall_v,icicle_glass_prism_wall,garlands,v,44825,48825,"glass-icicle prism fringe, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,817c8a5105b9
+poinsettia_garland_wall_h,poinsettia_garland_wall,garlands,h,44826,48826,"crimson blossom garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,0861ec04cfb4
+poinsettia_garland_wall_v,poinsettia_garland_wall,garlands,v,44827,48827,"crimson blossom garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,b72fa12106e2
+nutcracker_pennant_wall_h,nutcracker_pennant_wall,garlands,h,44828,48828,"heraldic shield bunting, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,40459788b299
+nutcracker_pennant_wall_v,nutcracker_pennant_wall,garlands,v,44829,48829,"heraldic shield bunting, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,f5b8bf209fad
+yarn_pom_garland_wall_h,yarn_pom_garland_wall,garlands,h,44830,48830,"chunky wool pom-pom swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,84af2f9d3a21
+yarn_pom_garland_wall_v,yarn_pom_garland_wall,garlands,v,44831,48831,"chunky wool pom-pom swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,fdca185c5074
+birch_bark_stars_wall_h,birch_bark_stars_wall,garlands,h,44832,48832,"rustic birch-star string, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,c8035587a8a0
+birch_bark_stars_wall_v,birch_bark_stars_wall,garlands,v,44833,48833,"rustic birch-star string, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,e9d45e3019dc
+candy_twist_double_wall_h,candy_twist_double_wall,garlands,h,44834,48834,"double bonbon wrapper swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,993659cad3c3
+candy_twist_double_wall_v,candy_twist_double_wall,garlands,v,44835,48835,"double bonbon wrapper swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,8d6ed3d1d294
+snow_eaves_heavy_wall_h,snow_eaves_heavy_wall,garlands,h,44836,48836,"drifted snow cornice eaves, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,f03cc4fc0714
+snow_eaves_heavy_wall_v,snow_eaves_heavy_wall,garlands,v,44837,48837,"drifted snow cornice eaves, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,818964563be5
+gold_tassel_cord_wall_h,gold_tassel_cord_wall,garlands,h,44838,48838,"braided gold tassel swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,3ddd688eb637
+gold_tassel_cord_wall_v,gold_tassel_cord_wall,garlands,v,44839,48839,"braided gold tassel swag, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,e12f3b76c906
+apple_pine_swag_wall_h,apple_pine_swag_wall,garlands,h,44840,48840,"red apple and cedar festoon, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,87e66274c99a
+apple_pine_swag_wall_v,apple_pine_swag_wall,garlands,v,44841,48841,"red apple and cedar festoon, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,cfde2c33d7d8
+music_scroll_swag_wall_h,music_scroll_swag_wall,garlands,h,44842,48842,"sheet-music ribbon garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,46c9a631553c
+music_scroll_swag_wall_v,music_scroll_swag_wall,garlands,v,44843,48843,"sheet-music ribbon garland, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,a3804bc01159
+holly_garland_corner_h,holly_garland_corner,garlands,h,44844,48844,holly and bell corner piece,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,ba321738b9e0
+holly_garland_corner_v,holly_garland_corner,garlands,v,44845,48845,holly and bell corner piece,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,2d81945e00e4
+iron_railing_garland_h,iron_railing_garland,garlands,h,44846,48846,wrought-iron fence with swag,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,37e863fae003
+iron_railing_garland_v,iron_railing_garland,garlands,v,44847,48847,wrought-iron fence with swag,1,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,6aa52af81834
+birch_pole_swag_h,birch_pole_swag,garlands,h,44848,48848,white-birch posts with berry rope,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,20c0542e8cdc
+birch_pole_swag_v,birch_pole_swag,garlands,v,44849,48849,white-birch posts with berry rope,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b00788c91b46
+gingerbread_picket_fence_h,gingerbread_picket_fence,garlands,h,44850,48850,iced cookie picket fence,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,d47e6ec9493a
+gingerbread_picket_fence_v,gingerbread_picket_fence,garlands,v,44851,48851,iced cookie picket fence,1,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,bdd505e21467
+gift_box_post_chain_h,gift_box_post_chain,garlands,h,44852,48852,present-topped post garland,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,909597184c52
+gift_box_post_chain_v,gift_box_post_chain,garlands,v,44853,48853,present-topped post garland,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,ffcdb9eb6b69
+snow_block_parapet_h,snow_block_parapet,garlands,h,44854,48854,garlanded snow-block low wall,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,12c042b8696f
+snow_block_parapet_v,snow_block_parapet,garlands,v,44855,48855,garlanded snow-block low wall,1,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,db2106e63576
+double_ribbon_gate_h,double_ribbon_gate,garlands,h,44856,48856,split-rail festive post gate,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,09a3df2bdbef
+double_ribbon_gate_v,double_ribbon_gate,garlands,v,44857,48857,split-rail festive post gate,1,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7ffb105a5df3
+lights_string_wall_h,lights_string_wall,lights,h,44858,48858,"coloured lights, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,ef8bf4cc0d23
+lights_string_wall_v,lights_string_wall,lights,v,44859,48859,"coloured lights, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,479d5eef49a8
+lights_warm_wall_h,lights_warm_wall,lights,h,44860,48860,"warm white lights, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,e154363432d3
+lights_warm_wall_v,lights_warm_wall,lights,v,44861,48861,"warm white lights, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,8e2f6ad6c460
+lights_icicle_wall_h,lights_icicle_wall,lights,h,44862,48862,"icicle lights, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:101,0,16842752,0,2,101,7b0b8ed7a385
+lights_icicle_wall_v,lights_icicle_wall,lights,v,44863,48863,"icicle lights, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:101,0,16842752,0,2,101,f7cad02a2ab4
+lights_string_posts_h,lights_string_posts,lights,h,44864,48864,coloured lights on posts,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,c8d5fb6c0d91
+lights_string_posts_v,lights_string_posts,lights,v,44865,48865,coloured lights on posts,1,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,663914921733
+lantern_string_posts_h,lantern_string_posts,lights,h,44866,48866,paper lantern string,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,41e3c68095b8
+lantern_string_posts_v,lantern_string_posts,lights,v,44867,48867,paper lantern string,1,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,0c0edb5a42c8
+lights_pole_spiral,lights_pole_spiral,lights,,44868,48868,light-wrapped pole,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,9665af7511f2
+lights_bush_net,lights_bush_net,lights,,44869,48869,bush in a net of lights,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,5be4e45edcc3
+lights_cone_tree,lights_cone_tree,lights,,44870,48870,cone tree of lights,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,00c5c5e754e9
+lights_star_post,lights_star_post,lights,,44871,48871,star on a post,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:205,0,16777221,0,2,205,894286ed57f0
+lights_path_stakes_h,lights_path_stakes,lights,h,44872,48872,candy-cane path lights,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,a43c229f8320
+lights_path_stakes_v,lights_path_stakes,lights,v,44873,48873,candy-cane path lights,1,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,789c8f70247e
+lights_wire_reindeer,lights_wire_reindeer,lights,,44874,48874,wire reindeer of lights,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,d22c0dee22c9
+lights_arch,lights_arch,lights,,44875,48875,arch of lights,3,2,2,1,4,167,walk_behind,xmas_arch,top notmoveable light:2:187,0,16785408,3,2,187,0c4ad139e3c6
+lights_curtain_wall_h,lights_curtain_wall,lights,h,44876,48876,"curtain of warm lights, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,6ff526b44fdb
+lights_curtain_wall_v,lights_curtain_wall,lights,v,44877,48877,"curtain of warm lights, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,cd7333a5e23e
+lights_snowflake_wall_h,lights_snowflake_wall,lights,h,44878,48878,"lit snowflake motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,7f2c224ced3c
+lights_snowflake_wall_v,lights_snowflake_wall,lights,v,44879,48879,"lit snowflake motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,ecd3fdd222c3
+lights_bell_wall_h,lights_bell_wall,lights,h,44880,48880,"lit bell motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,aa02a041f599
+lights_bell_wall_v,lights_bell_wall,lights,v,44881,48881,"lit bell motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,a4761b5dcea9
+lights_garland_wall_h,lights_garland_wall,lights,h,44882,48882,"lit fir garland, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,81fe80b97013
+lights_garland_wall_v,lights_garland_wall,lights,v,44883,48883,"lit fir garland, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,81967feeb6ad
+lights_wire_sleigh,lights_wire_sleigh,lights,,44884,48884,wire sleigh of lights,3,2,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,7b38b89fd0e5
+lights_snowball_hedge_h,lights_snowball_hedge,lights,h,44885,48885,lit snowy hedge,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,036373edcc34
+lights_snowball_hedge_v,lights_snowball_hedge,lights,v,44886,48886,lit snowy hedge,1,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,0220ff8aab5c
+lights_star_curtain_wall_h,lights_star_curtain_wall,lights,h,44887,48887,"falling-star curtain lights, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,f4d38f482980
+lights_star_curtain_wall_v,lights_star_curtain_wall,lights,v,44888,48888,"falling-star curtain lights, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,8d77f6d17650
+lights_candy_wall_h,lights_candy_wall,lights,h,44889,48889,"lit candy-cane motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,9c22f921ec61
+lights_candy_wall_v,lights_candy_wall,lights,v,44890,48890,"lit candy-cane motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,7bd9dede5820
+lights_cascade_tree_wall_h,lights_cascade_tree_wall,lights,h,44891,48891,lit wall-tree silhouette,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,037a267b8034
+lights_cascade_tree_wall_v,lights_cascade_tree_wall,lights,v,44892,48892,lit wall-tree silhouette,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,b1812306e129
+lights_wire_snowman,lights_wire_snowman,lights,,44893,48893,wire snowman of lights,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:101,0,16777221,0,2,101,3d9b937a41e8
+lights_lantern_arch,lights_lantern_arch,lights,,44894,48894,festive lantern pergola arch,3,2,2,1,4,167,walk_behind,xmas_arch,top notmoveable light:2:207,0,16785408,3,2,207,0ff19a80126a
+lights_present_trio,lights_present_trio,lights,,44895,48895,glowing acrylic gift trio,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,66125ebc53a1
+lights_globe_festoon_wall_h,lights_globe_festoon_wall,lights,h,44896,48896,"bistro globe bulb string, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,6cbec2b60e0f
+lights_globe_festoon_wall_v,lights_globe_festoon_wall,lights,v,44897,48897,"bistro globe bulb string, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,54f15e5d8ab0
+lights_pinecone_wall_h,lights_pinecone_wall,lights,h,44898,48898,"glowing pinecone string, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,84e2dbdca2af
+lights_pinecone_wall_v,lights_pinecone_wall,lights,v,44899,48899,"glowing pinecone string, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,52f3f35099bd
+lights_moon_stars_wall_h,lights_moon_stars_wall,lights,h,44900,48900,"lit crescent moon and stars, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,bf5be2272af0
+lights_moon_stars_wall_v,lights_moon_stars_wall,lights,v,44901,48901,"lit crescent moon and stars, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,1241990bc8e9
+lights_angel_motif_wall_h,lights_angel_motif_wall,lights,h,44902,48902,"lit angel silhouette, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,235888675e86
+lights_angel_motif_wall_v,lights_angel_motif_wall,lights,v,44903,48903,"lit angel silhouette, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,69f2994ad0f2
+lights_holly_motif_wall_h,lights_holly_motif_wall,lights,h,44904,48904,"lit holly and berry motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:104,0,16842752,0,2,104,3717e780c965
+lights_holly_motif_wall_v,lights_holly_motif_wall,lights,v,44905,48905,"lit holly and berry motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:104,0,16842752,0,2,104,0f97dbe2e9e8
+lights_train_motif_wall_h,lights_train_motif_wall,lights,h,44906,48906,"lit toy locomotive motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,84c25190a9a8
+lights_train_motif_wall_v,lights_train_motif_wall,lights,v,44907,48907,"lit toy locomotive motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,d9d85b116996
+lights_double_swag_wall_h,lights_double_swag_wall,lights,h,44908,48908,"twin crossed rainbow strings, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,e0df2c6cb146
+lights_double_swag_wall_v,lights_double_swag_wall,lights,v,44909,48909,"twin crossed rainbow strings, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,0843a352123d
+lights_icicle_multicolour_wall_h,lights_icicle_multicolour_wall,lights,h,44910,48910,"rainbow icicle drops, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,b08b3d55ee7d
+lights_icicle_multicolour_wall_v,lights_icicle_multicolour_wall,lights,v,44911,48911,"rainbow icicle drops, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,c9ff2a00f237
+lights_star_stakes_h,lights_star_stakes,lights,h,44912,48912,glowing star path stakes,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,1fd7a266087f
+lights_star_stakes_v,lights_star_stakes,lights,v,44913,48913,glowing star path stakes,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,112056d7aa36
+lights_lantern_hooks_h,lights_lantern_hooks,lights,h,44914,48914,shepherd-hook mini lanterns,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,07984d73cb08
+lights_lantern_hooks_v,lights_lantern_hooks,lights,v,44915,48915,shepherd-hook mini lanterns,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,b5148216e0b0
+lights_icicle_fence_h,lights_icicle_fence,lights,h,44916,48916,picket fence with icicle lights,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:101,0,16777221,0,2,101,74ac65ec19a8
+lights_icicle_fence_v,lights_icicle_fence,lights,v,44917,48917,picket fence with icicle lights,1,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:101,0,16777221,0,2,101,d30e42659320
+lights_wire_polar_bear,lights_wire_polar_bear,lights,,44918,48918,wire polar bear of lights,2,1,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,cac1bc827993
+lights_wire_penguin_duo,lights_wire_penguin_duo,lights,,44919,48919,lit wire penguin pair,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:101,0,16777221,0,2,101,20691400434d
+lights_wire_nutcracker,lights_wire_nutcracker,lights,,44920,48920,lit wire nutcracker soldier,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:95,0,16777221,0,2,95,7febcd0b8cf1
+lights_fountain_spray,lights_fountain_spray,lights,,44921,48921,sparkling light-spray fountain,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:101,0,16777221,0,2,101,2ee3294f95d7
+lights_obelisk_crystal,lights_obelisk_crystal,lights,,44922,48922,illuminated crystal obelisk,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:101,0,16777221,0,2,101,08996dcf37f7
+lights_sphere_trio,lights_sphere_trio,lights,,44923,48923,glowing orbs on snowdrift,1,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,bfd1e4745738
+lights_candy_arch,lights_candy_arch,lights,,44924,48924,giant candy-cane light arch,3,2,2,1,4,167,walk_behind,xmas_arch,top notmoveable light:2:187,0,16785408,3,2,187,d09a3609326c
+lights_crown_motif_wall_h,lights_crown_motif_wall,lights,h,44925,48925,"lit royal crown motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,84f8638eeb09
+lights_crown_motif_wall_v,lights_crown_motif_wall,lights,v,44926,48926,"lit royal crown motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,b77f2b705e6a
+lights_gift_motif_wall_h,lights_gift_motif_wall,lights,h,44927,48927,"lit ribboned present motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,ae8a9dc1e271
+lights_gift_motif_wall_v,lights_gift_motif_wall,lights,v,44928,48928,"lit ribboned present motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,616b24b9bf16
+lights_dove_motif_wall_h,lights_dove_motif_wall,lights,h,44929,48929,"lit dove and sprig motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:101,0,16842752,0,2,101,0d977faece13
+lights_dove_motif_wall_v,lights_dove_motif_wall,lights,v,44930,48930,"lit dove and sprig motif, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:101,0,16842752,0,2,101,a9f3584a68ca
+lights_stocking_motif_wall_h,lights_stocking_motif_wall,lights,h,44931,48931,"lit stocking silhouette, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:101,0,16842752,0,2,101,521df4d15c2c
+lights_stocking_motif_wall_v,lights_stocking_motif_wall,lights,v,44932,48932,"lit stocking silhouette, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:101,0,16842752,0,2,101,db3541fef5f3
+lights_shooting_star_wall_h,lights_shooting_star_wall,lights,h,44933,48933,"lit shooting-star streak, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,e4dca0087b2e
+lights_shooting_star_wall_v,lights_shooting_star_wall,lights,v,44934,48934,"lit shooting-star streak, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:205,0,16842752,0,2,205,567075793a96
+lights_berry_vine_wall_h,lights_berry_vine_wall,lights,h,44935,48935,"glowing red-berry vine, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,b73dcb6b8553
+lights_berry_vine_wall_v,lights_berry_vine_wall,lights,v,44936,48936,"glowing red-berry vine, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,df3d261bc976
+lights_globe_posts_h,lights_globe_posts,lights,h,44937,48937,festoon bulb string on posts,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,89f2db36953b
+lights_globe_posts_v,lights_globe_posts,lights,v,44938,48938,festoon bulb string on posts,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,5fe0e59ab067
+lights_bell_stakes_h,lights_bell_stakes,lights,h,44939,48939,lit bell path markers,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:205,0,16777221,0,2,205,bc198f33e6e0
+lights_bell_stakes_v,lights_bell_stakes,lights,v,44940,48940,lit bell path markers,1,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:205,0,16777221,0,2,205,83afe644c5a1
+lights_boxwood_hedge_h,lights_boxwood_hedge,lights,h,44941,48941,clipped hedge in net lights,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:205,0,16777221,0,2,205,92559ea66c6d
+lights_boxwood_hedge_v,lights_boxwood_hedge,lights,v,44942,48942,clipped hedge in net lights,1,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:205,0,16777221,0,2,205,00f0ec4c5bea
+lights_wire_stag_family,lights_wire_stag_family,lights,,44943,48943,lit wire stag and fawn,2,1,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,397522e3b107
+lights_wire_carriage,lights_wire_carriage,lights,,44944,48944,illuminated winter coach,2,2,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:205,0,16777221,0,2,205,e3d9b72072d6
+lights_spiral_trio,lights_spiral_trio,lights,,44945,48945,three spiral cone trees of light,3,2,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,6b6b56226efb
+lights_lantern_tree_post,lights_lantern_tree_post,lights,,44946,48946,four-arm globe streetlight,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,f20d08da7fa2
+lights_snowflake_stand,lights_snowflake_stand,lights,,44947,48947,standing giant lit snowflake,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:101,0,16777221,0,2,101,b7037984e4ac
+lights_starburst_pole,lights_starburst_pole,lights,,44948,48948,radiant starburst pole,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,5f7440a916e5
+lights_tunnel_pergola,lights_tunnel_pergola,lights,,44949,48949,twinkling garden light tunnel,3,3,2,2,4,167,walk_behind,xmas_arch,top notmoveable light:2:187,0,16785408,3,2,187,81cca327d42a
+lights_bell_arch,lights_bell_arch,lights,,44950,48950,swinging-bell light archway,3,2,2,1,4,167,walk_behind,xmas_arch,top notmoveable light:2:207,0,16785408,3,2,207,8fcaee1099ca
+lights_snowdrop_cluster,lights_snowdrop_cluster,lights,,44951,48951,glowing snowdrop flower clump,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:101,0,16777221,0,2,101,3de87fb3ce4d
+wreath_classic_h,wreath_classic,wreaths,h,44952,48952,fir wreath with red bow,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,6b83072de16d
+wreath_classic_v,wreath_classic,wreaths,v,44953,48953,fir wreath with red bow,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,4fb2d10058b5
+wreath_holly_h,wreath_holly,wreaths,h,44954,48954,holly and berry wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,db7d88a09db6
+wreath_holly_v,wreath_holly,wreaths,v,44955,48955,holly and berry wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,2d4ff2cfe6f3
+wreath_pinecone_h,wreath_pinecone,wreaths,h,44956,48956,frosted pinecone wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,869cdbc7db89
+wreath_pinecone_v,wreath_pinecone,wreaths,v,44957,48957,frosted pinecone wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,792d230d8116
+wreath_candy_h,wreath_candy,wreaths,h,44958,48958,candy wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,e7705bfd0b84
+wreath_candy_v,wreath_candy,wreaths,v,44959,48959,candy wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,b2f00e195711
+mistletoe_sprig_h,mistletoe_sprig,wreaths,h,44960,48960,mistletoe sprig,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,b226cc86e1bb
+mistletoe_sprig_v,mistletoe_sprig,wreaths,v,44961,48961,mistletoe sprig,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,f944d5e4b234
+stockings_row_h,stockings_row,wreaths,h,44962,48962,three stockings,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,d0575e642242
+stockings_row_v,stockings_row,wreaths,v,44963,48963,three stockings,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,1c2f98ef50b3
+door_swag_bow_h,door_swag_bow,wreaths,h,44964,48964,door swag with bow,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,c0074081894b
+door_swag_bow_v,door_swag_bow,wreaths,v,44965,48965,door swag with bow,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,2d2f37f0fdf1
+window_candle_arch_h,window_candle_arch,wreaths,h,44966,48966,candle arch,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:206,0,16842752,0,2,206,96238842aa5d
+window_candle_arch_v,window_candle_arch,wreaths,v,44967,48967,candle arch,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:206,0,16842752,0,2,206,f70f7acb89fa
+straw_star_wall_h,straw_star_wall,wreaths,h,44968,48968,straw star,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,c628e08508b6
+straw_star_wall_v,straw_star_wall,wreaths,v,44969,48969,straw star,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,df0f05c5e2f6
+advent_calendar_wall_h,advent_calendar_wall,wreaths,h,44970,48970,advent calendar,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,95f185c27542
+advent_calendar_wall_v,advent_calendar_wall,wreaths,v,44971,48971,advent calendar,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,da0a4d670893
+wreath_lit_warm_h,wreath_lit_warm,wreaths,h,44972,48972,lit fir wreath,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,dbb67e537845
+wreath_lit_warm_v,wreath_lit_warm,wreaths,v,44973,48973,lit fir wreath,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,5ed710908067
+wreath_gold_bells_h,wreath_gold_bells,wreaths,h,44974,48974,golden ribbon wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,15f863d8dd56
+wreath_gold_bells_v,wreath_gold_bells,wreaths,v,44975,48975,golden ribbon wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,451a62834b4d
+wreath_poinsettia_h,wreath_poinsettia,wreaths,h,44976,48976,winter blossom wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,14d92efdf230
+wreath_poinsettia_v,wreath_poinsettia,wreaths,v,44977,48977,winter blossom wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,18652e824aa7
+clock_cuckoo_wall_h,clock_cuckoo_wall,wreaths,h,44978,48978,festive chalet clock,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,6eaba2056113
+clock_cuckoo_wall_v,clock_cuckoo_wall,wreaths,v,44979,48979,festive chalet clock,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,2fde5b7de2c0
+banner_royal_wall_h,banner_royal_wall,wreaths,h,44980,48980,festive tapestry banner,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,efbd99fd4798
+banner_royal_wall_v,banner_royal_wall,wreaths,v,44981,48981,festive tapestry banner,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,5f6f6080af9f
+snowshoes_wall_h,snowshoes_wall,wreaths,h,44982,48982,crossed snowshoes with bow,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,4e75df6a63b6
+snowshoes_wall_v,snowshoes_wall,wreaths,v,44983,48983,crossed snowshoes with bow,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,8517a1b72136
+wreath_frost_crystal_h,wreath_frost_crystal,wreaths,h,44984,48984,lit frost and silver wreath,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:101,0,16842752,0,2,101,c53c0c18244f
+wreath_frost_crystal_v,wreath_frost_crystal,wreaths,v,44985,48985,lit frost and silver wreath,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:101,0,16842752,0,2,101,8336e61f9946
+wreath_orange_spice_h,wreath_orange_spice,wreaths,h,44986,48986,spiced orange and cinnamon wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,fe87a9ba2a16
+wreath_orange_spice_v,wreath_orange_spice,wreaths,v,44987,48987,spiced orange and cinnamon wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,11630f834a00
+stocking_jumbo_wall_h,stocking_jumbo_wall,wreaths,h,44988,48988,"stuffed chimney stocking, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,8e8ee3d763ef
+stocking_jumbo_wall_v,stocking_jumbo_wall,wreaths,v,44989,48989,"stuffed chimney stocking, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,069b09fcf9b7
+lantern_sconce_wall_h,lantern_sconce_wall,wreaths,h,44990,48990,wreath and iron wall lantern,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:206,0,16842752,0,2,206,daf965b12982
+lantern_sconce_wall_v,lantern_sconce_wall,wreaths,v,44991,48991,wreath and iron wall lantern,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:206,0,16842752,0,2,206,3c7e1be6e440
+nutcracker_shield_wall_h,nutcracker_shield_wall,wreaths,h,44992,48992,"festive crest plaque, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,4328c67dec06
+nutcracker_shield_wall_v,nutcracker_shield_wall,wreaths,v,44993,48993,"festive crest plaque, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,3dd3f998c5bf
+bell_pull_tapestry_wall_h,bell_pull_tapestry_wall,wreaths,h,44994,48994,"embroidered bell-pull, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,f0019d3c1a90
+bell_pull_tapestry_wall_v,bell_pull_tapestry_wall,wreaths,v,44995,48995,"embroidered bell-pull, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,9022b8a838ca
+wreath_berry_crimson_h,wreath_berry_crimson,wreaths,h,44996,48996,all-berry crimson ring,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,3855828227b0
+wreath_berry_crimson_v,wreath_berry_crimson,wreaths,v,44997,48997,all-berry crimson ring,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,3ec20960790c
+wreath_burlap_rustic_h,wreath_burlap_rustic,wreaths,h,44998,48998,burlap and plaid farmhouse wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,9e84c9723444
+wreath_burlap_rustic_v,wreath_burlap_rustic,wreaths,v,44999,48999,burlap and plaid farmhouse wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,2294f2a5d752
+wreath_bauble_jewel_h,wreath_bauble_jewel,wreaths,h,45000,49000,packed glass-bauble wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,b2b764365467
+wreath_bauble_jewel_v,wreath_bauble_jewel,wreaths,v,45001,49001,packed glass-bauble wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,5e0038ee7e0b
+wreath_gingerbread_ring_h,wreath_gingerbread_ring,wreaths,h,45002,49002,iced cookie and gumdrop wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,f2ce1098ef80
+wreath_gingerbread_ring_v,wreath_gingerbread_ring,wreaths,v,45003,49003,iced cookie and gumdrop wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,a22b98957591
+wreath_feather_white_h,wreath_feather_white,wreaths,h,45004,49004,lit snowy plume wreath,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,34243617db29
+wreath_feather_white_v,wreath_feather_white,wreaths,v,45005,49005,lit snowy plume wreath,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,53f422893c6c
+wreath_antler_lodge_h,wreath_antler_lodge,wreaths,h,45006,49006,antler and pine lodge wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,7a79d23c540b
+wreath_antler_lodge_v,wreath_antler_lodge,wreaths,v,45007,49007,antler and pine lodge wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,4a114a56598b
+wreath_heart_evergreen_h,wreath_heart_evergreen,wreaths,h,45008,49008,heart-shaped fir wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,14bd60fe5d6f
+wreath_heart_evergreen_v,wreath_heart_evergreen,wreaths,v,45009,49009,heart-shaped fir wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,63fd44ef8674
+wreath_square_boxwood_h,wreath_square_boxwood,wreaths,h,45010,49010,square clipped boxwood wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,ef832dba7ed3
+wreath_square_boxwood_v,wreath_square_boxwood,wreaths,v,45011,49011,square clipped boxwood wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,a042ef2644c3
+wreath_crescent_moon_h,wreath_crescent_moon,wreaths,h,45012,49012,lit crescent floral wreath,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,8f17d4233014
+wreath_crescent_moon_v,wreath_crescent_moon,wreaths,v,45013,49013,lit crescent floral wreath,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,7004e3ec55af
+wreath_double_tier_h,wreath_double_tier,wreaths,h,45014,49014,concentric double-ring wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,66c9b5379913
+wreath_double_tier_v,wreath_double_tier,wreaths,v,45015,49015,concentric double-ring wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,0251d52df818
+wreath_yarn_pom_h,wreath_yarn_pom,wreaths,h,45016,49016,pastel pom-pom wool wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,79f456b43342
+wreath_yarn_pom_v,wreath_yarn_pom,wreaths,v,45017,49017,pastel pom-pom wool wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,8e7400ba690e
+skates_hanging_wall_h,skates_hanging_wall,wreaths,h,45018,49018,"laced figure skates on peg, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,ffad90ada944
+skates_hanging_wall_v,skates_hanging_wall,wreaths,v,45019,49019,"laced figure skates on peg, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,f865a94acc0c
+skis_crossed_wall_h,skis_crossed_wall,wreaths,h,45020,49020,"crossed vintage skis, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,7c18d384056e
+skis_crossed_wall_v,skis_crossed_wall,wreaths,v,45021,49021,"crossed vintage skis, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,b94fba71bf3f
+sled_mini_wall_h,sled_mini_wall,wreaths,h,45022,49022,"hanging runner sled, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,2fc3b2fa2b06
+sled_mini_wall_v,sled_mini_wall,wreaths,v,45023,49023,"hanging runner sled, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,b5939440ee76
+brass_horns_wall_h,brass_horns_wall,wreaths,h,45024,49024,"tied brass coaching horns, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,83af0ea088ef
+brass_horns_wall_v,brass_horns_wall,wreaths,v,45025,49025,"tied brass coaching horns, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,29201fde344c
+swag_teardrop_door_h,swag_teardrop_door,wreaths,h,45026,49026,"lit teardrop pine swag, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,da9aa39a80a9
+swag_teardrop_door_v,swag_teardrop_door,wreaths,v,45027,49027,"lit teardrop pine swag, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,51f6f6bc4b11
+candle_sconce_twin_wall_h,candle_sconce_twin_wall,wreaths,h,45028,49028,"twin brass candle sconce, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:206,0,16842752,0,2,206,bb690929a178
+candle_sconce_twin_wall_v,candle_sconce_twin_wall,wreaths,v,45029,49029,"twin brass candle sconce, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:206,0,16842752,0,2,206,20b1999aaef0
+window_box_winter_wall_h,window_box_winter_wall,wreaths,h,45030,49030,"lit evergreen window box, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,c0bbf29db599
+window_box_winter_wall_v,window_box_winter_wall,wreaths,v,45031,49031,"lit evergreen window box, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,eebf5b441ee9
+advent_pouch_board_wall_h,advent_pouch_board_wall,wreaths,h,45032,49032,"felt pocket calendar banner, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,492dd2fadbeb
+advent_pouch_board_wall_v,advent_pouch_board_wall,wreaths,v,45033,49033,"felt pocket calendar banner, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,459fa279020f
+wreath_lavender_frost_h,wreath_lavender_frost,wreaths,h,45034,49034,frosted plum and silver wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,320bb4db1e06
+wreath_lavender_frost_v,wreath_lavender_frost,wreaths,v,45035,49035,frosted plum and silver wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,61e403eda9fa
+wreath_apple_boxwood_h,wreath_apple_boxwood,wreaths,h,45036,49036,red-apple boxwood wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,c12c29af4fa4
+wreath_apple_boxwood_v,wreath_apple_boxwood,wreaths,v,45037,49037,red-apple boxwood wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,75e2b67f3565
+wreath_tinsel_rainbow_h,wreath_tinsel_rainbow,wreaths,h,45038,49038,lit rainbow tinsel wreath,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,d0f62d4b2bcb
+wreath_tinsel_rainbow_v,wreath_tinsel_rainbow,wreaths,v,45039,49039,lit rainbow tinsel wreath,2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:187,0,16842752,0,2,187,58cea8b6db47
+wreath_wheel_wagon_h,wreath_wheel_wagon,wreaths,h,45040,49040,spoked timber wheel wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,dd2925219da3
+wreath_wheel_wagon_v,wreath_wheel_wagon,wreaths,v,45041,49041,spoked timber wheel wreath,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,fd4ecdea823a
+wreath_star_twig_h,wreath_star_twig,wreaths,h,45042,49042,"lit woven twig star, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,feeb1532eee1
+wreath_star_twig_v,wreath_star_twig,wreaths,v,45043,49043,"lit woven twig star, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,57a6cc7cff54
+stockings_pair_knit_wall_h,stockings_pair_knit_wall,wreaths,h,45044,49044,"pair of knit stockings, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,be9c1c887ec1
+stockings_pair_knit_wall_v,stockings_pair_knit_wall,wreaths,v,45045,49045,"pair of knit stockings, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,5bd984faa614
+mittens_giant_wall_h,mittens_giant_wall,wreaths,h,45046,49046,"stuffed quilted mittens, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,81e6a1636e51
+mittens_giant_wall_v,mittens_giant_wall,wreaths,v,45047,49047,"stuffed quilted mittens, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,fea3e7be4a5e
+bell_cluster_rope_wall_h,bell_cluster_rope_wall,wreaths,h,45048,49048,"three-bell velvet hanger, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,9e1957b5f026
+bell_cluster_rope_wall_v,bell_cluster_rope_wall,wreaths,v,45049,49049,"three-bell velvet hanger, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,c5d2f8834d0d
+framed_tree_relief_wall_h,framed_tree_relief_wall,wreaths,h,45050,49050,"gilded frame tree plaque, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,25c1e5b41657
+framed_tree_relief_wall_v,framed_tree_relief_wall,wreaths,v,45051,49051,"gilded frame tree plaque, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,4559d1d3764f
+stag_plaque_festive_wall_h,stag_plaque_festive_wall,wreaths,h,45052,49052,"carved wooden stag plaque, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,a408d966718b
+stag_plaque_festive_wall_v,stag_plaque_festive_wall,wreaths,v,45053,49053,"carved wooden stag plaque, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,e42dc4eff7fc
+broom_cinnamon_wall_h,broom_cinnamon_wall,wreaths,h,45054,49054,"scented cinnamon besom, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,4c5a615db7eb
+broom_cinnamon_wall_v,broom_cinnamon_wall,wreaths,v,45055,49055,"scented cinnamon besom, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,220a4a11ae32
+letterbox_wall_festive_h,letterbox_wall_festive,wreaths,h,45056,49056,dressed brass wall postbox,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,f6af256dded2
+letterbox_wall_festive_v,letterbox_wall_festive,wreaths,v,45057,49057,dressed brass wall postbox,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,78cee5ecde33
+lantern_star_moravian_wall_h,lantern_star_moravian_wall,wreaths,h,45058,49058,"bracketed star lantern, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,5583b43a0da4
+lantern_star_moravian_wall_v,lantern_star_moravian_wall,wreaths,v,45059,49059,"bracketed star lantern, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,22a5ebd33e1f
+torch_pine_sconce_wall_h,torch_pine_sconce_wall,wreaths,h,45060,49060,"frosted-globe pine sconce, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,e6dd729fc409
+torch_pine_sconce_wall_v,torch_pine_sconce_wall,wreaths,v,45061,49061,"frosted-globe pine sconce, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,34c648d8938d
+shutters_garland_wall_h,shutters_garland_wall,wreaths,h,45062,49062,"garlanded timber shutters, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,6c0d36528197
+shutters_garland_wall_v,shutters_garland_wall,wreaths,v,45063,49063,"garlanded timber shutters, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,ccae44a6ce54
+mirror_sunburst_wall_h,mirror_sunburst_wall,wreaths,h,45064,49064,"gilded starburst mirror, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,8042d2cc246d
+mirror_sunburst_wall_v,mirror_sunburst_wall,wreaths,v,45065,49065,"gilded starburst mirror, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,9b86e57ef5fb
+plate_rack_festive_wall_h,plate_rack_festive_wall,wreaths,h,45066,49066,holiday plate wall rack,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,c76d210d595e
+plate_rack_festive_wall_v,plate_rack_festive_wall,wreaths,v,45067,49067,holiday plate wall rack,2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,6b9038b522f3
+thermometer_chalet_wall_h,thermometer_chalet_wall,wreaths,h,45068,49068,"carved alpine weather house, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,024d7853c755
+thermometer_chalet_wall_v,thermometer_chalet_wall,wreaths,v,45069,49069,"carved alpine weather house, wall",2,2,1,1,1,0,wall_overlay,xmas_wall,hangable notmoveable,0,65536,0,0,0,3d5d195b88bc
+candy_cane_crossed_wall_h,candy_cane_crossed_wall,wreaths,h,45070,49070,"lit crossed candy canes, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,d4b18b349b86
+candy_cane_crossed_wall_v,candy_cane_crossed_wall,wreaths,v,45071,49071,"lit crossed candy canes, wall",2,2,1,1,4,167,wall_overlay,xmas_wall,hangable notmoveable light:2:207,0,16842752,0,2,207,8e4a45d043d2
+bauble_box,bauble_box,indoor,,45072,49072,box of baubles,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,0d6984cb4298
+bauble_giant_red,bauble_giant_red,indoor,,45073,49073,giant red bauble,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4329e048210e
+bauble_giant_gold,bauble_giant_gold,indoor,,45074,49074,giant gold bauble,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,1c8c88cc327b
+candy_cane_single,candy_cane_single,indoor,,45075,49075,candy cane,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,da6baa270009
+candy_canes_crossed,candy_canes_crossed,indoor,,45076,49076,crossed candy canes,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,8d6ded487b46
+candy_cane_giant,candy_cane_giant,indoor,,45077,49077,giant candy cane pole,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7999476dab04
+gingerbread_house,gingerbread_house,indoor,,45078,49078,gingerbread house,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b1bb6c800e64
+gingerbread_man,gingerbread_man,indoor,,45079,49079,gingerbread man cut-out,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,9274b75bf0ad
+nutcracker_statue,nutcracker_statue,indoor,,45080,49080,nutcracker soldier,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,0586cd595684
+snow_globe,snow_globe,indoor,,45081,49081,snow globe,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,cf1954788971
+bells_stand,bells_stand,indoor,,45082,49082,golden bells,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,ca11a132a76f
+advent_wreath,advent_wreath,indoor,,45083,49083,advent wreath,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,a97b87972e64
+candle_cluster,candle_cluster,indoor,,45084,49084,winter candles,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,90e6c40dc239
+angel_figurine,angel_figurine,indoor,,45085,49085,angel figurine,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b3eb517fcf3e
+candle_carousel,candle_carousel,indoor,,45086,49086,wooden candle carousel,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,eab0d1fd6ccb
+toy_train_circle,toy_train_circle,indoor,,45087,49087,festive toy train track,2,2,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,04b30cc13019
+rocking_horse_festive,rocking_horse_festive,indoor,,45088,49088,painted rocking horse,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,77953431a160
+cake_log_stand,cake_log_stand,indoor,,45089,49089,chocolate log cake,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,dda5449b6833
+gingerbread_village,gingerbread_village,indoor,,45090,49090,gingerbread village tray,3,2,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,061ee4038b28
+candelabra_brass,candelabra_brass,indoor,,45091,49091,five-branch candelabra,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,c6ab1f5783e4
+music_box_tree,music_box_tree,indoor,,45092,49092,open holiday music box,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,61905a4ba9a2
+nutcracker_drummer,nutcracker_drummer,indoor,,45093,49093,nutcracker drummer,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,919ac87d4cc6
+globe_train_musical,globe_train_musical,indoor,,45094,49094,grand lit snow globe,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:205,0,16777221,0,2,205,bf49889b405e
+nutcracker_king,nutcracker_king,indoor,,45095,49095,nutcracker royal king,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4563d925e9cd
+choir_angels_trio,choir_angels_trio,indoor,,45096,49096,carved angel choir trio,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,96f71be17330
+gingerbread_train,gingerbread_train,indoor,,45097,49097,iced gingerbread toy train,3,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,faa52a7f3714
+bauble_tree_stand,bauble_tree_stand,indoor,,45098,49098,brass ornament display tree,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,8268c6762be2
+teddy_bear_festive,teddy_bear_festive,indoor,,45099,49099,plush holiday bear,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,66e8a030a4be
+lantern_table_centrepiece,lantern_table_centrepiece,indoor,,45100,49100,evergreen table lantern ring,1,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,89e6dc3923bf
+stocking_holder_mantel,stocking_holder_mantel,indoor,,45101,49101,weighted stocking pedestal,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,45a034cd4cf2
+bauble_giant_blue,bauble_giant_blue,indoor,,45102,49102,giant sapphire snowflake bauble,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,adf65b8bddbe
+bauble_giant_emerald,bauble_giant_emerald,indoor,,45103,49103,giant emerald fluted bauble,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,cd3bc7e48543
+bauble_trio_cluster,bauble_trio_cluster,indoor,,45104,49104,nested trio of giant baubles,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,8a33989bfd5f
+finial_spire_pair,finial_spire_pair,indoor,,45105,49105,gilded glass finial pair,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4a7688f30fc5
+nutcracker_trumpeter,nutcracker_trumpeter,indoor,,45106,49106,nutcracker royal trumpeter,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,0ab94fd72dc3
+nutcracker_mouse_prince,nutcracker_mouse_prince,indoor,,45107,49107,carved toy mouse cavalier,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4bb38f041963
+nutcracker_trio_parade,nutcracker_trio_parade,indoor,,45108,49108,three toy soldiers on plinth,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,339d3a0fb229
+snow_globe_snowman,snow_globe_snowman,indoor,,45109,49109,snowman glass snow globe,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,a4599884e471
+snow_globe_twin,snow_globe_twin,indoor,,45110,49110,double-dome lit snow globe,2,1,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,39b2f5cf8f10
+gingerbread_windmill,gingerbread_windmill,indoor,,45111,49111,iced gingerbread windmill,1,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,1f0c8763252e
+gingerbread_cathedral,gingerbread_cathedral,indoor,,45112,49112,sugared gingerbread chapel,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,c9d107b65348
+gingerbread_sleigh_centerpiece,gingerbread_sleigh_centerpiece,indoor,,45113,49113,cookie sleigh of sweets,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,bbb9a637fc62
+candle_arch_table,candle_arch_table,indoor,,45114,49114,tabletop wooden candle bridge,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,66b8f4003c3d
+candle_spiral_stand,candle_spiral_stand,indoor,,45115,49115,spiral iron candelabra,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,e40a922e11a1
+porcelain_village_duo,porcelain_village_duo,indoor,,45116,49116,glazed ceramic cottages pair,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,82a4d77d19fb
+toy_sailboat_festive,toy_sailboat_festive,indoor,,45117,49117,painted wooden toy clipper,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,862000db4325
+toy_biplane_wooden,toy_biplane_wooden,indoor,,45118,49118,red wooden toy biplane,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,98632d75000a
+toy_jack_in_box,toy_jack_in_box,indoor,,45119,49119,holiday jack-in-the-box,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,49115b024a17
+spinning_top_giant,spinning_top_giant,indoor,,45120,49120,painted tinplate humming top,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b0715756a2c7
+dollhouse_festive,dollhouse_festive,indoor,,45121,49121,open-front holiday dollhouse,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,6bbdcb6fad22
+advent_log_candles,advent_log_candles,indoor,,45122,49122,birch log four-candle holder,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,ed2668696250
+poinsettia_pot_red,poinsettia_pot_red,indoor,,45123,49123,potted crimson winter blossom,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,32ac717eec7a
+poinsettia_trio_trough,poinsettia_trio_trough,indoor,,45124,49124,planter trough of winter blossoms,2,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,cce92b927313
+amaryllis_vase,amaryllis_vase,indoor,,45125,49125,trumpet-lily holiday pitcher,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,132008b629d4
+glass_cloche_scene,glass_cloche_scene,indoor,,45126,49126,lit bell-jar forest dome,1,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,d54dd6ffe8d6
+music_carousel_horses,music_carousel_horses,indoor,,45127,49127,lit canopy carousel toy,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,2c967686a403
+brass_handbells_row,brass_handbells_row,indoor,,45128,49128,choir handbell stand,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,56a2dba0faac
+carved_nativity_creche,carved_nativity_creche,indoor,,45129,49129,lit timber stable figurine set,3,2,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,d7d24de087f5
+teddy_bear_tea_party,teddy_bear_tea_party,indoor,,45130,49130,two plush bears tea set,2,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,8369950bc874
+plush_reindeer_toy,plush_reindeer_toy,indoor,,45131,49131,stitched felt toy reindeer,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,48dc77034f73
+tin_robot_festive,tin_robot_festive,indoor,,45132,49132,clockwork tin toy soldier-bot,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,28c5501f0fb4
+peppermint_lollipop_stand,peppermint_lollipop_stand,indoor,,45133,49133,swirl lollipop bouquet crock,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,61cc68fb2cfd
+bowl_glass_baubles,bowl_glass_baubles,indoor,,45134,49134,pedestal bowl of ornaments,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,a40077e845e8
+gramophone_brass_horn,gramophone_brass_horn,indoor,,45135,49135,festive brass-horn gramophone,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4a94449e8b18
+book_stand_carols,book_stand_carols,indoor,,45136,49136,open illuminated carol folio,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4d706659e4ad
+lantern_trio_steps,lantern_trio_steps,indoor,,45137,49137,three graduated parlor lanterns,1,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,7e7e839b4020
+nutcracker_stage_theatre,nutcracker_stage_theatre,indoor,,45138,49138,miniature toy puppet theatre,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,853719eccee8
+wooden_ark_toys,wooden_ark_toys,indoor,,45139,49139,painted wooden toy boat,2,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,00ec75062161
+crystal_tree_prism,crystal_tree_prism,indoor,,45140,49140,faceted crystal tabletop spire,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,06b18d5a7c9d
+hourglass_snow_gold,hourglass_snow_gold,indoor,,45141,49141,gilded snowfall hourglass,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7b14df6eaa7c
+snowman_classic,snowman_classic,snow,,45142,49142,snowman,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7aa33bd1a519
+snowman_tophat,snowman_tophat,snow,,45143,49143,snowman with top hat and scarf,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,47b0a5135b50
+snowman_family,snowman_family,snow,,45144,49144,snowman family,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,0734b25cd8f5
+snow_fort,snow_fort,snow,,45145,49145,snow fort wall,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,1bbe0151598f
+sled_wooden,sled_wooden,snow,,45146,49146,wooden sled,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,37cc865e1c27
+sleigh_gifts,sleigh_gifts,snow,,45147,49147,sleigh full of gifts,3,2,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2d0d9100b66b
+mailbox_north,mailbox_north,snow,,45148,49148,letterbox for winter letters,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c85d7364b86e
+signpost_north,signpost_north,snow,,45149,49149,north pole signpost,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2baa6b069e36
+lamp_post_wreath,lamp_post_wreath,snow,,45150,49150,lamp post with wreath,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,a64f75fb2b81
+firewood_snow,firewood_snow,snow,,45151,49151,snowy firewood stack,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,95fe26d06321
+fire_barrel,fire_barrel,snow,,45152,49152,fire barrel,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,c441558c8c83
+ice_sculpture,ice_sculpture,snow,,45153,49153,ice star sculpture,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,46c77209adb4
+ice_swan_sculpture,ice_swan_sculpture,snow,,45154,49154,ice swan sculpture,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,3e7febdd11b4
+snow_igloo_lantern,snow_igloo_lantern,snow,,45155,49155,snow igloo with lantern,2,2,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,b1cff91e90fb
+wooden_reindeer,wooden_reindeer,snow,,45156,49156,rustic birch reindeer,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f5bd524a7e88
+snow_lantern_pyramid,snow_lantern_pyramid,snow,,45157,49157,snowball lantern mound,1,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,4b11e0cb2f98
+birdhouse_festive,birdhouse_festive,snow,,45158,49158,festive snowy birdhouse,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,5373196080b7
+ski_rack_wooden,ski_rack_wooden,snow,,45159,49159,winter ski and pole stand,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f933e3d7e0b4
+snowman_caroler,snowman_caroler,snow,,45160,49160,carol-singing snowman,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,054a14785d4d
+ice_throne_crystal,ice_throne_crystal,snow,,45161,49161,sculpted ice throne,2,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,59b160756b76
+reindeer_trough_feed,reindeer_trough_feed,snow,,45162,49162,snowy reindeer feeding rack,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,6be45c2a6e48
+snowball_crate_arsenal,snowball_crate_arsenal,snow,,45163,49163,snowball fort crate,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,fa5a2dbedc27
+ice_archway_frosted,ice_archway_frosted,snow,,45164,49164,carved ice pillar arch,3,2,2,1,4,167,walk_behind,xmas_arch,top notmoveable light:2:101,0,16785408,3,2,101,f898efeaa52e
+toboggan_curled,toboggan_curled,snow,,45165,49165,curled wooden toboggan,2,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,26182d7284da
+snowman_chef,snowman_chef,snow,,45166,49166,baker snowman with cookie tray,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,780986abb070
+snowman_lantern_watch,snowman_lantern_watch,snow,,45167,49167,night-watchman snowman,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,6875afa7fc1e
+snowman_upside_down,snowman_upside_down,snow,,45168,49168,tumbled headstand snowman,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,fc51b9ae598d
+snowman_dog_buddy,snowman_dog_buddy,snow,,45169,49169,snowman and sculpted snow-pup,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,48e042914c42
+snow_cannon_fort,snow_cannon_fort,snow,,45170,49170,snow-block parapet and chute,2,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,af5c265d3f9b
+ice_sculpture_stag,ice_sculpture_stag,snow,,45171,49171,translucent ice stag sculpture,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f67b22e57850
+ice_sculpture_angel,ice_sculpture_angel,snow,,45172,49172,carved ice winged figure,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,91267bdcddb7
+ice_pedestal_brazier,ice_pedestal_brazier,snow,,45173,49173,fire-and-ice crystal basin,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,f838ab73c571
+kicksled_nordic,kicksled_nordic,snow,,45174,49174,painted nordic kicksled,2,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,639d03d0142d
+sled_saucer_stack,sled_saucer_stack,snow,,45175,49175,stack of painted snow saucers,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b237abfa809c
+snow_shovel_bucket,snow_shovel_bucket,snow,,45176,49176,snow shovel and grit pail,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,035b1f64ffc5
+log_splitter_block,log_splitter_block,snow,,45177,49177,chopping block and kindling,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b82bd124d201
+lamp_post_double,lamp_post_double,snow,,45178,49178,twin-globe festooned streetlight,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,533e3bb94655
+stone_pillar_lantern,stone_pillar_lantern,snow,,45179,49179,snow-capped masonry gate pier,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,a624a9e6d77b
+well_wishing_snowy,well_wishing_snowy,snow,,45180,49180,garlanded snowy wishing well,3,2,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,0d29bf3de6a5
+park_bench_iron_snow,park_bench_iron_snow,snow,,45181,49181,snowy iron and slat park bench,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c018d98a9e30
+sundial_frosted,sundial_frosted,snow,,45182,49182,snow-dusted garden sundial,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,62cd3be8846a
+bird_feeder_gazebo,bird_feeder_gazebo,snow,,45183,49183,timber gazebo bird-feeder post,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,ea001ae28df2
+reindeer_wooden_pair,reindeer_wooden_pair,snow,,45184,49184,birch-log doe and fawn pair,2,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,0c9ed184c4ca
+sleigh_bench_photo,sleigh_bench_photo,snow,,45185,49185,open two-seat park sleigh,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,564829f7f10f
+ice_slide_chute,ice_slide_chute,snow,,45186,49186,carved ice-block winter slide,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,1ecc00475637
+snow_maze_corner,snow_maze_corner,snow,,45187,49187,sculpted snow hedge corner,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,42cc44963c39
+ice_obelisk_pair,ice_obelisk_pair,snow,,45188,49188,twin frosted ice obelisks,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,053a48645b4d
+brazier_tripod_iron,brazier_tripod_iron,snow,,45189,49189,wrought-iron tripod brazier,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,f1f59d862758
+torch_post_festive,torch_post_festive,snow,,45190,49190,pine-dressed torch post,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,a12123842546
+milk_churn_evergreen,milk_churn_evergreen,snow,,45191,49191,milk churn of winter boughs,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,22f328d3e079
+barrel_planter_winter,barrel_planter_winter,snow,,45192,49192,half-cask winter berry planter,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,65835c160ace
+waystone_lantern,waystone_lantern,snow,,45193,49193,carved stone milepost lantern,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,f9fd847d4190
+noticeboard_town_snow,noticeboard_town_snow,snow,,45194,49194,roofed village festivities board,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,82c09e9795b0
+bell_post_town,bell_post_town,snow,,45195,49195,snowy timber town-bell post,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2203f45ced4e
+bridge_foot_snowy,bridge_foot_snowy,snow,,45196,49196,arched snowy timber footbridge,3,2,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f4931e9aeafb
+frozen_fountain_tiered,frozen_fountain_tiered,snow,,45197,49197,frozen icicle courtyard fountain,2,2,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,92200a919978
+doghouse_festive,doghouse_festive,snow,,45198,49198,wreathed snowy timber kennel,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,d09d445e8890
+woodpile_covered_shed,woodpile_covered_shed,snow,,45199,49199,roofed firewood shelter,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f197311d935a
+ice_fishing_basket,ice_fishing_basket,snow,,45200,49200,snowbank creel and storm lantern,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,881652853143
+arch_timber_welcome,arch_timber_welcome,snow,,45201,49201,snowy timber town-square gate,3,2,2,1,1,0,walk_behind,xmas_arch,top notmoveable,0,8192,3,0,0,456175e2517a
+stall_sweets,stall_sweets,market,,45202,49202,sweet stall,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,9d8cf34eb760
+stall_toys,stall_toys,market,,45203,49203,toy stall,3,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,fd34eee69661
+mulled_cauldron,mulled_cauldron,market,,45204,49204,mulled wine cauldron,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,87557481f6de
+chestnut_cart,chestnut_cart,market,,45205,49205,chestnut roaster cart,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,20016e6d07d4
+feast_table,feast_table,market,,45206,49206,feast table,3,2,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,4280946b8ecf
+cookie_table,cookie_table,market,,45207,49207,cookie table,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7d2302ea1c0d
+fireplace_stockings_s,fireplace_stockings,market,s,45208,49208,fireplace with stockings,3,2,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,2a3b97bdff4b
+rocking_chair,rocking_chair,market,,45209,49209,rocking chair with blanket,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,aaa2b76a15fb
+bench_blanket,bench_blanket,market,,45210,49210,snowy bench with blanket,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4e3db7507ce5
+carol_stand,carol_stand,market,,45211,49211,carol stand,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,18e6c7fcd0c9
+cocoa_stand,cocoa_stand,market,,45212,49212,hot cocoa stand,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,5ba30d065bd6
+crate_oranges,crate_oranges,market,,45213,49213,crate of oranges and nuts,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4835ff570897
+stall_ornaments,stall_ornaments,market,,45214,49214,bauble and wreath stall,3,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,c65a885450d0
+stall_bakery,stall_bakery,market,,45215,49215,gingerbread bakery stall,3,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,a5656d0f07d8
+punch_bowl_table,punch_bowl_table,market,,45216,49216,festive punch table,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,9c424863ca72
+wassail_barrel,wassail_barrel,market,,45217,49217,spiced cider barrel,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,05c04e87eb15
+choir_bench_lanterns,choir_bench_lanterns,market,,45218,49218,carolers' bench with lanterns,3,2,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,a76e0f0a5359
+hearth_buffet_s,hearth_buffet,market,s,45219,49219,festive sideboard hutch,3,2,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,d799efa69463
+stall_candles,stall_candles,market,,45220,49220,wax and lantern market stall,3,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,15c708c1f17d
+stall_wreaths,stall_wreaths,market,,45221,49221,evergreen wreath stall,3,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,a637f438d545
+waffle_brazier_stand,waffle_brazier_stand,market,,45222,49222,hot waffle and syrup cart,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,31d7c87fcdf4
+gift_wrapping_counter,gift_wrapping_counter,market,,45223,49223,festive gift-wrapping table,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2ca928276d04
+grandfather_clock_festive_s,grandfather_clock_festive,market,s,45224,49224,dressed grandfather clock,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,feaf1442e8ac
+banquet_dessert_tier,banquet_dessert_tier,market,,45225,49225,holiday dessert buffet,3,2,2,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,17168412a909
+stall_hot_cider,stall_hot_cider,market,,45226,49226,spiced apple-cider stall,3,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,60f2a6cc5aa8
+stall_knitted_goods,stall_knitted_goods,market,,45227,49227,woollens and scarf market stall,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,01796d4d7deb
+stall_glass_baubles,stall_glass_baubles,market,,45228,49228,artisan glass-ornament stall,3,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:187,0,16777221,0,2,187,da505fba5ff0
+stall_cheese_charcuterie,stall_cheese_charcuterie,market,,45229,49229,festive cheese and loaf stall,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,057117f165e7
+pretzel_warmer_cart,pretzel_warmer_cart,market,,45230,49230,hot salted-pretzel pushcart,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,b5c376f90367
+roasted_almond_pan,roasted_almond_pan,market,,45231,49231,candied-almond copper pan stand,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,8d5010ff3290
+soup_kettle_trestle,soup_kettle_trestle,market,,45232,49232,winter soup tureen counter,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c6c883cd426c
+apple_cider_press,apple_cider_press,market,,45233,49233,festive oak screw cider press,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,5712364f2719
+cheese_fondue_table,cheese_fondue_table,market,,45234,49234,warm fondue bistro table,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f9951801234a
+gingerbread_decorating_table,gingerbread_decorating_table,market,,45235,49235,cookie-icing workshop table,3,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,729b0dfd2575
+banquet_roast_goose,banquet_roast_goose,market,,45236,49236,grand holiday roast table,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7092c2616a6d
+tea_samovar_table,tea_samovar_table,market,,45237,49237,brass samovar and pastry stand,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c901192f875a
+crate_stack_provisions,crate_stack_provisions,market,,45238,49238,stepped crates of winter fruit,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,905bff2360fa
+sack_trio_spices,sack_trio_spices,market,,45239,49239,burlap sacks of nuts and spice,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,792194d0aee8
+barrel_table_bistro,barrel_table_bistro,market,,45240,49240,standing wine-cask bistro table,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,ed6908718a53
+armchair_wingback_plaid,armchair_wingback_plaid,market,,45241,49241,tufted crimson wingback chair,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,e13ff45f0771
+bookcase_festive_wall_s,bookcase_festive_wall,market,s,45242,49242,garlanded parlor bookcase,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c313a67e4a3f
+mantel_mirror_console_s,mantel_mirror_console,market,s,45243,49243,dressed hall console and mirror,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,c2950b865a62
+coat_rack_hall_stand_s,coat_rack_hall_stand,market,s,45244,49244,festive coat and scarf stand,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2508236787aa
+stall_music_boxes,stall_music_boxes,market,,45245,49245,clockwork and music-box stall,3,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,84c32b05368f
+stall_book_scrolls,stall_book_scrolls,market,,45246,49246,storybook and calendar stall,3,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,107166dbbd1d
+churro_chocolate_cart,churro_chocolate_cart,market,,45247,49247,hot chocolate and pastry cart,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,831932f9c4ad
+pie_warming_cabinet,pie_warming_cabinet,market,,45248,49248,festive mince-pie baker's hutch,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,5969ca2ec9d2
+keg_rack_double,keg_rack_double,market,,45249,49249,twin tapped holiday ale casks,2,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,fea05250dd95
+dining_bench_plaid,dining_bench_plaid,market,,45250,49250,long cushioned banquet bench,2,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,3328c81c1053
+dining_chair_pair,dining_chair_pair,market,,45251,49251,ribbon-tied dining chair pair,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,5d7ea3839e24
+footstool_hearth_rug,footstool_hearth_rug,market,,45252,49252,footstool on festive rug,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,e2b5e989d2ba
+wood_stove_parlor_s,wood_stove_parlor,market,s,45253,49253,cast-iron parlor wood stove,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,d3659d472205
+dresser_welsh_festive_s,dresser_welsh_festive,market,s,45254,49254,holiday plate kitchen dresser,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,a5c90d4e3f78
+piano_upright_carols,piano_upright_carols,market,,45255,49255,garlanded parlor upright piano,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,a508f8395ef2
+harp_concert_festive,harp_concert_festive,market,,45256,49256,gilded concert harp with holly,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,f119c06500d4
+street_organ_cart,street_organ_cart,market,,45257,49257,painted fairground barrel organ,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,5d905c5d2d5c
+ticket_booth_kiosk,ticket_booth_kiosk,market,,45258,49258,hexagonal market ticket kiosk,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,df138c0e9d62
+scale_counter_brass,scale_counter_brass,market,,45259,49259,merchant's brass scale counter,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,fe921df79786
+basket_tower_bakery,basket_tower_bakery,market,,45260,49260,three-tier wicker bread stand,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,cf7ae0610966
+chocolate_fountain_table,chocolate_fountain_table,market,,45261,49261,tiered chocolate fondue table,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,40e56155fafb
+toy_workbench_elf,toy_workbench_elf,market,,45262,49262,toymaker's painting workbench,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,2095e83d7d9f
+fire_pit_stone_ring,fire_pit_stone_ring,market,,45263,49263,masonry market warming hearth,2,2,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,a1b8cab5330a
