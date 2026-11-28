@@ -35301,6 +35301,20 @@ monster; the base spawn counts come from the installed base spawn file, not a ru
 
 Seen in a client (2026-11-25, V12): Brickhold Depths camp 17883,14414 and Rimewind Isle camp 17982,14618, each with its exit portal and the imported packs.
 
+### Rooms (O790)
+
+`area_import.py extract` also cuts a room: a portal room, temple wing, depot or plaza. The spec gets `"kind": "room"`;
+without the field the cut is a hunt, and a hunt plan carries no `kind`, so the four hunts keep their bytes (held by sha256 in
+the test). A room has no spawns, no exit portal, no camp and no monster mix, and keeps the whole rectangle. Each tile keeps
+its protection zone and no-logout flags; every other flag goes. A teleport with a destination stays: inside the rectangle on
+the cut floor it moves with the cut, outside it is rewritten through the spec's `teleports` table (`[{"from": [x, y, z],
+"to": [x, y, z]}]`, source to our map). An unmapped destination stops the extract with the full list. Every teleport is
+on the log and in the plan's `teleports` list (`at`, `src`, `to`, `how`). A cut with a house tile is refused, the tiles
+named. `compile` writes an empty spawn file and a manifest with no exit. `--out-plans DIR` and `--out-chunks DIR` choose
+where the plan and chunk go. The installer places hunts only: a room plan stays out of `areaplan/plans/` until a step
+places rooms. Donated maps were surveyed on 2026-11-28 (report in the session); no donor tile is in git. Tests:
+`tools/area_import_test.py` on synthetic maps and fake item tables.
+
 ## Hunt survival by class (O367) (`tools/survival_model.py`, `tools/survival_numbers.lua`, `chaos/survival_balance_config.lua`; Ninja guard in `thief_combat.lua`)
 Owner 2026-11-02 (pt-BR): a level 757 Ascended Ninja cannot hunt level 750 monsters (Cursed Ape, Gallows Oak 750, Grove
 Keeper 700), it takes too much damage; is the Thief line's defence normal? Computed, not measured in game.

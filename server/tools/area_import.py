@@ -25,7 +25,19 @@ extract  developer step, needs the source map (never in git), numpy, scipy and t
          Spawns: farthest-point spawn points over the walkable tiles joined to the arrival, outside 10 tiles of it,
          packs of 3 (one point = one pack), density `per100` monsters per 100 walkable tiles (docs/MAP_GUIDE.md
          "Hunting areas"), the mix shared out to the points by region (a monster holds a region, as in the planned hunts).
+         Rooms (O790): a spec with "kind": "room" cuts a portal room, temple wing, depot or plaza instead of a hunt
+         (the default "kind" is "hunt"; a hunt plan carries no kind field, so the committed hunts keep their bytes):
+           - no spawns, no exit portal, no camp and no monster mix; the whole rectangle stays (no trim to the walkable
+             set joined to the arrival: a room may be reached by its own teleports);
+           - the protection zone and no-logout flags of each source tile stay (every other flag goes);
+           - a teleport item (otb group 7) with a destination stays. A destination inside the rectangle on the cut
+             floor moves with the cut (it must land on a tile of the cut); a destination outside is rewritten through
+             the spec's "teleports" table ([{"from": [x, y, z] source, "to": [x, y, z] our map}]); an unmapped one
+             stops the extract with the list of every unmapped destination. Each teleport is reported in the plan's
+             "teleports" list (at, src, to, how inside / mapped) and on the log;
+           - a cut that holds a house tile is refused (with the house tiles named).
 compile  writes OUT_DIR/<id>.otbm, <id>.json (the manifest install_content_areas.py reads) and <id>-spawn.xml.
+         A room's spawn file is empty and its manifest has no exit and its teleports.
 Python 3 standard library for compile and validate.
 """
 import json, lzma, os, re, struct, sys
@@ -42,6 +54,10 @@ SPAWN_GAP = 5       # spawn points at least this far apart (Chebyshev), as gen_s
 SAFE = 10           # no spawn this close to the arrival
 PORTAL_ID = 1387    # the magic forcefield, hunt_teleports_config.lua items.portal
 EXIT_AID = 47951    # areagen_config.lua aid.exit
+TELE_GROUP = 7      # otb group of a teleport (tools/map/itemdb.py)
+TF_PZ, TF_NOLOGOUT = 1, 8   # tile flags a room keeps (tools/map/otbm.py)
+ROOM_FLAGS = TF_PZ | TF_NOLOGOUT
+KINDS = ('hunt', 'room')
 FLOORNAME =re.compile(r'\b(hole|ramp|stairs?|staircase|ladder|trapdoor|pitfall|grate|rope spot)\b', re.I)
 
 
@@ -53,6 +69,11 @@ def is_import(plan):
     return isinstance(plan, dict) and plan.get('schema') == SCHEMA
 
 
+def kind_of(plan):
+    """'hunt' (the default: a plan without the field) or 'room' (O790)"""
+    return plan.get('kind', 'hunt')
+
+
 def chunk_path(plan, plan_path):
     return os.path.join(os.path.dirname(os.path.abspath(plan_path)), '..', 'imports', plan['chunk'])
 
@@ -61,11 +82,18 @@ def chunk_path(plan, plan_path):
 def validate(plan, plan_path=None):
     """list of error strings"""
     errs = []
-    for k in ('id', 'name', 'biome', 'size', 'floors', 'level', 'origin', 'arrival', 'chunk', 'spawns', 'source'):
+    kind = kind_of(plan)
+    if kind not in KINDS:
+        return ['kind must be one of %s, not %r' % (', '.join(KINDS), kind)]
+    need = ('id', 'name', 'biome', 'size', 'floors', 'origin', 'arrival', 'chunk', 'source')
+    need += ('level', 'spawns') if kind == 'hunt' else ('teleports',)
+    for k in need:
         if k not in plan:
             errs.append('missing %s' % k)
     if errs:
         return errs
+    if kind == 'room':
+        return validate_room(plan, plan_path)
     o, sz = plan['origin'], plan['size']
     lv = plan['level']
     if not (isinstance(lv, list) and len(lv) == 2 and 1 <= lv[0] <= lv[1] <= 2500):
@@ -80,6 +108,38 @@ def validate(plan, plan_path=None):
                 break
         if s.get('count') != len(s.get('points', [])) * s.get('pack', 1) and s.get('count') != sum(1 + len(p[2]) for p in s.get('points', [])):
             errs.append('%s: count is not the monsters of its points' % s.get('monster'))
+    if plan_path:
+        cp = chunk_path(plan, plan_path)
+        if not os.path.isfile(cp):
+            errs.append('chunk %s is missing' % plan['chunk'])
+    return errs
+
+
+def in_box(plan, p):
+    o, sz = plan['origin'], plan['size']
+    return o['x'] <= p[0] < o['x'] + sz[0] and o['y'] <= p[1] < o['y'] + sz[1] and p[2] == o['z']
+
+
+def validate_room(plan, plan_path=None):
+    """the room checks (O790): no spawns, no exit, the arrival and every teleport tile in the box, every destination
+    named, an inside one in the box"""
+    errs = []
+    if plan.get('spawns'):
+        errs.append('a room has no spawns')
+    if plan.get('exit'):
+        errs.append('a room has no exit portal')
+    if not (isinstance(plan['arrival'], list) and len(plan['arrival']) == 3 and in_box(plan, plan['arrival'])):
+        errs.append('the arrival is outside the box')
+    for t in plan['teleports']:
+        at, to = t.get('at'), t.get('to')
+        if not (isinstance(at, list) and len(at) == 3 and in_box(plan, at)):
+            errs.append('a teleport at %s is outside the box' % (at,))
+        if not (isinstance(to, list) and len(to) == 3 and all(isinstance(v, int) and v >= 0 for v in to)):
+            errs.append('the teleport at %s has no destination' % (at,))
+        elif t.get('how') not in ('inside', 'mapped'):
+            errs.append('the teleport at %s: how must be inside or mapped' % (at,))
+        elif t['how'] == 'inside' and not in_box(plan, to):
+            errs.append('the teleport at %s leads outside the box but is named inside' % (at,))
     if plan_path:
         cp = chunk_path(plan, plan_path)
         if not os.path.isfile(cp):
@@ -118,6 +178,15 @@ def compile_plan(plan_path, out_dir):
     with open(os.path.join(out_dir, pid + '-spawn.xml'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(spawn_xml(plan))
     o = plan['origin']
+    if kind_of(plan) == 'room':
+        man = dict(id=pid, name=plan['name'], biome=plan['biome'], schema=SCHEMA, kind='room', floors=1, size=plan['size'],
+                   origin=[o['x'], o['y'], o['z']], arrival=plan['arrival'], boss=None, chests=[], stubs=[],
+                   teleports=[dict(at=t['at'], to=t['to']) for t in plan['teleports']], npcs=[], links=[], exit=None,
+                   dark=False, spawns=0, frame=None, qa=[], plan_issues=[])
+        with open(os.path.join(out_dir, pid + '.json'), 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(man, f, indent=1, sort_keys=True)
+            f.write('\n')
+        return man
     man = dict(id=pid, name=plan['name'], biome=plan['biome'], schema=SCHEMA, floors=1, size=plan['size'],
                origin=[o['x'], o['y'], o['z']], arrival=plan['arrival'], boss=None, chests=[], stubs=[],
                teleports=[], npcs=[], links=[], exit=dict(plan['exit'], to=None), dark=False, spawns=sum(len(s['points']) for s in plan['spawns']),
@@ -139,8 +208,10 @@ def _tables(assets):
     return db, analyze.ItemTables(db), analyze, itemdb
 
 
-def convert(m, spec, db, it, analyze, itemdb):
-    """{(x, y, z): {'ground', 'items': [(id, {})], 'flags': 0}} of the cut, on our map, and the walkable set"""
+def convert(m, spec, db, it, analyze, itemdb, room=None):
+    """{(x, y, z): {'ground', 'items': [(id, {})], 'flags': 0}} of the cut, on our map, and the walkable set.
+    room (O790): {'flags': {(x, y): source tile flags}, 'tele': {(x, y): [(item id, our destination)]}}: the room
+    keeps the ROOM_FLAGS of each tile and its teleports with their rewritten destinations"""
     x0, y0, x1, y1 = spec['rect']
     z = spec['z']
     ox, oy, oz = spec['origin']['x'], spec['origin']['y'], spec['origin']['z']
@@ -183,7 +254,12 @@ def convert(m, spec, db, it, analyze, itemdb):
     for (x, y), (g, rest) in tiles.items():
         if g is None:
             continue
-        out[(x - x0 + ox, y - y0 + oy, oz)] = dict(ground=g, items=[(s, {}) for s in rest], flags=0)
+        items = [(s, {}) for s in rest]
+        flags = 0
+        if room is not None:
+            flags = room['flags'].get((x, y), 0) & ROOM_FLAGS
+            items += [(s, {'tele': d}) for s, d in room['tele'].get((x, y), [])]
+        out[(x - x0 + ox, y - y0 + oy, oz)] = dict(ground=g, items=items, flags=flags)
     walk = set()
     for p, t in out.items():
         if not is_walk_ground(t['ground']):
@@ -295,12 +371,129 @@ def encode_chunk(spec, tiles):
     return data
 
 
-def extract(spec_path, source, assets, out_plans=PLANS, out_chunks=CHUNKS, dry=False, log=print):
+def room_source(m, spec, db, otbm):
+    """the room facts of the source cut (O790): ({(x, y): flags}, {(x, y): [(item id, source destination)]}, house
+    tiles [(x, y, house id)]) of the rectangle on its floor"""
+    import numpy as np
+    x0, y0, x1, y1 = spec['rect']
+    z = spec['z']
+    flags, houses, idx = {}, [], {}
+    for i in m.rect(x0, y0, x1, y1, z):
+        i = int(i)
+        x, y = int(m.tiles['x'][i]), int(m.tiles['y'][i])
+        idx[i] = (x, y)
+        flags[(x, y)] = int(m.tiles['flags'][i])
+        if int(m.tiles['house'][i]):
+            houses.append((x, y, int(m.tiles['house'][i])))
+    tele_ids = [int(s) for s in np.flatnonzero(np.asarray(db.group) == TELE_GROUP) if db.known[int(s)]]
+    tele = {}
+    for ti, iid, dest in (otbm.teleports(m, tele_ids) if tele_ids else []):
+        if int(ti) in idx:
+            tele.setdefault(idx[int(ti)], []).append((int(iid), tuple(int(v) for v in dest)))
+    return flags, tele, sorted(houses)
+
+
+def room_teleports(spec, tele, log=print):
+    """rewrite every teleport destination of the room (O790): inside the rectangle on the cut floor it moves with the
+    cut, outside it goes through spec['teleports'] (old -> new); returns ({(x, y): [(item id, our dest)]}, report) or
+    raises ImportError_ naming every unmapped destination"""
+    x0, y0, x1, y1 = spec['rect']
+    z = spec['z']
+    o = spec['origin']
+    table = {}
+    for row in spec.get('teleports', []):
+        a, b = row.get('from'), row.get('to')
+        if not (isinstance(a, list) and len(a) == 3 and isinstance(b, list) and len(b) == 3):
+            raise ImportError_('%s: a teleports row needs "from" [x, y, z] and "to" [x, y, z]: %r' % (spec['id'], row))
+        table[tuple(a)] = tuple(b)
+    out, report, missing, used = {}, [], [], set()
+    for (x, y) in sorted(tele):
+        for iid, d in tele[(x, y)]:
+            at = [x - x0 + o['x'], y - y0 + o['y'], o['z']]
+            if x0 <= d[0] <= x1 and y0 <= d[1] <= y1 and d[2] == z:
+                to, how = (d[0] - x0 + o['x'], d[1] - y0 + o['y'], o['z']), 'inside'
+            elif d in table:
+                to, how = table[d], 'mapped'
+                used.add(d)
+            else:
+                missing.append('teleport %d at source %d,%d,%d -> %d,%d,%d' % (iid, x, y, z, d[0], d[1], d[2]))
+                continue
+            out.setdefault((x, y), []).append((iid, to))
+            report.append(dict(at=at, src=list(d), to=list(to), how=how))
+            log('%s: teleport at %d,%d,%d -> %d,%d,%d (%s, source destination %d,%d,%d)'
+                % (spec['id'], at[0], at[1], at[2], to[0], to[1], to[2], how, d[0], d[1], d[2]))
+    if missing:
+        raise ImportError_('%s: %d teleport destination(s) outside the cut with no row in the spec\'s "teleports" table: %s'
+                           % (spec['id'], len(missing), '; '.join(missing)))
+    for d in sorted(set(table) - used):
+        log('%s: teleports row %s names no teleport of the cut' % (spec['id'], list(d)))
+    return out, report
+
+
+def extract_room(spec, m, db, it, analyze, itemdb, otbm, out_plans, out_chunks, dry, log):
+    """the room cut (O790): flags and teleports kept, no spawn, no exit, no trim; refused with a house tile"""
+    flags, tele, houses = room_source(m, spec, db, otbm)
+    if houses:
+        raise ImportError_('%s: the cut holds %d house tile(s); a room keeps houses out: %s%s'
+                           % (spec['id'], len(houses), ', '.join('%d,%d,%d (house %d)' % (x, y, spec['z'], h) for x, y, h in houses[:20]),
+                              ' ...' if len(houses) > 20 else ''))
+    tele_ours, report = room_teleports(spec, tele, log)
+    tiles, walk = convert(m, spec, db, it, analyze, itemdb, room=dict(flags=flags, tele=tele_ours))
+    if not tiles:
+        raise ImportError_('%s: the cut holds no tile' % spec['id'])
+    o = spec['origin']
+    x0, y0 = spec['rect'][0], spec['rect'][1]
+    if spec.get('arrival'):
+        sx, sy = spec['arrival']
+        arrival = (sx - x0 + o['x'], sy - y0 + o['y'], o['z'])
+    else:
+        arrival = central_tile(walk, {p for p in walk if not tiles[p]['items']})
+    if arrival not in walk:
+        raise ImportError_('%s: the arrival %s is not a walkable tile' % (spec['id'], arrival))
+    for r in report:
+        if r['how'] == 'inside' and tuple(r['to']) not in tiles:
+            raise ImportError_('%s: the teleport at %s leads to %s, a place of the cut with no tile' % (spec['id'], r['at'], r['to']))
+    xs = [p[0] for p in tiles]
+    ys = [p[1] for p in tiles]
+    size = [max(xs) - min(xs) + 1, max(ys) - min(ys) + 1]
+    o = dict(o, x=min(xs), y=min(ys))
+    region = joined(walk, arrival)
+    plan = dict(schema=SCHEMA, kind='room', id=spec['id'], name=spec['name'], biome=spec['biome'], size=size, floors=1,
+                origin=o, arrival=list(arrival), entry={'zone': 'imported'}, zones=[], chunk=spec['id'] + '.otbm.xz',
+                source=dict(spec['source'], z=spec['z'], rect=spec['rect']), spawns=[], teleports=report,
+                notes=spec.get('notes', ''),
+                stats=dict(tiles=len(tiles), walkable=len(walk), joined=len(region),
+                           pz=sum(1 for t in tiles.values() if t['flags'] & TF_PZ),
+                           nologout=sum(1 for t in tiles.values() if t['flags'] & TF_NOLOGOUT), teleports=len(report)))
+    if spec.get('level'):
+        plan['level'] = spec['level']
+    log('%s: room, %d tiles, %d walkable (%d joined to the arrival), %d protection zone, %d no-logout, %d teleport(s)'
+        % (spec['id'], len(tiles), len(walk), len(region), plan['stats']['pz'], plan['stats']['nologout'], len(report)))
+    if dry:
+        return plan
+    data = encode_chunk(spec, tiles)
+    os.makedirs(out_chunks, exist_ok=True)
+    with lzma.open(os.path.join(out_chunks, plan['chunk']), 'wb', preset=6) as f:
+        f.write(data)
+    os.makedirs(out_plans, exist_ok=True)
+    with open(os.path.join(out_plans, spec['id'] + '.json'), 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(plan, f, indent=1, sort_keys=False)
+        f.write('\n')
+    return plan
+
+
+def extract(spec_path, source, assets, out_plans=PLANS, out_chunks=CHUNKS, dry=False, log=print, tables=None):
+    """tables: (db, it, analyze, itemdb) in place of the ones read from ASSETS_DIR (the tests' fakes)"""
     spec = json.load(open(spec_path, encoding='utf-8'))
     sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools', 'map'))
     import otbm
-    db, it, analyze, itemdb = _tables(assets)
+    db, it, analyze, itemdb = tables or _tables(assets)
     m = otbm.load_map(source)
+    kind = spec.get('kind', 'hunt')
+    if kind not in KINDS:
+        raise ImportError_('%s: kind must be one of %s, not %r' % (spec['id'], ', '.join(KINDS), kind))
+    if kind == 'room':
+        return extract_room(spec, m, db, it, analyze, itemdb, otbm, out_plans, out_chunks, dry, log)
     tiles, walk = convert(m, spec, db, it, analyze, itemdb)
     o = spec['origin']
     x0, y0, x1, y1 = spec['rect']
@@ -414,7 +607,13 @@ def main(argv):
         if cmd == 'extract':
             dry = '--dry-run' in args
             args = [a for a in args if a != '--dry-run']
-            extract(args[0], args[1], args[2], dry=dry)
+            kw = {}
+            for flag, key in (('--out-plans', 'out_plans'), ('--out-chunks', 'out_chunks')):
+                if flag in args:
+                    k = args.index(flag)
+                    kw[key] = args[k + 1]
+                    del args[k:k + 2]
+            extract(args[0], args[1], args[2], dry=dry, **kw)
             return 0
         if cmd == 'preview':
             scale = int(args[args.index('--scale') + 1]) if '--scale' in args else 12
