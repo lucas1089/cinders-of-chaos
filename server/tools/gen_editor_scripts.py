@@ -6,7 +6,8 @@
     python3 -I server/tools/gen_editor_scripts.py OUT_DIR [--only ID,...] [--no-plans]
 
 OUT_DIR gets (the paths mirror server/, so the scripts work from there in tests/editor_scripts_test.lua):
-  generate_area.lua, paint_plan.lua    the entry scripts (tools/editor_scripts/), parameters at the top
+  generate_area.lua, paint_plan.lua,   the entry scripts (tools/editor_scripts/), parameters at the top
+  noise_terrain.lua                    (noise_terrain.lua: noise ground or caves, tools/editor_scripts/cinders_noise.lua)
   README.txt                           how to run them in the editor
   tools/editor_scripts/cinders_editor.lua, tools/areaplan_build.lua, data/...   the generator and its tables
   monsters.lua                         {name, level, boss} of our monsters (area_plan_core.monsters): the level band
@@ -29,7 +30,9 @@ sys.path.insert(0, HERE)
 COPY = [
     ('tools/editor_scripts/generate_area.lua', 'generate_area.lua'),
     ('tools/editor_scripts/paint_plan.lua', 'paint_plan.lua'),
+    ('tools/editor_scripts/noise_terrain.lua', 'noise_terrain.lua'),
     ('tools/editor_scripts/cinders_editor.lua', 'tools/editor_scripts/cinders_editor.lua'),
+    ('tools/editor_scripts/cinders_noise.lua', 'tools/editor_scripts/cinders_noise.lua'),
     ('tools/areaplan_build.lua', 'tools/areaplan_build.lua'),
     ('data/scripts/chaos/areagen_core.lua', None),
     ('data/scripts/chaos/areagen_config.lua', None),

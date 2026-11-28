@@ -897,6 +897,13 @@ top (open them in Notepad):
   ids (`plans\<id>.lua`); the script only reads them and writes tiles. The log names the Destination that puts the
   area where the server has it. `plans\<id>-notes.txt`: the monsters, boss, NPCs, item attributes (chest and portal
   action ids, teleport targets) and protection zone tiles.
+- `noise_terrain.lua` (O789): ground only, from a seeded value noise (`tools/editor_scripts/cinders_noise.lua`, the
+  same numbers in Lua 5.1, LuaJIT and 5.3). `preset`: `cave` (cave floor in earth walls, smoothed like a cave),
+  `lava` (rock floor, cracks, lava pools), `highland` (rock floor, basalt, mountain), `mire` (mud and cave floor);
+  `width`, `height` (8-316), `seed`, `scale` (tiles per noise cell), `octaves`, `smooth` (cave passes 0-6) and
+  `bands` (`{{0.55, "cave"}, {1, "earth"}}`: a ground family of `areagen_config.lua` up to that noise height).
+  The log gives the tiles of each band, the walkable ones and the largest walkable region. Then select the area
+  and Edit > Border Options > Borderize Selection: the editor lays the border pieces.
 
 In the editor: set the Destination (X / Y = the top-left corner, floor = the deepest floor of the area), Generate (the
 log, nothing written yet), Apply (one change: Undo takes it out). The editor's API takes server ids (items.otb) and
@@ -909,7 +916,7 @@ targets or tile flags: those stay in the log and the notes, and the plans keep t
 
 Code: `server/tools/editor_scripts/` (the entry scripts, `cinders_editor.lua`, the pack README and `dme_mock.lua`, a
 stand-in of the editor's runner for the tests). Tests: `server/tests/editor_scripts_test.lua` (LuaJIT, Lua 5.3 and Lua
-5.1: tiles, allowed ids, same seed same map, refusals, one floor, the floor split) and
+5.1: tiles, allowed ids, same seed same map, refusals, one floor, the floor split, the noise and its presets) and
 `server/tools/gen_editor_scripts_test.py` (a pack of three real plans painted in LuaJIT and Lua 5.1 against the
 compiled `.otbm`).
 

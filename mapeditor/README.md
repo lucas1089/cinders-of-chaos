@@ -48,7 +48,8 @@ Upstream repository for the checkout, in order: the input `upstream_repo`, the r
 of the map editor (AGPL licence, GitHub source).
 
 Local build (Windows): check out upstream at the pin, `git apply` each patch in order, then run their
-`build-release.bat`. Do not build Qt on the Linux dev box (disk).
+`build-release.bat`. On Linux, a prebuilt Qt 6.10.3 (with qtshadertools, about 2 GB) and the
+upstream CMake build work (O789); do not build Qt itself with vcpkg on the dev box (disk).
 
 Check the patches on Linux (no build):
 
@@ -126,8 +127,14 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0009 updater-our-releases | The self-updater reads our releases; the version counts up; `update-keep.txt` (below). | None (updates) | n/a |
 | 0010 classic-panel-plain-centre | Classic theme panels: flat centre instead of the tiled grain (seams every 99 px, below). | None (looks) | n/a |
 | 0011 minimap-window-around-focus | The minimap bitmap is a window around the view centre on a floor wider than 8192 tiles (below). | None (fix) | n/a |
+| 0012 minimap-export-formats-scale-box | File > Export Minimap writes PNG, JPG or WebP, at 1/8 to 8 pixels a tile, for one floor, a floor range or all floors, the whole floor or a box (O789, below). | None (feature) | n/a |
+| 0013 ground-border-preview | A ground brush shows its ground and the border pieces the stroke would lay under the cursor, before the click (O789, below). | None (feature) | n/a |
+| 0014 search-all-palettes | "Search All Palettes" in the palette panel; Find Item names the palettes of each result and opens it there (O789, below). | None (feature) | n/a |
 
-All eleven apply on the pin (`check_patches.sh`). None is compiled yet: the first CI run builds them.
+All fourteen apply on the pin (`check_patches.sh`).
+The first CI run builds them on Windows. 0001-0014 were also built on Linux (Qt 6.10.3, gcc, O789) and passed
+the upstream CI `ctest` subset plus `ground_border_priority`, `map_item_locations`, `map_goto_render` and
+`advanced_brush_qml` (all QML tests) under Xvfb.
 
 ## English and the name (O388)
 
@@ -254,6 +261,47 @@ next suspect is a floor-7 tile whose items carry no minimap colour: open the ite
 ("Minimap color" row).
 Test: open the map, press M, the window must show the world around the view; pan 600 tiles east, the window
 follows; go to a hunt area at x 14400, the window rebuilds there (one pause, the "minimap" stage of the load profile).
+
+## Features of another editor (O789)
+
+The owner asked for the useful features another open editor shows. No code, text or art of it was used; each
+feature was written from the description only. What ours had at the pin and what was added:
+
+| Feature | State | Where |
+|---|---|---|
+| Live autoborder preview | Added, 0013 | `MapView::renderCollectGhostInstances` (`editor/map/mapview_render.cpp`) |
+| Walk preview in the editor | Had it | In-game preview: `editor/preview/ingamepreviewcontroller.cpp`, WASD / arrows, collisions, floor changes |
+| Minimap export to PNG / JPG / WebP | Added, 0012 | `MapView::exportMinimapImage` (`editor/map/mapview_edit.cpp`), `ExportMinimapDialog.qml` |
+| GPU light preview | Had it | `editor/map/lightfield.h` (dat light level and colour), Lighting button of the in-game preview: brightness 0-255, ambient colour |
+| Search all palettes, item finder | Search all added, 0014; the finder had it | `PalettePanel.qml`, `TilesetStore::locationsForItem`, `FindItemDialog.qml` |
+| Lua automation, noise, script dialogs | Noise added to our script pack; dialogs skipped | `server/tools/editor_scripts/noise_terrain.lua` and `cinders_noise.lua` (below) |
+
+Skipped: script dialogs and live map reads from scripts. The Lua engine (`luascriptengine.cpp`, Lua 5.1) gives
+a script `dme.setGround / addItem / clearTile / getTile / log` and parameters from the Scripts panel; a dialog that a
+script builds needs a new engine API and a QML host for it, a bigger change than a patch here. The parameters
+of the Scripts panel (`CINDERS_PARAMS`) cover what our scripts ask.
+
+**Minimap export, patch 0012.** File > Export Minimap. Choose the file and the format (WebP shows only when the
+Qt image plugin is there: the patch adds `qtimageformats[webp]` and the `jpeg` feature of `qtbase` to
+`vcpkg.json` and keeps `qjpeg` / `qwebp` in the deployed plugins, so the first CI run after it builds Qt again,
+about 2 to 3 hours). Floors: all, the ground floor (7), current, one floor, a range ("Floor Range") or
+the selected tiles; several floors write one file per floor, `NAME_Z.EXT`. Scale: 1/8, 1/4, 1/2, 1, 2, 4 or 8 pixels a tile. "Only the box": X / Y
+to X / Y in tiles, or "From selection". Without a box the image covers the floor's tiles. JPG and WebP take a
+quality 1-100. The limits stay: 32768 px a side, 64 million pixels.
+For scripts: `exportMinimapImage({path, mode, floor, fromFloor, toFloor, scale, box, format, quality})`
+returns the files and the tile box.
+
+**Ground border preview, patch 0013.** Pick a ground brush (Terrain palette) and move over the map: the ground
+and the border pieces of the footprint and of the ring around it show as a ghost before the click. The pieces
+come from the same border rule the click uses, on names only; the map is not changed. Ring tiles whose borders
+stay the same show nothing. Edit > Border Options > "Border Preview Under Cursor" turns it off; with "Border
+Automagic" off only the ground shows. Choosing the brush loads the sprites of its border pieces into the atlas.
+
+**Search all palettes, patch 0014.** Tick "Search All Palettes" under the palette search box: the text then
+searches every palette and tileset at once ("All palettes (N)"); untick it to go back to the open tileset. The
+Fluent theme has the same switch in the palette menu. Search > Find Item shows under each result the palettes
+that hold it (`Item > Trinkets, RAW > Others`) and "Show in Palette" opens the first of them with the item
+chosen.
 
 ## Findings without a patch yet
 

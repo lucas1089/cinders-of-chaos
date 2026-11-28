@@ -26,6 +26,12 @@ Area plan (paint_plan.lua)
   write: monsters, boss, NPCs, action ids of chests and portals, teleport targets, protection zone tiles.
   A plan over 100,000 tiles is painted one floor per run: floor = <z> (index.txt says which plans).
 
+Noise ground or a cave (noise_terrain.lua)
+  Grounds only, from noise: preset = "cave", "lava", "highland" or "mire", width, height, seed (nil: the editor
+  window's seed). Run it like above; the log lists the tiles of each ground and the largest walkable region.
+  Then select the area and Edit > Border Options > Borderize Selection for the border pieces. Add decoration,
+  spawns and portals by hand or with generate_area.lua.
+
 Limits of the editor
   100,000 tiles, 500,000 items and 120 seconds per run. The editor checks every item id against the loaded
   items.otb: our ids are the server's, so use the 10.98 client of this package (mapeditor\client).

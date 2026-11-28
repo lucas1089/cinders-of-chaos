@@ -5,6 +5,9 @@
 -- every id in the area's allowed set, inside the area's box, the same seed the same map, another seed another map,
 -- the refusals (size over 100,000 tiles, unknown biome); the level band's monster pick. paint_plan.lua on a small
 -- plan file: tiles and frame, one floor, the floor split over the tile limit, a missing plan.
+-- O789: tools/editor_scripts/cinders_noise.lua (value noise and fractal field, the same numbers in the three
+-- interpreters: held sums; range, lattice, smoothness, cave smoothing, reach) and noise_terrain.lua (each preset writes
+-- only its band grounds, the same seed the same ground, smoothing cuts specks, custom bands, the refusals).
 local checks, fails = 0, 0
 local function ok(cond, what)
 	checks = checks + 1
@@ -209,6 +212,122 @@ end
 os.remove(dir .. "fixture.lua")
 os.remove(dir .. "index.lua")
 os.remove(base)
+
+-- ====================================================================== cinders_noise.lua, noise_terrain.lua (O789)
+do
+	local N = dofile("tools/editor_scripts/cinders_noise.lua")
+	-- the same numbers in LuaJIT, Lua 5.3 and Lua 5.1 (held sums: no float rounding, no integer wrap)
+	local f = N.field(42, {scale = 5, octaves = 3})
+	local s, lo, hi = 0, 1, 0
+	for y = 1, 20 do
+		for x = 1, 20 do
+			local v = f(x * 3 - 7, y * 2 + 1)
+			s = s + math.floor(v * 1000000)
+			lo, hi = math.min(lo, v), math.max(hi, v)
+		end
+	end
+	eq(string.format("%d", s), "196633324", "noise: the held sum of a field")
+	eq(N.seedBase(42), 637689987, "noise: the seed base")
+	eq(N.seedBase(-3), 1010363845, "noise: a negative seed folds")
+	ok(lo >= 0 and hi < 1 and hi - lo > 0.3, "noise: values in 0..1 with a spread (" .. lo .. " .. " .. hi .. ")")
+	ok(math.abs(N.value(N.seedBase(5), 3, 4) - N.lattice(N.seedBase(5), 3, 4)) < 1e-12, "noise: lattice points exact")
+	-- smooth: neighbours differ little at a wide scale
+	local g, jump = N.grid(9, 30, 30, {scale = 20, octaves = 1}), 0
+	for y = 1, 30 do
+		for x = 2, 30 do
+			jump = math.max(jump, math.abs(g[y][x] - g[y][x - 1]))
+		end
+	end
+	ok(jump < 0.15, "noise: smooth at scale 20 (largest step " .. jump .. ")")
+	local other = N.field(43, {scale = 5, octaves = 3})
+	ok(other(4, 4) ~= f(4, 4), "noise: another seed, another field")
+	-- the cave smoother: the border stays solid, a lone open cell closes, a lone solid cell opens
+	local solid = {}
+	for y = 1, 7 do
+		solid[y] = {}
+		for x = 1, 7 do
+			solid[y][x] = x == 1 or y == 1 or x == 7 or y == 7
+		end
+	end
+	solid[4][4] = true
+	N.smoothCave(solid, 7, 7, 1)
+	ok(not solid[4][4] and solid[1][4] and solid[7][7], "noise: smoothCave opens a lone rock, keeps the border")
+	local _, n = N.reach(solid, 7, 7, 4, 4)
+	ok(n > 0, "noise: reach counts the open cells (" .. n .. ")")
+
+	local NOISE = "tools/editor_scripts/noise_terrain.lua"
+	local cfg = dofile("data/scripts/chaos/areagen_config.lua")
+	for _, preset in ipairs({"cave", "lava", "highland", "mire"}) do
+		local r = mock.run(NOISE, {seed = 7, params = {preset = preset, width = 40, height = 30}})
+		ok(r.ok, "noise " .. preset .. ": runs (" .. tostring(r.error) .. ")")
+		if r.ok then
+			eq(r.count, 1200, "noise " .. preset .. ": every tile written once")
+			local allowed = {}
+			for _, band in ipairs(dofile("tools/editor_scripts/cinders_editor.lua").NOISE_PRESETS[preset].bands) do
+				for _, gr in ipairs(cfg.families[band[2]].grounds) do
+					allowed[gr[1]] = true
+				end
+			end
+			local bad = 0
+			for _, t in pairs(r.tiles) do
+				if not (t.ground and allowed[t.ground.id]) or #t.items > 0 or t.z ~= 7 then
+					bad = bad + 1
+				end
+			end
+			eq(bad, 0, "noise " .. preset .. ": only the grounds of its bands, on floor 7")
+			ok(r.value.walkable > 120 and r.value.region > 60, "noise " .. preset .. ": walkable ground ("
+				.. r.value.walkable .. ", region " .. r.value.region .. ")")
+		end
+	end
+	local a = mock.run(NOISE, {seed = 7, params = {preset = "cave", width = 40, height = 30}})
+	local b = mock.run(NOISE, {seed = 7, params = {preset = "cave", width = 40, height = 30}})
+	local c = mock.run(NOISE, {seed = 8, params = {preset = "cave", width = 40, height = 30}})
+	eq(signature(a.tiles), signature(b.tiles), "noise: the same seed, the same ground")
+	ok(signature(a.tiles) ~= signature(c.tiles), "noise: another seed, another ground")
+	local t = 0
+	for _, tile in pairs(a.tiles) do
+		t = t + tile.ground.id * ((tile.x - 999) + 41 * (tile.y - 999))
+	end
+	eq(string.format("%d", t), "431976488", "noise: the held cave of seed 7")
+	-- smoothing cleans the cave: fewer specks (an open or solid tile whose 4 neighbours are all the other kind)
+	local caveIds = {}
+	for _, gr in ipairs(cfg.families.cave.grounds) do
+		caveIds[gr[1]] = true
+	end
+	local function specks(tiles)
+		local n = 0
+		for _, t in pairs(tiles) do
+			local open, other, sides = caveIds[t.ground.id], 0, 0
+			for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
+				local q = tiles[(t.x + d[1]) .. ":" .. (t.y + d[2]) .. ":" .. t.z]
+				if q then
+					sides = sides + 1
+					if (caveIds[q.ground.id] and true or false) ~= (open and true or false) then
+						other = other + 1
+					end
+				end
+			end
+			if sides == 4 and other == 4 then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	local raw = mock.run(NOISE, {seed = 7, params = {preset = "cave", width = 40, height = 30, smooth = 0}})
+	ok(specks(a.tiles) < specks(raw.tiles) or specks(raw.tiles) == 0, "noise: smoothing removes specks ("
+		.. specks(raw.tiles) .. " -> " .. specks(a.tiles) .. ")")
+	local custom = mock.run(NOISE, {seed = 3, params = {preset = "cave", width = 20, height = 20,
+		bands = {{0.4, "rockfloor"}, {1, "mountain"}}, smooth = 0, floor = 9}})
+	ok(custom.ok and custom.value.counts.rockfloor and custom.value.counts.mountain, "noise: bands of the caller")
+	local r = mock.run(NOISE, {params = {preset = "nope"}})
+	ok(not r.ok and r.error:find("the presets: cave", 1, true) ~= nil, "noise: an unknown preset lists the presets")
+	r = mock.run(NOISE, {params = {preset = "cave", width = 400, height = 300}})
+	ok(not r.ok and r.error:find("8-316", 1, true) ~= nil and r.count == 0, "noise: too large refused")
+	r = mock.run(NOISE, {params = {preset = "cave", bands = {{0.5, "ash"}, {1, "earth"}}}})
+	ok(not r.ok and r.error:find("dark tile set", 1, true) ~= nil, "noise: a dark set family refused")
+	r = mock.run(NOISE, {params = {preset = "cave", bands = {{0.5, "nosuch"}}}})
+	ok(not r.ok and r.error:find("unknown ground family", 1, true) ~= nil, "noise: an unknown family refused")
+end
 
 print(string.format("editor_scripts: %d checks, %d failed", checks, fails))
 if fails > 0 then

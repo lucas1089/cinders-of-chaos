@@ -62,7 +62,8 @@ def main():
         out = os.path.join(tmp, 'cinders')
         entries = G.build(out, only=PLANS, log=lambda *_a: None)
         check(sorted(e['id'] for e in entries) == sorted(PLANS), 'the three plans: %s' % [e['id'] for e in entries])
-        for rel in ('generate_area.lua', 'paint_plan.lua', 'README.txt', 'monsters.lua', 'plans/index.lua', 'plans/index.txt',
+        for rel in ('generate_area.lua', 'paint_plan.lua', 'noise_terrain.lua', 'README.txt', 'monsters.lua',
+                    'plans/index.lua', 'plans/index.txt', 'tools/editor_scripts/cinders_noise.lua',
                     'tools/editor_scripts/cinders_editor.lua', 'tools/areaplan_build.lua',
                     'data/scripts/chaos/areagen_core.lua', 'data/items/art_items.csv'):
             check(os.path.isfile(os.path.join(out, rel)), 'the pack has ' + rel)
@@ -102,6 +103,8 @@ def main():
             check(r['ok'] and r['count'] > 500, '%s generate_area with the pack monsters: %s' % (b, r['error']))
             check('spawn points' in r['log'], '%s: the log lists the spawns' % b)
             check(os.path.isfile(os.path.join(out, 'spawns_test.txt')), '%s: the spawn list next to the script' % b)
+            r = run_lua(b, runner, out, 'noise_terrain.lua', preset='cave', width=40, height=30)
+            check(r['ok'] and r['count'] == 1200, '%s noise_terrain in the pack: %s' % (b, r['error']))
         # the rows are the compiled map's tiles
         tmpc = os.path.join(tmp, 'c')
         os.makedirs(tmpc)

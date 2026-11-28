@@ -348,6 +348,153 @@ function M.generate(P)
 	return {tiles = nt, items = ni, checksum = A.checksum(m), model = m, def = def, allowed = A.allowedIds(cfg, def, L.opts)}
 end
 
+-- ------------------------------------------------------------------ noise terrain (O789)
+-- P: preset (cave, lava, highland, mire), width, height, floor, seed, scale, octaves, smooth, bands = {{upTo, family},
+--    ...} (families of areagen_config.lua; the last band is the solid one the cave smoothing works on)
+M.NOISE_PRESETS = {
+	cave = {bands = {{0.5, "cave"}, {1, "earth"}}, scale = 7, smooth = 4},
+	lava = {bands = {{0.3, "lava"}, {0.38, "cracks"}, {1, "rockfloor"}}, scale = 12, smooth = 0},
+	highland = {bands = {{0.5, "rockfloor"}, {0.66, "basalt"}, {1, "mountain"}}, scale = 16, smooth = 0},
+	mire = {bands = {{0.42, "mud"}, {1, "cave"}}, scale = 9, smooth = 0},
+}
+
+function M.noiseTerrain(P)
+	logged = 0
+	local N = dofile("tools/editor_scripts/cinders_noise.lua")
+	local cfg = P.config or dofile("data/scripts/chaos/areagen_config.lua")
+	local presetName = P.preset or "cave"
+	local preset = M.NOISE_PRESETS[presetName]
+	if not preset then
+		fail("unknown preset " .. tostring(presetName) .. "; the presets: " .. table.concat(sortedKeys(M.NOISE_PRESETS), ", "))
+	end
+	local w, h = floor(tonumber(P.width) or 0), floor(tonumber(P.height) or 0)
+	if w < 8 or h < 8 or w > 316 or h > 316 then
+		fail(string.format("width and height must be 8-316 (got %d x %d)", w, h))
+	end
+	if w * h > M.LIMIT_TILES then
+		fail(string.format("%d x %d = %d tiles: the editor writes at most %d in one run", w, h, w * h, M.LIMIT_TILES))
+	end
+	local z = floor(tonumber(P.floor) or 7)
+	if z < 0 or z > 15 then
+		fail("floor must be 0-15")
+	end
+	local seed = floor(tonumber(P.seed or DME_SEED) or 1)
+	local bands = P.bands or preset.bands
+	local scale = tonumber(P.scale) or preset.scale
+	local smoothPasses = floor(tonumber(P.smooth) or preset.smooth or 0)
+	if smoothPasses < 0 or smoothPasses > 6 then
+		fail("smooth must be 0-6")
+	end
+	if type(bands) ~= "table" or #bands < 1 then
+		fail("bands must list at least one {upTo, family}")
+	end
+	local fams = {}
+	for k, band in ipairs(bands) do
+		local fam = cfg.families[band[2]]
+		if not fam then
+			fail("band " .. k .. ": unknown ground family " .. tostring(band[2]) .. "; the families: "
+				.. table.concat(sortedKeys(cfg.families), ", "))
+		end
+		local total = 0
+		for _, g in ipairs(fam.grounds) do
+			if type(g[1]) ~= "number" then
+				fail("band " .. k .. ": the family " .. band[2] .. " names the dark tile set (not in the editor's items)")
+			end
+			total = total + g[2]
+		end
+		fams[k] = {name = band[2], grounds = fam.grounds, total = total, walk = fam.walk ~= false,
+			upTo = tonumber(band[1]) or 1}
+	end
+	fams[#fams].upTo = 1
+
+	local field = N.field(seed, {scale = scale, octaves = P.octaves or 4, persistence = 0.5})
+	local band = {}
+	for y = 1, h do
+		band[y] = {}
+		for x = 1, w do
+			local v = field(x, y)
+			local k = 1
+			while k < #fams and v >= fams[k].upTo do
+				k = k + 1
+			end
+			band[y][x] = k
+		end
+	end
+	-- the cave smoothing: the last band is solid, the rest open; open cells keep their band
+	if smoothPasses > 0 and #fams > 1 then
+		local solid = {}
+		for y = 1, h do
+			solid[y] = {}
+			for x = 1, w do
+				solid[y][x] = band[y][x] == #fams
+			end
+		end
+		N.smoothCave(solid, w, h, smoothPasses)
+		for y = 1, h do
+			for x = 1, w do
+				if solid[y][x] then
+					band[y][x] = #fams
+				elseif band[y][x] == #fams then
+					band[y][x] = #fams - 1
+				end
+			end
+		end
+	end
+
+	-- the ground of each tile by the family weights, drawn from a second lattice (the same seed, the same tiles)
+	local pickBase = N.seedBase(seed + 104729)
+	local ox, oy = 1000, 1000
+	local tiles, count, walkable = {}, {}, 0
+	local blocked = {}
+	for y = 1, h do
+		blocked[y] = {}
+		for x = 1, w do
+			local fam = fams[band[y][x]]
+			local r = N.lattice(pickBase, x, y) * fam.total
+			local id = fam.grounds[1][1]
+			for _, g in ipairs(fam.grounds) do
+				if r < g[2] then
+					id = g[1]
+					break
+				end
+				r = r - g[2]
+			end
+			tiles[#tiles + 1] = {x = ox + x - 1, y = oy + y - 1, z = z, ground = id, items = {}}
+			count[fam.name] = (count[fam.name] or 0) + 1
+			blocked[y][x] = not fam.walk
+			if fam.walk then
+				walkable = walkable + 1
+			end
+		end
+	end
+	-- the largest walkable region (4-neighbour steps)
+	local region, seen = 0, {}
+	for y = 1, h do
+		for x = 1, w do
+			if not blocked[y][x] and not seen[x .. ":" .. y] then
+				local got, n = N.reach(blocked, w, h, x, y)
+				for key in pairs(got) do
+					seen[key] = true
+				end
+				if n > region then
+					region = n
+				end
+			end
+		end
+	end
+
+	local nt, ni = M.write(tiles)
+	say(string.format("noise terrain: preset %s, %d x %d on floor %d, seed %d, scale %s, %d smoothing pass(es)",
+		presetName, w, h, z, seed, tostring(scale), smoothPasses))
+	for k, fam in ipairs(fams) do
+		say(string.format("  %s up to %.2f: %d tiles%s", fam.name, k == #fams and 1 or fam.upTo, count[fam.name] or 0,
+			fam.walk and "" or " (not walkable)"))
+	end
+	say(string.format("%d tiles, %d walkable; the largest walkable region %d tiles", nt, walkable, region))
+	say("Select the area and use Edit > Border Options > Borderize Selection for the border pieces.")
+	return {tiles = nt, items = ni, walkable = walkable, region = region, counts = count, corner = {ox, oy, z}}
+end
+
 -- ------------------------------------------------------------------ a compiled plan
 -- the data file of one plan (gen_editor_scripts.py): {id, name, biome, origin, size, floors, level, tiles = "rows",
 -- frame = "rows", notes = "text"}; a row: x y z ground item item ...
