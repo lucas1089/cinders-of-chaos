@@ -118,6 +118,7 @@ def main():
     check(A.spawn_points(sq, c, 4.5) == pts, 'spawn_points: deterministic')
     parts = A.share_out(pts, [{'monster': 'a', 'weight': 3}, {'monster': 'b', 'weight': 1}])
     check(sum(len(v) for v in parts.values()) == len(pts) and all(parts[i] for i in parts), 'share_out: every point goes to a monster, each monster has a region')
+    check(A.share_out([], [{'monster': 'a'}, {'monster': 'b'}]) == {0: [], 1: []}, 'share_out: a cut with no spawn point gives empty regions (O790)')
     print('area_import_test: %s' % ('ok' if not FAILED else '%d failed' % len(FAILED)))
     return 1 if FAILED else 0
 
