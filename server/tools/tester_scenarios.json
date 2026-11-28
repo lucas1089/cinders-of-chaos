@@ -12,7 +12,7 @@
   "out": 24,
   "passive": 117,
   "place": 15,
-  "staff": 21
+  "staff": 22
  },
  "effects": [
   {
@@ -14475,6 +14475,17 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "xmas_decor": {
+   "files": [
+    "xmas_decor.lua"
+   ],
+   "kind": "staff",
+   "opcodes": [],
+   "talkactions": [
+    "/natal"
+   ],
+   "why": "staff command only (/natal); testers are never staff"
   },
   "xp_rate_display": {
    "files": [
