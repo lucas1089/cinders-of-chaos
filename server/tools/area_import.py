@@ -263,6 +263,8 @@ def share_out(points, mix):
     A monster of the mix holds one region of the hunt. Returns {monster index: [points]}"""
     import numpy as np
     k = len(mix)
+    if not points:
+        return {i: [] for i in range(k)}
     xy = np.array([(p[0], p[1]) for p in points], np.int64)
     centres = [0]
     while len(centres) < min(k, len(points)):
