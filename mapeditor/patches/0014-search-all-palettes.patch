@@ -1,0 +1,204 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sat, 28 Nov 2026 18:21:00 +0000
+Subject: [PATCH] Palette: search all palettes; Find Item shows where an item
+ is
+
+The palette search filtered only the open tileset. A "Search all
+palettes" switch (the filter menu of the Fluent palette, a check box in
+the other themes) makes the item grid filter every item of the client
+while the search has text; the header then reads "All palettes". With
+an empty search the open tileset shows as before.
+
+Find Item (Search for Item) lists, for each result, the palette tilesets
+that hold it ("Terrain > Grass, RAW > Nature"), from the new
+TilesetStore::locationsForItem(serverId). "Show in Palette" opens the
+first of them with the item in view; OK still picks the item as a raw
+brush.
+
+Result: identical with the switch off; a location line and one button
+more in Find Item.
+---
+ editor/core/tilesetstore.cpp          | 26 +++++++++++++++++++
+ editor/core/tilesetstore.h            |  3 +++
+ editor/qml/PalettePanel.qml           | 30 +++++++++++++++++++---
+ editor/qml/dialogs/FindItemDialog.qml | 36 ++++++++++++++++++++++++++-
+ 4 files changed, 90 insertions(+), 5 deletions(-)
+
+diff --git a/editor/core/tilesetstore.cpp b/editor/core/tilesetstore.cpp
+index ecbe6cf..244fce1 100644
+--- a/editor/core/tilesetstore.cpp
++++ b/editor/core/tilesetstore.cpp
+@@ -160,6 +160,32 @@ QString TilesetStore::tilesetForItem(const QString &category, int serverId) cons
+     return category == QLatin1String("raw") && m_rawOtherIds.contains(serverId) ? QStringLiteral("Others") : QString();
+ }
+ 
++QVariantList TilesetStore::locationsForItem(int serverId) const
++{
++    QVariantList out;
++    static const char *const categories[] = {"terrain", "doodad", "collection", "door", "item", "raw"};
++    for (const char *categoryName : categories) {
++        const QString category = QString::fromLatin1(categoryName);
++        const auto categoryItems = m_items.constFind(category);
++        if (categoryItems != m_items.cend()) {
++            for (const QString &name : m_names.value(category)) {
++                if (category == QLatin1String("raw") && name == QLatin1String("Others")) continue;
++                const QVariantList items = categoryItems->value(name);
++                for (const QVariant &item : items) {
++                    if (item.toInt() != serverId) continue;
++                    out.append(QVariantMap{{QStringLiteral("category"), category},
++                                           {QStringLiteral("tileset"), name}});
++                    break;
++                }
++            }
++        }
++        if (category == QLatin1String("raw") && m_rawOtherIds.contains(serverId))
++            out.append(QVariantMap{{QStringLiteral("category"), category},
++                                   {QStringLiteral("tileset"), QStringLiteral("Others")}});
++    }
++    return out;
++}
++
+ bool TilesetStore::isCustomOnly(const QString &category, const QString &name) const
+ {
+     return !(category == QLatin1String("raw") && name == QLatin1String("Others")) && m_names.value(category).contains(name);
+diff --git a/editor/core/tilesetstore.h b/editor/core/tilesetstore.h
+index 0399c15..e9610e8 100644
+--- a/editor/core/tilesetstore.h
++++ b/editor/core/tilesetstore.h
+@@ -32,6 +32,9 @@ public:
+ 
+     Q_INVOKABLE QVariantList itemsFor(const QString &category, const QString &name) const;
+     Q_INVOKABLE QString tilesetForItem(const QString &category, int serverId) const;
++    // Every palette tileset that lists the item: [{category, tileset}], in
++    // palette order (terrain, doodad, collection, door, item, raw).
++    Q_INVOKABLE QVariantList locationsForItem(int serverId) const;
+ 
+     Q_INVOKABLE bool isCustomOnly(const QString &category, const QString &name) const;
+ 
+diff --git a/editor/qml/PalettePanel.qml b/editor/qml/PalettePanel.qml
+index e491307..cd24da0 100644
+--- a/editor/qml/PalettePanel.qml
++++ b/editor/qml/PalettePanel.qml
+@@ -387,8 +387,14 @@ Rectangle {
+                 return app.customPalettes[currentSubName] || [];
+             return Backend.tilesetStore.itemsFor(currentCategory, currentSubName);
+         }
+-        onCurrentIdsChanged: {
+-            if (currentIds === null) {
++        onCurrentIdsChanged: applyIds()
++        // "Search all palettes": while the search has text, the item grid
++        // filters every item of the client, not only the open tileset.
++        property bool searchAllPalettes: false
++        readonly property bool searchingAll: searchAllPalettes && pendingSearchText.trim().length > 0
++        onSearchingAllChanged: applyIds()
++        function applyIds() {
++            if (currentIds === null || searchingAll) {
+                 paletteFilter.mode = "all";
+                 return;
+             }
+@@ -727,7 +733,8 @@ Rectangle {
+ 
+             Text {
+                 width: parent.width
+-                text: (paletteCol.showSub && paletteCol.currentSubName !== ""
++                text: (paletteCol.searchingAll ? "All palettes"
++                       : paletteCol.showSub && paletteCol.currentSubName !== ""
+                        ? paletteCol.currentSubName
+                        : paletteCol.currentKind)
+                       + "  (" + paletteCol.displayedCount + ")"
+@@ -906,6 +913,12 @@ Rectangle {
+                             checked: paletteRoot.app.settings.hideNamedItems
+                             onTriggered: paletteRoot.app.settings.hideNamedItems = checked
+                         }
++                        DmeMenuItem {
++                            objectName: "fluentSearchAllPalettes"
++                            text: "Search all palettes"; checkable: true
++                            checked: paletteCol.searchAllPalettes
++                            onTriggered: paletteCol.searchAllPalettes = checked
++                        }
+                     }
+                 }
+             }
+@@ -930,10 +943,19 @@ Rectangle {
+                     checked: paletteRoot.app.settings.hideNamedItems
+                     onClicked: paletteRoot.app.settings.hideNamedItems = !checked
+                 }
++
++                DmeCheckBox {
++                    objectName: "paletteSearchAllPalettes"
++                    width: implicitWidth
++                    text: "Search All Palettes"
++                    checked: paletteCol.searchAllPalettes
++                    onClicked: paletteCol.searchAllPalettes = !checked
++                }
+             }
+ 
+             Text {
+-                text: (paletteCol.showSub && paletteCol.currentSubName !== "" ? paletteCol.currentSubName : paletteCol.currentKind) + "  (" + paletteCol.displayedCount + ")"
++                text: (paletteCol.searchingAll ? "All palettes"
++                       : paletteCol.showSub && paletteCol.currentSubName !== "" ? paletteCol.currentSubName : paletteCol.currentKind) + "  (" + paletteCol.displayedCount + ")"
+                 color: paletteRoot.fluentUi ? FluentColors.c("heading") : paletteRoot.windowsClassicUi ? "#202020" : "#ddd"
+                 font.pixelSize: paletteRoot.tibiaUi ? 11 : 12
+                 font.bold: true
+diff --git a/editor/qml/dialogs/FindItemDialog.qml b/editor/qml/dialogs/FindItemDialog.qml
+index 1de6d62..0fa6428 100644
+--- a/editor/qml/dialogs/FindItemDialog.qml
++++ b/editor/qml/dialogs/FindItemDialog.qml
+@@ -89,6 +89,32 @@ DmeDialog {
+ 
+     function scheduleSearch() { searchTimer.restart(); }
+ 
++    readonly property var paletteNames: ({terrain: "Terrain", doodad: "Doodad", collection: "Collection",
++                                          door: "Door", item: "Item", raw: "RAW"})
++
++    // Where the item is in the palettes: "Terrain > Grass, RAW > Nature".
++    function locationText(serverId) {
++        const places = Backend.tilesetStore ? Backend.tilesetStore.locationsForItem(serverId) : [];
++        if (places.length === 0)
++            return "In no palette";
++        const names = [];
++        for (let i = 0; i < places.length && i < 4; ++i)
++            names.push((paletteNames[places[i].category] || places[i].category) + " > " + places[i].tileset);
++        return names.join(", ") + (places.length > 4 ? " (+" + (places.length - 4) + ")" : "");
++    }
++
++    // Opens the first palette tileset that holds the chosen item.
++    function showInPalette() {
++        if (resultList.currentIndex < 0 || resultList.currentIndex >= results.length)
++            return;
++        const serverId = results[resultList.currentIndex].serverId;
++        const places = Backend.tilesetStore ? Backend.tilesetStore.locationsForItem(serverId) : [];
++        if (places.length === 0)
++            return;
++        paletteNavigator.showItemLocation(places[0].category, places[0].tileset, serverId);
++        close();
++    }
++
+     function focusName() {
+         if (visible && searchMode === "name")
+             nameField.focusEditor();
+@@ -389,7 +415,8 @@ DmeDialog {
+                                 }
+                                 Text {
+                                     width: parent.width
+-                                    text: resultRow.modelData.group
++                                    text: resultRow.modelData.group + "   ·   "
++                                          + dialog.locationText(resultRow.modelData.serverId)
+                                     color: dialog.secondary
+                                     font.family: "Segoe UI"; font.pixelSize: 11
+                                     elide: Text.ElideRight
+@@ -424,6 +451,13 @@ DmeDialog {
+             Layout.fillWidth: true
+             spacing: 8
+             Item { Layout.fillWidth: true }
++            DmeButton {
++                objectName: "findItemShowInPalette"
++                text: "Show in Palette"
++                Layout.preferredWidth: 130; Layout.preferredHeight: 32
++                enabled: resultList.currentIndex >= 0
++                onClicked: dialog.showInPalette()
++            }
+             DmeButton {
+                 objectName: "findItemAccept"
+                 text: "OK"

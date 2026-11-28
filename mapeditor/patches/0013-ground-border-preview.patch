@@ -1,0 +1,271 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sat, 28 Nov 2026 18:19:22 +0000
+Subject: [PATCH] Brush: preview the ground and its borders under the cursor
+
+With a ground brush the cursor showed only the brush outline; the border
+items appeared after the click. The ghost layer now shows the brush's
+ground (its look id, else its first ground item, so the ghost does not
+flicker) on the footprint and, while Border Automagic is on, the border
+items the stroke would give the footprint and the ring of tiles around
+it. They come from BrushStore::computeBorderItems on the ground names
+with the footprint taken as the brush, the same call and order
+recomputeBordersAt() uses; the map is not touched. Ring tiles whose
+borders would not change get no ghost.
+
+The atlas holds only the sprites of the map, so choosing a ground brush
+now also loads the sprites of BrushStore::groundPreviewItemIds(): the
+ground's look and items and the items of every border block that can
+meet it (its own, those that name it, "*" and the zilch blocks).
+
+Edit > Border Options > "Border Preview Under Cursor" switches it off
+(MapView::borderPreview, on by default). The pointer overlay key mixes in
+automagic and the switch, so the ghost follows them.
+
+Result: identical with the preview off; with it on, a ghost of the
+ground and borders under a ground brush.
+---
+ editor/core/brushstore.cpp            | 24 +++++++
+ editor/core/brushstore.h              |  3 +
+ editor/map/mapview.cpp                |  4 ++
+ editor/map/mapview.h                  | 10 +++
+ editor/map/mapview_render.cpp         | 95 +++++++++++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml |  6 ++
+ 6 files changed, 142 insertions(+)
+
+diff --git a/editor/core/brushstore.cpp b/editor/core/brushstore.cpp
+index a29938d..dce8ced 100644
+--- a/editor/core/brushstore.cpp
++++ b/editor/core/brushstore.cpp
+@@ -1440,6 +1440,30 @@ int BrushStore::pickGroundItem(const QString &name) const
+     return def.items.front().first;
+ }
+ 
++QVector<int> BrushStore::groundPreviewItemIds(const QString &name) const
++{
++    QVector<int> out;
++    const auto it = m_grounds.find(name);
++    if (it == m_grounds.end()) return out;
++    QSet<int> seen;
++    const auto add = [&](int id) {
++        if (id > 0 && !seen.contains(id)) { seen.insert(id); out.append(id); }
++    };
++    add(it->lookid);
++    for (const auto &p : it->items) add(p.first);
++    const auto addBorder = [&](const QString &key) {
++        const auto b = m_borders.find(key);
++        if (b == m_borders.end()) return;
++        for (const WeightedNode &node : b->align)
++            for (const auto &p : node.items) add(p.first);
++    };
++    for (auto g = m_grounds.cbegin(); g != m_grounds.cend(); ++g)
++        for (const BorderBlock &bb : g->borders)
++            if (g.key() == name || bb.to.isEmpty() || bb.to == name || bb.to == QStringLiteral("*"))
++                addBorder(bb.borderKey);
++    return out;
++}
++
+ bool BrushStore::friendOf(const GroundDef &self, const QString &otherName) const
+ {
+     if (self.friendsAll || self.friends.contains(otherName))
+diff --git a/editor/core/brushstore.h b/editor/core/brushstore.h
+index 5cd4fa7..4104216 100644
+--- a/editor/core/brushstore.h
++++ b/editor/core/brushstore.h
+@@ -83,6 +83,9 @@ public:
+     bool groundBrushHasOptional(const QString &name) const;
+ 
+     int pickGroundItem(const QString &name) const;
++    // The items a stroke of this ground can lay: its look and ground items and
++    // the border items of every block that can meet it (the brush preview).
++    QVector<int> groundPreviewItemIds(const QString &name) const;
+ 
+     bool isManagedBorderItem(int serverId) const { return m_borderItemIds.contains(serverId); }
+     int rotatedSelectionBorderItem(int serverId, int quarterTurns) const;
+diff --git a/editor/map/mapview.cpp b/editor/map/mapview.cpp
+index 2b4d1ec..7cabac8 100644
+--- a/editor/map/mapview.cpp
++++ b/editor/map/mapview.cpp
+@@ -873,6 +873,10 @@ void MapView::applyBrushServerId(int serverId, bool asBrush)
+         if (!m_brushController.doodadBrush().isEmpty() && m_brushController.store())
+             for (int id : m_brushController.store()->doodadItemIds(m_brushController.doodadBrush()))
+                 ensureItemSprites(id);
++        // The ground brush preview draws border items the map may not hold yet.
++        if (m_borderPreview && !m_brushController.groundBrush().isEmpty() && m_brushController.store())
++            for (int id : m_brushController.store()->groundPreviewItemIds(m_brushController.groundBrush()))
++                ensureItemSprites(id);
+     }
+     emit brushChanged();
+     emit contentUpdated(); update();
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 783279d..81f714b 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -74,6 +74,7 @@ class MapView : public QQuickItem
+     Q_PROPERTY(bool pasting READ pasting NOTIFY pastingChanged)
+ 
+     Q_PROPERTY(bool automagic READ automagic WRITE setAutomagic NOTIFY automagicChanged)
++    Q_PROPERTY(bool borderPreview READ borderPreview WRITE setBorderPreview NOTIFY borderPreviewChanged)
+     Q_PROPERTY(bool optionalBorderMode READ optionalBorderMode WRITE setOptionalBorderMode NOTIFY optionalBorderModeChanged)
+     Q_PROPERTY(bool pathPreserveGround MEMBER m_pathPreserveGround NOTIFY pathBuilderChanged)
+     Q_PROPERTY(QString hoverText READ hoverText NOTIFY hoverChanged)
+@@ -749,6 +750,13 @@ public:
+     Q_INVOKABLE void cancelPasting();
+     Q_INVOKABLE bool hasClipboard() const { return !m_selectionController.clipboard().empty(); }
+     bool pasting() const { return m_selectionController.pasting(); }
++    bool borderPreview() const { return m_borderPreview; }
++    void setBorderPreview(bool on) {
++        if (m_borderPreview == on) return;
++        m_borderPreview = on;
++        emit borderPreviewChanged();
++        update();
++    }
+     bool automagic() const { return m_brushController.automagic(); }
+     void setAutomagic(bool on) {
+         if (m_brushController.automagic() == on) return;
+@@ -839,6 +847,7 @@ signals:
+     void clipboardChanged();
+     void pastingChanged();
+     void automagicChanged();
++    void borderPreviewChanged();
+     void optionalBorderModeChanged();
+     void hoverChanged();
+     void brushChanged();
+@@ -1162,6 +1171,7 @@ private:
+     bool m_floorDirty = true;
+ 
+     bool m_dragDraw = false;
++    bool m_borderPreview = true;
+     bool m_spacePanHeld = false;
+     int m_dragStartX = 0, m_dragStartY = 0;
+     bool brushCanDrag() const;
+diff --git a/editor/map/mapview_render.cpp b/editor/map/mapview_render.cpp
+index 2962b4d..5467fe0 100644
+--- a/editor/map/mapview_render.cpp
++++ b/editor/map/mapview_render.cpp
+@@ -161,6 +161,8 @@ quint64 MapView::renderPointerOverlayVersion() const
+     flags |= static_cast<quint64>(m_selectionController.selecting()) << 8;
+     flags |= static_cast<quint64>(m_dragDraw) << 9;
+     flags |= static_cast<quint64>(m_groundClusterStampActive) << 10;
++    flags |= static_cast<quint64>(m_brushController.automagic()) << 11;
++    flags |= static_cast<quint64>(m_borderPreview) << 12;
+     mix(flags);
+     mix(static_cast<quint64>(m_groundClusterStampPreviewSprites.size()));
+     mix(static_cast<quint64>(m_selectionController.clipboard().size()));
+@@ -1246,6 +1248,99 @@ void MapView::renderCollectGhostInstances(std::vector<float> &out)
+         return;
+     }
+ 
++    // Ground brush: the brush's ground on its footprint and, with automagic on,
++    // the border items the stroke would give the footprint and the ring around
++    // it, before the click (computed on names only; the map is not touched).
++    if (m_borderPreview && !m_selectionController.pasting() && !m_selectionController.moving()
++        && !m_editController.selectionMode() && !m_editController.eraseMode()
++        && m_editController.activeZone() == 0 && !m_brushController.groundBrush().isEmpty()
++        && m_brushController.store() && m_brushController.store()->hasData()) {
++        BrushStore *store = m_brushController.store();
++        const QString brush = m_brushController.groundBrush();
++        const int z = m_navigationController.floor();
++        const auto emitItem = [&](int serverId, int tx, int ty) {
++            const int cid = m_otb->clientIdForServerId(serverId);
++            const ClientItem *c = (cid > 0) ? m_dat->itemByClientId(static_cast<uint16_t>(cid)) : nullptr;
++            if (!c || c->sprite_ids.empty()) return;
++            const int w = std::max<int>(1, c->width);
++            const int h = std::max<int>(1, c->height);
++            const int layers = std::max<int>(1, c->layers);
++            for (int l = 0; l < layers; ++l)
++                for (int hh = 0; hh < h; ++hh)
++                    for (int ww = 0; ww < w; ++ww) {
++                        const uint32_t sp = cellSpriteId(c, ww, hh, l, w, h, tx, ty, z, -1, 0,
++                                                         currentHook(c, tx, ty, z));
++                        if (sp == 0) continue;
++                        const int as = atlasSlotForSprite(sp);
++                        if (as < 0) continue;
++                        const QRect &slot = atlasSlots[static_cast<size_t>(as)];
++                        out.push_back(static_cast<float>((tx - ww) * kSprite));
++                        out.push_back(static_cast<float>((ty - hh) * kSprite));
++                        out.push_back(static_cast<float>(slot.x()));
++                        out.push_back(static_cast<float>(slot.y()));
++                    }
++        };
++
++        QSet<quint64> footprint;
++        const int r = m_brushController.size();
++        for (int dy = -r; dy <= r; ++dy)
++            for (int dx = -r; dx <= r; ++dx)
++                if (brushCovers(dx, dy)) footprint.insert(posKey(m_hoverX + dx, m_hoverY + dy));
++        const auto nameAt = [&](int x, int y) {
++            return footprint.contains(posKey(x, y)) ? brush : groundBrushNameAt(x, y);
++        };
++
++        int groundId = store->groundBrushLookId(brush);
++        if (groundId <= 0) {
++            const QVector<int> ids = store->groundPreviewItemIds(brush);
++            groundId = ids.isEmpty() ? 0 : ids.front();
++        }
++        for (int dy = -r; dy <= r; ++dy)
++            for (int dx = -r; dx <= r; ++dx)
++                if (brushCovers(dx, dy) && groundId > 0)
++                    emitItem(groundId, m_hoverX + dx, m_hoverY + dy);
++
++        if (!m_brushController.automagic()) return;
++        static const int dxs[8] = { -1, 0, 1, -1, 1, -1, 0, 1 };
++        static const int dys[8] = { -1, -1, -1, 0, 0, 1, 1, 1 };
++        for (int ty = m_hoverY - r - 1; ty <= m_hoverY + r + 1; ++ty)
++            for (int tx = m_hoverX - r - 1; tx <= m_hoverX + r + 1; ++tx) {
++                const bool inside = footprint.contains(posKey(tx, ty));
++                bool near = inside;
++                for (int i = 0; i < 8 && !near; ++i)
++                    near = footprint.contains(posKey(tx + dxs[i], ty + dys[i]));
++                if (!near) continue;
++                const QString center = nameAt(tx, ty);
++                QStringList neighbours;
++                neighbours.reserve(8);
++                bool uniform = true;
++                for (int i = 0; i < 8; ++i) {
++                    neighbours << nameAt(tx + dxs[i], ty + dys[i]);
++                    if (neighbours.back() != center) uniform = false;
++                }
++                const OtbmTile *tile = currentFloorTileAt(tx, ty);
++                bool optional = m_optionalBorderTiles.contains(selKey(tx, ty, z));
++                std::vector<uint16_t> oldBorders;
++                if (tile)
++                    for (const OtbmMapItem &it : tile->items) {
++                        if (store->isOptionalBorderItem(it.server_id)) optional = true;
++                        if (store->isManagedBorderItem(it.server_id)) oldBorders.push_back(it.server_id);
++                    }
++                QVector<int> borders;
++                if (!uniform) borders = store->computeBorderItems(center, neighbours, optional);
++                std::reverse(borders.begin(), borders.end());
++                // A ring tile whose borders stay the same needs no ghost.
++                if (!inside) {
++                    std::vector<uint16_t> now;
++                    for (int id : borders) now.push_back(static_cast<uint16_t>(id));
++                    if (now == oldBorders) continue;
++                }
++                for (int id : borders)
++                    if (id > 0) emitItem(id, tx, ty);
++            }
++        return;
++    }
++
+     if (!m_selectionController.pasting() && !m_selectionController.moving() && !m_editController.selectionMode() && m_brushController.serverId() > 0
+         && m_editController.activeZone() == 0 && !m_editController.eraseMode() && m_brushController.creatureBrush().isEmpty()
+         && !m_brushController.spawnBrush() && m_brushController.houseBrush() <= 0
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 07c4b4a..cfbf932 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -204,6 +204,12 @@ DmeMenuBar {
+                 checked: menuBar.mapView.automagic
+                 onTriggered: menuBar.mapView.automagic = !menuBar.mapView.automagic
+             }
++            Action {
++                text: "Border Preview Under Cursor"
++                checkable: true
++                checked: menuBar.mapView.borderPreview
++                onTriggered: menuBar.mapView.borderPreview = !menuBar.mapView.borderPreview
++            }
+             MenuSeparator {}
+             Action {
+             id: hotkeyAction_borderize_selection

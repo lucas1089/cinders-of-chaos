@@ -1,0 +1,660 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sat, 28 Nov 2026 18:18:44 +0000
+Subject: [PATCH] Minimap export: JPG and WebP, scale, floor range and a box
+
+File > Export Minimap wrote one PNG at one pixel per tile, of all floors,
+floor 7, the current floor, one floor or the selection. A floor wider
+than 32768 tiles or over 64 million pixels could not be written at all.
+
+MapView::exportMinimapImage(options) takes the format (png, jpg, webp,
+else the file suffix; JPG and WebP quality), a scale of 1/8 to 8 pixels
+per tile (powers of two: below 1 one pixel stands for a block of tiles,
+above 1 a tile is a block of pixels), a floor range besides the old
+modes, and a box x1, y1 to x2, y2: the image is exactly that rectangle,
+so the images of several floors or several runs line up. The dialog
+lists only the formats this build can write (minimapImageFormats) and
+fills the box from the selection (selectionBounds). exportMinimap keeps
+its old signature and result.
+
+Packaging: qtbase gets its jpeg feature and qtimageformats its webp
+feature (vcpkg.json); the deployment keeps the qjpeg and qwebp plugins.
+
+Result: identical for PNG at scale 1 without a box; new options and
+formats otherwise.
+---
+ cmake/DeployQtRuntime.cmake                |   5 +-
+ editor/map/mapview.h                       |   7 +
+ editor/map/mapview_edit.cpp                | 197 +++++++++++++++------
+ editor/qml/dialogs/ExportMinimapDialog.qml | 193 ++++++++++++++------
+ vcpkg.json                                 |   8 +
+ 5 files changed, 297 insertions(+), 113 deletions(-)
+
+diff --git a/cmake/DeployQtRuntime.cmake b/cmake/DeployQtRuntime.cmake
+index 26948cf..64f9ccc 100644
+--- a/cmake/DeployQtRuntime.cmake
++++ b/cmake/DeployQtRuntime.cmake
+@@ -15,8 +15,8 @@ execute_process(
+         --no-system-dxc-compiler
+         --verbose 0
+         --skip-plugin-types generic,qmltooling,networkinformation
+-        --exclude-plugins qgif,qico,qjpeg,qsqlibase,qsqlmimer,qsqloci,qsqlodbc,qsqlpsql,qsqlmysql
+-        --include-plugins qsqlite
++        --exclude-plugins qgif,qico,qsqlibase,qsqlmimer,qsqloci,qsqlodbc,qsqlpsql,qsqlmysql
++        --include-plugins qsqlite,qjpeg,qwebp
+         --no-quickcontrols2imagine
+         --no-quickcontrols2imaginestyleimpl
+         --no-quickcontrols2material
+@@ -70,7 +70,6 @@ set(obsolete_runtime_paths
+     "qmltooling"
+     "imageformats/qgif.dll"
+     "imageformats/qico.dll"
+-    "imageformats/qjpeg.dll"
+     "tls/qcertonlybackend.dll"
+     "tls/qopensslbackend.dll"
+     "qml/QtQuick/Controls/Imagine"
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index f951a1a..783279d 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -625,6 +625,13 @@ public:
+     Q_INVOKABLE QVariantMap exportMinimap(const QString &path,
+                                           const QString &mode,
+                                           int specificFloor);
++    // Options: path, mode (all, ground, current, specific, range, selection),
++    // floor, fromFloor, toFloor, scale (0.125 to 8: pixels per tile), box
++    // ({x1, y1, x2, y2}: only that rectangle, the image is the rectangle),
++    // format (png, jpg, webp; empty: the file suffix), quality (1 to 100).
++    Q_INVOKABLE QVariantMap exportMinimapImage(const QVariantMap &options);
++    Q_INVOKABLE QStringList minimapImageFormats() const;
++    Q_INVOKABLE QVariantMap selectionBounds() const;
+ 
+     Q_INVOKABLE void rebuildAtlas();
+     Q_INVOKABLE void centerOnContent();
+diff --git a/editor/map/mapview_edit.cpp b/editor/map/mapview_edit.cpp
+index 25bcef8..94fd45b 100644
+--- a/editor/map/mapview_edit.cpp
++++ b/editor/map/mapview_edit.cpp
+@@ -14,6 +14,7 @@
+ #include <QDebug>
+ #include <QDir>
+ #include <QFileInfo>
++#include <QImageWriter>
+ #include <QSet>
+ #include <algorithm>
+ #include <cmath>
+@@ -24,23 +25,79 @@
+ 
+ QVariantMap MapView::exportMinimap(const QString &path, const QString &mode,
+                                    int specificFloor)
++{
++    QVariantMap options;
++    options.insert(QStringLiteral("path"), path);
++    options.insert(QStringLiteral("mode"), mode);
++    options.insert(QStringLiteral("floor"), specificFloor);
++    return exportMinimapImage(options);
++}
++
++QStringList MapView::minimapImageFormats() const
++{
++    QStringList formats;
++    const QList<QByteArray> supported = QImageWriter::supportedImageFormats();
++    for (const char *name : {"png", "jpg", "webp"})
++        if (supported.contains(QByteArray(name))) formats.append(QString::fromLatin1(name));
++    return formats;
++}
++
++QVariantMap MapView::selectionBounds() const
++{
++    QVariantMap bounds;
++    const auto &selected = m_selectionController.selected();
++    if (selected.isEmpty()) return bounds;
++    int minX = std::numeric_limits<int>::max(), minY = minX;
++    int maxX = std::numeric_limits<int>::min(), maxY = maxX;
++    for (quint64 key : selected) {
++        minX = std::min(minX, selX(key)); maxX = std::max(maxX, selX(key));
++        minY = std::min(minY, selY(key)); maxY = std::max(maxY, selY(key));
++    }
++    bounds.insert(QStringLiteral("x1"), minX);
++    bounds.insert(QStringLiteral("y1"), minY);
++    bounds.insert(QStringLiteral("x2"), maxX);
++    bounds.insert(QStringLiteral("y2"), maxY);
++    return bounds;
++}
++
++QVariantMap MapView::exportMinimapImage(const QVariantMap &options)
+ {
+     QVariantMap result;
+     result.insert(QStringLiteral("success"), false);
+     result.insert(QStringLiteral("files"), QStringList());
+-
+-    if (!m_otbm || !m_otb || !m_dat || !m_otbm->isLoaded()) {
+-        result.insert(QStringLiteral("error"), QStringLiteral("No map or client data is loaded."));
++    const auto fail = [&result](const QString &text) {
++        result.insert(QStringLiteral("error"), text);
+         return result;
+-    }
++    };
+ 
+-    const QFileInfo requested(path);
+-    if (path.trimmed().isEmpty() || requested.fileName().isEmpty()) {
+-        result.insert(QStringLiteral("error"), QStringLiteral("Choose an output file."));
+-        return result;
+-    }
++    if (!m_otbm || !m_otb || !m_dat || !m_otbm->isLoaded())
++        return fail(QStringLiteral("No map or client data is loaded."));
+ 
+-    const QString normalizedMode = mode.trimmed().toLower();
++    const QString path = options.value(QStringLiteral("path")).toString();
++    const QFileInfo requested(path);
++    if (path.trimmed().isEmpty() || requested.fileName().isEmpty())
++        return fail(QStringLiteral("Choose an output file."));
++
++    QString format = options.value(QStringLiteral("format")).toString().trimmed().toLower();
++    if (format.isEmpty()) format = requested.suffix().toLower();
++    if (format.isEmpty()) format = QStringLiteral("png");
++    if (format == QLatin1String("jpeg")) format = QStringLiteral("jpg");
++    if (format != QLatin1String("png") && format != QLatin1String("jpg")
++        && format != QLatin1String("webp"))
++        return fail(QStringLiteral("Unknown image format \"%1\": use png, jpg or webp.").arg(format));
++    if (!minimapImageFormats().contains(format))
++        return fail(QStringLiteral("This build cannot write %1 images.").arg(format.toUpper()));
++    const int quality = std::clamp(options.value(QStringLiteral("quality"), 90).toInt(), 1, 100);
++
++    // Pixels per tile: 1/8 to 8, as a power of two so tiles stay on whole pixels.
++    double scale = options.value(QStringLiteral("scale"), 1.0).toDouble();
++    if (!std::isfinite(scale) || scale <= 0) scale = 1.0;
++    scale = std::pow(2.0, std::clamp(std::round(std::log2(scale)), -3.0, 3.0));
++    const int up = scale >= 1.0 ? static_cast<int>(scale) : 1;
++    const int down = scale < 1.0 ? static_cast<int>(std::round(1.0 / scale)) : 1;
++
++    const QString normalizedMode = options.value(QStringLiteral("mode")).toString().trimmed().toLower();
++    const int specificFloor = options.value(QStringLiteral("floor"), m_navigationController.floor()).toInt();
+     QSet<int> floors;
+     bool selectionOnly = false;
+     bool addFloorSuffix = false;
+@@ -54,23 +111,39 @@ QVariantMap MapView::exportMinimap(const QString &path, const QString &mode,
+         floors.insert(m_navigationController.floor());
+     } else if (normalizedMode == QLatin1String("specific")) {
+         floors.insert(std::clamp(specificFloor, 0, 15));
++    } else if (normalizedMode == QLatin1String("range")) {
++        int from = std::clamp(options.value(QStringLiteral("fromFloor"), 0).toInt(), 0, 15);
++        int to = std::clamp(options.value(QStringLiteral("toFloor"), 15).toInt(), 0, 15);
++        if (from > to) std::swap(from, to);
++        for (int z = from; z <= to; ++z) floors.insert(z);
++        addFloorSuffix = from != to;
+     } else if (normalizedMode == QLatin1String("selection")) {
+-        if (m_selectionController.selected().isEmpty()) {
+-            result.insert(QStringLiteral("error"), QStringLiteral("The selection is empty."));
+-            return result;
+-        }
++        if (m_selectionController.selected().isEmpty())
++            return fail(QStringLiteral("The selection is empty."));
+         selectionOnly = true;
+         for (quint64 key : m_selectionController.selected()) floors.insert(selZ(key));
+         addFloorSuffix = floors.size() > 1;
+     } else {
+-        result.insert(QStringLiteral("error"), QStringLiteral("Unknown export mode."));
+-        return result;
++        return fail(QStringLiteral("Unknown export mode."));
+     }
+ 
+-    struct ExportTile {
+-        const OtbmTile *tile = nullptr;
+-    };
+-    QHash<int, QVector<ExportTile>> floorTiles;
++    // An explicit box fixes the image to that rectangle, empty or not, so
++    // images of several floors or several runs line up.
++    const QVariantMap box = options.value(QStringLiteral("box")).toMap();
++    const bool hasBox = !box.isEmpty();
++    int boxX1 = 0, boxY1 = 0, boxX2 = 0, boxY2 = 0;
++    if (hasBox) {
++        boxX1 = box.value(QStringLiteral("x1")).toInt();
++        boxY1 = box.value(QStringLiteral("y1")).toInt();
++        boxX2 = box.value(QStringLiteral("x2")).toInt();
++        boxY2 = box.value(QStringLiteral("y2")).toInt();
++        if (boxX1 > boxX2) std::swap(boxX1, boxX2);
++        if (boxY1 > boxY2) std::swap(boxY1, boxY2);
++        boxX1 = std::clamp(boxX1, 0, 65535); boxX2 = std::clamp(boxX2, 0, 65535);
++        boxY1 = std::clamp(boxY1, 0, 65535); boxY2 = std::clamp(boxY2, 0, 65535);
++    }
++
++    QHash<int, QVector<const OtbmTile *>> floorTiles;
+     int minX = std::numeric_limits<int>::max();
+     int minY = std::numeric_limits<int>::max();
+     int maxX = std::numeric_limits<int>::min();
+@@ -79,10 +152,12 @@ QVariantMap MapView::exportMinimap(const QString &path, const QString &mode,
+     std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
+     for (const OtbmTile &tile : m_otbm->tiles()) {
+         if (!floors.contains(tile.z)) continue;
++        if (hasBox && (tile.x < boxX1 || tile.x > boxX2 || tile.y < boxY1 || tile.y > boxY2))
++            continue;
+         if (selectionOnly && !m_selectionController.selected().contains(selKey(tile.x, tile.y, tile.z)))
+             continue;
+ 
+-        floorTiles[tile.z].append({&tile});
++        floorTiles[tile.z].append(&tile);
+         minX = std::min<int>(minX, tile.x);
+         minY = std::min<int>(minY, tile.y);
+         maxX = std::max<int>(maxX, tile.x);
+@@ -90,34 +165,32 @@ QVariantMap MapView::exportMinimap(const QString &path, const QString &mode,
+     }
+ 
+     if (minX > maxX || minY > maxY) {
+-        result.insert(QStringLiteral("error"),
+-                      selectionOnly
+-                          ? QStringLiteral("The selected area contains no map tiles.")
+-                          : QStringLiteral("The selected floor contains no map tiles."));
+-        return result;
++        return fail(selectionOnly ? QStringLiteral("The selected area contains no map tiles.")
++                    : hasBox ? QStringLiteral("The box contains no map tiles on these floors.")
++                             : QStringLiteral("The selected floor contains no map tiles."));
+     }
+-
+-    const qint64 width = static_cast<qint64>(maxX) - minX + 1;
+-    const qint64 height = static_cast<qint64>(maxY) - minY + 1;
++    if (hasBox) { minX = boxX1; minY = boxY1; maxX = boxX2; maxY = boxY2; }
++
++    const qint64 tilesWide = static_cast<qint64>(maxX) - minX + 1;
++    const qint64 tilesHigh = static_cast<qint64>(maxY) - minY + 1;
++    // Downscaled: one pixel per down x down tiles (the last coloured tile of
++    // the block wins). Upscaled: a block of up x up pixels per tile.
++    const qint64 baseWidth = (tilesWide + down - 1) / down;
++    const qint64 baseHeight = (tilesHigh + down - 1) / down;
++    const qint64 width = baseWidth * up;
++    const qint64 height = baseHeight * up;
+     constexpr qint64 kMaxPixels = 64ll * 1024ll * 1024ll;
+     if (width > 32768 || height > 32768 || width * height > kMaxPixels) {
+-        result.insert(
+-            QStringLiteral("error"),
+-            QStringLiteral("The minimap area is too large (%1 x %2 pixels). "
+-                           "Select a smaller area before exporting.")
+-                .arg(width)
+-                .arg(height));
+-        return result;
++        return fail(QStringLiteral("The minimap image is too large (%1 x %2 pixels). "
++                                   "Choose a smaller scale, a box or a selection.")
++                        .arg(width).arg(height));
+     }
+ 
+     QString directory = requested.absolutePath();
+     QString baseName = requested.completeBaseName();
+     if (baseName.isEmpty()) baseName = QStringLiteral("minimap");
+-    if (!QDir(directory).exists()) {
+-        result.insert(QStringLiteral("error"),
+-                      QStringLiteral("The output folder does not exist."));
+-        return result;
+-    }
++    if (!QDir(directory).exists())
++        return fail(QStringLiteral("The output folder does not exist."));
+ 
+     QVector<QRgb> palette(256);
+     for (int i = 0; i < palette.size(); ++i)
+@@ -127,35 +200,37 @@ QVariantMap MapView::exportMinimap(const QString &path, const QString &mode,
+     std::sort(orderedFloors.begin(), orderedFloors.end());
+     QStringList writtenFiles;
+     for (int z : orderedFloors) {
+-        QImage image(static_cast<int>(width), static_cast<int>(height),
++        QImage image(static_cast<int>(baseWidth), static_cast<int>(baseHeight),
+                      QImage::Format_Indexed8);
+-        if (image.isNull()) {
+-            result.insert(QStringLiteral("error"),
+-                          QStringLiteral("Not enough memory to create the minimap image."));
+-            return result;
+-        }
++        if (image.isNull())
++            return fail(QStringLiteral("Not enough memory to create the minimap image."));
+         image.setColorTable(palette);
+         image.fill(0);
+ 
+-        for (const ExportTile &entry : floorTiles.value(z)) {
+-            const OtbmTile *tile = entry.tile;
+-            const int color =
+-                MapMinimapService::colorIndexForTile(tile, m_otb, m_dat);
++        for (const OtbmTile *tile : floorTiles.value(z)) {
++            const int color = MapMinimapService::colorIndexForTile(tile, m_otb, m_dat);
+             if (color <= 0 || color >= 256) continue;
+-            image.scanLine(tile->y - minY)[tile->x - minX] =
++            image.scanLine((tile->y - minY) / down)[(tile->x - minX) / down] =
+                 static_cast<uchar>(color);
+         }
++        if (up > 1)
++            image = image.scaled(static_cast<int>(width), static_cast<int>(height),
++                                 Qt::IgnoreAspectRatio, Qt::FastTransformation);
++        if (format != QLatin1String("png"))
++            image = image.convertToFormat(QImage::Format_RGB32);
++        if (image.isNull())
++            return fail(QStringLiteral("Not enough memory to create the minimap image."));
+ 
+         const QString fileName =
+             addFloorSuffix
+-                ? QStringLiteral("%1_%2.png").arg(baseName).arg(z)
+-                : QStringLiteral("%1.png").arg(baseName);
++                ? QStringLiteral("%1_%2.%3").arg(baseName).arg(z).arg(format)
++                : QStringLiteral("%1.%2").arg(baseName, format);
+         const QString outputPath = QDir(directory).filePath(fileName);
+-        if (!image.save(outputPath, "PNG")) {
+-            result.insert(QStringLiteral("error"),
+-                          QStringLiteral("Could not write %1.").arg(outputPath));
++        QImageWriter writer(outputPath, format.toLatin1());
++        if (format != QLatin1String("png")) writer.setQuality(quality);
++        if (!writer.write(image)) {
+             result.insert(QStringLiteral("files"), writtenFiles);
+-            return result;
++            return fail(QStringLiteral("Could not write %1: %2.").arg(outputPath, writer.errorString()));
+         }
+         writtenFiles.append(QDir::toNativeSeparators(outputPath));
+     }
+@@ -165,6 +240,12 @@ QVariantMap MapView::exportMinimap(const QString &path, const QString &mode,
+     result.insert(QStringLiteral("count"), writtenFiles.size());
+     result.insert(QStringLiteral("width"), width);
+     result.insert(QStringLiteral("height"), height);
++    result.insert(QStringLiteral("x1"), minX);
++    result.insert(QStringLiteral("y1"), minY);
++    result.insert(QStringLiteral("x2"), maxX);
++    result.insert(QStringLiteral("y2"), maxY);
++    result.insert(QStringLiteral("scale"), scale);
++    result.insert(QStringLiteral("format"), format);
+     return result;
+ }
+ 
+diff --git a/editor/qml/dialogs/ExportMinimapDialog.qml b/editor/qml/dialogs/ExportMinimapDialog.qml
+index 6133dfc..2a64189 100644
+--- a/editor/qml/dialogs/ExportMinimapDialog.qml
++++ b/editor/qml/dialogs/ExportMinimapDialog.qml
+@@ -12,97 +12,180 @@ DmeDialog {
+     property string outputPath: ""
+     property string resultText: ""
+     property bool resultError: false
++    property var formats: ["png"]
++    readonly property var scales: [0.125, 0.25, 0.5, 1, 2, 4, 8]
+ 
+     title: "Export Minimap"
+-    width: 490
++    width: 520
+ 
+     function modeName() {
+-        const modes = ["all", "ground", "current", "specific", "selection"];
++        const modes = ["all", "ground", "current", "specific", "range", "selection"];
+         return modes[areaMode.currentIndex];
+     }
+ 
++    function formatName() {
++        return formats[Math.max(0, Math.min(formatBox.currentIndex, formats.length - 1))];
++    }
++
++    // The file name follows the chosen format.
++    function withSuffix(path) {
++        if (path.length === 0)
++            return path;
++        const slash = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
++        const dot = path.lastIndexOf(".");
++        const stem = dot > slash ? path.substring(0, dot) : path;
++        return stem + "." + formatName();
++    }
++
++    function useSelectionBox() {
++        const b = mapCtrl.selectionBounds();
++        if (b.x1 === undefined)
++            return;
++        boxX1.value = b.x1; boxY1.value = b.y1;
++        boxX2.value = b.x2; boxY2.value = b.y2;
++        useBox.checked = true;
++    }
++
+     onOpened: {
+         outputPath = "";
+         resultText = "";
+         resultError = false;
++        formats = mapCtrl.minimapImageFormats().length > 0 ? mapCtrl.minimapImageFormats() : ["png"];
++        formatBox.currentIndex = 0;
+         areaMode.currentIndex = 2;
+         floorNumber.value = mapCtrl.floor;
++        fromFloor.value = mapCtrl.floor;
++        toFloor.value = mapCtrl.floor;
++        scaleBox.currentIndex = 3;
++        useBox.checked = false;
+     }
+ 
+     FileDialog {
+         id: outputDialog
+-        title: "Export minimap as PNG"
++        title: "Export minimap as image"
+         fileMode: FileDialog.SaveFile
+-        nameFilters: ["PNG images (*.png)"]
+-        defaultSuffix: "png"
+-        onAccepted: dialog.outputPath = Backend.fileTools.toLocalFile(selectedFile)
++        nameFilters: ["Images (*.png *.jpg *.webp)"]
++        defaultSuffix: dialog.formatName()
++        onAccepted: dialog.outputPath = dialog.withSuffix(Backend.fileTools.toLocalFile(selectedFile))
+     }
+ 
+     contentItem: Column {
+         spacing: 10
+ 
+-        Text {
+-            text: "Output file"
+-            color: "#999"
+-            font.pixelSize: 11
+-        }
++        Text { text: "Output file"; color: "#999"; font.pixelSize: 11 }
+ 
+         Row {
+             spacing: 6
+-
+             DmeTextField {
+-                width: 360
++                width: 300
+                 text: dialog.outputPath
+-                placeholderText: "Choose the destination .png file"
++                placeholderText: "Choose the destination file"
+                 onEditingFinished: dialog.outputPath = text
+             }
+-
+-            DmeButton {
+-                text: "Browse..."
++            DmeButton { text: "Browse..."; width: 90; onClicked: outputDialog.open() }
++            DmeComboBox {
++                id: formatBox
+                 width: 90
+-                onClicked: outputDialog.open()
++                model: dialog.formats.map(function (f) { return f.toUpperCase(); })
++                onCurrentIndexChanged: dialog.outputPath = dialog.withSuffix(dialog.outputPath)
+             }
+         }
+ 
+-        Text {
+-            text: "Area"
+-            color: "#999"
+-            font.pixelSize: 11
+-        }
++        Text { text: "Floors"; color: "#999"; font.pixelSize: 11 }
+ 
+         Row {
+             spacing: 8
+-
+             DmeComboBox {
+                 id: areaMode
+-                width: 260
+-                model: [
+-                    "All Floors",
+-                    "Ground Floor (7)",
+-                    "Current Floor",
+-                    "Specific Floor",
+-                    "Selected Area"
+-                ]
++                width: 200
++                model: ["All Floors", "Ground Floor (7)", "Current Floor", "Specific Floor",
++                        "Floor Range", "Selected Tiles"]
+                 currentIndex: 2
+             }
+-
+             DmeSpinBox {
+                 id: floorNumber
+-                width: 90
+-                from: 0
+-                to: 15
+-                enabled: areaMode.currentIndex === 3
++                width: 80; from: 0; to: 15
++                visible: areaMode.currentIndex === 3
++            }
++            DmeSpinBox {
++                id: fromFloor
++                width: 80; from: 0; to: 15
++                visible: areaMode.currentIndex === 4
++            }
++            Text {
++                visible: areaMode.currentIndex === 4
++                text: "to"; color: "#999"; font.pixelSize: 11
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeSpinBox {
++                id: toFloor
++                width: 80; from: 0; to: 15
++                visible: areaMode.currentIndex === 4
+             }
+         }
+ 
++        Row {
++            spacing: 8
++            Text {
++                text: "Scale (pixels per tile)"; color: "#999"; font.pixelSize: 11
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeComboBox {
++                id: scaleBox
++                width: 110
++                model: ["1/8", "1/4", "1/2", "1", "2", "4", "8"]
++                currentIndex: 3
++            }
++            Text {
++                visible: dialog.formatName() !== "png"
++                text: "Quality"; color: "#999"; font.pixelSize: 11
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeSpinBox {
++                id: quality
++                visible: dialog.formatName() !== "png"
++                width: 80; from: 1; to: 100; value: 90
++            }
++        }
++
++        Row {
++            spacing: 8
++            DmeCheckBox {
++                id: useBox
++                text: "Only the box"
++                enabled: areaMode.currentIndex !== 5
++                onClicked: checked = !checked
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeButton {
++                text: "From selection"
++                width: 120
++                enabled: dialog.mapCtrl.selectionCount > 0 && areaMode.currentIndex !== 5
++                onClicked: dialog.useSelectionBox()
++            }
++        }
++
++        Row {
++            spacing: 6
++            visible: useBox.checked && areaMode.currentIndex !== 5
++            Text { text: "X"; color: "#999"; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
++            DmeSpinBox { id: boxX1; width: 90; from: 0; to: 65535 }
++            Text { text: "Y"; color: "#999"; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
++            DmeSpinBox { id: boxY1; width: 90; from: 0; to: 65535 }
++            Text { text: "to X"; color: "#999"; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
++            DmeSpinBox { id: boxX2; width: 90; from: 0; to: 65535 }
++            Text { text: "Y"; color: "#999"; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
++            DmeSpinBox { id: boxY2; width: 90; from: 0; to: 65535 }
++        }
++
+         Text {
+             width: parent.width
+-            text: areaMode.currentIndex === 0
+-                  ? "One aligned PNG file will be created for every non-empty floor."
+-                  : areaMode.currentIndex === 4
++            text: areaMode.currentIndex === 0 || areaMode.currentIndex === 4
++                  ? "One aligned image is written for every non-empty floor (name_<floor>)."
++                  : areaMode.currentIndex === 5
+                     ? "Only selected tiles are exported. Selection: "
+                       + dialog.mapCtrl.selectionCount + " tile(s)."
+-                    : "The minimap uses one pixel per map tile."
++                    : "Without a box the image covers the tiles of the floor."
+             color: "#777"
+             font.pixelSize: 11
+             wrapMode: Text.WordWrap
+@@ -125,30 +208,36 @@ DmeDialog {
+                 text: "Export"
+                 width: 100
+                 enabled: dialog.outputPath.length > 0
+-                         && (areaMode.currentIndex !== 4
++                         && (areaMode.currentIndex !== 5
+                              || dialog.mapCtrl.selectionCount > 0)
+                 onClicked: {
+-                    const result = dialog.mapCtrl.exportMinimap(
+-                                     dialog.outputPath,
+-                                     dialog.modeName(),
+-                                     floorNumber.value);
++                    const options = {
++                        path: dialog.withSuffix(dialog.outputPath),
++                        mode: dialog.modeName(),
++                        floor: floorNumber.value,
++                        fromFloor: fromFloor.value,
++                        toFloor: toFloor.value,
++                        scale: dialog.scales[scaleBox.currentIndex],
++                        format: dialog.formatName(),
++                        quality: quality.value
++                    };
++                    if (useBox.checked && areaMode.currentIndex !== 5)
++                        options.box = {x1: boxX1.value, y1: boxY1.value, x2: boxX2.value, y2: boxY2.value};
++                    const result = dialog.mapCtrl.exportMinimapImage(options);
+                     dialog.resultError = result.success !== true;
+                     if (dialog.resultError) {
+                         dialog.resultText = result.error || "Minimap export failed.";
+                     } else {
+                         dialog.resultText = "Exported " + result.count
+                                 + " file(s), " + result.width + " x "
+-                                + result.height + " pixels.\n"
++                                + result.height + " pixels (tiles " + result.x1 + "," + result.y1
++                                + " to " + result.x2 + "," + result.y2 + ").\n"
+                                 + result.files.join("\n");
+                     }
+                 }
+             }
+ 
+-            DmeButton {
+-                text: "Close"
+-                width: 90
+-                onClicked: dialog.close()
+-            }
++            DmeButton { text: "Close"; width: 90; onClicked: dialog.close() }
+         }
+     }
+ }
+diff --git a/vcpkg.json b/vcpkg.json
+index b72e7e4..bd4341c 100644
+--- a/vcpkg.json
++++ b/vcpkg.json
+@@ -11,6 +11,7 @@
+       "default-features": false,
+       "features": [
+         "gui",
++        "jpeg",
+         "network",
+         "opengl",
+         "png",
+@@ -20,6 +21,13 @@
+       ]
+     },
+     "qtdeclarative",
++    {
++      "name": "qtimageformats",
++      "default-features": false,
++      "features": [
++        "webp"
++      ]
++    },
+     "qtshadertools",
+     "qtsvg"
+   ]
