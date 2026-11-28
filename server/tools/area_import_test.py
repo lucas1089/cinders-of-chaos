@@ -11,8 +11,14 @@ Checks, on the committed plans and chunks (no source map needed):
   - the boxes keep 10 tiles from every other plan, on every floor, and the level bands look like the monsters
     (the monster files' own names)
   - spawn_points / share_out / central_tile on a synthetic area
+  - every committed hunt chunk, plan and compiled file keeps its bytes (held sha256; a hunt plan has no kind field)
+  - room mode (O790) on synthetic source maps and fake item tables: a room with protection zone, no-logout and a PvP
+    tile and four teleports (one inside the cut, three outside: refused naming the one with no row while two are
+    mapped, extracted once all three are); the flags kept (PvP dropped), the destinations rewritten, no spawn, no exit;
+    a room cut with a house tile refused; validate catches a room with spawns or an exit; the compiled room placed on
+    a synthetic world map passes the map write guard and a fault on a far tile is refused
 """
-import glob, json, os, re, sys, tempfile
+import glob, hashlib, json, os, re, struct, sys, tempfile, types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
@@ -61,8 +67,243 @@ def boxes():
     return out
 
 
+# the committed hunts (O335) before room mode (O790): chunk files, plans and the files `compile` writes
+HELD = {
+    'imports/brickhold_depths.otbm.xz': '9be70be6b651ad90cfa3298ead80c89905fc9791a6ca966182dfcfc54b2956dc',
+    'imports/cinderbrick_halls.otbm.xz': 'b805fcf5c670ac1422329d71c4a748c30ca13b39004a259f7c5feb1df4ebc3d3',
+    'imports/dunereach_isle.otbm.xz': 'b7fc2b1beb1e6afd3dd85a9623a0bd01cb1df0d4f59bd593af75421fabbeb1cb',
+    'imports/rimewind_isle.otbm.xz': 'ee99c97ce54d1624b4b18e968e27b82c7d5a0a4a9e4742c93e25ba02af63d5ee',
+    'plans/brickhold_depths.json': 'f9e746003d51024f844b527e5a2a60f839ffa696cf48b166b9c2a240fc8334bb',
+    'plans/cinderbrick_halls.json': 'f161274987a806d9d527226497adad047c0415265cea23ef3af72cf7c15f6d71',
+    'plans/dunereach_isle.json': '3dd8113f871d21701ff7b34163c90629e03bf72d3280215f4d4079cb94b2d889',
+    'plans/rimewind_isle.json': 'fb6ec29e3a2ddc17f1e8b5f982dd60a6639ffb9e83a4109b755a9e53b470f1e4',
+}
+HELD_COMPILED = {
+    'brickhold_depths-spawn.xml': 'b3fe8265d9d4f646500c186c90ca112a10957c953177fddbde4e29f8bda77112',
+    'brickhold_depths.json': '1c0b90a9554c9db4501bcfdf6596e7f82fc367447709a697779623fe7b803fbb',
+    'brickhold_depths.otbm': '06603af05a89670e64e8858af882efa7852bfd1a411e45fad2fef09bdd94fce1',
+    'cinderbrick_halls-spawn.xml': '3050548c12cb37ed774c07404d7a1691271b91effc1bfdfacd9a7bbe5d92affb',
+    'cinderbrick_halls.json': 'ae93ef9ad1fd6acd167903e4ba816f65a4e0a765adf23b0cc1b31afe5bc501d9',
+    'cinderbrick_halls.otbm': '6cb1470a30b33b78189cab9ddc8d4e5effeeccc8d4ec4125738f63baad24b826',
+    'dunereach_isle-spawn.xml': '229e92559d4c9726fe05667614c9a6f251f8e0b0f6a1014459c58c3370167afa',
+    'dunereach_isle.json': '19664324737d0697428c5b78d0f3106b70e06ea1de6e565e66311aab151ab490',
+    'dunereach_isle.otbm': '83b12b401e6f79c8f8346edb070bf7ac4be98a07de13d137133cf636e56fe4e3',
+    'rimewind_isle-spawn.xml': '85aea52a5eb6d89c93c9fb92955f5ccd8c4f9874fe1ae1d54b7823fa52b95944',
+    'rimewind_isle.json': 'cc1466487dd610a5324010bb3f502e8da8d842916a6e97faac80340607d2177a',
+    'rimewind_isle.otbm': '407e1ea3929823956d01841a49d9570d80225686310abbffbc13b835b8662205',
+}
+
+
+def sha(path):
+    return hashlib.sha256(open(path, 'rb').read()).hexdigest()
+
+
+def held_hunts(imp):
+    for rel, want in sorted(HELD.items()):
+        check(sha(os.path.join(HERE, 'areaplan', rel)) == want, 'O790: %s keeps its bytes' % rel)
+    out = tempfile.mkdtemp()
+    for pid, (path, plan) in imp.items():
+        check('kind' not in plan and A.kind_of(plan) == 'hunt', '%s: a hunt plan has no kind field (the default)' % pid)
+        A.compile_plan(path, out)
+    for name, want in sorted(HELD_COMPILED.items()):
+        p = os.path.join(out, name)
+        check(os.path.isfile(p) and sha(p) == want, 'O790: compiled %s keeps its bytes' % name)
+
+
+# ------------------------------------------------------------------------------------------------ room mode (O790)
+GROUND, WALL, DECOR, TELE = 100, 200, 300, 1387
+N_IDS = 2000
+
+
+def fake_tables():
+    """(db, it, analyze, itemdb) as extract reads them, for four ids: a walkable ground, a wall, a decoration and a
+    teleport (otb group 7)"""
+    import numpy as np
+    classes = ['none', 'ground', 'border', 'wall', 'nature', 'furniture', 'floorchg', 'door', 'light', 'top', 'splash', 'other']
+    C = {c: i for i, c in enumerate(classes)}
+    known = np.zeros(N_IDS, bool)
+    group = np.zeros(N_IDS, np.int64)
+    cls = np.zeros(N_IDS, np.int64)
+    for sid, g, c in ((GROUND, 1, 'ground'), (WALL, 0, 'wall'), (DECOR, 0, 'furniture'), (TELE, A.TELE_GROUP, 'other')):
+        known[sid], group[sid], cls[sid] = True, g, C[c]
+    db = types.SimpleNamespace(known=known, group=group, cls=cls, name=[''] * N_IDS)
+    is_wall = np.zeros(N_IDS, bool)
+    is_wall[WALL] = True
+    block = is_wall.copy()
+    it = types.SimpleNamespace(block=block, gcat=np.zeros(N_IDS, np.int64), is_wall=is_wall)
+    analyze = types.SimpleNamespace(G={'water': 5, 'lava': 6})
+    itemdb = types.SimpleNamespace(C=C)
+    return db, it, analyze, itemdb
+
+
+def source_otbm(tiles):
+    """a synthetic source map: tiles {(x, y, z): {'ground', 'items': [(id, attrs)], 'flags', 'house'}}; a tile with a
+    house id is written as a house tile node (14)"""
+    import areagen_export as AX
+    root = AX.Node(0, struct.pack('<IHHII', 2, AX.MAP_W, AX.MAP_H, AX.ITEMS_MAJOR, AX.ITEMS_MINOR))
+    md = root.add(AX.Node(2, AX._str_attr(1, 'synthetic source')))
+    cur_key, cur = None, None
+    for k in sorted(tiles, key=lambda t: (t[2], t[1] & 0xFF00, t[0] & 0xFF00, t[1], t[0])):
+        t = tiles[k]
+        akey = (k[0] & 0xFF00, k[1] & 0xFF00, k[2])
+        if akey != cur_key:
+            cur_key = akey
+            cur = md.add(AX.Node(4, struct.pack('<HHB', akey[0], akey[1], akey[2])))
+        payload = bytes([k[0] & 0xFF, k[1] & 0xFF])
+        if t.get('house'):
+            payload += struct.pack('<I', t['house'])
+        if t.get('flags'):
+            payload += bytes([3]) + struct.pack('<I', t['flags'])
+        payload += bytes([9]) + struct.pack('<H', t['ground'])
+        node = cur.add(AX.Node(14 if t.get('house') else 5, payload))
+        for iid, attrs in t.get('items', []):
+            p = struct.pack('<H', iid)
+            if attrs.get('tele'):
+                p += bytes([8]) + struct.pack('<HHB', *attrs['tele'])
+            node.add(AX.Node(6, p))
+    md.add(AX.Node(12))
+    out = bytearray(b'\x00\x00\x00\x00')
+    root.write(out)
+    return bytes(out)
+
+
+RX0, RY0, RX1, RY1, RZ = 1000, 2000, 1019, 2014, 7
+ROOM_ORIGIN = {'x': 5100, 'y': 5200, 'z': 7}
+TELES = {(1003, 2003): (1015, 2010, 7),      # inside the cut: moves with it
+         (1004, 2003): (500, 500, 7),        # outside: mapped
+         (1005, 2003): (600, 600, 6),        # outside, another floor: mapped
+         (1006, 2003): (700, 700, 7)}        # outside: refused until mapped
+
+
+def room_source(house_at=None):
+    tiles = {}
+    for x in range(RX0 - 3, RX1 + 4):
+        for y in range(RY0 - 3, RY1 + 4):
+            edge = x in (RX0, RX1) or y in (RY0, RY1)
+            t = dict(ground=GROUND, items=[(WALL, {})] if edge else [], flags=0)
+            if RX0 + 5 <= x <= RX0 + 10 and RY0 + 5 <= y <= RY0 + 9:
+                t['flags'] = 1                              # protection zone
+            if (x, y) in ((RX0 + 2, RY0 + 10), (RX0 + 3, RY0 + 10)):
+                t['flags'] = 1 | 8                          # protection zone and no-logout
+            if (x, y) == (RX0 + 12, RY0 + 12):
+                t['flags'] = 16                             # a PvP tile: not kept
+            if (x, y) in TELES:
+                t['items'] = [(TELE, {'tele': TELES[(x, y)]})]
+            if (x, y) == (RX0 + 14, RY0 + 4):
+                t['items'] = [(DECOR, {})]
+            tiles[(x, y, RZ)] = t
+    tiles[(RX1 + 2, RY0, RZ)]['house'] = 9                  # a house tile outside the cut does not matter
+    if house_at:
+        tiles[house_at + (RZ,)]['house'] = 4
+    return tiles
+
+
+def room_spec(rows):
+    return dict(id='synthetic_room', name='Synthetic Room', biome='temple', kind='room', source={'map': 'synthetic'},
+                z=RZ, rect=[RX0, RY0, RX1, RY1], origin=dict(ROOM_ORIGIN), arrival=[RX0 + 7, RY0 + 7],
+                teleports=[{'from': list(a), 'to': list(b)} for a, b in rows])
+
+
+def run_room(tmp, src_tiles, spec):
+    src = os.path.join(tmp, 'source.otbm')
+    open(src, 'wb').write(source_otbm(src_tiles))
+    sp = os.path.join(tmp, 'room.spec')
+    json.dump(spec, open(sp, 'w', encoding='utf-8'))
+    plans_dir, chunks = os.path.join(tmp, 'plans'), os.path.join(tmp, 'imports')
+    logs = []
+    try:
+        plan = A.extract(sp, src, tmp, out_plans=plans_dir, out_chunks=chunks, log=logs.append, tables=fake_tables())
+        return plan, None, logs, os.path.join(plans_dir, spec['id'] + '.json')
+    except A.ImportError_ as e:
+        return None, str(e), logs, None
+
+
+def ours(x, y):
+    return (x - RX0 + ROOM_ORIGIN['x'], y - RY0 + ROOM_ORIGIN['y'], ROOM_ORIGIN['z'])
+
+
+def room_checks():
+    import map_write_guard as G
+    two = [((500, 500, 7), (32010, 31020, 7)), ((600, 600, 6), (32040, 31050, 6))]
+    # three teleports outside, two mapped: refused, the unmapped one named
+    plan, err, _l, _p = run_room(tempfile.mkdtemp(), room_source(), room_spec(two))
+    check(plan is None and err and '700,700,7' in err and '500,500,7' not in err and '1 teleport destination' in err,
+          'room: an unmapped teleport destination is refused and named (%s)' % err)
+    # all three mapped: extracted
+    tmp = tempfile.mkdtemp()
+    rows = two + [((700, 700, 7), (32070, 31080, 7))]
+    plan, err, logs, plan_path = run_room(tmp, room_source(), room_spec(rows))
+    check(plan is not None, 'room: extracted with every destination mapped (%s)' % err)
+    if plan is None:
+        return
+    check(plan['kind'] == 'room' and plan['spawns'] == [] and 'exit' not in plan and 'mix' not in plan, 'room: no spawn, no exit, no mix')
+    check(A.validate(plan, plan_path) == [], 'room: the plan validates (%s)' % A.validate(plan, plan_path))
+    rep = {tuple(t['at']): t for t in plan['teleports']}
+    check(len(rep) == 4, 'room: four teleports reported (%d)' % len(rep))
+    want = {ours(1003, 2003): (ours(1015, 2010), 'inside'), ours(1004, 2003): ((32010, 31020, 7), 'mapped'),
+            ours(1005, 2003): ((32040, 31050, 6), 'mapped'), ours(1006, 2003): ((32070, 31080, 7), 'mapped')}
+    for at, (to, how) in want.items():
+        r = rep.get(at)
+        check(r is not None and tuple(r['to']) == to and r['how'] == how, 'room: teleport at %s -> %s (%s): %s' % (at, to, how, r))
+    check(sum('teleport at' in l for l in logs) == 4, 'room: each teleport destination is on the log')
+    out = os.path.join(tmp, 'out')
+    man = A.compile_plan(plan_path, out)
+    check(man['exit'] is None and man['spawns'] == 0 and man['kind'] == 'room', 'room: the manifest has no exit and no spawn')
+    check(re.search(r'<monster', open(os.path.join(out, 'synthetic_room-spawn.xml')).read()) is None, 'room: an empty spawn file')
+    data = open(os.path.join(out, 'synthetic_room.otbm'), 'rb').read()
+    _h, tiles, problems = PC.read_otbm_full(data)
+    check(not problems, 'room: planner OTBM (%s)' % problems[:1])
+    check(len(tiles) == (RX1 - RX0 + 1) * (RY1 - RY0 + 1), 'room: the whole rectangle stays (%d tiles)' % len(tiles))
+    pz = {p for p, t in tiles.items() if t['flags'] & 1}
+    check(pz == {ours(x, y) for x in range(RX0 + 5, RX0 + 11) for y in range(RY0 + 5, RY0 + 10)} | {ours(RX0 + 2, RY0 + 10), ours(RX0 + 3, RY0 + 10)},
+          'room: the protection zone tiles of the source stay (%d)' % len(pz))
+    check({p for p, t in tiles.items() if t['flags'] & 8} == {ours(RX0 + 2, RY0 + 10), ours(RX0 + 3, RY0 + 10)}, 'room: the no-logout tiles stay')
+    check(all(t['flags'] & ~(1 | 8) == 0 for t in tiles.values()), 'room: no other tile flag (the PvP tile lost its flag)')
+    got = {p: a['tele'] for p, t in tiles.items() for i, a in t['items'] if a.get('tele') and i == TELE}
+    check(got == {at: to for at, (to, _h2) in want.items()}, 'room: the teleports carry their rewritten destinations (%s)' % got)
+    check(plan['stats']['pz'] == len(pz) and plan['stats']['teleports'] == 4, 'room: the stats count flags and teleports')
+    # validate: a room with spawns or an exit, a teleport named inside that leads out
+    bad = dict(plan, spawns=[{'monster': 'x', 'points': []}], exit={'aid': A.EXIT_AID, 'at': plan['arrival']})
+    errs = A.validate(bad)
+    check(any('no spawns' in e for e in errs) and any('no exit' in e for e in errs), 'room: validate refuses spawns and an exit (%s)' % errs)
+    bad = dict(plan, teleports=[dict(plan['teleports'][0], to=[1, 1, 7], how='inside')])
+    check(any('named inside' in e for e in A.validate(bad)), 'room: validate refuses an inside teleport that leads out')
+    check(A.validate(dict(plan, kind='plaza')) != [], 'room: an unknown kind is refused')
+    # a house tile in the cut: refused
+    plan2, err2, _l, _p = run_room(tempfile.mkdtemp(), room_source(house_at=(RX0 + 8, RY0 + 3)), room_spec(rows))
+    check(plan2 is None and err2 and 'house' in err2 and '%d,%d,%d' % (RX0 + 8, RY0 + 3, RZ) in err2,
+          'room: a cut with a house tile is refused, the tile named (%s)' % err2)
+    # the compiled room placed on a synthetic world: the guard passes it and refuses a fault on a far tile
+    world = {(x, y, 7): dict(ground=GROUND, items=[], flags=0) for x in range(4990, 5010) for y in range(5190, 5210)}
+    world[(6500, 6500, 7)] = dict(ground=GROUND, items=[(DECOR, {})], flags=0)
+    old = os.path.join(tmp, 'world.otbm')
+    open(old, 'wb').write(PC.otbm_bytes('w', 'w', 'synthetic world', world, 'w-spawn.xml', 'w-house.xml'))
+    placed = dict(world)
+    placed.update(tiles)
+    new = os.path.join(tmp, 'world.new.otbm')
+    open(new, 'wb').write(PC.otbm_bytes('w', 'w', 'synthetic world', placed, 'w-spawn.xml', 'w-house.xml'))
+    try:
+        G.check(old, new, add=set(tiles))
+        ok = True
+    except G.GuardError as e:
+        ok = False
+        print(e)
+    check(ok, 'room: the guard passes the room placed on the world')
+    faulty = dict(placed)
+    faulty[(6500, 6500, 7)] = dict(ground=GROUND, items=[], flags=0)
+    open(new, 'wb').write(PC.otbm_bytes('w', 'w', 'synthetic world', faulty, 'w-spawn.xml', 'w-house.xml'))
+    try:
+        G.check(old, new, add=set(tiles))
+        msg = None
+    except G.GuardError as e:
+        msg = str(e)
+    check(msg is not None and '6500,6500,7' in msg, 'room: the guard refuses a fault on a far tile (%s)' % msg)
+
+
 def main():
     imp = plans()
+    held_hunts(imp)
+    room_checks()
     check(len(imp) >= 4, 'at least four imported plans (%d)' % len(imp))
     known = monster_names()
     others = boxes()
