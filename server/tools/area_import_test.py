@@ -17,6 +17,11 @@ Checks, on the committed plans and chunks (no source map needed):
     mapped, extracted once all three are); the flags kept (PvP dropped), the destinations rewritten, no spawn, no exit;
     a room cut with a house tile refused; validate catches a room with spawns or an exit; the compiled room placed on
     a synthetic world map passes the map write guard and a fault on a far tile is refused
+  - O791: items.xml teleports (type "teleport", a self-closing item before one is not one; fromid / toid); a teleport
+    of items.xml type with otb group 0 (the magic forcefield of the donated map) and a pickupable item go from a hunt
+    cut; a room's teleport row with "to": null removes it (stats teleports_removed); "pz" rectangles are the exact
+    protection zone; the room's "boss" block: plan, validate, spawn file and manifest; refused on the protection zone
+    or out of reach; the committed imported rooms (areaplan/import_rooms/) validate and compile to the same bytes
 """
 import glob, hashlib, json, os, re, struct, sys, tempfile, types
 
@@ -57,7 +62,7 @@ def monster_names():
 
 def boxes():
     out = []
-    for d in ('plans', 'chronicle', 'rooms', 'annexes', 'events'):
+    for d in ('plans', 'chronicle', 'rooms', 'annexes', 'events', 'import_rooms'):
         for p in glob.glob(os.path.join(HERE, 'areaplan', d, '*.json')):
             plan = json.load(open(p, encoding='utf-8'))
             o = plan.get('origin')
@@ -300,10 +305,102 @@ def room_checks():
     check(msg is not None and '6500,6500,7' in msg, 'room: the guard refuses a fault on a far tile (%s)' % msg)
 
 
+XML_TELE, PICKUP = 1500, 1600
+
+
+def o791_tables():
+    """fake_tables plus a teleport of items.xml type only (otb group 0, as the donated map's magic forcefield) and a
+    pickupable decoration (otb flag 32)"""
+    import numpy as np
+    db, it, analyze, itemdb = fake_tables()
+    for sid in (XML_TELE, PICKUP):
+        db.known[sid], db.group[sid], db.cls[sid] = True, 0, itemdb.C['furniture']
+    db.flags = np.zeros(N_IDS, np.int64)
+    db.flags[PICKUP] = A.FLAG_PICKUP
+    db.xml_teleports = {XML_TELE}
+    return db, it, analyze, itemdb
+
+
+def o791_checks():
+    tmp = tempfile.mkdtemp()
+    xml = os.path.join(tmp, 'items.xml')
+    open(xml, 'w').write('<items>\n<item id="10" name="ladder" />\n<item id="11" name="field">\n'
+                         '\t<attribute key="type" value="teleport" />\n</item>\n<item id="12" name="door">\n'
+                         '\t<attribute key="type" value="door" />\n</item>\n<item fromid="20" toid="22" name="gates">\n'
+                         '\t<attribute key="type" value="teleport" />\n</item>\n</items>\n')
+    check(A.xml_teleports(xml) == {11, 20, 21, 22}, 'O791: items.xml teleports, a self-closing item before one is not one (%s)'
+          % sorted(A.xml_teleports(xml)))
+    # a hunt cut: the items.xml teleport and the pickupable go
+    src = room_source()
+    src[(RX0 + 4, RY0 + 6, RZ)]['items'] = [(XML_TELE, {'tele': (1, 1, 7)})]
+    src[(RX0 + 5, RY0 + 6, RZ)]['items'] = [(PICKUP, {})]
+    src[(RX0 + 6, RY0 + 6, RZ)]['items'] = [(DECOR, {})]
+    db, it, analyze, itemdb = o791_tables()
+    spec = dict(room_spec([]), rect=[RX0, RY0, RX1, RY1])
+    sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools', 'map'))
+    import otbm
+    sp = os.path.join(tmp, 'hunt_source.otbm')
+    open(sp, 'wb').write(source_otbm(src))
+    tiles, _walk = A.convert(otbm.load_map(sp), spec, db, it, analyze, itemdb)
+    ids = {i for t in tiles.values() for i, _a in t['items']}
+    check(XML_TELE not in ids and TELE not in ids and PICKUP not in ids and DECOR in ids,
+          'O791: a hunt cut drops the items.xml teleport, the otb teleport and the pickupable item, keeps the decoration (%s)' % sorted(ids))
+    # a room: removed teleports, the exact protection zone, the boss
+    rows = [((500, 500, 7), (32010, 31020, 7)), ((600, 600, 6), None), ((700, 700, 7), None)]
+    spec = room_spec([])
+    spec['teleports'] = [{'from': list(a), 'to': list(b) if b else None} for a, b in rows]
+    spec['pz'] = [[RX0 + 6, RY0 + 6, RX0 + 8, RY0 + 8]]
+    spec['boss'] = {'monster': 'Ormathulak', 'at': [RX0 + 14, RY0 + 10], 'respawn': 14400}
+    plan, err, logs, plan_path = run_room(tmp, room_source(), spec)
+    check(plan is not None, 'O791: the room extracts (%s)' % err)
+    if plan is None:
+        return
+    check(plan['stats'].get('teleports_removed') == 2 and len(plan['teleports']) == 2, 'O791: two teleports removed, two kept (%s)' % plan['stats'])
+    check(sum('removed' in l for l in logs) == 2, 'O791: each removed teleport is on the log')
+    check(plan['boss'] == {'monster': 'Ormathulak', 'at': list(ours(RX0 + 14, RY0 + 10)), 'respawn': 14400}, 'O791: the plan\'s boss block (%s)' % plan.get('boss'))
+    check(A.validate(plan, plan_path) == [], 'O791: the room with a boss validates (%s)' % A.validate(plan, plan_path))
+    out = os.path.join(tmp, 'out791')
+    man = A.compile_plan(plan_path, out)
+    sx = open(os.path.join(out, 'synthetic_room-spawn.xml')).read()
+    check(sx.count('<monster ') == 1 and 'name="Ormathulak"' in sx and 'spawntime="14400"' in sx
+          and 'centerx="%d" centery="%d" centerz="%d"' % ours(RX0 + 14, RY0 + 10) in sx, 'O791: the spawn file holds the boss')
+    check(man['boss'] == {'monster': 'Ormathulak', 'at': list(ours(RX0 + 14, RY0 + 10)), 'spawntime': 14400} and man['spawns'] == 1,
+          'O791: the manifest names the boss (%s)' % man['boss'])
+    _h, tiles, _p = PC.read_otbm_full(open(os.path.join(out, 'synthetic_room.otbm'), 'rb').read())
+    pz = {p for p, t in tiles.items() if t['flags'] & A.TF_PZ}
+    check(pz == {ours(x, y) for x in range(RX0 + 6, RX0 + 9) for y in range(RY0 + 6, RY0 + 9)}, 'O791: the pz rectangles are the protection zone (%d)' % len(pz))
+    check(all(t['flags'] & ~A.TF_PZ == 0 for t in tiles.values()), 'O791: with pz rectangles no other source flag stays')
+    got = {p: a['tele'] for p, t in tiles.items() for i, a in t['items'] if a.get('tele')}
+    check(set(got.values()) == {ours(1015, 2010), (32010, 31020, 7)}, 'O791: the removed teleports are gone from the tiles (%s)' % got)
+    # validate: a boss on the arrival, outside the box, without a respawn
+    for bad, word in ((dict(plan['boss'], at=plan['arrival']), 'arrival'), (dict(plan['boss'], at=[1, 1, 7]), 'outside'),
+                      (dict(plan['boss'], respawn=5), 'respawn')):
+        check(any(word in e for e in A.validate(dict(plan, boss=bad))), 'O791: validate refuses a boss %s' % word)
+    # the boss on the protection zone: refused
+    spec['boss'] = {'monster': 'Ormathulak', 'at': [RX0 + 7, RY0 + 7], 'respawn': 14400}
+    p2, err2, _l, _p = run_room(tempfile.mkdtemp(), room_source(), spec)
+    check(p2 is None and err2 and 'protection zone' in err2, 'O791: a boss on the protection zone is refused (%s)' % err2)
+    # the committed imported rooms
+    for path in sorted(glob.glob(os.path.join(HERE, 'areaplan', 'import_rooms', '*.json'))):
+        rp = json.load(open(path, encoding='utf-8'))
+        check(A.is_import(rp) and A.kind_of(rp) == 'room' and A.validate(rp, path) == [], '%s: an imported room that validates' % rp['id'])
+        a, b = tempfile.mkdtemp(), tempfile.mkdtemp()
+        A.compile_plan(path, a)
+        A.compile_plan(path, b)
+        for name in sorted(os.listdir(a)):
+            check(open(os.path.join(a, name), 'rb').read() == open(os.path.join(b, name), 'rb').read(), '%s: %s compiles to the same bytes' % (rp['id'], name))
+        _h, rt, problems = PC.read_otbm_full(open(os.path.join(a, rp['id'] + '.otbm'), 'rb').read())
+        check(not problems and all(not at.get('aid') and not at.get('uid') for t in rt.values() for _i, at in t['items']),
+              '%s: planner OTBM, no action or unique id' % rp['id'])
+        ids = [t['ground'] for t in rt.values()] + [i for t in rt.values() for i, _a in t['items']]
+        check(max(ids) <= 29926, '%s: only ids of the base items range (max %d)' % (rp['id'], max(ids)))
+
+
 def main():
     imp = plans()
     held_hunts(imp)
     room_checks()
+    o791_checks()
     check(len(imp) >= 4, 'at least four imported plans (%d)' % len(imp))
     known = monster_names()
     others = boxes()

@@ -1,0 +1,118 @@
+{
+ "schema": "chaos-area-import/1",
+ "kind": "room",
+ "id": "molten_altar",
+ "name": "The Molten Altar",
+ "biome": "lava",
+ "size": [
+  30,
+  19
+ ],
+ "floors": 1,
+ "origin": {
+  "x": 16000,
+  "y": 15500,
+  "z": 5
+ },
+ "arrival": [
+  16008,
+  15509,
+  5
+ ],
+ "entry": {
+  "zone": "imported"
+ },
+ "zones": [],
+ "chunk": "molten_altar.otbm.xz",
+ "source": {
+  "map": "donated map B",
+  "author": "donated to the owner",
+  "z": 5,
+  "rect": [
+   641,
+   1092,
+   670,
+   1110
+  ]
+ },
+ "spawns": [],
+ "teleports": [
+  {
+   "at": [
+    16006,
+    15508,
+    5
+   ],
+   "src": [
+    1000,
+    1002,
+    6
+   ],
+   "to": [
+    18605,
+    14361,
+    11
+   ],
+   "how": "mapped"
+  },
+  {
+   "at": [
+    16006,
+    15509,
+    5
+   ],
+   "src": [
+    1000,
+    1002,
+    6
+   ],
+   "to": [
+    18605,
+    14361,
+    11
+   ],
+   "how": "mapped"
+  },
+  {
+   "at": [
+    16006,
+    15510,
+    5
+   ],
+   "src": [
+    1000,
+    1002,
+    6
+   ],
+   "to": [
+    18605,
+    14361,
+    11
+   ],
+   "how": "mapped"
+  }
+ ],
+ "notes": "A portal hall over a lava lake: a protected antechamber, a carpeted aisle between twelve empty alcoves, Ormathulak's lair off the Emberwell Grotto (bosslair_config.lua). The three west gates lead back to the grotto; every other gate of the source map is gone. Cut of a map donated to the owner (docs/CREDITS.md).",
+ "stats": {
+  "tiles": 570,
+  "walkable": 90,
+  "joined": 90,
+  "pz": 21,
+  "nologout": 0,
+  "teleports": 3,
+  "teleports_removed": 13
+ },
+ "boss": {
+  "monster": "Ormathulak",
+  "at": [
+   16017,
+   15509,
+   5
+  ],
+  "respawn": 14400
+ },
+ "level": [
+  620,
+  720
+ ]
+}

@@ -334,6 +334,13 @@
      "use": "the terrain of four hunts (Brickhold Depths, Cinderbrick Halls, Rimewind Isle, Dunereach Isle), cut from free community maps"
     },
     {
+     "name": "Donated map",
+     "author": "donated to the owner, author not recorded",
+     "licence": "given to the owner to use (2026-11-28); no licence text came with the file",
+     "use": "the terrain of four hunts (Fernshadow Isle, Sinkmire Rings, Emberwell Grotto, Hushvault Crypts) and of the Molten Altar, Ormathulak's lair; our own monsters, none of the map's",
+     "source": "mapa doado ao dono (servidor B)"
+    },
+    {
      "name": "Modular Ruins Pack (Ultimate Modular Ruins)",
      "author": "Quaternius",
      "licence": "Creative Commons Zero 1.0 (CC0); the licence text is in unity/Client/Assets/Chaos/Resources/Ruins3d/License.txt",

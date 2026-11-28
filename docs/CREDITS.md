@@ -251,6 +251,11 @@ Free effect, icon, font and sprite packs. Their files name no author, except the
   - Author: RyuKage
   - Licence: free map, shared as free to use; the map files carry no licence text
   - Used for: the terrain of four hunts (Brickhold Depths, Cinderbrick Halls, Rimewind Isle, Dunereach Isle), cut from free community maps
+- **Donated map**
+  - Author: donated to the owner, author not recorded
+  - Licence: given to the owner to use (2026-11-28); no licence text came with the file
+  - Used for: the terrain of four hunts (Fernshadow Isle, Sinkmire Rings, Emberwell Grotto, Hushvault Crypts) and of the Molten Altar, Ormathulak's lair; our own monsters, none of the map's
+  - Source: mapa doado ao dono (servidor B)
 - **Modular Ruins Pack (Ultimate Modular Ruins)**
   - Author: Quaternius
   - Licence: Creative Commons Zero 1.0 (CC0); the licence text is in unity/Client/Assets/Chaos/Resources/Ruins3d/License.txt

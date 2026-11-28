@@ -147,8 +147,9 @@ TUNING = {
     # 2. donor bosses: experience in the world boss band (16-22M for 15-24M health), by health and difficulty
     #    and since the solo kill times pass (README "Solo kill times") their health, heals, armor and hits too: health
     #    one per experience point like the world bosses, the world bosses' heal (20-40k at chance 8 every 2 s, ~1.2k/s),
-    #    armor 80-150 and the strongest hit 8-10k. They stay dormant (no spawn).
-    'ormathulak.xml': {'experience': 22000000, 'health': 22000000, 'armor': 150, 'heal_spell': WORLD_BOSS_HEAL, 'hit': 10000},
+    #    armor 80-150 and the strongest hit 8-10k. They stay dormant (no spawn) until a lair gives one a room.
+    #    O791: Ormathulak's lair is the Molten Altar (bosslair_config.lua), so it walks at 280 like Talath (800 was the donor's)
+    'ormathulak.xml': {'experience': 22000000, 'health': 22000000, 'armor': 150, 'heal_spell': WORLD_BOSS_HEAL, 'hit': 10000, 'speed': 280},
     # speed 800 was the donor's number, three times our bosses' (world bosses 200-320, raid bosses 200-260): with its lair
     # (O616, bosslair_config.lua) Talath walks as Skaldra the Rime Queen, the ice world boss of its scale
     'talath.xml': {'experience': 21000000, 'health': 21000000, 'armor': 140, 'heal_spell': WORLD_BOSS_HEAL, 'hit': 10000, 'speed': 280},

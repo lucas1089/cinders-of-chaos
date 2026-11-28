@@ -35310,10 +35310,64 @@ its protection zone and no-logout flags; every other flag goes. A teleport with 
 the cut floor it moves with the cut, outside it is rewritten through the spec's `teleports` table (`[{"from": [x, y, z],
 "to": [x, y, z]}]`, source to our map). An unmapped destination stops the extract with the full list. Every teleport is
 on the log and in the plan's `teleports` list (`at`, `src`, `to`, `how`). A cut with a house tile is refused, the tiles
-named. `compile` writes an empty spawn file and a manifest with no exit. `--out-plans DIR` and `--out-chunks DIR` choose
-where the plan and chunk go. The installer places hunts only: a room plan stays out of `areaplan/plans/` until a step
-places rooms. Donated maps were surveyed on 2026-11-28 (report in the session); no donor tile is in git. Tests:
+named. `compile` writes an empty spawn file (the boss only, O791) and a manifest with no exit. `--out-plans DIR` and `--out-chunks DIR` choose
+where the plan and chunk go. A room plan stays out of `areaplan/plans/`: step `importrooms` places the rooms of
+`areaplan/import_rooms/` (O791). Donated maps were surveyed on 2026-11-28 (report in the session); no donor tile is in git. Tests:
 `tools/area_import_test.py` on synthetic maps and fake item tables.
+
+### Imported hunts and rooms of the donated map (O791)
+
+Owner 2026-11-28 (pt-BR): "Podem botar hunts e sala de boss". Four hunts and one boss room are cuts of the map donated to
+the owner ("servidor B" in the owner's words; docs/CREDITS.md "Donated map"). The source map is never in git and was read
+only by local scripts. No monster, name or script of it ships: the mixes below are ours, picked by the plan's level band
+from monsters that already hunt there, at 4.4 monsters per 100 walkable tiles.
+
+| Hunt (pt-BR) | Band | Floor | Mix |
+|---|---|---|---|
+| Fernshadow Isle (Ilha da Sombra das Samambaias) | 1880-2000 | 7 | Gnarlback, Mirecoil Wyrm, Pyre Stork, Pyrewing Tyrant |
+| Sinkmire Rings (Anéis do Lodaçal) | 1280-1400 | 9 | Marshlight Hollowseer, Blightcrown Matron, Gloamfang Ravager, Limb Hoarder |
+| Emberwell Grotto (Gruta do Poço de Brasas) | 620-720 | 11 | Slagborer, Slagborer Queen, Blazebringer, Ashmaw Warlord |
+| Hushvault Crypts (Criptas do Cofre Silente) | 1450-1600 | 11 | Bonepicker, Ashveil Hierarch, Hollowhorn, Cinderskull Reaver |
+
+They are plans of `tools/areaplan/plans/` like the O335 four: step `contentareas` places them, with camp, exit portal, hall
+slot and spawns. The hall: Emberwell takes the last slot of floor 6 (41 of 41), the other three fill floor 5 (30 of 30);
+the next hunt above level 500 needs a wing module first (`hall.wings`, `hall.capacity`). Display monsters
+(`hunt_teleports_config.lua`): Blightcrown Matron and Slagborer Queen; every monster of the Fernshadow and Hushvault mixes is
+already shown by another plan, so the stock Wyvern and Lich stand in (`standIn`). Goals: `goals_config.lua`. The hunt audit
+(run on a data folder per hunt, not the live map) finds every hunt in band (100%) and `small` (sweeps 34, 41, 30 and 24 s
+under the 45 s limit): each cut is the whole cave or island of the source, so the four rows are in
+`tools/hunt_audit_known.csv`. The tile audit of the compiled cuts finds duplicate ids (7 to 53 a hunt, as the O335 cuts)
+and orphan border pieces of the source (7, 0, 48 and 67) and 3 wall mismatches in the crypts; nothing blocks a way.
+
+**The Molten Altar (O Altar Fundido).** The donor's lava portal hall (30 x 19 on floor 5, 90 walkable tiles) cut in room mode
+to the annex row (origin 16000, 15500, 5): a protected antechamber of 21 tiles (spec `pz`), an aisle between twelve alcoves.
+It is Ormathulak's lair (`bosslair_config.lua`, "Talath's lair (O616)" for the rules): the portal stands on bare ground of
+the Emberwell Grotto at 18605, 14359, 11, the hall's three west gates lead back to 18605, 14361, 11, and the source's
+thirteen other gates (other floors and places of the donor map) are removed (`"to": null`). Ormathulak, the fire boss of the
+donor set, was dormant: 22M health, Cataclysm, Rain of Fire and the Infernal Seals, fair for level 650 (refLevel), so the
+lair asks level 500 and reads H at 650, respawns in 4 hours, is listed in the Boss Spawns window (`lair_ormathulak`) and
+walks at 280 like Talath (the donor's 800 was three times our bosses'; `tune_monsters.py`). Its look 1091 is stock: no pair
+gate. The room is small for a boss of its size; the owner chose this hall. `tools/boss_lair_test.py` checks the imported
+lair (60 walkable tiles at least, every gate inside or to `back`, the arrival in the protection zone, the boss outside it).
+
+**Install step `importrooms`** (`tools/install_import_rooms.py`, after `apexhunts`): places every room of
+`tools/areaplan/import_rooms/` at its origin byte for byte (todo / done / update; a room partly on the map or on a house
+tile is refused, nothing written), through `install_content_areas.write_map` and so the map write guard (O512), keeps
+`<map>.otbm.bak` on its first write, and puts the boss block tagged `chaosroom="<id>"` into the spawn file. Idempotent;
+`--dry-run` writes nothing. Run on a copy of the rig's installed map: 570 tiles added, the guard passed, a second run
+`done`. `tools/install_import_rooms_test.py` (CI).
+
+**`area_import.py` changes.** A teleport is otb group 7 or items.xml type `teleport` (the donated map's gates are magic
+forcefields 1387 of otb group 0, which O790 missed). A hunt cut drops every teleport and every pickupable item (otb flag
+32: weapons and rings on show); a room keeps only its rewritten teleports. A room spec may name `pz` (source rectangles,
+the exact protection zone; no other source flag stays), `boss` (monster, source tile, respawn: the plan's `boss` block, its
+spawn file and manifest; refused on the protection zone or out of reach of the arrival) and `"to": null` rows (that gate
+goes, `stats.teleports_removed`). The four O335 hunts keep their bytes (held by sha256).
+
+Not done: not seen in a client yet (looks of the cuts, the Wyvern and Lich in their cells, the fight in the aisle). Found in
+passing: `install_content_areas.item_kinds`, `audit_map_tiles.xml_type_ids`, `audit_hunt_transitions.py` and
+`check_hunt_returns.py` read items.xml with a pattern that takes the self-closing item before a door or teleport for one;
+the audit numbers above use a fixed reader.
 
 ## Hunt survival by class (O367) (`tools/survival_model.py`, `tools/survival_numbers.lua`, `chaos/survival_balance_config.lua`; Ninja guard in `thief_combat.lua`)
 Owner 2026-11-02 (pt-BR): a level 757 Ascended Ninja cannot hunt level 750 monsters (Cursed Ape, Gallows Oak 750, Grove

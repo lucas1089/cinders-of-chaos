@@ -11,3 +11,7 @@ putrefactory,small,"58 monsters on 1027 tiles, an 18 s sweep; the box (two floor
 dunereach_isle,sparse,"Imported open island (O335): 2.0 monsters per 100 is the guide's open land number for islands (docs/MAP_GUIDE.md ""Imported hunts (O335)""). Not part of the O337 answers; a change of the plan needs a map restore."
 rimewind_isle,sparse,"Imported open island (O335): 2.0 monsters per 100, the guide's open land number. Same as dunereach_isle."
 rimewind_isle,dead,"Imported open island (O335): the ground between the packs has no monster in view (an open island, not a hall). Same as dunereach_isle."
+fernshadow_isle,small,"Imported island (O791): 114 monsters on 2756 tiles at 4.1 per 100, a 34 s sweep (limit 45). The cut is the whole island of the donated map (owner 2026-11-28 picked it); a bigger hunt would need new ground."
+sinkmire_rings,small,"Imported swamp rings (O791): 123 monsters on 2746 tiles at 4.5 per 100, a 41 s sweep (limit 45). The cut is the whole ring cave of the donated map; a bigger hunt would need new ground."
+emberwell_grotto,small,"Imported lava cave (O791): 78 monsters on 1756 tiles at 4.4 per 100, a 30 s sweep (limit 45). The cut is the whole cave of the donated map; Ormathulak's lair hangs off it (bosslair_config.lua)."
+hushvault_crypts,small,"Imported crypt halls (O791): 78 monsters on 1785 tiles at 4.4 per 100, a 24 s sweep (limit 45). The cut is the whole crypt floor of the donated map; a bigger hunt would need new ground."

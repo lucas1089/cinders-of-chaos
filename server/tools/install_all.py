@@ -424,6 +424,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                lower monsters of the six O759 hall hunts by data/monster/apex_hunt_swaps.csv (the plans' spawn blocks, names only) and
                get their rows and spawn counts in the installed bounty pool; waits for config.lua chaosClientPair >= 84, README
                "Client pair guard" and "Hunt monsters above level 2000 (O763)"; right after contentareas
+  importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
+               room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
+               blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
+               (README "Imported rooms (O791)"; after apexhunts, before mapfixes; with --dry-run it reads the real map and
+               writes nothing)
   mapfixes     tools/patch_map_fixes.py          the owner's map report of 2026-10-21 (README "Map fixes"): the broken
                teleports of tools/teleport_fixes.csv get their destination or go, the black void round the teleport
                hall becomes deep water with its shore borders and ground under its walls, and the portal gallery at
@@ -1753,6 +1758,20 @@ def step_apexhunts(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('contentareas') + 1, 'apexhunts')  # right after contentareas wrote the plans' spawn blocks (O763, pair 84)
+
+
+def step_importrooms(server, data, ctx):
+    if ctx['dry']:
+        # the dry copy has no map: read the real one (or a patched copy), write nothing
+        real = os.path.join(ctx['server'], 'data')
+        mp = ctx.get('dry_map') or tool_map_path(real)
+        if not mp:
+            return tool_result((False, ['no map in %s/world' % real]))
+        return tool_result(run_tool([tool('install_import_rooms.py'), real, '--dry-run', '--map', mp], 'install_import_rooms.py'))
+    return tool_result(run_tool([tool('install_import_rooms.py'), data], 'install_import_rooms.py'))
+
+
+STEPS.insert(STEPS.index('apexhunts') + 1, 'importrooms')  # the imported rooms (O791), after the content areas, before mapfixes
 
 
 def step_questshowcase(server, data, ctx):

@@ -58,6 +58,27 @@ return {
 			healthLevel = 800, -- O686 phase 3: the level the fight is planned for (boss_length_model.py ARENA_BOSSES), where H of the spell ranks is read
 			respawn = 14400, -- seconds; the plan's boss block (4 hours, like Talath)
 			text = "A tide that does not fall. Beyond it Malgrath waits in the Drowned Throne."
+		},
+		-- Ormathulak (O791, owner 2026-11-28: "Podem botar hunts e sala de boss"). The fire boss of the donor set: 22M health,
+		-- the fire mechanics of boss_mechanics_config.lua (Cataclysm, Rain of Fire, the Infernal Seals at 50%, fair for a
+		-- level 650 player), dormant until now. Its lair is not planned: it is a portal hall cut of a map donated to the
+		-- owner (area_import.py room, server/tools/areaplan/import_rooms/, install step importrooms). The hall's three west
+		-- gates are its exit portals (they lead to `back`); the source's other gates are gone. A stock look: no pair.
+		{
+			key = "ormathulak",
+			monster = "Ormathulak",
+			name = "The Molten Altar",
+			plan = "molten_altar", -- server/tools/areaplan/import_rooms/molten_altar.json (an imported room)
+			at = {x = 16000, y = 15500, z = 5}, -- the plan's origin
+			arrival = {8, 9, 0}, -- the arrival tile's offset from the origin (the protected antechamber)
+			boss = {17, 9, 0}, -- the boss's spawn point, offset from the origin (the middle of the aisle)
+			hunt = "emberwell_grotto", -- server/tools/areaplan/plans/emberwell_grotto.json (an imported hunt, levels 620-720)
+			portal = {x = 18605, y = 14359, z = 11}, -- the way in: a bare tile of dirt floor north-west of the camp
+			back = {x = 18605, y = 14361, z = 11}, -- where the hall's three west gates lead
+			minLevel = 500, -- as Talath: the boss's weakest hit is over 5,000
+			healthLevel = 650, -- the level its mechanics are fair for (boss_mechanics_config.lua refLevel), where H is read
+			respawn = 14400, -- seconds; the plan's boss block (4 hours, like Talath)
+			text = "A gate of fire. Beyond it Ormathulak waits at the Molten Altar."
 		}
 	}
 }

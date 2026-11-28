@@ -147,7 +147,7 @@ return {
 	-- anyone (onTargetCombat). The base room's own display cells on floors 5 and 7 are covered too.
 	display = {x = {31590, 31710}, floors = {5, 7}}, -- O375: z 7 one module wider a side (was 31594-31706)
 
-	-- 80 plans (76 generated, 4 imported; 71 before O375, 66 on 2026-10-22). With the base hunts they fill every slot of the hall since 2026-10-22 (server/README.md "Hall order":
+	-- 90 plans (82 generated, 8 imported; O791: four more imported; 71 before O375, 66 on 2026-10-22). With the base hunts they fill every slot of the hall since 2026-10-22 (server/README.md "Hall order":
 	-- 48 of 48 on z 7, 37 of 37 on z 6, 18 of 18 on z 5). 2026-10-25: Sunken Mirewood is the 38th hunt of z 6, so floor 6
 	-- grew one module a side (5 -> 6, 41 slots; hall.capacity).
 	-- The order here does not count: install_content_areas.py gives the slots by level band ascending (the plan's
@@ -247,6 +247,14 @@ return {
 		{id = "cinderbrick_halls", monster = "Fire Man"},
 		{id = "dunereach_isle", monster = "Cunning Hyaena"},
 		{id = "rimewind_isle", monster = "Elite Yeti"},
+		-- O791 (owner 2026-11-28): four more cuts of a map donated to the owner, our own monster mixes. Every monster of
+		-- the Fernshadow Isle and Hushvault Crypts mixes (levels 1880-2000, 1450-1600) is already shown by another plan
+		-- (one slot per monster), so a stock monster of the biome with a look of its own stands in (the cell shows the
+		-- hunt's level, H.displayLevel)
+		{id = "fernshadow_isle", monster = "Wyvern", standIn = true},
+		{id = "sinkmire_rings", monster = "Blightcrown Matron"},
+		{id = "emberwell_grotto", monster = "Slagborer Queen"},
+		{id = "hushvault_crypts", monster = "Lich", standIn = true},
 		-- O375 (2026-11-03, more hunting choice where the progression model showed few hunts; server/README.md "Hall
 		-- coverage (O375)"): six small hunts of levels 6-62 on z 7 and three of 1500-2100 on z 5, in the row y 15700 of
 		-- the annex block. Display monsters: stock 1x1 looks on z 7; the 2x2 owner art looks 2219 and 2218 and the stock
