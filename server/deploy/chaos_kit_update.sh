@@ -151,6 +151,20 @@ SERVER_REAL=$(readlink -f "$SERVER" 2>/dev/null || echo "$SERVER")
 STAGE="$SERVER_REAL.new"      # the staging copy of the server folder (same file system: the swap is a rename)
 OLD="$SERVER_REAL.old"        # the folder the swap replaced, kept for the rollback until the next update
 g() { chaos_gh_git -C "$REPO" -c safe.directory="$REPO" "$@"; }
+# a shallow checkout (docs/HOST_TRIAL.md: git clone --depth 1) can get the new commits of the branch cut off from the
+# checkout's own commit: then origin/BRANCH..HEAD counts HEAD although GitHub has it (live 2026-11-29: HEAD 3bef98e6, the
+# merge of #545, "not on origin/main"). Deepen the branch a few times until it reaches HEAD; never unshallow the whole
+# history. Returns 0 when HEAD is in the branch after it.
+join_shallow() {
+  local d
+  [ "$(g rev-list --count "origin/$BRANCH..HEAD" 2>/dev/null)" = 0 ] && return 0
+  [ "$(g rev-parse --is-shallow-repository 2>/dev/null)" = true ] || return 1
+  for d in 50 300 2000; do
+    g fetch --quiet --deepen="$d" origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null || return 1
+    [ "$(g rev-list --count "origin/$BRANCH..HEAD" 2>/dev/null)" = 0 ] && return 0
+  done
+  return 1
+}
 # after a failed git command: why (private-repo, token-refused, no-access ...), from one probe of the repository
 git_why() { chaos_gh_git_why "$GHREPO"; }
 # the install on the staging copy runs beside the live game: low CPU and disk priority
@@ -416,6 +430,7 @@ cmd_check() {
     why=$(git_why) || why=""
     die "git fetch origin $BRANCH failed${why:+ ($why)}"
   fi
+  join_shallow || true
   cur=$(g rev-parse HEAD) remote=$(g rev-parse "origin/$BRANCH")
   say "local_commit=$(g rev-parse --short HEAD)"
   say "remote_commit=$(g rev-parse --short "origin/$BRANCH")"
@@ -836,6 +851,7 @@ cmd_apply() {
     why=$(git_why) || why=""
     finish failed "git fetch origin $BRANCH failed${why:+ ($why)}" 1
   fi
+  join_shallow || true
   cur=$(g rev-parse HEAD) remote=$(g rev-parse "origin/$BRANCH")
   [ "$(g rev-list --count "origin/$BRANCH..HEAD")" = 0 ] \
     || finish failed "the checkout has commits that are not on origin/$BRANCH: nothing done" 1
