@@ -10,6 +10,9 @@
 --   * closed test mode (O582, data/chaos_testers_closed, chaos-ctl.sh testers closed on): two testers may fight, queue and trade
 --     with each other only while it is on; a tester and a player never meet in any of those, on or off. The guards of the
 --     systems (arena, battleground, pvpzone, guild, guildwar, market) ask the rules of testers_core.lua
+--   * testers count as players (O797, data/chaos_testers_counted, chaos-ctl.sh testers counted on): a timed switch, off by
+--     default; while on, the engine (src-patch 0097) counts the testers online like players, and X.countedSync puts the testers
+--     already in game into players_online (and takes them out when it ends). Never the record, the waiting list, metrics or ladders
 --   * no mail: a tester's parcel or letter, or one to a tester's name, is refused at the mailbox (through
 --     ChaosDepot.onMoveItem, the move hook patch_base_depot.py puts first in Player:onMoveItem)
 -- Assumed engine API (TFS 1.4.2): CreatureEvent login/logout, EventCallback onLook / onTargetCombat / onTradeRequest /
@@ -102,6 +105,65 @@ function startup.onStartup()
 	return true
 end
 startup:register()
+
+-- ---------------------------------------------------------------- testers count as players (O797)
+-- The engine (src-patch 0097) inserts a tester into players_online at login while the switch data/chaos_testers_counted is
+-- on, and the logout removes the row as for anyone. A tester already in game when the switch changes is put in or taken
+-- out here, within COUNTED_SYNC_MS, so the website and the admin app follow the switch without a relog. The SQL is built by
+-- X.countedSyncSql (pure, tested); nothing runs while the switch stays as it was.
+local COUNTED_SYNC_MS = 10000
+X.countedWas = X.countedWas -- the switch at the last sync (nil before the first)
+
+-- the statement that puts the guids in players_online (on) or takes them out (off), or nil for no guid
+function X.countedSyncSql(on, guids)
+	local ids = {}
+	for _, g in ipairs(guids or {}) do
+		local n = tonumber(g)
+		if n and n > 0 and n == math.floor(n) then
+			ids[#ids + 1] = string.format("%d", n)
+		end
+	end
+	if #ids == 0 then
+		return nil
+	end
+	if on then
+		return "INSERT IGNORE INTO `players_online` (`player_id`) VALUES (" .. table.concat(ids, "), (") .. ")"
+	end
+	return "DELETE FROM `players_online` WHERE `player_id` IN (" .. table.concat(ids, ", ") .. ")"
+end
+
+-- one sync: returns the statement it ran (tests), or nil when the switch did not change or no tester is online
+function X.countedSync()
+	local on = Chaos.testersCounted()
+	if X.countedWas == nil then
+		X.countedWas = on -- the first look after a start: the logins of this run already followed the switch
+		return nil
+	end
+	if on == X.countedWas then
+		return nil
+	end
+	X.countedWas = on
+	local guids = {}
+	for _, p in ipairs(Game.getPlayers()) do
+		if Chaos.isTester(p) then
+			guids[#guids + 1] = p:getGuid()
+		end
+	end
+	local q = X.countedSyncSql(on, guids)
+	log(string.format("testers count as players: %s (%d tester(s) online)", on and "on" or "off", #guids))
+	if q then
+		pcall(db.query, q)
+	end
+	return q
+end
+
+local countedThink = GlobalEvent("ChaosTestersCountedSync")
+function countedThink.onThink(interval)
+	pcall(X.countedSync)
+	return true
+end
+countedThink:interval(COUNTED_SYNC_MS)
+countedThink:register()
 
 -- ---------------------------------------------------------------- world event monsters (O650)
 -- X.markWorld(monster, side) puts a monster of a shared world event under the rule of ChaosTestersCore.worldBlocked: a tester's damage to a

@@ -225,7 +225,7 @@ local SITES = {
 	["bestiary_core.lua"] = CORE_T, ["seasonpass.lua"] = {"notice%(player,%s*"}, ["seasonpass_core.lua"] = CORE_T,
 	["community.lua"] = {}, ["community_core.lua"] = CORE_T, ["dungeons.lua"] = {},
 	["treasure_goblin.lua"] = {}, ["loot.lua"] = {}, ["rift_core.lua"] = CORE_T, ["infinitytower_run.lua"] = {},
-	["conquest.lua"] = {"result%(player,%s*%a+,%s*"}, ["harvest_event.lua"] = {"tell%(player,%s*"},
+	["conquest.lua"] = {"result%(player,%s*%a+,%s*"}, ["harvest_event.lua"] = {"tell%(player,%s*"}, ["xmas_event.lua"] = {"tell%(player,%s*"},
 	["waystone_tiers.lua"] = {},
 	["exercise_training.lua"] = {"say%(player,%s*", "stop%(pid,%s*gen,%s*"},
 	-- staff command replies (O147) and the small lines of spells and the casting lib
@@ -533,7 +533,7 @@ end
 for _, b in ipairs(Chaos.shopServices.worldBuffs) do check(pt[b.text] ~= nil, "world buff text without pt-BR: " .. b.id) end
 -- mentor.lua and referral.lua send their config's messages as deferred texts (say); stash.lua its config's messages
 -- and the Stow Everything reasons
-for _, cfgFile in ipairs({"mentor_config.lua", "referral_config.lua", "stash_config.lua"}) do
+for _, cfgFile in ipairs({"mentor_config.lua", "referral_config.lua", "stash_config.lua", "xmas_event_config.lua"}) do
 	for k, v in pairs(dofile("data/scripts/chaos/" .. cfgFile).messages) do
 		check(pt[v] ~= nil, cfgFile .. " message " .. k .. " without pt-BR")
 	end

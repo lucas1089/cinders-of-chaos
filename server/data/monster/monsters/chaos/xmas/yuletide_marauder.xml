@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Christmas monster of the late hunts (server/README.md "Christmas event (O795)"): a brute in holly green and blood red
+     that robs the gift sleds, in the hunts of levels 1000-1700 while the Christmas event runs (xmas_event.lua replaces a
+     natural respawn; no spawn on the map). Look 2289 (an outfit of pair 30 with a colour mask, idle animation). Numbers like
+     the hunt monsters of its band (Marshlight Hollowseer). Drops christmas tokens (6527) and now and then a house decoration. -->
+<monster name="Yuletide Marauder" nameDescription="a yuletide marauder" race="blood" experience="29000" speed="40" manacost="0">
+	<health now="28000" max="28000"/>
+	<look type="2289" head="94" body="101" legs="0" feet="113" addons="0" corpse="6068"/>
+	<level min="1300" max="1340"/>
+	<targetchange interval="4000" chance="25"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-700" max="-1200"/>
+		<attack name="ice" interval="2000" chance="22" length="6" spread="0" min="-900" max="-1340">
+			<attribute key="areaEffect" value="iceattack"/>
+		</attack>
+		<attack name="physical" interval="2400" chance="14" radius="3" target="0" min="-760" max="-1180">
+			<attribute key="areaEffect" value="giftwraps"/>
+		</attack>
+		<attack name="speed" interval="2000" chance="10" range="5" target="1" speedchange="-500" duration="3000">
+			<attribute key="shootEffect" value="smallice"/>
+			<attribute key="areaEffect" value="iceattack"/>
+		</attack>
+	</attacks>
+	<defenses armor="52" defense="52">
+	</defenses>
+	<elements>
+		<element icePercent="30"/>
+		<element physicalPercent="10"/>
+		<element firePercent="-15"/>
+		<element energyPercent="-10"/>
+	</elements>
+	<immunities>
+		<immunity invisible="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Every sled is mine to rob!"/>
+		<voice sentence="Coal for you. Coal for everyone!"/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="90" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="80" chance="43750"/><!-- gold coin -->
+		<item id="2148" countmax="75" chance="43750"/><!-- gold coin -->
+		<item id="2152" countmax="55" chance="65000"/><!-- platinum coin -->
+		<item id="6527" countmax="4" chance="85000"/><!-- christmas token -->
+		<item id="6505" chance="400"/><!-- blue christmas garland -->
+		<item id="6502" chance="250"/><!-- christmas wreath -->
+	</loot>
+</monster>

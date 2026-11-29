@@ -271,6 +271,8 @@ const XP_P: &[Param] = &[int("n", "Multiplicador (1 a 100)", 1, 100, "1")];
 const PAIR_P: &[Param] = &[int("n", "Par do cliente", 1, 9999, "1")];
 const ENGINE_TOKEN_P: &[Param] = &[secret("token", "Token do GitHub (vazio apaga)")];
 const TESTERS_P: &[Param] = &[int("n", "Bots", 1, 150, "100"), int("m", "Minutos", 1, 1440, "60")];
+// O797: a run counted as players lasts at most 720 minutes (the switch at most 12 h)
+const TESTERS_COUNTED_P: &[Param] = &[int("n", "Bots", 1, 150, "100"), int("m", "Minutos", 1, 720, "240")];
 const JOURNEY_P: &[Param] = &[
     int("n", "Bots (1 a 10)", 1, 10, "3"),
     int("m", "Minutos", 1, 1440, "180"),
@@ -454,6 +456,10 @@ pub static ACTIONS: &[Action] = &[
     act(Testers, "Testers", "Modo fechado: estado", "testers closed status").t(30),
     act(Testers, "Testers", "Modo fechado: ligar", "testers closed on").ask().t(30),
     act(Testers, "Testers", "Modo fechado: desligar", "testers closed off").t(30),
+    act(Testers, "Testers", "Contar como jogadores: estado", "testers counted status").t(30),
+    act(Testers, "Testers", "Contar como jogadores: ligar 4h", "testers counted on 4").ask().t(30).h("Os testers contam como jogadores online (app, site, lista do servidor); recorde, fila, métricas e rankings nunca. Desliga sozinho em 4 horas."),
+    act(Testers, "Testers", "Contar como jogadores: desligar", "testers counted off").t(30),
+    act(Testers, "Testers", "Iniciar contando como jogadores", "testers start {n} {m} --counted --restart 300").p(TESTERS_COUNTED_P).ask().live(Live::Restarts).t(180).h("Contam como jogadores durante a rodada e mais 15 minutos; ao parar deixam de contar. Até 720 minutos."),
     act(Testers, "Testers", "Parar", "testers stop").ask().t(60),
     act(Testers, "Testers", "Estado", "testers status").t(60),
     act(Testers, "Testers", "Relatório", "testers report").t(120),

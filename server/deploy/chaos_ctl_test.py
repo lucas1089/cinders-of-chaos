@@ -1632,6 +1632,76 @@ def test_testers():
         check(run('testers', 'closed', 'status').stdout.strip() == 'closed=off', 'anything but the word on is off')
         os.unlink(flag)
 
+        # testers count as players (O797): a timed switch, off by default, an end time in the file, off by itself
+        cflag = os.path.join(server, 'data', 'chaos_testers_counted')
+
+        def kv(out):
+            return dict(l.split('=', 1) for l in out.splitlines() if '=' in l and ' ' not in l.split('=', 1)[0])
+
+        r = run('testers', 'counted', 'status')
+        check(r.returncode == 0 and kv(r.stdout).get('counted') == 'off' and 'Contar como jogadores: desligado' in r.stdout
+              and not os.path.exists(cflag), 'counted status: off by default: ' + r.stdout + r.stderr)
+        check(run('testers', 'status', extra={'STUB_BOTS': '5'}).stdout.count('counted=off') == 1, 'testers status shows counted=off')
+        for bad in (('on', '0'), ('on', '13'), ('on', 'x'), ('on', '4', '5'), ('maybe',), ('off', 'x')):
+            r = run('testers', 'counted', *bad)
+            check(r.returncode != 0 and not os.path.exists(cflag), 'counted %s is refused: %s' % (' '.join(bad), r.stderr))
+        t0 = int(time.time())
+        r = run('testers', 'counted', 'on')
+        until = int(open(cflag).read().strip()) if os.path.exists(cflag) else 0
+        check(r.returncode == 0 and kv(r.stdout).get('counted') == 'on' and t0 + 4 * 3600 <= until <= int(time.time()) + 4 * 3600,
+              'counted on: 4 hours by default: ' + r.stdout + r.stderr)
+        check(oct(os.stat(cflag).st_mode & 0o777) == '0o644', 'the server reads the counted switch: mode 644')
+        check('Contar como jogadores: LIGADO, faltam ' in r.stdout and 'o recorde, a fila e as métricas nunca' in r.stdout,
+              'counted on: the pt-BR line with the time left: ' + r.stdout)
+        check(kv(r.stdout).get('counted_left_min') in ('240', '239'), 'counted on: 240 minutes left: ' + r.stdout)
+        st = run('testers', 'status', extra={'STUB_BOTS': '5'}).stdout
+        check(kv(st).get('counted') == 'on' and kv(st).get('counted_left_min') in ('240', '239'), 'testers status shows the switch: ' + st)
+        r = run('testers', 'counted', 'on', '12')
+        until = int(open(cflag).read().strip())
+        check(r.returncode == 0 and until - int(time.time()) > 11 * 3600 + 3500, 'counted on 12: twelve hours')
+        r = run('testers', 'counted', 'off')
+        check(r.returncode == 0 and kv(r.stdout).get('counted') == 'off' and not os.path.exists(cflag), 'counted off removes the file')
+        for text, label in ((str(int(time.time()) - 10), 'an end past'), (str(int(time.time()) + 14 * 3600), 'an end 14 h ahead'),
+                            ('on', 'a word'), ('12x', 'a letter')):
+            with open(cflag, 'w') as f:
+                f.write(text + '\n')
+            check(kv(run('testers', 'counted', 'status').stdout).get('counted') == 'off', label + ' is off')
+        os.unlink(cflag)
+        # start --counted: the run's minutes plus 15, the run's stop turns it off; at most 720 minutes
+        r = run('testers', 'start', '2', '721', '--counted', extra={'STUB_BOTS': '5'})
+        check(r.returncode != 0 and 'at most 720' in r.stderr and not os.path.exists(cflag), 'start --counted over 720 minutes is refused')
+        r = run('testers', 'start', '2', '30', '--counted', extra={'STUB_BOTS': '5'})
+        check(r.returncode == 0 and 'counted as players' in r.stdout, 'start --counted: ' + r.stdout + r.stderr)
+        until = int(open(cflag).read().strip()) if os.path.exists(cflag) else 0
+        check(abs(until - (int(time.time()) + 45 * 60)) <= 5, 'start --counted: the switch ends at the run end plus 15 minutes')
+        pid = int(open(os.path.join(state, 'run.pid')).read())
+        r = run('testers', 'stop')
+        check(r.returncode == 0 and not os.path.exists(cflag) and 'testers count as players: off' in r.stdout,
+              "the run's stop turns the switch off: " + r.stdout)
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except OSError:
+            pass
+        # a switch the owner set by hand outlives a run without --counted
+        run('testers', 'counted', 'on', '2')
+        r = run('testers', 'start', '2', '1', extra={'STUB_BOTS': '5'})
+        pid = int(open(os.path.join(state, 'run.pid')).read())
+        run('testers', 'stop')
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except OSError:
+            pass
+        check(os.path.exists(cflag), "a stop of a run without --counted leaves the owner's switch on")
+        # --counted on a switch already on: the run takes it over and its stop turns it off
+        r = run('testers', 'start', '2', '1', '--counted', extra={'STUB_BOTS': '5'})
+        pid = int(open(os.path.join(state, 'run.pid')).read())
+        run('testers', 'stop')
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except OSError:
+            pass
+        check(not os.path.exists(cflag), 'a run with --counted turns the switch off at its stop')
+
         # not loaded, with --restart: the restart countdown is queued, the bots wait for it
         with open(log, 'a') as f:
             f.write('Loading config\n')

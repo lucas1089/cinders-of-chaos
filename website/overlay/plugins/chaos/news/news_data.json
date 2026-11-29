@@ -3,8 +3,39 @@
  "recent_weeks": 8,
  "featured_days": 30,
  "featured_max": 3,
- "latest": "2026-11-22",
+ "latest": "2026-11-29",
  "weeks": [
+  {
+   "start": "2026-11-23",
+   "entries": [
+    {
+     "id": "patch-2026-11-29",
+     "date": "2026-11-29",
+     "kind": "patch",
+     "patch": "2026-11-29",
+     "title": {
+      "en": "Christmas in Cinderhold",
+      "pt-BR": "Natal em Cinderhold"
+     },
+     "text": {
+      "en": "From 1 December to 6 January (Brasilia time) Cinderhold dresses up for Christmas, and this year there is something to do too: a daily gift at the town tree, Christmas monsters in the hunts and prizes to trade for.",
+      "pt-BR": "De 1º de dezembro a 6 de janeiro (horário de Brasília) Cinderhold se enfeita para o Natal, e neste ano também tem o que fazer: um presente por dia na árvore da cidade, monstros de Natal nas hunts e prêmios para trocar."
+     },
+     "points": {
+      "en": [
+       "A gift a day",
+       "Christmas monsters",
+       "Trade your tokens"
+      ],
+      "pt-BR": [
+       "Um presente por dia",
+       "Monstros de Natal",
+       "Troque seus tokens"
+      ]
+     }
+    }
+   ]
+  },
   {
    "start": "2026-11-16",
    "entries": [

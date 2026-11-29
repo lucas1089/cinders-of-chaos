@@ -2,7 +2,9 @@
 -- Tester bots (data/scripts/chaos/testers_core.lua, testers.lua; server/README.md "Tester bots"): the safety rules,
 -- the name pattern, broadcasts and Discord events naming a tester, and testers.lua against a mocked engine: a staff
 -- tester is refused, combat / trade / party never mix testers and players, the TESTER title and look line, the counts
--- without testers (Chaos.countedPlayers), the storage key equal to src-patch 0059's CHAOS_TESTER_STORAGE.
+-- without testers (Chaos.countedPlayers), the storage key equal to src-patch 0059's CHAOS_TESTER_STORAGE; O797: the timed
+-- switch "testers count as players" (data/chaos_testers_counted, the same rules as src-patch 0097), the counts that follow
+-- it and the ones that never do, the players_online sync of testers.lua.
 local count, failures = 0, 0
 local function check(cond, label)
 	count = count + 1
@@ -69,6 +71,7 @@ local function newEvent(kind)
 	return function(name)
 		local e = {name = name}
 		function e:type() end
+		function e:interval(ms) self.ms = ms end
 		function e:register() events[name] = self end
 		return e
 	end
@@ -87,7 +90,8 @@ end
 local origPrint = print
 print = function(s) logged[#logged + 1] = s end
 local dbRows = {{id = 10, name = "Tester Abc"}, {id = 11, name = "Tester Abd"}}
-db = {storeQuery = function(sql)
+local dbQueries = {}
+db = {query = function(sql) dbQueries[#dbQueries + 1] = sql; return true end, storeQuery = function(sql)
 	check(sql:find("`s`.`key` = 7102900 AND `s`.`value` = 1", 1, true) ~= nil, "the load query matches the key exactly")
 	return 1
 end}
@@ -209,6 +213,89 @@ players = {ana, tester, bob, tester2}
 eq(Chaos.countedPlayers(), 2, "2 counted of 4 online")
 players = {tester, tester2}
 eq(Chaos.countedPlayers(), 0, "only testers: 0 online")
+
+-- ------------------------------------------------------------------ testers count as players (O797)
+eq(K.COUNTED_FILE, "data/chaos_testers_counted", "the switch file")
+local p97 = io.open("src-patches/0097-testers-counted-switch.patch", "r")
+local patch97 = p97 and p97:read("*a") or ""
+if p97 then p97:close() end
+check(patch97:find('CHAOS_TESTERS_COUNTED_FILE = "' .. K.COUNTED_FILE .. '"', 1, true) ~= nil, "src-patch 0097 reads the same file")
+eq(tonumber(patch97:match("CHAOS_TESTERS_COUNTED_TTL = (%d+);")), K.COUNTED_TTL, "the same cache time as src-patch 0097")
+eq(patch97:match("CHAOS_TESTERS_COUNTED_MAX = ([%d %*]+);"), "13 * 3600", "the same limit as src-patch 0097")
+eq(K.COUNTED_MAX, 13 * 3600, "an end at most 13 h ahead")
+eq(K.parseCountedUntil("1795723200"), 1795723200, "a Unix time")
+eq(K.parseCountedUntil(" 1795723200\r\n"), 1795723200, "trimmed")
+eq(K.parseCountedUntil("on"), 0, "a word is off")
+eq(K.parseCountedUntil("17957x3200"), 0, "a letter inside is off")
+eq(K.parseCountedUntil("-5"), 0, "a sign is off")
+eq(K.parseCountedUntil("1 2"), 0, "two numbers are off")
+eq(K.parseCountedUntil("1234567890123"), 0, "13 digits are off")
+eq(K.parseCountedUntil(nil), 0, "nil is off")
+check(K.countedActive(1000 + 3600, 1000) and K.countedActive(1000 + K.COUNTED_MAX, 1000), "ahead within 13 h: on")
+check(not K.countedActive(1000 + K.COUNTED_MAX + 1, 1000), "further ahead: off (a typo is never permanent)")
+check(not K.countedActive(1000, 1000) and not K.countedActive(999, 1000) and not K.countedActive(0, 1000), "reached or past: off")
+
+local cnow, ctext, creads = 5000, "", 0
+K.clock = function() return cnow end
+K.countedReader = function() creads = creads + 1; return ctext end
+K.resetCountedCache()
+check(not K.countedOn() and not Chaos.testersCounted(), "no end time: off (the default)")
+eq(K.countedUntil(), nil, "no end time while off")
+players = {ana, tester, bob, tester2}
+eq(Chaos.countedPlayers(), 2, "switch off: 2 counted of 4")
+eq(Chaos.humanPlayers(), 2, "switch off: 2 people")
+ctext = tostring(cnow + 4 * 3600)
+check(not K.countedOn(), "the cached read holds for a few seconds")
+cnow = cnow + K.COUNTED_TTL
+check(K.countedOn() and Chaos.testersCounted(), "then read again: on, without a restart")
+eq(K.countedUntil(), 5000 + 4 * 3600, "the end time")
+eq(Chaos.countedPlayers(), 4, "switch on: the testers count as players (client login screen, admin stats)")
+eq(Chaos.humanPlayers(), 2, "switch on: Chaos.humanPlayers still never counts a tester")
+local readsBefore = creads
+cnow = cnow + 1
+K.countedOn()
+eq(creads, readsBefore, "no read within the cache time")
+cnow = 5000 + 4 * 3600
+K.resetCountedCache()
+check(not K.countedOn(), "the end reached: off by itself")
+eq(Chaos.countedPlayers(), 2, "after the end: 2 counted again")
+K.countedReader = function() error("disk gone") end
+K.resetCountedCache()
+check(not K.countedOn(), "a read that fails is off")
+
+-- the players_online sync of testers.lua
+eq(ChaosTesters.countedSyncSql(true, {10, 11}), "INSERT IGNORE INTO `players_online` (`player_id`) VALUES (10), (11)", "on: the testers in game go in")
+eq(ChaosTesters.countedSyncSql(false, {10, 11}), "DELETE FROM `players_online` WHERE `player_id` IN (10, 11)", "off: they go out")
+eq(ChaosTesters.countedSyncSql(true, {}), nil, "no tester online: nothing")
+eq(ChaosTesters.countedSyncSql(true, {"10; DROP", 0, -3, 1.5}), nil, "only whole positive guids")
+check(events.ChaosTestersCountedSync ~= nil and events.ChaosTestersCountedSync.ms == 10000, "the sync runs every 10 s")
+local ctextOn = tostring(cnow + 3600)
+K.countedReader = function() return ctext end
+ctext = ""
+K.resetCountedCache()
+ChaosTesters.countedWas = nil
+dbQueries = {}
+players = {ana, tester, bob, tester2}
+eq(ChaosTesters.countedSync(), nil, "the first look only notes the switch")
+eq(ChaosTesters.countedSync(), nil, "unchanged: nothing runs")
+ctext = ctextOn
+K.resetCountedCache()
+eq(ChaosTesters.countedSync(), "INSERT IGNORE INTO `players_online` (`player_id`) VALUES (10), (11)", "turned on: the testers in game are put in")
+eq(#dbQueries, 1, "one statement")
+eq(ChaosTesters.countedSync(), nil, "still on: nothing more")
+ctext = ""
+K.resetCountedCache()
+eq(ChaosTesters.countedSync(), "DELETE FROM `players_online` WHERE `player_id` IN (10, 11)", "turned off: they are taken out")
+eq(#dbQueries, 2, "two statements in all")
+players = {ana}
+ctext = ctextOn
+K.resetCountedCache()
+eq(ChaosTesters.countedSync(), nil, "turned on with no tester online: no statement")
+eq(#dbQueries, 2, "nothing ran")
+K.countedReader, K.clock = nil, nil
+K.resetCountedCache()
+ChaosTesters.countedWas = nil
+players = {tester, tester2}
 
 -- ------------------------------------------------------------------ mail
 eq(K.receiverOf("  Tester Abc \nTown"), "Tester Abc", "the receiver is the first line")
@@ -429,6 +516,16 @@ local function source(path)
 	local t = f:read("*a")
 	f:close()
 	return t
+end
+-- O797: which counts follow the switch "testers count as players" and which never do
+do
+	local admin = source("data/scripts/chaos/admin/actions_server.lua")
+	check(admin:find("Chaos.humanPlayers()", 1, true) and admin:find("tester bots", 1, true), "admin stats: people and tester bots apart, on or off")
+	check(source("data/scripts/chaos/clientservices.lua"):find("Chaos.countedPlayers()", 1, true), "the client's players online follows the switch")
+	for _, file in ipairs({"metrics", "telemetry", "invasion", "season", "leaderboard", "records", "retention_loot"}) do
+		local s = source("data/scripts/chaos/" .. file .. ".lua")
+		check(not s:find("countedPlayers", 1, true) and not s:find("testersCounted", 1, true), file .. ".lua never follows the switch (testers stay out)")
+	end
 end
 for _, file in ipairs({"arena", "battleground", "pvpzone", "market", "guildwar", "guild"}) do
 	check(source("data/scripts/chaos/" .. file .. ".lua"):find("O582", 1, true), file .. ".lua carries the closed-mode guard")

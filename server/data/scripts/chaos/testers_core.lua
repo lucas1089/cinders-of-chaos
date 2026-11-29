@@ -28,6 +28,16 @@
 --   K.marketCoinsOk(realm)                the tester book trades gold only
 --   K.pvpRefusal(aT, bT, closedOn, aPlace, bPlace)  O652: why a hit of one character on another is refused: "mixed" (a tester and a player), "closed-off",
 --                                         "no-place" (two testers outside one PvP place), or nil
+-- Testers count as players (O797, server/README.md "Tester bots"): a timed switch, off by default. The file
+-- data/chaos_testers_counted holds the Unix time it ends (chaos-ctl.sh testers counted on [HOURS], testers start ... --counted);
+-- engine src-patch 0097 reads the same file with the same rules (src/chaostesterscounted.h). While it is on, the counts a person
+-- watches (status protocol, players_online, the client's "players online", the admin app) count the testers too; the players
+-- record, the waiting list, metrics, retention and the season ladders never do.
+--   K.parseCountedUntil(text)             the end time: digits only, trimmed, at most 12 of them, else 0
+--   K.countedActive(untilT, now)          on: the end is ahead and at most K.COUNTED_MAX seconds ahead
+--   K.countedOn()                         the file, read at most every K.COUNTED_TTL seconds (K.reader / K.clock replace io / os.time
+--                                         as for closedOn; K.countedReader replaces the read of this file only)
+--   K.countedUntil()                      the end time while on, else nil
 -- Lua 5.1 / LuaJIT and 5.3 compatible.
 
 ChaosTestersCore = ChaosTestersCore or {}
@@ -41,6 +51,9 @@ K.MARKET_BLOCKED = {buy = true, list = true, orderPost = true, fill = true}
 K.REALM = 900000001 -- the market, battleground and guild war realm of the testers: no season has this id
 K.CLOSED_FILE = "data/chaos_testers_closed"
 K.CLOSED_TTL = 5 -- seconds a read of the file is kept
+K.COUNTED_FILE = "data/chaos_testers_counted" -- O797: the end time of "testers count as players" (src-patch 0097 reads it too)
+K.COUNTED_TTL = 5 -- seconds a read of that file is kept
+K.COUNTED_MAX = 13 * 3600 -- an end further ahead is off (12 h, the most chaos-ctl.sh writes, plus 15 minutes of a run, rounded up)
 K.GUILD_PREFIX = "Tester " -- a tester guild's name starts with it
 K.GUILD_MARK = "Tester Guild " -- the names of the guilds testers.py makes ("Tester Guild Alfa"): never in a broadcast or Discord event
 K.CLOSED_SYSTEMS = {arena = true, battleground = true, pvp = true, guild = true, guildwar = true, market = true, bazaar = true, raid = true, dungeon = true,
@@ -166,6 +179,65 @@ end
 
 function K.resetClosedCache()
 	cache.at, cache.value = nil, false
+end
+
+-- ------------------------------------------------------------------ testers count as players (O797)
+function K.parseCountedUntil(text)
+	if type(text) ~= "string" then
+		return 0
+	end
+	local digits = text:match("^%s*(%d+)%s*$")
+	if not digits or #digits > 12 then
+		return 0
+	end
+	return tonumber(digits) or 0
+end
+
+function K.countedActive(untilT, now)
+	untilT, now = tonumber(untilT) or 0, tonumber(now) or 0
+	return untilT > now and untilT - now <= K.COUNTED_MAX
+end
+
+K.countedReader = nil -- tests: function() return text end
+local counted = {at = nil, untilT = 0}
+
+local function countedRead(now)
+	if counted.at and now - counted.at < K.COUNTED_TTL and now >= counted.at then
+		return counted.untilT
+	end
+	local ok, text = pcall(function()
+		if K.countedReader then
+			return K.countedReader()
+		end
+		local f = io.open(K.COUNTED_FILE, "r")
+		if not f then
+			return nil
+		end
+		local t = f:read(64)
+		f:close()
+		return t
+	end)
+	counted.untilT = ok and K.parseCountedUntil(text) or 0
+	counted.at = now
+	return counted.untilT
+end
+
+function K.countedOn()
+	local now = (K.clock or os.time)()
+	return K.countedActive(countedRead(now), now)
+end
+
+function K.countedUntil()
+	local now = (K.clock or os.time)()
+	local untilT = countedRead(now)
+	if K.countedActive(untilT, now) then
+		return untilT
+	end
+	return nil
+end
+
+function K.resetCountedCache()
+	counted.at, counted.untilT = nil, 0
 end
 
 -- flags: a list of booleans (true = a tester); a non-boolean entry is unknown and makes the side nil

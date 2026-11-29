@@ -1,0 +1,222 @@
+# Testers count as players, a timed switch (O797, server/README.md "Tester bots"). Off by default: nothing changes for
+# anyone until the owner turns it on. For a tester run on the live server the owner may let the bots count as normal
+# players online, so the admin app, the website and the status protocol show the run (admin app Comandos > Ações
+# rápidas > card Testers > Contar como jogadores; chaos-ctl.sh testers counted on [HOURS] | off | status, or
+# testers start ... --counted). The switch is the file data/chaos_testers_counted holding the Unix time it ends; it
+# expires by itself and is read at most every 5 seconds (no restart).
+# While it is on, the rules of patch 0059 treat a tester like any player in:
+#   * the status protocol: <players online> of the XML status, the 0x20 count, the 0x21 online list, 0x22
+#   * players_online (login, ghost mode off): the website's online list, chaos-ctl.sh status / online, the admin app
+# Kept OFF even with the switch on (unchanged from patch 0059):
+#   * the players record (checkPlayersRecord reads getPlayersCounted): a tester run never sets the all-time record
+#   * the waiting list and maxPlayers (clientLogin reads getPlayersCounted, a tester never waits nor takes a place)
+#   * metrics, funnel, retention and the season ladders (Lua, Chaos.isTester; not in the engine)
+# New header src/chaostesterscounted.h (pure functions; tests in server/tools/chaostesterscounted_test.cpp, CI).
+# Applies after 0001-0096 (needs 0059).
+diff --git a/src/chaostesterscounted.h b/src/chaostesterscounted.h
+new file mode 100644
+--- /dev/null
++++ b/src/chaostesterscounted.h
+@@ -0,0 +1,107 @@
++// Chaos (patch 0097, O797): a timed switch "testers count as players". Off by default: the counting rules of patch
++// 0059 (chaostesters.h) stay as they are. The owner turns it on for a tester run (chaos-ctl.sh testers counted on
++// [HOURS], or testers start ... --counted), and then the counts a person watches treat a tester like any player:
++//   * the status protocol: <players online> of the XML status, the 0x20 count, the 0x21 online list, 0x22
++//   * players_online (the website's online list, chaos-ctl.sh status / online, the admin app): a tester is inserted
++// Never, on or off: the players record (checkPlayersRecord keeps getPlayersCounted), the waiting list and maxPlayers
++// (clientLogin keeps getPlayersCounted and lets a tester in without a slot), metrics, the funnel, retention and the
++// season ladders (Lua, Chaos.isTester).
++// The switch is the file data/chaos_testers_counted holding the Unix time it ends (one integer). No file, any other
++// text, a time past, or a time more than CHAOS_TESTERS_COUNTED_MAX seconds ahead (a typo never makes it permanent) is
++// OFF. The file is read at most every CHAOS_TESTERS_COUNTED_TTL seconds, so no restart is needed either way.
++// The rules are pure functions; server/tools/chaostesterscounted_test.cpp tests them alone (CI cuts this header out).
++
++#ifndef FS_CHAOSTESTERSCOUNTED_H
++#define FS_CHAOSTESTERSCOUNTED_H
++
++#include <cstdint>
++#include <ctime>
++#include <fstream>
++#include <mutex>
++#include <string>
++
++static constexpr const char* CHAOS_TESTERS_COUNTED_FILE = "data/chaos_testers_counted";
++static constexpr int64_t CHAOS_TESTERS_COUNTED_TTL = 5;
++// 12 hours (the most chaos-ctl.sh writes) plus the 15 minutes a run adds, rounded up to 13 hours
++static constexpr int64_t CHAOS_TESTERS_COUNTED_MAX = 13 * 3600;
++
++// the end time in the file: digits only (spaces and newlines around them allowed), else 0 (off)
++inline int64_t chaosParseCountedUntil(const std::string& text)
++{
++	std::size_t i = 0;
++	const std::size_t n = text.size();
++	while (i < n && (text[i] == ' ' || text[i] == '\t' || text[i] == '\r' || text[i] == '\n')) {
++		++i;
++	}
++	int64_t value = 0;
++	std::size_t digits = 0;
++	while (i < n && text[i] >= '0' && text[i] <= '9') {
++		if (digits >= 12) {
++			return 0; // no Unix time of this century has 13 digits
++		}
++		value = value * 10 + (text[i] - '0');
++		++digits;
++		++i;
++	}
++	while (i < n && (text[i] == ' ' || text[i] == '\t' || text[i] == '\r' || text[i] == '\n')) {
++		++i;
++	}
++	if (digits == 0 || i != n) {
++		return 0;
++	}
++	return value;
++}
++
++// on at `now`: the end is ahead and not too far ahead
++inline bool chaosCountedActive(int64_t until, int64_t now)
++{
++	return until > now && until - now <= CHAOS_TESTERS_COUNTED_MAX;
++}
++
++// a character left out of the counts a person watches (status protocol, players_online)
++inline bool chaosHiddenFromCounts(bool isTester, bool countedOn)
++{
++	return isTester && !countedOn;
++}
++
++// the file, read at most every TTL seconds (and again when the clock goes back); read() returns its text
++struct ChaosCountedSwitch {
++	bool read = false;
++	int64_t readAt = 0;
++	int64_t until = 0;
++
++	template <typename Read>
++	bool on(int64_t now, Read reader)
++	{
++		if (!read || now - readAt >= CHAOS_TESTERS_COUNTED_TTL || now < readAt) {
++			until = chaosParseCountedUntil(reader());
++			readAt = now;
++			read = true;
++		}
++		return chaosCountedActive(until, now);
++	}
++};
++
++// the first 63 bytes of a small file, "" when it cannot be read
++inline std::string chaosReadSmallFile(const char* path)
++{
++	std::ifstream f(path, std::ios::in | std::ios::binary);
++	if (!f) {
++		return std::string();
++	}
++	char buf[64];
++	f.read(buf, sizeof(buf) - 1);
++	return std::string(buf, static_cast<std::size_t>(f.gcount()));
++}
++
++// the engine's switch (one instance: a static of an inline function); the status protocol and the logins run on the
++// dispatcher, the mutex only guards a stray caller
++inline bool chaosTestersCounted()
++{
++	static ChaosCountedSwitch sw;
++	static std::mutex lock;
++	std::lock_guard<std::mutex> guard(lock);
++	return sw.on(static_cast<int64_t>(std::time(nullptr)), [] { return chaosReadSmallFile(CHAOS_TESTERS_COUNTED_FILE); });
++}
++
++#endif
+diff --git a/src/game.h b/src/game.h
+--- a/src/game.h
++++ b/src/game.h
+@@ -212,6 +212,12 @@ class Game
+ 		size_t getPlayersCounted() const {
+ 			return chaosCountedPlayers(players, [](const Player* p) { return p->isChaosTester(); });
+ 		}
++		// Chaos (patch 0097, O797): the players a person watches online (status protocol): the counted players, and the
++		// tester bots too while the switch data/chaos_testers_counted is on (chaostesterscounted.h). Never the record
++		// or the waiting list: those keep getPlayersCounted
++		size_t getPlayersVisible() const {
++			return chaosTestersCounted() ? players.size() : getPlayersCounted();
++		}
+ 
+ 		LightInfo getWorldLightInfo() const {
+ 			return {lightLevel, lightColor};
+diff --git a/src/luascript.cpp b/src/luascript.cpp
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -11328,7 +11328,7 @@ int LuaScriptInterface::luaPlayerSetGhos
+ 				it.second->notifyStatusChange(player, VIPSTATUS_ONLINE);
+ 			}
+ 		}
+-		if (!player->isChaosTester()) { // Chaos (patch 0059)
++		if (!chaosHiddenFromCounts(player->isChaosTester(), chaosTestersCounted())) { // Chaos (patch 0059, 0097)
+ 			IOLoginData::updateOnlineStatus(player->getGUID(), true);
+ 		}
+ 	}
+diff --git a/src/player.cpp b/src/player.cpp
+--- a/src/player.cpp
++++ b/src/player.cpp
+@@ -1323,7 +1323,8 @@ void Player::onCreatureAppear(Creature*
+ 		}
+ 
+ 		g_game.checkPlayersRecord();
+-		if (!isChaosTester()) { // Chaos (patch 0059): a tester bot is never in players_online
++		// Chaos (patch 0059): a tester bot is never in players_online; patch 0097 (O797): unless the switch is on
++		if (!chaosHiddenFromCounts(isChaosTester(), chaosTestersCounted())) {
+ 			IOLoginData::updateOnlineStatus(guid, true);
+ 		}
+ 	}
+diff --git a/src/player.h b/src/player.h
+--- a/src/player.h
++++ b/src/player.h
+@@ -10,6 +10,7 @@
+ #include "outfit.h"
+ #include "enums.h"
+ #include "chaostesters.h"
++#include "chaostesterscounted.h"
+ #include "chaosfist.h"
+ #include "chaosbotsignals.h"
+ #include "vocation.h"
+diff --git a/src/protocolstatus.cpp b/src/protocolstatus.cpp
+--- a/src/protocolstatus.cpp
++++ b/src/protocolstatus.cpp
+@@ -101,7 +101,7 @@ void ProtocolStatus::sendStatusString()
+ 	owner.append_attribute("email") = g_config.getString(ConfigManager::OWNER_EMAIL).c_str();
+ 
+ 	pugi::xml_node players = tsqp.append_child("players");
+-	players.append_attribute("online") = std::to_string(g_game.getPlayersCounted()).c_str(); // Chaos (patch 0059)
++	players.append_attribute("online") = std::to_string(g_game.getPlayersVisible()).c_str(); // Chaos (patch 0059, 0097)
+ 	players.append_attribute("max") = std::to_string(g_config.getNumber(ConfigManager::MAX_PLAYERS)).c_str();
+ 	players.append_attribute("peak") = std::to_string(g_game.getPlayersRecord()).c_str();
+ 
+@@ -166,7 +166,7 @@ void ProtocolStatus::sendInfo(uint16_t r
+ 
+ 	if (requestedInfo & REQUEST_PLAYERS_INFO) {
+ 		output->addByte(0x20);
+-		output->add<uint32_t>(g_game.getPlayersCounted()); // Chaos (patch 0059): no tester bots
++		output->add<uint32_t>(g_game.getPlayersVisible()); // Chaos (patch 0059, 0097): testers only while counted
+ 		output->add<uint32_t>(g_config.getNumber(ConfigManager::MAX_PLAYERS));
+ 		output->add<uint32_t>(g_game.getPlayersRecord());
+ 	}
+@@ -184,9 +184,10 @@ void ProtocolStatus::sendInfo(uint16_t r
+ 	if (requestedInfo & REQUEST_EXT_PLAYERS_INFO) {
+ 		output->addByte(0x21); // players info - online players list
+ 
+-		// Chaos (patch 0059): the online list leaves the tester bots out
++		// Chaos (patch 0059): the online list leaves the tester bots out; patch 0097 (O797): unless the switch is on
+ 		const auto& players = g_game.getPlayers();
+-		auto isTester = [](const Player* p) { return p->isChaosTester(); };
++		const bool countedOn = chaosTestersCounted();
++		auto isTester = [countedOn](const Player* p) { return chaosHiddenFromCounts(p->isChaosTester(), countedOn); };
+ 		output->add<uint32_t>(chaosCountedPlayers(players, isTester));
+ 		chaosForEachCounted(players, isTester, [&output](const Player* p) {
+ 			output->addString(p->getName());
+@@ -197,7 +198,7 @@ void ProtocolStatus::sendInfo(uint16_t r
+ 	if (requestedInfo & REQUEST_PLAYER_STATUS_INFO) {
+ 		output->addByte(0x22); // players info - online status info of a player
+ 		Player* named = g_game.getPlayerByName(characterName);
+-		if (named != nullptr && !named->isChaosTester()) { // Chaos (patch 0059)
++		if (named != nullptr && !chaosHiddenFromCounts(named->isChaosTester(), chaosTestersCounted())) { // Chaos (patch 0059, 0097)
+ 			output->addByte(0x01);
+ 		} else {
+ 			output->addByte(0x00);

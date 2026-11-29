@@ -104,5 +104,15 @@ return {
 		-- treasure_goblin_config.lua spawn.oneIn: one natural respawn in 3000 a goblin; a hunter kills the hunt kills an
 		-- hour; the gold of the variants is 70% x 1 + 30% x 0.5 of the Hoarder's, x 1.05 (80-130%)
 		variantGold = 0.85, rollMean = 1.05
+	},
+
+	xmas = {
+		-- the Christmas event (O795, xmas_event_config.lua): the daily gift is bank gold, xmas_event_core.lua E.giftGold
+		-- (goldHours x the curve); claimMinutes is the time a gift takes: walk to the town tree, the window, back to the
+		-- hunt (the Town Portal and the temple's teleports both land beside it). The gift is checked per gift; the account
+		-- cap (accountPerDay) makes a second character walk too. The Christmas monsters replace one natural respawn in
+		-- spawn.oneIn in their band: their own gold is the corpse coins above the coins of the kill they take (coinShare x
+		-- the curve / huntKills), read from the monster files
+		claimMinutes = 3
 	}
 }

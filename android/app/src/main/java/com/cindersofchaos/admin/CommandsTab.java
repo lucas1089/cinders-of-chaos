@@ -1003,6 +1003,8 @@ final class CommandsTab {
                     case "logins": t.append("Logins: ").append(val).append('\n'); break;
                     case "deaths": t.append("Mortes: ").append(val).append('\n'); break;
                     case "helper_loaded": t.append("Ajudante carregado: ").append(val.equals("yes") ? "sim" : "não").append('\n'); break;
+                    case "counted": t.append("Contam como jogadores: ").append(val.equals("on") ? "sim" : "não").append('\n'); break;
+                    case "counted_left_min": t.append("Faltam: ").append(TestersCountedInfo.left(TestersCountedInfo.parse("counted=on\ncounted_left_min=" + val).leftMin)).append('\n'); break;
                     default: break;
                 }
             }
@@ -1039,6 +1041,55 @@ final class CommandsTab {
         closedOff.setOnClickListener(v -> ctl("Modo fechado desligado", "testers closed off", 30, null));
         b.addView(ui.evenRow(closedOn, closedOff), ui.gap(8));
         b.addView(closedStatus, ui.gap(8));
+        // O797: testers count as players, a timed switch (chaos-ctl.sh testers counted, server/README.md "Tester bots"): while on, the bots
+        // count as players online (status, site, this app); the record, the waiting list and the metrics never. It ends by itself
+        TextView countedNow = ui.text("Contar como jogadores: toque em Status.");
+        b.addView(countedNow, ui.gap(12));
+        b.addView(ui.hint("Desligado por padrão. Ligado, os testers contam como jogadores online no app, no site e na lista do "
+                + "servidor, para acompanhar a rodada. Nunca contam no recorde de jogadores, na fila de entrada, nas métricas nem "
+                + "nos rankings. Desliga sozinho no fim do tempo."), ui.gap(4));
+        MaterialButton countedStatus = ui.secondary("Status", R.drawable.ic_refresh);
+        countedStatus.setOnClickListener(v -> a.ctlAction("testers counted status", 30, f -> {
+            if (!f.ok) {
+                result.show("Contar como jogadores", f);
+                return;
+            }
+            countedNow.setText(TestersCountedInfo.parse(f.raw).summary());
+        }));
+        MaterialButton countedOn = ui.secondary("Ligar 4h", 0);
+        countedOn.setOnClickListener(v -> a.confirm("Contar os testers como jogadores por 4 horas?", "Os testers aparecem como "
+                + "jogadores online no app, no site e na lista do servidor. O recorde de jogadores, a fila de entrada, as métricas "
+                + "e os rankings continuam sem eles. Desliga sozinho em 4 horas.", "Ligar", false,
+                () -> a.ctlAction("testers counted on 4", 30, f -> {
+                    if (!f.ok) {
+                        result.show("Contar como jogadores", f);
+                        return;
+                    }
+                    countedNow.setText(TestersCountedInfo.parse(f.raw).summary());
+                })));
+        MaterialButton countedOff = ui.secondary("Desligar", 0);
+        countedOff.setOnClickListener(v -> a.ctlAction("testers counted off", 30, f -> {
+            if (!f.ok) {
+                result.show("Contar como jogadores", f);
+                return;
+            }
+            countedNow.setText(TestersCountedInfo.parse(f.raw).summary());
+        }));
+        b.addView(ui.evenRow(countedOn, countedOff), ui.gap(8));
+        b.addView(countedStatus, ui.gap(8));
+        MaterialButton startCounted = ui.secondary("Iniciar contando como jogadores", 0);
+        startCounted.setOnClickListener(v -> {
+            int n = number(count, 1, 150), m = number(minutes, 1, 720);
+            if (n < 0 || m < 0) {
+                return;
+            }
+            a.confirm("Iniciar " + n + " testers por " + m + " min contando como jogadores?", "Os testers contam como jogadores "
+                    + "online durante a rodada e mais 15 minutos; ao parar (sozinhos ou em Parar) deixam de contar. Até 720 minutos. "
+                    + "O recorde, a fila, as métricas e os rankings nunca contam testers. Se o ajudante de teste ainda não "
+                    + "carregou, o servidor reinicia com 5 minutos de aviso.", "Iniciar", true,
+                    () -> ctl("Iniciar testers (contando como jogadores)", "testers start " + n + " " + m + " --counted --restart 300", 180, null));
+        });
+        b.addView(startCounted, ui.gap(8));
         MaterialButton startClosed = ui.secondary("Iniciar em modo fechado", 0);
         startClosed.setOnClickListener(v -> {
             int n = number(count, 1, 150), m = number(minutes, 1, 1440);

@@ -290,6 +290,11 @@ server/
   src-patches/0096-base-xp-gain.patch       engine: the stats packet sends the player's base XP gain (default 100) in place of a
                                       fixed 100; Player:getBaseXpGain / Player:setBaseXpGain(1..65535, resends the stats
                                       on a change); see "XP gain rate display" (O774; tools/base_xp_gain_patch_test.py)
+  src-patches/0097-testers-counted-switch.patch   engine: the timed switch "testers count as players" (O797): while
+                                      data/chaos_testers_counted holds an end time ahead, the status protocol and players_online
+                                      count the tester bots like players; never the record or the waiting list (see "Tester
+                                      bots", Testers count as players; header src/chaostesterscounted.h,
+                                      tools/chaostesterscounted_test.cpp, tools/testers_counted_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -964,6 +969,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103160 - 7103169 | quiet first login and introductions (`intros_config.lua` `storage`, O761): +0 the state (-1 never seen, 0 open: a character from before O761, staff, testers; 1 quiet), +1 the introductions given (bits by index of `intros`); +2..+9 free |
 | 7103170 - 7103179 | star inlay clean-up (`star_inlay_clean.lua` `ChaosStarInlayClean.STORAGE`, O181, owner 2026-11-26): +0 the version of the login walk this character had (1); +1..9 free |
 | 7103180 - 7103189 | Christmas decor of Cinderhold, GLOBAL storages (`Game.setStorageValue`, `xmas_decor_config.lua` `globalStorage`, O792): +0 the forced state (0 = the window decides, 1 = on, 2 = off; `/natal`, admin panel Events > Christmas decor); +1..9 free; no player storage |
+| 7103190 - 7103199 | Christmas event (`xmas_event_config.lua` `storage`, O795): +0 the Brasilia day (YYYYMMDD) of the character's last gift at the town tree; +1..9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
 | 7110000 - 7111999 | spell supports: sockets per spell id (base + spell id * 4 + 0..3) |
@@ -9791,7 +9797,8 @@ templates, the cascade and trigger closure, the clock with transactions and auto
 
 ## Tester bots (`testers.lua`, `testers_core.lua`, `src-patches/0059`, `tools/patch_tester_filters.py`)
 
-Owner request: bots that play on the live server to find bugs. They carry a visible TESTER tag. They never count as players.
+Owner request: bots that play on the live server to find bugs. They carry a visible TESTER tag. They never count as players,
+unless the owner turns on the timed switch "testers count as players" for a run (O797, below).
 
 **Marker.** A tester is a character with player storage 7102900 = 1 (`Chaos.storage.tester`).
 Only `tools/testers.py setup` writes it. The engine reads the same key (`CHAOS_TESTER_STORAGE`, src-patch 0059).
@@ -9809,6 +9816,43 @@ Names are "Tester Xxx". Group 1, account type 1. Never staff.
 | `!online` (base talkaction) | `patch_tester_filters.py` |
 | chaos_health (Discord health posts) | reads the status protocol, so testers are left out |
 | admin panel `stats` / `online` | labelled: "N (+M tester bots)", "[TESTER bot, not counted]" |
+
+**Testers count as players (O797).** Owner 2026-11-29: a 4 hour run of 100 tester bots on the live server, followed in
+the admin app, with the bots counted as normal players online. This relaxes the rule above, but only while a timed switch
+is on. Off by default: nothing changes for anyone until the owner turns it on.
+
+- The switch is the file `data/chaos_testers_counted`, one integer: the Unix time it ends. No file, any other text, a
+  time past or a time more than 13 hours ahead is off. The engine (src-patch 0097, `src/chaostesterscounted.h`) and
+  `testers_core.lua` (`K.countedOn`, `Chaos.testersCounted`) read it at most every 5 seconds: no restart either way.
+- Admin app: Comandos > Ações rápidas > card Testers > linha "Contar como jogadores" > Status / Ligar 4h / Desligar, and
+  the button "Iniciar contando como jogadores". Desktop app: Testers > "Contar como jogadores: ...". The buttons came after
+  the owner's installed APK: a new app release is needed (Config > Atualização do app).
+- Shell fallback: `chaos-ctl.sh testers counted on [HOURS]` (default 4, 1 to 12), `testers counted off`,
+  `testers counted status` (`counted=on|off`, `counted_until`, `counted_left_min`, a line in pt-BR). `testers status`
+  shows `counted` too.
+- `testers start N MINUTES ... --counted`: the switch ends at the run's end plus 15 minutes (and the restart delay);
+  MINUTES at most 720. The run's stop, by itself or `testers stop`, turns it off (`$TSTATE/counted_by_run`). A switch
+  turned on by hand is left alone by a run without `--counted`.
+
+While on, a tester counts like any player in:
+
+| Count | How |
+|---|---|
+| status protocol (XML `<players online>`, 0x20, 0x21 list, 0x22 name) | src-patch 0097: `Game::getPlayersVisible`, `chaosHiddenFromCounts` |
+| `players_online` (website online list and counts, `chaos-ctl.sh status` / `online`, the admin app's Painel) | src-patch 0097 inserts at login and ghost off; `testers.lua` `X.countedSync` puts the testers already in game in (and takes them out when it ends) within 10 s |
+| chaos_health (Discord health posts) | reads the status protocol |
+| client login screen (`clientservices.lua` cacheinfo) | `Chaos.countedPlayers()` follows the switch |
+| admin panel `stats` / `online` | still names them apart: "N (+M tester bots, counted as players now)", "[TESTER bot, counted now]" |
+
+Never, on or off:
+
+| Count | Why it stays without testers |
+|---|---|
+| players record (`server_config` players_record, record broadcast, the status `peak`) | `checkPlayersRecord` keeps 0059's `getPlayersCounted`: a tester run never sets the all-time record |
+| waiting list, maxPlayers | `clientLogin` keeps `getPlayersCounted` and lets a tester in without a slot: a tester never takes a player's place |
+| metrics, new player funnel, retention, telemetry, the season ladders, leaderboards, records | Lua `Chaos.isTester` / `Chaos.humanPlayers()` as before (`tests/testers_test.lua` holds that these files never read the switch) |
+| `!online` in game, highscores, rankings, broadcasts, Discord events | unchanged (`patch_tester_filters.py`, `testers.lua`) |
+| the city invasion gate and level | `invasion.lua` counts players only (gameplay, not a count to watch) |
 
 **Never ranked or announced.**
 - Weekly leaderboards (`LB.record`), records (`memberOf`), the chronicle (`memberList`): tester guids skipped.
@@ -40039,3 +40083,49 @@ market stalls, snowmen, town trees and arches, from a purchased decoration pack 
 - **Tests.** `server/tools/install_xmas_decor_test.py`, `server/tools/check_xmas_decor_test.py` (a stand-in map),
   `server/tools/plan_xmas_decor_test.py` (the planner on a stand-in town),
   `server/tests/xmas_decor_test.lua` (the core and the engine on a mock, in the server loop).
+
+## Christmas event (O795) (`xmas_event.lua`, `xmas_event_core.lua`, `xmas_event_config.lua`, table `chaos_xmas_gifts`)
+
+A playable Christmas on top of the decor of O792, in the same window: open exactly while the decor is wanted
+(`ChaosXmasDecorCore.wanted`: `chaosClientPair` 93 or more, the decor config `mode`, the forced state of `/natal`, else
+1 Dec - 6 Jan Brasilia time). One source of truth: `/natal on | off | auto` and the admin panel's Events > Christmas decor
+open and shut the event too, so there is no new command, button or app release. `xmas_event_config.lua` `enabled = false`
+turns the event off and leaves the decor. Testers are refused (`Chaos.isTester`). No new opcode, no client change, no map
+write.
+
+- **The town tree.** The 3 x 3 lit town tree beside the temple (decor row `tree_town_giant` at 32380, 32253, 7, server id
+  48681) answers a use from a tile next to it with a window (modal 7950): today's gift first, then the exchange.
+  The start and the end are broadcast; the client calendar shows "Christmas" while it is open (`ChaosEvents.dynamic.xmas`).
+- **Daily gift.** Once a Brasilia day per character (storage 7103190, "Storage keys"), at most `accountPerDay` = 2 a day
+  per account (`chaos_xmas_gifts`, one row per account and day), from level 8. The storage and the row are written before
+  anything is given. A gift: 5 christmas tokens (stock item 6527), bank gold 0.05 hours of `hunt_gold_config.lua`
+  `hunting` at the character's level (8: 950; 100: 8,200; 300: 30,950; 500: 59,850; 1000: 77,500; 2500: 98,500), 2 Orbs of
+  Awakening, a 25% chance of an Orb of Upheaval, a 4% chance of a house decoration. In the gold faucet rule (O754) a gift
+  that takes 3 minutes pays 1.00 x the curve at every level (`gold_faucets_model.lua` rows "Christmas gift (daily)").
+- **Decorations.** None of the 658 O792 pieces can be picked up or moved (every one is fixed decor), so the gift and the
+  monsters give stock Christmas items that pair 93 already draws and a house can hold: christmas wreath 6502, christmas
+  garland 6503, red christmas garland 6504, blue christmas garland 6505, santa doll 6512.
+- **Christmas monsters.** Three monsters of our own (`data/monster/monsters/chaos/xmas/`), on existing outfits with a colour
+  mask in Christmas colours, each with an idle animation, outside the bounty pool (no shared-look or crowded-look row):
+  | Monster | Band (hunting level) | Level | Look | Health | Experience | Drops besides coins |
+  |---|---|---|---|---|---|---|
+  | Tinsel Wraith | 30-160 | 70-80 | 1068 white / red / green | 1,900 | 1,700 | tokens 1-2 (80%), christmas garland 0.4%, christmas wreath 0.25% |
+  | Peppermint Sprite | 300-650 | 460-480 | 1288 red and white | 7,400 | 1,900 | tokens 1-3 (80%), red christmas garland 0.4%, santa doll 0.25% |
+  | Yuletide Marauder | 1000-1700 | 1300-1340 | 2289 holly green and blood red | 28,000 | 29,000 | tokens 1-4 (85%), blue christmas garland 0.4%, christmas wreath 0.25% |
+  Numbers follow the monsters of each band (Gallows Raven, Marshlight Hollowseer); armour, defence and resistances by
+  `tune_monsters.py` and held by `check_content.py`. While the event is open, the spawn hook (an `EventCallback.onSpawn` at
+  index -9, after the treasure goblin's -10) replaces one natural respawn in 50 of a pool monster whose hunting level lies
+  in a band with that band's Christmas monster (not at startup, not a summon or boss, not in a dungeon or trial run, not on
+  a hunt's display spot, not where the goblin is excluded), at most 60 alive on the server and 2 in a 64 x 64 cell. When
+  the event shuts they are removed. Coins pay a little above the kill they replace: at most +6% of the curve at the bottom
+  of the early band, 1-3% elsewhere (`gold_faucets_model.lua` rows "Christmas monsters while hunting").
+- **Exchange.** Tokens buy: Frost Antlers (head piece, cosmetic `head_frost_antlers`) 250, Snowflake Lace Cape (cosmetic
+  `cape_snowflake_lace_cape`) 300, the five decorations 20-30, 3 Orbs of Awakening 10, an Orb of Upheaval 20, 2 Whetstones
+  15. The two cosmetics are the pair 83 purchased wear with a winter name (O747; the store sells them too, like the Harvest
+  charm's cosmetics); granted to the account with source "xmas", refused when the account owns it already, the tokens
+  given back when the grant fails. No gold in the exchange. Tokens at the monster rate: about 35-40 an hour of hunting in a
+  band, plus 5 a gift, so a cosmetic takes 6-8 hours of event hunting.
+- **Texts.** English keys in the config, pt-BR in `i18n_strings.lua`; `tests/i18n_test.lua` reads the config's messages.
+- **Tests.** `server/tests/xmas_event_test.lua` (the config, the core, the engine on a mock: the window, the gift, the
+  character and account caps, the next day, testers, the exchange, the respawn rule and caps, the clean-up at the end), in
+  the server loop; `gold_faucets_model.lua --check`.

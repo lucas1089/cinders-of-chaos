@@ -315,6 +315,53 @@ function M.goblin()
 	end
 end
 
+-- ------------------------------------------------------------------ the Christmas event (O795, in its window only)
+local xmasCfg = dofile("data/scripts/chaos/xmas_event_config.lua")
+dofile("data/scripts/chaos/xmas_decor_core.lua")
+dofile("data/scripts/chaos/xmas_event_core.lua")
+local XE = ChaosXmasEventCore
+local XMAS_FILES = {
+	["Tinsel Wraith"] = "data/monster/monsters/chaos/xmas/tinsel_wraith.xml",
+	["Peppermint Sprite"] = "data/monster/monsters/chaos/xmas/peppermint_sprite.xml",
+	["Yuletide Marauder"] = "data/monster/monsters/chaos/xmas/yuletide_marauder.xml"
+}
+M.XMAS_FILES = XMAS_FILES
+
+-- the expected coin gold of one kill of a monster file: gold coins 1, platinum 100, crystal 10000; a count rolls 1..countmax
+function M.coinGold(path)
+	local f = assert(io.open(path, "r"))
+	local text = f:read("*a")
+	f:close()
+	local worth = {[2148] = 1, [2152] = 100, [2160] = 10000}
+	local sum = 0
+	for tag in text:gmatch("<item [^>]*>") do
+		local id = tonumber(tag:match('id="(%d+)"'))
+		local chance = tonumber(tag:match('chance="(%d+)"')) or 0
+		local cmax = tonumber(tag:match('countmax="(%d+)"')) or 1
+		if worth[id] then
+			sum = sum + worth[id] * (cmax + 1) / 2 * chance / 100000
+		end
+	end
+	return sum
+end
+
+function M.xmas()
+	local xc = BC.xmas
+	for _, L in ipairs(levelsFrom(xmasCfg.gift.minLevel)) do
+		add("event", "Christmas gift (daily)", L, XE.giftGold(xmasCfg, L, HUNT) * 60 / xc.claimMinutes, 0,
+			"tokens, cheap orbs, now and then a decoration")
+	end
+	for _, m in ipairs(xmasCfg.monsters) do
+		local coins = M.coinGold(XMAS_FILES[m.name])
+		for _, L in ipairs(levelsFrom(m.from, m.to)) do
+			local kills = lerp(BC.huntKills, L)
+			local replaced = lerp(BC.coinShare, L) * M.hunt(L) / kills
+			add("hunt", "Christmas monsters while hunting (" .. m.name .. ")", L,
+				max(0, coins - replaced) * kills / xmasCfg.spawn.oneIn, 1, "christmas tokens, decorations")
+		end
+	end
+end
+
 function M.build()
 	rows = {}
 	M.rifts()
@@ -331,6 +378,7 @@ function M.build()
 	M.trials()
 	M.siege()
 	M.goblin()
+	M.xmas()
 	return rows
 end
 
