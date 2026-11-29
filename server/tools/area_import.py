@@ -93,8 +93,8 @@ def chunk_path(plan, plan_path, name=None):
 
 
 def merged_chunk(plan, plan_path):
-    """the room's OTBM bytes: the cut's chunk, or (a room with an "overlay" block, area_import_arena.py) the cut with the
-    overlay's tiles laid over it, a tile of the overlay replacing the cut's tile on the same place"""
+    """the area's OTBM bytes: the cut's chunk, or (a room's arena or a hunt's wings: an "overlay" block, area_import_arena.py)
+    the cut with the overlay's tiles laid over it, a tile of the overlay replacing the cut's tile on the same place"""
     data = read_chunk(chunk_path(plan, plan_path))
     ov = plan.get('overlay')
     if not ov:
@@ -106,7 +106,8 @@ def merged_chunk(plan, plan_path):
         raise ImportError_('%s: a chunk is not a planner OTBM: %s' % (plan['id'], (problems + problems2)[0]))
     tiles.update(over)
     o = plan['origin']
-    return PC.otbm_bytes(plan['name'], plan['id'], 'imported cut at %d,%d,%d with our arena' % (o['x'], o['y'], o['z']), tiles,
+    what = 'our arena' if kind_of(plan) == 'room' else 'our wings'
+    return PC.otbm_bytes(plan['name'], plan['id'], 'imported cut at %d,%d,%d with %s' % (o['x'], o['y'], o['z'], what), tiles,
                          plan['id'] + '-spawn.xml', plan['id'] + '-house.xml')
 
 
@@ -140,10 +141,17 @@ def validate(plan, plan_path=None):
                 break
         if s.get('count') != len(s.get('points', [])) * s.get('pack', 1) and s.get('count') != sum(1 + len(p[2]) for p in s.get('points', [])):
             errs.append('%s: count is not the monsters of its points' % s.get('monster'))
+    ov = plan.get('overlay')
+    if ov is not None and not (isinstance(ov, dict) and isinstance(ov.get('chunk'), str) and ov['chunk'].endswith('.otbm.xz')
+                               and ov['chunk'] != plan['chunk']):
+        errs.append('the overlay names no chunk of its own (<id>_wings.otbm.xz)')
+        ov = None
     if plan_path:
         cp = chunk_path(plan, plan_path)
         if not os.path.isfile(cp):
             errs.append('chunk %s is missing' % plan['chunk'])
+        if ov and not os.path.isfile(chunk_path(plan, plan_path, ov['chunk'])):
+            errs.append('overlay chunk %s is missing' % ov['chunk'])
     return errs
 
 
@@ -226,7 +234,7 @@ def compile_plan(plan_path, out_dir):
         raise ImportError_('%s: %s' % (plan.get('id'), '; '.join(errs)))
     os.makedirs(out_dir, exist_ok=True)
     pid = plan['id']
-    data = merged_chunk(plan, plan_path) if kind_of(plan) == 'room' else read_chunk(chunk_path(plan, plan_path))
+    data = merged_chunk(plan, plan_path)
     with open(os.path.join(out_dir, pid + '.otbm'), 'wb') as f:
         f.write(data)
     with open(os.path.join(out_dir, pid + '-spawn.xml'), 'w', encoding='utf-8', newline='\n') as f:
@@ -668,6 +676,9 @@ def extract(spec_path, source, assets, out_plans=PLANS, out_chunks=CHUNKS, dry=F
     with open(os.path.join(out_plans, spec['id'] + '.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(plan, f, indent=1, sort_keys=False)
         f.write('\n')
+    if spec.get('wings'):  # our own wings beside the cut (area_import_arena.py): the overlay and the plan's box, spawns, stats
+        import area_import_arena
+        _ok, plan, _ov = area_import_arena.build_wings(os.path.join(CHUNKS, spec['wings']), plans=out_plans, chunks=out_chunks, log=log)
     return plan
 
 

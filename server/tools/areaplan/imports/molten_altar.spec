@@ -13,7 +13,7 @@
  "source": {"map": "donated map B", "author": "donated to the owner"},
  "arena": "molten_altar.arena",
  "teleports": [
-  {"from": [1000, 1002, 6], "to": [18605, 14361, 11]},
+  {"from": [1000, 1002, 6], "to": [18885, 14361, 11]},
   {"from": [649, 1101, 4], "to": null},
   {"from": [860, 2551, 9], "to": null},
   {"from": [349, 1752, 7], "to": null},

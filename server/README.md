@@ -35334,16 +35334,47 @@ They are plans of `tools/areaplan/plans/` like the O335 four: step `contentareas
 slot and spawns. The hall: Emberwell takes the last slot of floor 6 (41 of 41), the other three fill floor 5 (30 of 30);
 the next hunt above level 500 needs a wing module first (`hall.wings`, `hall.capacity`). Display monsters
 (`hunt_teleports_config.lua`): Blightcrown Matron and Slagborer Queen; every monster of the Fernshadow and Hushvault mixes is
-already shown by another plan, so the stock Wyvern and Lich stand in (`standIn`). Goals: `goals_config.lua`. The hunt audit
-(run on a data folder per hunt, not the live map) finds every hunt in band (100%) and `small` (sweeps 34, 41, 30 and 24 s
-under the 45 s limit): each cut is the whole cave or island of the source, so the four rows are in
-`tools/hunt_audit_known.csv`. The tile audit of the compiled cuts finds duplicate ids (7 to 53 a hunt, as the O335 cuts)
-and orphan border pieces of the source (7, 0, 48 and 67) and 3 wall mismatches in the crypts; nothing blocks a way.
+already shown by another plan, so the stock Wyvern and Lich stand in (`standIn`). Goals: `goals_config.lua`. The tile audit
+of the compiled cuts finds duplicate ids (7 to 53 a hunt, as the O335 cuts) and orphan border pieces of the source (7, 0, 48
+and 67) and 3 wall mismatches in the crypts; nothing blocks a way.
+
+**Wings of our own tiles (O791 follow-up).** Each cut is the whole cave or island of the source, and the hunt audit found all
+four `small` (a full sweep under 45 s). They grew to a normal hunt size by wings of our own tiles beside the cut, drawn by
+`tools/area_import_arena.py` (the arena tool, wings mode) from `tools/areaplan/imports/<hunt>.wings` into a second chunk
+`<hunt>_wings.otbm.xz`. The donors' chunks keep their bytes (held sha256 in `area_import_test.py`); `area_import.py compile`
+lays the overlay over the cut as for the Molten Altar, and the extract spec names its wings (`"wings"`) so a new extract
+builds them again. A wing joins the cut where the cut's walkable tiles meet its box (2-3 tiles wide passages, then caves of
+noisy round rooms joined by winding passages with a few loops; Hushvault's is a crypt: rectangular rooms of flagstone in our
+stone wall brush, joined by straight road passages). Grounds and border pieces match each hunt: Emberwell cave floor in
+mountain with lava pools (the cave-over-lava pieces on the lava), Fernshadow cave floor with jungle grass patches in the sea
+(the shore pieces on the land), Sinkmire dirt with jungle grass patches in earth with small pools, Hushvault road and
+flagstone in mountain. Every border piece is `map_tile_rules.border_pieces` of its neighbours and every wall piece
+`map_tile_rules.wall_piece` (the test checks both on the committed wings); a new tile beside the cut never needs a piece on
+the cut's tile, so every cut tile stays. Decoration comes from our kits (stones, cracks, bones, stalagmites and coal basins in
+the cave; coffins, sarcophagi, grave stones and debris in the crypt; trees, bushes, grass tufts and flowers on the isle;
+reeds, dead trees, lichen, mushrooms and glowing mushrooms in the swamp), and a blocking piece never cuts a way. Fernshadow's
+north wing reaches the island through a walkable pocket of the cut that the arrival did not reach: the spec's `takeover`
+rectangle (18361-18368, 14345-14349) lays our floor over its blocking rock and border tiles, no walkable tile of the cut
+changes. The spawns are made again over the whole area, the same mix at 4.4 per 100, never within 2 tiles of the lair portal
+of Emberwell (spec `clear`). The camps, exit portals, arrivals and hall slots are the cuts'.
+
+| Hunt | Walkable before | after | Sweep before | after | Monsters | Box |
+|---|---|---|---|---|---|---|
+| Fernshadow Isle | 2608 | 6978 (2.7 x) | 34 s | 87 s | 114 -> 306 | 176 x 202 at 18268, 14220, 7 |
+| Sinkmire Rings | 2764 | 7246 (2.6 x) | 41 s | 108 s | 123 -> 318 | 281 x 203 at 18458, 14264, 9 |
+| Emberwell Grotto | 1792 | 5054 (2.8 x) | 30 s | 87 s | 78 -> 222 | 218 x 141 at 18754, 14332, 11 |
+| Hushvault Crypts | 1798 | 4884 (2.7 x) | 24 s | 66 s | 78 -> 216 | 228 x 134 at 18192, 14703, 11 |
+
+Sweeps are the hunt audit's (walkable / 8 / tiles a second at the hunt's level), run on a data folder per hunt; all four are
+in band and `ok` now, and their rows left `tools/hunt_audit_known.csv`. The tile audit of each compiled hunt finds no new
+finding (the source's own counts above). Two of the boxes now lie over another hunt's box two floors away (Fernshadow on 7
+over Sinkmire on 9, Sinkmire over Emberwell on 11): the client draws no floor two floors away, so `area_import_test.py` keeps
+the 10 tiles only between boxes on the same floor or one floor apart.
 
 **The Molten Altar (O Altar Fundido).** The donor's lava portal hall (30 x 19 on floor 5, 90 walkable tiles) cut in room mode
 to the annex row (origin 16000, 15500, 5): a protected antechamber of 21 tiles (spec `pz`), an aisle between twelve alcoves.
 It is Ormathulak's lair (`bosslair_config.lua`, "Talath's lair (O616)" for the rules): the portal stands on bare ground of
-the Emberwell Grotto at 18605, 14359, 11, the hall's three west gates lead back to 18605, 14361, 11, and the source's
+the Emberwell Grotto at 18885, 14359, 11, the hall's three west gates lead back to 18885, 14361, 11, and the source's
 thirteen other gates (other floors and places of the donor map) are removed (`"to": null`). Ormathulak, the fire boss of the
 donor set, was dormant: 22M health, Cataclysm, Rain of Fire and the Infernal Seals, fair for level 650 (refLevel), so the
 lair asks level 500 and reads H at 650, respawns in 4 hours, is listed in the Boss Spawns window (`lair_ormathulak`) and

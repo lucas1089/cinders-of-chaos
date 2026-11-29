@@ -76,8 +76,8 @@ return {
 			arrival = {8, 18, 0}, -- the arrival tile's offset from the origin (the protected antechamber)
 			boss = {38, 18, 0}, -- the boss's spawn point, offset from the origin (the middle of the arena)
 			hunt = "emberwell_grotto", -- server/tools/areaplan/plans/emberwell_grotto.json (an imported hunt, levels 620-720)
-			portal = {x = 18605, y = 14359, z = 11}, -- the way in: a bare tile of dirt floor north-west of the camp
-			back = {x = 18605, y = 14361, z = 11}, -- where the hall's three west gates lead
+			portal = {x = 18885, y = 14359, z = 11}, -- the way in: a bare tile of dirt floor north-west of the camp
+			back = {x = 18885, y = 14361, z = 11}, -- where the hall's three west gates lead
 			minLevel = 500, -- as Talath: the boss's weakest hit is over 5,000
 			healthLevel = 650, -- the level its mechanics are fair for (boss_mechanics_config.lua refLevel), where H is read
 			respawn = 14400, -- seconds; the plan's boss block (4 hours, like Talath)

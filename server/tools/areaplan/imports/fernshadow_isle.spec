@@ -15,5 +15,6 @@
   {"monster": "Pyre Stork", "weight": 2, "respawn": 150},
   {"monster": "Pyrewing Tyrant", "weight": 2, "respawn": 150}
  ],
- "notes": "A jungle island of fern thickets, pools and stone ruins. Cut of a map donated to the owner (docs/CREDITS.md)."
+ "notes": "A jungle island of fern thickets, pools and stone ruins. Cut of a map donated to the owner (docs/CREDITS.md).",
+ "wings": "fernshadow_isle.wings"
 }
