@@ -125,7 +125,7 @@ GEM_PRICES = [400, 1200, 3600, 10800, 32400]  # Chipped .. Perfect: three combin
 SUPPORT_PRICES = [500, 1500, 4500, 13500, 40500]  # support levels 1..5
 CHARM_PRICES = {'small': 2000, 'tall': 4000, 'wide': 4000, 'grand': 8000}
 
-UNSELLABLE = ('currency', 'key', 'quest', 'store', 'bound', 'broker', 'unique')
+UNSELLABLE = ('currency', 'key', 'quest', 'store', 'bound', 'broker', 'unique', 'event')
 REASON_TEXT = {
     'currency': 'currency: coins, orbs, tokens and shards keep their own value (bank, Orb Exchange, the systems that spend them)',
     'key': 'a key or a key part: used up by the content it opens',
@@ -134,6 +134,7 @@ REASON_TEXT = {
     'bound': 'store-bound: cannot be traded, sold or dropped',
     'broker': 'a profession material: the Material Broker buys it at its weekly price (Professions)',
     'unique': 'unique: salvage or market (owner 2026-10-14: a chase item, no NPC floor)',
+    'event': 'a seasonal event prize: bought with event tokens, so an NPC price would be a token -> gold path',
 }
 COINS = {2148, 2152, 2160, 28872, 28873}
 SUPPLY_WEAPONS = ('ammunition',)
@@ -498,6 +499,14 @@ def chaos_items():
         put(int(i), 'ascended item', 'key', src='uber_config.lua')
     for i in re.findall(r'\bid = (\d+), sourceId', read(os.path.join(DATA, 'scripts', 'chaos', 'factions_config.lua'))):
         put(int(i), 'faction token', 'currency', src='factions_config.lua')
+    # O795: the christmas token is the event's currency and every item its exchange sells is an event prize
+    xe = read(os.path.join(DATA, 'scripts', 'chaos', 'xmas_event_config.lua'))
+    tk = re.search(r'^C\.token\s*=\s*(\d+)', xe, re.M)
+    if tk:
+        put(int(tk.group(1)), 'christmas token', 'currency', src='xmas_event_config.lua token')
+    for i in sorted(set(int(v) for v in re.findall(r'items = \{\{(\d+),', xe))):
+        if i not in items:   # an orb the exchange sells stays the currency it is
+            put(i, 'christmas prize', 'event', src='xmas_event_config.lua exchange')
     for m in re.finditer(r'\n\tm\((\d+), "(\w+)", (\d+), \d+, "([^"]+)"', read(os.path.join(DATA, 'scripts', 'chaos', 'professions_config.lua'))):
         put(int(m.group(1)), m.group(4), 'broker', src='professions_config.lua')
     for i in re.findall(r'\{id = (\d+), sourceId', read(os.path.join(DATA, 'scripts', 'chaos', 'rift_config.lua'))):

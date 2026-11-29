@@ -14,6 +14,7 @@ return {
 		bound = "store-bound: cannot be traded, sold or dropped",
 		broker = "a profession material: the Material Broker buys it at its weekly price (Professions)",
 		unique = "unique: salvage or market (owner 2026-10-14: a chase item, no NPC floor)",
+		event = "a seasonal event prize: bought with event tokens, so an NPC price would be a token -> gold path",
 	},
 	-- [server id] = gold for a plain copy
 	prices = {
@@ -652,6 +653,7 @@ return {
 		[2148] = "currency", [2152] = "currency", [2159] = "currency", [2160] = "currency", [2320] = "quest", [2348] = "quest",
 		[2349] = "quest", [2350] = "quest", [2351] = "quest", [2352] = "quest", [2353] = "quest", [2354] = "quest",
 		[2365] = "store", [2597] = "quest", [5091] = "quest", [6099] = "quest", [6100] = "quest", [6102] = "quest",
+		[6502] = "event", [6503] = "event", [6504] = "event", [6505] = "event", [6512] = "event", [6527] = "currency",
 		[7290] = "quest", [7590] = "store", [7699] = "quest", [8472] = "store", [8473] = "store", [8710] = "quest",
 		[9020] = "currency", [9735] = "quest", [10155] = "key", [12608] = "key", [14903] = "quest", [15422] = "key",
 		[18422] = "currency", [18423] = "currency", [21400] = "currency", [22396] = "quest", [22397] = "quest", [22598] = "quest",
