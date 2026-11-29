@@ -108,11 +108,14 @@ startup:register()
 
 -- ---------------------------------------------------------------- testers count as players (O797)
 -- The engine (src-patch 0097) inserts a tester into players_online at login while the switch data/chaos_testers_counted is
--- on, and the logout removes the row as for anyone. A tester already in game when the switch changes is put in or taken
--- out here, within COUNTED_SYNC_MS, so the website and the admin app follow the switch without a relog. The SQL is built by
--- X.countedSyncSql (pure, tested); nothing runs while the switch stays as it was.
+-- on, and the logout removes the row as for anyone. This sync does not lean on the engine: every COUNTED_SYNC_MS while the
+-- switch is on, each tester login it has not seen yet (by creature id, new at every login) is put in with INSERT IGNORE, so
+-- the website and the admin app count the testers even on an engine built without patch 0097 or a switch that was already
+-- on at the start (seen 2026-11-29: 97 testers online, 3 counted). When the switch goes off the testers in game are taken
+-- out. The SQL is built by X.countedSyncSql (pure, tested).
 local COUNTED_SYNC_MS = 10000
 X.countedWas = X.countedWas -- the switch at the last sync (nil before the first)
+X.countedIn = X.countedIn or {} -- creature id -> true: tester logins already put in players_online
 
 -- the statement that puts the guids in players_online (on) or takes them out (off), or nil for no guid
 function X.countedSyncSql(on, guids)
@@ -132,26 +135,34 @@ function X.countedSyncSql(on, guids)
 	return "DELETE FROM `players_online` WHERE `player_id` IN (" .. table.concat(ids, ", ") .. ")"
 end
 
--- one sync: returns the statement it ran (tests), or nil when the switch did not change or no tester is online
+-- one sync: returns the statement it ran (tests), or nil when there was nothing to do
 function X.countedSync()
 	local on = Chaos.testersCounted()
-	if X.countedWas == nil then
-		X.countedWas = on -- the first look after a start: the logins of this run already followed the switch
-		return nil
-	end
-	if on == X.countedWas then
-		return nil
-	end
+	local was = X.countedWas
 	X.countedWas = on
-	local guids = {}
+	local seen, guids = {}, {}
 	for _, p in ipairs(Game.getPlayers()) do
 		if Chaos.isTester(p) then
-			guids[#guids + 1] = p:getGuid()
+			local cid = p:getId()
+			seen[cid] = true
+			if not on or not X.countedIn[cid] then
+				guids[#guids + 1] = p:getGuid()
+			end
 		end
 	end
+	if not on then
+		X.countedIn = {}
+		if was ~= true then
+			return nil -- off and off before (or the first look): the engine never put a tester in
+		end
+	else
+		X.countedIn = seen -- a tester who left drops out; a new login (new creature id) goes in once
+	end
 	local q = X.countedSyncSql(on, guids)
-	log(string.format("testers count as players: %s (%d tester(s) online)", on and "on" or "off", #guids))
 	if q then
+		if on ~= was then
+			log(string.format("testers count as players: %s (%d tester(s) online)", on and "on" or "off", #guids))
+		end
 		pcall(db.query, q)
 	end
 	return q

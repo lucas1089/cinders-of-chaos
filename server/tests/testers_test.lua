@@ -276,25 +276,35 @@ K.resetCountedCache()
 ChaosTesters.countedWas = nil
 dbQueries = {}
 players = {ana, tester, bob, tester2}
-eq(ChaosTesters.countedSync(), nil, "the first look only notes the switch")
-eq(ChaosTesters.countedSync(), nil, "unchanged: nothing runs")
+eq(ChaosTesters.countedSync(), nil, "the first look while off: nothing")
+eq(ChaosTesters.countedSync(), nil, "still off: nothing runs")
 ctext = ctextOn
 K.resetCountedCache()
 eq(ChaosTesters.countedSync(), "INSERT IGNORE INTO `players_online` (`player_id`) VALUES (10), (11)", "turned on: the testers in game are put in")
 eq(#dbQueries, 1, "one statement")
-eq(ChaosTesters.countedSync(), nil, "still on: nothing more")
+eq(ChaosTesters.countedSync(), nil, "still on, same logins: nothing more")
+local tester3 = player({cid = 3, guid = 12, name = "Tester Abe", storage = T})
+players = {ana, tester, bob, tester2, tester3}
+eq(ChaosTesters.countedSync(), "INSERT IGNORE INTO `players_online` (`player_id`) VALUES (12)", "a tester who logs in while on goes in, without the engine patch")
+local tester2b = player({cid = 4, guid = 11, name = "Tester Abd", storage = T})
+players = {ana, tester, bob, tester2b, tester3}
+eq(ChaosTesters.countedSync(), "INSERT IGNORE INTO `players_online` (`player_id`) VALUES (11)", "a relog (new creature id) goes in again: the logout took the row out")
 ctext = ""
 K.resetCountedCache()
-eq(ChaosTesters.countedSync(), "DELETE FROM `players_online` WHERE `player_id` IN (10, 11)", "turned off: they are taken out")
-eq(#dbQueries, 2, "two statements in all")
+eq(ChaosTesters.countedSync(), "DELETE FROM `players_online` WHERE `player_id` IN (10, 11, 12)", "turned off: they are taken out")
+eq(#dbQueries, 4, "four statements in all")
+eq(ChaosTesters.countedSync(), nil, "still off: nothing")
 players = {ana}
 ctext = ctextOn
 K.resetCountedCache()
 eq(ChaosTesters.countedSync(), nil, "turned on with no tester online: no statement")
-eq(#dbQueries, 2, "nothing ran")
+eq(#dbQueries, 4, "nothing ran")
+ChaosTesters.countedWas, ChaosTesters.countedIn = nil, {}
+players = {tester, tester2}
+eq(ChaosTesters.countedSync(), "INSERT IGNORE INTO `players_online` (`player_id`) VALUES (10), (11)", "already on at the first look (a start with the switch on): the testers go in")
 K.countedReader, K.clock = nil, nil
 K.resetCountedCache()
-ChaosTesters.countedWas = nil
+ChaosTesters.countedWas, ChaosTesters.countedIn = nil, {}
 players = {tester, tester2}
 
 -- ------------------------------------------------------------------ mail

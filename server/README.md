@@ -9839,7 +9839,7 @@ While on, a tester counts like any player in:
 | Count | How |
 |---|---|
 | status protocol (XML `<players online>`, 0x20, 0x21 list, 0x22 name) | src-patch 0097: `Game::getPlayersVisible`, `chaosHiddenFromCounts` |
-| `players_online` (website online list and counts, `chaos-ctl.sh status` / `online`, the admin app's Painel) | src-patch 0097 inserts at login and ghost off; `testers.lua` `X.countedSync` puts the testers already in game in (and takes them out when it ends) within 10 s |
+| `players_online` (website online list and counts, `chaos-ctl.sh status` / `online`, the admin app's Painel) | src-patch 0097 inserts at login and ghost off; `testers.lua` `X.countedSync` puts every tester login in within 10 s while the switch is on, also on an engine without patch 0097 or with the switch already on at the start, and takes them out when it ends |
 | chaos_health (Discord health posts) | reads the status protocol |
 | client login screen (`clientservices.lua` cacheinfo) | `Chaos.countedPlayers()` follows the switch |
 | admin panel `stats` / `online` | still names them apart: "N (+M tester bots, counted as players now)", "[TESTER bot, counted now]" |
