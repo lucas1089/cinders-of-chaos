@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- drawn for Cinders Admin (simple geometry, no third-party icon set): one stroke set, 1.5 on a 24 grid, shown at 20 dp,
+     tinted with its text role. The Ajuda toggle of a card (O798): a ring with a question mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,12m-8.5,0a8.5,8.5 0 1,0 17,0a8.5,8.5 0 1,0 -17,0 M9.6,9.5a2.5,2.5 0 1,1 3.4,2.3c-0.6,0.3 -1,0.8 -1,1.5v0.7 M12,16.8L12,16.9"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

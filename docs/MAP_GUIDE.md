@@ -806,7 +806,7 @@ python3 -I server/tools/area_planner.py install OUT SERVER_DIR      # the chest 
 - The monsters of the 650-1300 plans spawned nowhere before. Check their art in the client first
   (server/data/monster/CUSTOM_MONSTERS.md).
 - After placing, rerun `gen_bounty_pool.py`, `gen_bestiary_spawns.py` and `gen_poi.py`, so the bounty board, the
-  bestiary and the map markers know the new spawns (admin app: Comandos > Ações rápidas > Dados de spawn > Gravar dados
+  bestiary and the map markers know the new spawns (admin app: Comandos > Ações rápidas > Mapa e conteúdo > Dados de spawn > Gravar dados
   de spawn, O765; shell: `chaos-ctl.sh spawn-data --write`), and `content_audit.py` to see the bands again.
 
 ### Hunt annexes (O337)

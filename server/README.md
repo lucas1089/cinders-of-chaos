@@ -5508,7 +5508,7 @@ Plans the fixes of the audit that need no judgement and lists the rest for a hum
 - **For a human.** `MULTI_FLOOR`, `NO_DOOR`, `DOOR_UNREACHABLE`, `ENTRY_BLOCKED`, `SIZE`, `ROOF_SHARE` are listed, never touched. The audit has no code for a stray house tile outside the walls, a room tile without the house id, an overlap or a door outside the house. Each would change a house's shape, which no tool does (`docs/MAP_GUIDE.md` "Map editing rules"). A finding of `house_audit_known.csv` is left too.
 - **Write.** `--dry-run` is the default: the plan and the counts by kind, nothing written. `--write` writes `<map>.tmp`, proves it through `map_write_guard.py` (only the planned tiles differ, each exactly the bytes meant, every other tile and node identical), keeps `<map>.bak` when there is none, then replaces the map. A refusal leaves the map as it was and the `.tmp` for inspection. `--out FILE` writes elsewhere. Idempotent: a second run plans nothing.
 - **Run.** `python3 -I server/tools/fix_houses.py SERVER_DIR [--dry-run | --write] [--out FILE] [--known FILE] [--limit N]`, or `--map`, `--items`, `--xml` and `--houses`.
-- **Admin app button (O758, owner 2026-11-24 "Corretor de casas: pode fazer").** Android admin app: Comandos > Ações rápidas > card "Casas do mapa", buttons "Ver correções de casas" (the dry run) and "Corrigir casas" (the write, behind a confirm dialog). Desktop admin app: Ajustes do jogo > Mapa, the same two actions. Both run `chaos-ctl.sh house-fix [--write]`. No flag: `fix_houses.py SERVER_DIR --dry-run` of the server's repo (`CHAOS_REPO`) prints the plan, nothing is written and the server keeps running. `--write`: `systemctl stop` (the engine saves), a copy of the world map as `<map>.otbm.house-fix-YYYYmmdd-HHMMSS` (the map of `config.lua` `mapName`, else the one `.otbm` of `data/world`), `fix_houses.py --write` (through `map_write_guard.py`), the new map gets the owner and mode of the copy, `systemctl start` whatever the fixer said, then `house_fix=written|nothing|refused`, `map=`, `backup=`, `server=started|start-failed` and the fixer's lines. Refuses a missing repo or tool, a folder with no world map and any other argument; exit 1 on a refusal of the fixer (the map unchanged) or a failed start. Fallback over ssh: `chaos-ctl.sh house-fix`, then `chaos-ctl.sh house-fix --write`. Tests: `deploy/chaos_ctl_test.py` `test_house_fix` (a stub fixer and systemctl: no stop in the dry run, stop / copy / fixer / start in order, the copy holds the old map, a refusal and a failed start, the refusals), `android/.../HouseFixInfoTest.java` (the result in Portuguese; javac line in ci.yml). Not run on the live map yet.
+- **Admin app button (O758, owner 2026-11-24 "Corretor de casas: pode fazer").** Android admin app: Comandos > Ações rápidas > Mapa e conteúdo > card "Casas do mapa", buttons "Ver correções de casas" (the dry run) and "Corrigir casas" (the write, behind a confirm dialog). Desktop admin app: Ajustes do jogo > Mapa, the same two actions. Both run `chaos-ctl.sh house-fix [--write]`. No flag: `fix_houses.py SERVER_DIR --dry-run` of the server's repo (`CHAOS_REPO`) prints the plan, nothing is written and the server keeps running. `--write`: `systemctl stop` (the engine saves), a copy of the world map as `<map>.otbm.house-fix-YYYYmmdd-HHMMSS` (the map of `config.lua` `mapName`, else the one `.otbm` of `data/world`), `fix_houses.py --write` (through `map_write_guard.py`), the new map gets the owner and mode of the copy, `systemctl start` whatever the fixer said, then `house_fix=written|nothing|refused`, `map=`, `backup=`, `server=started|start-failed` and the fixer's lines. Refuses a missing repo or tool, a folder with no world map and any other argument; exit 1 on a refusal of the fixer (the map unchanged) or a failed start. Fallback over ssh: `chaos-ctl.sh house-fix`, then `chaos-ctl.sh house-fix --write`. Tests: `deploy/chaos_ctl_test.py` `test_house_fix` (a stub fixer and systemctl: no stop in the dry run, stop / copy / fixer / start in order, the copy holds the old map, a refusal and a failed start, the refusals), `android/.../HouseFixInfoTest.java` (the result in Portuguese; javac line in ci.yml). Not run on the live map yet.
 - **Tests.** `tools/fix_houses_test.py`: six synthetic houses (clean, `PZ_ADD`, `PVP_CLEAR` on a tile whose position byte needs escaping and on an inline ground tile, both, `NO_DOOR`, a known flag fault). Plan 5 tiles (2 `PZ_ADD`, 3 `PVP_CLEAR`), 1 for a human, 1 known left. Dry run writes nothing. A guard refusal when a far item changes, and one when a tile is not the bytes meant. `--out` and `--write` give the same bytes, the audit then has only the human and known findings, a second run plans nothing. In CI (`checks` job).
 
 ### Spawn data from the loaded map (O765) (`chaos-ctl.sh spawn-data`)
@@ -5516,7 +5516,7 @@ Plans the fixes of the audit that need no judgement and lists the rest for a hum
 The docs asked the owner to rerun `gen_bounty_pool.py`, `gen_bestiary_spawns.py` and `gen_poi.py` on the server after a
 map or spawn change. O765 (owner 2026-11-25: every VPS step gets a button) wraps the three.
 
-- **Button.** Admin app: Comandos > Ações rápidas > card "Dados de spawn" > "Ver dados de spawn" / "Gravar dados de
+- **Button.** Admin app: Comandos > Ações rápidas > Mapa e conteúdo > card "Dados de spawn" > "Ver dados de spawn" / "Gravar dados de
   spawn" (docs/ADMIN_APP.md). Desktop app: Ajustes do jogo > Mapa. Shell fallback: `chaos-ctl.sh spawn-data [--write]`.
 - **Dry run** (no flag): the repo's `gen_bounty_pool.py` and `gen_bestiary_spawns.py` read SERVER/data (config.lua
   mapName, the spawn file, the monster files) and write into a temp folder. Each is compared with the installed copy
@@ -9824,7 +9824,7 @@ is on. Off by default: nothing changes for anyone until the owner turns it on.
 - The switch is the file `data/chaos_testers_counted`, one integer: the Unix time it ends. No file, any other text, a
   time past or a time more than 13 hours ahead is off. The engine (src-patch 0097, `src/chaostesterscounted.h`) and
   `testers_core.lua` (`K.countedOn`, `Chaos.testersCounted`) read it at most every 5 seconds: no restart either way.
-- Admin app: Comandos > Ações rápidas > card Testers > linha "Contar como jogadores" > Status / Ligar 4h / Desligar, and
+- Admin app: Comandos > Ações rápidas > Testers e bots > card Testers > linha "Contar como jogadores" > Status / Ligar 4h / Desligar, and
   the button "Iniciar contando como jogadores". Desktop app: Testers > "Contar como jogadores: ...". The buttons came after
   the owner's installed APK: a new app release is needed (Config > Atualização do app).
 - Shell fallback: `chaos-ctl.sh testers counted on [HOURS]` (default 4, 1 to 12), `testers counted off`,
@@ -11894,7 +11894,7 @@ Report: `python3 -I server/tools/journey_report.py BOT.json ... [--tolerance 3] 
 Run it:
 - Local, one bot: make a fresh level 1 account and character in the test database, then `CHAOS_LIVE_PASSWORD=... CHAOS_CLIENT_KEY=... dotnet run -c Release --project unity/Core.LiveCheck -- 127.0.0.1 7171 ACCOUNT "Character" --identity chaos --journey --otb SERVER/data/items/items.otb --poi SERVER/data/chaos_poi.lua --journey-minutes 180 --journey-level 25 --journey-out bot.json --class warrior`.
 - CI: the manual workflow `journey-bots.yml` (script `tools/ci/journey_bots.sh`): `unity_live_check.sh --serve-only`, three fresh characters (Warrior, Ranger, Mystic), the three bots in parallel, the report in the job summary and the artifact. Not dispatched by the change that added it.
-- VPS: `chaos-ctl.sh journey start [N] [MINUTES] [--level L]`, `stop`, `status`, `report`, `cleanup [--yes]`. Admin app: Comandos > Ações rápidas > card Bots de jornada (Iniciar, Parar, Status, Relatório, Apagar os bots de jornada). Desktop app: Testers > Bots de jornada. Needs the client key file (`CHAOS_TESTER_KEY`, the same as the tester bots) and the bot program (`CHAOS_JOURNEY_DLL`, default `/var/lib/chaos/journey-bin/Core.LiveCheck.dll`; `chaos-ctl.sh` publishes it from the repository with `dotnet publish` when it is missing and dotnet is installed). The bots start 2 seconds apart, no server restart.
+- VPS: `chaos-ctl.sh journey start [N] [MINUTES] [--level L]`, `stop`, `status`, `report`, `cleanup [--yes]`. Admin app: Comandos > Ações rápidas > Testers e bots > card Bots de jornada (Iniciar, Parar, Status, Relatório, Apagar os bots de jornada). Desktop app: Testers > Bots de jornada. Needs the client key file (`CHAOS_TESTER_KEY`, the same as the tester bots) and the bot program (`CHAOS_JOURNEY_DLL`, default `/var/lib/chaos/journey-bin/Core.LiveCheck.dll`; `chaos-ctl.sh` publishes it from the repository with `dotnet publish` when it is missing and dotnet is installed). The bots start 2 seconds apart, no server restart.
 
 TESTER rules, enforced by the server, not by the bot: `tools/journey_setup.py setup` makes fresh level 1 characters named `Tester Xxx` with the marker storage 7102900 = 1, group 1, on accounts `tstbot...` of type 1 (no hunt spot storage, no kit, no helper file). So src-patch 0059 and `testers.lua` apply: never counted online, no combat, trade, party, market or mail with a player, kept out of rankings, Discord and broadcasts. The bot never speaks to a player and never starts a trade. The password and the guard key reach the bot process by the environment only. `journey cleanup --yes` deletes the accounts, characters and every row through `testers.py cleanup`. Up to 10 bots (this slice); the tester cap of 150 stays with the Python testers.
 
@@ -24411,7 +24411,7 @@ each time a level group enters or leaves the window).
 grows by one module a side, z 5 gets its wings, the hall is ordered again and the places file, signs and display spawns
 follow. Dry run first on the live map (`install_all.py --only contentareas --dry-run`): it names a z 5 tile in the way.
 Then a server restart (spawns, config). Afterwards rerun `gen_bounty_pool.py`, `gen_bestiary_spawns.py` and `gen_poi.py`
-on the server (admin app: Comandos > Ações rápidas > Dados de spawn > Gravar dados de spawn, O765; shell:
+on the server (admin app: Comandos > Ações rápidas > Mapa e conteúdo > Dados de spawn > Gravar dados de spawn, O765; shell:
 `chaos-ctl.sh spawn-data --write`; docs/MAP_GUIDE.md "Content plans") so the bounty board knows the O336 monsters. No client update, no
 engine rebuild. Not run on the live map, not played: the planner's validate, compile and QA of the nine plans and the
 synthetic install test pass.
@@ -27586,7 +27586,7 @@ the player is not told and nothing in the game changes. No engine patch: the sna
   the background (log `CHAOS_SPECTATE_LOG`, `/var/log/chaos/spectate-pair.log`; `spectate-pair log`), one at a time,
   and needs about 2.3 GB of free disk while it runs. `spectate-pair status` prints `branch=`, `fetching=`, `pair=`,
   `dat_md5=` and `index=`. The VPS needs `python3-numpy` and `python3-pil`.
-- **App.** Comandos > Ações rápidas > Assistir jogador (`android/.../SpectateCard.java`): name, Ao vivo / Foto / Parar.
+- **App.** Comandos > Ações rápidas > Jogadores > Assistir jogador (`android/.../SpectateCard.java`): name, Ao vivo / Foto / Parar.
   Foto asks for one picture (phase 1), scaled without smoothing, with name, level, vocation, health, mana and position
   under it. Ao vivo is phase 2, below.
 - **Draws stock art.** Unlike the website (which never shows stock sprites), the view draws everything the pair has:
@@ -27682,7 +27682,7 @@ already mirrors the floors (map, `0x4B`, floor changes), world light (`0x82`), c
   light overlay and its speed) on any device, the cover rule against the real client, a live run of the new lines on a
   server.
 
-**Black Ao vivo view (O265, owner 2026-10-26).** In Comandos > Ações rápidas > Assistir jogador > Ao vivo only names and
+**Black Ao vivo view (O265, owner 2026-10-26).** In Comandos > Ações rápidas > Jogadores > Assistir jogador > Ao vivo only names and
 health bars showed; ground, items and outfits were black. The sprites were on the VPS (Sprites na VPS showed the pair).
 - **Root cause (by reading; no phone or live server here).** `CastView.applyLight` multiplied the light view over the
   whole frame and drew names and bars after it. The game's own darkness is nearly black: `Game::checkLight` (day/night
@@ -33170,7 +33170,7 @@ and the drop-in removed (`rm` it, `daemon-reload`). Never copy a core off the ma
 **Owner steps on the VPS (once).** First get the new checkout there: admin app, Painel > card "Atualizar servidor" >
 "Aplicar e reiniciar" (`chaos-ctl.sh update-apply`). That updates the checkout, the engine and the data, but it does not
 copy unit files to `/etc/systemd/system`. Two parts:
-- **The game server unit.** Admin app, Comandos > Ações rápidas > card "Servidor como usuário chaos" > Ver, then
+- **The game server unit.** Admin app, Comandos > Ações rápidas > Sistema (VPS) > card "Servidor como usuário chaos" > Ver, then
   Corrigir (or "Corrigir e reiniciar (5 min)"). It installs the unit of the right layout with `User=chaos` and keeps the
   old one ("Server user (O271)" below). An older version of these steps copied the unit and set `User=` to the owner of
   `/opt/chaos-trial`: that owner is root on the live server, which is why the engine warned "executed as root user".
@@ -36043,7 +36043,7 @@ late, silently. Three guards, one expected zone: `America/Sao_Paulo`, UTC offset
 * **`chaos-ctl.sh timezone set`**: `timedatectl set-timezone` to the expected zone (root), then the same lines, `restart_needed=yes`
   and a note. **A running process keeps the old zone**: restart the game server for it to take effect. The command never restarts
   by itself.
-* **Admin app:** Android Comandos > Ações rápidas > Saúde e espaço > "Ver fuso horário" and "Ajustar para São Paulo" (asks first);
+* **Admin app:** Android Comandos > Ações rápidas > Sistema (VPS) > Saúde e espaço > "Ver fuso horário" and "Ajustar para São Paulo" (asks first);
   desktop VPS e manutenção > Saúde e espaço, same two buttons. The result after the set says to restart in Painel > Servidor.
 * **Tests:** `tools/chaos_health_test.py` (pure decision, the three readers, the alert), `deploy/chaos_ctl_test.py`
   (`test_timezone`, with a fake `timedatectl`), `tests/timezone_test.lua` (LuaJIT and Lua 5.3, injected clocks), Android
@@ -36088,7 +36088,7 @@ The launch is the one value of `launch_config.lua` of the server folder (`launch
 dates are printed as the configs say them, in server local time, so a wrong machine zone is the `timezone` line's job. The client
 key is only tested for presence: it is never printed, logged or hashed. No names, ids or rows reach the output, only counts.
 
-* **Admin app:** Android Comandos > Ações rápidas > "Conferir lançamento" > Conferir (one summary line, "3 falhas, 2 avisos" or
+* **Admin app:** Android Comandos > Ações rápidas > Servidor > "Conferir lançamento" > Conferir (one summary line, "3 falhas, 2 avisos" or
   "Tudo certo para o lançamento", then the lines with FAIL first); desktop VPS e manutenção > "Conferir lançamento" > Conferir
   (the command's own lines).
 * **Tests:** `deploy/launch_check_test.py` (every rule, the reader, report, JSON, exit code, a whole run on a temp folder),
@@ -39664,7 +39664,7 @@ Owner 2026-11-22 ("Todas as 6"): the six code-drawn wings of O581 are wings play
 
 A live map of our own test bots, for the staff only (owner 2026-11-23: on the website behind the staff login, and in the admin app). A world map that zooms like a web map; every bot is a marker with its name, level and goal; a click opens its panel: name, class, level, position, Goal (and for how long), Why, Spot, Now, Plan and the last log lines. Town and temple names are labels. Players never see it, and it shows no player: the bots are the `Tester Xxx` characters of `testers.py` and the journey bots, nothing else. The bot policy for players stays forbidden; this page gives a player nothing.
 
-- **Where the owner starts it.** Admin app: Comandos > Ações rápidas > Mapa dos bots. Montar o mapa (once, and again after a map change), then start bots (Testers or Bots de jornada, same tab), then Abrir o mapa: the phone's browser opens the staff page of the site and asks for the site's staff login (the admin panel account with a group 4+ character). Shell fallback: `chaos-ctl.sh botmap-build`, `chaos-ctl.sh botmap-status` (its `page=` line is the address). The desktop admin app has the same three actions (Testers > Mapa dos bots).
+- **Where the owner starts it.** Admin app: Comandos > Ações rápidas > Testers e bots > Mapa dos bots. Montar o mapa (once, and again after a map change), then start bots (Testers or Bots de jornada, same tab), then Abrir o mapa: the phone's browser opens the staff page of the site and asks for the site's staff login (the admin panel account with a group 4+ character). Shell fallback: `chaos-ctl.sh botmap-build`, `chaos-ctl.sh botmap-status` (its `page=` line is the address). The desktop admin app has the same three actions (Testers > Mapa dos bots).
 - **Bot state.** Every bot writes ONE JSON line of its own to `data/chaos_botlive/<name>.json` (`CHAOS_BOTLIVE_DIR`; the folder is made 0755, the files 0644, the web server reads them): `{"v":1,"name","class","level","pos":[x,y,z],"goal","goal_since","why","spot","now","plan":[...8],"log":[[epoch, text] x 50, newest last],"t","src":"py"|"cs"}`. Atomic (a temp file, then a rename); a changed bot at most every 3 s, a quiet one every 15 s (the heartbeat); the text fields are cut (why, spot, now, plan steps 240 characters, log lines 160). No account, password, address or secret is in it. `testers.py run` publishes by default (`--live-dir DIR`, `--no-live`), the files go when the run ends and are cleared at its start; the C# journey bot has `--live-dir DIR` (`BotLive.cs`, `LiveJourney.cs`) and removes its file when it stops. `chaos-ctl.sh testers stop` and `journey stop` remove the files of their bots (`src` py / cs); a file left by a killed process is dropped by the page.
 - **The reasons are the bots' own.** `Why` is the fact behind the decision, nothing new decides: the journey bot's hunt (its band holds the level, the model's expected exp/h from `progression_model.lua --curve-json` when Lua is there, `tester_journey.curve_for`), the trip it called, a counted helper fallback (`fallback hall (no gate)`), the scheduler's weighted pick of `tester_core.BEHAVIOURS`, the system check under way and the checks after it (the plan). The C# bot says why it picked a hunt (band, tiles away, floors off, the exp/h it has measured) and why it goes to town (capacity, backpack, potions). `Now` is the newest log line; the log is the bots' activity log (`Results.log`) line by line. Position and level come from the helper's answers (the journey's every look, `!tester info` every 20 s for the other bots).
 - **Staleness.** No update for 120 s: the marker and the roster row turn grey. 600 s: the bot is dropped. One rule in `bot_live.py` (`age_state`), `botmap_lib.php` and the page script.

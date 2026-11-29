@@ -1370,7 +1370,7 @@ the environment only.
   (`EnvironmentFile=/etc/chaos/discord.env`, log `/var/log/chaos/discord.log`), or cron:
   `* * * * * www-data set -a; . /etc/chaos/discord.env; php <site>/plugins/chaos/discord_worker.php --site <site>`.
   `--loop [--interval 20]` keeps it running instead. Without any webhook it exits at once; the rows wait.
-- **Admin app:** the webhooks and the timer are set from the app (Comandos > Ações rápidas > Discord), which runs
+- **Admin app:** the webhooks and the timer are set from the app (Comandos > Ações rápidas > Discord e pagamentos > Discord), which runs
   `chaos-ctl.sh discord-set | discord-enable | discord-disable | discord-test | discord-status` (docs/LAUNCH.md
   "Discord announcements"); the URL goes on stdin and is only ever written to the file below.
 - **Environment** (`/etc/chaos/discord.env`, mode 600, owned by www-data; never in the repository):
@@ -1408,7 +1408,7 @@ shown where at least 3 characters are behind it. Data: the game's `chaos_telemet
 
 ## Bot live map (O727)
 
-A live map of our own tester bots for the staff: `page?plugin=chaos&p=botmap` (the menu entry "Bot Map" under the Admin Panel). Admin panel accounts (`CHAOS_ADMIN_ACCOUNTS`) with a character of group 4 or higher; everyone else gets "not found" on the page and 404 `{"ok":false,"error":"not_found"}` from `/chaos_botmap.php`. Players are never on it: it shows the `Tester Xxx` characters of `testers.py` and the journey bots, and the endpoint reads nothing else (no database, no account, no address). The admin app opens the same page in the phone's browser (Comandos > Ações rápidas > Mapa dos bots > Abrir o mapa).
+A live map of our own tester bots for the staff: `page?plugin=chaos&p=botmap` (the menu entry "Bot Map" under the Admin Panel). Admin panel accounts (`CHAOS_ADMIN_ACCOUNTS`) with a character of group 4 or higher; everyone else gets "not found" on the page and 404 `{"ok":false,"error":"not_found"}` from `/chaos_botmap.php`. Players are never on it: it shows the `Tester Xxx` characters of `testers.py` and the journey bots, and the endpoint reads nothing else (no database, no account, no address). The admin app opens the same page in the phone's browser (Comandos > Ações rápidas > Testers e bots > Mapa dos bots > Abrir o mapa).
 
 - **Data.** The game server's machine writes `data/chaos_botlive/<bot>.json` (one JSON line a bot: position, goal, why, spot, now, plan, the last 50 log lines; server/README.md "Bot live map (O727)") and the pointer `data/chaos_botmap.json` (where the tiles are, their geometry, the towns). The site reads both through `config['chaos']['server_data']` like the other server files. `chaos_botmap.php` answers `a=bots` (default: the bots, live or stale; 2 minutes without news is stale, 10 dropped) and `a=meta` (the pointer, checked), never cached.
 - **Tiles.** `chaos-ctl.sh botmap-build` draws the world map floor by floor into `botmap-TOKEN` under the web root (a secret folder name: the world map is not a public file; `robots.txt` disallows `/botmap-`). Static files, no PHP.

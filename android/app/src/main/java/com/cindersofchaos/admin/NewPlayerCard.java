@@ -24,7 +24,7 @@ final class NewPlayerCard {
     private final MaterialButton funnel;
     private final MaterialButton survey;
     private final MaterialButton copy;
-    private final TextView summary;
+    final TextView summary; // O798: the closed line of the folded card
     private final TextView out;
     private String last = "";
 
@@ -33,7 +33,7 @@ final class NewPlayerCard {
         this.ui = a.ui;
         card = ui.titledCard("Novos jogadores");
         LinearLayout b = Ui.body(card);
-        b.addView(ui.hint("Funil: dos personagens criados no período, quantos chegaram aos níveis 10, 20, 30, 50 e 100 e "
+        b.addView(ui.help("Funil: dos personagens criados no período, quantos chegaram aos níveis 10, 20, 30, 50 e 100 e "
                 + "jogaram 1, 5 e 10 horas; dos que pararam (sem login há 7 dias ou mais), em que nível, depois de quantos "
                 + "minutos e depois de qual sistema. Pesquisa: as respostas da janela dos níveis 20 e 50 (diversão de 1 a 5, "
                 + "recomendaria, o que confundiu). Sem nomes, contas nem IPs; grupos com menos de 5 não são mostrados no funil."));

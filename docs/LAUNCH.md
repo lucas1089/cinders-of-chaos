@@ -54,7 +54,7 @@ Then copy the launch patch note draft (`docs/drafts/patchnotes-2026-11-20.md` an
 old date) to `server/data/patchnotes/<launch date>.md`, fix its `Date:` line, run `install_all.py`, and run the server tests
 (`tests/launch_test.lua` and the ones for founder, creator codes, season and battleground cover both states).
 The admin app has no button that sets the date: it is a line in the repository. Commit it, then Painel > Atualizar servidor
-puts it on the server. Check it with Comandos > Ações rápidas > Conferir lançamento (shell: `chaos-ctl.sh launch-check`):
+puts it on the server. Check it with Comandos > Ações rápidas > Servidor > Conferir lançamento (shell: `chaos-ctl.sh launch-check`):
 `launch_date` turns OK and shows the date. The owner prose (`docs/BETA.md`, `docs/OWNER_TODO.md`, the ROADMAP rows) keeps
 no date as a fact; the owner writes the real day there when it is set.
 
@@ -640,11 +640,11 @@ Check the server folder before the first start (`ls data/scripts data/scripts/ta
 
 **Two beta switches, not one.** `beta_config.lua` `enabled` is the beta starter coins (5,000 free coins per account) and the
 Beta Tester record: no admin app button, `true` today, must be `false` at launch. `beta_mode_config.lua` `enabled` is beta
-test mode, which lifts weekly and daily gameplay limits: admin app tab Comandos > Ações rápidas > card Modo beta (testes) >
+test mode, which lifts weekly and daily gameplay limits: admin app tab Comandos > Ações rápidas > Servidor > card Modo beta (testes) >
 Desligar (or Desligar e reiniciar), must be `false` at launch too. Turning one off does not turn off the other.
 
 **Check it in one go, before the first start of the launch server (O440):** `chaos-ctl.sh launch-check` (admin app: Comandos >
-Ações rápidas > Conferir lançamento > Conferir). It reads the installed server and changes nothing. It checks the two beta
+Ações rápidas > Servidor > Conferir lançamento > Conferir). It reads the installed server and changes nothing. It checks the two beta
 switches, the beta coins cron, the payment providers (no mock), test files, the clock zone, `maxPlayers`, the dates of Season 1,
 the PvP season, the Founder Pack and the creator bonus against the launch (`launch_config.lua`; while it is "open" they wait and
 `launch_date` is one WARN), the client guard key and mode (presence
@@ -654,7 +654,7 @@ only), the launch patch notes, counts in the database, the newest backup and the
 
 **The clock zone (O439).** The game reads the machine's local time: Season 1, the Founder Pack, the creator launch bonus, the
 weekend ritual and the 06:00 save. The VPS must be on `America/Sao_Paulo` (UTC-3) before 15:00 on launch day, or everything
-starts 3 hours off. Check: admin app Comandos > Ações rápidas > Saúde e espaço > Ver fuso horário (shell: `chaos-ctl.sh
+starts 3 hours off. Check: admin app Comandos > Ações rápidas > Sistema (VPS) > Saúde e espaço > Ver fuso horário (shell: `chaos-ctl.sh
 timezone`). Fix: Ajustar para São Paulo (shell: `chaos-ctl.sh timezone set`). **Then restart the game server** (Painel >
 Servidor): a running process keeps the old zone. The command never restarts by itself. The server prints its zone at every
 start (`>> Timezone: ...`, and a `>> TIMEZONE WARNING` line when it is wrong), and `chaos_health.py` alerts on the check
@@ -1012,7 +1012,7 @@ Mercado Pago in BRL, PayPal in USD; one USD price table (`shop_coins_config.lua`
   holds the packs and the store. Change `usdCents` of a pack only with the owner's word.
 
 **From the admin app (the way to do it, O413).** Step by step in Portuguese: [docs/PAYMENTS.md](PAYMENTS.md). Tab
-Comandos > Ações rápidas > card Pagamentos (doações): one field per setting with Salvar (the value goes on stdin over SSH
+Comandos > Ações rápidas > Discord e pagamentos > card Pagamentos (doações): one field per setting with Salvar (the value goes on stdin over SSH
 into `/etc/chaos/payments.env`, mode 640 root:www-data, never shown back), Ligar / Desligar Pix and PayPal, Sandbox / Live,
 the two webhook URLs with Copiar, Ativar worker (installs and starts `chaos-payworker`), Testar (read-only: Mercado Pago
 `/users/me`, PayPal OAuth token, an unsigned call to each webhook page must get 401) and Estado. Desktop app: VPS e

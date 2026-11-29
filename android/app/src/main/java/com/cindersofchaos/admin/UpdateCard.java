@@ -18,14 +18,14 @@ final class UpdateCard {
     final MaterialCardView card;
     private final MainActivity a;
     private final Ui ui;
-    private final TextView summary;
+    final TextView summary; // O798: the closed line of the folded card
     private final TextView last;
     private final MaterialCheckBox client;
     private final MaterialCheckBox downloads;
     private final MaterialCheckBox site;
     private final MaterialButton check;
     private final MaterialButton apply;
-    private final MaterialButton rollback;
+    final MaterialButton rollback; // O798: behind Mais of the folded card
     private final LinearLayout prog;
     private final TextView stepText;
     private final LinearProgressIndicator bar;
@@ -39,7 +39,7 @@ final class UpdateCard {
         this.ui = a.ui;
         card = ui.titledCard("Atualizar servidor");
         LinearLayout b = Ui.body(card);
-        b.addView(ui.hint("Busca no GitHub o código novo e a release mais nova (winpkg-N). Se houver, faz backup, "
+        b.addView(ui.help("Busca no GitHub o código novo e a release mais nova (winpkg-N). Se houver, faz backup, "
                 + "instala, reinicia e confere se o servidor ligou; se não ligar, volta sozinho para a versão anterior. "
                 + "As taxas de XP do config.lua são mantidas."));
         summary = ui.text("Toque em Verificar.");

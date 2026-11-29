@@ -24,7 +24,7 @@ final class EngineBuildCard {
     final MaterialCardView card;
     private final MainActivity a;
     private final Ui ui;
-    private final TextView headline;
+    final TextView headline; // O798: the closed line of the folded card
     private final TextView details;
     private final MaterialButton build;
     private final MaterialButton refresh;
@@ -48,7 +48,7 @@ final class EngineBuildCard {
         this.ui = a.ui;
         card = ui.titledCard("Recompilar engine");
         LinearLayout b = Ui.body(card);
-        b.addView(ui.hint("Manda o GitHub compilar o engine do servidor com todos os patches do código novo (a branch "
+        b.addView(ui.help("Manda o GitHub compilar o engine do servidor com todos os patches do código novo (a branch "
                 + "que o Atualizar servidor segue). O jogo segue no ar. Quando terminar, Atualizar servidor instala "
                 + "o engine novo."));
         headline = ui.title("Toque em Atualizar estado.");
