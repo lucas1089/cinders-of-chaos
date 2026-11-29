@@ -424,7 +424,10 @@ eq(said[-1], 'exura x', 'the heal again once its cooldown is over')
 k.keep_alive(104.5)
 eq(r3.d['behaviours']['heal_spell']['failed'], 1, 'no rise within 3 seconds: the heal failed')
 k.keep_alive(115.7)
-eq('!tester hunt' in said, True, 'back to the hunt after the rest')
+eq('!tester hunt' in said, False, 'O800: the rest is over but the health is still 15 %: the bot waits in the temple')
+k.read(b'\x8c' + struct.pack('<I', k.cid) + b'\x55')  # 85 %
+k.keep_alive(115.8)
+eq('!tester hunt' in said, True, 'back to the hunt after the rest, once the health is back')
 eq(said.count('!tester town'), 1, 'one flee a minute')
 
 # O686 phase 8: a check that casts a pair of spells itself pauses the rotation: no attack spell while it is paused, the heal and the potion still go
@@ -440,6 +443,7 @@ pz.rotation_paused = True
 pz.keep_alive(10.0)
 eq(said4, [], 'paused: no attack spell')
 pz.read(b'\x8c' + struct.pack('<I', pz.cid) + b'\x23')  # 35 %
+pz.health_hist = []   # O800: no fall measured (a fall from 100 to 35 at once is a flee, tested below)
 pz.keep_alive(10.1)
 eq(said4, ['exura x'], 'paused: the heal still goes at 35 %')
 pz.rotation_paused = False
@@ -451,6 +455,7 @@ eq(said4[-1], 'exori x', 'resumed: the rotation casts again')
 k.tally.clear()
 k.ready.clear()
 k.read(b'\x8c' + struct.pack('<I', k.cid) + b'\x23')  # 35 %
+k.health_hist, k.back_at = [], None   # O800: no fall measured, out of the temple (the flee rule is tested apart)
 k.keep_alive(700.0)
 eq((k.tally.get('cast:heal'), k.tally.get('cast:attack'), k.tally.get('potion:health')), (1, None, 1), 'tally: the heal and the potion the bot sent, no attack under 50 %')
 eq(k.tally.get('beat:held'), 1, 'tally: the beat that went to the heal is a held attack beat')
@@ -928,8 +933,16 @@ rh = T.Results(1)
 hb = T.TesterBot(6, dict(bot), A(), 1, rh, {'rotation': [], 'heal': None})
 hb.alive, hb.died = True, False
 hb.hunt_since = _time.monotonic() - 1000
+_hb_cmds = []
+
+
+async def _hb_says(command, kind, wait=4.0):
+    _hb_cmds.append(command)
+    return {'pos': {'x': 1, 'y': 2, 'z': 7}}
+hb.helper_says = _hb_says
 eq(asyncio.run(hb.do_hunt(None)), False, 'a bot that gained nothing for a window fails its hunt')
 ok(any('hunt: no experience' in k for k in rh.d['failures']), 'and the failure says so')
+eq(_hb_cmds, ['hunt move'], 'O800: after an empty window the bot asks for another spot of its level, it does not stand there again')
 hb.on_text('You gained 120 experience points.')
 hb.hunt_since = _time.monotonic() - 1000
 eq(asyncio.run(hb.do_hunt(None)), True, 'experience since: the hunt is ok')
@@ -1067,7 +1080,7 @@ _five[0].heal_at = (60, 40)
 _lead_io.heal_earlier(['Tester Pa1', 'Tester Pa2'], True)
 eq((_five[0].heal_at, _five[1].heal_at if hasattr(_five[1], 'heal_at') else None), ((75, 55), (75, 55)), 'heal_earlier: the thresholds go up for the named bots')
 _lead_io.heal_earlier(['Tester Pa1', 'Tester Pa2'], False)
-eq(_five[0].heal_at, (60, 40), 'heal_earlier off: the old thresholds')
+eq(_five[0].heal_at, TC.HEAL_AT, 'heal_earlier off: the normal thresholds (O800: 70 / 50)')
 # O684: heal first (under 40 % no attack while the heal or the potion is ready), the health of a bot by name, the healer's cast of the heal spell
 _hk = T.TesterBot(9, dict(bot), A(), 1, T.Results(1), {'rotation': [hit], 'heal': heal})
 _hk.conn, _hk.cid = C(), 0x10000009
@@ -1110,7 +1123,7 @@ eq(asyncio.run(_pio3.heal_spell_of(_five[4].name)) if _five[4].heal is None else
 _pio3.heal_earlier([_five[3].name], True, 90, 80, 40)
 eq((_five[3].heal_at, _five[3].heal_first), ((90, 80), 40), 'heal_earlier: the third number is the heal-first percent')
 _pio3.heal_earlier([_five[3].name], False)
-eq((_five[3].heal_at, _five[3].heal_first), ((60, 40), 0), 'heal_earlier off: both back')
+eq((_five[3].heal_at, _five[3].heal_first), (TC.HEAL_AT, 0), 'heal_earlier off: both back')
 T.ONLINE.clear(); T.PARTY_BUSY.clear()
 
 # the proof table and the diff against the previous run
@@ -1860,7 +1873,10 @@ _w665.on_text('{"action":"end","data":{"r":"done","s":3}}')
 eq(_w665.casting(_time.monotonic()), False, 'the bar ended: the bot may walk')
 _w665.on_text('{"action":"start","data":{"ms":1500,"id":152,"s":3,"n":"Doomtide"}}')
 _walks665 = []
-_w665.walk = lambda steps: _walks665.append(steps)
+async def _wander665():
+    _walks665.append(1)
+    return True
+_w665.wander_near = _wander665   # O800: the wander walks the helper's path (`path near`), tested below
 _slept665 = []
 _real_sleep665 = asyncio.sleep
 
@@ -2034,6 +2050,124 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import boss_video_report as _BVR  # noqa: E402
 _d = _BVR.death_facts([_line])
 eq((_d['n'], _d['killers'], _d['while']), (1, {'a Dragon': 1}, {'town': 1}), 'the report of the video reads the line testers.py writes')
+
+# ---------------------------------------------------------------- O800: play like a careful player (live run 2026-11-29)
+# the pure rules
+eq(TC.flee_due(25, [], 10.0), 'low', 'flee_due: at FLEE_AT the bot leaves, whatever is ready')
+eq(TC.flee_due(45, [(9.0, 95), (10.0, 45)], 10.0), 'falling', 'flee_due: 50 points lost in a second at 45 %: it leaves')
+eq(TC.flee_due(45, [(9.0, 60), (10.0, 45)], 10.0), None, 'flee_due: a slow fall at 45 %: it heals and stays')
+eq(TC.flee_due(45, [(5.0, 95), (10.0, 45)], 10.0), None, 'flee_due: a fall older than the window does not count')
+eq(TC.flee_due(70, [(9.0, 100), (10.0, 70)], 10.0), None, 'flee_due: over FLEE_SOFT it stays')
+_hh = []
+for _t in range(20):
+    TC.health_push(_hh, float(_t), 50)
+ok(len(_hh) <= 10 and _hh[-1] == (19.0, 50), 'health_push: the history stays short')
+eq(TC.back_due(10.0, 20.0, 100, 0.0), False, 'back_due: not before the rest is over')
+eq(TC.back_due(30.0, 20.0, 40, 0.0), False, 'back_due: the rest is over but the health is low: it waits')
+eq(TC.back_due(30.0, 20.0, 85, 0.0), True, 'back_due: the health is back')
+eq(TC.back_due(130.0, 20.0, 40, 0.0), True, 'back_due: BACK_WAIT_MAX at most')
+eq(TC.back_due(30.0, None, 100, 0.0), False, 'back_due: no rest under way')
+eq(TC.step_down_due([100.0], 200.0), False, 'step_down_due: one death is no pattern')
+eq(TC.step_down_due([100.0, 500.0], 600.0), True, 'step_down_due: two within ten minutes')
+eq(TC.step_down_due([0.0, 100.0], 900.0), False, 'step_down_due: old ones do not count')
+eq(TC.keep_due({'used': 15, 'size': 20}), True, 'keep_due: 75 % full: keep it now')
+eq(TC.keep_due({'used': 5, 'size': 20, 'junk': [3]}), True, 'keep_due: junk listed')
+eq(TC.keep_due({'used': 5, 'size': 20, 'better': 2}), True, 'keep_due: a better piece')
+eq(TC.keep_due({'used': 5, 'size': 20, 'junk': [], 'better': None}), False, 'keep_due: a light bag waits')
+eq(TC.keep_due(None), False, 'keep_due: no report')
+eq((TC.login_at_hunt(False, False), TC.login_at_hunt(True, False), TC.login_at_hunt(False, True)), (True, False, False),
+   'login_at_hunt: only a login that is not after a death or a relog in the temple is at the hunt')
+ok(TC.HEAL_AT[0] > 60 and TC.HEAL_AT[1] > 40, 'the heal and the potion go earlier than before (60 / 40)')
+ok('if not TC.login_at_hunt(self.after_death, self.logout_town):' in _src, 'session(): the login after a death is not judged as a hunt')
+
+# a bot whose health falls fast leaves at 45 %, before the heal and the potion are on cooldown
+_r800 = T.Results(1)
+_f8 = T.TesterBot(30, dict(bot), A(), 1, _r800, {'rotation': [hit], 'heal': heal})
+_f8.conn, _f8.cid = C(), 0x10000030
+_f8.helper['info'] = {'potions': {'health': 266}}
+_f8said = []
+_f8.say = lambda text, kind=1: _f8said.append(text)
+_f8.read(b'\x8c' + struct.pack('<I', _f8.cid) + b'\x5f')  # 95 %
+_f8.read(b'\x8c' + struct.pack('<I', _f8.cid) + b'\x2d')  # 45 % a moment later
+_f8.keep_alive(_time.monotonic())
+ok('!tester town' in _f8said, 'a fast fall at 45 %: the bot leaves (the heal went in the same beat)')
+ok(any('(falling)' in str(x) for x in [_f8.flee_check, _r800.d]) or _f8.flee_check is not None, 'and the flee is judged 5 s later')
+# two deaths or flees in a row: the rest ends with an easier hunt
+_f8said.clear()
+_f8.trouble = [_time.monotonic() - 100, _time.monotonic() - 50]
+_f8.back_at, _f8.rest_since, _f8.health = _time.monotonic() - 1, _time.monotonic() - 30, 90
+_f8.ready['flee'] = _time.monotonic() + 100
+_f8.keep_alive(_time.monotonic())
+eq(_f8said[:1], ['!tester hunt easier'], 'two in a row: back to an easier hunt')
+eq(_f8.trouble, [], 'and the count starts again')
+
+# the relog logs out in the temple (a logout in a fight leaves the character in the game)
+_rl = T.TesterBot(31, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': None})
+_rl.conn = _WConn()
+_rl_cmds = []
+
+
+async def _rl_says(command, kind, wait=4.0):
+    _rl_cmds.append(command)
+    return {'pos': {'x': 1, 'y': 1, 'z': 7}}
+_rl.helper_says = _rl_says
+asyncio.sleep = _no_sleep
+try:
+    asyncio.run(_rl.do_relog({}))
+finally:
+    asyncio.sleep = _real_sleep
+eq((_rl_cmds, _rl.logout_town, _rl.conn.out[-1]), (['town'], True, b'\x14'), 'relog: the temple first, then the logout')
+
+# the trade window: a second "trade" when the first one brought no window
+_tw = T.TesterBot(32, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': None})
+_tw.alive, _tw.died, _tw.shop, _tw.nothing_to_sell, _tw.npc_spoke = True, False, None, False, True
+_tw_said = []
+
+
+def _tw_say(text, kind=1):
+    _tw_said.append(text)
+    if _tw_said.count('trade') == 2:
+        _tw.shop = [{'id': 1, 'buy': 5, 'sell': 0, 'name': 'pick'}]
+_tw.say = _tw_say
+_tw.TRADE_WAIT = 0.05
+eq(asyncio.run(_tw.open_trade()), True, 'open_trade: the window that came after the second "trade"')
+eq(_tw_said, ['hi', 'trade', 'trade'], 'open_trade: hi, then trade asked twice')
+
+# a path walk stops at the first refused step; the wander walks the helper's path, no blind step
+_wp = _walker([])
+_wp.walk_refused = 0
+_sent_before = len(_wp.conn.out)
+
+
+async def _refuse_sleep(*a, **k):
+    if len(_wp.conn.out) == _sent_before + 1:
+        _wp.on_text('Sorry, not possible.') if hasattr(_wp, 'results') else setattr(_wp, 'walk_refused', _wp.walk_refused + 1)
+asyncio.sleep = _refuse_sleep
+try:
+    eq(asyncio.run(_wp.walk_path([(1, 0), (1, 0), (0, 1)])), False, 'walk_path: a refused step ends the walk')
+finally:
+    asyncio.sleep = _real_sleep
+eq(len(_wp.conn.out) - _sent_before, 1, 'walk_path: no step after the refused one')
+_wn = _walker([{'path': [1, 2], 'dist': 2}])
+_wn.walk_refused = 0
+asyncio.sleep = _no_sleep
+try:
+    eq(asyncio.run(_wn.wander_near()), True, 'wander_near: walks the path the helper gave')
+finally:
+    asyncio.sleep = _real_sleep
+eq((_wn.cmds, _wn.conn.out), (['path near'], [bytes([0x66]), bytes([0x67])]), 'wander_near: `path near`, then its steps (east, south)')
+_wn2 = _walker([{'err': 'no free tile near', 'path': []}])
+eq(asyncio.run(_wn2.wander_near()), False, 'wander_near: no path, no step at all')
+eq(_wn2.conn.out, [], 'wander_near: never a blind step')
+
+# a refusal text that came in one message with the extended answer is read first (the effect scenario judges the answer)
+_ro = T.TesterBot(33, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': None})
+_ro_seen = []
+_ro.args.on_answer = lambda b_, op, msg: _ro_seen.append(list(b_.recent))
+_txt = b'You do not have room or capacity for any coins.'
+_js = b'{"action":"open","data":[0,5000,0,0]}'
+_ro.read(b'\xb4\x15' + struct.pack('<H', len(_txt)) + _txt + b'\x32\x6e' + struct.pack('<H', len(_js)) + _js)
+ok(_ro_seen and any('room or capacity' in t for t in _ro_seen[0]), 'read(): the text of the message is known when its extended answer is handled')
 
 for f in FAILS:
     print('FAIL ' + f)

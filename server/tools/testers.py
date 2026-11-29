@@ -560,7 +560,8 @@ def cleanup_statements(tables, players, accounts, has_houses=False):
 # ------------------------------------------------------------------------------------------------ the bot
 SHOP_RE_CACHE = {}
 WALKED_INTO = 'not possible (a blind step into an obstacle)'  # expected (tester_core.EXPECTED)
-ROOM_AFTER_BAG = 'not enough room right after the bag was emptied'  # a bug if it happens
+# O800: since O584 `!tester bag` empties nothing; the finding is a full bag right after the bot kept it (sold, dropped, wore)
+ROOM_AFTER_BAG = 'not enough room right after the bag was kept'  # a bug if it happens
 NPC_CHANNEL = 12  # TALKTYPE_PRIVATE_PN: words to the NPC a player is talking to (the client's NPC channel)
 SHOP_NOTHING = 'shop: Loot Buyer buys nothing the tester carries'  # expected (tester_core.EXPECTED)
 
@@ -1069,7 +1070,7 @@ class CheckIO(KeyIO):
         (60 / 40 percent) are raised while a pinnacle fight is played, and put back after. O684: under `first_at` percent the bot casts no attack
         while its heal spell or its potion is ready (a person at 40% stops hitting and heals)"""
         for b in [b for b in ONLINE.values() if b.name in names]:
-            b.heal_at = (spell_at, potion_at) if on else (60, 40)
+            b.heal_at = (spell_at, potion_at) if on else TC.HEAL_AT
             b.heal_first = first_at if on else 0
 
     def health_of(self, name):
@@ -1578,8 +1579,8 @@ BAG_EVERY = 240  # seconds between the bag clean-ups (and potion top-ups) of a b
 ROOM_FAILS_BAG = 3  # "not enough room" messages that call a clean-up at once
 PING_EVERY = 2.0  # seconds between the pings of a session (the engine kicks 60 s after the last one)
 HEAL_SEEN = 3.0  # seconds: a heal or a potion counts ok when the health rises within them
-FLEE_AT = 20  # percent of health: under it, with the heal and the potion on cooldown, the bot leaves for the temple
-FLEE_REST = 15  # seconds in the temple after a flee, then back to the hunt
+FLEE_AT = TC.FLEE_AT  # O800: percent of health under which the bot leaves for the temple, whatever is ready (tester_core.flee_due)
+FLEE_REST = 15  # seconds in the temple after a flee at least, then back to the hunt once the health is back (TC.back_due)
 SPEAK_RE = re.compile(rb'\xaa[\x00-\xff]{4}[\x00-\xff]{2}')  # a creature speaks: statement id, then its name
 
 
@@ -1650,7 +1651,12 @@ class TesterBot(LT.Bot):
         self.checks_flushed = False
         self.in_raid = False  # inside the testers' raid (O588): the engine catches a lethal hit there, no flight to the temple
         self.rotation_paused = False  # O686 phase 8: keep_alive casts no attack spell while a check casts a pair itself (heals and potions go on)
-        self.heal_at = (60, 40)  # O681: health percent under which the bot casts its heal spell / drinks a potion (a boss fight sets it higher)
+        self.heal_at = TC.HEAL_AT  # O681: health percent under which the bot casts its heal spell / drinks a potion (a boss fight sets it higher; O800: 70 / 50)
+        self.health_hist = []  # O800: (monotonic time, health percent) of the last seconds (TC.flee_due measures the fall)
+        self.trouble = []  # O800: monotonic times of the bot's deaths and flees (TC.step_down_due: two in a row, an easier hunt)
+        self.rest_since = None  # O800: when the flee or the death began the rest in the temple (TC.back_due)
+        self.logout_town = False  # O800: the relog logged out in the temple: the next login is there, not at the hunt
+        self.walk_refused = 0  # O800: blind-step refusals so far (a path walk stops and asks again after one)
         self.heal_first = 0  # O684: health percent under which the bot casts no attack while its heal spell or its potion is ready (a pinnacle fight: 40)
         self.tally = {}  # O695: what the bot cast and what the server refused, by kind (tally_count); a boss fight reads the difference of two snapshots
         self.mana_low = None  # O695: the lowest mana percent seen since the last tally reset
@@ -1689,6 +1695,9 @@ class TesterBot(LT.Bot):
         self.alive, self.died, self.health, self.health_at = True, False, 100, None
         self.mana, self.mana_max = None, None
         self.hunt_since, self.flee_check = time.monotonic(), None  # the login spot is the hunt spot
+        self.health_hist = []
+        if not TC.login_at_hunt(self.after_death, self.logout_town):
+            self.hunt_since = None  # O800: it wakes in the temple: no hunt is judged there (the rest counted as "no experience in 90 s")
         ONLINE[self.cid] = self
         reader = asyncio.ensure_future(self.drain())
         guard = asyncio.ensure_future(self.guard())
@@ -1701,8 +1710,12 @@ class TesterBot(LT.Bot):
             self.after_death = False
             rest = TC.death_rest(self.deaths_at, time.monotonic())
             self.back_at = time.monotonic() + rest
+            self.rest_since = time.monotonic()
             self.results.log(self, 'do', 'rests %d s in the temple after %d deaths' % (
                 rest, len([t for t in self.deaths_at if time.monotonic() - t <= TC.DEATH_WINDOW])))
+        elif self.logout_town and not self.stay and not self.video():
+            self.back_at, self.rest_since = time.monotonic() + 3.0, None  # O800: the relog was in the temple: back to the hunt
+        self.logout_town = False
         if self.args.after_login:
             self.say(self.args.after_login)
         try:
@@ -1800,6 +1813,7 @@ class TesterBot(LT.Bot):
             for m in re.finditer(re.escape(b'\x8c' + struct.pack('<I', self.cid)) + rb'([\x00-\x64])', plain):
                 before, self.health = self.health, m.group(1)[0]
                 seen_at, self.health_at = self.health_at, time.monotonic()
+                self.health_hist = TC.health_push(self.health_hist or [], self.health_at, self.health)   # O800: the fall the flee rule measures
                 rule = TC.health_anomaly(before, self.health, False,
                                          None if seen_at is None else self.health_at - seen_at, seen_at is not None)
                 if rule:
@@ -1823,12 +1837,20 @@ class TesterBot(LT.Bot):
         if b'\xfa' in plain:
             self.modals.extend(parse_modal(plain, MODAL_IDS))
             del self.modals[:-8]
-        for op, text in extended_messages(plain):
-            self.on_extended(op, text)
+        # O800: the texts first: a refusal the server sends with its answer in one tick ("You do not have room or capacity for any
+        # coins." and then the bank's state) is in the bot's recent texts when the effect scenario judges that answer
         for text in TC.strings_of(plain):
             self.on_text(text)
+        for op, text in extended_messages(plain):
+            self.on_extended(op, text)
 
     shop_npc = None
+    # O800: the defaults of a bare test double (TesterBot.__new__) that never ran __init__
+    health_hist = None
+    trouble = None
+    rest_since = None
+    logout_town = False
+    walk_refused = 0
 
     def on_death(self):
         if self.died:
@@ -1844,6 +1866,8 @@ class TesterBot(LT.Bot):
         self.pending.clear()
         self.deaths_at.append(time.monotonic())
         del self.deaths_at[:-20]
+        self.trouble = (self.trouble or []) + [time.monotonic()]   # O800: two in a row: an easier hunt
+        del self.trouble[:-10]
         self.results.d['deaths'] += 1
         self.results.log(self, 'DEATH', 'died while %s%s' % (self.last, self.death_facts()))
         age = None if self.health_at is None else time.monotonic() - self.health_at
@@ -1901,10 +1925,11 @@ class TesterBot(LT.Bot):
             now = time.monotonic()
             if detail == 'not possible' and now < self.walk_until:
                 detail = WALKED_INTO  # a blind step into a wall, a counter or a creature: the engine says so
+                self.walk_refused += 1   # O800: a path walk stops and asks again
             elif detail == 'not enough room':
                 self.room_fails += 1
                 if now - self.bag_at < 30:
-                    detail = ROOM_AFTER_BAG  # not expected: the bag was emptied a moment ago
+                    detail = ROOM_AFTER_BAG  # not expected: the bot kept its bag a moment ago (O800: bag_at is the end of do_keep)
             elif detail in ('no mana', 'no soul', 'exhausted') and self.pending:
                 # the heal spell (no mana / exhausted) or the potion (exhausted) was not cast: expected, not a heal
                 # that did not heal. Exhausted: the newest of the two
@@ -1979,7 +2004,6 @@ class TesterBot(LT.Bot):
         wear a better piece, drop junk. The report also tells the bot how full the bag is"""
         self.results.behaviour('bag', 'tried')
         r = await self.helper_says('bag', 'bag', 6.0)
-        self.bag_at = time.monotonic()
         if not r or r.get('err'):
             if self.died or not self.alive:
                 self.results.behaviour('bag', 'expected', self)
@@ -2016,10 +2040,7 @@ class TesterBot(LT.Bot):
             return False
         before = self.results.d.get('keep', {}).get('sold_units', 0)
         self.shop_npc, self.shop, self.npc_spoke, self.nothing_to_sell = r['npc'], None, False, False
-        self.say('hi')
-        await asyncio.sleep(1.5)
-        self.say('trade', NPC_CHANNEL)
-        await asyncio.sleep(1.5)
+        await self.open_trade()
         if self.shop:
             sell = [i for i in self.shop if i['sell'] > 0][:TC.SELL_ITEMS]
             for item in sell:
@@ -2061,6 +2082,7 @@ class TesterBot(LT.Bot):
             dropped += 1
         if dropped:
             r = await self.keep_report() or r
+        self.bag_at = time.monotonic()   # O800: the bag was kept now (a "not enough room" in the next 30 s is a finding)
         if TC.bag_fill(r) >= TC.BAG_JAM and not dropped:
             self.jams += 1
             if self.jams >= TC.MAX_JAMS:
@@ -2120,8 +2142,13 @@ class TesterBot(LT.Bot):
                         self.results.behaviour('keep', 'tried')  # no room for a pickup: keep the bag now
                         ok = await self.do_keep(clock)
                         self.results.behaviour('keep', 'ok' if ok else 'failed', self)
-                    else:
-                        await self.tidy_bag()
+                    elif await self.tidy_bag() and TC.keep_due(self.bag_report):
+                        # O800: the look found the bag full (or junk, or a better piece): a player keeps it now, not at the
+                        # next keep pick; a full bag refused the bank's coins and the daily reward of the live run
+                        self.last = 'keep'
+                        self.results.behaviour('keep', 'tried')
+                        ok = await self.do_keep(clock)
+                        self.results.behaviour('keep', 'ok' if ok else 'failed', self)
                 except (ConnectionError, OSError, asyncio.IncompleteReadError):
                     break
             if now >= next_pick:
@@ -2199,9 +2226,15 @@ class TesterBot(LT.Bot):
             if now > until:
                 del self.pending[kind]
                 self.results.behaviour(kind, 'failed', self)
-        if self.back_at and now >= self.back_at and not self.stay and not self.video():
-            self.back_at = None
-            self.say('!tester hunt')
+        if self.back_at and not self.stay and not self.video() and TC.back_due(now, self.back_at, self.health, self.rest_since):
+            # O800: back once the health is up again (or after BACK_WAIT_MAX); after two deaths or flees in a row an easier hunt
+            self.back_at, self.rest_since = None, None
+            if TC.step_down_due(self.trouble or [], now):
+                self.trouble = []
+                self.results.log(self, 'do', 'steps down to an easier hunt after two deaths or flees in a row')
+                self.say('!tester hunt easier')
+            else:
+                self.say('!tester hunt')
         if self.mana is not None and self.mana_max:
             pct = 100 * self.mana // max(1, self.mana_max)
             self.mana_low = pct if self.mana_low is None else min(self.mana_low, pct)   # O695
@@ -2232,15 +2265,23 @@ class TesterBot(LT.Bot):
             self.ready['potion'] = now + 1.1
             self.tally_count('potion:mana')
             self.results.log(self, 'do', 'mana potion at %d %% mana' % (100 * self.mana // max(1, self.mana_max)))
-        if self.health <= FLEE_AT and not self.in_raid and not self.back_at and self.ready.get('flee', 0) <= now \
-                and self.ready.get('heal', 0) > now and self.ready.get('potion', 0) > now:
+        if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule
+            why = 'low' if self.health <= TC.FLEE_LAST and self.ready.get('heal', 0) > now and self.ready.get('potion', 0) > now else None
+        else:
+            why = TC.flee_due(self.health, self.health_hist, now)
+        if why and not self.in_raid and not self.back_at and self.ready.get('flee', 0) <= now:
+            # O800: at FLEE_AT whatever is ready, or under FLEE_SOFT when the health falls faster than it lasts (was: under 20 %
+            # with the heal and the potion both on cooldown, one second from death in a pack)
             self.helper.pop('town', None)
             self.say('!tester town')
-            self.ready['flee'] = now + 60
+            self.ready['flee'] = now + 30
             self.back_at = now + FLEE_REST
+            self.rest_since = now
+            self.trouble = (self.trouble or []) + [now]
+            del self.trouble[:-10]
             self.flee_check = (now + TC.FLEE_LOOK, self.health)
             self.results.behaviour('flee', 'tried')
-            self.results.log(self, 'do', 'flee at %d %% health' % self.health)
+            self.results.log(self, 'do', 'flee at %d %% health (%s)' % (self.health, why))
             return
         if self.rotation_paused:   # O686 phase 8: a check casts the pair of spells itself (the rotation would take the attack group between the two)
             return
@@ -2289,13 +2330,43 @@ class TesterBot(LT.Bot):
         for _ in range(steps):
             self.conn.send(bytes([random.choice((0x65, 0x66, 0x67, 0x68))]))
 
+    async def wander_near(self):
+        """O800: a few steps the way a person takes them: the helper's path to a free tile two to four steps away (`path near`).
+        The old blind steps (a random direction each) ran into walls, counters and creatures: 6009 "not possible (a blind step)"
+        in the live run of 2026-11-29. -> True when it walked"""
+        r = await self.helper_says('path near', 'path', 4.0)
+        steps = TX.raid_path_steps(r.get('path')) if isinstance(r, dict) and not r.get('err') else None
+        if not steps:
+            return False
+        await self.walk_path(steps)
+        return True
+
+    async def walk_path(self, steps, pause=0.3):
+        """the steps of an engine path, one at a time; stops at the first refused step (a creature came into the way: the rest of
+        the path is off by one from then on and would run into the walls beside it). -> True when every step went"""
+        refused = self.walk_refused
+        for dx, dy in steps:
+            if not self.alive or self.died:
+                return False
+            self.walk_until = time.monotonic() + 1.5   # per step: a refusal after a long path is still this walk's (O800)
+            self.conn.send(bytes([STEP_BYTES[(dx, dy)]]))
+            await self.conn.w.drain()
+            await asyncio.sleep(pause)
+            if self.walk_refused != refused:
+                return False
+        return True
+
     async def do_hunt(self, clock):
         """O584: ok only when the bot gained experience or loot within TC.HUNT_WINDOW seconds; failed when it stood at its
-        hunt that long and gained none; not judged (None) before it has been there a window. It said ok always before."""
+        hunt that long and gained none; not judged (None) before it has been there a window. It said ok always before.
+        O800: after a failed window the bot does what a person does at an empty spot: it asks for another spot of its level
+        (`!tester hunt move`), it does not stand there for the next window"""
         outcome = TC.hunt_outcome(time.monotonic(), self.hunt_since, self.last_progress)
         if outcome == 'failed':
             self.results.count('failures', 'hunt: no experience in %d s at the hunt spot' % TC.HUNT_WINDOW, self)
             self.hunt_since = time.monotonic()  # judged again after the next window, not at every pick
+            if not self.stay and not self.video():
+                await self.helper_says('hunt move', 'hunt')
             return False
         return True if outcome == 'ok' else None
 
@@ -2320,7 +2391,7 @@ class TesterBot(LT.Bot):
         while self.casting(time.monotonic()) and waited < TC.CAST_WAIT_MAX and self.alive and not self.died:
             await asyncio.sleep(0.1)
             waited += 0.1
-        self.walk(random.randint(2, 5))
+        await self.wander_near()   # O800: a path, not blind steps
         return True
 
     def follow_vocation(self, voc):
@@ -2365,7 +2436,7 @@ class TesterBot(LT.Bot):
         r = await self.helper_says('town', 'town')
         if not r or r.get('err'):
             return self.failed('town', r)
-        self.walk(4)
+        await self.wander_near()   # O800: a path, not blind steps
         await asyncio.sleep(8)
         r = await self.helper_says('hunt', 'hunt')
         return True if r and not r.get('err') else self.failed('town back to the hunt', r)
@@ -2386,13 +2457,7 @@ class TesterBot(LT.Bot):
         if not r or r.get('err') or not r.get('npc'):
             return self.failed('shop', r)
         self.shop_npc, self.shop, self.npc_spoke, self.nothing_to_sell = r['npc'], None, False, False
-        self.say('hi')  # the greeting is a plain say; the NPC then focuses the player
-        await asyncio.sleep(1.5)
-        # what a player says to a focused NPC goes in the NPC channel (TALKTYPE_PRIVATE_PN): the NPC library
-        # (npchandler.lua onCreatureSay) takes a keyword from a focused player only from there, so a plain "trade"
-        # after "hi" was ignored and the window never opened (first live run: 0 of 164)
-        self.say('trade', NPC_CHANNEL)
-        await asyncio.sleep(1.5)
+        await self.open_trade()
         ok = self.shop is not None  # the trade window opened: what the shop system must do
         if self.shop:
             if any(i.get('unset') for i in self.shop):
@@ -2422,6 +2487,32 @@ class TesterBot(LT.Bot):
         self.shop_npc = None
         await self.helper_says('hunt', 'hunt')
         return ok
+
+    TRADE_WAIT = 4.0   # seconds a trade window may take to come after "trade" (a busy server: 1.5 s was too short, O800)
+
+    async def wait_until(self, cond, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and self.alive and not self.died:
+            if cond():
+                return True
+            await asyncio.sleep(0.1)
+        return bool(cond())
+
+    async def open_trade(self):
+        """greet the NPC and ask for its trade window as a person does: "hi" (a plain say; the NPC then focuses the player), wait for
+        the NPC's greeting, then "trade" in the NPC channel (TALKTYPE_PRIVATE_PN: the NPC library takes a keyword from a focused
+        player only from there; the first live run's plain "trade" opened 0 of 164 windows), and wait for the window. O800: the fixed
+        1.5 s waits lost the window on a busy server (10 "no trade window from Material Broker (it answered)"): the bot waits up to
+        TRADE_WAIT and asks once more, as a person repeats a word the NPC did not take. -> True when the window (or the Loot
+        Buyer's "nothing I buy") came"""
+        self.say('hi')
+        await self.wait_until(lambda: self.npc_spoke, 3.0)
+        await asyncio.sleep(0.3)
+        for _ in range(2):
+            self.say('trade', NPC_CHANNEL)
+            if await self.wait_until(lambda: self.shop is not None or self.nothing_to_sell, self.TRADE_WAIT):
+                return True
+        return False
 
     async def do_party(self, clock):
         # not while a party check holds this bot: a random invite, join or leave broke the check's party (local run
@@ -2499,13 +2590,11 @@ class TesterBot(LT.Bot):
             else:
                 stalled = 0
             last = dist
-            self.walk_until = time.monotonic() + 3.0
-            for dx, dy in steps:
-                if not self.alive or self.died or clock['stop']:
-                    return 'gone'
-                self.conn.send(bytes([STEP_BYTES[(dx, dy)]]))
-                await self.conn.w.drain()
-                await asyncio.sleep(0.3)
+            # O800: one step at a time with its own refusal window (was 3 s for a path of up to 80 steps: the later refusals counted
+            # as plain "not possible"), and a refused step ends the round: the next path starts from where the bot really stands
+            await self.walk_path(steps)
+            if not self.alive or self.died or clock['stop']:
+                return 'gone'
             if time.monotonic() - t0 > self.WALK_BUDGET:
                 return 'far'
         return 'far'
@@ -2597,6 +2686,9 @@ class TesterBot(LT.Bot):
                     self.results.log(self, 'BUG', line)
         if run.finished:
             self.flush_checks()
+            if not self.video():
+                # O800: the full run carries the checks now; after them the bot plays on like the others, from its hunt (it waited in town)
+                self.back_at, self.rest_since = time.monotonic() + 1.0, None
             return not any(r.status == TX.FAIL for r in run.results)
         return True
 
@@ -2670,6 +2762,14 @@ class TesterBot(LT.Bot):
         return True
 
     async def do_relog(self, clock):
+        # O800: a person logs out in a safe place: the engine refuses a logout in a fight and keeps the character in the game after the
+        # connection closes, so the old relog at the hunt came back into the same pack (11 deaths within 5 s of a login). The temple is
+        # a protection zone, where a logout goes through at once; the next login is there and the bot goes back to its hunt
+        if not self.stay and not self.video():
+            r = await self.helper_says('town', 'town')
+            if r and not r.get('err'):
+                self.logout_town = True
+                await asyncio.sleep(TC.RELOG_TOWN_WAIT)
         self.conn.send(b'\x14')  # logout; act() ends, session() closes, run() logs in again
         await self.conn.w.drain()
         self.alive = False

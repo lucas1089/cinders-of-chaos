@@ -116,13 +116,18 @@ FLAGS = {'mapMarkers': ['party', 'poi'], 'mapmarks': ['on']}
 # `replies` (default 1): how many answers of that kind may come before one has to show the effect (a watcher's own state push
 # can come between the request and its answer). The generator fails when an opcode, an action or an answer name is not in the
 # server files, so a renamed answer is a failed build of the table, not a silent ANS.
+# `refused_by` (O800): the game's own refusal texts for a reason of the character, not of the system (a backpack with no room for
+# the coins or the reward). An effect that did not hold while one of them came is counted as refused with that text, not as a
+# failed effect; every text must be in a server file of the opcode. Live run 2026-11-29: 64 withdrawals and 52 daily claims of
+# bots whose backpacks were full were filed as "effects that did not hold" (the bag keeping was fixed in testers.py, O800).
 EFFECTS = [
     {'name': 'bank_gold_moves', 'system': 'bank', 'opcode': 'bank',
      'about': 'withdrawing gold takes it from the bank balance into the backpack, depositing moves it back',
      'steps': [
          {'action': 'openBank', 'reply': 'open', 'need': [['at_least', ['data', 1], 500]]},
          {'action': 'withdraw', 'data': ['gold', 500], 'reply': 'open',
-          'expect': [['delta', ['data', 1], -500], ['delta', ['data', 0], 500]]},
+          'expect': [['delta', ['data', 1], -500], ['delta', ['data', 0], 500]],
+          'refused_by': ['You do not have room or capacity for any coins.']},
          {'action': 'deposit', 'data': ['gold', 500], 'reply': 'open',
           'expect': [['delta', ['data', 1], 500], ['delta', ['data', 0], -500]]},
      ]},
@@ -132,7 +137,8 @@ EFFECTS = [
          {'action': 'open', 'reply': 'OpenDailyWindow', 'need': [['eq', ['data', 'TakenReward'], 0]]},
          {'action': 'calim', 'reply': 'OpenDailyWindow',
           'data': {'$answer': ['data', 'Day'], 'plus': 2, 'table': [6, 7, 1, 2, 3, 4, 5]},
-          'expect': [['eq', ['data', 'TakenReward'], 1]]},
+          'expect': [['eq', ['data', 'TakenReward'], 1]],
+          'refused_by': ['You do not have enough room or capacity for the reward.']},
      ]},
     {'name': 'hunt_session_reset', 'system': 'hunt', 'opcode': 'hunt',
      'about': 'the reset of the hunt meter zeroes experience, kills, damage, healing, loot and supplies',
@@ -465,6 +471,10 @@ def build():
                 raise SystemExit('EFFECTS %s: the action %s is not one the bots may send on %s' % (e['name'], st['action'], o))
             if '"%s"' % st['reply'] not in text:
                 raise SystemExit('EFFECTS %s: no server file of %s names the answer "%s"' % (e['name'], o, st['reply']))
+            raw = '\n'.join(texts[f] for f in t['files'])
+            for why in st.get('refused_by') or []:
+                if why not in raw:
+                    raise SystemExit('EFFECTS %s: no server file of %s says the refusal "%s"' % (e['name'], o, why))
     for o, keys in FLAGS.items():
         if o not in table or sorted(set(keys) - set(table[o]['dataKeys'])):
             raise SystemExit('FLAGS names an opcode or data key no server file reads: %s' % o)

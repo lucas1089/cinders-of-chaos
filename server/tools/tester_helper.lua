@@ -126,7 +126,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 45
+HELPER_VERSION = 46
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -232,19 +232,39 @@ local function nearestNpc(npc, p)
 	return true
 end
 
-local function freeNear(center, npc, reach)
+-- O800: a house tile refuses a creature that is not invited (HouseTile::queryAdd: PLAYERISNOTINVITED, even for a teleport,
+-- which skips every other rule of the tile): the helper's teleport next to a locker of a house beside the temple was refused
+-- (live run 2026-11-29: 103 "the teleport next to the locker was refused"). A tester stands on no house tile
+local function houseTile(tile)
+	if TILESTATE_HOUSE and tile:hasFlag(TILESTATE_HOUSE) then
+		return true
+	end
+	if tile.getHouse then
+		local ok, house = pcall(function() return tile:getHouse() end)
+		return ok and house ~= nil
+	end
+	return false
+end
+
+-- every free tile next to `center` in the order of RINGS (freeNear is the first of them)
+local function freeTiles(center, npc, reach)
+	local out = {}
 	for _, d in ipairs(RINGS) do
 		if math.max(math.abs(d[1]), math.abs(d[2])) <= (reach or 2) then
 			local p = Position(center.x + d[1], center.y + d[2], center.z)
 			local tile = Tile(p)
 			if tile and tile:getGround() and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:getTopCreature()
 				and not tile:hasFlag(TILESTATE_FLOORCHANGE) and not tile:hasFlag(TILESTATE_TELEPORT)
-				and (not npc or nearestNpc(npc, p)) then
-				return p
+				and not houseTile(tile) and (not npc or nearestNpc(npc, p)) then
+				out[#out + 1] = p
 			end
 		end
 	end
-	return nil
+	return out
+end
+
+local function freeNear(center, npc, reach)
+	return freeTiles(center, npc, reach)[1]
 end
 
 -- did the teleport put the tester on the tile? (a tile that refuses it leaves the tester where it was, far from the
@@ -277,13 +297,15 @@ local function findLocker(origin)
 		end
 	end
 	table.sort(found, function(x, y) return x.d < y.d end)
+	local out = {}
 	for _, l in ipairs(found) do
-		l.spot = freeNear(l.pos, nil, 1) -- next to it: a locker opens from an adjacent tile
+		l.spots = freeTiles(l.pos, nil, 1) -- next to it: a locker opens from an adjacent tile
+		l.spot = l.spots[1]
 		if l.spot then
-			return l
+			out[#out + 1] = l
 		end
 	end
-	return nil
+	return out
 end
 
 local function findNpc(origin)
@@ -337,16 +359,21 @@ end
 -- ended in "hunt spot too high: <monster> level N" and the bot stayed in the temple for the rest of the hour, because the
 -- spot setup chose (the pool level of the spawn file) was not what the live monsters were (their own level).
 local HUNT_CLEAR, HUNT_TRIES = 12, 60
-local function safeHunt(player)
+-- O800: `mode` "easier" looks at the bands of a lower level (H.huntLevel); `avoid` is the spot the bot leaves (move: another one);
+-- a candidate must hold a monster to fight within HUNT_CHECK tiles (H.spotState "ok"), not only no monster above the level
+local function safeHunt(player, mode, avoid)
 	local level = player:getLevel()
 	local tries = 0
-	for _, m in ipairs(H.huntCandidates(ChaosPoi and ChaosPoi.all, level, player.getGuid and player:getGuid() or player:getId())) do
+	local seed = (player.getGuid and player:getGuid() or player:getId()) + (mode == "move" and os.time() or 0)
+	for _, m in ipairs(H.huntCandidates(ChaosPoi and ChaosPoi.all, H.huntLevel(level, mode), seed)) do
 		tries = tries + 1
 		if tries > HUNT_TRIES then
 			break
 		end
 		local spot = freeNear(Position(m.x, m.y, m.z), nil, 3)
-		if spot and not H.hotSpot(level, monstersNear(spot, HUNT_CLEAR)) then
+		local far = not avoid or spot == nil or spot.z ~= avoid.z or math.max(math.abs(spot.x - avoid.x), math.abs(spot.y - avoid.y)) > HUNT_CHECK
+		if spot and far and not H.hotSpot(level, monstersNear(spot, HUNT_CLEAR))
+			and H.spotState(level, monstersNear(spot, HUNT_CHECK)) == "ok" then
 			return spot, m
 		end
 	end
@@ -359,45 +386,63 @@ local function setHuntPos(player, p)
 	player:setStorageValue(STORE + 4, p.z)
 end
 
-function commands.hunt(player)
+function commands.hunt(player, arg)
+	local mode = H.parseHunt(arg)
+	if not mode then
+		tell(player, "hunt", {err = "hunt takes nothing, move or easier"})
+		return
+	end
 	local p = huntPos(player)
 	if not p then
 		tell(player, "hunt", {err = "no hunt spot"})
 		return
 	end
-	local hot = H.hotSpot(player:getLevel(), monstersNear(p, HUNT_CHECK))
+	local state, hot = H.spotState(player:getLevel(), monstersNear(p, HUNT_CHECK))
 	local moved
-	if hot then
-		-- the spot is above the bot (setup chose it from the pool levels, the monsters here are what they are): a hunt of
-		-- its level, kept as its spot from now on; none: stay in the temple, the report shows it
-		local spot, mark = safeHunt(player)
-		if not spot then
+	if state ~= "ok" or mode ~= "spot" then
+		-- the spot is above the bot (setup chose it from the pool levels, the monsters here are what they are), empty (O800: nothing
+		-- to fight), or the bot asks for another (move) or a lower one (easier): a hunt of its level with monsters, kept as its spot
+		-- from now on; none: a hot spot keeps the bot in the temple (the report shows it), an empty or a fine one is kept
+		local spot, mark = safeHunt(player, mode, mode == "move" and p or nil)
+		if spot then
+			moved = {from = hot and hot[1] or nil, level = hot and hot[2] or nil, to = mark.n, why = state ~= "ok" and state or mode}
+			p = spot
+			setHuntPos(player, p)
+		elseif state == "hot" then
 			tell(player, "hunt", {err = "hunt spot too high: " .. hot[1] .. " level " .. hot[2]})
 			return
 		end
-		moved = {from = hot[1], level = hot[2], to = mark.n}
-		p = spot
-		setHuntPos(player, p)
 	end
 	player:teleportTo(p)
-	tell(player, "hunt", {pos = posOf(player:getPosition()), moved = moved})
+	tell(player, "hunt", {pos = posOf(player:getPosition()), moved = moved, empty = (not moved and state == "empty") or nil})
 end
 
+-- O800: the tiles next to the nearest lockers are tried in turn, at most DEPOT_TRIES teleports: a tile the game refuses (a house
+-- tile, a tile a step-in event moves the player off) is not the end of the visit when the next tile or locker takes the bot
+local DEPOT_TRIES = 8
 function commands.depot(player)
-	local locker = findLocker(temple(player))
-	local spot = locker and locker.spot
-	if not spot then
+	local lockers = findLocker(temple(player))
+	if #lockers == 0 then
 		tell(player, "depot", {err = "no depot locker near the temple"})
 		return
 	end
-	player:teleportTo(spot)
-	if not landed(player, spot) then
-		tell(player, "depot", {err = "the teleport next to the locker was refused", pos = posOf(player:getPosition())})
-		return
+	local tries = 0
+	for _, locker in ipairs(lockers) do
+		for _, spot in ipairs(locker.spots) do
+			if tries >= DEPOT_TRIES then
+				break
+			end
+			tries = tries + 1
+			player:teleportTo(spot)
+			if landed(player, spot) then
+				local it = ItemType(locker.id)
+				tell(player, "depot", {pos = posOf(player:getPosition()), locker = posOf(locker.pos), clientId = it:getClientId(),
+					stackpos = locker.stackpos, tries = tries > 1 and tries or nil})
+				return
+			end
+		end
 	end
-	local it = ItemType(locker.id)
-	tell(player, "depot", {pos = posOf(player:getPosition()), locker = posOf(locker.pos), clientId = it:getClientId(),
-		stackpos = locker.stackpos})
+	tell(player, "depot", {err = "the teleport next to the locker was refused", pos = posOf(player:getPosition()), tries = tries})
 end
 
 local function findTrader(origin)
@@ -966,6 +1011,33 @@ function commands.path(player, arg)
 		return
 	end
 	local dest, name
+	if place.kind == "near" then
+		-- O800: the wander of a person: a free tile two to four steps away with a path to it (never a blind step into a wall)
+		local here = player:getPosition()
+		local pick = {}
+		for _, d in ipairs(RINGS) do
+			local r = math.max(math.abs(d[1]), math.abs(d[2]))
+			if r >= 2 and r <= 4 then
+				local p = Position(here.x + d[1], here.y + d[2], here.z)
+				local tile = Tile(p)
+				if tile and tile:getGround() and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:getTopCreature()
+					and not tile:hasFlag(TILESTATE_FLOORCHANGE) and not tile:hasFlag(TILESTATE_TELEPORT) and not houseTile(tile) then
+					pick[#pick + 1] = p
+				end
+			end
+		end
+		local start = #pick > 0 and math.random(#pick) or 1
+		for i = 0, math.min(#pick, 6) - 1 do
+			local p = pick[(start - 1 + i) % #pick + 1]
+			local dirs = pathTo(player, p, 0, 0)
+			if dirs and #dirs <= 8 then
+				tell(player, "path", H.pathAnswer(posOf(here), posOf(p), dirs, {name = "near"}))
+				return
+			end
+		end
+		tell(player, "path", H.pathAnswer(posOf(here), posOf(here), {}, {err = "no free tile near", name = "near"}))
+		return
+	end
 	if place.kind == "pos" then
 		dest = {x = place.x, y = place.y, z = place.z}
 	elseif place.kind == "npc" then
@@ -2795,7 +2867,7 @@ local function journeyProbe(player, opts)
 		probe.gate = cache[key] or nil
 		key = journeyKey("locker", tpl)
 		if cache[key] == nil then
-			local l = findLocker(Position(tpl.x, tpl.y, tpl.z))
+			local l = findLocker(Position(tpl.x, tpl.y, tpl.z))[1]
 			local it = l and ItemType(l.id)
 			cache[key] = l and {x = l.pos.x, y = l.pos.y, z = l.pos.z, cid = it and it:getClientId() or 0, sp = l.stackpos, spot = posOf(l.spot)} or false
 		end

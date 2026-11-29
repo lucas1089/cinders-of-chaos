@@ -1122,7 +1122,7 @@ final class CommandsTab {
             }
             a.confirm("Iniciar " + n + " testers por " + m + " min?", "Se o ajudante de teste ainda não carregou, o "
                     + "servidor reinicia com 5 minutos de aviso e os testers entram 30 s depois.", "Iniciar", true,
-                    () -> ctl("Iniciar testers", "testers start " + n + " " + m + " --restart 300", 180, null));
+                    () -> ctl("Iniciar testers", "testers start " + n + " " + m + " --checks --restart 300", 180, null));
         });
         MaterialButton stop = ui.danger("Parar", R.drawable.ic_stop);
         stop.setOnClickListener(v -> a.confirm("Parar os testers?", "Eles saem do jogo e o ajudante de teste é "
@@ -1270,7 +1270,7 @@ final class CommandsTab {
                     + "online durante a rodada e mais 15 minutos; ao parar (sozinhos ou em Parar) deixam de contar. Até 720 minutos. "
                     + "O recorde, a fila, as métricas e os rankings nunca contam testers. Se o ajudante de teste ainda não "
                     + "carregou, o servidor reinicia com 5 minutos de aviso.", "Iniciar", true,
-                    () -> ctl("Iniciar testers (contando como jogadores)", "testers start " + n + " " + m + " --counted --restart 300", 180, null));
+                    () -> ctl("Iniciar testers (contando como jogadores)", "testers start " + n + " " + m + " --counted --checks --restart 300", 180, null));
         });
         b.addView(startCounted, ui.gap(8));
         MaterialButton startClosed = ui.secondary("Iniciar em modo fechado", 0);

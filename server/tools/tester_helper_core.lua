@@ -1367,7 +1367,10 @@ end
 -- !tester path <place kind> [N] | npc <name> | pos X Y Z: the way on foot to a map mark, an NPC or a position, by the engine's own
 -- pathfinding (O589). A kind is one of H.PLACE_KINDS that can be walked to (a rift key is no place).
 function H.parsePath(arg)
-	local usage = "usage: path <kind> [N] | npc <name> | pos X Y Z"
+	local usage = "usage: path <kind> [N] | npc <name> | pos X Y Z | near"
+	if tostring(arg or ""):lower():match("^%s*near%s*$") then
+		return {kind = "near"} -- O800: a short walk to a free tile round the bot (the wander of a person, not a blind step)
+	end
 	local x, y, z = tostring(arg or ""):match("^%s*[Pp][Oo][Ss]%s+(%d+)%s+(%d+)%s+(%d+)%s*$")
 	if x then
 		x, y, z = tonumber(x), tonumber(y), tonumber(z)
@@ -1848,8 +1851,10 @@ end
 
 -- the first monster of a hunt spot above the tester: levels = {{name, level}} (hunting levels of the monsters round the spot).
 -- A tester set up before the safe-spawn fix keeps its old hunt spot, so "!tester hunt" checks the spot itself.
--- a margin over the level: a tester loses levels by dying, and its own spawn (setup: at or under the level) must stay its spot
-H.HOT_MARGIN = {share = 0.1, min = 25}
+-- a margin over the level: a tester loses levels by dying, and its own spawn (setup: at or under the level) must stay its spot.
+-- O800: 25 levels let a level 30 tester stay among monsters of level 55 (live run 2026-11-29: 159 deaths at level 30, killers
+-- far over the tester). A careful player hunts at his level: a few levels lost by dying keep the spot, 25 do not
+H.HOT_MARGIN = {share = 0.1, min = 8}
 
 function H.hotSpot(level, monsters)
 	local worst
@@ -1861,6 +1866,44 @@ function H.hotSpot(level, monsters)
 		end
 	end
 	return worst
+end
+
+-- O800: a spot worth hunting: at least one wild monster round it and none above the hot limit of the level. A spot whose
+-- monsters all died or never came is empty: the bot stood there 90 s with nothing to fight (live run 2026-11-29: 628 "no
+-- experience in 90 s at the hunt spot"). -> "hot" (and the monster that made it hot), "empty" or "ok"
+function H.spotState(level, monsters)
+	local hot = H.hotSpot(level, monsters)
+	if hot then
+		return "hot", hot
+	end
+	if #(monsters or {}) == 0 then
+		return "empty"
+	end
+	return "ok"
+end
+
+-- `hunt [move | easier]` (O800): plain = the bot's spot (moved when it is hot or empty); move = another spot of its level (the
+-- bot found nothing to fight there); easier = a spot of a lower band (the bot died or fled twice in a row: a careful player
+-- steps down). -> "spot", "move", "easier" or nil
+H.EASIER = {share = 0.15, min = 5}
+function H.parseHunt(arg)
+	local a = tostring(arg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+	if a == "" then
+		return "spot"
+	end
+	if a == "move" or a == "easier" then
+		return a
+	end
+	return nil
+end
+
+-- the level a tester looks for hunts at: its level, or for `easier` a lower one (never under 1)
+function H.huntLevel(level, mode)
+	level = tonumber(level) or 0
+	if mode == "easier" then
+		return math.max(1, level - math.max(H.EASIER.min, math.floor(level * H.EASIER.share)))
+	end
+	return level
 end
 
 -- the level band of a hunt mark ("Hunting: Penguin, Mammoth (level 1-20)" -> 1, 20), or nil

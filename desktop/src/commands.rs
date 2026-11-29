@@ -448,7 +448,7 @@ pub static ACTIONS: &[Action] = &[
     act(Discord, "Bot do Discord", "Logs", "discord-bot logs 80").t(40),
     act(Discord, "Bot do Discord", "Levar patch notes ao jogo", "discord-bot patchnotes").t(60),
     // ---- Testers
-    act(Testers, "Testers", "Iniciar (reinicia o servidor)", "testers start {n} {m} --restart 300").p(TESTERS_P).ask().live(Live::Restarts).t(180),
+    act(Testers, "Testers", "Iniciar (reinicia o servidor)", "testers start {n} {m} --checks --restart 300").p(TESTERS_P).ask().live(Live::Restarts).t(180),
     act(Testers, "Testers", "Iniciar com árvore de talentos", "testers start {n} {m} --keystones --restart 300").p(TESTERS_P).ask().live(Live::Restarts).t(180),
     act(Testers, "Testers", "Iniciar com checagem de sistemas", "testers start {n} {m} --checks --restart 300").p(TESTERS_P).ask().live(Live::Restarts).t(180),
     act(Testers, "Testers", "Iniciar em modo fechado (bots entre si)", "testers start {n} {m} --closed --restart 300").p(TESTERS_P).ask().live(Live::Restarts).t(180),
@@ -459,7 +459,7 @@ pub static ACTIONS: &[Action] = &[
     act(Testers, "Testers", "Contar como jogadores: estado", "testers counted status").t(30),
     act(Testers, "Testers", "Contar como jogadores: ligar 4h", "testers counted on 4").ask().t(30).h("Os testers contam como jogadores online (app, site, lista do servidor); recorde, fila, métricas e rankings nunca. Desliga sozinho em 4 horas."),
     act(Testers, "Testers", "Contar como jogadores: desligar", "testers counted off").t(30),
-    act(Testers, "Testers", "Iniciar contando como jogadores", "testers start {n} {m} --counted --restart 300").p(TESTERS_COUNTED_P).ask().live(Live::Restarts).t(180).h("Contam como jogadores durante a rodada e mais 15 minutos; ao parar deixam de contar. Até 720 minutos."),
+    act(Testers, "Testers", "Iniciar contando como jogadores", "testers start {n} {m} --counted --checks --restart 300").p(TESTERS_COUNTED_P).ask().live(Live::Restarts).t(180).h("Contam como jogadores durante a rodada e mais 15 minutos; ao parar deixam de contar. Até 720 minutos."),
     act(Testers, "Testers", "Parar", "testers stop").ask().t(60),
     act(Testers, "Testers", "Estado", "testers status").t(60),
     act(Testers, "Testers", "Relatório", "testers report").t(120),

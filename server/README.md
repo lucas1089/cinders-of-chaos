@@ -9958,6 +9958,39 @@ full health" anomalies. Causes found:
   bots that died in the middle. The scenario now goes on after the login and drops the node it was cut off in.
   A hunt mark's band is the pool level, which is the hunting level since O285.
 
+### The run of 2026-11-29 and the careful player (O800)
+
+One hour, 100 bots, without `--checks`: 2105 deaths (about 21 a bot), 628 hunts with no experience, 103 refused depot teleports,
+64 bank and 52 daily effects that did not hold, 6009 blind steps. Causes found in the code and fixed (helper v46):
+
+- **Hunt, no experience in 90 s.** (1) The login after a death set `hunt_since` (the login spot was taken for the hunt) while the
+  bot rested up to 300 s in the temple: the rest was judged as a hunt (`tester_core.login_at_hunt`). (2) An empty spot (its monsters
+  dead or never there) was kept: `!tester hunt` now moves the bot from a hot or an empty spot (`H.spotState`) to a candidate that holds
+  a monster of its level, and after a failed window the bot asks `!tester hunt move` (another spot of its level).
+- **Deaths.** `H.HOT_MARGIN` let a level 30 bot stay among monsters 25 levels over it (now 8, or 10 % of the level). The bot heals at
+  70 / 50 % (`TC.HEAL_AT`, was 60 / 40), leaves at 25 % whatever is ready or under 50 % when the last 3 s took as much as is left
+  (`TC.flee_due`; was 20 % and only with heal and potion both on cooldown: one second from death in a pack), goes back only with
+  80 % health or after 120 s (`TC.back_due`), and after two deaths or flees within ten minutes asks `!tester hunt easier` (the bands of
+  a level 15 % lower, `H.huntLevel`). A relog goes to the temple first (`do_relog`): the engine refuses a logout in a fight and keeps the
+  character in the game, so the old relog came back into the same pack. A bot a check holds keeps the old last-resort flee.
+- **Depot teleport refused.** `freeNear` took house tiles; a house tile refuses a creature that is not invited even for a teleport
+  (`HouseTile::queryAdd`). House tiles are left out (`houseTile`), and `!tester depot` tries the next free tile and the next locker,
+  at most 8 teleports (`tries` in the answer).
+- **Bank and daily effects.** The bots' backpacks were full: the bank answered "You do not have room or capacity for any coins." and
+  the daily reward "You do not have enough room or capacity for the reward." (the claim action is `calim`, the client's own
+  spelling, `daily.lua`). The look at the bag every 4 minutes only reported; now a look that shows a full bag, junk or a better
+  piece keeps it at once (`TC.keep_due`). An effect step lists the game's refusal texts (`refused_by` in `gen_tester_scenarios.py`,
+  each held to a server file): an effect that did not hold while one came is counted refused with the text, not failed. The bot reads
+  the texts of a message before its extended answers, so the refusal is known when the answer is judged. `ROOM_AFTER_BAG` now
+  means "right after the bag was kept" (do_keep), since `!tester bag` empties nothing (O584).
+- **Trade window.** The fixed 1.5 s waits lost the window on a busy server: `open_trade` waits for the greeting and up to 4 s for
+  the window, and says "trade" once more.
+- **Steps.** The wander and the town walk ask `!tester path near` (a free tile 2 to 4 steps away with an engine path), never a
+  blind step; a path walk stops at a refused step and asks again, and each step has its own refusal window (a refusal after the
+  first 3 s of a long path counted as plain "not possible").
+- **REAL proof.** The admin app's plain Iniciar and "Iniciar contando como jogadores" (and the desktop app's) now pass `--checks`, so a
+  full run carries the system checks; after its checks a bot goes back to its hunt and plays on. Needs a new APK release.
+
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
 Owner log 2026-10-28: every autosave printed `[Error - Game::saveIncremental] Could not save player Tester Ach.` (summary
