@@ -22,6 +22,7 @@ Client pair guard (server/README.md "Client pair guard"): the items need the pai
 chaosClientPair is lower than 93 or missing the step prints a warning and writes nothing; from 93 on it installs. Idempotent.
 """
 import csv
+import html
 import os
 import re
 import sys
@@ -92,6 +93,12 @@ def patch_xml(text, rows):
         sid = r['server_id']
         if sid in taken or any(a <= sid <= b for a, b in ranges):
             raise SystemExit('items.xml: id %d already has an entry outside the Christmas decor block; nothing written' % sid)
+    # the engine finds a loot item by its name (any case): a decor piece of a stock item's name breaks that loot (O794)
+    stock = {html.unescape(n).lower() for n in re.findall(r'<item\b[^>]*?\bname="([^"]*)"', outside)}
+    clash = sorted({r['name'] for r in rows if r['name'].lower() in stock})
+    if clash:
+        raise SystemExit('items.xml: a stock item already has the name %s (gen_xmas_decor.py STOCK_CLASH); nothing written'
+                         % ', '.join(repr(n) for n in clash))
     if s >= 0:
         if text[s:e + len(XML_END)] == block:
             return text, 'items.xml: Christmas decor block up to date (%d items)' % len(rows)

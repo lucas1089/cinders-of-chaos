@@ -65,6 +65,9 @@ class Kinds:
             raise FlameError('no %s' % otb)
         db = ItemDB(otb, xml if os.path.isfile(xml) else None)
         banned = set(int(i) for i in np.flatnonzero((db.group == 7) | (db.cls == C['door']) | (db.cls == C['floorchg'])))
+        # a ground that changes the floor (stairs 8282-8283, ramps: items.xml floorchange, often a fromid / toid range) is classed
+        # 'ground', not 'floorchg': the O794 client check found a Christmas piece planned on the depot's stairs down
+        banned |= set(int(i) for i in np.flatnonzero(db.floorchange))
         _g, tele = IC.item_kinds(data_dir, log=lambda s: None)
         banned |= set(tele)
         return cls((int(i) for i in np.flatnonzero(db.group == 1)), (int(i) for i in np.flatnonzero(db.flags & 1)), banned)

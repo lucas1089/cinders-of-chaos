@@ -45,6 +45,10 @@ C.keepClear = {
 -- wall piece on a wall of its side with the street in front). Do not edit the rows by hand: plan again. Zones: the temple,
 -- the teleport hall's entrance, the depot, the market street, the fountain squares, the north, west, east and south
 -- streets, the outer ring, the town gates (round the guards).
+-- O794 (the client check of 2026-11-29): five rows of the 2026-11-28 plan are taken out, the rest kept as the owner saw
+-- them (a new plan moves almost every row): three on the tiles where the O788 flame braziers now stand (temple north door,
+-- depot north door) and two on or beside the depot's stairs down (ground 8282, a floor change the checker missed until
+-- then). A new plan on the installed map leaves all five out by itself.
 C.rows = {
 	-- temple
 	{32353, 32234, 7, "lights_string_wall_v", "temple"},
@@ -140,9 +144,7 @@ C.rows = {
 	{32371, 32228, 7, "gift_cone_cornucopia", "hall"},
 	{32383, 32228, 7, "gold_tassel_cord_wall_v", "hall"},
 	{32361, 32229, 7, "lights_train_motif_wall_v", "hall"},
-	{32365, 32229, 7, "poinsettia_pot_red", "hall"},
 	{32372, 32229, 7, "lights_sphere_trio", "hall"},
-	{32374, 32229, 7, "tree_nutcracker_toy", "hall"},
 	{32382, 32229, 7, "lantern_star_moravian_wall_h", "hall"},
 	{32383, 32229, 7, "wreath_poinsettia_h", "hall"},
 	{32386, 32229, 7, "tree_candy", "hall"},
@@ -161,7 +163,6 @@ C.rows = {
 	-- depot
 	{32342, 32216, 7, "gift_handcart_presents", "depot"},
 	{32348, 32216, 7, "gift_apple_bushel", "depot"},
-	{32349, 32216, 7, "tree_orange_clove_cone", "depot"},
 	{32341, 32217, 7, "candy_canes_crossed", "depot"},
 	{32339, 32219, 7, "stall_book_scrolls", "depot"},
 	{32339, 32220, 7, "gift_fabric_furoshiki", "depot"},
@@ -181,7 +182,6 @@ C.rows = {
 	{32351, 32230, 7, "poinsettia_garland_wall_v", "depot"},
 	{32356, 32230, 7, "lights_curtain_wall_v", "depot"},
 	{32340, 32231, 7, "banner_royal_wall_v", "depot"},
-	{32348, 32231, 7, "gingerbread_village", "depot"},
 	{32339, 32232, 7, "harp_concert_festive", "depot"},
 	{32354, 32232, 7, "lights_string_wall_h", "depot"},
 	{32355, 32232, 7, "lights_string_wall_h", "depot"},
@@ -551,7 +551,6 @@ C.rows = {
 	{32315, 32207, 7, "bauble_trio_cluster", "north"},
 	{32365, 32207, 7, "icicle_glass_prism_wall_v", "north"},
 	{32385, 32207, 7, "lantern_star_moravian_wall_v", "north"},
-	{32388, 32207, 7, "stocking_holder_mantel", "north"},
 	{32389, 32207, 7, "gift_birdcage_ribbons", "north"},
 	{32390, 32207, 7, "tinsel_gold_wall_v", "north"},
 	{32392, 32207, 7, "fire_pit_stone_ring", "north"},
