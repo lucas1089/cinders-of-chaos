@@ -693,6 +693,14 @@ eq(callbacks.onDropLoot.prio, 4, "the loot callback at index 4")
 eq(#actions, 1, "one node action")
 eq(#actions[1].ids, #cfg.nodes, "the action covers every node")
 
+-- O794: a node never takes a tile of the Christmas decor rows (their whole footprint), read at the first placing
+ChaosXmasDecor = {rows = {{x = 600, y = 600, z = 7, tiles = {{x = 600, y = 600, z = 7}, {x = 599, y = 600, z = 7}}}}}
+check(P.decorTile(599, 600, 7), "O794: a footprint tile of a decor row is held")
+check(P.decorTile(600, 600, 7), "O794: the row's own tile is held")
+check(not P.decorTile(601, 600, 7), "O794: a tile beside it is not")
+check(not P.tileFree(599, 600, 7), "O794: no node on a decor tile")
+ChaosXmasDecor = nil
+
 -- a test area on the mocked tiles
 local area = {key = "test_area", name = "Test Grounds", tier = 2, center = {x = 500, y = 500, z = 7}, r = 8,
 	nodes = {delving = 4, wortcunning = 2}, fishing = true, pos = {delving = {{x = 501, y = 500}}}}

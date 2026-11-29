@@ -40002,6 +40002,8 @@ market stalls, snowmen, town trees and arches, from a purchased decoration pack 
   checks the tile again (there, not a house, no teleport or floor change; a floor piece on ground with nothing blocking and no
   creature on its footprint; a wall piece on a tile that blocks) and skips the row otherwise (counted in the status, tried
   again at the next placing). A row whose item already stands there counts (a script reload does not place twice).
+  The gathering nodes of `professions.lua` (random free tiles at startup; Cinderhold lies inside an area) never take a
+  tile of a row's footprint (`ChaosProfessions.decorTile`, O794), so no row is skipped for a node.
 - **Rows.** 1,191 rows (owner 2026-11-28, "Pode decorar mais a cidade."; 511 before; the O794 client check took out five:
   three on the tiles of the O788 flame braziers, two on or beside the depot's stairs down): 590 wall pieces, 590 floor pieces,
   16 arches, 595 lit, 470 of the 500 designs (525 of the 658 items). Zones: the temple (inside and out), the teleport hall's
