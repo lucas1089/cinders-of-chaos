@@ -1002,6 +1002,28 @@ def test_at_save():
         shutil.rmtree(w.root, ignore_errors=True)
 
 
+def test_shallow():
+    # a shallow checkout whose fetched branch got cut off from HEAD (live 2026-11-29): check and apply deepen it
+    w = World()
+    try:
+        w.release(47, 'engine 47\n')
+        shutil.rmtree(w.repo)
+        w.git('clone', '-q', '--depth', '1', 'file://' + w.origin, w.repo)
+        w.git('-C', w.repo, 'remote', 'set-url', 'origin', w.origin)
+        for i in range(3):
+            w.push('Later change %d' % i, {'website/page.txt': 'v%d\n' % (i + 3)})
+        w.git('-C', w.repo, 'fetch', '-q', '--depth', '1', 'file://' + w.origin, '+refs/heads/main:refs/remotes/origin/main')
+        cut = w.git('-C', w.repo, 'rev-list', '--count', 'origin/main..HEAD')
+        check(cut == '1', 'shallow: the setup cuts the branch off from HEAD (%s)' % cut)
+        rc = w.run('check')
+        d = w.kv()
+        check(rc == 0 and d.get('ahead') == '0' and d.get('behind') == '3', 'shallow: check deepens, ahead=0 behind=3', w.out)
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site')
+        check('not on origin/main' not in w.out, 'shallow: apply is not refused', w.out)
+    finally:
+        shutil.rmtree(w.root, ignore_errors=True)
+
+
 def main():
     test_rates_tool()
     test_flow()
@@ -1009,6 +1031,7 @@ def main():
     test_deployed()
     test_at_save()
     test_map()
+    test_shallow()
     print('chaos_kit_update_test: %d failures' % len(FAILS))
     return 1 if FAILS else 0
 
