@@ -320,7 +320,27 @@ local function townNear(pos)
 	return best
 end
 
+-- the tiles the Christmas decor rows hold (xmas_decor.lua, O792): a node never takes one, so the decor is not skipped
+-- when the window opens; read at the first node placing (startup, after every script loaded), empty without the decor
+local decorTiles
+local function decorTile(x, y, z)
+	if not decorTiles then
+		decorTiles = {}
+		local rows = ChaosXmasDecor and ChaosXmasDecor.rows or {}
+		for _, row in ipairs(rows) do
+			for _, t in ipairs(row.tiles or {row}) do
+				decorTiles[t.x .. ":" .. t.y .. ":" .. (t.z or row.z)] = true
+			end
+		end
+	end
+	return decorTiles[x .. ":" .. y .. ":" .. z] == true
+end
+P.decorTile = decorTile
+
 local function tileFree(x, y, z)
+	if decorTile(x, y, z) then
+		return false
+	end
 	local tile = Tile(Position(x, y, z))
 	if not tile or not tile:getGround() then
 		return false
