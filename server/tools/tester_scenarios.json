@@ -58,6 +58,9 @@
        500
       ]
      ],
+     "refused_by": [
+      "You do not have room or capacity for any coins."
+     ],
      "reply": "open"
     },
     {
@@ -135,6 +138,9 @@
        ],
        1
       ]
+     ],
+     "refused_by": [
+      "You do not have enough room or capacity for the reward."
      ],
      "reply": "OpenDailyWindow"
     }

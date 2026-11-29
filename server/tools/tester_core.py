@@ -338,6 +338,73 @@ def hunt_outcome(now, hunt_since, last_progress, window=HUNT_WINDOW):
     return 'failed'
 
 
+# ------------------------------------------------------------------------------------------------ playing carefully (O800)
+# Live run 2026-11-29: about 21 deaths per bot per hour, a median of 18 hits and 92 % of the health in the last 5 s, 127 deaths
+# within 5 s of a flee (the flee went at 20 % and only with the heal and the potion both on cooldown: at that pace one second),
+# 11 within 5 s of a login (a relog out of a fight: the engine keeps the character in the game while it is in a fight). A
+# careful player heals earlier, leaves while he still can, waits for his health before he goes back, and after two deaths
+# or flees in a row hunts somewhere easier.
+HEAL_AT = (70, 50)        # health percent under which the heal spell / a potion goes (was 60 / 40)
+FLEE_AT = 25              # under it the bot leaves for the temple whatever is ready (was 20 and only with both on cooldown)
+FLEE_LAST = 20            # a bot a check holds (no free play) keeps the old rule: under it with the heal and the potion both on cooldown
+FLEE_SOFT = 50           # under it the bot leaves when the health falls faster than it can last the next window
+FLEE_RATE_WINDOW = 3.0    # seconds of health history the fall is measured over
+BACK_HEALTH = 80          # percent of health before the bot goes back to the hunt after a flee or a death
+BACK_WAIT_MAX = 120.0     # ... or this many seconds in the temple at most (regeneration is slow at a low level)
+STEP_DOWN_WINDOW = 600.0  # two deaths or flees within this send the bot to an easier hunt (`!tester hunt easier`)
+STEP_DOWN_COUNT = 2
+RELOG_TOWN_WAIT = 2.0     # seconds in the temple before a relog's logout (a protection zone logs out in a fight too)
+
+
+def health_push(history, now, health, keep=FLEE_RATE_WINDOW * 3):
+    """one more (time, health percent) in the bot's history; the old ones go"""
+    history.append((now, health))
+    while history and now - history[0][0] > keep:
+        history.pop(0)
+    return history
+
+
+def flee_due(health, history, now, window=FLEE_RATE_WINDOW):
+    """O800: why the bot should leave the hunt now, or None. 'low': at or under FLEE_AT. 'falling': at or under FLEE_SOFT and
+    the health lost in the last `window` seconds is at least what is left (another such window kills it)"""
+    if health <= FLEE_AT:
+        return 'low'
+    if health <= FLEE_SOFT:
+        recent = [h for t, h in (history or []) if now - t <= window]
+        if recent and max(recent) - health >= health:
+            return 'falling'
+    return None
+
+
+def back_due(now, back_at, health, since):
+    """O800: True when the bot goes back to its hunt: the rest is over and the health is BACK_HEALTH or more, or the bot waited
+    BACK_WAIT_MAX since the flee or the death (`since`)"""
+    if back_at is None or now < back_at:
+        return False
+    return health >= BACK_HEALTH or since is None or now - since >= BACK_WAIT_MAX
+
+
+def step_down_due(events, now, window=STEP_DOWN_WINDOW, count=STEP_DOWN_COUNT):
+    """O800: True when the bot died or fled `count` times within `window` seconds (events: monotonic times)"""
+    return len([t for t in events if now - t <= window]) >= count
+
+
+def login_at_hunt(after_death, logout_town):
+    """O800: True when the login spot is the bot's hunt (a relog at the hunt, a dropped connection); False after a death (the temple)
+    or a relog that logged out in the temple: the hunt is judged only once `!tester hunt` brought it back. The death rest was judged
+    as a hunt ("no experience in 90 s at the hunt spot" for a bot resting up to 300 s in the temple)"""
+    return not after_death and not logout_town
+
+
+def keep_due(report):
+    """O800: the bag a look (`!tester bag`) shows needs keeping now: full enough to sell, junk to drop or a better piece to wear.
+    The look every 4 minutes only reported (O584) and the bag filled up between two keep picks: 64 bank withdrawals and 52
+    daily rewards found no room for the coins or the reward"""
+    if not isinstance(report, dict):
+        return False
+    return bag_fill(report) >= BAG_FULL or bool(report.get('junk')) or report.get('better') is not None
+
+
 def flee_outcome(health_at_flee, health_now, died, helper_answer):
     """what a flee (the helper's town teleport at low health) proved, FLEE_LOOK seconds later: 'ok' when the helper brought the
     bot to the temple without an error and it is alive with no less health, else 'failed' with the reason"""

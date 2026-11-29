@@ -57,8 +57,23 @@ eq(H.hotSpot(40, {{"a", 30}, {"b", 90}, {"c", 500}})[1], "c", "hotSpot: the high
 eq(H.hotSpot(40, {{"a", 30}, {"b", 40}}), nil, "hotSpot: nothing above")
 eq(H.hotSpot(40, nil), nil, "hotSpot: no monsters")
 eq(H.hotSpot(287, {{"Urzog", 300}}), nil, "hotSpot: a few levels lost by dying keep the spot")
-eq(H.hotSpot(40, {{"a", 65}}), nil, "hotSpot: the margin is at least 25 levels")
-eq(H.hotSpot(40, {{"a", 66}})[1], "a", "hotSpot: over the margin")
+eq(H.hotSpot(40, {{"a", 48}}), nil, "hotSpot: the margin is at least 8 levels (O800)")
+eq(H.hotSpot(40, {{"a", 49}})[1], "a", "hotSpot: over the margin")
+eq(H.hotSpot(30, {{"Gildguard Revenant", 55}})[1], "Gildguard Revenant", "hotSpot O800: a level 30 tester no longer stays among level 55 monsters")
+eq(H.hotSpot(500, {{"a", 550}}), nil, "hotSpot O800: 10 % of a high level is the margin")
+-- O800: an empty spot is not a hunt; the hunt modes; the level of an easier hunt
+eq(H.spotState(40, {}), "empty", "spotState: no monster round the spot")
+eq(H.spotState(40, nil), "empty", "spotState: no list")
+eq(H.spotState(40, {{"a", 30}}), "ok", "spotState: a monster of the level")
+local st, why = H.spotState(40, {{"a", 30}, {"b", 90}})
+check(st == "hot" and why[1] == "b", "spotState: hot names the monster")
+check(H.parseHunt(nil) == "spot" and H.parseHunt("") == "spot" and H.parseHunt(" Move ") == "move" and H.parseHunt("easier") == "easier"
+	and H.parseHunt("fly") == nil, "parseHunt: spot, move, easier")
+eq(H.huntLevel(100, "easier"), 85, "huntLevel: easier is 15 % lower")
+eq(H.huntLevel(20, "easier"), 15, "huntLevel: at least 5 levels lower")
+eq(H.huntLevel(3, "easier"), 1, "huntLevel: never under 1")
+eq(H.huntLevel(100, "move"), 100, "huntLevel: move keeps the level")
+eq(H.parsePath("near").kind, "near", "parsePath: near (O800 wander)")
 eq(H.hotSpot(575, {{"Embermaw Archon", 2100}})[1], "Embermaw Archon", "hotSpot: a far higher monster")
 -- the fist pair of the probe (O580): the best two plain fist weapons the level may wield (code 33 = NOTENOUGHLEVEL otherwise)
 local fistItems = {[40000] = {level = 1}, [36654] = {level = 8}, [40009] = {level = 14, unique = "Vigil-Knot Wraps"},
@@ -395,12 +410,16 @@ ChaosPoi = {all = {
 	{k = "temple", x = 50, y = 50, z = 7, n = "Temple"},
 }}
 local nearPos = {}
+local rat = creature(1073741826, "rat", {player = false, monster = true, pos = {x = 212, y = 210, z = 7}, health = 20})
 Game.getSpectators = function(p)
-	-- the old spot (100, 100) and the mark of the Hound hold a monster far above level 100; the Rat's mark is clean
+	-- the old spot (100, 100) and the mark of the Hound hold a monster far above level 100; the Rat's mark holds a rat
 	if (p.x == 100 and p.y == 100) or (p.x >= 199 and p.x <= 203 and p.y >= 199 and p.y <= 203) then
 		return {wolf}
 	end
 	nearPos[#nearPos + 1] = p.x
+	if p.x >= 208 and p.x <= 214 then
+		return {rat} -- O800: a spot to hunt holds a monster of the level (an empty one is no hunt)
+	end
 	return {}
 end
 tester.pos = {x = 50, y = 50, z = 7}
@@ -419,8 +438,54 @@ tester.pos = {x = 50, y = 50, z = 7}
 talks["!tester"].onSay(tester, "!tester", "hunt")
 eq(tester.pos.x, 50, "no clean hunt: no teleport")
 check(tester.log.msgs[#tester.log.msgs]:find('"err":"hunt spot too high: ', 1, true) ~= nil, "no clean hunt: the old answer")
+-- O800: an empty spot (its monsters died or never came) sends the bot to a hunt of its level that holds a monster
+Game.getSpectators = function(p)
+	if p.x >= 208 and p.x <= 214 then
+		return {rat}
+	end
+	return {}
+end
+tester.store[ST + 2], tester.store[ST + 3], tester.store[ST + 4] = 100, 100, 7
+tester.pos = {x = 50, y = 50, z = 7}
+talks["!tester"].onSay(tester, "!tester", "hunt")
+check(tester.pos.x >= 209 and tester.pos.x <= 213, "empty spot: the bot goes to a spot with a monster (" .. tostring(tester.pos.x) .. ")")
+check(tester.log.msgs[#tester.log.msgs]:find('"why":"empty"', 1, true) ~= nil, "empty spot: the answer says why it moved")
+-- no spot with monsters anywhere: an empty spot is kept (the bot waits there, nothing better), the answer says it is empty
+Game.getSpectators = function() return {} end
+tester.store[ST + 2], tester.store[ST + 3], tester.store[ST + 4] = 100, 100, 7
+talks["!tester"].onSay(tester, "!tester", "hunt")
+eq(tester.pos.x, 100, "empty everywhere: the old spot")
+check(tester.log.msgs[#tester.log.msgs]:find('"empty":true', 1, true) ~= nil, "empty everywhere: the answer says so")
+-- `hunt move`: another spot than the one the bot leaves, even when its own spot is fine
+Game.getSpectators = function(p)
+	if (p.x >= 98 and p.x <= 104) or (p.x >= 208 and p.x <= 214) then
+		return {rat}
+	end
+	return {}
+end
+tester.store[ST + 2], tester.store[ST + 3], tester.store[ST + 4] = 100, 100, 7
+talks["!tester"].onSay(tester, "!tester", "hunt move")
+check(tester.pos.x >= 209 and tester.pos.x <= 213, "hunt move: another spot (" .. tostring(tester.pos.x) .. ")")
+check(tester.log.msgs[#tester.log.msgs]:find('"why":"move"', 1, true) ~= nil, "hunt move: the answer says move")
+talks["!tester"].onSay(tester, "!tester", "hunt sideways")
+check(tester.log.msgs[#tester.log.msgs]:find('hunt {"err":"hunt takes nothing, move or easier"', 1, true) ~= nil, "hunt: an unknown mode is an error")
+-- `hunt easier`: the bands of a lower level (H.huntLevel): at level 100 the bands up to 85, so the Rat (40-80), not the Hound (60-90)
+local seenX = {}
+Game.getSpectators = function(p)
+	seenX[#seenX + 1] = p.x
+	if p.x >= 208 and p.x <= 214 then
+		return {rat}
+	end
+	return {}
+end
+talks["!tester"].onSay(tester, "!tester", "hunt easier")
+check(tester.pos.x >= 209 and tester.pos.x <= 213, "hunt easier: the lower band")
+for _, x in ipairs(seenX) do
+	check(x < 199 or x > 203, "hunt easier: a band over the easier level is never a candidate")
+end
 Tile, Game.getSpectators, ChaosPoi = realTile, realSpect, realPoi
 Chaos.monsterHuntingLevel = realMhl
+tester.store[ST + 2], tester.store[ST + 3], tester.store[ST + 4] = 100, 100, 7
 talks["!tester"].onSay(tester, "!tester", "hunt")
 eq(tester.pos.x, 100, "a spot within the level: teleport")
 talks["!tester"].onSay(tester, "!tester", "fly")
@@ -1063,6 +1128,34 @@ do
 	check(dt.log.msgs[#dt.log.msgs]:find("depot {\"err\":\"the teleport next to the locker was refused", 1, true) ~= nil,
 		"depot: a refused teleport is an error, not a locker the bot cannot reach")
 	eq(dt.pos.x, dx0, "depot: the refused bot stayed where it was")
+	-- O800: the tile north of the locker is a house tile (the game refuses a teleport onto it), the east one refuses too (a step-in
+	-- event), the south one takes the bot: no house tile is tried, the refused one is not the end of the visit
+	local hv = creature(268435473, "Tester Abt", {store = {[ST] = 1}})
+	local tried = {}
+	function hv:teleportTo(p)
+		tried[#tried + 1] = p.x .. "," .. p.y
+		if not (p.x == lockerAt.x + 1 and p.y == lockerAt.y) then
+			self.pos = {x = p.x, y = p.y, z = p.z}
+		end
+	end
+	local realTileD = Tile
+	function Tile(p)
+		local t = realTileD(p)
+		t.getHouse = function()
+			if p.x == lockerAt.x and p.y == lockerAt.y - 1 then
+				return {}
+			end
+			return nil
+		end
+		return t
+	end
+	talks["!tester"].onSay(hv, "!tester", "depot")
+	local ans = hv.log.msgs[#hv.log.msgs]
+	check(ans:find('depot {', 1, true) and not ans:find('"err"', 1, true) and ans:find('"tries":2', 1, true),
+		"depot O800: the next tile next to the locker is taken after a refused one (" .. tostring(ans) .. ")")
+	eq(tried[1], (lockerAt.x + 1) .. "," .. lockerAt.y, "depot O800: the house tile north of the locker is never tried")
+	check(hv.pos.x == lockerAt.x and hv.pos.y == lockerAt.y + 1, "depot O800: the bot stands south of the locker")
+	Tile = realTileD
 end
 
 -- ------------------------------------------------------------------ O86: summons, party, cursed chest probes

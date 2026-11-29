@@ -466,6 +466,38 @@ eq(b.results.d['coverage']['daily']['failed'], 1, 'daily: a claim that leaves th
 b, s_ = play('daily_claim_sets_day', [[done]])
 eq(b.results.d['coverage']['daily'].get('skipped'), 1, 'daily: already taken is a skip')
 
+# O800: the game said why the effect could not happen (a full backpack): refused with that text, not an effect that did not hold
+def play_said(effect, answers, said):
+    """as play(), with the server texts said[i] arriving (bot.recent, bot.recent_n) right before the answer to step i"""
+    bot = FxBot('Tester Fxb', 0x1000000a)
+    bot.recent, bot.recent_n = [], 0
+    op = table['opcodes'][next(e for e in table['effects'] if e['name'] == effect)['opcode']]['opcode']
+    sent_ = []
+    for i in range(len(answers)):
+        EF.run_step(bot, ('fx', effect, i), {}, lambda o, p: sent_.append(json.loads(p)), None, None)
+        for t in (said[i] if i < len(said) else []):
+            bot.recent.append(t)
+            bot.recent_n += 1
+        for m in answers[i] or []:
+            EF.on_answer(bot, op, m)
+    return bot, sent_
+
+
+ROOM_COINS = 'You do not have room or capacity for any coins.'
+b, s_ = play_said('bank_gold_moves', [[bank_msg(0, 20000)], [bank_msg(0, 20000)]], [[], [ROOM_COINS]])
+c = b.results.d['coverage']['bank']
+eq((c.get('failed', 0), c['refused'], b.results.d.get('effects')), (0, 1, None), 'bank O800: no room for the coins is a refusal, not a failed effect')
+ok(any(k.startswith('refused: You do not have room') for k in c['actions']), 'and the refusal is named in the coverage')
+b, s_ = play_said('bank_gold_moves', [[bank_msg(0, 20000)], [bank_msg(0, 20000)]], [[ROOM_COINS], []])
+eq(b.results.d['coverage']['bank']['failed'], 1, 'bank O800: a refusal text from before the withdraw does not excuse it')
+b, s_ = play_said('bank_gold_moves', [[bank_msg(0, 20000)], [bank_msg(0, 20000)]], [[], ['You see a rat.']])
+eq(b.results.d['coverage']['bank']['failed'], 1, 'bank O800: any other text: the effect failed')
+b, s_ = play_said('daily_claim_sets_day', [[day], [day]], [[], ['You do not have enough room or capacity for the reward.']])
+eq((b.results.d['coverage']['daily'].get('failed', 0), b.results.d['coverage']['daily']['refused']), (0, 1),
+   'daily O800: no room for the reward is a refusal ("calim" is the client\'s own spelling, daily.lua)')
+ok(any(st.get('refused_by') for e in table['effects'] for st in e['steps'] if e['name'] == 'bank_gold_moves'),
+   'the table carries the refusal texts (gen_tester_scenarios.py checks them against the server files)')
+
 # the hunt meter: a push of the watcher may come first; the second answer decides
 hz = {'action': 'state', 'data': {'xp': 0, 'kc': 0, 'dmg': 0, 'heal': 0, 'lv': 0, 'sv': 0}}
 hs = {'action': 'state', 'data': {'xp': 5, 'kc': 1, 'dmg': 40, 'heal': 0, 'lv': 3, 'sv': 0}}

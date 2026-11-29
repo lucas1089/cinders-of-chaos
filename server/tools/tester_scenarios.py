@@ -420,7 +420,8 @@ class Scenarios:
         c['actions'][label] = c['actions'].get(label, 0) + 1
         fx['wait'] = {'reply': st['reply'], 'need': st.get('need') or [], 'expect': st.get('expect') or [],
                       'left': int(st.get('replies', 1)), 'key': e['system'], 'action': st['action'],
-                      'before': fx['last'].get(st['reply'])}
+                      'before': fx['last'].get(st['reply']), 'refused_by': st.get('refused_by') or [],
+                      'mark': getattr(bot, 'recent_n', 0)}
         send_ext(num, json.dumps(body, separators=(',', ':')))
 
     def effect_answer(self, bot, op, msg):
@@ -464,6 +465,14 @@ class Scenarios:
         if w['left'] > 0:
             return True  # the next answer of that kind may be the one that shows it
         fx['wait'], fx['dead'] = None, True
+        why = refusal_seen(bot, w.get('mark', 0), w.get('refused_by'))
+        if why:
+            # O800: the game said why the effect could not happen (no room for the coins, the reward): the server's right
+            # answer for a character in that state, counted and named as a refusal, not as an effect that did not hold
+            c['refused'] += 1
+            label = 'refused: ' + why[:60]
+            c['actions'][label] = c['actions'].get(label, 0) + 1
+            return True
         bump(c, 'failed')
         bad = bot.results.d.setdefault('effects', [])
         if len(bad) < EFFECT_LIST_MAX:
@@ -489,6 +498,21 @@ class Scenarios:
             else:
                 c['ok'] += 1
                 bump(c, 'ans')  # an answer, no effect checked (an effect that is checked counts REAL or failed)
+
+
+def refusal_seen(bot, mark, texts):
+    """O800: the first of `texts` (an effect step's refused_by) among the server texts the bot got since `mark` (its recent_n when
+    the step was sent; the bot keeps its last texts in `recent`), or None"""
+    if not texts:
+        return None
+    new = getattr(bot, 'recent_n', 0) - mark
+    if new <= 0:
+        return None
+    seen = list(getattr(bot, 'recent', []) or [])[-new:]
+    for why in texts:
+        if any(why in str(t) for t in seen):
+            return why
+    return None
 
 
 def attach(a, path):
