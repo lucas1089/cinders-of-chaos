@@ -152,6 +152,13 @@ def check(cfg, hunts, tele, info, places=None):
     return lines, missing
 
 
+def xml_teleport_ids(xml):
+    """the items.xml ids of type teleport (ranges too); the shared reader items_xml.py (O793): a self-closing item
+    before a teleport is not one"""
+    import items_xml
+    return items_xml.teleport_ids(xml)
+
+
 def map_info(data_dir, map_path, extra=()):
     """(teleports {pos: dest}, info(pos)) from the map and items.otb / items.xml; extra: more teleport item ids (the
     hall's own portal item, which items.otb does not always mark as a teleport)"""
@@ -164,13 +171,7 @@ def map_info(data_dir, map_path, extra=()):
         db.classify()
     m = otbm.load_otbm(map_path)
     ids = {int(i) for i in np.flatnonzero(db.group == GROUP_TELEPORT)} | {int(i) for i in extra}
-    if os.path.isfile(xml):
-        text = open(xml, encoding='latin-1').read()
-        for mm in re.finditer(r'<item\b([^>]*?)>(.*?)</item>', text, re.S):
-            if re.search(r'key="type"\s+value="teleport"', mm.group(2)):
-                a = dict(re.findall(r'(\w+)="([^"]*)"', mm.group(1)))
-                if 'id' in a:
-                    ids.add(int(a['id']))
+    ids |= xml_teleport_ids(xml)
     tele = {}
     for ti, _iid, d in otbm.teleports(m, ids):
         tele[(int(m.tiles['x'][ti]), int(m.tiles['y'][ti]), int(m.tiles['z'][ti]))] = tuple(d)

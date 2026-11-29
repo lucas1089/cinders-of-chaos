@@ -357,18 +357,10 @@ def item_kinds(data_dir, log=print):
     from itemdb import ItemDB
     db = ItemDB(otb)
     tele = {int(i) for i in np.flatnonzero(db.group == 7)}
-    # the engine takes a teleport from items.xml (type "teleport"); the otb group is not always set
-    xml = os.path.join(data_dir, 'items', 'items.xml')
-    if os.path.isfile(xml):
-        text = open(xml, encoding='latin-1').read()
-        for m in re.finditer(r'<item\b([^>]*?)>(.*?)</item>', text, re.S):
-            if not re.search(r'key="type"\s+value="teleport"', m.group(2)):
-                continue
-            a = dict(re.findall(r'(\w+)="([^"]*)"', m.group(1)))
-            if 'id' in a:
-                tele.add(int(a['id']))
-            elif 'fromid' in a and 'toid' in a:
-                tele.update(range(int(a['fromid']), int(a['toid']) + 1))
+    # the engine takes a teleport from items.xml (type "teleport"); the otb group is not always set.
+    # items_xml.py (O793): a self-closing item before a teleport is not one
+    import items_xml
+    tele |= items_xml.teleport_ids(os.path.join(data_dir, 'items', 'items.xml'))
     return {int(i) for i in np.flatnonzero(db.group == 1)}, tele
 
 

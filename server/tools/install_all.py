@@ -96,6 +96,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   cliffart     tools/install_cliff_art.py        the 42 cliff pieces of our own drawn by code (rock faces and lip pieces, stone and earth;
                O746; client pair 83, client ids 44564-44605, server ids 48564-48605) in items.otb / items.xml for the area planner
                and the map editor (README "Plateaus and cliffs (O744)"; waits for config.lua chaosClientPair >= 83)
+  xmasdecor    tools/install_xmas_decor.py       the 658 Christmas decor items of a purchased decoration pack (presents, trees, garlands,
+               string lights that twinkle, wreaths, wall pieces, arches; O792; client pair 93, client ids 44606-45263, server ids
+               48606-49263) in items.otb / items.xml for the seasonal city layer (data/scripts/chaos/xmas_decor.lua) and the map
+               editor (README "Christmas decor (O792)"; waits for config.lua chaosClientPair >= 93)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -424,6 +428,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                lower monsters of the six O759 hall hunts by data/monster/apex_hunt_swaps.csv (the plans' spawn blocks, names only) and
                get their rows and spawn counts in the installed bounty pool; waits for config.lua chaosClientPair >= 84, README
                "Client pair guard" and "Hunt monsters above level 2000 (O763)"; right after contentareas
+  importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
+               room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
+               blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
+               (README "Imported rooms (O791)"; after apexhunts, before mapfixes; with --dry-run it reads the real map and
+               writes nothing)
   mapfixes     tools/patch_map_fixes.py          the owner's map report of 2026-10-21 (README "Map fixes"): the broken
                teleports of tools/teleport_fixes.csv get their destination or go, the black void round the teleport
                hall becomes deep water with its shore borders and ground under its walls, and the portal gallery at
@@ -440,6 +449,12 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                refused when a tile is not what the row expects; only the listed tiles change (map write guard); waits
                for chaosClientPair >= 74 like decorflames (after questshowcase, before poi; with --dry-run it reads the
                real map and writes nothing)
+  xmascheck    tools/check_xmas_decor.py         read only (O792, README "Christmas decor (O792)"): the rows of the seasonal Christmas
+               decor of Cinderhold (data/scripts/chaos/xmas_decor_config.lua) against the installed map: no door, teleport, floor
+               change, house tile or spawn under or next to a floor piece, a blocking piece only against a wall and never cutting
+               the walk, a wall piece on a wall of its side with the street in front, nothing in a keepClear box or next to a place
+               a script names; a refused row is a WARNING (the layer checks each tile again at runtime); writes nothing; waits for
+               chaosClientPair >= 93 (after decorflamesmap)
   deadholes    tools/patch_dead_holes.py         the owner's report of 2026-10-26 ("this hole leads nowhere", README "Dead holes (O264)"): the
                floor changes of the base map whose landing has no walkable ground (tools/dead_holes.csv, found by
                tools/check_dead_holes.py) lose their item or turn into plain ground; one that has a tile below now is
@@ -987,6 +1002,15 @@ def step_cliffart(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('decorflames') + 1, 'cliffart')  # right after the decor flames (client ids 44564-44605 appended to pair 83)
+
+
+def step_xmasdecor(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 93) is in the tool; its warning reaches the report
+    args = [tool('install_xmas_decor.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_xmas_decor.py'))
+
+
+STEPS.insert(STEPS.index('cliffart') + 1, 'xmasdecor')  # right after the cliff pieces (client ids 44606-45263 appended to pair 93)
 
 
 def step_ownerdecor(server, data, ctx):
@@ -1755,6 +1779,20 @@ def step_apexhunts(server, data, ctx):
 STEPS.insert(STEPS.index('contentareas') + 1, 'apexhunts')  # right after contentareas wrote the plans' spawn blocks (O763, pair 84)
 
 
+def step_importrooms(server, data, ctx):
+    if ctx['dry']:
+        # the dry copy has no map: read the real one (or a patched copy), write nothing
+        real = os.path.join(ctx['server'], 'data')
+        mp = ctx.get('dry_map') or tool_map_path(real)
+        if not mp:
+            return tool_result((False, ['no map in %s/world' % real]))
+        return tool_result(run_tool([tool('install_import_rooms.py'), real, '--dry-run', '--map', mp], 'install_import_rooms.py'))
+    return tool_result(run_tool([tool('install_import_rooms.py'), data], 'install_import_rooms.py'))
+
+
+STEPS.insert(STEPS.index('apexhunts') + 1, 'importrooms')  # the imported rooms (O791), after the content areas, before mapfixes
+
+
 def step_questshowcase(server, data, ctx):
     if ctx['dry']:
         real = os.path.join(ctx['server'], 'data')
@@ -1781,6 +1819,26 @@ def step_decorflamesmap(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('questshowcase') + 1, 'decorflamesmap')  # after the last map writer before poi (O788)
+
+
+def step_xmascheck(server, data, ctx):
+    # read only: the dry run reads the real map like the real run
+    import client_pair
+    ok, why = client_pair.allows(data, client_pair.PAIR_XMAS, 'xmascheck')
+    if not ok:
+        return True, [], [why.split('WARNING: ', 1)[-1]]
+    real = os.path.join(ctx['server'], 'data') if ctx['dry'] else data
+    mp = (ctx.get('dry_map') if ctx['dry'] else None) or tool_map_path(real)
+    if not mp:
+        return tool_result((False, ['no map in %s/world' % real]))
+    good, lines = run_tool([tool('check_xmas_decor.py'), real, '--quiet', '--map', mp], 'check_xmas_decor.py')
+    warn = [l.replace('REFUSED ', 'Christmas decor row refused: ', 1) for l in lines if l.startswith('REFUSED ')]
+    if not good and not warn:
+        return False, lines, []
+    return True, [l for l in lines if not l.startswith('REFUSED ') and 'exited with status' not in l], warn
+
+
+STEPS.insert(STEPS.index('decorflamesmap') + 1, 'xmascheck')  # read only, after the map writers (O792)
 
 
 def step_deadholes(server, data, ctx):

@@ -40,7 +40,7 @@ eq(L.parsePair(nil), nil, "no text")
 eq(L.recordedPair("no/such/config.lua"), nil, "no config file")
 
 local talath = cfg.lairs[1]
-eq(#cfg.lairs, 2, "two lairs: Talath and Malgrath")
+eq(#cfg.lairs, 3, "three lairs: Talath, Malgrath and Ormathulak")
 eq(talath.monster, "Talath", "Talath's lair")
 eq(talath.pair, 73, "open from client pair 73, where look 3529 exists")
 check(not L.open(talath, 72) and not L.open(talath, nil) and L.open(talath, 73) and L.open(talath, 80), "open at 73 and above only")
@@ -190,6 +190,49 @@ do
 	check(idx73.byKey.lair_malgrath == nil and idx73.byKey.lair_talath ~= nil, "pair 73: Malgrath is not listed, Talath is")
 	check(idx74.byKey.lair_malgrath ~= nil and #idx74.problems == 0, "pair 74: listed")
 end
+
+-- ---------------------------------------------------------------- Ormathulak at the Molten Altar (O791)
+-- the lair is an imported room (area_import.py, server/tools/areaplan/import_rooms/, install step importrooms): a portal
+-- hall cut of a map donated to the owner, its three west gates the exit portals
+local orm = cfg.lairs[3]
+eq(orm.key, "ormathulak", "the third lair is Ormathulak's")
+eq(orm.monster, "Ormathulak", "Ormathulak's lair")
+eq(orm.pair, nil, "a stock look: no client pair gate")
+check(L.open(orm, nil) and L.open(orm, 60), "open at any pair")
+check(L.allowSpawn(cfg, "Ormathulak", nil), "Ormathulak spawns without a recorded pair")
+eq(L.enter(orm, nil, orm.minLevel - 1), "level", "too low a level")
+eq((L.enter(orm, nil, orm.minLevel)), "enter", "a player of the level enters")
+check(orm.back.x == orm.portal.x and orm.back.y == orm.portal.y + 2, "the way back lands two tiles south of the portal")
+local oplan = read("tools/areaplan/import_rooms/" .. orm.plan .. ".json")
+check(oplan:find('"schema"%s*:%s*"chaos%-area%-import/1"') ~= nil and oplan:find('"kind"%s*:%s*"room"') ~= nil, "an imported room")
+eq(oplan:match('"boss"%s*:%s*{[^}]-"monster"%s*:%s*"([^"]+)"'), orm.monster, "the plan's boss")
+eq(tonumber(oplan:match('"boss"%s*:%s*{[^}]-"respawn"%s*:%s*(%d+)')), orm.respawn, "the plan's respawn is the config's")
+check(oplan:find('"biome"%s*:%s*"lava"') ~= nil, "a lava room")
+local ox2, oy2, oz2 = oplan:match('"origin"%s*:%s*{%s*"x"%s*:%s*(%d+),%s*"y"%s*:%s*(%d+),%s*"z"%s*:%s*(%d+)')
+eq(ox2 .. "," .. oy2 .. "," .. oz2, orm.at.x .. "," .. orm.at.y .. "," .. orm.at.z, "the config's `at` is the plan's origin")
+-- O791 follow-up (owner 2026-11-28 "aumenta a sala do Ormathulak"): an arena of our own tiles beside the donor's hall
+-- (area_import_arena.py, the plan's "overlay" block); the boss spawns in its middle
+check(oplan:find('"overlay"%s*:%s*{%s*"chunk"%s*:%s*"molten_altar_arena%.otbm%.xz"') ~= nil, "the arena is an overlay chunk of our own")
+local awalk = tonumber(oplan:match('"arena"%s*:%s*{.-"walkable"%s*:%s*(%d+)'))
+check(awalk and awalk >= 450 and awalk <= 700, "the arena has 450-700 walkable tiles of fighting floor (" .. tostring(awalk) .. ")")
+local bx, by, bz = oplan:match('"boss"%s*:%s*{%s*"monster"%s*:%s*"[^"]+",%s*"at"%s*:%s*%[%s*(%d+),%s*(%d+),%s*(%d+)')
+local obp0 = L.bossPos(orm)
+eq(tostring(bx) .. "," .. tostring(by) .. "," .. tostring(bz), obp0.x .. "," .. obp0.y .. "," .. obp0.z, "the config's boss offset is the plan's boss point")
+local ax1, ay1, ax2, ay2 = oplan:match('"arena"%s*:%s*{%s*"box"%s*:%s*%[%s*(%d+),%s*(%d+),%s*(%d+),%s*(%d+)')
+check(ax1 ~= nil and (tonumber(ax1) + tonumber(ax2)) == 2 * obp0.x and (tonumber(ay1) + tonumber(ay2)) == 2 * obp0.y,
+	"the boss stands in the middle of the arena")
+local oxml = read("data/monster/monsters/chaos/ormathulak.xml")
+eq(tonumber(oxml:match('<monster name="Ormathulak"[^>]-speed="(%d+)"')), 280, "Ormathulak walks as Talath (800 was the donor's)")
+local om = find(mech, "ormathulak", 0)
+check(om and om.element == "fire" and om.fair.refLevel == orm.healthLevel, "Ormathulak's mechanics are fire, fair for its health level")
+local oentry
+for _, e in ipairs(bcfg.bosses) do
+	if e.key == "lair_ormathulak" then oentry = e end
+end
+check(oentry ~= nil and oentry.minPair == nil and oentry.category == "lair" and oentry.level == orm.healthLevel, "the Boss Spawns window has Ormathulak")
+local obp = L.bossPos(orm)
+eq(oentry.pos.x .. "," .. oentry.pos.y .. "," .. oentry.pos.z, obp.x .. "," .. obp.y .. "," .. obp.z, "tracked at the boss's spawn point")
+eq(oentry.rule.seconds, orm.respawn, "the window's timer is the respawn")
 
 -- ---------------------------------------------------------------- bosslair.lua on a mocked engine
 local tiles, created, events = {}, {}, {}

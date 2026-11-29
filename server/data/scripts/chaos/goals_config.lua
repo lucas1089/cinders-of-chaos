@@ -196,6 +196,11 @@ C.hunts = {
 	{id = "cinderbrick_halls", name = "Cinderbrick Halls", level = {300, 470}},
 	{id = "dunereach_isle", name = "Dunereach Isle", level = {570, 700}},
 	{id = "rimewind_isle", name = "Rimewind Isle", level = {900, 1000}},
+	-- O791: four cuts of a map donated to the owner
+	{id = "fernshadow_isle", name = "Fernshadow Isle", level = {1880, 2000}},
+	{id = "sinkmire_rings", name = "Sinkmire Rings", level = {1280, 1400}},
+	{id = "emberwell_grotto", name = "Emberwell Grotto", level = {620, 720}},
+	{id = "hushvault_crypts", name = "Hushvault Crypts", level = {1450, 1600}},
 	{id = "sunken_mirewood", name = "Sunken Mirewood", level = {480, 540}},
 	-- O375: more hunting choice for levels 6-62 (floor 7) and 1500-2100 (floor 5)
 	{id = "thistlewood_hollow", name = "Thistlewood Hollow", level = {6, 12}},

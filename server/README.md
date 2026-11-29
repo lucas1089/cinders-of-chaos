@@ -963,6 +963,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103150 - 7103159 | Greater Rift (`rift_config.lua` `greater.key.boughtStorage`, O668): +0 Greater Rift Keys bound with omen fragments today, +1 the day (YYYYMMDD); +2..+9 free |
 | 7103160 - 7103169 | quiet first login and introductions (`intros_config.lua` `storage`, O761): +0 the state (-1 never seen, 0 open: a character from before O761, staff, testers; 1 quiet), +1 the introductions given (bits by index of `intros`); +2..+9 free |
 | 7103170 - 7103179 | star inlay clean-up (`star_inlay_clean.lua` `ChaosStarInlayClean.STORAGE`, O181, owner 2026-11-26): +0 the version of the login walk this character had (1); +1..9 free |
+| 7103180 - 7103189 | Christmas decor of Cinderhold, GLOBAL storages (`Game.setStorageValue`, `xmas_decor_config.lua` `globalStorage`, O792): +0 the forced state (0 = the window decides, 1 = on, 2 = off; `/natal`, admin panel Events > Christmas decor); +1..9 free; no player storage |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
 | 7110000 - 7111999 | spell supports: sockets per spell id (base + spell id * 4 + 0..3) |
@@ -35310,10 +35311,94 @@ its protection zone and no-logout flags; every other flag goes. A teleport with 
 the cut floor it moves with the cut, outside it is rewritten through the spec's `teleports` table (`[{"from": [x, y, z],
 "to": [x, y, z]}]`, source to our map). An unmapped destination stops the extract with the full list. Every teleport is
 on the log and in the plan's `teleports` list (`at`, `src`, `to`, `how`). A cut with a house tile is refused, the tiles
-named. `compile` writes an empty spawn file and a manifest with no exit. `--out-plans DIR` and `--out-chunks DIR` choose
-where the plan and chunk go. The installer places hunts only: a room plan stays out of `areaplan/plans/` until a step
-places rooms. Donated maps were surveyed on 2026-11-28 (report in the session); no donor tile is in git. Tests:
+named. `compile` writes an empty spawn file (the boss only, O791) and a manifest with no exit. `--out-plans DIR` and `--out-chunks DIR` choose
+where the plan and chunk go. A room plan stays out of `areaplan/plans/`: step `importrooms` places the rooms of
+`areaplan/import_rooms/` (O791). Donated maps were surveyed on 2026-11-28 (report in the session); no donor tile is in git. Tests:
 `tools/area_import_test.py` on synthetic maps and fake item tables.
+
+### Imported hunts and rooms of the donated map (O791)
+
+Owner 2026-11-28 (pt-BR): "Podem botar hunts e sala de boss". Four hunts and one boss room are cuts of the map donated to
+the owner ("servidor B" in the owner's words; docs/CREDITS.md "Donated map"). The source map is never in git and was read
+only by local scripts. No monster, name or script of it ships: the mixes below are ours, picked by the plan's level band
+from monsters that already hunt there, at 4.4 monsters per 100 walkable tiles.
+
+| Hunt (pt-BR) | Band | Floor | Mix |
+|---|---|---|---|
+| Fernshadow Isle (Ilha da Sombra das Samambaias) | 1880-2000 | 7 | Gnarlback, Mirecoil Wyrm, Pyre Stork, Pyrewing Tyrant |
+| Sinkmire Rings (Anéis do Lodaçal) | 1280-1400 | 9 | Marshlight Hollowseer, Blightcrown Matron, Gloamfang Ravager, Limb Hoarder |
+| Emberwell Grotto (Gruta do Poço de Brasas) | 620-720 | 11 | Slagborer, Slagborer Queen, Blazebringer, Ashmaw Warlord |
+| Hushvault Crypts (Criptas do Cofre Silente) | 1450-1600 | 11 | Bonepicker, Ashveil Hierarch, Hollowhorn, Cinderskull Reaver |
+
+They are plans of `tools/areaplan/plans/` like the O335 four: step `contentareas` places them, with camp, exit portal, hall
+slot and spawns. The hall: Emberwell takes the last slot of floor 6 (41 of 41), the other three fill floor 5 (30 of 30);
+the next hunt above level 500 needs a wing module first (`hall.wings`, `hall.capacity`). Display monsters
+(`hunt_teleports_config.lua`): Blightcrown Matron and Slagborer Queen; every monster of the Fernshadow and Hushvault mixes is
+already shown by another plan, so the stock Wyvern and Lich stand in (`standIn`). Goals: `goals_config.lua`. The hunt audit
+(run on a data folder per hunt, not the live map) finds every hunt in band (100%) and `small` (sweeps 34, 41, 30 and 24 s
+under the 45 s limit): each cut is the whole cave or island of the source, so the four rows are in
+`tools/hunt_audit_known.csv`. The tile audit of the compiled cuts finds duplicate ids (7 to 53 a hunt, as the O335 cuts)
+and orphan border pieces of the source (7, 0, 48 and 67) and 3 wall mismatches in the crypts; nothing blocks a way.
+
+**The Molten Altar (O Altar Fundido).** The donor's lava portal hall (30 x 19 on floor 5, 90 walkable tiles) cut in room mode
+to the annex row (origin 16000, 15500, 5): a protected antechamber of 21 tiles (spec `pz`), an aisle between twelve alcoves.
+It is Ormathulak's lair (`bosslair_config.lua`, "Talath's lair (O616)" for the rules): the portal stands on bare ground of
+the Emberwell Grotto at 18605, 14359, 11, the hall's three west gates lead back to 18605, 14361, 11, and the source's
+thirteen other gates (other floors and places of the donor map) are removed (`"to": null`). Ormathulak, the fire boss of the
+donor set, was dormant: 22M health, Cataclysm, Rain of Fire and the Infernal Seals, fair for level 650 (refLevel), so the
+lair asks level 500 and reads H at 650, respawns in 4 hours, is listed in the Boss Spawns window (`lair_ormathulak`) and
+walks at 280 like Talath (the donor's 800 was three times our bosses'; `tune_monsters.py`). Its look 1091 is stock: no pair
+gate. `tools/boss_lair_test.py` checks the imported lair (every gate inside or to `back`, the arrival in the protection zone,
+the boss outside it, 450-700 walkable tiles of fighting floor in the arena, the boss in its middle with 100 or more walkable
+tiles within 7, cover in it).
+
+**The arena of the Molten Altar (O791 follow-up, owner 2026-11-28: "aumenta a sala do Ormathulak").** The hall had 90
+walkable tiles, too few for a 22M boss with Cataclysm (back off 4 sqm) and Rain of Fire. East of it is now an arena of our own
+tiles, drawn by `tools/area_import_arena.py` from `tools/areaplan/imports/molten_altar.arena` into a second chunk,
+`molten_altar_arena.otbm.xz`; the donor's chunk keeps its bytes. `area_import.py compile` lays the overlay over the cut (a tile
+of the overlay replaces the cut's tile on its place). The hall's east wall becomes the arena's west wall, open on the aisle
+(3 tiles, 16024, 15508-15510); the arena floor is 27 x 25 tiles of slate (16025-16051, 15497-15521, the hall's own grounds
+10766-10774 by the planner's slate weights), with four lava pools in a rim of rock floor (rock 9068-9073; the lava keeps our
+`dark_rock` border pieces 7079-7090 by `map_tile_rules.border_pieces`), four lit stone pillars (8538 with the hall's sparks and
+wall lamp) round the middle and four coal basins in the corners (1484 with its flames, as the hall's). Walls of the hall's own
+family go round it (pole 10652, horizontal 10686, vertical 10674, corner 10677, the piece of each by `map_tile_rules.wall_piece`
+of its neighbours, the hall's walls counted), and a lava frame of 5 tiles goes round the whole room. Numbers: arena 615
+walkable tiles (519 slate, 96 rock rim; 52 lava, 4 pillars, 4 basins), 189 of them within 7 of the boss; room 58 x 37 (origin
+16000, 15491, 5), 2146 tiles, 708 walkable (90 before), all joined to the arrival, the 21 protection zone tiles of the
+antechamber as they were. Ormathulak spawns in the arena's middle (16038, 15509, 5); `bosslair_config.lua` (`at`, `arrival`,
+`boss`) and the Boss Spawns entry (`pos`, radius 34: the arena and the hall) follow. The lair has no arena box or reset area
+of its own (the boss returns to its spawn as every boss does), and `boss_length_model.py` does not read the room.
+`python3 -I tools/area_import_arena.py build tools/areaplan/imports/molten_altar.arena [--check]` writes (or checks) the overlay
+chunk and the plan's box, boss, stats and `overlay` block; `show` prints the room as text. A new extract of the cut runs the
+build again (the spec names its arena). The ids of the room are on the spec's `blocking` / `walkable` lists (read from the
+installed items.otb), so the counts need no items.otb; the build refuses an id on neither list. Install: the room is not on any
+map yet; on a map that holds the old 30 x 19 hall `importrooms` refuses (only part of the bigger room is there): restore the map
+from `<map>.otbm.bak` first. Run on a copy of the rig's installed map: 2146 tiles added, the guard passed, a second run `done`;
+the tile audit of the box finds only the three gates whose grotto is not on that copy. Tests: `tools/area_import_test.py` (the
+committed arena is what its spec gives, wall and border pieces by the rules, the donor's cut unchanged, a synthetic arena and
+its refusals), `tools/install_import_rooms_test.py` (a grown room refused over the old one, added on a fresh map),
+`tools/boss_lair_test.py`, `tests/bosslair_test.lua`.
+
+**Install step `importrooms`** (`tools/install_import_rooms.py`, after `apexhunts`): places every room of
+`tools/areaplan/import_rooms/` at its origin byte for byte (todo / done / update; a room partly on the map or on a house
+tile is refused, nothing written), through `install_content_areas.write_map` and so the map write guard (O512), keeps
+`<map>.otbm.bak` on its first write, and puts the boss block tagged `chaosroom="<id>"` into the spawn file. Idempotent;
+`--dry-run` writes nothing. Run on a copy of the rig's installed map: 2146 tiles added with the arena (570 before it), the
+guard passed, a second run `done`. `tools/install_import_rooms_test.py` (CI).
+
+**`area_import.py` changes.** A teleport is otb group 7 or items.xml type `teleport` (the donated map's gates are magic
+forcefields 1387 of otb group 0, which O790 missed). A hunt cut drops every teleport and every pickupable item (otb flag
+32: weapons and rings on show); a room keeps only its rewritten teleports. A room spec may name `pz` (source rectangles,
+the exact protection zone; no other source flag stays), `boss` (monster, source tile, respawn: the plan's `boss` block, its
+spawn file and manifest; refused on the protection zone or out of reach of the arrival) and `"to": null` rows (that gate
+goes, `stats.teleports_removed`). The four O335 hunts keep their bytes (held by sha256).
+
+Not done: not seen in a client yet (looks of the cuts, the Wyvern and Lich in their cells, the fight in the aisle). Found in
+passing and fixed in O793: `install_content_areas.item_kinds`, `audit_map_tiles.xml_type_ids`,
+`audit_hunt_transitions.py` and `check_hunt_returns.py` read items.xml with a pattern that took the self-closing item
+before a door or teleport for one. All five map tools read items.xml through one reader now, `tools/items_xml.py`: an
+entry with a body only (a tag closed by `/>` is skipped), fromid / toid ranges whole (the last two tools skipped ranges
+before). `area_import.py` keeps its bytes (the hunt chunks held by sha256). Test: `tools/items_xml_test.py`.
 
 ## Hunt survival by class (O367) (`tools/survival_model.py`, `tools/survival_numbers.lua`, `chaos/survival_balance_config.lua`; Ninja guard in `thief_combat.lua`)
 Owner 2026-11-02 (pt-BR): a level 757 Ascended Ninja cannot hunt level 750 monsters (Cursed Ape, Gallows Oak 750, Grove
@@ -39859,3 +39944,61 @@ than one phase. Nothing is added to the map, no item, no name, no light changes.
 - **Owner steps.** After the client package with pair 92 is published: admin app Comandos > "Par do cliente" > Gravar 92
   (shell: `chaos-ctl.sh client-pair set 92`), then the install update runs the step. Until then the step keeps the nodes as
   they are and prints a warning.
+
+## Christmas decor (O792) (`install_xmas_decor.py` step `xmasdecor`, `check_xmas_decor.py` step `xmascheck`, `xmas_decor.lua`, client pair 93)
+
+Owner 2026-11-28: "De uma redecorada na cidade com itens em tema de natal. Pode usar tudo do pacote." Cinderhold (temple
+32369,32241 z7) gets Christmas decor every season: presents, trees, garlands, string lights that twinkle, wreaths, snowmen,
+market stalls, snowmen, town trees and arches, from a purchased decoration pack (docs/CREDITS.md; no picture of it is in git).
+
+- **Items (pair 93).** `client/tools/sprites/gen_xmas_decor.py` (client/MANIFEST.md "Christmas decor (O792)") appends 658 items
+  to pair 93 after the 44,605 of pair 92: client ids 44606-45263, server ids 48606-49263 (client id + 4000). Three kinds by the
+  pack's own blocking: `solid` (items.otb SOLID | BLOCK_PATHFIND: the tile the item stands on blocks), `walk_behind` (arches:
+  ONTOP, top order 3, block nothing), `wall_overlay` (HANGABLE, on a wall's own tile, block nothing; `_h` keys hang on an
+  east-west wall, `_v` on a north-south one). A lit design has four phases, FLAG_ANIMATION and a light (level 2, the colour of
+  its lamps). Step `xmasdecor` (after `cliffart`) writes the nodes and an items.xml block with an English name each ("a small
+  red present"), the node rules of `cliffart`. `check_item_wire.py ITEMS_OTB DAT` on an install with the step and pair 93: the
+  658 nodes agree. Ids for scripts: `data/lib/chaos_xmas_decor_ids.lua` (key -> id, footprint, kind, side, lit; generated by
+  `gen_xmas_decor.py ids`).
+- **The seasonal layer.** `data/scripts/chaos/xmas_decor.lua` (pure part `xmas_decor_core.lua`, numbers and rows
+  `xmas_decor_config.lua`). At startup and every 5 minutes it puts each row's item on its tile while the decor is wanted and
+  takes the items away when it is not. Wanted: `chaosClientPair` 93 or more, then the config switch `mode` ("on" / "off"),
+  then the forced state of `/natal`, else the window 1 Dec - 6 Jan (both days included), Brasilia time (UTC-3, `utcOffsetHours`;
+  `window` sets the days). The world map is never written: runtime items are not saved, so a restart outside the window
+  leaves the city plain. Removing takes only the row's own item id from the row's tile. Before it places an item the layer
+  checks the tile again (there, not a house, no teleport or floor change; a floor piece on ground with nothing blocking and no
+  creature on its footprint; a wall piece on a tile that blocks) and skips the row otherwise (counted in the status, tried
+  again at the next placing). A row whose item already stands there counts (a script reload does not place twice).
+- **Rows.** 1,196 rows (owner 2026-11-28, "Pode decorar mais a cidade."; 511 before): 590 wall pieces, 590 floor pieces,
+  16 arches, 595 lit, 470 of the 500 designs (525 of the 658 items). Zones: the temple (inside and out), the teleport hall's
+  entrance, the depot, the market street, the fountain squares, the north, west, east and south streets, the outer ring and
+  the town gates (round the guards of the spawn file). The rows are generated, not written by hand:
+  `python3 -I server/tools/plan_xmas_decor.py DATA_DIR [--map FILE] [--write] [--seed N]` reads the installed map, the spawn
+  file and the pack table (family, footprint, orientation, lit) and lays out themed groups: every wall run of a street gets
+  one design along it (lit strings as light lines, garlands with a wreath every fourth tile, wreaths and lit motifs taking
+  turns; a wall with a lamp, a torch or a sign is left alone); the two 3 x 3 town trees go where the squares are most open
+  (the fountain square and the temple front), presents and lights round them; floor groups by place: tree squares, a
+  present market (stalls, carts, presents), snow yards, light gardens, garland fences, parlours of indoor pieces on the
+  protection zone floor of the temple, the depot and the shops, a gate welcome at each guard (lamp posts, braziers,
+  signposts), a little group at NPC fronts; arches across the way at the gates, the hall, the temple, the depot and the
+  market. Each piece is the least-used design that fits, so the city shows most of the pack. On top of the checker's rules
+  the planner keeps a blocking piece 3 free tiles of street ahead of it, 2 tiles off doors, teleports, stairs and NPCs, and
+  never next to a locker, a counter, a mailbox or a sign. The same map and seed give the same rows (seed 792); `--write`
+  replaces the `C.rows` block of `xmas_decor_config.lua`. Test: `server/tools/plan_xmas_decor_test.py` (a stand-in town).
+  Every row is held by `check_xmas_decor.py DATA_DIR` (read only): a row is
+  refused on a missing or house tile, a door, a teleport or a floor change, a spawn centre or creature's place; a floor piece
+  needs plain free floor with no door, teleport or floor change next to it; a blocking piece must stand against something
+  of the map that already blocks (a wall, a pillar, a fountain) and must not cut the walk (the walkable tiles round its
+  footprint stay joined within 4 tiles, every blocking row in the way); a wall piece needs a wall of its side and the
+  street in front of it; nothing in a `keepClear` box (the temple's portal gallery, the teleport hall's stands, the temple
+  tile and altar) or next to a place a server script names. Step `xmascheck` (after `decorflamesmap`) runs it behind
+  `chaosClientPair >= 93` and reports a refused row as a WARNING. On the installed map: 1,196 rows, 0 refused.
+- **Staff.** `/natal` (group 4) prints the state in pt-BR; `/natal on | off | auto` (group 5) forces it until set back to
+  auto (global storage 7103180, "Storage keys"). The admin panel's Events > Christmas decor does the same (the admin app runs
+  panel actions through its remote commands). The config switch `mode = "on"` / `"off"` overrides both.
+- **Owner steps.** After the client package with pair 93 is published: admin app Comandos > "Par do cliente" > Gravar 93
+  (shell: `chaos-ctl.sh client-pair set 93`), then the install update runs `xmasdecor` and `xmascheck`; the decor shows on
+  1 December by itself. Until then the steps print a warning and the layer places nothing.
+- **Tests.** `server/tools/install_xmas_decor_test.py`, `server/tools/check_xmas_decor_test.py` (a stand-in map),
+  `server/tools/plan_xmas_decor_test.py` (the planner on a stand-in town),
+  `server/tests/xmas_decor_test.lua` (the core and the engine on a mock, in the server loop).

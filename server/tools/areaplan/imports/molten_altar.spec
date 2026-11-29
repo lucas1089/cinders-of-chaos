@@ -1,0 +1,32 @@
+{
+ "id": "molten_altar",
+ "kind": "room",
+ "name": "The Molten Altar",
+ "biome": "lava",
+ "level": [620, 720],
+ "z": 5,
+ "rect": [641, 1092, 670, 1110],
+ "arrival": [649, 1101],
+ "origin": {"x": 16000, "y": 15500, "z": 5},
+ "pz": [[648, 1098, 650, 1104]],
+ "boss": {"monster": "Ormathulak", "at": [658, 1101], "respawn": 14400},
+ "source": {"map": "donated map B", "author": "donated to the owner"},
+ "arena": "molten_altar.arena",
+ "teleports": [
+  {"from": [1000, 1002, 6], "to": [18605, 14361, 11]},
+  {"from": [649, 1101, 4], "to": null},
+  {"from": [860, 2551, 9], "to": null},
+  {"from": [349, 1752, 7], "to": null},
+  {"from": [738, 2342, 7], "to": null},
+  {"from": [860, 2674, 10], "to": null},
+  {"from": [1466, 2157, 10], "to": null},
+  {"from": [109, 1160, 10], "to": null},
+  {"from": [256, 1214, 7], "to": null},
+  {"from": [326, 2108, 7], "to": null},
+  {"from": [799, 1897, 7], "to": null},
+  {"from": [2035, 1524, 7], "to": null},
+  {"from": [1780, 16753, 6], "to": null},
+  {"from": [566, 1663, 10], "to": null}
+ ],
+ "notes": "A portal hall over a lava lake: a protected antechamber, a carpeted aisle between twelve empty alcoves, and east of it an arena of our own tiles (molten_altar.arena, area_import_arena.py), Ormathulak's lair off the Emberwell Grotto (bosslair_config.lua). The three west gates lead back to the grotto; every other gate of the source map is gone. Cut of a map donated to the owner (docs/CREDITS.md)."
+}

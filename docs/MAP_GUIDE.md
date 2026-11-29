@@ -826,6 +826,36 @@ floor 7, 10 tiles from every other plan (`area_import_test.py` checks it).
 | cinderbrick_halls | 300-470 | 137 x 166 | 18000, 14340, 7 | 18068, 14415, 7 | dungeon | 5254 | Fire Man 66, Cinderclaw 39, Gallows Fledgling 33, Barrow Haunt 30 |
 | dunereach_isle | 570-700 | 111 x 136 | 18150, 14540, 7 | 18196, 14608, 7 | waste | 6298 | Cunning Hyaena 45, Snake Master 24, Ashbound Thrall 36, Slagback Hound 21 |
 | rimewind_isle | 900-1000 | 239 x 146 | 17869, 14540, 7 | 17982, 14618, 7 | ice | 6896 | Elite Ice Dragon 42, Elite Yeti 42, Elite Ice Witch 33, Ice Dragon 21 |
+| emberwell_grotto | 620-720 | 134 x 65 | 18550, 14340, 11 | 18613, 14374, 11 | lava | 1792 | Slagborer 30, Slagborer Queen 18, Blazebringer 18, Ashmaw Warlord 12 |
+| fernshadow_isle | 1880-2000 | 98 x 77 | 18300, 14340, 7 | 18350, 14378, 7 | forest | 2608 | Gnarlback 33, Mirecoil Wyrm 33, Pyre Stork 27, Pyrewing Tyrant 21 |
+| hushvault_crypts | 1450-1600 | 116 x 99 | 18300, 14470, 11 | 18356, 14519, 11 | crypt | 1798 | Bonepicker 24, Ashveil Hierarch 24, Hollowhorn 18, Cinderskull Reaver 12 |
+| sinkmire_rings | 1280-1400 | 105 x 107 | 18420, 14340, 9 | 18474, 14392, 9 | swamp | 2764 | Marshlight Hollowseer 45, Blightcrown Matron 36, Gloamfang Ravager 24, Limb Hoarder 18 |
+
+The last four (O791, owner 2026-11-28) are cuts of a map donated to the owner (docs/CREDITS.md), in the block x 18300-18683,
+y 14340-14568 on floors 7, 9 and 11. Their mixes are ours, chosen by level band, at 4.4 monsters per 100 walkable tiles
+(the halls' number of the newer plans); no monster of the donated map ships. The cut also drops every teleport of items.xml
+type (the donated map's gates are magic forcefields of otb group 0) and every pickupable item (weapons and rings on its
+showcase tables).
+
+### Imported rooms (O791)
+A room of a donated or free map (`area_import.py` room mode, O790) is a plan of `server/tools/areaplan/import_rooms/`, its
+chunk in `imports/` beside the hunts'. Install step `importrooms` (`install_import_rooms.py`) places it at its origin byte for
+byte through the map write guard and puts its boss block into the spawn file. The spec may name `pz` (source rectangles: the
+exact protection zone), a `boss` (`monster`, source `at`, `respawn`) and teleport rows with `"to": null` (that gate goes).
+The first is the Molten Altar (`molten_altar`, levels 620-720): a portal hall over a lava lake, cut 30 x 19 with 90 walkable
+tiles and a protected antechamber of 21 tiles, Ormathulak's lair off the Emberwell Grotto (bosslair_config.lua). Its three
+west gates lead to the grotto; the thirteen others of the source are gone. The hall was too small for the boss (owner
+2026-11-28), so an arena of our own tiles opens east of it: 27 x 25 tiles of slate, four lava pools in a rim of rock, four lit
+pillars, four coal basins, 615 walkable tiles of fighting floor, the boss in the middle. The room is now 58 x 37 (origin
+16000, 15491, 5), 708 walkable tiles.
+
+A room that is too small for its use gets an arena overlay: `area_import_arena.py` draws our own tiles from an arena spec
+(`imports/<id>.arena`: the rows of the arena floor, its doors, the boss, the ground weights, the wall family of the cut, the
+border pieces, the props, the blocking and walkable ids) into a second chunk (`imports/<id>_arena.otbm.xz`), and `compile`
+lays it over the cut. The donor's chunk never changes. Walls go round the arena on the outside ring as the cut's own walls do,
+each piece by the wall rule of its neighbours (the cut's walls counted); a lava pool sits in a rim of rock floor so its
+border pieces (our `dark_rock` set) are right by the border rule. Keep a lava frame round the room (the client sees 9 x 7
+tiles beyond a player). `build --check` holds the committed files to the spec.
 
 What the cut does (`area_import.py extract`): keeps ground, border, wall and decoration items of known ids; drops unknown ids,
 containers, doors, keys, signs, fields, fluids, teleports, all action and unique ids, all tile flags; removes floor changes

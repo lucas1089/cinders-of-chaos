@@ -183,6 +183,10 @@ ask for credit (appreciated, not required). Listed here as thanks.
   - Author: WsT
   - Licence: purchased; personal and commercial use, modified or not; no attribution needed (credit appreciated); no resale, redistribution or sharing of the assets, even modified; never machine-learning training data
   - Used for: harvest farmland and catacomb tiles, decoration, event props and monsters (planned); since pair 71 (O540) 7 of its creatures as creature outfits (a werewolf, a witch, a pumpkin brute, a scarecrow, a ghost, two skeletons); the art is not in the repository
+- **500 Christmas Decorations & Gifts**
+  - Author: WsT
+  - Licence: purchased; use in the game allowed; no redistribution or sharing of the assets, even modified (they ship only inside the compiled game); never machine-learning training data
+  - Used for: the Christmas decor of Cinderhold (O792, owner 2026-11-28): since pair 93 all 658 pieces of its 500 designs (presents, trees, garlands, string lights that twinkle, wreaths, snowmen, market stalls, arches) as decor items, placed in the city every December by the seasonal layer; the art is not in the repository, only in the sprite pair
 - **BANE - HD Status Effect VFX**
   - Licence: purchased; commercial use, modified, recoloured and retimed; no credit needed; no redistribution of the image files, no asset store, never AI training data; every frame comes from a procedural generator program whose code was written with AI help (no image-generation model, no stock art)
   - Used for: the status layer of pair 73 (O597): start, loop and end of 14 statuses drawn on a creature (burn, freeze, shock, poison, curse, root, soak, stun, confusion, haste, blessing, regeneration, shield, fury), scaled to game size; the art is only in the sprite pair, not in the repository
@@ -251,6 +255,11 @@ Free effect, icon, font and sprite packs. Their files name no author, except the
   - Author: RyuKage
   - Licence: free map, shared as free to use; the map files carry no licence text
   - Used for: the terrain of four hunts (Brickhold Depths, Cinderbrick Halls, Rimewind Isle, Dunereach Isle), cut from free community maps
+- **Donated map**
+  - Author: donated to the owner, author not recorded
+  - Licence: given to the owner to use (2026-11-28); no licence text came with the file
+  - Used for: the terrain of four hunts (Fernshadow Isle, Sinkmire Rings, Emberwell Grotto, Hushvault Crypts) and of the Molten Altar, Ormathulak's lair; our own monsters, none of the map's
+  - Source: mapa doado ao dono (servidor B)
 - **Modular Ruins Pack (Ultimate Modular Ruins)**
   - Author: Quaternius
   - Licence: Creative Commons Zero 1.0 (CC0); the licence text is in unity/Client/Assets/Chaos/Resources/Ruins3d/License.txt

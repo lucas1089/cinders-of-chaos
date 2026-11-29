@@ -506,6 +506,7 @@ local CFG = {
 		},
 
 		-- ================================================================ donor bosses (dormant: no spawn yet)
+		-- O791: Ormathulak has a spawn now, in its lair the Molten Altar (bosslair_config.lua)
 		["ormathulak"] = {
 			label = "Ormathulak", size = 2, element = "fire", difficulty = 0.25, every = 10000, fair = {refLevel = 650},
 			telegraphs = {

@@ -8986,3 +8986,53 @@ client id and server item, its flags byte for byte, its still as the base of eve
   (`chaos-ctl.sh client-pair set 92`), then the next install update (the save run, or Painel > Atualizar servidor > Aplicar
   e reiniciar) runs the step `idleloops`, which gives the 25 nodes FLAG_ANIMATION. Between the new client and that install
   the wire bytes of these items disagree: do both in one maintenance window.
+
+## Christmas decor (O792, `tools/sprites/gen_xmas_decor.py`, `art_import/xmas_decor.csv`; pair 93)
+
+Owner 2026-11-28: "De uma redecorada na cidade com itens em tema de natal. Pode usar tudo do pacote." A purchased 32 px
+Christmas decoration pack (docs/CREDITS.md; use in the game only, no redistribution, never machine-learning data) as client
+items. The pack is never in git and never sent anywhere: the tool reads it by local script on the machine that builds the
+pair. The repository keeps the table and the sums only.
+- **Items**: every piece of the catalog's 500 designs, 658 items: client ids 44606-45263 after the 44,605 items of pair 92,
+  server ids 48606-49263 (client id + 4000). A design that goes along a wall has an `_h` piece (an east-west wall or row) and
+  a `_v` piece (north-south); a few stand against a north wall (`_s`). The canvas is kept as drawn (1 x 1 to 6 x 6 tiles) with
+  the footprint at its bottom right, as the dat draws it: the item stands on the footprint's south-east tile.
+- **Kinds** (the pack's own blocking): `solid` 394 (dat notwalkable notmoveable blockpath), `walk_behind` 8 arches (dat top:
+  drawn over a creature under it), `wall_overlay` 256 wall pieces (dat hangable: hung on the wall's own tile).
+- **Twinkle**: a lit design (209) takes its four lit frames as a four phase item animation, 167 ms each, synchronised (the
+  lamps twinkle in their own order inside the frames), and a small light (level 2, the colour of its first lamp in the 216
+  colour cube). The off state, the additive glow and the ground shadow are not imported (soft alpha; the pictures read whole
+  without them).
+- **Pictures**: hard alpha (cut at 128, no colour under a clear pixel); held to style_check where it applies to bought art
+  (binary alpha, not upscaled, no lone pixel, no speck of one or two pixels). Table `art_import/xmas_decor.csv` (key, design,
+  family, orientation, ids, name, canvas, footprint, phases, ms, kind, dat flags, items.otb group and flags, top order, light,
+  `src` = 12 hex of the sha256 of the picture file, no pack name) and `xmas_decor.sums` (sha256 of each piece as imported).
+- **Ids file**: `server/data/lib/chaos_xmas_decor_ids.lua` (`gen_xmas_decor.py ids`): key -> server id, canvas, footprint,
+  kind, side, lit. The server side: server/README.md "Christmas decor (O792)" (step `xmasdecor`, the seasonal layer that dresses
+  Cinderhold from 1 December to 6 January, the row checker).
+- **Commands**: `check [--src DIR]` (CI without the pack: table rules, sums, ids file; with the pack every picture),
+  `table --src DIR [--write]`, `ids [--check]`, `build P92/Tibia.dat P92/Tibia.spr OUT --src DIR` (pair 92 only, dat md5
+  ffd3c876...; runs `live` on its output), `live DAT SPR [--src DIR]` (job "Live sprite pair": every row at its id with its size,
+  phases and dat flags, its pictures equal to the sums; with the pack pixel for pixel). Test: `gen_xmas_decor_test.py` builds a
+  synthetic pack into a synthetic pair (fx venv).
+- **Seen**: not in a client. `o792_xmas.mp4` (scratchpad, not committed): the dressed temple, depot and streets drawn from
+  pair 93 and the installed map, the lights twinkling.
+
+## Pair 93 (O792; 2026-11-28, on windows-assets 8bc75a60, `PAIR_ASSETS` 93)
+- **What it holds**: pair 92 (windows-assets 72ff70d3) + `gen_xmas_decor.py build`: the 658 Christmas decor items appended
+  ("Christmas decor (O792)" above). Every other entry byte for byte the same.
+- **Build**: `gen_xmas_decor.py build P92/Tibia.dat P92/Tibia.spr P93 --src DIR`: items 44,605 -> 45,263, outfits 3,746
+  unchanged; 3,452 sprite records appended (1,714,000 -> 1,717,452), none reused; 5,917 sprite slots pixel-identical to the art;
+  the append-only guard of check_pair passed (0 warnings in the new things).
+- **Pair 93**: dat md5 a705c576f06f0440acd22550175a4e50 (15,275,038 bytes), spr md5 457564e7b7bf6542424bedf2022bb762 (1,896,656,791 bytes).
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-11-28 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T2`, `split -b 99614720 -d -a 2`: sha256 936b1b54cbd38b56f66329d5e79be501573e822bdd624e6832f933634a7d305a. Parts `things-1098.tar.xz.part00` 99,614,720 bytes 7bab96345917730bb4e3b3b2f3ea10616d4ee60fd52e5e679a242ce289b3561d, `part01` 99,614,720 bytes c61e175c094d145dc03f2e41b848d60d5737a5a66a6fee91b26f1c53efa72a17, `part02` 21,341,564 bytes db3138fc6f8e78365190c30aad22252edef3b857b744b625d9bbb058cb71f451. The parts unpack to the md5s above.
+- **Held**: `check_item_wire.py --table-check`: 424 rows and the 25 idle rows, 0 stale; the manifest check 0 disagree. An items.otb
+  with the step `xmasdecor` at pair 93 agrees with the pair 93 dat for all 658 new nodes. Every step of the CI job "Live sprite
+  pair" passes on it with `PAIR_ASSETS` 93 (43 steps, the new Christmas decor step included).
+- **windows-assets**: the three parts and their `SHA256SUMS.parts` lines are on windows-assets 8bc75a60 (parent 72ff70d3). Nothing else changed.
+- **Switch on (done)**: `PAIR_ASSETS` 93 and its dat md5 in `server/tools/client_pair.py`, `PAIR_XMAS` 93. Tables regenerated
+  from pair 93 (only the md5 line changes): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`; the HD minimap atlas is unchanged (no decor on the map). `check_content.py` `PAIR_NAME` 'pair 93'.
+- **Owner steps**: a client package with pair 93, then admin app Comandos > "Par do cliente" > Gravar 93
+  (`chaos-ctl.sh client-pair set 93`), then the next install update (Painel > Atualizar servidor > Aplicar e reiniciar) runs
+  the steps `xmasdecor` and `xmascheck`. The decor appears on 1 December by itself (Brasilia time).

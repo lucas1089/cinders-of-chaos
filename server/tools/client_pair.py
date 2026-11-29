@@ -136,8 +136,12 @@ PAIR_STIPPLE_GLOW = 91   # pair 90 with the Bayer glows whose density changes wi
 PAIR_IDLE_LOOPS = 92   # pair 91 with the owner's 24 idle loops animated in place (O787, owner 2026-11-28 "Todos a";
                     # client/tools/sprites/gen_idle_loops.py build): same client ids, more than one phase, so their server nodes
                     # need FLAG_ANIMATION from this pair only (data/items/item_wire_idle.csv, install_idle_loops.py, step `idleloops`).
-PAIR_ASSETS = 92
-PAIR_ASSETS_DAT_MD5 = 'ffd3c876ae417f2eb688804abe203bcc'
+PAIR_XMAS = 93   # pair 92 plus the 658 Christmas decor items of a purchased decoration pack (O792, owner 2026-11-28 "De uma redecorada na
+                    # cidade com itens em tema de natal"; client/tools/sprites/gen_xmas_decor.py build): client ids 44606-45263,
+                    # server ids 48606-49263 (install_xmas_decor.py, step `xmasdecor`); the seasonal city layer
+                    # (data/scripts/chaos/xmas_decor.lua) places them only at chaosClientPair 93 or more.
+PAIR_ASSETS = 93
+PAIR_ASSETS_DAT_MD5 = 'a705c576f06f0440acd22550175a4e50'
 
 
 def parse(text):
