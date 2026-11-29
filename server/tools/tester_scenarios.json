@@ -9,7 +9,7 @@
  "counts": {
   "closed": 15,
   "opcode": 77,
-  "out": 24,
+  "out": 25,
   "passive": 117,
   "place": 15,
   "staff": 22
@@ -14486,6 +14486,15 @@
     "/natal"
    ],
    "why": "staff command only (/natal); testers are never staff"
+  },
+  "xmas_event": {
+   "files": [
+    "xmas_event.lua"
+   ],
+   "kind": "out",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "the players' Christmas event (O795): the tree refuses testers, gifts and tokens are real rewards"
   },
   "xp_rate_display": {
    "files": [

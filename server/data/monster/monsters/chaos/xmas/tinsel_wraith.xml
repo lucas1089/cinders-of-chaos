@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Christmas monster of the early hunts (server/README.md "Christmas event (O795)"): a wraith wrapped in stolen tinsel that
+     haunts the hunts of levels 30-160 while the Christmas event runs (xmas_event.lua replaces a natural respawn; no spawn
+     on the map). Look 1068 (a stock spectre with a colour mask, idle animation) in white, red and green. Drops christmas
+     tokens (6527) and now and then a house decoration. -->
+<monster name="Tinsel Wraith" nameDescription="a tinsel wraith" race="undead" experience="1700" speed="90" manacost="0">
+	<health now="1900" max="1900"/>
+	<look type="1068" head="0" body="94" legs="82" feet="0" addons="0" corpse="6068"/>
+	<level min="70" max="80"/>
+	<targetchange interval="4000" chance="20"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-60" max="-150"/>
+		<attack name="ice" interval="2000" chance="20" range="6" target="1" min="-70" max="-170">
+			<attribute key="shootEffect" value="smallice"/>
+			<attribute key="areaEffect" value="iceattack"/>
+		</attack>
+		<attack name="ice" interval="2400" chance="12" radius="2" target="0" min="-60" max="-140">
+			<attribute key="areaEffect" value="giftwraps"/>
+		</attack>
+	</attacks>
+	<defenses armor="6" defense="6">
+	</defenses>
+	<elements>
+		<element icePercent="30"/>
+		<element firePercent="-15"/>
+		<element holyPercent="-10"/>
+	</elements>
+	<immunities>
+		<immunity invisible="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Shiny... shiny..."/>
+		<voice sentence="Mine! All the tinsel is mine!"/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="90" chance="60000"/><!-- gold coin -->
+		<item id="2152" countmax="3" chance="40000"/><!-- platinum coin -->
+		<item id="6527" countmax="2" chance="80000"/><!-- christmas token -->
+		<item id="6503" chance="400"/><!-- christmas garland -->
+		<item id="6502" chance="250"/><!-- christmas wreath -->
+	</loot>
+</monster>

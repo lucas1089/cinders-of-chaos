@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Christmas monster of the middle hunts (server/README.md "Christmas event (O795)"): a sugar sprite gone sour, striped red
+     and white like a peppermint, in the hunts of levels 300-650 while the Christmas event runs (xmas_event.lua replaces a
+     natural respawn; no spawn on the map). Look 1288 (a stock sugar fairy with a colour mask, idle animation). Numbers like
+     the harvest monsters of its band (Gallows Raven). Drops christmas tokens (6527) and now and then a house decoration. -->
+<monster name="Peppermint Sprite" nameDescription="a peppermint sprite" race="blood" experience="1900" speed="70" manacost="0">
+	<health now="7400" max="7400"/>
+	<look type="1288" head="0" body="94" legs="0" feet="94" addons="0" corpse="6068"/>
+	<level min="460" max="480"/>
+	<targetchange interval="4000" chance="20"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="3"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="1500" min="-250" max="-380"/>
+		<attack name="ice" interval="2000" chance="25" range="6" target="1" min="-300" max="-480">
+			<attribute key="shootEffect" value="smallice"/>
+			<attribute key="areaEffect" value="iceattack"/>
+		</attack>
+		<attack name="holy" interval="2400" chance="12" radius="2" target="0" min="-260" max="-420">
+			<attribute key="areaEffect" value="giftwraps"/>
+		</attack>
+	</attacks>
+	<defenses armor="21" defense="21">
+	</defenses>
+	<elements>
+		<element icePercent="25"/>
+		<element holyPercent="15"/>
+		<element firePercent="-15"/>
+		<element deathPercent="-10"/>
+	</elements>
+	<immunities>
+		<immunity invisible="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Naughty! Naughty!"/>
+		<voice sentence="No sweets for you this year!"/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="90" chance="45000"/><!-- gold coin -->
+		<item id="2148" countmax="90" chance="45000"/><!-- gold coin -->
+		<item id="2152" countmax="28" chance="65000"/><!-- platinum coin -->
+		<item id="6527" countmax="3" chance="80000"/><!-- christmas token -->
+		<item id="6504" chance="400"/><!-- red christmas garland -->
+		<item id="6512" chance="250"/><!-- santa doll -->
+	</loot>
+</monster>

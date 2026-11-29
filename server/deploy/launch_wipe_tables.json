@@ -856,6 +856,10 @@
    "action": "wipe",
    "reason": "weekly class podium of the beta"
   },
+  "chaos_xmas_gifts": {
+   "action": "wipe",
+   "reason": "Christmas gifts taken per account and day in the beta"
+  },
   "guild_invites": {
    "action": "wipe",
    "reason": "guilds and wars are wiped (section 9 step 5)"

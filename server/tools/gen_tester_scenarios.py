@@ -63,6 +63,7 @@ OUT_OF_SCOPE = {
     'item_codec': 'the item encoding library; used by every item system',
     'item_fusion': 'the rule of the base item fusion (opcode 67, not a Chaos opcode); no client window sends it (O544)',
     'areagen': 'a map building tool, not run in game',
+    'xmas_event': "the players' Christmas event (O795): the tree refuses testers, gifts and tokens are real rewards",
 }
 
 # systems only the closed test mode reaches (O582, tester_closed.py, testers.py run --closed, chaos-ctl.sh testers closed on): the

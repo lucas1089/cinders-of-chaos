@@ -3957,6 +3957,45 @@ return {
 			"A lua da colheita acordou os mortos desta vila. Colha as abóboras, cave as covas e encontre a sexton's key: a cripta sob a capela leva ao Hollow King.",
 		["Hessa. I buried my husband in that graveyard. Twice. Bring me hollow candy and I will {trade}."] =
 			"Hessa. Enterrei meu marido naquele cemitério. Duas vezes. Traga hollow candy e eu faço {trade}.",
+		-- the Christmas event (O795: xmas_event.lua, xmas_event_config.lua messages, offers and calendar)
+		["Christmas Tree"] = "Árvore de Natal",
+		["Christmas"] = "Natal",
+		["A daily gift at Cinderhold's town tree, Christmas monsters in the hunts."] =
+			"Um presente por dia na árvore da cidade de Cinderhold, monstros de Natal nas hunts.",
+		["Merry Christmas! You hold %d christmas tokens. Take today's gift once a day, or trade tokens for a prize."] =
+			"Feliz Natal! Você tem %d christmas tokens. Pegue o presente do dia uma vez por dia, ou troque tokens por um prêmio.",
+		["Take today's gift"] = "Pegar o presente do dia",
+		["Today's gift: taken"] = "Presente do dia: já pego",
+		["The Christmas event is not open now."] = "O evento de Natal não está aberto agora.",
+		["The Christmas event is the players' event: the testers stay out of it."] =
+			"O evento de Natal é o evento dos jogadores: os testadores ficam de fora.",
+		["Come back at level %d for a gift."] = "Volte no nível %d para ganhar um presente.",
+		["You took today's gift already. A new one waits tomorrow."] = "Você já pegou o presente de hoje. Amanhã tem outro.",
+		["Your account took its %d gifts today. A new one waits tomorrow."] =
+			"Sua conta já pegou os %d presentes de hoje. Amanhã tem outro.",
+		["Your Christmas gift: %d christmas tokens and %d gold in the bank."] =
+			"Seu presente de Natal: %d christmas tokens e %d de ouro no banco.",
+		["The gift holds %d %s too."] = "O presente também traz %d %s.",
+		["A house decoration in the gift: %s!"] = "Uma decoração de casa no presente: %s!",
+		["You need %d christmas tokens; you hold %d."] = "Você precisa de %d christmas tokens; você tem %d.",
+		["Your account owns %s already."] = "Sua conta já tem %s.",
+		["You trade %d christmas tokens for %s."] = "Você troca %d christmas tokens por %s.",
+		["You cannot carry that now. Make room and try again."] = "Você não consegue carregar isso agora. Abra espaço e tente de novo.",
+		["That did not work. Your tokens are kept."] = "Não deu certo. Seus tokens foram mantidos.",
+		["The Christmas event has begun! Use the town tree beside Cinderhold's temple for a daily gift."] =
+			"O evento de Natal começou! Use a árvore da cidade ao lado do templo de Cinderhold para ganhar um presente por dia.",
+		["The Christmas event is over. Merry Christmas, and see you next year!"] =
+			"O evento de Natal acabou. Feliz Natal, e até o ano que vem!",
+		["Frost Antlers (head piece)"] = "Frost Antlers (peça de cabeça)",
+		["Snowflake Lace Cape"] = "Snowflake Lace Cape",
+		["christmas wreath"] = "christmas wreath",
+		["christmas garland"] = "christmas garland",
+		["red christmas garland"] = "red christmas garland",
+		["blue christmas garland"] = "blue christmas garland",
+		["santa doll"] = "santa doll",
+		["3 Orbs of Awakening"] = "3 Orbs of Awakening",
+		["Orb of Upheaval"] = "Orb of Upheaval",
+		["2 Whetstones"] = "2 Whetstones",
 		-- Badge slot, retired slots (badges_core.lua)
 		["This slot is retired: nothing can be worn there."] = "Este slot foi aposentado: nada pode ser equipado nele.",
 		["This item can't be worn. The Loot Buyer buys it."] = "Este item não pode ser equipado. O Loot Buyer compra ele.",
