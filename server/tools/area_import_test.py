@@ -124,7 +124,7 @@ HELD_COMPILED = {
 }
 
 
-CUT_SHA = '4bedec1117f19a87e3982a94e83265dbe1c46ab78b42d9e9d2b5c1b6428125b0'   # the donor's cut of the Molten Altar (O791): the arena never touches it
+CUT_SHA = 'dbde72669c00e7f056a556b6b842ab1bc2005ed0922e29cc8a1366bca59c403e'   # the donor's cut of the Molten Altar (O791): the arena never touches it (its gates lead to the moved Emberwell camp)
 
 
 def sha(path):
@@ -548,12 +548,13 @@ def arena_checks():
 
 
 # ------------------------------------------------------------------------------------------------ O791 wings of the hunts
-# the donors' cuts of the four hunts that grew by wings (O791 follow-up): the wings never touch them
+# the donors' cuts of the four hunts that grew by wings (O791 follow-up): the wings never touch them (Sinkmire, Emberwell
+# and Hushvault moved by whole tiles to keep 10 tiles from the other areas: the same tiles at the new place)
 WINGS_CUT_SHA = {
-    'emberwell_grotto.otbm.xz': 'c1f42cd28670736fe52bb4aa98011e4cc2e6441ab36761c116286732c1b2909c',
+    'emberwell_grotto.otbm.xz': '133ab178013e1209c5579d0dbc6b6b8fb0415f9fffdf0bc443691b9744535d47',
     'fernshadow_isle.otbm.xz': 'c4f482774c928f48b745d78c3e4f727f6af2668dca6d61fd4bcf44585059f7e2',
-    'hushvault_crypts.otbm.xz': 'f840d7986dc5fd8284df66ccf9587e1376d600ab796d9d4728e055fcb410ad17',
-    'sinkmire_rings.otbm.xz': '433beb4fa9420855df0c3d7b52a5bd92e42f7a2754f806b6849ec55716a2bed3',
+    'hushvault_crypts.otbm.xz': 'd328d3cb8378281c732524ca26366b4a89158990ce09f981d1ef2bb6cb79c670',
+    'sinkmire_rings.otbm.xz': '6d4fc7393a5a7bb7748c6f9070bc60e38eb2e63702e881fd50062bc88c8a4388',
 }
 WINGS_SWEEP = 45     # audit_hunts.py MIN_SWEEP: a full sweep under 45 s is `small`
 WINGS_TPS = {        # tiles a second at the hunt's level (audit_hunts.py: the progression model's walk speed)
@@ -664,7 +665,7 @@ def wings_checks():
     plan = json.load(open(os.path.join(HERE, 'areaplan', 'plans', 'emberwell_grotto.json'), encoding='utf-8'))
     plan.pop('overlay', None)
     cut = AA.read_tiles(os.path.join(HERE, 'areaplan', 'imports', plan['chunk']))
-    for box, word in (([18600, 14390, 18640, 14430], 'overlaps the cut box'), ([18470, 14200, 18540, 14300], 'no walkable tile')):
+    for box, word in (([18880, 14390, 18920, 14430], 'overlaps the cut box'), ([18750, 14200, 18820, 14300], 'no walkable tile')):
         bad_spec = dict(spec, wings=[dict(spec['wings'][0], box=box)])
         try:
             AA.Wings(bad_spec, plan, cut).generate()

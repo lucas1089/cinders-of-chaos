@@ -6,7 +6,7 @@
  "z": 9,
  "rect": [190, 1294, 294, 1400],
  "arrival": [244, 1346],
- "origin": {"x": 18420, "y": 14340, "z": 9},
+ "origin": {"x": 18550, "y": 14340, "z": 9},
  "per100": 4.4,
  "source": {"map": "donated map B", "author": "donated to the owner"},
  "mix": [

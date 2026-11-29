@@ -35361,9 +35361,9 @@ of Emberwell (spec `clear`). The camps, exit portals, arrivals and hall slots ar
 | Hunt | Walkable before | after | Sweep before | after | Monsters | Box |
 |---|---|---|---|---|---|---|
 | Fernshadow Isle | 2608 | 6978 (2.7 x) | 34 s | 87 s | 114 -> 306 | 176 x 202 at 18268, 14220, 7 |
-| Sinkmire Rings | 2764 | 7239 (2.6 x) | 41 s | 108 s | 123 -> 318 | 281 x 203 at 18328, 14264, 9 |
-| Emberwell Grotto | 1792 | 5054 (2.8 x) | 30 s | 87 s | 78 -> 222 | 218 x 141 at 18474, 14332, 11 |
-| Hushvault Crypts | 1798 | 4884 (2.7 x) | 24 s | 66 s | 78 -> 216 | 228 x 134 at 18192, 14463, 11 |
+| Sinkmire Rings | 2764 | 7246 (2.6 x) | 41 s | 108 s | 123 -> 318 | 281 x 203 at 18458, 14264, 9 |
+| Emberwell Grotto | 1792 | 5054 (2.8 x) | 30 s | 87 s | 78 -> 222 | 218 x 141 at 18754, 14332, 11 |
+| Hushvault Crypts | 1798 | 4884 (2.7 x) | 24 s | 66 s | 78 -> 216 | 228 x 134 at 18192, 14703, 11 |
 
 Sweeps are the hunt audit's (walkable / 8 / tiles a second at the hunt's level), run on a data folder per hunt; all four are
 in band and `ok` now, and their rows left `tools/hunt_audit_known.csv`. The tile audit of each compiled hunt finds no new
@@ -35374,7 +35374,7 @@ the 10 tiles only between boxes on the same floor or one floor apart.
 **The Molten Altar (O Altar Fundido).** The donor's lava portal hall (30 x 19 on floor 5, 90 walkable tiles) cut in room mode
 to the annex row (origin 16000, 15500, 5): a protected antechamber of 21 tiles (spec `pz`), an aisle between twelve alcoves.
 It is Ormathulak's lair (`bosslair_config.lua`, "Talath's lair (O616)" for the rules): the portal stands on bare ground of
-the Emberwell Grotto at 18605, 14359, 11, the hall's three west gates lead back to 18605, 14361, 11, and the source's
+the Emberwell Grotto at 18885, 14359, 11, the hall's three west gates lead back to 18885, 14361, 11, and the source's
 thirteen other gates (other floors and places of the donor map) are removed (`"to": null`). Ormathulak, the fire boss of the
 donor set, was dormant: 22M health, Cataclysm, Rain of Fire and the Infernal Seals, fair for level 650 (refLevel), so the
 lair asks level 500 and reads H at 650, respawns in 4 hours, is listed in the Boss Spawns window (`lair_ormathulak`) and

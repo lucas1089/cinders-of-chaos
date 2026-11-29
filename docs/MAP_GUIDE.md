@@ -826,10 +826,10 @@ floor 7, 10 tiles from every other plan on the same floor or one floor away (`ar
 | cinderbrick_halls | 300-470 | 137 x 166 | 18000, 14340, 7 | 18068, 14415, 7 | dungeon | 5254 | Fire Man 66, Cinderclaw 39, Gallows Fledgling 33, Barrow Haunt 30 |
 | dunereach_isle | 570-700 | 111 x 136 | 18150, 14540, 7 | 18196, 14608, 7 | waste | 6298 | Cunning Hyaena 45, Snake Master 24, Ashbound Thrall 36, Slagback Hound 21 |
 | rimewind_isle | 900-1000 | 239 x 146 | 17869, 14540, 7 | 17982, 14618, 7 | ice | 6896 | Elite Ice Dragon 42, Elite Yeti 42, Elite Ice Witch 33, Ice Dragon 21 |
-| emberwell_grotto | 620-720 | 218 x 141 | 18474, 14332, 11 | 18613, 14374, 11 | lava | 5054 | Slagborer 69, Slagborer Queen 60, Blazebringer 60, Ashmaw Warlord 33 |
+| emberwell_grotto | 620-720 | 218 x 141 | 18754, 14332, 11 | 18893, 14374, 11 | lava | 5054 | Slagborer 69, Slagborer Queen 60, Blazebringer 60, Ashmaw Warlord 33 |
 | fernshadow_isle | 1880-2000 | 176 x 202 | 18268, 14220, 7 | 18350, 14378, 7 | forest | 6978 | Gnarlback 93, Mirecoil Wyrm 75, Pyre Stork 72, Pyrewing Tyrant 66 |
-| hushvault_crypts | 1450-1600 | 228 x 134 | 18192, 14463, 11 | 18356, 14519, 11 | crypt | 4884 | Bonepicker 72, Ashveil Hierarch 57, Hollowhorn 51, Cinderskull Reaver 36 |
-| sinkmire_rings | 1280-1400 | 281 x 203 | 18328, 14264, 9 | 18474, 14392, 9 | swamp | 7239 | Marshlight Hollowseer 126, Blightcrown Matron 72, Gloamfang Ravager 60, Limb Hoarder 60 |
+| hushvault_crypts | 1450-1600 | 228 x 134 | 18192, 14703, 11 | 18356, 14759, 11 | crypt | 4884 | Bonepicker 72, Ashveil Hierarch 57, Hollowhorn 51, Cinderskull Reaver 36 |
+| sinkmire_rings | 1280-1400 | 281 x 203 | 18458, 14264, 9 | 18604, 14392, 9 | swamp | 7246 | Marshlight Hollowseer 126, Blightcrown Matron 72, Gloamfang Ravager 60, Limb Hoarder 60 |
 
 The last four (O791, owner 2026-11-28) are cuts of a map donated to the owner (docs/CREDITS.md), in the block x 18192-18691,
 y 14220-14596 on floors 7, 9 and 11. Their mixes are ours, chosen by level band, at 4.4 monsters per 100 walkable tiles
