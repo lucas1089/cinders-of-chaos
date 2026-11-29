@@ -21,11 +21,11 @@ final class MetricsCard {
     final MaterialCardView card;
     /** O258: the funnel card (return, first use, where they stop), filled by the same load. */
     final MaterialCardView funnelCard;
-    private final TextView funnelNote;
+    final TextView funnelNote; // O798: the closed line of the folded card
     private final LinearLayout funnelOut;
     private final MainActivity a;
     private final Ui ui;
-    private final TextView summary;
+    final TextView summary; // O798: the closed line of the folded card
     private final MaterialButton load;
     private final LinearLayout out;
 
@@ -34,7 +34,7 @@ final class MetricsCard {
         this.ui = a.ui;
         card = ui.titledCard("Métricas dos jogadores");
         LinearLayout b = Ui.body(card);
-        b.addView(ui.hint("Contadores anônimos (sem nomes, contas nem IPs) para ajustar o balanceamento: onde os "
+        b.addView(ui.help("Contadores anônimos (sem nomes, contas nem IPs) para ajustar o balanceamento: onde os "
                 + "jogadores param de jogar, onde e por quem morrem, quanto dura a primeira sessão e em quanto tempo "
                 + "chegam aos níveis 10, 25, 50, 100 e 200. Só leitura; testers e GMs ficam de fora."));
         summary = ui.text("Toque em Atualizar.");
@@ -48,7 +48,7 @@ final class MetricsCard {
 
         funnelCard = ui.titledCard("Funil dos jogadores");
         LinearLayout fb = Ui.body(funnelCard);
-        fb.addView(ui.hint("Volta no dia 1, 3 e 7 por semana de entrada, retenção por dia de criação, quando cada sistema é usado pela primeira vez "
+        fb.addView(ui.help("Volta no dia 1, 3 e 7 por semana de entrada, retenção por dia de criação, quando cada sistema é usado pela primeira vez "
                 + "e onde ficam os personagens que pararam. Contadores anônimos, só leitura; atualize no card de métricas."));
         funnelNote = ui.text("Toque em Atualizar métricas acima.");
         funnelNote.setPadding(0, ui.dp(8), 0, 0);

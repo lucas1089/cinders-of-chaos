@@ -185,33 +185,44 @@ final class PanelTab {
         ab.addView(ui.evenRow(start, stop));
         ab.addView(ui.evenRow(save, restart), ui.gap(4));
         ab.addView(ui.evenRow(later, bk), ui.gap(4));
+        // O798: the status, the notice and the numbers above stay open (the glance); every card below folds to one row
+        ui.fold(actions, "painel", R.drawable.ic_play, true);
         page.addView(actions, ui.gap(12));
 
         result = a.new ResultCard();
         page.addView(result.card, ui.gap(12));
 
         update = new UpdateCard(a);
-        page.addView(update.card, ui.gap(12));
+        ui.fold(update.card, "painel", R.drawable.ic_backup, false).mirror(update.summary).more(update.rollback);
+        page.addView(update.card, ui.gap(8));
 
         engine = new EngineBuildCard(a); // O436
-        page.addView(engine.card, ui.gap(12));
+        ui.fold(engine.card, "painel", R.drawable.ic_restart, false).mirror(engine.headline);
+        page.addView(engine.card, ui.gap(8));
 
         auto = new AutoUpdateCard(a); // O767
-        page.addView(auto.card, ui.gap(12));
+        ui.fold(auto.card, "painel", R.drawable.ic_timer, false).mirror(auto.headline).more(auto.runNow);
+        page.addView(auto.card, ui.gap(8));
 
         metrics = new MetricsCard(a);
-        page.addView(metrics.card, ui.gap(12));
-        page.addView(metrics.funnelCard, ui.gap(12)); // O258
+        ui.fold(metrics.card, "painel", 0, false).mirror(metrics.summary);
+        page.addView(metrics.card, ui.gap(8));
+        ui.fold(metrics.funnelCard, "painel", 0, false).mirror(metrics.funnelNote);
+        page.addView(metrics.funnelCard, ui.gap(8)); // O258
 
         newPlayers = new NewPlayerCard(a); // O374
-        page.addView(newPlayers.card, ui.gap(12));
+        ui.fold(newPlayers.card, "painel", 0, false).mirror(newPlayers.summary);
+        page.addView(newPlayers.card, ui.gap(8));
 
         health = new GameHealthCard(a); // O397, O398
-        page.addView(health.card, ui.gap(12));
-        page.addView(health.balanceCard, ui.gap(12));
+        ui.fold(health.card, "painel", 0, false).mirror(health.summary);
+        page.addView(health.card, ui.gap(8));
+        ui.fold(health.balanceCard, "painel", 0, false).mirror(health.bSummary);
+        page.addView(health.balanceCard, ui.gap(8));
 
         feedback = new FeedbackCard(a);
-        page.addView(feedback.card, ui.gap(12));
+        ui.fold(feedback.card, "painel", R.drawable.ic_search, false).mirror(feedback.summary);
+        page.addView(feedback.card, ui.gap(8));
 
         ScrollView sv = new ScrollView(a);
         sv.addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

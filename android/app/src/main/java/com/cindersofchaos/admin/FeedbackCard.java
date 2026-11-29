@@ -22,7 +22,7 @@ final class FeedbackCard {
     final MaterialCardView card;
     private final MainActivity a;
     private final Ui ui;
-    private final TextView summary;
+    final TextView summary; // O798: the closed line of the folded card
     private final TextInputLayout days;
     private final TextInputLayout note;
     private final MaterialCheckBox all;
@@ -36,7 +36,7 @@ final class FeedbackCard {
         this.ui = a.ui;
         card = ui.titledCard("Bugs e sugestões");
         LinearLayout b = Ui.body(card);
-        b.addView(ui.hint("O que os jogadores mandaram em System > Report a Bug (sugestões: o texto começa com "
+        b.addView(ui.help("O que os jogadores mandaram em System > Report a Bug (sugestões: o texto começa com "
                 + "\"sugestão:\"). Os mais novos primeiro, sem nomes, contas nem IPs. \"Copiar tudo\" copia a lista para "
                 + "você colar no Claude. \"Fechar\" tira o relato da lista de abertos."));
         days = ui.field("Últimos dias", "1 a 3650.", String.valueOf(FeedbackInfo.DEFAULT_DAYS), InputType.TYPE_CLASS_NUMBER);

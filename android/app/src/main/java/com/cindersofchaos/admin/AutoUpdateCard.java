@@ -18,9 +18,11 @@ final class AutoUpdateCard {
     final MaterialCardView card;
     private final MainActivity a;
     private final Ui ui;
-    private final TextView headline;
+    final TextView headline; // O798: the closed line of the folded card
     private final TextView details;
     private final MaterialButton toggle;
+    /** O798: the run that restarts at once, behind Mais of the folded card. */
+    final MaterialButton runNow;
     private final TextInputLayout timeField;
     private final MainActivity.ResultCard result;
     private AutoUpdateInfo last;
@@ -31,7 +33,7 @@ final class AutoUpdateCard {
         this.ui = a.ui;
         card = ui.titledCard("Atualização automática");
         LinearLayout b = Ui.body(card);
-        b.addView(ui.hint("Uma atualização por dia, no server save: as builds que mudaram começam 3 horas antes, a "
+        b.addView(ui.help("Uma atualização por dia, no server save: as builds que mudaram começam 3 horas antes, a "
                 + "instalação entra no próprio save (sem reinício extra). CI vermelho pula o dia; falha volta a versão "
                 + "anterior e avisa no Discord."));
         headline = ui.title("Toque em Ver estado.");
@@ -65,10 +67,10 @@ final class AutoUpdateCard {
         save.setOnClickListener(v -> a.confirm("Atualizar no próximo save?", AutoUpdateInfo.confirmSaveText(), "Rodar", false,
                 () -> run("Atualização no save", "auto-update run-save", 60)));
         b.addView(ui.evenRow(prep, save), ui.gap(4));
-        MaterialButton now = ui.flat("Rodar agora (reinicia já)", R.drawable.ic_play);
-        now.setOnClickListener(v -> a.confirm("Atualizar e reiniciar agora?", AutoUpdateInfo.confirmNowText(), "Reiniciar",
+        runNow = ui.flat("Rodar agora (reinicia já)", R.drawable.ic_play);
+        runNow.setOnClickListener(v -> a.confirm("Atualizar e reiniciar agora?", AutoUpdateInfo.confirmNowText(), "Reiniciar",
                 true, () -> run("Atualização agora", "auto-update run-save --now", 60)));
-        b.addView(now, ui.gap(2));
+        b.addView(runNow, ui.gap(2));
 
         result = a.new ResultCard();
         b.addView(result.card, ui.gap(8));

@@ -56,7 +56,7 @@ final class SpectateCard {
         this.ui = a.ui;
         card = ui.titledCard("Assistir jogador");
         LinearLayout b = Ui.body(card);
-        b.addView(ui.hint("A tela do personagem com os sprites do jogo. Ao vivo: movimento, magias e falas em tempo "
+        b.addView(ui.help("A tela do personagem com os sprites do jogo. Ao vivo: movimento, magias e falas em tempo "
                 + "real (precisa da porta de cast ligada). Foto: uma imagem só. Só leitura: o jogador não é avisado e "
                 + "nada muda no jogo. Para sozinho ao sair desta aba ou do app."));
         name = ui.field("Nome do personagem", "Precisa estar online.", "",

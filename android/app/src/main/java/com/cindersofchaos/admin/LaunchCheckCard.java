@@ -30,7 +30,7 @@ final class LaunchCheckCard {
         this.ui = a.ui;
         card = ui.titledCard("Conferir lançamento");
         LinearLayout b = Ui.body(card);
-        b.addView(ui.hint("Lê o servidor instalado e não muda nada: o beta e o cron das moedas de teste desligados, "
+        b.addView(ui.help("Lê o servidor instalado e não muda nada: o beta e o cron das moedas de teste desligados, "
                 + "pagamentos sem mock, arquivos de teste, o fuso horário, as datas da Season 1 e do Founder Pack, a "
                 + "chave do client, os patch notes, contagens do banco, o último backup e a versão instalada. As "
                 + "falhas vêm primeiro."));

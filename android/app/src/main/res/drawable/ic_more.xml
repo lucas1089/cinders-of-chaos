@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- drawn for Cinders Admin (simple geometry, no third-party icon set): one stroke set on a 24 grid, shown at 20 dp,
+     tinted with its text role. The Mais toggle of a card (O798): three dots. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M6,12L6,12.1 M12,12L12,12.1 M18,12L18,12.1"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

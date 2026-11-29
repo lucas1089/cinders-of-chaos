@@ -89,7 +89,7 @@ each is under "Decided" with its reason. Left here: what needs the owner's own a
   the Beta Tester record. No admin app button. It is `true` today. **It must be `false` at launch**, before the first
   start. Check: `grep -n "enabled" data/scripts/chaos/beta_config.lua`. docs/LAUNCH.md section 11.
 - `server/data/scripts/chaos/beta_mode_config.lua` `enabled`: **beta test mode**, which lifts the weekly and daily
-  gameplay limits. Admin app: tab Comandos > Ações rápidas > card Modo beta (testes) > Ver / Desligar (or Desligar e
+  gameplay limits. Admin app: tab Comandos > Ações rápidas > Servidor > card Modo beta (testes) > Ver / Desligar (or Desligar e
   reiniciar). The repo copy is `false`. **It must be `false` at launch too.** Shell fallback: `chaos-ctl.sh beta-mode off`.
 
 ### Open owner decisions before launch
@@ -130,12 +130,12 @@ Claude does not change these. Each names the two places that disagree.
 - [ ] **Discord webhooks** for the game's announcements (no bot, no token): in Discord, Server Settings > Integrations >
   Webhooks > New Webhook, create one per channel: records and realm firsts, bosses (world boss, Ascended, Cinderheart),
   players (levels 500 and 1000), announcements (season start and end), server status (up, daily restart, down), Character
-  Bazaar; copy each URL. Then, in the admin app (nothing to type on the VPS): tab Comandos > Ações rápidas > card Discord
+  Bazaar; copy each URL. Then, in the admin app (nothing to type on the VPS): tab Comandos > Ações rápidas > Discord e pagamentos > card Discord
   (anúncios do jogo) > paste each URL > Salvar; then Ativar; then Testar (204 = ok). The URLs stay on the server in
   `/etc/chaos/discord.env`, never in the repository. Details and the shell fallback: docs/LAUNCH.md "Discord announcements".
   The invite link above (`CHAOS_DISCORD_URL`) also shows on the downloads page.
 - [ ] **Payment accounts:** Mercado Pago (Pix, a Pix key in the account) and PayPal Business, each with an app and a
-  webhook. Then, in the admin app (nothing to type on the VPS): tab Comandos > Ações rápidas > card Pagamentos (doações) >
+  webhook. Then, in the admin app (nothing to type on the VPS): tab Comandos > Ações rápidas > Discord e pagamentos > card Pagamentos (doações) >
   Estado (copy the two webhook URLs into the panels) > paste each key > Salvar > Ligar Pix / Ligar PayPal > Ativar worker >
   Testar. PayPal Sandbox first, then Live. Fill in the legal texts first. Step by step in Portuguese, with the test
   donation and its refund: [docs/PAYMENTS.md](PAYMENTS.md).
@@ -164,8 +164,8 @@ Claude does not change these. Each names the two places that disagree.
 
 ## On the live server
 
-- [ ] Machine timezone `America/Sao_Paulo`. Admin app: Comandos > Ações rápidas > Saúde e espaço > Ver fuso horário, then Ajustar para São Paulo, then restart the game (Painel > Servidor): a running process keeps the old zone. Shell fallback: `chaos-ctl.sh timezone`, `chaos-ctl.sh timezone set` (O439). Weekly resets, events, Season 1, the Founder Pack, the creator launch bonus and the 06:00 save use server time.
-- [ ] Before the first start of the launch server: admin app Comandos > Ações rápidas > Conferir lançamento > Conferir (shell fallback: `chaos-ctl.sh launch-check`). No `FAIL` line (O440).
+- [ ] Machine timezone `America/Sao_Paulo`. Admin app: Comandos > Ações rápidas > Sistema (VPS) > Saúde e espaço > Ver fuso horário, then Ajustar para São Paulo, then restart the game (Painel > Servidor): a running process keeps the old zone. Shell fallback: `chaos-ctl.sh timezone`, `chaos-ctl.sh timezone set` (O439). Weekly resets, events, Season 1, the Founder Pack, the creator launch bonus and the 06:00 save use server time.
+- [ ] Before the first start of the launch server: admin app Comandos > Ações rápidas > Servidor > Conferir lançamento > Conferir (shell fallback: `chaos-ctl.sh launch-check`). No `FAIL` line (O440).
 - [ ] Bugs and suggestions from players: update the VPS repository (admin app: Painel > Atualizar servidor), recompile the app once, then read them in Painel > Bugs e sugestões > Atualizar > Copiar tudo and paste the list to Claude (docs/ADMIN_APP.md; shell fallback: `chaos-ctl.sh feedback`).
 - [ ] `expose_php = Off` in php.ini.
 - [ ] The nginx server block, the `limit_req_zone` lines and `fastcgi_param HTTPS on` from website/README.md "Web server".
@@ -174,7 +174,7 @@ Claude does not change these. Each names the two places that disagree.
 
 - [ ] **Game server as the system user `chaos`, not root** (the server log of the tester run 2026-10-27 says "executed as
   root user"). Admin app: update the checkout first (Painel > Atualizar servidor > Aplicar e reiniciar), then Comandos >
-  Ações rápidas > card "Servidor como usuário chaos" > Ver (it should show "roda como root"), > Corrigir (nothing restarts),
+  Ações rápidas > Sistema (VPS) > card "Servidor como usuário chaos" > Ver (it should show "roda como root"), > Corrigir (nothing restarts),
   then at a quiet moment "Corrigir e reiniciar (5 min)" (players are warned and disconnected; the server saves) or Painel >
   Reiniciar em... . After it: Ver shows "Tudo certo", the log has no "executed as root user" after the new start, log in
   with the client. The app needs recompiling once for the card. Shell fallback, as root on the VPS (the same commands, the

@@ -66,6 +66,7 @@ final class ConfigTab {
         MaterialButton test = ui.secondary("Testar conexão", 0);
         test.setOnClickListener(v -> test());
         sb.addView(ui.evenRow(test, save), ui.gap(12));
+        ui.fold(srv, "config", 0, !st.configured()); // O798: folded cards, Servidor open until it is set
         page.addView(srv, ui.gap(12));
 
         // ---- screen
@@ -81,14 +82,15 @@ final class ConfigTab {
             a.applySecure();
         });
         scb.addView(cap);
-        scb.addView(ui.hint("Ligado: dá para tirar print e a tela aparece nos apps recentes. Desligado: o Android "
+        scb.addView(ui.help("Ligado: dá para tirar print e a tela aparece nos apps recentes. Desligado: o Android "
                 + "bloqueia os dois. A tela sempre fica bloqueada enquanto você digita uma senha."), ui.gap(4));
-        page.addView(scr, ui.gap(12));
+        ui.fold(scr, "config", 0, false);
+        page.addView(scr, ui.gap(8));
 
         // ---- key
         MaterialCardView key = ui.titledCard("Chave SSH deste celular");
         LinearLayout kb = Ui.body(key);
-        kb.addView(ui.hint("A chave nasce e fica só neste celular, criptografada pelo Android. A VPS recebe só a parte "
+        kb.addView(ui.help("A chave nasce e fica só neste celular, criptografada pelo Android. A VPS recebe só a parte "
                 + "pública. O comando de instalação cria o usuário, instala a chave e libera o sudo só para o "
                 + "chaos-ctl.sh."));
         keyState = ui.text("");
@@ -127,12 +129,13 @@ final class ConfigTab {
             }
         });
         kb.addView(ui.evenRow(copyPub, sharePub), ui.gap(2));
-        page.addView(key, ui.gap(12));
+        ui.fold(key, "config", R.drawable.ic_key, !st.configured()).mirror(keyState);
+        page.addView(key, ui.gap(8));
 
         // ---- host fingerprint
         MaterialCardView fp = ui.titledCard("Impressão digital da VPS");
         LinearLayout fb = Ui.body(fp);
-        fb.addView(ui.hint("Guardada na primeira conexão. Depois o app recusa qualquer outro servidor no mesmo endereço "
+        fb.addView(ui.help("Guardada na primeira conexão. Depois o app recusa qualquer outro servidor no mesmo endereço "
                 + "(proteção contra alguém no meio do caminho). Confira na VPS com: "
                 + "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub"));
         fpText = ui.mono("");
@@ -148,7 +151,8 @@ final class ConfigTab {
                     a.snack("Esquecida. A próxima conexão guarda a nova.", true);
                 }));
         fb.addView(forget, ui.gap(12));
-        page.addView(fp, ui.gap(12));
+        ui.fold(fp, "config", 0, false).mirror(fpText).more(forget);
+        page.addView(fp, ui.gap(8));
 
         // ---- the app's own update (O765, AppUpdater): the newest adminapp-N release of GitHub
         MaterialCardView upd = ui.titledCard("Atualização do app");
@@ -160,10 +164,11 @@ final class ConfigTab {
         MaterialButton updCheck = ui.primary("Procurar atualização", R.drawable.ic_refresh);
         updCheck.setOnClickListener(v -> a.updater.check(true));
         ub.addView(updCheck, ui.gap(8));
-        ub.addView(ui.hint("Baixa do GitHub (repositório público, sem senha nem token), confere o tamanho e o SHA-256 e "
+        ub.addView(ui.help("Baixa do GitHub (repositório público, sem senha nem token), confere o tamanho e o SHA-256 e "
                 + "abre o instalador do Android. Na primeira vez o Android pede para permitir instalar apps desta fonte. "
                 + "A chave SSH e as configurações ficam."), ui.gap(8));
-        page.addView(upd, ui.gap(12));
+        ui.fold(upd, "config", R.drawable.ic_refresh, false).mirror(updState);
+        page.addView(upd, ui.gap(8));
 
         // ---- help
         MaterialCardView help = ui.titledCard("Primeira vez");
@@ -172,7 +177,8 @@ final class ConfigTab {
                 + "VPS como root.\n4. Testar conexão. Confira a impressão digital.\n\nOutro layout na VPS (o kit em "
                 + "/opt/chaos-trial, outra unidade systemd)? Escreva os caminhos em /etc/chaos/ctl.conf "
                 + "(server/deploy/ctl.conf.trial.example). Variáveis de ambiente não chegam ao chaos-ctl.sh."));
-        page.addView(help, ui.gap(12));
+        ui.fold(help, "config", 0, !st.configured());
+        page.addView(help, ui.gap(8));
 
         refreshInfo();
         ScrollView sv = new ScrollView(a);

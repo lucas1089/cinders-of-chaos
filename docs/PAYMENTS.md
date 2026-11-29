@@ -23,7 +23,7 @@ Detalhes técnicos: website/README.md "Donations (Chaos Coins)". Notas legais: d
    Tabela e decisão: docs/PRICES.md. O menor pacote custa R$ 9,90 no Pix e US$ 1,98 no PayPal.
 4. **App admin atualizado.** O cartão Pagamentos (doações) precisa de um app compilado depois do O413.
    A VPS também precisa do `chaos-ctl.sh` novo: Painel > Atualizar servidor > Aplicar e reiniciar.
-5. **Endereços de webhook.** App admin, aba Comandos > Ações rápidas > cartão Pagamentos (doações) > Estado.
+5. **Endereços de webhook.** App admin, aba Comandos > Ações rápidas > Discord e pagamentos > cartão Pagamentos (doações) > Estado.
    Embaixo aparecem os dois endereços, cada um com Copiar:
    - Mercado Pago: `https://SEU-SITE/chaos_pay_webhook.php?psp=mercadopago`
    - PayPal: `https://SEU-SITE/chaos_pay_webhook.php?psp=paypal`

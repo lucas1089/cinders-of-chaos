@@ -35,7 +35,7 @@ final class GameHealthCard {
     private final Ui ui;
     private final TextInputLayout days;
     private final MaterialButton load;
-    private final TextView summary;
+    final TextView summary; // O798: the closed line of the folded card
     private final LinearLayout out;
     private final TextInputLayout bDays;
     private final MaterialButton bRun;
@@ -45,7 +45,7 @@ final class GameHealthCard {
     private final MaterialButton bTimerOn;
     private final MaterialButton bTimerOff;
     private final MaterialButton bCopy;
-    private final TextView bSummary;
+    final TextView bSummary; // O798: the closed line of the folded card
     private final TextView bOut;
     private String bText = "";
 
@@ -94,7 +94,7 @@ final class GameHealthCard {
         this.ui = a.ui;
         card = ui.titledCard("Saúde do jogo");
         LinearLayout b = Ui.body(card);
-        b.addView(ui.hint("Jogadores online por hora, mortes por hora, as hunts mais e menos usadas, o ouro que entra e "
+        b.addView(ui.help("Jogadores online por hora, mortes por hora, as hunts mais e menos usadas, o ouro que entra e "
                 + "sai, e onde os novos jogadores param. Números agregados da telemetria (sem nomes, contas nem IPs); "
                 + "grupos com menos de 5 personagens aparecem como <5. Só leitura."));
         days = ui.field("Últimos dias", "1 a 90.", String.valueOf(GameHealthInfo.DEFAULT_DAYS), InputType.TYPE_CLASS_NUMBER);
@@ -110,7 +110,7 @@ final class GameHealthCard {
 
         balanceCard = ui.titledCard("Relatório de equilíbrio");
         LinearLayout bb = Ui.body(balanceCard);
-        bb.addView(ui.hint("Compara as classes por faixa de nível: minutos por nível, mortes por hora de caça, dano por "
+        bb.addView(ui.help("Compara as classes por faixa de nível: minutos por nível, mortes por hora de caça, dano por "
                 + "hora e os feitiços mais usados, e sugere mudanças para quem passa de 15% da mediana. Enviar por DM "
                 + "guarda o relatório no servidor e o bot do Discord manda para você. Com o automático ligado, o "
                 + "relatório da season sai sozinho no dia seguinte ao fim dela."));

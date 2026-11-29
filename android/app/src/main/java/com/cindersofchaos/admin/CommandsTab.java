@@ -13,10 +13,13 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.core.view.ViewCompat;
+
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.checkbox.MaterialCheckBox;
+import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -50,10 +53,30 @@ final class CommandsTab {
     private final Set<String> open = new HashSet<>();
     private SpectateCard spectate; // Ações rápidas > Assistir jogador (set in buildQuick)
 
+    // O798: Ações rápidas as folded cards in sections, a chip row that picks a section and a search over every card
+    private static final class Entry {
+        final Ui.Fold fold;
+        final String section;
+
+        Entry(Ui.Fold fold, String section) {
+            this.fold = fold;
+            this.section = section;
+        }
+    }
+
+    private final List<Entry> entries = new ArrayList<>();
+    private final Map<String, TextView> sectionHeads = new LinkedHashMap<>();
+    private final Map<String, Chip> chips = new LinkedHashMap<>();
+    private TextInputLayout quickSearch;
+    private TextView quickEmpty;
+    private String chosen = FoldInfo.ALL;
+
     CommandsTab(MainActivity a) {
         this.a = a;
         this.ui = a.ui;
         LinearLayout page = ui.page();
+        // O798: the page takes the first focus, so the search field does not open the keyboard when the tab shows
+        page.setFocusableInTouchMode(true);
 
         MaterialButtonToggleGroup seg = new MaterialButtonToggleGroup(a);
         seg.setSingleSelection(true);
@@ -142,6 +165,7 @@ final class CommandsTab {
     }
 
     private void buildQuick() {
+        buildQuickBar();
         // message to everyone
         MaterialCardView msgCard = ui.titledCard("Aviso para todos");
         LinearLayout mb = Ui.body(msgCard);
@@ -159,7 +183,7 @@ final class CommandsTab {
             ctl("Aviso", "broadcast " + Ssh.sq(t), 20, () -> Ui.setValue(msg, ""));
         });
         mb.addView(send, ui.gap(8));
-        quick.addView(msgCard, ui.gap(12));
+        add(msgCard, R.drawable.ic_send);
 
         // kick
         MaterialCardView kickCard = ui.titledCard("Expulsar um personagem");
@@ -179,11 +203,11 @@ final class CommandsTab {
                     () -> ctl("Expulsar " + n, "kick " + Ssh.sq(n), 20, null));
         });
         kb.addView(kick, ui.gap(8));
-        quick.addView(kickCard, ui.gap(12));
+        add(kickCard, R.drawable.ic_stop);
 
         // live view of a character (server/README.md "Live spectator")
         spectate = new SpectateCard(a);
-        quick.addView(spectate.card, ui.gap(12));
+        add(spectate.card, R.drawable.ic_search);
 
         // login
         MaterialCardView loginCard = ui.titledCard("Login");
@@ -195,7 +219,7 @@ final class CommandsTab {
         MaterialButton openB = ui.secondary("Abrir login", 0);
         openB.setOnClickListener(v -> ctl("Abrir login", "open", 20, null));
         lb.addView(ui.evenRow(openB, close), ui.gap(8));
-        quick.addView(loginCard, ui.gap(12));
+        add(loginCard, R.drawable.ic_key);
 
         // version
         MaterialCardView upCard = ui.titledCard("Versão do servidor");
@@ -217,9 +241,9 @@ final class CommandsTab {
                 "O servidor para, volta para a versão anterior e liga de novo.", "Voltar agora", true,
                 () -> ctl("Voltar versão", "rollback now", 30, null)));
         ub.addView(ui.evenRow(progress, rollback), ui.gap(4));
-        ub.addView(ui.hint("Por tag: o layout padrão (/opt/chaos). No kit Linux (/opt/chaos-trial) use Atualizar "
+        ub.addView(ui.help("Por tag: o layout padrão (/opt/chaos). No kit Linux (/opt/chaos-trial) use Atualizar "
                 + "servidor no Painel."), ui.gap(8));
-        quick.addView(upCard, ui.gap(12));
+        add(upCard, R.drawable.ic_backup).more(rollback);
 
         buildXp();
         buildClientPair();
@@ -243,6 +267,140 @@ final class CommandsTab {
         buildHouseFix();
         buildSpawnData();
         buildReloadFile();
+        layoutQuick();
+    }
+
+    // ------------------------------------------------------------------------------------------------ O798 layout
+
+    /** The search field and the chip row over the quick cards. */
+    private void buildQuickBar() {
+        quickSearch = ui.field("Buscar ação (ex.: testers, backup)", null, "", 0);
+        quickSearch.setStartIconDrawable(R.drawable.ic_search);
+        quickSearch.setStartIconTintList(android.content.res.ColorStateList.valueOf(ui.muted));
+        quickSearch.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
+        quickSearch.setEndIconContentDescription("Limpar a busca");
+        quick.addView(quickSearch, ui.gap(12));
+        if (quickSearch.getEditText() != null) {
+            quickSearch.getEditText().addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int st, int c, int af) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int st, int b, int c) {
+                    filterQuick();
+                }
+
+                @Override
+                public void afterTextChanged(Editable e) {
+                }
+            });
+        }
+        LinearLayout row = ui.row();
+        List<String> ids = new ArrayList<>();
+        ids.add(FoldInfo.ALL);
+        ids.addAll(FoldInfo.sectionIds());
+        android.content.res.ColorStateList back = new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}}, new int[]{ui.raised, ui.surface});
+        android.content.res.ColorStateList words = new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}}, new int[]{ui.text, ui.text2});
+        android.content.res.ColorStateList rim = new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}}, new int[]{ui.edgeStrong, ui.edge});
+        for (String id : ids) {
+            Chip chip = new Chip(a);
+            chip.setText(FoldInfo.sectionTitle(id));
+            chip.setCheckable(true);
+            chip.setCheckedIconVisible(false);
+            chip.setChipBackgroundColor(back);
+            chip.setTextColor(words);
+            chip.setChipStrokeColor(rim);
+            chip.setChipStrokeWidth(ui.dp(1));
+            chip.setOnClickListener(v -> choose(id));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (!chips.isEmpty()) {
+                p.leftMargin = ui.dp(8);
+            }
+            row.addView(chip, p);
+            chips.put(id, chip);
+        }
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(a);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.addView(row);
+        quick.addView(hs, ui.gap(4));
+        String saved = a.store.get("fold.comandos.section", FoldInfo.ALL);
+        chosen = FoldInfo.sectionTitle(saved).isEmpty() ? FoldInfo.ALL : saved;
+    }
+
+    /** A quick card, folded, in its section (FoldInfo.SECTION_OF by its title). */
+    private Ui.Fold add(MaterialCardView card, int icon) {
+        Ui.Fold f = ui.fold(card, "comandos", icon, false);
+        entries.add(new Entry(f, FoldInfo.section(f.title)));
+        return f;
+    }
+
+    /** The cards under one heading per section, in the order of FoldInfo.SECTIONS. */
+    private void layoutQuick() {
+        for (String id : FoldInfo.sectionIds()) {
+            int n = 0;
+            for (Entry e : entries) {
+                if (e.section.equals(id)) {
+                    n++;
+                }
+            }
+            if (n == 0) {
+                continue;
+            }
+            TextView head = ui.text(FoldInfo.sectionTitle(id) + "  ·  " + n);
+            head.setTextColor(ui.text2);
+            head.setTextSize(13);
+            head.setTypeface(Ui.MEDIUM);
+            head.setPadding(ui.dp(4), 0, 0, 0);
+            ViewCompat.setAccessibilityHeading(head, true);
+            quick.addView(head, ui.gap(20));
+            sectionHeads.put(id, head);
+            boolean first = true;
+            for (Entry e : entries) {
+                if (e.section.equals(id)) {
+                    quick.addView(e.fold.card, ui.gap(first ? 8 : 6));
+                    first = false;
+                }
+            }
+        }
+        quickEmpty = ui.hint("Nenhuma ação com esse nome. Tente outra palavra.");
+        quickEmpty.setPadding(ui.dp(4), 0, 0, 0);
+        quickEmpty.setVisibility(View.GONE);
+        quick.addView(quickEmpty, ui.gap(16));
+        choose(chosen);
+    }
+
+    private void choose(String id) {
+        chosen = id;
+        a.store.put("fold.comandos.section", id);
+        for (Map.Entry<String, Chip> c : chips.entrySet()) {
+            c.getValue().setChecked(c.getKey().equals(id));
+        }
+        filterQuick();
+    }
+
+    /** Shows the cards of the chosen chip, or with text in the field the cards of any section that match it. */
+    private void filterQuick() {
+        if (quickEmpty == null) {
+            return; // still building
+        }
+        String q = Ui.value(quickSearch);
+        Set<String> shown = new HashSet<>();
+        for (Entry e : entries) {
+            boolean vis = FoldInfo.visible(e.section, chosen, q, e.fold.searchText());
+            e.fold.card.setVisibility(vis ? View.VISIBLE : View.GONE);
+            if (vis) {
+                shown.add(e.section);
+            }
+        }
+        for (Map.Entry<String, TextView> h : sectionHeads.entrySet()) {
+            h.getValue().setVisibility(shown.contains(h.getKey()) ? View.VISIBLE : View.GONE);
+        }
+        quickEmpty.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     // XP rate: config.lua experienceStages = the release's stages x N (chaos-ctl.sh xp-rate)
@@ -280,7 +438,7 @@ final class CommandsTab {
                 + "Vale no próximo reinício.", "Voltar", false, () -> ctl("Taxa de XP padrão", "xp-rate reset", 30, null)));
         b.addView(ui.evenRow(see, reset), ui.gap(8));
         b.addView(ui.evenRow(later, nowB), ui.gap(4));
-        quick.addView(c, ui.gap(12));
+        add(c, 0).mirror(now).more(reset);
     }
 
     private void xpSet(TextInputLayout mult, boolean restart) {
@@ -305,7 +463,7 @@ final class CommandsTab {
         LinearLayout b = Ui.body(c);
         TextView now = ui.text("Toque em Ver para ler o config.lua.");
         b.addView(now);
-        b.addView(ui.hint("O par de sprites (dat/spr) do cliente que os jogadores baixam. Itens que precisam de um par "
+        b.addView(ui.help("O par de sprites (dat/spr) do cliente que os jogadores baixam. Itens que precisam de um par "
                 + "mais novo esperam: Atualizar servidor os pula com um aviso até este número chegar lá. Grave só "
                 + "depois de publicar o cliente novo. Não desce."), ui.gap(4));
         TextInputLayout pair = ui.field("Par", "1 a 999, ex.: 56.", "", InputType.TYPE_CLASS_NUMBER);
@@ -337,7 +495,7 @@ final class CommandsTab {
                     () -> ctl("Par do cliente " + n, "client-pair set " + n, 30, null));
         });
         b.addView(ui.evenRow(see, save), ui.gap(8));
-        quick.addView(c, ui.gap(12));
+        add(c, 0).mirror(now);
     }
 
     // beta test mode: lifts the weekly / daily gameplay limits for testers, never the store's (chaos-ctl.sh beta-mode)
@@ -346,7 +504,7 @@ final class CommandsTab {
         LinearLayout b = Ui.body(c);
         TextView now = ui.text("Toque em Ver para ler o estado.");
         b.addView(now);
-        b.addView(ui.hint("Ligado: sem os limites semanais e diários do jogo (trava do raide e do chefe da guilda, "
+        b.addView(ui.help("Ligado: sem os limites semanais e diários do jogo (trava do raide e do chefe da guilda, "
                 + "tarefas de caça, ofertas semanais do Candlemarks e das facções, teto de honra e da comunidade, "
                 + "espera das masmorras). Os limites da loja (dinheiro real, ex.: Poção de XP em dobro) continuam. "
                 + "Vale no próximo reinício, ou já com reiniciar."), ui.gap(4));
@@ -374,7 +532,7 @@ final class CommandsTab {
         b.addView(see, ui.gap(8));
         b.addView(ui.evenRow(on, off), ui.gap(4));
         b.addView(ui.evenRow(onNow, offNow), ui.gap(4));
-        quick.addView(c, ui.gap(12));
+        add(c, 0).mirror(now).more(onNow, offNow);
     }
 
     // the login-screen services (port 8090): the Python program (default) or the Rust port, opt-in
@@ -384,7 +542,7 @@ final class CommandsTab {
         LinearLayout b = Ui.body(c);
         TextView now = ui.text("Toque em Ver para ler o estado.");
         b.addView(now);
-        b.addView(ui.hint("Quem responde a porta 8090 da tela de login (criatura do dia, eventos, jogadores online): "
+        b.addView(ui.help("Quem responde a porta 8090 da tela de login (criatura do dia, eventos, jogadores online): "
                 + "o programa em Python (padrão) ou a versão em Rust. Ligar o Rust compila no servidor (precisa do "
                 + "cargo; leva alguns minutos), troca o serviço e reinicia só ele; se a compilação falhar nada muda, "
                 + "e se o serviço não subir volta sozinho para o Python. O jogo não reinicia. Atualizar servidor "
@@ -407,7 +565,7 @@ final class CommandsTab {
         py.setOnClickListener(v -> ctl("Python ligado", "clientservices-impl python", 60, null));
         b.addView(see, ui.gap(8));
         b.addView(ui.evenRow(rust, py), ui.gap(4));
-        quick.addView(c, ui.gap(12));
+        add(c, 0).mirror(now);
     }
 
     // accounts: the password goes on stdin, never on the command line (chaos-ctl.sh account-create / account-password)
@@ -444,7 +602,7 @@ final class CommandsTab {
         MaterialButton change = ui.secondary("Trocar senha", 0);
         change.setOnClickListener(v -> account("account-password", "Trocar senha", name, pass));
         b.addView(ui.evenRow(create, change), ui.gap(8));
-        b.addView(ui.hint("Chaos Coins e grupo (GM): Painel do jogo > Store > Give Chaos Coins e Players > Set group."),
+        b.addView(ui.help("Chaos Coins e grupo (GM): Painel do jogo > Store > Give Chaos Coins e Players > Set group."),
                 ui.gap(8));
         // O765: chaos-ctl.sh gm-set NAME GROUP (the character offline; also when no admin character exists yet)
         TextInputLayout gmName = ui.field("Personagem", "Precisa estar offline.", "", InputType.TYPE_CLASS_TEXT
@@ -474,9 +632,9 @@ final class CommandsTab {
         MaterialButton voc = ui.flat("Classes (ids)", 0);
         voc.setOnClickListener(v -> ctl("Classes", "vocations", 30, null));
         b.addView(ui.evenRow(gm, voc), ui.gap(8));
-        b.addView(ui.hint("Direitos de staff serve também quando ainda não existe personagem admin (o Painel do jogo "
+        b.addView(ui.help("Direitos de staff serve também quando ainda não existe personagem admin (o Painel do jogo "
                 + "precisa de um)."), ui.gap(4));
-        quick.addView(c, ui.gap(12));
+        add(c, R.drawable.ic_key).more((View) gmName.getParent(), gm, voc);
     }
 
     private void account(String cmd, String label, TextInputLayout name, TextInputLayout pass) {
@@ -514,11 +672,12 @@ final class CommandsTab {
         LinearLayout b = Ui.body(c);
         TextView now = ui.text(DiscordInfo.summary(""));
         b.addView(now);
-        b.addView(ui.hint("Crie um webhook por canal no Discord: Configurações do servidor > Integrações > Webhooks > "
+        b.addView(ui.help("Crie um webhook por canal no Discord: Configurações do servidor > Integrações > Webhooks > "
                 + "Novo webhook > Copiar URL de Webhook. Cole aqui e toque em Salvar. A URL é uma senha: quem a tem "
                 + "posta no canal. Ela vai pelo SSH, fica só na VPS e o app não a mostra de volta. Um webhook só, no "
                 + "canal Padrão, já serve para todos. Depois toque em Ativar e em Testar."), ui.gap(4));
         final Map<String, TextInputLayout> fields = new LinkedHashMap<>();
+        final List<View> setup = new ArrayList<>(); // O798: the webhook fields go behind Mais
         for (Map.Entry<String, String> e : DiscordInfo.CHANNELS.entrySet()) {
             final String ch = e.getKey();
             TextInputLayout f = ui.field(e.getValue(), "Cole a URL do webhook. Vazio + Salvar remove.", "",
@@ -549,6 +708,8 @@ final class CommandsTab {
             save.setOnClickListener(v -> discordSave(ch, e.getValue(), f, now, fields));
             b.addView(f, ui.gap(8));
             b.addView(save, ui.gap(2));
+            setup.add(f);
+            setup.add(save);
         }
         MaterialButton on = ui.primary("Ativar", 0);
         on.setOnClickListener(v -> discordCtl("Discord ativado", "discord-enable", 90, now, fields));
@@ -564,7 +725,8 @@ final class CommandsTab {
         MaterialButton status = ui.secondary("Atualizar status", R.drawable.ic_refresh);
         status.setOnClickListener(v -> discordStatus(now, fields, true));
         b.addView(ui.evenRow(test, status), ui.gap(4));
-        quick.addView(c, ui.gap(12));
+        setup.add(off);
+        add(c, R.drawable.ic_send).mirror(now).more(setup.toArray(new View[0]));
     }
 
     // Discord bot for bug reports and patch notes (chaos-ctl.sh discord-bot, server/deploy/discord_bot/README.md). The token
@@ -573,7 +735,7 @@ final class CommandsTab {
     private void buildDiscordBot() {
         MaterialCardView c = ui.titledCard("Bot do Discord (bugs e patch notes)");
         LinearLayout b = Ui.body(c);
-        b.addView(ui.hint("Lê o canal de bugs, classifica com o Claude e avisa você. Ordem: Instalar, salvar os cinco "
+        b.addView(ui.help("Lê o canal de bugs, classifica com o Claude e avisa você. Ordem: Instalar, salvar os cinco "
                 + "valores abaixo, Iniciar. Os dois primeiros são senhas: vão pelo SSH, ficam só na VPS (arquivo "
                 + "/etc/chaos/discord-bot.env, modo 600) e o app não os mostra de volta. Passo a passo: "
                 + "server/deploy/discord_bot/README.md."));
@@ -590,6 +752,8 @@ final class CommandsTab {
         keys.put("DISCORD_BUGS_CHANNEL_ID", "Id do canal de bugs");
         keys.put("DISCORD_PATCH_CHANNEL_ID", "Id do canal de patch notes");
         keys.put("DISCORD_GUILD_ID", "Id do servidor (comandos aparecem na hora)");
+        final List<View> setup = new ArrayList<>(); // O798: install and the values go behind Mais
+        setup.add(install);
         for (Map.Entry<String, String> e : keys.entrySet()) {
             final String key = e.getKey();
             final boolean secret = key.equals("DISCORD_TOKEN") || key.equals("ANTHROPIC_API_KEY");
@@ -633,9 +797,11 @@ final class CommandsTab {
             });
             b.addView(f, ui.gap(8));
             b.addView(save, ui.gap(2));
+            setup.add(f);
+            setup.add(save);
         }
         // O385: the patch notes after a server update (DISCORD_BOT_PATCH_AUTO); one choice, the bot restarts with it
-        b.addView(ui.hint("Patch notes automáticas depois de cada atualização do servidor: Publicar (padrão) posta sozinho no "
+        b.addView(ui.help("Patch notes automáticas depois de cada atualização do servidor: Publicar (padrão) posta sozinho no "
                 + "canal e avisa você. Prévia manda a prévia para você no Discord, com Publicar, Editar e Cancelar. "
                 + "Desligado: só com /patch gerar."), ui.gap(12));
         final String[][] autoModes = {{"preview", "Prévia"}, {"publish", "Publicar"}, {"off", "Desligado"}};
@@ -657,6 +823,7 @@ final class CommandsTab {
             });
         }
         b.addView(ui.evenRow(autoButtons), ui.gap(4));
+        setup.add((View) autoButtons[0].getParent());
         MaterialButton start = ui.primary("Iniciar", R.drawable.ic_play);
         start.setOnClickListener(v -> ctl("Bot do Discord: iniciar", "discord-bot start", 60, null));
         MaterialButton restart = ui.secondary("Reiniciar", R.drawable.ic_refresh);
@@ -674,7 +841,7 @@ final class CommandsTab {
                 + "resumo diário até você iniciar de novo. Os bugs ficam salvos.", "Parar", true,
                 () -> ctl("Bot do Discord: parar", "discord-bot stop", 60, null)));
         b.addView(ui.evenRow(notes, stop), ui.gap(4));
-        quick.addView(c, ui.gap(12));
+        add(c, 0).more(setup.toArray(new View[0]));
     }
 
     private void discordSave(String ch, String label, TextInputLayout field, TextView now, Map<String, TextInputLayout> fields) {
@@ -751,7 +918,7 @@ final class CommandsTab {
         LinearLayout b = Ui.body(c);
         TextView now = ui.text(PayInfo.summary(""));
         b.addView(now);
-        b.addView(ui.hint("Pix pelo Mercado Pago e PayPal. Ordem: cole as chaves e toque em Salvar em cada campo, ligue "
+        b.addView(ui.help("Pix pelo Mercado Pago e PayPal. Ordem: cole as chaves e toque em Salvar em cada campo, ligue "
                 + "o Pix e o PayPal, cole os endereços de webhook abaixo nos painéis do Mercado Pago e do PayPal, toque em "
                 + "Ativar worker e depois em Testar. PayPal: Sandbox primeiro, Live só com as chaves Live. Os valores "
                 + "vão pelo SSH, ficam só na VPS (/etc/chaos/payments.env, modo 640) e o app não os mostra de volta. "
@@ -759,6 +926,7 @@ final class CommandsTab {
         final Map<String, TextInputLayout> fields = new LinkedHashMap<>();
         final TextView[] hooks = new TextView[2];
         Runnable refresh = () -> payStatus(now, fields, hooks, false);
+        final List<View> setup = new ArrayList<>(); // O798: keys, PayPal mode, category and webhook addresses behind Mais
         for (Map.Entry<String, String> e : PayInfo.FIELDS.entrySet()) {
             final String key = e.getKey();
             final boolean secret = PayInfo.secret(key);
@@ -804,6 +972,8 @@ final class CommandsTab {
             });
             b.addView(f, ui.gap(8));
             b.addView(save, ui.gap(2));
+            setup.add(f);
+            setup.add(save);
         }
         // the choices: one tap each (pay-set NAME with the word on stdin)
         b.addView(ui.hint("Pix (Mercado Pago):"), ui.gap(12));
@@ -830,15 +1000,22 @@ final class CommandsTab {
         MaterialButton digital = ui.secondary("DIGITAL_GOODS", 0);
         digital.setOnClickListener(v -> paySet("CHAOS_PAYPAL_CATEGORY", "Categoria", "DIGITAL_GOODS", null, refresh));
         b.addView(ui.evenRow(donation, digital), ui.gap(4));
-        b.addView(ui.hint("DIGITAL_GOODS só se o PayPal recusar a categoria de doação na sua conta."), ui.gap(2));
+        TextView digitalHint = ui.hint("DIGITAL_GOODS só se o PayPal recusar a categoria de doação na sua conta.");
+        b.addView(digitalHint, ui.gap(2));
+        setup.add((View) sandbox.getParent());
+        setup.add((View) donation.getParent());
+        setup.add(digitalHint);
         // the webhook URLs to paste in the panels, from pay-status
         String[][] psp = {{"mercadopago", "Webhook do Mercado Pago (evento Pagamentos)"}, {"paypal", "Webhook do PayPal"}};
         for (int i = 0; i < psp.length; i++) {
             final String label = psp[i][1];
-            b.addView(ui.hint(label + ":"), ui.gap(12));
+            TextView hookLabel = ui.hint(label + ":");
+            b.addView(hookLabel, ui.gap(12));
             hooks[i] = ui.text("Toque em Estado para ver o endereço.");
             hooks[i].setTextIsSelectable(true);
             b.addView(hooks[i]);
+            setup.add(hookLabel);
+            setup.add(hooks[i]);
             final TextView hv = hooks[i];
             MaterialButton copy = ui.flat("Copiar", R.drawable.ic_copy);
             copy.setOnClickListener(v -> {
@@ -850,6 +1027,7 @@ final class CommandsTab {
                 a.copy(url, label + ": copiado.");
             });
             b.addView(copy, ui.gap(2));
+            setup.add(copy);
         }
         MaterialButton on = ui.primary("Ativar worker", 0);
         on.setOnClickListener(v -> payCtl("Pagamentos: worker ativado", "pay-enable", 90, refresh));
@@ -863,9 +1041,10 @@ final class CommandsTab {
         MaterialButton status = ui.secondary("Estado", R.drawable.ic_refresh);
         status.setOnClickListener(v -> payStatus(now, fields, hooks, true));
         b.addView(ui.evenRow(test, status), ui.gap(4));
-        b.addView(ui.hint("Testar só lê: confere as chaves no Mercado Pago e no PayPal e se a página de webhook responde "
+        b.addView(ui.help("Testar só lê: confere as chaves no Mercado Pago e no PayPal e se a página de webhook responde "
                 + "(401 = certo). Não cria cobrança."), ui.gap(2));
-        quick.addView(c, ui.gap(12));
+        setup.add(off);
+        add(c, R.drawable.ic_key).mirror(now).more(setup.toArray(new View[0]));
     }
 
     private void paySet(String key, String label, String value, TextInputLayout field, Runnable refresh) {
@@ -929,7 +1108,8 @@ final class CommandsTab {
     private void buildTesters() {
         MaterialCardView c = ui.titledCard("Testers");
         LinearLayout b = Ui.body(c);
-        b.addView(ui.hint("Personagens \"Tester\" jogam de verdade e anotam bugs. Precisam da chave do client em "
+        final Ui.Fold[] fold = new Ui.Fold[1]; // O798: Status writes the closed line (running, how many, online, counted)
+        b.addView(ui.help("Personagens \"Tester\" jogam de verdade e anotam bugs. Precisam da chave do client em "
                 + "/etc/chaos/tester-client-key. Param sozinhos no fim do tempo."));
         TextInputLayout count = ui.field("Quantos", "1 a 150.", "100", InputType.TYPE_CLASS_NUMBER);
         TextInputLayout minutes = ui.field("Minutos", "1 a 1440.", "60", InputType.TYPE_CLASS_NUMBER);
@@ -985,6 +1165,9 @@ final class CommandsTab {
                 result.show("Testers", f);
                 return;
             }
+            if (fold[0] != null) {
+                fold[0].summary(FoldInfo.testersSummary(f.raw));
+            }
             StringBuilder t = new StringBuilder();
             for (String line : f.raw.split("\n")) {
                 int eq = line.indexOf('=');
@@ -1016,7 +1199,7 @@ final class CommandsTab {
         MaterialButton actions = ui.flat("Log das ações", R.drawable.ic_nav_logs);
         actions.setOnClickListener(v -> ctl("Log dos testers", "testers log 5000", 120, null));
         b.addView(actions, ui.gap(8));
-        b.addView(ui.hint("Cada rodada grava sozinha o log de tudo o que os testers fizeram e os erros que receberam, e "
+        b.addView(ui.help("Cada rodada grava sozinha o log de tudo o que os testers fizeram e os erros que receberam, e "
                 + "o relatório no fim. Ficam as 20 últimas rodadas na VPS. Log das ações traz até 5000 linhas: em Ver detalhes, "
                 + "Compartilhar manda o log como arquivo .txt."), ui.gap(4));
         // closed test mode (O582): the bots play PvP, arena, battleground, guild, guild war, market, the bazaar lock and the raid only among
@@ -1045,7 +1228,7 @@ final class CommandsTab {
         // count as players online (status, site, this app); the record, the waiting list and the metrics never. It ends by itself
         TextView countedNow = ui.text("Contar como jogadores: toque em Status.");
         b.addView(countedNow, ui.gap(12));
-        b.addView(ui.hint("Desligado por padrão. Ligado, os testers contam como jogadores online no app, no site e na lista do "
+        b.addView(ui.help("Desligado por padrão. Ligado, os testers contam como jogadores online no app, no site e na lista do "
                 + "servidor, para acompanhar a rodada. Nunca contam no recorde de jogadores, na fila de entrada, nas métricas nem "
                 + "nos rankings. Desliga sozinho no fim do tempo."), ui.gap(4));
         MaterialButton countedStatus = ui.secondary("Status", R.drawable.ic_refresh);
@@ -1123,14 +1306,16 @@ final class CommandsTab {
                 + "toque só). O próximo Iniciar cria novos, com os níveis atuais.", "Apagar", true,
                 () -> ctl("Apagar testers", "testers cleanup --yes", 240, null)));
         b.addView(clean, ui.gap(8));
-        quick.addView(c, ui.gap(12));
+        // O798: the closed mode, the rare starts and the wipe behind Mais
+        fold[0] = add(c, R.drawable.ic_play).more(closedNow, (View) closedOn.getParent(), closedStatus, startClosed,
+                startJourney, clean);
     }
 
     // journey bots on the live server (chaos-ctl.sh journey, server/README.md "Journey bots (O542)"): fresh Tester characters that play like players
     private void buildJourney() {
         MaterialCardView c = ui.titledCard("Bots de jornada");
         LinearLayout b = Ui.body(c);
-        b.addView(ui.hint("Personagens \"Tester\" novos (nível 1) jogam como jogadores: andam, caçam por nível, lutam, "
+        b.addView(ui.help("Personagens \"Tester\" novos (nível 1) jogam como jogadores: andam, caçam por nível, lutam, "
                 + "pegam o loot, vendem e compram nos NPCs, exploram e abrem os sistemas do jogo. Sem teleporte, sem comando de GM. "
                 + "Nunca entram na contagem de jogadores nem têm contato com jogadores. Não reinicia o servidor."));
         TextInputLayout count = ui.field("Quantos", "1 a 10.", "3", InputType.TYPE_CLASS_NUMBER);
@@ -1155,14 +1340,14 @@ final class CommandsTab {
         MaterialButton report = ui.secondary("Relatório", R.drawable.ic_search);
         report.setOnClickListener(v -> ctl("Relatório dos bots de jornada", "journey report", 120, null));
         b.addView(ui.evenRow(status, report), ui.gap(8));
-        b.addView(ui.hint("O relatório compara os minutos por nível com o modelo do servidor, lista mortes, lugares onde o bot "
+        b.addView(ui.help("O relatório compara os minutos por nível com o modelo do servidor, lista mortes, lugares onde o bot "
                 + "travou e o que ele tocou: sistemas, opcodes, cidades, áreas."), ui.gap(4));
         MaterialButton clean = ui.flat("Apagar os bots de jornada", 0);
         clean.setOnClickListener(v -> a.confirm("Apagar as contas dos bots de jornada?", "Apaga as contas, os personagens e tudo "
                 + "deles. Se estão rodando, para agora e espera 2 minutos antes de apagar.", "Apagar", true,
                 () -> ctl("Apagar bots de jornada", "journey cleanup --yes", 300, null)));
         b.addView(clean, ui.gap(8));
-        quick.addView(c, ui.gap(12));
+        add(c, R.drawable.ic_play).more(clean);
     }
 
     // the staff's live map of our test bots (chaos-ctl.sh botmap-build / botmap-status, O727, server/README.md "Bot live map (O727)"): the page is on the site
@@ -1170,7 +1355,7 @@ final class CommandsTab {
     private void buildBotMap() {
         MaterialCardView c = ui.titledCard("Mapa dos bots");
         LinearLayout b = Ui.body(c);
-        b.addView(ui.hint("Um mapa do mundo, com zoom, onde cada bot de teste (Testers e bots de jornada) aparece com nome, nível e o que está fazendo. "
+        b.addView(ui.help("Um mapa do mundo, com zoom, onde cada bot de teste (Testers e bots de jornada) aparece com nome, nível e o que está fazendo. "
                 + "Tocando num bot: objetivo, o motivo, o lugar, a ação de agora, o plano e as últimas linhas do log. Só para a equipe: o mapa abre no site, "
                 + "com o login de staff do site. Nunca mostra jogadores."));
         MaterialButton openMap = ui.primary("Abrir o mapa", R.drawable.ic_search);
@@ -1205,16 +1390,16 @@ final class CommandsTab {
                 + "Isto monta o mapa de novo com outro código e apaga a pasta antiga.", "Montar", false,
                 () -> ctl("Novo endereço do mapa", "botmap-build --rotate", 900, null)));
         b.addView(ui.evenRow(build, rotate), ui.gap(8));
-        b.addView(ui.hint("Os bots aparecem no mapa assim que entram (iniciar Testers ou Bots de jornada acima). Um bot sem notícia há 2 minutos fica cinza e "
+        b.addView(ui.help("Os bots aparecem no mapa assim que entram (iniciar Testers ou Bots de jornada acima). Um bot sem notícia há 2 minutos fica cinza e "
                 + "some depois de 10."), ui.gap(4));
-        quick.addView(c, ui.gap(12));
+        add(c, R.drawable.ic_search).more(rotate);
     }
 
     // bot detection: the highest scores of the last 24 hours (chaos-ctl.sh botcheck-top, O722; read only, never bans or kicks)
     private void buildBotCheck() {
         MaterialCardView c = ui.titledCard("Detecção de bots");
         LinearLayout b = Ui.body(c);
-        b.addView(ui.hint("As maiores notas das últimas 24 horas, uma linha por personagem, com os seis números da análise "
+        b.addView(ui.help("As maiores notas das últimas 24 horas, uma linha por personagem, com os seis números da análise "
                 + "(rota, regularidade, reação, cura, sessão e bônus de caminho). Nota acima de 70 vem marcada. Só leitura: "
                 + "nada é banido nem desconectado, a decisão é da staff. No jogo, /botcheck Nome mostra os números de um personagem."));
         MaterialButton top20 = ui.secondary("Top 20", R.drawable.ic_search);
@@ -1222,14 +1407,14 @@ final class CommandsTab {
         MaterialButton top50 = ui.secondary("Top 50", R.drawable.ic_search);
         top50.setOnClickListener(v -> ctl("Detecção de bots: top 50", "botcheck-top 50", 60, null));
         b.addView(ui.evenRow(top20, top50), ui.gap(8));
-        quick.addView(c, ui.gap(12));
+        add(c, R.drawable.ic_search);
     }
 
     // the machine: info, system updates, reboot (chaos-ctl.sh vps)
     private void buildVps() {
         MaterialCardView c = ui.titledCard("VPS");
         LinearLayout b = Ui.body(c);
-        b.addView(ui.hint("A máquina: memória, disco, atualizações do sistema e reinício. Para o resto, Logs > Terminal."));
+        b.addView(ui.help("A máquina: memória, disco, atualizações do sistema e reinício. Para o resto, Logs > Terminal."));
         MaterialButton info = ui.secondary("Informações", R.drawable.ic_refresh);
         info.setOnClickListener(v -> a.ctlAction("vps info", 90, f -> {
             if (!f.ok) {
@@ -1293,14 +1478,14 @@ final class CommandsTab {
         MaterialButton cancel = ui.secondary("Cancelar reinício", R.drawable.ic_stop);
         cancel.setOnClickListener(v -> ctl("Cancelar reinício", "vps reboot-cancel", 30, null));
         b.addView(ui.evenRow(reboot, cancel), ui.gap(8));
-        quick.addView(c, ui.gap(12));
+        add(c, R.drawable.ic_restart).more(minutes, (View) reboot.getParent());
     }
 
     // the chaos-* systemd units: list, start / stop / restart, log (chaos-ctl.sh services, service, service-log)
     private void buildServices() {
         MaterialCardView c = ui.titledCard("Serviços");
         LinearLayout b = Ui.body(c);
-        b.addView(ui.hint("Os serviços do jogo na VPS (servidor, backup, ajuda, Discord, pagamentos...). Toque em "
+        b.addView(ui.help("Os serviços do jogo na VPS (servidor, backup, ajuda, Discord, pagamentos...). Toque em "
                 + "Ver serviços e escolha um para ligar, desligar, reiniciar ou ver o log."));
         MaterialButton list = ui.secondary("Ver serviços", R.drawable.ic_search);
         list.setOnClickListener(v -> a.ctlAction("services", 30, f -> {
@@ -1328,7 +1513,7 @@ final class CommandsTab {
                     .setItems(labels.toArray(new String[0]), (d, w) -> serviceActions(names.get(w))).show();
         }));
         b.addView(list, ui.gap(8));
-        quick.addView(c, ui.gap(12));
+        add(c, 0);
     }
 
     private void serviceActions(String unit) {
@@ -1367,7 +1552,7 @@ final class CommandsTab {
     private void buildHealth() {
         MaterialCardView c = ui.titledCard("Saúde e espaço");
         LinearLayout b = Ui.body(c);
-        b.addView(ui.hint("Servidor, banco, site (nginx / PHP), disco e as sobras de atualizações em /var/tmp e "
+        b.addView(ui.help("Servidor, banco, site (nginx / PHP), disco e as sobras de atualizações em /var/tmp e "
                 + "tfs.antes-* antigos."));
         MaterialButton health = ui.secondary("Verificar", R.drawable.ic_refresh);
         health.setOnClickListener(v -> a.ctlAction("health", 40, f -> {
@@ -1437,7 +1622,7 @@ final class CommandsTab {
         }));
         b.addView(backups, ui.gap(4));
         // the clock zone (chaos-ctl.sh timezone [set], O439): the game reads the VPS's local time
-        b.addView(ui.hint("Fuso horário: o Founder Pack, a Season 1, o bônus de lançamento dos criadores e o salvamento "
+        b.addView(ui.help("Fuso horário: o Founder Pack, a Season 1, o bônus de lançamento dos criadores e o salvamento "
                 + "das 06:00 usam a hora da VPS, que precisa ser a de São Paulo (UTC-3). Ajustar não reinicia o jogo."),
                 ui.gap(12));
         MaterialButton tz = ui.secondary("Ver fuso horário", R.drawable.ic_refresh);
@@ -1447,7 +1632,7 @@ final class CommandsTab {
                 + "(UTC-3). O jogo que já está rodando só pega o fuso novo quando reiniciar (Painel > Servidor): o app não "
                 + "reinicia nada sozinho.", "Ajustar", true, () -> timezone("Ajustar fuso", "timezone set", true)));
         b.addView(ui.evenRow(tz, tzSet), ui.gap(4));
-        quick.addView(c, ui.gap(12));
+        add(c, 0).more(clean, tzSet);
     }
 
     // the clock zone of the VPS: the command exits 1 when the zone is wrong, so its lines are read whatever the exit code
@@ -1472,7 +1657,7 @@ final class CommandsTab {
 
     // the launch list against the installed server (chaos-ctl.sh launch-check, O440; read only)
     private void buildLaunchCheck() {
-        quick.addView(new LaunchCheckCard(a).card, ui.gap(12));
+        add(new LaunchCheckCard(a).card, 0);
     }
 
     // the game server as the system user chaos instead of root (chaos-ctl.sh server-user status | fix; server/README.md
@@ -1482,7 +1667,7 @@ final class CommandsTab {
         LinearLayout b = Ui.body(c);
         TextView now = ui.text(ServerUserInfo.summary(""));
         b.addView(now);
-        b.addView(ui.hint("O motor avisa no log \"executed as root user\" quando o jogo roda como root. Corrigir cria o "
+        b.addView(ui.help("O motor avisa no log \"executed as root user\" quando o jogo roda como root. Corrigir cria o "
                 + "usuário chaos, passa a ele só as pastas que o jogo grava (saves, banco do kit, logs), instala a unidade "
                 + "com User=chaos (a antiga fica guardada) e confere. O repositório continua do root. O servidor só passa a "
                 + "rodar como chaos depois de reiniciar a unidade."), ui.gap(4));
@@ -1510,7 +1695,7 @@ final class CommandsTab {
                 + "Corrigir (o jogo volta a rodar como antes, root) e recarrega o systemd. Não reinicia: vale no próximo "
                 + "reinício.", "Desfazer", true, () -> ctl("Desfazer servidor como chaos", "server-user rollback", 60, null)));
         b.addView(undo, ui.gap(4));
-        quick.addView(c, ui.gap(12));
+        add(c, 0).mirror(now).more(fixRestart, undo);
     }
 
     /** server-user status: the summary of the card. */
@@ -1630,10 +1815,11 @@ final class CommandsTab {
             a.logs.openUpdate("update-log");
         });
         b.addView(ui.evenRow(dl, dlLog), ui.gap(8));
-        b.addView(ui.hint("A versão publicada, a release mais nova e a release dos downloads aparecem em Painel > "
+        b.addView(ui.help("A versão publicada, a release mais nova e a release dos downloads aparecem em Painel > "
                 + "Atualizar servidor > Verificar. Quem baixou o pacote do site e vê um update por cima dele precisa "
                 + "deste botão: o pacote do site é o que ele baixa."), ui.gap(8));
-        quick.addView(c, ui.gap(12));
+        // O798: the rare ones behind Mais (the app out of the update, the Unity beta, the site downloads)
+        add(c, R.drawable.ic_send).more(apkOff, unityTag, unityPub, (View) dl.getParent());
     }
 
     // the map inbox: areas asked for in chat, published for the map editor on the owner's PC (docs/MAP_GUIDE.md "Map inbox")
@@ -1656,11 +1842,11 @@ final class CommandsTab {
                 + "de cada área. Precisa de numpy, Pillow e dos sprites na VPS (Comandos > Assistir jogador > Baixar sprites). Leva mais "
                 + "tempo.", "Publicar", false, () -> ctl("Publicar áreas com imagens", "areas-publish --pictures", 600, null)));
         b.addView(pics, ui.gap(4));
-        b.addView(ui.hint("Fluxo: peça a área no chat, o Claude gera e manda para o repositório; depois de unir na main e "
+        b.addView(ui.help("Fluxo: peça a área no chat, o Claude gera e manda para o repositório; depois de unir na main e "
                 + "atualizar o servidor (Painel > Atualizar servidor), toque em Publicar áreas, copie a linha url= "
                 + "(toque em copiar no resultado) e rode fetch-areas.bat no Windows. O endereço é secreto: quem o tem "
                 + "baixa as áreas, que não têm nada sigiloso."), ui.gap(8));
-        quick.addView(c, ui.gap(12));
+        add(c, 0).more(rot, pics);
     }
 
     // the house fixer of the world map (O742 / O758, chaos-ctl.sh house-fix): the dry run reads the map, the fix stops the
@@ -1677,10 +1863,10 @@ final class CommandsTab {
                 + "Veja antes em Ver correções de casas.", "Corrigir", true,
                 () -> houseFix("Corrigir casas", HouseFixInfo.WRITE, 900)));
         b.addView(ui.evenRow(dry, fix));
-        b.addView(ui.hint("Ver correções de casas só lê o mapa: mostra quantos tiles de casa teriam a flag de zona corrigida "
+        b.addView(ui.help("Ver correções de casas só lê o mapa: mostra quantos tiles de casa teriam a flag de zona corrigida "
                 + "e o que fica para uma pessoa (casa sem porta, tamanho, andares), que nenhum botão muda. Corrigir casas "
                 + "reinicia o servidor."), ui.gap(8));
-        quick.addView(c, ui.gap(12));
+        add(c, 0);
     }
 
     private void houseFix(String what, String args, int timeout) {
@@ -1711,10 +1897,10 @@ final class CommandsTab {
                 + "reinício. A cópia antiga fica ao lado (.before-spawn-data).", "Gravar", false,
                 () -> spawnData("Gravar dados de spawn", SpawnDataInfo.WRITE, 600)));
         b.addView(ui.evenRow(dry, write));
-        b.addView(ui.hint("Depois de colocar áreas novas no mapa ou mudar spawns (a documentação pede gen_bounty_pool.py, "
+        b.addView(ui.help("Depois de colocar áreas novas no mapa ou mudar spawns (a documentação pede gen_bounty_pool.py, "
                 + "gen_bestiary_spawns.py e gen_poi.py na VPS): este botão faz os três. Atualizar servidor põe de volta a "
                 + "cópia do repositório: o resultado avisa quando ela está atrasada."), ui.gap(8));
-        quick.addView(c, ui.gap(12));
+        add(c, 0);
     }
 
     private void spawnData(String what, String args, int timeout) {
@@ -1768,9 +1954,9 @@ final class CommandsTab {
                     () -> ctl("Recarregar " + n, cmd, 40, null));
         });
         b.addView(ui.evenRow(list, go), ui.gap(8));
-        b.addView(ui.hint("Para mudar um número de config sem reiniciar o servidor. Um arquivo de script (não _config) "
+        b.addView(ui.help("Para mudar um número de config sem reiniciar o servidor. Um arquivo de script (não _config) "
                 + "precisa de reinício."), ui.gap(8));
-        quick.addView(c, ui.gap(12));
+        add(c, R.drawable.ic_refresh);
     }
 
     private void update(TextInputLayout tag, String mode) {
