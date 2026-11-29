@@ -8,7 +8,8 @@ Checks, on the committed plans and chunks (no source map needed):
     teleport or unique id, only ids of the base items range (up to 29926: the source maps' own custom ids never ship)
   - the spawn file holds exactly the monsters of the plan, on walkable-looking ground tiles (a tile of the chunk
     with a ground), outside 10 tiles of the arrival, every monster of a known monster file, its level band inside 1-2500
-  - the boxes keep 10 tiles from every other plan, on every floor, and the level bands look like the monsters
+  - the boxes keep 10 tiles from every other plan on the same floor or one floor away (O791 wings: two floors apart
+    the client draws nothing of the other area), and the level bands look like the monsters
     (the monster files' own names)
   - spawn_points / share_out / central_tile on a synthetic area
   - every committed hunt chunk, plan and compiled file keeps its bytes (held sha256; a hunt plan has no kind field)
@@ -29,6 +30,13 @@ Checks, on the committed plans and chunks (no source map needed):
     rock round it, the boss in the middle of the arena on bare floor, 450-700 walkable tiles of fighting floor; on a
     synthetic cut: the build, the merge in compile, validate on a missing overlay chunk, the refusals (an id on neither
     list, a boss off the floor, a door off the ring, an arena that reaches into the cut), a second build writes the same
+  - O791 wings (area_import_arena.py, the four small hunts grown to a normal hunt size): each committed .wings gives the
+    committed overlay chunk and plan byte for byte, the donors' cuts keep their bytes (held sha256), only blocking cut
+    tiles of a takeover rectangle are replaced, the walkable area joined to the arrival is 2-3.2 x the cut's and a full
+    sweep is 45-300 s, 4.2-4.6 monsters per 100 walkable tiles, every spawn point on the joined area and none within 2
+    tiles of a clear point (the lair portal), the camp is the cut's, every border piece of the wings is border_pieces of
+    its neighbours' grounds and every wall piece wall_piece of its neighbours, ids on the spec's lists; refusals (a wing
+    box over the cut, a wing no walkable cut tile faces) and determinism on the Emberwell spec
 """
 import glob, hashlib, json, os, re, struct, sys, tempfile, types
 
@@ -75,8 +83,18 @@ def boxes():
             o = plan.get('origin')
             if not o or 'size' not in plan:
                 continue
-            out.append((plan['id'], o['x'], o['y'], o['x'] + plan['size'][0] - 1, o['y'] + plan['size'][1] - 1))
+            f = max(1, int(plan.get('floors', 1) or 1))
+            z = o.get('z', 7)
+            # the floors a plan may use: up or down from its origin floor by its floor count (either way, to be safe)
+            out.append((plan['id'], o['x'], o['y'], o['x'] + plan['size'][0] - 1, o['y'] + plan['size'][1] - 1, z - f + 1, z + f - 1))
     return out
+
+
+def near_floor(a_lo, a_hi, b_lo, b_hi):
+    """two floor ranges within one floor of each other (a stair or a hole shows the next floor; two floors apart
+    nothing of the other area is drawn: above ground the client draws no floor below, under ground the floor above is
+    hidden by the floor between)"""
+    return a_lo - 1 <= b_hi and b_lo - 1 <= a_hi
 
 
 # the committed hunts (O335) before room mode (O790): chunk files, plans and the files `compile` writes
@@ -529,6 +547,138 @@ def arena_checks():
     check(any('overlay' in e for e in A.validate(dict(sp_plan, overlay={'chunk': 'syn_altar.otbm.xz'}))), 'arena (synthetic): the overlay is a chunk of its own')
 
 
+# ------------------------------------------------------------------------------------------------ O791 wings of the hunts
+# the donors' cuts of the four hunts that grew by wings (O791 follow-up): the wings never touch them
+WINGS_CUT_SHA = {
+    'emberwell_grotto.otbm.xz': 'c1f42cd28670736fe52bb4aa98011e4cc2e6441ab36761c116286732c1b2909c',
+    'fernshadow_isle.otbm.xz': 'c4f482774c928f48b745d78c3e4f727f6af2668dca6d61fd4bcf44585059f7e2',
+    'hushvault_crypts.otbm.xz': 'f840d7986dc5fd8284df66ccf9587e1376d600ab796d9d4728e055fcb410ad17',
+    'sinkmire_rings.otbm.xz': '433beb4fa9420855df0c3d7b52a5bd92e42f7a2754f806b6849ec55716a2bed3',
+}
+WINGS_SWEEP = 45     # audit_hunts.py MIN_SWEEP: a full sweep under 45 s is `small`
+WINGS_TPS = {        # tiles a second at the hunt's level (audit_hunts.py: the progression model's walk speed)
+    'emberwell_grotto': 7.14, 'sinkmire_rings': 8.33, 'hushvault_crypts': 9.09, 'fernshadow_isle': 10.0,
+}
+
+
+def wings_checks():
+    import area_import_arena as AA
+    import map_tile_rules as MR
+    specs = sorted(glob.glob(os.path.join(HERE, 'areaplan', 'imports', '*.wings')))
+    check(len(specs) == 4, 'O791 wings: four hunts grow by wings (%d)' % len(specs))
+    for name, want in sorted(WINGS_CUT_SHA.items()):
+        check(sha(os.path.join(HERE, 'areaplan', 'imports', name)) == want, 'O791 wings: the donor\'s cut %s keeps its bytes' % name)
+    for sp in specs:
+        spec = json.load(open(sp, encoding='utf-8'))
+        hid = spec['hunt']
+        ok, plan, overlay = AA.build_wings(sp, check=True, log=lambda s: None)
+        check(ok, 'O791 wings: %s: the committed overlay chunk and plan are what %s gives (build --check)' % (hid, os.path.basename(sp)))
+        hspec = json.load(open(os.path.join(HERE, 'areaplan', 'imports', hid + '.spec'), encoding='utf-8'))
+        check(hspec.get('wings') == os.path.basename(sp), 'O791 wings: %s: the extract spec names its wings (a new extract builds them again)' % hid)
+        path = os.path.join(HERE, 'areaplan', 'plans', hid + '.json')
+        cut = AA.read_tiles(os.path.join(HERE, 'areaplan', 'imports', plan['chunk']))
+        _h, tiles, problems = PC.read_otbm_full(A.merged_chunk(plan, path))
+        check(not problems, '%s: the merged chunk is a planner OTBM' % hid)
+        z = plan['origin']['z']
+        # the cut stays, but the takeover rectangles (blocking cut tiles only)
+        took = {(x, y, z) for r in spec.get('takeover', []) for x in range(r[0], r[2] + 1) for y in range(r[1], r[3] + 1)}
+        walk_cut = AA.walkable_set(spec, cut)
+        replaced = set(cut) & set(overlay)
+        check(replaced <= took and not (replaced & walk_cut), 'O791 wings: %s: the overlay replaces only blocking cut tiles of its takeover (%d)' % (hid, len(replaced)))
+        check(all(tiles[p] == cut[p] for p in set(cut) - set(overlay)), 'O791 wings: %s: every other cut tile stays as the donor drew it' % hid)
+        # size: the walkable area joined to the arrival 2-3.2 x the cut's, a full sweep of 45 s or more
+        st, ov = plan['stats'], plan['overlay']
+        walk = AA.walkable_set(spec, tiles)
+        region = A.joined(walk, tuple(plan['arrival']))
+        check(st['walkable'] == len(region), 'O791 wings: %s: stats walkable is the joined region (%d / %d)' % (hid, st['walkable'], len(region)))
+        check(2.0 * ov['cut_walkable'] <= st['walkable'] <= 3.2 * ov['cut_walkable'],
+              'O791 wings: %s: walkable %d is 2-3.2 x the cut\'s %d' % (hid, st['walkable'], ov['cut_walkable']))
+        sweep = st['walkable'] / 8.0 / WINGS_TPS[hid]
+        check(WINGS_SWEEP <= sweep <= 300, 'O791 wings: %s: a full sweep of %.0f s is inside 45-300 s' % (hid, sweep))
+        check(4.2 <= st['per100'] <= 4.6 and st['monsters'] == sum(s['count'] for s in plan['spawns']),
+              'O791 wings: %s: the mix at 4.4 per 100 over the new area (%s)' % (hid, st['per100']))
+        check(sum(w['walkable'] for w in ov['wings']) + ov['cut_walkable'] <= st['walkable'] + 10 * len(spec.get('takeover', [])) + 50,
+              'O791 wings: %s: the wings\' walkable adds up (%s)' % (hid, ov['wings']))
+        pts = [(p[0], p[1], z) for s in plan['spawns'] for p in s['points']]
+        check(all(p in region for p in pts), 'O791 wings: %s: every spawn point on the joined area' % hid)
+        for c in spec.get('clear', []):
+            check(all(max(abs(p[0] - c[0]), abs(p[1] - c[1])) > 2 for p in pts), 'O791 wings: %s: no spawn point within 2 tiles of %s' % (hid, c))
+        check(tiles[tuple(plan['arrival'])] == cut[tuple(plan['arrival'])] and tiles[tuple(plan['exit']['at'])] == cut[tuple(plan['exit']['at'])],
+              'O791 wings: %s: the camp, arrival and exit portal are the cut\'s' % hid)
+        check(not any(a.get('aid') or a.get('tele') or a.get('uid') for t in overlay.values() for _i, a in t['items']),
+              'O791 wings: %s: no action id, teleport or unique id in the wings' % hid)
+        # pieces by the rules, on our own tiles: mass and liquid borders from the neighbours' grounds, walls by wall_piece
+        mass = {g for g, _w in spec['mass']['ground']} | set(spec['cut']['mass'])
+        liq = {g for g, _w in spec.get('liquid', {}).get('ground', [])} | set(spec['cut']['liquid'])
+        other = set(spec['cut'].get('other', []))
+        land_ids = {g for g, _w in spec['floor']} | {g for g, _w in spec.get('room_floor', [])} | \
+            {g for p in spec.get('patches', []) for g, _w in p['ground']}
+
+        def gr(x, y):
+            t = tiles.get((x, y, z))
+            return None if t is None else t['ground']
+
+        def nbs(x, y, test):
+            return [test(gr(x + dx, y + dy)) for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0), (1, -1), (-1, -1), (1, 1), (-1, 1))]
+
+        def is_land(g):
+            return g is not None and g not in mass and g not in liq and g not in other
+        bad = []
+        minv = {v: k for k, v in spec['mass']['border'].items()}
+        linv = {v: k for k, v in spec.get('liquid', {}).get('border', {}).items()}
+        lon = spec.get('liquid', {}).get('on', 'land')
+        wall_ids = set(spec.get('walls', {}).values())
+        for (x, y, _z), t in overlay.items():
+            ids = [i for i, _a in t['items']]
+            if wall_ids & set(ids):
+                continue    # a wall tile takes no border piece (the wall stands on the room floor)
+            got = sorted(minv[i] for i in ids if i in minv)
+            want = sorted(MR.border_pieces(*nbs(x, y, lambda g: g in mass))) if t['ground'] in land_ids else []
+            if got != want:
+                bad.append(('mass', x, y, got, want))
+            if linv:
+                got = sorted(linv[i] for i in ids if i in linv)
+                if lon == 'land':
+                    want = sorted(MR.border_pieces(*nbs(x, y, lambda g: g in liq))) if t['ground'] in land_ids else []
+                else:
+                    want = sorted(MR.border_pieces(*nbs(x, y, is_land))) if t['ground'] in liq else []
+                if got != want:
+                    bad.append(('liquid', x, y, got, want))
+        check(not bad, 'O791 wings: %s: every border piece of the wings is border_pieces of its neighbours (%s)' % (hid, bad[:3]))
+        if spec.get('walls'):
+            winv = {v: k for k, v in spec['walls'].items()}
+
+            def wl(x, y):
+                t = tiles.get((x, y, z))
+                return t is not None and any(i in winv for i, _a in t['items'])
+            bad = [p for p, t in overlay.items() for i, _a in t['items'] if i in winv
+                   and winv[i] != MR.wall_piece(wl(p[0], p[1] - 1), wl(p[0] + 1, p[1]), wl(p[0], p[1] + 1), wl(p[0] - 1, p[1]))]
+            check(not bad, 'O791 wings: %s: every wall piece is wall_piece of its neighbours (%s)' % (hid, bad[:3]))
+            check(ov['wings'][0]['rooms'] >= 4, 'O791 wings: %s: crypt rooms (%d)' % (hid, ov['wings'][0]['rooms']))
+        # ids: only the base range, every id on the spec's lists
+        ids = {t['ground'] for t in overlay.values()} | {i for t in overlay.values() for i, _a in t['items']}
+        check(max(ids) <= 29926 and ids <= set(spec['blocking']) | set(spec['walkable']), 'O791 wings: %s: ids of the base range on the lists' % hid)
+    # refusals on the Emberwell spec: a wing box over the cut, a wing that no walkable cut tile faces
+    sp = os.path.join(HERE, 'areaplan', 'imports', 'emberwell_grotto.wings')
+    spec = json.load(open(sp, encoding='utf-8'))
+    plan = json.load(open(os.path.join(HERE, 'areaplan', 'plans', 'emberwell_grotto.json'), encoding='utf-8'))
+    plan.pop('overlay', None)
+    cut = AA.read_tiles(os.path.join(HERE, 'areaplan', 'imports', plan['chunk']))
+    for box, word in (([18600, 14390, 18640, 14430], 'overlaps the cut box'), ([18470, 14200, 18540, 14300], 'no walkable tile')):
+        bad_spec = dict(spec, wings=[dict(spec['wings'][0], box=box)])
+        try:
+            AA.Wings(bad_spec, plan, cut).generate()
+            err = None
+        except AA.ArenaError as e:
+            err = str(e)
+        check(err is not None and word in err, 'O791 wings: refused: %s (%s)' % (word, err))
+    # the same spec twice gives the same tiles (the seed and the place pick every choice)
+    w1, w2 = AA.Wings(spec, plan, cut), AA.Wings(spec, plan, cut)
+    w1.generate()
+    w2.generate()
+    check(w1.tiles() == w2.tiles(), 'O791 wings: deterministic')
+
+
 def spec_pieces(MR, spec, sides):
     """the border ids of a lava tile whose rock neighbours are `sides`"""
     f = {k: k in sides for k in ('n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw')}
@@ -541,6 +691,7 @@ def main():
     room_checks()
     o791_checks()
     arena_checks()
+    wings_checks()
     check(len(imp) >= 4, 'at least four imported plans (%d)' % len(imp))
     known = monster_names()
     others = boxes()
@@ -580,8 +731,8 @@ def main():
         ys = [p[1] for p in tiles]
         check(min(xs) == o['x'] and min(ys) == o['y'] and max(xs) - min(xs) + 1 == sz[0] and max(ys) - min(ys) + 1 == sz[1],
               '%s: origin and size are the box of the tiles' % pid)
-        for oid, x0, y0, x1, y1 in others:
-            if oid == pid:
+        for oid, x0, y0, x1, y1, z0, z1 in others:
+            if oid == pid or not near_floor(o['z'], o['z'], z0, z1):
                 continue
             gap = (o['x'] - 10 > x1 or o['x'] + sz[0] - 1 + 10 < x0 or o['y'] - 10 > y1 or o['y'] + sz[1] - 1 + 10 < y0)
             check(gap, '%s: 10 tiles from %s' % (pid, oid))

@@ -15,5 +15,6 @@
   {"monster": "Blazebringer", "weight": 2, "respawn": 120},
   {"monster": "Ashmaw Warlord", "weight": 2, "respawn": 120}
  ],
- "notes": "A deep cave of lava pools and scorched rock. Cut of a map donated to the owner (docs/CREDITS.md)."
+ "notes": "A deep cave of lava pools and scorched rock. Cut of a map donated to the owner (docs/CREDITS.md).",
+ "wings": "emberwell_grotto.wings"
 }

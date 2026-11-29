@@ -15,5 +15,6 @@
   {"monster": "Hollowhorn", "weight": 2, "respawn": 150},
   {"monster": "Cinderskull Reaver", "weight": 2, "respawn": 150}
  ],
- "notes": "Crypt halls and burial rooms joined by narrow passages. Cut of a map donated to the owner (docs/CREDITS.md)."
+ "notes": "Crypt halls and burial rooms joined by narrow passages. Cut of a map donated to the owner (docs/CREDITS.md).",
+ "wings": "hushvault_crypts.wings"
 }

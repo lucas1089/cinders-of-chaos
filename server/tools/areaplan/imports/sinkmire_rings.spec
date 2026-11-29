@@ -15,5 +15,6 @@
   {"monster": "Gloamfang Ravager", "weight": 2, "respawn": 150},
   {"monster": "Limb Hoarder", "weight": 2, "respawn": 150}
  ],
- "notes": "Rings of bog and mud banks round a sunken middle, under the ground. Cut of a map donated to the owner (docs/CREDITS.md)."
+ "notes": "Rings of bog and mud banks round a sunken middle, under the ground. Cut of a map donated to the owner (docs/CREDITS.md).",
+ "wings": "sinkmire_rings.wings"
 }
