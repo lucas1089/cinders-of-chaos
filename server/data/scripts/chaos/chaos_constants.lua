@@ -313,8 +313,19 @@ function Chaos.notTesterSql(alias)
 		"AND `ts`.`key` = %d AND `ts`.`value` = 1)", alias or "`players`", Chaos.storage.tester)
 end
 
--- the players online without the tester bots (every count a player sees)
-function Chaos.countedPlayers()
+-- O797: the timed switch "testers count as players" is on (data/chaos_testers_counted, testers_core.lua K.countedOn; the
+-- engine reads the same file, src-patch 0097). Off when testers_core.lua is not loaded
+function Chaos.testersCounted()
+	local K = ChaosTestersCore
+	if not K or not K.countedOn then
+		return false
+	end
+	local ok, on = pcall(K.countedOn)
+	return ok and on == true
+end
+
+-- the players online without the tester bots: never a tester (the players record, metrics, the ladders)
+function Chaos.humanPlayers()
 	local n = 0
 	for _, p in ipairs(Game.getPlayers()) do
 		if not Chaos.isTester(p) then
@@ -322,6 +333,15 @@ function Chaos.countedPlayers()
 		end
 	end
 	return n
+end
+
+-- the players online as a person sees the count (the client's "players online", the admin stats): no tester bots, and
+-- every tester too while the switch "testers count as players" is on (O797, Chaos.testersCounted)
+function Chaos.countedPlayers()
+	if Chaos.testersCounted() then
+		return #Game.getPlayers()
+	end
+	return Chaos.humanPlayers()
 end
 
 -- ---------------------------------------------------------------------------

@@ -652,6 +652,16 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -I "$d" server/tools/chaostesters_test.cpp -o "$d/chaostesters_test"
           "$d/chaostesters_test"
 
+      - name: Testers count as players, timed switch (C++; headers from server src-patches 0059 and 0097, O797)
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/chaostesters\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            server/src-patches/0059-tester-bots-not-counted.patch > "$d/chaostesters.h"
+          awk '/^\+\+\+ b\/src\/chaostesterscounted\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            server/src-patches/0097-testers-counted-switch.patch > "$d/chaostesterscounted.h"
+          g++ -std=c++17 -Wall -Wextra -I "$d" server/tools/chaostesterscounted_test.cpp -o "$d/chaostesterscounted_test"
+          "$d/chaostesterscounted_test"
+
       - name: Send offsets of the in-place effects in the engine (C++; header from server src-patch 0060)
         run: |
           d=$(mktemp -d)
@@ -2104,7 +2114,7 @@ jobs:
       - name: Launch wipe tool (O438; table policy covers every CREATE TABLE, refusals, one transaction, checks; fake runner, no database)
         run: python3 -I server/deploy/launch_wipe_test.py
 
-      - name: Admin app pure Java (Discord card, webhook URL check and status text; Bugs e sugestões parsing; Servidor como usuário chaos card; Novos jogadores command lines; Saúde do jogo parsing; Pagamentos card checks and status text; fuso horário text (O439); Conferir lançamento summary and order (O440); Atualização automática status (O767); plain JVM)
+      - name: Admin app pure Java (Discord card, webhook URL check and status text; Bugs e sugestões parsing; Servidor como usuário chaos card; Novos jogadores command lines; Saúde do jogo parsing; Pagamentos card checks and status text; fuso horário text (O439); Conferir lançamento summary and order (O440); Atualização automática status (O767); Testers > Contar como jogadores (O797); plain JVM)
         run: |
           mkdir -p /tmp/appjava
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/DiscordInfo.java android/app/src/test/java/com/cindersofchaos/admin/DiscordInfoTest.java
@@ -2127,6 +2137,8 @@ jobs:
           java -cp /tmp/appjava com.cindersofchaos.admin.LaunchCheckInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/BotMapInfo.java android/app/src/test/java/com/cindersofchaos/admin/BotMapInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.BotMapInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/TestersCountedInfo.java android/app/src/test/java/com/cindersofchaos/admin/TestersCountedInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.TestersCountedInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/HouseFixInfo.java android/app/src/test/java/com/cindersofchaos/admin/HouseFixInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.HouseFixInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/AutoUpdateInfo.java android/app/src/test/java/com/cindersofchaos/admin/AutoUpdateInfoTest.java

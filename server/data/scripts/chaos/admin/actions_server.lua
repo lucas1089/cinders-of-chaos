@@ -133,7 +133,7 @@ reg{id = "online", name = "Online list", description = "List every online player
 		local lines = {}
 		for _, pl in ipairs(Game.getPlayers()) do
 			lines[#lines + 1] = string.format("%s  lvl %d  %s  group %d%s", pl:getName(), pl:getLevel(), pl:getVocation():getName(), pl:getGroup():getId(),
-				Chaos.isTester and Chaos.isTester(pl) and "  [TESTER bot, not counted]" or "")
+				Chaos.isTester and Chaos.isTester(pl) and (Chaos.testersCounted and Chaos.testersCounted() and "  [TESTER bot, counted now]" or "  [TESTER bot, not counted]") or "")
 		end
 		table.sort(lines)
 		return true, #lines .. " player(s) online.", lines
@@ -143,8 +143,10 @@ reg{id = "stats", name = "Server stats", description = "Players, monsters, NPCs,
 	handler = function()
 		local up = os.time() - (ChaosAdmin.startTime or os.time())
 		local lines = {
-			"Players online: " .. (Chaos.countedPlayers and Chaos.countedPlayers() or Game.getPlayerCount()) ..
-				(Chaos.countedPlayers and string.format(" (+%d tester bots)", Game.getPlayerCount() - Chaos.countedPlayers()) or ""),
+			-- O797: the tester bots are named apart, also while the switch "testers count as players" is on
+			"Players online: " .. (Chaos.humanPlayers and Chaos.humanPlayers() or Game.getPlayerCount()) ..
+				(Chaos.humanPlayers and string.format(" (+%d tester bots%s)", Game.getPlayerCount() - Chaos.humanPlayers(),
+					Chaos.testersCounted and Chaos.testersCounted() and ", counted as players now" or "") or ""),
 			"Monsters: " .. Game.getMonsterCount(),
 			"NPCs: " .. Game.getNpcCount(),
 			string.format("Lua memory: %.1f MB", collectgarbage("count") / 1024),

@@ -290,6 +290,11 @@ server/
   src-patches/0096-base-xp-gain.patch       engine: the stats packet sends the player's base XP gain (default 100) in place of a
                                       fixed 100; Player:getBaseXpGain / Player:setBaseXpGain(1..65535, resends the stats
                                       on a change); see "XP gain rate display" (O774; tools/base_xp_gain_patch_test.py)
+  src-patches/0097-testers-counted-switch.patch   engine: the timed switch "testers count as players" (O797): while
+                                      data/chaos_testers_counted holds an end time ahead, the status protocol and players_online
+                                      count the tester bots like players; never the record or the waiting list (see "Tester
+                                      bots", Testers count as players; header src/chaostesterscounted.h,
+                                      tools/chaostesterscounted_test.cpp, tools/testers_counted_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -9791,7 +9796,8 @@ templates, the cascade and trigger closure, the clock with transactions and auto
 
 ## Tester bots (`testers.lua`, `testers_core.lua`, `src-patches/0059`, `tools/patch_tester_filters.py`)
 
-Owner request: bots that play on the live server to find bugs. They carry a visible TESTER tag. They never count as players.
+Owner request: bots that play on the live server to find bugs. They carry a visible TESTER tag. They never count as players,
+unless the owner turns on the timed switch "testers count as players" for a run (O797, below).
 
 **Marker.** A tester is a character with player storage 7102900 = 1 (`Chaos.storage.tester`).
 Only `tools/testers.py setup` writes it. The engine reads the same key (`CHAOS_TESTER_STORAGE`, src-patch 0059).
@@ -9809,6 +9815,43 @@ Names are "Tester Xxx". Group 1, account type 1. Never staff.
 | `!online` (base talkaction) | `patch_tester_filters.py` |
 | chaos_health (Discord health posts) | reads the status protocol, so testers are left out |
 | admin panel `stats` / `online` | labelled: "N (+M tester bots)", "[TESTER bot, not counted]" |
+
+**Testers count as players (O797).** Owner 2026-11-29: a 4 hour run of 100 tester bots on the live server, followed in
+the admin app, with the bots counted as normal players online. This relaxes the rule above, but only while a timed switch
+is on. Off by default: nothing changes for anyone until the owner turns it on.
+
+- The switch is the file `data/chaos_testers_counted`, one integer: the Unix time it ends. No file, any other text, a
+  time past or a time more than 13 hours ahead is off. The engine (src-patch 0097, `src/chaostesterscounted.h`) and
+  `testers_core.lua` (`K.countedOn`, `Chaos.testersCounted`) read it at most every 5 seconds: no restart either way.
+- Admin app: Comandos > Ações rápidas > card Testers > linha "Contar como jogadores" > Status / Ligar 4h / Desligar, and
+  the button "Iniciar contando como jogadores". Desktop app: Testers > "Contar como jogadores: ...". The buttons came after
+  the owner's installed APK: a new app release is needed (Config > Atualização do app).
+- Shell fallback: `chaos-ctl.sh testers counted on [HOURS]` (default 4, 1 to 12), `testers counted off`,
+  `testers counted status` (`counted=on|off`, `counted_until`, `counted_left_min`, a line in pt-BR). `testers status`
+  shows `counted` too.
+- `testers start N MINUTES ... --counted`: the switch ends at the run's end plus 15 minutes (and the restart delay);
+  MINUTES at most 720. The run's stop, by itself or `testers stop`, turns it off (`$TSTATE/counted_by_run`). A switch
+  turned on by hand is left alone by a run without `--counted`.
+
+While on, a tester counts like any player in:
+
+| Count | How |
+|---|---|
+| status protocol (XML `<players online>`, 0x20, 0x21 list, 0x22 name) | src-patch 0097: `Game::getPlayersVisible`, `chaosHiddenFromCounts` |
+| `players_online` (website online list and counts, `chaos-ctl.sh status` / `online`, the admin app's Painel) | src-patch 0097 inserts at login and ghost off; `testers.lua` `X.countedSync` puts the testers already in game in (and takes them out when it ends) within 10 s |
+| chaos_health (Discord health posts) | reads the status protocol |
+| client login screen (`clientservices.lua` cacheinfo) | `Chaos.countedPlayers()` follows the switch |
+| admin panel `stats` / `online` | still names them apart: "N (+M tester bots, counted as players now)", "[TESTER bot, counted now]" |
+
+Never, on or off:
+
+| Count | Why it stays without testers |
+|---|---|
+| players record (`server_config` players_record, record broadcast, the status `peak`) | `checkPlayersRecord` keeps 0059's `getPlayersCounted`: a tester run never sets the all-time record |
+| waiting list, maxPlayers | `clientLogin` keeps `getPlayersCounted` and lets a tester in without a slot: a tester never takes a player's place |
+| metrics, new player funnel, retention, telemetry, the season ladders, leaderboards, records | Lua `Chaos.isTester` / `Chaos.humanPlayers()` as before (`tests/testers_test.lua` holds that these files never read the switch) |
+| `!online` in game, highscores, rankings, broadcasts, Discord events | unchanged (`patch_tester_filters.py`, `testers.lua`) |
+| the city invasion gate and level | `invasion.lua` counts players only (gameplay, not a count to watch) |
 
 **Never ranked or announced.**
 - Weekly leaderboards (`LB.record`), records (`memberOf`), the chronicle (`memberList`): tester guids skipped.
