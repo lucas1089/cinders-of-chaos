@@ -1,9 +1,24 @@
 name: CI
 
+# CI scope on pull requests (O799, docs/CI.md): the first job, scope, lists the files a pull request changes and
+# tools/ci/ci_scope.py maps them to the jobs and steps that read them; the other jobs need it. A push to main and a
+# manual run (workflow_dispatch) run every job and every step, as before. On a pull request:
+#   - a path no rule of ci_scope.py names, .github/**, tools/**, CLAUDE.md, docs/CREDITS.md, the engine patches and
+#     every file the native job reads (C++ tests, fuzz, key tools, patch guards, client/android, game_chaosguard):
+#     everything;
+#   - the rest of server/ (data, Lua, tests, tools, deploy) and of client/overlay and client/tools: every job but native;
+#   - android/, desktop/, launcher/, crates/, website/: only the steps whose `if:` names that area
+#     (`contains(env.CI_AREAS, ' website ')`) and the quick steps; ROADMAP.md: the news page check (area news);
+#   - docs and plain text (not CLAUDE.md, not docs/CREDITS.md, not a docs file a check reads): the quick steps of the
+#     checks job only (names check, merge conflict markers, run block rule, ci_scope_test.py).
+# A step with no `if:` runs whenever its job runs. Force a full pull request run with the label ci-full, or [ci full]
+# in the title, the body or the head commit message. A skipped job or step blocks nothing (no required checks).
+# The job models holds the balance models and server audits moved out of checks (O799), so the two run side by side.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,11 +28,61 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: CI scope (the jobs a pull request needs, O799)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      areas: ${{ steps.scope.outputs.areas }}
+      server_tests: ${{ steps.scope.outputs.server_tests }}
+      server_tests_all: ${{ steps.scope.outputs.server_tests_all }}
+      art: ${{ steps.scope.outputs.art }}
+      art_all: ${{ steps.scope.outputs.art_all }}
+      native: ${{ steps.scope.outputs.native }}
+      native_all: ${{ steps.scope.outputs.native_all }}
+      checks: ${{ steps.scope.outputs.checks }}
+      checks_all: ${{ steps.scope.outputs.checks_all }}
+      models: ${{ steps.scope.outputs.models }}
+      models_all: ${{ steps.scope.outputs.models_all }}
+      live_pair: ${{ steps.scope.outputs.live_pair }}
+      live_pair_all: ${{ steps.scope.outputs.live_pair_all }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # a pull request checks out its merge commit: parent 1 is the base branch, parent 2 the pull request's head
+          fetch-depth: 2
+
+      - name: Changed files and the jobs they need (tools/ci/ci_scope.py)
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: |
+          files="$RUNNER_TEMP/changed.txt"
+          : > "$files"
+          force="$PR_TITLE $PR_BODY"
+          if [ "$EVENT" = pull_request ]; then
+            if git rev-parse -q --verify HEAD^2 > /dev/null; then
+              git diff --name-only --no-renames HEAD^1 HEAD > "$files"
+              force="$force $(git log -1 --format=%B HEAD^2)"
+            else
+              # not a merge commit: the changed files are unknown, so everything runs
+              echo "unknown/no-merge-commit" > "$files"
+            fi
+          fi
+          python3 -I tools/ci/ci_scope.py --files "$files" --event "$EVENT" --force-text "$force" --labels "$PR_LABELS" \
+              --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+
   # server-tests, art and native split out of the one serial job so the run takes the longest of them, not the sum;
   # steps are moved verbatim, only the two unit test loops run in parallel (every test is its own process and
   # writes only under its own os.tmpname)
   server-tests:
     name: Server and client unit tests (Lua 5.3 and LuaJIT, parallel)
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.server_tests == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -70,6 +135,11 @@ jobs:
 
   art:
     name: Sprite and art generators (pinned Pillow and numpy, wiki art, spectator, cast relay)
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.art == 'true') }}
+    env:
+      CI_ALL: ${{ github.event_name != 'pull_request' || needs.scope.outputs.art_all == 'true' }}
+      CI_AREAS: ${{ needs.scope.outputs.areas }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -78,10 +148,19 @@ jobs:
       - name: Install Lua 5.3 and LuaJIT
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.3 luajit
 
-      - name: Outfit layer composer (compose_outfit.py on synthetic things, import round trip), outfit anchors
+      - name: Install numpy and Pillow, and the pinned Pillow and numpy of the art checks
+        # its own step so the scoped steps below (O799) find them; class effect strips and spec match the generator;
+        # Pillow's polygon fill differs between versions, so the checks run on the versions the strips were made with
+        # (gen_class_fx.py docstring)
         run: |
           # system packages: python3 -I does not see pip's user site
           sudo apt-get install -y -qq python3-numpy python3-pil
+          python3 -m venv /tmp/fxenv
+          /tmp/fxenv/bin/pip install --quiet pillow==12.3.0 numpy==2.5.3
+
+      - name: Outfit layer composer (compose_outfit.py on synthetic things, import round trip), outfit anchors
+        if: env.CI_ALL == 'true'
+        run: |
           python3 -I client/tools/sprites/compose_outfit_test.py
           # the character select's anchors: centre, ground row, floating looks (synthetic figures)
           python3 -I client/tools/sprites/gen_outfit_anchors_test.py
@@ -97,10 +176,7 @@ jobs:
           # HD minimap swatch atlas (O543, base patch 0197): the tool on a synthetic pair, and the committed atlas, index and ids file agree
           python3 -I client/tools/gen_minimap_swatches_test.py
           python3 -I client/tools/gen_minimap_swatches.py build --check
-          # class effect strips and spec match the generator; Pillow's polygon fill differs between versions, so the
-          # check runs on the versions the strips were made with (gen_class_fx.py docstring)
-          python3 -m venv /tmp/fxenv
-          /tmp/fxenv/bin/pip install --quiet pillow==12.3.0 numpy==2.5.3
+          # class effect strips and spec match the generator, on the pinned Pillow and numpy (step above)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_class_fx.py build --check
           /tmp/fxenv/bin/python -I client/tools/gen_aura_art.py --check   # chest and Templar aura strips of game_chestaura (O315)
           /tmp/fxenv/bin/python -I client/tools/gen_lootbeam_art.py --check   # loot beam strips of game_lootbeams (O569)
@@ -123,8 +199,6 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/clean_pack_dither_test.py  # the Bayer mesh of the pack effects, the hard cut of the import, the blue nova (O523, pair 66)
           /tmp/fxenv/bin/python -I client/tools/gen_tooltip_art.py --check  # ring, glow and diamond of the card item tooltip (O422)
           /tmp/fxenv/bin/python -I client/tools/gen_hotbar_art.py --check  # nine-slice frames, slots, caps and chat skin of game_hotbar / game_floatchat (O414)
-          /tmp/fxenv/bin/python -I launcher/tools/gen_launcher_art.py --check  # banner and icon of the game launcher window (O339)
-          /tmp/fxenv/bin/python -I desktop/tools/gen_admin_art.py --check  # header strip and icon of the desktop admin window (O344)
           # pair 36 effects: specs, sources and sums agree, names free, missiles uint8 (the pack art is never in git)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack36_fx.py build --check
           # the loot beams of pair 36 at full size (O522, pair 65): ring centre, the 3 x 5 group, no scaling, the spec (synthetic strips)
@@ -443,48 +517,71 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_xmas_decor.py check
           python3 -I client/tools/sprites/donor_pick_test.py
 
+      - name: Launcher and desktop admin art (gen_launcher_art.py, gen_admin_art.py; pinned Pillow and numpy)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' desktop ') || contains(env.CI_AREAS, ' launcher ')
+        run: |
+          /tmp/fxenv/bin/python -I launcher/tools/gen_launcher_art.py --check  # banner and icon of the game launcher window (O339)
+          /tmp/fxenv/bin/python -I desktop/tools/gen_admin_art.py --check  # header strip and icon of the desktop admin window (O344)
+
       - name: 'Bot live map tiles (O727): gen_bot_map_tiles.py on a synthetic world map, items folder and swatch atlas (the pyramid, the swatch order, big swatches across a tile edge, the zoom levels, the pointer)'
+        if: env.CI_ALL == 'true'
         run: python3 -I server/tools/gen_bot_map_tiles_test.py
 
       - name: Website wiki art is up to date with the wiki data (gen_wiki_art.py)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
         # icons, guide heroes and tab banners; the same pinned Pillow and numpy as the art checks above (WebP bytes)
         run: /tmp/fxenv/bin/python -I website/tools/gen_wiki_art.py --check
 
       - name: Website streamer kit art is up to date (gen_streamer_kit.py, O320)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
         # overlays, Twitch panels, banners and the Discord icon under plugins/chaos/assets/streamer; the same pinned Pillow and numpy
         run: /tmp/fxenv/bin/python -I website/tools/gen_streamer_kit.py --check
 
       - name: Website promo kit art is up to date (gen_promo_kit.py)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
         # square posts, story, class cards and forum banners under plugins/chaos/assets/promo; the same pinned Pillow and numpy
         run: /tmp/fxenv/bin/python -I website/tools/gen_promo_kit.py --check
 
       - name: Dungeon banners match their plan and the dungeon maps (gen_dungeon_banners.py, no pair)
+        if: env.CI_ALL == 'true'
         # the plan's tiles, boss and monsters against a fresh areagen dump (LuaJIT), the banners' pixels against the plan
         run: /tmp/fxenv/bin/python -I client/tools/gen_dungeon_banners.py --check
 
       - name: Class look art (class_art.py sheets read back by the importer, quick renders, import round trip)
+        if: env.CI_ALL == 'true'
         run: python3 -I client/tools/outfit_art/class_art_test.py
 
       - name: Website sprite images (gen_sprite_images_test.py; outfit colours on hand-made masks, a synthetic pair)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
         run: python3 -I website/tools/gen_sprite_images_test.py
 
       - name: Promo videos (gen_promo_video_test.py; timeline, captions, pan, tempo, scene choice on synthetic data; no pair, no map)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
         run: python3 -I website/tools/gen_promo_video_test.py
 
       - name: Promo montages (gen_promo_montage_test.py; plans, captions in pt-BR and en, music, seven classes; no clips)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
         run: python3 -I website/tools/gen_promo_montage_test.py
 
       - name: Website trailer, shorts and screenshots (gen_site_media.py --check; O425; files, size budgets and sha256 against media/manifest.json, no source videos needed)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
         run: python3 -I website/tools/gen_site_media.py --check
 
       - name: Live spectator renderer (spectate_render_test.py; a synthetic pair, draw order, outfits, the pair archive)
+        if: env.CI_ALL == 'true'
         run: python3 -I server/tools/spectate_render_test.py
 
       - name: Live cast relay (cast_relay_test.py; synthetic frames for every opcode, sheets, the loop, a fuzz)
+        if: env.CI_ALL == 'true'
         run: python3 -I server/tools/cast_relay_test.py
 
   native:
     name: Native checks (C++ vectors, OpenSSL, fuzz harnesses, Rust services)
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.native == 'true') }}
+    env:
+      CI_ALL: ${{ github.event_name != 'pull_request' || needs.scope.outputs.native_all == 'true' }}
+      CI_AREAS: ${{ needs.scope.outputs.areas }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -494,6 +591,7 @@ jobs:
         run: sudo apt-get update -qq
 
       - name: Display scale, pure parts (C++; header from server src-patch 0037)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaosdisplay\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -502,6 +600,7 @@ jobs:
           "$d/chaosdisplay_test"
 
       - name: "Fist attack from a script, pure parts (C++; header from server src-patch 0091, O505)"
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaosfist\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -510,6 +609,7 @@ jobs:
           "$d/chaosfist_test"
 
       - name: "Loot bag instead of monster bodies, pure parts (C++; header from server src-patch 0089, O435)"
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaoslootbag\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -518,6 +618,7 @@ jobs:
           "$d/chaoslootbag_test"
 
       - name: "Rune Bag in the purse, pure parts (C++; header from server src-patch 0092, O509)"
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaosrunebag\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -526,6 +627,7 @@ jobs:
           "$d/chaosrunebag_test"
 
       - name: "Bot signals, pure parts (C++; header from server src-patch 0093, O722)"
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaosbotsignals\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -536,6 +638,7 @@ jobs:
           "$d/chaosbotsignals_asan"
 
       - name: "Missile ids above 255, pure parts (C++; header from server src-patch 0094, O737)"
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaoswidemissile\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -546,12 +649,14 @@ jobs:
           "$d/chaoswidemissile_asan"
 
       - name: RmlUi layer input logic (C++; routing between OTUI and RmlUi, touch scroll, repaint signature; O334)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           g++ -std=c++17 -Wall -Wextra -Werror client/overlay/src/framework/rml/rmlinputlogic_test.cpp -o "$d/rmlinputlogic_test"
           "$d/rmlinputlogic_test"
 
       - name: Packet compression round trip (C++ and zlib; header from server src-patch 0069)
+        if: env.CI_ALL == 'true'
         run: |
           sudo apt-get install -y -qq zlib1g-dev
           d=$(mktemp -d)
@@ -561,6 +666,7 @@ jobs:
           "$d/packet_compress_test"
 
       - name: Pathfinding node store and benchmark (C++; header from server src-patch 0070)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaospathing\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -573,6 +679,7 @@ jobs:
           "$d/path_bench" --check
 
       - name: Spectator queries, cache and benchmark check (C++; header from server src-patch 0071)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaosspectators\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -585,6 +692,7 @@ jobs:
           "$d/spectator_bench" --check
 
       - name: Map description, byte equality and benchmark check (C++; header from server src-patch 0072)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaosmapdesc\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -597,6 +705,7 @@ jobs:
           "$d/mapdesc_bench" --check
 
       - name: Line of sight, answer equality and benchmark check (C++; header from server src-patch 0074)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaossight\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -609,6 +718,7 @@ jobs:
           "$d/sight_bench" --check
 
       - name: Walk map refresh, tile equality and benchmark check (C++; header from server src-patch 0076)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaosstrip\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -621,6 +731,7 @@ jobs:
           "$d/strip_bench" --check
 
       - name: Incremental save, pure parts (C++; header from server src-patch 0026)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaossave\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -629,6 +740,7 @@ jobs:
           "$d/chaossave_test"
 
       - name: Respawn zones index (C++; header from server src-patch 0027)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaoszones\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -637,6 +749,7 @@ jobs:
           "$d/chaoszones_test"
 
       - name: Login reads prefetch (C++; header from server src-patch 0031)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaosprefetch\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -645,6 +758,7 @@ jobs:
           "$d/chaosprefetch_test"
 
       - name: Tester bots never counted online (C++; header from server src-patch 0059)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaostesters\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -653,6 +767,7 @@ jobs:
           "$d/chaostesters_test"
 
       - name: Testers count as players, timed switch (C++; headers from server src-patches 0059 and 0097, O797)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaostesters\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -663,6 +778,7 @@ jobs:
           "$d/chaostesterscounted_test"
 
       - name: Send offsets of the in-place effects in the engine (C++; header from server src-patch 0060)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaosfxoffsets\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -671,6 +787,7 @@ jobs:
           "$d/chaosfxoffsets_test"
 
       - name: Eight-direction facing (C++; header from server src-patch 0077)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaosfacing\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -689,6 +806,7 @@ jobs:
           "$d/client_facing_asan"
 
       - name: Live cast, pure parts (C++; header from server src-patch 0064)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaoscast\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -697,6 +815,7 @@ jobs:
           "$d/chaoscast_test"
 
       - name: Client updater signature vectors (C++, OpenSSL; header from base patch 0031)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^--- a\/src\/framework\/util\/chaosupdate\.h/{p=1} p&&/^--- a\//&&!/chaosupdate\.h/{p=0} p' \
@@ -706,6 +825,7 @@ jobs:
           "$d/chaosupdate_test"
 
       - name: Client guard handshake vectors (C++, OpenSSL; header from base patch 0035)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^--- a\/src\/client\/chaosguard\.h/{p=1} p&&/^--- a\//&&!/chaosguard\.h/{p=0} p' \
@@ -715,6 +835,7 @@ jobs:
           "$d/chaosguard_test"
 
       - name: Client pack vectors (C++, OpenSSL, zlib; header from base patch 0102, same bytes as pack_client.py)
+        if: env.CI_ALL == 'true'
         run: |
           sudo apt-get install -y -qq zlib1g-dev
           d=$(mktemp -d)
@@ -727,6 +848,7 @@ jobs:
           "$d/chaospack_test"
 
       - name: Encrypted update blobs (C++, OpenSSL, PhysFS; header from base patch 0103, same bytes as update_crypt.py)
+        if: env.CI_ALL == 'true'
         run: |
           sudo apt-get install -y -qq libphysfs-dev zlib1g-dev
           d=$(mktemp -d)
@@ -745,6 +867,7 @@ jobs:
           "$d/chaosblob_mount_test" "$d/pack"
 
       - name: Text layout slot, same coordinates and benchmark check (C++; header from base patch 0133)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/framework\/graphics\/chaostextslot\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -757,6 +880,7 @@ jobs:
           "$d/text_bench" --check
 
       - name: Floating number motion maths (C++; header from base patch 0134)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaostextmotion\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -767,6 +891,7 @@ jobs:
           "$d/chaostextmotion_asan"
 
       - name: Death fade bookkeeping (C++; header from base patch 0139)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaosdeathfade\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -777,6 +902,7 @@ jobs:
           "$d/chaosdeathfade_asan"
 
       - name: Idle state of the window (C++; header from base patch 0143)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/framework\/core\/chaosidle\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -787,6 +913,7 @@ jobs:
           "$d/chaosidle_asan"
 
       - name: Hit flash bookkeeping (C++; header from base patch 0142)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaoshitflash\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -797,6 +924,7 @@ jobs:
           "$d/chaoshitflash_asan"
 
       - name: Spawn fade and recoil bookkeeping (C++; header from base patch 0151)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaosrecoil\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -807,6 +935,7 @@ jobs:
           "$d/chaosrecoil_asan"
 
       - name: Creature shadow placement (C++; header from base patch 0155)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaosshadow\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -817,6 +946,7 @@ jobs:
           "$d/chaosshadow_asan"
 
       - name: Wings centred on the body (C++; header from base patch 0193, O495)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaoswingfit\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -827,6 +957,7 @@ jobs:
           "$d/chaoswingfit_asan"
 
       - name: Head accessories on the head (C++; header from base patch 0200, O561)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaosheadfit\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -837,6 +968,7 @@ jobs:
           "$d/chaosheadfit_asan"
 
       - name: Wings with a part in front of the body (C++; header from base patch 0203, O583)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaoswinglayers\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -845,6 +977,7 @@ jobs:
           "$d/chaoswinglayers_test"
 
       - name: Wings on the torso the engine measures (C++; header from base patch 0204, O583)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaoswinganchor\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -855,6 +988,7 @@ jobs:
           "$d/chaoswinganchor_asan" client/tools/sprites/drawn_wings/anchor_fixtures.txt
 
       - name: Purchased wings by their anchor tile with levitation (C++; header from base patch 0209, O747)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaospiece\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -865,6 +999,7 @@ jobs:
           "$d/chaospiece_asan"
 
       - name: Pack wings hold their lift while the wearer walks (C++; headers from base patches 0209 and 0211, O762)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaospiece\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -877,6 +1012,7 @@ jobs:
           "$d/chaospiecewalk_asan"
 
       - name: Pack wings facing north stand as high as facing south (C++; headers from base patches 0209 and 0217, O779)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaospiece\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -889,6 +1025,7 @@ jobs:
           "$d/chaospieceshift_asan"
 
       - name: Pack wings facing east and west stand as high as facing south (C++; headers from base patches 0209, 0217 and 0218, O784)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaospiece\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -903,6 +1040,7 @@ jobs:
           "$d/chaospiecesides_asan"
 
       - name: Head pieces and capes moved onto the body's head or back (C++; headers from base patches 0209, 0217, 0218 and 0219, O785)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaospiece\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -919,6 +1057,7 @@ jobs:
           "$d/chaoswearshift_asan"
 
       - name: Head and cape layer round the body (C++; header from base patch 0210, O747)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaoswear\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -929,6 +1068,7 @@ jobs:
           "$d/chaoswear_asan"
 
       - name: Eased bars bookkeeping (C++; header from base patch 0146)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaosbars\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -938,6 +1078,7 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosbars_test.cpp -o "$d/chaosbars_asan"
           "$d/chaosbars_asan"
       - name: Missile trail and arc maths (C++; header from base patch 0147)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaosmissile\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -947,6 +1088,7 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosmissile_test.cpp -o "$d/chaosmissile_asan"
           "$d/chaosmissile_asan"
       - name: Missile animation phase (C++; header from base patch 0194)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaosmissileanim\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -957,6 +1099,7 @@ jobs:
           "$d/chaosmissileanim_asan"
 
       - name: Effect owner and opacity maths (C++; header from base patch 0202)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaosfxowner\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -967,6 +1110,7 @@ jobs:
           "$d/chaosfxowner_asan"
 
       - name: Known-tool scan, pure parts (C++; header from base patch 0207, O722)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaostoolscan\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -979,15 +1123,19 @@ jobs:
           python3 -I client/tools/gen_module_hashes_test.py
 
       - name: Default ambient light 60 % (base patch 0214)
+        if: env.CI_ALL == 'true'
         run: python3 -I client/tools/ambient_light_patch_test.py
 
       - name: Modal dialog choices wider (base patch 0215)
+        if: env.CI_ALL == 'true'
         run: python3 -I client/tools/modal_choices_patch_test.py
 
       - name: Tooltips stay on the screen (base patch 0216)
+        if: env.CI_ALL == 'true'
         run: python3 -I client/tools/tooltip_clamp_patch_test.py
 
       - name: HD sprite overlay maths (C++; header from base patch 0196)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaoshdoverlay\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -998,6 +1146,7 @@ jobs:
           "$d/chaoshdoverlay_asan"
 
       - name: HD minimap compose and rules (C++; header from base patch 0197)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaosminimaphd\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -1008,6 +1157,7 @@ jobs:
           "$d/chaosminimaphd_asan"
 
       - name: Launcher-only start ticket (C++, OpenSSL; headers from base patches 0035 and 0198; the vector is the launcher's and ticket_vector_test.py's)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' launcher ')
         run: |
           d=$(mktemp -d)
           cut() {
@@ -1025,11 +1175,13 @@ jobs:
           "$d/chaoslauncher_test"
           python3 -I client/tools/ticket_vector_test.py
       - name: Launcher-only wiring (the Windows workflows pass the option, Android does not, the package starts the game through the launcher)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ') || contains(env.CI_AREAS, ' launcher ')
         run: |
           python3 -I tools/ci/check_launcher_only.py
           python3 -I tools/ci/check_launcher_only_test.py
 
       - name: Glowing spell effects bookkeeping (C++; header from base patch 0152)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaosglow\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -1040,6 +1192,7 @@ jobs:
           "$d/chaosglow_asan"
 
       - name: Light map fill, same bytes, soft light properties and benchmark check (C++; headers from base patches 0140 and 0149)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaoslightfill\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -1058,6 +1211,7 @@ jobs:
           "$d/light_bench" --check
 
       - name: Big creature click maths (C++; header from base patch 0051)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^--- a\/src\/client\/creaturehit\.h/{p=1} p&&/^--- a\//&&!/creaturehit\.h/{p=0} p' \
@@ -1067,6 +1221,7 @@ jobs:
           "$d/creaturehit_test"
 
       - name: PROXY protocol parser (C++; source from server src-patch 0025)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^--- a\/src\/proxyprotocol\.(cpp|h)/{p=1} p&&/^--- a\//&&!/proxyprotocol\./{p=0} p' \
@@ -1077,6 +1232,7 @@ jobs:
           "$d/proxyprotocol_test"
 
       - name: Login security (RSA key tools, failed-login limits of server src-patch 0047, VPS hardening dry run)
+        if: env.CI_ALL == 'true'
         run: |
           python3 -I server/tools/rsa_key_test.py
           python3 -I client/tools/set_rsa_key_test.py
@@ -1090,6 +1246,7 @@ jobs:
           python3 -I tools/linux/harden_vps_test.py
 
       - name: Pre-auth connection limits (C++; header from server src-patch 0067; also under ThreadSanitizer)
+        if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaospreauth\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
@@ -1100,6 +1257,7 @@ jobs:
           "$d/chaospreauth_tsan"
 
       - name: Fuzz harnesses on their seed corpus (ASan + UBSan; PROXY protocol, client guard, login limit; netfuzz.py on a stand-in server)
+        if: env.CI_ALL == 'true'
         run: |
           sudo apt-get install -y -qq libcrypto++-dev libfmt-dev
           python3 -I server/tools/fuzz/gen_corpus.py --check
@@ -1107,6 +1265,7 @@ jobs:
           python3 -I server/tools/netfuzz_test.py
 
       - name: Rust login-screen services (O153; clientservices-rs, unit and property tests, same cases against the Python service)
+        if: env.CI_ALL == 'true'
         run: |
           cd server/services/clientservices-rs
           shellcheck build.sh
@@ -1117,6 +1276,7 @@ jobs:
           python3 -I compare_test.py
 
       - name: Desktop admin app (O312; desktop/, unit tests, same chaos-ctl commands as the Android app)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ') || contains(env.CI_AREAS, ' desktop ')
         run: |
           python3 -I tools/ci/check_desktop_commands.py
           python3 -I desktop/tools/sign_release_test.py
@@ -1126,6 +1286,7 @@ jobs:
           cargo test --locked
 
       - name: Game launcher (O314; launcher/, shared crates/selfupdate; mass-update test against a local HTTP server)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' launcher ')
         run: |
           for d in crates/selfupdate launcher; do
             (cd "$d" && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked)
@@ -1135,12 +1296,18 @@ jobs:
           (cd launcher && cargo check --locked --target x86_64-pc-windows-gnu --all-targets)
 
       - name: Android app update download (O313 step 8; ApkFetcher on a plain JVM against a local HTTP server)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ')
         run: |
           mkdir "$RUNNER_TEMP/apkt"
           javac -d "$RUNNER_TEMP/apkt" client/android/app/src/main/java/com/cindersofchaos/client/ApkFetcher.java client/android/tests/com/cindersofchaos/client/ApkFetcherTest.java
           java -cp "$RUNNER_TEMP/apkt" com.cindersofchaos.client.ApkFetcherTest
 
   checks:
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.checks == 'true') }}
+    env:
+      CI_ALL: ${{ github.event_name != 'pull_request' || needs.scope.outputs.checks_all == 'true' }}
+      CI_AREAS: ${{ needs.scope.outputs.areas }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -1153,6 +1320,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Lua syntax (Lua 5.3 and LuaJIT, the engine's interpreter)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ') || contains(env.CI_AREAS, ' android ') || contains(env.CI_AREAS, ' desktop ') || contains(env.CI_AREAS, ' launcher ')
         run: |
           status=0
           while IFS= read -r f; do
@@ -1162,6 +1330,7 @@ jobs:
           exit $status
 
       - name: Python syntax
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ') || contains(env.CI_AREAS, ' android ') || contains(env.CI_AREAS, ' desktop ') || contains(env.CI_AREAS, ' launcher ')
         run: |
           status=0
           while IFS= read -r f; do
@@ -1170,6 +1339,7 @@ jobs:
           exit $status
 
       - name: Shell syntax
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ') || contains(env.CI_AREAS, ' android ') || contains(env.CI_AREAS, ' desktop ') || contains(env.CI_AREAS, ' launcher ')
         run: |
           status=0
           while IFS= read -r f; do
@@ -1178,6 +1348,7 @@ jobs:
           exit $status
 
       - name: Client modules (otmod name, scripts)
+        if: env.CI_ALL == 'true'
         run: |
           python3 -I tools/ci/check_modules.py
           python3 -I tools/ci/check_assembled_test.py
@@ -1189,21 +1360,25 @@ jobs:
           python3 -I tools/ci/check_window_close_test.py
 
       - name: Client localization (every tr() key has pt-BR, no hard-coded UI text)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ')
         run: python3 -I tools/ci/check_locales.py
 
       - name: Credits (every art pack of the sources files named in docs/CREDITS.md, pt-BR headings, generated data up to date)
+        if: env.CI_ALL == 'true'
         run: |
           python3 -I tools/ci/check_credits.py
           python3 -I tools/ci/check_credits_test.py
           python3 -I client/tools/gen_credits_test.py
 
       - name: Map editor tools (mapeditor/tools; the build itself is mapeditor-build.yml)
+        if: env.CI_ALL == 'true'
         run: |
           python3 -I mapeditor/tools/run_profile_test.py
           python3 -I mapeditor/tools/upstream_test.py
           python3 -I mapeditor/tools/merge_brushes_test.py
 
       - name: Map editor brushes of our grounds (O514; brush from a painted sample O741; generated files up to date, the 12 piece mapping against the editor's rule and ChaosAreaGenCore.borderPieces, no dead id)
+        if: env.CI_ALL == 'true'
         run: |
           python3 -I server/tools/gen_editor_brushes.py --check
           python3 -I server/tools/gen_editor_brushes_test.py
@@ -1212,33 +1387,40 @@ jobs:
           python3 -I tools/ci/check_editor_palette_test.py
 
       - name: Client release host and site (client/tools/set_server_host.py)
+        if: env.CI_ALL == 'true'
         run: python3 -I client/tools/set_server_host_test.py
 
       - name: Client layouts (no fit-children on anchor-sized widgets, no anchor cycles)
+        if: env.CI_ALL == 'true'
         run: |
           python3 -I tools/ci/check_layouts.py
           python3 -I tools/ci/check_layouts_test.py
 
       - name: Server content (XML, spells, items, monsters)
+        if: env.CI_ALL == 'true'
         run: python3 -I tools/ci/check_content.py
 
       - name: No one-argument addHealth in the server Lua (heals through Chaos.heal, O682)
+        if: env.CI_ALL == 'true'
         run: |
           python3 -I tools/ci/check_addhealth.py
           python3 -I tools/ci/check_addhealth_test.py
 
       - name: Attack spell parity (every class and ascension has the same number of attack spells)
+        if: env.CI_ALL == 'true'
         run: |
           python3 -I tools/ci/check_attack_counts.py
           python3 -I tools/ci/check_attack_counts_test.py
 
       - name: A class is offered what its server casts and equips (spell lists, weapon class lists; the client logic test is in the client loop; O329)
+        if: env.CI_ALL == 'true'
         run: |
           python3 -I tools/ci/check_class_access.py
           python3 -I tools/ci/check_class_access_test.py
           cd server && luajit tools/weapon_coverage.lua --access && lua5.3 tools/weapon_coverage.lua --access
 
       - name: Item prices (table up to date, every loot priced or unsellable, no arbitrage, Auto Seller table; installer)
+        if: env.CI_ALL == 'true'
         run: |
           python3 -I server/tools/gen_item_prices.py --check
           python3 -I server/tools/install_item_prices_test.py
@@ -1268,6 +1450,7 @@ jobs:
           python3 -I server/tools/patch_base_jewelry_test.py  # rings and necklaces: permanent, stats on the unworn id, DeEquip
 
       - name: Client spell data is up to date with the server spells
+        if: env.CI_ALL == 'true'
         run: |
           pip install --quiet pillow
           python3 client/tools/gen_spell_data.py  # not -I: isolated mode ignores the user site where pip put Pillow
@@ -1275,6 +1458,1010 @@ jobs:
           # every spell of the data has a drawn cell in the three spell icon sheets (O157)
           python3 -I tools/ci/check_spell_icons.py
           python3 -I tools/ci/check_spell_icons_test.py
+
+      - name: Painted icons are up to date with their source sheet (gen_painted_icons.py)
+        if: env.CI_ALL == 'true'
+        run: python3 client/tools/gen_painted_icons.py --check  # not -I: Pillow from the user site (installed above)
+
+      - name: Quest and class spell icons match their source sheets (gen_quest_spell_icons.py, cells 349-369 and class_spell_art cells of the spell icon sheets)
+        if: env.CI_ALL == 'true'
+        run: python3 client/tools/gen_quest_spell_icons.py --check  # not -I: Pillow from the user site (installed above)
+
+      - name: Rain art is up to date (gen_rain_art.py, three seamless tiles of game_chaosweather)
+        if: env.CI_ALL == 'true'
+        run: python3 client/tools/gen_rain_art.py --check  # not -I: Pillow from the user site (installed above)
+
+      - name: Ambient particle art is up to date (gen_ambient_art.py, six seamless tiles of game_chaosweather)
+        if: env.CI_ALL == 'true'
+        run: python3 client/tools/gen_ambient_art.py --check  # not -I: Pillow from the user site (installed above)
+
+      - name: Combat decal art is up to date (gen_decal_art.py, blood / scorch / frost / stain of game_combatdecals)
+        if: env.CI_ALL == 'true'
+        run: python3 client/tools/gen_decal_art.py --check  # not -I: Pillow from the user site (installed above)
+
+      - name: Game sounds match their sources file (gen_sfx.py, the CC0 picks of game_chaossound)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/gen_sfx.py --check
+
+      - name: Region music matches its sources file (gen_music.py, the own tracks of game_chaosmusic, O408)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/gen_music.py --check
+
+      - name: Combo chimes match their generator (gen_combo_sounds.py, game_spellranks, O686 phase 6)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/gen_combo_sounds.py --check
+
+      - name: Liquid orb art is up to date (gen_orb_art.py, one ring and mask per orb size at 2x)
+        if: env.CI_ALL == 'true'
+        run: python3 client/tools/gen_orb_art.py --check  # not -I: Pillow from the user site (installed above)
+
+      - name: Interface skins are up to date (gen_skin_variants.py, forge and abyss pixels, classic sizes, manifests, orb rings and its test)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 client/tools/gen_skin_variants.py --check  # not -I: Pillow from the user site (installed above)
+          python3 client/tools/gen_skin_variants_test.py
+
+      - name: Bitmap font tool (make_fonts.py pure parts and the font atlas model), text fit of fixed-width labels
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 client/tools/make_fonts_test.py  # not -I: Pillow from the user site (installed above)
+          python3 client/tools/check_text_fit.py  # options menu sub-entries, English and pt-BR (base patch 0104)
+          python3 client/tools/check_text_fit_test.py
+          python3 -I client/tools/check_mobile_layout.py  # windows over 960x540 need a $mobile rule or a baseline entry (O313)
+          python3 -I client/tools/check_mobile_layout_test.py
+          python3 -I client/tools/rml_window_audit_test.py
+          python3 -I client/tools/check_options_fit.py --self-test  # an Options tab taller than the window must scroll (base patch 0156)
+          python3 -I client/tools/check_otui_lines.py  # no OTML line at column 0 inside a style (base patch 0145)
+          python3 -I client/tools/check_win_macros.py  # no Windows SDK macro names as identifiers in base patch C++ (base patch 0150)
+          python3 -I client/tools/check_pe_hardening_test.py  # PE header flags checker of the Windows package (O204)
+          python3 -I client/tools/check_pe_icon_test.py  # the launcher exe carries its icon resource and its setup facts (O705); the test puts the real launcher/assets/app.ico in a synthetic PE
+
+      - name: Console lines drawn where their labels are (model of base patch 0110)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/console_glyphs_test.py
+
+      - name: A restored text edit does not auto resize (model of base patch 0124)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/textedit_restored_test.py
+
+      - name: An emptied slot loses the marks of its item (model of base patch 0115, LuaJIT and Lua 5.3)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/slot_clear_test.py
+
+      - name: A full container packet keeps the slot widgets of an open window (model of base patch 0122)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/slot_reuse_test.py
+
+      - name: A busy tile draws its newest effects and the combat feedback (model of base patch 0116)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/effect_limit_test.py
+
+      - name: Field timers generator (gen_field_timers.py on a small items.xml / items.otb)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/gen_field_timers_test.py
+
+      - name: Client updater tools (manifest builder, signer, path rules, blob encryption round trip / wrong key / determinism / tamper)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' launcher ')
+        run: python3 -I client/tools/make_update_manifest_test.py
+
+      - name: Launcher settings tool (launcher.json from the init.lua updater settings, O314)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' launcher ')
+        run: python3 -I client/tools/set_launcher_config_test.py
+
+      - name: 'Unity client channel (make_unity_manifest.py: pack a player folder, signed publish into updates/unity, verify, refusals; O433 phase 16)'
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' launcher ')
+        run: python3 -I client/tools/make_unity_manifest_test.py
+      - name: 'Journey bots (O542): report against the progression model, the tester characters of the bots, the CI script (the decision logic is Core.Tests JourneyTests, run by unity-prototype.yml)'
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/journey_report_test.py
+          python3 -I server/tools/journey_setup_test.py
+          shellcheck tools/ci/journey_bots.sh
+
+      - name: 'Loot video scripts (O676, manual workflow loot-video.yml: syntax and shellcheck; the module logic test is in the client loop)'
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: |
+          bash -n tools/ci/unity_live_check.sh
+          shellcheck tools/ci/loot_video.sh
+          shellcheck tools/ci/clip_tour.sh  # the mechanics clip recorder of the website (O687)
+
+      - name: 'Boss fight video (O689, manual workflow boss-video.yml: the report and redaction tool, the party table against pinnacle_config.lua, the workflow rules, the script run with a fake client and fake bots when Xvfb and ffmpeg exist; shellcheck; the module logic test is in the client loop)'
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I tools/ci/boss_video_test.py
+          shellcheck tools/ci/boss_video.sh
+
+      - name: 'Unity live check builds (Core.LiveCheck, O433: it only builds here, the run against a server is manual, unity/README.md "Live check (O433)")'
+        if: env.CI_ALL == 'true'
+        run: dotnet build -c Release unity/Core.LiveCheck
+
+      - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks)'
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/pack_client_test.py
+
+      - name: Slim client tool (prune rules, reference check; no overlay file pruned but tests and notes)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/slim_client_test.py
+
+      - name: Sprite shard tool (split, verify, join on small synthetic .spr files)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/sprites/spr_shards_test.py
+
+      - name: Server hang watchdog (status probe, restart decision)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/chaos_watchdog_test.py
+
+      - name: Server health alerts (state changes, error-line rate limit, daily summary)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/chaos_health_test.py
+
+      - name: Help channel assistant sidecar (limits, budget, API errors, knowledge; fake client, no network) and its help.lua hook
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/helpai_test.py
+
+      - name: Discord bot for bug reports and patch notes (O324; pure core and Claude wrapper with fakes, no Discord, no network)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/deploy/discord_bot/bot_core_test.py
+          python3 -I server/deploy/discord_bot/claude_client_test.py
+
+      - name: Host trial (steal, fio and ping parsing, single-core maths, verdicts, load report; bash -n of the scripts)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/host_trial_test.py
+
+      - name: Area generator export (the Lua generator's dump, OTBM writer and reader, spawn file)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/areagen_export_test.py
+
+      - name: Area planner (validator, reachability maths, layout, compiler, decoration, buildings, place; the example and content plans)
+        if: env.CI_ALL == 'true'
+        run: |
+          # system numpy: place reads maps with tools/map/otbm.py (python3 -I does not see pip's user site)
+          sudo apt-get install -y -qq python3-numpy
+          python3 -I server/tools/area_planner_test.py
+          python3 -I server/tools/area_plan_buildings_test.py   # parametric buildings (O515): prefabs, layouts, door sides, the village example, QA
+          python3 -I server/tools/area_plan_water_test.py   # rivers, lakes, bridges and fords (O739): plan rules, the river example, chokepoints
+          python3 -I server/tools/area_plan_buildings2_test.py   # buildings phase 2 (O740): floors above, ruins, camps, cellars, the ruined hamlet example
+          python3 -I server/tools/area_plan_rank_test.py   # candidate ranking and reach numbers (O738)
+          python3 -I server/tools/area_style_learn_test.py   # style profiles (O743): the learner on a synthetic map, the copy guard, the shipped profile, the hollowgate vault example
+          python3 -I server/tools/area_plan_plateau_test.py   # plateaus and cliffs over several floors with ramps (O744): shapes, cliff and lip, the highland example, QA
+          python3 -I server/tools/area_import_test.py   # imported hunts (O335): chunks, spawns, exit, boxes
+          python3 -I server/tools/install_import_rooms_test.py   # install step importrooms (O791): imported rooms, spawn blocks, map write guard
+          python3 -I server/tools/items_xml_test.py   # the shared items.xml reader of the map tools (O793): a self-closing item before a door or teleport is not one, ranges, the five tools agree
+          python3 -I server/tools/area_inbox_test.py   # the map inbox (O192): new, build (deterministic), publish, promote
+          python3 -I server/tools/area_inbox.py check  # every inbox entry validates and compiles
+          python3 -I server/tools/gen_spawn_density_test.py   # the hunt fill (tools/spawn_density.json); same numpy
+          d=$(mktemp -d)
+          for p in server/tools/areaplan/examples/*.json server/tools/areaplan/plans/*.json server/tools/areaplan/events/*.json; do
+            python3 -I server/tools/area_planner.py validate "$p"
+            python3 -I server/tools/area_planner.py compile "$p" "$d"
+          done
+          # the Haunted Harvest (pair 33 kit): its places file is up to date, its areas keep their distance and route
+          python3 -I server/tools/gen_harvest_places.py --check
+          python3 -I server/tools/gen_harvest_places_test.py
+
+      - name: Map editor scripts (O381; our generator and plans in the editor's Lua 5.1) and the editor download checks
+        if: env.CI_ALL == 'true'
+        run: |
+          sudo apt-get install -y -qq lua5.1
+          # the editor runs Lua 5.1: every file of the script pack parses there, and the entry scripts run there
+          for f in server/tools/editor_scripts/*.lua server/tools/areaplan_build.lua server/data/scripts/chaos/areagen_core.lua \
+              server/data/scripts/chaos/areagen_config.lua server/data/scripts/chaos/rift_config.lua \
+              server/data/lib/chaos_dark_tiles.lua server/data/lib/chaos_theme_items.lua server/data/lib/chaos_theme_art.lua \
+              server/data/lib/chaos_pack33_kit.lua; do
+            luac5.1 -p "$f"
+          done
+          (cd server && lua5.1 tests/editor_scripts_test.lua)
+          python3 -I server/tools/gen_editor_scripts_test.py
+          python3 -I tools/windows/editor_release_test.py
+
+      - name: Content areas install and the teleport room (install_content_areas.py on a synthetic map); reward chests on the map
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/install_content_areas_test.py
+          python3 -I server/tools/check_hunt_returns_test.py  # every hunt of the hall has a way back (tile rule, map check)
+          python3 -I server/tools/patch_reward_chests_test.py
+          python3 -I server/tools/patch_spawn_fields_test.py  # small fire under the base spawns in fire lairs
+          python3 -I server/tools/patch_map_fixes_test.py  # broken teleports, the sea round the hall, the temple portal gallery
+          python3 -I server/tools/patch_start_chest_test.py  # the base starter chest cut off the map, its script disabled
+          python3 -I server/tools/patch_temple_tidy_test.py  # O386: the east purple teleport and clutter off Cinderhold's temple
+          python3 -I server/tools/map_write_guard_test.py  # O512: the splice guard of every map writer: intended change passes, a tile, an attribute, a town changed outside is refused
+          python3 -I server/tools/patch_base_towns_test.py  # O512: town names through the guard
+          python3 -I server/tools/patch_base_texts_test.py  # O512: item texts of the map through the guard (text-only mode)
+
+      - name: "Map master (pack, verify, unpack and install of the owner's edited map; synthetic OTBM)"
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/map_master_test.py
+
+      - name: Idle Hall plan (validates, compiles, the config's origin, arrival and fixture slots)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/idle_hall_test.py
+
+      - name: "Boss lairs (O616: the config against the compiled lair plan and its hunt; needs luajit)"
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/boss_lair_test.py
+
+      - name: Hub NPC stalls (the base NPCs' spawn entries on the stall tiles go; synthetic spawn file)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_hub_npcs_test.py
+
+      - name: Chronicle areas (plans, gates at the temple's portal gallery)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/chronicle_areas_test.py
+
+      - name: Potions install (no empty flasks, Everfull potions, NPC replacement)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_potions_test.py
+
+      - name: Ground pickups install (globes and ember items, synthetic items.otb / items.xml)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_pickups_test.py
+
+      - name: Store pouches install (five pouches, capacities, the Gem Pouch and Rune Bag looks, synthetic items.otb / items.xml)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_pouches_test.py
+
+      - name: Client pair guard and the pair 55, 56, 58 and 60 item installs (chaosClientPair in config.lua, pickups 55, fist weapons and weapons above level 800 56, relic sets 58, temple tileset 60)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/client_pair_test.py
+          python3 -I server/tools/install_fist_weapons_test.py
+          python3 -I server/tools/install_weapons800_test.py
+          python3 -I server/tools/install_relic_sets.py --lua --check
+          python3 -I server/tools/install_relic_sets_test.py
+          python3 -I server/tools/install_temple_art_test.py
+          python3 -I server/tools/install_decor_flames_test.py
+          python3 -I server/tools/install_cliff_art_test.py
+
+      - name: Base NPC script names (patch_base_npcs.py step 5, the letter case of the script file)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_npcs_test.py
+
+      - name: Idle kick patch (config.lua kickIdlePlayerAfterMinutes on a copy of the stock text)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_idle_kick_test.py
+
+      - name: Base rain off in config.lua (patch_base_rain.py, install_all step baserain)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_rain_test.py
+
+      - name: Dungeon boss step asks the queue run (patch_dungeon_boss_gate.py, install_all step dungeonbossgate, O183)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_dungeon_boss_gate_test.py
+
+      - name: Engine armour off for players (patch_base_armor_percent.py, install_all step armourlayer, O464)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_armor_percent_test.py
+
+      - name: Base absorb event leaves a player to the player defence layer (patch_base_absorb_player.py, install_all step absorbplayer, O464)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_absorb_player_test.py
+
+      - name: Base waypoints open for everyone (patch_base_waypoints.py, install_all step waypoints, O386)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_waypoints_test.py
+
+      - name: Monster level without skull or spread (src-patch 0082)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/monster_level_patch_test.py
+
+      - name: Monster level bonus once per hit (src-patch 0090, O477)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/monster_bonus_once_patch_test.py
+
+      - name: Fist attack from a script (src-patch 0091, O505)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/fist_attack_patch_test.py
+
+      - name: Rune Bag in the purse (src-patch 0092, O509)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/rune_bag_purse_patch_test.py
+
+      - name: Bot signals for the bot detection (src-patch 0093, O722)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/botsignals_patch_test.py
+
+      - name: Missile ids above 255 (src-patch 0094 and client base patch 0208, O737)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/wide_missile_patch_test.py
+          python3 -I client/tools/wide_missile_patch_test.py
+
+      - name: Online time counted once (src-patch 0095, O253 / O258)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/online_time_patch_test.py
+
+      - name: Base XP gain in the stats (src-patch 0096, O774)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/base_xp_gain_patch_test.py
+
+      - name: Base raids with unknown monsters (patch_base_raids.py, install_all step baseraids)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_raids_test.py
+
+      - name: No outfit window at the first login (patch_base_login_outfit.py, install_all step loginoutfit, O761)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_login_outfit_test.py
+
+      - name: NPC shop prices of -1 sent as 0 (patch_shop_prices.py, install_all step shopprices)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_shop_prices_test.py
+
+      - name: The live cast port in config.lua (patch_cast_port.py, install_all step castport)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_cast_port_test.py
+
+      - name: Occupied town NPC prices (patch_occupied_prices.py, install_all step occupiedprices)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_occupied_prices_test.py
+
+      - name: Production config (prod_config.py idempotent; spawnNearPlayers of engine patch 0041)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/prod_config_test.py
+
+      - name: Spellbook item patch (patch_base_spellbook.py on a copy of the stock spellbook action)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_spellbook_test.py
+
+      - name: Waystone device in the hideout (patch_waystone_hideout.py on copies of the base tier_maps.lua lines and items.xml)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_waystone_hideout_test.py
+
+      - name: Waystone Tier VII-XV items (install_waystone_items.py on a synthetic items.otb / items.xml)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_waystone_items_test.py
+
+      - name: Cursed Chest looks (install_cursed_chest.py on a synthetic items.otb / items.xml)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_cursed_chest_test.py
+
+      - name: Reward Chest look (install_reward_chest.py on a synthetic items.otb / items.xml)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_reward_chest_test.py
+
+      - name: Waystone tier bosses (patch_waystone_bosses.py on copies of the base boss room and pillar boss lines)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_waystone_bosses_test.py
+
+      - name: Base area spell damage patch (patch_aoe_damage.py on synthetic LF and CRLF copies of the base scripts)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_aoe_damage_test.py
+
+      - name: Mystic stock spell effects patch (patch_mystic_stock_fx.py on copies of the base Hex and Ripple lines)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_mystic_stock_fx_test.py
+
+      - name: Class outfits install (install_outfits.py; the pair 29 Archmage per sex behind its switch)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_outfits_test.py
+
+      - name: Free spells patch (patch_free_spells.py on a synthetic spells.xml, revscript and NPC library)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_free_spells_test.py
+
+      - name: Ground effects under the creatures (rules, ground_fx.csv, groundfx_data.lua up to date)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/sprites/gen_ground_fx_test.py
+          python3 -I client/tools/sprites/gen_ground_fx.py build --check
+
+      - name: Base monster load warnings (patch_base_monsters.py on made-up monsters)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_monsters_test.py
+
+      - name: Gnome city teleports open to everyone (patch_gnome_teleports.py on made-up scripts)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_gnome_teleports_test.py
+
+      - name: Annihilator soloable (patch_annihilator_solo.py on made-up scripts)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_annihilator_solo_test.py
+
+      - name: Absorb ceiling (patch_absorb_ceiling.py on made-up scripts)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_absorb_ceiling_test.py
+
+      - name: Database migrations on a fresh database (patch_base_migrations.py; fresh_db_check.py needs MariaDB, else skipped)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/fresh_db_check_test.py
+
+      - name: Player commands out of the base server (install_commands.py on a small copy, /pos staff only)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_commands_test.py
+
+      - name: Points of interest generator (gen_poi.py on a small built map)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/gen_poi_test.py
+
+      - name: Load test tool (failure reasons, bot password hashes, spread over towns and hunting areas)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/loadtest_test.py
+
+      - name: Tester bots (scheduling, anomaly rules, log report, key file, cleanup by exact ids)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/testers_test.py
+
+      - name: Progress metrics report (progress_metrics_test.py; medians from time buckets, top 10, churn shares, O253)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/progress_metrics_test.py
+
+      - name: New player funnel and survey report (newplayer_report_test.py; grouped funnel query, small numbers, survey texts, O374)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/newplayer_report_test.py
+
+      - name: Game health report (game_health_test.py; online per hour, hunts, deaths, gold, funnel, small numbers, O397)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/game_health_test.py
+
+      - name: Season balance report (balance_report_test.py; class table, flags against the median, suggestions, season window, O398)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/balance_report_test.py
+
+      - name: Tester bots coverage table up to date, scenarios never out of scope
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/gen_tester_scenarios.py --check
+          python3 -I server/tools/tester_scenarios_test.py
+
+      - name: Tester bots keystone and mastery scenario (mocked server, route and probe table)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_keystones_test.py
+
+      - name: Tester bots system checks (mocked game; summons, party, chests, Auto setup list; O110, O86)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_checks_test.py
+
+      - name: Tester bots closed test mode (switch file, tester guilds, clean-up statements; O582)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_closed_test.py
+
+      - name: Tester bots levelling journey on foot (mocked world, temple teleport, hall stairs, hunts, town portal, trips, deaths; O654)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_journey_test.py
+
+      - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/bot_live_test.py
+
+      - name: 'Bot live map, the page script (O727): the tile maths and the lists (node), the whole script on a fake DOM, a fake Leaflet and a fake fetch'
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: |
+          node website/tests/chaos_botmap_core_test.js
+          node website/tests/chaos_botmap_ui_test.js
+
+      - name: Network message buffer stays unzeroed (server src-patch 0032)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/netmsg_buffer_patch_test.py
+
+      - name: A decay that cannot change the item ends (server src-patch 0033)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/decay_loop_patch_test.py
+
+      - name: "Loot bag instead of monster bodies, items.xml step and patch guard (server src-patch 0089, O435)"
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_monster_corpses_test.py
+
+      - name: "Soul pit and its items removed: the tool on synthetic base files, the SQL file, the price tables and the install step (O488)"
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_remove_soulpit_test.py
+
+      - name: "Deck items out of the base data: loot, trade and reward lines, CRLF, idempotence (O570)"
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_remove_decks_test.py
+
+      - name: "Loot explosion: the ownership call in Player:onMoveItem, LF and CRLF, idempotence, the install step (O669)"
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_loot_explosion_test.py
+
+      - name: "Equip rules in the tooltip: the chip reading, the rules of movements.xml and weapons.xml, every mismatch kind, the install step (O490)"
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/audit_equip_tooltips_test.py
+
+      - name: "Stock weapon types: a weapon is the kind its name says, the tool on synthetic items.xml, the table against the survey, the audit (O500)"
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/patch_stock_weapon_types_test.py
+          python3 -I server/tools/audit_weapon_types_test.py
+
+      - name: A reconnect to a lingering character is not thrown out nor left in the game (server src-patches 0034, 0035)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/reattach_ping_patch_test.py
+
+      - name: Outfit shaders can be owned (server src-patch 0036)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/outfit_shader_patch_test.py
+
+      - name: Everfull Ration install (items.otb / items.xml, synthetic)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_store_food_test.py
+
+      - name: Depot to stash migration tool (SQL, refusals, a stub mysql client)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/migrate_depot_stash_test.py
+
+      - name: Home town migration tool (SQL, defaults, refusals)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/migrate_home_town_test.py
+
+      - name: Gem install with our own looks (items.otb ownLook, synthetic)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_gems_test.py
+
+      - name: Item bytes agree between server and client (check_item_wire rules, synthetic)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/check_item_wire_test.py
+
+      - name: Item wire table, its installer step and the items.otb nodes it rewrites (synthetic, shipped item_wire.csv)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_item_wire_test.py
+
+      - name: The idle loop nodes follow the pair 92 gate (install_idle_loops.py, step idleloops, O787; synthetic items.otb, shipped item_wire_idle.csv)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_idle_loops_test.py
+
+      - name: Christmas decor items and rows (install_xmas_decor.py step xmasdecor behind pair 93; check_xmas_decor.py step xmascheck and the planner plan_xmas_decor.py on stand-in maps; O792)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/install_xmas_decor_test.py
+          python3 -I server/tools/check_xmas_decor_test.py
+          python3 -I server/tools/plan_xmas_decor_test.py
+
+      - name: Creature refresh on a tile cannot strand a creature (server src-patch 0083, guard)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/creature_refresh_patch_test.py
+
+      - name: Tile refresh from Lua, pickups resend their tile (server src-patch 0084, guard; O349)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tile_refresh_patch_test.py
+
+      - name: Maximum health and mana inside int32, vigil reservation re-read (server src-patch 0085, guard; O358)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/max_stats_patch_test.py
+
+      - name: Player summons take no ally as an opponent (server src-patch 0086, guard; O86)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/summon_allies_patch_test.py
+
+      - name: Fist weapons in either hand, two only for the Monk line (server src-patch 0087, guard; O360)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/fist_either_hand_patch_test.py
+
+      - name: Loot Bag carries its loot without weight (server src-patch 0038, guard)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/weightless_patch_test.py
+
+      - name: Loot Bag with 500 slots is paged (server src-patch 0081, guard)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/container_pages_patch_test.py
+
+      - name: Cooldown channels never hold each other (server src-patch 0042, guard)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/cooldown_channels_patch_test.py
+
+      - name: Hotkeys find an item by its look (server src-patch 0043, guard)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/hotkey_lookup_patch_test.py
+
+      - name: The install report counts the map (install_all.py snapshot, towns step)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_all_snapshot_test.py
+
+      - name: An update keeps the beta test mode switch (install_all.py keep_switch)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_all_keepswitch_test.py
+
+      - name: Base monsters take their new looks (patch_base_looks.py, baselooks step)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_looks_test.py
+
+      - name: Hunt monsters keep a look of their own (audit_shared_looks.py, O529)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/audit_shared_looks_test.py
+
+      - name: Monster recolours move the monsters at pair 69 (install_monster_recolour.py, monsterrecolour step, O531)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_monster_recolour_test.py
+
+      - name: Donor looks move 28 monsters at pair 70 (install_monster_donor_looks.py, monsterdonorlooks step, O538)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_monster_donor_looks_test.py
+
+      - name: Purchased looks move 79 monsters at pair 71 (install_monster_wst_looks.py, monsterwstlooks step, O540)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_monster_wst_looks_test.py
+      - name: Creature pack looks move 3 bosses at pair 73 (install_monster_creature_looks.py, monstercreaturelooks step, O608)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_monster_creature_looks_test.py
+
+      - name: Look swaps move 24 monsters at pair 73 and the five donor mounts get new looks (install_monster_swap_looks.py, monsterswaplooks step, O619)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_monster_swap_looks_test.py
+
+      - name: Malgrath's outfit moves its boss at pair 74 (install_monster_malgrath_look.py, monstermalgrathlook step, O637)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_monster_malgrath_look_test.py
+
+      - name: PixelLab looks move 24 hunt monsters at pair 74 (install_monster_pixellab_looks.py, monsterpixellablooks step, O640)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_monster_pixellab_looks_test.py
+
+      - name: Drive looks move 11 hunt monsters at pair 81 (install_monster_drive_looks.py, monsterdrivelooks step, O726)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_monster_drive_looks_test.py
+
+      - name: Monsters of levels 2100-2500 take packs of the six hall hunts at pair 84 (install_apex_hunts.py, apexhunts step, O763)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_apex_hunts_test.py
+
+      - name: Five hunt monsters take looks that match the name at pair 86 (install_monster_relook_looks.py, monsterrelooklooks step, O768)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_monster_relook_looks_test.py
+
+      - name: Fun costumes, the new Dusk Moth and the round Rune Seal appear at pair 72 (install_fun_looks.py, install_auras.py, O566)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_fun_looks_test.py
+
+      - name: Hunt monsters move while they stand (audit_idle_looks.py, O533)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/audit_idle_looks_test.py
+
+      # the walk in place list of game_bossanimate (O534) is generated: it must be committed up to date
+      - name: Walk in place looks are up to date (audit_idle_looks.py --write-walk-idle, O534)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/audit_idle_looks.py --write-walk-idle --check
+
+      - name: Chaos Pact stamina x1.5 (patch_base_events.py steps 13 and 14, stock copies)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/pact_stamina_patch_test.py
+
+      - name: Low stamina cuts the loot, faster offline stamina (patch_base_events.py steps 16 and 17, stock copies)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/stamina_catchup_patch_test.py
+
+      - name: Store items kept on death (patch_base_events.py step 15, stock copy)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/death_keep_patch_test.py
+
+      - name: Hit effects and missiles swapped from Lua (server src-patch 0045, pair 29 VFX packs)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/effect_overrides_patch_test.py
+
+      - name: Gentle deaths (patch_base_events.py step 18, stock copy)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/gentle_death_patch_test.py
+
+      - name: Combat numbers in the viewer's display scale (server src-patch 0037, guard)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/display_scale_patch_test.py
+
+      - name: Player attack speed bonus, one attack per second (patch 0078)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/attack_speed_bonus_patch_test.py
+
+      - name: Tester bots out of the base player lists (patch_tester_filters.py)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_tester_filters_test.py
+
+      - name: Backup shell scripts parse
+        if: env.CI_ALL == 'true'
+        run: |
+          bash -n server/tools/backup.sh
+          bash -n server/tools/backup_offsite.sh
+          sh -n server/tools/chaos_crashlog.sh
+
+      - name: Client update manifest (unsigned dry run over the overlay)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          echo '-- CI stand-in for an assembled client' > "$d/init.lua"
+          cp -r client/overlay/modules client/overlay/data "$d/"
+          python3 -I client/tools/make_update_manifest.py build "$d" --dry-run
+
+      - name: Client shaders compile (glslangValidator; GLSL 1.10 and ES 1.00; files and base patch programs)
+        if: env.CI_ALL == 'true'
+        run: |
+          sudo apt-get install -y -qq glslang-tools
+          python3 -I client/tools/check_shaders.py --require-glslang
+
+      - name: Base opcode handlers accept only a JSON object (patch_base_json_guards.py, synthetic copies)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_json_guards_test.py
+      - name: Base opcode handlers check their fields (patch_base_opcode_inputs.py, synthetic copies)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_opcode_inputs_test.py
+      - name: Base item fusion fuses only the ids of the Chaos list (patch_base_fusion_allowlist.py, stock excerpt)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_fusion_allowlist_test.py
+      - name: Base item fusion takes only plain copies (patch_base_fusion_plain.py, stock excerpt, Lua run with the real core)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_fusion_plain_test.py
+
+      - name: Gateway and backend firewall scripts (render and check, no changes)
+        if: env.CI_ALL == 'true'
+        run: |
+          bash -n server/deploy/gateway/setup_gateway.sh
+          bash -n server/deploy/firewall/setup_backend_firewall.sh
+          server/deploy/gateway/setup_gateway.sh 203.0.113.10 --dry-run > /dev/null
+          server/deploy/firewall/setup_backend_firewall.sh 203.0.113.10,203.0.113.11 --admin-ips any --dry-run > /dev/null
+
+      - name: systemd units (hardening lines, no core dumps, guarded root ExecStopPost; systemd-analyze verify)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/deploy/chaos_units_test.py
+
+      - name: Live server update script (chaos_update.sh on a throwaway repo with stubs; update, refusals, rollback)
+        if: env.CI_ALL == 'true'
+        run: |
+          bash -n server/deploy/chaos_update.sh
+          python3 -I server/deploy/chaos_update_test.py
+
+      - name: Launch check (launch_check.py on a temporary server folder with fakes; every check's OK / WARN / FAIL rule, the Lua reader, report, JSON, exit code, no key printed; O440)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/deploy/launch_check_test.py
+
+      - name: Launch rehearsal (O441; boundary table from the real configs, the decision of each check, report, probe parsing, script rules; no server, no faketime)
+        if: env.CI_ALL == 'true'
+        run: |
+          bash -n tools/ci/launch_rehearsal.sh
+          shellcheck tools/ci/launch_rehearsal.sh
+          python3 -I tools/ci/launch_rehearsal_test.py
+
+      - name: GitHub door of the VPS scripts (O530, private repository; chaos_github.sh with a fake curl and a recording git; token file order, the credential helper through git credential fill, no token on a command line, the refusal words, the asset download)
+        if: env.CI_ALL == 'true'
+        run: |
+          bash -n server/deploy/chaos_github.sh server/deploy/chaos_update.sh
+          shellcheck server/deploy/chaos_github.sh
+          python3 -I server/deploy/chaos_github_test.py
+          python3 -I server/deploy/chaos_update_test.py
+
+      - name: Admin app server side (chaos-ctl.sh with stubs; remote.cmd commands)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: |
+          shellcheck server/deploy/chaos-ctl.sh
+          python3 -I server/deploy/chaos_ctl_test.py
+
+      - name: Launch wipe tool (O438; table policy covers every CREATE TABLE, refusals, one transaction, checks; fake runner, no database)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: python3 -I server/deploy/launch_wipe_test.py
+
+      - name: Admin app pure Java (Discord card, webhook URL check and status text; Bugs e sugestões parsing; Servidor como usuário chaos card; Novos jogadores command lines; Saúde do jogo parsing; Pagamentos card checks and status text; fuso horário text (O439); Conferir lançamento summary and order (O440); Atualização automática status (O767); Testers > Contar como jogadores (O797); compact layout sections, search and card state keys (O798); plain JVM)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ')
+        run: |
+          mkdir -p /tmp/appjava
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/DiscordInfo.java android/app/src/test/java/com/cindersofchaos/admin/DiscordInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.DiscordInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/FeedbackInfo.java android/app/src/test/java/com/cindersofchaos/admin/FeedbackInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.FeedbackInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/ServerUserInfo.java android/app/src/test/java/com/cindersofchaos/admin/ServerUserInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.ServerUserInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/NewPlayerInfo.java android/app/src/test/java/com/cindersofchaos/admin/NewPlayerInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.NewPlayerInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/GameHealthInfo.java android/app/src/test/java/com/cindersofchaos/admin/GameHealthInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.GameHealthInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/PayInfo.java android/app/src/test/java/com/cindersofchaos/admin/PayInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.PayInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/EngineBuildInfo.java android/app/src/test/java/com/cindersofchaos/admin/EngineBuildInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.EngineBuildInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/TimezoneInfo.java android/app/src/test/java/com/cindersofchaos/admin/TimezoneInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.TimezoneInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/LaunchCheckInfo.java android/app/src/test/java/com/cindersofchaos/admin/LaunchCheckInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.LaunchCheckInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/BotMapInfo.java android/app/src/test/java/com/cindersofchaos/admin/BotMapInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.BotMapInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/TestersCountedInfo.java android/app/src/test/java/com/cindersofchaos/admin/TestersCountedInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.TestersCountedInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/HouseFixInfo.java android/app/src/test/java/com/cindersofchaos/admin/HouseFixInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.HouseFixInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/AutoUpdateInfo.java android/app/src/test/java/com/cindersofchaos/admin/AutoUpdateInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.AutoUpdateInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/SpawnDataInfo.java android/app/src/main/java/com/cindersofchaos/admin/StaffInfo.java android/app/src/test/java/com/cindersofchaos/admin/SpawnDataInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.SpawnDataInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/AppUpdateInfo.java android/app/src/main/java/com/cindersofchaos/admin/AppApkFetcher.java android/app/src/test/java/com/cindersofchaos/admin/AppUpdateInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.AppUpdateInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/FoldInfo.java android/app/src/test/java/com/cindersofchaos/admin/FoldInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.FoldInfoTest
+
+      - name: Kit server update (chaos_kit_update.sh with a fake repo, releases, systemctl and database; rates, rollback)
+        if: env.CI_ALL == 'true'
+        run: |
+          shellcheck server/deploy/chaos_kit_update.sh
+          python3 -I server/deploy/chaos_kit_update_test.py
+
+      - name: Players' changelog generator (gen_changelog.py on a throwaway repo with merges, tags, a shallow clone)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/gen_changelog_test.py
+
+      - name: Client update publisher (publish_client_update.sh on a synthetic package, throwaway key)
+        if: env.CI_ALL == 'true'
+        run: |
+          shellcheck server/deploy/publish_client_update.sh
+          python3 -I server/deploy/publish_client_update_test.py
+
+      - name: Unique item specs are up to date with chaos_items.xml
+        if: env.CI_ALL == 'true'
+        run: |
+          cd server
+          python3 -I tools/gen_unique_specs.py
+          git diff --exit-code data/lib/chaos_unique_specs.lua ../client/overlay/modules/client_chaos_locale/pt_br.lua
+
+      - name: Unique passives balance model (O278)
+        if: env.CI_ALL == 'true'
+        run: |
+          cd server && luajit tools/unique_passives_model.lua --check && lua5.3 tools/unique_passives_model.lua --check
+
+      - name: Damage pool table (O473)
+        if: env.CI_ALL == 'true'
+        run: |
+          cd server && luajit tools/damage_pool_table.lua --check && lua5.3 tools/damage_pool_table.lua --check
+
+      - name: Codex data is up to date with the server data files
+        if: env.CI_ALL == 'true'
+        run: |
+          cd server
+          luajit tools/gen_codex_data.lua
+          lua5.3 tools/gen_codex_data.lua --check  # Lua 5.3 must write the same bytes
+          git diff --exit-code ../client/overlay/modules/game_codex/codex_data.lua
+
+      - name: How it works cards are up to date with the server configs (O331)
+        if: env.CI_ALL == 'true'
+        run: |
+          cd server
+          luajit tools/gen_howitworks_data.lua
+          lua5.3 tools/gen_howitworks_data.lua --check  # Lua 5.3 must write the same bytes
+          git diff --exit-code ../client/overlay/modules/game_howitworks/howitworks_data.lua
+
+      - name: Spell Forms client data is up to date with forms.csv and the core numbers, every Form text has pt-BR (O686 phase 4; gen_forms_data.lua)
+        if: env.CI_ALL == 'true'
+        run: |
+          cd server
+          luajit tools/gen_forms_data.lua
+          lua5.3 tools/gen_forms_data.lua --check  # Lua 5.3 must write the same bytes
+          git diff --exit-code ../client/overlay/modules/game_spellranks/forms_data.lua
+
+      - name: Spell awakening client data is up to date with awakened.csv and the config, every signature template has pt-BR (O686 phase 7; gen_awakened_data.lua)
+        if: env.CI_ALL == 'true'
+        run: |
+          cd server
+          luajit tools/gen_awakened_data.lua
+          lua5.3 tools/gen_awakened_data.lua --check  # Lua 5.3 must write the same bytes
+          git diff --exit-code ../client/overlay/modules/game_spellranks/awakened_data.lua
+
+      - name: Help search and website beginner guide are up to date with the cards (O373)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        # client game_helpsearch/helpsearch_data.lua and website guide/guide_data.json from the How it works cards,
+        # unlocks_config.lua, tools/guide_config.lua and the top menu
+        run: |
+          cd server
+          luajit tools/gen_guide_data.lua --check
+          lua5.3 tools/gen_guide_data.lua --check  # Lua 5.3 must give the same bytes
+
+      - name: Starter Builds guide data is up to date with the Recommended builds (O448)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        # website guide/starter_builds_data.json from passive_builds_config.lua, passive_builds_data.lua and
+        # tools/starter_builds_config.lua; a percent sign or DPS in a text, an illegal cut or a wrong spell stops it
+        run: |
+          cd server
+          luajit tools/gen_starter_builds.lua --check
+          lua5.3 tools/gen_starter_builds.lua --check  # Lua 5.3 must give the same bytes
+
+      - name: Card descriptions are up to date with the card config (gen_card_descriptions.lua)
+        if: env.CI_ALL == 'true'
+        run: |
+          cd server
+          luajit tools/gen_card_descriptions.lua --check
+          lua5.3 tools/gen_card_descriptions.lua --check
+
+      - name: Website wiki data is up to date with the server data files (gen_wiki_data.lua)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: |
+          cd server
+          luajit tools/gen_wiki_data.lua --check
+          lua5.3 tools/gen_wiki_data.lua --check  # Lua 5.3 must give the same bytes
+
+      - name: Website calendar data and creator media kit manifest are up to date (O320)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        # calendar_data.json from season_config.lua and the other server files; the kit manifest from website/art
+        run: |
+          python3 -I website/tools/gen_calendar_data.py --check
+          python3 -I website/tools/gen_calendar_data_test.py
+          python3 -I website/tools/gen_media_kit.py --check
+
+      - name: Website news page data and mechanics clips (O687; gen_changelog.py writes the data of the news page from the patch notes and the curated entries; the clip slots of gen_site_media.py, media_lib.php and test_cliptour)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ') || contains(env.CI_AREAS, ' news ')
+        run: |
+          python3 -I website/tools/gen_changelog.py --check
+          python3 -I website/tools/gen_changelog_test.py
+          python3 -I website/tools/gen_site_media_clips_test.py
+
+      - name: Attack speed lanes of the passive tree are in classlanes.lua (gen_class_lanes.lua --attack-speed)
+        if: env.CI_ALL == 'true'
+        run: |
+          cd server
+          luajit tools/gen_class_lanes.lua --attack-speed --check
+          lua5.3 tools/gen_class_lanes.lua --attack-speed --check
+
+      - name: Passive tree data is up to date with the client tree (Lua 5.3 and LuaJIT write the same file)
+        if: env.CI_ALL == 'true'
+        run: |
+          cd client/overlay/modules/game_passivetree/treedata
+          out=../../../../../server/data/scripts/chaos/passivetree_data.lua
+          luajit ../../../../../server/tools/gen_passivetree_data.lua "$out"
+          git diff --exit-code "$out"
+          lua5.3 ../../../../../server/tools/gen_passivetree_data.lua "$out"
+          git diff --exit-code "$out"
+
+      - name: Monster looks match client/tools/sprites/monster_looks/picks.csv
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/apply_monster_looks.py --check
+
+      - name: Sprite pair checker (check_pair.py on synthetic pairs, append-only guard)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/sprites/check_pair_test.py
+
+      - name: Pair warning fixes (fix_pair_warnings.py on a synthetic pair)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/sprites/fix_pair_warnings_test.py
+
+      - name: Pair pruning (prune_pair.py on a synthetic pair)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/sprites/prune_pair_test.py
+
+      - name: PHP for the website tests (php-cli with PDO SQLite and mbstring)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: |
+          if ! php -r 'exit(extension_loaded("pdo_sqlite") && extension_loaded("mbstring") ? 0 : 1);' 2>/dev/null; then
+            sudo apt-get install -y -qq php-cli php-sqlite3 php-mbstring
+          fi
+          php --version | head -1
+
+      - name: Website PHP syntax
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: |
+          status=0
+          while IFS= read -r f; do
+            out=$(php -l "$f" 2>&1) || { echo "$out"; status=1; }
+          done < <(git ls-files 'website/*.php')
+          exit $status
+
+      - name: Website unit tests (php-cli, in-memory SQLite, no network)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: |
+          status=0
+          for t in website/tests/*_test.php; do
+            php "$t" || { echo "FAILED: $t"; status=1; }
+          done
+          exit $status
+
+      - name: No references to other servers or clients
+        run: python3 -I tools/ci/check_names.py
+
+      - name: No merge conflict markers left in a tracked file
+        run: |
+          if git grep -nE '^(<<<<<<< |>>>>>>> )' -- . ; then
+            echo "merge conflict markers found" >&2
+            exit 1
+          fi
+
+      - name: CI scope rules (tools/ci/ci_scope.py, the jobs a pull request needs, held to this file; O799)
+        run: python3 -I tools/ci/ci_scope_test.py
+
+      - name: A failing command of a run block fails its step (no && list in the middle of a block, O545)
+        run: |
+          python3 -I tools/ci/check_workflow_steps.py
+          python3 -I tools/ci/check_workflow_steps_test.py
+
+  models:
+    # split out of checks (O799): the balance models and server audits run beside the other checks instead of after
+    # them; steps moved verbatim. On a pull request it runs when the checks job runs whole
+    name: Balance models and server audits (spell upgrades, rotations, coverage, map and hunt audits)
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.models == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua 5.3 and LuaJIT
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.3 luajit python3-numpy
 
       - name: Weapon damage per second across styles (weapon_sim.py; the generated weapon_balance_config.lua) and melee items for every melee class
         run: |
@@ -1514,808 +2701,14 @@ jobs:
       - name: Greater Rift (rift tier 16 and up, O668) - the tier the median class reaches at levels 1500 / 2000 / 2500, seconds per tier, the guardian against healing, no wall and no free tier (greater_rift_model.py --check and its test; greater_balance_config.lua)
         run: python3 -I server/tools/greater_rift_model.py --check && python3 -I server/tools/greater_rift_model_test.py
 
-      - name: Painted icons are up to date with their source sheet (gen_painted_icons.py)
-        run: python3 client/tools/gen_painted_icons.py --check  # not -I: Pillow from the user site (installed above)
-
-      - name: Quest and class spell icons match their source sheets (gen_quest_spell_icons.py, cells 349-369 and class_spell_art cells of the spell icon sheets)
-        run: python3 client/tools/gen_quest_spell_icons.py --check  # not -I: Pillow from the user site (installed above)
-
-      - name: Rain art is up to date (gen_rain_art.py, three seamless tiles of game_chaosweather)
-        run: python3 client/tools/gen_rain_art.py --check  # not -I: Pillow from the user site (installed above)
-
-      - name: Ambient particle art is up to date (gen_ambient_art.py, six seamless tiles of game_chaosweather)
-        run: python3 client/tools/gen_ambient_art.py --check  # not -I: Pillow from the user site (installed above)
-
-      - name: Combat decal art is up to date (gen_decal_art.py, blood / scorch / frost / stain of game_combatdecals)
-        run: python3 client/tools/gen_decal_art.py --check  # not -I: Pillow from the user site (installed above)
-
-      - name: Game sounds match their sources file (gen_sfx.py, the CC0 picks of game_chaossound)
-        run: python3 -I client/tools/gen_sfx.py --check
-
-      - name: Region music matches its sources file (gen_music.py, the own tracks of game_chaosmusic, O408)
-        run: python3 -I client/tools/gen_music.py --check
-
-      - name: Combo chimes match their generator (gen_combo_sounds.py, game_spellranks, O686 phase 6)
-        run: python3 -I client/tools/gen_combo_sounds.py --check
-
-      - name: Liquid orb art is up to date (gen_orb_art.py, one ring and mask per orb size at 2x)
-        run: python3 client/tools/gen_orb_art.py --check  # not -I: Pillow from the user site (installed above)
-
-      - name: Interface skins are up to date (gen_skin_variants.py, forge and abyss pixels, classic sizes, manifests, orb rings and its test)
-        run: |
-          python3 client/tools/gen_skin_variants.py --check  # not -I: Pillow from the user site (installed above)
-          python3 client/tools/gen_skin_variants_test.py
-
-      - name: Bitmap font tool (make_fonts.py pure parts and the font atlas model), text fit of fixed-width labels
-        run: |
-          python3 client/tools/make_fonts_test.py  # not -I: Pillow from the user site (installed above)
-          python3 client/tools/check_text_fit.py  # options menu sub-entries, English and pt-BR (base patch 0104)
-          python3 client/tools/check_text_fit_test.py
-          python3 -I client/tools/check_mobile_layout.py  # windows over 960x540 need a $mobile rule or a baseline entry (O313)
-          python3 -I client/tools/check_mobile_layout_test.py
-          python3 -I client/tools/rml_window_audit_test.py
-          python3 -I client/tools/check_options_fit.py --self-test  # an Options tab taller than the window must scroll (base patch 0156)
-          python3 -I client/tools/check_otui_lines.py  # no OTML line at column 0 inside a style (base patch 0145)
-          python3 -I client/tools/check_win_macros.py  # no Windows SDK macro names as identifiers in base patch C++ (base patch 0150)
-          python3 -I client/tools/check_pe_hardening_test.py  # PE header flags checker of the Windows package (O204)
-          python3 -I client/tools/check_pe_icon_test.py  # the launcher exe carries its icon resource and its setup facts (O705); the test puts the real launcher/assets/app.ico in a synthetic PE
-
-      - name: Console lines drawn where their labels are (model of base patch 0110)
-        run: python3 -I client/tools/console_glyphs_test.py
-
-      - name: A restored text edit does not auto resize (model of base patch 0124)
-        run: python3 -I client/tools/textedit_restored_test.py
-
-      - name: An emptied slot loses the marks of its item (model of base patch 0115, LuaJIT and Lua 5.3)
-        run: python3 -I client/tools/slot_clear_test.py
-
-      - name: A full container packet keeps the slot widgets of an open window (model of base patch 0122)
-        run: python3 -I client/tools/slot_reuse_test.py
-
-      - name: A busy tile draws its newest effects and the combat feedback (model of base patch 0116)
-        run: python3 -I client/tools/effect_limit_test.py
-
-      - name: Field timers generator (gen_field_timers.py on a small items.xml / items.otb)
-        run: python3 -I client/tools/gen_field_timers_test.py
-
-      - name: Client updater tools (manifest builder, signer, path rules, blob encryption round trip / wrong key / determinism / tamper)
-        run: python3 -I client/tools/make_update_manifest_test.py
-
-      - name: Launcher settings tool (launcher.json from the init.lua updater settings, O314)
-        run: python3 -I client/tools/set_launcher_config_test.py
-
-      - name: 'Unity client channel (make_unity_manifest.py: pack a player folder, signed publish into updates/unity, verify, refusals; O433 phase 16)'
-        run: python3 -I client/tools/make_unity_manifest_test.py
-      - name: 'Journey bots (O542): report against the progression model, the tester characters of the bots, the CI script (the decision logic is Core.Tests JourneyTests, run by unity-prototype.yml)'
-        run: |
-          python3 -I server/tools/journey_report_test.py
-          python3 -I server/tools/journey_setup_test.py
-          shellcheck tools/ci/journey_bots.sh
-
-      - name: 'Loot video scripts (O676, manual workflow loot-video.yml: syntax and shellcheck; the module logic test is in the client loop)'
-        run: |
-          bash -n tools/ci/unity_live_check.sh
-          shellcheck tools/ci/loot_video.sh
-          shellcheck tools/ci/clip_tour.sh  # the mechanics clip recorder of the website (O687)
-
-      - name: 'Boss fight video (O689, manual workflow boss-video.yml: the report and redaction tool, the party table against pinnacle_config.lua, the workflow rules, the script run with a fake client and fake bots when Xvfb and ffmpeg exist; shellcheck; the module logic test is in the client loop)'
-        run: |
-          python3 -I tools/ci/boss_video_test.py
-          shellcheck tools/ci/boss_video.sh
-
-      - name: 'Unity live check builds (Core.LiveCheck, O433: it only builds here, the run against a server is manual, unity/README.md "Live check (O433)")'
-        run: dotnet build -c Release unity/Core.LiveCheck
-
-      - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks)'
-        run: python3 -I client/tools/pack_client_test.py
-
-      - name: Slim client tool (prune rules, reference check; no overlay file pruned but tests and notes)
-        run: python3 -I client/tools/slim_client_test.py
-
-      - name: Sprite shard tool (split, verify, join on small synthetic .spr files)
-        run: python3 -I client/tools/sprites/spr_shards_test.py
-
-      - name: Server hang watchdog (status probe, restart decision)
-        run: python3 -I server/tools/chaos_watchdog_test.py
-
-      - name: Server health alerts (state changes, error-line rate limit, daily summary)
-        run: python3 -I server/tools/chaos_health_test.py
-
-      - name: Help channel assistant sidecar (limits, budget, API errors, knowledge; fake client, no network) and its help.lua hook
-        run: python3 -I server/tools/helpai_test.py
-
-      - name: Discord bot for bug reports and patch notes (O324; pure core and Claude wrapper with fakes, no Discord, no network)
-        run: |
-          python3 -I server/deploy/discord_bot/bot_core_test.py
-          python3 -I server/deploy/discord_bot/claude_client_test.py
-
-      - name: Host trial (steal, fio and ping parsing, single-core maths, verdicts, load report; bash -n of the scripts)
-        run: python3 -I server/tools/host_trial_test.py
-
-      - name: Area generator export (the Lua generator's dump, OTBM writer and reader, spawn file)
-        run: python3 -I server/tools/areagen_export_test.py
-
-      - name: Area planner (validator, reachability maths, layout, compiler, decoration, buildings, place; the example and content plans)
-        run: |
-          # system numpy: place reads maps with tools/map/otbm.py (python3 -I does not see pip's user site)
-          sudo apt-get install -y -qq python3-numpy
-          python3 -I server/tools/area_planner_test.py
-          python3 -I server/tools/area_plan_buildings_test.py   # parametric buildings (O515): prefabs, layouts, door sides, the village example, QA
-          python3 -I server/tools/area_plan_water_test.py   # rivers, lakes, bridges and fords (O739): plan rules, the river example, chokepoints
-          python3 -I server/tools/area_plan_buildings2_test.py   # buildings phase 2 (O740): floors above, ruins, camps, cellars, the ruined hamlet example
-          python3 -I server/tools/area_plan_rank_test.py   # candidate ranking and reach numbers (O738)
-          python3 -I server/tools/area_style_learn_test.py   # style profiles (O743): the learner on a synthetic map, the copy guard, the shipped profile, the hollowgate vault example
-          python3 -I server/tools/area_plan_plateau_test.py   # plateaus and cliffs over several floors with ramps (O744): shapes, cliff and lip, the highland example, QA
-          python3 -I server/tools/area_import_test.py   # imported hunts (O335): chunks, spawns, exit, boxes
-          python3 -I server/tools/install_import_rooms_test.py   # install step importrooms (O791): imported rooms, spawn blocks, map write guard
-          python3 -I server/tools/items_xml_test.py   # the shared items.xml reader of the map tools (O793): a self-closing item before a door or teleport is not one, ranges, the five tools agree
-          python3 -I server/tools/area_inbox_test.py   # the map inbox (O192): new, build (deterministic), publish, promote
-          python3 -I server/tools/area_inbox.py check  # every inbox entry validates and compiles
-          python3 -I server/tools/gen_spawn_density_test.py   # the hunt fill (tools/spawn_density.json); same numpy
-          d=$(mktemp -d)
-          for p in server/tools/areaplan/examples/*.json server/tools/areaplan/plans/*.json server/tools/areaplan/events/*.json; do
-            python3 -I server/tools/area_planner.py validate "$p"
-            python3 -I server/tools/area_planner.py compile "$p" "$d"
-          done
-          # the Haunted Harvest (pair 33 kit): its places file is up to date, its areas keep their distance and route
-          python3 -I server/tools/gen_harvest_places.py --check
-          python3 -I server/tools/gen_harvest_places_test.py
-
-      - name: Map editor scripts (O381; our generator and plans in the editor's Lua 5.1) and the editor download checks
-        run: |
-          sudo apt-get install -y -qq lua5.1
-          # the editor runs Lua 5.1: every file of the script pack parses there, and the entry scripts run there
-          for f in server/tools/editor_scripts/*.lua server/tools/areaplan_build.lua server/data/scripts/chaos/areagen_core.lua \
-              server/data/scripts/chaos/areagen_config.lua server/data/scripts/chaos/rift_config.lua \
-              server/data/lib/chaos_dark_tiles.lua server/data/lib/chaos_theme_items.lua server/data/lib/chaos_theme_art.lua \
-              server/data/lib/chaos_pack33_kit.lua; do
-            luac5.1 -p "$f"
-          done
-          (cd server && lua5.1 tests/editor_scripts_test.lua)
-          python3 -I server/tools/gen_editor_scripts_test.py
-          python3 -I tools/windows/editor_release_test.py
-
-      - name: Content areas install and the teleport room (install_content_areas.py on a synthetic map); reward chests on the map
-        run: |
-          python3 -I server/tools/install_content_areas_test.py
-          python3 -I server/tools/check_hunt_returns_test.py  # every hunt of the hall has a way back (tile rule, map check)
-          python3 -I server/tools/patch_reward_chests_test.py
-          python3 -I server/tools/patch_spawn_fields_test.py  # small fire under the base spawns in fire lairs
-          python3 -I server/tools/patch_map_fixes_test.py  # broken teleports, the sea round the hall, the temple portal gallery
-          python3 -I server/tools/patch_start_chest_test.py  # the base starter chest cut off the map, its script disabled
-          python3 -I server/tools/patch_temple_tidy_test.py  # O386: the east purple teleport and clutter off Cinderhold's temple
-          python3 -I server/tools/map_write_guard_test.py  # O512: the splice guard of every map writer: intended change passes, a tile, an attribute, a town changed outside is refused
-          python3 -I server/tools/patch_base_towns_test.py  # O512: town names through the guard
-          python3 -I server/tools/patch_base_texts_test.py  # O512: item texts of the map through the guard (text-only mode)
-
-      - name: "Map master (pack, verify, unpack and install of the owner's edited map; synthetic OTBM)"
-        run: python3 -I server/tools/map_master_test.py
-
-      - name: Idle Hall plan (validates, compiles, the config's origin, arrival and fixture slots)
-        run: python3 -I server/tools/idle_hall_test.py
-
-      - name: "Boss lairs (O616: the config against the compiled lair plan and its hunt; needs luajit)"
-        run: python3 -I server/tools/boss_lair_test.py
-
-      - name: Hub NPC stalls (the base NPCs' spawn entries on the stall tiles go; synthetic spawn file)
-        run: python3 -I server/tools/patch_hub_npcs_test.py
-
-      - name: Chronicle areas (plans, gates at the temple's portal gallery)
-        run: python3 -I server/tools/chronicle_areas_test.py
-
-      - name: Potions install (no empty flasks, Everfull potions, NPC replacement)
-        run: python3 -I server/tools/install_potions_test.py
-
-      - name: Ground pickups install (globes and ember items, synthetic items.otb / items.xml)
-        run: python3 -I server/tools/install_pickups_test.py
-
-      - name: Store pouches install (five pouches, capacities, the Gem Pouch and Rune Bag looks, synthetic items.otb / items.xml)
-        run: python3 -I server/tools/install_pouches_test.py
-
-      - name: Client pair guard and the pair 55, 56, 58 and 60 item installs (chaosClientPair in config.lua, pickups 55, fist weapons and weapons above level 800 56, relic sets 58, temple tileset 60)
-        run: |
-          python3 -I server/tools/client_pair_test.py
-          python3 -I server/tools/install_fist_weapons_test.py
-          python3 -I server/tools/install_weapons800_test.py
-          python3 -I server/tools/install_relic_sets.py --lua --check
-          python3 -I server/tools/install_relic_sets_test.py
-          python3 -I server/tools/install_temple_art_test.py
-          python3 -I server/tools/install_decor_flames_test.py
-          python3 -I server/tools/install_cliff_art_test.py
-
-      - name: Base NPC script names (patch_base_npcs.py step 5, the letter case of the script file)
-        run: python3 -I server/tools/patch_base_npcs_test.py
-
-      - name: Idle kick patch (config.lua kickIdlePlayerAfterMinutes on a copy of the stock text)
-        run: python3 -I server/tools/patch_base_idle_kick_test.py
-
-      - name: Base rain off in config.lua (patch_base_rain.py, install_all step baserain)
-        run: python3 -I server/tools/patch_base_rain_test.py
-
-      - name: Dungeon boss step asks the queue run (patch_dungeon_boss_gate.py, install_all step dungeonbossgate, O183)
-        run: python3 -I server/tools/patch_dungeon_boss_gate_test.py
-
-      - name: Engine armour off for players (patch_base_armor_percent.py, install_all step armourlayer, O464)
-        run: python3 -I server/tools/patch_base_armor_percent_test.py
-
-      - name: Base absorb event leaves a player to the player defence layer (patch_base_absorb_player.py, install_all step absorbplayer, O464)
-        run: python3 -I server/tools/patch_base_absorb_player_test.py
-
-      - name: Base waypoints open for everyone (patch_base_waypoints.py, install_all step waypoints, O386)
-        run: python3 -I server/tools/patch_base_waypoints_test.py
-
-      - name: Monster level without skull or spread (src-patch 0082)
-        run: python3 -I server/tools/monster_level_patch_test.py
-
-      - name: Monster level bonus once per hit (src-patch 0090, O477)
-        run: python3 -I server/tools/monster_bonus_once_patch_test.py
-
-      - name: Fist attack from a script (src-patch 0091, O505)
-        run: python3 -I server/tools/fist_attack_patch_test.py
-
-      - name: Rune Bag in the purse (src-patch 0092, O509)
-        run: python3 -I server/tools/rune_bag_purse_patch_test.py
-
-      - name: Bot signals for the bot detection (src-patch 0093, O722)
-        run: python3 -I server/tools/botsignals_patch_test.py
-
-      - name: Missile ids above 255 (src-patch 0094 and client base patch 0208, O737)
-        run: |
-          python3 -I server/tools/wide_missile_patch_test.py
-          python3 -I client/tools/wide_missile_patch_test.py
-
-      - name: Online time counted once (src-patch 0095, O253 / O258)
-        run: python3 -I server/tools/online_time_patch_test.py
-
-      - name: Base XP gain in the stats (src-patch 0096, O774)
-        run: python3 -I server/tools/base_xp_gain_patch_test.py
-
-      - name: Base raids with unknown monsters (patch_base_raids.py, install_all step baseraids)
-        run: python3 -I server/tools/patch_base_raids_test.py
-
-      - name: No outfit window at the first login (patch_base_login_outfit.py, install_all step loginoutfit, O761)
-        run: python3 -I server/tools/patch_base_login_outfit_test.py
-
-      - name: NPC shop prices of -1 sent as 0 (patch_shop_prices.py, install_all step shopprices)
-        run: python3 -I server/tools/patch_shop_prices_test.py
-
-      - name: The live cast port in config.lua (patch_cast_port.py, install_all step castport)
-        run: python3 -I server/tools/patch_cast_port_test.py
-
-      - name: Occupied town NPC prices (patch_occupied_prices.py, install_all step occupiedprices)
-        run: python3 -I server/tools/patch_occupied_prices_test.py
-
-      - name: Production config (prod_config.py idempotent; spawnNearPlayers of engine patch 0041)
-        run: python3 -I server/tools/prod_config_test.py
-
-      - name: Spellbook item patch (patch_base_spellbook.py on a copy of the stock spellbook action)
-        run: python3 -I server/tools/patch_base_spellbook_test.py
-
-      - name: Waystone device in the hideout (patch_waystone_hideout.py on copies of the base tier_maps.lua lines and items.xml)
-        run: python3 -I server/tools/patch_waystone_hideout_test.py
-
-      - name: Waystone Tier VII-XV items (install_waystone_items.py on a synthetic items.otb / items.xml)
-        run: python3 -I server/tools/install_waystone_items_test.py
-
-      - name: Cursed Chest looks (install_cursed_chest.py on a synthetic items.otb / items.xml)
-        run: python3 -I server/tools/install_cursed_chest_test.py
-
-      - name: Reward Chest look (install_reward_chest.py on a synthetic items.otb / items.xml)
-        run: python3 -I server/tools/install_reward_chest_test.py
-
-      - name: Waystone tier bosses (patch_waystone_bosses.py on copies of the base boss room and pillar boss lines)
-        run: python3 -I server/tools/patch_waystone_bosses_test.py
-
-      - name: Base area spell damage patch (patch_aoe_damage.py on synthetic LF and CRLF copies of the base scripts)
-        run: python3 -I server/tools/patch_aoe_damage_test.py
-
-      - name: Mystic stock spell effects patch (patch_mystic_stock_fx.py on copies of the base Hex and Ripple lines)
-        run: python3 -I server/tools/patch_mystic_stock_fx_test.py
-
-      - name: Class outfits install (install_outfits.py; the pair 29 Archmage per sex behind its switch)
-        run: python3 -I server/tools/install_outfits_test.py
-
-      - name: Free spells patch (patch_free_spells.py on a synthetic spells.xml, revscript and NPC library)
-        run: python3 -I server/tools/patch_free_spells_test.py
-
-      - name: Ground effects under the creatures (rules, ground_fx.csv, groundfx_data.lua up to date)
-        run: |
-          python3 -I client/tools/sprites/gen_ground_fx_test.py
-          python3 -I client/tools/sprites/gen_ground_fx.py build --check
-
-      - name: Base monster load warnings (patch_base_monsters.py on made-up monsters)
-        run: python3 -I server/tools/patch_base_monsters_test.py
-
-      - name: Gnome city teleports open to everyone (patch_gnome_teleports.py on made-up scripts)
-        run: python3 -I server/tools/patch_gnome_teleports_test.py
-
-      - name: Annihilator soloable (patch_annihilator_solo.py on made-up scripts)
-        run: python3 -I server/tools/patch_annihilator_solo_test.py
-
-      - name: Absorb ceiling (patch_absorb_ceiling.py on made-up scripts)
-        run: python3 -I server/tools/patch_absorb_ceiling_test.py
-
-      - name: Database migrations on a fresh database (patch_base_migrations.py; fresh_db_check.py needs MariaDB, else skipped)
-        run: python3 -I server/tools/fresh_db_check_test.py
-
-      - name: Player commands out of the base server (install_commands.py on a small copy, /pos staff only)
-        run: python3 -I server/tools/install_commands_test.py
-
-      - name: Points of interest generator (gen_poi.py on a small built map)
-        run: python3 -I server/tools/gen_poi_test.py
-
-      - name: Load test tool (failure reasons, bot password hashes, spread over towns and hunting areas)
-        run: python3 -I server/tools/loadtest_test.py
-
-      - name: Tester bots (scheduling, anomaly rules, log report, key file, cleanup by exact ids)
-        run: python3 -I server/tools/testers_test.py
-
-      - name: Progress metrics report (progress_metrics_test.py; medians from time buckets, top 10, churn shares, O253)
-        run: python3 -I server/tools/progress_metrics_test.py
-
-      - name: New player funnel and survey report (newplayer_report_test.py; grouped funnel query, small numbers, survey texts, O374)
-        run: python3 -I server/tools/newplayer_report_test.py
-
-      - name: Game health report (game_health_test.py; online per hour, hunts, deaths, gold, funnel, small numbers, O397)
-        run: python3 -I server/tools/game_health_test.py
-
-      - name: Season balance report (balance_report_test.py; class table, flags against the median, suggestions, season window, O398)
-        run: python3 -I server/tools/balance_report_test.py
-
-      - name: Tester bots coverage table up to date, scenarios never out of scope
-        run: |
-          python3 -I server/tools/gen_tester_scenarios.py --check
-          python3 -I server/tools/tester_scenarios_test.py
-
-      - name: Tester bots keystone and mastery scenario (mocked server, route and probe table)
-        run: python3 -I server/tools/tester_keystones_test.py
-
-      - name: Tester bots system checks (mocked game; summons, party, chests, Auto setup list; O110, O86)
-        run: python3 -I server/tools/tester_checks_test.py
-
-      - name: Tester bots closed test mode (switch file, tester guilds, clean-up statements; O582)
-        run: python3 -I server/tools/tester_closed_test.py
-
-      - name: Tester bots levelling journey on foot (mocked world, temple teleport, hall stairs, hunts, town portal, trips, deaths; O654)
-        run: python3 -I server/tools/tester_journey_test.py
-
-      - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
-        run: python3 -I server/tools/bot_live_test.py
-
-      - name: 'Bot live map, the page script (O727): the tile maths and the lists (node), the whole script on a fake DOM, a fake Leaflet and a fake fetch'
-        run: |
-          node website/tests/chaos_botmap_core_test.js
-          node website/tests/chaos_botmap_ui_test.js
-
-      - name: Network message buffer stays unzeroed (server src-patch 0032)
-        run: python3 -I server/tools/netmsg_buffer_patch_test.py
-
-      - name: A decay that cannot change the item ends (server src-patch 0033)
-        run: python3 -I server/tools/decay_loop_patch_test.py
-
-      - name: "Loot bag instead of monster bodies, items.xml step and patch guard (server src-patch 0089, O435)"
-        run: python3 -I server/tools/patch_monster_corpses_test.py
-
-      - name: "Soul pit and its items removed: the tool on synthetic base files, the SQL file, the price tables and the install step (O488)"
-        run: python3 -I server/tools/patch_remove_soulpit_test.py
-
-      - name: "Deck items out of the base data: loot, trade and reward lines, CRLF, idempotence (O570)"
-        run: python3 -I server/tools/patch_remove_decks_test.py
-
-      - name: "Loot explosion: the ownership call in Player:onMoveItem, LF and CRLF, idempotence, the install step (O669)"
-        run: python3 -I server/tools/patch_loot_explosion_test.py
-
-      - name: "Equip rules in the tooltip: the chip reading, the rules of movements.xml and weapons.xml, every mismatch kind, the install step (O490)"
-        run: python3 -I server/tools/audit_equip_tooltips_test.py
-
-      - name: "Stock weapon types: a weapon is the kind its name says, the tool on synthetic items.xml, the table against the survey, the audit (O500)"
-        run: |
-          python3 -I server/tools/patch_stock_weapon_types_test.py
-          python3 -I server/tools/audit_weapon_types_test.py
-
-      - name: A reconnect to a lingering character is not thrown out nor left in the game (server src-patches 0034, 0035)
-        run: python3 -I server/tools/reattach_ping_patch_test.py
-
-      - name: Outfit shaders can be owned (server src-patch 0036)
-        run: python3 -I server/tools/outfit_shader_patch_test.py
-
-      - name: Everfull Ration install (items.otb / items.xml, synthetic)
-        run: python3 -I server/tools/install_store_food_test.py
-
-      - name: Depot to stash migration tool (SQL, refusals, a stub mysql client)
-        run: python3 -I server/tools/migrate_depot_stash_test.py
-
-      - name: Home town migration tool (SQL, defaults, refusals)
-        run: python3 -I server/tools/migrate_home_town_test.py
-
-      - name: Gem install with our own looks (items.otb ownLook, synthetic)
-        run: python3 -I server/tools/install_gems_test.py
-
-      - name: Item bytes agree between server and client (check_item_wire rules, synthetic)
-        run: python3 -I server/tools/check_item_wire_test.py
-
-      - name: Item wire table, its installer step and the items.otb nodes it rewrites (synthetic, shipped item_wire.csv)
-        run: python3 -I server/tools/patch_item_wire_test.py
-
-      - name: The idle loop nodes follow the pair 92 gate (install_idle_loops.py, step idleloops, O787; synthetic items.otb, shipped item_wire_idle.csv)
-        run: python3 -I server/tools/install_idle_loops_test.py
-
-      - name: Christmas decor items and rows (install_xmas_decor.py step xmasdecor behind pair 93; check_xmas_decor.py step xmascheck and the planner plan_xmas_decor.py on stand-in maps; O792)
-        run: |
-          python3 -I server/tools/install_xmas_decor_test.py
-          python3 -I server/tools/check_xmas_decor_test.py
-          python3 -I server/tools/plan_xmas_decor_test.py
-
-      - name: Creature refresh on a tile cannot strand a creature (server src-patch 0083, guard)
-        run: python3 -I server/tools/creature_refresh_patch_test.py
-
-      - name: Tile refresh from Lua, pickups resend their tile (server src-patch 0084, guard; O349)
-        run: python3 -I server/tools/tile_refresh_patch_test.py
-
-      - name: Maximum health and mana inside int32, vigil reservation re-read (server src-patch 0085, guard; O358)
-        run: python3 -I server/tools/max_stats_patch_test.py
-
-      - name: Player summons take no ally as an opponent (server src-patch 0086, guard; O86)
-        run: python3 -I server/tools/summon_allies_patch_test.py
-
-      - name: Fist weapons in either hand, two only for the Monk line (server src-patch 0087, guard; O360)
-        run: python3 -I server/tools/fist_either_hand_patch_test.py
-
-      - name: Loot Bag carries its loot without weight (server src-patch 0038, guard)
-        run: python3 -I server/tools/weightless_patch_test.py
-
-      - name: Loot Bag with 500 slots is paged (server src-patch 0081, guard)
-        run: python3 -I server/tools/container_pages_patch_test.py
-
-      - name: Cooldown channels never hold each other (server src-patch 0042, guard)
-        run: python3 -I server/tools/cooldown_channels_patch_test.py
-
-      - name: Hotkeys find an item by its look (server src-patch 0043, guard)
-        run: python3 -I server/tools/hotkey_lookup_patch_test.py
-
-      - name: The install report counts the map (install_all.py snapshot, towns step)
-        run: python3 -I server/tools/install_all_snapshot_test.py
-
-      - name: An update keeps the beta test mode switch (install_all.py keep_switch)
-        run: python3 -I server/tools/install_all_keepswitch_test.py
-
-      - name: Base monsters take their new looks (patch_base_looks.py, baselooks step)
-        run: python3 -I server/tools/patch_base_looks_test.py
-
-      - name: Hunt monsters keep a look of their own (audit_shared_looks.py, O529)
-        run: python3 -I server/tools/audit_shared_looks_test.py
-
-      - name: Monster recolours move the monsters at pair 69 (install_monster_recolour.py, monsterrecolour step, O531)
-        run: python3 -I server/tools/install_monster_recolour_test.py
-
-      - name: Donor looks move 28 monsters at pair 70 (install_monster_donor_looks.py, monsterdonorlooks step, O538)
-        run: python3 -I server/tools/install_monster_donor_looks_test.py
-
-      - name: Purchased looks move 79 monsters at pair 71 (install_monster_wst_looks.py, monsterwstlooks step, O540)
-        run: python3 -I server/tools/install_monster_wst_looks_test.py
-      - name: Creature pack looks move 3 bosses at pair 73 (install_monster_creature_looks.py, monstercreaturelooks step, O608)
-        run: python3 -I server/tools/install_monster_creature_looks_test.py
-
-      - name: Look swaps move 24 monsters at pair 73 and the five donor mounts get new looks (install_monster_swap_looks.py, monsterswaplooks step, O619)
-        run: python3 -I server/tools/install_monster_swap_looks_test.py
-
-      - name: Malgrath's outfit moves its boss at pair 74 (install_monster_malgrath_look.py, monstermalgrathlook step, O637)
-        run: python3 -I server/tools/install_monster_malgrath_look_test.py
-
-      - name: PixelLab looks move 24 hunt monsters at pair 74 (install_monster_pixellab_looks.py, monsterpixellablooks step, O640)
-        run: python3 -I server/tools/install_monster_pixellab_looks_test.py
-
-      - name: Drive looks move 11 hunt monsters at pair 81 (install_monster_drive_looks.py, monsterdrivelooks step, O726)
-        run: python3 -I server/tools/install_monster_drive_looks_test.py
-
-      - name: Monsters of levels 2100-2500 take packs of the six hall hunts at pair 84 (install_apex_hunts.py, apexhunts step, O763)
-        run: python3 -I server/tools/install_apex_hunts_test.py
-
-      - name: Five hunt monsters take looks that match the name at pair 86 (install_monster_relook_looks.py, monsterrelooklooks step, O768)
-        run: python3 -I server/tools/install_monster_relook_looks_test.py
-
-      - name: Fun costumes, the new Dusk Moth and the round Rune Seal appear at pair 72 (install_fun_looks.py, install_auras.py, O566)
-        run: python3 -I server/tools/install_fun_looks_test.py
-
-      - name: Hunt monsters move while they stand (audit_idle_looks.py, O533)
-        run: python3 -I server/tools/audit_idle_looks_test.py
-
-      # the walk in place list of game_bossanimate (O534) is generated: it must be committed up to date
-      - name: Walk in place looks are up to date (audit_idle_looks.py --write-walk-idle, O534)
-        run: python3 -I server/tools/audit_idle_looks.py --write-walk-idle --check
-
-      - name: Chaos Pact stamina x1.5 (patch_base_events.py steps 13 and 14, stock copies)
-        run: python3 -I server/tools/pact_stamina_patch_test.py
-
-      - name: Low stamina cuts the loot, faster offline stamina (patch_base_events.py steps 16 and 17, stock copies)
-        run: python3 -I server/tools/stamina_catchup_patch_test.py
-
-      - name: Store items kept on death (patch_base_events.py step 15, stock copy)
-        run: python3 -I server/tools/death_keep_patch_test.py
-
-      - name: Hit effects and missiles swapped from Lua (server src-patch 0045, pair 29 VFX packs)
-        run: python3 -I server/tools/effect_overrides_patch_test.py
-
-      - name: Gentle deaths (patch_base_events.py step 18, stock copy)
-        run: python3 -I server/tools/gentle_death_patch_test.py
-
-      - name: Combat numbers in the viewer's display scale (server src-patch 0037, guard)
-        run: python3 -I server/tools/display_scale_patch_test.py
-
-      - name: Player attack speed bonus, one attack per second (patch 0078)
-        run: python3 -I server/tools/attack_speed_bonus_patch_test.py
-
-      - name: Tester bots out of the base player lists (patch_tester_filters.py)
-        run: python3 -I server/tools/patch_tester_filters_test.py
-
-      - name: Backup shell scripts parse
-        run: |
-          bash -n server/tools/backup.sh
-          bash -n server/tools/backup_offsite.sh
-          sh -n server/tools/chaos_crashlog.sh
-
-      - name: Client update manifest (unsigned dry run over the overlay)
-        run: |
-          d=$(mktemp -d)
-          echo '-- CI stand-in for an assembled client' > "$d/init.lua"
-          cp -r client/overlay/modules client/overlay/data "$d/"
-          python3 -I client/tools/make_update_manifest.py build "$d" --dry-run
-
-      - name: Client shaders compile (glslangValidator; GLSL 1.10 and ES 1.00; files and base patch programs)
-        run: |
-          sudo apt-get install -y -qq glslang-tools
-          python3 -I client/tools/check_shaders.py --require-glslang
-
-      - name: Base opcode handlers accept only a JSON object (patch_base_json_guards.py, synthetic copies)
-        run: python3 -I server/tools/patch_base_json_guards_test.py
-      - name: Base opcode handlers check their fields (patch_base_opcode_inputs.py, synthetic copies)
-        run: python3 -I server/tools/patch_base_opcode_inputs_test.py
-      - name: Base item fusion fuses only the ids of the Chaos list (patch_base_fusion_allowlist.py, stock excerpt)
-        run: python3 -I server/tools/patch_base_fusion_allowlist_test.py
-      - name: Base item fusion takes only plain copies (patch_base_fusion_plain.py, stock excerpt, Lua run with the real core)
-        run: python3 -I server/tools/patch_base_fusion_plain_test.py
-
-      - name: Gateway and backend firewall scripts (render and check, no changes)
-        run: |
-          bash -n server/deploy/gateway/setup_gateway.sh
-          bash -n server/deploy/firewall/setup_backend_firewall.sh
-          server/deploy/gateway/setup_gateway.sh 203.0.113.10 --dry-run > /dev/null
-          server/deploy/firewall/setup_backend_firewall.sh 203.0.113.10,203.0.113.11 --admin-ips any --dry-run > /dev/null
-
-      - name: systemd units (hardening lines, no core dumps, guarded root ExecStopPost; systemd-analyze verify)
-        run: python3 -I server/deploy/chaos_units_test.py
-
-      - name: Live server update script (chaos_update.sh on a throwaway repo with stubs; update, refusals, rollback)
-        run: |
-          bash -n server/deploy/chaos_update.sh
-          python3 -I server/deploy/chaos_update_test.py
-
-      - name: Launch check (launch_check.py on a temporary server folder with fakes; every check's OK / WARN / FAIL rule, the Lua reader, report, JSON, exit code, no key printed; O440)
-        run: python3 -I server/deploy/launch_check_test.py
-
-      - name: Launch rehearsal (O441; boundary table from the real configs, the decision of each check, report, probe parsing, script rules; no server, no faketime)
-        run: |
-          bash -n tools/ci/launch_rehearsal.sh
-          shellcheck tools/ci/launch_rehearsal.sh
-          python3 -I tools/ci/launch_rehearsal_test.py
-
-      - name: GitHub door of the VPS scripts (O530, private repository; chaos_github.sh with a fake curl and a recording git; token file order, the credential helper through git credential fill, no token on a command line, the refusal words, the asset download)
-        run: |
-          bash -n server/deploy/chaos_github.sh server/deploy/chaos_update.sh
-          shellcheck server/deploy/chaos_github.sh
-          python3 -I server/deploy/chaos_github_test.py
-          python3 -I server/deploy/chaos_update_test.py
-
-      - name: Admin app server side (chaos-ctl.sh with stubs; remote.cmd commands)
-        run: |
-          shellcheck server/deploy/chaos-ctl.sh
-          python3 -I server/deploy/chaos_ctl_test.py
-
-      - name: Launch wipe tool (O438; table policy covers every CREATE TABLE, refusals, one transaction, checks; fake runner, no database)
-        run: python3 -I server/deploy/launch_wipe_test.py
-
-      - name: Admin app pure Java (Discord card, webhook URL check and status text; Bugs e sugestões parsing; Servidor como usuário chaos card; Novos jogadores command lines; Saúde do jogo parsing; Pagamentos card checks and status text; fuso horário text (O439); Conferir lançamento summary and order (O440); Atualização automática status (O767); Testers > Contar como jogadores (O797); compact layout sections, search and card state keys (O798); plain JVM)
-        run: |
-          mkdir -p /tmp/appjava
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/DiscordInfo.java android/app/src/test/java/com/cindersofchaos/admin/DiscordInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.DiscordInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/FeedbackInfo.java android/app/src/test/java/com/cindersofchaos/admin/FeedbackInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.FeedbackInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/ServerUserInfo.java android/app/src/test/java/com/cindersofchaos/admin/ServerUserInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.ServerUserInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/NewPlayerInfo.java android/app/src/test/java/com/cindersofchaos/admin/NewPlayerInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.NewPlayerInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/GameHealthInfo.java android/app/src/test/java/com/cindersofchaos/admin/GameHealthInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.GameHealthInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/PayInfo.java android/app/src/test/java/com/cindersofchaos/admin/PayInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.PayInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/EngineBuildInfo.java android/app/src/test/java/com/cindersofchaos/admin/EngineBuildInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.EngineBuildInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/TimezoneInfo.java android/app/src/test/java/com/cindersofchaos/admin/TimezoneInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.TimezoneInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/LaunchCheckInfo.java android/app/src/test/java/com/cindersofchaos/admin/LaunchCheckInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.LaunchCheckInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/BotMapInfo.java android/app/src/test/java/com/cindersofchaos/admin/BotMapInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.BotMapInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/TestersCountedInfo.java android/app/src/test/java/com/cindersofchaos/admin/TestersCountedInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.TestersCountedInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/HouseFixInfo.java android/app/src/test/java/com/cindersofchaos/admin/HouseFixInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.HouseFixInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/AutoUpdateInfo.java android/app/src/test/java/com/cindersofchaos/admin/AutoUpdateInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.AutoUpdateInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/SpawnDataInfo.java android/app/src/main/java/com/cindersofchaos/admin/StaffInfo.java android/app/src/test/java/com/cindersofchaos/admin/SpawnDataInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.SpawnDataInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/AppUpdateInfo.java android/app/src/main/java/com/cindersofchaos/admin/AppApkFetcher.java android/app/src/test/java/com/cindersofchaos/admin/AppUpdateInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.AppUpdateInfoTest
-          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/FoldInfo.java android/app/src/test/java/com/cindersofchaos/admin/FoldInfoTest.java
-          java -cp /tmp/appjava com.cindersofchaos.admin.FoldInfoTest
-
-      - name: Kit server update (chaos_kit_update.sh with a fake repo, releases, systemctl and database; rates, rollback)
-        run: |
-          shellcheck server/deploy/chaos_kit_update.sh
-          python3 -I server/deploy/chaos_kit_update_test.py
-
-      - name: Players' changelog generator (gen_changelog.py on a throwaway repo with merges, tags, a shallow clone)
-        run: python3 -I server/tools/gen_changelog_test.py
-
-      - name: Client update publisher (publish_client_update.sh on a synthetic package, throwaway key)
-        run: |
-          shellcheck server/deploy/publish_client_update.sh
-          python3 -I server/deploy/publish_client_update_test.py
-
-      - name: Unique item specs are up to date with chaos_items.xml
-        run: |
-          cd server
-          python3 -I tools/gen_unique_specs.py
-          git diff --exit-code data/lib/chaos_unique_specs.lua ../client/overlay/modules/client_chaos_locale/pt_br.lua
-
-      - name: Unique passives balance model (O278)
-        run: |
-          cd server && luajit tools/unique_passives_model.lua --check && lua5.3 tools/unique_passives_model.lua --check
-
-      - name: Damage pool table (O473)
-        run: |
-          cd server && luajit tools/damage_pool_table.lua --check && lua5.3 tools/damage_pool_table.lua --check
-
-      - name: Codex data is up to date with the server data files
-        run: |
-          cd server
-          luajit tools/gen_codex_data.lua
-          lua5.3 tools/gen_codex_data.lua --check  # Lua 5.3 must write the same bytes
-          git diff --exit-code ../client/overlay/modules/game_codex/codex_data.lua
-
-      - name: How it works cards are up to date with the server configs (O331)
-        run: |
-          cd server
-          luajit tools/gen_howitworks_data.lua
-          lua5.3 tools/gen_howitworks_data.lua --check  # Lua 5.3 must write the same bytes
-          git diff --exit-code ../client/overlay/modules/game_howitworks/howitworks_data.lua
-
-      - name: Spell Forms client data is up to date with forms.csv and the core numbers, every Form text has pt-BR (O686 phase 4; gen_forms_data.lua)
-        run: |
-          cd server
-          luajit tools/gen_forms_data.lua
-          lua5.3 tools/gen_forms_data.lua --check  # Lua 5.3 must write the same bytes
-          git diff --exit-code ../client/overlay/modules/game_spellranks/forms_data.lua
-
-      - name: Spell awakening client data is up to date with awakened.csv and the config, every signature template has pt-BR (O686 phase 7; gen_awakened_data.lua)
-        run: |
-          cd server
-          luajit tools/gen_awakened_data.lua
-          lua5.3 tools/gen_awakened_data.lua --check  # Lua 5.3 must write the same bytes
-          git diff --exit-code ../client/overlay/modules/game_spellranks/awakened_data.lua
-
-      - name: Help search and website beginner guide are up to date with the cards (O373)
-        # client game_helpsearch/helpsearch_data.lua and website guide/guide_data.json from the How it works cards,
-        # unlocks_config.lua, tools/guide_config.lua and the top menu
-        run: |
-          cd server
-          luajit tools/gen_guide_data.lua --check
-          lua5.3 tools/gen_guide_data.lua --check  # Lua 5.3 must give the same bytes
-
-      - name: Starter Builds guide data is up to date with the Recommended builds (O448)
-        # website guide/starter_builds_data.json from passive_builds_config.lua, passive_builds_data.lua and
-        # tools/starter_builds_config.lua; a percent sign or DPS in a text, an illegal cut or a wrong spell stops it
-        run: |
-          cd server
-          luajit tools/gen_starter_builds.lua --check
-          lua5.3 tools/gen_starter_builds.lua --check  # Lua 5.3 must give the same bytes
-
-      - name: Card descriptions are up to date with the card config (gen_card_descriptions.lua)
-        run: |
-          cd server
-          luajit tools/gen_card_descriptions.lua --check
-          lua5.3 tools/gen_card_descriptions.lua --check
-
-      - name: Website wiki data is up to date with the server data files (gen_wiki_data.lua)
-        run: |
-          cd server
-          luajit tools/gen_wiki_data.lua --check
-          lua5.3 tools/gen_wiki_data.lua --check  # Lua 5.3 must give the same bytes
-
-      - name: Website calendar data and creator media kit manifest are up to date (O320)
-        # calendar_data.json from season_config.lua and the other server files; the kit manifest from website/art
-        run: |
-          python3 -I website/tools/gen_calendar_data.py --check
-          python3 -I website/tools/gen_calendar_data_test.py
-          python3 -I website/tools/gen_media_kit.py --check
-
-      - name: Website news page data and mechanics clips (O687; gen_changelog.py writes the data of the news page from the patch notes and the curated entries; the clip slots of gen_site_media.py, media_lib.php and test_cliptour)
-        run: |
-          python3 -I website/tools/gen_changelog.py --check
-          python3 -I website/tools/gen_changelog_test.py
-          python3 -I website/tools/gen_site_media_clips_test.py
-
-      - name: Attack speed lanes of the passive tree are in classlanes.lua (gen_class_lanes.lua --attack-speed)
-        run: |
-          cd server
-          luajit tools/gen_class_lanes.lua --attack-speed --check
-          lua5.3 tools/gen_class_lanes.lua --attack-speed --check
-
-      - name: Passive tree data is up to date with the client tree (Lua 5.3 and LuaJIT write the same file)
-        run: |
-          cd client/overlay/modules/game_passivetree/treedata
-          out=../../../../../server/data/scripts/chaos/passivetree_data.lua
-          luajit ../../../../../server/tools/gen_passivetree_data.lua "$out"
-          git diff --exit-code "$out"
-          lua5.3 ../../../../../server/tools/gen_passivetree_data.lua "$out"
-          git diff --exit-code "$out"
-
-      - name: Monster looks match client/tools/sprites/monster_looks/picks.csv
-        run: python3 -I server/tools/apply_monster_looks.py --check
-
-      - name: Sprite pair checker (check_pair.py on synthetic pairs, append-only guard)
-        run: python3 -I client/tools/sprites/check_pair_test.py
-
-      - name: Pair warning fixes (fix_pair_warnings.py on a synthetic pair)
-        run: python3 -I client/tools/sprites/fix_pair_warnings_test.py
-
-      - name: Pair pruning (prune_pair.py on a synthetic pair)
-        run: python3 -I client/tools/sprites/prune_pair_test.py
-
-      - name: PHP for the website tests (php-cli with PDO SQLite and mbstring)
-        run: |
-          if ! php -r 'exit(extension_loaded("pdo_sqlite") && extension_loaded("mbstring") ? 0 : 1);' 2>/dev/null; then
-            sudo apt-get install -y -qq php-cli php-sqlite3 php-mbstring
-          fi
-          php --version | head -1
-
-      - name: Website PHP syntax
-        run: |
-          status=0
-          while IFS= read -r f; do
-            out=$(php -l "$f" 2>&1) || { echo "$out"; status=1; }
-          done < <(git ls-files 'website/*.php')
-          exit $status
-
-      - name: Website unit tests (php-cli, in-memory SQLite, no network)
-        run: |
-          status=0
-          for t in website/tests/*_test.php; do
-            php "$t" || { echo "FAILED: $t"; status=1; }
-          done
-          exit $status
-
-      - name: No references to other servers or clients
-        run: python3 -I tools/ci/check_names.py
-
-      - name: No merge conflict markers left in a tracked file
-        run: |
-          if git grep -nE '^(<<<<<<< |>>>>>>> )' -- . ; then
-            echo "merge conflict markers found" >&2
-            exit 1
-          fi
-
-      - name: A failing command of a run block fails its step (no && list in the middle of a block, O545)
-        run: |
-          python3 -I tools/ci/check_workflow_steps.py
-          python3 -I tools/ci/check_workflow_steps_test.py
-
   live-pair:
     name: Live sprite pair (check_pair.py on windows-assets)
     # the pair is on this repository's windows-assets branch, which the default read token reaches; pull requests from
     # forks have no access to it and skip the job
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: scope
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && needs.scope.outputs.live_pair == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20  # 5-9 min before O769; the stipple check and the redrawn O735 forms pushed it past 10
     steps:

@@ -1,0 +1,87 @@
+# CI
+
+The main workflow is `.github/workflows/ci.yml`. The other workflows have their own `paths` filters or run by hand.
+
+## CI scope on pull requests (O799)
+
+A push to main runs every job and every step. So does a manual run (workflow_dispatch). Nothing changes there.
+
+A pull request runs only what its changed files need.
+
+- The first job, `scope`, checks out the merge commit with `fetch-depth: 2`.
+- It lists the changed files with `git diff --name-only --no-renames HEAD^1 HEAD`. Parent 1 is the base branch, parent 2 the pull request head.
+- `tools/ci/ci_scope.py` maps each path to the jobs and steps that read it. Its test is `tools/ci/ci_scope_test.py`.
+- Every other job has `needs: scope` and an `if:` on the scope outputs.
+- A step with an `if:` runs when its job runs whole (`env.CI_ALL`), or when its area is asked (`contains(env.CI_AREAS, ' website ')`).
+- A step with no `if:` runs whenever its job runs.
+
+Jobs: `server-tests`, `art`, `native`, `checks`, `models`, `live-pair`.
+`models` holds the balance models and server audits split out of `checks` (O799). It runs whenever `checks` runs whole.
+
+### Rules
+
+The first rule that matches a path wins. A path no rule names runs everything.
+
+| Paths | What runs |
+|---|---|
+| `.github/**`, `tools/**`, `CLAUDE.md`, `docs/CREDITS.md` | everything |
+| engine patches, `server/services/**`, the native tests of `server/tools` and `client/tools` (C++, fuzz, key tools, patch guards), `client/base-patches/**`, `client/android/**`, `client/overlay/src/**`, `game_chaosguard` | everything |
+| other `server/**` (data, Lua, tests, sql, tools, deploy, README), other `client/overlay/**` and `client/tools/**`, `client/MANIFEST.md`, `client/BASE.md` | every job but `native` |
+| `server/deploy/chaos-ctl.sh` | every job but `native`, plus the desktop app step |
+| `android/**` | the admin app Java tests, the locale check, the desktop app check |
+| `desktop/**`, `docs/ADMIN_APP.md`, `docs/PAYMENTS.md` | the desktop steps (cargo, admin art) |
+| `launcher/**` | the launcher steps (cargo, ticket vector, manifests, art); `launcher/assets/**` also all of `checks` |
+| `crates/**` | the desktop and launcher steps |
+| `website/**` | the website steps; `website/overlay/**` and `website/setup/**` also `server-tests`; `website/tools/**` also `art` and `live-pair` |
+| `unity/**` | `art`, `checks`, `models` |
+| `mapeditor/**` | `checks`, `models` |
+| docs a check reads: `docs/CLASSES.md`, `BETA.md`, `HUNT_*.md`, `SPELL_UPGRADES.md`, `ROTEIRO_QUEST_PRINCIPAL.md` | `server-tests`, `checks`, `models` |
+| `docs/SPRITE_STYLE.md` | `art` |
+| `docs/PROMO.md`, `docs/legal/**`, root `README.md` | the website steps (`docs/legal` also `server-tests`) |
+| `ROADMAP.md` | the news page check |
+| other `*.md` under `docs/`, at the root or in `.claude/` | the quick steps only |
+| anything else, docs files that are not markdown included | everything |
+
+The quick steps always run in `checks`: the names check, the merge conflict marker grep, the run block rule and `ci_scope_test.py`.
+The Lua, Python and shell syntax checks run for every area but plain docs.
+
+`python3 -I tools/ci/ci_scope.py --explain PATH...` prints the rule of each path.
+
+### A full run on a pull request
+
+Any of these makes a pull request run everything:
+
+- the label `ci-full`;
+- `[ci full]` in the title or the body;
+- `[ci full]` in the message of the head commit.
+
+The scope is computed when the run starts. Add the label, then push a commit or reopen the pull request.
+
+### Skipped jobs
+
+main has no branch protection and no required checks. A skipped job blocks nothing.
+The merge flow counts a check as fine when its conclusion is success or skipped.
+
+### Adding a step
+
+- A step that reads only what its job reads needs nothing new.
+- A step a job holds for an area gets `if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' AREA ')`.
+  The area must be in `JOB_AREAS` of `ci_scope.py`. The test holds that.
+- A new kind of path gets a rule in `RULES` and a case in the test.
+
+### Times
+
+Measured on pull request runs of 2026-11-28 and 2026-11-29 (wall time of each job):
+
+| Job | Before | After, full run |
+|---|---|---|
+| checks | 19-33 min | 10-14 min |
+| models | (in checks) | 11-20 min |
+| art | 10-14 min | 10-14 min |
+| native | 5-7 min | 5-7 min |
+| live-pair | 6-11 min | 6-11 min |
+| server-tests | 3-6 min | 3-6 min |
+
+A full run took the longest job: 20-33 min. After the split it takes about 14-21 min.
+A pull request of server data or client modules skips `native`. A docs pull request runs the quick steps in about 3 min.
+An android, desktop, launcher or website pull request runs a few steps of `checks`, `native` or `art`: about 4-8 min.
