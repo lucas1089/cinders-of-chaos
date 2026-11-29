@@ -67,7 +67,7 @@ tree_tabletop,tree_tabletop,trees,,44670,48670,tabletop tree,2,2,1,1,1,0,solid,x
 tree_sapling_bauble,tree_sapling_bauble,trees,,44671,48671,sapling with one bauble,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,80ee5751742b
 tree_classic,tree_classic,trees,,44672,48672,classic red and gold tree,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,f85e89b695e8
 tree_frost,tree_frost,trees,,44673,48673,frost blue and silver tree,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:95,0,16777221,0,2,95,bc99521c68bd
-tree_candy,tree_candy,trees,,44674,48674,candy tree,4,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,e84fcdef9048
+tree_candy,tree_candy,trees,,44674,48674,christmas candy tree,4,3,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,e84fcdef9048
 tree_rustic,tree_rustic,trees,,44675,48675,rustic straw-star tree,4,4,2,2,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b4ec2f9aa098
 tree_white_flocked,tree_white_flocked,trees,,44676,48676,white flocked tree,4,3,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,29c1ed28ceb9
 tree_royal_gold,tree_royal_gold,trees,,44677,48677,golden royal tree,4,4,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,8e4bbafe90fe
@@ -468,17 +468,17 @@ candy_cane_crossed_wall_v,candy_cane_crossed_wall,wreaths,v,45071,49071,"lit cro
 bauble_box,bauble_box,indoor,,45072,49072,box of baubles,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,0d6984cb4298
 bauble_giant_red,bauble_giant_red,indoor,,45073,49073,giant red bauble,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,4329e048210e
 bauble_giant_gold,bauble_giant_gold,indoor,,45074,49074,giant gold bauble,1,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,1c8c88cc327b
-candy_cane_single,candy_cane_single,indoor,,45075,49075,candy cane,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,da6baa270009
+candy_cane_single,candy_cane_single,indoor,,45075,49075,christmas candy cane,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,da6baa270009
 candy_canes_crossed,candy_canes_crossed,indoor,,45076,49076,crossed candy canes,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,8d6ded487b46
 candy_cane_giant,candy_cane_giant,indoor,,45077,49077,giant candy cane pole,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7999476dab04
 gingerbread_house,gingerbread_house,indoor,,45078,49078,gingerbread house,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b1bb6c800e64
 gingerbread_man,gingerbread_man,indoor,,45079,49079,gingerbread man cut-out,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,9274b75bf0ad
 nutcracker_statue,nutcracker_statue,indoor,,45080,49080,nutcracker soldier,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,0586cd595684
-snow_globe,snow_globe,indoor,,45081,49081,snow globe,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,cf1954788971
+snow_globe,snow_globe,indoor,,45081,49081,christmas snow globe,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,cf1954788971
 bells_stand,bells_stand,indoor,,45082,49082,golden bells,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,ca11a132a76f
 advent_wreath,advent_wreath,indoor,,45083,49083,advent wreath,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,a97b87972e64
 candle_cluster,candle_cluster,indoor,,45084,49084,winter candles,2,1,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,90e6c40dc239
-angel_figurine,angel_figurine,indoor,,45085,49085,angel figurine,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b3eb517fcf3e
+angel_figurine,angel_figurine,indoor,,45085,49085,christmas angel figurine,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,b3eb517fcf3e
 candle_carousel,candle_carousel,indoor,,45086,49086,wooden candle carousel,2,2,1,1,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:206,0,16777221,0,2,206,eab0d1fd6ccb
 toy_train_circle,toy_train_circle,indoor,,45087,49087,festive toy train track,2,2,2,2,4,167,solid,xmas_solid,notwalkable notmoveable blockpath light:2:207,0,16777221,0,2,207,04b30cc13019
 rocking_horse_festive,rocking_horse_festive,indoor,,45088,49088,painted rocking horse,2,1,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,77953431a160
@@ -535,7 +535,7 @@ nutcracker_stage_theatre,nutcracker_stage_theatre,indoor,,45138,49138,miniature 
 wooden_ark_toys,wooden_ark_toys,indoor,,45139,49139,painted wooden toy boat,2,1,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,00ec75062161
 crystal_tree_prism,crystal_tree_prism,indoor,,45140,49140,faceted crystal tabletop spire,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,06b18d5a7c9d
 hourglass_snow_gold,hourglass_snow_gold,indoor,,45141,49141,gilded snowfall hourglass,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7b14df6eaa7c
-snowman_classic,snowman_classic,snow,,45142,49142,snowman,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7aa33bd1a519
+snowman_classic,snowman_classic,snow,,45142,49142,christmas snowman,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,7aa33bd1a519
 snowman_tophat,snowman_tophat,snow,,45143,49143,snowman with top hat and scarf,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,47b0a5135b50
 snowman_family,snowman_family,snow,,45144,49144,snowman family,3,2,2,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,0734b25cd8f5
 snow_fort,snow_fort,snow,,45145,49145,snow fort wall,2,2,1,1,1,0,solid,xmas_solid,notwalkable notmoveable blockpath,0,5,0,0,0,1bbe0151598f

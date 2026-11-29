@@ -112,9 +112,15 @@ def light_colour(hexrgb):
     return int(round(r / 51.0)) * 36 + int(round(g / 51.0)) * 6 + int(round(b / 51.0))
 
 
+# names a stock item already has: the engine finds a loot item by its name, and a second item of that name breaks the loot of
+# the monsters that drop it ("Non-unique loot item"; found by the O794 client check). install_xmas_decor.py refuses any other
+STOCK_CLASH = {'angel figurine': 'christmas angel figurine', 'candy cane': 'christmas candy cane',
+               'candy tree': 'christmas candy tree', 'snow globe': 'christmas snow globe', 'snowman': 'christmas snowman'}
+
+
 def item_name(name):
     out = name.strip().lower()
-    return out
+    return STOCK_CLASH.get(out, out)
 
 
 def rows_from_catalog(cat, src=None, first=FIRST):
@@ -252,6 +258,8 @@ def table_errors(rows, first=FIRST, expect=EXPECT_ROWS):
             errs.append('%s: a wall piece is _h or _v, an oriented piece ends in its side' % k)
         if not r['name'] or r['name'] != r['name'].lower() or '"' in r['name']:
             errs.append('%s: a lower case name' % k)
+        if r['name'] in STOCK_CLASH:
+            errs.append('%s: %r is the name of a stock item (STOCK_CLASH)' % (k, r['name']))
         if len(r['src']) != 12 or any(c not in '0123456789abcdef' for c in r['src']):
             errs.append('%s: src is 12 hex' % k)
     return errs

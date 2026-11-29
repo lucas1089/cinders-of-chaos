@@ -147,6 +147,24 @@ def main():
     check(X.script_spots(os.path.join(root, 'data')) == {(32372, 32235, 6), (32382, 32249, 7)},
           'script places read, tests and the xmas files left out: %s' % X.script_spots(os.path.join(root, 'data')))
     check(len(X.read_keep()) >= 3, 'committed keepClear boxes read')
+    # O794: a ground that changes the floor (the depot's stairs down, items.xml fromid / toid with floorchange) is banned
+    import struct
+    from install_gems import escape, attr, START, END, A_SERVERID, A_CLIENTID
+
+    def node(sid, group):
+        body = struct.pack('<I', 0) + attr(A_SERVERID, struct.pack('<H', sid)) + attr(A_CLIENTID, struct.pack('<H', sid))
+        return bytes([START]) + escape(bytes([group])) + escape(body) + bytes([END])
+    idir = os.path.join(root, 'kinds', 'items')
+    os.makedirs(idir)
+    with open(os.path.join(idir, 'items.otb'), 'wb') as f:
+        f.write(b'\x00\x00\x00\x00' + bytes([START, 0]) + escape(struct.pack('<I', 0))
+                + b''.join(node(i, 1) for i in (SAND, 8282, 8283, 8284)) + bytes([END]))
+    with open(os.path.join(idir, 'items.xml'), 'w') as f:
+        f.write('<items>\n<item id="%d" name="sand"/>\n<item fromid="8282" toid="8283" name="stairs">\n'
+                '\t<attribute key="floorchange" value="down"/>\n</item>\n<item id="8284" name="stone floor"/>\n</items>\n' % SAND)
+    k = X.Kinds.from_data(os.path.join(root, 'kinds'))
+    check({8282, 8283} <= k.grounds and {8282, 8283} <= k.banned, 'a floor changing ground of a fromid / toid range banned')
+    check(SAND not in k.banned and 8284 not in k.banned, 'plain grounds not banned: %s' % sorted(k.banned))
     print('check_xmas_decor_test: %s' % ('FAILED %d' % failed if failed else 'ok'))
     return 1 if failed else 0
 

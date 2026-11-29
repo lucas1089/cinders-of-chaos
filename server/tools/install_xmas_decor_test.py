@@ -76,6 +76,18 @@ try:
     check(False, 'xml: a taken id stops the script')
 except SystemExit:
     pass
+# O794: the stock items of these names (loot reads items by name) are left alone; a decor piece of a stock name stops the script
+stock = ''.join('\t<item id="%d" name="%s" />\n' % (2688 + i, n)
+                for i, n in enumerate(('candy cane', 'Snowman', 'snow globe', 'angel figurine', 'candy tree')))
+check(all(r['name'] not in ('candy cane', 'snowman', 'snow globe', 'angel figurine', 'candy tree') for r in rows),
+      'table: no decor piece has the name of a stock item')
+x4, note4 = T.patch_xml(xml.replace('</items>', stock + '</items>'), rows)
+check('added' in note4 and 'name="christmas snowman"' in x4, 'xml: decor names beside the stock items of their old names')
+try:
+    T.patch_xml(xml.replace('</items>', '\t<item id="7171" name="Christmas Snowman" />\n</items>'), rows)
+    check(False, 'xml: a stock item of a decor name stops the script')
+except SystemExit as e:
+    check("'christmas snowman'" in str(e), 'xml: the refusal names the clash: %s' % e)
 
 
 def server(config):
