@@ -168,6 +168,28 @@ r2 = TC.build_report({'deaths': 9}, p2)
 ok('== Deaths on the server (2; the bots counted 9)' in r2, 'server deaths beside the bots count')
 ok('by killer: Terror Bird 2' in r2 and 'by tester: Tester Aad 1, Tester Aas 1' in r2, 'deaths by killer and tester')
 
+# O802: the TFS 1.4 timer error prints the interface, the caller and "(Unknown scriptfile)" before its message; the report
+# names the script and the error, the stack traceback is skipped (a frame "in function 'error'" is no new error)
+p3 = TC.parse_log([
+    '[2026-11-29 23:00:00] Lua Script Error: [Main Interface] ',
+    'in a timer event called from: ',
+    '(Unknown scriptfile)',
+    'data/scripts/x.lua:12: attempt to index a nil value',
+    'stack traceback:',
+    "\t[C]: in function 'error'",
+    '\tdata/scripts/x.lua:12: in function <data/scripts/x.lua:10>',
+    '[2026-11-29 23:00:01] Lua Script Error: [Main Interface] ',
+    'in a timer event called from: ',
+    '(Unknown scriptfile)',
+    'data/scripts/x.lua:12: attempt to index a nil value',
+    'stack traceback:',
+    "\t[C]: in function 'error'",
+    'Server online',
+])
+eq(p3['errors'], {'Lua Script Error: [Main Interface] | in a timer event called from: | (Unknown scriptfile) | '
+                  'data/scripts/x.lua:12: attempt to index a nil value': 2},
+   'a timer error is joined up to its message line, its traceback skipped')
+
 # ---------------------------------------------------------------- names, accounts, the key file
 eq([T.tester_name(i) for i in (0, 1, 26, 150)], ['Tester Aaa', 'Tester Aab', 'Tester Aba', 'Tester Afu'], 'names')
 ok(all(T.safe_name(T.tester_name(i)) for i in range(T.TC.MAX_BOTS * 3)), 'every generated name fits the pattern')
@@ -405,7 +427,7 @@ k.conn, k.cid = C(), 0x10000002
 k.helper['info'] = {'potions': {'health': 266}}
 said = []
 k.say = lambda text, kind=1: said.append(text)
-k.read(b'\x8c' + struct.pack('<I', k.cid) + b'\x23')  # 35 %
+k.read(b'\x8c' + struct.pack('<I', k.cid) + b'\x2d')  # 45 % (O802: over FLEE_AT 40)
 k.keep_alive(100.0)
 eq(said, ['exura x'], 'under 50 %: the heal, no attack spell (mana for the heal)')
 eq(len(k.conn.sent), 1, 'under 40 %: a potion')
@@ -430,6 +452,46 @@ k.keep_alive(115.8)
 eq('!tester hunt' in said, True, 'back to the hunt after the rest, once the health is back')
 eq(said.count('!tester town'), 1, 'one flee a minute')
 
+# O802: every potion try is judged (the old setdefault judged one of two drunk 1.1 s apart); the drinker's own "Aaaah..." proves
+# the drink under steady damage (no rise seen); a neighbour's does not; a session end leaves the waiting tries expected
+def speech(name, text):
+    nm, tx = name.encode(), text.encode()
+    return (b'\xaa' + struct.pack('<I', 7) + struct.pack('<H', len(nm)) + nm + struct.pack('<HB', 30, 36)
+            + struct.pack('<HHB', 1000, 1000, 7) + struct.pack('<H', len(tx)) + tx)
+
+ok(TC.own_speech(speech('Tester Aac', 'Aaaah...'), 'Tester Aac', b'Aaaah...'), 'own_speech: the bot itself')
+ok(not TC.own_speech(speech('Tester Aad', 'Aaaah...'), 'Tester Aac', b'Aaaah...'), 'own_speech: a neighbour is not')
+rp = T.Results(1)
+pb = T.TesterBot(2, dict(bot), A(), 1, rp, {'rotation': [], 'heal': None})
+pb.conn, pb.cid = C(), 0x10000002
+pb.helper['info'] = {'potions': {'health': 266}}
+pb.say = lambda text, kind=1: None
+pb.read(b'\x8c' + struct.pack('<I', pb.cid) + b'\x1e')  # 30 %
+pb.keep_alive(200.0)
+pb.keep_alive(201.2)
+eq(rp.d['behaviours']['potion']['tried'], 2, 'two potions 1.2 s apart')
+pb.read(speech(pb.name, 'Aaaah...'))
+eq(rp.d['behaviours']['potion']['ok'], 2, 'its own speech: both drinks went through, no health rise needed')
+eq(pb.pending, {}, 'nothing waits')
+pb.keep_alive(202.4)
+pb.read(speech('Tester Zzz', 'Aaaah...'))
+eq(rp.d['behaviours']['potion']['ok'], 2, 'a neighbour drinking proves nothing')
+pb.keep_alive(205.5)
+eq(rp.d['behaviours']['potion']['failed'], 1, 'no speech, no rise within 3 s: failed')
+pb.keep_alive(205.6)
+pb.keep_alive(206.8)
+pb.settle('potion', 'expected')
+eq(rp.d['behaviours']['potion']['expected'], 2, 'a session end: the waiting tries are expected')
+pb.walk_until = 0.0
+pb.mark_act('use key 5')
+pb.on_text('Sorry, not possible.')
+eq(rp.d['failures'].get('not possible (after use key 5)'), 1, 'O802: a "not possible" names the action just sent')
+pb.acted = ('use key 5', _time.monotonic() - 10)
+pb.on_text('Sorry, not possible.')
+eq(rp.d['failures'].get('not possible'), 1, 'O802: long after any action it stays plain')
+b_ = rp.d['behaviours']['potion']
+eq(b_['tried'], b_['ok'] + b_['failed'] + b_['expected'], 'every try is judged once')
+
 # O686 phase 8: a check that casts a pair of spells itself pauses the rotation: no attack spell while it is paused, the heal and the potion still go
 r4 = T.Results(1)
 pz = T.TesterBot(3, dict(bot), A(), 1, r4, {'rotation': [hit], 'heal': heal})
@@ -442,10 +504,10 @@ eq(pz.rotation_paused, False, 'the rotation runs by default')
 pz.rotation_paused = True
 pz.keep_alive(10.0)
 eq(said4, [], 'paused: no attack spell')
-pz.read(b'\x8c' + struct.pack('<I', pz.cid) + b'\x23')  # 35 %
+pz.read(b'\x8c' + struct.pack('<I', pz.cid) + b'\x2d')  # 45 %
 pz.health_hist = []   # O800: no fall measured (a fall from 100 to 35 at once is a flee, tested below)
 pz.keep_alive(10.1)
-eq(said4, ['exura x'], 'paused: the heal still goes at 35 %')
+eq(said4, ['exura x'], 'paused: the heal still goes at 45 %')
 pz.rotation_paused = False
 pz.read(b'\x8c' + struct.pack('<I', pz.cid) + b'\x64')
 pz.keep_alive(10.2)
@@ -454,7 +516,7 @@ eq(said4[-1], 'exori x', 'resumed: the rotation casts again')
 # O695: the bot counts what it cast and what the server refused; a boss fight reads the tally through CheckIO.fight_tally
 k.tally.clear()
 k.ready.clear()
-k.read(b'\x8c' + struct.pack('<I', k.cid) + b'\x23')  # 35 %
+k.read(b'\x8c' + struct.pack('<I', k.cid) + b'\x2d')  # 45 %
 k.health_hist, k.back_at = [], None   # O800: no fall measured, out of the temple (the flee rule is tested apart)
 k.keep_alive(700.0)
 eq((k.tally.get('cast:heal'), k.tally.get('cast:attack'), k.tally.get('potion:health')), (1, None, 1), 'tally: the heal and the potion the bot sent, no attack under 50 %')
@@ -923,7 +985,11 @@ eq(TC.hunt_outcome(1000.0, 0.0, 950.0), 'ok', 'hunt: experience within the windo
 eq(TC.hunt_outcome(1000.0, 0.0, 100.0), 'failed', 'hunt: experience long ago is failed')
 eq(TC.hunt_outcome(1000.0, 500.0, 400.0), 'failed', 'hunt: experience from before the return is not this hunt')
 eq(TC.flee_outcome(30, 30, False, {'pos': {}}), ('ok', ''), 'flee: alive, health not lower, the helper answered')
-eq(TC.flee_outcome(30, 20, False, {'pos': {}})[0], 'failed', 'flee: health fell')
+eq(TC.flee_outcome(40, 10, False, {'pos': {}})[0], 'failed', 'flee: health fell by more than a quarter')
+eq(TC.flee_outcome(40, 10, False, {'pos': {}})[1], 'health fell from 40 to 10 after the flee', 'with its reason')
+eq(TC.flee_outcome(24, 23, False, {'pos': {}}), ('ok', ''), 'O802: a burn ticking in the temple (24 -> 23) is no failure')
+eq(TC.flee_outcome(30, 6, False, {'pos': {}}, 100), ('ok', ''), 'O802: a fall of 24 of 100 is still none')
+eq(TC.flee_outcome(300, 200, False, {'pos': {}}, 369)[0], 'failed', 'O802: the share is of the max health given')
 eq(TC.flee_outcome(30, 30, True, {'pos': {}})[0], 'failed', 'flee: died')
 eq(TC.flee_outcome(30, 30, False, None)[0], 'failed', 'flee: no helper answer')
 eq(TC.flee_outcome(30, 30, False, {'err': 'x'})[0], 'failed', 'flee: the helper refused')
@@ -1089,7 +1155,7 @@ _hsaid = []
 _hk.say = lambda text, kind=1: _hsaid.append(text)
 _hk.heal_at = (90, 80)
 _hk.ready['heal'] = 10 ** 9   # the heal spell is on cooldown
-_hk.read(b'\x8c' + struct.pack('<I', _hk.cid) + b'\x23')   # 35 %
+_hk.read(b'\x8c' + struct.pack('<I', _hk.cid) + b'\x2d')   # 45 %
 _hk.keep_alive(100.0)
 eq(_hsaid, ['exori x'], 'heal first off: the heal on cooldown, the attack goes while the potion is drunk')
 _hk.heal_first = 40
@@ -1193,7 +1259,13 @@ eq(TC.keep_plan(rep0, refused={3001})['equip'], None, 'plan: a refused piece is 
 eq(TC.keep_plan(dict(rep0, used=5))['sell'], False, 'plan: an empty bag and two things to sell: no trip')
 eq(TC.keep_plan(dict(rep0, used=5), room_fails=1)['sell'], True, 'plan: pickups with no room: sell')
 eq(TC.keep_plan(dict(rep0, sell=0))['sell'], False, 'plan: nothing the Loot Buyer buys: no trip')
-eq([r['i'] for r in TC.drop_rows(rep0)], [5, 9, 11], 'drop: at most three junk rows')
+eq([r['i'] for r in TC.drop_rows(rep0)], [5, 9, 11, 12], 'drop: the junk rows (at most MAX_DROPS)')
+eq(len(TC.drop_rows({'rows': [{'i': i} for i in range(20)], 'junk': list(range(20))})), TC.MAX_DROPS, 'drop: at most MAX_DROPS')
+_sc = TC.sale_counts({'rows': [{'cid': 13003, 'n': 100}, {'cid': 13003, 'n': 150}, {'cid': 13004, 'n': 1}]},
+                     [{'id': 13003, 'sub': 0, 'sell': 5}, {'id': 13004, 'sub': 0, 'sell': 9}, {'id': 13005, 'sub': 0, 'sell': 2},
+                      {'id': 13006, 'sub': 0, 'sell': 0}])
+eq([(i['id'], n) for i, n in _sc], [(13003, 3), (13004, 1), (13005, 1)], 'O802: sales: 250 held is three packets, a listed kind at least one')
+eq(len(TC.sale_counts(None, [{'id': i, 'sub': 0, 'sell': 1} for i in range(60)])), TC.SELL_ITEMS, 'O802: at most SELL_ITEMS kinds')
 eq(TC.drop_rows({'rows': [], 'junk': [4]}), [], 'drop: a junk index with no row')
 
 class KC:
@@ -1701,7 +1773,7 @@ _k663.conn, _k663.cid = C(), 0x10000010
 _k663.helper['info'] = {'potions': {'health': 266, 'mana': 268}}
 _said663 = []
 _k663.say = lambda text, kind=1: _said663.append(text)
-_k663.read(b'\x8c' + struct.pack('<I', _k663.cid) + b'\x1e')   # 30 %
+_k663.read(b'\x8c' + struct.pack('<I', _k663.cid) + b'\x2a')   # 42 % (O802: over FLEE_AT 40)
 _k663.keep_alive(200.0)
 eq(_said663, ['exura x'], 'under 50 %, the heal ready: the heal, no attack this beat')
 _k663.read(b'\x8c' + struct.pack('<I', _k663.cid) + b'\x2d')   # 45 %: the heal is on cooldown for a second, the potion too

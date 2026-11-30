@@ -560,6 +560,7 @@ def cleanup_statements(tables, players, accounts, has_houses=False):
 # ------------------------------------------------------------------------------------------------ the bot
 SHOP_RE_CACHE = {}
 WALKED_INTO = 'not possible (a blind step into an obstacle)'  # expected (tester_core.EXPECTED)
+ACT_WINDOW = 1.5   # O802: seconds after an action in which a "not possible" is named after it
 # O800: since O584 `!tester bag` empties nothing; the finding is a full bag right after the bot kept it (sold, dropped, wore)
 ROOM_AFTER_BAG = 'not enough room right after the bag was kept'  # a bug if it happens
 NPC_CHANNEL = 12  # TALKTYPE_PRIVATE_PN: words to the NPC a player is talking to (the client's NPC channel)
@@ -570,6 +571,14 @@ NO_PRICE = 0xFFFFFFFF
 SHOP_UNSET = 'shop: the trade window prices an item the NPC does not trade as 4294967295 (-1 as u32; install_all step shopprices)'
 
 
+def trade_miss(bot):
+    """O802: why no trade window came, for the failure line: the window came and could not be read, the NPC answered the
+    greeting and not the trade word, or it never answered the greeting"""
+    if getattr(bot, 'shop_unreadable', False):
+        return 'a window came, unreadable'
+    return 'it answered' if bot.npc_spoke else 'no answer to hi'
+
+
 def parse_shop(plain, npc):
     """the NPC trade window (0x7A, the NPC's name, u16 count, items: u16 client id, u8 sub, string name, u32 weight,
     u32 buy, u32 sell) in a decrypted message, or None"""
@@ -578,10 +587,10 @@ def parse_shop(plain, npc):
     if i < 0:
         return None
     i += len(key)
+    items = []
     try:
         count = struct.unpack_from('<H', plain, i)[0]
         i += 2
-        items = []
         for _ in range(min(count, 500)):
             cid, sub = struct.unpack_from('<HB', plain, i)
             name, i = LT.read_string(plain, i + 3)
@@ -594,7 +603,8 @@ def parse_shop(plain, npc):
                           'sell': 0 if sell == NO_PRICE else sell, 'unset': unset})
         return items
     except (struct.error, IndexError):
-        return None
+        # O802: a window cut short (a long list at the end of a message) still lists what it holds: the rest is sold next visit
+        return items or None
 
 
 EXT_RE = re.compile(rb'\x32([\x00-\xff])([\x00-\xff]{2})')
@@ -966,7 +976,7 @@ class CheckIO(KeyIO):
             bot.ready['heal'] = now + max(1.0, bot.heal['cooldown'] / 1000.0)
             bot.ready[bot.heal['group']] = now + bot.heal['groupcooldown'] / 1000.0 + 0.1
             bot.results.behaviour('heal_spell', 'tried')
-            bot.pending.setdefault('heal_spell', now + HEAL_SEEN)
+            TesterBot.pend(bot, 'heal_spell', now)
             await bot.conn.w.drain()
             return 'spell'
         pot = (bot.helper.get('info') or {}).get('potions', {}).get('health')
@@ -974,7 +984,8 @@ class CheckIO(KeyIO):
             bot.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', bot.cid))
             bot.ready['potion'] = now + 1.1
             bot.results.behaviour('potion', 'tried')
-            bot.pending.setdefault('potion', now + HEAL_SEEN)
+            TesterBot.pend(bot, 'potion', now)
+            bot.last_potion = 'health'
             await bot.conn.w.drain()
             return 'potion'
         return None
@@ -1089,7 +1100,7 @@ class CheckIO(KeyIO):
         b.ready['heal'] = now + max(1.0, b.heal['cooldown'] / 1000.0)
         b.ready[b.heal['group']] = now + b.heal['groupcooldown'] / 1000.0 + 0.1
         b.results.behaviour('heal_spell', 'tried')
-        b.pending.setdefault('heal_spell', now + HEAL_SEEN)
+        TesterBot.pend(b, 'heal_spell', now)
         await b.conn.w.drain()
         return True
 
@@ -1515,7 +1526,7 @@ class JourneyIO(CheckIO):
                 await self.sleep(0.7)
             bot.conn.send(b'\x7c')
         elif not bot.nothing_to_sell:
-            bot.results.count('failures', 'journey: no trade window from %s (%s)' % (name, 'it answered' if bot.npc_spoke else 'no answer to hi'), bot)
+            bot.results.count('failures', 'journey: no trade window from %s (%s)' % (name, trade_miss(bot)), bot)
         bot.say('bye', NPC_CHANNEL)
         bot.shop_npc = None
         bot.results.keep('journey_shops')
@@ -1578,7 +1589,8 @@ ONLINE = LT.ONLINE  # creature id -> bot in game (loadtest's party_step reads th
 BAG_EVERY = 240  # seconds between the bag clean-ups (and potion top-ups) of a bot
 ROOM_FAILS_BAG = 3  # "not enough room" messages that call a clean-up at once
 PING_EVERY = 2.0  # seconds between the pings of a session (the engine kicks 60 s after the last one)
-HEAL_SEEN = 3.0  # seconds: a heal or a potion counts ok when the health rises within them
+HEAL_SEEN = 3.0  # seconds: a heal or a potion counts ok when the health rises within them (a potion also on its own speech, O802)
+POTION_SOUND = b'Aaaah...'   # potions_config.lua `sound`: the drinker says it (O802)
 FLEE_AT = TC.FLEE_AT  # O800: percent of health under which the bot leaves for the temple, whatever is ready (tester_core.flee_due)
 FLEE_REST = 15  # seconds in the temple after a flee at least, then back to the hunt once the health is back (TC.back_due)
 SPEAK_RE = re.compile(rb'\xaa[\x00-\xff]{4}[\x00-\xff]{2}')  # a creature speaks: statement id, then its name
@@ -1722,6 +1734,8 @@ class TesterBot(LT.Bot):
             await self.act(clock)
         finally:
             ONLINE.pop(self.cid, None)
+            for kind in list(self.pending):   # O802: the session ended (relog, kick) before the heal could be seen
+                self.settle(kind, 'expected')
             reader.cancel()
             guard.cancel()
             if self.alive:
@@ -1736,6 +1750,36 @@ class TesterBot(LT.Bot):
 
     def say(self, text, kind=1):
         self.conn.send(b'\x96' + bytes([kind]) + LT.string(text))
+
+    pending_n = None   # O802: the defaults of a bare test double
+    acted = None
+
+    def mark_act(self, label):
+        """O802: the last action the bot sent that the engine may answer with "Sorry, not possible." (a use, a potion, a cast, a move)"""
+        self.acted = (label[:40], time.monotonic())
+    last_potion = None
+
+    def pend(self, kind, now):
+        """O802: one more try of the heal spell or the potion waits for its proof. The old setdefault kept one entry per kind, so a
+        potion drunk 1.1 s after the last (HEAL_SEEN is 3 s) was tried and never judged: about 15000 of 51818 in the 4 h run of
+        2026-11-29. The count is judged with the entry; the deadline moves to the newest try"""
+        if getattr(self, 'pending_n', None) is None:
+            self.pending_n = {}
+        self.pending_n[kind] = (self.pending_n.get(kind, 0) if kind in self.pending else 0) + 1
+        self.pending[kind] = now + HEAL_SEEN
+
+    def settle(self, kind, outcome, n=None):
+        """O802: the tries of `kind` still waiting judged `outcome` (all of them, or `n`)"""
+        counts = getattr(self, 'pending_n', None) or {}
+        waiting = counts.get(kind, 1) if kind in self.pending else 0
+        n = waiting if n is None else min(n, waiting)
+        for _ in range(n):
+            self.results.behaviour(kind, outcome, self)
+        if waiting - n <= 0:
+            self.pending.pop(kind, None)
+            counts.pop(kind, None)
+        else:
+            counts[kind] = waiting - n
 
     # ---------------------------------------------------------------- the live map (O727)
     def live_set(self, **fields):
@@ -1819,9 +1863,14 @@ class TesterBot(LT.Bot):
                 if rule:
                     self.results.anomaly(rule, self, health_before=before)
                 if self.health > before:
-                    for kind in self.pending:  # the heal or the potion worked
-                        self.results.behaviour(kind, 'ok', self)
-                    self.pending.clear()
+                    for kind in list(self.pending):  # the heal or the potion worked (every try still waiting: O802)
+                        self.settle(kind, 'ok')
+        if self.pending.get('potion') and getattr(self, 'last_potion', None) == 'health' and POTION_SOUND in plain \
+                and TC.own_speech(plain, self.name, POTION_SOUND):
+            # O802: the potion script says its sound as the drinker's own speech once the drink went through (potions.lua
+            # who:say(cfg.sound)): under steady damage the health rise is hidden, the speech is not. The flasks are never
+            # used up (O273), so no count drops to read
+            self.settle('potion', 'ok')
         if b'\xa0' in plain:   # O663: the mana of the stats packet, for the mana potion and the spells the bot can pay
             stats = TC.parse_stats(plain)
             if stats is not None:
@@ -1834,6 +1883,8 @@ class TesterBot(LT.Bot):
             items = parse_shop(plain, self.shop_npc)
             if items is not None:
                 self.shop = items
+            elif b'\x7a' + struct.pack('<H', len(self.shop_npc)) + self.shop_npc.encode('latin-1', 'replace') in plain:
+                self.shop_unreadable = True   # O802: the window came but could not be read: its own line in the report
         if b'\xfa' in plain:
             self.modals.extend(parse_modal(plain, MODAL_IDS))
             del self.modals[:-8]
@@ -1845,6 +1896,7 @@ class TesterBot(LT.Bot):
             self.on_extended(op, text)
 
     shop_npc = None
+    shop_unreadable = False
     # O800: the defaults of a bare test double (TesterBot.__new__) that never ran __init__
     health_hist = None
     trouble = None
@@ -1862,8 +1914,7 @@ class TesterBot(LT.Bot):
             self.results.count('failures', 'flee: died within %d s of the flee' % TC.FLEE_LOOK, self)
         self.hunt_since = None
         for kind in list(self.pending):  # dead before the heal or the potion could work: the deaths have their section
-            self.results.behaviour(kind, 'expected', self)
-        self.pending.clear()
+            self.settle(kind, 'expected')
         self.deaths_at.append(time.monotonic())
         del self.deaths_at[:-20]
         self.trouble = (self.trouble or []) + [time.monotonic()]   # O800: two in a row: an easier hunt
@@ -1926,6 +1977,12 @@ class TesterBot(LT.Bot):
             if detail == 'not possible' and now < self.walk_until:
                 detail = WALKED_INTO  # a blind step into a wall, a counter or a creature: the engine says so
                 self.walk_refused += 1   # O800: a path walk stops and asks again
+            elif detail == 'not possible':
+                # O802: 69575 plain "not possible" in the 4 h run of 2026-11-29 with only the first one's action named (opcodes:usekey);
+                # the action the bot sent just before is named now, so the report splits them by cause
+                act = getattr(self, 'acted', None)
+                if act and now - act[1] <= ACT_WINDOW:
+                    detail = 'not possible (after %s)' % act[0]
             elif detail == 'not enough room':
                 self.room_fails += 1
                 if now - self.bag_at < 30:
@@ -1936,8 +1993,7 @@ class TesterBot(LT.Bot):
                 kind_ = 'heal_spell' if detail != 'exhausted' and 'heal_spell' in self.pending else \
                     max(self.pending, key=self.pending.get)
                 if detail == 'exhausted' or kind_ == 'heal_spell':
-                    del self.pending[kind_]
-                    self.results.behaviour(kind_, 'expected', self)
+                    self.settle(kind_, 'expected', 1)   # O802: one try was not cast; the others still wait
             self.tally_count('refused:' + str(detail)[:24])   # O695: what the server refused, by kind (exhausted, no mana, no target, too far ...)
             self.results.count('failures', detail, self)
         elif kind == 'sold':
@@ -2028,7 +2084,7 @@ class TesterBot(LT.Bot):
             self.conn.send(TC.use_packet((0xFFFF, 3, 0), int(cid)))
             await asyncio.sleep(1.0)
 
-    async def sell_trip(self):
+    async def sell_trip(self, report=None):
         """to the Loot Buyer by the helper, the NPC trade window, every kind it lists sold, back (O584: the trade path a player
         takes). True when it sold at least once"""
         self.results.keep('sell_visits')
@@ -2042,18 +2098,18 @@ class TesterBot(LT.Bot):
         self.shop_npc, self.shop, self.npc_spoke, self.nothing_to_sell = r['npc'], None, False, False
         await self.open_trade()
         if self.shop:
-            sell = [i for i in self.shop if i['sell'] > 0][:TC.SELL_ITEMS]
-            for item in sell:
-                self.conn.send(TC.sale_packet(item['id'], item['sub'], TC.SELL_AMOUNT))
-                await self.conn.w.drain()
-                await asyncio.sleep(0.7)
+            for item, times in TC.sale_counts(report, self.shop):   # O802: every kind listed, a kind over 100 more than once
+                for _ in range(times):
+                    self.conn.send(TC.sale_packet(item['id'], item['sub'], TC.SELL_AMOUNT))
+                    await self.conn.w.drain()
+                    await asyncio.sleep(0.7)
             await asyncio.sleep(1)
             self.conn.send(b'\x7c')
         elif self.nothing_to_sell:
             self.results.keep('nothing')
         else:
             self.results.count('failures', 'keep: no trade window from %s (%s)' % (
-                r['npc'], 'it answered' if self.npc_spoke else 'no answer to hi'), self)
+                r['npc'], trade_miss(self)), self)
         self.say('bye', NPC_CHANNEL)
         self.shop_npc = None
         await self.helper_says('hunt', 'hunt')
@@ -2074,7 +2130,7 @@ class TesterBot(LT.Bot):
             await self.equip(plan['equip'], r)
             r = await self.keep_report() or r
         if plan['sell']:
-            await self.sell_trip()
+            await self.sell_trip(r)
             r = await self.keep_report() or r
         dropped = 0
         for row in TC.drop_rows(r):
@@ -2101,6 +2157,7 @@ class TesterBot(LT.Bot):
         if not slot:
             return False
         self.conn.send(TC.move_packet((0xFFFF, 0x40, row['i']), int(row['cid']), row['i'], (0xFFFF, slot, 0), 1))
+        self.mark_act('keep: wear')
         await self.conn.w.drain()
         await asyncio.sleep(1.5)
         after = await self.keep_report()
@@ -2118,6 +2175,7 @@ class TesterBot(LT.Bot):
         pos = report.get('pos') or {}
         if not all(isinstance(pos.get(k), int) for k in 'xyz'):
             return False
+        self.mark_act('keep: drop')
         self.conn.send(TC.move_packet((0xFFFF, 0x40, row['i']), int(row['cid']), row['i'], (pos['x'], pos['y'], pos['z']),
                                       int(row.get('n') or 1)))
         await self.conn.w.drain()
@@ -2218,14 +2276,13 @@ class TesterBot(LT.Bot):
         if self.flee_check and now >= self.flee_check[0]:
             at_flee = self.flee_check[1]
             self.flee_check = None
-            outcome, why = TC.flee_outcome(at_flee, self.health, self.died, self.helper.get('town'))
+            outcome, why = TC.flee_outcome(at_flee, self.health, self.died, self.helper.get('town'), 100)   # O802: health in percent
             self.results.behaviour('flee', outcome, self)
             if outcome != 'ok':
                 self.results.count('failures', 'flee: ' + why, self)
         for kind, until in list(self.pending.items()):
             if now > until:
-                del self.pending[kind]
-                self.results.behaviour(kind, 'failed', self)
+                self.settle(kind, 'failed')
         if self.back_at and not self.stay and not self.video() and TC.back_due(now, self.back_at, self.health, self.rest_since):
             # O800: back once the health is up again (or after BACK_WAIT_MAX); after two deaths or flees in a row an easier hunt
             self.back_at, self.rest_since = None, None
@@ -2245,24 +2302,29 @@ class TesterBot(LT.Bot):
                 and self.ready.get(self.heal['group'], 0) <= now:
             healed = True
             self.say(self.heal['words'])
+            self.mark_act('spell ' + self.heal['words'])
             self.tally_count('cast:heal')
             self.ready['heal'] = now + max(1.0, self.heal['cooldown'] / 1000.0)
             self.ready[self.heal['group']] = now + self.heal['groupcooldown'] / 1000.0 + 0.1
             self.results.behaviour('heal_spell', 'tried')
-            self.pending.setdefault('heal_spell', now + HEAL_SEEN)
+            self.pend('heal_spell', now)
         if self.health < self.heal_at[1] and self.ready.get('potion', 0) <= now and self.cid:
             pot = (self.helper.get('info') or {}).get('potions', {}).get('health')
             if pot:
                 self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0)
                                + struct.pack('<I', self.cid))
                 self.ready['potion'] = now + 1.1
+                self.mark_act('health potion')
                 self.tally_count('potion:health')
                 self.results.behaviour('potion', 'tried')
-                self.pending.setdefault('potion', now + HEAL_SEEN)
+                self.pend('potion', now)
+                self.last_potion = 'health'
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
         if pot and self.cid and self.ready.get('potion', 0) <= now and TC.mana_potion_due(self.health, self.mana, self.mana_max):
             self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', self.cid))   # O663: a person drinks a mana potion
             self.ready['potion'] = now + 1.1
+            self.last_potion = 'mana'   # O802: its speech is not the health potion's
+            self.mark_act('mana potion')
             self.tally_count('potion:mana')
             self.results.log(self, 'do', 'mana potion at %d %% mana' % (100 * self.mana // max(1, self.mana_max)))
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule
@@ -2291,6 +2353,7 @@ class TesterBot(LT.Bot):
             spell = LT.next_spell(self.rotation, self.ready, now, mana=self.mana)
             if spell:
                 self.say(spell['words'])
+                self.mark_act('spell ' + spell['words'])
                 self.tally_count('cast:' + ('attack' if spell.get('group') == 'attack' else 'support'))
                 self.ready[spell['words']] = now + spell['cooldown'] / 1000.0 + TC.CAST_SLOP   # O665: 0.03 s, not 0.1 s
                 self.ready[spell['group']] = now + spell['groupcooldown'] / 1000.0 + TC.CAST_SLOP
@@ -2482,7 +2545,7 @@ class TesterBot(LT.Bot):
             ok = True
         else:
             self.results.count('failures', 'shop: no trade window from %s (%s)' % (
-                r['npc'], 'it answered' if self.npc_spoke else 'no answer to hi'), self)
+                r['npc'], trade_miss(self)), self)
         self.say('bye', NPC_CHANNEL)
         self.shop_npc = None
         await self.helper_says('hunt', 'hunt')
@@ -2505,6 +2568,7 @@ class TesterBot(LT.Bot):
         1.5 s waits lost the window on a busy server (10 "no trade window from Material Broker (it answered)"): the bot waits up to
         TRADE_WAIT and asks once more, as a person repeats a word the NPC did not take. -> True when the window (or the Loot
         Buyer's "nothing I buy") came"""
+        self.shop_unreadable = False
         self.say('hi')
         await self.wait_until(lambda: self.npc_spoke, 3.0)
         await asyncio.sleep(0.3)
@@ -2548,6 +2612,7 @@ class TesterBot(LT.Bot):
 
         def use_hotkey(client_id):
             self.conn.send(b'\x82' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HBB', client_id, 0, 0))
+            self.mark_act('use key %d' % client_id)
 
         for step in steps:
             if not self.alive or self.died or clock['stop']:

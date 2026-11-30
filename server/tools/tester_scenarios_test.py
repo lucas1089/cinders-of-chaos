@@ -465,6 +465,28 @@ b, s_ = play('daily_claim_sets_day', [[day], [day]])
 eq(b.results.d['coverage']['daily']['failed'], 1, 'daily: a claim that leaves the day open fails')
 b, s_ = play('daily_claim_sets_day', [[done]])
 eq(b.results.d['coverage']['daily'].get('skipped'), 1, 'daily: already taken is a skip')
+# O802: the login queue's own daily window (Login 1) is not the answer to the claim; the day rolling over between the open and
+# the claim (the server resyncs the window) cannot be judged: a skip, not a failure
+login_win = {'action': 'OpenDailyWindow', 'data': {'Day': 1, 'TakenReward': 0, 'Login': 1}}
+b, s_ = play('daily_claim_sets_day', [[day], [login_win, done]])
+eq((b.results.d['coverage']['daily'].get('real'), b.results.d['coverage']['daily'].get('failed', 0)), (1, 0),
+   'daily O802: the login window is passed over, the claim answer decides')
+rolled = {'action': 'OpenDailyWindow', 'data': {'Day': 2, 'TakenReward': 0}}
+b, s_ = play('daily_claim_sets_day', [[day], [rolled]])
+eq((b.results.d['coverage']['daily'].get('skipped'), b.results.d['coverage']['daily'].get('failed', 0)), (1, 0),
+   'daily O802: the day rolled over between the open and the claim: skipped')
+# O802: the effects whose numbers a hunt moves run in the temple
+for e in table['effects']:
+    if e['name'] in ('bank_gold_moves', 'daily_claim_sets_day', 'hunt_session_reset'):
+        ok(e.get('town'), e['name'] + ' O802: runs in the temple')
+TW = TS.Scenarios(table, {}, random.Random(3))
+TW.effects = {'bank_gold_moves': TW.effects['bank_gold_moves']}
+_steps = TW.build(FxBot('Tester Fxc', 0x1000000b)) if hasattr(TW, 'build') else []
+for _ in range(60):
+    if _steps and _steps[0][0] in ('say', 'fx') and any(st[0] == 'fx' for st in _steps):
+        break
+    _steps = TW.build(FxBot('Tester Fxc', 0x1000000b))
+eq((_steps[0], _steps[-1]), (('say', '!tester town'), ('say', '!tester hunt')), 'O802: town first, back to the hunt after')
 
 # O800: the game said why the effect could not happen (a full backpack): refused with that text, not an effect that did not hold
 def play_said(effect, answers, said):
@@ -492,6 +514,7 @@ b, s_ = play_said('bank_gold_moves', [[bank_msg(0, 20000)], [bank_msg(0, 20000)]
 eq(b.results.d['coverage']['bank']['failed'], 1, 'bank O800: a refusal text from before the withdraw does not excuse it')
 b, s_ = play_said('bank_gold_moves', [[bank_msg(0, 20000)], [bank_msg(0, 20000)]], [[], ['You see a rat.']])
 eq(b.results.d['coverage']['bank']['failed'], 1, 'bank O800: any other text: the effect failed')
+ok('server said: You see a rat.' in b.results.d['effects'][0]['why'], 'bank O802: the failure names what the server said meanwhile')
 b, s_ = play_said('daily_claim_sets_day', [[day], [day]], [[], ['You do not have enough room or capacity for the reward.']])
 eq((b.results.d['coverage']['daily'].get('failed', 0), b.results.d['coverage']['daily']['refused']), (0, 1),
    'daily O800: no room for the reward is a refusal ("calim" is the client\'s own spelling, daily.lua)')

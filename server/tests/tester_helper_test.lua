@@ -61,6 +61,20 @@ eq(H.hotSpot(40, {{"a", 48}}), nil, "hotSpot: the margin is at least 8 levels (O
 eq(H.hotSpot(40, {{"a", 49}})[1], "a", "hotSpot: over the margin")
 eq(H.hotSpot(30, {{"Gildguard Revenant", 55}})[1], "Gildguard Revenant", "hotSpot O800: a level 30 tester no longer stays among level 55 monsters")
 eq(H.hotSpot(500, {{"a", 550}}), nil, "hotSpot O800: 10 % of a high level is the margin")
+-- O802: a monster far above a tester seen at or killing one near a spot keeps the spot hot for an hour, even while it is away
+local hm = {}
+H.rememberHot(hm, {x = 33412, y = 31886, z = 4}, 308, 1000)
+eq(H.recallHot(hm, {x = 33420, y = 31900, z = 4}, 1100), 308, "recallHot: the cell and the ones round it")
+eq(H.recallHot(hm, {x = 33412, y = 31886, z = 5}, 1100), nil, "recallHot: another floor is another place")
+eq(H.recallHot(hm, {x = 33512, y = 31886, z = 4}, 1100), nil, "recallHot: far away nothing")
+eq(H.recallHot(hm, {x = 33412, y = 31886, z = 4}, 1000 + H.HOT_MEMORY + 1), nil, "recallHot: forgotten after the memory")
+check(H.rememberedHot(hm, {x = 33412, y = 31886, z = 4}, 30, 1100), "rememberedHot: Lyrael (308) is far above a level 30 tester")
+check(not H.rememberedHot(hm, {x = 33412, y = 31886, z = 4}, 300, 1100), "rememberedHot: not above a level 300 one")
+H.rememberHot(hm, {x = 33412, y = 31886, z = 4}, 90, 1200)
+eq(H.recallHot(hm, {x = 33412, y = 31886, z = 4}, 1250), 308, "rememberHot: a lower level does not lower the cell")
+H.rememberHot(hm, nil, 300, 1)
+H.rememberHot(nil, {x = 1, y = 1, z = 7}, 300, 1)
+eq(H.recallHot(nil, {x = 1, y = 1, z = 7}, 1), nil, "no store: nothing")
 -- O800: an empty spot is not a hunt; the hunt modes; the level of an easier hunt
 eq(H.spotState(40, {}), "empty", "spotState: no monster round the spot")
 eq(H.spotState(40, nil), "empty", "spotState: no list")
@@ -438,6 +452,19 @@ tester.pos = {x = 50, y = 50, z = 7}
 talks["!tester"].onSay(tester, "!tester", "hunt")
 eq(tester.pos.x, 50, "no clean hunt: no teleport")
 check(tester.log.msgs[#tester.log.msgs]:find('"err":"hunt spot too high: ', 1, true) ~= nil, "no clean hunt: the old answer")
+-- O802: the wolf seen at every spot is away now (dead, wandered off): the spots stay hot within the memory
+Game.getSpectators = function(p)
+	if p.x >= 208 and p.x <= 214 then
+		return {rat}
+	end
+	return {}
+end
+tester.pos = {x = 50, y = 50, z = 7}
+talks["!tester"].onSay(tester, "!tester", "hunt")
+eq(tester.pos.x, 50, "O802: a monster far above the level seen there before keeps the spots hot while it is away")
+check(tester.log.msgs[#tester.log.msgs]:find('hunt spot too high: a monster seen here before', 1, true) ~= nil,
+	"O802: and the answer says so")
+TesterHelper.hot = {} -- forgotten (the hour is over): the O800 cases below start clean
 -- O800: an empty spot (its monsters died or never came) sends the bot to a hunt of its level that holds a monster
 Game.getSpectators = function(p)
 	if p.x >= 208 and p.x <= 214 then
@@ -955,13 +982,23 @@ do
 	for i = 1, 18 do
 		bag[i] = {i = i - 1, id = 100 + i, count = 1, kind = i <= 4 and "sell" or i <= 6 and "locked" or "junk", score = i}
 	end
-	eq(#H.junkPlan(bag, 17, 20), 0, "junk: a bag under BAG_JAM drops nothing")
+	eq(#H.junkPlan(bag, 13, 20), 0, "junk: a bag under BAG_FULL drops nothing")
 	local drop = H.junkPlan(bag, 19, 20)
-	check(#drop >= 1 and #drop <= 6, "junk: a jammed bag drops a few")
+	eq(#drop, 8, "junk O802: a full bag drops down to under BAG_FULL - 0.1 (19 -> 11 of 20)")
 	for _, idx in ipairs(drop) do
-		eq(bag[idx].kind, "junk", "junk: only junk is dropped")
+		eq(bag[idx].kind, "junk", "junk: only junk is dropped while there is junk")
 	end
 	eq(drop[1], 7, "junk: the weakest first")
+	local lockedBag = {}
+	for i = 1, 19 do
+		lockedBag[i] = {i = i - 1, id = 200 + i, count = 1, kind = i <= 10 and "sell" or i <= 12 and "junk" or "locked", score = i}
+	end
+	local dl = H.junkPlan(lockedBag, 19, 20)
+	eq(#dl, 8, "junk O802: the locked pieces go after the junk when the junk is not enough")
+	check(lockedBag[dl[1]].kind == "junk" and lockedBag[dl[3]].kind == "locked", "junk O802: junk first, then locked")
+	for _, idx in ipairs(dl) do
+		check(lockedBag[idx].kind ~= "sell", "junk O802: never what the Loot Buyer buys")
+	end
 	local rep = H.bagReport(bag, {}, 20, nil)
 	eq(rep.used, 18, "report: the slots in use")
 	eq(rep.sell, 4, "report: the rows the Loot Buyer buys")

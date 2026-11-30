@@ -262,6 +262,15 @@ def death_rest(deaths, now):
 TS_RE = re.compile(r'^\[?\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d[^ ]*\]?[ :-]*')
 
 
+def own_speech(plain, name, text):
+    """O802: True when the decrypted server message holds a creature speech (0xAA: statement id u32, name, level u16, kind u8,
+    position, text) of the creature `name` saying `text` (bytes). The bot's own potion sound, not a neighbour's"""
+    nm = name.encode('latin-1', 'replace') if isinstance(name, str) else name
+    pat = (b'\xaa[\x00-\xff]{4}' + re.escape(struct.pack('<H', len(nm)) + nm) + b'[\x00-\xff]{3,10}'
+           + re.escape(struct.pack('<H', len(text)) + text))
+    return re.search(pat, plain, re.S) is not None
+
+
 def is_error(line):
     # whole words: a monster name such as "Terror Bird" in a death line is no error
     return 'Lua Script Error' in line or re.search(r'\berrors?\b|\bexception\b|segfault', line, re.I) is not None
@@ -271,10 +280,15 @@ def is_warning(line):
     return re.search(r'\bwarn(ing)?\b', line, re.I) is not None
 
 
+LUA_JOIN = 5   # lines a Lua Script Error may join before its message is in (O802)
+LUA_MSG_RE = re.compile(r'\.lua:\d+:|attempt to ')
+
+
 def parse_log(lines):
     """the server console lines of the run -> {'errors': {text: count}, 'warnings': {text: count},
     'anomalies': [dict], 'events': [dict], 'first': {text: line number}}. Errors are grouped as chaos-ctl.sh errors does:
-    the timestamp stripped, a Lua Script Error joined with its next two lines (" | ")."""
+    the timestamp stripped, a Lua Script Error joined with its next lines (" | ") up to its message line (O802),
+    its stack traceback skipped."""
     out = {'errors': {}, 'warnings': {}, 'anomalies': [], 'events': [], 'first': {}}
 
     def add(kind, text, n):
@@ -282,7 +296,7 @@ def parse_log(lines):
         out[kind][text] = out[kind].get(text, 0) + 1
         out['first'].setdefault(text, n)
 
-    cur, join, cur_n, cur_kind = None, 0, 0, 'errors'
+    cur, join, cur_n, cur_kind, in_tb = None, 0, 0, 'errors', False
     for n, raw in enumerate(lines, 1):
         line = raw.rstrip('\r\n')
         for mark, key in ((ANOMALY_MARK, 'anomalies'), (EVENT_MARK, 'events')):
@@ -294,7 +308,17 @@ def parse_log(lines):
                     out[key].append(data)
                 except ValueError:
                     pass
+        if in_tb:
+            # the stack traceback of a Lua error already counted: its frames ("in function 'error'") are no new error
+            if line.startswith('stack traceback') or line[:1] in ' \t':
+                continue
+            in_tb = False
         if join > 0:
+            if cur_kind == 'errors' and line.startswith('stack traceback'):
+                # O802: the error ends where its traceback starts; the frames are skipped
+                add(cur_kind, cur, cur_n)
+                cur, join, in_tb = None, 0, True
+                continue
             # a Lua error, or a warning with its stack traceback (the guards print one): the next lines join it
             more = line.strip() and (cur_kind == 'errors' and not is_error(line)
                                      or cur_kind == 'warnings' and (line[:1] in ' \t' or line.startswith('stack traceback')))
@@ -304,12 +328,15 @@ def parse_log(lines):
             else:
                 cur += ' | ' + line.strip()
                 join -= 1
-                if join == 0:
+                # O802: a Lua error joins until its message ("file.lua:12: attempt to ...") is in; TFS 1.4 prints the
+                # interface, "in a timer event called from:" and "(Unknown scriptfile)" before it
+                if join == 0 or cur_kind == 'errors' and LUA_MSG_RE.search(line):
                     add(cur_kind, cur, cur_n)
-                    cur = None
+                    cur, join = None, 0
+                    in_tb = cur_kind == 'errors'
                 continue
         if 'Lua Script Error' in line:
-            cur, join, cur_n, cur_kind = line, 2, n, 'errors'
+            cur, join, cur_n, cur_kind = line.rstrip(), LUA_JOIN, n, 'errors'
             continue
         if ANOMALY_MARK in line or EVENT_MARK in line:
             continue  # the bots' own records: reported apart (anomalies, deaths)
@@ -345,7 +372,14 @@ def hunt_outcome(now, hunt_since, last_progress, window=HUNT_WINDOW):
 # careful player heals earlier, leaves while he still can, waits for his health before he goes back, and after two deaths
 # or flees in a row hunts somewhere easier.
 HEAL_AT = (70, 50)        # health percent under which the heal spell / a potion goes (was 60 / 40)
-FLEE_AT = 25              # under it the bot leaves for the temple whatever is ready (was 20 and only with both on cooldown)
+# O802: FLEE_AT 25 -> 40. The 4 h run of 2026-11-29 still lost 479 bots within 5 s of a flee: a death took a median 17 hits and
+# 103 % of the max health in its last 5 s (about 21 % a second, the biggest hit 14 %), and the helper's town teleport answered
+# 44854 times under 1 s, 10016 in 1-2 s, 2297 in 2-4 s (96 % within 2 s). At 25 % the bot has 1.2 s; at 40 % it has 1.9 s,
+# enough for the answers within 2 s, and one biggest hit after a second of that pace (21 + 14) still leaves it alive. The heal
+# (70) and the potion (50) still go first
+FLEE_AT = 40              # under it the bot leaves for the temple whatever is ready (was 20 and only with both on cooldown, O800 25)
+FLEE_FALL = 0.25          # O802: a flee fails on a fall of more than this share of the max health after it (a burn or poison ticking on
+                          # in the temple is no failure)
 FLEE_LAST = 20            # a bot a check holds (no free play) keeps the old rule: under it with the heal and the potion both on cooldown
 FLEE_SOFT = 50           # under it the bot leaves when the health falls faster than it can last the next window
 FLEE_RATE_WINDOW = 3.0    # seconds of health history the fall is measured over
@@ -405,27 +439,44 @@ def keep_due(report):
     return bag_fill(report) >= BAG_FULL or bool(report.get('junk')) or report.get('better') is not None
 
 
-def flee_outcome(health_at_flee, health_now, died, helper_answer):
+def flee_outcome(health_at_flee, health_now, died, helper_answer, max_health=100):
     """what a flee (the helper's town teleport at low health) proved, FLEE_LOOK seconds later: 'ok' when the helper brought the
-    bot to the temple without an error and it is alive with no less health, else 'failed' with the reason"""
+    bot to the temple without an error and it is alive, else 'failed' with the reason. O802: a damage over time condition
+    (burn, poison, bleed) still ticks in the temple: a fall of up to FLEE_FALL of `max_health` (in the unit of the healths, the
+    bots read percent) is no failure ("health fell from 24 to 23" was counted failed); a bigger fall keeps its reason"""
     if helper_answer is None:
         return 'failed', 'no helper answer to the town teleport'
     if isinstance(helper_answer, dict) and helper_answer.get('err'):
         return 'failed', 'the town teleport was refused: %s' % str(helper_answer['err'])[:60]
     if died:
         return 'failed', 'died within %d s of the flee' % FLEE_LOOK
-    if health_now < health_at_flee:
+    if health_at_flee - health_now > FLEE_FALL * max_health:
         return 'failed', 'health fell from %d to %d after the flee' % (health_at_flee, health_now)
     return 'ok', ''
 
 
 # ------------------------------------------------------------------------------------------------ keeping the bag (O584)
 BAG_FULL = 0.7     # tester_helper_core.lua H.BAG_FULL: the share of the slots that sends a bot to sell
-BAG_JAM = 0.9      # H.BAG_JAM: the share that makes it drop junk
-MAX_DROPS = 3      # a player drops a few things, not the whole bag in one go
+BAG_JAM = 0.9      # H.BAG_JAM: a bag this full after the keeping counts as jammed (O802: the drops start at BAG_FULL)
+MAX_DROPS = 8      # O802 (was 3): down to under BAG_FULL - 0.1 of a 20 slot bag; 3 left it 0.85 full, out of room at the next kill
 MAX_JAMS = 3       # rounds a bag stays jammed with what cannot be sold or dropped before the helper wipes it (a counted failure)
 SELL_AMOUNT = 100  # the u8 amount of a sale packet: the Loot Buyer sells at most what the bot carries
-SELL_ITEMS = 12    # kinds sold in one visit
+SELL_ITEMS = 40    # kinds sold in one visit (O802: was 12; the Loot Buyer lists only what the bot carries and buys)
+SELL_STACKS = 5    # O802: sale packets of one kind at most (a u8 amount of 100 each: a kind held as 250 needs three)
+
+
+def sale_counts(report, items):
+    """O802: [(shop item, sale packets)] for the kinds the Loot Buyer lists (sell price > 0), at most SELL_ITEMS: one packet of
+    SELL_AMOUNT per 100 the bag report holds of that client id (rows 'cid', 'n'), at least one, at most SELL_STACKS"""
+    held = {}
+    for r in (report or {}).get('rows') or []:
+        if r.get('cid') is not None:
+            held[r['cid']] = held.get(r['cid'], 0) + int(r.get('n') or 1)
+    out = []
+    for item in [i for i in items or [] if i.get('sell', 0) > 0][:SELL_ITEMS]:
+        n = held.get(item['id'], 0)
+        out.append((item, max(1, min(SELL_STACKS, -(-n // SELL_AMOUNT)))))
+    return out
 
 
 def move_packet(src, sprite, stackpos, dst, count=1):
@@ -486,7 +537,7 @@ def keep_plan(report, refused=(), room_fails=0):
 
 
 def drop_rows(report):
-    """the junk rows to drop from a report (the helper listed their container indexes: only at BAG_JAM or more), at most MAX_DROPS"""
+    """the junk rows to drop from a report (the helper listed their container indexes: at BAG_FULL or more since O802, junk then locked), at most MAX_DROPS"""
     out = []
     for i in report.get('junk') or []:
         r = row_at(report, i)

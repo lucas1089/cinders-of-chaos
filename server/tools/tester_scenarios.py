@@ -123,6 +123,9 @@ def cond_holds(cond, now, before=None):
     if kind == 'zero':
         nums = numbers_under(v)
         return all(n == 0 for n in nums), '%s is %r, expected 0' % (where, v)
+    if kind == 'changed':   # O802: a skip_if condition: the value moved since the step before
+        b = path_get(before, path) if before is not None else MISSING
+        return b is not MISSING and v != b, '%s changed (%r to %r)' % (where, None if b is MISSING else b, v)
     if kind == 'delta':
         b = path_get(before, path) if before is not None else MISSING
         if b is MISSING or not isinstance(v, (int, float)) or not isinstance(b, (int, float)):
@@ -301,7 +304,11 @@ class Scenarios:
             return self.opcode_steps(self.rand.choice(sorted(self.opcodes)))
         if kind == 'effect':
             e = self.effects[self.rand.choice(sorted(self.effects))]
-            return [('fx', e['name'], i) for i in range(len(e['steps']))]
+            steps = [('fx', e['name'], i) for i in range(len(e['steps']))]
+            if e.get('town'):
+                # O802: in the temple the numbers move by the request only (no kill pays gold into the bank there)
+                steps = [('say', '!tester town')] + steps + [('say', '!tester hunt')]
+            return steps
         if kind == 'place':
             system, place, op = self.rand.choice(self.places)
             # a rift key is no place: the bot walks to the temple (a protection zone, where a rift is opened) and `enter rift` then only gives
@@ -419,6 +426,7 @@ class Scenarios:
         label = '%s:%s' % (name, st['action'])
         c['actions'][label] = c['actions'].get(label, 0) + 1
         fx['wait'] = {'reply': st['reply'], 'need': st.get('need') or [], 'expect': st.get('expect') or [],
+                      'ignore': st.get('ignore') or [], 'skip_if': st.get('skip_if') or [],
                       'left': int(st.get('replies', 1)), 'key': e['system'], 'action': st['action'],
                       'before': fx['last'].get(st['reply']), 'refused_by': st.get('refused_by') or [],
                       'mark': getattr(bot, 'recent_n', 0)}
@@ -437,7 +445,18 @@ class Scenarios:
             return True
         if msg.get('action') != w['reply']:
             return False  # another answer of the window (a result, a push): not the one to judge
+        if any(cond_holds(cond, msg)[0] for cond in w.get('ignore') or []):
+            return False  # O802: an answer of that kind the server sends by itself (a login window), not the step's
         fx['last'][w['reply']] = msg
+        for cond in w.get('skip_if') or []:
+            good, why = cond_holds(cond, msg, w['before'])
+            if good:
+                # O802: the effect cannot be judged on this answer (the day rolled over between the open and the claim)
+                fx['wait'], fx['dead'] = None, True
+                bump(c, 'skipped')
+                label = 'skip: ' + why[:60]
+                c['actions'][label] = c['actions'].get(label, 0) + 1
+                return True
         for cond in w['need']:
             good, why = cond_holds(cond, msg)
             if not good:
@@ -474,6 +493,10 @@ class Scenarios:
             c['actions'][label] = c['actions'].get(label, 0) + 1
             return True
         bump(c, 'failed')
+        said = texts_since(bot, w.get('mark', 0))
+        if said:
+            # O802: what the server said meanwhile (a withdrawal that moved nothing on both sides came with no known refusal)
+            problems.append('server said: ' + ' / '.join(said))
         bad = bot.results.d.setdefault('effects', [])
         if len(bad) < EFFECT_LIST_MAX:
             bad.append({'effect': fx['effect'], 'step': w['action'], 'bot': bot.name, 'why': '; '.join(problems)[:200]})
@@ -498,6 +521,15 @@ class Scenarios:
             else:
                 c['ok'] += 1
                 bump(c, 'ans')  # an answer, no effect checked (an effect that is checked counts REAL or failed)
+
+
+def texts_since(bot, mark, n=2):
+    """O802: the last `n` server texts the bot got since `mark` (helper answers left out), each cut to 60 characters"""
+    new = getattr(bot, 'recent_n', 0) - mark
+    if new <= 0:
+        return []
+    seen = [str(t) for t in list(getattr(bot, 'recent', []) or [])[-new:] if not str(t).startswith('[tester-helper]')]
+    return [t[:60] for t in seen[-n:]]
 
 
 def refusal_seen(bot, mark, texts):

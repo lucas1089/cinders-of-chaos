@@ -126,10 +126,11 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 46
+HELPER_VERSION = 47
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
+T.hot = T.hot or {} -- O802: hunt cells where a monster far above a tester was seen or killed one (H.rememberHot)
 T.seq = T.seq or {} -- player id -> the number of the bot's newest numbered command ("!tester <cmd> #N"): the answers carry it (O579)
 
 local function storageOf(player)
@@ -372,7 +373,12 @@ local function safeHunt(player, mode, avoid)
 		end
 		local spot = freeNear(Position(m.x, m.y, m.z), nil, 3)
 		local far = not avoid or spot == nil or spot.z ~= avoid.z or math.max(math.abs(spot.x - avoid.x), math.abs(spot.y - avoid.y)) > HUNT_CHECK
-		if spot and far and not H.hotSpot(level, monstersNear(spot, HUNT_CLEAR))
+		local seen = spot and H.hotSpot(level, monstersNear(spot, HUNT_CLEAR))
+		if seen then
+			H.rememberHot(T.hot, spot, seen[2], os.time())
+		end
+		-- O802: and no monster far above the level seen or killing a tester there within the memory (it may be dead or away now)
+		if spot and far and not seen and not H.rememberedHot(T.hot, spot, level, os.time())
 			and H.spotState(level, monstersNear(spot, HUNT_CHECK)) == "ok" then
 			return spot, m
 		end
@@ -398,6 +404,14 @@ function commands.hunt(player, arg)
 		return
 	end
 	local state, hot = H.spotState(player:getLevel(), monstersNear(p, HUNT_CHECK))
+	if state == "hot" then
+		H.rememberHot(T.hot, p, hot[2], os.time())
+	else
+		local remembered, lv = H.rememberedHot(T.hot, p, player:getLevel(), os.time())
+		if remembered then
+			state, hot = "hot", {"a monster seen here before", lv} -- O802: away or dead at this look, back later
+		end
+	end
 	local moved
 	if state ~= "ok" or mode ~= "spot" then
 		-- the spot is above the bot (setup chose it from the pool levels, the monsters here are what they are), empty (O800: nothing
@@ -4438,6 +4452,7 @@ local function loginGuard(id)
 	end
 	local hot = H.hotSpot(p:getLevel(), monstersNear(p:getPosition(), HUNT_CHECK + 3))
 	if hot then
+		H.rememberHot(T.hot, p:getPosition(), hot[2], os.time())
 		print(string.format("[tester-helper] %s logged in next to %s (level %s) at level %d: sent to the temple",
 			p:getName(), tostring(hot[1]), tostring(hot[2]), p:getLevel()))
 		p:teleportTo(temple(p))
@@ -4647,6 +4662,18 @@ function death.onDeath(creature, corpse, killer, mostDamageKiller)
 			level = creature:getLevel(), killer = killer and killer:getName() or "?", maxHealth = creature:getMaxHealth(),
 			secsOnline = started and os.time() - started or nil})))
 		T.hits[id] = nil
+		-- O802: a monster far above the tester killed it: its hunt spot is hot for the next look (safeHunt, `hunt`)
+		local k = killer or mostDamageKiller
+		if k and k.isMonster and k:isMonster() and not k:getMaster() then
+			local lv = Chaos.monsterHuntingLevel(k, 0)
+			if H.hotSpot(creature:getLevel(), {{k:getName(), lv}}) then
+				H.rememberHot(T.hot, creature:getPosition(), lv, os.time())
+				local hp, at = huntPos(creature), creature:getPosition()
+				if hp and hp.z == at.z and math.max(math.abs(hp.x - at.x), math.abs(hp.y - at.y)) <= 2 * H.HOT_CELL then
+					H.rememberHot(T.hot, hp, lv, os.time())
+				end
+			end
+		end
 	end
 	return true
 end
