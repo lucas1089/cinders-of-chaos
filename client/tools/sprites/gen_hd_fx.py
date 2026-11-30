@@ -317,8 +317,21 @@ def measure_frames(frames):
         if inner.size and rim.size:
             ring = float(inner.mean()) < 0.45 * float(rim.mean())
     fill = float((total > 0).sum()) / float(bw * bh)
+    # travel: the art moves across the canvas (a comet, a fall, a strike that slides); the centroid of the first lit
+    # quarter of the frames against the last lit quarter, in px. A centred HD sheet cannot follow it.
+    lit = [k for k in range(n) if sums[k] > 0]
+    travel = 0.0
+    if len(lit) >= 4:
+        q = max(1, len(lit) // 4)
+
+        def cen(ks):
+            a = st[ks].sum(axis=0)
+            w = float(a.sum())
+            return (float((a.sum(axis=0) * np.arange(W)).sum() / w), float((a.sum(axis=1) * np.arange(H)).sum() / w))
+        (ax, ay), (bx, by) = cen(lit[:q]), cen(lit[-q:])
+        travel = math.hypot(bx - ax, by - ay)
     return {'box': (x0, y0, bw, bh), 'size': (W, H), 'centre': (cx, cy), 'rgb': tuple(rgb), 'frames': n,
-            'loop': bool(loop), 'ring': bool(ring), 'fill': fill}
+            'loop': bool(loop), 'ring': bool(ring), 'fill': fill, 'travel': travel}
 
 
 def shape_of(m):
@@ -357,6 +370,13 @@ def duration_of(anim, phases):
     return EFFECT_TICKS * max(1, phases)
 
 
+# an effect whose art moves this far across its canvas keeps its sprite (owner 2026-11-30: a falling comet drawn as a
+# centred HD burst was off its line; the cones and waves of eight headings too): at least TRAVEL_KEEP_PX and at least
+# TRAVEL_KEEP_SHARE of the longer side of the art, so a burst that only spreads to one side keeps its HD sheet
+TRAVEL_KEEP_PX = 48
+TRAVEL_KEEP_SHARE = 0.6
+
+
 def in_keep_ranges(kind, tid):
     return kind == 'effect' and any(a <= tid <= b for a, b in KEEP_RANGES)
 
@@ -367,6 +387,10 @@ def auto_row(kind, tid, m, element, anim=None, phases=1):
     key = LIBRARY[(element, shape)]
     if in_keep_ranges(kind, tid):
         key = 'keep'
+    travel = m.get('travel', 0.0)
+    if kind == 'effect' and travel >= TRAVEL_KEEP_PX and travel >= TRAVEL_KEEP_SHARE * max(m['box'][2], m['box'][3]):
+        key = 'keep'
+        shape = 'travel'
     ox, oy = (0, 0) if kind == 'missile' else offset_of(m)
     blend = 'normal' if element in NORMAL_BLEND else 'add'
     dur = 0 if kind == 'missile' else duration_of(anim, phases)
@@ -689,11 +713,11 @@ def hd_frame_at(entry, elapsed_ms, duration_ms):
     return min(n - 1, int(elapsed_ms * n / duration_ms))
 
 
-def preview(dat, spr, src_dir, rows, out_mp4, sample=24, seconds=None):
+def preview(dat, spr, src_dir, rows, out_mp4, sample=24, seconds=None, grid=(4, 3), zoom=2, page_ms=2400):
     """pixel left, HD right, on a dark floor; never committed"""
     import numpy as np
     from PIL import Image, ImageDraw
-    T = 64
+    T = 32 * zoom
     used = [r for r in rows if r['key'] != 'keep']
     effects = [r for r in used if r['kind'] == 'effect']
     missiles = [r for r in used if r['kind'] == 'missile']
@@ -710,12 +734,11 @@ def preview(dat, spr, src_dir, rows, out_mp4, sample=24, seconds=None):
         meta, im = load_source(src_dir, key)
         pic, e = build_key(meta, im, cell_for(max(x['scale'] for x in picks if x['key'] == key)))
         entries[key], sheets[key] = e, pic
-    cols, rows_n = 4, 3
+    cols, rows_n = grid
     per_page = cols * rows_n
     W, H = 1280, 720
     cw, ch = W // cols, H // rows_n
     pages = [picks[i:i + per_page] for i in range(0, len(picks), per_page)]
-    page_ms = 2400
     fps = 30
     font_draw = None
     proc = subprocess.Popen(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
@@ -749,7 +772,7 @@ def preview(dat, spr, src_dir, rows, out_mp4, sample=24, seconds=None):
                 ph = min(len(fr) - 1, int(loc / max(1, dur) * len(fr))) if r['kind'] == 'effect' else int(ms / 100) % len(fr)
                 if loc <= dur or r['kind'] == 'missile':
                     a = Image.fromarray(fr[ph], 'RGBA')
-                    a = a.resize((a.size[0] * 2, a.size[1] * 2), Image.NEAREST)
+                    a = a.resize((a.size[0] * zoom, a.size[1] * zoom), Image.NEAREST)
                     img.alpha_composite(a, (lx + T // 2 - a.size[0], ly + T // 2 - a.size[1]))
                     e = entries[r['key']]
                     f = hd_frame_at(e, loc if r['kind'] == 'effect' else ms, r['duration_ms'])
@@ -758,8 +781,8 @@ def preview(dat, spr, src_dir, rows, out_mp4, sample=24, seconds=None):
                                                   (f // e['cols']) * c + c))
                     px = int(r['scale'] * T)
                     cell = cell.resize((px, px), Image.BILINEAR)
-                    cxp = rx + r['offset_x'] * 2
-                    cyp = ly + r['offset_y'] * 2
+                    cxp = rx + r['offset_x'] * zoom
+                    cyp = ly + r['offset_y'] * zoom
                     box = (cxp - px // 2, cyp - px // 2)
                     if r['blend'] == 'add':
                         base = np.asarray(img, np.float32)

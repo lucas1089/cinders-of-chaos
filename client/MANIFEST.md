@@ -9078,4 +9078,10 @@ os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
   1 (a red blood drop) as a dark crack (nearly unseen), 241 (a violet hex shield) as a standing portal, 245 (white cracks) as
   dust, 237 (pink lightning orbs) as a dark nova, missile 6 (three arrows) as a light arrow. Big canvases often get the largest
   scale (6 tiles on 2,469 rows): the owner may lower it per row.
+- **Owner fixes (2026-11-30, "angulo errado / fora de prumo")**: hand rows 239 (a blue flame falling straight down) and 250
+  (a comet falling on a slant) keep their sprite; 240 `magic_swirl` (a turning ring of orbs), 241 `spell_circle_loop` (the
+  violet sigil), 245 `shock_zap_hit` at 4 tiles (the white cracks). **Travel rule** in `classify`: an effect whose art moves at
+  least `TRAVEL_KEEP_PX` (48) and `TRAVEL_KEEP_SHARE` (0.6) of the longer side of its art, centroid of the first lit quarter of
+  the frames against the last, keeps its sprite (`/travel` in `measured`): a centred HD sheet can follow neither a fall nor a
+  heading. 593 effects (falls, slides, the cones and waves of eight headings); 672 keep in all.
 - **Not done**: no in-client recording (no local server in this session); not built for Windows or Android; Unity untouched.
