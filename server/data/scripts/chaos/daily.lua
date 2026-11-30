@@ -386,7 +386,9 @@ local function claim(player, value)
 		if m.cosmetic then
 			pcall(DY.grantCosmetics, player, math.max(newRec.best or 0, m.days))
 		end
-		if m.title and (rec.best or 0) < m.days then
+		-- a tester bot is announced to nobody (O818): Chaos.broadcast sends one text per player while anyone online reads
+		-- pt-BR, so testers.lua's filter of Game.broadcastMessage does not see it
+		if m.title and (rec.best or 0) < m.days and not (Chaos.isTester and Chaos.isTester(player)) then
 			Chaos.broadcast(MESSAGE_EVENT_ADVANCE, "%s reached a login streak of %d days and earned the title %s!",
 				player:getName(), m.days, m.title)
 		end

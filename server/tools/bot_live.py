@@ -53,6 +53,7 @@ GOALS = {
     'event': ('Event', 'an event it heard (an invasion, a world event, the world boss): to it on foot and the fight, or the reason it stays (O817)'),
     'weekly': ('Weekly', 'its weekly chest, the weekly class board and its season pass: the counts and the reset times (O817)'),
     'auction': ('Bazaar and auctions', 'the Character Bazaar (a spare character listed, bids, the settle) or the market deeper (O815)'),
+    'daily': ('Daily rewards', 'the daily reward and its streak, the tasks of the day and the bounty board, the season pass claims (O818)'),
     'style': ('Look', 'wardrobe, cosmetics and mount: a new look by its taste, shown to its party (O812)'),
     'pm': ('Message', 'a word that fits: to a friend by private message, or a greeting to a tester near (O804)'),
     'opcodes': ('Client request', 'a client module request of the scenario table'),
@@ -211,7 +212,8 @@ def decision_view(name, why='', score=None, steps=None, party=None, said=None, q
     O813: `chase` (the achievement it chases in words) ends the why too.
     O817: `event` (the event it heard or plays in words: tester_events.live_words) ends the why too
     O815: `auction` (the auction in progress in words: the listing, its bid, the step) ends the why too
-    O816: `bet` (its roulette tokens and the Gambler gold of the run in words) ends the why too"""
+    O816: `bet` (its roulette tokens and the Gambler gold of the run in words) ends the why too
+    O818: the task of the day it works on joins `chase`"""
     label, what = GOALS.get(name, (name.capitalize(), ''))
     w = why or what or 'picked by its needs'
     if score is not None:

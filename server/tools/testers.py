@@ -156,6 +156,7 @@ import tester_shops as SH  # noqa: E402  (bots use the NPC shops and the exchang
 import tester_events as EV  # noqa: E402  (bots take part in the events and the invasions, O817)
 import tester_auction as TA  # noqa: E402  (bots use the Character Bazaar and the market auction deeper, O815)
 import tester_wager as WG  # noqa: E402  (bots use the roulettes and the Gambler, O816)
+import tester_daily as DLY  # noqa: E402  (bots use the season pass and the daily rewards, O818)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -949,6 +950,7 @@ class KeyIO:
                 bot.waiters.remove(waiter)
 
 
+DAILY_BOOKS = {}   # O818: state folder path -> {bot name: its daily claim day and streak} (tester_daily.BOOK_FILE)
 REQUEST_GAP = 0.35   # O660: seconds between two requests of the same opcode (one window): above the 250 and 300 ms rate limits of the windows
 
 
@@ -2611,6 +2613,8 @@ class TesterBot(LT.Bot):
         chase = CDX.goal_words(self.codex_goal()) if why and self.walking() else None   # O813: the achievement it chases
         event = EV.live_words(self.events.get('cur')) if why and self.walking() and self.events else None   # O817: the event it plays
         bet = WG.live_words(self.wager_mem) if why and name == 'wager' else None   # O816: its tokens and Gambler gold on the staff map
+        if why and self.walking() and self.daily_task():   # O818: the task of the day it works on
+            chase = '; '.join(x for x in (chase, DLY.task_words(self.daily_task())) if x)
         quest = self.quest_live if why and name in ('quest', 'npc') else None   # O806: the quest step and the NPC in talk
         trade = None
         if why and self.walking():   # O805: the trade in progress on the staff map
@@ -2911,6 +2915,8 @@ class TesterBot(LT.Bot):
             self.codex_ext(op, msg)   # O813: achievement lists and unlocks, Bestiary kills, its own kills (the loot filter)
         if getattr(self, 'event_ext', None) is not None and self.walking():
             self.event_ext(op, msg)   # O817: the event toasts, the invasion HUD and calendar, its kills at an event
+        if getattr(self, 'daily_ext', None) is not None and self.walking():
+            self.daily_ext(op, msg)   # O818: the pass tier rows, bounty progress, its own kills
         hook = getattr(self.args, 'on_answer', None)
         if hook:
             hook(self, op, msg)
@@ -6197,6 +6203,8 @@ class TesterBot(LT.Bot):
         ready |= {'shops', 'exchange'}
         scores.update(self.event_needs(now))   # O817: an event it heard, the weekly windows (their own gaps)
         ready |= {'event', 'weekly'}
+        scores.update(self.daily_needs(now))   # O818: the daily reward, the tasks of the day, the season pass
+        ready.add('daily')
         if soc.get('role') or soc.get('invite_from'):
             ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
         trade = self.trade_state(now)
@@ -6211,6 +6219,7 @@ class TesterBot(LT.Bot):
         scores.update(TA.needs(self.auction_state(now), self.persona))   # O815: the Character Bazaar and the market deeper (its own gaps)
         ready.add('auction')
         CDX.goal_boost(scores, self.codex_goal())   # O813: the need that works toward the achievement it chases
+        DLY.task_boost(scores, self.daily_task())   # O818: the need that moves the task of the day it chases
         got = TE.choose(scores, ready, self.rng())
         if trade.get('deal_turn') and 'trade' in scores and not (got and got[0] == 'rest'):
             got = ('trade', scores['trade'][0], scores['trade'][1])   # O805: a deal waits for its move: the partner stands there waiting
@@ -8412,6 +8421,269 @@ class TesterBot(LT.Bot):
             self.talk_party_or('title_on', 'say', what=pick)
             self.results.log(self, 'codex', 'wears the title %s' % pick)
 
+    # ---------------------------------------------------------------- O818: the season pass and the daily rewards (tester_daily.py)
+    daily = None
+
+    def daily_of(self):
+        """what the bot knows of its daily reward, its tasks and its season pass; the claim day and streak come from the run's state folder"""
+        if self.daily is None:
+            path = self.daily_book_path()
+            if path not in DAILY_BOOKS:
+                DAILY_BOOKS[path] = DLY.load_books(path) if path else {}
+            self.daily = {'book': dict(DAILY_BOOKS[path].get(self.name) or DLY.new_book()), 'look_at': None, 'look_day': None,
+                          'login_at': time.monotonic(), 'kills': 0, 'seen': set(), 'tier_chunks': [], 'tiers': {}, 'tiers_season': None,
+                          'prev': None, 'prev_at': 0.0, 'prev_kills': 0, 'board': None, 'bwatch': {}, 'tasks': [], 'probed': False,
+                          'twice_day': None, 'noted': set(), 'counted': False, 'static': False}
+        return self.daily
+
+    def daily_book_path(self):
+        folder = getattr(getattr(self, 'args', None), 'state', '') or ''
+        return os.path.join(folder, DLY.BOOK_FILE) if isinstance(folder, str) and folder else ''
+
+    def daily_save(self):
+        path = self.daily_book_path()
+        books = DAILY_BOOKS.setdefault(path, {})
+        books[self.name] = dict(self.daily_of()['book'])
+        if path:
+            try:
+                write_private(path, json.dumps(books, indent=1, sort_keys=True))
+            except OSError:
+                pass
+
+    def daily_stats(self):
+        st = self.results.d.get('daily')
+        if st is None:
+            st = self.results.d['daily'] = DLY.new_stats()
+        return st
+
+    def daily_finding(self, kind, detail):
+        c = self.daily_of()
+        key = (kind, str(detail)[:50])
+        if key in c['noted']:
+            return
+        c['noted'].add(key)
+        TE.add_finding(self.daily_stats(), kind, getattr(self, 'last_pos', None), detail, self.name)
+        self.results.log(self, 'FINDING', '%s: %s' % (kind, detail))
+
+    def daily_task(self):
+        return self.daily['tasks'] if self.daily is not None else None
+
+    def daily_needs(self, now):
+        c = self.daily_of()
+        return DLY.needs({'free': self.codex_free(), 'fight': self.fighting(), 'now': now, 'now_ts': time.time(), 'since_login': now - c['login_at'],
+                          'look_at': c['look_at'], 'look_day': c['look_day'], 'level': self.level}, self.persona)
+
+    def daily_ext(self, op, msg):
+        """the tier rows of the pass (`tiers` chunks), the bounty progress pushes and its own kills (the loot filter's `kill` names the monster)"""
+        ops, data, action = self.args.ops, msg.get('data'), msg.get('action')
+        if not isinstance(data, dict):
+            return
+        c = self.daily_of()   # its kills count from the login on (a bounty of a monster it kills)
+        if op == ops.get('seasonPass') and action == 'tiers':
+            c['tier_chunks'].append(data)
+        elif op == ops.get('bounty') and action == 'progress' and data.get('state') == 'done' and data.get('key') in c['bwatch']:
+            c['bwatch'].pop(data['key'], None)
+            self.daily_stats()['tasks']['bounties_done'] += 1
+        elif op == ops.get('lootfilter') and action == 'kill' and data.get('m'):
+            m = str(data['m']).lower()
+            c['kills'] += 1
+            c['seen'].add(m)
+            for w in c['bwatch'].values():
+                if w['name'] == m:
+                    w['kills'] += 1
+
+    async def do_daily(self, clock):
+        """O818: the daily reward claimed in its window, the season pass read, claimed and held to the config, the bounty board read and a contract
+        of a monster of its hunt taken; the tasks of the day picked by level and personality (their need scores more)"""
+        if not self.codex_free():
+            return None
+        c, st, rng = self.daily_of(), self.daily_stats(), self.rng()
+        now, ts = time.monotonic(), time.time()
+        c['look_at'], c['look_day'] = now, DLY.day_key(ts)
+        if not c['counted']:
+            c['counted'] = True
+            st['bots'] += 1
+        sdir = getattr(self.args, 'server_dir', None) or DLY.SERVER
+        if not c['static']:   # once a bot: the server texts this module reads and the challenge texts must have their pt-BR
+            c['static'] = True
+            for kind, detail in DLY.missing_pt(sdir, DLY.load_pass(sdir)):
+                self.daily_finding(kind, detail)
+        io = CheckIO(self, clock)
+        pt = self.codex_pt()
+        pmap = DLY.pt_map(sdir) if pt else None
+        if pt:
+            self.codex_hello('pt-BR')
+            await asyncio.sleep(0.3)
+        try:
+            ok = await self.daily_reward(io, ts, pt, pmap, sdir)
+            await self.daily_pass(io, ts, pt, pmap, sdir)
+            await self.daily_bounty(io, ts, sdir)
+        finally:
+            if pt:
+                self.codex_hello('en')   # the bot's other checks read the English texts
+        old = c['tasks'][0][0] if c['tasks'] else None
+        c['tasks'] = DLY.pick_tasks(c['prev'], self.persona, self.level, rng, has_bounty=bool(c['board']), cfg=DLY.load_pass(sdir))
+        if c['tasks'] and c['tasks'][0][0] != old:
+            DLY.count(st['tasks']['chased'], c['tasks'][0][0])
+            self.results.log(self, 'daily', 'chases the %s' % DLY.task_words(c['tasks']))
+        return ok
+
+    def daily_texts(self, n0):
+        new = min(self.recent_n - n0, len(self.recent))
+        return list(self.recent[-new:]) if new > 0 else []
+
+    async def daily_reward(self, io, ts, pt, pmap, sdir):
+        c, st = self.daily_of(), self.daily_stats()
+        cfg = DLY.load_daily(sdir) or {}
+        today = DLY.day_key(ts)
+        probe = await io.helper('daily state', 'daily', TX.ANSWER)   # the server's own day key (`!tester daily`, read only)
+        if isinstance(probe, dict) and probe.get('today') and min(DLY.to_midnight(ts), 86400 - DLY.to_midnight(ts)) > DLY.RESET_SLACK:
+            if int(probe['today']) != today:
+                self.daily_finding('a reset at the wrong time', "the server's day is %s, Brasilia's %s" % (probe['today'], today))
+        reply = await io.request('daily', 'open', {}, ['OpenDailyWindow'], TX.ANSWER)
+        v = DLY.window_view((reply or {}).get('data') if isinstance(reply, dict) else None)
+        if v is None:
+            return self.failed('daily', {'err': 'no daily window'})
+        st['daily']['looks'] += 1
+        for kind, detail in DLY.window_problems(v, c['book'], today, ts, cfg):
+            self.daily_finding(kind, detail)
+        if v['taken']:
+            st['daily']['taken'] += 1
+            if not c['book'].get('last'):   # its first look: the window's streak is what it remembers from now on
+                c['book'] = dict(DLY.book_after_claim(c['book'], today, v['streak']), claims=int(c['book'].get('claims') or 0))
+                self.daily_save()
+            if c['twice_day'] != today:   # once a day: the window's claim again (a person clicks twice): nothing may come
+                c['twice_day'] = today
+                st['daily']['twice_probes'] += 1
+                n0 = self.recent_n
+                await io.request('daily', 'calim', DLY.claim_value(v['slot']), ['OpenDailyWindow'], TX.ANSWER)
+                await asyncio.sleep(1.0)
+                for kind, detail in DLY.twice_problems(self.daily_texts(n0), pmap):
+                    self.daily_finding(kind, detail)
+        else:
+            n0 = self.recent_n
+            again = await io.request('daily', 'calim', DLY.claim_value(v['slot']), ['OpenDailyWindow'], TX.ANSWER)
+            await asyncio.sleep(1.0)
+            after = DLY.window_view((again or {}).get('data') if isinstance(again, dict) else None)
+            if after is None or not after['taken']:
+                reopen = await io.request('daily', 'open', {}, ['OpenDailyWindow'], TX.ANSWER)
+                after = DLY.window_view((reopen or {}).get('data') if isinstance(reopen, dict) else None) or after
+            found, paid = DLY.claim_problems(v, after, self.daily_texts(n0), cfg, pt, pmap)
+            for kind, detail in found:
+                self.daily_finding(kind, detail)
+            if paid:
+                st['daily']['claims'] += 1
+                c['book'] = DLY.book_after_claim(c['book'], today, after['streak'])
+                self.daily_save()
+                DLY.count(st['daily']['streaks'], str(after['streak']))
+                st['daily']['streak_max'] = max(st['daily']['streak_max'], after['streak'])
+                self.results.log(self, 'daily', 'claimed day %d, streak %d' % (v['slot'], after['streak']))
+                if self.rng().random() < 0.3:
+                    self.talk_party_or('daily_claim', 'say', what=str(after['streak']))
+            else:
+                st['daily']['refused'] += 1
+        await io.request('daily', 'closed', {}, [], 1.0)   # the window closed: the next login window may open
+        return True
+
+    async def daily_pass(self, io, ts, pt, pmap, sdir):
+        c, st = self.daily_of(), self.daily_stats()
+        cfg = DLY.load_pass(sdir)
+        if cfg is None:
+            return
+        if int(self.level or 0) < cfg['minLevel']:
+            st['pass']['below_level'] += 1
+            return
+        reply = await io.request('seasonPass', 'open', {}, ['state'], TX.ANSWER)
+        a = (reply or {}).get('data') if isinstance(reply, dict) else None
+        if not isinstance(a, dict) or not (a.get('season') or {}).get('id'):
+            st['pass']['no_season'] += 1
+            return
+        now = time.monotonic()
+        st['pass']['looks'] += 1
+        for kind, detail in DLY.pass_problems(a, cfg, ts, pt, pmap):
+            self.daily_finding(kind, detail)
+        prev = c['prev']
+        if prev is not None:
+            own = {'kills': c['kills'] - c['prev_kills'], 'age': now - c['prev_at']}
+            for kind, detail in DLY.progress_problems(prev, a, cfg, own, now):
+                self.daily_finding(kind, detail)
+            if (prev.get('season') or {}).get('id') == a['season']['id']:
+                st['pass']['xp_gained'] += max(0, int(a.get('xp') or 0) - int(prev.get('xp') or 0))
+                up = int(a.get('tier') or 0) - int(prev.get('tier') or 0)
+                if up > 0:
+                    st['pass']['level_ups'] += up
+                    self.talk_party_or('pass_tier', 'say', what=str(a.get('tier')))
+                r0 = DLY.challenge_rows(prev)
+                for k, r in DLY.challenge_rows(a).items():
+                    if r.get('done') and k in r0 and not r0[k].get('done'):
+                        st['tasks']['done'] += 1
+                        st['tasks']['counted_own'] += 1 if (cfg['challenges'].get(k) or {}).get('stat') == 'kill' else 0
+                        self.results.log(self, 'daily', 'challenge done: %s' % r.get('text'))
+                        if self.rng().random() < 0.4:
+                            self.talk_party_or('task_done', 'say', what=str(r.get('text') or k).lower())
+        if c['tiers_season'] != a['season']['id']:   # the tier rows once a season: what each claim must give
+            c['tier_chunks'] = []
+            await io.request('seasonPass', 'tiers', {'season': a['season']['id']}, ['tiers'], TX.ANSWER)
+            await self.wait_until(lambda: any(int(ch.get('last') or 0) >= int(ch.get('total') or 0) for ch in c['tier_chunks']), 3.0)
+            c['tiers'], c['tiers_season'] = DLY.tier_rows(c['tier_chunks']), a['season']['id']
+        b = a
+        if DLY.claimable(a, 0) or DLY.claimable(a, 1):
+            n0 = self.recent_n
+            await io.request('seasonPass', 'claimAll', {}, ['state'], TX.ANSWER)
+            await asyncio.sleep(1.0)
+            again = await io.request('seasonPass', 'open', {}, ['state'], TX.ANSWER)
+            b = (again or {}).get('data') if isinstance(again, dict) else None
+            texts = self.daily_texts(n0)
+            st['pass']['claims'] += 1
+            for track, key in ((0, 'tiers_claimed'), (1, 'premium_claimed')):
+                found, got = DLY.pass_claim_problems(a, b, texts, c['tiers'], pt, pmap, track)
+                for kind, detail in found:
+                    self.daily_finding(kind, detail)
+                st['pass'][key] += len(got)
+            if not isinstance(b, dict):
+                b = a
+        reached = int(b.get('tier') or 0)
+        if DLY.PREMIUM_PROBE and not b.get('premium') and reached >= 1 and not c['probed']:
+            c['probed'] = True   # once a session: the premium reward of a reached tier, without the premium track, must be refused
+            st['pass']['premium_probes'] += 1
+            tier = 1 + self.rng().randrange(reached)
+            again = await io.request('seasonPass', 'claim', {'tier': tier, 'track': 1}, ['state'], TX.ANSWER)
+            after = (again or {}).get('data') if isinstance(again, dict) else None
+            for kind, detail in DLY.premium_probe_problems(b, after, tier):
+                self.daily_finding(kind, detail)
+        DLY.count(st['pass']['tiers'], str(reached))
+        c['prev'], c['prev_at'], c['prev_kills'] = b, now, c['kills']
+
+    async def daily_bounty(self, io, ts, sdir):
+        c, st = self.daily_of(), self.daily_stats()
+        reply = await io.request('bounty', 'open', {}, ['board'], TX.ANSWER)
+        board = (reply or {}).get('data') if isinstance(reply, dict) else None
+        if not isinstance(board, dict):
+            return
+        now = time.monotonic()
+        keys = {x['key']: x for x in DLY.board_contracts(board)}
+        for key in list(c['bwatch']):   # a contract of an earlier day is gone with the roll; a finished one is counted
+            x = keys.get(key)
+            if x is None:
+                c['bwatch'].pop(key, None)
+            elif x.get('state') == 'done':
+                c['bwatch'].pop(key, None)
+                st['tasks']['bounties_done'] += 1
+        for kind, detail in DLY.bounty_problems(board, c['bwatch'], now, ts, DLY.load_bounty(sdir)['rollHour']):
+            self.daily_finding(kind, detail)
+        c['board'] = board
+        pick = DLY.pick_bounty(board, c['seen'], self.persona, self.level, self.rng())
+        if pick is None:
+            return
+        again = await io.request('bounty', 'accept', {'key': pick['key']}, ['board'], TX.ANSWER)
+        after = (again or {}).get('data') if isinstance(again, dict) else None
+        took = next((x for x in DLY.board_contracts(after) if x['key'] == pick['key'] and x.get('state') == 'active'), None) if after else None
+        if took is not None:
+            c['bwatch'][pick['key']] = {'name': str(pick.get('name') or '').lower(), 'kills': 0, 'at': now}
+            st['tasks']['bounties_taken'] += 1
+            c['board'] = after
+            self.results.log(self, 'daily', 'took the bounty %s x%s' % (pick.get('name'), pick.get('count')))
+
 
     # ---------------------------------------------------------------- O817: the events and the invasions (tester_events.py)
     events = None
@@ -9561,6 +9833,8 @@ def report_text(a):
         text += '\n'.join(EV.report_lines(res['events'])) + '\n'
     if res.get('auction'):   # O815: the Character Bazaar (spares, the lock, bids, the settle, the accounts) and the market deeper, findings
         text += '\n'.join(TA.report_lines(res['auction'])) + '\n'
+    if res.get('daily'):   # O818: daily claims and streaks, pass tiers and claims, tasks done and counted, the findings
+        text += '\n'.join(DLY.report_lines(res['daily'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):

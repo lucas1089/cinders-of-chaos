@@ -11159,6 +11159,88 @@ It wraps `ChaosPrizes.rouletteReward` for testers only. For a tester it records 
 The staff bot map shows goal "Bet", the step, and the tokens and Gambler gold of the bot.
 
 **Needs a live server.** The scan's lever positions, the lever's refusal texts, the roulette's turn time against the 25 s wait, the spin records, the rarity names of the reveal and the item levels `piece` reads.
+### Bots use the season pass and the daily rewards (O818)
+
+Owner 2026-11-30 (pt-BR): tester bots use the season pass and the daily rewards like players.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`
+and `daily.lua`), then Comandos > Ações rápidas > Testers e bots > card Testers > Iniciar. Nothing else to switch on: the daily reward, the
+tasks of the day and the season pass are part of the walking run (the default of `testers.py run`, O803). No new button, no new
+`chaos-ctl.sh` command and no new helper command (the helper stays as it is; the bot reads the server's day with the `!tester daily` of
+O650). Shell fallback: `chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card Testers > Relatório,
+`chaos-ctl.sh testers report`) has the new section "Season pass and daily rewards (O818)".
+
+Files: `tools/tester_daily.py` (the pure parts: the readers of `seasonpass_config.lua`, `daily_config.lua`, `Chaos.daily` and
+`bounty_config.lua`, Brasilia time, the daily window against the bot's memory, the claim rules, the pass state against the config, two
+states of one bot, claimAll and the premium probe, the bounty board, the tasks it chases, the needs, the report), `tools/testers.py` (the
+wiring: `do_daily`, `daily_reward`, `daily_pass`, `daily_bounty`, `daily_ext`, `daily_needs`, `daily_of`, `daily_save`), `tools/bot_live.py`
+(goal "Daily rewards"; the why of a need ends with the task the bot works on, with the achievement of O813). Tests: `python3 -I
+server/tools/tester_daily_test.py` (the rules on the real configs and pt-BR tables, and the wiring on fake bots), `testers_test.py`,
+`bot_live_test.py`, `server/tests/daily_test.lua` (the tester guard). `--teleports`, closed test mode, `--journey` and `--video` leave it
+alone, and so does every bot a check, a party check (`PARTY_BUSY`), a keystone scenario or a raid holds.
+
+Before: the closed checks `daily_claim` (O650) and `chore_pass` (O653) claimed once through the helper; the quest log of O806 claims the
+daily reward as a quest. No bot kept a streak, read its tasks, worked toward them or held the pass to its config.
+
+**When.** About 20 s after a login (the server's login windows open first), at once after Brasilia midnight (a new day: daily_core.lua
+keys the day with `os.date` on a server set to America/Sao_Paulo, `chaos-ctl.sh timezone`), and every 9 to 15 minutes (a hunter more
+often), the act loop picks "daily". Not in a fight.
+
+**Daily reward** (opcode 207, `daily.lua`). The bot opens the window (`open`), claims the day with the number the window itself sends
+(`calim`: the client's map of the slot), reads the window back and closes it (`closed`, so the next login window may open). It keeps its
+last claim day and streak in the run's state folder (`daily_book.json`, mode 600, next to `run.json`), so a run that spans days, and the
+next run, know what the streak must be. On a day already taken it tries the claim once more, as a person clicking twice: nothing may come.
+
+**Tasks of the day.** The season pass challenges (daily and weekly, `seasonpass_config.lua` `challenges`: kills, experience, bounties,
+rifts, bosses, goblins, invasions) and the bounty board (opcode 223). The bot picks up to three open challenges it can do: by level (no
+rift or boss task below level 50) and personality (hunters kills and bosses, explorers experience and goblins, traders bounties, social
+bots rifts and invasions), the near ones first. The need that moves the first one (hunt or group run) scores 6 more ("toward the task X"),
+so the bot works it with what the other needs already do. On the board it takes one open contract of its own band whose monster it already
+kills at its hunt (a hunt contract; a hunter also an elite one) and counts its own kills of that monster (the loot filter's `kill`).
+
+**Season pass** (opcode 227, `seasonpass.lua`, from level 10). The state (tier, pass XP, the claimed strings of both tracks, the challenges,
+the source caps), the tier rows once a season (`tiers`), claimAll when a reached tier is open, the state again. The free track always; the
+premium track only when the tester already owns it: the bots never buy it (the beta's test coins are spent by O812's store only). Once a
+session a bot without the premium track asks for the premium reward of a reached tier: it must be refused. Level before and after, and the
+pass XP between two looks, go to the report.
+
+**Findings** (the report lists them by kind with the first bot and the detail):
+- a claim refused when due (the daily window still offers the day after the claim, claimAll leaves a reachable free tier open; a full
+  backpack the server named is no finding), a claim given twice (a second claim of the day paid, a day the bot claimed offered again);
+- a streak reset early (claimed yesterday, or one day missed with a grace charge, and the window shows a broken or lower streak), a streak
+  not reset after a missed day (more days missed than grace covers and the streak kept), a streak different after a claim, a daily slot
+  that does not follow the streak;
+- a reset at the wrong time: the daily window's NextIn, the challenges' resetIn (midnight, Monday), the bounty roll (06:00) more than 3
+  minutes off Brasilia time, or the server's day key (`!tester daily`) another date than Brasilia's;
+- a task done but not counted: its own kills since the last look ahead of a kill challenge's progress, or of an accepted bounty's, by more
+  than 2 after 30 s;
+- pass experience different from the config: tier, into and need against `tierXp` and `maxTier`, a challenge's XP against `dailyXp` /
+  `weeklyXp`, a challenge done and the pass XP moved less than it gives, a source over its cap;
+- a reward shown different from given: the daily text's day, streak and count against the window and `Chaos.daily`, a challenge's target
+  and text against the config, the claim text against the tier rows (an English bot);
+- a premium reward claimable without the premium track; progress going backwards (pass XP, a challenge);
+- texts with nil, `%s` or `{name}`; for a pt-BR bot a text shown in English; a server text this module reads or a challenge text without
+  pt-BR (none on the data of this change).
+
+**Report.** "Season pass and daily rewards (O818)": bots, daily looks, claims, days already taken, refusals, second claims tried, the
+longest streak and the streaks reached; pass looks, tiers claimed (free, and premium when owned), tier ups and pass XP seen, premium
+claims tried without it, bots below the pass level or with no season; the tasks chased, challenges done, bounties taken and done; the
+findings. Data: run.json `daily`. The staff bot map (O727) shows "Daily rewards" as the goal and ends the why of other needs with the
+task chased ("task Slay 300 monsters (10/300, by hunt)").
+
+**Testers stay off the public lists.** The season pass has no ranking, no first and no announcement: tier and challenge texts go to the
+account's own characters; the season ladders already skip testers (`season.lua`, O653); the website lists neither. The daily reward's
+title milestone (30, 100 and 180 days) was broadcast with `Chaos.broadcast`, which sends one text per player as soon as anyone online
+reads pt-BR, so testers.lua's filter of `Game.broadcastMessage` did not see it: `daily.lua` now announces no tester (test in
+`server/tests/daily_test.lua`). What stays: the login streak title in the look text of a tester (seen by whoever looks at it), the bounty
+completion firework at its own position, and the rows on its own account (`chaos_daily_account`, `chaos_seasonpass*`,
+`chaos_bounty`), which `testers.py cleanup` (card Testers > Apagar os testers, `chaos-ctl.sh testers cleanup --yes`) deletes with the
+testers.
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the daily window round trip with a
+real streak across a Brasilia midnight, the pass state of a tester in an active season, the tier chunks, claimAll's texts in pt-BR, the
+premium refusal, and the bounty board counting a real kill against the loot filter's monster name (a renamed monster or a party kill may
+count differently).
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
