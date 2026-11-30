@@ -91,6 +91,13 @@ piece its class cannot wear goes to a class that can, potions go to a party memb
 market_config, an offer missing from browse, a buy refused with gold enough, gold or an item not moved, duplicated or lost, a window that
 never opens or closes by itself, price history not updated, a sale notification not received. The testers' book (realm 900000001) is cleaned
 when the run ends. The report adds "Market and trades (O805)".
+
+Dungeons and raids (O809, tester_groupcontent.py; the walking run): a bot of the right level takes its party, or free testers of its level with a
+tank and a healer by the class roles, to a dungeon of its level at the difficulty of its ladder (one up after a clear, one down after a wipe),
+the raid when testers of its level are in game, now and then a rift, the Descent, a Tower climb or a pocket boss, within a daily and a weekly cap
+(hunters and social bots more often). The run is the checks' own loop (walk on foot, enter together, fight with the bots' rotation, dodge a mark,
+retreat home on the second retreat, loot, leave); the members wait while their leader moves them (held like a party check). Dungeons and the raid
+need the closed switch on (testers never take a player's place). The report adds "Dungeons and raids (O809)".
 --retreat-at N (O662): the bots retreat under N percent health instead of 30 (a timid player): the scenario that forces a second retreat in a loop, so the
 raid's Leave button and the Town Portal refusal inside a dungeon are asked live (tester_checks.py retreat_at).
 """
@@ -128,6 +135,7 @@ import tester_quests as TQ  # noqa: E402  (bots do quests and talk with NPCs, O8
 import tester_trade as TT  # noqa: E402  (bots use the market and trade with each other, O805)
 import tester_home as TH  # noqa: E402  (bots use the depot, the bank and houses, O807)
 import tester_guild as TG  # noqa: E402  (bots in guilds and at war, O808)
+import tester_groupcontent as GC  # noqa: E402  (bots run dungeons and raids, O809)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -1687,6 +1695,100 @@ class HomeIO(JourneyIO):
         return await TH.depot_at_locker(self.bot, self, lk)
 
 
+class GroupIO(CheckIO):
+    """O809: what the checks' run loops (tester_checks.dungeon_play, raid_play, the solo walks) need of a bot of the walking run. The group was
+    chosen before the run (tester_groupcontent.form_group), so partner() takes nobody more; a member goes to the temple on foot like its leader"""
+
+    async def partner(self, min_level=0):
+        return None
+
+    async def partners(self, n, min_level=0):
+        return []
+
+    async def go_of(self, other, place):
+        b = self._bot(other)
+        if b is None or not self.alive():
+            return False
+        walking = getattr(b, 'walking', None)
+        if walking is not None and walking() and place in ('town', 'hunt'):
+            b.stay = place == 'town'
+            ok = await (b.go_town(self.clock, 'its group run asked for the temple') if place == 'town'
+                        else b.go_hunt(self.clock, 'its group run is over', budget=TE.CHECK_COMMUTE))
+            b.stay = place == 'town'
+            return ok
+        return await CheckIO.go_of(self, other, place)
+
+
+class GroupHub:
+    """O809: the run's group content (one per Results, shared by the bots of the process): the bots a run holds (member -> leader), the dungeons
+    a tester run of this process takes now, each bot's caps, last run and difficulty ladder, the closed switch as the last probe read it, the
+    server's numbers (tester_groupcontent.read_config)"""
+
+    REFUSED_WAIT = 1800.0   # seconds a content the server refused to a bot is not picked by it again
+
+    def __init__(self, results):
+        self.results = results
+        if results.d.get('groupruns') is None:
+            results.d['groupruns'] = GC.new_stats()
+        self.stats = results.d['groupruns']
+        self.cfg = GC.read_config()
+        self.held = {}          # member name -> leader name, while a run holds it
+        self.dungeons = set()   # dungeon ids a run of these bots takes now
+        self.closed_on = None
+        self.raid_by = None
+        self.raid_killed = {}   # leader -> bosses slain in its last raid of the week
+        self.rows = {}          # bot name -> {'last', 'day', 'week', 'dk', 'wk'}
+        self.refused = {}       # bot name -> {content: monotonic time of a refusal}
+
+    def ladder(self, name):
+        st = self.stats.setdefault('ladders', {}).setdefault(name, {})
+        return GC.Ladder(st, self.cfg['dungeon'].get('maxDifficulty') or 6)
+
+    def counts(self, name, t=None):
+        """the bot's runs of the day and of the raid's week (Monday 06:00: raid_config.lua resetDay 2, resetHour 6; the server time taken as UTC)"""
+        t = time.time() if t is None else t
+        day, week = int(t // 86400), int((t - 4 * 86400 - 6 * 3600) // (7 * 86400))
+        row = self.rows.setdefault(name, {'last': None, 'day': {}, 'week': {}, 'dk': day, 'wk': week})
+        if row['dk'] != day:
+            row['day'], row['dk'] = {}, day
+        if row['wk'] != week:
+            row['week'], row['wk'] = {}, week
+        return row
+
+    def done(self, name, content, now=None):
+        row = self.counts(name)
+        row['day'][content] = row['day'].get(content, 0) + 1
+        row['week'][content] = row['week'].get(content, 0) + 1
+        row['last'] = time.monotonic() if now is None else now
+
+    def tried(self, name, now=None):
+        """a pick that found nothing to run: the bot waits a gap before it asks again (as after a run, without the caps)"""
+        self.counts(name)['last'] = time.monotonic() if now is None else now
+
+    def solo_ok(self, name, now):
+        return {c: False for c, t in (self.refused.get(name) or {}).items() if now - t < self.REFUSED_WAIT}
+
+    def hold(self, leader, names):
+        for n in names:
+            self.held[n] = leader
+        PARTY_BUSY.update(list(names) + [leader])
+
+    def release(self, names):
+        for n in names:
+            self.held.pop(n, None)
+
+    def finding(self, kind, detail, bot=''):
+        if GC.add_finding(self.stats, kind, detail, bot):
+            self.results.log(None, 'FINDING', '%s: %s: %s' % (bot, kind, detail))
+
+
+def group_hub(results):
+    hub = getattr(results, 'group_hub', None)
+    if hub is None:
+        hub = results.group_hub = GroupHub(results)
+    return hub
+
+
 class BusyNames:
     """the bot names in a party check now (partner() picks among the others; leave frees both). A name frees itself
     PARTY_HOLD_S after it was taken: a check cut off by the bot's death never sends the leave, and the two names stayed
@@ -2330,6 +2432,8 @@ class TesterBot(LT.Bot):
         self.recent_n += 1
         del self.recent[:-60]
         kind, detail = TC.classify(text)
+        if self.grun is not None and kind != 'helper':
+            self.group_text(kind, detail, text)   # O809: the experience, loot, rewards and attackers of a group run
         if kind != 'helper' and self.walking():
             f = TE.text_finding(text)   # O803: a Lua value or a placeholder in a text of the server
             if f:
@@ -4921,6 +5025,8 @@ class TesterBot(LT.Bot):
 
     def decide(self, now):
         """O803: the need with the best scores (tester_explore.needs, choose): -> (behaviour, why, score)"""
+        if self.name in self.group_hub().held:   # O809: a member of another bot's run: its leader moves it
+            return 'groupwait', 'in the group run of %s: its leader walks it and fights with it' % self.group_hub().held[self.name], None
         w = self.world()
         if self.persona is None:
             self.persona = TE.personality(self.index)
@@ -4933,6 +5039,8 @@ class TesterBot(LT.Bot):
         scores.update(TQ.needs(self.quest_state(now), self.persona))   # O806: quests and NPC talk
         scores.update(TH.needs(self.home_state(now), self.persona))   # O807: the bank and the house
         ready = self.sched.ready(now) | {'rest', 'back', 'hunt', 'wander', 'quest', 'npc'}
+        scores.update(GC.needs(self.group_state(now), self.persona))   # O809: dungeons and raids (its own gap and caps, no cooldown of the scheduler)
+        ready.add('grouprun')
         if soc.get('role') or soc.get('invite_from'):
             ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
         trade = self.trade_state(now)
@@ -5192,6 +5300,358 @@ class TesterBot(LT.Bot):
         if outcome == 'nothing new':
             await self.stroll(clock, 4.0, 'nothing new near: a walk round')
         return None if outcome == 'missed' else True
+
+    # ---------------------------------------------------------------- O809: dungeons, raids and the solo runs of a walking bot
+    grun = None   # the run this bot is in now, shared by the bots of the run: experience, loot and reward lines, the attackers by bot
+
+    def group_hub(self):
+        hub = group_hub(self.results)
+        if not getattr(hub, 'cfg_read', False):   # the installed server's own numbers when the run has its folder, else the repository's
+            hub.cfg_read = True
+            folder = os.path.join(str(getattr(self.args, 'server_dir', '') or ''), 'data', 'scripts', 'chaos')
+            if getattr(self.args, 'server_dir', None) and os.path.isfile(os.path.join(folder, 'chaos_constants.lua')):
+                hub.cfg = GC.read_config(folder)
+        return hub
+
+    def group_busy(self):
+        """a bot a check, the keystones, the video, a party check or the raid's own rules hold: no group run takes it"""
+        a = self.args
+        return bool(self.name in PARTY_BUSY or self.stay or self.in_raid or self.video() or self.checks_stay()
+                    or (getattr(a, 'keystones', False) and not self.keytest_done))
+
+    def group_free_bots(self, min_level=0, max_level=None):
+        """[{'name', 'level', 'cls', 'voc'}] of the walking testers in game a run may take: not held, not busy, not running one themselves"""
+        hub = self.group_hub()
+        out = []
+        for b in self.hub().bots().values():
+            if b is self or not getattr(b, 'cid', 0) or b.name in hub.held or getattr(b, 'grun', None) is not None:
+                continue
+            walking = getattr(b, 'walking', None)
+            if walking is None or not walking() or b.group_busy() or getattr(b, 'last', None) == 'grouprun':
+                continue
+            lvl = int(getattr(b, 'level', 0) or 0)
+            if lvl < int(min_level or 0) or (max_level is not None and lvl > max_level):
+                continue
+            out.append({'name': b.name, 'level': lvl, 'cls': b.cls, 'voc': getattr(b, 'vocation', None)})
+        return out
+
+    def group_state(self, now):
+        """the facts tester_groupcontent.needs weighs"""
+        hub = self.group_hub()
+        row = hub.counts(self.name)
+        if row['last'] is None:   # a person does not run a dungeon the minute he logs in: the first run of each bot falls somewhere in a gap
+            row['last'] = now - random.Random(7919 * (self.index + 1)).random() * GC.GAP   # its own draw: the needs' rng stays as it was
+        g = self.group()
+        lo, hi = SOC.level_window(self.level, self.hub().rule)
+        return {'health': self.health, 'resting': bool(self.back_at), 'held': self.name in hub.held,
+                'member': g is not None and g.leader != self.name, 'since_run': now - row['last'],
+                'done_day': row['day'], 'done_week': row['week'], 'level': self.level,
+                'free_near': len(self.group_free_bots(lo, hi)), 'party': g.size() if g is not None and g.leader == self.name else 0,
+                'busy': self.group_busy()}
+
+    def group_text(self, kind, detail, text):
+        """a server line of a bot in a run: its experience, loot, reward lines and the attackers before a death"""
+        g = self.grun
+        now = time.monotonic()
+        if kind == 'xp' and isinstance(detail, int):
+            g['xp'] += detail
+        elif kind == 'loot':
+            g['loot'] += 1
+        line = str(text or '').strip()
+        if GC.REWARD_RE.match(line):
+            g['rewards'].setdefault(self.name, []).append((now - g['t0'], line[:120]))
+        who = GC.attacker_of(line)
+        if who:
+            seen = g['attackers'].setdefault(self.name, [])
+            seen.append(who)
+            del seen[:-10]
+
+    async def do_groupwait(self, clock):
+        """a member of another bot's run: it waits where it is (the guard fights and heals) while its leader walks it, queues it and fights with
+        it; free again when the run lets it go or its leader left the game"""
+        hub = self.group_hub()
+        while self.name in hub.held and self.alive and not self.died and not clock['stop'] and time.monotonic() < clock['until']:
+            leader = hub.held.get(self.name)
+            if leader not in self.hub().bots():
+                hub.release([self.name])
+                break
+            await asyncio.sleep(1.0)
+        return None
+
+    async def group_watch(self, content, squad, run):
+        """while the run goes: the hold of its bots kept (PARTY_BUSY frees a name after PARTY_HOLD_S), the leader's newest answer of the content
+        read for the staff map (the room, the wave, the boss), the boss's health watched, the queue wait measured"""
+        hub = self.group_hub()
+        names = [r['name'] for r in squad]
+        watch = GC.BossWatch()
+        last_hold = 0.0
+        try:
+            while True:
+                now = time.monotonic()
+                if now - last_hold >= 30.0:
+                    last_hold = now
+                    PARTY_BUSY.update(names)
+                a = self.helper.get(content)
+                if isinstance(a, dict) and not a.get('err'):
+                    if a.get('queued') and run['queued_at'] is None:
+                        run['queued_at'] = now
+                    if a.get('inside'):
+                        if run['inside_at'] is None:
+                            run['inside_at'] = now
+                            r0 = a.get('run') if isinstance(a.get('run'), dict) else {}
+                            run['first_killed'] = r0.get('killed')
+                        r = a.get('run') if isinstance(a.get('run'), dict) else {}
+                        alive = [n for n in names if n in self.hub().bots()]
+                        f = watch.feed(now, r.get('bossHp'), fighting=self.fighting() or bool(r.get('unlocked')), wiped=not alive)
+                        if f:
+                            hub.finding(f[0], '%s: %s' % (GC.LABELS[content], f[1]), self.name)
+                    stage = GC.stage_text(content, a)
+                    if stage != run.get('stage'):
+                        run['stage'] = stage
+                        v = BL.group_run_view(GC.LABELS[content], run.get('title'), run.get('difficulty'), stage,
+                                              GC.roles_text(squad) + ' (%s)' % ', '.join(names[1:]) if len(names) > 1 else None,
+                                              None, run.get('why'))
+                        self.live_set(goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
+                        for n in names[1:]:
+                            b = self.hub().bots().get(n)
+                            if b is not None:
+                                m = BL.group_run_view(GC.LABELS[content], run.get('title'), run.get('difficulty'), stage, None, self.name)
+                                b.live_set(goal=m['goal'], why=m['why'], spot='', plan=m['plan'])
+                await asyncio.sleep(2.0)
+        except asyncio.CancelledError:
+            pass
+
+    async def group_gold(self, names):
+        """{name: {'gold': bank + money, 'level'}} by `!tester gold` (no change: the plain look)"""
+        out = {}
+        for n in names:
+            b = self.hub().bots().get(n)
+            a = await b.helper_says('gold', 'gold', TX.HELPER_WAIT) if b is not None else None
+            if isinstance(a, dict) and not a.get('err') and a.get('bank') is not None:
+                out[n] = {'gold': int(a.get('bank') or 0) + int(a.get('money') or 0), 'level': a.get('level') or getattr(b, 'level', None)}
+        return out
+
+    async def do_grouprun(self, clock):
+        """O809: one dungeon, raid or solo run as a player picks it (tester_groupcontent): the content of its level and caps, the group of its
+        party or free testers with a tank and a healer, the checks' own loop to play it, then the result, the rewards and the findings. True
+        when the run was played to its end (cleared, wiped or left by the rules), None when nothing was run (not judged)"""
+        hub = self.group_hub()
+        stats = hub.stats
+        now = time.monotonic()
+        rng = self.rng()
+        row = hub.counts(self.name)
+        left = GC.caps_left(row['day'], row['week'], self.persona)
+        a_dg = await self.helper_says('dungeon state', 'dungeon', TX.ANSWER)
+        if isinstance(a_dg, dict) and not a_dg.get('err'):
+            hub.closed_on = bool(a_dg.get('on'))
+            if a_dg.get('level'):
+                self.level = int(a_dg['level'])
+        raid_cfg = dict(hub.cfg.get('raid') or {})
+        a_raid = None
+        if hub.closed_on and self.level >= int(raid_cfg.get('minLevel') or 0):
+            a_raid = await self.helper_says('raid state', 'raid', TX.ANSWER)
+            if isinstance(a_raid, dict) and not a_raid.get('err'):
+                raid_cfg['minLevel'] = int(a_raid.get('minLevel') or raid_cfg.get('minLevel') or 0)
+                raid_cfg['minPlayers'] = int(a_raid.get('minPlayers') or raid_cfg.get('minPlayers') or 1)
+        ladder = hub.ladder(self.name)
+        dg_ok = isinstance(a_dg, dict) and not a_dg.get('err') and not a_dg.get('inside') and not a_dg.get('queued')
+        dg, diff, dg_why = GC.pick_dungeon((a_dg or {}).get('list') if dg_ok else None, self.level, ladder,
+                                           set(hub.dungeons) | set(TX.DUNGEON_BUSY), rng)
+        free_raid = self.group_free_bots(int(raid_cfg.get('minLevel') or 0))
+        state = {'closed_on': hub.closed_on, 'level': self.level, 'left': left, 'dungeon_fit': dg is not None, 'raid': raid_cfg,
+                 'free_raid': len(free_raid), 'raid_busy': TX.RAID_TURN['by'] is not None or hub.raid_by is not None
+                 or TX.raid_refusal(a_raid, self.level) is not None,
+                 'solo_ok': hub.solo_ok(self.name, now)}
+        content, why = GC.pick_content(state, self.persona, rng)
+        if hub.closed_on is False:
+            stats['closed_off'] += 1
+        if content is None:
+            GC.skip(stats, why)
+            hub.tried(self.name)
+            self.results.log(self, 'do', 'group run: nothing to run (%s)' % why)
+            return None
+        stats['picks'][content] = stats['picks'].get(content, 0) + 1
+        # the group: its own party first, then free testers of the level, a tank and a healer when it has three places or more
+        g = self.group()
+        party = [n for n in g.names() if n != self.name] if g is not None and g.leader == self.name else []
+        if content == 'dungeon':
+            size, need = min(GC.group_aim(rng, len(party) + 1 if party else 0), max(1, int(dg.get('size') or 1))), int(dg.get('level') or 0)
+            lo, hi = need, max(need, SOC.level_window(self.level, self.hub().rule)[1])
+        elif content == 'raid':
+            size, need = min(GC.RAID_BOTS, TX.RAID_PARTY), int(raid_cfg.get('minLevel') or 0)
+            lo, hi = need, None
+        else:
+            size, need, lo, hi = 1, None, 0, None
+        cands = self.group_free_bots(lo, hi) if size > 1 else []
+        squad = GC.form_group({'name': self.name, 'level': self.level, 'cls': self.cls, 'voc': self.vocation}, cands, size, lo, hub.cfg, party)
+        members = [r['name'] for r in squad[1:]]
+        hub.hold(self.name, members)
+        title = dg.get('title') if content == 'dungeon' else GC.LABELS[content]
+        run = {'queued_at': None, 'inside_at': None, 'first_killed': None, 'stage': None, 'title': title,
+               'difficulty': diff if content == 'dungeon' else None, 'why': why}
+        v = BL.group_run_view(GC.LABELS[content], title, run['difficulty'], 'gathering the group', GC.roles_text(squad), None, why)
+        self.live_set(goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
+        self.results.log(self, 'do', 'group run: %s%s with %s (%s)' % (title, ' at difficulty %d' % diff if content == 'dungeon' else '',
+                                                                       ', '.join(members) or 'nobody', why))
+        io = GroupIO(self, clock)
+        res, watcher, t0 = None, None, time.monotonic()
+        bots_of, before, deaths0 = {}, {}, {}
+        try:
+            # the members finish what they do and come (GATHER_WAIT); one that does not is left out
+            end = time.monotonic() + GC.GATHER_WAIT
+            while members and time.monotonic() < end and io.alive():
+                bots = self.hub().bots()
+                if all(getattr(bots.get(n), 'last', None) == 'groupwait' for n in members):
+                    break
+                await asyncio.sleep(1.0)
+            bots = self.hub().bots()
+            late = [n for n in members if getattr(bots.get(n), 'last', None) != 'groupwait']
+            if late:
+                hub.release(late)
+                squad = [r for r in squad if r['name'] not in late]
+                members = [r['name'] for r in squad[1:]]
+            for r in squad:
+                stats['roles'][r['role']] = stats['roles'].get(r['role'], 0) + 1
+            if content == 'raid' and len(squad) < int(raid_cfg.get('minPlayers') or 1):
+                GC.skip(stats, 'raid: %d bot(s) came, the raid needs %d' % (len(squad), int(raid_cfg.get('minPlayers') or 1)))
+                return None
+            bots_of = {n: self.hub().bots().get(n) for n in [self.name] + members}
+            before = await self.group_gold(list(bots_of))
+            deaths0 = {n: len(b.deaths_at) for n, b in bots_of.items() if b is not None}
+            shared = {'t0': time.monotonic(), 'xp': 0, 'loot': 0, 'rewards': {}, 'attackers': {}}
+            for b in bots_of.values():
+                if b is not None:
+                    b.grun = shared
+            watcher = asyncio.ensure_future(self.group_watch(content, squad, run))
+            t0 = time.monotonic()
+            if content == 'dungeon':
+                hub.dungeons.add(dg['id'])
+                TX.DUNGEON_BUSY[dg['id']] = self.name
+                for p in members:
+                    TX.DUNGEON_MEMBERS[p] = self.name
+                partners = list(members)
+                try:
+                    res = await TX.dungeon_play(io, self.name, self.cls, a_dg, dg, partners, key='closed_dungeon', difficulty=diff)
+                finally:
+                    TX.DUNGEON_BUSY.pop(dg['id'], None)
+                    hub.dungeons.discard(dg['id'])
+                    for p in list(partners):
+                        TX.DUNGEON_MEMBERS.pop(p, None)
+                        await io.party('leave', p)
+                    io.raid_mode([self.name] + partners, False)
+            elif content == 'raid':
+                saved = dict(TX.RAID_TURN)   # the checks' one raid of a run is theirs: a walking run's raids do not use it up
+                TX.RAID_TURN['by'], TX.RAID_TURN['done'] = self.name, None
+                hub.raid_by = self.name
+                partners = list(members)
+                for p in partners:
+                    TX.RAID_MEMBERS[p] = self.name
+                try:
+                    res = await TX.raid_play(io, self.name, self.cls, a_raid, partners)
+                finally:
+                    TX.RAID_TURN.update(saved)
+                    hub.raid_by = None
+                    await TX.raid_release(io, partners)
+                    io.raid_mode([self.name] + partners, False)
+            else:
+                walk = {'rift': TX.check_rift_walk, 'tower': TX.check_tower_walk, 'descent': TX.check_descent_walk,
+                        'pocket': TX.check_pocket_walk}[content]
+                res = await walk(io, self.name, self.cls, self.level)
+        finally:
+            if watcher is not None:
+                watcher.cancel()
+            secs = time.monotonic() - (run['inside_at'] or t0)
+            trace = getattr(io, 'run_trace', None)
+            try:
+                if bots_of:
+                    await self.group_after(io, content, squad, dg, diff, res, trace, secs, run, bots_of, before, deaths0, need)
+            finally:
+                for b in bots_of.values():
+                    if b is not None:
+                        b.grun = None
+                hub.release(members)
+                for n in [self.name] + members:
+                    PARTY_BUSY.discard(n)
+                hub.done(self.name, content)
+                for n in members:
+                    hub.done(n, content)
+                    b = self.hub().bots().get(n)
+                    if b is not None:
+                        b.want_back, b.hunt_since = True, None
+                self.want_back, self.hunt_since = True, None   # the walk back to a hunt is the `back` need
+        return res is not None and getattr(res, 'status', None) != TX.SKIP or None
+
+    async def group_after(self, io, content, squad, dg, diff, res, trace, secs, run, bots_of, before, deaths0, need):
+        """the result of one run: its outcome, deaths by cause, rewards before / after, the findings, the ladder, the report row"""
+        hub = self.group_hub()
+        stats = hub.stats
+        g = self.grun or {'xp': 0, 'loot': 0, 'rewards': {}, 'attackers': {}}
+        status = getattr(res, 'status', 'skip') if res is not None else 'skip'
+        detail = str(getattr(res, 'detail', '') or '')
+        trace = trace or {}
+        causes = []
+        for n, b in bots_of.items():
+            if b is None:
+                continue
+            for _ in range(max(0, len(b.deaths_at) - deaths0.get(n, 0))):
+                causes.append(GC.wipe_cause(g['attackers'].get(n), trace.get('boss')))
+        inside = int(trace.get('members') or len(squad)) if trace else 0
+        result = GC.outcome(content, status, trace if trace else None, len(causes), inside)
+        if result == 'refused':
+            if status == TX.SKIP and detail:
+                GC.skip(stats, '%s: %s' % (content, detail[:70]))
+                if 'refused' in detail or 'need' in detail:
+                    hub.refused.setdefault(self.name, {})[content] = time.monotonic()
+            f = GC.refusal_finding(detail + ' ' + TX.recent_text(io, 3), self.level, need, True, hub.closed_on)
+            if f:
+                hub.finding(f[0], f[1], self.name)
+        band = GC.model_band(content, hub.cfg, diff or 1, rooms=trace.get('depth')) if trace else None
+        after = await self.group_gold(list(bots_of))
+        gold = sum(max(0, after[n]['gold'] - before[n]['gold']) for n in after if n in before)
+        levels = sum(max(0, int(after[n].get('level') or 0) - int(before[n].get('level') or 0)) for n in after if n in before)
+        wait = run['inside_at'] - run['queued_at'] if run['queued_at'] and run['inside_at'] else None
+        GC.record_run(stats, content, diff if content == 'dungeon' else None, result, secs if trace else 0, band, causes,
+                      {'gold': gold, 'xp': g['xp'], 'loot': g['loot'], 'levels': levels}, wait, run.get('title'))
+        found = []
+        if status == TX.FAIL:   # the checks' own verdict on the run (a bug line of theirs)
+            found.append(('a fault of the run (the checks\' rules)', '%s: %s' % (content, detail[:100])))
+        found += GC.member_findings(content, squad, trace)
+        found += GC.stuck_findings(content, trace, progress_needed=(hub.cfg.get('dungeon') or {}).get('progressNeeded') or 85)
+        found += GC.fault_findings(content, trace)
+        found += GC.level_findings(content, [{'name': n, 'level': (after.get(n) or before.get(n) or {}).get('level')} for n in bots_of], need)
+        lead_lines = g['rewards'].get(self.name) or []
+        found += GC.reward_findings(content, result, before.get(self.name), after.get(self.name), g['xp'], g['loot'], lead_lines)
+        for n in bots_of:
+            found += GC.chest_findings(content, result, [t for _, t in g['rewards'].get(n) or []])
+        f = GC.time_finding(content, secs, band, result)
+        if f:
+            found.append(f)
+        if content == 'raid' and trace:
+            f = GC.raid_week_finding(hub.raid_killed.get(self.name), run.get('first_killed'))
+            if f:
+                found.append(f)
+            hub.raid_killed[self.name] = int(trace.get('killed') or 0)
+        if content == 'dungeon' and result in ('wiped', 'abandoned') and io.alive():
+            # the cooldown of a failed run: one queue try right after it, as a person presses the button again (a join is left at once)
+            data = {'id': dg['id'], 'difficulty': diff}
+            reply = await io.request('dungeons', 'queue', data, ['queue'], TX.ANSWER)
+            joined = isinstance(reply, dict) and (reply.get('data') or {}).get('joined') is True
+            if joined:
+                await io.request('dungeons', 'queue', data, ['queue'], TX.ANSWER)
+            text = TX.queue_refusal(reply) or TX.recent_text(io, 3)
+            f = GC.cooldown_finding(result, joined, text, hub.cfg, beta=bool(hub.cfg.get('beta')))
+            if f:
+                found.append(f)
+        for kind, text in found:
+            hub.finding(kind, text, self.name)
+        if content == 'dungeon' and result in ('cleared', 'wiped', 'abandoned'):
+            ladder = hub.ladder(self.name)
+            ladder.after(dg['id'], result)
+            for n in bots_of:
+                if n != self.name:
+                    hub.ladder(n).after(dg['id'], result)
+        self.results.log(self, 'do', 'group run: %s %s in %d s, %d death(s)%s' % (
+            run.get('title'), result, int(secs), len(causes), ', ' + GC.left_why(trace) if result == 'abandoned' else ''))
 
     async def do_loot(self, clock):
         lf = self.args.ops.get('lootfilter')
@@ -6093,6 +6553,8 @@ def report_text(a):
         text += '\n'.join(TH.report_lines(res['home'])) + '\n'
     if res.get('guilds'):   # O808: tester guilds, ranks, the bank, the hall, wars and their findings
         text += '\n'.join(TG.report_lines(res['guilds'])) + '\n'
+    if res.get('groupruns'):   # O809: dungeons, raids and the solo runs, their times against the models, deaths, rewards, findings
+        text += '\n'.join(GC.report_lines(res['groupruns'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):

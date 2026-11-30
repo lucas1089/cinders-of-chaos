@@ -10482,6 +10482,75 @@ war at the end of the why ("in Tester Guild Brasa (vice), at war with Tester Gui
 Not run on the live server yet. Unverified until the next run: the website rows taken at the login (the base schema's rank trigger, the
 `guild_invites` table), that the engine's save does not undo a membership, the guild channel id 0 and its 0xAC, the guild and Guild Wars
 window answers on a live server, the Marches' foe list of `!tester pvp state` with two guilds inside, the hall portal walk.
+### Bots run dungeons and raids (O809)
+
+Owner 2026-11-30 (pt-BR): "Faça os bots fazerem dungeons e raids."
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`), then
+Comandos > Ações rápidas > Testers e bots > card Testers > linha "Modo fechado" > Ligar (dungeons and the raid take testers only with it on),
+then card Testers > Iniciar. The helper is unchanged (v48): no Testers > Atualizar needed. No new button and no new `chaos-ctl.sh` command.
+Shell fallback: `chaos-ctl.sh testers closed on`, then `chaos-ctl.sh testers start N MINUTOS --restart 300`. The report (card Testers >
+Relatório, `chaos-ctl.sh testers report`) has the new section "Dungeons and raids (O809)". With the closed switch off the bots still run
+rifts, the Ember Descent, the Infinity Tower and pocket bosses; the report counts the picks the switch turned away.
+
+Files: `tools/tester_groupcontent.py` (the pure parts), `tools/testers.py` (the wiring: `GroupIO`, `GroupHub`, `group_state`, `group_free_bots`,
+`do_grouprun`, `group_watch`, `group_after`, `do_groupwait`, `group_text`), `tools/tester_checks.py` (`keep_trace`: the run loops hand
+their trace to the caller; a `dodge` mode of the dungeon and raid guides is walked like the solo runs' marks), `tools/bot_live.py`
+(`group_run_view`, goals `grouprun` and `groupwait`). Tests: `python3 -I server/tools/tester_groupcontent_test.py` (the rules and the
+wiring on fake bots), `testers_test.py`, `tester_checks_test.py`, `bot_live_test.py`. Only the walking run (O803, the default) does it:
+`--teleports`, closed test mode, `--journey` and `--video` keep their own rules, and a bot a check, the keystones, the video, a party check
+(`PARTY_BUSY`) or the raid holds is never taken.
+
+**The pick, as a player picks.**
+- A bot wants a run after a gap (15 minutes at the plain rate; hunters and social bots 1.5 x as often, traders 0.6 x), healthy (70 % or
+  more), not resting, not a member of another bot's party, within its caps (a day: 5 dungeons, 2 raids, 3 rifts, 1 Descent, 2 Tower climbs,
+  2 pocket bosses, scaled by the same rate; the raid also 3 a week, the raid keeps its progress for the week). The first run of each bot
+  falls somewhere in a gap after its login.
+- The content: a dungeon of its level (`!tester dungeon state`, the highest two of its level, one at random, none another tester run
+  holds), the raid when the bot has level 800 (`raid_config.lua`) and the testers' raid slot is free, now and then a rift, the Descent, the
+  Tower or a pocket boss. Social bots lean to dungeons and the raid, hunters to the solo runs. A content the server refused is not picked
+  again by that bot for 30 minutes.
+- The difficulty: a ladder per bot and dungeon, 1 at first, one up after a clear, one down after a wipe, kept after a run it left; never
+  above the one the bot unlocked and never above what its level allows (the checks' margins: x1.3 at 3 up to x3 at 6).
+- The group: its own O804 party first, then free walking testers of its level (the nearest level first), a tank and a healer first when
+  the group has three places or more (roles: `party_finder_config.lua` classRoles, else docs/CLASSES.md); the size a draw of 1 to 5
+  (mostly 2) up to the dungeon's own size; the raid two bots at most (the checks' raid loop plays a leader and one member).
+
+**The run.** The members finish what they do and wait (`groupwait`, up to 60 s; one that does not come is left out), held for the run.
+The run is the checks' own loop (`dungeon_play` with the retreat rules of `closed_dungeon`, `raid_play`, `check_rift_walk`,
+`check_tower_walk`, `check_descent_walk`, `check_pocket_walk`): the potions topped up, the walk to the entrance on foot by the engine path
+(the helper's teleport the counted fallback), the queue from each bot's own window, the party formed, the leader paces the pull, the bots
+fight with their rotation and heal, step off a mark, retreat, and go home on the second retreat (O659), take the loot and the chest,
+leave and walk back to a hunt (the `back` need). While it runs the leader keeps the hold (`PARTY_BUSY`), reads its newest answer of the
+content for the staff map (room, wave, boss and its health) and watches the boss.
+
+**Findings:** an entrance refused with the level and the party right; a party member not taken into the run; a run that cannot be
+finished (a way blocked, the boss never coming after the unlock, a fight with no progress for 3 minutes); a boss stuck (no health lost in
+a fight for 120 s) or reset (30 points back with bots inside and alive); a loot chest empty, given twice or given for a run not cleared; the
+dungeon cooldown after a failed run not set (the queue took the bot again at once) or set wrong (longer than `failCooldownSeconds`), or
+set where the config sets none (the beta mode lifts it: `beta_mode_config.lua` is read and no finding is made then); the raid's progress
+of the week lost; a reward not given (gold by `!tester gold` before and after, experience and loot lines) or given twice; a tester under
+the content's level in the run; a run left open after the bots left; the checks' own faults; a cleared run outside the model's time band
+(dungeon: half of the run model of `chaos_constants.lua` to `maxTimeSeconds`; Descent: rooms x the room band of
+`descent_balance_config.lua`; pocket boss: 150 to 600 s; the Tower and the rift have no model: times only).
+
+**Report.** "Dungeons and raids (O809)": runs started, cleared, wiped, abandoned and refused by content and difficulty, the mean time
+against the model band, deaths in runs by cause (the boss, a named monster, unknown), the rewards, the queue waits, the roles of the
+groups, why a run was not started, the findings. Data: run.json `groupruns`. The staff bot map (O727) shows the content and difficulty
+as the goal, where the run is (the monsters dead, the boss unlocked and its health, the raid's bosses, the floor, the room) and the group
+with its roles.
+
+**Testers never take a player's place.** Found in the server, not added here: dungeons, the raid, the group queue and the Party Finder take
+a tester only with the closed switch on (`testers_core.lua` K.CLOSED_SYSTEMS, `data/chaos_testers_closed`); `dungeons_core.lua` K.pick never
+starts a tester run while a player entry is queued; the raid has its own tester slot (`raid_config.lua` testerSlot 3); the Tower, the
+Descent, the rift and the pocket bosses never mix testers and players and keep halls free for players (K.soloRefusal, `reserve`); no tester
+run is ranked or recorded.
+
+Limits: the dungeon and raid guides of the helper send no `dodge` mode today (the loops walk one if a later helper sends it); the raid is
+two bots; a rift uses the helper's TEST ONLY key and a Descent after the free run the helper's sigil, as the checks do. Not run on the live
+server yet: no server was at hand for this change. Unverified until the next run: the waits of a group at the dungeon queue with several
+bots, the boss health field (`bossHp`) of the helper answers for every content, the reward lines of the raid and the rift, and the run times
+against the bands.
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 

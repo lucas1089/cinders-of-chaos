@@ -66,6 +66,8 @@ GOALS = {
     'trade': ('Trade', 'a trade with a tester near: agree in chat, then the trade window (O805)'),
     'guild': ('Guild', 'guild life: found, invite, join, ranks, chat, the bank, the hall, the guild boss; wars: declare, accept, fight only '
                        'enemy testers in a PvP place, give up (O808)'),
+    'grouprun': ('Group content', 'a dungeon, the raid, a rift, the Descent, a Tower climb or a pocket boss, played like a player (O809)'),
+    'groupwait': ('In a group run', 'its leader walks it, queues it and fights with it; its own heals and spells go on (O809)'),
 }
 
 
@@ -211,6 +213,20 @@ def decision_view(name, why='', score=None, steps=None, party=None, said=None, q
     if said and len(said) == 2 and said[1]:
         plan = plan[:PLAN_MAX - 1] + ['Last line (%s): %s' % (said[0], said[1])]
     return {'goal': label, 'why': clean(w), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
+
+
+def group_run_view(label, title=None, difficulty=None, stage=None, members=None, leader=None, why=None):
+    """O809: a dungeon, raid or solo run on the staff map: the content and its difficulty as the goal, where the run is (the room, the wave,
+    the boss and its health: tester_groupcontent.stage_text) and the group with its roles as the why, the steps of a player's run as the plan"""
+    goal = str(label or 'Group content')
+    if title:
+        goal += ': ' + str(title)
+    if difficulty and int(difficulty) > 1:
+        goal += ' (difficulty %d)' % int(difficulty)
+    w = [p for p in (stage, ('with ' + members) if members else None, ('led by ' + leader) if leader else None, why) if p]
+    plan = ['Now: ' + (stage or 'on the way'), 'Walk to the entrance on foot, enter together', 'Fight: the leader paces the pull, dodge the marks',
+            'Loot the chest, leave, walk back to a hunt']
+    return {'goal': clean(goal), 'why': clean('; '.join(w) or 'picked by its needs'), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
 # ------------------------------------------------------------------------------------------------ the writer

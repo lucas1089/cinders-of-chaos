@@ -1955,6 +1955,7 @@ async def raid_walk_all(io, name, cls, a, squad, trace):
     leaving, leave_at = False, None
     fight_since, progress = None, None
     home = home_rule(key, name, cls, (a or {}).get('level'))   # O659: the way home of a second retreat
+    keep_trace(io, trace)   # O809
     while io.alive():
         looks = {}
         for r in squad:
@@ -2029,7 +2030,10 @@ async def raid_walk_all(io, name, cls, a, squad, trace):
                     sent[r['name']] = r['walker'].steps(s['pos'], g['goal'], RAID_STEPS, elapsed)
                     if r['lead'] and r['walker'].stuck(elapsed) >= RAID_STUCK:
                         trace['stuck'] = (s['pos']['x'], s['pos']['y'])
-            for i in range(RAID_STEPS):
+                elif g.get('mode') == 'dodge' and isinstance(g.get('goal'), dict) and isinstance(s.get('pos'), dict):
+                    trace['dodged'] = trace.get('dodged', 0) + 1   # O809: a telegraph the guide names: the O652 / O684 dodge steps to its safe tile
+                    sent[r['name']] = dodge_route(s, g['goal'])
+            for i in range(max([RAID_STEPS] + [len(v) for v in sent.values()])):   # O809: a dodge may take more steps than a walk
                 moved = False
                 for r in squad:
                     plan = sent.get(r['name']) or []
@@ -2064,6 +2068,15 @@ async def raid_walk_all(io, name, cls, a, squad, trace):
 # names it in its result and the report counts it (Result.fallbacks, "Helper teleports in place of walking").
 PATH_ROUNDS = 8         # asks for a path at most this many times for one walk (each answer holds up to 80 steps)
 PATH_STALL = 2          # rounds in a row that left the bot no nearer: the walk is blocked
+
+
+def keep_trace(io, trace):
+    """O809: the trace of the run being played, for the walking run's own report (tester_groupcontent.py): the run reads it while and after the loop
+    plays (the dict is the loop's own, filled in place). Nothing in the checks reads it"""
+    try:
+        io.run_trace = trace
+    except AttributeError:
+        pass
 
 
 def fallback_note(what, why):
@@ -2367,6 +2380,7 @@ async def dungeon_walk_all(io, name, cls, squad, trace):
     elapsed, misses = 0.0, 0
     fight_since, progress, boss_seen, looted = None, None, False, 0.0
     home = home_rule(key, name, cls, trace.get('level'))   # O659: the way home of a second retreat
+    keep_trace(io, trace)   # O809
     while io.alive():
         looks = {}
         for r in squad:
@@ -2437,7 +2451,10 @@ async def dungeon_walk_all(io, name, cls, squad, trace):
                 sent[r['name']] = plan
                 if r['lead'] and r['walker'].stuck(elapsed) >= DUNGEON_STUCK:
                     trace['stuck'] = (s['pos']['x'], s['pos']['y'])
-        for i in range(DUNGEON_STEPS):
+            elif g.get('mode') == 'dodge' and isinstance(g.get('goal'), dict) and isinstance(s.get('pos'), dict):
+                trace['dodged'] = trace.get('dodged', 0) + 1   # O809: a telegraph the guide names: the O652 / O684 dodge steps to its safe tile
+                sent[r['name']] = dodge_route(s, g['goal'])
+        for i in range(max([DUNGEON_STEPS] + [len(v) for v in sent.values()])):   # O809: a dodge may take more steps than a walk
             moved = False
             for r in squad:
                 plan = sent.get(r['name']) or []
@@ -3527,6 +3544,7 @@ async def rift_walk_play(io, name, cls, r, trace):
     first_kills = None
     budget = RIFT_BUDGET
     home = home_rule('rift_walk', name, cls, trace.get('level'))   # O659: the way home of a second retreat
+    keep_trace(io, trace)   # O809
     while io.alive() and elapsed < budget:
         s = await io.helper('rift state', 'rift', ANSWER)
         if not isinstance(s, dict):
@@ -3751,6 +3769,7 @@ async def solo_play(io, r, trace, c):
     c: system, budget, done(trace), problems(s, trace), mark(s) (what changes while the bot makes progress)"""
     system = c['system']
     elapsed, misses, fight_since, mark, last_skip, tries = 0.0, 0, None, None, -99.0, {}
+    keep_trace(io, trace)   # O809
     while io.alive() and elapsed < c['budget']:
         s = await io.helper('%s state' % system, system, ANSWER)
         if not isinstance(s, dict):
