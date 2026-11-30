@@ -1937,6 +1937,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_explore_test.py
 
+      - name: Tester bots in parties and talking (share rule, partner pick, invites, handover, leave rules, lines by context, pace and cap, answers, deliveries, talk packets; O804)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_social_test.py
+
       - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/bot_live_test.py
