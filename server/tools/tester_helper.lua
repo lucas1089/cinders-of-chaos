@@ -29,6 +29,9 @@
 --   * "!tester path <kind> [N] | npc <name> | pos X Y Z" (O589): the way on foot to a map mark, an NPC or a position, the engine's own
 --     pathfinding (Creature:getPathTo) as directions the bot walks; the helper's teleport (`enter`) stays only as the fallback
 --     when there is no path, and the bot's report counts it
+--   * O803: "!tester path toward X Y Z" (one leg of a long walk), "!tester hunt here | where" (the spot the bot walked to is its hunt spot;
+--     where its spot is), "!tester explore [RANGE] | regions" (the places round the bot it may walk to, the map's places by region) and
+--     "!tester tile X Y Z" (what a tile is: a refused step, a landing). None of them moves a character
 --   * "!tester dungeon [state | path | close]" (O589, closed test mode): the dungeons as a person sees them (ChaosDungeons.probe), the
 --     path to the guide's goal inside a run and the close of the testers' own run; the walk and the fights are the bot's own
 --   * "!tester siege [state | start | path | portal | close]", "!tester guildboss [state | path | hall | close]" (O592, closed test mode): the
@@ -126,7 +129,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 47
+HELPER_VERSION = 48
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -398,7 +401,22 @@ function commands.hunt(player, arg)
 		tell(player, "hunt", {err = "hunt takes nothing, move or easier"})
 		return
 	end
+	if mode == "here" then
+		-- O803: the bot walked to a hunt (the hall's teleports, its own steps): where it stands is its hunt spot from now on. No teleport
+		local here = player:getPosition()
+		local state, hot = H.spotState(player:getLevel(), monstersNear(here, HUNT_CHECK))
+		setHuntPos(player, here)
+		tell(player, "hunt", {pos = posOf(here), here = true, state = state, hot = hot and {n = tostring(hot[1]), l = hot[2]} or nil})
+		return
+	end
 	local p = huntPos(player)
+	if mode == "where" then
+		-- O803: the bot's hunt spot and how far it is, for a walk back (no teleport)
+		local here = player:getPosition()
+		local d = p and p.z == here.z and math.max(math.abs(p.x - here.x), math.abs(p.y - here.y)) or nil
+		tell(player, "hunt", {pos = posOf(here), spot = p and posOf(p) or nil, dist = d, where = true})
+		return
+	end
 	if not p then
 		tell(player, "hunt", {err = "no hunt spot"})
 		return
@@ -1050,6 +1068,33 @@ function commands.path(player, arg)
 			end
 		end
 		tell(player, "path", H.pathAnswer(posOf(here), posOf(here), {}, {err = "no free tile near", name = "near"}))
+		return
+	end
+	if place.kind == "toward" then
+		-- O803: one leg of a long walk: the goal itself when it is near, else a free tile about H.TOWARD.leg tiles on the way with a path to it
+		local here = player:getPosition()
+		local goal = {x = place.x, y = place.y, z = place.z}
+		if here.z ~= goal.z then
+			tell(player, "path", H.pathAnswer(posOf(here), goal, {}, {err = "another floor", name = "toward"}))
+			return
+		end
+		local seed = (player.getGuid and player:getGuid() or player:getId()) + os.time()
+		for i, c in ipairs(H.towardCandidates(posOf(here), goal, seed)) do
+			if i > 8 then
+				break
+			end
+			local tile = Tile(Position(c.x, c.y, c.z))
+			if tile and tile:getGround() and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:hasFlag(TILESTATE_TELEPORT)
+				and not tile:hasFlag(TILESTATE_FLOORCHANGE) and not houseTile(tile) then
+				local near = c.x == goal.x and c.y == goal.y
+				local dirs = pathTo(player, Position(c.x, c.y, c.z), 0, near and 1 or 0)
+				if dirs then
+					tell(player, "path", H.pathAnswer(posOf(here), goal, dirs, {name = "toward", via = c}))
+					return
+				end
+			end
+		end
+		tell(player, "path", H.pathAnswer(posOf(here), goal, {}, {err = "no path", name = "toward"}))
 		return
 	end
 	if place.kind == "pos" then
@@ -2951,6 +2996,87 @@ function commands.journey(player, arg)
 		return
 	end
 	tell(player, "journey", H.journeyAnswer(probe))
+end
+
+-- ---------------------------------------------------------------- O803 exploring for bugs
+-- "!tester explore [RANGE] | regions": what a person standing here could walk to next: the map marks round the bot (H.exploreMarks; a hunt mark
+-- with a monster far above the bot's level is marked hot), the teleports and stairs within H.EXPLORE.gates tiles (where a teleport leads, hot
+-- when a monster far above the level stands there), the NPCs in sight, and the bot's own tile (ground, protection zone). `regions`: the map's
+-- places by region (H.exploreRegions), once per run. Nothing moves.
+local function gatesNear(player, level)
+	local out, pos = {}, player:getPosition()
+	local r = H.EXPLORE.gates
+	for dx = -r, r do
+		for dy = -r, r do
+			if #out >= H.EXPLORE.gatesMax then
+				return out
+			end
+			local info = journeyTile(pos.x + dx, pos.y + dy, pos.z)
+			if info and (info.dest or info.change) then
+				local g = {x = pos.x + dx, y = pos.y + dy, z = pos.z, dest = info.dest, change = info.change}
+				if info.dest then
+					local okH, hot = pcall(function() return H.hotSpot(level, monstersNear(Position(info.dest.x, info.dest.y, info.dest.z), HUNT_CLEAR)) end)
+					g.hot = okH and hot ~= nil or nil
+				end
+				out[#out + 1] = g
+			end
+		end
+	end
+	return out
+end
+
+function commands.explore(player, arg)
+	local opts, usage = H.parseExplore(arg)
+	if not opts then
+		tell(player, "explore", {err = usage})
+		return
+	end
+	if opts.what == "regions" then
+		tell(player, "explore", {regions = H.exploreRegions(marks())})
+		return
+	end
+	local pos, level = player:getPosition(), player:getLevel()
+	local list = H.exploreMarks(marks(), posOf(pos), opts.range)
+	local hunts = 0
+	for _, m in ipairs(list) do
+		if m.k == "hunt" and hunts < 10 then
+			hunts = hunts + 1
+			m.hot = H.hotSpot(level, monstersNear(Position(m.x, m.y, m.z), HUNT_CHECK)) ~= nil or nil
+		end
+	end
+	local npcs = {}
+	for _, c in ipairs(Game.getSpectators(pos, false, false, 10, 10, 8, 8) or {}) do
+		if c:isNpc() and #npcs < H.EXPLORE.npcs then
+			npcs[#npcs + 1] = {n = c:getName(), x = c:getPosition().x, y = c:getPosition().y, z = c:getPosition().z}
+		end
+	end
+	local tile = Tile(pos)
+	tell(player, "explore", {pos = posOf(pos), level = level, marks = list, gates = gatesNear(player, level), npcs = npcs,
+		ground = tile ~= nil and tile:getGround() ~= nil, pz = tile ~= nil and tile:hasFlag(TILESTATE_PROTECTIONZONE) or false})
+end
+
+-- "!tester tile X Y Z": the facts of one tile, for the bot's verdict on a refused step or a landing (a creature in the way is no bug, a wall
+-- the engine path led into is). Within 30 tiles of the bot only. Nothing moves
+function commands.tile(player, arg)
+	local p, usage = H.parseTile(arg)
+	if not p then
+		tell(player, "tile", {err = usage})
+		return
+	end
+	local here = player:getPosition()
+	if math.abs(p.z - here.z) > 1 or math.max(math.abs(p.x - here.x), math.abs(p.y - here.y)) > 30 then
+		tell(player, "tile", {err = "too far", x = p.x, y = p.y, z = p.z})
+		return
+	end
+	local tile = Tile(Position(p.x, p.y, p.z))
+	if not tile then
+		tell(player, "tile", {x = p.x, y = p.y, z = p.z, none = true, ground = false})
+		return
+	end
+	local info = journeyTile(p.x, p.y, p.z) or {}
+	tell(player, "tile", {x = p.x, y = p.y, z = p.z, ground = tile:getGround() ~= nil, solid = tile:hasFlag(TILESTATE_BLOCKSOLID) or false,
+		creature = tile:getTopCreature() ~= nil, house = houseTile(tile), pz = tile:hasFlag(TILESTATE_PROTECTIONZONE) or false,
+		dest = info.dest, change = info.change})
 end
 
 -- "!tester pvp [state | path]": reads ChaosTesters.pvpProbe (O652): the PvP place the bot stands in, the closed switch, the foe the rules allow (a tester

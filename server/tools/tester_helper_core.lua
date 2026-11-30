@@ -1367,9 +1367,13 @@ end
 -- !tester path <place kind> [N] | npc <name> | pos X Y Z: the way on foot to a map mark, an NPC or a position, by the engine's own
 -- pathfinding (O589). A kind is one of H.PLACE_KINDS that can be walked to (a rift key is no place).
 function H.parsePath(arg)
-	local usage = "usage: path <kind> [N] | npc <name> | pos X Y Z | near"
+	local usage = "usage: path <kind> [N] | npc <name> | pos X Y Z | toward X Y Z | near"
 	if tostring(arg or ""):lower():match("^%s*near%s*$") then
 		return {kind = "near"} -- O800: a short walk to a free tile round the bot (the wander of a person, not a blind step)
+	end
+	local toward = H.parseToward(arg)
+	if toward then
+		return toward -- O803: one leg of a long walk
 	end
 	local x, y, z = tostring(arg or ""):match("^%s*[Pp][Oo][Ss]%s+(%d+)%s+(%d+)%s+(%d+)%s*$")
 	if x then
@@ -1938,8 +1942,8 @@ function H.parseHunt(arg)
 	if a == "" then
 		return "spot"
 	end
-	if a == "move" or a == "easier" then
-		return a
+	if a == "move" or a == "easier" or a == "here" or a == "where" then
+		return a -- O803: here = the spot the bot walked to is its hunt spot (no teleport); where = the spot and how far it is (no teleport)
 	end
 	return nil
 end
@@ -2840,6 +2844,154 @@ function H.goldPlan(bank, want, given)
 		return 0, "the grant limit of this bot is used up"
 	end
 	return math.min(want - bank, H.GOLD_STEP, left), nil
+end
+
+-- ---------------------------------------------------------------- O803 bots that walk and explore
+-- `!tester path toward X Y Z`: a leg of a long walk (the engine's own path search gives up on far goals): a free tile about H.TOWARD.leg
+-- tiles on the way to the goal, with a little side step so two walks to one goal do not trace the same line; `!tester explore`: the
+-- places round the bot it has not seen (map marks, teleports and stairs, NPCs), `explore regions`: the map's places by region of
+-- H.EXPLORE.region tiles (the bots share the world out by it); `!tester tile X Y Z`: what a tile is (a refused step, a landing).
+-- Nothing here moves a character.
+H.COMMANDS.explore = true
+H.COMMANDS.tile = true
+H.TOWARD = {leg = 14, near = 16, sides = {0, 3, -3, 6, -6}, shorter = {14, 10, 6}}
+H.EXPLORE = {range = 60, rangeMax = 120, limit = 40, region = 64, regionsMax = 400, gates = 7, gatesMax = 12, npcs = 12,
+	kinds = {temple = true, depot = true, craft = true, bank = true, bless = true, travel = true, shop = true, hunt = true, npc = true,
+		portal = true, dungeon = true, quest = true, questgoal = true}} -- boss marks and guild halls are left out: a boss room is no walk
+
+local function num3(arg, word)
+	local x, y, z = tostring(arg or ""):match("^%s*" .. word .. "%s+(%d+)%s+(%d+)%s+(%d+)%s*$")
+	if not x then
+		return nil
+	end
+	x, y, z = tonumber(x), tonumber(y), tonumber(z)
+	if x < 1 or y < 1 or x > 65535 or y > 65535 or z > 15 then
+		return nil
+	end
+	return x, y, z
+end
+
+-- "toward X Y Z" (any case) -> {kind = "toward", x, y, z} or nil
+function H.parseToward(arg)
+	local x, y, z = num3(tostring(arg or ""):lower(), "toward")
+	return x and {kind = "toward", x = x, y = y, z = z} or nil
+end
+
+-- the tiles to try as the end of one leg from `from` toward `dest` (same floor): along the line at H.TOWARD.shorter lengths, each with the
+-- side steps of H.TOWARD.sides across the line; the side order is turned by `seed`. A goal within H.TOWARD.near is its own leg.
+function H.towardCandidates(from, dest, seed)
+	if type(from) ~= "table" or type(dest) ~= "table" or from.z ~= dest.z then
+		return {}
+	end
+	local dx, dy = dest.x - from.x, dest.y - from.y
+	local d = math.max(math.abs(dx), math.abs(dy))
+	if d <= H.TOWARD.near then
+		return {{x = dest.x, y = dest.y, z = dest.z}}
+	end
+	local len = math.sqrt(dx * dx + dy * dy)
+	local ux, uy = dx / len, dy / len
+	local side, out, seen = {0}, {}, {}
+	local rest = {}
+	for _, v in ipairs(H.TOWARD.sides) do
+		if v ~= 0 then rest[#rest + 1] = v end
+	end
+	local turn = #rest > 0 and (math.floor(tonumber(seed) or 0) % #rest) or 0
+	for i = 1, #rest do
+		side[#side + 1] = rest[(i - 1 + turn) % #rest + 1] -- straight on first, then the sides in an order the seed turns
+	end
+	for _, l in ipairs(H.TOWARD.shorter) do
+		for _, s in ipairs(side) do
+			local x = math.floor(from.x + ux * l - uy * s + 0.5)
+			local y = math.floor(from.y + uy * l + ux * s + 0.5)
+			local k = x .. "," .. y
+			if not seen[k] then
+				seen[k] = true
+				out[#out + 1] = {x = x, y = y, z = from.z}
+			end
+		end
+	end
+	return out
+end
+
+-- "explore [R]" | "explore regions" -> {what = "near", range} | {what = "regions"}; nil + usage
+function H.parseExplore(arg)
+	local usage = "usage: explore [RANGE] | regions"
+	local a = tostring(arg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+	if a == "" then
+		return {what = "near", range = H.EXPLORE.range}
+	end
+	if a == "regions" then
+		return {what = "regions"}
+	end
+	local r = tonumber(a)
+	if r and r == math.floor(r) and r >= 1 then
+		return {what = "near", range = math.min(r, H.EXPLORE.rangeMax)}
+	end
+	return nil, usage
+end
+
+-- "tile X Y Z" args -> x, y, z or nil + usage
+function H.parseTile(arg)
+	local x, y, z = num3("tile " .. tostring(arg or ""), "tile")
+	if not x then
+		return nil, "usage: tile X Y Z"
+	end
+	return {x = x, y = y, z = z}
+end
+
+-- the map marks round `pos` a bot may walk to: kinds of H.EXPLORE.kinds, the same floor or one up or down (a floor counts 50 tiles),
+-- within `range`, nearest first, at most `limit`; {k, n (cut to 40), x, y, z, d}
+function H.exploreMarks(marks, pos, range, limit)
+	local out = {}
+	if type(pos) ~= "table" then
+		return out
+	end
+	range = tonumber(range) or H.EXPLORE.range
+	for _, m in ipairs(marks or {}) do
+		if type(m) == "table" and H.EXPLORE.kinds[m.k] and tonumber(m.x) and tonumber(m.y) and tonumber(m.z) and math.abs(m.z - pos.z) <= 1 then
+			local d = math.max(math.abs(m.x - pos.x), math.abs(m.y - pos.y))
+			if d <= range then
+				out[#out + 1] = {k = m.k, n = tostring(m.n or ""):sub(1, 40), x = m.x, y = m.y, z = m.z, d = d + 50 * math.abs(m.z - pos.z)}
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.d ~= b.d then return a.d < b.d end
+		if a.x ~= b.x then return a.x < b.x end
+		return a.y < b.y
+	end)
+	for i = #out, (limit or H.EXPLORE.limit) + 1, -1 do
+		out[i] = nil
+	end
+	return out
+end
+
+-- the key of the region of a position ("rx:ry:z", regions of `size` tiles)
+function H.regionKey(p, size)
+	size = size or H.EXPLORE.region
+	return math.floor(p.x / size) .. ":" .. math.floor(p.y / size) .. ":" .. p.z
+end
+
+-- the map's places by region: [{key, x, y, z (the first place of the region), n (places in it)}], sorted by key, at most H.EXPLORE.regionsMax
+function H.exploreRegions(marks, size)
+	local by, out = {}, {}
+	for _, m in ipairs(marks or {}) do
+		if type(m) == "table" and H.EXPLORE.kinds[m.k] and tonumber(m.x) and tonumber(m.y) and tonumber(m.z) then
+			local k = H.regionKey(m, size)
+			local r = by[k]
+			if not r then
+				r = {key = k, x = m.x, y = m.y, z = m.z, n = 0}
+				by[k] = r
+				out[#out + 1] = r
+			end
+			r.n = r.n + 1
+		end
+	end
+	table.sort(out, function(a, b) return a.key < b.key end)
+	for i = #out, H.EXPLORE.regionsMax + 1, -1 do
+		out[i] = nil
+	end
+	return out
 end
 
 return H

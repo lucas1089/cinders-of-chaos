@@ -10022,6 +10022,108 @@ One hour, 100 bots, without `--checks`: 2105 deaths (about 21 a bot), 628 hunts 
   (`ignore`); a day that rolled over between the open and the claim is a skip (`skip_if` `changed`). A failed effect names what the
   server said meanwhile.
 
+### Bots that walk and explore (O803)
+
+Owner 2026-11-30 (pt-BR): "A gente precisa melhorar o comportamento dos bots. Eles ainda estão muito robotizados. Eles ficam muito tempo
+parados sem fazer nada e de repente se teleportam para uma caça ou algo assim. Eles têm que andar no mapa para achar os bugs, tanto visuais
+quanto de lógica ou qualquer outra coisa. Melhore as decisões deles e a rota que eles fazem também."
+
+Files: `tools/tester_explore.py` (pure parts and the exploration walk), `tools/testers.py` (the wiring), `tools/tester_core.py`
+(`BEHAVIOURS` gains `explore`, `rest`, `back`), `tools/bot_live.py` (`decision_view`), helper v48 (`tools/tester_helper.lua`,
+`tools/tester_helper_core.lua`). Tests: `python3 -I server/tools/tester_explore_test.py`, `testers_test.py` (section O803),
+`bot_live_test.py`, `tests/tester_helper_test.lua` (section O803). Walking is the default of `testers.py run`; `--teleports` is the run of
+before. Closed test mode, `--journey` and `--video` keep their own rules. No new `chaos-ctl.sh` option: the admin app's Testers card starts
+the walking run as it is.
+
+**What stood still and what teleported before (measured from the code of the default run, `testers start N M --checks`).**
+
+Stand-stills on purpose:
+
+| Where | How long | Now |
+|---|---|---|
+| `act()`: the pause between two picks | 5 to 15 s | 0.3 to 2 s (`TE.human_pause`) |
+| `do_hunt` at a spot with no monster | until the next pick | `wander` scores more the longer it stands; an empty spot: the bot walks on about 18 tiles (`hunt_move_walk`) |
+| the rest after a flee (`FLEE_REST`, `TC.back_due`) | 15 s, then until 80 % health or 120 s | `rest`: slow steps in the protection zone, a look round, an NPC greeted |
+| the rest after a death (`TC.death_rest`) | 20 s doubling to 300 s | the same `rest` |
+| the checks' rest (`check_rest`, O660) | up to 300 s in 1 s sleeps | `stroll` in the temple |
+| the checks wait in the temple (O660) and the sleeps of `do_checks` (10 s, then 3 s) | while a check runs its windows | kept: the checks work from there; counted by the stand watch (`while checks`) |
+| `do_town` | 8 s in the temple | 8 to 16 s of `stroll` |
+| `do_depot` | 3 s at the locker | kept (the locker opens and closes) |
+| `do_relog` | `RELOG_TOWN_WAIT` 2 s | kept (a logout in a protection zone) |
+| `do_keytest` | 15 s, then 3 s | kept (keystone runs only) |
+| `open_trade` | up to 3 s + 2 x 4 s | kept (the NPC's answer) |
+| after a death in `act()` | 3 s | kept (dead) |
+
+Helper teleports:
+
+| Where | Command | Now |
+|---|---|---|
+| login of a bot with checks left (O660) | `town` | the Town Portal when its checks start (`io.go('town')`) |
+| `keep_alive`: the rest is over (O800) | `hunt` / `hunt easier` | the `back` need: walk to the spot when it is within 60 tiles (`hunt where`), else the journey's route (temple teleport, hall stairs, hunt teleport, `hunt here` at the arrival); a step down leaves the hunt out of the route (`Journey.avoid`) |
+| `do_hunt`, a window with no experience | `hunt move` | a walk of about 18 tiles, `hunt here` |
+| `do_town` | `town`, then `hunt` | the Town Portal (`Journey.leave`), a walk round the temple; no `hunt` |
+| `do_depot` | `depot`, then `hunt` | the Town Portal, the locker on foot (`Journey.depot`) |
+| `do_shop` | `shop`, then `hunt` | the hall on foot (`Journey.take_gate`), the Loot Buyer or the Apothecary by the engine path, the Go to NPC button |
+| `sell_trip` (keep) | `shop Loot Buyer`, then `hunt` | the same walk to the Loot Buyer |
+| `do_relog` | `town` | the Town Portal |
+| system checks: `io.go('town' / 'hunt')` (about 40 call sites) | `town` / `hunt` | the Town Portal / the route (`TE.CHECK_COMMUTE` 120 s) |
+| flee under `FLEE_AT` (40 %) | `town` | **kept**: an emergency, as a person's own escape item |
+| a partner moved by a check (`io.go_of`) | `town` / `hunt` | kept (the other bot's place) |
+
+Every helper teleport that still replaces a walk is counted with its reason: `route: jump (...)`, `route: hall (...)`,
+`route: town (...)` (the journey's own fallbacks), `hunt: the walk by the hall did not arrive in 240 s`, `shop: the walk to X did not
+arrive`, `depot: ...`, `keep: sell trip: ...`, `hunt move: ...` and `enter npc` of a shop walk. The report line "helper teleports in place
+of walking" lists them.
+
+**Standing still.** `TE.IdleWatch` keeps the time since the bot last moved or acted: a step, a cast, a potion, a use, a new position in a
+helper answer (the engine's chase moves it too). A login and a death reset it. Every stand over `STAND_MAX` (10 s) is counted by the
+behaviour it happened in; the report shows how many, the longest and where.
+
+**Decisions.** `TE.needs(state, persona)` gives each behaviour a score and a reason: the rest (health, the O800 rule: while `back_at` is
+set), the walk back (the rest is over, or the bot is not at a hunt), the hunt (lower when it gave no experience for a window), the
+exploration (the explorer share, the time since the last one, the unvisited places near), the bag (`TC.keep_due`, how full), the shop, the
+depot, the town, a party and a message (other testers online), a client window (the coverage table), the loot (kills waiting), a few
+steps (the longer it stands, the more), a relog. `TE.choose` takes one of the three best, weighted by the square of the score, among the
+behaviours whose cooldown is over (`BEHAVIOURS`, unchanged report counters). `TE.personality(index)`: the main persona goes round
+explorer, hunter, trader, social by index, the mix is seeded, so two bots of one persona still differ. The staff map (O727) shows the picked
+need as the goal, its reason and score as the why (`BL.decision_view`), and the route steps as the plan.
+
+**Human touches.** Steps of an exploration come 0.25 to 0.45 s apart with a stop now and then to turn and look round (`TE.step_pause`, the
+turn packets 0x6F to 0x72); a rest walks slower (0.55 to 0.85 s a step). A long walk goes in legs of about 14 tiles (`!tester path toward
+X Y Z`): straight on when the tile is free, else beside the line, the sides in an order of the bot's own, so two walks to one place do not
+trace one line.
+
+**Exploration.** `explore` (weight 10, cooldown 45 s): `!tester explore` lists the map marks within 60 tiles (no boss rooms, no guild
+halls; a hunt mark with a monster far above the level is hot and left out), the teleports and stairs within 7 tiles (where a teleport
+leads) and the NPCs in sight. `TE.pick_target` takes a place this bot has not reached, the ones no bot reached first, the bot's own regions
+first (`!tester explore regions`: the map's marks by regions of 64 x 64 tiles, shared out by `TE.assign_regions(index, count)`), then the
+nearest. The bot walks there and notes:
+
+- a step the server refused where the engine path led: `!tester tile X Y Z` says why; a creature in the way is no finding, a tile with no
+  ground, a blocking or a house tile is, a free tile after two refusals;
+- a walk that gets no nearer for two legs: a stuck spot;
+- at a teleport or stairs it steps on: did not move it, put it somewhere else (more than 3 tiles from the destination), stairs to an
+  unexpected floor, a landing on no ground;
+- at an NPC: "hi" with no answer in 3 s (a finding after two silent greetings of that NPC by any bots);
+- on its own tile: no ground;
+- any time: a server text with a Lua value (`nil`, `table: 0x...`) or a placeholder (`%s`, `%d`, `{name}`), a window answer that starts as
+  JSON and does not parse (once per window and bot).
+
+After an exploration the bot is off its spot: the `back` need walks it back. A place tried twice without arriving is left for another.
+
+**Report.** Three sections after the coverage: "Bots that walk and explore (O803)" (the picks, the personalities, legs and steps on foot,
+places reached, the helper teleports in place of walking with their reasons, the stands over 10 s), "Map coverage" (cells of 16 x 16 tiles
+by floor, regions of 64 x 64 tiles with places visited of all, the regions never reached with the most places first, the places tried and
+reached by kind, the places never reached with their tries and why) and "Exploration findings" (by kind, the most first: the count, the
+first bot and position and detail, up to three other places). The data is run.json `explore`.
+
+**Helper v48** (`tools/tester_helper_core.lua`: `H.parseToward`, `H.towardCandidates`, `H.parseExplore`, `H.exploreMarks`,
+`H.regionKey`, `H.exploreRegions`, `H.parseTile`): `!tester path toward X Y Z`, `!tester hunt here | where`, `!tester explore [RANGE] |
+regions`, `!tester tile X Y Z`. None of them moves a character.
+
+Not run on the live server yet: no server was at hand for this change. The next run of the Testers card is the confirmation; the report's
+O803 sections show whether the bots walk, how often a fallback was needed, and what they found.
+
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
 Owner log 2026-10-28: every autosave printed `[Error - Game::saveIncremental] Could not save player Tester Ach.` (summary
