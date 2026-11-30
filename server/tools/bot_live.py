@@ -77,6 +77,7 @@ GOALS = {
     'pvp': ('PvP', 'the arena queue, a duel in the Marches or the battleground, tester against tester only, then the result (O811)'),
     'shops': ('Shops', 'an NPC shop on foot: potions, a tool or a basic piece it lacks, loot to sell; hi, trade, buy inside a gold budget, sell, bye (O814)'),
     'exchange': ('Exchange', 'an exchange NPC on foot: Conquest Tokens or shards at the Conquest vendor, the flask upgrade at the Apothecary (O814)'),
+    'wager': ('Bet', 'roulettes and the Gambler: a token spun at a lever, a sealed piece inside its budget, prizes and rarities against the configs (O816)'),
     'craft': ('Craft and gather', 'a profession, a recipe at a crafting table, orbs and gems on its pieces, salvage, the Gambler, a fusion or the Orb Exchange (O810)'),
 }
 
@@ -199,7 +200,7 @@ def behaviour_view(name, checks_todo=None, level=None, class_name=None):
     return {'goal': label, 'why': clean(why), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
-def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None, guild=None, match=None, target=None, look=None, chase=None, event=None, auction=None):
+def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None, guild=None, match=None, target=None, look=None, chase=None, event=None, auction=None, bet=None):
     """O803: goal, why, plan of a need the bot picked by its scores (tester_explore.needs / choose): the reason of the score is the why,
     the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step.
     O805: `trade` (the deal in progress in words) ends the why too. O806: `quest` (the quest step and the NPC in talk, in words) is the
@@ -209,7 +210,8 @@ def decision_view(name, why='', score=None, steps=None, party=None, said=None, q
     O812: `look` (its outfit and mount in words) ends the why too.
     O813: `chase` (the achievement it chases in words) ends the why too.
     O817: `event` (the event it heard or plays in words: tester_events.live_words) ends the why too
-    O815: `auction` (the auction in progress in words: the listing, its bid, the step) ends the why too"""
+    O815: `auction` (the auction in progress in words: the listing, its bid, the step) ends the why too
+    O816: `bet` (its roulette tokens and the Gambler gold of the run in words) ends the why too"""
     label, what = GOALS.get(name, (name.capitalize(), ''))
     w = why or what or 'picked by its needs'
     if score is not None:
@@ -234,6 +236,8 @@ def decision_view(name, why='', score=None, steps=None, party=None, said=None, q
         w = '%s; %s' % (w, event)
     if auction:
         w = '%s; auction: %s' % (w, auction)
+    if bet:   # O816: tester_wager.live_words
+        w = '%s; %s' % (w, bet)
     plan = [p for p in (steps or []) if p] or ['Finish: ' + what if what else 'Finish', 'Then the needs are weighed again after a short pause (0.3 to 2 s)']
     if quest:
         plan = ['Now: %s' % quest] + plan

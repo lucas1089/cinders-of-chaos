@@ -105,6 +105,11 @@ level queue for the arena (1v1; a party of two or three for 2v2 / 3v3), walk to 
 hunters and a share of the others ask a tester for a duel in the Marches ("x1?"), and the battleground is called when two teams of testers are
 online. Only a tester in a PvP place is ever a target (tester_pvp.may_attack). The report adds "PvP and arena (O811)"; the run's tester arena
 records, ratings, honor and Marches rows are removed when it ends.
+Roulettes and the Gambler (O816, tester_wager.py; the walking run, only while closed test mode is on): a bot that carries roulette tokens
+walks to the lever and spins like a player (its personality keeps some), each prize read back from the helper's record (`!tester wager`, v53)
+and checked against what the tile showed; after its last token one more pull must be refused. The Gambler gets a budget per visit, the slot of a
+gap or of its worst piece, now and then an early refresh; the stock is watched across a relog. The report adds "Roulettes and the Gambler
+(O816)": prize and rarity shares against the configs by chi-square, "too few" under the sample it needs.
 --retreat-at N (O662): the bots retreat under N percent health instead of 30 (a timid player): the scenario that forces a second retreat in a loop, so the
 raid's Leave button and the Town Portal refusal inside a dungeon are asked live (tester_checks.py retreat_at).
 """
@@ -150,6 +155,7 @@ import tester_codex as CDX  # noqa: E402  (bots use the Codex and the achievemen
 import tester_shops as SH  # noqa: E402  (bots use the NPC shops and the exchange NPCs, O814)
 import tester_events as EV  # noqa: E402  (bots take part in the events and the invasions, O817)
 import tester_auction as TA  # noqa: E402  (bots use the Character Bazaar and the market auction deeper, O815)
+import tester_wager as WG  # noqa: E402  (bots use the roulettes and the Gambler, O816)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -2172,6 +2178,17 @@ def craft_book():
     return _CRAFT_DATA['book']
 
 
+_WAGER_DATA = {}
+
+
+def wager_book():
+    """O816: the roulette configs, the Gambler's numbers, the hunting gold curve and the texts, read once a run (tester_wager.py)"""
+    if not _WAGER_DATA:
+        _WAGER_DATA.update(roulettes=WG.read_roulettes(), gamble=WG.read_gamble(), hunting=WG.read_hunting(), formats=WG.text_formats(),
+                           pt=WG.pt_map(), watch=WG.StockWatch())
+    return _WAGER_DATA
+
+
 def craft_allow():
     """O810: the item fusion allowlist read once a run (tester_craft.read_fusion_allow)"""
     if 'allow' not in _CRAFT_DATA:
@@ -2436,6 +2453,7 @@ class TesterBot(LT.Bot):
                 self.results.count('kicks', 'login: ' + reason, self)
             return False
         self.results.d['logins'] += 1
+        self.logins_n = getattr(self, 'logins_n', 0) + 1   # O816: a relog inside a Gambler window (tester_wager.StockWatch)
         self.live_set(cls=self.cls, level=self.level)
         self.results.log(self, 'login', 'in game')
         self.alive, self.died, self.health, self.health_at = True, False, 100, None
@@ -2592,6 +2610,7 @@ class TesterBot(LT.Bot):
         look = STY.view(self.style) if why and self.walking() else None   # O812: its mount and its look on the staff map
         chase = CDX.goal_words(self.codex_goal()) if why and self.walking() else None   # O813: the achievement it chases
         event = EV.live_words(self.events.get('cur')) if why and self.walking() and self.events else None   # O817: the event it plays
+        bet = WG.live_words(self.wager_mem) if why and name == 'wager' else None   # O816: its tokens and Gambler gold on the staff map
         quest = self.quest_live if why and name in ('quest', 'npc') else None   # O806: the quest step and the NPC in talk
         trade = None
         if why and self.walking():   # O805: the trade in progress on the staff map
@@ -2601,6 +2620,7 @@ class TesterBot(LT.Bot):
         v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase, event=event) if why else BL.behaviour_view(name, todo)
         auction = self.ac_live if why and name == 'auction' else None   # O815: the auction or market step in progress
         v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase, auction=auction) if why else BL.behaviour_view(name, todo)
+        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase, bet=bet) if why else BL.behaviour_view(name, todo)
         self.live_set(cls=self.cls, level=self.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
 
     # ---------------------------------------------------------------- what the server sends
@@ -6169,6 +6189,8 @@ class TesterBot(LT.Bot):
             ready.add('style')
         scores.update(CR.needs(self.craft_state(now), self.persona))   # O810: crafting and professions
         ready |= self.craft_ready(now)   # O810: its own cooldown (CR.COOLDOWN), not the scheduler's
+        scores.update(WG.needs(self.wager_state(now), self.persona))   # O816: the roulettes and the Gambler (closed test mode only)
+        ready |= self.wager_ready(now)   # O816: its own gap (WG.WAGER_GAP)
         scores.update(self.codex_needs(now))   # O813: the Codex and the achievements (their own gaps)
         ready |= {'codex', 'achieve'}
         scores.update(self.shops_needs(now))   # O814: the NPC shops and the exchange NPCs (their own gaps)
@@ -7830,6 +7852,289 @@ class TesterBot(LT.Bot):
         m['exchange_at'] = time.monotonic()
         self.hunt_since = None
         return ok
+    # ---------------------------------------------------------------- O816: the roulettes and the Gambler (tester_wager.py)
+    # A wager visit is one need of the walking run (`wager`, WG.needs, its own gap WG.WAGER_GAP): the tokens it carries for each roulette (its
+    # bag look, then `!tester wager`), the spins its personality wants (WG.spins_wanted), the walk to the lever, the pulls, the prize of each
+    # read back from the helper's record; or a visit to the Gambler with a budget of its own (WG.visit_budget), the slot it needs, an early
+    # refresh now and then, the stock and the rarities watched. Only while closed test mode is on: a spin and a purchase change its items and
+    # gold (the market's rule, O805).
+    wager_mem = None
+
+    def wager_stats(self):
+        st = self.results.d.get('wager')
+        if st is None:
+            st = self.results.d['wager'] = WG.new_stats()
+            st['source'] = ', '.join(sorted(r['file'] for r in wager_book()['roulettes'].values())) + ', ' + wager_book()['gamble'].get('source', '')
+        return st
+
+    def wager_me(self):
+        m = self.wager_mem
+        if m is None:
+            if self.persona is None:
+                self.persona = TE.personality(self.index)
+            m = self.wager_mem = {'last': None, 'gamble_at': None, 'tokens': {}, 'free': {}, 'rng': random.Random(8161 * (self.index + 1))}
+            self.wager_stats()['bots'][self.name] = {'keep': WG.keep_share(self.persona), 'bet': WG.bet(self.persona)}
+        return m
+
+    def wager_busy(self):
+        """a check or a party check holds the bot, or it is not walking: no wager visit"""
+        return self.name in PARTY_BUSY or self.checks_stay() or (self.checks is not None and not self.checks_done) or not self.walking()
+
+    def wager_tokens(self):
+        """{title: tokens held}: the newest of its bag look (top-level rows) and its last `!tester wager` answer"""
+        m, out = self.wager_me(), {}
+        rows = (self.bag_report or {}).get('rows') or []
+        for title, r in wager_book()['roulettes'].items():
+            n = sum(int(x.get('n') or 1) for x in rows if isinstance(x, dict) and int(x.get('id') or 0) == int(r.get('token') or -1))
+            out[title] = max(n, int(m['tokens'].get(title) or 0))
+        return out
+
+    def wager_state(self, now):
+        m = self.wager_me()
+        books = wager_book()['roulettes']
+        spins = {t: WG.spins_wanted(n, books[t]['need'], self.persona) for t, n in self.wager_tokens().items() if t in books}
+        return {'closed': bool(self.market_on()), 'busy': self.wager_busy(), 'resting': bool(self.back_at), 'party': self.group() is not None,
+                'since': None if m['last'] is None else now - m['last'], 'spins': spins, 'level': self.level,
+                'min_level': wager_book()['gamble']['min_level'],
+                'gamble_due': m['gamble_at'] is None or now - m['gamble_at'] >= WG.GAMBLE_GAP}
+
+    def wager_ready(self, now):
+        m = self.wager_me()
+        return {'wager'} if m['last'] is None or now - m['last'] >= WG.WAGER_GAP else set()
+
+    def wager_find(self, kind, detail):
+        WG.add_finding(self.wager_stats(), kind, detail, self.name)
+        self.results.log(self, 'BUG', 'wager finding: %s: %s' % (kind, detail))
+
+    def wager_texts(self, lines):
+        b = wager_book()
+        for line in lines or []:
+            for kind, detail in WG.text_findings(line, b['formats'], b['pt']):
+                self.wager_find(kind, detail)
+
+    def wager_live(self, step, why, title=None, extra=None):
+        if self.results.live is not None:
+            v = BL.decision_view('wager', '%s: %s' % (step, why), None, steps=WG.live_steps(step, why, title, extra))
+            self.live_set(goal=v['goal'], why=v['why'], plan=v['plan'])
+
+    async def wager_look(self, io):
+        """`!tester wager` (helper v53): its tokens, the levers, its gold, the spins recorded. None when the helper is older"""
+        r = await io.helper('wager', 'wager', TX.ANSWER)
+        if not isinstance(r, dict) or r.get('err'):
+            return None
+        m = self.wager_me()
+        m['tokens'] = {t: int((v or {}).get('n') or 0) for t, v in (r.get('tokens') or {}).items()}
+        if r.get('v'):
+            self.wager_stats()['helper'] = int(r['v'])   # the report names the helper version of the run
+        return r
+
+    async def do_wager(self, clock):
+        """O816: one wager visit (tester_wager.py): the look, the step (spins of the roulette whose tokens it carries, or the Gambler), played
+        and read back. None (not judged) when nothing was to do, closed mode is off or the helper is older than this need"""
+        if self.wager_busy():
+            return None
+        m, st = self.wager_me(), self.wager_stats()
+        m['last'] = time.monotonic()
+        if not self.market_on():
+            WG.note_step(st, 'none', 'closed mode off')
+            return None
+        io = ExploreIO(self, clock)   # its use_at reads the server's lines of a pull (a lever on the map)
+        look = await self.wager_look(io)
+        if look is None:
+            WG.note_step(st, 'look', 'no wager answer (helper older than v53)')
+            return None
+        books = wager_book()['roulettes']
+        f = {'spins': {t: WG.spins_wanted(m['tokens'].get(t, 0), books[t]['need'], self.persona) for t in books},
+             'gamble_due': m['gamble_at'] is None or time.monotonic() - m['gamble_at'] >= WG.GAMBLE_GAP, 'level': self.level,
+             'min_level': wager_book()['gamble']['min_level']}
+        step, title, why = WG.next_step(f, m['rng'])
+        if step is None:
+            WG.note_step(st, 'none', why)
+            return None
+        self.results.log(self, 'do', 'wager: %s (%s)' % (step, why))
+        self.wager_live(step, why, title)
+        if step == 'spin':
+            ok = await self.wager_spins(clock, io, look, title, f['spins'][title])
+        else:
+            ok = await self.wager_gamble(clock, io, look)
+        WG.note_step(st, step, 'ok' if ok else 'not judged' if ok is None else 'failed')
+        if self.walking() and not self.wager_busy():
+            self.want_back, self.hunt_since = True, None   # it walked to a lever or the Gambler: the walk back to its hunt is the next `back` need
+        return ok
+
+    async def wager_walk(self, clock, lever, title):
+        """next to a roulette lever on foot (legs toward it when it is far on its floor, the temple first from another floor); the helper's
+        `wager go` last, counted. -> 'foot', 'helper' or why not"""
+        p = lever.get('pos') or {}
+        goal = (int(p.get('x') or 0), int(p.get('y') or 0), int(p.get('z') or 0))
+        here = TE.pos_of(self.last_pos)
+        if here and here[2] != goal[2]:
+            await self.go_town(clock, 'the %s roulette is on another floor: from the temple' % title)
+            here = TE.pos_of(self.last_pos)
+        if here and here[2] == goal[2] and TE.cheb(here, goal) > 25:
+            t = {'kind': 'mark', 'k': 'lever', 'n': '%s roulette' % title, 'x': goal[0], 'y': goal[1], 'z': goal[2]}
+            await TE.walk_watch(ExploreIO(self, clock), self.explorer_of(), self.world(), t, 4)
+        how = await self.walk_to('pos %d %d %d' % goal, clock)
+        if how in ('foot', 'gone'):
+            return how
+        r = await self.helper_says('wager go %d' % int(lever.get('aid') or 0), 'wager', 6.0)
+        if isinstance(r, dict) and r.get('go'):
+            TE.note_fallback(self.world(), 'wager: the %s roulette lever: %s' % (title, how))
+            self.wager_stats()['fallbacks'] += 1
+            return 'helper'
+        return how
+
+    async def wager_pull(self, io, lever, title, wait):
+        """one pull of the lever (0x82 on its tile, as a click) and the record of the spin: (record or None, tokens after, the text lines)"""
+        p = lever.get('pos') or {}
+        n0 = self.recent_n
+        await io.use_at({'x': p.get('x'), 'y': p.get('y'), 'z': p.get('z')}, lever.get('clientId'), lever.get('stackpos') or 1)
+        t0 = time.monotonic()
+        rec, after = None, None
+        aids = wager_book()['roulettes'][title]['aids']
+        while time.monotonic() - t0 < wait and io.alive():
+            await io.sleep(2.0)
+            r = await io.helper('wager', 'wager', TX.ANSWER)
+            if isinstance(r, dict) and not r.get('err'):
+                after = int(((r.get('tokens') or {}).get(title) or {}).get('n') or 0)
+                mine = [s for s in r.get('spins') or [] if isinstance(s, dict) and int(s.get('aid') or 0) in aids]
+                if mine:
+                    rec = mine[-1]
+                    break
+        new = min(self.recent_n - n0, len(self.recent))
+        return rec, after, list(self.recent[-new:]) if new > 0 else []
+
+    async def wager_spins(self, clock, io, look, title, n):
+        """the spins of one roulette: the walk to its lever, `n` pulls with their prizes and findings, the token count read before and after
+        each; after its last token, one more pull once per roulette and run (a spin without a token must be refused)"""
+        st, m = self.wager_stats(), self.wager_me()
+        roul = wager_book()['roulettes'][title]
+        lever = next((l for l in look.get('levers') or [] if isinstance(l, dict) and int(l.get('aid') or 0) in roul['aids']), None)
+        if lever is None:
+            WG.note_step(st, 'spin', 'scan running' if look.get('scan') else 'no lever found')
+            return None
+        how = await self.wager_walk(clock, lever, title)
+        if how not in ('foot', 'helper'):
+            return None
+        row = WG.roulette_row(st, title)
+        held = int(m['tokens'].get(title) or 0)
+        row['kept'] += max(0, held - n * roul['need'])
+        done = 0
+        for _ in range(n):
+            if not io.alive():
+                break
+            before = held
+            rec, after, lines = await self.wager_pull(io, lever, title, WG.SPIN_WAIT)
+            self.wager_texts(lines)
+            free = bool(m['free'].get(title))
+            outcome, key, fs = WG.spin_findings(rec, roul, self.level, wager_book()['hunting'], before, after, free)
+            for kind, detail in fs:
+                self.wager_find(kind, detail)
+            WG.note_spin(st, title, outcome, key, (before - after) if after is not None else 0)
+            m['free'][title] = rec is not None and not rec.get('ok')
+            if after is not None:
+                held = m['tokens'][title] = after
+            if outcome == 'refused':
+                break
+            done += 1
+            self.wager_live('spin', '%d of %d at the %s roulette' % (done, n, title), title, 'Last prize: %s' % (key or outcome))
+            self.results.log(self, 'do', 'wager: %s roulette: %s' % (title, key or outcome))
+            await io.sleep(WG.SPIN_GAP)
+        probes = st.setdefault('probed', [])
+        if held < roul['need'] and title not in probes and not m['free'].get(title) and io.alive():
+            probes.append(title)
+            st['probes']['tried'] += 1
+            rec, _, lines = await self.wager_pull(io, lever, title, WG.SPIN_WAIT / 2)
+            self.wager_texts(lines)
+            f = WG.probe_finding(rec, m['free'].get(title))
+            if f:
+                self.wager_find(*f)
+            else:
+                st['probes']['refused'] += 1
+        return True if done else None
+
+    async def wager_gamble(self, clock, io, look):
+        """the Gambler: the visit's budget, the stock watched, the slot it needs (a gap first, then its worst piece), an early refresh when it
+        likes to bet, each purchase read back (the gold, the reveal, the piece and its item level), the rarities counted against the window's odds"""
+        st, m = self.wager_stats(), self.wager_me()
+        g, book = st['gamble'], wager_book()
+        m['gamble_at'] = time.monotonic()
+        gold = int(look.get('money') or 0) + int(look.get('bank') or 0)
+        budget = WG.visit_budget(self.persona, self.level, gold, book['hunting'])
+        found, _ = await TX.found_look(io)
+        why, _ = await TX.chore_walk(io, self.name, 'Mordecai Ashwager')
+        if why:
+            return None
+        g['visits'] += 1
+        try:
+            reply = await io.request('gamble', 'open', {}, ('state',), TX.ANSWER)
+            a = (reply or {}).get('data') if isinstance(reply, dict) else None
+            if not isinstance(a, dict):
+                return None
+            f = book['watch'].note(self.name, a, getattr(self, 'logins_n', 0))
+            if f:
+                self.wager_find(*f)
+            odds = WG.rarity_shares(a)
+            if odds:
+                g['odds'] = odds
+            left, bought, refreshed, any_ok = budget, set(), False, None
+            for _ in range(WG.PIECES_MAX + 1):
+                row, why = WG.pick_piece(a.get('items'), found, left, bought)
+                if row is None:
+                    if WG.refresh_wanted(a, left, self.persona, refreshed):
+                        refreshed = True
+                        await io.sleep(TX.GAMBLE_GAP)
+                        r = await io.request('gamble', 'reroll', {'w': a.get('w')}, ('result',), TX.ANSWER)
+                        res = (r or {}).get('data') if isinstance(r, dict) else None
+                        await io.sleep(TX.GAMBLE_GAP)
+                        again = await io.request('gamble', 'open', {}, ('state',), TX.ANSWER)
+                        b = (again or {}).get('data') if isinstance(again, dict) else None
+                        for kind, detail in WG.refresh_findings(book['gamble'], a, b, res, a.get('money'), (b or {}).get('money')):
+                            self.wager_find(kind, detail)
+                        self.wager_texts([(res or {}).get('text')] if isinstance(res, dict) else [])
+                        if isinstance(res, dict) and res.get('ok') and isinstance(b, dict):
+                            spent = int(a.get('money') or 0) - int(b.get('money') or 0)
+                            g['refresh']['n'] += 1
+                            g['refresh']['gold'] += max(0, spent)
+                            left -= max(0, spent)
+                            book['watch'].note(self.name, b, getattr(self, 'logins_n', 0))
+                            a = b
+                            continue
+                    elif WG.pick_piece(a.get('items'), found, gold, bought)[0] is not None:
+                        g['stops'] += 1
+                    break
+                self.wager_live('gamble', why, None, '%s (%s) for %s gold' % (row.get('n'), row.get('sn'), row.get('p')))
+                await io.sleep(TX.GAMBLE_GAP)
+                r = await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('result',), TX.ANSWER)
+                res = (r or {}).get('data') if isinstance(r, dict) else None
+                await io.sleep(TX.GAMBLE_GAP)
+                again = await io.request('gamble', 'open', {}, ('state',), TX.ANSWER)
+                b = (again or {}).get('data') if isinstance(again, dict) else None
+                pc = await io.helper('wager piece %d' % int(row.get('id') or 0), 'wager', TX.ANSWER)
+                pieces = pc.get('pieces') if isinstance(pc, dict) and isinstance(pc.get('pieces'), list) else None
+                for kind, detail in WG.buy_findings(row, a, b, res, pieces):
+                    self.wager_find(kind, detail)
+                self.wager_texts([(res or {}).get('text')] if isinstance(res, dict) else [])
+                ok = isinstance(res, dict) and bool(res.get('ok'))
+                any_ok = bool(any_ok) or ok
+                if ok:
+                    g['pieces'] += 1
+                    g['gold'] += int(row.get('p') or 0)
+                    m['spent'] = int(m.get('spent') or 0) + int(row.get('p') or 0)
+                    WG.count(g['slots'], str(row.get('s')))
+                    WG.count(g['why'], why.split(':')[0])
+                    rv = res.get('reveal') if isinstance(res.get('reveal'), dict) else {}
+                    if rv.get('rn'):
+                        WG.count(g['rarities'], str(rv['rn']))
+                    left -= int(row.get('p') or 0)
+                    bought.add(row.get('s'))
+                    self.results.log(self, 'do', 'wager: the Gambler: %s %s for %s gold (%s)' % (rv.get('rn') or '?', row.get('n'), row.get('p'), why))
+                if not isinstance(b, dict) or len(bought) >= WG.PIECES_MAX:
+                    break
+                a = b
+            return any_ok
+        finally:
+            await io.request('gamble', 'close', {}, [], TX.ANSWER)
 
     # ---------------------------------------------------------------- O813: the Codex and the achievements (tester_codex.py)
     codex = None
@@ -9248,6 +9553,8 @@ def report_text(a):
         text += '\n'.join(CR.report_lines(res['craft'])) + '\n'
     if res.get('shops'):   # O814: visits per shop NPC, bought / sold and gold, the exchanges, the findings
         text += '\n'.join(SH.report_lines(res['shops'])) + '\n'
+    if res.get('wager'):   # O816: spins per roulette, prizes and shares against the weights, the Gambler's gold, pieces and rarities, findings
+        text += '\n'.join(WG.report_lines(res['wager'], wager_book()['roulettes'])) + '\n'
     if res.get('codex'):   # O813: Codex entries read, Bestiary unlocks seen, achievements progressed / earned, titles, the findings
         text += '\n'.join(CDX.report_lines(res['codex'])) + '\n'
     if res.get('events'):   # O817: events heard, joined, skipped with the reason, waves, kills, deaths, rewards, the findings

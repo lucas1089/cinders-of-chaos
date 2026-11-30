@@ -106,6 +106,9 @@
 --     goal and what to do there), the path on foot to the entrance (the engine's own pathfinding), the step next to the entrance
 --     portal when there is none (the bot walks the last step into it itself) and the close of the testers' own raid; the walk,
 --     the fights, the potions and the loot are the bot's own (tester_checks.py closed_raid)
+--   * "!tester wager [state | path AID | go AID | piece ID]" (O816, v53): the roulette levers (a wide scan round the temple, kept), the tokens the
+--     bot carries, the spins recorded by the wrap of ChaosPrizes.rouletteReward (testers only: the prize shown on the tile, the gives, the gold
+--     and items before and after), the way to a lever, the TEST ONLY step next to it (`go`, logged) and a Gambler piece's item levels read back
 --   * once a minute it counts the testers in game; the server console gets "[tester-helper] testers online: N" when
 --     the count changed, and every 5 minutes anyway
 --   * anomalies (one console line each, "[tester-anomaly] <json>", testers.py report reads the server log): a hit taken
@@ -135,7 +138,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 52
+HELPER_VERSION = 53
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -3473,6 +3476,224 @@ function commands.craft(player, arg)
 	else
 		tell(player, "craft", H.cutAnswer(out))
 	end
+end
+
+-- ---------------------------------------------------------------- O816 the roulettes and the Gambler (tester_wager.py)
+-- "!tester wager [state | path AID | go AID | piece ID]" (helper v53): the levers of the roulettes (a wide scan round the temple, a slice per tick, kept
+-- for the run), the tokens of each roulette the bot carries, the spins the wrap below recorded for it (drained by `state`), the way on foot to a
+-- lever, the TEST ONLY step next to a lever (`go`, counted by the bot as a fallback, logged) and the item levels of a Gambler piece read back. The
+-- lever, the spin and the Gambler's window are the bot's own packets; nothing here gives or takes an item or gold.
+T.levers = T.levers or {} -- action id -> {aid, title, pos, clientId, stackpos}
+T.spins = T.spins or {} -- player guid -> spin records not read yet
+T.leverScan = T.leverScan or nil -- the running wide scan {s = H.wagerScanStart(...), at = os.time()}
+
+local function leverItems(x, y, z)
+	local tile = Tile(Position(x, y, z))
+	if not tile then
+		return nil
+	end
+	local out
+	for _, it in ipairs(tile:getItems() or {}) do
+		local okA, aid = pcall(function() return it:getActionId() end)
+		if okA and H.ROULETTE_AIDS[aid] then
+			local itype = ItemType(it:getId())
+			out = out or {}
+			out[#out + 1] = {aid = aid, id = it:getId(), clientId = itype and itype:getClientId() or 0, stackpos = tile:getThingIndex(it)}
+		end
+	end
+	return out
+end
+
+local function leverScanTick()
+	local sc = T.leverScan
+	if not sc or sc.s.done then
+		return
+	end
+	local ok, err = pcall(H.wagerScanStep, sc.s, H.WAGER_SCAN.perTick, leverItems, T.levers)
+	if not ok then
+		print("[tester-helper] O816 lever scan: " .. tostring(err))
+		sc.s.done = true
+		return
+	end
+	if sc.s.done then
+		local n = 0
+		for _ in pairs(T.levers) do
+			n = n + 1
+		end
+		print("[tester-helper] O816 lever scan: " .. n .. " roulette lever(s) in " .. sc.s.tiles .. " tiles")
+		return
+	end
+	addEvent(leverScanTick, H.WAGER_SCAN.tickMs)
+end
+
+-- the scan starts at the first `wager` of a tester and again after `retry` seconds when it found nothing
+local function leverScanEnsure(player)
+	local sc = T.leverScan
+	if sc and (not sc.s.done or next(T.levers) ~= nil or os.time() - sc.at < H.WAGER_SCAN.retry) then
+		return
+	end
+	local c = temple(player)
+	T.leverScan = {s = H.wagerScanStart({x = c.x, y = c.y, z = c.z}), at = os.time()}
+	addEvent(leverScanTick, H.WAGER_SCAN.tickMs)
+end
+
+local function heldCount(player)
+	local n = 0
+	local bp = player:getSlotItem(CONST_SLOT_BACKPACK)
+	if bp and bp:isContainer() then
+		local ok, c = pcall(function() return bp:getItemHoldingCount() end)
+		n = n + (ok and tonumber(c) or 0)
+	end
+	local okI, inbox = pcall(function() return player:getStoreInbox() end)
+	if okI and inbox then
+		local ok, c = pcall(function() return inbox:getItemHoldingCount() end)
+		n = n + (ok and tonumber(c) or 0)
+	end
+	return n
+end
+
+-- the wrap of the roulettes' reward (prizes.lua): a tester's spin is recorded, everyone else's reward runs as it is. Wrapped again after a reload of
+-- prizes.lua (its functions are new then).
+local function wrapPrizes()
+	local P = ChaosPrizes
+	if not (P and P.rouletteReward and P.give) or P.rouletteReward == T.rewardWrap then
+		return
+	end
+	local origReward, origGive = P.rouletteReward, P.give
+	T.giveWrap = function(player, id, count, charges)
+		local where = origGive(player, id, count, charges)
+		local c = T.capture
+		if c and player and player.getId and player:getId() == c.pid then
+			c.gives[#c.gives + 1] = {id = id, n = count, where = where}
+		end
+		return where
+	end
+	T.rewardWrap = function(playerId, config, position, label)
+		local player = Player(playerId)
+		if not (player and eligible(player)) then
+			return origReward(playerId, config, position, label)
+		end
+		local aid = tonumber(config and config.actionId)
+		local pool = ChaosRoulettePools and aid and ChaosRoulettePools[aid] or nil
+		local shown
+		local okT, thing = pcall(function() local tile = position and Tile(position); return tile and tile:getTopVisibleThing() end)
+		if okT and thing and thing.isItem and thing:isItem() then
+			shown = {id = thing:getId(), count = thing:getCount()}
+		end
+		local entry = shown and pool and ChaosPrizesCore and ChaosPrizesCore.entryOf(pool, shown.id) or nil
+		local v = {t = os.time(), aid = aid, title = pool and pool.title or tostring(label), shown = shown, kind = entry and entry.kind or nil,
+			level = player:getLevel(), money0 = player:getMoney(), held0 = heldCount(player)}
+		T.capture = {pid = player:getId(), gives = {}}
+		local ok, ret = pcall(origReward, playerId, config, position, label)
+		v.gives, T.capture = T.capture.gives, nil
+		v.ok, v.err = ok and ret and true or false, not ok and tostring(ret) or nil
+		v.money1, v.held1 = player:getMoney(), heldCount(player)
+		local guid = player:getGuid()
+		T.spins[guid] = H.pushSpin(T.spins[guid] or {}, H.spinRecord(v))
+		if not ok then
+			print("[tester-helper] O816 roulette reward: " .. tostring(ret))
+			return false
+		end
+		return ret
+	end
+	P.give, P.rouletteReward = T.giveWrap, T.rewardWrap
+end
+pcall(wrapPrizes)
+
+local function tokensOf(player)
+	local out = {}
+	for aid, title in pairs(H.ROULETTE_AIDS) do
+		local cfg = ChaosRoulettePools and ChaosRoulettePools[aid]
+		if cfg and cfg.token and out[title] == nil then
+			out[title] = {token = cfg.token, need = cfg.tokenCount or 1, n = player:getItemCount(cfg.token)}
+		end
+	end
+	return out
+end
+
+local function piecesOf(player, id)
+	local out = {}
+	local function look(item)
+		if item and item:getId() == id and #out < 12 then
+			local C = ChaosCrafting
+			local okL, il = pcall(function() return C and C.levelOf and C.levelOf(item) end)
+			local okR, r = pcall(function() return C and C.rarityOf and C.rarityOf(item) end)
+			local okN, rn = pcall(function() return C and C.rarityName and okR and r and r > 0 and C.rarityName(r) end)
+			out[#out + 1] = {il = okL and tonumber(il) or nil, r = okR and tonumber(r) or nil, rn = okN and rn or nil}
+		end
+	end
+	local function walk(c)
+		local ok, items = pcall(function() return c:getItems(true) end)
+		for _, item in ipairs(ok and items or {}) do
+			look(item)
+		end
+	end
+	local bp = player:getSlotItem(CONST_SLOT_BACKPACK)
+	if bp and bp:isContainer() then
+		walk(bp)
+	end
+	for _, f in ipairs({"getStoreInbox", "getInbox"}) do
+		local ok, c = pcall(function() return player[f](player) end)
+		if ok and c then
+			walk(c)
+		end
+	end
+	return out
+end
+
+function commands.wager(player, arg)
+	local q, usage = H.parseWager(arg)
+	if not q then
+		tell(player, "wager", {err = usage})
+		return
+	end
+	pcall(wrapPrizes)
+	if q.what == "piece" then
+		tell(player, "wager", {id = q.id, pieces = piecesOf(player, q.id)})
+		return
+	end
+	leverScanEnsure(player)
+	local here = posOf(player:getPosition())
+	if q.what == "path" or q.what == "go" then
+		local l = T.levers[q.aid]
+		if not l then
+			tell(player, "wager", {err = "no lever of " .. q.aid .. " known", scan = T.leverScan and not T.leverScan.s.done or nil})
+			return
+		end
+		if q.what == "go" then
+			local spot = freeNear(l.pos, nil, 2)
+			if not spot then
+				tell(player, "wager", {err = "no free tile next to the lever", lever = l})
+				return
+			end
+			player:teleportTo(spot)
+			print("[tester-helper] TEST ONLY: " .. player:getName() .. " put next to the " .. l.title .. " roulette lever (no walk got there)")
+			tell(player, "wager", {go = true, lever = l, pos = posOf(player:getPosition()), landed = landed(player, spot)})
+			return
+		end
+		local got, why = tilePath(player, l.pos)
+		tell(player, "wager", H.cutAnswer({lever = l, pos = here}, got or {err = why}))
+		return
+	end
+	local guid = player:getGuid()
+	local spins, rest = {}, {}
+	for i, r in ipairs(T.spins[guid] or {}) do -- at most 10 a read: the answer stays one short text message
+		if i <= 10 then
+			spins[#spins + 1] = r
+		else
+			rest[#rest + 1] = r
+		end
+	end
+	T.spins[guid] = #rest > 0 and rest or nil
+	local levers = {}
+	for _, l in pairs(T.levers) do
+		levers[#levers + 1] = l
+	end
+	table.sort(levers, function(a, b) return a.aid < b.aid end)
+	tell(player, "wager", {v = HELPER_VERSION, pos = here, level = player:getLevel(), money = player:getMoney(),
+		bank = player.getBankBalance and player:getBankBalance() or nil, tokens = tokensOf(player), levers = levers,
+		nearest = H.nearestLever(T.levers, here), scan = T.leverScan and not T.leverScan.s.done or nil,
+		wrapped = ChaosPrizes and ChaosPrizes.rouletteReward == T.rewardWrap or false, spins = spins})
 end
 
 -- ---------------------------------------------------------------- O657 the exercise dummy, the mount and the kill task

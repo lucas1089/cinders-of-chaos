@@ -11086,6 +11086,79 @@ Not run on the live server yet: no server was at hand for this change. Unverifie
 `config.local.php`, the database user's rights), the starter coins at a spare's first login (only while the beta is on), the lock's
 refusal text over the wire and the probe's read of it, the seller's and the buyer's logins after a transfer (`slotFree` of the buyer's
 account), the market's refusal of a remote `list` of the partner bot, `fillable` for a stack, the sweep after the helper's expiry.
+### Bots use the roulettes and the Gambler (O816)
+
+Tester bots spin the roulettes and buy at the Gambler like players, in the walking run.
+
+**How the owner runs it.** Admin app:
+1. Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar. The VPS gets the new `server/tools` and helper v53.
+2. Comandos > Ações rápidas > Testers e bots > card Testers > Modo fechado > Ligar.
+3. Testers > Iniciar.
+
+A spin and a purchase change the tester's own items and gold. So the need runs only while closed test mode is on, as the market of O805.
+No new button and no new `chaos-ctl.sh` command.
+Shell fallback: `chaos-ctl.sh testers closed on`, then `chaos-ctl.sh testers start N MINUTOS --restart 300`.
+The report (card Testers > Relatório, `chaos-ctl.sh testers report`) has the section "Roulettes and the Gambler (O816)".
+Its first line names the helper version that answered the bots (`v` of the `wager` answer).
+
+Files:
+- `tools/tester_wager.py`: the pure parts. Readers of the four roulette configs, `gamble_config.lua`, `hunt_gold_config.lua` and the texts. The draw of `ChaosPrizesCore.odds` and `ChaosGambleCore.rerollPrice` in Python. The statistics rule, the choices, the findings and the report.
+- `tools/testers.py`: the wiring. `do_wager`, `wager_state`, `wager_ready`, `wager_spins`, `wager_pull`, `wager_walk`, `wager_gamble`.
+- `tools/bot_live.py`: goal "Bet"; `decision_view` ends the why with its tokens and its Gambler gold.
+- `tools/tester_helper.lua` v53, `tools/tester_helper_core.lua`: the command `!tester wager`.
+
+Tests:
+- `python3 -I server/tools/tester_wager_test.py`: the rules on the real configs, the Lua draw and refresh price held equal, the wiring on fake bots.
+- `tests/wager_testers_test.lua` in the server loop: the parser, the lever scan, the spin record, the wrap.
+
+`--teleports`, `--journey` and `--video` leave it alone. So does every bot a check or a party check (`PARTY_BUSY`) holds.
+
+**Helper v53: `!tester wager [state | path AID | go AID | piece ID]`.** The older commands stay.
+- `state`: its tokens per roulette, its gold and bank, the levers found and the spin records since the last read, at most 10 a read.
+- `path AID`: the engine path next to a lever.
+- `go AID`: TEST ONLY. It puts the bot next to the lever when no walk got there. The server log says so, and the report counts it.
+- `piece ID`: the item level and rarity of each copy of an item the bot holds.
+
+The base lever scripts are not in this repository. So the helper finds the levers by their action ids (boss 18562, exercise 18563, premium 18564, crystal 18565 and 18566). It scans round the temple in slices, 120 tiles on three floors, and keeps what it finds.
+It wraps `ChaosPrizes.rouletteReward` for testers only. For a tester it records the prize shown on the tile, what `ChaosPrizes.give` gave, and the gold and items held before and after. Everyone else gets the reward as before.
+
+**Roulettes.** A bot holding tokens weighs the need "wager". Its own gap is 10 minutes.
+- Its personality keeps a share of the tokens: hunters spin all, traders keep about two thirds. At most 8 spins a visit.
+- It walks to the lever in legs, then the engine path. The helper's `go` is the counted fallback.
+- It pulls the lever with the client's use packet, as a click does. Then it reads the record of the spin.
+- After its last token it pulls once more, once per roulette and run. That pull must be refused.
+- A spin after one with no prize is free on the server, so it is not judged as "without a token".
+
+**Gambler.** From level 40, at most every 30 minutes.
+- A budget per visit: up to 12 % of its gold and bank, scaled by how much it likes to bet. Never above 0.6 of an hour of hunting gold at its level.
+- The slot: a slot it does not wear first, then the slot it wears worst.
+- An early refresh when the window offers one, it costs at most half the budget left, and the bot likes to bet. At most once a visit.
+- At most two pieces a visit. Each is read back: the gold, the reveal, the piece the bot now holds and its item level.
+
+**Statistics rule.** Chi-square goodness of fit of the counts against the configured shares.
+- Prize shares come from the weights by the server's own draw. Gambler rarities come from the odds the window shows.
+- Rare categories are pooled until every bucket expects at least 5.
+- The test needs at least 30 observations, more when the commonest share leaves a small rest: 5 / (the smaller of the top share and its rest).
+- p < 0.001 is outside the band. With fewer observations the report says "too few" and makes no finding.
+- At about two spins per bot visit, a roulette needs about 15 bot visits per run to be judged.
+
+**Findings.**
+- A token taken and no prize.
+- A prize shown different from the prize given. Gold is checked against the hunting curve; a chest against its tier.
+- A prize not in the roulette's pool.
+- A prize share outside its band, with enough spins.
+- A spin allowed without a token.
+- Gold taken without a piece. The Gambler took other gold than the price.
+- A piece or item level other than the one shown.
+- A stock that changes inside a window, after a relog too.
+- A refresh priced different from the config.
+- Rarity shares outside their band.
+- Text with nil, %s or {name}, or a sentence of these systems without pt-BR.
+
+**Report.** Spins per roulette, tokens spent and kept, prizes, shares against the weights and the fit. Then pulls without a token, the Gambler's visits, gold, pieces, slots, refreshes and rarities, and the findings.
+The staff bot map shows goal "Bet", the step, and the tokens and Gambler gold of the bot.
+
+**Needs a live server.** The scan's lever positions, the lever's refusal texts, the roulette's turn time against the 25 s wait, the spin records, the rarity names of the reveal and the item levels `piece` reads.
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 

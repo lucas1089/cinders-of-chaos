@@ -1977,6 +1977,9 @@ jobs:
       - name: Tester bots use the Character Bazaar and auctions (bazaar rules, ring and spares, bids by personality, lock, settle, fee, account and public findings, market undercut, fill, expiry, cancel, coins, history, clean-up by names, wiring; O815)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_auction_test.py
+      - name: Tester bots use the roulettes and the Gambler (configs read, the draw and refresh price as the Lua, chi-square shares with too few, spins by personality, piece pick, findings, stock watch, report, wiring; O816)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_wager_test.py
 
       - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
         if: env.CI_ALL == 'true'
