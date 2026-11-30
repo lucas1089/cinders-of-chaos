@@ -146,6 +146,7 @@ import tester_groupcontent as GC  # noqa: E402  (bots run dungeons and raids, O8
 import tester_pvp as PVP  # noqa: E402  (bots in PvP and the arena, O811)
 import tester_style as STY  # noqa: E402  (bots ride mounts and wear cosmetics, O812)
 import tester_craft as CR  # noqa: E402  (bots that craft and use professions, O810)
+import tester_codex as CDX  # noqa: E402  (bots use the Codex and the achievements, O813)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -2422,13 +2423,14 @@ class TesterBot(LT.Bot):
                 party = '%s of %d, leader %s' % ('leads a party' if g.leader == self.name else 'in a party', g.size(), g.leader)
             said = self.talker.last_line if self.talker is not None else None
         look = STY.view(self.style) if why and self.walking() else None   # O812: its mount and its look on the staff map
+        chase = CDX.goal_words(self.codex_goal()) if why and self.walking() else None   # O813: the achievement it chases
         quest = self.quest_live if why and name in ('quest', 'npc') else None   # O806: the quest step and the NPC in talk
         trade = None
         if why and self.walking():   # O805: the trade in progress on the staff map
             d = self.thub().deal_of(self.name)
             trade = '%s (%s)' % (d.label(), d.state) if d is not None else None
         guild = TG.live_words(self.ghub().reg, self.name) if why and self.walking() else None   # O808: guild and war on the staff map
-        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look) if why else BL.behaviour_view(name, todo)
+        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase) if why else BL.behaviour_view(name, todo)
         self.live_set(cls=self.cls, level=self.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
 
     # ---------------------------------------------------------------- what the server sends
@@ -2554,6 +2556,7 @@ class TesterBot(LT.Bot):
             self.settle(kind, 'expected')
         self.deaths_at.append(time.monotonic())
         del self.deaths_at[:-20]
+        self.codex_event('death')   # O813: its own count of deaths (the achievement counter `deaths`)
         if getattr(self, 'idle_watch', None) is not None:
             self.idle_watch.reset(time.monotonic())   # O803: a dead bot does not stand
         self.trouble = (self.trouble or []) + [time.monotonic()]   # O800: two in a row: an easier hunt
@@ -2668,6 +2671,7 @@ class TesterBot(LT.Bot):
             if self.walking():
                 self.talk_party_or('level', 'say')   # O804: "upei"
                 self.style_event('level')   # O812: a new level, a new look; the level-up wings must come
+                self.codex_event('level')   # O813: a level achievement may be due; the achievements are looked at again
         elif kind == 'death':
             self.on_death()
 
@@ -2712,6 +2716,8 @@ class TesterBot(LT.Bot):
                 fut.set_result(msg)
         if getattr(self, 'style_ext', None) is not None and self.walking():
             self.style_ext(op, msg)   # O812: the level-up wings, the looks of the footprints and pieces, the dissolve kills
+        if getattr(self, 'codex_ext', None) is not None and self.walking():
+            self.codex_ext(op, msg)   # O813: achievement lists and unlocks, Bestiary kills, its own kills (the loot filter)
         hook = getattr(self.args, 'on_answer', None)
         if hook:
             hook(self, op, msg)
@@ -2938,6 +2944,7 @@ class TesterBot(LT.Bot):
                 self.live_poll(now)   # O727: the position for the staff's map, also while a long behaviour or a check runs
                 self.talk_tick(now)   # O804: answers after their typing time, greetings, the run's party and delivery rules
                 self.style_tick(now)   # O812: minutes mounted, off the mount in a fight, the level-up wings awaited
+                self.codex_tick(now)   # O813: Bestiary kills awaited, the reward texts after an unlock
             except (ConnectionError, OSError):
                 return
             await asyncio.sleep(TC.beat_delay(time.monotonic(), self.ready))   # O665: awake when the attack group is ready, not on a 0.25 s grid
@@ -5989,6 +5996,8 @@ class TesterBot(LT.Bot):
             ready.add('style')
         scores.update(CR.needs(self.craft_state(now), self.persona))   # O810: crafting and professions
         ready |= self.craft_ready(now)   # O810: its own cooldown (CR.COOLDOWN), not the scheduler's
+        scores.update(self.codex_needs(now))   # O813: the Codex and the achievements (their own gaps)
+        ready |= {'codex', 'achieve'}
         if soc.get('role') or soc.get('invite_from'):
             ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
         trade = self.trade_state(now)
@@ -6000,6 +6009,7 @@ class TesterBot(LT.Bot):
         pvp = PVP.needs(self.pvp_state(now), self.persona, self.index)   # O811: PvP and the arena (tester_pvp.py)
         scores.update(pvp)
         ready |= set(pvp)
+        CDX.goal_boost(scores, self.codex_goal())   # O813: the need that works toward the achievement it chases
         got = TE.choose(scores, ready, self.rng())
         if trade.get('deal_turn') and 'trade' in scores and not (got and got[0] == 'rest'):
             got = ('trade', scores['trade'][0], scores['trade'][1])   # O805: a deal waits for its move: the partner stands there waiting
@@ -7539,6 +7549,283 @@ class TesterBot(LT.Bot):
             st['pets']['refused'] += 1
 
 
+    # ---------------------------------------------------------------- O813: the Codex and the achievements (tester_codex.py)
+    codex = None
+
+    def codex_of(self):
+        """what the bot knows of its Codex, Bestiary and achievements; kept over its sessions (the counters only go up)"""
+        if self.codex is None:
+            self.codex = {'book': CDX.AchBook(), 'beast': CDX.BestiaryWatch(), 'codex_at': None, 'ach_at': None, 'login_at': time.monotonic(),
+                          'news': None, 'level_up': False, 'unlocked': False, 'read': [], 'seen_monsters': set(), 'item': None, 'monster': None,
+                          'rows_ready': False, 'beast_ready': False, 'counted': False, 'noted': set(), 'entry': None}
+        return self.codex
+
+    def codex_stats(self):
+        st = self.results.d.get('codex')
+        if st is None:
+            st = self.results.d['codex'] = CDX.new_stats()
+        return st
+
+    def codex_free(self):
+        """the bot may open its windows: a walking bot no check, no party check, no keystone scenario and no raid holds"""
+        a = getattr(self, 'args', None)
+        return bool(self.walking() and self.alive and not self.died and self.name not in PARTY_BUSY and not self.stay
+                    and not self.in_raid and not (getattr(a, 'checks', False) and not self.checks_done)
+                    and not (getattr(a, 'keystones', False) and not self.keytest_done))
+
+    def codex_finding(self, kind, detail):
+        c = self.codex_of()
+        key = (kind, str(detail)[:50])
+        if key in c['noted']:
+            return
+        c['noted'].add(key)
+        TE.add_finding(self.codex_stats(), kind, getattr(self, 'last_pos', None), detail, self.name)
+        self.results.log(self, 'FINDING', '%s: %s' % (kind, detail))
+
+    def codex_goal(self):
+        return self.codex['book'].goal if self.codex is not None else None
+
+    def codex_pt(self):
+        """the bot reads its windows in pt-BR when it talks pt-BR (O804's seeded language)"""
+        return self.talker_of().lang == 'pt'
+
+    def codex_event(self, name):
+        if not self.walking():
+            return
+        c, now = self.codex_of(), time.monotonic()
+        if name == 'level':
+            c['book'].level_at.setdefault(int(self.level or 0), now)
+            c['level_up'] = True
+            c['news'] = c['news'] or 'system'
+        elif name == 'death':
+            c['book'].own['deaths'] += 1
+
+    def codex_needs(self, now):
+        c = self.codex_of()
+        return CDX.needs({'free': self.codex_free(), 'fight': self.fighting(), 'now': now, 'since_login': now - c['login_at'],
+                          'codex_at': c['codex_at'], 'ach_at': c['ach_at'], 'news': c['news'], 'level_up': c['level_up'],
+                          'unlocked': c['unlocked'], 'has_codex': CDX.load_codex() is not None}, self.persona)
+
+    def codex_ext(self, op, msg):
+        """the achievements window (state, list chunks, unlock), the Bestiary window (list chunks, kill, entry) and its own kills (the loot
+        filter's `kill` names the monster)"""
+        ops, data, action = self.args.ops, msg.get('data'), msg.get('action')
+        c, st, now = self.codex_of(), self.codex_stats(), time.monotonic()
+        if op == ops.get('achievements'):
+            book = c['book']
+            if action == 'state':
+                book.on_state(data)
+            elif action == 'list':
+                rows = book.on_list(data)
+                if rows is not None:
+                    c['rows_new'], c['rows_ready'] = rows, True
+            elif action == 'unlock' and isinstance(data, dict):
+                for kind, detail in book.on_unlock(data, max(0, self.recent_n - 3)):   # its text comes just before the push
+                    self.codex_finding(kind, detail)
+                st['ach']['earned'] += 1
+                c['unlocked'], c['unlock_at'] = True, now
+                self.results.log(self, 'codex', 'achievement unlocked: %s' % data.get('name'))
+                if self.rng().random() < CDX.LINE_CHANCE and self.talk_party_or('ach_done', 'say', what=str(data.get('name') or '').lower()):
+                    st['ach']['said'] += 1
+        elif op == ops.get('bestiary'):
+            beast = c['beast']
+            if action == 'list':
+                if beast.on_list(data):
+                    c['beast_ready'] = True
+            elif action == 'kill':
+                n0 = beast.discovered
+                for kind, detail in beast.on_push(data, now):
+                    self.codex_finding(kind, detail)
+                st['bestiary']['kills_seen'] += 1
+                if beast.discovered > n0:
+                    c['book'].own['bestiary_known'] += beast.discovered - n0
+                    st['bestiary']['discovered'] += beast.discovered - n0
+            elif action == 'entry' and isinstance(data, dict):
+                c['entry'] = data
+        elif op == ops.get('lootfilter') and action == 'kill' and isinstance(data, dict) and data.get('m'):
+            m = str(data['m'])
+            st['bestiary']['own_kills'] += 1
+            c['beast'].on_own_kill(m, now)
+            if 'goblin' in m.lower():
+                c['book'].own['goblin_kills'] += 1
+            if m.lower() not in c['seen_monsters']:
+                c['seen_monsters'].add(m.lower())
+                c['news'], c['monster'] = 'monster', m
+            items = [i.get('nm') for i in data.get('items') or [] if isinstance(i, dict) and i.get('nm')]
+            if items and self.rng().random() < 0.2:
+                c['news'], c['item'] = c['news'] or 'item', items[0]
+
+    def codex_tick(self, now):
+        """in the guard loop: the Bestiary kills that did not count, the reward texts after an unlock with a reward"""
+        if self.codex is None or not self.walking():
+            return
+        c = self.codex
+        for kind, detail in c['beast'].due(now):
+            self.codex_finding(kind, detail)
+        book = c['book']
+        if book.reward_due and now - c.get('unlock_at', now) >= 3.0:
+            due, book.reward_due = book.reward_due, []
+            for i, name, n0 in due:
+                new = min(self.recent_n - n0, len(self.recent))
+                texts = list(self.recent[-new:]) if new > 0 else []
+                bad = CDX.reward_problems(texts)
+                for kind, detail in bad:
+                    self.codex_finding(kind, '%s: %s' % (name, detail))
+                if not bad and (getattr(self.args, 'ach_defs', None) or {}).get(i, {}).get('reward'):
+                    self.codex_stats()['ach']['rewards'] += 1
+
+    def codex_hello(self, lang):
+        """the client's language hello (opcode displayScale, i18n.lua): a pt-BR bot reads its windows in pt-BR, English after"""
+        op = self.args.ops.get('displayScale')
+        if op is not None and self.conn is not None:
+            self.conn.send(b'\x32' + bytes([op]) + LT.string(json.dumps({'action': 'hello', 'lang': lang}, separators=(',', ':'))))
+
+    async def codex_bestiary(self, io):
+        """the Bestiary list once a session (its rows name the monsters the kills are matched to)"""
+        c = self.codex_of()
+        if c['beast_ready']:
+            return True
+        await io.request('bestiary', 'list', {}, [], 4.0)
+        return await self.wait_until(lambda: c['beast_ready'], CDX.LIST_WAIT)
+
+    async def do_codex(self, clock):
+        """O813: a look in the Codex: entries read by need (a new monster, the item it found, its class, a system), the Bestiary entry of a
+        monster of its hunt; the texts and links checked"""
+        if not self.codex_free():
+            return None
+        c, st, rng = self.codex_of(), self.codex_stats(), self.rng()
+        c['codex_at'] = time.monotonic()
+        news, c['news'] = c['news'], None
+        io = CheckIO(self, clock)
+        st['codex']['looks'] += 1
+        need = {'monster': ('monster', c.get('monster')), 'item': ('item', c.get('item')), 'system': ('system', 'rift')}.get(news)
+        if need is None:
+            need = rng.choice([('class', self.cls), ('system', rng.choice(sorted(CDX.SYSTEM_TABS))), ('any', None), ('monster', c.get('monster'))])
+        data = CDX.load_codex()
+        entries = CDX.codex_entries(data) if data else []
+        ids = {e['id'] for e in entries}
+        keys = CDX.pt_keys(CDX.CLIENT_PT_FILE) if self.codex_pt() else None
+        read = 0
+        for _ in range(1 + int(rng.random() * CDX.READS_MAX)):
+            e = CDX.codex_pick(entries, need, rng, c['read'])
+            if e is None:
+                break
+            c['read'].append((e.get('tab'), e.get('id')))
+            del c['read'][:-200]
+            read += 1
+            CDX.count(st['codex']['tabs'], str(e.get('tab')))
+            found = CDX.codex_problems(e, ids) + (CDX.codex_pt_problems(e, keys) if keys is not None else [])
+            for kind, detail in found:
+                self.codex_finding(kind, detail)
+            await asyncio.sleep(TE.human_pause(rng, 1.0, 4.0))   # a person reads the page
+            need = ('any', None) if rng.random() < 0.3 else need
+        st['codex']['entries'] += read
+        CDX.count(st['codex']['by_need'], need[0])
+        if c.get('monster') and await self.codex_bestiary(io):
+            i = c['beast'].by_name.get(str(c['monster']).lower())
+            if i is not None:
+                c['entry'] = None
+                r = await io.request('bestiary', 'entry', {'id': i}, ['entry'], 5.0)
+                e = (r or {}).get('data') if isinstance(r, dict) else None
+                st['bestiary']['looks'] += 1
+                if isinstance(e, dict):
+                    st['bestiary']['entries'] += 1
+                    for field in ('name', 'diffName'):
+                        b = CDX.broken(e.get(field))
+                        if b or (field == 'name' and not e.get(field)):
+                            self.codex_finding('a Bestiary entry with a template left in it', '%s: %s %r' % (c['monster'], field, e.get(field)))
+                    for row in e.get('loot') or []:
+                        nm = row.get('name') if isinstance(row, dict) else None
+                        if isinstance(row, dict) and (not nm or CDX.broken(nm)):
+                            self.codex_finding('a Bestiary entry that names something missing', '%s: a loot row %s' % (c['monster'], str(row)[:60]))
+                            break
+                elif r is None:
+                    self.codex_finding('a Bestiary entry that does not answer', '%s (id %d): no `entry` in 5 s' % (c['monster'], i))
+        if read and rng.random() < 0.15:
+            self.talk_party_or('codex_read', 'say', what=str(need[1] or 'o jogo').lower())
+        self.results.log(self, 'codex', 'read %d Codex entries (%s %s)' % (read, need[0], need[1] or ''))
+        return True
+
+    async def codex_rows(self, io, pt):
+        """the achievement list (`get`: state, track, list chunks) -> {id: row} or None; a pt-BR bot asks in pt-BR"""
+        c = self.codex_of()
+        c['rows_ready'] = False
+        if pt:
+            self.codex_hello('pt-BR')
+            await asyncio.sleep(0.3)
+        try:
+            await io.request('achievements', 'get', {}, ['state'], 6.0)
+            ok = await self.wait_until(lambda: c['rows_ready'], CDX.LIST_WAIT)
+        finally:
+            if pt:
+                self.codex_hello('en')   # the bot's other checks read the English texts
+        return c.get('rows_new') if ok else None
+
+    async def do_achieve(self, clock):
+        """O813: a look at its achievements: the list against the last and its own counts, a near one to chase (its need scores more), the
+        unlocks said in chat, a title it earned worn and read back"""
+        if not self.codex_free():
+            return None
+        c, st, rng, now = self.codex_of(), self.codex_stats(), self.rng(), time.monotonic()
+        book = c['book']
+        c['ach_at'], c['level_up'], c['unlocked'] = now, False, False
+        io = CheckIO(self, clock)
+        book.level_at.setdefault(int(self.level or 0), now)
+        await self.codex_bestiary(io)   # the kills of its hunts are matched to the Bestiary from now on
+        pt = self.codex_pt()   # a pt-BR bot reads its achievements in pt-BR
+        rows = await self.codex_rows(io, pt)
+        if rows is None:
+            return self.failed('achieve', {'err': 'no achievement list'})
+        if not c['counted']:
+            c['counted'] = True
+            st['bots'] += 1
+        st['ach']['looks'] += 1
+        st['ach']['pt_reads'] += 1 if pt else 0
+        prev = book.rows
+        st['ach']['progressed'] += sum(1 for i, r in rows.items() if i in prev and (r.get('v') or 0) > (prev[i].get('v') or 0))
+        defs = getattr(self.args, 'ach_defs', None) or {}
+        pt_map = CDX.pt_keys(os.path.join(getattr(self.args, 'server_dir', None) or CDX.SERVER, CDX.SERVER_PT_FILE)) if pt else None
+        for kind, detail in CDX.read_problems(book, rows, defs, time.monotonic(), self.level, pt, pt_map):
+            self.codex_finding(kind, detail)
+        old = book.goal
+        book.goal = CDX.pick_goal(rows, defs, self.persona, rng, old)
+        if book.goal and (old is None or old[0] != book.goal[0]):
+            CDX.count(st['ach']['goals'], book.goal[1])
+            self.results.log(self, 'codex', 'chases the achievement %s (%s/%s) by %s' % (book.goal[1], book.goal[3], book.goal[4], book.goal[2]))
+        if book.goal and book.goal[4] and book.goal[3] >= 0.8 * book.goal[4] and rng.random() < 0.3:
+            self.talk_party_or('ach_near', 'say', what=str(book.goal[1]).lower())
+        if time.monotonic() - book.title_at >= CDX.TITLE_GAP and rng.random() < CDX.TITLE_CHANCE:
+            await self.codex_title(io, rng)
+        return True
+
+    async def codex_title(self, io, rng):
+        """a title it earned worn (`title`), read back from the state's activeTitle"""
+        c, st = self.codex_of(), self.codex_stats()
+        book = c['book']
+        pick = CDX.title_pick(book.state, None, rng, book.title)
+        if pick is None:
+            return
+        book.title_at = time.monotonic()
+        n0 = self.recent_n
+        await io.request('achievements', 'title', {'title': pick}, [], 4.0)
+        await asyncio.sleep(1.0)
+        book.state = None
+        await io.request('achievements', 'get', {}, ['state'], 6.0)
+        new = min(self.recent_n - n0, len(self.recent))
+        texts = list(self.recent[-new:]) if new > 0 else []
+        found = CDX.title_problems(pick, book.state, texts)
+        for kind, detail in found:
+            self.codex_finding(kind, detail)
+        if found:
+            st['titles']['refused'] += 1
+            return
+        if book.state is not None:
+            book.title = pick
+            st['titles']['worn'] += 1
+            self.talk_party_or('title_on', 'say', what=pick)
+            self.results.log(self, 'codex', 'wears the title %s' % pick)
+
+
 # ------------------------------------------------------------------------------------------------ run
 def class_spells(spells, model, vocation, level, auto=None):
     """{'rotation': attack and support spells (loadtest.rotation_for), 'heal': the best healing spell (or None)}. `auto` (O663): (the Auto setup table of
@@ -7698,6 +7985,7 @@ def run(a):
     a.ops = load_ops(a.server_dir)
     a.orb_ids = TH.load_orb_ids(a.server_dir)   # O807: crafting orbs go to the depot
     a.client_pair = STY.live_pair(cfg)   # O812: the pair the shipped client is on (the looks the bots may wear)
+    a.ach_defs = CDX.load_achievements(a.server_dir)   # O813: the achievement list of the server (stat, target, English texts)
     a.next_request = None
     a.on_answer = None
     a.scenarios_runner = None
@@ -7876,6 +8164,8 @@ def report_text(a):
         text += '\n'.join(STY.report_lines(res['style'])) + '\n'
     if res.get('craft'):   # O810: professions, gathers, crafts, orbs, salvage, gambles, fusions, the exchange, gold, findings
         text += '\n'.join(CR.report_lines(res['craft'])) + '\n'
+    if res.get('codex'):   # O813: Codex entries read, Bestiary unlocks seen, achievements progressed / earned, titles, the findings
+        text += '\n'.join(CDX.report_lines(res['codex'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):

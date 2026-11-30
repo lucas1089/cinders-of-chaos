@@ -10783,6 +10783,92 @@ table use mark (5 minutes, 2 tiles), the recipe list pages and the `craft` answe
 replies of the base fusion module, the Orb Exchange book of the testers (an order of a tester and its wallet after the update), the
 Gambler budget against real prices, and the gather grounds' walks.
 
+### Bots use the Codex and achievements (O813)
+
+Owner 2026-11-30 (pt-BR): tester bots use the Codex and the achievements like players.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`), then Comandos > Ações
+rápidas > Testers e bots > card Testers > Iniciar. Nothing else to switch on: the Codex and the achievements are part of the walking run
+(the default of `testers.py run`, O803). No new button, no new `chaos-ctl.sh` command and no new helper command (the helper stays as it is).
+Shell fallback: `chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card Testers > Relatório, `chaos-ctl.sh testers
+report`) has the new section "Codex and achievements (O813)".
+
+Files: `tools/tester_codex.py` (the pure parts: a reader of Lua data literals, the Codex pick by need and its rules, the Bestiary watch, the
+achievement book, the goal pick, titles, rewards, the needs, the report), `tools/testers.py` (the wiring: `do_codex`, `do_achieve`,
+`codex_title`, `codex_rows`, `codex_bestiary`, `codex_ext`, `codex_tick`, `codex_event`, `codex_needs`), `tools/bot_live.py`
+(`decision_view` ends the why with the achievement the bot chases; goals "Codex" and "Achievements"). Tests: `python3 -I
+server/tools/tester_codex_test.py` (the rules on the real Codex, achievement list and pt-BR tables, and the wiring on fake bots),
+`testers_test.py`, `bot_live_test.py`. `--teleports`, closed test mode, `--journey` and `--video` leave both alone, and so does every bot a
+check, a party check (`PARTY_BUSY`), a keystone scenario or a raid holds.
+
+Before: the checks `kill_task` and `kill_task_kills` (O655, O657) read the Bestiary board and one entry's kills; no bot opened the Codex,
+read its achievements or wore a title.
+
+**What the server records.** The Codex window (client `game_codex`) asks the server nothing: its pages are `codex_data.lua`, generated from
+the server data. The bot reads the same file from the repository (`client/overlay/modules/game_codex/codex_data.lua`; without it the Codex
+need is off). What the server does record per character is the Bestiary (opcode 253: kills per monster, the four stages, the `kill` push
+after each credited kill) and the achievements (opcode 250: counters, unlocks, titles). Those are the "unlocks" the bots check.
+
+**Codex.** Now and then (an explorer more often: every 6 to 10 minutes), and soon after something new (its own kill of a monster it had not
+killed this session, an item named in its loot, a level up), the act loop picks "codex": one to three entries chosen by the need (the new
+monster, the item it found, its class, a system tab such as rift, crafting, gems, supports, lore), read with a pause of 1 to 4 s each, and
+the Bestiary entry (`entry`) of the new monster. A pt-BR bot (O804's seeded language) also checks that the tab name and the headings have
+their pt-BR key in the client's `pt_br.lua` (the long paragraphs and the item names stay English by design, `codextext.lua`). Now and then
+it says so ("fui ver {what} no codex").
+
+**Bestiary.** The bot reads the Bestiary list once a session (its rows name the monsters). From then on every own kill (the loot filter's
+`kill`, which names the monster) must move that monster's entry within 8 s (the Bestiary `kill` push); a renamed rift monster or invader
+that the list does not name is not judged. A push whose kills reach the first stage must discover the entry; the bot counts its own
+discoveries.
+
+**Achievements.** About 90 s after a login (the server's retroactive check runs at the login), after a level up or an unlock, and every 7
+minutes or so, the act loop picks "achieve": the Bestiary list if not read yet, then `get` (state, track, the list in chunks of 30). A
+pt-BR bot asks in pt-BR (the client's hello on opcode 157 with `lang = "pt-BR"`, English again right after, so the bot's other checks keep
+reading English). It picks a locked achievement to chase: near by progress, in a category its persona likes (hunters combat and
+milestones, explorers exploration and secrets, traders items and bounties, social bots raids and PvP), and moved by one of its needs (the
+`stat` of `achievements_data.lua`: kills and levels by hunting, party kills by the party, bounties and tales by quests, guild and siege by
+the guild, arena and battleground by PvP, dungeons, raids, rifts and world bosses by group runs, orbs by crafting). That need scores 8 more
+while the goal is locked ("toward the achievement X"), so the bot works toward it with what the other needs already do. Close to it, it
+says so now and then ("falta pouco pra {what}"); an unlock is said half the time ("consegui a conquista {what}"). Rewards: the server
+gives every reward at the unlock (gold to the bank, items to the backpack or the inbox); there is no claim step, so the bot reads the
+server's own text after the unlock. Titles: at most once in 30 minutes, on half its looks, it wears a title it holds (an achievement title
+first) with `title` and reads the state back (`activeTitle`).
+
+**Findings** (the report lists them by kind with the first bot and the detail):
+- an achievement condition met but not granted: by its own count (its level at or above a level achievement's target for 45 s) or a row
+  at its target and still locked on a read 45 s after the first such read;
+- an achievement counter behind the bot's own count: its deaths (`deaths`), its treasure goblin kills (`goblin_kills`), its Bestiary
+  discoveries (`bestiary_known`) since its first look, against the server's counters off the rows;
+- an achievement granted twice (an unlock push for one it has, or the same push twice);
+- a reward claimed but not given (the server's "The reward could not be given" after an unlock);
+- progress going backwards (an achievement value, an unlocked one locked again, Bestiary kills or stage);
+- texts with a template left in them (nil, `%s`, `{name}`, undefined, NaN) in the Codex, an achievement row or a Bestiary entry; a Codex
+  entry without a name; a Codex link to an entry that does not exist or a shared section that is missing; a Bestiary loot row without a
+  name; a Bestiary entry or answer that is not readable or does not come; broken JSON of a window (O803's rule);
+- a Bestiary kill not counted, a Bestiary entry not discovered at its stage;
+- a title refused although earned (the server's "You do not hold the title" or a state without it);
+- for a pt-BR bot: a pt-BR text shown in English (the translation exists in `i18n_strings.lua`), an achievement text without pt-BR, a
+  Codex text without pt-BR.
+On the data of this change the Codex has no broken text, no dead link and no heading without pt-BR, and every achievement name has pt-BR.
+
+**Report.** "Codex and achievements (O813)": Codex looks and entries read by need and tab, Bestiary looks, entries read, own kills, kill
+pushes and discoveries (unlocks seen), bots that looked at their achievements, looks (in pt-BR), achievements progressed, earned,
+rewards given, lines said, the achievements chased, titles worn and refused, the findings. Data: run.json `codex`. The staff bot map
+(O727) ends the why with the goal ("chases Ascendant's Threshold (60/100, by hunt)").
+
+**Testers stay off the public lists.** Checked for this change, nothing new needed: the leaderboards (`leaderboard.lua`,
+`Chaos.isTesterGuid`), the records and their firsts (`records.lua`), the Ashen Chronicle (`chronicle.lua`) and the website's character page
+with its achievements (`character_lib.php`, `chaos_tester_sql`) leave tester characters out; there is no achievement leaderboard and no
+server-wide announcement of an unlock (the toast and the text go to the player alone). What stays: the unlock firework at the bot's own
+position and the title on its own name plate, seen by whoever stands near it, as everything a tester does in the world. The rows stay on
+the tester characters (`chaos_achievements`, `chaos_achievement_stats`, `chaos_bestiary`, `chaos_bestiary_tasks`, the reward track's
+cosmetics by account) and `testers.py cleanup` (card Testers > Apagar os testers, `chaos-ctl.sh testers cleanup --yes`) deletes them
+with the testers (every table with a player or account column).
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the achievements `get` answer and
+its chunks for a tester, the Bestiary `kill` push matched to the loot filter's monster name on real kills (a party kill credits the most
+damage and the last hit), the title round trip, the language hello in the middle of a session, and the unlock text of a reward.
+
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
 Owner log 2026-10-28: every autosave printed `[Error - Game::saveIncremental] Could not save player Tester Ach.` (summary
