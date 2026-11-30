@@ -67,6 +67,14 @@ a refused step on a free path, a teleport or stairs that do not move it or put i
 does not answer hi, a server text with a Lua value or a placeholder and a window answer that is not JSON. The report adds "Bots that walk and
 explore (O803)", "Map coverage" and "Exploration findings"; every helper teleport in place of a walk is counted with its reason. The flee under
 40 % health stays the helper's `town` (an emergency). --teleports: the run of before.
+Parties and talk (O804, tester_social.py; the walking run): a bot that wants company (its social share, a tester near of a level that shares
+the experience: the rule of party_xp_core.lua) invites it (0xA3) or answers an invite (0xA4); the leader keeps the hunt, the members walk to it
+(`path toward`), the leader waits for one that fell back, the party rests together after a flee or a death, the leader switches shared
+experience on (0xA8) and reads why it is off (`!tester party`); a party ends after its session (5 to 25 minutes), when the levels no longer
+share, and the lead passes to the first member when the leader logs out. The bots say short pt-BR and English lines that fit the moment (a
+greeting, "bora party?", "puxa mais", "upei", "morri kkk", "vou depot", goodbyes) in say, the party channel, a private message to a friend and
+now and then the trade channel, answer lines of other testers after 1 to 6 s, one line per bot per 20 s on average, the run capped. The
+report adds "Parties and talk (O804)".
 --retreat-at N (O662): the bots retreat under N percent health instead of 30 (a timid player): the scenario that forces a second retreat in a loop, so the
 raid's Leave button and the Town Portal refusal inside a dungeon are asked live (tester_checks.py retreat_at).
 """
@@ -99,6 +107,7 @@ import tester_journey as TJ  # noqa: E402  (the levelling journey on foot, O654)
 import tester_weapons as TW  # noqa: E402  (what a weapon is worth to a class's spells, O665)
 import bot_live as BL  # noqa: E402  (the live state of the bots for the staff map, O727)
 import tester_explore as TE  # noqa: E402  (bots that walk, explore and decide by their needs, O803)
+import tester_social as SOC  # noqa: E402  (bots in parties and talking, O804)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -1656,6 +1665,76 @@ def release_party(*names):
     for n in names:
         PARTY_BUSY.discard(n)
 ONLINE = LT.ONLINE  # creature id -> bot in game (loadtest's party_step reads the same table)
+
+
+class SocialHub:
+    """O804: the run's parties, chat budget and deliveries (one per Results), shared by the bots of the process"""
+
+    def __init__(self, results):
+        self.results = results
+        self.rule = SOC.share_rule()
+        if results.d.get('social') is None:
+            results.d['social'] = SOC.new_social(self.rule)
+        self.stats = results.d['social']
+        self.parties = SOC.Parties(self.stats)
+        self.cap = SOC.ChatCap()
+        self.deliveries = SOC.Deliveries()
+        self.tick_at = 0.0
+
+    def bots(self):
+        return {b.name: b for b in list(ONLINE.values()) if getattr(b, 'alive', False) and not getattr(b, 'died', False)}
+
+    def online(self, name):
+        return name in self.bots()
+
+    def finding(self, kind, bot, detail, pos=None):
+        TE.add_finding(self.stats, kind, pos, detail, bot)
+        self.results.log(None, 'FINDING', '%s: %s: %s' % (bot, kind, detail))
+
+    def tick(self, now):
+        """once a second for the run: invites over their time, deliveries that never came, the parties' far members and their hunt"""
+        if now - self.tick_at < 1.0:
+            return
+        self.tick_at = now
+        bots = self.bots()
+        P = self.parties
+        for name in list(P.of):
+            if name in PARTY_BUSY:   # a party check took the bot (it leaves every party first): out of the bots' own view
+                P.left(name, now, 'a party check took it')
+        for ev, leader, member in P.expire(now, lambda n: n in bots):
+            if ev == 'unseen':
+                self.finding('an invite never reached the invited tester', leader, 'invited %s, no invite text or shield in %d s' % (
+                    member, SOC.INVITE_SEEN), getattr(bots.get(member), 'last_pos', None))
+            elif ev == 'unanswered' and leader in bots and member in bots and bots[member].cid:
+                lb = bots[leader]
+                try:
+                    lb.conn.send(b'\xA5' + struct.pack('<I', bots[member].cid))   # the leader takes its invite back
+                except (ConnectionError, OSError, AttributeError):
+                    pass
+        for d in self.deliveries.due(now, lambda n: n in bots):
+            if d['kind'] == 'pm':
+                self.finding('a private message to an online tester never arrived', d['from'], 'to %s: "%s"' % (d['to'], d['text']))
+            else:
+                self.finding('a party channel line a member never saw', d['from'], '%s did not see "%s"' % (d['to'], d['text']))
+        for g in list(P.groups.values()):
+            if not g.members:
+                continue
+            lb = bots.get(g.leader)
+            pos = {n: getattr(bots.get(n), 'last_pos', None) for n in g.names()}
+            together = lb is not None and lb.hunt_since is not None and all(
+                SOC.in_range(pos.get(g.leader), pos.get(m), self.rule) for m in g.members)
+            g.hunt_since = (g.hunt_since or now) if together else None
+            for m, secs, mp in P.far(g, pos, now, self.rule):
+                self.finding('a member stuck far from its leader for over %d s' % SOC.FAR_FINDING, m, '%d s out of the share range of %s (%s)' % (
+                    secs, g.leader, ','.join(str(v) for v in mp)), mp)
+        self.stats['capped'] = self.cap.dropped
+
+
+def social_hub(results):
+    hub = getattr(results, 'social_hub', None)
+    if hub is None:
+        hub = results.social_hub = SocialHub(results)
+    return hub
 BAG_EVERY = 240  # seconds between the bag clean-ups (and potion top-ups) of a bot
 ROOM_FAILS_BAG = 3  # "not enough room" messages that call a clean-up at once
 PING_EVERY = 2.0  # seconds between the pings of a session (the engine kicks 60 s after the last one)
@@ -1806,12 +1885,23 @@ class TesterBot(LT.Bot):
         elif self.logout_town and not self.stay and not self.video():
             self.back_at, self.rest_since = time.monotonic() + 3.0, None  # O800: the relog was in the temple: back to the hunt
         self.logout_town = False
+        if self.walking():   # O804: the session's channels start closed; the channel list names the trade channel
+            self.chan_open, self.chan_asked, self.chan_failed, self.channels = set(), {}, set(), None
+            if self.talker is not None:
+                self.talker.queue = []
+            self.conn.send(SOC.PKT_CHANNELS)
+            if self.deaths_at and time.monotonic() - self.deaths_at[-1] < 120:
+                self.say_after_login = (time.monotonic() + 3.0 + 5.0 * self.rng().random(), 'death')   # "morri kkk"
         if self.args.after_login:
             self.say(self.args.after_login)
         try:
             await self.act(clock)
         finally:
             ONLINE.pop(self.cid, None)
+            if self.walking():   # O804: a logout leaves the party; the engine passes the lead to the first member
+                res, new = self.hub().parties.left(self.name, time.monotonic(), 'logout')
+                if res == 'handover':
+                    self.results.log(self, 'party', 'logged out; %s leads the party now' % new)
             if getattr(self, 'idle_watch', None) is not None and self.walking():
                 TE.merge_stand(self.world(), self.idle_watch)   # O803: the stands of this session into the report
             for kind in list(self.pending):   # O802: the session ended (relog, kick) before the heal could be seen
@@ -1908,7 +1998,13 @@ class TesterBot(LT.Bot):
         if self.results.live is None:
             return
         todo = self.checks.todo() if name == 'checks' and self.checks is not None else None
-        v = BL.decision_view(name, why, score) if why else BL.behaviour_view(name, todo)
+        party, said = None, None
+        if why and self.walking():   # O804: the party and the last line on the staff map
+            g = self.group()
+            if g is not None:
+                party = '%s of %d, leader %s' % ('leads a party' if g.leader == self.name else 'in a party', g.size(), g.leader)
+            said = self.talker.last_line if self.talker is not None else None
+        v = BL.decision_view(name, why, score, party=party, said=said) if why else BL.behaviour_view(name, todo)
         self.live_set(cls=self.cls, level=self.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
 
     # ---------------------------------------------------------------- what the server sends
@@ -1985,6 +2081,11 @@ class TesterBot(LT.Bot):
             self.on_text(text)
         for op, text in extended_messages(plain):
             self.on_extended(op, text)
+        if self.walking():
+            try:
+                self.social_read(plain)   # O804: lines of other testers, channels, the invite shield
+            except (IndexError, struct.error, ValueError) as e:
+                self.results.count('failures', 'talk: unreadable message (%s)' % type(e).__name__, self)
 
     shop_npc = None
     shop_unreadable = False
@@ -2038,6 +2139,7 @@ class TesterBot(LT.Bot):
             f = TE.text_finding(text)   # O803: a Lua value or a placeholder in a text of the server
             if f:
                 TE.add_finding(self.world(), f[0], getattr(self, 'last_pos', None), f[1], self.name)
+            self.social_text(text)   # O804: an invite that reached the bot, a line the server refused
         if kind == 'helper':
             hk, data = detail
             seq = data.get('seq') if isinstance(data, dict) else None
@@ -2104,6 +2206,8 @@ class TesterBot(LT.Bot):
                 self.results.anomaly(rule, self, gained=detail)
         elif kind == 'loot':
             self.last_progress = time.monotonic()
+            if self.walking() and SOC.rare_drop(text):
+                self.talk_party_or('drop', 'say')   # O804: "boa drop"
             rule = TC.gold_anomaly(self.level, detail[1])
             if rule:
                 self.results.anomaly(rule, self, monster=detail[0], gold=detail[1])
@@ -2111,6 +2215,8 @@ class TesterBot(LT.Bot):
             self.level = detail[1]
             self.refresh_rotation()   # O665: a new level may open a spell (and the preset of the level)
             self.results.log(self, 'advance', text)
+            if self.walking():
+                self.talk_party_or('level', 'say')   # O804: "upei"
         elif kind == 'death':
             self.on_death()
 
@@ -2375,6 +2481,7 @@ class TesterBot(LT.Bot):
                     next_ping = now + PING_EVERY
                 self.keep_alive(now)
                 self.live_poll(now)   # O727: the position for the staff's map, also while a long behaviour or a check runs
+                self.talk_tick(now)   # O804: answers after their typing time, greetings, the run's party and delivery rules
             except (ConnectionError, OSError):
                 return
             await asyncio.sleep(TC.beat_delay(time.monotonic(), self.ready))   # O665: awake when the attack group is ready, not on a 0.25 s grid
@@ -2637,6 +2744,7 @@ class TesterBot(LT.Bot):
 
     async def do_depot(self, clock):
         if self.walking():
+            self.talk_party_or('depot', 'say')   # O804: "vou depot"
             if await self.walk_depot(clock):   # O803: the Town Portal, then the locker beside the temple on foot
                 return True
             self.fallback('depot: the walk to the locker did not arrive')
@@ -2728,6 +2836,8 @@ class TesterBot(LT.Bot):
         # 2026-10-31: "left the party, the helper still sees 2 members", "joined, the party has 0 members")
         if self.name in PARTY_BUSY:
             return False
+        if self.walking():
+            return await self.party_life(clock)   # O804: a real party (tester_social.py)
         self.party_step()
         return True
 
@@ -2739,11 +2849,454 @@ class TesterBot(LT.Bot):
         self.results.behaviour('party_' + key, 'tried')
 
     async def do_pm(self, clock):
+        if self.walking():
+            return self.chat_word()   # O804: a word that fits, to a friend or a tester near
         other = self.other()
         if not other:
             return False
         self.conn.send(b'\x96\x05' + LT.string(other.name) + LT.string(random.choice(LT.WORDS)))
         return True
+
+    # ---------------------------------------------------------------- O804: parties and talk (tester_social.py)
+    talker = None
+    chan_open = None
+    chan_asked = None
+    chan_failed = None
+    channels = None
+    soc_tick = None
+    greet_at = 0.0
+    say_after_login = None
+    route_hunt_name = None
+
+    def hub(self):
+        return social_hub(self.results)
+
+    def talker_of(self):
+        if self.talker is None:
+            self.talker = SOC.Talker(self.name, self.index, self.persona)
+        return self.talker
+
+    def group(self):
+        return self.hub().parties.group_of(self.name)
+
+    def fighting(self):
+        return self.hunt_since is not None and self.last_progress is not None and time.monotonic() - self.last_progress < 15.0
+
+    def open_channel(self, cid):
+        """0x98: the channel `cid` (the party's own is 1); the server's 0xAC confirms it (read)"""
+        if self.chan_asked is None:
+            self.chan_asked = {}
+        if self.chan_open is None:
+            self.chan_open = set()
+        if self.chan_failed is None:
+            self.chan_failed = set()
+        if cid is None or cid in self.chan_open or cid in self.chan_asked or cid in self.chan_failed or not self.conn:
+            return
+        self.chan_asked[cid] = time.monotonic()
+        self.conn.send(SOC.pkt_open(cid))
+
+    def talk(self, kind, channel='say', to=None, **kw):
+        """one line of `kind` in `channel` ('say', 'party', 'pm', 'trade') when the bot may say one (tester_social.Talker: its pace, a fight, the
+        run's cap, no repeat). -> the text or None"""
+        if not self.walking() or not self.alive or self.died or not self.conn:
+            return None
+        h, t, now = self.hub(), self.talker_of(), time.monotonic()
+        g = self.group()
+        opened = self.chan_open or set()
+        if channel == 'party' and (g is None or SOC.PARTY_CHANNEL not in opened):
+            channel = 'say'
+        trade = SOC.trade_channel(self.channels) if channel == 'trade' else None
+        if channel == 'trade' and (trade is None or trade not in opened or now < t.trade_ok):
+            return None
+        if channel == 'pm' and not to:
+            return None
+        text = t.line(kind, now, self.fighting(), h.cap, **kw)
+        if text is None:
+            return None
+        if channel == 'say':
+            self.conn.send(SOC.pkt_say(text))
+        elif channel == 'party':
+            self.conn.send(SOC.pkt_channel(SOC.PARTY_CHANNEL, text))
+            bots = h.bots()
+            h.deliveries.expect('party', self.name, [n for n in g.names() if n in bots and SOC.PARTY_CHANNEL in (bots[n].chan_open or set())],
+                                text, now)
+        elif channel == 'pm':
+            self.conn.send(SOC.pkt_pm(to, text))
+            if h.online(to):
+                h.deliveries.expect('pm', self.name, [to], text, now)
+        else:
+            self.conn.send(SOC.pkt_channel(trade, text))
+            t.trade_ok = now + SOC.TRADE_GAP
+        h.deliveries.spoke(self.name, channel, text, now)
+        SOC.count(h.stats['lines'], channel)
+        t.last_line = (channel, text)
+        self.results.log(self, 'talk', '%s%s: %s' % (channel, (' to ' + to) if channel == 'pm' else '', text))
+        return text
+
+    def talk_party_or(self, kind, fallback='say', **kw):
+        """a line to the party when the bot is in one, else in `fallback` (a friend online by private message when 'pm')"""
+        if self.group() is not None:
+            return self.talk(kind, 'party', **kw)
+        if fallback == 'pm':
+            friends = [f for f in sorted(self.talker_of().friends) if self.hub().online(f)]
+            if friends:
+                return self.talk(kind, 'pm', to=self.talker_of().rng.choice(friends), **kw)
+            return None
+        return self.talk(kind, fallback, **kw)
+
+    def near_testers(self, within=SOC.NEAR):
+        """[(tiles, bot)] of the testers in game on this floor within `within` tiles, nearest first"""
+        out = []
+        for b in self.hub().bots().values():
+            if b is self:
+                continue
+            d = SOC.tiles(self.last_pos, getattr(b, 'last_pos', None))
+            if d is not None and d <= within:
+                out.append((d, b))
+        out.sort(key=lambda r: r[0])
+        return out
+
+    def social_free(self):
+        """a bot another may invite: in game, walking, not held by a check"""
+        return bool(self.cid) and self.walking() and self.name not in PARTY_BUSY and not self.stay
+
+    def partner_rows(self):
+        P = self.hub().parties
+        rows = []
+        for b in self.hub().bots().values():
+            if b is self:
+                continue
+            g = P.group_of(b.name)
+            rows.append({'name': b.name, 'level': b.level, 'pos': getattr(b, 'last_pos', None), 'hunt': getattr(b, 'route_hunt', None),
+                         'free': P.free(b.name) and b.social_free() and not P.invited(b.name)})
+            if g is not None and g.size() >= SOC.MAX_SIZE:
+                rows[-1]['free'] = False
+        return rows
+
+    def social_state(self, now):
+        """the facts tester_social.needs weighs"""
+        h = self.hub()
+        P = h.parties
+        g = P.group_of(self.name)
+        t = self.talker_of()
+        bots = h.bots()
+        st = {'others': max(0, len(bots) - 1), 'at_hunt': self.hunt_since is not None,
+              'friends': len([f for f in t.friends if f in bots])}
+        if g is None:
+            waiting = P.waiting_for(self.name, now)
+            st['invite_from'] = waiting[0] if waiting else None
+            lo, hi = SOC.level_window(self.level, h.rule)
+            st['near'] = len([1 for _, b in self.near_testers() if lo <= (b.level or 0) <= hi and P.free(b.name) and b.social_free()])
+            return st
+        st['role'] = 'leader' if g.leader == self.name else 'member'
+        st['size'] = g.size()
+        st['since_look'] = now - g.look_at if g.look_at else SOC.LOOK_EVERY
+        levels = [getattr(bots.get(n), 'level', None) for n in g.names() if n in bots]
+        st['leave_why'] = SOC.leave_reason(g, now, levels, g.leader in bots, h.rule)
+        if st['role'] == 'member':
+            lb = bots.get(g.leader)
+            st['leader_far'] = SOC.tiles(self.last_pos, lb.last_pos) if lb is not None and lb.last_pos and self.last_pos else 0
+        else:
+            far = [m for m in g.members if m in bots and bots[m].last_pos and not SOC.in_range(self.last_pos, bots[m].last_pos, h.rule)]
+            st['member_far'] = far[0] if far else None
+        return st
+
+    def invite(self, name):
+        """0xA3 to the tester `name` and the bots' own note of it"""
+        b = self.hub().bots().get(name)
+        if b is None or not b.cid or name in PARTY_BUSY:
+            return False
+        near = SOC.tiles(self.last_pos, b.last_pos)
+        if near is not None and near <= 8:
+            self.talk('invite_ask', 'say', name=name)
+        else:
+            self.talk('invite_ask', 'pm', to=name, name=name)
+        self.conn.send(b'\xA3' + struct.pack('<I', b.cid))
+        self.hub().parties.invite(self.name, name, time.monotonic())
+        self.results.log(self, 'party', 'invites %s (L%s)' % (name, b.level))
+        return True
+
+    async def party_look(self, g):
+        """the leader reads its party (`!tester party`): the member list against the bots' own view, shared experience on and why it is off"""
+        h = self.hub()
+        look = await self.helper_says('party', 'party', 6.0)
+        now = time.monotonic()
+        g.look_at = now
+        if not isinstance(look, dict) or look.get('err') or self.group() is not g:
+            return
+        if any(n in PARTY_BUSY for n in g.names()):
+            return
+        diff = h.parties.compare(g, look.get('leader'), look.get('members'))
+        if diff:
+            h.finding("the party the helper sees differs from the bots' own view", self.name, diff, self.last_pos)
+        if int(look.get('size') or 0) < 2:
+            return
+        if not look.get('shareActive') and not look.get('leaderBlocked'):
+            self.conn.send(b'\xA8\x01')   # the leader's shared experience switch (the engine takes it out of a fight or in a protection zone)
+            g.share_on = True
+        sh = h.stats['share']
+        state, why = SOC.share_reason(look, h.rule)
+        sh['looks'] += 1
+        if state == 'working':
+            sh['working'] += 1
+            g.share_off = 0
+            return
+        SOC.count(sh['off'], why.split(':')[0] if why else 'no reason the helper sees')
+        if look.get('shareActive') and not why and g.hunt_since is not None and now - g.hunt_since > SOC.SHARE_GRACE:
+            g.share_off += 1
+            if g.share_off >= 2:
+                g.share_off = 0
+                h.finding('shared experience off without a reason', self.name, 'party of %s at its hunt for %d s, switched on, no level, range or '
+                          'idle problem the helper sees' % (look.get('size'), now - g.hunt_since), self.last_pos)
+        else:
+            g.share_off = 0
+
+    async def party_leave(self, why):
+        h = self.hub()
+        g = self.group()
+        if g is None:
+            return False
+        self.talk('leave', 'party')
+        self.conn.send(b'\xA7')
+        await asyncio.sleep(1.5)
+        look = await self.helper_says('party', 'party', 6.0)
+        if isinstance(look, dict) and (look.get('leader') == self.name or self.name in (look.get('members') or [])):
+            await self.helper_says('party leave', 'party')   # the engine refuses the leave packet in a fight (Game::playerLeaveParty)
+        res, new = h.parties.left(self.name, time.monotonic(), why.split(' (')[0])
+        if self.chan_open is not None:
+            self.chan_open.discard(SOC.PARTY_CHANNEL)   # the engine closes the party channel of a player that left
+        self.results.log(self, 'party', 'left: %s%s' % (why, ', %s leads now' % new if res == 'handover' else ''))
+        return True
+
+    async def answer_invite(self, leader):
+        """the invite of `leader` reached this bot: join (0xA4) when the levels share and it wants to, read the party back; else decline"""
+        h = self.hub()
+        P = h.parties
+        t = self.talker_of()
+        bots = h.bots()
+        lb = bots.get(leader)
+        if lb is None or not lb.cid:
+            P.invites.pop((leader, self.name), None)
+            return None
+        fits = SOC.shares([self.level, lb.level], h.rule) and P.group_of(leader) is not None
+        if not fits or t.rng.random() > 0.85:
+            P.invites.pop((leader, self.name), None)
+            h.stats['parties']['declined'] += 1
+            self.talk('decline', 'pm', to=leader)
+            return True
+        self.conn.send(b'\xA4' + struct.pack('<I', lb.cid))
+        await asyncio.sleep(SOC.JOIN_LOOK)
+        look = await self.helper_says('party', 'party', 6.0)
+        if not isinstance(look, dict) or look.get('err'):
+            return None
+        if self.name in (look.get('members') or []):
+            P.joined(self.name, leader, time.monotonic())
+            g = P.group_of(self.name)
+            for n in (g.names() if g is not None else []):
+                if n != self.name and n in bots:
+                    t.friends.add(n)
+                    bots[n].talker_of().friends.add(self.name)
+            self.open_channel(SOC.PARTY_CHANNEL)
+            lb.open_channel(SOC.PARTY_CHANNEL)
+            self.results.log(self, 'party', 'joined the party of %s' % leader)
+            self.talk('accept', 'say')
+            return True
+        P.invites.pop((leader, self.name), None)
+        h.stats['parties']['refused_joins'] += 1
+        h.finding('a join the server refused', self.name, 'joined %s after its invite; the helper sees leader %s, %s member(s)' % (
+            leader, look.get('leader'), look.get('size')), self.last_pos)
+        return False
+
+    async def party_life(self, clock):
+        """O804: one step of party life: answer an invite, look for a party (invite a near tester of a level that shares, or ask for one),
+        follow the leader, wait for a member, read the party, leave when it is over. -> True / False / None (not judged)"""
+        h = self.hub()
+        P = h.parties
+        now = time.monotonic()
+        t = self.talker_of()
+        bots = h.bots()
+        g = P.group_of(self.name)
+        me = {'name': self.name, 'level': self.level, 'pos': self.last_pos, 'hunt': self.route_hunt}
+        if g is None:
+            waiting = P.waiting_for(self.name, now)
+            if waiting:
+                return await self.answer_invite(waiting[0])
+            if P.invited(self.name):
+                return None   # its invite still stands
+            prefer = t.asked_by[0] if t.asked_by and now - t.asked_by[1] < 60 else None
+            name = SOC.pick_partner(me, self.partner_rows(), t.rng, h.rule, prefer)
+            if name is None:
+                hunt = self.route_hunt_name or ''
+                if t.rng.random() < 0.1 and SOC.trade_channel(self.channels) is not None:
+                    self.open_channel(SOC.trade_channel(self.channels))
+                    self.talk('lf_party', 'trade', hunt=hunt)
+                else:
+                    self.talk('lf_party', 'say', hunt=hunt)
+                return None
+            return self.invite(name)
+        lb = bots.get(g.leader)
+        levels = [getattr(bots.get(n), 'level', None) for n in g.names() if n in bots]
+        why = SOC.leave_reason(g, now, levels, lb is not None, h.rule)
+        if why:
+            return await self.party_leave(why)
+        self.open_channel(SOC.PARTY_CHANNEL)
+        if g.leader != self.name:
+            lp = getattr(lb, 'last_pos', None)
+            d = SOC.tiles(self.last_pos, lp)
+            if lp is not None and self.last_pos is not None and d is None:
+                if lb.hunt_since is not None and self.hunt_since is None:
+                    self.live_set(goal='Party', why='the leader %s hunts on another floor: to a hunt first' % g.leader)
+                    await self.go_hunt(clock, 'the leader %s hunts' % g.leader)
+                return None
+            if lp is not None and d is not None and d > SOC.FOLLOW:
+                self.live_set(goal='Party', why='the leader %s is %d tiles away: walks to it' % (g.leader, d),
+                              plan=['Walk to %s' % g.leader, 'Hunt next to it'])
+                how = await self.walk_to('toward %d %d %d' % tuple(lp), clock)
+                d2 = SOC.tiles(self.last_pos, getattr(lb, 'last_pos', None))
+                if how == 'foot' or (d2 is not None and d2 <= SOC.FOLLOW + 2):
+                    if lb.hunt_since is not None:
+                        await self.helper_says('hunt here', 'hunt')   # its spot is the leader's now
+                    return True
+                if d2 is not None and d2 > 2 * SOC.FOLLOW:
+                    self.talk('wait', 'party')
+                return None
+            if self.fighting() and t.rng.random() < 0.25:
+                self.talk('pull', 'party')
+            elif self.mana is not None and self.mana_max and self.mana < 0.15 * self.mana_max and t.rng.random() < 0.4:
+                self.talk('no_pot', 'party')
+            await self.stroll(clock, 2.0 + 2.0 * t.rng.random(), 'next to the leader')
+            return True
+        # the leader keeps the hunt; it fills the party, reads it, waits for a member that fell back
+        if g.size() + len(P.invited(self.name)) < g.goal:
+            name = SOC.pick_partner(me, self.partner_rows(), t.rng, h.rule)
+            if name is not None:
+                self.invite(name)
+        if now - g.look_at >= SOC.LOOK_EVERY:
+            await self.party_look(g)
+        far = [m for m in g.members if m in bots and bots[m].last_pos and not SOC.in_range(self.last_pos, bots[m].last_pos, h.rule)]
+        if far:
+            self.talk('come_back', 'party', name=far[0])
+            self.live_set(goal='Party', why='waits for %s, who fell back' % far[0], plan=['Wait near here', 'Then hunt on together'])
+            await self.stroll(clock, 4.0 + 3.0 * t.rng.random(), 'waits for %s' % far[0])
+        elif g.rest_until > now:
+            self.talk('rest', 'party')
+        return True
+
+    def chat_word(self):
+        """O804: a word to a friend online (private), else a greeting to a tester near; None (not judged) when nobody is there"""
+        h = self.hub()
+        t = self.talker_of()
+        friends = [f for f in sorted(t.friends) if h.online(f)]
+        if friends:
+            return True if self.talk('friend', 'pm', to=t.rng.choice(friends)) else None
+        near = self.near_testers(8)
+        if near:
+            other = near[0][1].name
+            t.greeted[other] = time.monotonic()
+            return True if self.talk('greet', 'say', name=other) else None
+        return None
+
+    def heard(self, plain):
+        """O804: the lines of other testers in a message from the server: deliveries, counts, an answer after its typing time"""
+        h = self.hub()
+        bots = h.bots()
+        t = self.talker_of()
+        now = time.monotonic()
+        for row in SOC.parse_talk(plain):
+            who = row['name']
+            if who == self.name or who not in bots:
+                continue
+            ch = SOC.channel_of(row)
+            if ch is None:
+                continue
+            SOC.count(h.stats['heard'], 'channel' if ch.startswith('channel:') else ch)
+            if ch in ('pm', 'party'):
+                h.deliveries.heard(self.name, who, row['text'], ch)
+            if SOC.is_answer(row['text']):
+                continue
+            g = h.parties.group_of(self.name)
+            lo, hi = SOC.level_window(self.level, h.rule)
+            kind = SOC.answers(row['text'], 'trade' if ch.startswith('channel:') else ch, t, self.name.lower() in row['text'].lower(),
+                               free=g is None and self.name not in PARTY_BUSY, fits=lo <= (bots[who].level or 0) <= hi)
+            if kind is None:
+                continue
+            if kind == 'yes_party':
+                t.asked_by = (who, now)
+            t.schedule(now, 'pm' if ch.startswith('channel:') else ch, who, kind)
+
+    def social_read(self, plain):
+        """O804: what the client gets for parties and talk: the lines of other testers, the channel list and the opened channels, the invite
+        shield of a leader that invited this bot"""
+        if b'\xaa' in plain:
+            self.heard(plain)
+        if b'\xab' in plain:
+            ch = SOC.parse_channels(plain)
+            if ch:
+                self.channels = ch
+        if b'\xac' in plain and self.chan_asked:
+            for cid in SOC.parse_opened(plain, list(self.chan_asked)):
+                self.chan_open.add(cid)
+                self.chan_asked.pop(cid, None)
+        if b'\x91' in plain:
+            h = self.hub()
+            for (leader, member), v in list(h.parties.invites.items()):
+                if member == self.name and v.get('seen') is None:
+                    lb = h.bots().get(leader)
+                    if lb is not None and SOC.shield_invited(plain, lb.cid):
+                        h.parties.seen(self.name, leader, time.monotonic())
+
+    def social_text(self, text):
+        """O804: a server text: an invite that reached this bot, a line of its the server refused, a join the engine refused"""
+        h = self.hub()
+        now = time.monotonic()
+        leader = SOC.invite_seen(text)
+        if leader:
+            h.parties.seen(self.name, leader, now)
+            return
+        r = h.deliveries.refused(self.name, text, now)
+        if r:
+            kind, channel, line = r
+            SOC.count(h.stats['refused'], kind)
+            h.finding('a line the server refused (%s)' % kind, self.name, '%s "%s": %s' % (channel, line, text[:80]), self.last_pos)
+
+    def talk_tick(self, now):
+        """O804, in the guard loop: the answers whose typing time is over, a greeting to a tester that came near, the hunt time in a party,
+        the run's party and delivery rules once a second"""
+        if not self.walking() or not self.alive or self.died:
+            return
+        h = self.hub()
+        h.tick(now)
+        t = self.talker_of()
+        last, self.soc_tick = self.soc_tick, now
+        g = h.parties.group_of(self.name)
+        if last is not None and self.hunt_since is not None:
+            dt = min(5.0, now - last)
+            h.stats['hunt_s'] += dt
+            if g is not None and g.size() >= 2:
+                h.stats['hunt_party_s'] += dt
+        if g is not None and self.back_at:
+            g.rest_until = max(g.rest_until, now + SOC.REST_TOGETHER)   # a member fled or died: the party rests together
+        for _, ch, to, kind, _about in t.due(now):
+            if self.talk(kind, ch, to=to, name=to):
+                h.stats['replies'] += 1
+        if self.say_after_login and now >= self.say_after_login[0]:
+            kind = self.say_after_login[1]
+            self.say_after_login = None
+            self.talk_party_or(kind, 'pm')
+        if now >= self.greet_at:
+            self.greet_at = now + 5.0
+            for _, b in self.near_testers(6):
+                if t.may_greet(b.name, now) and (g is None or b.name not in g.names()):
+                    t.greeted[b.name] = now
+                    if t.rng.random() < 0.5:
+                        self.talk('greet', 'say', name=b.name)
+                    break
+        asked = self.chan_asked or {}
+        for cid, at in list(asked.items()):
+            if now - at > 10.0:
+                asked.pop(cid, None)
+                self.chan_failed = (self.chan_failed or set()) | {cid}   # asked once a session: one finding, not one every 10 s
+                h.finding('a channel the server did not open', self.name, 'channel %d asked (0x98), no 0xAC in 10 s' % cid, self.last_pos)
 
     async def do_opcodes(self, clock):
         """a scenario of the coverage layer (tester_scenarios.py): its steps with a pause between them"""
@@ -3006,7 +3559,8 @@ class TesterBot(LT.Bot):
 
     def need_state(self, now):
         rep = self.bag_report or {}
-        resting = bool(self.back_at)
+        g = self.hub().parties.group_of(self.name) if getattr(self, 'results', None) is not None else None
+        resting = bool(self.back_at) or (g is not None and g.rest_until > now)   # O804: the party rests together after a flee or a death
         return {'health': self.health, 'resting': resting, 'back': bool(self.want_back),
                 'at_hunt': self.hunt_since is not None and not resting and not self.want_back,
                 'bag': TC.bag_fill(rep) if rep else 0.0, 'keep_due': bool(rep) and TC.keep_due(rep),
@@ -3026,7 +3580,11 @@ class TesterBot(LT.Bot):
             self.persona_counted = True
             w['personas'][self.persona['main']] = w['personas'].get(self.persona['main'], 0) + 1
         scores = TE.needs(self.need_state(now), self.persona)
+        soc = self.social_state(now)
+        scores.update(SOC.needs(soc, self.persona))   # O804: party life and talk
         ready = self.sched.ready(now) | {'rest', 'back', 'hunt', 'wander'}
+        if soc.get('role') or soc.get('invite_from'):
+            ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
         got = TE.choose(scores, ready, self.rng())
         if got is None:
             return 'wander', 'nothing else is ready: a few steps', None
@@ -3122,6 +3680,7 @@ class TesterBot(LT.Bot):
         self.want_back = False
         if arrived:
             self.route_hunt = j.hunt.get('id')
+            self.route_hunt_name = j.hunt.get('n')
             r = await self.helper_says('hunt here', 'hunt')
             return bool(r and not r.get('err'))
         self.fallback('hunt: the walk by the hall did not arrive in %d s (%s)' % (budget, why))
@@ -3613,6 +4172,8 @@ def report_text(a):
             text += '(journey section not written: %s)\n' % e
     if res.get('explore'):   # O803: the walks, the decisions, the map coverage and the exploration findings
         text += '\n'.join(TE.report_lines(res['explore'])) + '\n'
+    if res.get('social'):   # O804: parties, shared experience, lines said and heard, the findings of both
+        text += '\n'.join(SOC.report_lines(res['social'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):

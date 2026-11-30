@@ -10124,6 +10124,74 @@ regions`, `!tester tile X Y Z`. None of them moves a character.
 Not run on the live server yet: no server was at hand for this change. The next run of the Testers card is the confirmation; the report's
 O803 sections show whether the bots walk, how often a fallback was needed, and what they found.
 
+### Bots in parties and talking (O804)
+
+Owner 2026-11-30 (pt-BR): "Faça também eles entrarem em party e conversarem."
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`), then Comandos > Ações
+rápidas > Testers e bots > card Testers > Iniciar. Nothing else to switch on: parties and talk are part of the walking run (the default of
+`testers.py run`, O803). No new button and no new `chaos-ctl.sh` command. Shell fallback: `chaos-ctl.sh testers start N MINUTOS --checks
+--restart 300`. The report (card Testers > Relatório, `chaos-ctl.sh testers report`) has the new section "Parties and talk (O804)".
+
+Files: `tools/tester_social.py` (the pure parts), `tools/testers.py` (the wiring: `party_life`, `answer_invite`, `party_look`,
+`party_leave`, `talk`, `heard`, `social_read`, `social_text`, `talk_tick`, `SocialHub`), `tools/bot_live.py` (`decision_view` shows the
+party and the last line). Tests: `python3 -I server/tools/tester_social_test.py` (the rules and the wiring on fake bots), `testers_test.py`,
+`bot_live_test.py`. Helper unchanged (v48): `!tester party` already answers the leader, the members, the shared experience switch and
+the engine's verdict with the members that fail the level, range or activity rule. `--teleports`, closed test mode, `--journey` and
+`--video` keep the old random party step (loadtest.py `party_step`) and the random words.
+
+Before: `party` was a random invite, join or leave and `pm` a random word of `loadtest.WORDS`; no party lasted, nothing said fit.
+
+**Party life.**
+- The share rule is the server's: `ChaosPartyXpCore` (`data/scripts/chaos/party_xp_core.lua`: nobody below ceil(2/3 x the highest level),
+  30 tiles, 1 floor), read from the file at the start; the stock engine numbers when the file is missing (the report names which).
+- A bot wants a party by its social share (O803 personalities), a tester near (30 tiles on its floor, its 64 x 64 region, or the same
+  hunt) whose level shares with its own (level 100: 67 to 150), and a hunt. It invites (0xA3) the nearest of the best levels, saying
+  "bora party?" (near) or by private message (far). A leader aims at 2 to 4 (mostly 2) and fills up while it has room.
+- The invited bot sees the invite by its text ("... has invited you to his party", the pt-BR line too) or the leader's invite shield
+  (0x91, shield 1). It joins (0xA4) when the levels share (85 %; else a decline by private message), reads `!tester party` 4 s later and
+  counts the join only when the helper lists it.
+- The leader keeps the hunt. A member more than 4 tiles from it walks there by the engine path (`path toward`, helper v48) and takes the
+  leader's spot (`hunt here`); a leader on another floor: the member goes to a hunt first. The leader waits (a slow walk) for a member out
+  of the share range and calls it ("volta aqui"). After a flee or a death of any member the party rests 20 s together.
+- The leader reads its party every 45 s: switches shared experience on (0xA8) when it is off and the engine allows the switch (not in a fight
+  outside a protection zone), counts working or off with the reason the helper sees (level gap, distance, inactivity, not switched on).
+- A party ends after its session (5 to 25 minutes, seeded), when the levels no longer share, or when the leader is gone; a leader that
+  logs out hands the lead to the first member to join (the engine rule), a party of one with no invite ends. `PARTY_BUSY` holds: a bot a
+  party check (`party_xp` and the others) holds is never invited, never answers, and the bots' view drops it.
+
+**Talk.** Short lines of players, pt-BR for 3 in 4 bots and English for the rest (seeded), chosen by the moment: a greeting to a tester
+that came near, "bora party?" / "lf party <hunt>", an answer to an invite, in the party "puxa mais", "to sem pot", "volta aqui", "espera
+ai", "boa drop" after a unique, set, legendary or rare drop, "upei" on a level, "morri kkk" after a death, "vou depot", goodbyes. Channels:
+say, the party channel (opened with 0x98, the bot speaks there only after the server's 0xAC), a private message to a friend (a tester it
+partied with), and now and then the trade channel when the server lists one (0x97 / 0xAB); never the Help channel, where Ember answers
+every line (a call that costs). A line of another tester (0xAA) gets an answer after 1 to 6 s of typing, sometimes none: more often from
+a social bot, in a private message or with its name, seldom for a plain line, never for an answer (no endless "ok" / "vlw").
+Limits: one line per bot per 20 s on average (each line opens a gap of 10 to 30 s), never the same line twice while its kind has another,
+in a fight only short calls, the run at most 60 lines a minute (bursts of 10) and the same line at most 3 times a minute over all bots.
+Every line is held by `check_names.py` and a list of words that must not appear (`tester_social_test.py`).
+
+**Findings** (the report lists them by kind with the first bot and the detail):
+- an invite never reached the invited tester (no text, no shield in 15 s, both online);
+- a join the server refused (the helper does not list the bot 4 s after its 0xA4);
+- the party the helper sees differs from the bots' own view (two looks in a row);
+- shared experience off without a reason (switched on, the party at its hunt over 90 s, no problem the helper sees, two looks in a row;
+  the engine also needs an attack or a heal of each member since it joined, which the helper cannot see: read it as a lead, not a verdict);
+- a member stuck far from its leader for over 60 s (out of the share range or on another floor);
+- a line the server refused (muted, spam guard, channel not open, "not online" for a tester online, level too low), within 4 s of it;
+- a private message to an online tester never arrived (15 s), a party channel line a member never saw (12 s);
+- a channel the server did not open (no 0xAC in 10 s after 0x98).
+
+**Report.** "Parties and talk (O804)": parties formed and ended, mean size and length, invites (never reached, unanswered), joins, joins
+refused, leader handovers, leaves by reason, the share of hunting time in a party, shared experience working in what share of the party
+looks and why it was off, lines said by channel, lines heard from other testers, answers, lines held back by the run's cap, lines the
+server refused, the findings. Data: run.json `social`. The staff bot map (O727) shows the party ("in a party of 3, leader Tester Abc")
+at the end of the why and the bot's last line as the last plan step; every line is in the bot's live log and the activity log (`talk`).
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the party channel id 1 and its
+0xAC answer of the base engine, the invite text and shield, the trade channel's name in the base channel list, the mute and spam texts
+of the base channel scripts, and whether the server delivers the bots' private and party lines (the findings above say so if not).
+
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
 Owner log 2026-10-28: every autosave printed `[Error - Game::saveIncremental] Could not save player Tester Ach.` (summary

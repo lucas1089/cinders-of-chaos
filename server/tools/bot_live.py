@@ -45,8 +45,8 @@ GOALS = {
     'town': ('Town', 'back to the temple, walk a bit, then back to the hunt'),
     'depot': ('Depot', 'open the depot locker next to the temple'),
     'shop': ('Shop', 'hi, trade, buy potions, sell, bye at an NPC'),
-    'party': ('Party', 'invite, join or leave a party with another tester'),
-    'pm': ('Message', 'a private message to another tester'),
+    'party': ('Party', 'party life: invite a near tester of a level that shares, answer an invite, follow the leader, leave when it is over (O804)'),
+    'pm': ('Message', 'a word that fits: to a friend by private message, or a greeting to a tester near (O804)'),
     'opcodes': ('Client request', 'a client module request of the scenario table'),
     'loot': ('Loot', 'take loot by the loot filter, open the backpack'),
     'relog': ('Relog', 'log out and in again'),
@@ -179,14 +179,18 @@ def behaviour_view(name, checks_todo=None, level=None, class_name=None):
     return {'goal': label, 'why': clean(why), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
-def decision_view(name, why='', score=None, steps=None):
+def decision_view(name, why='', score=None, steps=None, party=None, said=None):
     """O803: goal, why, plan of a need the bot picked by its scores (tester_explore.needs / choose): the reason of the score is the why,
-    the route steps the plan"""
+    the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step"""
     label, what = GOALS.get(name, (name.capitalize(), ''))
     w = why or what or 'picked by its needs'
     if score is not None:
         w = '%s (score %d)' % (w, round(score))
+    if party:
+        w = '%s; %s' % (w, party)
     plan = [p for p in (steps or []) if p] or ['Finish: ' + what if what else 'Finish', 'Then the needs are weighed again after a short pause (0.3 to 2 s)']
+    if said and len(said) == 2 and said[1]:
+        plan = plan[:PLAN_MAX - 1] + ['Last line (%s): %s' % (said[0], said[1])]
     return {'goal': label, 'why': clean(w), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
