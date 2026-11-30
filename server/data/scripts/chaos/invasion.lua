@@ -1350,14 +1350,15 @@ function V.deliver(player, r)
 			if ChaosUniqueIntro then -- O467
 				pcall(ChaosUniqueIntro.found, player)
 			end
-			parts[#parts + 1] = "the unique " .. tostring(e.name)
+			parts[#parts + 1] = Chaos.t(player, "the unique %s", tostring(e.name))
 			announce(ChaosI18n.msg("%s received the unique %s for defending %s!", player:getName(), tostring(e.name), tostring(r.areaName)), false)
 		end
 	end
-	local text = string.format("%s reward (rank %d, %d%% of the defence): %d gold to your bank%s%s.%s",
-		r.liberation and "Liberation" or "Invasion", r.rank, math.floor(r.share * 100 + 0.5), r.bank or 0,
+	local text = Chaos.t(player, r.liberation and "Liberation reward (rank %d, %d%% of the defence): %d gold to your bank%s%s.%s"
+		or "Invasion reward (rank %d, %d%% of the defence): %d gold to your bank%s%s.%s",
+		r.rank, math.floor(r.share * 100 + 0.5), r.bank or 0,
 		#parts > 0 and ", " or "", table.concat(parts, ", "),
-		inboxUsed and " Your backpack was full: the rest is in your inbox." or "")
+		inboxUsed and Chaos.t(player, " Your backpack was full: the rest is in your inbox.") or "")
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, text)
 	toast(player, text)
 	player:getPosition():sendMagicEffect(CONST_ME_FIREWORK_YELLOW)
