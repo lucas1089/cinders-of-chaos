@@ -75,6 +75,11 @@ share, and the lead passes to the first member when the leader logs out. The bot
 greeting, "bora party?", "puxa mais", "upei", "morri kkk", "vou depot", goodbyes) in say, the party channel, a private message to a friend and
 now and then the trade channel, answer lines of other testers after 1 to 6 s, one line per bot per 20 s on average, the run capped. The
 report adds "Parties and talk (O804)".
+Quests and NPCs (O806, tester_quests.py; the walking run): each bot keeps a quest log (the main quest, a tale, a kill task, the daily reward,
+a faction turn-in, the ascension's Calling, the line spell quest) and picks by its level and personality; it walks to the NPC on foot,
+talks (hi / oi, the keywords offered, yes / no, windows, bye), does the step and comes back to turn it in; a step it cannot do is put
+aside with its reason. Now and then it greets an NPC no bot talked to yet in its share of the map (helper v49 `!tester npcs`). The report
+adds "Quests and NPCs (O806)".
 --retreat-at N (O662): the bots retreat under N percent health instead of 30 (a timid player): the scenario that forces a second retreat in a loop, so the
 raid's Leave button and the Town Portal refusal inside a dungeon are asked live (tester_checks.py retreat_at).
 """
@@ -108,6 +113,7 @@ import tester_weapons as TW  # noqa: E402  (what a weapon is worth to a class's 
 import bot_live as BL  # noqa: E402  (the live state of the bots for the staff map, O727)
 import tester_explore as TE  # noqa: E402  (bots that walk, explore and decide by their needs, O803)
 import tester_social as SOC  # noqa: E402  (bots in parties and talking, O804)
+import tester_quests as TQ  # noqa: E402  (bots do quests and talk with NPCs, O806)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -2004,7 +2010,8 @@ class TesterBot(LT.Bot):
             if g is not None:
                 party = '%s of %d, leader %s' % ('leads a party' if g.leader == self.name else 'in a party', g.size(), g.leader)
             said = self.talker.last_line if self.talker is not None else None
-        v = BL.decision_view(name, why, score, party=party, said=said) if why else BL.behaviour_view(name, todo)
+        quest = self.quest_live if why and name in ('quest', 'npc') else None   # O806: the quest step and the NPC in talk
+        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest) if why else BL.behaviour_view(name, todo)
         self.live_set(cls=self.cls, level=self.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
 
     # ---------------------------------------------------------------- what the server sends
@@ -2086,6 +2093,8 @@ class TesterBot(LT.Bot):
                 self.social_read(plain)   # O804: lines of other testers, channels, the invite shield
             except (IndexError, struct.error, ValueError) as e:
                 self.results.count('failures', 'talk: unreadable message (%s)' % type(e).__name__, self)
+        if self.npc_listen is not None:
+            self.quest_read(plain)   # O806: the answers and windows of the NPC the bot talks to
 
     shop_npc = None
     shop_unreadable = False
@@ -3582,7 +3591,8 @@ class TesterBot(LT.Bot):
         scores = TE.needs(self.need_state(now), self.persona)
         soc = self.social_state(now)
         scores.update(SOC.needs(soc, self.persona))   # O804: party life and talk
-        ready = self.sched.ready(now) | {'rest', 'back', 'hunt', 'wander'}
+        scores.update(TQ.needs(self.quest_state(now), self.persona))   # O806: quests and NPC talk
+        ready = self.sched.ready(now) | {'rest', 'back', 'hunt', 'wander', 'quest', 'npc'}
         if soc.get('role') or soc.get('invite_from'):
             ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
         got = TE.choose(scores, ready, self.rng())
@@ -3864,6 +3874,524 @@ class TesterBot(LT.Bot):
         self.alive = False
         self.results.d['relogs'] += 1
         return True
+
+    # ---------------------------------------------------------------- O806: quests and NPC talk (tester_quests.py)
+    qlog = None          # tester_quests.QuestLog of the bot
+    npc_listen = None    # the NPC the bot talks to now: its lines and windows are collected (quest_read)
+    npc_lines = None
+    npc_windows = None
+    quest_live = None    # the quest step and the NPC in talk, for the staff map
+    wallet = None        # the last `npcs wallet` answer
+
+    def quests_world(self):
+        w = self.results.d.get('quests')
+        if w is None:
+            w = self.results.d['quests'] = TQ.new_world()
+        return w
+
+    def qlog_of(self):
+        if self.qlog is None:
+            self.qlog = TQ.QuestLog(self.name, self.index)
+        return self.qlog
+
+    def quest_share(self):
+        return TQ.share(self.quests_world(), self.index, max(1, int(self.results.d.get('bots') or 1)))
+
+    def quest_state(self, now):
+        """the facts tester_quests.needs weighs"""
+        q = self.qlog_of()
+        w = self.quests_world()
+        g = self.group()
+        return {'resting': bool(self.back_at), 'busy': self.name in PARTY_BUSY or bool(self.stay),
+                'open': q.open_count(self.level, now), 'due': len([k for k in q.due() if q.available(k, self.level, now)]),
+                'member': g is not None and g.leader != self.name,
+                'since_quest': None if q.last is None else now - q.last, 'since_npc': None if q.last_npc is None else now - q.last_npc,
+                'npcs_left': TQ.npcs_left(w, self.quest_share()) if w.get('npcs_all') else None}
+
+    def quest_finding(self, kind, detail, pos=None):
+        TE.add_finding(self.quests_world(), kind, pos or self.last_pos, detail, self.name)
+        self.results.log(self, 'FINDING', '%s: %s' % (kind, detail))
+
+    def quest_read(self, plain):
+        """the lines of the NPC in talk (0xAA by its name: its private answer or its say), any modal window, its trade window"""
+        name = self.npc_listen
+        if self.npc_lines is None or self.npc_windows is None:
+            return
+        try:
+            if b'\xaa' in plain:
+                for row in SOC.parse_talk(plain):
+                    if row['name'] == name and row.get('text'):
+                        self.npc_lines.append(row['text'])
+            if b'\xfa' in plain:
+                self.npc_windows.extend(TQ.parse_modals(plain))
+            if b'\x7a' in plain and b'\x7a' + struct.pack('<H', len(name)) + name.encode('latin-1', 'replace') in plain:
+                self.npc_windows.append({'trade': True})
+        except (IndexError, struct.error, ValueError) as e:
+            self.results.count('failures', 'npc talk: unreadable message (%s)' % type(e).__name__, self)
+        del self.npc_lines[:-40]
+
+    async def npcs_known(self):
+        """the map's NPCs (the helper's `npcs list`, page by page) once for the run; a quest of the level whose NPC is not among them is a
+        finding"""
+        w = self.quests_world()
+        now = time.monotonic()
+        if w['npcs_all'] or now - float(w.get('asked_at') or -1e9) < 300.0:
+            return
+        w['asked_at'] = now
+        rows, page, pages = [], 1, 1
+        while page <= pages and page <= 12:
+            a = await self.helper_says('npcs list %d' % page, 'npcs', 8.0)
+            if not isinstance(a, dict) or a.get('err'):
+                break
+            rows += a.get('npcs') or []
+            pages = int(a.get('pages') or 1)
+            page += 1
+        TQ.set_npcs(w, rows)
+        seen = w.setdefault('missing', [])
+        for key, npc in TQ.missing_npcs(self.level, list(w['npcs_all'])):
+            if npc not in seen:
+                seen.append(npc)
+                self.quest_finding('a quest the level guide offers has no NPC on the map', '%s (%s)' % (npc, TQ.QUESTS[key][0]))
+
+    async def wallet_look(self):
+        a = await self.helper_says('npcs wallet', 'npcs', 6.0)
+        if isinstance(a, dict) and a.get('wallet'):
+            self.wallet = a
+            return a
+        return None
+
+    async def npc_say(self, word, kind, wait=None):
+        """one word to the NPC; -> (its lines, its windows) until it is quiet QUIET seconds after the first, or `wait` seconds"""
+        n0, w0 = len(self.npc_lines), len(self.npc_windows)
+        self.say(word, kind)
+        await self.conn.w.drain()
+        end = time.monotonic() + (TQ.ANSWER_WAIT if wait is None else wait)
+        seen, quiet = (0, 0), None
+        while time.monotonic() < end and self.alive and not self.died:
+            await asyncio.sleep(0.2)
+            now_n = (len(self.npc_lines) - n0, len(self.npc_windows) - w0)
+            if now_n != seen:
+                seen, quiet = now_n, time.monotonic() + TQ.QUIET
+            elif quiet is not None and time.monotonic() >= quiet:
+                break
+        return list(self.npc_lines[n0:]), list(self.npc_windows[w0:])
+
+    async def npc_windows_handle(self, talk, wins, purpose):
+        """a window the NPC opened: read, judged (tester_quests.modal_finding), closed as a person closes it; one that comes back after it
+        was closed MODAL_BACK times is a window that never closes"""
+        w = self.quests_world()
+        for win in wins:
+            if win.get('trade'):
+                self.conn.send(b'\x7c')   # the trade window: closed (the shops are the trader's errand)
+                continue
+            w['modals'] += 1
+            f = TQ.modal_finding(win)
+            if f:
+                talk.findings.append(f)
+            back = 0
+            for _ in range(TQ.MODAL_BACK + 1):
+                button, choice = TQ.modal_reply(win, self.qlog_of().rng, 'chat')
+                n0 = len(self.npc_windows)
+                self.conn.send(TC.modal_answer_packet(win['id'], button, choice))
+                await self.conn.w.drain()
+                await asyncio.sleep(1.5)
+                if not any(x.get('id') == win['id'] for x in self.npc_windows[n0:]):
+                    break
+                back += 1
+            if back >= TQ.MODAL_BACK:
+                talk.findings.append(('a modal window that never closes', '%s (id %s), closed %d times' % (str(win.get('title'))[:40], win['id'], back)))
+
+    async def npc_talk(self, clock, name, want=(), purpose='chat', pos=None):
+        """O806: a talk with the NPC `name` the bot stands next to: hi (now and then oi), the keywords it offers followed, a question answered,
+        a trip judged, bye (tester_quests.Talk). One bot at a time at one NPC (tester_checks.npc_talk_begin). -> the Talk"""
+        io = CheckIO(self, clock)
+        w = self.quests_world()
+        talk = TQ.Talk(name, self.qlog_of().rng, want=want, trips=purpose == 'chat')
+        await TX.npc_talk_begin(io, name)
+        self.npc_listen, self.npc_lines, self.npc_windows = name, [], []
+        self.live_set(spot=name, now='talking to %s' % name)
+        try:
+            word = talk.greet()
+            w['greet'][word] = w['greet'].get(word, 0) + 1
+            lines, wins = await self.npc_say(word, 1)
+            if not lines and not wins and word == 'oi':   # the NPC library greets on hi: a person says it again
+                w['greet']['oi_silent'] += 1
+                w['greet']['hi'] += 1
+                lines, wins = await self.npc_say('hi', 1)
+            talk.hear(lines, None, bool(wins))
+            if not talk.answered:
+                ew = self.world()
+                n = ew['npc_silent'][name] = ew['npc_silent'].get(name, 0) + 1
+                if n == TE.NPC_SILENT_MIN:   # O803's rule: silent to two greetings (any bots)
+                    TE.add_finding(ew, 'an NPC did not answer hi', pos or self.last_pos, name, self.name)
+                return talk
+            await self.npc_windows_handle(talk, wins, purpose)
+            for _ in range(TQ.TURNS_MAX + 2):
+                if not self.alive or self.died or clock['stop']:
+                    break
+                trip_q = talk.pending_q if talk.pending_q and TQ.TRIP_RE.search(talk.pending_q) else None
+                if trip_q:
+                    w['trips']['asked'] += 1
+                    await self.wallet_look()
+                word, why = talk.next_word(TQ.gold_of(self.wallet))
+                if word is None:
+                    break
+                before = self.wallet if trip_q and word == 'yes' else None
+                lines, wins = await self.npc_say(word, NPC_CHANNEL)
+                talk.hear(lines, word, bool(wins))
+                await self.npc_windows_handle(talk, wins, purpose)
+                if before is not None:
+                    w['trips']['taken'] += 1
+                    await asyncio.sleep(TQ.SETTLE)
+                    after = await self.wallet_look()
+                    f = TQ.travel_finding(before, after, trip_q)
+                    if f:
+                        talk.findings.append(f)
+                    a, b = TE.pos_of((before or {}).get('pos')), TE.pos_of((after or {}).get('pos'))
+                    if a and b and (a[2] != b[2] or TE.cheb(a, b) > 3):
+                        self.hunt_since = None
+                        break   # the trip took the bot away: the talk is over
+            return talk
+        finally:
+            if talk.answered and self.alive and not self.died:
+                try:
+                    self.say('bye', NPC_CHANNEL)
+                    await self.conn.w.drain()
+                except (ConnectionError, OSError):
+                    pass
+            self.npc_listen = None
+            await TX.npc_talk_end(io, bye=False)
+            q = self.qlog_of()
+            q.mine.add(name)
+            q.last_npc = time.monotonic()
+            TQ.note_talk(w, talk, self.name, pos)
+            for kind, detail in talk.findings:
+                self.results.log(self, 'FINDING', '%s: %s' % (kind, detail))
+
+    async def walk_npc(self, clock, name, pos=None, quest=False):
+        """O806: next to an NPC on foot: legs toward it when it is far on the same floor (tester_explore.walk_watch), then the engine path
+        to it; a quest NPC also by the hall (reach_npc: its travel button, the helper's `enter npc` last, counted). -> 'foot', 'helper' or
+        why not"""
+        here, p = TE.pos_of(self.last_pos), TE.pos_of(pos)
+        if p and here and here[2] == p[2] and TE.cheb(here, p) > 25:
+            t = {'kind': 'mark', 'k': 'npc', 'n': name, 'x': p[0], 'y': p[1], 'z': p[2]}
+            await TE.walk_watch(ExploreIO(self, clock), self.explorer_of(), self.world(), t, 4)
+        how = await self.walk_to('npc ' + name, clock)
+        if how in ('foot', 'gone') or not quest:
+            return how
+        fb = self.world()['walks']['fallbacks']
+        mark = sum(fb.values())
+        if await self.reach_npc(clock, name, 'a quest at %s' % name):
+            return 'helper' if sum(fb.values()) > mark else 'foot'
+        return how
+
+    async def quest_npc(self, clock, key, npc, step=''):
+        """walks to the quest's NPC; a walk that did not arrive on foot is a finding. -> 'foot', 'helper' or None (put aside)"""
+        self.quest_live = TQ.live_text(key, {'text': step}, npc)
+        p = self.quests_world()['npcs_all'].get(npc)
+        how = await self.walk_npc(clock, npc, (p['x'], p['y'], p['z']) if p else None, quest=True)
+        if how not in ('foot', 'helper'):
+            if how != 'gone':
+                self.quest_finding('a quest NPC is unreachable on foot', '%s (%s): %s' % (npc, TQ.QUESTS[key][0], how))
+            return None
+        if how == 'helper':
+            self.quest_finding('a quest NPC is unreachable on foot', '%s (%s): the helper put the bot there' % (npc, TQ.QUESTS[key][0]))
+        return how
+
+    async def quest_reward(self, before, what):
+        after = await self.wallet_look()
+        f = TQ.reward_finding(before, after, what)
+        if f:
+            self.quest_finding(*f)
+        else:
+            TQ.note_reward(self.quests_world(), *TQ.reward_seen(before, after))
+
+    async def quest_main(self, clock, io, q):
+        """the open step of the main quest as a player plays it (the step kinds of tester_checks.check_mainquest_walk): -> (outcome, kind, text, need)"""
+        a = await TX.mq_look(io)
+        if a is None:
+            return 'aside', 'other', 'no answer to !tester mainquest', 0
+        if not a.get('enabled', True):
+            return 'aside', 'other', 'the main quest is switched off', 0
+        if a.get('staff'):
+            return 'done', '', 'a staff character walks no quest', 0
+        if not a.get('active'):
+            return ('done', '', 'the main quest is finished', 0) if a.get('done') else \
+                ('aside', 'other', 'the main quest is not running (state %s)' % a.get('state'), 0)
+        row = q.row('main')
+        here, key = a.get('step'), a.get('key')
+        if row['state'] == 'started' and row['step'] is not None and here != row['step']:
+            row['killed'] = True   # the kill step it hunted for is over: its drops are in the bag for a bring step
+            return 'step', '', 'step %s done by hunting' % row['step'], 0
+        if not a.get('running'):
+            return 'aside', 'level', 'step %s needs level %s' % (key, a.get('stepLevel')), int(a.get('stepLevel') or 0)
+        plan = a.get('plan') or {}
+        action = plan.get('action')
+        text = 'step %s %s (%s)' % (here, key, action)
+        self.quest_live = TQ.live_text('main', {'text': text})
+        r = {'name': self.name, 'lead': True, 'walker': TX.RaidWalker(), 'inside': False}
+        if action in ('talk', 'bring'):
+            npc = plan.get('label') or TQ.QUESTS['main'][1]
+            if await self.quest_npc(clock, 'main', npc, text) is None:
+                return 'aside', 'place', '%s not reached on foot' % npc, 0
+            before = await self.wallet_look()
+            talk = await self.npc_talk(clock, npc, TQ.QUEST_WORDS['main'], 'quest')
+            after = await TX.mq_wait_step(io, here)
+            if not TX.mq_open(after, here):
+                await self.quest_reward(before, 'main quest %s' % text)
+                return ('finished' if after is not None and after.get('done') else 'step'), '', text, 0
+            ready = action != 'bring' or bool(row.get('killed'))
+            f = TQ.step_finding(action, talk.answered, False, ready)
+            if f:
+                self.quest_finding(f[0], 'main quest %s at %s' % (text, npc))
+                return 'fail', 'other', f[0], 0
+            if not ready:
+                return 'aside', 'item', 'step %s: the drops of the kill step are not in the bag' % key, 0
+            return 'aside', 'other', 'step %s: %s did not answer' % (key, npc), 0
+        if action == 'visit':
+            c = a.get('cond') or {}
+            p = c.get('pos') or {}
+            if not p:
+                return 'aside', 'place', 'the visit step %s has no place' % key, 0
+            how, got = await TX.walk_by_path(io, r, 'path pos %d %d %d' % (p['x'], p['y'], p['z']), 'path', max(1, int(c.get('radius') or 6) - 2))
+            if how != 'foot':
+                return 'aside', 'place', 'no way on foot to %s' % (c.get('label') or 'the place'), 0
+            before = self.wallet or await self.wallet_look()
+            after = await TX.mq_wait_step(io, here)
+            if TX.mq_open(after, here):
+                self.quest_finding('a quest step the NPC accepts and the quest state does not move', 'main quest %s: the bot stands at %s' % (
+                    text, c.get('label') or 'the place'))
+                return 'fail', 'other', 'the visit was not counted', 0
+            await self.quest_reward(before, 'main quest %s' % text)
+            return 'step', '', text, 0
+        if action in ('kill', 'cast', 'hunt'):
+            g = self.group()
+            if g is not None and g.leader != self.name:
+                return 'aside', 'other', 'a kill step: its party leader hunts where it likes', 0
+            p = (a.get('where') or {}).get('pos') or {}
+            if p:
+                how, got = await TX.walk_by_path(io, r, 'path pos %d %d %d' % (p['x'], p['y'], p['z']), 'path', 6)
+                if how != 'foot':
+                    return 'aside', 'place', 'no way on foot to the place of step %s' % key, 0
+            await self.helper_says('hunt here', 'hunt')   # its hunt spot is the step's place: the hunt need fights there
+            if g is not None and g.members:
+                self.quests_world()['together'] += 1   # the party follows its leader to the step (O804)
+            row['base'] = a.get('progress') or 0
+            return 'started', '', '%s: hunting at the place (%s/%s)' % (text, a.get('progress'), a.get('target')), 0
+        if action in ('go', 'helper'):
+            before = self.wallet or await self.wallet_look()
+            await io.request('goals', 'mqGo' if action == 'go' else 'mqHelper', {'step': key} if action == 'go' else {}, ['welcome', 'mq'], TX.ANSWER)
+            after = await TX.mq_wait_step(io, here, a.get('progress') or 0)
+            if TX.mq_open(after, here, a.get('progress') or 0):
+                self.quest_finding('a quest step the NPC accepts and the quest state does not move', 'main quest %s: the window was used' % text)
+                return 'fail', 'other', 'the window step was not counted', 0
+            await self.quest_reward(before, 'main quest %s' % text)
+            return 'step', '', text, 0
+        if action == 'daily':
+            outcome, dtext = await TX.daily_claim_do(io)
+            if outcome == 'fail':
+                self.quest_finding('a quest step was credited and no reward came', 'the daily of main quest %s: %s' % (text, dtext))
+                return 'fail', 'other', dtext[:60], 0
+            return ('step', '', text, 0) if outcome == 'claimed' else ('aside', 'other', dtext[:70], 0)
+        return 'aside', 'other', 'step %s: %s' % (key, plan.get('reason') or 'not played by the bots (%s)' % action), 0
+
+    async def quest_spell(self, clock, io, q):
+        """the line spell quest: its state read (`spellquest state`, nothing set), Archivist Odrenna asked about the quest; the hunt and the
+        fragments come with the bot's own hunts"""
+        a = await self.helper_says('spellquest state', 'spellquest', TX.QUEST_WAIT)
+        if not isinstance(a, dict):
+            return 'aside', 'other', 'no answer to !tester spellquest', 0
+        if a.get('err'):
+            return 'aside', 'other', str(a['err'])[:70], 0
+        npc = TQ.QUESTS['spell'][1]
+        if await self.quest_npc(clock, 'spell', npc, 'quest %s step %s' % (a.get('quest'), a.get('step'))) is None:
+            return 'aside', 'place', '%s not reached on foot' % npc, 0
+        before = await self.wallet_look()
+        talk = await self.npc_talk(clock, npc, TQ.QUEST_WORDS['spell'], 'quest')
+        b = await self.helper_says('spellquest state', 'spellquest', TX.QUEST_WAIT)
+        if TQ.quest_moved(a, b):
+            if int((b or {}).get('quest') or 0) > int(a.get('quest') or 0):
+                await self.quest_reward(before, 'spell quest %s' % a.get('quest'))
+                return 'finished' if not (b or {}).get('spell') else 'step', '', 'quest %s turned in' % a.get('quest'), 0
+            return 'started', '', 'quest %s step %s: hunts for it' % ((b or {}).get('quest'), (b or {}).get('step')), 0
+        if talk.yes_said and TQ.OFFER_RE.search(talk.yes_said):
+            f = TQ.step_finding('spell quest', True, False)
+            self.quest_finding(f[0], 'spell quest %s at %s: said yes to "%s"' % (a.get('quest'), npc, talk.yes_said[:60]))
+            return 'fail', 'other', f[0], 0
+        return 'aside', 'other', '%s gave no step now' % npc, 0
+
+    async def quest_tales(self, clock, io, q):
+        """a tale of Archivist Maelis, read in her window (tester_checks.check_tales_read)"""
+        self.quest_live = TQ.live_text('tales', None, TX.TALES_NPC)
+        res = await TX.check_tales_read(io, self.name, self.cls, self.level)
+        if res.status == TX.PASS:
+            return 'finished', '', res.detail[:70], 0
+        if res.status == TX.FAIL:
+            self.quest_finding('a tale window a person cannot use', res.detail[:110])
+            return 'fail', 'other', res.detail[:60], 0
+        return 'aside', 'other', res.detail[:70], 0
+
+    async def quest_kill_task(self, clock, io, q):
+        """a kill task of the Bestiary board: one taken and kept, its kills come with the bot's own hunts, looked at again later"""
+        reply = await io.request('bestiary', 'board', {}, ('board',), TX.ANSWER)
+        board = (reply or {}).get('data') if isinstance(reply, dict) else None
+        if not isinstance(board, dict):
+            return 'aside', 'other', 'no answer from the Bestiary board', 0
+        held = [t for t in board.get('tasks') or [] if isinstance(t, dict) and t.get('key')]
+        row = q.row('kill_task')
+        if row['state'] == 'started' and row.get('task'):
+            t = next((t for t in held if t.get('key') == row['task']), None)
+            if t is None:
+                done = row['task']
+                row['task'] = None
+                return 'finished', '', 'kill task %s over (gone from the list)' % done, 0
+            prog = int(t.get('progress') or 0)
+            moved = prog > int(row.get('prog') or 0)
+            row['prog'] = prog
+            return ('step' if moved else 'wait'), '', 'kill task %s: %s of %s' % (t['key'], prog, t.get('required')), 0
+        if held:
+            row['task'], row['prog'] = held[0]['key'], int(held[0].get('progress') or 0)
+            return 'started', '', 'kill task %s held' % row['task'], 0
+        offer = TX.kill_task_pick(board, self.level)
+        if offer is None:
+            return 'aside', 'other', 'no open kill task on the board', 0
+        reply = await io.request('bestiary', 'accept', {'key': offer['key']}, ('board',), TX.ANSWER)
+        after = (reply or {}).get('data') if isinstance(reply, dict) else None
+        if not isinstance(after, dict) or not any(t.get('key') == offer['key'] for t in after.get('tasks') or [] if isinstance(t, dict)):
+            return 'aside', 'other', 'the board did not take the task (a limit or the level)', 0
+        row['task'], row['prog'] = offer['key'], 0
+        return 'started', '', 'kill task %s (%s x%s)' % (offer['key'], str(offer.get('label'))[:30], offer.get('required')), 0
+
+    async def quest_daily(self, clock, io, q):
+        outcome, text = await TX.daily_claim_do(io)
+        if outcome == 'claimed':
+            return 'finished', '', text[:70], 0
+        if outcome == 'taken':
+            return 'done', '', text[:70], 0
+        if outcome == 'fail':
+            self.quest_finding('a quest step was credited and no reward came', 'the daily reward: ' + text[:100])
+            return 'fail', 'other', text[:60], 0
+        return 'aside', 'other', text[:70], 0
+
+    async def quest_faction(self, clock, io, q):
+        res = await TX.check_chore_faction(io, self.name, self.cls, self.level)
+        if res.status == TX.PASS:
+            if 'turned in' in res.detail:
+                return 'finished', '', res.detail[:70], 0
+            return 'aside', 'other', 'no faction tokens to turn in yet', 0
+        if res.status == TX.FAIL:
+            self.quest_finding('a quest step was credited and no reward came', 'faction turn-in: ' + res.detail[:100])
+            return 'fail', 'other', res.detail[:60], 0
+        return 'aside', 'level' if 'level' in res.detail else 'other', res.detail[:70], 0
+
+    async def quest_ascension(self, clock, io, q):
+        """the ascension as far as words take it (the Calling at the Ascendant Oracle); the trial and the choice are the check ascension_walk's"""
+        a = await self.helper_says('ascend state', 'ascend', TX.ANSWER)
+        refused = TX.ascension_refusal(a, self.level)
+        if refused:
+            text = refused[1]
+            if 'needs level' in text:
+                return 'aside', 'level', text[:70], int((a or {}).get('minLevel') or 0)
+            if 'ascended class already' in text or 'done already' in text:
+                return 'done', '', text[:70], 0
+            return 'aside', 'other', text[:70], 0
+        npc = TQ.QUESTS['ascension'][1]
+        if await self.quest_npc(clock, 'ascension', npc, 'stage %s' % a.get('stage')) is None:
+            return 'aside', 'place', '%s not reached on foot' % npc, 0
+        talk = await self.npc_talk(clock, npc, TQ.QUEST_WORDS['ascension'], 'quest')
+        b = await self.helper_says('ascend state', 'ascend', TX.ANSWER)
+        if isinstance(b, dict) and int(b.get('stage') or 0) > int(a.get('stage') or 0):
+            return 'step', '', 'stage %s -> %s' % (a.get('stage'), b.get('stage')), 0
+        if talk.yes_said and TQ.OFFER_RE.search(talk.yes_said) and not TQ.quest_moved(a, b):
+            self.quest_finding('a quest step the NPC accepts and the quest state does not move', 'ascension stage %s at %s' % (a.get('stage'), npc))
+            return 'fail', 'other', 'the Oracle took a yes and the stage did not move', 0
+        return 'aside', 'other', 'the next stage is a trial or a proof (the check ascension_walk plays it)', 0
+
+    async def do_quest(self, clock):
+        """O806: the next quest of the bot's log (tester_quests.QuestLog.pick by its level and personality), played on foot. True when it moved
+        on (a step, a start, a turn-in, a look at a started one), None when it was put aside with its reason (not judged), False on a finding"""
+        await self.npcs_known()
+        q = self.qlog_of()
+        now = time.monotonic()
+        g = self.group()
+        key = q.pick(self.level, self.persona, now, member=g is not None and g.leader != self.name)
+        q.last = now
+        if key is None:
+            return None
+        w = self.quests_world()
+        row = q.row(key)
+        was = row['state']
+        self.quest_live = TQ.live_text(key, row)
+        self.live_set(goal='Quest', why='%s (%s)' % (TQ.QUESTS[key][0], was), plan=['Walk to its NPC or open its window', 'Talk, do the step',
+                                                                                      'Come back to turn it in'])
+        io = CheckIO(self, clock)
+        try:
+            outcome, kind, text, need = await getattr(self, 'quest_' + key)(clock, io, q)
+        finally:
+            self.quest_live = None
+        now = time.monotonic()
+        if outcome == 'started':
+            q.started(key, row.get('step') if key != 'main' else (self.helper.get('mainquest') or {}).get('step'), text, now)
+            if was != 'started':
+                TQ.note_quest(w, key, 'started')
+        elif outcome == 'wait':
+            q.wait(key, now, text)
+        elif outcome == 'step':
+            if was == 'open' and row['steps'] == 0:
+                TQ.note_quest(w, key, 'started')
+            q.stepped(key, None, text)
+            TQ.note_quest(w, key, 'step')
+        elif outcome == 'finished':
+            if was == 'open' and row['steps'] == 0:
+                TQ.note_quest(w, key, 'started')
+            q.stepped(key, None, text)
+            TQ.note_quest(w, key, 'step')
+            TQ.note_quest(w, key, 'turned')
+            if key in ('daily', 'tales', 'faction'):
+                q.done(key, text)
+            elif key == 'kill_task':
+                row['state'] = 'open'
+        elif outcome == 'done':
+            q.done(key, text)
+        else:   # aside / fail: with its reason, never tried again in a loop
+            q.aside(key, text, now, kind or 'other', need)
+            TQ.note_quest(w, key, 'aside', ('%s: %s' % (kind, text)) if kind == 'level' else text)
+        self.results.log(self, 'do', 'quest %s: %s (%s)' % (key, outcome, text))
+        if outcome in ('step', 'finished', 'started') and key != 'kill_task':
+            self.hunt_since = None   # it walked off its spot: the walk back is the `back` need
+        if outcome == 'fail':
+            return False
+        return None if outcome == 'aside' else True
+
+    async def do_npc(self, clock):
+        """O806: a talk with an NPC: one no bot talked to yet, in its own share of the map first (like the O803 regions), walked to on foot;
+        with no list (an older helper) an NPC in sight. True when it answered, False when it was silent, None when none was reached"""
+        await self.npcs_known()
+        w = self.quests_world()
+        q = self.qlog_of()
+        t = TQ.pick_npc(w, self.last_pos, q.mine, self.quest_share(), q.rng)
+        if t is None:
+            a = await self.helper_says('explore 12', 'explore', 6.0)
+            near = [n for n in (a.get('npcs') or []) if isinstance(n, dict) and n.get('n') and TE.pos_of(n)] if isinstance(a, dict) else []
+            if not near:
+                q.last_npc = time.monotonic()
+                return None
+            t = q.rng.choice(near)
+        self.quest_live = 'talking to %s' % t['n']
+        try:
+            how = await self.walk_npc(clock, t['n'], (t['x'], t['y'], t['z']))
+            if how != 'foot':
+                fails = q.__dict__.setdefault('failed', {})
+                fails[t['n']] = fails.get(t['n'], 0) + 1
+                if fails[t['n']] >= 2:
+                    q.mine.add(t['n'])   # tried twice: another NPC next time
+                q.last_npc = time.monotonic()
+                return None
+            talk = await self.npc_talk(clock, t['n'], (), 'chat', (t['x'], t['y'], t['z']))
+        finally:
+            self.quest_live = None
+        self.hunt_since = None
+        return bool(talk.answered)
 
 
 # ------------------------------------------------------------------------------------------------ run
@@ -4174,6 +4702,8 @@ def report_text(a):
         text += '\n'.join(TE.report_lines(res['explore'])) + '\n'
     if res.get('social'):   # O804: parties, shared experience, lines said and heard, the findings of both
         text += '\n'.join(SOC.report_lines(res['social'])) + '\n'
+    if res.get('quests'):   # O806: the NPCs talked to, the keywords, the quests and their findings
+        text += '\n'.join(TQ.report_lines(res['quests'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):

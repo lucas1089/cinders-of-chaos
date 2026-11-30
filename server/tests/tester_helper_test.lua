@@ -4823,6 +4823,60 @@ do
 	ITEM_TYPE_TELEPORT, TILESTATE_PROTECTIONZONE, ChaosPoi = saved[1], saved[2], saved[3]
 end
 
+-- ------------------------------------------------------------------ O806: bots do quests and talk with NPCs
+do
+	check(HELPER_VERSION >= 49, "the helper is version 49 or later (O806: npcs)")
+	check(H.COMMANDS.npcs and H.parseCommand("npcs list 2 #9") == "npcs", "npcs is a registered command")
+	local o = H.parseNpcs(nil)
+	check(o.what == "list" and o.page == 1, "npcs: no word is the first page of the list")
+	check(H.parseNpcs("LIST 3").page == 3 and H.parseNpcs("wallet").what == "wallet", "npcs list PAGE, npcs wallet")
+	check(H.parseNpcs("list 0") == nil and select(2, H.parseNpcs("give")) == "usage: npcs [list [PAGE] | wallet]", "npcs: anything else is the usage")
+	local rows = {}
+	for i = 1, 70 do
+		rows[#rows + 1] = {name = string.format("Npc %02d", 71 - i), x = 100 + i, y = 100, z = 7}
+	end
+	rows[#rows + 1] = {name = "Npc 01", x = 170, y = 100, z = 7} -- the same NPC twice
+	rows[#rows + 1] = {name = "", x = 1, y = 1, z = 7}
+	rows[#rows + 1] = {name = ("L"):rep(60), x = 5, y = 5, z = 7}
+	local page, pages, total = H.npcPage(rows, 1)
+	check(total == 71 and pages == 2 and #page == 60, "npc pages: once each, no nameless one, 60 a page")
+	check(page[1].n == ("L"):rep(40) and page[2].n == "Npc 01", "npc pages: by name, names cut to 40")
+	local p2 = H.npcPage(rows, 2)
+	check(#p2 == 11 and p2[#p2].n == "Npc 70", "npc pages: the second page holds the rest")
+	eq(#H.npcPage(rows, 9), 0, "npc pages: a page past the end is empty")
+	-- the engine file: the list from the spectators round the map marks (no Game.getNpcs), the wallet
+	local savedSpect, savedPoi, savedTile, savedGetNpcs = Game.getSpectators, ChaosPoi, Tile, Game.getNpcs
+	Game.getNpcs = nil
+	local function npcAt(id, name, x, y)
+		return {isNpc = function() return true end, getId = function() return id end, getName = function() return name end,
+			getPosition = function() return {x = x, y = y, z = 7} end}
+	end
+	local a, b = npcAt(9001, "Warden Ysolde", 104, 100), npcAt(9002, "Archivist Maelis", 300, 300)
+	ChaosPoi = {all = {{k = "temple", x = 100, y = 100, z = 7, n = "Temple"}, {k = "npc", x = 300, y = 300, z = 7, n = "Stall"}}}
+	Game.getSpectators = function(p)
+		if p.x == 100 then return {a, creature(268435499, "Ana")} end
+		return {b, a}
+	end
+	Tile = function() return {getGround = function() return true end} end
+	local nb = creature(268435483, "Tester Npc", {store = {[ST] = 1}, pos = {x = 100, y = 100, z = 7}})
+	nb.bank = 5000
+	function nb:getMoney() return 70 end
+	function nb:getExperience() return 123456 end
+	talks["!tester"].onSay(nb, "!tester", "npcs #900")
+	local m = last(nb)
+	check(m:find('"total":2', 1, true) and m:find('"n":"Archivist Maelis"', 1, true) and m:find('"n":"Warden Ysolde"', 1, true)
+		and not m:find('"n":"Ana"', 1, true) and m:find('"seq":900', 1, true), "npcs: every NPC round the marks once, no player: " .. m)
+	Game.getNpcs = function() return {b} end
+	talks["!tester"].onSay(nb, "!tester", "npcs list #901")
+	check(last(nb):find('"total":1', 1, true), "npcs: Game.getNpcs when the engine has it")
+	talks["!tester"].onSay(nb, "!tester", "npcs wallet #902")
+	m = last(nb)
+	check(m:find('"bank":5000', 1, true) and m:find('"money":70', 1, true) and m:find('"exp":123456', 1, true) and m:find('"ground":true', 1, true),
+		"npcs wallet: gold, experience, ground: " .. m)
+	eq(#nb.log.teleports + #nb.log.items, 0, "npcs moves nothing and gives nothing")
+	Game.getSpectators, ChaosPoi, Tile, Game.getNpcs = savedSpect, savedPoi, savedTile, savedGetNpcs
+end
+
 print = origPrint
 print(string.format("tester_helper_test: %d checks, %d failures", count, failures))
 os.exit(failures == 0 and 0 or 1)

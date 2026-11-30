@@ -58,6 +58,8 @@ GOALS = {
     'explore': ('Explore', 'walk to a place no bot reached yet and look for bugs on the way (O803)'),
     'rest': ('Rest', 'walk slowly in the protection zone until the health is back (O803)'),
     'back': ('Walk to a hunt', 'walk back to a hunt by the temple teleport, the hall stairs and the hunt teleport (O803)'),
+    'quest': ('Quest', 'the next quest of its log: walk to the NPC, talk, do the step, come back to turn it in (O806)'),
+    'npc': ('Talk to an NPC', 'walk to an NPC no bot talked to yet, greet it and follow the keywords it offers (O806)'),
 }
 
 
@@ -179,9 +181,10 @@ def behaviour_view(name, checks_todo=None, level=None, class_name=None):
     return {'goal': label, 'why': clean(why), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
-def decision_view(name, why='', score=None, steps=None, party=None, said=None):
+def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None):
     """O803: goal, why, plan of a need the bot picked by its scores (tester_explore.needs / choose): the reason of the score is the why,
-    the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step"""
+    the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step.
+    O806: `quest` (the quest step and the NPC in talk, in words) is the plan's first step"""
     label, what = GOALS.get(name, (name.capitalize(), ''))
     w = why or what or 'picked by its needs'
     if score is not None:
@@ -189,6 +192,8 @@ def decision_view(name, why='', score=None, steps=None, party=None, said=None):
     if party:
         w = '%s; %s' % (w, party)
     plan = [p for p in (steps or []) if p] or ['Finish: ' + what if what else 'Finish', 'Then the needs are weighed again after a short pause (0.3 to 2 s)']
+    if quest:
+        plan = ['Now: %s' % quest] + plan
     if said and len(said) == 2 and said[1]:
         plan = plan[:PLAN_MAX - 1] + ['Last line (%s): %s' % (said[0], said[1])]
     return {'goal': label, 'why': clean(w), 'plan': [clean(p) for p in plan][:PLAN_MAX]}

@@ -32,6 +32,8 @@
 --   * O803: "!tester path toward X Y Z" (one leg of a long walk), "!tester hunt here | where" (the spot the bot walked to is its hunt spot;
 --     where its spot is), "!tester explore [RANGE] | regions" (the places round the bot it may walk to, the map's places by region) and
 --     "!tester tile X Y Z" (what a tile is: a refused step, a landing). None of them moves a character
+--   * O806 (v49): "!tester npcs [list [PAGE] | wallet]" (every NPC on the map a page at a time; the bot's own gold, experience and place
+--     for a trip's and a quest reward's before and after). Nothing moves, nothing is given
 --   * "!tester dungeon [state | path | close]" (O589, closed test mode): the dungeons as a person sees them (ChaosDungeons.probe), the
 --     path to the guide's goal inside a run and the close of the testers' own run; the walk and the fights are the bot's own
 --   * "!tester siege [state | start | path | portal | close]", "!tester guildboss [state | path | hall | close]" (O592, closed test mode): the
@@ -129,7 +131,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 48
+HELPER_VERSION = 49
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -3077,6 +3079,54 @@ function commands.tile(player, arg)
 	tell(player, "tile", {x = p.x, y = p.y, z = p.z, ground = tile:getGround() ~= nil, solid = tile:hasFlag(TILESTATE_BLOCKSOLID) or false,
 		creature = tile:getTopCreature() ~= nil, house = houseTile(tile), pz = tile:hasFlag(TILESTATE_PROTECTIONZONE) or false,
 		dest = info.dest, change = info.change})
+end
+
+-- O806 "!tester npcs [list [PAGE] | wallet]": the map's NPCs (Game.getNpcs when the engine has it, else the NPCs round every map mark,
+-- where the towns, stalls and quest givers stand), a page at a time; `wallet` is the bot's own gold, experience and place. Nothing moves
+local function allNpcs()
+	local out, seen = {}, {}
+	local function add(c)
+		local ok, id = pcall(function() return c:getId() end)
+		if ok and id and not seen[id] and c:isNpc() then
+			seen[id] = true
+			local p = c:getPosition()
+			out[#out + 1] = {n = c:getName(), x = p.x, y = p.y, z = p.z}
+		end
+	end
+	if Game.getNpcs then
+		local ok, list = pcall(Game.getNpcs)
+		if ok and type(list) == "table" then
+			for _, c in ipairs(list) do add(c) end
+			return out
+		end
+	end
+	for _, m in ipairs(marks()) do
+		if type(m) == "table" and tonumber(m.x) and tonumber(m.y) and tonumber(m.z) then
+			for _, c in ipairs(Game.getSpectators(Position(m.x, m.y, m.z), false, false, 12, 12, 10, 10) or {}) do
+				add(c)
+			end
+		end
+	end
+	return out
+end
+
+function commands.npcs(player, arg)
+	local o, usage = H.parseNpcs(arg)
+	if not o then
+		tell(player, "npcs", {err = usage})
+		return
+	end
+	local pos = player:getPosition()
+	if o.what == "wallet" then
+		local okM, money = pcall(function() return player:getMoney() end)
+		local okE, exp = pcall(function() return player:getExperience() end)
+		local tile = Tile(pos)
+		tell(player, "npcs", {wallet = true, bank = player:getBankBalance(), money = okM and money or 0, exp = okE and exp or 0,
+			level = player:getLevel(), pos = posOf(pos), ground = tile ~= nil and tile:getGround() ~= nil})
+		return
+	end
+	local list, pages, total = H.npcPage(allNpcs(), o.page)
+	tell(player, "npcs", {npcs = list, page = o.page, pages = pages, total = total, pos = posOf(pos)})
 end
 
 -- "!tester pvp [state | path]": reads ChaosTesters.pvpProbe (O652): the PvP place the bot stands in, the closed switch, the foe the rules allow (a tester

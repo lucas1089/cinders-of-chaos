@@ -2994,4 +2994,59 @@ function H.exploreRegions(marks, size)
 	return out
 end
 
+-- ---------------------------------------------------------------- O806 `!tester npcs [list [PAGE] | wallet]` (the bots do quests and talk with NPCs)
+-- list: every NPC on the map ({n, x, y, z}, by name, H.NPCS.page a page: the bots spread their talks over them by region); wallet: the
+-- bot's own gold (bank and carried), experience, level, position and whether it stands on ground (a trip's and a quest reward's before and
+-- after). Nothing here moves a character or gives anything.
+H.COMMANDS.npcs = true
+H.NPCS = {page = 60, max = 600}
+
+function H.parseNpcs(arg)
+	local usage = "usage: npcs [list [PAGE] | wallet]"
+	local s = tostring(arg or ""):lower()
+	if s:match("^%s*$") then
+		return {what = "list", page = 1}
+	end
+	if s:match("^%s*wallet%s*$") then
+		return {what = "wallet"}
+	end
+	local p = s:match("^%s*list%s*(%d*)%s*$")
+	if p then
+		p = tonumber(p) or 1
+		if p < 1 then
+			return nil, usage
+		end
+		return {what = "list", page = p}
+	end
+	return nil, usage
+end
+
+-- the NPCs of `list` ({name, x, y, z} or {n, ...}) once each (a name and a tile), sorted by name, names cut to 40, at most H.NPCS.max;
+-- -> the page `page` of them, the page count and the total
+function H.npcPage(list, page)
+	local seen, all = {}, {}
+	for _, c in ipairs(list or {}) do
+		local name = type(c) == "table" and (c.n or c.name)
+		if type(name) == "string" and name ~= "" and tonumber(c.x) and tonumber(c.y) and tonumber(c.z) then
+			local key = name .. "@" .. c.x .. "," .. c.y .. "," .. c.z
+			if not seen[key] and #all < H.NPCS.max then
+				seen[key] = true
+				all[#all + 1] = {n = name:sub(1, 40), x = c.x, y = c.y, z = c.z}
+			end
+		end
+	end
+	table.sort(all, function(a, b)
+		if a.n ~= b.n then return a.n < b.n end
+		if a.x ~= b.x then return a.x < b.x end
+		return a.y < b.y
+	end)
+	local pages = math.max(1, math.ceil(#all / H.NPCS.page))
+	page = math.max(1, math.floor(tonumber(page) or 1))
+	local out = {}
+	for i = (page - 1) * H.NPCS.page + 1, math.min(#all, page * H.NPCS.page) do
+		out[#out + 1] = all[i]
+	end
+	return out, pages, #all
+end
+
 return H

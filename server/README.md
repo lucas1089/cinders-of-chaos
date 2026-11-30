@@ -10192,6 +10192,72 @@ Not run on the live server yet: no server was at hand for this change. Unverifie
 0xAC answer of the base engine, the invite text and shield, the trade channel's name in the base channel list, the mute and spam texts
 of the base channel scripts, and whether the server delivers the bots' private and party lines (the findings above say so if not).
 
+### Bots do quests and talk with NPCs (O806)
+
+Owner 2026-11-30 (pt-BR): "Faça os bots fazerem quests e falarem com NPCs."
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new
+`server/tools`), then Comandos > Ações rápidas > Testers e bots > card Testers > Iniciar. The helper changed (v49, command `npcs`): Iniciar
+copies the helper files of the updated `server/tools` and, with its `--restart 300`, restarts the server so v49 loads (there is no
+separate Testers > Atualizar button; a run already going keeps v48 until it is stopped and started again). Nothing else to switch on: quests and NPC
+talk are part of the walking run (the default of `testers.py run`, O803). No new button and no new `chaos-ctl.sh` command. Shell fallback:
+`chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card Testers > Relatório, `chaos-ctl.sh testers report`) has the
+new section "Quests and NPCs (O806)".
+
+Files: `tools/tester_quests.py` (the pure parts: the quest log, the needs, the talk, the windows, the findings, the run's table, the report),
+`tools/testers.py` (the wiring: `do_quest`, `do_npc`, `npc_talk`, `npc_say`, `npc_windows_handle`, `walk_npc`, `quest_main`, `quest_spell`,
+`quest_tales`, `quest_kill_task`, `quest_daily`, `quest_faction`, `quest_ascension`, `quest_read`, `npcs_known`, `wallet_look`),
+`tools/bot_live.py` (goals `quest` and `npc`; `decision_view` shows the quest step and the NPC in talk), `tools/tester_helper.lua` and
+`tools/tester_helper_core.lua` (v49 `!tester npcs [list [PAGE] | wallet]`). Tests: `python3 -I server/tools/tester_quests_test.py` (the rules
+and the wiring on fake bots: a fake NPC in talk packets, a window, a trip), `testers_test.py`, `bot_live_test.py`,
+`server/tests/tester_helper_test.lua` in the server loop. `--teleports`, closed test mode, `--journey` and `--video` do no quest and no NPC
+talk; a bot that a check or `PARTY_BUSY` holds is never sent to one.
+
+**Helper v49 `!tester npcs`.** `npcs list [PAGE]`: every NPC on the map (`Game.getNpcs` when the engine has it, else the NPCs round every
+map mark), once by name and tile, sorted, 60 a page, at most 600. `npcs wallet`: the bot's own bank and carried gold, experience, level,
+position and whether it stands on ground (the before and after of a trip and a quest reward). Nothing moves a character, gives or sets
+anything; the older commands stay.
+
+**Quest life.** Each bot keeps a quest log: the main quest (Warden Ysolde), a tale of Archivist Maelis (level 8), a kill task of the
+Bestiary board (8), the daily reward, a faction turn-in (40), the ascension's Calling at the Ascendant Oracle (100), the line spell quest
+of Archivist Odrenna (500). The act loop scores `quest` and `npc` next to the O803 and O804 needs: explorer and social bots pick quests and
+talks more often, a hunter takes kill tasks most, a party member scores half and leaves kill steps to its leader. The bot walks to the NPC
+on foot (legs toward it like the O803 walk, then the engine path; for a quest NPC the hall's way, the helper's `enter npc` last and
+counted), talks, does the step and comes back to it to turn it in. A kill step: the bot walks to the step's place and makes it its hunt
+spot (`hunt here`); a party follows its leader there (O804), counted as a kill step done in a party. A started quest (a kill step, a task
+held) is looked at again after 5 minutes of hunting. A quest the bot cannot do is put aside with its reason (a level: it opens again at
+that level; an item, a place, a system off, no answer: after 30 minutes; after 3 such tries it stays aside for the session): never a loop
+of the same refusal. Testers' quest progress stays on the tester characters (the bots play their own characters; the helper's `npcs`
+reads only); season ladders keep skipping testers (`testers_test.lua`).
+
+**NPC talk.** "hi" (one greeting in five "oi"; a silent "oi" is followed by "hi", the NPC library greets on hi), the keywords the NPC
+offers in braces followed (the quest's words first, then quest, mission, task, job, name, travel ...), at most 4 words a talk, a yes / no
+question answered sensibly (a quest offer yes; a paid trip yes half the time when the bot has the gold, never in a quest talk; anything
+else with a price no), a window read and closed (a quest window: its first choice), a trade window closed, and "bye" in the NPC channel.
+One bot talks to one NPC at a time (the O656 lock). Now and then a bot greets an NPC it passes: the NPCs are shared out by region like the
+O803 regions, each bot first goes to one no bot talked to yet in its own share; the seen list is the run's table (run.json `quests`).
+
+**Findings** (the report lists them by kind with the first bot, the place and the detail):
+- an NPC silent to hi (O803's rule: two silent greetings of one NPC by any bots);
+- nil, a Lua value, `%s`, `{player}` / `{name}` as a template, `|PLAYERNAME|` or a Lua error in an answer;
+- a keyword the NPC offered that got no answer; a dialogue loop (the same answer 3 times in one talk);
+- a modal window with no buttons, one that offers a choice with no choices, one that comes back after it was closed twice (never closes);
+- a travel offer that charged and did not move the bot, a trip that moved it onto no ground;
+- a quest step the NPC accepts and the quest state does not move (the main quest, the spell quest, the ascension; a visit or window step);
+- a quest step credited and no reward came (gold, experience and level before and after, `npcs wallet`);
+- a quest NPC unreachable on foot (also when only the helper's teleport put the bot there);
+- a quest the level offers whose NPC is not on the map (`npcs list`).
+
+**Report.** "Quests and NPCs (O806)": NPCs talked to of those on the map, talks, silent greetings, hi / oi, keywords offered and followed,
+windows read, trips offered and taken, the NPCs no bot talked to, per quest started / steps done / turned in / put aside with the reasons,
+rewards seen (steps paid, gold, experience), kill steps done in a party, the findings. The staff bot map (O727) shows the goal "Quest" or
+"Talk to an NPC" and, as the first plan step, the quest step and the NPC in talk.
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: `Game.getNpcs` on this engine (else
+the NPCs round the map marks only, so NPCs far from every mark are missed), the private NPC answer type (0xAA type 10 by the NPC's name),
+the base NPC library's answer to "oi", the keywords and trip texts of the base NPCs, the main quest plan's `label` as the NPC's name, and
+the reward of each step (the findings above say so if any is off).
+
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
 Owner log 2026-10-28: every autosave printed `[Error - Game::saveIncremental] Could not save player Tester Ach.` (summary
