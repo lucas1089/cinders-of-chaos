@@ -205,6 +205,8 @@ Game.broadcastMessage("Tester Abc advanced from level 99 to 100.", 1)
 Game.broadcastMessage("Ana advanced from level 99 to 100.", 1)
 eq(#broadcasts, 1, "a broadcast naming a tester is dropped")
 eq(broadcasts[1], "Ana advanced from level 99 to 100.", "a player's broadcast goes out")
+check(Chaos.broadcastBlocked("Tester Abc reached a 30 day streak!"), "Chaos.broadcast filter: a tester's name is blocked")
+check(not Chaos.broadcastBlocked("Ana reached a 30 day streak!"), "Chaos.broadcast filter: a player's line goes out")
 local raw = ChaosTesters.rawBroadcast
 dofile("data/scripts/chaos/testers.lua") -- /reload never wraps twice
 check(ChaosTesters.rawBroadcast == raw, "the broadcast wrapper is installed once")

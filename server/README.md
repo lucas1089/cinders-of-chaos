@@ -9858,6 +9858,9 @@ Never, on or off:
 - Weekly leaderboards (`LB.record`), records (`memberOf`), the chronicle (`memberList`): tester guids skipped.
 - Discord queue (`discord.lua` `X.queue`): an event naming a tester is dropped.
 - `Game.broadcastMessage`: a broadcast naming a tester is dropped (level, achievement, prize lines).
+- `Chaos.broadcast` (i18n_core.lua): while anyone online reads pt-BR it sends one line per player and never reaches the
+  `Game.broadcastMessage` wrapper, so it asks `Chaos.broadcastBlocked` (testers.lua: the same name filter, `K.mentions`) on both
+  paths; a line that names a tester goes to nobody (tests/i18n_test.lua, tests/testers_test.lua).
 - Base in-game highscores (opcode 73) and the top 3 statues: `patch_tester_filters.py` (install step `events`).
 - Website: `website/patches/znotex-chaos-testers.patch` (highscores, latest deaths); `chaos_tester_sql()` on the
   sidebar top 10, class ladders, boards, records and mentors.
@@ -11232,7 +11235,7 @@ task chased ("task Slay 300 monsters (10/300, by hunt)").
 account's own characters; the season ladders already skip testers (`season.lua`, O653); the website lists neither. The daily reward's
 title milestone (30, 100 and 180 days) was broadcast with `Chaos.broadcast`, which sends one text per player as soon as anyone online
 reads pt-BR, so testers.lua's filter of `Game.broadcastMessage` did not see it: `daily.lua` now announces no tester (test in
-`server/tests/daily_test.lua`). What stays: the login streak title in the look text of a tester (seen by whoever looks at it), the bounty
+`server/tests/daily_test.lua`), and `Chaos.broadcast` itself now asks the tester filter on both paths (`Chaos.broadcastBlocked`). What stays: the login streak title in the look text of a tester (seen by whoever looks at it), the bounty
 completion firework at its own position, and the rows on its own account (`chaos_daily_account`, `chaos_seasonpass*`,
 `chaos_bounty`), which `testers.py cleanup` (card Testers > Apagar os testers, `chaos-ctl.sh testers cleanup --yes`) deletes with the
 testers.

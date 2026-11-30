@@ -395,6 +395,12 @@ function I.install(C)
 			end
 		end
 		local english = textIn(I.DEFAULT)
+		-- C.broadcastBlocked(text) (set by testers.lua): a broadcast that names a tester goes to nobody, also on the
+		-- per-player path below, which never passes through the Game.broadcastMessage wrapper
+		local blocked = C.broadcastBlocked
+		if blocked and blocked(english) then
+			return english
+		end
 		if not other then
 			if Game and Game.broadcastMessage then
 				Game.broadcastMessage(english, messageType)
@@ -402,7 +408,10 @@ function I.install(C)
 			return english
 		end
 		for _, p in ipairs(players) do
-			p:sendTextMessage(messageType, textIn(C.lang(p)))
+			local text = textIn(C.lang(p))
+			if not (blocked and blocked(text)) then
+				p:sendTextMessage(messageType, text)
+			end
 		end
 		return english
 	end
