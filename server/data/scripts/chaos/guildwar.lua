@@ -335,6 +335,8 @@ function W.state(player, tab)
 		data.guild = {id = gid, name = gname, rank = rank, canDeclare = rank >= c.rank, canStake = rank >= c.stakeRank,
 			bank = bankOf(gid), realm = W.realmOfGuild(gid), wars = warsOf(gid)}
 	end
+	local viewerTester = Chaos.isTester and Chaos.isTester(player) or false
+	local testerRealm = ChaosTestersCore and ChaosTestersCore.REALM or 900000001
 	local mine = {}
 	for _, w in pairs(wars()) do
 		mine[#mine + 1] = w
@@ -347,7 +349,7 @@ function W.state(player, tab)
 			local row = C.row(w, gid, t, Chaos.lang(player))
 			table.insert(w.status == "pending" and data.wars.pending or data.wars.active, row)
 		end
-		if w.status == "active" and #data.board.active < c.board.active then
+		if w.status == "active" and #data.board.active < c.board.active and C.boardVisible(w.realm, viewerTester, testerRealm) then
 			data.board.active[#data.board.active + 1] = C.row(w, nil, t, Chaos.lang(player))
 		end
 	end
@@ -357,7 +359,9 @@ function W.state(player, tab)
 		end
 	end
 	for _, w in ipairs(W.historyOf(nil, c.board.history)) do
-		data.board.history[#data.board.history + 1] = C.row(w, nil, t, Chaos.lang(player))
+		if C.boardVisible(w.realm, viewerTester, testerRealm) then -- O808: tester wars stay off the players' board
+			data.board.history[#data.board.history + 1] = C.row(w, nil, t, Chaos.lang(player))
+		end
 	end
 	if ChaosGuildBoss and ChaosGuildBoss.view then
 		local ok, view = pcall(ChaosGuildBoss.view, player)

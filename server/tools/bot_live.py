@@ -43,9 +43,14 @@ GOALS = {
     'hunt': ('Hunt', 'stay at the hunt spot, fight the helper\'s target and cast the class rotation'),
     'wander': ('Wander', 'a few random steps'),
     'town': ('Town', 'back to the temple, walk a bit, then back to the hunt'),
-    'depot': ('Depot', 'open the depot locker next to the temple'),
+    'depot': ('Depot', 'open the depot locker next to the temple; O807: store loot, take back what it needs, read the stash again'),
+    'bank': ('Bank', 'the banker on foot: the balance, one deposit, withdrawal or transfer, proved by the gold before and after (O807)'),
+    'house': ('House', 'its own house: bought at the broker, the door, the guest list, an item or two, the bed, left before the run ends (O807)'),
     'shop': ('Shop', 'hi, trade, buy potions, sell, bye at an NPC'),
     'party': ('Party', 'party life: invite a near tester of a level that shares, answer an invite, follow the leader, leave when it is over (O804)'),
+    'codex': ('Codex', 'the Codex and the Bestiary: entries read by need, its own kills counted there (O813)'),
+    'achieve': ('Achievements', 'its achievements: a near one to chase, unlocks, a title it earned (O813)'),
+    'style': ('Look', 'wardrobe, cosmetics and mount: a new look by its taste, shown to its party (O812)'),
     'pm': ('Message', 'a word that fits: to a friend by private message, or a greeting to a tester near (O804)'),
     'opcodes': ('Client request', 'a client module request of the scenario table'),
     'loot': ('Loot', 'take loot by the loot filter, open the backpack'),
@@ -58,6 +63,16 @@ GOALS = {
     'explore': ('Explore', 'walk to a place no bot reached yet and look for bugs on the way (O803)'),
     'rest': ('Rest', 'walk slowly in the protection zone until the health is back (O803)'),
     'back': ('Walk to a hunt', 'walk back to a hunt by the temple teleport, the hall stairs and the hunt teleport (O803)'),
+    'quest': ('Quest', 'the next quest of its log: walk to the NPC, talk, do the step, come back to turn it in (O806)'),
+    'npc': ('Talk to an NPC', 'walk to an NPC no bot talked to yet, greet it and follow the keywords it offers (O806)'),
+    'market': ('Market', 'the market at the depot: list 1 to 3 items at a price from the history, buy what it needs, cancel stale offers (O805)'),
+    'trade': ('Trade', 'a trade with a tester near: agree in chat, then the trade window (O805)'),
+    'guild': ('Guild', 'guild life: found, invite, join, ranks, chat, the bank, the hall, the guild boss; wars: declare, accept, fight only '
+                       'enemy testers in a PvP place, give up (O808)'),
+    'grouprun': ('Group content', 'a dungeon, the raid, a rift, the Descent, a Tower climb or a pocket boss, played like a player (O809)'),
+    'groupwait': ('In a group run', 'its leader walks it, queues it and fights with it; its own heals and spells go on (O809)'),
+    'pvp': ('PvP', 'the arena queue, a duel in the Marches or the battleground, tester against tester only, then the result (O811)'),
+    'craft': ('Craft and gather', 'a profession, a recipe at a crafting table, orbs and gems on its pieces, salvage, the Gambler, a fusion or the Orb Exchange (O810)'),
 }
 
 
@@ -179,19 +194,55 @@ def behaviour_view(name, checks_todo=None, level=None, class_name=None):
     return {'goal': label, 'why': clean(why), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
-def decision_view(name, why='', score=None, steps=None, party=None, said=None):
+def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None, guild=None, match=None, target=None, look=None, chase=None):
     """O803: goal, why, plan of a need the bot picked by its scores (tester_explore.needs / choose): the reason of the score is the why,
-    the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step"""
+    the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step.
+    O805: `trade` (the deal in progress in words) ends the why too. O806: `quest` (the quest step and the NPC in talk, in words) is the
+    plan's first step. O807: `errand` (the depot, bank or house errand in words: "deposit 12000 gold at Cassian Auric") follows the why.
+    O808: `guild` (its guild and war in words) follows the party.
+    O811: `match` (the PvP match in words) and `target` (the foe it aims at) end the why.
+    O812: `look` (its outfit and mount in words) ends the why too.
+    O813: `chase` (the achievement it chases in words) ends the why too"""
     label, what = GOALS.get(name, (name.capitalize(), ''))
     w = why or what or 'picked by its needs'
     if score is not None:
         w = '%s (score %d)' % (w, round(score))
+    if errand:
+        w = '%s; %s' % (w, errand)
     if party:
         w = '%s; %s' % (w, party)
+    if guild:   # O808: its guild and war in words (tester_guild.live_words)
+        w = '%s; %s' % (w, guild)
+    if trade:
+        w = '%s; trade: %s' % (w, trade)
+    if match:
+        w = '%s; match: %s' % (w, match)
+    if target:
+        w = '%s; target: %s' % (w, target)
+    if look:
+        w = '%s; %s' % (w, look)
+    if chase:
+        w = '%s; %s' % (w, chase)
     plan = [p for p in (steps or []) if p] or ['Finish: ' + what if what else 'Finish', 'Then the needs are weighed again after a short pause (0.3 to 2 s)']
+    if quest:
+        plan = ['Now: %s' % quest] + plan
     if said and len(said) == 2 and said[1]:
         plan = plan[:PLAN_MAX - 1] + ['Last line (%s): %s' % (said[0], said[1])]
     return {'goal': label, 'why': clean(w), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
+
+
+def group_run_view(label, title=None, difficulty=None, stage=None, members=None, leader=None, why=None):
+    """O809: a dungeon, raid or solo run on the staff map: the content and its difficulty as the goal, where the run is (the room, the wave,
+    the boss and its health: tester_groupcontent.stage_text) and the group with its roles as the why, the steps of a player's run as the plan"""
+    goal = str(label or 'Group content')
+    if title:
+        goal += ': ' + str(title)
+    if difficulty and int(difficulty) > 1:
+        goal += ' (difficulty %d)' % int(difficulty)
+    w = [p for p in (stage, ('with ' + members) if members else None, ('led by ' + leader) if leader else None, why) if p]
+    plan = ['Now: ' + (stage or 'on the way'), 'Walk to the entrance on foot, enter together', 'Fight: the leader paces the pull, dodge the marks',
+            'Loot the chest, leave, walk back to a hunt']
+    return {'goal': clean(goal), 'why': clean('; '.join(w) or 'picked by its needs'), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
 # ------------------------------------------------------------------------------------------------ the writer

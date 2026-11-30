@@ -26,12 +26,16 @@
 --   * "!tester bag": tops the potions up and reports the backpack (O584: it removes nothing; "bag wipe" is the last resort); "!tester shop Loot Buyer" goes to that trader; "!tester give item | orb KEY | gem | rune | charm | card" gives the crafting checks their items
 --   * "!tester gold [to N]" (O658): the bank balance and the gold in the backpack; `to N` is the TEST ONLY top-up of the bank (3,000,000 a call, 16,000,000 a
 --     bot) that the gear-up of tester_checks.py counts as a fallback when a bot cannot pay for its potions and basic pieces; "bag" also reports the potions held
+--   * "!tester count [ID ...]" (O805, v49): the gold in the backpack, the bank and the count of each item id, read only; the bots read it before and
+--     after a trade window between two testers and a market buy
 --   * "!tester path <kind> [N] | npc <name> | pos X Y Z" (O589): the way on foot to a map mark, an NPC or a position, the engine's own
 --     pathfinding (Creature:getPathTo) as directions the bot walks; the helper's teleport (`enter`) stays only as the fallback
 --     when there is no path, and the bot's report counts it
 --   * O803: "!tester path toward X Y Z" (one leg of a long walk), "!tester hunt here | where" (the spot the bot walked to is its hunt spot;
 --     where its spot is), "!tester explore [RANGE] | regions" (the places round the bot it may walk to, the map's places by region) and
 --     "!tester tile X Y Z" (what a tile is: a refused step, a landing). None of them moves a character
+--   * O806 (v49): "!tester npcs [list [PAGE] | wallet]" (every NPC on the map a page at a time; the bot's own gold, experience and place
+--     for a trip's and a quest reward's before and after). Nothing moves, nothing is given
 --   * "!tester dungeon [state | path | close]" (O589, closed test mode): the dungeons as a person sees them (ChaosDungeons.probe), the
 --     path to the guide's goal inside a run and the close of the testers' own run; the walk and the fights are the bot's own
 --   * "!tester siege [state | start | path | portal | close]", "!tester guildboss [state | path | hall | close]" (O592, closed test mode): the
@@ -129,7 +133,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 48
+HELPER_VERSION = 50
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -721,6 +725,22 @@ function commands.spellquest(player, arg)
 		tell(player, "spellquest", spellQuestState(player, {completed = n, taught = spell,
 			taughtKnown = player:hasLearnedSpell(spell) and true or false, gold = player:getBankBalance() - gold, lines = #lines}))
 	end
+end
+
+-- O805: `!tester count [ID ...]`: the gold in the backpack, the bank and the count of each item id (H.parseCount); nothing changes
+function commands.count(player, arg)
+	local ids, usage = H.parseCount(arg)
+	if not ids then
+		tell(player, "count", {err = usage})
+		return
+	end
+	local okM, money = pcall(function() return player:getMoney() end)
+	local n = {}
+	for _, id in ipairs(ids) do
+		local okC, c = pcall(function() return player:getItemCount(id) end)
+		n[#n + 1] = {id = id, n = okC and tonumber(c) or 0}
+	end
+	tell(player, "count", {money = okM and tonumber(money) or 0, bank = player:getBankBalance(), n = n})
 end
 
 T.commands = commands
@@ -3079,6 +3099,175 @@ function commands.tile(player, arg)
 		dest = info.dest, change = info.change})
 end
 
+-- O806 "!tester npcs [list [PAGE] | wallet]": the map's NPCs (Game.getNpcs when the engine has it, else the NPCs round every map mark,
+-- where the towns, stalls and quest givers stand), a page at a time; `wallet` is the bot's own gold, experience and place. Nothing moves
+local function allNpcs()
+	local out, seen = {}, {}
+	local function add(c)
+		local ok, id = pcall(function() return c:getId() end)
+		if ok and id and not seen[id] and c:isNpc() then
+			seen[id] = true
+			local p = c:getPosition()
+			out[#out + 1] = {n = c:getName(), x = p.x, y = p.y, z = p.z}
+		end
+	end
+	if Game.getNpcs then
+		local ok, list = pcall(Game.getNpcs)
+		if ok and type(list) == "table" then
+			for _, c in ipairs(list) do add(c) end
+			return out
+		end
+	end
+	for _, m in ipairs(marks()) do
+		if type(m) == "table" and tonumber(m.x) and tonumber(m.y) and tonumber(m.z) then
+			for _, c in ipairs(Game.getSpectators(Position(m.x, m.y, m.z), false, false, 12, 12, 10, 10) or {}) do
+				add(c)
+			end
+		end
+	end
+	return out
+end
+
+function commands.npcs(player, arg)
+	local o, usage = H.parseNpcs(arg)
+	if not o then
+		tell(player, "npcs", {err = usage})
+		return
+	end
+	local pos = player:getPosition()
+	if o.what == "wallet" then
+		local okM, money = pcall(function() return player:getMoney() end)
+		local okE, exp = pcall(function() return player:getExperience() end)
+		local tile = Tile(pos)
+		tell(player, "npcs", {wallet = true, bank = player:getBankBalance(), money = okM and money or 0, exp = okE and exp or 0,
+			level = player:getLevel(), pos = posOf(pos), ground = tile ~= nil and tile:getGround() ~= nil})
+		return
+	end
+	local list, pages, total = H.npcPage(allNpcs(), o.page)
+	tell(player, "npcs", {npcs = list, page = o.page, pages = pages, total = total, pos = posOf(pos)})
+end
+
+-- O807: "!tester house [mine | free [N] | look ID | leave]" (H.parseHouse): the facts a person sees of its own house and of the free houses of its
+-- town, for the bots that buy one at the broker (Halvard Deedkeeper, the base's !buyhouse rules), walk in through its door, put a guest on its
+-- list ("aleta sio"), put an item down and take it back, sleep in its bed and leave it (!leavehouse). `look ID` tells whether the bot stands in
+-- that house and whether it has an owner (never who). `leave` is TEST ONLY: the bot's own house given back when its own !leavehouse failed (the
+-- bot counts it as a finding and a fallback). Assumed engine API (TFS 1.4.2): Game.getHouses, House:getId/getName/getTown/getExitPosition/
+-- getRent/getOwnerGuid/setOwnerGuid/getTiles/getDoors/getBeds/getAccessList/getTileCount, Player:getHouse, Tile:getHouse/getItems/getThingIndex.
+local function houseFacts(house, player, full)
+	local okE, e = pcall(function() return house:getExitPosition() end)
+	local entry = okE and e and posOf(e) or nil
+	local okT, town = pcall(function() return house:getTown() end)
+	local out = {id = house:getId(), name = house:getName(), town = okT and town and town:getId() or nil, entry = entry,
+		owned = (house:getOwnerGuid() or 0) > 0}
+	local tiles, me = {}, player:getPosition()
+	for _, tile in ipairs(house:getTiles() or {}) do
+		local p = tile:getPosition()
+		local top = tile:getTopCreature()
+		tiles[#tiles + 1] = {x = p.x, y = p.y, z = p.z, free = tile:getGround() ~= nil and not tile:hasFlag(TILESTATE_BLOCKSOLID)
+			and (top == nil or top:getId() == player:getId())}
+		if p.x == me.x and p.y == me.y and p.z == me.z then
+			out.inside = true
+		end
+	end
+	out.tiles = #tiles
+	out.inside = out.inside or false
+	out.pos = posOf(me)
+	out.spot = H.insideTile(tiles, entry)
+	out.doors = {}
+	for _, door in ipairs(house:getDoors() or {}) do
+		local p = door:getPosition()
+		local tile = Tile(p)
+		local okS, sp = pcall(function() return tile:getThingIndex(door) end)
+		out.doors[#out.doors + 1] = {x = p.x, y = p.y, z = p.z, cid = ItemType(door:getId()):getClientId(), sp = okS and sp or 1,
+			open = tile ~= nil and not tile:hasFlag(TILESTATE_BLOCKSOLID)}
+	end
+	if not full then
+		return out
+	end
+	out.beds = {}
+	for _, bed in ipairs(house.getBeds and house:getBeds() or {}) do
+		local p = bed:getPosition()
+		local okS, sp = pcall(function() return Tile(p):getThingIndex(bed) end)
+		out.beds[#out.beds + 1] = {x = p.x, y = p.y, z = p.z, cid = ItemType(bed:getId()):getClientId(), sp = okS and sp or 1}
+	end
+	local okG, list = pcall(function() return house:getAccessList(GUEST_LIST or 0x100) end)
+	out.guests = H.houseGuests(okG and list or "")
+	out.items = {}
+	for _, tile in ipairs(house:getTiles() or {}) do
+		for _, item in ipairs(tile:getItems() or {}) do
+			local it = ItemType(item:getId())
+			if #out.items < H.HOUSE_ITEMS and it:isMovable() then
+				local p = item:getPosition()
+				local okS, sp = pcall(function() return tile:getThingIndex(item) end)
+				out.items[#out.items + 1] = {id = item:getId(), cid = it:getClientId(), x = p.x, y = p.y, z = p.z, sp = okS and sp or 1}
+			end
+		end
+	end
+	local okR, rent = pcall(function() return house:getRent() end)
+	out.rent = okR and rent or nil
+	local okP, period = pcall(function() return configManager.getString(configKeys.HOUSE_RENT_PERIOD) end)
+	out.period = okP and period or nil
+	local okQ, q = pcall(function() return db.storeQuery("SELECT `paid` FROM `houses` WHERE `id` = " .. string.format("%d", house:getId())) end)
+	if okQ and q then
+		out.paid = result.getNumber(q, "paid")
+		result.free(q)
+	end
+	return out
+end
+
+local function ownHouse(player)
+	local ok, house = pcall(function() return player:getHouse() end)
+	return ok and house or nil
+end
+
+function commands.house(player, arg)
+	local h, usage = H.parseHouse(arg)
+	if not h then
+		tell(player, "house", {err = usage})
+		return
+	end
+	if h.what == "mine" then
+		local house = ownHouse(player)
+		tell(player, "house", house and houseFacts(house, player, true) or {none = true})
+		return
+	elseif h.what == "leave" then
+		local house = ownHouse(player)
+		if not house or house:getOwnerGuid() ~= player:getGuid() then
+			tell(player, "house", {none = true})
+			return
+		end
+		house:setOwnerGuid(0) -- TEST ONLY: the tester's own house back to the pool (its items go to the tester's inbox, as at a leave)
+		tell(player, "house", {left = true, id = house:getId()})
+		return
+	end
+	local houses = Game.getHouses and Game.getHouses() or {}
+	if h.what == "look" then
+		for _, house in ipairs(houses) do
+			if house:getId() == h.id then
+				tell(player, "house", houseFacts(house, player, false))
+				return
+			end
+		end
+		tell(player, "house", {err = "no such house", id = h.id})
+		return
+	end
+	local okP, perSqm = pcall(function() return configManager.getNumber(configKeys.HOUSE_PRICE) end)
+	perSqm = okP and tonumber(perSqm) or nil
+	if not perSqm or perSqm < 0 then
+		tell(player, "house", {houses = {}, off = true})
+		return
+	end
+	local rows = {}
+	for _, house in ipairs(houses) do
+		local okE, e = pcall(function() return house:getExitPosition() end)
+		local okT, town = pcall(function() return house:getTown() end)
+		rows[#rows + 1] = {id = house:getId(), name = house:getName(), owner = house:getOwnerGuid(), town = okT and town and town:getId() or nil,
+			entry = okE and e and posOf(e) or nil, tiles = house:getTileCount()}
+	end
+	local okW, townId = pcall(function() return player:getTown():getId() end)
+	tell(player, "house", {houses = H.freeHouses(rows, okW and townId or nil, posOf(player:getPosition()), h.n, perSqm == 0 and 1000 or perSqm)})
+end
+
 -- "!tester pvp [state | path]": reads ChaosTesters.pvpProbe (O652): the PvP place the bot stands in, the closed switch, the foe the rules allow (a tester
 -- in a place, the nearest in sight or the nearest a system lists), the hits a rule cancelled (on a player, outside a place, the switch off), the
 -- arena / battleground / Marches views and `seasonListed` (testers with a row in the season ratings: 0). `path` is the engine's path to the guide's goal.
@@ -3191,6 +3380,66 @@ function commands.gather(player, arg)
 		tell(player, "gather", H.cutAnswer(probe, got or {err = why}))
 	else
 		tell(player, "gather", H.cutAnswer(probe))
+	end
+end
+
+-- O810 "!tester craft [state | path] [CATEGORY] | count ID": the nearest base crafting table (its category, client id and stack place for the
+-- use packet), the crafting skills, the gold; `path` the way on foot next to the table; `count` the bot's count of one item (a craft's product).
+-- Reads only: the use of the table, the recipe list and the craft are the bot's own packets (opcode 91).
+local function craftTileItems(x, y, z)
+	local tile = Tile(Position(x, y, z))
+	local out = {}
+	for _, it in ipairs(tile and tile:getItems() or {}) do
+		local okA, aid = pcall(function() return it:getActionId() end)
+		if okA and H.CRAFT_AIDS[aid] then
+			local itype = ItemType(it:getId())
+			out[#out + 1] = {aid = aid, id = it:getId(), clientId = itype and itype:getClientId() or 0, stackpos = tile:getThingIndex(it)}
+		end
+	end
+	local ground = tile and tile:getGround()
+	if ground then
+		local okA, aid = pcall(function() return ground:getActionId() end)
+		if okA and H.CRAFT_AIDS[aid] then
+			local itype = ItemType(ground:getId())
+			out[#out + 1] = {aid = aid, id = ground:getId(), clientId = itype and itype:getClientId() or 0, stackpos = 0}
+		end
+	end
+	return out
+end
+
+function commands.craft(player, arg)
+	local q, usage = H.parseCraft(arg)
+	if not q then
+		tell(player, "craft", {err = usage})
+		return
+	end
+	if q.what == "count" then
+		tell(player, "craft", {id = q.id, count = player:getItemCount(q.id)})
+		return
+	end
+	local here = posOf(player:getPosition())
+	local out = {pos = here, level = player:getLevel(), money = player:getMoney(), bank = player.getBankBalance and player:getBankBalance() or nil,
+		skills = {}, cat = q.cat}
+	for cat, id in pairs(H.CRAFT_SKILLS) do
+		local ok, v = pcall(function() return player:getEffectiveSkillLevel(id) end)
+		if not ok then
+			ok, v = pcall(function() return player:getSkillLevel(id) end)
+		end
+		out.skills[cat] = ok and tonumber(v) or nil
+	end
+	local t = H.craftScan(here, H.CRAFT_REACH, craftTileItems, q.cat)
+	if t then
+		out.table = t
+		out.guide = t.d <= 1 and {mode = "use", goal = t.pos, why = "next to the " .. t.cat .. " table"}
+			or {mode = "walk", goal = t.pos, reach = {1, 1}, why = "to the nearest " .. t.cat .. " table"}
+	else
+		out.guide = {mode = "wait", why = "no " .. (q.cat or "crafting") .. " table within " .. H.CRAFT_REACH .. " tiles (the crafting hall: path craft)"}
+	end
+	if q.what == "path" then
+		local got, why = goalPath(player, out)
+		tell(player, "craft", H.cutAnswer(out, got or {err = why}))
+	else
+		tell(player, "craft", H.cutAnswer(out))
 	end
 end
 

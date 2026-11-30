@@ -62,6 +62,11 @@ $ins->execute(array(3, 30, 20, 'Night Pact', 'Iron Crows', 10, 6, 0, 'declined',
 $ins->execute(array(4, 20, 30, 'Iron Crows', '<b>Bold</b>', 10, 24, 1000000, 'ended', $now - 90000, $now - 3600, $now - 7200, 10, 4, 20, 'limit', 1800000));
 $ins->execute(array(5, 10, 30, 'Ashen Wolves', '<b>Bold</b>', 50, 6, 0, 'ended', $now - 30000, $now - 8400, $now - 8400, 5, 5, 0, 'time', 0));
 $ins->execute(array(6, 10, 20, 'Ashen Wolves', 'Iron Crows', 25, 72, 200000, 'ended', $now - 200000, $now - 1000, $now - 100000, 2, 0, 20, 'surrender', 360000));
+// O808: two wars of the tester bots (their realm): never on the public page
+$pdo->prepare("INSERT INTO chaos_guildwar (id, guild1, guild2, name1, name2, realm, status, started_at, ends_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+	->execute(array(7, 40, 50, 'Tester Guild Brasa', 'Tester Guild Corvo', 900000001, 'active', $now - 60, $now + 21000, 0));
+$pdo->prepare("INSERT INTO chaos_guildwar (id, guild1, guild2, name1, name2, realm, status, started_at, ends_at, ended_at, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+	->execute(array(8, 40, 50, 'Tester Guild Brasa', 'Tester Guild Lobo', 900000001, 'ended', $now - 900, $now + 20000, $now - 10, 'surrender'));
 $k = $pdo->prepare("INSERT INTO chaos_guildwar_kills (war_id, at, counted, reason) VALUES (?, ?, ?, ?)");
 foreach (array(array(4, 1, 1, 'ok'), array(4, 2, 0, 'same IP'), array(4, 3, 0, 'repeat'), array(4, 4, 1, 'ok'), array(1, 5, 1, 'ok')) as $r) {
 	$k->execute($r);
@@ -93,6 +98,7 @@ check(strpos($html, '&lt;b&gt;Bold&lt;/b&gt;') !== false && strpos($html, '<b>Bo
 check(strpos($html, 'guilds?name=Iron%20Crows') !== false, 'guild links');
 check(strpos($html, 'Iron Crows won') !== false && strpos($html, '1,800,000 gold') !== false, 'won with the payout');
 check(strpos($html, 'Draw') !== false, 'draw shown');
+check(strpos($html, 'Tester Guild') === false, 'the tester bots\' wars are not listed (O808)');
 
 // the page
 function render_page(): string {

@@ -50,6 +50,21 @@ C.pendingAction = MC.pendingAction
 C.deliveryPlan = MC.deliveryPlan
 C.realmOf = MC.realmOf
 C.realmClause = MC.realmClause
+C.TESTER_REALM = MC.TESTER_REALM
+
+-- the book an order is written to: a tester's orders go to the testers' own book (realm 900000001, the market's rule),
+-- never a player's; anyone else trades on the realm its season gives (0 = the standard book)
+function C.ownRealm(tester, seasonRealm)
+	if tester then
+		return C.TESTER_REALM
+	end
+	return floor(tonumber(seasonRealm) or 0)
+end
+
+-- the open orders an ended season leaves to the standard book; never the testers' book
+function C.mergeWhere(season)
+	return string.format("`state` = 0 AND `realm` > 0 AND `realm` <> %d AND `realm` <> %d", floor(tonumber(season) or 0), C.TESTER_REALM)
+end
 C.money = MC.money
 
 local function int(v)

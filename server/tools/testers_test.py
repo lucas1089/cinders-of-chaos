@@ -925,6 +925,10 @@ _tb.party_step = lambda: _stepped.append(1)
 eq(asyncio.run(_tb.do_party(None)), False, 'a bot in a party check skips the random party behaviour')
 _tb.name = 'P9'
 eq((asyncio.run(_tb.do_party(None)), len(_stepped)), (True, 1), 'a free bot does its party step')
+# O806: quests and NPC talk: behaviours of the walking run only; a bare test double never listens to an NPC
+ok(hasattr(T.TesterBot, 'do_quest') and hasattr(T.TesterBot, 'do_npc'), 'the quest and NPC behaviours exist')
+eq((_tb.npc_listen, _tb.qlog), (None, None), 'a bare bot: no NPC talk, no quest log')
+eq(T.TQ.needs({'busy': True, 'open': 3}, None), {}, 'a bot a check holds (PARTY_BUSY): no quest, no talk')
 T.ONLINE.clear(); T.PARTY_BUSY.clear()
 
 # ---------------------------------------------------------------- numbered helper commands (O579)

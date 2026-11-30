@@ -211,6 +211,13 @@ eq(C.row(pending({status = "ended", winner = 0, reason = "time"}), 1, 0).result,
 eq(C.row(ended, 2, 0).score, "10 : 3", "own score first")
 eq(C.row(ended, nil, 0).score, "3 : 10", "board: declarer first")
 eq(C.row(pending({status = "declined"}), 1, 0).result, "declined", "declined")
+-- O808: the public boards: a war of the testers' realm only to testers, a war of players only to players
+eq(C.boardVisible(900000001, true, 900000001), true, "board: a tester sees a tester war")
+eq(C.boardVisible(900000001, false, 900000001), false, "board: a player never sees a tester war")
+eq(C.boardVisible(0, false, 900000001), true, "board: a player sees a player war")
+eq(C.boardVisible(7, false, 900000001), true, "board: a player sees a season war")
+eq(C.boardVisible(0, true, 900000001), false, "board: a tester does not see a player war")
+eq(C.boardVisible(nil, false, 900000001), true, "board: an old row without a realm is a player war")
 eq(C.reasonText("limit"), "frag limit reached", "reason text")
 eq(C.money(1234567), "1,234,567", "money")
 eq(C.durationText(90061), "1d 1h", "duration")

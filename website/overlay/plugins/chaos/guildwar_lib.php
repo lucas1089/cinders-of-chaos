@@ -11,6 +11,11 @@
 
 if (!function_exists('chaos_guildwar_state')) {
 
+/** The realm of the tester bots' wars (server testers_core.lua K.REALM): kept off the public page (O808). */
+if (!defined('CHAOS_GUILDWAR_TESTER_REALM')) {
+	define('CHAOS_GUILDWAR_TESTER_REALM', 900000001);
+}
+
 /** "1d 4h", "3h 12m", "8m" */
 function chaos_guildwar_left(int $seconds): string {
 	$seconds = max(0, $seconds);
@@ -90,12 +95,13 @@ function chaos_guildwar_state(int $now, int $limit = 20): array {
 	};
 	$cols = '`id`, `name1`, `name2`, `guild1`, `guild2`, `frag_limit`, `hours`, `stake`, `started_at`, `ends_at`, `ended_at`, '
 		. '`kills1`, `kills2`, `winner`, `reason`, `payout`';
-	foreach (chaos_rows('SELECT ' . $cols . ' FROM `chaos_guildwar` WHERE `status` = ? ORDER BY `started_at` DESC, `id` DESC LIMIT ' . $limit . ';',
-		array('active')) as $w) {
+	// O808: the wars of the tester bots (their own realm, server testers_core.lua K.REALM) are never listed to the public
+	foreach (chaos_rows('SELECT ' . $cols . ' FROM `chaos_guildwar` WHERE `status` = ? AND `realm` <> ? ORDER BY `started_at` DESC, `id` DESC LIMIT '
+		. $limit . ';', array('active', CHAOS_GUILDWAR_TESTER_REALM)) as $w) {
 		$out['active'][] = $row($w);
 	}
-	foreach (chaos_rows('SELECT ' . $cols . ' FROM `chaos_guildwar` WHERE `status` = ? ORDER BY `ended_at` DESC, `id` DESC LIMIT ' . $limit . ';',
-		array('ended')) as $w) {
+	foreach (chaos_rows('SELECT ' . $cols . ' FROM `chaos_guildwar` WHERE `status` = ? AND `realm` <> ? ORDER BY `ended_at` DESC, `id` DESC LIMIT '
+		. $limit . ';', array('ended', CHAOS_GUILDWAR_TESTER_REALM)) as $w) {
 		$out['history'][] = $row($w);
 	}
 	return $out;

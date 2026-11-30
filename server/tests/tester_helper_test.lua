@@ -4823,6 +4823,197 @@ do
 	ITEM_TYPE_TELEPORT, TILESTATE_PROTECTIONZONE, ChaosPoi = saved[1], saved[2], saved[3]
 end
 
+-- ------------------------------------------------------------------ O806: bots do quests and talk with NPCs
+do
+	check(HELPER_VERSION >= 49, "the helper is version 49 or later (O806: npcs)")
+	check(H.COMMANDS.npcs and H.parseCommand("npcs list 2 #9") == "npcs", "npcs is a registered command")
+	local o = H.parseNpcs(nil)
+	check(o.what == "list" and o.page == 1, "npcs: no word is the first page of the list")
+	check(H.parseNpcs("LIST 3").page == 3 and H.parseNpcs("wallet").what == "wallet", "npcs list PAGE, npcs wallet")
+	check(H.parseNpcs("list 0") == nil and select(2, H.parseNpcs("give")) == "usage: npcs [list [PAGE] | wallet]", "npcs: anything else is the usage")
+	local rows = {}
+	for i = 1, 70 do
+		rows[#rows + 1] = {name = string.format("Npc %02d", 71 - i), x = 100 + i, y = 100, z = 7}
+	end
+	rows[#rows + 1] = {name = "Npc 01", x = 170, y = 100, z = 7} -- the same NPC twice
+	rows[#rows + 1] = {name = "", x = 1, y = 1, z = 7}
+	rows[#rows + 1] = {name = ("L"):rep(60), x = 5, y = 5, z = 7}
+	local page, pages, total = H.npcPage(rows, 1)
+	check(total == 71 and pages == 2 and #page == 60, "npc pages: once each, no nameless one, 60 a page")
+	check(page[1].n == ("L"):rep(40) and page[2].n == "Npc 01", "npc pages: by name, names cut to 40")
+	local p2 = H.npcPage(rows, 2)
+	check(#p2 == 11 and p2[#p2].n == "Npc 70", "npc pages: the second page holds the rest")
+	eq(#H.npcPage(rows, 9), 0, "npc pages: a page past the end is empty")
+	-- the engine file: the list from the spectators round the map marks (no Game.getNpcs), the wallet
+	local savedSpect, savedPoi, savedTile, savedGetNpcs = Game.getSpectators, ChaosPoi, Tile, Game.getNpcs
+	Game.getNpcs = nil
+	local function npcAt(id, name, x, y)
+		return {isNpc = function() return true end, getId = function() return id end, getName = function() return name end,
+			getPosition = function() return {x = x, y = y, z = 7} end}
+	end
+	local a, b = npcAt(9001, "Warden Ysolde", 104, 100), npcAt(9002, "Archivist Maelis", 300, 300)
+	ChaosPoi = {all = {{k = "temple", x = 100, y = 100, z = 7, n = "Temple"}, {k = "npc", x = 300, y = 300, z = 7, n = "Stall"}}}
+	Game.getSpectators = function(p)
+		if p.x == 100 then return {a, creature(268435499, "Ana")} end
+		return {b, a}
+	end
+	Tile = function() return {getGround = function() return true end} end
+	local nb = creature(268435483, "Tester Npc", {store = {[ST] = 1}, pos = {x = 100, y = 100, z = 7}})
+	nb.bank = 5000
+	function nb:getMoney() return 70 end
+	function nb:getExperience() return 123456 end
+	talks["!tester"].onSay(nb, "!tester", "npcs #900")
+	local m = last(nb)
+	check(m:find('"total":2', 1, true) and m:find('"n":"Archivist Maelis"', 1, true) and m:find('"n":"Warden Ysolde"', 1, true)
+		and not m:find('"n":"Ana"', 1, true) and m:find('"seq":900', 1, true), "npcs: every NPC round the marks once, no player: " .. m)
+	Game.getNpcs = function() return {b} end
+	talks["!tester"].onSay(nb, "!tester", "npcs list #901")
+	check(last(nb):find('"total":1', 1, true), "npcs: Game.getNpcs when the engine has it")
+	talks["!tester"].onSay(nb, "!tester", "npcs wallet #902")
+	m = last(nb)
+	check(m:find('"bank":5000', 1, true) and m:find('"money":70', 1, true) and m:find('"exp":123456', 1, true) and m:find('"ground":true', 1, true),
+		"npcs wallet: gold, experience, ground: " .. m)
+	eq(#nb.log.teleports + #nb.log.items, 0, "npcs moves nothing and gives nothing")
+	Game.getSpectators, ChaosPoi, Tile, Game.getNpcs = savedSpect, savedPoi, savedTile, savedGetNpcs
+end
+
+-- ------------------------------------------------------------------ O805: bots that use the market and trade with each other
+do
+	check(HELPER_VERSION >= 49, "the helper is version 49 or later (O805: count)")
+	check(H.COMMANDS.count and H.parseCommand("count 2148 7618 #12") == "count", "count is a registered command")
+	local ids = H.parseCount("7618 2148 7618")
+	check(ids and #ids == 2 and ids[1] == 7618 and ids[2] == 2148, "count: the ids in order, each once")
+	eq(#H.parseCount(""), 0, "count: no id is the gold only")
+	check(H.parseCount("x") == nil and H.parseCount("0") == nil and H.parseCount("70000") == nil and H.parseCount("1.5") == nil,
+		"count: only item ids")
+	check(H.parseCount("1 2 3 4 5 6 7 8") ~= nil and select(2, H.parseCount("1 2 3 4 5 6 7 8 9")) == H.COUNT_USAGE, "count: at most 8 ids")
+	local tc = creature(268435490, "Tester Cnt", {store = {[ST] = 1}})
+	tc.bank, tc.money, tc.items = 5000, 340, {[7618] = 12}
+	function tc:getMoney() return self.money end
+	function tc:getItemCount(id) return self.items[id] or 0 end
+	talks["!tester"].onSay(tc, "!tester", "count 7618 2160 #31")
+	local m = last(tc)
+	check(m:find('"bank":5000', 1, true) and m:find('"money":340', 1, true) and m:find('"id":7618', 1, true) and m:find('"n":12', 1, true)
+		and m:find('"id":2160', 1, true) and m:find('"seq":31', 1, true), "count: bank, gold carried, each id with its count, the command number")
+	eq(#tc.log.items, 0, "count: nothing added (no top-up)")
+	talks["!tester"].onSay(tc, "!tester", "count banana")
+	check(last(tc):find(H.COUNT_USAGE, 1, true) ~= nil, "count: the usage for a word")
+end
+
+-- ------------------------------------------------------------------ O807: the depot, the bank and houses
+do
+	check(HELPER_VERSION >= 49, "the helper is version 49 or later (O807: house mine / free / look / leave)")
+	check(H.COMMANDS.house and H.parseCommand("house free 4 #9") == "house", "house is a registered command")
+	eq(H.parseHouse(nil).what, "mine", "house: no word is the bot's own house")
+	eq(H.parseHouse(" MINE ").what, "mine", "house mine (any case)")
+	eq(H.parseHouse("leave").what, "leave", "house leave")
+	check(H.parseHouse("free").n == H.HOUSE_FREE and H.parseHouse("free 3").n == 3 and H.parseHouse("free 99").n == H.HOUSE_FREE_MAX, "house free [N], capped")
+	eq(H.parseHouse("look 12").id, 12, "house look ID")
+	check(H.parseHouse("look") == nil and H.parseHouse("free 0") == nil and H.parseHouse("mine 2") == nil
+		and select(2, H.parseHouse("buy 3")) == H.HOUSE_USAGE, "house: anything else is the usage")
+	eq(H.housePrice(20, 1000), 20000, "the broker's price: tiles x the price of a tile")
+	check(H.housePrice(0, 1000) == 0 and H.housePrice(20, 0) == 0, "no tiles or no price: 0")
+	local rows = {{id = 1, name = "Far", owner = 0, town = 1, entry = {x = 300, y = 100, z = 7}, tiles = 10},
+		{id = 2, name = "Taken", owner = 77, town = 1, entry = {x = 101, y = 100, z = 7}, tiles = 10},
+		{id = 3, name = "Near", owner = 0, town = 1, entry = {x = 110, y = 100, z = 7}, tiles = 12},
+		{id = 4, name = "Upstairs", owner = 0, town = 1, entry = {x = 100, y = 100, z = 6}, tiles = 8},
+		{id = 5, name = "Other town", owner = 0, town = 2, entry = {x = 100, y = 100, z = 7}, tiles = 8},
+		{id = 6, name = "No entry", owner = 0, town = 1, tiles = 8}}
+	local free = H.freeHouses(rows, 1, {x = 100, y = 100, z = 7}, 6, 1000)
+	check(#free == 3 and free[1].id == 3 and free[2].id == 4 and free[3].id == 1, "free houses: no owner, the town, nearest first, a floor counts 50")
+	check(free[1].price == 12000 and free[1].d == 10 and free[2].d == 50, "free houses: the price and the distance")
+	eq(#H.freeHouses(rows, 1, {x = 100, y = 100, z = 7}, 1, 1000), 1, "free houses: at most n")
+	eq(#H.freeHouses(rows, nil, {x = 100, y = 100, z = 7}, 6, 1000), 4, "free houses: any town")
+	local g = H.houseGuests("# guests\r\nTester Bbb\n\n  Tester Ccc  \n")
+	check(#g == 2 and g[1] == "Tester Bbb" and g[2] == "Tester Ccc", "guest list: one name a line, comments and blanks left out")
+	eq(#H.houseGuests(nil), 0, "no list")
+	local spot = H.insideTile({{x = 205, y = 200, z = 7, free = true}, {x = 200, y = 199, z = 7, free = false}, {x = 201, y = 199, z = 7, free = true}},
+		{x = 200, y = 201, z = 7})
+	check(spot and spot.x == 201 and spot.y == 199, "inside tile: the free tile nearest the entry")
+	eq(H.insideTile({{x = 1, y = 1, z = 7, free = false}}, {x = 1, y = 2, z = 7}), nil, "inside tile: none free")
+	-- the engine file on a mocked house
+	local savedTile, savedIT, savedGH = Tile, ItemType, Game.getHouses
+	local savedCM, savedCK, savedDb, savedRes = configManager, configKeys, db, result
+	local tilesAt = {}
+	local function mkTile(x, y, z, solid)
+		local t = {p = {x = x, y = y, z = z}, items = {}}
+		function t:getPosition() return self.p end
+		function t:getTopCreature() return nil end
+		function t:getGround() return true end
+		function t:hasFlag(f) return f == TILESTATE_BLOCKSOLID and solid == true end
+		function t:getItems() return self.items end
+		function t:getThingIndex() return 1 end
+		tilesAt[x .. "," .. y .. "," .. z] = t
+		return t
+	end
+	local inA, inB = mkTile(200, 198, 7), mkTile(201, 198, 7)
+	mkTile(200, 199, 7, true)
+	inA.items[1] = {getId = function() return 5004 end, getPosition = function() return inA.p end}
+	Tile = function(p) return p and tilesAt[p.x .. "," .. p.y .. "," .. p.z] end
+	ItemType = function(id)
+		return {getClientId = function() return id + 10000 end, isMovable = function() return id ~= 1209 and id ~= 2490 end}
+	end
+	local house = {owner = 0, list = "Tester Bbb"}
+	function house:getId() return 7 end
+	function house:getName() return "Tallow Row 4" end
+	function house:getTown() return {getId = function() return 1 end} end
+	function house:getExitPosition() return {x = 200, y = 200, z = 7} end
+	function house:getOwnerGuid() return self.owner end
+	function house:setOwnerGuid(gd) self.owner = gd end
+	function house:getTiles() return {inA, inB} end
+	function house:getTileCount() return 2 end
+	function house:getRent() return 1000 end
+	function house:getDoors() return {{getId = function() return 1209 end, getPosition = function() return {x = 200, y = 199, z = 7} end}} end
+	function house:getBeds() return {{getId = function() return 2490 end, getPosition = function() return {x = 201, y = 198, z = 7} end}} end
+	function house:getAccessList() return self.list end
+	Game.getHouses = function() return {house} end
+	configKeys = {HOUSE_PRICE = 1, HOUSE_RENT_PERIOD = 2}
+	local price = 1000
+	configManager = {getNumber = function() return price end, getString = function() return "weekly" end}
+	db = {storeQuery = function() return 1 end}
+	result = {getNumber = function() return 12345 end, free = function() end}
+	local hb = creature(268435481, "Tester Hob", {store = {[ST] = 1}, pos = {x = 200, y = 202, z = 7}})
+	hb.getGuid = function() return 91 end
+	hb.getTown = function() return {getId = function() return 1 end} end
+	hb.getHouse = function() return house.owner == 91 and house or nil end
+	local function say4(text) talks["!tester"].onSay(hb, "!tester", text) end
+	say4("house #900")
+	check(last(hb):find('"none":true', 1, true), "house mine: no house yet")
+	say4("house free #901")
+	local m = last(hb)
+	check(m:find('"name":"Tallow Row 4"', 1, true) and m:find('"price":2000', 1, true) and m:find('"d":2', 1, true), "house free: the free house, its price and distance: " .. m)
+	price = 0
+	say4("house free #902")
+	check(last(hb):find('"price":2000', 1, true), "house free: a price of 0 is the broker's 1000 a tile")
+	price = -1
+	say4("house free #903")
+	check(last(hb):find('"off":true', 1, true), "house free: houses not for sale")
+	price = 1000
+	say4("house look 7 #904")
+	m = last(hb)
+	check(m:find('"inside":false', 1, true) and m:find('"owned":false', 1, true) and m:find('"spot":{"x":200,"y":198,"z":7}', 1, true)
+		and m:find('"open":false', 1, true) and m:find('"cid":11209', 1, true) and not m:find('"guests"', 1, true), "house look: outside, the spot, the closed door: " .. m)
+	say4("house look 8 #905")
+	check(last(hb):find('"err":"no such house"', 1, true), "house look: an unknown id")
+	house.owner = 91
+	hb.pos = {x = 200, y = 198, z = 7}
+	say4("house mine #906")
+	m = last(hb)
+	check(m:find('"inside":true', 1, true) and m:find('"owned":true', 1, true) and m:find('"guests":["Tester Bbb"]', 1, true)
+		and m:find('"rent":1000', 1, true) and m:find('"period":"weekly"', 1, true) and m:find('"paid":12345', 1, true), "house mine: inside, guests, rent: " .. m)
+	check(m:find('"id":5004', 1, true) and m:find('"cid":12490', 1, true), "house mine: the item on the floor and the bed")
+	say4("house leave #907")
+	check(last(hb):find('"left":true', 1, true) and house.owner == 0, "house leave: the tester's own house back to the pool")
+	say4("house leave #908")
+	check(last(hb):find('"none":true', 1, true), "house leave: no house, nothing")
+	house.owner = 55
+	hb.getHouse = function() return house end
+	say4("house leave #909")
+	check(last(hb):find('"none":true', 1, true) and house.owner == 55, "house leave: never a house another character owns")
+	Tile, ItemType, Game.getHouses = savedTile, savedIT, savedGH
+	configManager, configKeys, db, result = savedCM, savedCK, savedDb, savedRes
+end
+
 print = origPrint
 print(string.format("tester_helper_test: %d checks, %d failures", count, failures))
 os.exit(failures == 0 and 0 or 1)

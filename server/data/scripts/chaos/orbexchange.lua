@@ -20,6 +20,8 @@
 -- Seasons: an order carries its owner's realm (season.lua); a season character trades on its season's book only, a
 -- standard one on the standard book (the market's rule, ChaosMarketCore.realmClause): the two economies never meet.
 -- When the season ends its open orders join the standard book (X.mergeEndedSeasons in the sweep matches each once).
+-- Testers (Chaos.isTester, closed test mode) trade on their own book, realm 900000001 (C.ownRealm, the market's
+-- TESTER_REALM): a player never sees, fills or is filled by a tester order, and the season merge never moves it.
 --
 -- Protocol (JSON {action, data}) on ChaosOpcodes.orbExchange; answers go through Chaos.sendChunked:
 --   client -> server  open | book {base, quote} | place {give, giveQty, want, wantQty, days} | cancel {id} | mine | wallet
@@ -345,6 +347,9 @@ local function currentSeason()
 end
 
 local function realmOfGuid(guid)
+	if Chaos.isTesterGuid and Chaos.isTesterGuid(guid) then
+		return C.TESTER_REALM
+	end
 	local S = ChaosSeason
 	if S and S.realmOfGuid then
 		local ok, r = pcall(S.realmOfGuid, guid)
@@ -355,8 +360,12 @@ local function realmOfGuid(guid)
 	return 0
 end
 
+-- a tester's orders live on the testers' book only (O582 guard, the market's rule): no player ever sees or fills them
 local function realmOf(player)
-	return realmOfGuid(player:getGuid())
+	if Chaos.isTester and Chaos.isTester(player) then
+		return C.TESTER_REALM -- the storage, not the guid list: a reload never leaks a tester order into the standard book
+	end
+	return C.ownRealm(false, realmOfGuid(player:getGuid()))
 end
 
 -- ------------------------------------------------------------------ messages
@@ -842,8 +851,8 @@ end
 -- standard orders it crosses, the newer order taking) and its realm becomes 0
 function X.mergeEndedSeasons()
 	local season = currentSeason()
-	local rows = sql(string.format("SELECT %s FROM `%s` WHERE `state` = 0 AND `realm` > 0 AND `realm` <> %d ORDER BY `id` LIMIT %d", ORDER_SELECT,
-		T.orders, season, cfg.sweepBatch), ORDER_COLS)
+	local rows = sql(string.format("SELECT %s FROM `%s` WHERE %s ORDER BY `id` LIMIT %d", ORDER_SELECT,
+		T.orders, C.mergeWhere(season), cfg.sweepBatch), ORDER_COLS)
 	local n = 0
 	for _, row in ipairs(rows) do
 		local old = row.realm
@@ -886,6 +895,9 @@ end
 
 -- ------------------------------------------------------------------ views
 local function realmName(realm)
+	if realm == C.TESTER_REALM then
+		return "Testers"
+	end
 	local _, s = currentSeason()
 	if realm > 0 and s then
 		return (s.tag and (s.tag .. " ") or "") .. (s.name or "Season")

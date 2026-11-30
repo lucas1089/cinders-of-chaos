@@ -1262,6 +1262,70 @@ function H.parseGather(arg)
 	return parseWords(arg, "gather", {"state", "path", "corpse", "water"})
 end
 
+-- O810: the base crafting tables as a person sees them (tester_craft.py, the bots' crafting and professions).
+--   !tester craft [state | path] [CATEGORY]   the nearest crafting table (of CATEGORY when named) within CRAFT_REACH tiles on the bot's floor, its
+--                                             category, client id and place in the tile's stack (the use packet), the seven crafting skills, the gold
+--                                             carried and in the bank; `path` the way on foot next to it
+--   !tester craft count ID                     how many of server item ID the bot carries (the product of a craft, read back)
+-- The use of the table, the recipe list and the craft are the bot's own packets (extended opcode 91). Nothing is given or moved.
+H.COMMANDS.craft = true
+H.CRAFT_REACH = 14
+-- the action ids of the base crafting tables (data/scripts/customs/crafting/1crafting_mod.lua categoryAIDs) and the skill of each category
+H.CRAFT_AIDS = {[38820] = "herbalist", [38821] = "woodcutting", [38822] = "mining", [38823] = "generalcrafting", [38824] = "jewelsmith",
+	[38825] = "armorsmith", [38826] = "weaponsmith"}
+H.CRAFT_SKILLS = {generalcrafting = 7, woodcutting = 8, mining = 9, herbalist = 10, armorsmith = 11, weaponsmith = 12, jewelsmith = 13}
+
+function H.parseCraft(arg)
+	local usage = "usage: craft [state | path] [category] | count ID"
+	local words = {}
+	for w in tostring(arg or ""):gmatch("%S+") do
+		words[#words + 1] = w:lower()
+	end
+	if #words > 2 then
+		return nil, usage
+	end
+	local what = words[1] or "state"
+	if what == "count" then
+		local id = tonumber(words[2])
+		if not id or id < 100 or id > 65535 or id ~= math.floor(id) then
+			return nil, usage
+		end
+		return {what = "count", id = id}
+	end
+	if H.CRAFT_SKILLS[what] and not words[2] then
+		return {what = "state", cat = what}
+	end
+	if what ~= "state" and what ~= "path" then
+		return nil, usage
+	end
+	local cat = words[2]
+	if cat and not H.CRAFT_SKILLS[cat] then
+		return nil, usage
+	end
+	return {what = what, cat = cat}
+end
+
+-- the nearest crafting table round `here` (a position) within `reach` tiles on its floor: {cat, aid, id, pos, stackpos, d} or nil.
+-- itemsAt(x, y, z) -> a list of {aid, id, stackpos} of the items on that tile (the engine file reads the tile); cat: only that category
+function H.craftScan(here, reach, itemsAt, cat)
+	for d = 0, reach do
+		for dx = -d, d do
+			for dy = -d, d do
+				if math.max(math.abs(dx), math.abs(dy)) == d then
+					for _, it in ipairs(itemsAt(here.x + dx, here.y + dy, here.z) or {}) do
+						local c = H.CRAFT_AIDS[it.aid]
+						if c and (not cat or c == cat) then
+							return {cat = c, aid = it.aid, id = it.id, clientId = it.clientId, stackpos = it.stackpos,
+								pos = {x = here.x + dx, y = here.y + dy, z = here.z}, d = d}
+						end
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
 -- O657: the exercise dummy, the mount and the kill task as a person sees them.
 --   !tester dummy [state | path | give | clear]   the exercise weapon the bot carries, the nearest training dummy, the skill the weapon trains and its tries;
 --                                                 `give` is the TEST ONLY exercise weapon of the class (a tester only, logged), `clear` takes it again,
@@ -2992,6 +3056,180 @@ function H.exploreRegions(marks, size)
 		out[i] = nil
 	end
 	return out
+end
+
+-- ---------------------------------------------------------------- O806 `!tester npcs [list [PAGE] | wallet]` (the bots do quests and talk with NPCs)
+-- list: every NPC on the map ({n, x, y, z}, by name, H.NPCS.page a page: the bots spread their talks over them by region); wallet: the
+-- bot's own gold (bank and carried), experience, level, position and whether it stands on ground (a trip's and a quest reward's before and
+-- after). Nothing here moves a character or gives anything.
+H.COMMANDS.npcs = true
+H.NPCS = {page = 60, max = 600}
+
+function H.parseNpcs(arg)
+	local usage = "usage: npcs [list [PAGE] | wallet]"
+	local s = tostring(arg or ""):lower()
+	if s:match("^%s*$") then
+		return {what = "list", page = 1}
+	end
+	if s:match("^%s*wallet%s*$") then
+		return {what = "wallet"}
+	end
+	local p = s:match("^%s*list%s*(%d*)%s*$")
+	if p then
+		p = tonumber(p) or 1
+		if p < 1 then
+			return nil, usage
+		end
+		return {what = "list", page = p}
+	end
+	return nil, usage
+end
+
+-- the NPCs of `list` ({name, x, y, z} or {n, ...}) once each (a name and a tile), sorted by name, names cut to 40, at most H.NPCS.max;
+-- -> the page `page` of them, the page count and the total
+function H.npcPage(list, page)
+	local seen, all = {}, {}
+	for _, c in ipairs(list or {}) do
+		local name = type(c) == "table" and (c.n or c.name)
+		if type(name) == "string" and name ~= "" and tonumber(c.x) and tonumber(c.y) and tonumber(c.z) then
+			local key = name .. "@" .. c.x .. "," .. c.y .. "," .. c.z
+			if not seen[key] and #all < H.NPCS.max then
+				seen[key] = true
+				all[#all + 1] = {n = name:sub(1, 40), x = c.x, y = c.y, z = c.z}
+			end
+		end
+	end
+	table.sort(all, function(a, b)
+		if a.n ~= b.n then return a.n < b.n end
+		if a.x ~= b.x then return a.x < b.x end
+		return a.y < b.y
+	end)
+	local pages = math.max(1, math.ceil(#all / H.NPCS.page))
+	page = math.max(1, math.floor(tonumber(page) or 1))
+	local out = {}
+	for i = (page - 1) * H.NPCS.page + 1, math.min(#all, page * H.NPCS.page) do
+		out[#out + 1] = all[i]
+	end
+	return out, pages, #all
+end
+
+-- ---------------------------------------------------------------- O805 bots that use the market and trade with each other
+-- `!tester count [ID ...]`: the gold the bot carries, its bank and how many of each item id it holds (read only: no potion top-up, unlike
+-- `bag`). The bots read it before and after a trade window and a market buy: gold or an item that did not move, one that came twice.
+H.COMMANDS.count = true
+H.COUNT_MAX = 8
+H.COUNT_USAGE = "usage: count [ID ...] (at most 8 item ids)"
+function H.parseCount(arg)
+	local ids, seen = {}, {}
+	for w in tostring(arg or ""):gmatch("%S+") do
+		local n = tonumber(w)
+		if not n or n ~= math.floor(n) or n < 1 or n > 65535 then
+			return nil, H.COUNT_USAGE
+		end
+		if not seen[n] then
+			seen[n] = true
+			ids[#ids + 1] = n
+		end
+	end
+	if #ids > H.COUNT_MAX then
+		return nil, H.COUNT_USAGE
+	end
+	return ids
+end
+
+-- ---------------------------------------------------------------- O807: `!tester house` (bots use the depot, the bank and houses)
+-- mine | free [N] | look ID | leave: the facts of the bot's own house, the free houses of its town nearest first, one house (its entry, doors,
+-- beds and whether the bot stands in it; never the name of another owner), and the TEST ONLY give-back of the bot's own house when its own
+-- !leavehouse did not work (testers.py counts it). Nothing here buys a house or moves a character.
+H.COMMANDS.house = true
+H.HOUSE_FREE = 6       -- houses of `free` by default
+H.HOUSE_FREE_MAX = 12
+H.HOUSE_ITEMS = 20     -- movable items of the own house in the answer
+H.HOUSE_USAGE = "usage: house [mine | free [N] | look ID | leave]"
+
+function H.parseHouse(arg)
+	local s = tostring(arg or "")
+	if s:match("^%s*$") then
+		return {what = "mine"}
+	end
+	local word, rest = s:match("^%s*(%a+)%s*(.-)%s*$")
+	word = word and word:lower()
+	if word == "mine" or word == "leave" then
+		if rest ~= "" then
+			return nil, H.HOUSE_USAGE
+		end
+		return {what = word}
+	elseif word == "free" then
+		local n = rest == "" and H.HOUSE_FREE or tonumber(rest:match("^(%d+)$"))
+		if not n or n < 1 then
+			return nil, H.HOUSE_USAGE
+		end
+		return {what = "free", n = math.min(n, H.HOUSE_FREE_MAX)}
+	elseif word == "look" then
+		local id = tonumber(rest:match("^(%d+)$") or "")
+		if not id or id < 1 then
+			return nil, H.HOUSE_USAGE
+		end
+		return {what = "look", id = id}
+	end
+	return nil, H.HOUSE_USAGE
+end
+
+-- the price of a house as the broker says it (service_npcs_core.lua K.price: tiles x the price of a tile)
+function H.housePrice(tiles, perSqm)
+	tiles, perSqm = tonumber(tiles) or 0, tonumber(perSqm) or 0
+	if tiles < 1 or perSqm < 1 then
+		return 0
+	end
+	return math.floor(tiles * perSqm)
+end
+
+-- rows {id, name, town, owner, entry = {x, y, z}, tiles}: the free ones (owner 0) of `town` (nil: any), nearest to `from` first (a floor counts
+-- 50 tiles), at most n; {id, name, entry, tiles, price, d}
+function H.freeHouses(rows, town, from, n, perSqm)
+	local out = {}
+	for _, h in ipairs(rows or {}) do
+		local e = type(h) == "table" and h.entry
+		if e and tonumber(e.x) and (tonumber(h.owner) or 0) == 0 and (town == nil or h.town == town) then
+			local d = from and (math.max(math.abs(e.x - from.x), math.abs(e.y - from.y)) + 50 * math.abs(e.z - from.z)) or 0
+			out[#out + 1] = {id = h.id, name = tostring(h.name or ""):sub(1, 60), entry = {x = e.x, y = e.y, z = e.z}, tiles = h.tiles,
+				price = H.housePrice(h.tiles, perSqm), d = d}
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.d ~= b.d then return a.d < b.d end
+		return (a.id or 0) < (b.id or 0)
+	end)
+	while #out > (n or H.HOUSE_FREE) do
+		out[#out] = nil
+	end
+	return out
+end
+
+-- the names of an access list text (one per line; "#" starts a comment, a "!" line is an exclusion the base keeps): at most 50
+function H.houseGuests(text)
+	local out = {}
+	for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
+		line = line:gsub("\r", ""):match("^%s*(.-)%s*$")
+		if line ~= "" and line:sub(1, 1) ~= "#" and #out < 50 then
+			out[#out + 1] = line:sub(1, 40)
+		end
+	end
+	return out
+end
+
+-- the free walkable tile of a house nearest its entry: tiles {x, y, z, free}; nil when none
+function H.insideTile(tiles, entry)
+	local best, bd
+	for _, t in ipairs(tiles or {}) do
+		if t.free and entry then
+			local d = math.max(math.abs(t.x - entry.x), math.abs(t.y - entry.y)) + 50 * math.abs(t.z - entry.z)
+			if not bd or d < bd then
+				best, bd = {x = t.x, y = t.y, z = t.z}, d
+			end
+		end
+	end
+	return best
 end
 
 return H

@@ -273,6 +273,11 @@ class Views(unittest.TestCase):
         self.assertIn('protection zone', v['why'])
         self.assertIn('0.3 to 2 s', v['plan'][1])
         self.assertEqual(len(BL.decision_view('back', 'x', None, ['s%d' % i for i in range(20)])['plan']), BL.PLAN_MAX)
+        # O806: the quest step and the NPC in talk lead the plan
+        v = BL.decision_view('quest', 'social 60 %', 40, quest='The Ember Oath (main quest): step 2; talking to Warden Ysolde')
+        self.assertEqual(v['goal'], 'Quest')
+        self.assertEqual(v['plan'][0], 'Now: The Ember Oath (main quest): step 2; talking to Warden Ysolde')
+        self.assertEqual(BL.decision_view('npc')['goal'], 'Talk to an NPC')
 
     def test_every_scheduler_behaviour_has_a_label(self):
         for k in TC.BEHAVIOURS:

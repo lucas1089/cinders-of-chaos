@@ -363,6 +363,13 @@ function C.reasonText(reason, lang)
 	return text and T(lang, text) or tostring(reason or "")
 end
 
+-- the public boards (wars now, history) of the window (O808): a war of the testers' realm (testers_core.lua K.REALM) is shown to testers
+-- only, a war of players to players only, the way the guild boards hide tester guilds (K.guildVisible, O592)
+function C.boardVisible(warRealm, viewerIsTester, testerRealm)
+	local testerWar = testerRealm ~= nil and tonumber(warRealm) == tonumber(testerRealm)
+	return (viewerIsTester and true or false) == testerWar
+end
+
 -- one war for the window, from gid's point of view (gid nil: the declarer's)
 function C.row(war, gid, now, lang)
 	local side = C.side(war, gid) or 1
