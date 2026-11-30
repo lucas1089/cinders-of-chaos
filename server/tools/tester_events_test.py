@@ -373,8 +373,8 @@ C.rng = lambda: random.Random(1)
 async def chase_reward(io, r, trace, c):
     trace['fought'] = 40.0
     c['look']({'running': True, 'wave': 1, 'waves': 5, 'cancelled': 2}, trace)
-    C.on_text('Cinderhold reward (rank 1, 40% of the defence): 900 gold to your bank.')
-    C.on_text('Cinderhold reward (rank 1, 40% of the defence): 900 gold to your bank.')
+    C.on_text('Invasion reward (rank 1, 40% of the defence): 900 gold to your bank.')
+    C.on_text('Invasion reward (rank 1, 40% of the defence): 900 gold to your bank.')
     c['look']({'running': False, 'cancelled': 2}, trace)
 
 
