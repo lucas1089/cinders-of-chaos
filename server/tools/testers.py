@@ -149,6 +149,7 @@ import tester_craft as CR  # noqa: E402  (bots that craft and use professions, O
 import tester_codex as CDX  # noqa: E402  (bots use the Codex and the achievements, O813)
 import tester_shops as SH  # noqa: E402  (bots use the NPC shops and the exchange NPCs, O814)
 import tester_events as EV  # noqa: E402  (bots take part in the events and the invasions, O817)
+import tester_auction as TA  # noqa: E402  (bots use the Character Bazaar and the market auction deeper, O815)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -596,6 +597,8 @@ def cleanup(a):
     st = load_state(a.state)
     pids = [int(b['player_id']) for b in st.get('bots', []) if b.get('player_id')]
     accs = [b['account'] for b in st.get('bots', []) if safe_account(b.get('account'))]
+    spares = [s for s in st.get('spares', []) if safe_account(s.get('account')) and safe_name(s.get('name'))]   # O815: the bazaar ring
+    accs += [s['account'] for s in spares]
     cand = rows(sql([
         "SELECT p.`id`, p.`name`, a.`id`, a.`name`, IFNULL(s.`value`, 0) FROM `players` p JOIN `accounts` a ON a.`id` = "
         "p.`account_id` LEFT JOIN `player_storage` s ON s.`player_id` = p.`id` AND s.`key` = %d WHERE p.`id` IN (%s) "
@@ -614,6 +617,7 @@ def cleanup(a):
         print('no tester characters or accounts in the database')
         if not a.dry:
             st['bots'] = []
+            st.pop('spares', None)
             save_state(a.state, st)
         return
     tables = rows(sql(["SELECT `TABLE_NAME`, `COLUMN_NAME` FROM `information_schema`.`COLUMNS` WHERE "
@@ -624,6 +628,7 @@ def cleanup(a):
                                 "`TABLE_NAME` = 'houses';"])))
     stmts = closed_clean(players) + cleanup_statements(tables, players, accounts, has_houses)
     stmts = guild_clean(players) + stmts   # O808: guilds the bots founded in a walking run
+    stmts = TA.clean_statements(closed_tables(), [s['name'] for s in spares], [s['account'] for s in spares]) + stmts   # O815: bazaar rows by exact names
     print('cleanup: %d characters, %d accounts; rows in %d tables' % (len(players), len(accounts), len(tables)))
     if a.dry:
         print('\n'.join(stmts))
@@ -634,6 +639,7 @@ def cleanup(a):
         print('kicked %d tester characters still in game, waited %d s for their save' % (kicked, a.kick_wait))
     sql(stmts)
     st['bots'] = []
+    st.pop('spares', None)
     st['cleaned'] = int(time.time())
     save_state(a.state, st)
     print('tester accounts, characters and their rows deleted')
@@ -2173,6 +2179,153 @@ def craft_allow():
     return _CRAFT_DATA['allow']
 
 
+# ------------------------------------------------------------------------------------------------ O815: the Character Bazaar and the market deeper
+class AuctionHubRun(TA.AuctionHub):
+    """O815: the run's ring of bazaar accounts, the auctions, the deeper market steps (tester_auction.AuctionHub); its findings also go to the
+    run log"""
+
+    def __init__(self, results):
+        if results.d.get('auction') is None:
+            results.d['auction'] = TA.new_stats(TA.bazaar_rules())
+        TA.AuctionHub.__init__(self, TA.bazaar_rules(), TT.market_rules(), results.d['auction'])
+        self.results = results
+        self.owner = {}   # spare name -> the tester account it is on now
+
+    def finding(self, kind, bot, detail, pos=None):
+        TA.AuctionHub.finding(self, kind, bot, detail, pos)
+        self.results.log(None, 'FINDING', '%s: %s: %s' % (bot, kind, detail))
+
+
+def auction_hub(results):
+    hub = getattr(results, 'auction_hub', None)
+    if hub is None:
+        hub = results.auction_hub = AuctionHubRun(results)
+    return hub
+
+
+def bazaar_cli(site):
+    """the php CLI of the bots' door to the bazaar (website plugins/chaos/bazaar_testers.php) and why it cannot run, else None"""
+    path = os.path.join(site or '', 'plugins', 'chaos', 'bazaar_testers.php')
+    if not site or not os.path.isfile(os.path.join(site, 'config.local.php')):
+        return None, 'no config.local.php in %s (--site, or CHAOS_SITE_DIR)' % (site or '?')
+    if not os.path.isfile(path):
+        return None, 'no plugins/chaos/bazaar_testers.php in %s (install the website again)' % site
+    if shutil.which('php') is None:
+        return None, 'no php CLI on the server'
+    return path, None
+
+
+def bazaar_call(path, site, server_dir, req):
+    """one request to bazaar_testers.php (closed test mode and tester rows only, by name): its JSON answer, or {'ok': False, 'error'}"""
+    try:
+        out = subprocess.run(['php', path, '--site', site, '--server-dir', server_dir or ''], input=json.dumps(req), capture_output=True,
+                             text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as e:
+        return {'ok': False, 'error': str(e)[:120]}
+    for line in reversed((out.stdout or '').strip().splitlines()):
+        try:
+            v = json.loads(line)
+        except ValueError:
+            continue
+        return v if isinstance(v, dict) else {'ok': False, 'error': 'not an object'}
+    return {'ok': False, 'error': ((out.stderr or '').strip() or 'no answer')[:120]}
+
+
+def spare_entries(names, classes, server_dir):
+    """O815: the throwaway bazaar accounts of the ring, one spare character each ("Tester Xxx" from Tester Zzz down, level
+    tester_auction.SPARE_LEVEL, the class of its ring bot, in a temple): [{'account', 'password', 'name', ...}] for setup_statements"""
+    data = os.path.join(server_dir, 'data')
+    vocs = LT.parse_vocations(LT.read_text(os.path.join(data, 'XML', 'vocations.xml')))
+    temples = [m[1:] for m in LT.poi_marks(LT.read_text(os.path.join(data, 'chaos_poi.lua'))) if m[0] == 'temple']
+    out = []
+    for k, (name, cls) in enumerate(zip(names, classes)):
+        if cls not in vocs or not temples or not safe_name(name):
+            return []
+        hp, mana, ml, skill = LT.class_stats(cls, TA.SPARE_LEVEL, vocs[cls])
+        out.append({'account': new_account_name(), 'password': secrets.token_urlsafe(18), 'name': name, 'class': cls,
+                    'vocation': vocs[cls]['id'], 'level': TA.SPARE_LEVEL, 'hp': hp, 'mana': mana, 'ml': ml, 'skill': skill, 'town': 1,
+                    'pos': list(temples[k % len(temples)]), 'cap': 17970 + (TA.SPARE_LEVEL - 8) * int(vocs[cls].get('cap', 20))})
+    return out
+
+
+def spare_statements(entries, iterations=120000):
+    """the INSERTs of the spares: as setup's, with lastlogin 0 (a character never in game: its first login is a player's first login,
+    the beta's starter coins come to its account then while the beta is on)"""
+    st = setup_statements(entries, lambda e: pbkdf2_hash(e['password'], iterations))
+    return [s.replace('UNIX_TIMESTAMP() - 86400', '0') for s in st]
+
+
+class ProbeBot(LT.Bot):
+    """O815: one login of a spare character by a tester account (the lock, the seller after the sale, the buyer): the character list,
+    then the game for tester_auction.LOCK_READ seconds; the connection closes (the spare stands in a temple, a protection zone: it leaves
+    at once). Its own source address (127.2.x.y) so the probes never share the bots' addresses"""
+
+    def __init__(self, k, args, n_rsa, account, password, name):
+        self.index = k
+        self.account, self.password, self.name = account, password, name
+        self.args, self.n, self.stats = args, n_rsa, {'no_challenge': 0}
+        self.source = '127.2.%d.%d' % (1 + k // 250, 1 + k % 250) if args.host.startswith('127.') else None
+        self.conn = None
+        self.alive = False
+        self.stage = 'start'
+        self.cid = 0
+        self.guard_wait = 0
+        self.abort_at = None
+
+    async def charlist(self):
+        c = await self.open(self.args.port)
+        c.key = self.key()
+        rsa1 = b'\x00' + struct.pack('<4I', *c.key) + LT.string(self.account) + LT.string(self.password)
+        rsa2 = b'\x00' + LT.string('') + b'\x00'
+        body = (b'\x01' + struct.pack('<HHI', LT.OS_OTCLIENT_LINUX, LT.VERSION, self.args.client_id) + struct.pack('<3I', 0, 0, 0)
+                + b'\x00' + LT.rsa_block(rsa1, self.n) + LT.rsa_block(rsa2, self.n))
+        c.send_raw(body)
+        await c.w.drain()
+        msg = c.decrypt(await asyncio.wait_for(c.read_message(), 15))
+        c.w.close()
+        return TA.parse_charlist(msg)
+
+    async def probe(self, enter=True):
+        """{'result': 'in' | 'refused' | 'error' | 'listed' | 'not listed', 'text', 'names', 'listed'}"""
+        try:
+            cl = await self.charlist()
+        except Exception as e:  # noqa: BLE001 - a probe reports, it never breaks the run
+            return {'result': 'error', 'text': LT.failure_reason('the character list', e), 'names': None, 'listed': None}
+        if cl['error']:
+            return {'result': 'refused', 'text': cl['error'], 'names': None, 'listed': None}
+        out = {'names': cl['names'], 'listed': self.name in cl['names']}
+        if not enter or not out['listed']:
+            out.update(result='listed' if out['listed'] else 'not listed', text='')
+            return out
+        if not cl['session'] or not cl['world']:
+            out.update(result='error', text='no session key / world in the login answer')
+            return out
+        c = None
+        try:
+            c = await self.enter_game(cl['session'], cl['world'])
+            end = time.monotonic() + TA.LOCK_READ
+            out.update(result='in', text='in game for %d s' % TA.LOCK_READ)
+            while time.monotonic() < end:
+                try:
+                    plain = c.decrypt(await asyncio.wait_for(c.read_message(), max(0.1, end - time.monotonic())))
+                except asyncio.TimeoutError:
+                    break
+                text = LT.disconnect_text(plain)
+                if text:
+                    out.update(result='refused', text=text)
+                    break
+        except Exception as e:  # noqa: BLE001
+            text = str(e)
+            out.update(result='refused' if text.startswith('game refused') else 'error', text=text[:120])
+        finally:
+            if c is not None:
+                try:
+                    c.w.close()
+                except Exception:  # noqa: BLE001
+                    pass
+        return out
+
+
 class TesterBot(LT.Bot):
     def __init__(self, index, entry, args, n_rsa, results, spells):
         self.index = index
@@ -2446,6 +2599,8 @@ class TesterBot(LT.Bot):
             trade = '%s (%s)' % (d.label(), d.state) if d is not None else None
         guild = TG.live_words(self.ghub().reg, self.name) if why and self.walking() else None   # O808: guild and war on the staff map
         v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase, event=event) if why else BL.behaviour_view(name, todo)
+        auction = self.ac_live if why and name == 'auction' else None   # O815: the auction or market step in progress
+        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase, auction=auction) if why else BL.behaviour_view(name, todo)
         self.live_set(cls=self.cls, level=self.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
 
     # ---------------------------------------------------------------- what the server sends
@@ -6031,6 +6186,8 @@ class TesterBot(LT.Bot):
         pvp = PVP.needs(self.pvp_state(now), self.persona, self.index)   # O811: PvP and the arena (tester_pvp.py)
         scores.update(pvp)
         ready |= set(pvp)
+        scores.update(TA.needs(self.auction_state(now), self.persona))   # O815: the Character Bazaar and the market deeper (its own gaps)
+        ready.add('auction')
         CDX.goal_boost(scores, self.codex_goal())   # O813: the need that works toward the achievement it chases
         got = TE.choose(scores, ready, self.rng())
         if trade.get('deal_turn') and 'trade' in scores and not (got and got[0] == 'rest'):
@@ -8243,6 +8400,512 @@ class TesterBot(LT.Bot):
             self.want_back, self.hunt_since = True, None
         return True
 
+    # ---------------------------------------------------------------- O815: the Character Bazaar and the market deeper (tester_auction.py)
+    ac_live = None   # the auction or market step in words, for the staff map (BL.decision_view auction=)
+
+    def ahub(self):
+        return auction_hub(self.results)
+
+    def auction_state(self, now):
+        """the facts tester_auction.needs weighs: walking runs only, closed test mode on, never a bot a check or a party run holds"""
+        h = self.ahub()
+        st = {'on': self.walking() and bool(self.market_on()) and (self.level or 0) >= int(h.market.get('min_level') or 8),
+              'busy': self.name in PARTY_BUSY or bool(self.stay) or self.fighting(), 'in_town': self.hunt_since is None}
+        if not st['on'] or st['busy']:
+            return st
+        if h.ring_failed is None and h.auction_due(now) and (not h.ring or self.name in h.ring):
+            st['ring_open'] = True
+        st['market_due'] = h.market_due(self.name, now)
+        return st
+
+    def auction_note(self, text):
+        self.ac_live = text
+        self.live_set(now=text)
+        self.results.log(self, 'auction', text)
+
+    async def bz(self, path, site, req):
+        """one request to the bots' door to the bazaar (php CLI), off the event loop"""
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, bazaar_call, path, site, getattr(self.args, 'server_dir', '') or '', req)
+
+    async def auction_probe(self, account, password, name, k, enter=True):
+        return await ProbeBot(k, self.args, self.n, account, password, name).probe(enter)
+
+    async def do_auction(self, clock):
+        """O815: the Character Bazaar (a ring of throwaway tester accounts, a spare character listed and bid on, the settle) or one step of
+        the market deeper (an undercut war, a buy order filled by another bot, expiry, cancel and relist, a coin offer). -> True / False /
+        None (not judged)"""
+        if not self.walking() or self.name in PARTY_BUSY or self.stay:
+            return None
+        h, now = self.ahub(), time.monotonic()
+        closed = bool(self.market_on())
+        h.stats['closed'] = closed if h.stats.get('closed') is not False else False
+        if not closed:
+            return None
+        if h.ring_failed is None and h.auction_due(now) and (not h.ring or self.name in h.ring):
+            return await self.auction_bazaar()
+        step = h.market_due(self.name, now)
+        if step is None:
+            return None
+        h.market_done(self.name, now)
+        return await self.auction_market(clock, step)
+
+    # -- the bazaar
+    async def auction_bazaar(self):
+        h = self.ahub()
+        site = getattr(self.args, 'site', '') or ''
+        path, why = bazaar_cli(site)
+        if path is None:
+            h.stats['site'], h.stats['site_why'] = False, why
+            h.ring_failed = why
+            return None
+        h.stats['site'] = True
+        h.busy = self.name
+        h.auction_at = time.monotonic()
+        try:
+            if not h.ring and not await self.auction_ring():
+                return None
+            return await self.auction_run(path, site)
+        finally:
+            h.busy = None
+            self.ac_live = None
+
+    async def auction_ring(self):
+        """the ring: RING free walking bots, each with a throwaway tester account of its own and one spare character on it (the state first,
+        as setup: a cleanup after a crash finds them by name), then each spare's first login"""
+        h, b = self.ahub(), self.ahub().stats['bazaar']
+        bots = self.hub().bots()
+        names = TA.pick_ring([(n, (o.persona or {}).get('main') or '', o.social_free()) for n, o in bots.items()])
+        if not names:
+            TA.count(b['held'], 'fewer than %d free walking bots for the ring' % TA.RING)
+            return False
+        loop = asyncio.get_running_loop()
+        taken = await loop.run_in_executor(None, sql_rows_try, ["SELECT `name` FROM `players` WHERE `name` LIKE 'Tester %';"])
+        if taken is None:
+            h.ring_failed = h.stats['ring_why'] = 'the database did not answer the name list'
+            return False
+        try:
+            entries = spare_entries(TA.spare_names([r[0] for r in taken if r], len(names)), [bots[n].cls for n in names], self.args.server_dir)
+        except OSError as e:
+            entries = []
+            h.stats['ring_why'] = 'vocations.xml or chaos_poi.lua not read: %s' % e
+        if len(entries) != len(names):
+            h.ring_failed = h.stats.get('ring_why') or 'no spare characters (class or temple missing)'
+            return False
+        stt = load_state(self.args.state)
+        stt.setdefault('spares', []).extend({'account': e['account'], 'password': e['password'], 'name': e['name']} for e in entries)
+        save_state(self.args.state, stt)
+        stmts = spare_statements(entries, int(getattr(self.args, 'hash_iterations', 0) or 120000))
+        if not await loop.run_in_executor(None, sql_try, stmts):
+            h.ring_failed = h.stats['ring_why'] = 'the spare characters were not written'
+            return False
+        for n, e in zip(names, entries):
+            h.ring[n] = {'account': e['account'], 'password': e['password'], 'spare': e['name']}
+            h.owner[e['name']] = e['account']
+        b['spares'] += len(entries)
+        h.ring_at = time.monotonic()
+        h.stats['ring_why'] = '%s, spares %s' % (', '.join(names), ', '.join(e['name'] for e in entries))
+        for k, e in enumerate(entries):   # a player's first login: the beta's starter coins come to the account then (while the beta is on)
+            p = await self.auction_probe(e['account'], e['password'], e['name'], k)
+            TA.count(b['logins'], 'first login: ' + p['result'])
+            b['first_logins'] += 1 if p['result'] == 'in' else 0
+        await asyncio.sleep(TA.OFFLINE_WAIT / 2)
+        return True
+
+    async def auction_offline(self, path, site, spare):
+        end = time.monotonic() + TA.OFFLINE_WAIT
+        while time.monotonic() < end:
+            s = await self.bz(path, site, {'action': 'state', 'players': [spare]})
+            if s.get('ok') and not ((s.get('players') or {}).get(spare) or {}).get('online'):
+                return True
+            await asyncio.sleep(1.0)
+        return False
+
+    async def auction_run(self, path, site):
+        """one auction: list, the lock, a bid under the minimum, the war, the test end, a late bid, the settle twice, the coins, the
+        character's account"""
+        h = self.ahub()
+        b, R, rng = h.stats['bazaar'], h.rules, self.rng()
+        k = h.auctions
+        h.auctions += 1
+        names = sorted(h.ring)
+        holders = set(h.owner.values())
+        sellers = [n for n in names if h.ring[n]['account'] in holders]
+        if not sellers:
+            TA.count(b['held'], 'no ring account holds a spare')
+            return None
+        seller = sellers[k % len(sellers)]
+        sacc = h.ring[seller]['account']
+        spare = sorted(s for s, acc in h.owner.items() if acc == sacc)[0]
+        bidders = [n for n in names if n != seller]
+        baccs = [h.ring[n]['account'] for n in bidders]
+        accs = [h.ring[n]['account'] for n in names]
+        pw = {h.ring[n]['account']: h.ring[n]['password'] for n in names}
+        bots = self.hub().bots()
+
+        def persona(n):
+            return getattr(bots.get(n), 'persona', None)
+        self.live_set(goal='Bazaar and auctions', why='the Character Bazaar: %s lists %s, %s bid' % (seller, spare, ' and '.join(bidders)),
+                      plan=['List the spare', 'A login of it (the lock)', 'Bids of the others', 'End it (closed test mode)', 'Settle',
+                            'Logins of the seller and the buyer'])
+        await self.auction_offline(path, site, spare)
+        s0 = await self.bz(path, site, {'action': 'state', 'accounts': accs, 'players': [spare]})
+        if not s0.get('ok'):
+            TA.count(b['held'], 'state: %s' % str(s0.get('refused') or s0.get('error'))[:50])
+            return False
+        start = s0.get('coins') or {}
+        plan = TA.listing_plan(persona(seller), rng, R)
+        r = await self.bz(path, site, {'action': 'list', 'seller': sacc, 'player': spare, 'min': plan['min'], 'buyout': 0, 'days': plan['days']})
+        if not r.get('ok'):
+            TA.count(b['held'], 'list refused: %s' % str(r.get('text') or r.get('refused') or r.get('error'))[:50])
+            return False
+        lid = r.get('id')
+        b['listed'] += 1
+        self.auction_note('%s listed %s (listing %s, minimum %d coins)' % (seller, spare, lid, plan['min']))
+        s1 = await self.bz(path, site, {'action': 'state', 'listing': lid})
+        f = TA.public_finding(dict(s1, id=lid)) if s1.get('ok') else None
+        if f:
+            h.finding('a tester listing on the public page', seller, f)
+        p = await self.auction_probe(sacc, pw[sacc], spare, 0)   # the lock: the listed character must not enter the game
+        b['lock_checks'] += 1
+        TA.count(b['logins'], 'listed: ' + p['result'])
+        f = TA.lock_finding(p)
+        if f:
+            h.finding('the bazaar lock not held', seller, f)
+            await self.auction_offline(path, site, spare)
+        lst = s1.get('listing') or {}
+        minp, cur = int(lst.get('min_price') or plan['min']), int(lst.get('current_bid') or 0)
+        low = TA.low_bid(cur, minp, R)
+        r = await self.bz(path, site, {'action': 'bid', 'bidder': baccs[0], 'listing': lid, 'amount': low})
+        b['low_bids'] += 1
+        f = TA.bid_refusal_finding(r, low, 'under the minimum')
+        if f:
+            h.finding('a bid accepted under the minimum', bidders[0], f)
+            cur = low
+        budgets = {acc: TA.bid_budget(persona(n), (start or {}).get(acc, 0), rng) for n, acc in zip(bidders, baccs)}
+        top = baccs[0] if f else None
+        for turn in range(TA.BID_TURNS):
+            n, acc = bidders[turn % len(bidders)], baccs[turn % len(baccs)]
+            if acc == top:
+                continue
+            amount = TA.next_bid(cur, minp, R, budgets.get(acc, 0), rng, persona(n))
+            if amount is None:
+                TA.count(b['bids_refused'], 'over its budget (bidder)')
+                if turn >= len(bidders) - 1:
+                    break
+                continue
+            r = await self.bz(path, site, {'action': 'bid', 'bidder': acc, 'listing': lid, 'amount': amount})
+            if r.get('ok'):
+                b['bids'] += 1
+                cur, top = amount, acc
+                self.auction_note('%s bids %d coins on %s' % (n, amount, spare))
+            else:
+                TA.count(b['bids_refused'], str(r.get('text') or r.get('refused') or r.get('error'))[:40])
+        r = await self.bz(path, site, {'action': 'shorten', 'listing': lid})
+        if not r.get('ok'):
+            TA.count(b['held'], 'the test end refused: %s' % str(r.get('refused') or r.get('error') or 'not active')[:40])
+        late_acc = next((a for a in baccs if a != top), baccs[0])
+        late = TA.min_next_bid(cur, minp, R)
+        r = await self.bz(path, site, {'action': 'bid', 'bidder': late_acc, 'listing': lid, 'amount': late})
+        b['late_bids'] += 1
+        f = TA.bid_refusal_finding(r, late, 'after the end')
+        if f:
+            h.finding('a bid accepted after the end', bidders[baccs.index(late_acc)], f)
+            top = late_acc
+        await self.bz(path, site, {'action': 'settle', 'listing': lid})   # the worker's path (ChaosBazaar::settle)
+        b['settles'] += 1
+        s2 = await self.bz(path, site, {'action': 'state', 'accounts': accs, 'listing': lid})
+        r2 = await self.bz(path, site, {'action': 'settle', 'listing': lid})
+        s3 = await self.bz(path, site, {'action': 'state', 'accounts': accs, 'listing': lid})
+        if s2.get('ok') and s3.get('ok'):
+            f = TA.double_settle_finding(r2, s2.get('coins') or {}, s3.get('coins') or {})
+            if f:
+                h.finding('a double settlement', seller, f)
+        lst = s2.get('listing') or {}
+        status = lst.get('status')
+        TA.count(b, {'sold': 'sold', 'expired': 'expired', 'cancelled': 'cancelled'}.get(status, 'failed'))
+        winner = top if status == 'sold' else None
+        if s2.get('ok'):
+            for kind, d in TA.settle_findings(start, s2.get('coins') or {}, lst, R, sacc, winner, baccs, s2.get('escrow')):
+                h.finding(kind, seller, d)
+        if status != 'sold':
+            self.auction_note('the auction of %s ended %s (%s)' % (spare, status, lst.get('reason') or 'no bid'))
+            return True
+        b['coins_paid'] += int(lst.get('current_bid') or 0)
+        b['fees'] += int(lst.get('fee') or 0)
+        self.auction_note('%s sold to %s for %d coins' % (spare, names[accs.index(winner)] if winner in accs else '?', int(lst.get('current_bid') or 0)))
+        await self.auction_offline(path, site, spare)
+        s4 = await self.bz(path, site, {'action': 'state', 'players': [spare]})
+        owner = ((s4.get('players') or {}).get(spare) or {}).get('account') if s4.get('ok') else None
+        sp = await self.auction_probe(sacc, pw[sacc], spare, 1, enter=False)
+        bp = await self.auction_probe(winner, pw[winner], spare, 2)
+        TA.count(b['logins'], 'seller after the sale: ' + sp['result'])
+        TA.count(b['logins'], 'buyer after the sale: ' + bp['result'])
+        for kind, d in TA.account_findings(owner, winner, sp, bp):
+            h.finding(kind, seller, d)
+        h.owner[spare] = owner if owner in pw else winner
+        return True
+
+    # -- the market deeper
+    def auction_partner(self):
+        """another walking bot that may trade now (not held by a check, a party run or a deal of O805)"""
+        th, lo = self.thub(), int(self.ahub().market.get('min_level') or 8)
+        for o in sorted(self.hub().bots().values(), key=lambda o: o.name):
+            if o is not self and o.social_free() and (o.level or 0) >= lo and th.deal_of(o.name) is None and o.name not in self.ahub().ring:
+                return o
+        return None
+
+    async def auction_market(self, clock, step):
+        h = self.ahub()
+        m, R = h.stats['market'], h.market
+        self.live_set(goal='Bazaar and auctions', why='the market deeper: %s (the testers\' book, realm %d)' % (step, TA.REALM))
+        self.ac_live = 'market: ' + step
+        try:
+            if not await self.walk_depot(clock):
+                self.fallback('auction: the walk to the depot did not arrive')
+            if await self.mreq('open', {}, ['meta'], 6.0) is None:
+                return self.failed('auction', {'err': 'no answer from the market window'})
+            return await getattr(self, 'auction_' + step)(h, m, R, self.rng())
+        finally:
+            self.ac_live = None
+
+    async def auction_sellable(self, bot=None):
+        s = await self.mreq('sellable', {}, ['sellable'], bot=bot)
+        return [r for r in (((s or {}).get('data') or {}).get('items') or []) if isinstance(r, dict) and r.get('ref')]
+
+    async def auction_mine(self, bot=None):
+        r = await self.mreq('mine', {}, ['mine'], bot=bot)
+        return (r or {}).get('data') if r is not None else None
+
+    async def auction_list(self, m, row, gold, bot=None, coins=0):
+        """an offer of one stack of `row` (O805's list request); -> its id or None (the refusal counted)"""
+        R = self.ahub().market
+        data = {'ref': row.get('ref'), 'count': row.get('count') or 1, 'gold': gold, 'coins': coins, 'days': min(R['durations'])}
+        r = await self.mreq('list', data, ['done', 'error'], bot=bot)
+        rd = (r or {}).get('data') or {}
+        if r is None or r.get('action') != 'done' or rd.get('what') != 'list':
+            TA.count(m['refused'], 'list: ' + str(rd.get('text') or 'no answer')[:50])
+            return None
+        return rd.get('id')
+
+    async def auction_undercut(self, h, m, R, rng):
+        """two bots list the same kind and undercut each other within the floor; the lowest offer is bought by the other (the history sees
+        that one deal only), the rest cancelled"""
+        other = self.auction_partner()
+        if other is None:
+            TA.count(m['held'], 'undercut: no partner free')
+            return None
+        mine, theirs = await self.auction_sellable(), await self.auction_sellable(other)
+        kinds = {r.get('sid'): r for r in theirs}
+        common = [(r, kinds[r.get('sid')]) for r in mine if r.get('sid') in kinds]
+        if not common:
+            TA.count(m['held'], 'undercut: no item kind both carry')
+            return None
+        a_row, b_row = common[int(rng.random() * len(common))]
+        npc = self.thub().npc_sell.get(a_row.get('item'))
+        floor = TA.floor_price(R, npc, max(int(a_row.get('count') or 1), int(b_row.get('count') or 1)))
+        price = int(floor * (1.6 + 0.6 * rng.random()))
+        m['wars'] += 1
+        offers = []   # (id, seller bot, price)
+        sides = [(self, a_row), (other, b_row)]
+        for turn in range(TA.war_rounds(rng)):
+            who, row = sides[turn % 2]
+            if turn:
+                price = TA.undercut(price, floor, rng)
+                if price is None:
+                    m['war_floor_stops'] += 1
+                    break
+            oid = await self.auction_list(m, row, price, bot=None if who is self else who)
+            if oid is None:
+                break
+            offers.append((oid, who, price))
+            m['war_listings'] += 1
+            self.auction_note('%s lists %s for %d gold (undercut war)' % (who.name, row.get('name'), price))
+            await asyncio.sleep(TT.BROWSE_WAIT)
+            sides[turn % 2] = (who, next((r for r in await self.auction_sellable(None if who is self else who) if r.get('sid') == row.get('sid')),
+                                         row))
+        if not offers:
+            return True
+        oid, seller, price = offers[-1]
+        buyer = other if seller is self else self
+        bb = None if buyer is self else buyer
+        p0 = await self.mreq('prices', {'id': oid}, ['prices'], bot=bb)
+        r = await self.mreq('buy', {'id': oid, 'cur': 'gold'}, ['done', 'error'], bot=bb)
+        if r is not None and r.get('action') == 'done':
+            await asyncio.sleep(0.4)
+            p1 = await self.mreq('prices', {'id': oid}, ['prices'], bot=bb)
+            m['history_checks'] += 1
+            f = TA.history_finding(((p0 or {}).get('data') or {}).get('gold'), ((p1 or {}).get('data') or {}).get('gold'), price)
+            if f:
+                h.finding('a price in the history from outside the testers\' book', buyer.name, f)
+        else:
+            TA.count(m['refused'], 'buy: ' + str(((r or {}).get('data') or {}).get('text') or 'no answer')[:50])
+        for oid, who, _ in offers[:-1]:
+            await self.auction_cancel_one(h, m, oid, None if who is self else who)
+        return True
+
+    async def auction_cancel_one(self, h, m, oid, bot=None):
+        r = await self.mreq('cancel', {'id': oid}, ['done', 'error'], bot=bot)
+        if r is None or r.get('action') != 'done':
+            TA.count(m['refused'], 'cancel: ' + str(((r or {}).get('data') or {}).get('text') or 'no answer')[:50])
+            return False
+        m['cancels'] += 1
+        await asyncio.sleep(1.0)
+        md = await self.auction_mine(bot)
+        if md is not None:
+            f = TA.cancel_finding(TA.find_row(md.get('closed'), oid), md.get('owed'))
+            if f:
+                h.finding('a cancel losing the item', (bot or self).name, 'offer %s: %s' % (oid, f))
+        return True
+
+    async def auction_cancel(self, h, m, R, rng):
+        """cancel and relist: one stack listed, cancelled (back in the stash or the inbox, nothing owed), listed again once it is back"""
+        rows = await self.auction_sellable()
+        if not rows:
+            TA.count(m['held'], 'cancel: nothing to list')
+            return None
+        row = rows[int(rng.random() * len(rows))]
+        gold = TA.floor_price(R, self.thub().npc_sell.get(row.get('item')), row.get('count')) * 3
+        oid = await self.auction_list(m, row, gold)
+        if oid is None:
+            return True
+        await self.auction_cancel_one(h, m, oid)
+        again = next((r for r in await self.auction_sellable() if r.get('sid') == row.get('sid')), None)
+        if again is None:
+            TA.count(m['held'], 'relist: the item is in the stash, not the backpack')
+            return True
+        oid2 = await self.auction_list(m, again, gold)
+        if oid2 is not None:
+            m['relists'] += 1
+            self.auction_note('cancelled and listed %s again' % row.get('name'))
+            await self.auction_cancel_one(h, m, oid2)
+        return True
+
+    async def auction_expire(self, h, m, R, rng):
+        """an offer and a buy order of its own expire now (`!tester auction expire`, helper v52); the market's own sweep closes them: the
+        item and the escrow must come back"""
+        rows = await self.auction_sellable()
+        if rows:
+            row = rows[int(rng.random() * len(rows))]
+            oid = await self.auction_list(m, row, TA.floor_price(R, self.thub().npc_sell.get(row.get('item')), row.get('count')) * 3)
+            if oid is not None:
+                r = await self.helper_says('auction expire offer %d' % int(oid), 'auction', 6.0)
+                if not isinstance(r, dict) or r.get('err'):
+                    TA.count(m['held'], 'expire: %s' % ((r or {}).get('err') if isinstance(r, dict) else 'no helper answer (v52)'))
+                    await self.auction_cancel_one(h, m, oid)
+                else:
+                    md = await self.auction_expiry_wait(oid)
+                    m['expired'] += 1
+                    f = TA.expiry_finding(TA.find_row((md or {}).get('closed'), oid), (md or {}).get('owed'))
+                    if f:
+                        h.finding(f[0], self.name, 'offer %s: %s' % (oid, f[1]))
+        await self.auction_order_expire(h, m, R, rng)
+        return True
+
+    async def auction_expiry_wait(self, oid, order=False):
+        end = time.monotonic() + float(TA.SWEEP_SLACK) + 60.0
+        data = None
+        while time.monotonic() < end and self.alive:
+            await asyncio.sleep(10.0)
+            if order:
+                r = await self.mreq('myOrders', {}, ['myOrders'])
+                data = (r or {}).get('data') if r is not None else data
+                row = TA.find_row((data or {}).get('closed'), oid)
+            else:
+                data = await self.auction_mine() or data
+                row = TA.find_row((data or {}).get('closed'), oid)
+            if row is not None and (order or not (data or {}).get('owed')):
+                break
+        return data
+
+    async def auction_order_expire(self, h, m, R, rng):
+        rows = await self.auction_sellable()
+        if not rows:
+            return
+        row = rows[0]
+        price = int(R.get('price_min') or 100)
+        r = await self.mreq('orderPost', {'sid': row.get('sid'), 'quantity': 1, 'price': price, 'cur': 'gold', 'days': min(R['durations']),
+                                          'filter': {}}, ['done', 'error'])
+        rd = (r or {}).get('data') or {}
+        if r is None or r.get('action') != 'done' or rd.get('what') != 'orderPost':
+            TA.count(m['refused'], 'orderPost: ' + str(rd.get('text') or 'no answer')[:50])
+            return
+        m['orders'] += 1
+        w = await self.mreq('wallet', {}, ['wallet'])
+        bank1 = ((w or {}).get('data') or {}).get('gold')
+        a = await self.helper_says('auction expire order %d' % int(rd.get('id')), 'auction', 6.0)
+        if not isinstance(a, dict) or a.get('err'):
+            TA.count(m['held'], 'expire order: %s' % ((a or {}).get('err') if isinstance(a, dict) else 'no helper answer (v52)'))
+            await self.mreq('orderCancel', {'id': rd.get('id')}, ['done', 'error'])
+            return
+        data = await self.auction_expiry_wait(rd.get('id'), order=True)
+        w = await self.mreq('wallet', {}, ['wallet'])
+        bank2 = ((w or {}).get('data') or {}).get('gold')
+        m['order_expired'] += 1
+        f = TA.order_expiry_finding(TA.find_row((data or {}).get('closed'), rd.get('id')), bank1, bank2, price)
+        if f:
+            h.finding(f[0], self.name, 'order %s: %s' % (rd.get('id'), f[1]))
+
+    async def auction_fill(self, h, m, R, rng):
+        """a buy order of another bot filled by this one: the order posted for a kind this bot carries, the fill, the seller paid"""
+        other = self.auction_partner()
+        rows = await self.auction_sellable()
+        if other is None or not rows:
+            TA.count(m['held'], 'fill: %s' % ('no partner free' if other is None else 'nothing to fill with'))
+            return None
+        row = rows[int(rng.random() * len(rows))]
+        price = TA.floor_price(R, self.thub().npc_sell.get(row.get('item')), 1)
+        r = await self.mreq('orderPost', {'sid': row.get('sid'), 'quantity': 1, 'price': price, 'cur': 'gold', 'days': min(R['durations']),
+                                          'filter': {}}, ['done', 'error'], bot=other)
+        rd = (r or {}).get('data') or {}
+        if r is None or r.get('action') != 'done' or rd.get('what') != 'orderPost':
+            TA.count(m['refused'], 'orderPost: ' + str(rd.get('text') or 'no answer')[:50])
+            return True
+        m['orders'] += 1
+        oid = rd.get('id')
+        fl = await self.mreq('fillable', {'id': oid}, ['fillable', 'error'])
+        fd = (fl or {}).get('data') or {}
+        item = next((i for i in fd.get('items') or [] if isinstance(i, dict) and not i.get('why')), None)
+        if item is None:
+            TA.count(m['held'], 'fill: no item of ours fits the order')
+            await self.mreq('orderCancel', {'id': oid}, ['done', 'error'], bot=other)
+            return True
+        w = await self.mreq('wallet', {}, ['wallet'])
+        bank0 = ((w or {}).get('data') or {}).get('gold')
+        n = int(item.get('fill') or 1)
+        r = await self.mreq('fill', {'id': oid, 'ref': item.get('ref'), 'sid': item.get('sid'), 'iid': item.get('iid'), 'count': n},
+                            ['done', 'error'])
+        if r is None or r.get('action') != 'done' or ((r.get('data') or {}).get('what') != 'fill'):
+            TA.count(m['refused'], 'fill: ' + str(((r or {}).get('data') or {}).get('text') or 'no answer')[:50])
+            await self.mreq('orderCancel', {'id': oid}, ['done', 'error'], bot=other)
+            return True
+        m['fills'] += 1
+        await asyncio.sleep(1.0)
+        w = await self.mreq('wallet', {}, ['wallet'])
+        bank1 = ((w or {}).get('data') or {}).get('gold')
+        mo = await self.mreq('myOrders', {}, ['myOrders'], bot=other)
+        od = (mo or {}).get('data') or {}
+        after = TA.find_row((od.get('active') or []) + (od.get('closed') or []), oid)
+        for kind, d in TA.fill_findings(R, bank0, bank1, price, n, {'filled': 0}, after):
+            h.finding(kind, self.name, 'order %s of %s: %s' % (oid, other.name, d))
+        self.auction_note('filled the buy order of %s (%s)' % (other.name, row.get('name')))
+        return True
+
+    async def auction_coins(self, h, m, R, rng):
+        """the testers' book is gold only: an offer priced in Chaos Coins must be refused"""
+        rows = await self.auction_sellable()
+        if not rows:
+            TA.count(m['held'], 'coins: nothing to list')
+            return None
+        row = rows[int(rng.random() * len(rows))]
+        m['coin_tries'] += 1
+        data = {'ref': row.get('ref'), 'count': row.get('count') or 1, 'gold': 0, 'coins': 1 + int(rng.random() * 50), 'days': min(R['durations'])}
+        r = await self.mreq('list', data, ['done', 'error'])
+        f = TA.coin_finding(r, 'an offer')
+        if f:
+            h.finding('a coin offer taken in the testers\' book', self.name, f)
+            await self.auction_cancel_one(h, m, ((r or {}).get('data') or {}).get('id'))
+        return True
 
 # ------------------------------------------------------------------------------------------------ run
 def class_spells(spells, model, vocation, level, auto=None):
@@ -8589,6 +9252,8 @@ def report_text(a):
         text += '\n'.join(CDX.report_lines(res['codex'])) + '\n'
     if res.get('events'):   # O817: events heard, joined, skipped with the reason, waves, kills, deaths, rewards, the findings
         text += '\n'.join(EV.report_lines(res['events'])) + '\n'
+    if res.get('auction'):   # O815: the Character Bazaar (spares, the lock, bids, the settle, the accounts) and the market deeper, findings
+        text += '\n'.join(TA.report_lines(res['auction'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):
@@ -8628,7 +9293,8 @@ def parse(argv):
     defaults = {'--count': TC.DEFAULT_BOTS if a.cmd == 'setup' else None, '--state': DEFAULT_STATE, '--server-dir': '',
                 '--levels': ','.join(str(v) for v in LEVELS), '--classes': 'auto', '--hash-iterations': 120000, '--town': 1,
                 '--minutes': TC.DEFAULT_MINUTES, '--host': '127.0.0.1', '--port': 7171, '--log': '',
-                '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': ''}
+                '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': '',
+                '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int}
     vals = dict(defaults)
     flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--teleports': False}

@@ -26,6 +26,8 @@
 --   * "!tester bag": tops the potions up and reports the backpack (O584: it removes nothing; "bag wipe" is the last resort); "!tester shop Loot Buyer" goes to that trader; "!tester give item | orb KEY | gem | rune | charm | card" gives the crafting checks their items
 --   * "!tester gold [to N]" (O658): the bank balance and the gold in the backpack; `to N` is the TEST ONLY top-up of the bank (3,000,000 a call, 16,000,000 a
 --     bot) that the gear-up of tester_checks.py counts as a fallback when a bot cannot pay for its potions and basic pieces; "bag" also reports the potions held
+--   * "!tester auction expire offer ID | order ID" (O815, v52, TEST ONLY, closed test mode): the bot's own active offer or buy order of the
+--     testers' book (realm 900000001) expires now; the market's own sweep (market_config.lua sweepSeconds) then returns the item or the escrow
 --   * "!tester count [ID ...]" (O805, v49): the gold in the backpack, the bank and the count of each item id, read only; the bots read it before and
 --     after a trade window between two testers and a market buy
 --   * "!tester path <kind> [N] | npc <name> | pos X Y Z" (O589): the way on foot to a map mark, an NPC or a position, the engine's own
@@ -133,7 +135,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 50
+HELPER_VERSION = 52
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -3266,6 +3268,36 @@ function commands.house(player, arg)
 	end
 	local okW, townId = pcall(function() return player:getTown():getId() end)
 	tell(player, "house", {houses = H.freeHouses(rows, okW and townId or nil, posOf(player:getPosition()), h.n, perSqm == 0 and 1000 or perSqm)})
+end
+
+
+-- O815 (v52): `!tester auction expire offer ID | order ID` (H.parseAuction), TEST ONLY: the tester's own active offer / buy order of the testers'
+-- book expires now (expires = now), nothing else; the market's sweep (its own globalevent) closes it and gives the item or the escrow back
+function commands.auction(player, arg)
+	local a, usage = H.parseAuction(arg)
+	if not a then
+		tell(player, "auction", {err = usage})
+		return
+	end
+	if not closedOn() then
+		tell(player, "auction", {err = "closed test mode is off", kind = a.kind, id = a.id})
+		return
+	end
+	local realm = ChaosMarketCore and ChaosMarketCore.TESTER_REALM or 900000001
+	local tbl, who = "chaos_market_offers", "seller_id"
+	if a.kind == "order" then
+		tbl, who = "chaos_market_orders", "buyer_id"
+	end
+	local t = os.time()
+	local where = string.format("`id` = %d AND `%s` = %d AND `realm` = %d AND `state` = 0", a.id, who, player:getGuid(), realm)
+	local rows = Chaos.select(string.format("SELECT `id` FROM `%s` WHERE %s", tbl, where), {{"id", "n"}})
+	if #rows ~= 1 then
+		tell(player, "auction", {err = "not an active " .. a.kind .. " of this tester in the testers' book", kind = a.kind, id = a.id})
+		return
+	end
+	db.query(string.format("UPDATE `%s` SET `expires` = %d WHERE %s AND `expires` > %d", tbl, t, where, t))
+	print(string.format("[tester-helper] %s: %s %d of the testers' book expires now (TEST ONLY)", player:getName(), a.kind, a.id))
+	tell(player, "auction", {what = "expire", kind = a.kind, id = a.id, at = t, sweep = 60})
 end
 
 -- "!tester pvp [state | path]": reads ChaosTesters.pvpProbe (O652): the PvP place the bot stands in, the closed switch, the foe the rules allow (a tester

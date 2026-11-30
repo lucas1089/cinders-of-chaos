@@ -3232,4 +3232,18 @@ function H.insideTile(tiles, entry)
 	return best
 end
 
+-- ---------------------------------------------------------------- O815 bots that use the Character Bazaar and auctions (v52)
+-- `!tester auction expire offer ID | order ID`: TEST ONLY, closed test mode: the bot's own active offer (or buy order) of the testers' book
+-- (realm 900000001) expires now, so the run sees the market's own sweep return the item (or the escrow) without waiting a day
+H.COMMANDS.auction = true
+H.AUCTION_USAGE = "usage: auction expire offer ID | auction expire order ID"
+function H.parseAuction(arg)
+	local what, kind, id = tostring(arg or ""):match("^%s*(%a+)%s+(%a+)%s+(%d+)%s*$")
+	id = tonumber(id)
+	if what ~= "expire" or (kind ~= "offer" and kind ~= "order") or not id or id < 1 or id > 2147483647 then
+		return nil, H.AUCTION_USAGE
+	end
+	return {what = what, kind = kind, id = id}
+end
+
 return H

@@ -294,6 +294,13 @@ check(strpos($texts, 'https://www.example.org/page?plugin=chaos&p=bazaar') !== f
 check(count(array_filter($posted, static function ($r) { return $r['path'] === '/api/webhooks/555555/okBazaar'; })) === 2, 'to the bazaar webhook');
 $s = $w->run($now + 900100);
 check($s['queued'] === 0, 'the cursor moved: nothing twice');
+// O815: a tester bot's auction (closed test mode) is never posted, listed or sold
+$pdo->exec("INSERT INTO chaos_bazaar_listings (player_id, seller_account_id, min_price, buyout, created_at, ends_at, player_name, level, vocation)
+	VALUES (9, 5, 100, 0, 1791100000, 1791359200, 'Tester Zyx', 60, 4)");
+$tl = (int)$pdo->query("SELECT id FROM chaos_bazaar_listings WHERE player_name = 'Tester Zyx'")->fetchColumn();
+$pdo->exec("INSERT INTO chaos_bazaar_log (at, listing_id, action) VALUES (1791100003, $tl, 'list'), (1791100004, $tl, 'sold')");
+$s = $w->run($now + 900150);
+check($s['queued'] === 0, 'a tester listing and its sale are not posted (O815)');
 
 // a kind switched off by CHAOS_DISCORD_OFF is not even queued from the bazaar
 $w2 = new ChaosDiscordWorker($db, array('default' => $base . '666666/okDefault'), array('bazaar_list'), '', '', null,

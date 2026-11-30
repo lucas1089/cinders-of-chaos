@@ -52,6 +52,7 @@ GOALS = {
     'achieve': ('Achievements', 'its achievements: a near one to chase, unlocks, a title it earned (O813)'),
     'event': ('Event', 'an event it heard (an invasion, a world event, the world boss): to it on foot and the fight, or the reason it stays (O817)'),
     'weekly': ('Weekly', 'its weekly chest, the weekly class board and its season pass: the counts and the reset times (O817)'),
+    'auction': ('Bazaar and auctions', 'the Character Bazaar (a spare character listed, bids, the settle) or the market deeper (O815)'),
     'style': ('Look', 'wardrobe, cosmetics and mount: a new look by its taste, shown to its party (O812)'),
     'pm': ('Message', 'a word that fits: to a friend by private message, or a greeting to a tester near (O804)'),
     'opcodes': ('Client request', 'a client module request of the scenario table'),
@@ -198,7 +199,7 @@ def behaviour_view(name, checks_todo=None, level=None, class_name=None):
     return {'goal': label, 'why': clean(why), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
-def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None, guild=None, match=None, target=None, look=None, chase=None, event=None):
+def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None, guild=None, match=None, target=None, look=None, chase=None, event=None, auction=None):
     """O803: goal, why, plan of a need the bot picked by its scores (tester_explore.needs / choose): the reason of the score is the why,
     the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step.
     O805: `trade` (the deal in progress in words) ends the why too. O806: `quest` (the quest step and the NPC in talk, in words) is the
@@ -207,7 +208,8 @@ def decision_view(name, why='', score=None, steps=None, party=None, said=None, q
     O811: `match` (the PvP match in words) and `target` (the foe it aims at) end the why.
     O812: `look` (its outfit and mount in words) ends the why too.
     O813: `chase` (the achievement it chases in words) ends the why too.
-    O817: `event` (the event it heard or plays in words: tester_events.live_words) ends the why too"""
+    O817: `event` (the event it heard or plays in words: tester_events.live_words) ends the why too
+    O815: `auction` (the auction in progress in words: the listing, its bid, the step) ends the why too"""
     label, what = GOALS.get(name, (name.capitalize(), ''))
     w = why or what or 'picked by its needs'
     if score is not None:
@@ -230,6 +232,8 @@ def decision_view(name, why='', score=None, steps=None, party=None, said=None, q
         w = '%s; %s' % (w, chase)
     if event:
         w = '%s; %s' % (w, event)
+    if auction:
+        w = '%s; auction: %s' % (w, auction)
     plan = [p for p in (steps or []) if p] or ['Finish: ' + what if what else 'Finish', 'Then the needs are weighed again after a short pause (0.3 to 2 s)']
     if quest:
         plan = ['Now: %s' % quest] + plan

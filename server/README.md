@@ -10999,6 +10999,93 @@ as a top contributor (`community.lua` `X.contribute` gives a tester nothing).
 **Needs a live server:** an invasion played to its end (real waves, the breach path from the temple, kills and cancelled hits), the toasts
 and the HUD as the client receives them, the step back with a real player present, the weekly windows' answers and reset times, a
 goblin of the testers in closed mode.
+### Bots use the Character Bazaar and auctions (O815)
+
+Owner 2026-11-30 (pt-BR): tester bots use the Character Bazaar and the market auction deeper, like players, in the walking run.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new
+`server/tools`, the helper v52 and the website files), then Comandos > Ações rápidas > Testers e bots > Testers > Modo fechado > Ligar
+(every write that moves coins, gold, items or a character needs closed test mode, as O805), then Testers > Iniciar. No new button and no
+new `chaos-ctl.sh` command. Shell fallback: `chaos-ctl.sh testers closed on`, then `chaos-ctl.sh testers start N MINUTOS --restart 300`.
+The report (card Testers > Relatório, `chaos-ctl.sh testers report`) has the new section "Bazaar and auctions (O815)".
+
+Files: `tools/tester_auction.py` (the pure parts: the numbers of `bazaar_config.lua`, the fee and the next bid as `bazaar_core.lua`, the
+spare names and the ring, listing plans, budgets and bids by personality, every finding rule, the market rules, the login answer, the
+needs, the hub, the clean-up by exact names, the report), `tools/testers.py` (the wiring: `do_auction`, `auction_bazaar`, `auction_ring`,
+`auction_run`, `auction_market` and its steps, `ProbeBot`, `bazaar_call`, `spare_entries`, option `--site`, the cleanup), `tools/bot_live.py`
+(goal "Bazaar and auctions", `decision_view(auction=...)` ends the why with the auction in words), `tools/tester_helper.lua` and
+`tester_helper_core.lua` (v52: `!tester auction expire offer ID | order ID`), the website's `plugins/chaos/bazaar_testers.php` (a php CLI)
+and `bazaar_testers_lib.php`, `bazaar_lib.php` (a tester gate, `shortenForTest`), `discord_lib.php` (no tester listing to Discord). Tests:
+`python3 -I server/tools/tester_auction_test.py` (the rules, and the wiring on fake bots, a fake bazaar and a fake market),
+`php website/tests/chaos_bazaar_testers_test.php`, `chaos_discord_worker_test.php`, `server/tests/tester_helper_test.lua` (the helper's
+parse), `testers_test.py`, `bot_live_test.py`. `--teleports`, `--closed`, `--journey` and `--video` leave it alone, and so does every bot a
+check, a party check (`PARTY_BUSY`) or a group run holds; with closed test mode off nothing is written (the report says so).
+
+Before: the bazaar saw a tester only in the closed check `closed_bazaar` (a listing row written by SQL, the lock read back), and the market
+only as O805 left it (one listing at a price from the history, a buy, now and then a buy order).
+
+**The Character Bazaar.** The bots cannot log in to the website, so `testers.py` drives `bazaar_lib.php` (the class the page and the worker
+use) through `bazaar_testers.php`, a php CLI on the server like `bazaar_worker.php`: one JSON request on stdin, one JSON line back. It
+refuses everything unless the closed switch is on (`data/chaos_testers_closed`, read from the site's server data or `--server-dir`) and
+every account it names is a tester account (`tstbot` and 10 hex digits, every character on it a "Tester Xxx" with the tester storage
+7102900 = 1) and every character it names is such a character. Names come in, never ids. Without the gate (any page request) a tester
+character still cannot be listed and a tester listing cannot be bid on. The site folder is `--site` (default `CHAOS_SITE_DIR`, else
+`/var/www/chaos`); without its `config.local.php`, without the CLI or without `php` the bazaar part is skipped and the report says why.
+- *The ring.* When the first auction is due (at most 2 a run, 15 minutes apart), three free walking bots (traders and social bots first)
+  become the ring: each gets a throwaway tester account of its own (a new `tstbot` name) with one spare character (from Tester Zzz down,
+  level 60, its bot's class, in a temple, `lastlogin` 0). The state file lists them before the INSERTs (`spares`), as setup does, so a
+  cleanup after a crash finds them. Each spare logs in once: a player's first login, so the open beta's starter coins (`beta_config.lua`,
+  once per account) come to its account while the beta is on. These are the only coins the bids use; with none every bid is refused for
+  coins and the auction ends expired (that path is checked too).
+- *One auction.* A ring account that holds a spare lists it (minimum by personality: a trader asks more; no buyout; the shortest
+  duration). Then: its `state` (is it on the public list?); a login of the listed spare (`ProbeBot`, the character list and the game for
+  4 s from its own source address 127.2.x.y: the lock must refuse it); a bid one coin under the minimum (must be refused); the bid war, the
+  other two ring accounts in turns within a budget of their coins by personality (a hunter jumps up to 20 %); the end through the test
+  switch `shorten` (closed mode, tester listings only: `ends_at` = now); a bid after the end (must be refused); the worker's `settle`, then
+  `settle` once more (it must move nothing). Then the coins of every ring account against the start: the seller got the price less the fee
+  of `bazaar_config.lua` (10 %), the winner paid the price once, the outbid got their escrow back, no escrow left. A sold spare: the run waits
+  for it to leave `players_online`, reads its account (the winner's), lists the seller's characters (the spare is gone) and logs it in with
+  the winner (it must enter). The spare then belongs to the winner's ring account and may be listed by it in the next auction.
+- *Findings:* the bazaar lock not held, a bid accepted under the minimum, a bid accepted after the end, gold or fee wrong (the fee, the
+  seller's coins, the winner's, an outbid refund, escrow left), a double settlement, character on the wrong account (its account, the seller
+  still lists it), the buyer cannot log the character in, a tester listing on the public page, an auction with a bid not sold or without a
+  bid not expired.
+
+**What stays visible of a tester listing.** The public page (`ChaosBazaar::open`, and `bazaar.php` with it) leaves tester names out, and
+the Discord feed (`discord_lib.php scanBazaar`) skips them. What stays: the staff panel's recent list (`adminRecent`), the seller's own
+"my listings" (`ofSeller`, a tester account never logs in to the site), the `chaos_bazaar_log` and `chaos_bazaar_bids` rows, the coins in
+`chaos_shop_coins` of the ring accounts. A player account cannot bid on a tester listing (no gate on a page request).
+
+**The market deeper** (the testers' own book, realm 900000001, gold only; the market item at the depot, on foot, as O805). Each bot takes
+one step about every 8 minutes, in turn:
+- *undercut war:* it and a partner (another free walking bot outside the ring) list one stack of a kind both carry and undercut each other
+  by 3 to 10 % a turn, two to four listings, never under the floor (the market's gold minimum and what the NPC pays for the stack); the
+  other buys the lowest offer, the price history is read before and after (one sale more, at that price), the rest cancelled;
+- *a buy order filled by another bot:* the partner posts a buy order for one unit of a kind this bot carries, this bot fills it
+  (`fillable`, `fill`); its bank must grow by the price less the tax, the order's filled count by one;
+- *expiry:* one of its offers and a buy order of one unit expire now (`!tester auction expire offer ID | order ID`, helper v52, TEST
+  ONLY: `expires` = now on its own active row of the testers' book, nothing else); the market's own sweep (60 s) closes them: the offer
+  `expired` with nothing owed (the item back), the order `expired` with its escrow in the bank;
+- *cancel and relist:* a stack listed, cancelled (state `cancelled`, nothing owed), listed again once it is back in the backpack, cancelled;
+- *coin offer:* a stack priced in Chaos Coins must be refused (the testers' book is gold only).
+- *Findings:* expiry not returning the item, an expired order not refunding, a filled order not paying, a cancel losing the item, a coin
+  offer taken in the testers' book, a price in the history from outside the testers' book.
+
+**Report.** "Bazaar and auctions (O815)": the rules read, the ring, spares made and their first logins, listed, lock checks, bids, refusals
+by reason, sold, expired, failed, coins paid and fees, settles, the logins of the spares by result, the market steps (wars and their
+listings and floor stops, orders and fills, expiries, cancels and relists, coin tries, history checks), the findings. Data: run.json
+`auction`. The staff bot map (O727) shows the goal "Bazaar and auctions" with the step in progress ("Tester Zzz sold to Tester Bbb for
+420 coins").
+
+**Clean-up.** `testers.py cleanup` (card Testers > Apagar os testers, `chaos-ctl.sh testers cleanup --yes`) removes the spares with the
+testers: first the bazaar rows by exact names (the bids and the log of the spares' listings, the listings by `player_name`, the coins of the
+ring accounts by account name; any name that is not "Tester Xxx" or `tstbot...` is dropped), then the characters and the accounts with
+every other row by id, as before. The spares stay between runs until that cleanup (a sold spare is on another ring account, a tester's).
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the php CLI on the VPS (its
+`config.local.php`, the database user's rights), the starter coins at a spare's first login (only while the beta is on), the lock's
+refusal text over the wire and the probe's read of it, the seller's and the buyer's logins after a transfer (`slotFree` of the buyer's
+account), the market's refusal of a remote `list` of the partner bot, `fillable` for a stack, the sweep after the helper's expiry.
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
