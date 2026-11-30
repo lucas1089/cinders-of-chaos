@@ -10619,6 +10619,89 @@ website character page. The rows that are written for testers anyway (`chaos_are
 Not run on the live server yet: no server was at hand for this change. Unverified until the next run: a real arena queue and match with
 its `end` message and the ratings window, the Marches enter, exits and defeat, a battleground of 10 testers, the 0x90 skull reading, the
 server taking the bots' 0xA1 target packet, and the clean-up statements on the live tables.
+### Bots ride mounts and wear cosmetics (O812)
+
+Owner 2026-11-30 (pt-BR): "Faça os bots usarem montarias e cosméticos."
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`), then Comandos > Ações
+rápidas > Testers e bots > card Testers > Iniciar. Nothing else to switch on: mounts and looks are part of the walking run (the default of
+`testers.py run`, O803). No new button, no new `chaos-ctl.sh` command and no new helper command. Shell fallback: `chaos-ctl.sh testers start
+N MINUTOS --checks --restart 300`. The report (card Testers > Relatório, `chaos-ctl.sh testers report`) has the new section "Mounts and
+cosmetics (O812)".
+
+Files: `tools/tester_style.py` (the pure parts: taste, picks, ride rules, step time, finding rules, the plain outfit packets, report),
+`tools/testers.py` (the wiring: `do_style`, `style_change`, `style_buy`, `style_pet`, `style_window`, `ride_for`, `ride_check_pz`,
+`style_ext`, `style_read`, `style_tick`), `tools/bot_live.py` (`decision_view` shows the mount and the look, goal "Look"). Tests:
+`python3 -I server/tools/tester_style_test.py` (the rules and the wiring on fake bots), `testers_test.py`, `bot_live_test.py`. Helper
+unchanged: `!tester mount state` (O657) already answers the protection zone, the mount look, mounted, the speed, the base speed and the
+current mount. `--teleports`, closed test mode, `--journey` and `--video` leave mounts and looks alone, and so does every bot a check, a
+party check (`PARTY_BUSY`), a keystone scenario or a raid holds (their walks go through `io.go` and never ride).
+
+Before: only the check `mount_ride` (O657) touched a mount (a TEST ONLY mount of the helper, on and off once); no bot opened the
+wardrobe, the Cosmetics window, its pets or the store.
+
+**Taste.** Each bot has a seeded taste (index and O803 personality): vanity (social bots care most, hunters least), a colour palette
+(dark, bright, warm, cool, grey, mixed of the 133 outfit colours), whether it rides (most do), whether it wears every addon it owns, the
+order of the cosmetic kinds it reaches for and the store categories it would spend test coins on.
+
+**Mounts.** The bot learns its mounts from the wardrobe (opcode 225 `wardrobe`, rows marked owned). A bot with none walks (counted). A
+rider mounts for a walk of 12 tiles or more in town or between hunts: `!tester mount state`, then the mount button (0xD4 1), then the state
+again. With no current mount it first sets one through the outfit packet (0xD3 with the mount id), as the engine would open the outfit
+window instead. It gets off at the hunt, before a fight (the guard loop sends 0xD4 0 when a fight starts on the way) and never mounts in
+a protection zone, a dungeon, the arena or a raid. After the Town Portal it reads the state: the engine takes the mount off at a
+protection zone's edge. Now and then it changes its mount and opens the outfit window (0xD2, answer 0xC8).
+
+**Looks.** About 20 s after a login, then when a reason comes, the act loop picks "style": the wardrobe and the Cosmetics window
+(`state`). On its first look of a session the bot compares what it wears with what it wore before the logout (the relog check) and the
+outfit window with the wardrobe. A new look comes after a level up, when a party forms, in town (vain bots), or now and then by its taste
+(every 4 to 20 minutes, never twice within a minute): an owned outfit with colours of its palette and the addons it owns (0xD3; the bot's
+own creature outfit 0x8E must come back with that look), its mount, and one or two Cosmetics rows it owns and does not wear yet, in the
+order of its kinds (`select`: footprints, kill effects, outlines, chat colours, heads, capes, level-up and rare drop effects, loot beams,
+spell skins of its own line), now and then back to the default. It shows the new look to its party, or in say when alone (O804 talk:
+"olha minha {what} nova", "troquei o visual", "montaria nova!"). It calls out one of its pets now and then (opcode 254 `summon`).
+Wings, auras and shaders: the bots log in without the extended client markers, so the plain 10.98 outfit packet carries none of them; the
+bots count the ones they own (wardrobe) and never wear them. Every look is checked against the live client pair (`chaosClientPair` of
+config.lua): outfit looks 3511-3524 need pair 72, 3555-3560 pair 78, 3589-3733 pair 83, heads and capes pair 83, and every
+cosmetics_config.lua entry with `pair = N` that pair. A bot never sends a look the pair does not draw.
+
+**Coins.** No real money anywhere. The store (opcode 218) is used only with the open beta's starter coins (`beta_config.lua`
+`starterCoins = 5000`, given once per account at the first login of a new character while `enabled = true`; every beta character gets
+them, the testers included). A buyer by taste buys at most 2 offers a run, each at most half its coins, in a category it wants. At launch
+(`enabled = false`) the testers have no coins and buy nothing. The coins, the purchases, the beta grant and every cosmetic unlock stay on
+the tester accounts and characters (`chaos_shop_coins`, `chaos_shop_purchases`, `chaos_beta_grants`, `chaos_cosmetics` by account id,
+mounts and outfits in player storage) and `testers.py cleanup` (card Testers > Apagar os testers, `chaos-ctl.sh testers cleanup --yes`)
+deletes them with the testers.
+
+**Findings** (the report lists them by kind with the first bot and the detail):
+- mount refused where it is allowed (toggled on with a current mount, outside a protection zone, no exhaustion or other refusal text);
+- mount kept where it is not allowed (mounted on a protection zone tile);
+- mount speed not applied (mounted and no faster than on foot), dismount refused, dismount left the mount speed;
+- an outfit refused although owned (no 0x8E with the asked look in 3 s), a cosmetic refused although unlocked (`select` answered not ok);
+- a cosmetic shown that is not unlocked or not worn (the `looks` broadcast against the bot's own rows);
+- a look the client pair does not draw (wardrobe, Cosmetics rows, outfit window), a kill dissolve the client pair does not draw;
+- a cosmetic lost after relog, the outfit changed after relog;
+- the wardrobe or the Cosmetics window answered nothing usable (not a table, nil looks or names, `nil`, `%s`, `table: 0x` in a text);
+- the wardrobe and the outfit window disagree on the owned outfits or mounts;
+- a store item that charges and gives nothing, the store took more than the price;
+- a pet summon refused although owned (could be called, not out, no rest, zone or word);
+- level-up wings not played (no `play` of opcode 191 for its own level up within 3 s, outside the 4 s cooldown and not in a crowd of
+  other plays, where the viewer budget of 3 a second may drop it).
+
+**Speed check.** Each ride records the server's speed on foot and mounted (`!tester mount state`) and the walk time per tile from the
+positions, split by mount state. The report gives the median speeds, the step time the engine formula expects for each (speed A
+857.36, B 261.29, C -4795.01 on half the speed, ground 150, rounded up to 50 ms; speed 220 = 550 ms) and the walked times after 30
+tiles of each; a walk that is not faster mounted is a lead, not a verdict (the bot's own pace and stops can hide it).
+
+**Report.** "Mounts and cosmetics (O812)": the live pair, bots that looked at their wardrobe, mounts owned and by how many bots, rides,
+dismounts, refused toggles, minutes mounted, mount changes, outfit windows, walks of bots with no mount, the speed check, worn cosmetics
+by kind, look changes by reason, the unlocks the bots own, store purchases and coins, pets, level-up wings, looks shown to others, the
+findings. Data: run.json `style`. The staff bot map (O727) ends the why with the mount and the look ("rides Widow Queen; wears Hunter;
+with Ember Steps; pet wolf") and shows the goal "Look" when the bot dresses up.
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the plain 0xC8 / 0x8E layout as
+the base engine sends it to a client without the markers, the speed numbers of a mount, the wardrobe and Cosmetics answers for a tester,
+the beta coins on a tester account and a purchase with them, the pets state of a tester with no pet, and the level-up wings for its own
+level up (the findings above say so if any of it is off).
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 

@@ -144,6 +144,7 @@ import tester_home as TH  # noqa: E402  (bots use the depot, the bank and houses
 import tester_guild as TG  # noqa: E402  (bots in guilds and at war, O808)
 import tester_groupcontent as GC  # noqa: E402  (bots run dungeons and raids, O809)
 import tester_pvp as PVP  # noqa: E402  (bots in PvP and the arena, O811)
+import tester_style as STY  # noqa: E402  (bots ride mounts and wear cosmetics, O812)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -2287,6 +2288,7 @@ class TesterBot(LT.Bot):
             self.guild_login()   # O808: the guild channel of a member
             if self.deaths_at and time.monotonic() - self.deaths_at[-1] < 120:
                 self.say_after_login = (time.monotonic() + 3.0 + 5.0 * self.rng().random(), 'death')   # "morri kkk"
+            self.style_login()   # O812: the relog check of its look comes with the first look at the wardrobe
         if self.args.after_login:
             self.say(self.args.after_login)
         try:
@@ -2366,6 +2368,7 @@ class TesterBot(LT.Bot):
             self.last_pos = tuple(p)
             if self.walking():
                 TE.cover(self.world(), p)   # O803: the cells and regions the bots stood in (the report's "Map coverage")
+                self.style_pos(p)   # O812: the walk time per tile on foot and mounted
         if live is None:
             return
         pos = BL.pos_list(data.get('pos'))
@@ -2400,13 +2403,14 @@ class TesterBot(LT.Bot):
             if g is not None:
                 party = '%s of %d, leader %s' % ('leads a party' if g.leader == self.name else 'in a party', g.size(), g.leader)
             said = self.talker.last_line if self.talker is not None else None
+        look = STY.view(self.style) if why and self.walking() else None   # O812: its mount and its look on the staff map
         quest = self.quest_live if why and name in ('quest', 'npc') else None   # O806: the quest step and the NPC in talk
         trade = None
         if why and self.walking():   # O805: the trade in progress on the staff map
             d = self.thub().deal_of(self.name)
             trade = '%s (%s)' % (d.label(), d.state) if d is not None else None
         guild = TG.live_words(self.ghub().reg, self.name) if why and self.walking() else None   # O808: guild and war on the staff map
-        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild) if why else BL.behaviour_view(name, todo)
+        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look) if why else BL.behaviour_view(name, todo)
         self.live_set(cls=self.cls, level=self.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
 
     # ---------------------------------------------------------------- what the server sends
@@ -2499,6 +2503,8 @@ class TesterBot(LT.Bot):
                 self.results.count('failures', 'talk: unreadable message (%s)' % type(e).__name__, self)
             if self.cid and b'\x90' in plain and self.pvp_hub().stats['enabled']:
                 self.pvp_read(plain)   # O811: a skull or frag a PvP place should not give
+            if (b'\x8e' in plain or b'\xc8' in plain) and self.walking():
+                self.style_read(plain)   # O812: its own outfit (0x8E) and the outfit window (0xC8)
         if self.npc_listen is not None:
             self.quest_read(plain)   # O806: the answers and windows of the NPC the bot talks to
 
@@ -2643,6 +2649,7 @@ class TesterBot(LT.Bot):
             self.results.log(self, 'advance', text)
             if self.walking():
                 self.talk_party_or('level', 'say')   # O804: "upei"
+                self.style_event('level')   # O812: a new level, a new look; the level-up wings must come
         elif kind == 'death':
             self.on_death()
 
@@ -2685,6 +2692,8 @@ class TesterBot(LT.Bot):
         for w_op, w_actions, fut in list(self.waiters):
             if w_op == op and ('*' in w_actions or msg.get('action') in w_actions) and not fut.done():
                 fut.set_result(msg)
+        if getattr(self, 'style_ext', None) is not None and self.walking():
+            self.style_ext(op, msg)   # O812: the level-up wings, the looks of the footprints and pieces, the dissolve kills
         hook = getattr(self.args, 'on_answer', None)
         if hook:
             hook(self, op, msg)
@@ -2910,6 +2919,7 @@ class TesterBot(LT.Bot):
                 self.keep_alive(now)
                 self.live_poll(now)   # O727: the position for the staff's map, also while a long behaviour or a check runs
                 self.talk_tick(now)   # O804: answers after their typing time, greetings, the run's party and delivery rules
+                self.style_tick(now)   # O812: minutes mounted, off the mount in a fight, the level-up wings awaited
             except (ConnectionError, OSError):
                 return
             await asyncio.sleep(TC.beat_delay(time.monotonic(), self.ready))   # O665: awake when the attack group is ready, not on a 0.25 s grid
@@ -3083,6 +3093,7 @@ class TesterBot(LT.Bot):
         hunt that long and gained none; not judged (None) before it has been there a window. It said ok always before.
         O800: after a failed window the bot does what a person does at an empty spot: it asks for another spot of its level
         (`!tester hunt move`), it does not stand there for the next window"""
+        await self.ride_for(clock, 'hunt', 0)   # O812: off the mount before the fight
         outcome = TC.hunt_outcome(time.monotonic(), self.hunt_since, self.last_progress)
         if outcome == 'failed':
             self.results.count('failures', 'hunt: no experience in %d s at the hunt spot' % TC.HUNT_WINDOW, self)
@@ -3160,6 +3171,8 @@ class TesterBot(LT.Bot):
     async def do_town(self, clock):
         if self.walking():   # O803: the Town Portal, a walk round the temple, an NPC; the walk back is the next `back` need
             ok = await self.go_town(clock, 'a walk round the town')
+            await self.ride_check_pz(clock)   # O812: the temple is a protection zone: no bot stays mounted there
+            self.style_event('town')
             await self.stroll(clock, 8 + 8 * self.rng().random(), 'walks round the town')
             return ok
         r = await self.helper_says('town', 'town')
@@ -4718,6 +4731,7 @@ class TesterBot(LT.Bot):
             last = dist
             # O800: one step at a time with its own refusal window (was 3 s for a path of up to 80 steps: the later refusals counted
             # as plain "not possible"), and a refused step ends the round: the next path starts from where the bot really stands
+            await self.ride_for(clock, 'route', dist if dist is not None else len(steps))   # O812: a long walk is ridden
             await self.walk_path(steps)
             if not self.alive or self.died or clock['stop']:
                 return 'gone'
@@ -5517,6 +5531,9 @@ class TesterBot(LT.Bot):
         ready = self.sched.ready(now) | {'rest', 'back', 'hunt', 'wander', 'quest', 'npc'}
         scores.update(GC.needs(self.group_state(now), self.persona))   # O809: dungeons and raids (its own gap and caps, no cooldown of the scheduler)
         ready.add('grouprun')
+        scores.update(STY.needs(self.style_state(now), self.persona, self.style_of()['taste']))   # O812: its look, its mount
+        if self.style_ready(now):
+            ready.add('style')
         if soc.get('role') or soc.get('invite_from'):
             ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
         trade = self.trade_state(now)
@@ -5764,8 +5781,10 @@ class TesterBot(LT.Bot):
         return await self.stroll(clock, 6 + 6 * self.rng().random(), 'rests in the temple')
 
     async def do_back(self, clock):
-        """O803: the walk back to a hunt (its spot when near, else by the hall)"""
-        return await self.go_hunt(clock, 'back to a hunt')
+        """O803: the walk back to a hunt (its spot when near, else by the hall); O812: off the mount at the hunt"""
+        ok = await self.go_hunt(clock, 'back to a hunt')
+        await self.ride_for(clock, 'hunt', 0)
+        return ok
 
     async def do_explore(self, clock):
         """O803: walk to a place no bot reached yet (tester_explore.explore_once) and note what is wrong on the way. True when it got there or
@@ -6707,6 +6726,363 @@ class TesterBot(LT.Bot):
             return None
         return await TH.house_errand(self, JourneyIO(self, clock), clock, ONLINE, PARTY_BUSY)
 
+    # ---------------------------------------------------------------- O812: mounts and cosmetics (tester_style.py)
+    style = None
+
+    def style_of(self):
+        """the bot's look and mount as it knows them; kept over its sessions (the relog check compares the last one with the next)"""
+        if self.style is None:
+            self.style = {'taste': STY.taste(getattr(self, 'index', 0), self.persona), 'login_at': time.monotonic(), 'checked': False,
+                          'last_change': None, 'events': {}, 'mounted': False, 'mount': None, 'mounts': [], 'outfit': None, 'outfit_name': None,
+                          'mount_name': None, 'pieces': [], 'pet': None, 'rows': None, 'wardrobe': None, 'saved': None, 'toggle_at': -99.0,
+                          'next_ok': 0.0, 'track': [], 'seen_outfit': None, 'window': None, 'window_asked': None, 'bought': 0,
+                          'level_due': None, 'tick_at': None, 'counted': False, 'noted': set(), 'pz': None}
+        return self.style
+
+    def style_stats(self):
+        st = self.results.d.get('style')
+        if st is None:
+            st = self.results.d['style'] = STY.new_stats()
+            st['pair'] = getattr(self.args, 'client_pair', None)
+        return st
+
+    def style_free(self):
+        """the bot may ride and change its look: a walking bot no check, no party check, no keystone scenario and no raid holds"""
+        a = getattr(self, 'args', None)
+        return bool(self.walking() and self.alive and not self.died and self.name not in PARTY_BUSY and not self.stay
+                    and not self.in_raid and not (getattr(a, 'checks', False) and not self.checks_done)
+                    and not (getattr(a, 'keystones', False) and not self.keytest_done))
+
+    def style_finding(self, kind, detail):
+        s = self.style_of()
+        key = (kind, str(detail)[:50])
+        if key in s['noted']:
+            return   # once per bot and detail: the same row of every wardrobe answer is one finding
+        s['noted'].add(key)
+        TE.add_finding(self.style_stats(), kind, getattr(self, 'last_pos', None), detail, self.name)
+        self.results.log(self, 'FINDING', '%s: %s' % (kind, detail))
+
+    def style_login(self):
+        s = self.style_of()
+        s.update(login_at=time.monotonic(), checked=False, mounted=False, track=[], seen_outfit=None, window=None, level_due=None, pz=None)
+
+    def style_state(self, now):
+        s = self.style_of()
+        g = self.group()
+        if g is not None and g.size() >= 2 and s.get('party_seen') != g.leader:
+            s['party_seen'] = g.leader
+            s['events']['party'] = now
+        return {'free': self.style_free(), 'fight': self.fighting(), 'since_login': now - s['login_at'], 'checked': s['checked'],
+                'last_change': s['last_change'], 'events': s['events'], 'in_town': self.hunt_since is None and self.last == 'town',
+                'resting': bool(self.back_at), 'now': now}
+
+    def style_ready(self, now):
+        return self.style_of()['next_ok'] <= now and self.style_free()
+
+    def style_event(self, name):
+        s, now = self.style_of(), time.monotonic()
+        last = s['events'].get(name)
+        s['events'][name] = now
+        if name == 'level' and self.cid and (last is None or now - last > 4.5):   # levelwings_config.lua playerCooldownMs 4000: one in 4 s
+            s['level_due'] = now + STY.LEVEL_WINGS_WAIT
+            self.style_stats()['level_wings']['own'] += 1
+
+    def style_ext(self, op, msg):
+        """the level-up wings (`play` of opcode levelWings), the run's `looks` (its own footprint, outline, head piece, cape) and the
+        dissolve kills (`kdis`) of the Cosmetics opcode"""
+        ops = self.args.ops
+        data = msg.get('data')
+        s = self.style_of()
+        if op == ops.get('levelWings') and msg.get('action') == 'play' and isinstance(data, dict):
+            if data.get('id') == self.cid:
+                s['level_due'] = None
+            else:
+                s['others_at'] = time.monotonic()
+                self.style_stats()['level_wings']['seen'] += 1
+        elif op == ops.get('cosmetics') and msg.get('action') == 'looks' and isinstance(data, dict):
+            entry = (data.get('names') or {}).get(self.name) if isinstance(data.get('names'), dict) else None
+            for kind, detail in STY.looks_problems(entry, s.get('rows')):
+                self.style_finding(kind, detail)
+        elif op == ops.get('cosmetics') and msg.get('action') == 'kdis':
+            for kind, detail in STY.dissolve_problems(data, self.style_stats().get('pair')):
+                self.style_finding(kind, detail)
+
+    def style_read(self, plain):
+        s = self.style_of()
+        o = STY.parse_outfit_change(plain, self.cid)
+        if o is not None:
+            s['seen_outfit'] = o
+            s['mounted'] = bool(o.get('mount'))
+        if s.get('window_asked') is not None and b'\xc8' in plain:
+            win = STY.parse_outfit_window(plain)
+            if win is not None:
+                s['window'] = win
+
+    def style_pos(self, p):
+        s = self.style_of()
+        s['track'].append((time.monotonic(), tuple(p), bool(s['mounted'])))
+        del s['track'][:-60]
+        STY.add_pace(self.style_stats(), STY.pace_samples(s['track'][-2:]))
+
+    def style_tick(self, now):
+        """in the guard loop: minutes mounted, off the mount when a fight starts on the way, the level-up wings that did not come"""
+        if not self.walking() or not self.alive or self.died:
+            return
+        s = self.style_of()
+        last, s['tick_at'] = s['tick_at'], now
+        if last is not None and s['mounted']:
+            self.style_stats()['mounts']['mounted_s'] += min(5.0, now - last)
+        if s['level_due'] is not None and now > s['level_due']:
+            busy = now - s.get('others_at', -99.0) < STY.LEVEL_WINGS_WAIT + 1.0   # viewerMax 3 a second: a crowd's plays may drop its own
+            s['level_due'] = None
+            if busy:
+                return
+            self.style_stats()['level_wings']['missing'] += 1
+            self.style_finding('level-up wings not played', 'no `play` of the level-up wings for its own level up in %d s (level %s)' % (
+                STY.LEVEL_WINGS_WAIT, self.level))
+        if s['mounted'] and self.fighting() and self.style_free() and now - s['toggle_at'] >= STY.TOGGLE_GAP and self.conn:
+            s['toggle_at'] = now
+            self.conn.send(STY.pkt_mount(False))   # a person gets off when the monsters come (the 0x8E outfit says whether it went)
+            self.style_stats()['mounts']['dismounts'] += 1
+            self.results.log(self, 'style', 'off the mount: a fight on the way')
+
+    async def ride_for(self, clock, place, tiles):
+        """O812: on the mount for a long walk out of a protection zone, off it at the hunt or in a fight (tester_style.ride_rule); the toggle is
+        the mount button's packet (0xD4) and `!tester mount state` the look before and after. A bot with no mount walks"""
+        if self.style is None or not self.style_free():
+            return
+        s = self.style
+        if not s['mounts']:
+            if place == 'route' and int(tiles or 0) >= STY.RIDE_MIN and s['checked']:
+                self.style_stats()['mounts']['walked_no_mount'] += 1
+            return
+        rule = {'owns': True, 'rider': s['taste']['rider'], 'mounted': s['mounted'], 'pz': False, 'kind': None, 'fight': self.fighting(),
+                'tiles': tiles, 'place': place}
+        want, why = STY.ride_rule(rule)
+        if want == 'keep' or time.monotonic() - s['toggle_at'] < STY.TOGGLE_GAP:
+            return
+        before = await self.helper_says('mount state', 'mount', 4.0)
+        if not isinstance(before, dict) or before.get('err'):
+            return
+        rule.update(pz=bool(before.get('pz')), mounted=bool(before.get('mounted')))
+        s['mounted'], s['pz'] = rule['mounted'], rule['pz']
+        want, why = STY.ride_rule(rule)
+        if want == 'keep':
+            return
+        if want == 'on' and not before.get('current') and s.get('outfit') and s.get('mount'):
+            o = dict(s['outfit'], mount=s['mount'][0])   # no current mount yet: the outfit window's mount first (the engine opens the window else)
+            self.conn.send(STY.pkt_set_outfit(o))
+            await asyncio.sleep(1.0)
+            before = await self.helper_says('mount state', 'mount', 4.0) or before
+        texts = await CheckIO(self, clock).toggle_mount(want == 'on', STY.MOUNT_WAIT)
+        s['toggle_at'] = time.monotonic()
+        after = await self.helper_says('mount state', 'mount', 4.0)
+        if not isinstance(after, dict) or after.get('err'):
+            return
+        st = self.style_stats()
+        STY.add_speed(st, bool(before.get('mounted')), before.get('speed'))
+        STY.add_speed(st, bool(after.get('mounted')), after.get('speed'))
+        for kind, detail in STY.mount_findings(before, after, want, texts):
+            self.style_finding(kind, detail)
+        s['mounted'] = bool(after.get('mounted'))
+        if want == 'on':
+            st['mounts']['rides' if s['mounted'] else 'refused'] += 1
+        else:
+            st['mounts']['dismounts' if not s['mounted'] else 'refused'] += 1
+        self.results.log(self, 'style', '%s (%s): speed %s -> %s' % ('rides' if s['mounted'] else 'walks', why, before.get('speed'), after.get('speed')))
+
+    async def ride_check_pz(self, clock):
+        """O812: a bot that rode to the temple: the engine takes the mount off at a protection zone's edge"""
+        s = self.style
+        if s is None or not s['mounts'] or not self.style_free():
+            return
+        a = await self.helper_says('mount state', 'mount', 4.0)
+        if isinstance(a, dict) and not a.get('err'):
+            s['mounted'], s['pz'] = bool(a.get('mounted')), bool(a.get('pz'))
+            for kind, detail in STY.mount_findings(None, a, None):
+                self.style_finding(kind, detail)
+
+    async def style_window(self):
+        """the base outfit window (0xD2 asks, 0xC8 answers): what the engine lets the bot wear and ride; None when none came"""
+        s = self.style_of()
+        s['window'], s['window_asked'] = None, time.monotonic()
+        self.conn.send(STY.PKT_OUTFIT_WINDOW)
+        self.style_stats()['mounts']['windows'] += 1
+        await self.wait_until(lambda: s['window'] is not None, STY.WINDOW_WAIT)
+        s['window_asked'] = None
+        return s['window']
+
+    async def do_style(self, clock):
+        """O812: a look at the wardrobe and the Cosmetics window, the relog check after a login, a new look by its taste (an outfit, its colours and
+        addons, a mount, cosmetics it owns), shown to its party; now and then the outfit window, its pet, a store offer bought with test coins"""
+        if not self.style_free():
+            return None
+        s, st, now = self.style_of(), self.style_stats(), time.monotonic()
+        s['next_ok'] = now + 60.0
+        io = CheckIO(self, clock)
+        rng, t, pair = self.rng(), s['taste'], st.get('pair')
+        w = await io.request('cosmetics', 'wardrobe', {}, ['wardrobe'], 8.0)
+        if w is None:
+            return self.failed('style', {'err': 'no answer to the wardrobe request'})
+        data = w.get('data') if isinstance(w, dict) else None
+        for kind, detail in STY.wardrobe_problems(data, pair):
+            self.style_finding(kind, detail)
+        if isinstance(data, dict):
+            s['wardrobe'] = data
+            s['mounts'] = STY.owned_mounts(data, pair)
+            if not s['counted']:
+                s['counted'] = True
+                st['bots'] += 1
+                for kind in ('outfit', 'mount', 'wings', 'aura', 'shader'):
+                    STY.count(st['unlocks'], kind, sum(1 for r in data.get(kind) or [] if isinstance(r, dict) and r.get('o')))
+                st['mounts']['owned'] += len(s['mounts'])
+                st['mounts']['bots_owning'] += 1 if s['mounts'] else 0
+        r = await io.request('cosmetics', 'state', {}, ['state'], 6.0)
+        rows = ((r or {}).get('data') or {}).get('rows') if isinstance(r, dict) else None
+        for kind, detail in STY.rows_problems(rows, pair, STY.pair_gates()):
+            self.style_finding(kind, detail)
+        if isinstance(rows, list):
+            s['rows'] = rows
+        if not s['checked']:   # in game again: is the look of the last session still on?
+            s['checked'] = True
+            win = await self.style_window()
+            for kind, detail in STY.lost_after_relog(s.get('saved'), STY.worn(rows), win and win.get('current')) + \
+                    STY.window_problems(win, data, pair):
+                self.style_finding(kind, detail)
+            if win and (win.get('current') or {}).get('type') and s.get('outfit') is None:
+                s['outfit'] = dict(win['current'])
+        due, why = STY.change_due(now, s['last_change'], t, s['events'], self.last == 'town')
+        changed = []
+        if due:
+            changed = await self.style_change(io, data, rows, why)
+        if t['buyer'] and s['bought'] < STY.BUY_MAX and rng.random() < 0.25:
+            await self.style_buy(io)
+        if rng.random() < 0.4:
+            await self.style_pet(io)
+        if rng.random() < 0.2 and not changed:
+            await self.style_window()   # a person opens the outfit window now and then and closes it again
+        s['saved'] = {'worn': {k: v[0] for k, v in STY.worn(s.get('rows')).items()}, 'outfit': s.get('outfit'),
+                      'mount': s['mount'][0] if s.get('mount') else None}
+        s['pieces'] = [v[1] for v in STY.worn(s.get('rows')).values()]
+        return True
+
+    async def style_change(self, io, wardrobe, rows, why):
+        """a new look by the bot's taste: the outfit (0xD3, its own 0x8E outfit is the proof), a mount, cosmetics (`select`); -> what changed"""
+        s, st, rng = self.style_of(), self.style_stats(), self.rng()
+        t, pair = s['taste'], st.get('pair')
+        changed = []
+        mount = s.get('mount')
+        if s['mounts'] and (mount is None or rng.random() < 0.4):
+            new = STY.pick_mount(wardrobe, t, rng, mount[0] if mount else None, pair)
+            if new and new != mount:
+                s['mount'], s['mount_name'] = new, new[1]
+                st['mounts']['changed'] += 1
+                changed.append(('show_mount', new[1]))
+        o = STY.pick_outfit(wardrobe, t, rng, (s.get('outfit') or {}).get('type'), pair, s['mount'][0] if s.get('mount') else 0)
+        if o is not None:
+            s['seen_outfit'] = None
+            self.conn.send(STY.pkt_set_outfit(o))
+            if await self.wait_until(lambda: STY.same_look(o, s.get('seen_outfit')), STY.OUTFIT_WAIT):
+                s['outfit'], s['outfit_name'] = o, o['name']
+                st['changes']['outfit'] += 1
+                changed.append(('show_look', o['name']))
+            else:
+                st['changes']['refused'] += 1
+                self.style_finding('an outfit refused although owned', '%s (look %d, addons %d) is owned by the wardrobe; no outfit of it came back in %d s (saw look %s)' % (
+                    o['name'], o['type'], o['addons'], STY.OUTFIT_WAIT, (s.get('seen_outfit') or {}).get('type')))
+        for kind, cid, name, line in STY.pick_cosmetics(rows, t, rng, pair, STY.pair_gates()):
+            body = {'kind': kind, 'id': cid}
+            if line:
+                body['line'] = line
+            res = await io.request('cosmetics', 'select', body, ['result'], 5.0)
+            d = (res or {}).get('data') if isinstance(res, dict) else None
+            if not isinstance(d, dict):
+                continue
+            if d.get('ok'):
+                st['changes']['cosmetic'] += 1
+                STY.count(st['worn'], kind)
+                if cid:
+                    changed.append(('show_piece', name))
+            else:
+                st['changes']['refused'] += 1
+                self.style_finding('a cosmetic refused although unlocked', '%s %s (id %s): %s' % (kind, name, cid, str(d.get('text'))[:60]))
+        if changed:
+            s['last_change'] = time.monotonic()
+            s['events'] = {}
+            STY.count(st['changes']['by'], why.split(':')[0][:30])
+            r = await io.request('cosmetics', 'state', {}, ['state'], 6.0)
+            fresh = ((r or {}).get('data') or {}).get('rows') if isinstance(r, dict) else None
+            if isinstance(fresh, list):
+                s['rows'] = fresh
+            kind, what = changed[-1]
+            if self.talk_party_or(kind, 'say', what=what.lower()):
+                st['shown'] += 1
+            self.results.log(self, 'style', 'new look (%s): %s' % (why, ', '.join(w for _, w in changed)))
+        return changed
+
+    async def style_buy(self, io):
+        """an offer of the Chaos store bought with the beta's test coins (beta_config.lua starterCoins; none at launch): the coins taken and
+        the offer owned after it, else a finding"""
+        s, st = self.style_of(), self.style_stats()
+        r = await io.request('shop', 'init', {}, ['categories'], 8.0)
+        if not isinstance(r, dict):
+            return
+        points = (r.get('status') or {}).get('points')
+        pick = STY.store_category(r.get('data'), s['taste'])
+        if not isinstance(points, int) or points <= 0 or pick is None:
+            return
+        cat, name = pick
+        page = await io.request('shop', 'get_page', {'category': cat, 'page': 1}, ['category_page'], 6.0)
+        offers = ((page or {}).get('data') or {}).get('offers') if isinstance(page, dict) else None
+        got = STY.pick_store(offers, points, s['bought'], self.rng())
+        if got is None:
+            return
+        i, offer = got
+        msg = await io.request('shop', 'buy', {'category': cat, 'page': 1, 'offer': i, 'title': offer['title'], 'cost': offer['cost']},
+                               ['message'], 8.0)
+        after = ((msg or {}).get('status') or {}).get('points') if isinstance(msg, dict) else None
+        page = await io.request('shop', 'get_page', {'category': cat, 'page': 1}, ['category_page'], 6.0)
+        fresh = ((page or {}).get('data') or {}).get('offers') if isinstance(page, dict) else None
+        owned = isinstance(fresh, list) and len(fresh) >= i and isinstance(fresh[i - 1], dict) and bool(fresh[i - 1].get('owned'))
+        for kind, detail in STY.store_problems(points, after, offer['cost'], owned, (msg or {}).get('data') if isinstance(msg, dict) else None):
+            self.style_finding(kind, '%s: %s' % (offer['title'], detail))
+        if isinstance(after, int) and after < points:
+            s['bought'] += 1
+            st['store']['bought'] += 1
+            st['store']['coins'] += points - after
+            STY.count(st['unlocks'], 'store: ' + name)
+            s['next_ok'] = 0.0   # the next look at the wardrobe wears it
+            self.talk_party_or('show_buy', 'say', what=str(offer['title']).lower())
+            self.results.log(self, 'style', 'bought %s (%s) for %d test coins' % (offer['title'], name, points - after))
+        else:
+            st['store']['refused'] += 1
+
+    async def style_pet(self, io):
+        """its pets window: one of its pets called out (summon), the state read back"""
+        s, st = self.style_of(), self.style_stats()
+        r = await io.request('pets', 'get', {}, ['state'], 5.0)
+        d = (r or {}).get('data') if isinstance(r, dict) else None
+        if not isinstance(d, dict):
+            return
+        if not s.get('pets_counted'):
+            s['pets_counted'] = True
+            st['pets']['owned'] += len([p for p in d.get('pets') or [] if isinstance(p, dict)])
+        species = STY.pick_pet(d, s['taste'], self.rng())
+        if species is None:
+            return
+        n0 = self.recent_n
+        r = await io.request('pets', 'summon', {'species': species}, ['state'], 5.0)
+        after = (r or {}).get('data') if isinstance(r, dict) else None
+        new = min(self.recent_n - n0, len(self.recent))
+        found = STY.pet_problems(species, after, list(self.recent[-new:]) if new > 0 else [])
+        for kind, detail in found:
+            self.style_finding(kind, detail)
+        if isinstance(after, dict) and after.get('out'):
+            st['pets']['summoned'] += 1
+            s['pet'] = species
+        elif not found:
+            st['pets']['refused'] += 1
+
 
 # ------------------------------------------------------------------------------------------------ run
 def class_spells(spells, model, vocation, level, auto=None):
@@ -6866,6 +7242,7 @@ def run(a):
     a.login_timeout = 30.0
     a.ops = load_ops(a.server_dir)
     a.orb_ids = TH.load_orb_ids(a.server_dir)   # O807: crafting orbs go to the depot
+    a.client_pair = STY.live_pair(cfg)   # O812: the pair the shipped client is on (the looks the bots may wear)
     a.next_request = None
     a.on_answer = None
     a.scenarios_runner = None
@@ -7040,6 +7417,8 @@ def report_text(a):
         pv = res['pvp']
         model, why = PVP.model_rows() if pv.get('duels') or pv.get('kills') else (None, 'no duel or kill to compare')
         text += '\n'.join(PVP.report_lines(pv, model, why)) + '\n'
+    if res.get('style'):   # O812: mounts ridden, the speed check, looks and cosmetics worn, unlocks, the findings
+        text += '\n'.join(STY.report_lines(res['style'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):
