@@ -4330,6 +4330,9 @@ ChaosLocaleStrings['pt-BR'] = {
   ["HD monsters"] = "Monstros em HD",
   ["Some monsters have a finer picture drawn at twice the detail. They keep their size on the screen.\nThe plain pictures come back when this is off.\nRestart the client to apply HD monsters."] = "Alguns monstros têm uma imagem mais fina, desenhada com o dobro de detalhes. Eles mantêm o tamanho na tela.\nAs imagens simples voltam quando isto está desligado.\nReinicie o cliente para aplicar Monstros em HD.",
   ["Restart the client to apply HD monsters."] = "Reinicie o cliente para aplicar Monstros em HD.",
+  -- HD effects (O801, base patch 0220, game_hdfx)
+  ["HD effects"] = "Efeitos em HD",
+  ["Spell effects and missiles are drawn from smooth HD animations instead of their pixel pictures.\nOff draws the original effects."] = "Os efeitos de magia e os projéteis são desenhados com animações suaves em HD no lugar das imagens em pixel.\nDesligado desenha os efeitos originais.",
   ["HD minimap"] = "Minimapa em HD",
   ["The explored map is drawn from small pictures of the real ground, walls and trees, with shadows and moving water and lava.\nThis shows from 2 pixels per tile up (zoom in once). The flat colours come back when this is off."] = "O mapa explorado é desenhado com pequenas imagens do chão, das paredes e das árvores de verdade, com sombras e água e lava em movimento.\nIsto aparece a partir de 2 pixels por tile (aproxime o zoom uma vez). As cores chapadas voltam quando isto está desligado.",
   ["Monsters on the minimap"] = "Monstros no minimapa",

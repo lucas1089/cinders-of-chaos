@@ -1,0 +1,10 @@
+Module
+  name: game_hdfx
+  description: HD effects, smooth HD animations for the spell effects and missiles when the option is on (base patch 0220)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ hdfx_logic, hdfx ]
+  autoload: true
+  autoload-priority: 20
+  @onLoad: init()
+  @onUnload: terminate()

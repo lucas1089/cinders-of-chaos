@@ -1,0 +1,510 @@
+# Chaos: HD effects, a player option (O801; client/BASE.md "0220"; src/client/chaoshdfx.h (new, pure), effect.h, effect.cpp,
+# missile.cpp, luafunctions_client.cpp, mods/client_settings dataset.lua and options/effects.otui; after 0001-0219).
+# Owner 2026-11-30: players choose the original effects or HD ones. With the option on, a magic effect or missile whose id has a
+# row is drawn from a smooth HD animation sheet instead of its sprite; with it off (the default) nothing changes.
+#  * chaoshdfx.h: the keys (one sheet each: cols x rows cells of `cell` px, frames, fps, loop) and the rows (kind 0 effect /
+#    1 missile, id -> key, scale in tiles, offset in px of a 32 px tile, additive or not, the table's time), all fields
+#    range-checked; the frame for the elapsed time (a one-shot spread over the effect's own time and its last frame held, a
+#    loop by its fps), the cell of a frame, the square on the screen, the turn of a missile (atan2 of its flight).
+#  * Effect::draw: after the opacity of 0202 (the alpha still applies; at 0 nothing is drawn), Effect::drawHd draws the HD
+#    frame over the effect's duration (onAppear keeps it in m_duration), centred on the effect's tile at its scale;
+#    DrawQueue::setGlow (0152, CompositionMode_AddAlpha) for an additive row; no light of its own. No row, the switch off or
+#    an unreadable sheet: the sprite as before.
+#  * Missile::draw: the same at the missile's place on its path (the arc lift and ghost trail of 0147 are left out),
+#    turned to the flight by DrawQueue::setRotation; the sheets fly right.
+#  * Lua (g_client): setHdEffectKey(name, file, cols, rows, frames, fps, cell, loop), setHdEffect(kind, id, key, scale, offX,
+#    offY, add, durationMs), clearHdEffects(), setHdEffectsEnabled(bool), isHdEffectsEnabled(), getHdEffectCount(). Overlay
+#    module game_hdfx reads client/overlay/data/hdfx (index.txt, map.txt and the sheets, client/tools/sprites/gen_hd_fx.py).
+#  * Option "HD effects" (dataset.lua `hdEffects`, default off, Options > Graphics > Effects under the level-up wings): its
+#    apply calls game_hdfx.onOption, which flips the switch at once (no restart).
+# Header test: client/tools/chaoshdfx_test.cpp (ci.yml cuts the header out of this patch). Checked: applies with --fuzz=0 after
+# 0001-0219 on the base tree of a local Linux build and the whole client built and linked there. Not run against a server.
+diff -ru a/mods/client_settings/classes/dataset.lua b/mods/client_settings/classes/dataset.lua
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2061,6 +2061,17 @@
+     value = true,
+   },
+ 
++  -- Chaos (base patch 0220): HD effects (overlay module game_hdfx, g_client.setHdEffectsEnabled), off by default; applied
++  -- at once, no restart
++  hdEffects = {
++    value = false,
++    apply = function(value)
++      local m = modules.game_hdfx
++      if m and m.onOption then m.onOption(value) end
++      return true
++    end,
++  },
++
+   -- Cinders of Chaos shaders (base patch 0044): the soft rarity outline of items (overlay module game_itemrarity) on
+   -- the map and in inventory / container slots, the shine on legendary and unique frames and the liquid orbs
+   -- (overlay module game_shaderfx); each module reads the value again when it changes
+diff -ru a/mods/client_settings/options/effects.otui b/mods/client_settings/options/effects.otui
+--- a/mods/client_settings/options/effects.otui
++++ b/mods/client_settings/options/effects.otui
+@@ -422,6 +422,39 @@
+       image-source: /images/skin/show-gui-help-grey
+       !tooltip: tr('Golden wings open behind a character for a moment when it gains a level.\nThe level-up text and effect show either way.')
+ 
++  // Chaos (base patch 0220, overlay module game_hdfx): smooth HD animations for the spell effects and missiles
++  FlatPanel
++    size: 505 22
++    anchors.top: prev.bottom
++    anchors.left: parent.left
++    margin-top: 5
++    margin-left: 4
++    margin-right: 4
++
++    SettingsCheckBox
++      id: hdEffects
++      size: 12 12
++      !text: tr('HD effects')
++      font: $var-cip-font
++      text-auto-resize: true
++      color: $var-text-cip-color
++      text-offset: 14 -2
++      anchors.left: parent.left
++      anchors.top: parent.top
++      margin-top: 5
++      margin-left: 5
++      image-source: /images/ui/checkbox
++      image-clip: 0 0 12 12
++
++    UIWidget
++      size: 12 12
++      anchors.top: parent.top
++      anchors.right: parent.right
++      margin-right: 5
++      margin-top: 5
++      image-source: /images/skin/show-gui-help-grey
++      !tooltip: tr('Spell effects and missiles are drawn from smooth HD animations instead of their pixel pictures.\nOff draws the original effects.')
++
+   Button
+     id: resetButton
+     size: 43 20
+diff -ru a/src/client/chaoshdfx.h b/src/client/chaoshdfx.h
+--- /dev/null
++++ b/src/client/chaoshdfx.h
+@@ -0,0 +1,247 @@
++// Cinders of Chaos (base patch 0220): HD effects (O801, client/MANIFEST.md "HD effects (O801)"). Pure and header-only so
++// client/tools/chaoshdfx_test.cpp can run it without the engine.
++// With the option "HD effects" on (Options > Graphics > Effects, overlay module game_hdfx) a magic effect or missile whose id
++// has a row is drawn from an HD animation sheet instead of its sprite: the frame of the elapsed time, a square of `scale`
++// tiles centred on the effect's tile (plus the row's offset), additive when the row says so, a missile turned to its flight.
++// A key is one sheet: `cols` x `rows` cells of `cell` px, `frames` of them row-major from the top left, `fps`, loop or not.
++// The tables come from client/overlay/data/hdfx (index.txt and map.txt, written by client/tools/sprites/gen_hd_fx.py).
++#ifndef CHAOSHDFX_H
++#define CHAOSHDFX_H
++
++#include <cmath>
++#include <cstdint>
++#include <string>
++#include <unordered_map>
++#include <vector>
++
++namespace chaos {
++namespace hdfx {
++
++constexpr int kKindEffect = 0;
++constexpr int kKindMissile = 1;
++constexpr int kMaxKeys = 4096;
++constexpr int kMaxCell = 512;
++constexpr int kMaxGrid = 64;
++constexpr int kMaxOffset = 256;      // px of a 32 px tile
++constexpr int kMaxDurationMs = 60000;
++constexpr float kMinScale = 0.25f;
++constexpr float kMaxScale = 8.0f;
++constexpr double kPi = 3.14159265358979323846;
++
++struct Key
++{
++    std::string name;
++    std::string file;
++    int cols = 0;
++    int rows = 0;
++    int frames = 0;
++    int fps = 0;
++    int cell = 0;
++    bool loop = false;
++};
++
++struct Row
++{
++    int key = -1;          // index into the keys
++    float scale = 1.0f;    // the side of the square in tiles
++    int offX = 0;          // the art's centre from the tile's centre, px of a 32 px tile
++    int offY = 0;
++    bool add = false;      // additive blend
++    int durationMs = 0;    // the effect's own time from the table (the engine passes the real one)
++};
++
++struct Box
++{
++    int x = 0;
++    int y = 0;
++    int w = 0;
++    int h = 0;
++};
++
++// a file name under the client's resources: an absolute resource path, no "..", no backslash, no control character
++inline bool validFile(const std::string& file)
++{
++    if (file.size() < 2 || file.size() > 200 || file[0] != '/' || file.find("..") != std::string::npos)
++        return false;
++    for (char c : file) {
++        if (c == '\\' || c == ':' || static_cast<unsigned char>(c) < 32)
++            return false;
++    }
++    return true;
++}
++
++inline bool validName(const std::string& name)
++{
++    if (name.empty() || name.size() > 80)
++        return false;
++    for (char c : name) {
++        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
++            return false;
++    }
++    return true;
++}
++
++class Table
++{
++public:
++    // adds or replaces a key; false (nothing changed) when a field is out of range
++    bool setKey(const std::string& name, const std::string& file, int cols, int rows, int frames, int fps, int cell, bool loop)
++    {
++        if (!validName(name) || !validFile(file) || cols < 1 || cols > kMaxGrid || rows < 1 || rows > kMaxGrid || frames < 1 ||
++            frames > cols * rows || fps < 1 || fps > 240 || cell < 8 || cell > kMaxCell)
++            return false;
++        Key k;
++        k.name = name;
++        k.file = file;
++        k.cols = cols;
++        k.rows = rows;
++        k.frames = frames;
++        k.fps = fps;
++        k.cell = cell;
++        k.loop = loop;
++        auto it = m_keyIndex.find(name);
++        if (it != m_keyIndex.end()) {
++            m_keys[static_cast<size_t>(it->second)] = k;
++            return true;
++        }
++        if (static_cast<int>(m_keys.size()) >= kMaxKeys)
++            return false;
++        m_keyIndex[name] = static_cast<int>(m_keys.size());
++        m_keys.push_back(k);
++        return true;
++    }
++
++    // adds or replaces the row of an effect (kind 0) or missile (kind 1); false (nothing changed) when the key is unknown or
++    // a field is out of range
++    bool setRow(int kind, int id, const std::string& keyName, double scale, int offX, int offY, bool add, int durationMs)
++    {
++        if ((kind != kKindEffect && kind != kKindMissile) || id < 1 || id > 65535)
++            return false;
++        auto it = m_keyIndex.find(keyName);
++        if (it == m_keyIndex.end() || !(scale >= kMinScale && scale <= kMaxScale) || offX < -kMaxOffset || offX > kMaxOffset ||
++            offY < -kMaxOffset || offY > kMaxOffset || durationMs < 0 || durationMs > kMaxDurationMs)
++            return false;
++        Row r;
++        r.key = it->second;
++        r.scale = static_cast<float>(scale);
++        r.offX = offX;
++        r.offY = offY;
++        r.add = add;
++        r.durationMs = durationMs;
++        rows(kind)[static_cast<uint32_t>(id)] = r;
++        return true;
++    }
++
++    // the row of an id, nullptr for none
++    const Row* find(int kind, uint32_t id) const
++    {
++        if (kind != kKindEffect && kind != kKindMissile)
++            return nullptr;
++        const auto& m = kind == kKindEffect ? m_effects : m_missiles;
++        auto it = m.find(id);
++        return it == m.end() ? nullptr : &it->second;
++    }
++
++    const Key* key(int index) const
++    {
++        return index >= 0 && index < static_cast<int>(m_keys.size()) ? &m_keys[static_cast<size_t>(index)] : nullptr;
++    }
++
++    int keyCount() const { return static_cast<int>(m_keys.size()); }
++    int rowCount() const { return static_cast<int>(m_effects.size() + m_missiles.size()); }
++
++    void clear()
++    {
++        m_keys.clear();
++        m_keyIndex.clear();
++        m_effects.clear();
++        m_missiles.clear();
++    }
++
++    bool enabled = false;
++
++private:
++    std::unordered_map<uint32_t, Row>& rows(int kind) { return kind == kKindEffect ? m_effects : m_missiles; }
++
++    std::vector<Key> m_keys;
++    std::unordered_map<std::string, int> m_keyIndex;
++    std::unordered_map<uint32_t, Row> m_effects;
++    std::unordered_map<uint32_t, Row> m_missiles;
++};
++
++// the one table of the client
++inline Table& table()
++{
++    static Table t;
++    return t;
++}
++
++// The frame `elapsedMs` after the effect appeared. A one-shot sheet is spread over the effect's own time (its last frame
++// held after it); a loop, or a sheet with no time (a missile), runs at its fps and wraps.
++inline int frameAt(const Key& k, long elapsedMs, int durationMs)
++{
++    if (k.frames <= 1 || elapsedMs <= 0)
++        return 0;
++    if (!k.loop && durationMs > 0) {
++        const long long f = static_cast<long long>(elapsedMs) * k.frames / durationMs;
++        return f >= k.frames ? k.frames - 1 : static_cast<int>(f);
++    }
++    const long long f = static_cast<long long>(elapsedMs) * k.fps / 1000;
++    return static_cast<int>(f % k.frames);
++}
++
++// the cell of a frame in the sheet, px
++inline Box cellBox(const Key& k, int frame)
++{
++    Box b;
++    if (k.cols <= 0 || frame < 0)
++        return b;
++    if (frame >= k.frames)
++        frame = k.frames - 1;
++    b.x = (frame % k.cols) * k.cell;
++    b.y = (frame / k.cols) * k.cell;
++    b.w = k.cell;
++    b.h = k.cell;
++    return b;
++}
++
++// the square on the screen: `tileX`, `tileY` is the top left of the effect's tile (the point the engine draws a 1x1 effect
++// at), `spriteSize` the px of one tile now (32, or 64 with HD Sprite Upscaling); the row's offset is in px of a 32 px tile
++inline Box destBox(int tileX, int tileY, int spriteSize, const Row& r)
++{
++    Box b;
++    const double unit = spriteSize / 32.0;
++    const double cx = tileX + spriteSize / 2.0 + r.offX * unit;
++    const double cy = tileY + spriteSize / 2.0 + r.offY * unit;
++    const int side = static_cast<int>(std::lround(r.scale * spriteSize));
++    b.w = side;
++    b.h = side;
++    b.x = static_cast<int>(std::lround(cx - side / 2.0));
++    b.y = static_cast<int>(std::lround(cy - side / 2.0));
++    return b;
++}
++
++// the turn of a sheet that flies right, in radians, for a flight of dx, dy screen px (y grows down, so a positive angle
++// turns clockwise on the screen, as Painter::rotate does); 0 for no flight
++inline float angleFor(double dx, double dy)
++{
++    if (dx == 0 && dy == 0)
++        return 0.0f;
++    return static_cast<float>(std::atan2(dy, dx));
++}
++
++// the same for one of the eight directions (Otc::Direction: North 0, East 1, South 2, West 3, NorthEast 4, SouthEast 5,
++// SouthWest 6, NorthWest 7); 0 for anything else
++inline float angleForDirection(int dir)
++{
++    static const int dx[8] = { 0, 1, 0, -1, 1, 1, -1, -1 };
++    static const int dy[8] = { -1, 0, 1, 0, -1, 1, 1, -1 };
++    if (dir < 0 || dir > 7)
++        return 0.0f;
++    return angleFor(dx[dir], dy[dir]);
++}
++
++} // namespace hdfx
++} // namespace chaos
++
++#endif
+diff -ru a/src/client/effect.cpp b/src/client/effect.cpp
+--- a/src/client/effect.cpp
++++ b/src/client/effect.cpp
+@@ -29,6 +29,9 @@
+ #include <framework/core/eventdispatcher.h>
+ #include <framework/util/extras.h>
+ #include <framework/stdext/fastrand.h>
++#include <framework/graphics/drawqueue.h>
++#include <framework/graphics/texturemanager.h>
++#include "spritemanager.h"
+ 
+ chaos::fxowner::ExemptIds Effect::s_exempt;
+ 
+@@ -75,9 +78,64 @@
+     if (alpha <= 0.0f)
+         return;
+     Color color(255, 255, 255, chaos::fxowner::alphaByte(alpha));
++    // Chaos (base patch 0220): the HD frame instead of the sprite when the option is on and the id has a row
++    if (drawHd(chaos::hdfx::kKindEffect, m_id, dest, (long)m_animationTimer.ticksElapsed(), m_duration, 0.0f, color))
++        return;
+     rawGetThingType()->draw(dest, 0, xPattern, yPattern, 0, m_animationPhase, color, lightView);
+ }
+ 
++// Chaos (base patch 0220): the sheet of each key, read the first time a row of it is drawn (null: unreadable, not tried again)
++static std::vector<TexturePtr> s_hdTextures;
++static std::vector<bool> s_hdTried;
++
++void Effect::clearHdTextures()
++{
++    s_hdTextures.clear();
++    s_hdTried.clear();
++}
++
++bool Effect::drawHd(int kind, uint32 id, const Point& dest, long elapsedMs, int durationMs, float angle, const Color& color)
++{
++    namespace hd = chaos::hdfx;
++    const hd::Table& table = hd::table();
++    if (!table.enabled)
++        return false;
++    const hd::Row* row = table.find(kind, id);
++    if (!row)
++        return false;
++    const hd::Key* key = table.key(row->key);
++    if (!key)
++        return false;
++    const size_t k = static_cast<size_t>(row->key);
++    if (s_hdTextures.size() < static_cast<size_t>(table.keyCount())) {
++        s_hdTextures.resize(table.keyCount());
++        s_hdTried.resize(table.keyCount(), false);
++    }
++    if (!s_hdTried[k]) {
++        s_hdTried[k] = true;
++        TexturePtr texture = g_textures.getTexture(key->file);
++        if (texture && texture->getWidth() >= key->cols * key->cell && texture->getHeight() >= key->rows * key->cell) {
++            texture->setSmooth(true);
++            s_hdTextures[k] = texture;
++        } else {
++            g_logger.warning(stdext::format("HD effects: %s is missing or smaller than its grid, the sprites are drawn", key->file));
++        }
++    }
++    const TexturePtr& texture = s_hdTextures[k];
++    if (!texture)
++        return false;
++
++    const hd::Box src = hd::cellBox(*key, hd::frameAt(*key, elapsedMs, durationMs > 0 ? durationMs : row->durationMs));
++    const hd::Box dst = hd::destBox(dest.x, dest.y, g_sprites.spriteSize(), *row);
++    const size_t start = g_drawQueue->size();
++    g_drawQueue->addTexturedRect(Rect(dst.x, dst.y, dst.w, dst.h), texture, Rect(src.x, src.y, src.w, src.h), color);
++    if (angle != 0.0f)
++        g_drawQueue->setRotation(start, Point(dst.x + dst.w / 2, dst.y + dst.h / 2), angle);
++    if (row->add)
++        g_drawQueue->setGlow(start);
++    return true;
++}
++
+ void Effect::onAppear()
+ {
+     m_animationTimer.restart();
+@@ -97,6 +155,8 @@
+         duration *= getAnimationPhases();
+     }
+ 
++    m_duration = duration; // Chaos (base patch 0220): the HD sheet of a one-shot is spread over this time
++
+     // schedule removal
+     auto self = asEffect();
+     g_dispatcher.scheduleEvent([self]() { g_map.removeThing(self); }, duration);
+diff -ru a/src/client/effect.h b/src/client/effect.h
+--- a/src/client/effect.h
++++ b/src/client/effect.h
+@@ -27,6 +27,7 @@
+ #include <framework/core/timer.h>
+ #include "thing.h"
+ #include "chaosfxowner.h"
++#include "chaoshdfx.h"
+ 
+ // @bindclass
+ class Effect : public Thing
+@@ -58,6 +59,13 @@
+     static void setAlphaExempt(int id, bool on) { s_exempt.set(id, on); }
+     static void clearAlphaExempt() { s_exempt.clear(); }
+ 
++    // Chaos (base patch 0220, chaoshdfx.h): HD effects. With the switch on and a row for (kind, id), draws the HD frame of
++    // `elapsedMs` over `durationMs` centred on the tile whose top left is `dest`, turned by `angle` (radians) and returns true;
++    // false draws nothing (the caller draws the sprite). Lua: g_client.setHdEffectKey / setHdEffect / clearHdEffects /
++    // setHdEffectsEnabled / isHdEffectsEnabled / getHdEffectCount.
++    static bool drawHd(int kind, uint32 id, const Point& dest, long elapsedMs, int durationMs, float angle, const Color& color);
++    static void clearHdTextures();
++
+ protected:
+     void onAppear() override;
+ 
+@@ -71,6 +79,7 @@
+     uint8 m_directionPatternY = 0;
+     bool m_useDirectionPattern = false;
+     Otc::MagicEffectSources m_source{ Otc::ME_SOURCE_DEFAULT };
++    int m_duration = 0; // Chaos (base patch 0220): the time onAppear gave the effect, ms
+ };
+ 
+ #endif
+diff -ru a/src/client/luafunctions_client.cpp b/src/client/luafunctions_client.cpp
+--- a/src/client/luafunctions_client.cpp
++++ b/src/client/luafunctions_client.cpp
+@@ -1411,6 +1411,28 @@
+     g_lua.bindSingletonFunction("g_client", "markEffectSources", [](int source, int x, int y, int z, const std::vector<int>& flat) {
+         return Effect::markSources(source, x, y, z, flat);
+     });
++    // Chaos (base patch 0220, chaoshdfx.h): HD effects, the keys (sheets) and rows of overlay module game_hdfx, and the switch
++    g_lua.bindSingletonFunction("g_client", "setHdEffectKey", [](const std::string& name, const std::string& file, int cols, int rows, int frames, int fps, int cell, bool loop) {
++        const bool ok = chaos::hdfx::table().setKey(name, file, cols, rows, frames, fps, cell, loop);
++        Effect::clearHdTextures();
++        return ok;
++    });
++    g_lua.bindSingletonFunction("g_client", "setHdEffect", [](int kind, int id, const std::string& key, double scale, int offX, int offY, bool add, int durationMs) {
++        return chaos::hdfx::table().setRow(kind, id, key, scale, offX, offY, add, durationMs);
++    });
++    g_lua.bindSingletonFunction("g_client", "clearHdEffects", []() {
++        chaos::hdfx::table().clear();
++        Effect::clearHdTextures();
++    });
++    g_lua.bindSingletonFunction("g_client", "setHdEffectsEnabled", [](bool enabled) {
++        chaos::hdfx::table().enabled = enabled;
++    });
++    g_lua.bindSingletonFunction("g_client", "isHdEffectsEnabled", []() {
++        return chaos::hdfx::table().enabled;
++    });
++    g_lua.bindSingletonFunction("g_client", "getHdEffectCount", []() {
++        return chaos::hdfx::table().rowCount();
++    });
+     g_lua.bindSingletonFunction("g_client", "setShowLootHighlightEffect", [](bool enabled) {
+         g_client.setShowLootHighlightEffect(enabled);
+     });
+diff -ru a/src/client/missile.cpp b/src/client/missile.cpp
+--- a/src/client/missile.cpp
++++ b/src/client/missile.cpp
+@@ -29,6 +29,7 @@
+ #include "game.h"
+ #include "chaosmissile.h"
+ #include "chaosmissileanim.h"
++#include "effect.h"
+ #include <framework/core/clock.h>
+ #include <framework/core/eventdispatcher.h>
+ #include <framework/graphics/drawqueue.h>
+@@ -117,6 +118,10 @@
+     // Chaos (base patch 0194): the phase cycles with the flight; before this the draw always passed phase 0
+     ThingType* animType = rawGetThingType();
+     const long elapsed = (long)m_animationTimer.ticksElapsed();
++    // Chaos (base patch 0220): the HD sheet (it flies right) turned to the flight, at the missile's place on its path
++    if (Effect::drawHd(chaos::hdfx::kKindMissile, m_id, dest + m_delta * chaos::missile::clampFraction(fraction), elapsed, (int)m_duration,
++                       chaos::hdfx::angleFor(m_delta.x, m_delta.y), color))
++        return;
+     if (!s_trails || !chaos::missile::wantsEffect(m_tiles)) {
+         animType->draw(dest + m_delta * fraction, 0, xPattern, yPattern, 0, missilePhase(animType, elapsed), color, lightView);
+         return;
