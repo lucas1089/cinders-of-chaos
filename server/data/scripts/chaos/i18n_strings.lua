@@ -4681,6 +4681,9 @@ return {
 		["Already unlocked."] = "Já desbloqueado.",
 		["No invasion reward: another character from your connection was online during the fight."] = "Sem recompensa da invasão: outro personagem da sua conexão estava online durante a luta.",
 		["No invasion reward: your part in the defence was too small."] = "Sem recompensa da invasão: sua participação na defesa foi pequena demais.",
+		["Invasion reward (rank %d, %d%% of the defence): %d gold to your bank%s%s.%s"] = "Recompensa da invasão (posição %d, %d%% da defesa): %d de ouro no seu banco%s%s.%s",
+		["Liberation reward (rank %d, %d%% of the defence): %d gold to your bank%s%s.%s"] = "Recompensa da libertação (posição %d, %d%% da defesa): %d de ouro no seu banco%s%s.%s",
+		["the unique %s"] = "o único %s",
 
 		-- Party Finder: refusals of party_finder_core.lua (K.reasons, translated on display) and notices (O147)
 		["The Party Finder is closed right now."] = "O Party Finder está fechado agora.",
