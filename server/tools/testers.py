@@ -147,6 +147,7 @@ import tester_pvp as PVP  # noqa: E402  (bots in PvP and the arena, O811)
 import tester_style as STY  # noqa: E402  (bots ride mounts and wear cosmetics, O812)
 import tester_craft as CR  # noqa: E402  (bots that craft and use professions, O810)
 import tester_codex as CDX  # noqa: E402  (bots use the Codex and the achievements, O813)
+import tester_shops as SH  # noqa: E402  (bots use the NPC shops and the exchange NPCs, O814)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -2143,6 +2144,18 @@ SPEAK_RE = re.compile(rb'\xaa[\x00-\xff]{4}[\x00-\xff]{2}')  # a creature speaks
 
 
 _CRAFT_DATA = {}
+
+
+def shop_data(server_dir):
+    """O814: the NPC lists (installed and repository files), the market floor rule and the Conquest vendor's level, read once a run"""
+    if 'cat' not in _SHOP_DATA:
+        _SHOP_DATA['cat'] = SH.read_catalog(server_dir)
+        _SHOP_DATA['floor'] = SH.floor_rule(os.path.join(server_dir or SH.SERVER, SH.MARKET_FILE))
+        _SHOP_DATA['cmin'] = SH.conquest_min(server_dir)
+    return _SHOP_DATA
+
+
+_SHOP_DATA = {}
 
 
 def craft_book():
@@ -5998,6 +6011,8 @@ class TesterBot(LT.Bot):
         ready |= self.craft_ready(now)   # O810: its own cooldown (CR.COOLDOWN), not the scheduler's
         scores.update(self.codex_needs(now))   # O813: the Codex and the achievements (their own gaps)
         ready |= {'codex', 'achieve'}
+        scores.update(self.shops_needs(now))   # O814: the NPC shops and the exchange NPCs (their own gaps)
+        ready |= {'shops', 'exchange'}
         if soc.get('role') or soc.get('invite_from'):
             ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
         trade = self.trade_state(now)
@@ -7549,6 +7564,109 @@ class TesterBot(LT.Bot):
             st['pets']['refused'] += 1
 
 
+    # ---------------------------------------------------------------- O814: the NPC shops and the exchange NPCs (tester_shops.py)
+    shops = None
+
+    def shops_of(self):
+        """what the bot knows of its potions, tools, empty slots and the exchange NPCs; kept over its sessions"""
+        if self.shops is None:
+            self.shops = {'shops_at': None, 'exchange_at': None, 'found_at': None, 'potions': None, 'tools': None, 'gaps': [],
+                          'conquest': None, 'flask': None}
+        return self.shops
+
+    def shops_free(self):
+        """the bot may walk to a shop: a walking bot no check, no party check, no keystone scenario, no raid and no fight holds"""
+        a = getattr(self, 'args', None)
+        return bool(self.walking() and self.alive and not self.died and self.name not in PARTY_BUSY and not self.stay
+                    and not self.in_raid and not (getattr(a, 'checks', False) and not self.checks_done)
+                    and not (getattr(a, 'keystones', False) and not self.keytest_done))
+
+    def shops_facts(self):
+        """the facts of SH.wants: the potions and tools it counted (`!tester count`: the bag report tops potions up), its empty slots, the bag"""
+        rep, m = self.bag_report or {}, self.shops_of()
+        return {'potions': m['potions'], 'tools': m['tools'], 'gaps': m['gaps'], 'level': self.level,
+                'bag': TC.bag_fill(rep) if rep else 0.0, 'sells': int(rep.get('sell') or 0) if rep else 0}
+
+    def shops_needs(self, now):
+        m = self.shops_of()
+        cmin = shop_data(getattr(self.args, 'server_dir', None))['cmin']
+        due = SH.conquest_due(m['conquest'], self.level, m['gaps']) if m['conquest'] and int(self.level or 0) >= cmin else None
+        ago = {k: (now - m[k + '_at']) if m[k + '_at'] is not None else None for k in ('shops', 'exchange')}
+        return SH.needs({'free': self.shops_free() and not self.fighting(), 'busy': self.name in PARTY_BUSY, 'resting': bool(self.back_at),
+                         'wants': SH.wants(self.shops_facts(), self.persona), 'since_shops': ago['shops'], 'since_exchange': ago['exchange'],
+                         'level': self.level, 'exchange_due': due, 'exchange_min': min(cmin, SH.FLASK_MIN)}, self.persona)
+
+    async def shops_look(self, now):
+        """the potions and tools counted (`!tester count`, helper v49), the worn slots now and then (`!tester found`)"""
+        m = self.shops_of()
+        ids = [SH.POTIONS['health'][1], SH.POTIONS['mana'][1]] + sorted(SH.TOOLS)
+        c = await SH.counts(self, ids)
+        if c is not None:
+            m['potions'] = {'health': c['n'].get(ids[0], 0), 'mana': c['n'].get(ids[1], 0)}
+            m['tools'] = {t: c['n'].get(t, 0) for t in SH.TOOLS}
+        if m['found_at'] is None or now - m['found_at'] >= SH.FOUND_EVERY:
+            f = await self.helper_says('found', 'found', 6.0)
+            if isinstance(f, dict) and not f.get('err'):
+                m['found_at'] = now
+                m['gaps'] = sorted(TX.slot_gaps(f).values())
+        await self.npcs_known()
+        return self.quests_world().get('npcs_all') or {}
+
+    def shops_protect(self):
+        """server ids no sale may take: crafting orbs, profession materials (O810), the items its market offers list (O805)"""
+        out = set(getattr(self.args, 'orb_ids', None) or ())
+        try:
+            out |= set(craft_book()['materials'])
+        except Exception:  # noqa: BLE001 - no professions file: the Loot Buyer refuses materials anyway
+            pass
+        h = self.thub()
+        out |= {v.get('sid') for v in h.listings.values() if v.get('seller') == self.name and v.get('sid') is not None}
+        return out
+
+    def shops_reach_once(self, positions):
+        """the hub shops against their temple (a static look, once a run)"""
+        st = SH.stats_of(self.results)
+        if st.get('reach_seen') or not positions:
+            return
+        st['reach_seen'] = True
+        st['floor_rule'] = shop_data(getattr(self.args, 'server_dir', None))['floor']
+        for kind, detail in SH.reach_findings(positions):
+            SH.add_finding(st, kind, self.name, detail)
+
+    async def do_shops(self, clock):
+        """O814: an NPC shop on foot: the NPC its wants name (potions, a tool, a basic piece, loot to sell), hi, trade, buy, sell, bye"""
+        if not self.shops_free():
+            return None
+        m, now = self.shops_of(), time.monotonic()
+        m['shops_at'] = now
+        why = (self.shops_needs(now).get('shops') or (0, ''))[1]
+        positions = await self.shops_look(now)
+        data = shop_data(getattr(self.args, 'server_dir', None))
+        SH.stats_of(self.results)['floor_rule'] = data['floor']
+        self.shops_reach_once(positions)
+        ok = await SH.shop_errand(self, JourneyIO(self, clock), clock, self.shops_facts(), data['cat'], positions, self.shops_protect(), why)
+        m['shops_at'] = time.monotonic()
+        self.hunt_since = None
+        return ok
+
+    async def do_exchange(self, clock):
+        """O814: an exchange NPC on foot: Iselde Varrow's window (Conquest Tokens, shards) or Veyra's Everfull flask upgrade"""
+        if not self.shops_free():
+            return None
+        m, now = self.shops_of(), time.monotonic()
+        m['exchange_at'] = now
+        data = shop_data(getattr(self.args, 'server_dir', None))
+        due = SH.conquest_due(m['conquest'], self.level, m['gaps']) if m['conquest'] else None
+        npc = SH.exchange_pick(self.level, data['cmin'], self.persona, self.rng(), SH.CONQUEST if due else None)
+        if npc is None:
+            return None
+        why = (self.shops_needs(now).get('exchange') or (0, ''))[1]
+        positions = await self.shops_look(now)
+        ok = await SH.exchange_errand(self, JourneyIO(self, clock), clock, npc, m['gaps'], None, m, data['cat'], positions, why)
+        m['exchange_at'] = time.monotonic()
+        self.hunt_since = None
+        return ok
+
     # ---------------------------------------------------------------- O813: the Codex and the achievements (tester_codex.py)
     codex = None
 
@@ -8164,6 +8282,8 @@ def report_text(a):
         text += '\n'.join(STY.report_lines(res['style'])) + '\n'
     if res.get('craft'):   # O810: professions, gathers, crafts, orbs, salvage, gambles, fusions, the exchange, gold, findings
         text += '\n'.join(CR.report_lines(res['craft'])) + '\n'
+    if res.get('shops'):   # O814: visits per shop NPC, bought / sold and gold, the exchanges, the findings
+        text += '\n'.join(SH.report_lines(res['shops'])) + '\n'
     if res.get('codex'):   # O813: Codex entries read, Bestiary unlocks seen, achievements progressed / earned, titles, the findings
         text += '\n'.join(CDX.report_lines(res['codex'])) + '\n'
     if not log:

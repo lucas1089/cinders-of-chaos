@@ -10869,6 +10869,72 @@ Not run on the live server yet: no server was at hand for this change. Unverifie
 its chunks for a tester, the Bestiary `kill` push matched to the loot filter's monster name on real kills (a party kill credits the most
 damage and the last hit), the title round trip, the language hello in the middle of a session, and the unlock text of a reward.
 
+### Bots use the shops and the exchange NPC (O814)
+
+Owner 2026-11-30 (pt-BR): tester bots use the NPC shops and the exchange NPC like players.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new
+`server/tools`), then Comandos > Ações rápidas > Testers e bots > card Testers > Iniciar. Nothing else to switch on: the shops and the
+exchange are two needs of the walking run (the default of `testers.py run`, O803). No new button, no new `chaos-ctl.sh` command and no new
+helper command (HELPER_VERSION stays 50; the errands use `count` of v49, `found`, `npcs list` and `enter npc`). Shell fallback:
+`chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card Testers > Relatório, `chaos-ctl.sh testers report`) has
+the new section "Shops and exchange (O814)".
+
+Files: `tools/tester_shops.py` (the pure parts: the NPC lists of the installed and repository `data/npc/*.xml` and of the windows the bots
+read, the wants, the needs, the NPC pick, the gold budget and reserve, the buy and sale plans, the verdicts, the exchange picks and
+verdicts, the text rules, the report; and the two errands), `tools/testers.py` (the wiring: `shops_needs` in `decide`, `do_shops`,
+`do_exchange`, `shops_look`, `shops_protect`, the report hook), `tools/bot_live.py` (goals "Shops" and "Exchange"; the errand in words
+follows the why through the `errand` keyword of `decision_view`). Tests: `python3 -I server/tools/tester_shops_test.py` (the rules on
+the real NPC files and the wiring on fake bots).
+
+**Who runs it.** A walking bot only: not `--teleports`, not closed test mode, not `--journey`, not `--video`; never a bot a check,
+`PARTY_BUSY`, a keystone scenario or a raid holds, never in a fight.
+
+**The shops.** A bot counts its health and mana potions, rope and shovel by `!tester count` (the bag report tops the potions up, so it is
+not read for them) and its worn slots by `!tester found` now and then. It wants: potions under its mark (20 plus 70 x its hunter share:
+a hunter keeps 90, a trader 20), loot to sell when the backpack is 60 % full and holds what the Loot Buyer buys, a rope or a shovel it
+lacks, a basic piece for an empty slot (level 40 and up, the Gambler). It walks to the nearest NPC whose list sells the want (Veyra the
+Apothecary for potions and tools; the Wandering Merchant only where a bot saw him), on foot from the temple (`reach_npc`: the Town
+Portal, the hall, the engine path, the Go to NPC button; the helper's `enter npc` last, counted). Then "hi", "trade", the window read,
+the buys inside a budget (a reserve of 500 + 25 per level, at most 200000, stays; one visit spends a share of what is above it: hunter
+60 %, explorer 45 %, social 40 %, trader 30 %), the sales (only rows the bag report marks `sell`: never a worn piece, the sale packet
+ignores the equipment; never a supply, currency, container or locked item such as a quest item; never a crafting orb, a profession
+material of O810 or an item the bot lists on the market, O805; a trader sells every kind, the others a share), the window closed, "bye".
+At the Gambler the bot uses his window (opcode `gamble`) for the empty slot. Every buy and sale is proved by the gold in the backpack and
+the bank and the item count before and after, and by the server's own line ("Bought 55x health potion for 2475 gold.", "Sold ...").
+No gold or item grant: the testers' own gold and items only.
+
+**The exchange NPC.** Two NPCs exchange in this game, both covered:
+- Iselde Varrow, the Conquest vendor (`conquest.lua`, opcode `conquest`, level 50): Conquest Tokens for a unique or set piece of the
+  bot's level band, and two Ascended Shards of one kind for one of another (her conversion). This is "the exchange NPC": she is the
+  one a player brings tokens and items to for other items. The bot says "hi" and "wares" (her window opens), reads the state, buys the
+  piece that fills an empty slot (else the cheapest it may wear) when the tokens are there, else converts shards of its richest kind
+  into its scarcest when it keeps at least one, reads the state again, "bye".
+- Veyra the Apothecary's Everfull flask upgrade (potions and the flask for the next tier, level 80 and up): "hi", "upgrade", the line
+  she names when there are several, "yes" when the bot holds the potions she asks, "bye".
+Left to their own errands: the faction quartermasters' token turn-in (O806 `chore_faction`), the Material Broker's tools and materials
+(O810), the Orb Exchange (O805 / O810), Osric the Chandler's Candlemarks (O653 check).
+
+**Findings.** A price in the window other than the gold charged; gold taken and no item given, or an item and no gold; an item sold for
+another price than shown (the Loot Buyer may pay a rare copy more than its list, never less); a sale that took the item and paid no
+gold; an item the NPC lists and refuses with the gold there (a refusal a player meets, such as no money, no room, the level, is
+counted, not a finding); a sell price above a buy price in one window or above what another NPC sells it for (a gold loop); the unset
+price 4294967295; an NPC price under the market floor rule (`market_config.lua` has no NPC price floor today: the report says so and the
+check is off until a key `npcFloor` exists); no trade window from a shop NPC; an exchange that takes and gives nothing, gives the wrong
+count, takes another token price than shown, or refuses with everything held; an exchange keyword ("wares", "upgrade") with no answer;
+NPC text with nil, %s, {name} or an unreplaced |PLAYERNAME|, or an English line that has a pt-BR translation said to a pt-BR bot; a hub
+shop (Loot Buyer, Veyra, the Gambler, Iselde Varrow) more than 80 tiles from Cinderhold's temple or on another floor, or one the walk did
+not reach.
+
+**Report.** "Shops and exchange (O814)": visits per NPC, windows read, items bought and the gold paid, items and kinds sold and the gold
+earned, the exchange (Conquest looks, trades and tokens, conversions, flask asks and upgrades, silent keywords), the wants that sent a
+bot, the refusals a player meets, the market floor rule, helper teleports in place of walking, the findings. Data: run.json `shops`.
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the walk to Iselde Varrow and the
+Gambler from the temple, her "wares" opening the window for a tester, the `count` answer right after a buy (the gold of a bank payment
+included), the Loot Buyer's sale lines for several kinds at once, the pt-BR texts of the NPC greetings for a pt-BR bot, and Veyra's
+upgrade answers with the potions in the backpack.
+
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
 Owner log 2026-10-28: every autosave printed `[Error - Game::saveIncremental] Could not save player Tester Ach.` (summary
