@@ -55,6 +55,9 @@ GOALS = {
     'checks': ('System checks', 'the system checks of its class'),
     'journey': ('Journey', 'the levelling journey on foot'),
     'hold': ('Wait', 'waits in the temple (video run)'),
+    'explore': ('Explore', 'walk to a place no bot reached yet and look for bugs on the way (O803)'),
+    'rest': ('Rest', 'walk slowly in the protection zone until the health is back (O803)'),
+    'back': ('Walk to a hunt', 'walk back to a hunt by the temple teleport, the hall stairs and the hunt teleport (O803)'),
 }
 
 
@@ -174,6 +177,17 @@ def behaviour_view(name, checks_todo=None, level=None, class_name=None):
     if name not in ('checks', 'journey'):
         plan = ['Finish: ' + what if what else 'Finish', 'Then the scheduler picks the next behaviour after 5 to 15 seconds']
     return {'goal': label, 'why': clean(why), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
+
+
+def decision_view(name, why='', score=None, steps=None):
+    """O803: goal, why, plan of a need the bot picked by its scores (tester_explore.needs / choose): the reason of the score is the why,
+    the route steps the plan"""
+    label, what = GOALS.get(name, (name.capitalize(), ''))
+    w = why or what or 'picked by its needs'
+    if score is not None:
+        w = '%s (score %d)' % (w, round(score))
+    plan = [p for p in (steps or []) if p] or ['Finish: ' + what if what else 'Finish', 'Then the needs are weighed again after a short pause (0.3 to 2 s)']
+    return {'goal': label, 'why': clean(w), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
 # ------------------------------------------------------------------------------------------------ the writer

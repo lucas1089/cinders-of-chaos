@@ -33,6 +33,9 @@ BEHAVIOURS = {
     'loot':     (8, 30),     # loot filter take, open the backpack
     'relog':    (2, 600),    # log out and in again
     'keep':     (6, 150),    # the bag the way a player keeps it: wear a better piece, sell at the Loot Buyer, drop junk (O584)
+    'explore':  (10, 45),    # O803: walk to a place no bot reached yet, note what is wrong on the way (tester_explore.py)
+    'rest':     (0, 0),      # O803: after a flee or a death, a slow walk in the protection zone until the health is back (picked by need only)
+    'back':     (0, 0),      # O803: the walk back to a hunt by the hall (picked by need only)
 }
 
 

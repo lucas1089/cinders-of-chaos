@@ -262,6 +262,18 @@ class Views(unittest.TestCase):
         self.assertEqual(v['plan'], ['Check: pets', 'Check: rift'])
         self.assertEqual(BL.behaviour_view('newthing')['goal'], 'Newthing')
 
+    def test_decision_view(self):
+        # O803: the need the bot picked, the reason of its score, the route steps
+        v = BL.decision_view('explore', 'explorer share 40 %, never explored', 61.4, ['Walk to NPC Ana', 'Say hi'])
+        self.assertEqual(v['goal'], 'Explore')
+        self.assertEqual(v['why'], 'explorer share 40 %, never explored (score 61)')
+        self.assertEqual(v['plan'], ['Walk to NPC Ana', 'Say hi'])
+        v = BL.decision_view('rest')
+        self.assertEqual(v['goal'], 'Rest')
+        self.assertIn('protection zone', v['why'])
+        self.assertIn('0.3 to 2 s', v['plan'][1])
+        self.assertEqual(len(BL.decision_view('back', 'x', None, ['s%d' % i for i in range(20)])['plan']), BL.PLAN_MAX)
+
     def test_every_scheduler_behaviour_has_a_label(self):
         for k in TC.BEHAVIOURS:
             self.assertIn(k, BL.GOALS, k)

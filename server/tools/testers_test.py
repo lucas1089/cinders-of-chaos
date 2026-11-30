@@ -44,7 +44,7 @@ for _ in range(4000):
     name = s.next(now)
     seen[name] = seen.get(name, 0) + 1
     now += 10
-ok(set(seen) == set(TC.BEHAVIOURS), 'every behaviour runs in a long run')
+ok(set(seen) == {k for k, (w, _) in TC.BEHAVIOURS.items() if w > 0}, 'every weighted behaviour runs in a long run (O803: rest and back are picked by need only)')
 ok(seen['hunt'] > seen['town'] * 3, 'hunting is far more common than going to town')
 eq(seen['relog'] <= 4000 * 10 // 600 + 1, True, 'relog honours its cooldown')
 s = TC.Scheduler(1, {'relog': (1, 600)})
@@ -2104,7 +2104,7 @@ ok(hasattr(T.TesterBot, 'do_hold'), 'the free loop of a finished run is a behavi
 
 # the picking: a finished checks run in a video run asks for `hold`, never one of the free activities
 _src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testers.py'), encoding='utf-8').read()
-_pick = _src[_src.index("name = self.sched.next(now) or 'hunt'"):_src.index("self.last = name\n                self.results.behaviour(name, 'tried')")]
+_pick = _src[_src.index("name, why, score = None, None, None"):_src.index("self.last = name\n                self.results.behaviour(name, 'tried')")]
 ok("elif self.video():" in _pick and "name = 'hold'" in _pick, 'act(): a video run that has no check left holds, the scheduler is not asked for anything else')
 ok(_pick.index("'checks'") < _pick.index("'hold'"), 'the checks come first, the hold after')
 ok(_src.count("!tester hunt") >= 1 and "and not self.stay and not self.video()" in _src, 'the rest of a death never sends a video bot to its hunt')
@@ -2240,6 +2240,138 @@ _txt = b'You do not have room or capacity for any coins.'
 _js = b'{"action":"open","data":[0,5000,0,0]}'
 _ro.read(b'\xb4\x15' + struct.pack('<H', len(_txt)) + _txt + b'\x32\x6e' + struct.pack('<H', len(_js)) + _js)
 ok(_ro_seen and any('room or capacity' in t for t in _ro_seen[0]), 'read(): the text of the message is known when its extended answer is handled')
+
+# ---------------------------------------------------------------- O803: bots that walk, explore and decide by their needs
+import tester_explore as TE  # noqa: E402
+
+_a803 = T.parse(['run', '--server-dir', '/nonexistent', '--key-file', '/nonexistent/key'])
+ok(_a803.walk, 'the default run walks (O803)')
+ok(not T.parse(['run', '--server-dir', '/x', '--key-file', '/x/k', '--teleports']).walk, '--teleports is the run of before')
+
+
+class AWalk(A):
+    walk = True
+    checks = False
+    closed = False
+    journey = False
+    keystones = False
+    video = False
+    next_request = None
+
+
+class AWalkClosed(AWalk):
+    closed = True
+
+
+_res803 = T.Results(4)
+_w = T.TesterBot(2, dict(bot), AWalk(), 1, _res803, {'rotation': [], 'heal': None})
+ok(_w.walking() and _w.idle_watch is not None, 'a walking bot watches its stands')
+ok(not T.TesterBot(3, dict(bot), AWalkClosed(), 1, T.Results(1), {'rotation': [], 'heal': None}).walking(), 'closed test mode keeps its own rules')
+ok(not T.TesterBot(4, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': None}).walking(), 'a bare test double does not walk')
+eq(_w.persona, TE.personality(2), 'the personality by index')
+
+_w.back_at, _w.health = _time.monotonic() + 30, 35
+_picked = [_w.decide(_time.monotonic())[0] for _ in range(40)]
+ok(_picked.count('rest') > 20 and not {'hunt', 'back', 'explore'} & set(_picked), 'resting: mostly the rest, never the hunt, the walk back or an exploration')
+_n, _why, _sc = _w.decide(_time.monotonic())
+ok(isinstance(_why, str) and _why and _sc is not None, 'a decision carries its reason and its score')
+ok(_res803.d['explore']['picks'].get('rest', 0) > 20 and _res803.d['explore']['personas'] == {_w.persona['main']: 1},
+   'the picks and the personality go into the report once')
+_w.back_at, _w.want_back, _w.health = None, True, 100
+_picked = [_w.decide(_time.monotonic())[0] for _ in range(40)]
+ok(_picked.count('back') > 10 and 'rest' not in _picked, 'the rest is over: the walk back is a top need')
+
+# keep_alive: the rest is over, the bot walks back (no `!tester hunt`)
+_w.conn = C()
+_w.cid, _w.want_back, _w.stay = 0, False, False
+_w.back_at, _w.rest_since, _w.health = _time.monotonic() - 1, _time.monotonic() - 200, 100
+_w.trouble = [_time.monotonic() - 5, _time.monotonic() - 2]
+_w.keep_alive(_time.monotonic())
+ok(_w.want_back and _w.back_at is None, 'keep_alive: the rest is over, the walk back is wanted')
+ok(not any(b'!tester hunt' in x for x in _w.conn.sent), 'keep_alive: no helper teleport to the hunt in a walking run')
+ok(_w.trouble == [], 'two deaths or flees in a row: the hunt it had is left out of the next walk')
+
+# findings from the texts and the window answers
+_w.last_pos = (100, 200, 7)
+_w.on_text('Your reward: nil gold coins.')
+_f = _res803.d['explore']['findings'].get('a Lua value in a text')
+ok(_f and _f['first']['pos'] == [100, 200, 7] and _f['first']['bot'] == _w.name, 'a Lua value in a server text is a finding with the position')
+_w.on_text('[tester-helper] info {"cid":5,"level":30}')
+eq(_res803.d['explore']['findings']['a Lua value in a text']['n'], 1, 'the helper lines are no finding')
+_w.on_extended(77, '{"action":"open","data":{broken')
+_w.on_extended(77, '{"action":"open","data":{broken again')
+eq(_res803.d['explore']['findings']['a window answer that is not JSON']['n'], 1, 'a window answer that does not parse: once per window')
+_w.on_extended(78, 'plain text payload')
+eq(_res803.d['explore']['findings']['a window answer that is not JSON']['n'], 1, 'a payload that is not meant as JSON is none')
+
+# coverage from the helper answers, `hunt where` is no arrival
+_w.hunt_since = None
+_w.on_text('[tester-helper] hunt {"pos":{"x":300,"y":300,"z":7},"spot":{"x":310,"y":300,"z":7},"dist":10,"where":true}')
+ok(_w.hunt_since is None, '`hunt where` does not put the bot at its hunt')
+ok('18:18:7' in _res803.d['explore']['cells'], 'the position of a helper answer covers its cell')
+_w.on_text('[tester-helper] hunt {"pos":{"x":300,"y":300,"z":7},"here":true,"state":"ok"}')
+ok(_w.hunt_since is not None, '`hunt here`: the bot hunts where it stands')
+
+# go_hunt: a near spot is walked to; no spot: the route by the hall, the helper's `hunt` after the budget (counted)
+_gh = T.TesterBot(5, dict(bot), AWalk(), 1, T.Results(1), {'rotation': [], 'heal': None})
+_gh.alive, _gh.died, _gh.conn = True, False, _WConn()
+_gh_cmds = []
+_gh_where = [{'pos': {'x': 1, 'y': 1, 'z': 7}, 'spot': {'x': 11, 'y': 1, 'z': 7}, 'dist': 10, 'where': True}]
+
+
+async def _gh_says(command, kind, wait=4.0):
+    _gh_cmds.append(command)
+    if command == 'hunt where':
+        return _gh_where[0]
+    if command in ('hunt here', 'hunt'):
+        return {'pos': {'x': 11, 'y': 1, 'z': 7}}
+    return None
+
+
+async def _gh_walk(args, clock):
+    _gh_cmds.append('walk ' + args)
+    return 'foot'
+_gh.helper_says, _gh.walk_to = _gh_says, _gh_walk
+_gclock = {'until': _time.monotonic() + 60, 'stop': False}
+ok(asyncio.run(_gh.go_hunt(_gclock, 'back to a hunt')), 'go_hunt: the near spot')
+eq(_gh_cmds, ['hunt where', 'walk pos 11 1 7', 'hunt here'], 'go_hunt: `hunt where`, the walk, `hunt here`; no teleport')
+_gh_cmds.clear()
+_gh_where[0] = {'pos': {'x': 1, 'y': 1, 'z': 7}, 'where': True}
+ok(asyncio.run(_gh.go_hunt(_gclock, 'back to a hunt', budget=0)), 'go_hunt: the fallback answered')
+eq(_gh_cmds, ['hunt where', 'hunt'], "go_hunt: no spot and no time left: the helper's `hunt`")
+_fb = _gh.results.d['explore']['walks']['fallbacks']
+ok(any(k.startswith('hunt: the walk by the hall did not arrive in 0 s') for k in _fb), 'the fallback counted with its reason')
+
+# io.go walks in a walking run
+_gio = T.TesterBot(6, dict(bot), AWalk(), 1, T.Results(1), {'rotation': [], 'heal': None})
+_gio.alive, _gio.died = True, False
+_gio_calls = []
+
+
+async def _gio_town(clock, why):
+    _gio_calls.append(('town', why))
+    return True
+
+
+async def _gio_hunt(clock, why, budget=0):
+    _gio_calls.append(('hunt', budget))
+    return True
+_gio.go_town, _gio.go_hunt = _gio_town, _gio_hunt
+_kio = T.KeyIO(_gio, _gclock)
+ok(asyncio.run(_kio.go('town')) and _gio.stay, 'io.go(town) by the Town Portal; the bot stays')
+ok(asyncio.run(_kio.go('hunt')) and not _gio.stay, 'io.go(hunt) on foot')
+eq(_gio_calls, [('town', 'a check asked for the temple'), ('hunt', TE.CHECK_COMMUTE)], 'the checks walk, with their own budget')
+
+# the stand watch: steps and casts are moves, a long gap is a stand counted by what the bot did
+_iw = _w.idle_watch
+_iw.last, _iw.over, _iw.by = _time.monotonic() - 30, 0, {}
+_w.last = 'checks'
+_w.mark_act('spell exori')
+eq((_iw.over, _iw.by), (1, {'checks': 1}), 'a cast after 30 s of standing: one stand, while the checks ran')
+_src803 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testers.py'), encoding='utf-8').read()
+ok("TE.report_lines(res['explore'])" in _src803, 'the report has the O803 sections')
+for _name in ('rest', 'back', 'explore'):
+    ok(hasattr(T.TesterBot, 'do_' + _name), 'the behaviour %s runs' % _name)
 
 for f in FAILS:
     print('FAIL ' + f)

@@ -4693,6 +4693,136 @@ do
 		COMBAT_NONE, ORIGIN_SPELL, Chaos.healthFactor, Game.createMonster, Game.getSpectators, ChaosSpellFormsCore, ChaosSpellAwakeningCore, ChaosClasses = (table.unpack or unpack)(saved, 1, 16)
 end
 
+-- ------------------------------------------------------------------ O803: bots that walk and explore
+do
+	check(HELPER_VERSION >= 48, "the helper is version 48 or later (O803: explore, tile, path toward, hunt here / where)")
+	check(H.COMMANDS.explore and H.COMMANDS.tile and H.parseCommand("explore regions #4") == "explore" and H.parseCommand("tile 1 2 7") == "tile",
+		"explore and tile are registered commands")
+	eq(H.parseHunt("here"), "here", "hunt here")
+	eq(H.parseHunt(" WHERE "), "where", "hunt where (any case)")
+	local tw = H.parsePath("toward 100 200 7")
+	check(tw and tw.kind == "toward" and tw.x == 100 and tw.y == 200 and tw.z == 7, "path toward X Y Z")
+	check(H.parsePath("TOWARD 1 2 3").kind == "toward" and H.parsePath("toward 1 2") == nil and H.parsePath("toward 1 2 16") == nil
+		and H.parsePath("toward 0 2 7") == nil, "path toward: three map numbers")
+	-- the legs of a long walk
+	local c = H.towardCandidates({x = 100, y = 100, z = 7}, {x = 110, y = 100, z = 7}, 1)
+	check(#c == 1 and c[1].x == 110, "toward: a goal within 16 tiles is its own leg")
+	check(#H.towardCandidates({x = 100, y = 100, z = 7}, {x = 200, y = 100, z = 6}, 1) == 0, "toward: another floor has no leg")
+	c = H.towardCandidates({x = 100, y = 100, z = 7}, {x = 200, y = 100, z = 7}, 0)
+	check(c[1].x == 114 and c[1].y == 100, "toward: straight on first, 14 tiles along the line")
+	check(c[2].x == 114 and c[2].y ~= 100 and #c >= 10, "toward: then the side steps across the line, then shorter legs")
+	local c2 = H.towardCandidates({x = 100, y = 100, z = 7}, {x = 200, y = 100, z = 7}, 1)
+	check(c2[1].x == 114 and c2[1].y == 100 and c2[2].y ~= c[2].y, "toward: another seed turns the order of the sides (two walks do not trace one line)")
+	c = H.towardCandidates({x = 100, y = 100, z = 7}, {x = 100, y = 50, z = 7}, 0)
+	check(c[1].x == 100 and c[1].y == 86, "toward: north")
+	local seen = {}
+	for _, p in ipairs(H.towardCandidates({x = 100, y = 100, z = 7}, {x = 160, y = 160, z = 7}, 3)) do
+		local k = p.x .. "," .. p.y
+		check(not seen[k], "toward: no tile twice (" .. k .. ")")
+		seen[k] = true
+	end
+	-- explore: the parser, the marks, the regions
+	local o = H.parseExplore(nil)
+	check(o.what == "near" and o.range == 60, "explore: no word is the places within 60 tiles")
+	eq(H.parseExplore("500").range, 120, "explore: the range is capped")
+	eq(H.parseExplore("Regions").what, "regions", "explore regions")
+	check(H.parseExplore("fly") == nil and select(2, H.parseExplore("0")) == "usage: explore [RANGE] | regions", "explore: anything else is the usage")
+	check(H.parseTile("1 2 7").x == 1 and H.parseTile("1 2") == nil and H.parseTile("a b c") == nil, "tile X Y Z")
+	local mk = {{k = "temple", x = 100, y = 100, z = 7, n = "Temple"}, {k = "boss", x = 101, y = 100, z = 7, n = "Boss"},
+		{k = "npc", x = 110, y = 100, z = 7, n = ("N"):rep(60)}, {k = "depot", x = 105, y = 100, z = 6, n = "Depot"},
+		{k = "shop", x = 100, y = 100, z = 5, n = "Two floors up"}, {k = "hunt", x = 300, y = 100, z = 7, n = "Far"},
+		{k = "guild", x = 102, y = 100, z = 7, n = "Guild"}, {k = "quest", x = 120, y = 120, z = 7, n = "Quest"}}
+	local list = H.exploreMarks(mk, {x = 100, y = 100, z = 7}, 60)
+	eq(#list, 4, "explore marks: no boss room, no guild hall, nothing two floors away or out of range")
+	check(list[1].k == "temple" and list[1].d == 0 and list[2].k == "npc" and #list[2].n == 40 and list[3].k == "quest" and list[4].k == "depot" and list[4].d == 55,
+		"explore marks: nearest first, a floor counts 50 tiles, names cut to 40")
+	eq(#H.exploreMarks(mk, {x = 100, y = 100, z = 7}, 60, 2), 2, "explore marks: at most the limit")
+	eq(#H.exploreMarks(mk, nil, 60), 0, "explore marks: no position, nothing")
+	eq(H.regionKey({x = 130, y = 64, z = 7}), "2:1:7", "region key: 64 tiles a region")
+	local regs = H.exploreRegions(mk)
+	check(#regs == 4 and regs[1].key == "1:1:5" and regs[#regs].key == "4:1:7", "explore regions: by region, sorted, the boss and the guild left out")
+	local r17
+	for _, r in ipairs(regs) do if r.key == "1:1:7" then r17 = r end end
+	check(r17 and r17.n == 3 and r17.x == 100, "explore regions: the count of places, the first place's position")
+	-- the engine file
+	local savedTile, savedSpect = Tile, Game.getSpectators
+	local saved = {ITEM_TYPE_TELEPORT, TILESTATE_PROTECTIONZONE, ChaosPoi}
+	ITEM_TYPE_TELEPORT, TILESTATE_PROTECTIONZONE = 21, 8
+	local grid = {}
+	Tile = function(p)
+		if not p or not p.x then return nil end
+		local f = grid[p.x .. "," .. p.y .. "," .. p.z] or {}
+		local t = {}
+		function t:getGround() if f.noGround then return nil end return true end
+		function t:hasFlag(flag)
+			if flag == TILESTATE_BLOCKSOLID then return f.solid == true end
+			if flag == TILESTATE_TELEPORT then return f.dest ~= nil end
+			if flag == TILESTATE_FLOORCHANGE then return f.change ~= nil end
+			if flag == TILESTATE_PROTECTIONZONE then return f.pz == true end
+			return false
+		end
+		function t:getTopCreature() return f.creature and {} or nil end
+		function t:getItemByType(kind) if kind == ITEM_TYPE_TELEPORT and f.dest then return {getDestination = function() return f.dest end} end end
+		function t:getItems() return {} end
+		function t:getPosition() return p end
+		return t
+	end
+	grid["103,100,7"] = {dest = {x = 900, y = 900, z = 7}}
+	grid["98,100,7"] = {change = "up"}
+	grid["100,100,7"] = {pz = true}
+	grid["105,105,7"] = {solid = true}
+	grid["106,105,7"] = {creature = true}
+	grid["114,100,7"] = {solid = true}
+	ChaosPoi = {all = mk}
+	local npc = {isNpc = function() return true end, isMonster = function() return false end, getName = function() return "Ana the Smith" end,
+		getPosition = function() return {x = 104, y = 101, z = 7} end, getMaster = function() return nil end}
+	Game.getSpectators = function() return {npc} end
+	local ex = creature(268435480, "Tester Exa", {store = {[ST] = 1}, pos = {x = 100, y = 100, z = 7}})
+	local asked
+	ex.getPathTo = function(self, pos, minD, maxD) asked = {pos = pos, minD = minD, maxD = maxD} return {1, 1, 1} end
+	local function say3(text) talks["!tester"].onSay(ex, "!tester", text) end
+	say3("explore #800")
+	local m = last(ex)
+	check(m:find('"seq":800', 1, true) and m:find('"k":"temple"', 1, true) and not m:find('"k":"boss"', 1, true) and m:find('"pz":true', 1, true)
+		and m:find('"ground":true', 1, true), "explore: the marks round the bot, its own tile: " .. m)
+	check(m:find('"n":"Ana the Smith"', 1, true) and m:find('"x":104', 1, true), "explore: the NPCs in sight")
+	check(m:find('"dest":{"x":900,"y":900,"z":7}', 1, true) and m:find('"change":"up"', 1, true), "explore: the teleports and stairs within reach, where a teleport leads")
+	eq(#ex.log.teleports, 0, "explore moves nothing")
+	say3("explore regions #801")
+	check(last(ex):find('"regions":[', 1, true) and last(ex):find('"key":"1:1:7"', 1, true), "explore regions: the map's places by region")
+	say3("tile 105 105 7 #802")
+	check(last(ex):find('"solid":true', 1, true) and last(ex):find('"creature":false', 1, true), "tile: a wall: " .. last(ex))
+	say3("tile 106 105 7 #803")
+	check(last(ex):find('"creature":true', 1, true) and last(ex):find('"solid":false', 1, true), "tile: a creature in the way")
+	say3("tile 103 100 7 #804")
+	check(last(ex):find('"dest":{"x":900', 1, true), "tile: a teleport and where it leads")
+	say3("tile 200 100 7 #805")
+	check(last(ex):find('"err":"too far"', 1, true), "tile: only round the bot")
+	-- path toward: the straight tile is a wall, the next candidate with a path is the leg; the answer's dist is the whole way
+	say3("path toward 200 100 7 #806")
+	m = last(ex)
+	check(m:find('"name":"toward"', 1, true) and m:find('"dist":100', 1, true) and m:find('"path":[1,1,1]', 1, true) and asked.pos.x == 114 and asked.pos.y ~= 100,
+		"path toward: a free tile beside the wall on the way, the distance to the goal: " .. m)
+	say3("path toward 105 100 7 #807")
+	check(asked.pos.x == 105 and asked.maxD == 1 and last(ex):find('"dist":5', 1, true), "path toward: a near goal is walked to directly")
+	say3("path toward 200 100 6 #808")
+	check(last(ex):find('"err":"another floor"', 1, true), "path toward: another floor is refused")
+	-- hunt here / where: no teleport
+	local HS = H.STORAGE
+	ex.store[HS + 2], ex.store[HS + 3], ex.store[HS + 4] = nil, nil, nil
+	say3("hunt where #809")
+	check(last(ex):find('"where":true', 1, true) and not last(ex):find('"spot"', 1, true), "hunt where: no spot yet")
+	ex.pos = {x = 130, y = 100, z = 7}
+	say3("hunt here #810")
+	check(last(ex):find('"here":true', 1, true) and ex.store[HS + 2] == 130 and #ex.log.teleports == 0, "hunt here: the spot is where the bot stands, no teleport")
+	ex.pos = {x = 100, y = 100, z = 7}
+	say3("hunt where #811")
+	check(last(ex):find('"spot":{"x":130,"y":100,"z":7}', 1, true) and last(ex):find('"dist":30', 1, true) and #ex.log.teleports == 0,
+		"hunt where: the spot and how far, no teleport")
+	Tile, Game.getSpectators = savedTile, savedSpect
+	ITEM_TYPE_TELEPORT, TILESTATE_PROTECTIONZONE, ChaosPoi = saved[1], saved[2], saved[3]
+end
+
 print = origPrint
 print(string.format("tester_helper_test: %d checks, %d failures", count, failures))
 os.exit(failures == 0 and 0 or 1)

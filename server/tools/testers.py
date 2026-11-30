@@ -58,6 +58,15 @@ and basic pieces at the shops on foot, a TEST ONLY gold grant as the named fallb
 the free activities (a bot whose check is done waits in the temple), a member waits for its leader to the end, the leader tries the gather again (every bot alive and in
 the temple first) inside N minutes (default 120), a member that dies in the prep waits for its next login and its prep goes on, the trials of the prep are the
 helper's TEST ONLY grant, not a fight. A death line names the last hits the server sent. The normal closed audit is unchanged.
+Walking (O803, tester_explore.py, helper v48; the default): a bot decides by its needs, not by fixed timers: health, the rest after a flee or a death,
+the bag, the time since it last explored, the places near it no bot reached, other testers online give scores (tester_explore.needs), and it does one
+of the best with some randomness and a personality of its own (explorer, hunter, trader, social, seeded by its index). It walks to its hunts by
+the journey's route (the temple teleport, the hall's stairs, the hunt teleport), to the shops and the depot on foot, back to town by the Town
+Portal; it rests by walking slowly in the protection zone; it explores: walks to map marks, NPCs, teleports and stairs no bot reached yet, notes
+a refused step on a free path, a teleport or stairs that do not move it or put it elsewhere, a landing on no ground, a stuck spot, an NPC that
+does not answer hi, a server text with a Lua value or a placeholder and a window answer that is not JSON. The report adds "Bots that walk and
+explore (O803)", "Map coverage" and "Exploration findings"; every helper teleport in place of a walk is counted with its reason. The flee under
+40 % health stays the helper's `town` (an emergency). --teleports: the run of before.
 --retreat-at N (O662): the bots retreat under N percent health instead of 30 (a timid player): the scenario that forces a second retreat in a loop, so the
 raid's Leave button and the Town Portal refusal inside a dungeon are asked live (tester_checks.py retreat_at).
 """
@@ -65,6 +74,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import math
 import os
 import random
 import re
@@ -88,6 +98,7 @@ import tester_closed as TCL  # noqa: E402  (closed test mode, O582)
 import tester_journey as TJ  # noqa: E402  (the levelling journey on foot, O654)
 import tester_weapons as TW  # noqa: E402  (what a weapon is worth to a class's spells, O665)
 import bot_live as BL  # noqa: E402  (the live state of the bots for the staff map, O727)
+import tester_explore as TE  # noqa: E402  (bots that walk, explore and decide by their needs, O803)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -777,10 +788,20 @@ class KeyIO:
         return bool(self.bot.alive and not self.bot.died and not self.clock['stop'])
 
     async def go(self, place):
-        """the temple ('town') or the hunt spot ('hunt') through the helper; True when it answered without an error"""
+        """the temple ('town') or the hunt spot ('hunt') through the helper; True when it answered without an error. O803: in a walking run
+        the bot goes there as a person does (the Town Portal; the hall's teleports and stairs), the helper's teleport is the counted fallback"""
         if not self.alive():
             return False
         self.bot.stay = place == 'town'
+        walking = getattr(self.bot, 'walking', None)
+        if walking is not None and walking() and place in ('town', 'hunt'):
+            if place == 'town':
+                ok = await self.bot.go_town(self.clock, 'a check asked for the temple')
+            else:
+                ok = await self.bot.go_hunt(self.clock, 'a check asked for the hunt', budget=TE.CHECK_COMMUTE)
+            self.go_err = None if ok else 'the walk and the helper fallback failed'
+            self.bot.stay = place == 'town'
+            return ok
         r = await self.bot.helper_says(place, place)
         self.go_err = (r.get('err') if r else 'no helper answer') or None
         return bool(r and not r.get('err'))
@@ -1550,6 +1571,55 @@ class JourneyIO(CheckIO):
         return {'sell': bool(plan['sell'] or TC.bag_fill(r) >= TC.BAG_JAM)}
 
 
+class ExploreIO(JourneyIO):
+    """what tester_explore.explore_once needs of a bot in game (O803): steps at a person's pace with a stop now and then, a look round, a
+    greeting, the plan for the staff map; the helper, the clock and the single steps are JourneyIO's"""
+
+    async def walk(self, steps):
+        """the steps of an engine path at a person's pace; -> (steps done, index of the refused step or None)"""
+        bot = self.bot
+        rng = bot.rng()
+        refused = bot.walk_refused
+        done = 0
+        for i, (dx, dy) in enumerate(steps):
+            if not self.alive():
+                break
+            bot.walk_until = time.monotonic() + 1.5
+            bot.conn.send(bytes([STEP_BYTES[(dx, dy)]]))
+            bot.moved()
+            await bot.conn.w.drain()
+            pause, linger = TE.step_pause(rng)
+            await asyncio.sleep(pause)
+            if bot.walk_refused != refused:
+                return done, i
+            done += 1
+            if linger:
+                await bot.look_around(1)
+        return done, None
+
+    async def turn(self, d):
+        if self.alive():
+            self.bot.conn.send(bytes([TE.TURN_BYTES[d]]))
+            await self.bot.conn.w.drain()
+
+    async def npc_hi(self, name, wait):
+        """hi to the NPC (a plain say), its answer awaited, bye in the NPC channel; -> True when it spoke"""
+        bot = self.bot
+        if not self.alive():
+            return True
+        bot.shop_npc, bot.shop, bot.npc_spoke = name, None, False
+        bot.say('hi')
+        spoke = await bot.wait_until(lambda: bot.npc_spoke, wait)
+        bot.say('bye', NPC_CHANNEL)
+        bot.shop_npc = None
+        return spoke
+
+    def plan(self, t, pos):
+        what = {'gate': 'step on it and see where it leads', 'npc': 'say hi and wait for the answer'}.get(t.get('kind'), 'look round')
+        self.bot.live_set(spot=TE.label(t), plan=['Walk to %s by the engine path, in legs' % TE.label(t), 'There: ' + what,
+                                                   'Note what is wrong on the way: a refused step, a stuck spot, a wrong landing'])
+
+
 class BusyNames:
     """the bot names in a party check now (partner() picks among the others; leave frees both). A name frees itself
     PARTY_HOLD_S after it was taken: a check cut off by the bot's death never sends the leave, and the two names stayed
@@ -1674,6 +1744,10 @@ class TesterBot(LT.Bot):
         self.mana_low = None  # O695: the lowest mana percent seen since the last tally reset
         self.live_pos_at = 0.0  # O727: monotonic time of the last position the live map got (a helper answer that carries `pos`)
         self.live_poll_at = 0.0
+        # O803: a walking run (the default; --teleports is the run of before): the bot's personality, its needs' clock, its stands
+        self.persona = TE.personality(index)
+        self.done_at = {}
+        self.idle_watch = TE.IdleWatch() if self.walking() else None
 
     # ---------------------------------------------------------------- sessions until the end
     async def run(self, clock):
@@ -1708,6 +1782,9 @@ class TesterBot(LT.Bot):
         self.mana, self.mana_max = None, None
         self.hunt_since, self.flee_check = time.monotonic(), None  # the login spot is the hunt spot
         self.health_hist = []
+        self.clock = clock
+        if getattr(self, 'idle_watch', None) is not None:
+            self.idle_watch.reset(time.monotonic())   # O803: the login is no stand
         if not TC.login_at_hunt(self.after_death, self.logout_town):
             self.hunt_since = None  # O800: it wakes in the temple: no hunt is judged there (the rest counted as "no experience in 90 s")
         ONLINE[self.cid] = self
@@ -1717,7 +1794,8 @@ class TesterBot(LT.Bot):
         self.say('!tester info')
         if self.checks_stay() or self.video():   # O660: the checks run from the temple, not from a hunt spot of a bot with no gear; O689: the video run never hunts
             self.stay = True
-            self.say('!tester town')
+            if not self.walking():   # O803: a walking bot goes by the Town Portal when its checks start (io.go('town'))
+                self.say('!tester town')
         if self.after_death:  # a dead tester wakes in the temple and rests there before it goes back to its hunt
             self.after_death = False
             rest = TC.death_rest(self.deaths_at, time.monotonic())
@@ -1734,6 +1812,8 @@ class TesterBot(LT.Bot):
             await self.act(clock)
         finally:
             ONLINE.pop(self.cid, None)
+            if getattr(self, 'idle_watch', None) is not None and self.walking():
+                TE.merge_stand(self.world(), self.idle_watch)   # O803: the stands of this session into the report
             for kind in list(self.pending):   # O802: the session ended (relog, kick) before the heal could be seen
                 self.settle(kind, 'expected')
             reader.cancel()
@@ -1757,6 +1837,7 @@ class TesterBot(LT.Bot):
     def mark_act(self, label):
         """O802: the last action the bot sent that the engine may answer with "Sorry, not possible." (a use, a potion, a cast, a move)"""
         self.acted = (label[:40], time.monotonic())
+        self.moved()
     last_potion = None
 
     def pend(self, kind, now):
@@ -1790,7 +1871,16 @@ class TesterBot(LT.Bot):
     def live_seen(self, data):
         """a helper answer: its `pos` and `level` are where the bot is now (the staff map's marker)"""
         live = self.results.live
-        if live is None or not isinstance(data, dict):
+        if not isinstance(data, dict):
+            return
+        p = BL.pos_list(data.get('pos'))
+        if p:
+            if getattr(self, 'last_pos', None) != tuple(p):
+                self.moved()   # O803: the bot stands elsewhere: it moved (a step, the engine's chase)
+            self.last_pos = tuple(p)
+            if self.walking():
+                TE.cover(self.world(), p)   # O803: the cells and regions the bots stood in (the report's "Map coverage")
+        if live is None:
             return
         pos = BL.pos_list(data.get('pos'))
         if pos:
@@ -1812,12 +1902,13 @@ class TesterBot(LT.Bot):
         self.live_set(goal='Check: %s' % key, why='system checks of the class %s: %d still to run, this one first' % (self.cls, len(todo)),
                       spot='', plan=['Check: %s' % k for k in rest])
 
-    def live_goal(self, name):
-        """the behaviour the scheduler picked is the bot's goal, with the reason the scheduler gives (a weighted pick)"""
+    def live_goal(self, name, why=None, score=None):
+        """the behaviour the scheduler picked is the bot's goal, with the reason the scheduler gives (a weighted pick); O803: a need the bot
+        picked by its scores carries the reason of its score"""
         if self.results.live is None:
             return
         todo = self.checks.todo() if name == 'checks' and self.checks is not None else None
-        v = BL.behaviour_view(name, todo)
+        v = BL.decision_view(name, why, score) if why else BL.behaviour_view(name, todo)
         self.live_set(cls=self.cls, level=self.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
 
     # ---------------------------------------------------------------- what the server sends
@@ -1917,6 +2008,8 @@ class TesterBot(LT.Bot):
             self.settle(kind, 'expected')
         self.deaths_at.append(time.monotonic())
         del self.deaths_at[:-20]
+        if getattr(self, 'idle_watch', None) is not None:
+            self.idle_watch.reset(time.monotonic())   # O803: a dead bot does not stand
         self.trouble = (self.trouble or []) + [time.monotonic()]   # O800: two in a row: an easier hunt
         del self.trouble[:-10]
         self.results.d['deaths'] += 1
@@ -1941,6 +2034,10 @@ class TesterBot(LT.Bot):
         self.recent_n += 1
         del self.recent[:-60]
         kind, detail = TC.classify(text)
+        if kind != 'helper' and self.walking():
+            f = TE.text_finding(text)   # O803: a Lua value or a placeholder in a text of the server
+            if f:
+                TE.add_finding(self.world(), f[0], getattr(self, 'last_pos', None), f[1], self.name)
         if kind == 'helper':
             hk, data = detail
             seq = data.get('seq') if isinstance(data, dict) else None
@@ -1953,7 +2050,7 @@ class TesterBot(LT.Bot):
             self.live_seen(data)
             if hk in ('hunt', 'town') and not data.get('err'):
                 self.last_move = (hk, time.monotonic())   # O689: for the death line
-            if hk == 'hunt' and not data.get('err'):
+            if hk == 'hunt' and not data.get('err') and not data.get('where'):   # O803: `hunt where` only reads the spot
                 self.hunt_since = time.monotonic()
             elif hk == 'town':
                 self.hunt_since = None
@@ -2031,6 +2128,11 @@ class TesterBot(LT.Bot):
         try:
             msg = json.loads(text)
         except ValueError:
+            seen = self.__dict__.setdefault('bad_json', set())
+            if text[:1] in ('{', '[') and op not in seen and self.walking():
+                seen.add(op)   # O803: once per window and bot
+                kind, detail = TE.window_finding(op, text)
+                TE.add_finding(self.world(), kind, getattr(self, 'last_pos', None), detail, self.name)
             return
         if not isinstance(msg, dict):
             return
@@ -2089,10 +2191,18 @@ class TesterBot(LT.Bot):
         takes). True when it sold at least once"""
         self.results.keep('sell_visits')
         self.hunt_since = None
-        r = await self.helper_says('shop Loot Buyer', 'shop')
+        r = None
+        if self.walking():   # O803: on foot by the hall; the helper's teleport to the Loot Buyer only as the counted fallback
+            if await self.reach_npc(self.clock_ref(), 'Loot Buyer', 'keep: sell trip'):
+                r = {'npc': 'Loot Buyer'}
+            else:
+                self.fallback('keep: sell trip: the walk to the Loot Buyer did not arrive')
+        if r is None:
+            r = await self.helper_says('shop Loot Buyer', 'shop')
         if not r or r.get('err') or not r.get('npc'):
             self.failed('keep: sell trip', r)
-            await self.helper_says('hunt', 'hunt')
+            if not self.walking():
+                await self.helper_says('hunt', 'hunt')
             return False
         before = self.results.d.get('keep', {}).get('sold_units', 0)
         self.shop_npc, self.shop, self.npc_spoke, self.nothing_to_sell = r['npc'], None, False, False
@@ -2112,7 +2222,8 @@ class TesterBot(LT.Bot):
                 r['npc'], trade_miss(self)), self)
         self.say('bye', NPC_CHANNEL)
         self.shop_npc = None
-        await self.helper_says('hunt', 'hunt')
+        if not self.walking():   # O803: a walking bot walks back to its hunt when its needs say so
+            await self.helper_says('hunt', 'hunt')
         return self.results.d.get('keep', {}).get('sold_units', 0) > before
 
     async def do_keep(self, clock):
@@ -2210,7 +2321,7 @@ class TesterBot(LT.Bot):
                 except (ConnectionError, OSError, asyncio.IncompleteReadError):
                     break
             if now >= next_pick:
-                name = self.sched.next(now) or 'hunt'
+                name, why, score = None, None, None
                 if getattr(self.args, 'keystones', False) and not self.keytest_done:
                     name = 'keytest'  # before anything else, until it is through (it goes on after a death and a new login)
                 elif (getattr(self.args, 'checks', False) or getattr(self.args, 'closed', False)) and not self.checks_done:
@@ -2219,9 +2330,13 @@ class TesterBot(LT.Bot):
                     name = 'journey'  # O654: the levelling journey on foot, the only thing this run does
                 elif self.video():
                     name = 'hold'  # O689: the checks are done (a verdict or a member's wait is over): the bot waits in the temple, no hunt, no errand that ends at a hunt
+                elif self.walking():
+                    name, why, score = self.decide(now)   # O803: the need with the best score, some randomness, the bot's personality
+                else:
+                    name = self.sched.next(now) or 'hunt'
                 self.last = name
                 self.results.behaviour(name, 'tried')
-                self.live_goal(name)
+                self.live_goal(name, why, score)
                 try:
                     ok = await getattr(self, 'do_' + name)(clock)
                 except (ConnectionError, OSError, asyncio.IncompleteReadError):
@@ -2234,7 +2349,8 @@ class TesterBot(LT.Bot):
                 else:
                     outcome = 'expected' if cut else 'ok' if ok else 'failed'
                 self.results.behaviour(name, outcome, self)
-                next_pick = time.monotonic() + 5 + random.random() * 10
+                # O803: a person decides again after a moment (0.3 to 2 s), not after 5 to 15 s of standing
+                next_pick = time.monotonic() + (TE.human_pause(self.rng()) if self.walking() else 5 + random.random() * 10)
             try:
                 await self.conn.w.drain()
             except Exception:  # noqa: BLE001
@@ -2286,7 +2402,14 @@ class TesterBot(LT.Bot):
         if self.back_at and not self.stay and not self.video() and TC.back_due(now, self.back_at, self.health, self.rest_since):
             # O800: back once the health is up again (or after BACK_WAIT_MAX); after two deaths or flees in a row an easier hunt
             self.back_at, self.rest_since = None, None
-            if TC.step_down_due(self.trouble or [], now):
+            if self.walking():
+                # O803: the bot walks back (the `back` need of the next pick); after two deaths or flees in a row the hunt it had is left out
+                self.want_back = True
+                if TC.step_down_due(self.trouble or [], now):
+                    self.trouble = []
+                    self.results.log(self, 'do', 'leaves its hunt out after two deaths or flees in a row: walks to another of its level')
+                    self.route().avoid(getattr(self, 'route_hunt', None), 'deaths', now)
+            elif TC.step_down_due(self.trouble or [], now):
                 self.trouble = []
                 self.results.log(self, 'do', 'steps down to an easier hunt after two deaths or flees in a row')
                 self.say('!tester hunt easier')
@@ -2413,6 +2536,7 @@ class TesterBot(LT.Bot):
                 return False
             self.walk_until = time.monotonic() + 1.5   # per step: a refusal after a long path is still this walk's (O800)
             self.conn.send(bytes([STEP_BYTES[(dx, dy)]]))
+            self.moved()
             await self.conn.w.drain()
             await asyncio.sleep(pause)
             if self.walk_refused != refused:
@@ -2429,7 +2553,10 @@ class TesterBot(LT.Bot):
             self.results.count('failures', 'hunt: no experience in %d s at the hunt spot' % TC.HUNT_WINDOW, self)
             self.hunt_since = time.monotonic()  # judged again after the next window, not at every pick
             if not self.stay and not self.video():
-                await self.helper_says('hunt move', 'hunt')
+                if self.walking():
+                    await self.hunt_move_walk(clock)   # O803: a person walks on to the next spot
+                else:
+                    await self.helper_says('hunt move', 'hunt')
             return False
         return True if outcome == 'ok' else None
 
@@ -2496,6 +2623,10 @@ class TesterBot(LT.Bot):
         return False
 
     async def do_town(self, clock):
+        if self.walking():   # O803: the Town Portal, a walk round the temple, an NPC; the walk back is the next `back` need
+            ok = await self.go_town(clock, 'a walk round the town')
+            await self.stroll(clock, 8 + 8 * self.rng().random(), 'walks round the town')
+            return ok
         r = await self.helper_says('town', 'town')
         if not r or r.get('err'):
             return self.failed('town', r)
@@ -2505,6 +2636,10 @@ class TesterBot(LT.Bot):
         return True if r and not r.get('err') else self.failed('town back to the hunt', r)
 
     async def do_depot(self, clock):
+        if self.walking():
+            if await self.walk_depot(clock):   # O803: the Town Portal, then the locker beside the temple on foot
+                return True
+            self.fallback('depot: the walk to the locker did not arrive')
         r = await self.helper_says('depot', 'depot')
         if not r or r.get('err') or 'locker' not in r:
             return self.failed('depot', r)
@@ -2512,11 +2647,20 @@ class TesterBot(LT.Bot):
         self.conn.send(b'\x82' + struct.pack('<HHB', p['x'], p['y'], p['z']) + struct.pack('<HBB', r['clientId'], r.get('stackpos', 1), 0))
         await asyncio.sleep(3)
         self.conn.send(b'\x87\x00')  # close the container
-        await self.helper_says('hunt', 'hunt')
+        if not self.walking():
+            await self.helper_says('hunt', 'hunt')
         return True
 
     async def do_shop(self, clock):
-        r = await self.helper_says('shop', 'shop')
+        r = None
+        if self.walking():   # O803: one of the hall's shops on foot (the Loot Buyer, the Apothecary)
+            name = self.rng().choice([n for n, _ in TJ.TRIP_NPCS])
+            if await self.reach_npc(clock, name, 'shop'):
+                r = {'npc': name}
+            else:
+                self.fallback('shop: the walk to %s did not arrive' % name)
+        if r is None:
+            r = await self.helper_says('shop', 'shop')
         if not r or r.get('err') or not r.get('npc'):
             return self.failed('shop', r)
         self.shop_npc, self.shop, self.npc_spoke, self.nothing_to_sell = r['npc'], None, False, False
@@ -2548,7 +2692,8 @@ class TesterBot(LT.Bot):
                 r['npc'], trade_miss(self)), self)
         self.say('bye', NPC_CHANNEL)
         self.shop_npc = None
-        await self.helper_says('hunt', 'hunt')
+        if not self.walking():
+            await self.helper_says('hunt', 'hunt')
         return ok
 
     TRADE_WAIT = 4.0   # seconds a trade window may take to come after "trade" (a busy server: 1.5 s was too short, O800)
@@ -2761,7 +2906,10 @@ class TesterBot(LT.Bot):
         """O660: a bot that died waits in the temple for the rest of the death rule (TC.death_rest: 20 s, doubling to 300) before the checks go
         on: a person does not walk back into the pack that just killed him. Only while the checks hold the bot in town (checks_stay)"""
         while self.checks_stay() and self.back_at and time.monotonic() < self.back_at and self.alive and not self.died:
-            await asyncio.sleep(1.0)
+            if self.walking():   # O803: the rest is a slow walk in the protection zone, not a stand
+                await self.stroll(self.clock_ref(), min(10.0, self.back_at - time.monotonic()), 'rests in the temple before its checks go on')
+            else:
+                await asyncio.sleep(1.0)
 
     def checks_stay(self):
         """O660: true while this run still has system checks to do (not a journey, not a keystone round): the bot waits in the temple, as a
@@ -2813,6 +2961,320 @@ class TesterBot(LT.Bot):
             return self.failed('journey', {'err': 'no answer to !tester journey (the helper file is older than v20)'})
         return True
 
+    # ---------------------------------------------------------------- O803: walk, explore, decide by needs
+    clock = None
+    explorer = None
+    commute = None
+    idle_watch = None
+    want_back = False
+    persona = None
+    done_at = None
+    route_hunt = None
+    last_pos = None
+    _rng = None
+
+    def walking(self):
+        """O803: the bot walks to its errands and hunts and decides by its needs; not in closed test mode, the journey or the video run (their own
+        rules), not with --teleports (the run of before)"""
+        a = getattr(self, 'args', None)
+        return bool(getattr(a, 'walk', False) and not getattr(a, 'closed', False) and not getattr(a, 'journey', False)
+                    and not getattr(a, 'video', False))
+
+    def rng(self):
+        if self._rng is None:
+            self._rng = random.Random(15485863 * (self.index + 1))
+        return self._rng
+
+    def clock_ref(self):
+        return self.clock if self.clock is not None else {'until': time.monotonic() + 3600.0, 'stop': False}
+
+    def world(self):
+        w = self.results.d.get('explore')
+        if w is None:
+            w = self.results.d['explore'] = TE.new_world()
+        return w
+
+    def moved(self):
+        w = getattr(self, 'idle_watch', None)
+        if w is not None:
+            w.moved(time.monotonic(), self.last)
+
+    def fallback(self, why):
+        """a helper teleport in place of a walk: counted with its reason (the report's "helper teleports in place of walking")"""
+        TE.note_fallback(self.world(), why)
+        self.results.log(self, 'do', 'helper teleport in place of walking: ' + why)
+
+    def need_state(self, now):
+        rep = self.bag_report or {}
+        resting = bool(self.back_at)
+        return {'health': self.health, 'resting': resting, 'back': bool(self.want_back),
+                'at_hunt': self.hunt_since is not None and not resting and not self.want_back,
+                'bag': TC.bag_fill(rep) if rep else 0.0, 'keep_due': bool(rep) and TC.keep_due(rep),
+                'hunt_failing': TC.hunt_outcome(now, self.hunt_since, self.last_progress) == 'failed',
+                'since': {k: now - t for k, t in (self.done_at or {}).items()},
+                'unvisited': self.explorer.unvisited if self.explorer is not None else None,
+                'others': max(0, len(ONLINE) - 1), 'kills': len(self.kills),
+                'idle': self.idle_watch.idle(now) if self.idle_watch is not None else 0.0,
+                'scenarios': bool(getattr(self.args, 'next_request', None))}
+
+    def decide(self, now):
+        """O803: the need with the best scores (tester_explore.needs, choose): -> (behaviour, why, score)"""
+        w = self.world()
+        if self.persona is None:
+            self.persona = TE.personality(self.index)
+        if not self.__dict__.get('persona_counted'):
+            self.persona_counted = True
+            w['personas'][self.persona['main']] = w['personas'].get(self.persona['main'], 0) + 1
+        scores = TE.needs(self.need_state(now), self.persona)
+        ready = self.sched.ready(now) | {'rest', 'back', 'hunt', 'wander'}
+        got = TE.choose(scores, ready, self.rng())
+        if got is None:
+            return 'wander', 'nothing else is ready: a few steps', None
+        name, score, why = got
+        if name in self.sched.table:
+            self.sched.ready_at[name] = now + self.sched.table[name][1]
+        if self.done_at is None:
+            self.done_at = {}
+        self.done_at[name] = now
+        w['picks'][name] = w['picks'].get(name, 0) + 1
+        return name, why, score
+
+    def route(self):
+        """the walking route of the journey (tester_journey.Journey: the temple teleport, the hall's stairs, the hunt teleports, the Town Portal),
+        kept per bot; its helper teleports are its counted fallbacks"""
+        j = self.commute
+        if j is None:
+            j = self.commute = TJ.Journey(self.name, self.cls, self.level, seed=self.index)
+            j.sink = lambda text: self.results.log(self, 'ROUTE', text)
+        return j
+
+    def route_mark(self, j):
+        return sum(j.fallback_counts.values()), j.walks, j.steps
+
+    def route_synced(self, j, mark):
+        w = self.world()
+        new = sum(j.fallback_counts.values()) - mark[0]
+        for text in (j.fallbacks[-new:] if new > 0 else []):
+            TE.note_fallback(w, 'route: ' + text)
+        w['walks']['legs'] += max(0, j.walks - mark[1])
+        w['walks']['steps'] += max(0, j.steps - mark[2])
+
+    async def go_town(self, clock, why):
+        """O803: to the temple as a person: the Town Portal (cast, then the step into it), the camp portal, the helper's `town` last (counted).
+        -> True when the bot stands in the temple"""
+        io = JourneyIO(self, clock)
+        j = self.route()
+        mark = self.route_mark(j)
+        j.zone = None   # a new leg: an arrival in the temple is not a flee
+        try:
+            for _ in range(3):
+                s = await j.look(io)
+                if s is False or not io.alive():
+                    return False
+                if s is None:
+                    continue
+                if s.get('zone') == 'temple':
+                    self.hunt_since = None
+                    return True
+                self.live_set(goal='Back to town', why=why, plan=['Cast the Town Portal and step into it', 'Else the camp portal of the hunt',
+                                                                   "The helper's town teleport only when neither works (counted)"])
+                await j.leave(io, s, why)
+            return False
+        finally:
+            self.route_synced(j, mark)
+
+    async def go_hunt(self, clock, why, budget=TE.COMMUTE_BUDGET):
+        """O803: to a hunt on foot: its own hunt spot when it is near (`hunt where`), else the journey's route by the hall to a hunt of its level
+        (the hunt spot is then where it arrived: `hunt here`); the helper's `hunt` after `budget` seconds, counted with the reason"""
+        io = JourneyIO(self, clock)
+        r = await self.helper_says('hunt where', 'hunt', 6.0)
+        spot = TE.pos_of(r.get('spot')) if isinstance(r, dict) else None
+        if spot and isinstance(r.get('dist'), int) and r['dist'] <= TE.SPOT_NEAR:
+            self.live_set(goal='Walk to a hunt', why='%s: its hunt spot is %d tiles away' % (why, r['dist']),
+                          plan=['Walk to its hunt spot by the engine path', 'Fight what comes'])
+            if await self.walk_to('pos %d %d %d' % spot, clock) == 'foot':
+                await self.helper_says('hunt here', 'hunt')
+                self.want_back = False
+                return True
+        j = self.route()
+        mark = self.route_mark(j)
+        j.zone, j.hunt, j.target, j.todo, j.expect = None, None, None, [], None
+        j.last_trip, j.sell_due = io.now(), False   # no town trip of the journey inside this walk
+        t0 = io.now()
+        arrived = False
+        try:
+            while io.alive() and io.now() - t0 < budget:
+                s = await j.look(io)
+                if s is False:
+                    break
+                if s is None:
+                    continue
+                if j.hunt is not None and s.get('zone') == 'other':
+                    arrived = True
+                    break
+                v = BL.journey_view(j, self.level)
+                self.live_set(goal=v['goal'], why=('%s; %s' % (why, v['why'])) if v['why'] else why, spot=v['spot'], plan=v['plan'])
+                await j.act(io, s)
+        finally:
+            self.route_synced(j, mark)
+        if not io.alive():
+            return False
+        self.want_back = False
+        if arrived:
+            self.route_hunt = j.hunt.get('id')
+            r = await self.helper_says('hunt here', 'hunt')
+            return bool(r and not r.get('err'))
+        self.fallback('hunt: the walk by the hall did not arrive in %d s (%s)' % (budget, why))
+        r = await self.helper_says('hunt', 'hunt')
+        return bool(r and not r.get('err'))
+
+    async def reach_hall(self, clock, why):
+        """O803: into the teleport room on foot (the temple's teleport; the Town Portal first when the bot is out in the field)"""
+        io = JourneyIO(self, clock)
+        j = self.route()
+        mark = self.route_mark(j)
+        j.zone, j.hunt, j.target, j.todo = None, None, None, []
+        try:
+            for _ in range(6):
+                s = await j.look(io)
+                if s is False or not io.alive():
+                    return False
+                if s is None:
+                    continue
+                zone = s.get('zone')
+                if zone == 'hall':
+                    return True
+                if zone == 'temple':
+                    await j.take_gate(io, s)
+                else:
+                    await j.leave(io, s, why)
+            return False
+        finally:
+            self.route_synced(j, mark)
+
+    async def reach_npc(self, clock, name, why):
+        """O803: next to a shop NPC of the hall on foot; the Go to NPC button of its window, the helper's `enter npc` last (counted).
+        -> True when the bot stands at the NPC"""
+        if not await self.reach_hall(clock, why):
+            return False
+        self.live_set(spot=name, plan=['Walk to %s' % name, 'hi, trade, bye'])
+        how = await self.walk_to('npc ' + name, clock)
+        if how == 'foot':
+            return True
+        if how == 'gone':
+            return False
+        key = dict(TJ.TRIP_NPCS).get(name)
+        io = JourneyIO(self, clock)
+        if key:
+            await io.request('npcTravel', 'travel', {'k': key}, [], 0)
+            await io.sleep(TJ.SETTLE)
+            a = await self.helper_says('path npc ' + name, 'path', 6.0)
+            if isinstance(a, dict) and (a.get('here') or (isinstance(a.get('dist'), int) and a['dist'] <= 2)):
+                return True
+        r = await self.helper_says('enter npc ' + name, 'enter', 8.0)
+        if isinstance(r, dict) and not r.get('err'):
+            self.fallback('%s: enter npc %s: %s' % (why, name, how))
+            return True
+        return False
+
+    async def walk_depot(self, clock):
+        """O803: the Town Portal, then the depot locker beside the temple on foot, opened. -> True when it was opened"""
+        if not await self.go_town(clock, 'the depot'):
+            return False
+        io = JourneyIO(self, clock)
+        j = self.route()
+        s = await j.look(io)
+        if not isinstance(s, dict) or s.get('zone') != 'temple':
+            return False
+        before = self.results.d.get('keep', {}).get('journey_depot', 0)
+        mark = self.route_mark(j)
+        self.live_set(goal='Depot', why='the depot locker beside the temple, on foot', plan=['Walk to the locker', 'Open it, close it'])
+        try:
+            await j.depot(io, s)
+        finally:
+            self.route_synced(j, mark)
+        return self.results.d.get('keep', {}).get('journey_depot', 0) > before
+
+    async def hunt_move_walk(self, clock):
+        """O803: no experience at the spot for a window: the bot walks on about 18 tiles in a direction of its own and hunts there (`hunt
+        here`); the helper's `hunt move` only when it got nowhere (counted)"""
+        rng = self.rng()
+        here = self.last_pos
+        if here:
+            angle = rng.random() * 6.283
+            goal = (here[0] + int(round(18 * math.cos(angle))), here[1] + int(round(18 * math.sin(angle))), here[2])
+            self.live_set(goal='Hunt', why='no experience at its spot for %d s: walks on to another' % TC.HUNT_WINDOW,
+                          plan=['Walk about 18 tiles on', 'Hunt there'])
+            await self.walk_to('toward %d %d %d' % goal, clock)
+            now_at = self.last_pos
+            if now_at and now_at[2] == here[2] and max(abs(now_at[0] - here[0]), abs(now_at[1] - here[1])) >= 6:
+                await self.helper_says('hunt here', 'hunt')
+                return True
+        self.fallback('hunt move: the walk to another spot got nowhere')
+        await self.helper_says('hunt move', 'hunt')
+        return False
+
+    async def look_around(self, turns=2):
+        """a person turns to look round (the turn packets)"""
+        rng = self.rng()
+        for d in rng.sample('nesw', max(1, min(4, turns))):
+            if not self.alive or self.died:
+                return
+            self.conn.send(bytes([TE.TURN_BYTES[d]]))
+            await self.conn.w.drain()
+            await asyncio.sleep(0.3 + 0.5 * rng.random())
+
+    def explorer_of(self):
+        if self.explorer is None:
+            self.explorer = TE.Explorer(self.name, self.index, max(1, int(self.results.d.get('bots') or 1)))
+        return self.explorer
+
+    async def stroll(self, clock, seconds, why):
+        """O803: what a person does while it waits (a rest, the checks' rest): slow steps round where it stands, a look round, now and then an
+        NPC in sight greeted; no stand of more than a few seconds"""
+        rng = self.rng()
+        end = time.monotonic() + max(0.0, seconds)
+        greeted = False
+        while time.monotonic() < end and self.alive and not self.died and not clock['stop']:
+            if not greeted and rng.random() < 0.3:
+                greeted = True
+                a = await self.helper_says('explore 12', 'explore', 6.0)
+                npcs = [n for n in (a.get('npcs') or []) if isinstance(n, dict) and n.get('n') and TE.pos_of(n)] if isinstance(a, dict) else []
+                if npcs:
+                    n = rng.choice(npcs)
+                    if await self.walk_to('npc ' + n['n'], clock) == 'foot':
+                        t = {'kind': 'npc', 'k': 'npc', 'n': n['n'], 'x': n['x'], 'y': n['y'], 'z': n['z']}
+                        await TE.greet(ExploreIO(self, clock), self.explorer_of(), self.world(), t)
+                    continue
+            r = await self.helper_says('path near', 'path', 4.0)
+            steps = TX.raid_path_steps(r.get('path')) if isinstance(r, dict) and not r.get('err') else None
+            if steps:
+                await self.walk_path(steps, pause=0.55 + 0.3 * rng.random())   # slow steps: a rest
+            await self.look_around(rng.randint(1, 2))
+            await asyncio.sleep(TE.human_pause(rng))
+        return True
+
+    async def do_rest(self, clock):
+        """O803: the rest after a flee or a death (the O800 health rule): a slow walk in the protection zone, not a stand"""
+        return await self.stroll(clock, 6 + 6 * self.rng().random(), 'rests in the temple')
+
+    async def do_back(self, clock):
+        """O803: the walk back to a hunt (its spot when near, else by the hall)"""
+        return await self.go_hunt(clock, 'back to a hunt')
+
+    async def do_explore(self, clock):
+        """O803: walk to a place no bot reached yet (tester_explore.explore_once) and note what is wrong on the way. True when it got there or
+        there was nothing new near; not judged when the way did not take it there (the place is in the report's coverage)"""
+        outcome, t = await TE.explore_once(ExploreIO(self, clock), self.explorer_of(), self.world())
+        self.results.log(self, 'do', 'explore: %s%s' % (outcome, ' (%s)' % TE.label(t) if t else ''))
+        if outcome == 'no answer':
+            return self.failed('explore', {'err': 'no answer to !tester explore (the helper file is older than v48)'})
+        if outcome in ('reached', 'missed'):
+            self.hunt_since = None   # it walked off its spot: the walk back is the `back` need
+        if outcome == 'nothing new':
+            await self.stroll(clock, 4.0, 'nothing new near: a walk round')
+        return None if outcome == 'missed' else True
+
     async def do_loot(self, clock):
         lf = self.args.ops.get('lootfilter')
         if self.kills and lf:
@@ -2831,8 +3293,11 @@ class TesterBot(LT.Bot):
         # connection closes, so the old relog at the hunt came back into the same pack (11 deaths within 5 s of a login). The temple is
         # a protection zone, where a logout goes through at once; the next login is there and the bot goes back to its hunt
         if not self.stay and not self.video():
-            r = await self.helper_says('town', 'town')
-            if r and not r.get('err'):
+            if self.walking():
+                r = {} if await self.go_town(clock, 'a logout in a safe place') else None   # O803: the Town Portal, the helper's `town` as the fallback
+            else:
+                r = await self.helper_says('town', 'town')
+            if r is not None and not r.get('err'):
                 self.logout_town = True
                 await asyncio.sleep(TC.RELOG_TOWN_WAIT)
         self.conn.send(b'\x14')  # logout; act() ends, session() closes, run() logs in again
@@ -3146,6 +3611,8 @@ def report_text(a):
             text += '\n'.join(TJ.report_lines(res['journey'], TJ.curve_for(top))) + '\n'
         except (ValueError, TypeError, OSError, AttributeError) as e:
             text += '(journey section not written: %s)\n' % e
+    if res.get('explore'):   # O803: the walks, the decisions, the map coverage and the exploration findings
+        text += '\n'.join(TE.report_lines(res['explore'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):
@@ -3188,7 +3655,7 @@ def parse(argv):
                 '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': ''}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int}
     vals = dict(defaults)
-    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False}
+    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--teleports': False}
     i = 1
     while i < len(argv):
         k = argv[i]
@@ -3212,6 +3679,7 @@ def parse(argv):
     a.journey = flags['--journey']
     a.video = flags['--video']
     a.no_live = flags['--no-live']
+    a.walk = not flags['--teleports']   # O803: the bots walk and decide by their needs; --teleports is the run of before (helper teleports, fixed weights)
     if a.cmd == 'run' and not a.live_dir and a.server_dir:
         a.live_dir = os.path.join(a.server_dir, 'data', 'chaos_botlive')   # O727: where the staff page reads (website botmap_lib.php)
     if a.video and not (a.checks and a.closed and a.only == 'pinnacle_party'):

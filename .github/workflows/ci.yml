@@ -1933,6 +1933,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_journey_test.py
 
+      - name: Tester bots that walk and explore (utility pick, personalities, region spread, anomaly rules, stand watch; O803)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_explore_test.py
+
       - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/bot_live_test.py
