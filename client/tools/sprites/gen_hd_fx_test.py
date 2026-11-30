@@ -126,6 +126,26 @@ def test_classify():
     ok(by2[('effect', 2)]['key'] == 'keep', 'a hand keep stays')
     ok(by2[('effect', 3)] == by[('effect', 3)], 'auto rows come out the same twice')
 
+    # a comet that moves across its canvas keeps its sprite (owner 2026-11-30, effect 250)
+    import numpy as np
+    def blob(x, y):
+        a = np.zeros((96, 96, 4), np.uint8)
+        a[y:y + 8, x:x + 8] = BLUE
+        return a
+    comet = [blob(8 + 10 * k, 8 + 10 * k) for k in range(8)]
+    m = G.measure_frames(comet)
+    ok(m['travel'] >= G.TRAVEL_KEEP_PX, f'a comet travels ({m["travel"]:.0f} px)')
+    r = G.auto_row('effect', 900, m, 'ice')
+    ok(r['key'] == 'keep' and '/travel ' in r['measured'], f'a travelling effect keeps its sprite ({r["measured"]})')
+    def bar(k):
+        a = np.zeros((96, 96, 4), np.uint8)
+        a[40:48, 8:16 + 10 * k] = BLUE
+        return a
+    spread = G.measure_frames([bar(k) for k in range(8)])
+    ok(G.auto_row('effect', 902, spread, 'ice')['key'] != 'keep', f'a burst that spreads to one side keeps HD ({spread["travel"]:.0f} px)')
+    still = G.measure_frames([blob(40, 40)] * 8)
+    ok(still['travel'] < 1 and G.auto_row('effect', 901, still, 'ice')['key'] != 'keep', 'a still effect gets an HD sheet')
+
     # the footprints keep their sprite
     ok(G.auto_row('effect', 5340, G.measure_frames([disc(6, RED)]), 'fire')['key'] == 'keep', 'footprints keep')
 
