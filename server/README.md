@@ -10934,6 +10934,71 @@ Not run on the live server yet: no server was at hand for this change. Unverifie
 Gambler from the temple, her "wares" opening the window for a tester, the `count` answer right after a buy (the gold of a bank payment
 included), the Loot Buyer's sale lines for several kinds at once, the pt-BR texts of the NPC greetings for a pt-BR bot, and Veyra's
 upgrade answers with the potions in the backpack.
+### Bots in events and invasions (O817)
+
+Owner 2026-11-30 (pt-BR): tester bots take part in the events and the invasions like players.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`
+and the two changed server scripts below), then Comandos > Ações rápidas > Testers e bots > card Testers > Modo fechado > Ligar when the bots
+may play an event although real players are in it (and their own treasure goblin), then Testers > Iniciar. Without closed mode the bots
+still hear every event and play an invasion with no real player in it. No new button, no new `chaos-ctl.sh` command and no new helper
+command (the helper stays at version 50). Shell fallback: `chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card
+Testers > Relatório, `chaos-ctl.sh testers report`) has the new section "Events and invasions (O817)".
+
+Files: `tools/tester_events.py` (the pure parts: the event templates and their pt-BR, hearing a line, the rules read from the configs, the
+schedule and reset checks in Brasilia time, the decision, the invasion watch, the reward, text, chest and board checks, the needs, the
+staff map words, the report), `tools/testers.py` (the wiring: `event_heard`, `event_ext`, `event_needs`, `event_bot`, `do_event`,
+`event_invasion`, `do_weekly`; hooks in `on_text`, `on_extended`, `decide`, `live_goal` and the report), `tools/bot_live.py` (goals "event"
+and "weekly"; `decision_view` ends the why with the event the bot plays: "event: Invasion of Cinderhold, wave 2/5 (the fight)"). Tests:
+`python3 -I server/tools/tester_events_test.py` (the rules on the real Lua files and configs, the wiring on fake bots), `testers_test.py`,
+`bot_live_test.py`, `tests/invasion_test.lua`, `tests/community_test.lua`. `--teleports`, closed checks (`--closed`), `--journey` and
+`--video` leave it alone, and so does every bot a check, a party check (`PARTY_BUSY`), a group run or a trade holds.
+
+**Hearing.** A bot learns of an event the way a person does: the broadcast line (`EVENT_ADVANCE`), the toast of the notification opcode
+(79, actions `invasion` and `worldevent`), the invasion HUD (opcode 251 `hud`: a bot that logs in during an invasion sees it there) and the
+upcoming events window (opcode 251 `calendar`). Each line is matched against the server's own templates (held to the Lua files by the test)
+in English and in pt-BR (`i18n_strings.lua`). A warning ("in 10 minutes") waits until a minute before the start.
+
+**Deciding.** By level (an invasion is played from half to four times its area level, never below `minLevel`), what keeps the bot (a
+group run, a party check, a trade), its party (a member goes or stays with its leader, O804) and its personality (a hunter drops its hunt,
+a trader seldom goes). Skipped with the server's reason and counted: the world boss (its portal turns a tester back, O595), the Haunted
+Harvest and the Christmas tree (they refuse a tester), a world treasure goblin (a tester's hit is cancelled), the Wandering Merchant (a
+shop: not this task's), the guild siege (the closed check `closed_siege` plays the testers' own, O592). A Chaos Storm or Golden Hour is
+played only where the bot hunts anyway.
+
+**Players first.** The invasion probe (`!tester invasion state`) now names the real players at the event (`players`, testers not counted).
+With one there and closed mode off, the bot steps back (counted in the report): it takes no share of what the players compete for. In
+closed mode the bots play on, and a goblin call becomes the testers' own goblin (`!tester goblin spawn`, TEST ONLY, the closed check's
+play `check_goblin_walk`).
+
+**Invasions.** The bot walks to the area's breach point by the engine path (from the temple when the first walk finds no path), then
+fights by the checks' chase loop (`tester_checks.chase_play`: its own rotation, the guide, the heal-and-step-back rule of O658 / O659)
+until the end or its budget (240 to 600 s by its hunter share). It keeps the waves it saw, its kills (loot filter `kill`), its deaths, the
+time and the hits the server cancelled (O650: a tester's hit on an invader does nothing, it stands in no contribution book, so no reward
+is due), and says so in chat ("bora defender {what}", "{what} acabou").
+
+**Weekly windows.** About four minutes after the login and then every 30 minutes the bot opens what a person looks at: the weekly chest
+(a tester is credited nothing), the weekly class board (no tester on it), the upcoming events window, each reset time checked against its
+rule (Monday 06:00 Brasilia); once a run, on a quarter of its looks, the Weekly Challenge through the closed check's own play
+(`check_weekly_challenge`, O651). The season pass and the daily rewards are O818 (`tester_daily.py`), not here.
+
+**Findings** (by kind, with the first bot and the detail): an event announced and not reachable (no path even from the temple); a reward to
+a tester at a players' event, a reward given twice; a wave that never spawns (no first wave 90 s after `firstWaveSeconds`) or never ends
+(invaders left 90 s past `maxWaveSeconds`); monsters out of the event area (more than 3 tiles outside its box); an event started outside its
+schedule in Brasilia time (an invasion off its rows and the random window, the world boss off its hours, Christmas or the harvest off its
+window: a staff start explains it, the detail says so); event text with nil / %s / {name}; a weekly reset not at its time; a tester
+credited at a players' event (the invasion book, the weekly chest); a tester listed on a public board. The report also lists the event
+lines that have no pt-BR (today: the invasion reward line, which `invasion.lua` sends in English only).
+
+**Public results.** Already without testers: the invasion book, reward and HUD top (O650), the world boss arena, the harvest, the
+Christmas tree, the goblin board, the weekly chest, the Weekly Challenge and weekly class boards, the season ladders, records and firsts,
+the Chronicle. O817 adds two: the invasion's wave and boss size counted the players near the area, testers included, so bots made the
+waves bigger for the players (`invasion.lua` `playersNear` now skips testers); the community goal took a tester's points and could list it
+as a top contributor (`community.lua` `X.contribute` gives a tester nothing).
+
+**Needs a live server:** an invasion played to its end (real waves, the breach path from the temple, kills and cancelled hits), the toasts
+and the HUD as the client receives them, the step back with a real player present, the weekly windows' answers and reset times, a
+goblin of the testers in closed mode.
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 

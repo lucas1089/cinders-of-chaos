@@ -406,16 +406,23 @@ local function spawnOne(name, pos, tier, scale, info, rename)
 	return monster
 end
 
-local function countPlayers(area)
+-- O817: the players near the area (minLevel and up) who make the waves and the boss bigger; a tester bot is not one (its hits
+-- on an invader are cancelled, O650: counted, it would only make the fight harder for the players)
+local function playersNear(area)
 	local radius = (C().players or {}).radius or 30
 	local minLevel = C().minLevel or 0
 	local n = 0
 	for _, p in ipairs(Game.getPlayers()) do
-		if p:getLevel() >= minLevel and I.inArea(p:getPosition(), area, radius) then
+		if p:getLevel() >= minLevel and not (Chaos.isTester and Chaos.isTester(p)) and I.inArea(p:getPosition(), area, radius) then
 			n = n + 1
 		end
 	end
-	return math.max(1, n)
+	return n
+end
+V.playersNear = playersNear
+
+local function countPlayers(area)
+	return math.max(1, playersNear(area))
 end
 
 -- O393: the players online who count for the gate and the level (minLevel and up, no tester bots)
@@ -1530,6 +1537,7 @@ function V.probe(player)
 	local a = state.area
 	local tgt = state.target
 	out.area = {name = a.name, level = a.level, inArea = I.inArea(pos, a, 0)}
+	out.players = playersNear(a) -- O817: real players at the event (no tester): the bots step back from a players' fight
 	out.target = tgt and {x = tgt.x, y = tgt.y, z = tgt.z} or nil
 	out.alive, out.wave, out.waves = state.alive, state.wave, state.waves
 	local best, bd

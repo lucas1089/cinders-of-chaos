@@ -315,7 +315,8 @@ end
 
 -- `units` of source `key` from player (opts: tier, riftTier). Returns the points counted.
 function X.contribute(player, key, units, opts)
-	if not cfg.enabled or not player or isStaff(player) then
+	-- O817: a tester bot feeds no server-wide bar and takes no place among the top contributors (kills, waves, world boss shares)
+	if not cfg.enabled or not player or isStaff(player) or (Chaos.isTester and Chaos.isTester(player)) then
 		return 0
 	end
 	local pts = K.points(cfg, key, units, opts)

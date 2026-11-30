@@ -518,6 +518,13 @@ registry.ChaosCommunityKill.onKill(gm, mkMonster("Skeleton Warrior", "rare"))
 eq(X.entries[501].points, 4, "a rare kill = 4 points; rats, summons and staff nothing")
 eq(X.entries[900], nil, "staff never ranked")
 eq(X.goals[0].progress, 4, "the goal grew")
+-- O817: a tester bot feeds no bar and takes no top place (its kills, waves and world boss shares count nothing)
+local bot = mkPlayer("Tester Abc", 503, 1)
+function bot:getStorageValue(key) return key == Chaos.storage.tester and 1 or -1 end
+registry.ChaosCommunityKill.onKill(bot, mkMonster("Skeleton Warrior", "rare"))
+eq(X.contribute(bot, "invasion", 5), 0, "a tester: no points for invasion waves")
+eq(X.entries[503], nil, "a tester never ranked")
+eq(X.goals[0].progress, 4, "the goal did not move for the tester")
 -- the experience of an undead kill: Restless Dead +30%, a rat untouched (our callback is the second)
 local ourXp = xpCbs[2]
 eq(ourXp(hero, mkMonster("Skeleton Warrior"), 1000, 1000), 1300, "undead +30% experience")

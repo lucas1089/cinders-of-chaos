@@ -148,6 +148,7 @@ import tester_style as STY  # noqa: E402  (bots ride mounts and wear cosmetics, 
 import tester_craft as CR  # noqa: E402  (bots that craft and use professions, O810)
 import tester_codex as CDX  # noqa: E402  (bots use the Codex and the achievements, O813)
 import tester_shops as SH  # noqa: E402  (bots use the NPC shops and the exchange NPCs, O814)
+import tester_events as EV  # noqa: E402  (bots take part in the events and the invasions, O817)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -2437,13 +2438,14 @@ class TesterBot(LT.Bot):
             said = self.talker.last_line if self.talker is not None else None
         look = STY.view(self.style) if why and self.walking() else None   # O812: its mount and its look on the staff map
         chase = CDX.goal_words(self.codex_goal()) if why and self.walking() else None   # O813: the achievement it chases
+        event = EV.live_words(self.events.get('cur')) if why and self.walking() and self.events else None   # O817: the event it plays
         quest = self.quest_live if why and name in ('quest', 'npc') else None   # O806: the quest step and the NPC in talk
         trade = None
         if why and self.walking():   # O805: the trade in progress on the staff map
             d = self.thub().deal_of(self.name)
             trade = '%s (%s)' % (d.label(), d.state) if d is not None else None
         guild = TG.live_words(self.ghub().reg, self.name) if why and self.walking() else None   # O808: guild and war on the staff map
-        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase) if why else BL.behaviour_view(name, todo)
+        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase, event=event) if why else BL.behaviour_view(name, todo)
         self.live_set(cls=self.cls, level=self.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
 
     # ---------------------------------------------------------------- what the server sends
@@ -2606,6 +2608,7 @@ class TesterBot(LT.Bot):
                 TE.add_finding(self.world(), f[0], getattr(self, 'last_pos', None), f[1], self.name)
             self.social_text(text)   # O804: an invite that reached the bot, a line the server refused
             self.trade_text_seen(text)   # O805: a trade request, a cancelled window, a market sale line
+            self.event_heard(text, kind, 'text')   # O817: an event line (broadcast), a reward line
         if kind == 'helper':
             hk, data = detail
             seq = data.get('seq') if isinstance(data, dict) else None
@@ -2731,6 +2734,8 @@ class TesterBot(LT.Bot):
             self.style_ext(op, msg)   # O812: the level-up wings, the looks of the footprints and pieces, the dissolve kills
         if getattr(self, 'codex_ext', None) is not None and self.walking():
             self.codex_ext(op, msg)   # O813: achievement lists and unlocks, Bestiary kills, its own kills (the loot filter)
+        if getattr(self, 'event_ext', None) is not None and self.walking():
+            self.event_ext(op, msg)   # O817: the event toasts, the invasion HUD and calendar, its kills at an event
         hook = getattr(self.args, 'on_answer', None)
         if hook:
             hook(self, op, msg)
@@ -6013,6 +6018,8 @@ class TesterBot(LT.Bot):
         ready |= {'codex', 'achieve'}
         scores.update(self.shops_needs(now))   # O814: the NPC shops and the exchange NPCs (their own gaps)
         ready |= {'shops', 'exchange'}
+        scores.update(self.event_needs(now))   # O817: an event it heard, the weekly windows (their own gaps)
+        ready |= {'event', 'weekly'}
         if soc.get('role') or soc.get('invite_from'):
             ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
         trade = self.trade_state(now)
@@ -7944,6 +7951,299 @@ class TesterBot(LT.Bot):
             self.results.log(self, 'codex', 'wears the title %s' % pick)
 
 
+    # ---------------------------------------------------------------- O817: the events and the invasions (tester_events.py)
+    events = None
+
+    def event_of(self):
+        """what the bot heard of the events and plays now; kept over its sessions"""
+        if self.events is None:
+            self.events = {'pending': None, 'cur': None, 'playing': False, 'kills': 0, 'rewards': [], 'weekly_at': None,
+                           'login_at': time.monotonic(), 'counted': False, 'noted': set(), 'decided': {}}
+        return self.events
+
+    def event_stats(self):
+        st = self.results.d.get('events')
+        if st is None:
+            st = self.results.d['events'] = EV.new_stats()
+            st['pt_gaps'] = EV.pt_gaps(getattr(self.args, 'events_pt', None) or {})
+        return st
+
+    def event_finding(self, kind, detail):
+        e = self.event_of()
+        key = (kind, str(detail)[:50])
+        if key in e['noted']:
+            return
+        e['noted'].add(key)
+        TE.add_finding(self.event_stats(), kind, getattr(self, 'last_pos', None), detail, self.name)
+        self.results.log(self, 'FINDING', '%s: %s' % (kind, detail))
+
+    def event_cfg(self):
+        return getattr(self.args, 'events_cfg', None) or {}
+
+    def event_heard(self, text, kind, via):
+        """a line of the server: an event line: counted, its text and schedule
+        checked, the event pending for the bot's decision, the waves and the end of the one it plays, a reward line"""
+        e = self.event_of()
+        h = EV.hear(text, getattr(self.args, 'events_pt', None))
+        if h is None:
+            return
+        st, now = self.event_stats(), time.monotonic()
+        key = EV.note_heard(st, h, via, time.time(), self.name)
+        for k, d in EV.text_problems(text, h):
+            self.event_finding(k, d)
+        f, k, ph = EV.facts(h), h['kind'], h['phase']
+        row = st['events'].get(key) or {}
+        if ph in ('start', 'open') and k in ('invasion', 'worldboss', 'xmas', 'harvest') and row.get('bots') == 1:
+            bad = EV.schedule_problem(k, time.time(), self.event_cfg())   # the first bot that hears it checks the clock
+            if bad:
+                self.event_finding(*bad)
+        if ph == 'reward':
+            if via == 'text':   # the toast repeats the line
+                e['rewards'].append(text)
+                if not e['playing']:
+                    for kk, d in EV.reward_problems(k, [text]):
+                        self.event_finding(kk, d)
+            return
+        if ph == 'refused':
+            EV.skip(st, k, 'turned back by the server: %s' % text[:60])
+            return
+        cur, pend = e['cur'], e['pending']
+        if cur and cur.get('kind') == k and ph == 'wave':
+            cur['wave'], cur['waves'] = f.get('wave'), f.get('waves')
+        if ph in ('end', 'cancel', 'close'):
+            if pend and (pend.get('kind') == k or (k == 'worldevent' and pend.get('kind') in ('storm', 'golden', 'merchant')
+                                                   and pend.get('area') == f.get('area'))):
+                e['pending'] = None
+                EV.skip(st, pend['kind'], 'over before the bot was free')
+            return
+        if ph in ('warn', 'start', 'open') and k != 'worldevent' and not (cur and cur.get('kind') == k) \
+                and not (pend and pend.get('kind') == k):
+            e['pending'] = {'kind': k, 'phase': ph, 'area': f.get('area'), 'heard_at': now,
+                            'at': now + 60.0 * (f.get('minutes') or 0) if ph == 'warn' else now}
+
+    def event_ext(self, op, msg):
+        """the toasts of the notification opcode, the invasion HUD and its end, the upcoming events window, its kills at an event"""
+        ops, data, action = self.args.ops, msg.get('data'), msg.get('action')
+        e = self.event_of()
+        if op == ops.get('notifications') and action in ('invasion', 'worldevent') and msg.get('message'):
+            self.event_heard(str(msg['message']), None, 'toast')
+        elif op == ops.get('invasion') and isinstance(data, dict):
+            if action == 'hud':
+                cur = e['cur']
+                if cur and cur.get('kind') == 'invasion':
+                    cur['wave'], cur['waves'] = data.get('wave'), data.get('waves')
+                elif not e['pending'] and data.get('phase') == 'running' and data.get('area') and not e.get('hud_seen'):
+                    e['hud_seen'] = True   # the HUD of a running invasion the bot heard no line of (it logged in during it)
+                    EV.count(self.event_stats()['heard_by'], 'hud')
+                    e['pending'] = {'kind': 'invasion', 'phase': 'start', 'area': data.get('area'), 'heard_at': time.monotonic(),
+                                    'at': time.monotonic()}
+            elif action == 'end':
+                e['hud_seen'] = False
+        elif op == ops.get('lootfilter') and action == 'kill' and e['playing']:
+            e['kills'] += 1
+
+    def event_needs(self, now):
+        e = self.event_of()
+        return EV.needs({'free': self.codex_free(), 'fight': self.fighting(), 'now': now, 'pending': e['pending'],
+                         'since_login': now - e['login_at'], 'weekly_at': e['weekly_at']}, self.persona)
+
+    def event_bot(self, kind):
+        """the bot as tester_events.decide reads it: level, personality, what keeps it, its party and whether its leader went"""
+        busy = None
+        if self.grun is not None or self.name in self.group_hub().held:
+            busy = 'in a group run'
+        elif self.name in PARTY_BUSY:
+            busy = 'held by a party check'
+        elif self.thub().deal_of(self.name) is not None:
+            busy = 'a trade in progress'
+        party = None
+        g = self.group()
+        if g is not None:
+            lead = self.hub().bots().get(g.leader)
+            went = ((getattr(lead, 'events', None) or {}).get('decided') or {}).get(kind)
+            party = {'leader': g.leader == self.name, 'leader_in': None if went is None else went == 'join'}
+        return {'level': int(self.level or 0), 'mix': (self.persona or {}).get('mix') or {}, 'busy': busy, 'party': party}
+
+    async def event_closed(self):
+        a = await self.helper_says('closed', 'closed', TX.ANSWER)
+        return bool(isinstance(a, dict) and a.get('on'))
+
+    async def do_event(self, clock):
+        """O817: an event the bot heard: its decision by level, personality, its party and the players there; an invasion played on foot,
+        the testers' own goblin in closed mode, the reason it stays out of the others"""
+        if not self.codex_free():
+            return None
+        e, st, rng, cfg = self.event_of(), self.event_stats(), self.rng(), self.event_cfg()
+        ev, e['pending'] = e['pending'], None
+        if not ev:
+            return None
+        if not e['counted']:
+            e['counted'] = True
+            st['bots'] += 1
+        kind = ev['kind']
+        info = {'kind': kind, 'closed': False, 'running': True}
+        a, area = None, None
+        if kind in ('invasion', 'goblin'):
+            info['closed'] = await self.event_closed()
+        if kind == 'invasion':
+            a = await self.helper_says('invasion state', 'invasion', TX.ANSWER)
+            if not isinstance(a, dict) or a.get('err'):
+                EV.skip(st, kind, 'no answer to !tester invasion (old helper file)')
+                return None
+            ar = a.get('area') or {}
+            area = EV.area_of(cfg, ar.get('name') or ev.get('area'))
+            info.update(area_level=ar.get('level') or (area or {}).get('level'), min_level=(cfg.get('invasion') or {}).get('minLevel', 0),
+                        players=a.get('players'), running=bool(a.get('running')))
+        elif kind == 'worldboss':
+            info['min_level'] = (cfg.get('worldboss') or {}).get('minLevel', 0)
+        elif kind in ('storm', 'golden'):
+            area = EV.area_of(cfg, ev.get('area'))
+            p = getattr(self, 'last_pos', None)
+            info['in_area'] = bool(area and p and p[2] == area['z'] and area['x1'] <= p[0] <= area['x2'] and area['y1'] <= p[1] <= area['y2'])
+        verdict, why = EV.decide(info, self.event_bot(kind), rng)
+        e['decided'][kind] = verdict
+        self.results.log(self, 'event', '%s: %s (%s)' % (EV.LABELS.get(kind, kind), verdict, why))
+        if verdict == 'back':
+            st['stepped_back'] += 1
+            EV.skip(st, kind, 'stepped back: real players at the event')
+            return True
+        if verdict == 'skip':
+            EV.skip(st, kind, why)
+            return True
+        EV.count(st['joined'], kind)
+        if kind == 'invasion':
+            return await self.event_invasion(CheckIO(self, clock), a, area, clock)
+        if kind == 'goblin':   # closed mode: the testers' own goblin (`!tester goblin spawn`, TEST ONLY, O650)
+            e['cur'] = {'kind': 'goblin', 'state': 'the chase'}
+            try:
+                res = await TX.check_goblin_walk(CheckIO(self, clock), self.name, self.cls, self.level)
+            finally:
+                e['cur'] = None
+            st['goblin']['played'] += 1
+            EV.count(st['goblin']['results'], str(getattr(res, 'status', 'none')))
+            self.want_back, self.hunt_since = True, None
+            return True
+        return True   # a world event where it hunts: it hunts on
+
+    async def event_invasion(self, io, a, area, clock):
+        """an invasion on foot: the area's breach point by the engine path (from the temple when that fails), the checks' chase loop with
+        its own rotation and the retreat rule, until the end or its budget; the waves, kills, deaths, time, the cancel rule and the reward"""
+        e, st, rng, cfg = self.event_of(), self.event_stats(), self.rng(), self.event_cfg()
+        inv = st['invasion']
+        name = (a.get('area') or {}).get('name') or (area or {}).get('name') or '?'
+        e['cur'] = {'kind': 'invasion', 'area': name, 'wave': a.get('wave'), 'waves': a.get('waves'), 'state': 'on the way'}
+        self.live_goal('event', 'an invasion of its band: on foot to %s' % name)
+        target = a.get('target') or (area or {}).get('target')
+        try:
+            if not (a.get('area') or {}).get('inArea') and isinstance(target, dict):
+                where = 'pos %d %d %d' % (target['x'], target['y'], target.get('z', 7))
+                how = await self.walk_to(where, clock)
+                if how != 'foot' and 'no path' in how and await self.go_town(clock, 'the invasion of %s: the way from the temple' % name):
+                    how = await self.walk_to(where, clock)
+                if how != 'foot' and 'no path' in how:
+                    inv['unreachable'] += 1
+                    self.event_finding('an event announced and not reachable', 'the invasion of %s: no path from the temple to %s (%s)' % (
+                        name, where[4:], how))
+                    return False
+            watch = EV.InvasionWatch(area, cfg, time.monotonic())
+            r = {'name': self.name, 'lead': True, 'walker': TX.RaidWalker(), 'inside': False}
+            trace = TX.new_trace(a, [], cancelled=0)
+            e['playing'], kills0, deaths0, e['rewards'] = True, e['kills'], len(self.deaths_at), []
+            e['cur']['state'] = 'the fight'
+            self.talk_party_or('event_go', 'say', what=name)
+
+            def look(s, t):
+                done = watch.see(s, time.monotonic())
+                t['cancelled'] = max(0, watch.cancelled)   # the hits cancelled at this invasion (the count is kept over the login)
+                if isinstance(s.get('wave'), int):
+                    e['cur']['wave'], e['cur']['waves'] = s['wave'], s.get('waves')
+                return done
+            t0 = time.monotonic()
+            io.raid_mode([self.name], True, keep_flee=True)
+            try:
+                await TX.chase_play(io, r, trace, {'cmd': 'invasion', 'budget': EV.budget((self.persona or {}).get('mix'), rng), 'look': look})
+            finally:
+                io.raid_mode([self.name], False)
+            if watch.ended:
+                await asyncio.sleep(EV.REWARD_WAIT)   # the end's reward lines
+            e['playing'] = False
+            status, text = TX.invasion_walk_verdict(trace)
+            if status == TX.FAIL and not trace.get('faults'):
+                self.event_finding('a tester hit landed at a players\' event', text)
+            for k, d in watch.findings + EV.reward_problems('invasion', e['rewards']):
+                self.event_finding(k, d)
+            if watch.ended and not e['rewards']:
+                st['rewards']['none_due'] += 1
+            st['rewards']['got'] += len(e['rewards'])
+            inv['played'] += 1
+            inv['waves'] += len(watch.seen_waves)
+            inv['kills'] += e['kills'] - kills0
+            inv['cancelled'] += max(0, watch.cancelled)
+            inv['deaths'] += len(self.deaths_at) - deaths0
+            inv['secs'] += int(time.monotonic() - t0)
+            self.results.log(self, 'event', 'invasion of %s: %d wave(s) seen, %d kill(s), %d hit(s) cancelled, %d s%s' % (
+                name, len(watch.seen_waves), e['kills'] - kills0, watch.cancelled, time.monotonic() - t0, ', it ended' if watch.ended else ''))
+            if watch.ended:
+                self.talk_party_or('event_done', 'say', what=name)
+            return True
+        finally:
+            e['playing'], e['cur'] = False, None
+            self.want_back, self.hunt_since = True, None   # the walk back to a hunt is the `back` need
+
+    async def do_weekly(self, clock):
+        """O817: the weekly windows a person looks at: the weekly chest (a tester is credited nothing), the weekly class board (no tester on
+        it), the upcoming events; each reset time against its rule
+        (Brasilia time); now and then the Weekly Challenge through the closed check's own play"""
+        if not self.codex_free():
+            return None
+        e, st, rng, cfg = self.event_of(), self.event_stats(), self.rng(), self.event_cfg()
+        e['weekly_at'] = time.monotonic()
+        if not e['counted']:
+            e['counted'] = True
+            st['bots'] += 1
+        wk = st['weekly']
+        wk['looks'] += 1
+        io = CheckIO(self, clock)
+        hours = cfg.get('resetHour') or {}
+        found = []
+        got = await io.request('weeklyChest', 'open', {}, ['state'], EV.WINDOW_WAIT)
+        await io.request('weeklyChest', 'close', {}, [], 1.0)
+        if isinstance(got, dict) and isinstance(got.get('data'), dict):
+            wk['chest'] += 1
+            v = got['data']
+            found += EV.chest_problems(v)
+            found += [x for x in [EV.reset_problem('the weekly chest', v.get('endsIn'), time.time(), hours.get('chest', 6), weekly=True)] if x]
+        got = await io.request('leaderboard', 'get', {'board': 'weekly_xp'}, ['board'], EV.WINDOW_WAIT)
+        if isinstance(got, dict) and isinstance(got.get('data'), dict):
+            wk['board'] += 1
+            b = got['data']
+            found += EV.board_problems(b, self.name)
+            found += [x for x in [EV.reset_problem('the weekly class board', b.get('resetIn'), time.time(), hours.get('board', 6), weekly=True)] if x]
+        got = await io.request('invasion', 'calendar', {'open': False}, ['calendar'], EV.WINDOW_WAIT)
+        if isinstance(got, dict) and isinstance(got.get('data'), dict):
+            EV.count(st['heard_by'], 'calendar')
+            for row in got['data'].get('list') or []:
+                if isinstance(row, dict) and row.get('kind') == 'invasion' and isinstance(row.get('at'), int) and row.get('when') != 'now':
+                    bad = EV.schedule_problem('invasion', row['at'], cfg)
+                    if bad:
+                        found.append((bad[0], 'the events window: ' + bad[1]))
+        for k, d in found:
+            self.event_finding(k, d)
+        if not e.get('challenge_done') and rng.random() < EV.CHALLENGE_CHANCE:   # the Weekly Challenge, once a run, by the closed check's play (O651)
+            e['challenge_done'] = True
+            e['cur'] = {'kind': 'weekly', 'area': 'the Weekly Challenge', 'state': 'the run'}
+            try:
+                res = await TX.check_weekly_challenge(io, self.name, self.cls, self.level)
+            finally:
+                e['cur'] = None
+            status = str(getattr(res, 'status', 'none'))
+            EV.count(wk['challenge'], status)
+            if status == TX.FAIL:
+                self.event_finding('a tester listed on a public board', 'the Weekly Challenge: %s' % str(getattr(res, 'text', ''))[:90])
+            self.want_back, self.hunt_since = True, None
+        return True
+
+
 # ------------------------------------------------------------------------------------------------ run
 def class_spells(spells, model, vocation, level, auto=None):
     """{'rotation': attack and support spells (loadtest.rotation_for), 'heal': the best healing spell (or None)}. `auto` (O663): (the Auto setup table of
@@ -8104,6 +8404,7 @@ def run(a):
     a.orb_ids = TH.load_orb_ids(a.server_dir)   # O807: crafting orbs go to the depot
     a.client_pair = STY.live_pair(cfg)   # O812: the pair the shipped client is on (the looks the bots may wear)
     a.ach_defs = CDX.load_achievements(a.server_dir)   # O813: the achievement list of the server (stat, target, English texts)
+    a.events_cfg, a.events_pt = EV.load_config(a.server_dir), EV.load_pt(a.server_dir)   # O817: the event rules and their pt-BR lines
     a.next_request = None
     a.on_answer = None
     a.scenarios_runner = None
@@ -8286,6 +8587,8 @@ def report_text(a):
         text += '\n'.join(SH.report_lines(res['shops'])) + '\n'
     if res.get('codex'):   # O813: Codex entries read, Bestiary unlocks seen, achievements progressed / earned, titles, the findings
         text += '\n'.join(CDX.report_lines(res['codex'])) + '\n'
+    if res.get('events'):   # O817: events heard, joined, skipped with the reason, waves, kills, deaths, rewards, the findings
+        text += '\n'.join(EV.report_lines(res['events'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):

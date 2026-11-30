@@ -1971,6 +1971,9 @@ jobs:
       - name: Tester bots use the shops and the exchange NPC (wants, NPC pick, gold budget and reserve, buy and sale plans, price and gold proofs, gold loops, Conquest vendor and flask upgrade, text and pt-BR, reach, wiring; O814)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_shops_test.py
+      - name: Tester bots in events and invasions (templates held to the Lua files, hearing in English and pt-BR, schedule and resets in Brasilia time, decision, players first, invasion watch, reward / text / chest / board findings, wiring; O817)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_events_test.py
 
       - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
         if: env.CI_ALL == 'true'
