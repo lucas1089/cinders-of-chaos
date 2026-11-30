@@ -10551,6 +10551,74 @@ two bots; a rift uses the helper's TEST ONLY key and a Descent after the free ru
 server yet: no server was at hand for this change. Unverified until the next run: the waits of a group at the dungeon queue with several
 bots, the boss health field (`bossHp`) of the helper answers for every content, the reward lines of the raid and the rift, and the run times
 against the bands.
+### Bots in PvP and the arena (O811)
+
+Owner 2026-11-30 (pt-BR): "Faça os bots usarem PvP e arena."
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`);
+then Comandos > Ações rápidas > Testers e bots > card Testers > linha "Modo fechado" > Ligar (the O652 rule: PvP only with the closed switch
+on), then card Testers > Iniciar. The helper did not change: no Testers > Atualizar. No new button and no new `chaos-ctl.sh` command. Shell
+fallback: `chaos-ctl.sh testers closed on`, then `chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card Testers >
+Relatório, `chaos-ctl.sh testers report`) has the new section "PvP and arena (O811)". With the switch off the walking run plays no PvP and
+the section says why.
+
+Files: `tools/tester_pvp.py` (the pure parts, seeded), `tools/testers.py` (the wiring: `PvpHub`, `PvpIO`, `pvp_switch`, `do_pvp`,
+`pvp_arena`, `pvp_zone`, `pvp_bg`, `pvp_fight`, `pvp_read`, `pvp_death`, `pvp_finish`), `tools/bot_live.py` (goal `pvp`; `decision_view`
+shows the match and the target). Tests: `python3 -I server/tools/tester_pvp_test.py` (the rules and the wiring on fake bots),
+`testers_test.py`, `bot_live_test.py`. Only the walking run (O803) plays it: `--teleports`, the closed checks (`--closed`, they keep
+their own `closed_arena_fight`, `closed_pvp_fight`, `closed_battleground_match` of O652), `--journey` and `--video` do not. A bot a check
+or a party check holds (`PARTY_BUSY`) is never asked, never queued and never a foe.
+
+**The hard rule (O652), twice.** `tester_pvp.may_attack` lets a bot aim only at a tester bot of the run, standing in a PvP place of
+`blessings.lua` (`arena`, `battleground`, `siege`, `pvp zone`), the same place as the bot, with the closed switch on. `PvpIO.attack`
+checks it again on the places the helper named in the last 10 s before it sends the target packet (0xA1); a refusal is counted
+(`filtered`), never sent. The server's own guard (`testers.lua` `pvpFoe`, `onTargetCombat`) stays the last word.
+
+**What a bot does.** PvP is one more need of the act loop (`tester_pvp.needs`), weighed by the persona: a hunter likes it, about a
+quarter of the others do too (seeded by the bot index). Never under 70 % health, never resting, never in a match already.
+- Caps per bot and hour: 4 arena matches, 3 Marches entries, 2 battlegrounds; 90 s between two matches.
+- Arena: the bot walks to the temple (a protection zone, which the queue needs), reads its rating from the arena window, queues.
+  1v1 alone; 2v2 or 3v3 only when it leads an O804 party of 2 or 3 whose members are free and stand in the temple. Each bot plays its own
+  part: nobody is puppeted.
+- The Marches (open PvP zone, level 150): a duel invitation ("x1?", "duelo?", the board of the run plus a chat line) to a tester whose
+  level counts both ways by `pvpzone_config.lua` (0.6). The invited bot accepts by its appetite or says no. Both enter by the window
+  (`enter`, `accept`), fight, and walk out to the nearest safe exit the window marked; the helper's town only as a counted fallback.
+- Battleground: when at least 10 testers of level 100 are online the run opens a call for 300 s; the bots that want it queue.
+- In a fight, each look of 1 s (`!tester pvp state`): the healer first (Illusionist, Iron Sage, Sentinel), else the lowest health; the
+  burst on a target under 35 %; heals earlier by the PvP heal rule (`healing_rules_core.lua` 0.70: 70 / 50 % become 85 / 65 %); a step
+  away from the foe when the bot is under 30 % and its heals cool; else the walk the server's guide names, by the engine path. No flee.
+- Fair play: a foe that came into the place under 5 s ago is left alone (no spawn camping); a low foe another tester already fights is
+  opened on from behind only 3 times in 10 (a person would do it now and then, the bot does not farm it).
+
+**Findings** (the report lists them by kind, with the first bot and the detail):
+- a player in the testers' PvP place, or a tester in a season ranking (the probe's `others`, `seasonListed`); a foe named outside a place;
+- a skull or frag a PvP place should not give (a red or black skull in the arena, battleground or Marches; a white skull kept 12 s after
+  the match), read from the server's 0x90 packets; a death in a PvP place where nobody dies;
+- the arena matched levels its rule refuses (`arena_config.lua` 0.8 or 20 levels); two testers of fitting levels in the 1v1 queue
+  together over 60 s that never met; a battleground queue that never matched with 10 testers in it;
+- a PvP match that does not end (over its clock plus a margin); a bot still inside after its match;
+- an arena rating that is wrong: not updated, updated twice, a change that does not add up, a start that differs from the window;
+  arena results that do not add up (two wins of one match);
+- a battleground score that falls or runs far past the win; a PvP hit above the burst rule (`pvp_balance_config.lua` burstMax 0.9);
+  a PvP kill faster than the model allows (under half of killMin).
+Not covered: the size of one heal against the PvP rule (the probe gives health in percent only), so the bots heal by the rule and the
+report shows the kills' times instead.
+
+**Report.** "PvP and arena (O811)": arena queued / matched / played to the end / left the queue, by mode; Marches entries and duels;
+duel invitations asked / accepted / declined / unanswered; battleground calls, queues, matches; wins / losses / draws by class against
+`pvp_model.py` (the verdict of each pair at the nearest level: agree, differ, not in the model; the model is read at the end, about 8 s,
+only when a duel was played); time to kill against the model's band per class; the ratings read; targets, bursts, retreats, filtered aims;
+the findings. Data: run.json `pvp`. The staff bot map (O727) shows "match: arena 1v1" and "target: Tester Abc" at the end of the why.
+
+**Rankings and clean-up.** The ladders already skip testers: `leaderboard.lua`, the arena season record (`arena_season` `P.record`) and the
+website character page. The rows that are written for testers anyway (`chaos_arena_ratings`, the arena matches of testers only,
+`chaos_arena_match_players`, `chaos_pvp_ratings`, `chaos_pvp_players`, `chaos_pvp_season_rewards`, `chaos_pvpzone_players`, and any
+`chaos_leaderboard` row of the boards arena1v1 / 2v2 / 3v3 / marches) are removed by player id at the end of a run that played PvP
+(`pvp_finish`), and by Apagar os testers (`testers cleanup --yes`).
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: a real arena queue and match with
+its `end` message and the ratings window, the Marches enter, exits and defeat, a battleground of 10 testers, the 0x90 skull reading, the
+server taking the bots' 0xA1 target packet, and the clean-up statements on the live tables.
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 

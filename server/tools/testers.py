@@ -98,6 +98,13 @@ the raid when testers of its level are in game, now and then a rift, the Descent
 (hunters and social bots more often). The run is the checks' own loop (walk on foot, enter together, fight with the bots' rotation, dodge a mark,
 retreat home on the second retreat, loot, leave); the members wait while their leader moves them (held like a party check). Dungeons and the raid
 need the closed switch on (testers never take a player's place). The report adds "Dungeons and raids (O809)".
+
+PvP and the arena (O811, tester_pvp.py; the walking run, only while closed test mode is on: chaos-ctl.sh testers closed on): bots of close
+level queue for the arena (1v1; a party of two or three for 2v2 / 3v3), walk to the temple to queue, fight with their rotation plus PvP choices
+(the healer first, the burst on a low target, the heal thresholds of the PvP heal rule, a step back when low), read the rating change; the
+hunters and a share of the others ask a tester for a duel in the Marches ("x1?"), and the battleground is called when two teams of testers are
+online. Only a tester in a PvP place is ever a target (tester_pvp.may_attack). The report adds "PvP and arena (O811)"; the run's tester arena
+records, ratings, honor and Marches rows are removed when it ends.
 --retreat-at N (O662): the bots retreat under N percent health instead of 30 (a timid player): the scenario that forces a second retreat in a loop, so the
 raid's Leave button and the Town Portal refusal inside a dungeon are asked live (tester_checks.py retreat_at).
 """
@@ -136,6 +143,7 @@ import tester_trade as TT  # noqa: E402  (bots use the market and trade with eac
 import tester_home as TH  # noqa: E402  (bots use the depot, the bank and houses, O807)
 import tester_guild as TG  # noqa: E402  (bots in guilds and at war, O808)
 import tester_groupcontent as GC  # noqa: E402  (bots run dungeons and raids, O809)
+import tester_pvp as PVP  # noqa: E402  (bots in PvP and the arena, O811)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -531,6 +539,15 @@ def guild_finish(a, entries, when='end'):
         print('guilds of the bots (O808): %s' % ('leftovers removed' if when == 'start' else 'guilds and wars of the run removed'), flush=True)
     except (SystemExit, OSError, subprocess.SubprocessError) as e:
         print('guilds of the bots (O808): the clean-up failed (%s): testers cleanup --yes removes them' % e, flush=True)
+
+
+def pvp_finish(a, entries):
+    """O811: the run is over: the tester arena matches, ratings, season rows, honor and Marches rows its PvP made go (by player id)"""
+    try:
+        sql(PVP.clean_statements(closed_tables(), [int(b['player_id']) for b in entries if b.get('player_id')]))
+        print('PvP: the tester arena records, ratings and Marches rows of the run removed', flush=True)
+    except (SystemExit, OSError, subprocess.SubprocessError) as e:
+        print('PvP: the clean-up failed (%s): testers cleanup --yes removes them' % e, flush=True)
 
 
 # ------------------------------------------------------------------------------------------------ cleanup
@@ -2007,6 +2024,111 @@ def guild_hub(results, args=None):
     return hub
 
 
+def pvp_switch(args):
+    """O811: (on, why) for PvP in the walking run: the closed switch of the server (testers may fight testers only while it is on)"""
+    if not getattr(args, 'walk', False) or getattr(args, 'closed', False) or getattr(args, 'journey', False) or getattr(args, 'video', False):
+        return False, 'not a walking run (the closed checks, the journey and the video have their own PvP rules)'
+    folder = getattr(args, 'server_dir', '') or ''
+    if not folder or not TCL.flag_on(folder):
+        return False, 'closed test mode is off (chaos-ctl.sh testers closed on lets testers fight testers)'
+    return True, ''
+
+
+class PvpHub:
+    """O811: the run's arena queue, duels, battleground call, caps and findings (one per Results), shared by the bots of the process"""
+
+    def __init__(self, results, args):
+        self.results, self.args = results, args
+        self.rule = PVP.rules()
+        if results.d.get('pvp') is None:
+            results.d['pvp'] = PVP.new_pvp(self.rule)
+        self.stats = results.d['pvp']
+        self.board = PVP.Board(self.rule, self.stats)
+        self.stats['enabled'], self.stats['off'] = pvp_switch(args)
+        self.places = {}     # name -> (PvP place or None, when) of the newest `pvp state`
+        self.ready = set()   # team members standing in the temple for their leader's arena queue
+        self.outcomes = {}   # sorted names of a match -> [{name, side, result}]
+        self.bg_waiting = set()   # testers in the battleground queue now
+        self.tick_at = 0.0
+
+    def bots(self):
+        return {b.name: b for b in list(ONLINE.values()) if getattr(b, 'alive', False) and not getattr(b, 'died', False)}
+
+    def place_of(self, name, now, window=10.0):
+        p = self.places.get(name)
+        return p[0] if p and now - p[1] <= window else None
+
+    def finding(self, kind, bot, detail, pos=None):
+        TE.add_finding(self.stats, kind, pos, detail, bot)
+        self.results.log(None, 'FINDING', '%s: %s: %s' % (bot, kind, detail))
+
+    def tick(self, now):
+        if now - self.tick_at < 1.0 or not self.stats['enabled']:
+            return
+        self.tick_at = now
+        self.board.expire(now)
+        for a, b, secs in self.board.never_matched(now):
+            self.finding('two testers of fitting levels in the arena queue never matched', a, 'with %s, %d s together in the 1v1 queue' % (b, secs))
+        eligible = [b for b in self.bots().values() if b.pvp_free() and (b.level or 0) >= self.rule['bg']['minLevel']
+                    and not self.board.busy(b.name)]
+        self.board.call_bg(eligible, now)
+
+
+def pvp_hub(results, args):
+    hub = getattr(results, 'pvp_hub', None)
+    if hub is None:
+        hub = results.pvp_hub = PvpHub(results, args)
+    return hub
+
+
+class PvpIO(JourneyIO):
+    """O811: what tester_pvp.fight needs of a bot in game: its probe (the places of the testers are noted), the target by the filter, the
+    burst, the heals; the steps, pauses and the helper are JourneyIO's"""
+
+    async def helper(self, command, kind, wait=4.0):
+        r = await super().helper(command, kind, wait)
+        if command == 'pvp state' and isinstance(r, dict) and not r.get('err'):
+            self.bot.pvp_hub().places[self.bot.name] = (r.get('place'), time.monotonic())
+        return r
+
+    def places(self):
+        hub, now = self.bot.pvp_hub(), time.monotonic()
+        return {n: hub.place_of(n, now) for n in hub.places}
+
+    def attack(self, name):
+        """the target packet (0xA1) for the tester `name`, only when tester_pvp.may_attack allows it (a tester bot of the run, both in one PvP place)"""
+        bot = self.bot
+        hub, now = bot.pvp_hub(), time.monotonic()
+        bots = hub.bots()
+        ok, why = PVP.may_attack(bot.name, name, set(bots), hub.place_of(bot.name, now), hub.place_of(name, now), hub.stats['enabled'])
+        foe = bots.get(name)
+        if not ok or foe is None or not foe.cid:
+            hub.stats['filtered'] += 1
+            bot.results.log(bot, 'pvp', 'no target %s: %s' % (name, why if not ok else 'not in game'))
+            return False
+        bot.conn.send(b'\xA1' + struct.pack('<II', foe.cid, foe.cid))
+        hub.stats['targets'] += 1
+        return True
+
+    def burst(self):
+        """the first attack spell of the rotation that is ready, cast at once (the bot's burst on a low target)"""
+        bot, now = self.bot, time.monotonic()
+        spell = LT.next_spell(bot.rotation or [], bot.ready, now, mana=bot.mana) if bot.rotation else None
+        if not spell or spell.get('group') != 'attack':
+            return False
+        bot.say(spell['words'])
+        bot.mark_act('spell ' + spell['words'])
+        bot.tally_count('cast:attack')
+        bot.ready[spell['words']] = now + spell['cooldown'] / 1000.0 + TC.CAST_SLOP
+        bot.ready[spell['group']] = now + spell['groupcooldown'] / 1000.0 + TC.CAST_SLOP
+        bot.pvp_hub().stats['bursts'] += 1
+        return True
+
+    def heals(self):
+        bot, now = self.bot, time.monotonic()
+        heal = bool(bot.heal and bot.ready.get('heal', 0) <= now and bot.ready.get(bot.heal['group'], 0) <= now)
+        pot = bool(bot.ready.get('potion', 0) <= now and (bot.helper.get('info') or {}).get('potions', {}).get('health'))
+        return heal, pot
 BAG_EVERY = 240  # seconds between the bag clean-ups (and potion top-ups) of a bot
 ROOM_FAILS_BAG = 3  # "not enough room" messages that call a clean-up at once
 PING_EVERY = 2.0  # seconds between the pings of a session (the engine kicks 60 s after the last one)
@@ -2375,6 +2497,8 @@ class TesterBot(LT.Bot):
                 self.guild_read(plain)   # O808: guild channel lines, the bot's skull
             except (IndexError, struct.error, ValueError) as e:
                 self.results.count('failures', 'talk: unreadable message (%s)' % type(e).__name__, self)
+            if self.cid and b'\x90' in plain and self.pvp_hub().stats['enabled']:
+                self.pvp_read(plain)   # O811: a skull or frag a PvP place should not give
         if self.npc_listen is not None:
             self.quest_read(plain)   # O806: the answers and windows of the NPC the bot talks to
 
@@ -2412,6 +2536,8 @@ class TesterBot(LT.Bot):
         del self.trouble[:-10]
         self.results.d['deaths'] += 1
         self.results.log(self, 'DEATH', 'died while %s%s' % (self.last, self.death_facts()))
+        if self.walking() and getattr(self, 'results', None) is not None:
+            self.pvp_death()   # O811: nobody dies in a PvP place
         age = None if self.health_at is None else time.monotonic() - self.health_at
         rule = TC.health_anomaly(self.health, 0, True, age, self.health_at is not None)
         if rule:
@@ -4185,6 +4311,356 @@ class TesterBot(LT.Bot):
         self.results.log(self, 'guild', 'war fight against %s: %s' % (enemy, ('attacked %s' % first) if first else 'no enemy in reach'))
         return True if inside_seen else None
 
+    # ---------------------------------------------------------------- O811: PvP and the arena (tester_pvp.py)
+    pvp_ended_at = None
+    pvp_skull = 0
+
+    def pvp_hub(self):
+        return pvp_hub(self.results, self.args)
+
+    def pvp_free(self):
+        """a bot that may play PvP or be asked to: in game, walking, held by no check, not in a check run that is not through"""
+        return (bool(self.cid) and self.walking() and self.name not in PARTY_BUSY and not self.stay and not self.died
+                and not (getattr(self.args, 'checks', False) and not self.checks_done))
+
+    def pvp_state(self, now):
+        """the facts tester_pvp.needs weighs"""
+        hub = self.pvp_hub()
+        hub.tick(now)
+        b = hub.board
+        st = {'enabled': hub.stats['enabled'], 'level': self.level, 'health': self.health, 'resting': bool(self.back_at)}
+        if not st['enabled']:
+            return st
+        m = b.matches.get(self.name)
+        if m:
+            st['match'] = m['kind']
+            return st
+        if not self.pvp_free():
+            return st
+        st['allowed'] = b.allowed(self.name, self.level, now)
+        st['invite_from'] = b.invite_for(self.name, now)
+        st['queue_near'] = b.queue_near(self.name, self.level)
+        st['bg_call'] = b.bg_call is not None and self.name not in b.bg_call['names']
+        return st
+
+    def pvp_say(self, kind, to=None):
+        """a PvP line (x1?, gg) to `to` by private message, or in say; held back by the run's chat cap (O804)"""
+        if not self.conn or not self.alive:
+            return None
+        text = PVP.line(kind, self.rng())
+        if not self.hub().cap.take(time.monotonic(), text):
+            return None
+        self.conn.send(SOC.pkt_pm(to, text) if to else SOC.pkt_say(text))
+        self.results.log(self, 'talk', '%s: %s' % ('pm to ' + to if to else 'say', text))
+        return text
+
+    def pvp_live(self, why, match, target=None, plan=None):
+        v = BL.decision_view('pvp', why, None, plan, match=match, target=target)
+        self.live_set(goal=v['goal'], why=v['why'], plan=v['plan'])
+
+    def pvp_hold(self, on):
+        """inside a match: no flight to the temple (nobody dies in a PvP place), the heal thresholds of the PvP heal rule"""
+        if on:
+            self.pvp_heal_was = self.heal_at
+            self.heal_at = PVP.pvp_heal_at(self.heal_at, self.pvp_hub().rule['healingTaken'])
+        else:
+            self.heal_at = getattr(self, 'pvp_heal_was', None) or self.heal_at
+        self.in_raid = self.stay = bool(on)
+
+    def pvp_read(self, plain):
+        """O811: the bot's own skull (0x90, creature id, skull) against the PvP places' rules"""
+        for mm in re.finditer(re.escape(b'\x90' + struct.pack('<I', self.cid)) + rb'([\x00-\x06])', plain):
+            skull = mm.group(1)[0]
+            if skull == self.pvp_skull:
+                continue
+            self.pvp_skull = skull
+            hub, now = self.pvp_hub(), time.monotonic()
+            place = hub.place_of(self.name, now)
+            f = PVP.skull_finding(skull, place, None if self.pvp_ended_at is None else now - self.pvp_ended_at)
+            if f:
+                hub.finding('a skull or frag a PvP place should not give', self.name, f, self.last_pos)
+
+    def pvp_death(self):
+        """O811: a death in a PvP place where nobody dies (the arena, the battleground, the Marches catch the lethal hit)"""
+        hub = self.pvp_hub()
+        place = hub.place_of(self.name, time.monotonic(), PVP.DEATH_WINDOW)
+        if place in PVP.PLACES:
+            hub.finding('a death in a PvP place where nobody dies', self.name, 'died in the %s' % place, self.last_pos)
+
+    async def do_pvp(self, clock):
+        """O811: one PvP step: play the match the bot is in, answer a duel invitation, or start one (the battleground call, the arena queue,
+        a duel in the Marches). -> True / False / None (not judged)"""
+        hub = self.pvp_hub()
+        if not hub.stats['enabled']:
+            return None
+        b, now, rng = hub.board, time.monotonic(), self.rng()
+        m = b.matches.get(self.name)
+        if m:
+            return await self.pvp_match(clock, m)
+        st = self.pvp_state(now)
+        allowed = st.get('allowed') or set()
+        inviter = st.get('invite_from')
+        if inviter:
+            b.answer(inviter, self.name)
+            other = hub.bots().get(inviter)
+            if other is None or not other.pvp_free() or b.busy(inviter) or rng.random() > 0.4 + 0.5 * PVP.appetite(self.persona, self.index):
+                hub.stats['open']['declined'] += 1
+                self.pvp_say('duel_no', inviter)
+                return None
+            hub.stats['open']['accepted'] += 1
+            self.pvp_say('duel_yes', inviter)
+            b.start(self.name, 'zone', 'duel', now, foe=inviter)
+            b.start(inviter, 'zone', 'duel', now, foe=self.name, leads=True)
+            return await self.pvp_match(clock, b.matches[self.name])
+        g = self.group()
+        mode = PVP.pick_team_mode(g.size(), hub.rule) if g is not None and g.leader == self.name else None
+        bots = hub.bots()
+        if 'bg' in allowed and st.get('bg_call'):
+            b.bg_call['names'].add(self.name)
+            self.pvp_say('bg_call')
+            b.start(self.name, 'bg', 'bg', now)
+        elif 'arena' in allowed and mode and not getattr(self.args, 'checks', False) and all(
+                n in bots and bots[n].pvp_free() and not b.busy(n) for n in g.members):
+            b.start(self.name, 'arena', mode, now, members=list(g.members))
+            for n in g.members:
+                b.start(n, 'arena', mode, now, leader=self.name)
+        elif 'arena' in allowed and (st.get('queue_near') or rng.random() < 0.6 or 'zone' not in allowed):
+            self.pvp_say('arena')
+            b.start(self.name, 'arena', '1v1', now)
+        elif 'zone' in allowed:
+            rows = [{'name': o.name, 'level': o.level, 'free': o.pvp_free() and not b.busy(o.name) and 'zone' in b.allowed(o.name, o.level, now)}
+                    for o in bots.values() if o is not self]
+            other = PVP.pick_duel({'name': self.name, 'level': self.level}, rows, rng, hub.rule)
+            if other is None:
+                return None
+            b.invite(self.name, other, now)
+            hub.stats['open']['asked'] += 1
+            self.pvp_say('duel_ask', other)
+            self.pvp_live('asked %s (L%s) for a duel in the Marches' % (other, bots[other].level), 'duel asked', other)
+            return None
+        else:
+            return None
+        return await self.pvp_match(clock, b.matches[self.name])
+
+    async def pvp_match(self, clock, m):
+        """the match `m` of the board, played by this bot from the walk to the temple to the end; the board forgets it after"""
+        hub = self.pvp_hub()
+        hub.args.pvp_played = True
+        io = PvpIO(self, clock)
+        kind = m['kind']
+        self.pvp_hold(True)
+        try:
+            self.pvp_live('walks to the temple to %s' % ('queue for the arena' if kind == 'arena' else 'enter the Marches' if kind == 'zone'
+                                                          else 'queue for the battleground'), '%s %s' % (kind, m['mode']), m.get('foe'))
+            if not await self.go_town(clock, 'a PvP match (%s)' % kind):
+                return None
+            if kind == 'arena':
+                return await self.pvp_arena(io, m)
+            if kind == 'zone':
+                return await self.pvp_zone(io, m)
+            return await self.pvp_bg(io, m)
+        finally:
+            self.pvp_hold(False)
+            hub.board.done(self.name)
+            hub.ready.discard(self.name)
+            self.pvp_ended_at = time.monotonic()
+            self.want_back = True
+
+    async def pvp_rating(self, io, mode):
+        r = await io.request('arena', 'open', {}, ['state'], TX.ANSWER)
+        rt = ((((r or {}).get('data') or {}).get('ratings') or {}).get(mode) or {}).get('rating') if isinstance(r, dict) else None
+        if isinstance(rt, (int, float)):
+            hub = self.pvp_hub()
+            hub.stats['rating_reads'] += 1
+            hub.stats['ratings'].setdefault(self.name, {})[mode] = rt
+        return rt
+
+    async def pvp_wait_inside(self, io, kind, wait):
+        end = time.monotonic() + wait
+        while time.monotonic() < end and io.alive():
+            s = await io.helper('pvp state', 'pvp', TX.ANSWER)
+            if isinstance(s, dict) and TX.pvp_inside(s, kind):
+                return s
+            await io.sleep(2.0)
+        return None
+
+    async def pvp_fight(self, io, kind, mode, foe=None, stop=None):
+        hub = self.pvp_hub()
+        bots = hub.bots()
+        self.pvp_live('fights in the %s' % PVP.KIND_PLACE[kind], '%s %s' % (kind, mode), foe,
+                      ['Aim at a tester foe the filter allows (the healer first, then the lowest health)',
+                       'Burst a low target, heal early (the PvP heal rule), step back when low', 'Accept the result'])
+        trace = PVP.new_trace(kind, self.level)
+        await PVP.fight(io, self.name, kind, trace, PVP.BUDGET[kind], set(bots), {n: o.cls for n, o in bots.items()}, self.rng(), hub.rule, stop)
+        for k, d in trace['findings']:
+            hub.finding(k, self.name, d, self.last_pos)
+        for k in trace['kills']:
+            victim = bots.get(k['foe'])
+            hub.stats['kills'].append({'cls': self.cls, 'victim': getattr(victim, 'cls', '?'), 'level': self.level, 'secs': k['secs']})
+            del hub.stats['kills'][:-PVP.DUELS_KEEP]
+        hub.stats['retreats'] += trace['retreats']
+        return trace
+
+    async def pvp_after(self, io, kind, trace, extra):
+        """the end of a match: a match that ran over its clock, a bot still inside after the end (then the walk out)"""
+        hub = self.pvp_hub()
+        now = time.monotonic()
+        if not trace['ended'] and trace['was_in'] and PVP.match_overdue(kind, now - trace['secs'], now + 31, hub.rule):
+            hub.finding('a PvP match that does not end', self.name, '%s still running after %d s' % (kind, trace['secs']), self.last_pos)
+        await io.sleep(extra + PVP.STUCK_GRACE)
+        s = await io.helper('pvp state', 'pvp', TX.ANSWER)
+        if isinstance(s, dict) and not s.get('err') and TX.pvp_inside(s, kind):
+            hub.finding('a bot still inside a PvP place after its match', self.name, 'in the %s %d s after the end' % (
+                PVP.KIND_PLACE[kind], extra + PVP.STUCK_GRACE), self.last_pos)
+            await self.go_town(io.clock, 'still inside after the match')
+
+    async def pvp_arena(self, io, m):
+        hub = self.pvp_hub()
+        b, st, rule = hub.board, hub.stats['arena'], hub.rule
+        mode = m['mode']
+        if m.get('leader'):   # a member of its leader's team: in the temple, the leader queues the party
+            hub.ready.add(self.name)
+            s = await self.pvp_wait_inside(io, 'arena', PVP.GATHER_WAIT + PVP.QUEUE_WAIT)
+            if s is None:
+                return None
+            trace = await self.pvp_fight(io, 'arena', mode)
+            await self.pvp_after(io, 'arena', trace, rule['arena']['endDelay'])
+            return trace['ended']
+        members = m.get('members') or []
+        end = time.monotonic() + PVP.GATHER_WAIT
+        while members and not all(n in hub.ready for n in members) and time.monotonic() < end and io.alive():
+            await io.sleep(2.0)
+        before = await self.pvp_rating(io, mode)
+        q = await io.request('arena', 'queue', {'mode': mode}, ['state'], TX.ANSWER)
+        if q is None:
+            return None
+        st['queued'] += 1
+        b.enqueue(self.name, self.level, mode, time.monotonic())
+        self.pvp_live('waits in the arena %s queue (rating %s)' % (mode, before), 'arena %s queue' % mode)
+        s = await self.pvp_wait_inside(io, 'arena', PVP.QUEUE_WAIT)
+        b.queue.pop(self.name, None)
+        if s is None:
+            await io.request('arena', 'leave', {}, ['state'], TX.ANSWER)
+            st['left_queue'] += 1
+            return None
+        st['matched'] += 1
+        PVP.count(st['modes'], mode)
+        bots = hub.bots()
+        foes = [f.get('name') for f in TX.pvp_sec(s, 'arena').get('foes') or [] if isinstance(f, dict)]
+        for n in foes:
+            b.matched(self.name, n)
+        levels = [self.level] + [bots[n].level for n in foes if n in bots]
+        if len(levels) > 1 and not PVP.level_fits(levels, rule):
+            hub.finding('the arena matched levels its rule refuses', self.name, 'levels %s (ratio %.2f, slack %d)' % (
+                levels, rule['arena']['ratio'], rule['arena']['slack']), self.last_pos)
+        trace = await self.pvp_fight(io, 'arena', mode, foes[0] if foes else None)
+        st['played'] += 1
+        st['ended'] += 1 if trace['ended'] else 0
+        end_msg = io.last_message('arena', 'end')
+        await self.pvp_after(io, 'arena', trace, rule['arena']['endDelay'])
+        after = await self.pvp_rating(io, mode)
+        for d in (PVP.rating_findings(mode, before, end_msg, after) if trace['ended'] else []):
+            hub.finding('an arena rating that is wrong', self.name, '%s: %s' % (mode, d), self.last_pos)
+        result = end_msg.get('result') if isinstance(end_msg, dict) else None
+        if result:
+            self.pvp_result(mode, foes, result)
+        return trace['ended']
+
+    def pvp_result(self, mode, foes, result):
+        """a result of the arena: by class, the two results of a 1v1 against each other, the duel against the model's matrix"""
+        hub = self.pvp_hub()
+        bots = hub.bots()
+        PVP.record_result(hub.stats, self.cls, result)
+        if mode != '1v1' or not foes:
+            return
+        key = tuple(sorted([self.name, foes[0]]))
+        rows = hub.outcomes.setdefault(key, [])
+        rows.append({'name': self.name, 'side': len(rows), 'result': result})
+        if len(rows) == 2:
+            for d in PVP.results_findings(rows):
+                hub.finding('arena results that do not add up', self.name, d, self.last_pos)
+            hub.outcomes.pop(key, None)
+        if foes[0] in bots and self.name < foes[0]:
+            o = bots[foes[0]]
+            PVP.record_duel(hub.stats, 'arena', mode, {'name': self.name, 'cls': self.cls, 'level': self.level},
+                            {'name': o.name, 'cls': o.cls, 'level': o.level}, {'win': 'a', 'loss': 'b'}.get(result, 'draw'))
+        self.pvp_say('gg', foes[0])
+
+    async def pvp_zone(self, io, m):
+        hub = self.pvp_hub()
+        st = hub.stats['zone']
+        foe = m.get('foe')
+        r = await io.request('pvpZone', 'enter', {'accept': True}, ['*'], TX.ANSWER)
+        if r is None:
+            return None
+        s = await self.pvp_wait_inside(io, 'zone', PVP.ENTER_WAIT)
+        if s is None:
+            st['refused'] += 1
+            self.results.log(self, 'pvp', 'the Marches refused: %s' % str(((r or {}).get('data') or {}).get('text', ''))[:80])
+            return None
+        st['entered'] += 1
+        trace = await self.pvp_fight(io, 'zone', 'duel', foe, stop=lambda t: any(k['foe'] == foe for k in t['kills']))
+        st['duels'] += 1 if foe in trace['foe_names'] else 0
+        st['skirmishes'] += 1 if trace['foe_names'] - {foe} else 0
+        won = any(k['foe'] == foe for k in trace['kills'])
+        o = hub.bots().get(foe)
+        if won or (m.get('leads') and not trace['ended']):
+            PVP.record_result(hub.stats, self.cls, 'win' if won else 'draw')
+            if o is not None:
+                PVP.record_result(hub.stats, o.cls, 'loss' if won else 'draw')
+                PVP.record_duel(hub.stats, 'zone', 'duel', {'name': self.name, 'cls': self.cls, 'level': self.level},
+                                {'name': o.name, 'cls': o.cls, 'level': o.level}, 'a' if won else 'draw')
+        self.pvp_say('gg', foe)
+        if TX.pvp_inside(await io.helper('pvp state', 'pvp', TX.ANSWER) or {}, 'zone'):
+            await self.pvp_leave_zone(io)
+        await self.pvp_after(io, 'zone', trace, 0)
+        return True
+
+    async def pvp_leave_zone(self, io):
+        """out of the Marches as a person: to the nearest safe exit the window named (its marks), stand in it; the helper's town last (counted)"""
+        enter = io.last_message('pvpZone', 'enter') or {}
+        exits = [k for k in enter.get('marks') or [] if isinstance(k, dict) and k.get('kind') == 'exit'
+                 and all(isinstance(k.get(c), int) for c in 'xyz')]
+        p = self.last_pos
+        if exits and p:
+            e = min(exits, key=lambda k: max(abs(k['x'] - p[0]), abs(k['y'] - p[1])) + (0 if k['z'] == p[2] else 999))
+            self.pvp_live('walks to the safe exit of the Marches', 'leaving the Marches')
+            if await self.walk_to('pos %d %d %d' % (e['x'], e['y'], e['z']), io.clock) == 'foot':
+                await io.sleep(6.0)
+                s = await io.helper('pvp state', 'pvp', TX.ANSWER)
+                if isinstance(s, dict) and not TX.pvp_inside(s, 'zone'):
+                    return True
+        self.fallback('pvp: the walk out of the Marches did not arrive')
+        await self.helper_says('town', 'town')
+        return False
+
+    async def pvp_bg(self, io, m):
+        hub = self.pvp_hub()
+        st = hub.stats['bg']
+        q = await io.request('battleground', 'queue', {}, ['state'], TX.ANSWER)
+        if q is None:
+            return None
+        st['queued'] += 1
+        hub.bg_waiting.add(self.name)
+        self.pvp_live('waits in the battleground queue (a call of testers)', 'battleground queue')
+        s = await self.pvp_wait_inside(io, 'bg', PVP.BG_QUEUE_WAIT)
+        waiting = len(hub.bg_waiting)
+        hub.bg_waiting.discard(self.name)
+        if s is None:
+            await io.request('battleground', 'leave', {}, ['state'], TX.ANSWER)
+            st['left_queue'] += 1
+            d = PVP.bg_stuck(waiting, hub.rule)
+            if d:
+                hub.finding('a battleground queue that never matched', self.name, d, self.last_pos)
+            return None
+        st['matches'] += 1
+        trace = await self.pvp_fight(io, 'bg', 'bg')
+        if trace['score']:
+            st['scores'].append(trace['score'])
+            del st['scores'][:-20]
+        await self.pvp_after(io, 'bg', trace, hub.rule['bg']['endDelay'])
+        return trace['ended']
+
     async def do_opcodes(self, clock):
         """a scenario of the coverage layer (tester_scenarios.py): its steps with a pause between them"""
         runner = getattr(self.args, 'scenarios_runner', None)
@@ -5049,6 +5525,9 @@ class TesterBot(LT.Bot):
             ready.add('trade')   # a deal waits for its move: no cooldown of the scheduler
         scores.update(TG.needs(self.guild_state(now), self.persona))   # O808: guild life and wars (paced by tester_guild.GUILD_GAP)
         ready.add('guild')
+        pvp = PVP.needs(self.pvp_state(now), self.persona, self.index)   # O811: PvP and the arena (tester_pvp.py)
+        scores.update(pvp)
+        ready |= set(pvp)
         got = TE.choose(scores, ready, self.rng())
         if trade.get('deal_turn') and 'trade' in scores and not (got and got[0] == 'rest'):
             got = ('trade', scores['trade'][0], scores['trade'][1])   # O805: a deal waits for its move: the partner stands there waiting
@@ -6463,6 +6942,8 @@ def run(a):
         elif getattr(a, 'walk', False):
             market_finish(a)
         guild_finish(a, entries)   # O808: the run's tester guilds and wars
+        if getattr(a, 'pvp_played', False):
+            pvp_finish(a, entries)   # O811: the walking run's tester arena records, ratings, honor and Marches rows
 
 
 # ------------------------------------------------------------------------------------------------ report
@@ -6555,6 +7036,10 @@ def report_text(a):
         text += '\n'.join(TG.report_lines(res['guilds'])) + '\n'
     if res.get('groupruns'):   # O809: dungeons, raids and the solo runs, their times against the models, deaths, rewards, findings
         text += '\n'.join(GC.report_lines(res['groupruns'])) + '\n'
+    if res.get('pvp'):   # O811: matches, results against pvp_model.py, time to kill, ratings, findings
+        pv = res['pvp']
+        model, why = PVP.model_rows() if pv.get('duels') or pv.get('kills') else (None, 'no duel or kill to compare')
+        text += '\n'.join(PVP.report_lines(pv, model, why)) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):

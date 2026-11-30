@@ -68,6 +68,7 @@ GOALS = {
                        'enemy testers in a PvP place, give up (O808)'),
     'grouprun': ('Group content', 'a dungeon, the raid, a rift, the Descent, a Tower climb or a pocket boss, played like a player (O809)'),
     'groupwait': ('In a group run', 'its leader walks it, queues it and fights with it; its own heals and spells go on (O809)'),
+    'pvp': ('PvP', 'the arena queue, a duel in the Marches or the battleground, tester against tester only, then the result (O811)'),
 }
 
 
@@ -189,12 +190,13 @@ def behaviour_view(name, checks_todo=None, level=None, class_name=None):
     return {'goal': label, 'why': clean(why), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
-def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None, guild=None):
+def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None, guild=None, match=None, target=None):
     """O803: goal, why, plan of a need the bot picked by its scores (tester_explore.needs / choose): the reason of the score is the why,
     the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step.
     O805: `trade` (the deal in progress in words) ends the why too. O806: `quest` (the quest step and the NPC in talk, in words) is the
     plan's first step. O807: `errand` (the depot, bank or house errand in words: "deposit 12000 gold at Cassian Auric") follows the why.
-    O808: `guild` (its guild and war in words) follows the party"""
+    O808: `guild` (its guild and war in words) follows the party.
+    O811: `match` (the PvP match in words) and `target` (the foe it aims at) end the why"""
     label, what = GOALS.get(name, (name.capitalize(), ''))
     w = why or what or 'picked by its needs'
     if score is not None:
@@ -207,6 +209,10 @@ def decision_view(name, why='', score=None, steps=None, party=None, said=None, q
         w = '%s; %s' % (w, guild)
     if trade:
         w = '%s; trade: %s' % (w, trade)
+    if match:
+        w = '%s; match: %s' % (w, match)
+    if target:
+        w = '%s; target: %s' % (w, target)
     plan = [p for p in (steps or []) if p] or ['Finish: ' + what if what else 'Finish', 'Then the needs are weighed again after a short pause (0.3 to 2 s)']
     if quest:
         plan = ['Now: %s' % quest] + plan

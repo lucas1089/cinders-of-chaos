@@ -1956,6 +1956,9 @@ jobs:
       - name: Tester bots run dungeons and raids (content pick by level and online testers, difficulty ladder, caps, group and roles, wipes and retreats, finding rules, report; O809)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_groupcontent_test.py
+      - name: Tester bots in PvP and the arena (target filter tester only and PvP place only, needs and caps, queue and duels, focus, burst, heal rule, fair play, findings, ratings, clean-up, wiring; O811)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_pvp_test.py
 
       - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
         if: env.CI_ALL == 'true'
