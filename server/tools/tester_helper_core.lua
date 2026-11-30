@@ -1262,6 +1262,70 @@ function H.parseGather(arg)
 	return parseWords(arg, "gather", {"state", "path", "corpse", "water"})
 end
 
+-- O810: the base crafting tables as a person sees them (tester_craft.py, the bots' crafting and professions).
+--   !tester craft [state | path] [CATEGORY]   the nearest crafting table (of CATEGORY when named) within CRAFT_REACH tiles on the bot's floor, its
+--                                             category, client id and place in the tile's stack (the use packet), the seven crafting skills, the gold
+--                                             carried and in the bank; `path` the way on foot next to it
+--   !tester craft count ID                     how many of server item ID the bot carries (the product of a craft, read back)
+-- The use of the table, the recipe list and the craft are the bot's own packets (extended opcode 91). Nothing is given or moved.
+H.COMMANDS.craft = true
+H.CRAFT_REACH = 14
+-- the action ids of the base crafting tables (data/scripts/customs/crafting/1crafting_mod.lua categoryAIDs) and the skill of each category
+H.CRAFT_AIDS = {[38820] = "herbalist", [38821] = "woodcutting", [38822] = "mining", [38823] = "generalcrafting", [38824] = "jewelsmith",
+	[38825] = "armorsmith", [38826] = "weaponsmith"}
+H.CRAFT_SKILLS = {generalcrafting = 7, woodcutting = 8, mining = 9, herbalist = 10, armorsmith = 11, weaponsmith = 12, jewelsmith = 13}
+
+function H.parseCraft(arg)
+	local usage = "usage: craft [state | path] [category] | count ID"
+	local words = {}
+	for w in tostring(arg or ""):gmatch("%S+") do
+		words[#words + 1] = w:lower()
+	end
+	if #words > 2 then
+		return nil, usage
+	end
+	local what = words[1] or "state"
+	if what == "count" then
+		local id = tonumber(words[2])
+		if not id or id < 100 or id > 65535 or id ~= math.floor(id) then
+			return nil, usage
+		end
+		return {what = "count", id = id}
+	end
+	if H.CRAFT_SKILLS[what] and not words[2] then
+		return {what = "state", cat = what}
+	end
+	if what ~= "state" and what ~= "path" then
+		return nil, usage
+	end
+	local cat = words[2]
+	if cat and not H.CRAFT_SKILLS[cat] then
+		return nil, usage
+	end
+	return {what = what, cat = cat}
+end
+
+-- the nearest crafting table round `here` (a position) within `reach` tiles on its floor: {cat, aid, id, pos, stackpos, d} or nil.
+-- itemsAt(x, y, z) -> a list of {aid, id, stackpos} of the items on that tile (the engine file reads the tile); cat: only that category
+function H.craftScan(here, reach, itemsAt, cat)
+	for d = 0, reach do
+		for dx = -d, d do
+			for dy = -d, d do
+				if math.max(math.abs(dx), math.abs(dy)) == d then
+					for _, it in ipairs(itemsAt(here.x + dx, here.y + dy, here.z) or {}) do
+						local c = H.CRAFT_AIDS[it.aid]
+						if c and (not cat or c == cat) then
+							return {cat = c, aid = it.aid, id = it.id, clientId = it.clientId, stackpos = it.stackpos,
+								pos = {x = here.x + dx, y = here.y + dy, z = here.z}, d = d}
+						end
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
 -- O657: the exercise dummy, the mount and the kill task as a person sees them.
 --   !tester dummy [state | path | give | clear]   the exercise weapon the bot carries, the nearest training dummy, the skill the weapon trains and its tries;
 --                                                 `give` is the TEST ONLY exercise weapon of the class (a tester only, logged), `clear` takes it again,

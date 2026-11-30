@@ -10702,6 +10702,86 @@ Not run on the live server yet: no server was at hand for this change. Unverifie
 the base engine sends it to a client without the markers, the speed numbers of a mount, the wardrobe and Cosmetics answers for a tester,
 the beta coins on a tester account and a purchase with them, the pets state of a tester with no pet, and the level-up wings for its own
 level up (the findings above say so if any of it is off).
+### Bots craft and use professions (O810)
+
+Owner 2026-11-30 (pt-BR): "Faça os bots usarem crafting e profissões."
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`
+and the server scripts), then Comandos > Ações rápidas > Testers e bots > card Testers > Atualizar (the helper has a new command), then
+Testers > Iniciar. Crafting and professions are part of the walking run (the default of `testers.py run`, O803): nothing to switch on, no
+new button, no new `chaos-ctl.sh` command. Shell fallback: `chaos-ctl.sh testers start N MINUTOS --restart 300`. The report (card
+Testers > Relatório, `chaos-ctl.sh testers report`) has the new section "Crafting and professions (O810)".
+
+Files: `tools/tester_craft.py` (the pure parts: the numbers of `professions_config.lua` and `item_fusion_config.lua`, the profession and
+spot pick, the need and the step, the budget, the recipe pick, the orb plan, the fusion rule, the exchange plan, the finding rules, the
+report), `tools/testers.py` (the wiring: `craft_state`, `craft_ready`, `do_craft` and one `craft_<step>` method per step, `craft_raw`
+for the fusion's own JSON), `tools/bot_live.py` (goal "Craft and gather"), `tools/tester_helper.lua` and `tester_helper_core.lua` (the
+`craft` command), `data/scripts/chaos/professions.lua` (`P.probe` lists every profession), `data/scripts/chaos/orbexchange.lua` (the
+testers' book). Tests: `python3 -I server/tools/tester_craft_test.py` (the rules and the wiring on fake bots), `tests/craft_testers_test.lua`
+and `tests/professions_test.lua` in the server loop, `testers_test.py`, `bot_live_test.py`.
+
+**When.** `craft` is one need of the act loop (`tester_craft.needs`, added to the O803 and O804 scores), with its own cooldown of 180 s
+between two visits of a bot. Its score grows with the bot's trader and explorer shares, the time since the last visit, gathered materials
+(12 or more), orbs, rolled pieces it will not wear and plain copies to fuse; in a party it waits. No visit under the professions' level
+(20), while resting, while a system check or a party check holds the bot (`PARTY_BUSY`, `checks_stay`), and never with `--teleports`,
+closed test mode, `--journey` or `--video` (they keep their own rules; the system checks keep `gather_walk`, `craft_found` and the chores).
+
+**What a visit does** (one step, from the bot's look: `!tester found`, `!tester gather`, `!tester craft`):
+- Professions: each bot takes one or two (seeded by its index; hunters flay first, explorers delve and gather herbs, traders and explorers
+  take two more often). It gathers at its hunt (nodes, water, its own corpses) or walks on foot to a gathering ground of its tier on its
+  floor within 60 tiles (explorers more often), with the system checks' own gather, flay and angle flows; it buys a missing tool at the
+  Material Broker. The profession's level and experience are read before and after.
+- Materials: 24 or more (or 12 with no recipe for them) go to the Material Broker (`chore_trade`); fewer are kept for a recipe.
+- Base crafting tables (extended opcode 91, the base protocol): it walks to the crafting hall (`path craft`), to the table of the book its
+  materials feed (`craft path CATEGORY`), uses it, reads the recipe list (joined from its 512-byte pieces), and makes the most useful recipe
+  it can make now within its budget: one of its own gathered materials first, then a potion or a rune, then the cheapest. The materials,
+  the product's count (`craft count ID`) and the gold are read back.
+- Orbs on its own pieces in the backpack (never a unique, corrupted or ruined one): a rarity on a normal piece (Gilding, else Awakening),
+  a modifier where there is room (Grafting), a reroll of modifiers of low tier (Upheaval, average T2 or lower), a step below Legendary with
+  no bound modifier (Fate), quality (Whetstone), a socket. At most 4 orbs a piece and 16 a session; each read back on the bench and the
+  tooltip, and another piece of the bag read before and after.
+- Gems and runes: the system check's `craft_found` flow (gems into free sockets, runes into a spell).
+- Salvage of rolled pieces it will not wear (`chore_salvage`).
+- The Gambler (Mordecai Ashwager) at most every 15 minutes, the cheapest sealed piece inside the gamble budget.
+- The item fusion (opcode 67): three plain copies of a listed item only. The bot never offers a unique, set, locked or rolled copy, and
+  never an item off `item_fusion_config.lua`.
+- The Orb Exchange: one orb it holds beyond what its orb plan uses (2 of each kept), sold for gold at the best bid when it is within 15 %
+  of the last price (never under the 1000 gold leg); a book with no price is only looked at.
+- Budget: crafting may spend a quarter of the gold it held at its first visit, capped at level x 60 + 2000 (recipes, tools); the Gambler
+  a tenth. A step that would go past stops (counted as "stopped at the gold budget").
+
+After a step that walked to a table or an NPC the bot walks back to its hunt (the `back` need). The staff bot map (O727) shows the goal
+"Craft and gather", the step and why, the ground or the recipe.
+
+**Findings** (the report lists them by kind with the first bot and the detail): a recipe refused with materials, skill and gold enough (a
+full bag, capacity, the table's distance or pace are no fault); materials taken but no product; materials not taken; an item duplicated in
+a craft; an orb that does nothing, that changed another piece, not counted off, or orbs lost; an orb that did not do what its text says
+(`tester_checks.orb_problems`); an item lost or duplicated at the Gambler or in a fusion; salvage giving nothing; a fusion off the
+allowlist or of a kept copy; a Gambler offer above the character level or a unique from it; a profession not rising after a gather that
+gave materials; a gather spot that gives nothing over 6 uses; a server text with nil or a placeholder; a crafting window that did not
+answer or answered broken JSON; a tester in a player's book of the Orb Exchange.
+
+**Report.** "Crafting and professions (O810)": professions taken and their levels, gathers by kind and spot (tries, tool used, gathered),
+crafts by recipe (ok / refused / fault), orbs used, gems and runes, salvage, gambles, fusions, orb exchange orders, materials sold, gold
+spent by kind, budget stops, steps, findings. Data: run.json `craft`.
+
+**What the bots make stays on tester characters.** Testers have no trade, mail or market with players (`testers.lua`, `market.lua`).
+The Orb Exchange had no such rule: a tester's order could fill a player's. Now `orbexchange.lua` `realmOf` puts a tester in the testers'
+own book (realm 900000001, `ChaosMarketCore.TESTER_REALM`, the market's), named "Testers", and the merge of ended seasons leaves that book
+alone. The professions board ("Gatherers of the Week") is recorded through `ChaosLeaderboard.record`, which skips a tester
+(`Chaos.isTesterGuid`), as the season ladders do; the base crafting tables keep no ladder. `tests/craft_testers_test.lua` holds these.
+
+**Helper.** New command (helper v50) `!tester craft [state | path] [CATEGORY] | count ID` (reads only): the bot's position, level, gold and bank, its
+seven crafting skills (crafting, woodcutting, mining, herbalist, armorsmith, weaponsmith, jewelsmith), the nearest base crafting table
+within 14 tiles (of the category asked: action ids 38820 to 38826) with its client id, stack position and the guide to it; `path` walks by
+the engine path; `count ID` answers the bot's count of an item. The helper version number is set at the merge with the other changes of
+this round. `!tester gather` now lists all four professions in `prof` (it listed flaying and angling only), so delving and wortcunning
+can be checked for rising.
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the crafting hall path and the
+table use mark (5 minutes, 2 tiles), the recipe list pages and the `craft` answers of the installed base crafting script, the item fusion
+replies of the base fusion module, the Orb Exchange book of the testers (an order of a tester and its wallet after the update), the
+Gambler budget against real prices, and the gather grounds' walks.
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 

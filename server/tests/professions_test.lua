@@ -1095,6 +1095,11 @@ do
 	local after = P.probe(g)
 	check(after.held >= 1, "probe: the material is counted (" .. tostring(after.held) .. ")")
 	check(after.node == nil or after.node.pos.x ~= first.pos.x or after.node.pos.y ~= first.pos.y, "probe: the node on cooldown is not offered again")
+	-- O810: the probe lists all four professions, and the gather that worked raised Delving (the bots' check of a rising profession)
+	for _, key in ipairs({"delving", "wortcunning", "flaying", "angling"}) do
+		check(type(after.prof[key]) == "table" and after.prof[key].level ~= nil, "probe: profession " .. key .. " is listed")
+	end
+	check(after.prof.delving.xp > (pr.prof.delving.xp or 0) or after.prof.delving.level > pr.prof.delving.level, "probe: the gather raised Delving")
 	-- under the level: the window is closed
 	local low = newPlayer(42, 5, 500, 500)
 	eq(P.probe(low).levelOk, false, "probe: under the professions' level")

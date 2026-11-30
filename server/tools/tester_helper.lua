@@ -133,7 +133,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 49
+HELPER_VERSION = 50
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -3380,6 +3380,66 @@ function commands.gather(player, arg)
 		tell(player, "gather", H.cutAnswer(probe, got or {err = why}))
 	else
 		tell(player, "gather", H.cutAnswer(probe))
+	end
+end
+
+-- O810 "!tester craft [state | path] [CATEGORY] | count ID": the nearest base crafting table (its category, client id and stack place for the
+-- use packet), the crafting skills, the gold; `path` the way on foot next to the table; `count` the bot's count of one item (a craft's product).
+-- Reads only: the use of the table, the recipe list and the craft are the bot's own packets (opcode 91).
+local function craftTileItems(x, y, z)
+	local tile = Tile(Position(x, y, z))
+	local out = {}
+	for _, it in ipairs(tile and tile:getItems() or {}) do
+		local okA, aid = pcall(function() return it:getActionId() end)
+		if okA and H.CRAFT_AIDS[aid] then
+			local itype = ItemType(it:getId())
+			out[#out + 1] = {aid = aid, id = it:getId(), clientId = itype and itype:getClientId() or 0, stackpos = tile:getThingIndex(it)}
+		end
+	end
+	local ground = tile and tile:getGround()
+	if ground then
+		local okA, aid = pcall(function() return ground:getActionId() end)
+		if okA and H.CRAFT_AIDS[aid] then
+			local itype = ItemType(ground:getId())
+			out[#out + 1] = {aid = aid, id = ground:getId(), clientId = itype and itype:getClientId() or 0, stackpos = 0}
+		end
+	end
+	return out
+end
+
+function commands.craft(player, arg)
+	local q, usage = H.parseCraft(arg)
+	if not q then
+		tell(player, "craft", {err = usage})
+		return
+	end
+	if q.what == "count" then
+		tell(player, "craft", {id = q.id, count = player:getItemCount(q.id)})
+		return
+	end
+	local here = posOf(player:getPosition())
+	local out = {pos = here, level = player:getLevel(), money = player:getMoney(), bank = player.getBankBalance and player:getBankBalance() or nil,
+		skills = {}, cat = q.cat}
+	for cat, id in pairs(H.CRAFT_SKILLS) do
+		local ok, v = pcall(function() return player:getEffectiveSkillLevel(id) end)
+		if not ok then
+			ok, v = pcall(function() return player:getSkillLevel(id) end)
+		end
+		out.skills[cat] = ok and tonumber(v) or nil
+	end
+	local t = H.craftScan(here, H.CRAFT_REACH, craftTileItems, q.cat)
+	if t then
+		out.table = t
+		out.guide = t.d <= 1 and {mode = "use", goal = t.pos, why = "next to the " .. t.cat .. " table"}
+			or {mode = "walk", goal = t.pos, reach = {1, 1}, why = "to the nearest " .. t.cat .. " table"}
+	else
+		out.guide = {mode = "wait", why = "no " .. (q.cat or "crafting") .. " table within " .. H.CRAFT_REACH .. " tiles (the crafting hall: path craft)"}
+	end
+	if q.what == "path" then
+		local got, why = goalPath(player, out)
+		tell(player, "craft", H.cutAnswer(out, got or {err = why}))
+	else
+		tell(player, "craft", H.cutAnswer(out))
 	end
 end
 

@@ -70,6 +70,7 @@ GOALS = {
     'grouprun': ('Group content', 'a dungeon, the raid, a rift, the Descent, a Tower climb or a pocket boss, played like a player (O809)'),
     'groupwait': ('In a group run', 'its leader walks it, queues it and fights with it; its own heals and spells go on (O809)'),
     'pvp': ('PvP', 'the arena queue, a duel in the Marches or the battleground, tester against tester only, then the result (O811)'),
+    'craft': ('Craft and gather', 'a profession, a recipe at a crafting table, orbs and gems on its pieces, salvage, the Gambler, a fusion or the Orb Exchange (O810)'),
 }
 
 

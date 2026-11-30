@@ -145,6 +145,7 @@ import tester_guild as TG  # noqa: E402  (bots in guilds and at war, O808)
 import tester_groupcontent as GC  # noqa: E402  (bots run dungeons and raids, O809)
 import tester_pvp as PVP  # noqa: E402  (bots in PvP and the arena, O811)
 import tester_style as STY  # noqa: E402  (bots ride mounts and wear cosmetics, O812)
+import tester_craft as CR  # noqa: E402  (bots that craft and use professions, O810)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -2138,6 +2139,23 @@ POTION_SOUND = b'Aaaah...'   # potions_config.lua `sound`: the drinker says it (
 FLEE_AT = TC.FLEE_AT  # O800: percent of health under which the bot leaves for the temple, whatever is ready (tester_core.flee_due)
 FLEE_REST = 15  # seconds in the temple after a flee at least, then back to the hunt once the health is back (TC.back_due)
 SPEAK_RE = re.compile(rb'\xaa[\x00-\xff]{4}[\x00-\xff]{2}')  # a creature speaks: statement id, then its name
+
+
+_CRAFT_DATA = {}
+
+
+def craft_book():
+    """O810: professions_config.lua read once a run (tester_craft.read_professions)"""
+    if 'book' not in _CRAFT_DATA:
+        _CRAFT_DATA['book'] = CR.read_professions()
+    return _CRAFT_DATA['book']
+
+
+def craft_allow():
+    """O810: the item fusion allowlist read once a run (tester_craft.read_fusion_allow)"""
+    if 'allow' not in _CRAFT_DATA:
+        _CRAFT_DATA['allow'] = CR.read_fusion_allow()
+    return _CRAFT_DATA['allow']
 
 
 class TesterBot(LT.Bot):
@@ -5456,6 +5474,441 @@ class TesterBot(LT.Bot):
             self.deal_say(d, 'thanks_trade')
             self.results.log(self, 'trade', 'done: ' + d.label())
 
+    # ---------------------------------------------------------------- O810: crafting and professions (tester_craft.py)
+    # A craft visit is one need of the walking run (`craft`, CR.needs): a look (its orbs, gems and pieces, its materials and professions, its
+    # gold), then one step (CR.next_step): a gather by its profession, a sale, a recipe at a base crafting table, orbs and gems on its own pieces,
+    # a salvage, a purchase at the Gambler, a fusion, an order at the Orb Exchange. The steps reuse the check functions of tester_checks.py
+    # (gather_walk, flay_walk, angle_walk, chore_trade, chore_salvage, craft_found, the Bench) and read the windows' answers back.
+    craft_mem = None
+
+    def craft_stats(self):
+        st = self.results.d.get('craft')
+        if st is None:
+            st = self.results.d['craft'] = CR.new_stats()
+            st['source'] = craft_book()['source']
+        return st
+
+    def craft_me(self):
+        m = self.craft_mem
+        if m is None:
+            if self.persona is None:
+                self.persona = TE.personality(self.index)
+            m = self.craft_mem = {'profs': CR.pick_professions(self.persona, self.index), 'budget': None, 'last': None, 'done': {},
+                                  'gamble_at': None, 'facts': {}, 'refine_ok': True, 'plain': False, 'rng': random.Random(7877 * (self.index + 1))}
+            CR.note_bot(self.craft_stats(), self.name, m['profs'])
+        return m
+
+    def craft_busy(self):
+        """a check or a party check holds the bot (PARTY_BUSY, the checks of this run not done): no craft visit"""
+        return self.name in PARTY_BUSY or self.checks_stay() or (self.checks is not None and not self.checks_done)
+
+    def craft_state(self, now):
+        m, f = self.craft_me(), (self.craft_mem or {}).get('facts') or {}
+        rep = self.bag_report or {}
+        return {'level': self.level, 'min_level': craft_book()['min_level'], 'busy': self.craft_busy(), 'party': self.group() is not None,
+                'since': None if m['last'] is None else now - m['last'], 'held': f.get('held', 0), 'orbs': f.get('orbs', 0), 'junk': f.get('junk', 0),
+                'plain': m['plain'], 'resting': bool(self.back_at), 'bag': TC.bag_fill(rep) if rep else 0.0}
+
+    def craft_ready(self, now):
+        m = self.craft_me()
+        return {'craft'} if m['last'] is None or now - m['last'] >= CR.COOLDOWN else set()
+
+    def craft_find(self, kind, detail):
+        CR.add_finding(self.craft_stats(), kind, detail, self.name)
+        self.results.log(self, 'BUG' if kind else 'do', 'craft finding: %s: %s' % (kind, detail))
+
+    def craft_text(self, text):
+        f = CR.text_finding(text)
+        if f:
+            self.craft_find(*f)
+
+    async def craft_look(self, io):
+        """the facts of a visit: `!tester found` (orbs, gems, runes, pieces), `!tester gather` (materials, professions, bank), `!tester craft`
+        (gold, crafting skills). None when the helper is older than this need (no `craft` answer)"""
+        m = self.craft_me()
+        rep, _ = await TX.found_look(io)
+        g = await io.helper('gather state', 'gather', TX.ANSWER)
+        c = await io.helper('craft', 'craft', TX.ANSWER)
+        if not isinstance(c, dict) or c.get('err'):
+            CR.note_step(self.craft_stats(), 'look', 'no craft answer (helper older than O810)')
+            return None
+        g = g if isinstance(g, dict) else {}
+        gold = int(c.get('money') or 0) + int(c.get('bank') or 0)
+        if m['budget'] is None:
+            m['budget'] = CR.Budget(self.level, gold)
+        orbs, gems, runes = TX.found_totals(rep) if rep else ({}, 0, 0)
+        junk = sum(1 for p in (rep or {}).get('pieces') or [] if int(p.get('chase') or 0) <= 0 and not p.get('unique'))
+        levels = {k: int((v or {}).get('level') or 0) for k, v in (g.get('prof') or {}).items()}
+        CR.note_bot(self.craft_stats(), self.name, m['profs'], {k: v for k, v in levels.items() if k in m['profs']})
+        b = m['budget']
+        f = {'profs': m['profs'] if g.get('levelOk', True) else [], 'held': int(g.get('held') or 0), 'refine_ok': m['refine_ok'],
+             'orbs': sum(orbs.values()), 'gems': gems, 'runes': runes, 'junk': junk, 'plain': m['plain'], 'gold': gold,
+             'budget': b.left('craft'), 'gamble_left': b.left('gamble'), 'gamble_due': CR.gamble_due(m['gamble_at'], time.monotonic()),
+             'extra_orbs': sum(CR.extra_orbs(orbs).values()), 'done': m['done'], 'rep': rep, 'gather': g, 'craft': c}
+        m['facts'] = {k: f[k] for k in ('held', 'orbs', 'junk')}
+        return f
+
+    async def do_craft(self, clock):
+        """O810: one craft visit (tester_craft.py): the look, the step its facts and its personality pick, the step played and read back.
+        None (not judged) when nothing was to do, a check holds the bot or the helper is older than this need"""
+        if self.craft_busy() or not self.walking():
+            return None
+        m = self.craft_me()
+        m['last'] = time.monotonic()
+        st = self.craft_stats()
+        ops = self.args.ops
+        ops.setdefault('craftingTable', CR.BASE_CRAFT_OPCODE)   # the base crafting tables (no Chaos opcode name)
+        ops.setdefault('itemFusion', CR.FUSION_OPCODE)
+        io = CheckIO(self, clock)
+        f = await self.craft_look(io)
+        if f is None:
+            return None
+        step, why = CR.next_step(f, m['rng'], self.persona)
+        if step is None:
+            CR.note_step(st, 'none', 'nothing to do')
+            return None
+        self.results.log(self, 'do', 'craft: %s (%s)' % (step, why))
+        if self.results.live is not None:
+            v = BL.decision_view('craft', '%s: %s' % (step, why), None, steps=CR.live_steps(step, why))
+            self.live_set(goal=v['goal'], why=v['why'], plan=v['plan'])
+        ok = await getattr(self, 'craft_' + step)(io, f)
+        m['done'][step] = m['done'].get(step, 0) + 1
+        CR.note_step(st, step, 'ok' if ok else 'not judged' if ok is None else 'failed')
+        if step in CR.AWAY_STEPS and self.walking() and not self.craft_busy():
+            self.want_back, self.hunt_since = True, None   # it walked to a table or an NPC: the walk back to its hunt is the next `back` need
+        return ok
+
+    def craft_result(self, res):
+        """a Result of a reused check: its text read for nil / placeholders; True (pass), None (skip), False (fail)"""
+        if res is None:
+            return None
+        self.craft_text(res.detail)
+        return True if res.status == TX.PASS else None if res.status == TX.SKIP else False
+
+    async def craft_gather(self, io, f):
+        """a gather by one of its professions, at its hunt or at a ground of its tier near it; the materials and the profession read back"""
+        m, st = self.craft_me(), self.craft_stats()
+        prof = m['rng'].choice(f['profs'])
+        here = tuple(self.last_pos) if self.last_pos else None
+        spot = CR.spot_pick(prof, self.level, craft_book(), here, m['rng'], (self.persona or {}).get('mix', {}).get('explorer', 0.25))
+        if self.results.live is not None:
+            v = BL.decision_view('craft', 'gathers: %s, %s' % (prof, spot['why']), None, steps=CR.live_steps('gather ' + prof, spot['why'], spot))
+            self.live_set(goal=v['goal'], why=v['why'], plan=v['plan'])
+        if spot['kind'] == 'area':
+            r = {'name': self.name, 'lead': True, 'walker': TX.RaidWalker(), 'inside': False}
+            how, _ = await TX.walk_by_path(io, r, 'path pos %d %d %d' % tuple(spot['pos']), 'path', 8)
+            if how != 'foot':
+                spot = {'kind': 'hunt', 'key': 'hunt', 'why': 'the ground was not reached on foot: at its hunt'}
+        if spot['kind'] == 'hunt' and self.hunt_since is None:
+            await io.go('hunt')
+        a = await io.helper('gather state', 'gather', TX.ANSWER)
+        res = await getattr(TX, 'check_' + CR.CHECK_OF[prof])(io, self.name, self.cls, self.level)
+        b = await io.helper('gather state', 'gather', TX.ANSWER)
+        note = CR.gather_note(st, prof, spot['key'], res.status, res.detail, self.name)
+        if note:
+            self.craft_find(*note)
+        sk = CR.skill_finding(prof, a, b, res.status)
+        if sk:
+            self.craft_find(*sk)
+        if isinstance(a, dict) and isinstance(b, dict):
+            bought = [k for k, v in (b.get('tools') or {}).items() if v and not (a.get('tools') or {}).get(k)]
+            price = {r_['id']: int(r_.get('price') or 0) for r_ in b.get('buy') or [] if isinstance(r_, dict)}
+            for k in bought:
+                CR.note_gold(st, 'tools', price.get(CR.TOOL_IDS.get(k), 0))
+                m['budget'].spend('craft', price.get(CR.TOOL_IDS.get(k), 0))
+        return self.craft_result(res)
+
+    async def craft_sell(self, io, f):
+        res = await TX.check_chore_trade(io, self.name, self.cls, self.level)
+        CR.count(self.craft_stats()['sold'], res.status)
+        return self.craft_result(res)
+
+    async def craft_refine(self, io, f):
+        """a recipe at a base crafting table (extended opcode 91): the crafting hall on foot, the table of the book its materials feed, the
+        recipe list read, a recipe it can make and use, the craft, the materials, the product and the gold read back"""
+        m, st, b = self.craft_me(), self.craft_stats(), self.craft_me()['budget']
+        cats = []
+        for p in f['profs'] or CR.PROFESSIONS:
+            if CR.BOOK_OF.get(p) and CR.BOOK_OF[p] not in cats:
+                cats.append(CR.BOOK_OF[p])
+        cat = cats[0]
+        r = {'name': self.name, 'lead': True, 'walker': TX.RaidWalker(), 'inside': False}
+        how, _, note = await TX.walk_to_place(io, r, 'craft')
+        if note:
+            TE.note_fallback(self.world(), 'craft: ' + note)
+        if how not in ('foot', 'helper'):
+            return None
+        how, got = await TX.walk_by_path(io, r, 'craft path ' + cat, 'craft', 1)
+        if how != 'foot':
+            m['refine_ok'] = False
+            return None
+        look = await io.helper('craft ' + cat, 'craft', TX.ANSWER)
+        t = (look or {}).get('table') if isinstance(look, dict) else None
+        if not t:
+            return None
+        n0, p = self.recent_n, t.get('pos') or {}
+        await io.use_at((p.get('x'), p.get('y'), p.get('z')), t.get('clientId'), t.get('stackpos') or 1)   # the table marks the bot (5 min, 2 tiles)
+        await io.sleep(1.0)
+        for line in self.recent[-min(self.recent_n - n0, len(self.recent)):] if self.recent_n > n0 else []:
+            self.craft_text(line)
+        pages = await self.craft_pages(io, cat)
+        if pages is None:
+            return False
+        crafts = CR.crafts_of(pages)
+        skill = ((look or {}).get('skills') or {}).get(cat)
+        money = int((look or {}).get('money') or 0)
+        mats = set(craft_book()['materials'])
+        recipe = CR.recipe_pick(crafts, skill, money, b.left('craft'), mats, m['rng'])
+        if recipe is None:
+            if CR.recipe_pick(crafts, skill, money, money, mats, m['rng']) is not None:
+                st['budget_stops'] += 1
+            m['refine_ok'] = False
+            return None
+        name = str(recipe.get('name') or recipe.get('id'))
+        if self.results.live is not None:
+            v = BL.decision_view('craft', 'crafts %s at the %s table' % (name, cat), None, steps=CR.live_steps('craft', cat, None, name))
+            self.live_set(goal=v['goal'], why=v['why'], plan=v['plan'])
+        c0 = await io.helper('craft count %d' % int(recipe.get('id') or 0), 'craft', TX.ANSWER)
+        replies = await io.collect('craftingTable', 'craft', [{'category': cat, 'craftId': int(recipe['index'])}], 3.0)
+        after, broken = CR.join_all(replies)
+        if broken:
+            self.craft_find('a crafting window answered broken JSON', 'opcode %d: %s' % (CR.BASE_CRAFT_OPCODE, broken[:80]))
+        if not after:
+            after = await self.craft_pages(io, cat, quiet=True) or []
+        c1 = await io.helper('craft count %d' % int(recipe.get('id') or 0), 'craft', TX.ANSWER)
+        for msg in replies:
+            if isinstance(msg, dict) and isinstance(msg.get('data'), dict):
+                self.craft_text(msg['data'].get('text'))
+        outcome, fs = CR.craft_findings(recipe, replies, crafts, CR.crafts_of(after),
+                                        (c0 or {}).get('count') if isinstance(c0, dict) else None,
+                                        (c1 or {}).get('count') if isinstance(c1, dict) else None, skill, money)
+        for kind, detail in fs:
+            self.craft_find(kind, detail)
+        CR.count(st['crafts'].setdefault(name[:40], {}), outcome)
+        if outcome in ('ok', 'fault'):
+            b.spend('craft', recipe.get('cost'))
+            CR.note_gold(st, 'recipes', recipe.get('cost'))
+        return True if outcome == 'ok' else False if outcome == 'fault' else None
+
+    async def craft_pages(self, io, cat, quiet=False):
+        """every page of a category's recipe list (`fetch`, 10 a page, joined from its 512-byte pieces); None, with the finding, when the window
+        did not answer twice or answered broken JSON"""
+        for attempt in range(2):
+            msgs = await io.collect('craftingTable', 'fetch', [{'category': cat, 'page': 1}], 2.0)
+            pages, broken = CR.join_all(msgs)
+            if broken:
+                self.craft_find('a crafting window answered broken JSON', 'opcode %d fetch: %s' % (CR.BASE_CRAFT_OPCODE, broken[:80]))
+                return None
+            if pages:
+                total = min(8, int(pages[-1].get('totalPages') or 1))
+                if total > 1:
+                    more = await io.collect('craftingTable', 'fetch', [{'category': cat, 'page': p} for p in range(2, total + 1)], 2.0)
+                    extra, broken = CR.join_all(more)
+                    pages += extra
+                return pages
+        if not quiet:
+            self.craft_find('a crafting window did not answer', 'opcode %d: no recipe list for %s, asked twice' % (CR.BASE_CRAFT_OPCODE, cat))
+        return None
+
+    async def craft_orbs(self, io, f):
+        """the orbs it holds on its own pieces (CR.orb_plan), each read back on the bench and the tooltip; another piece of the bag is
+        looked at before and after each orb (an orb that changes the wrong item)"""
+        m, st = self.craft_me(), self.craft_stats()
+        rep = f.get('rep') or {}
+        pieces = sorted((p for p in rep.get('pieces') or [] if not p.get('unique')), key=lambda p: -int(p.get('chase') or 0))[:TX.FOUND_PIECES]
+        if not pieces:
+            return None
+        bench = TX.Bench(io, self.name, self.cls, 'craft_play')
+        await io.open_bag(rep.get('bagClientId'))
+        await io.sleep(1.0)
+        others = [p for p in rep.get('pieces') or [] if p not in pieces[:1]]
+        other = {'index': others[-1]['i'], 'id': others[-1]['id'], 'clientId': others[-1]['cid']} if others else None
+        used_any = None
+        for p in pieces:
+            item = {'index': p['i'], 'id': p['id'], 'clientId': p['cid']}
+            before, sti = await bench.view(item)
+            if before is None:
+                continue
+            used = 0
+            while True:
+                plan = CR.orb_plan(sti, bench.counts, used, m['budget'])
+                if plan is None:
+                    break
+                orb, label, _ = plan
+                held0 = int(bench.counts.get(orb) or 0)
+                other0 = await bench.tooltip(other) if other and other['index'] != item['index'] else None
+                res = await bench.apply(orb, item, sti)
+                if not isinstance(res, dict):
+                    self.craft_find('a crafting window did not answer', 'no answer to the %s' % label)
+                    return False
+                if not res.get('ok'):
+                    self.craft_text(res.get('text'))
+                    break
+                after, st2 = await bench.view(item)
+                if after is None:
+                    break
+                other1 = await bench.tooltip(other) if other0 is not None else None
+                problems = TX.orb_problems(orb, before, after)
+                if TX.upheaval_count_only(orb, before, after, problems):
+                    problems = [x for x in problems if 'a reroll keeps both' not in x]
+                fs = CR.orb_findings(label, res, before['tip'], after['tip'], other0, other1, held0, bench.counts.get(orb), problems)
+                for kind, detail in fs:
+                    self.craft_find(kind, detail)
+                CR.count(st['orbs'], label)
+                m['budget'].orbs += 1
+                used += 1
+                used_any = (used_any is not False) and not fs
+                before, sti = after, st2
+        return used_any
+
+    async def craft_gems(self, io, f):
+        res = await TX.check_craft_found(io, self.name, self.cls, self.level)
+        st = self.craft_stats()
+        mg, mr = re.search(r'(\d+) gem', res.detail or ''), re.search(r'(\d+) rune', res.detail or '')
+        if res.status == TX.PASS:
+            st['gems'] += int(mg.group(1)) if mg else 0
+            st['runes'] += int(mr.group(1)) if mr else 0
+        elif res.status == TX.FAIL:
+            self.craft_find('a gem, rune or orb did not do what its text says', res.detail)
+        return self.craft_result(res)
+
+    async def craft_salvage(self, io, f):
+        res = await TX.check_chore_salvage(io, self.name, self.cls, self.level)
+        st = self.craft_stats()
+        CR.count(st['salvage'], res.status)
+        sh = re.search(r'shards (\d+) -> (\d+)', res.detail or '')
+        if res.status == TX.PASS and sh and int(sh.group(2)) <= int(sh.group(1)):
+            self.craft_find('salvage giving nothing', res.detail)
+            return False
+        if res.status == TX.FAIL:
+            self.craft_find('an item lost or duplicated in a salvage' if 'lists' in (res.detail or '') else 'salvage giving nothing', res.detail)
+        return self.craft_result(res)
+
+    async def craft_gamble(self, io, f):
+        """the Gambler (Mordecai Ashwager): the cheapest sealed piece inside its gamble budget, bought by the window; the gold, the sold mark and
+        the bag read back (tester_checks.gamble_verdict), an offer above its level or a unique from it are findings"""
+        m, st, b = self.craft_me(), self.craft_stats(), self.craft_me()['budget']
+        m['gamble_at'] = time.monotonic()
+        why, _ = await TX.chore_walk(io, self.name, 'Mordecai Ashwager')
+        if why:
+            return None
+        try:
+            reply = await io.request('gamble', 'open', {}, ('state',), TX.ANSWER)
+            a = (reply or {}).get('data') if isinstance(reply, dict) else None
+            if not isinstance(a, dict):
+                return None
+            within = dict(a, money=min(int(a.get('money') or 0), b.left('gamble')))
+            row = TX.gamble_pick(within)
+            if row is None:
+                if TX.gamble_pick(a) is not None:
+                    st['budget_stops'] += 1
+                return None
+            bench0 = await io.request('crafting', 'open', {}, ('state',), TX.ANSWER)
+            bag0 = await io.helper('bag', 'bag', TX.HELPER_WAIT)
+            await io.sleep(TX.GAMBLE_GAP)
+            await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), TX.ANSWER)
+            await io.sleep(1.0)
+            again = await io.request('gamble', 'open', {}, ('state',), TX.ANSWER)
+            bag1 = await io.helper('bag', 'bag', TX.HELPER_WAIT)
+            bench1 = await io.request('crafting', 'open', {}, ('state',), TX.ANSWER)
+            status, text = TX.gamble_verdict(row, a, (again or {}).get('data') if isinstance(again, dict) else None,
+                                             (bag0 or {}).get('used') if isinstance(bag0, dict) else None,
+                                             (bag1 or {}).get('used') if isinstance(bag1, dict) else None)
+            items = lambda x: (((x or {}).get('data') or {}).get('items') if isinstance(x, dict) else None) or []   # noqa: E731
+            for kind, detail in CR.gamble_findings(self.level, a.get('items'), row if status == TX.PASS else None, items(bench0), items(bench1)):
+                self.craft_find(kind, detail)
+            if status == TX.FAIL:
+                self.craft_find('an item lost or duplicated at the Gambler', text)
+            if status == TX.PASS:
+                b.spend('gamble', row['p'])
+                st['gambles']['bought'] += 1
+                st['gambles']['gold'] += int(row['p'])
+                CR.note_gold(st, 'gamble', row['p'])
+            return True if status == TX.PASS else False if status == TX.FAIL else None
+        finally:
+            await io.request('gamble', 'close', {}, [], TX.ANSWER)
+
+    async def craft_raw(self, opname, payload, expect, timeout):
+        """a window whose JSON is not {action, data} (the base item fusion: {action, items}): sent as it is, the first answer of `expect`"""
+        op = self.args.ops.get(opname)
+        if op is None or not self.alive:
+            return None
+        fut = asyncio.get_event_loop().create_future()
+        waiter = (op, set(expect), fut)
+        self.waiters.append(waiter)
+        try:
+            self.conn.send(b'\x32' + bytes([op]) + LT.string(json.dumps(payload, separators=(',', ':'))))
+            await self.conn.w.drain()
+            return await asyncio.wait_for(fut, timeout)
+        except (asyncio.TimeoutError, ConnectionError, OSError):
+            return None
+        finally:
+            if waiter in self.waiters:
+                self.waiters.remove(waiter)
+
+    async def craft_fuse(self, io, f):
+        """the item fusion (opcode 67): three plain copies of a listed item (CR.fusion_pick: never a unique, set, locked or rolled copy); the
+        bench's items before and after: the three copies gone, every kept piece still there"""
+        m, st = self.craft_me(), self.craft_stats()
+        pbp = {str(p['i']): p for p in (f.get('rep') or {}).get('pieces') or []}
+        b0 = await io.request('crafting', 'open', {}, ('state',), TX.ANSWER)
+        items0 = (((b0 or {}).get('data') or {}).get('items') if isinstance(b0, dict) else None) or []
+        cid = CR.fusion_pick(items0, craft_allow(), pbp)
+        m['plain'] = cid is not None
+        if cid is None:
+            CR.count(st['fusions'], 'nothing to fuse')
+            return None
+        reply = await self.craft_raw('itemFusion', {'action': 'fuse', 'items': [{'clientId': cid}] * CR.FUSE_COPIES},
+                                     ('fused_success', 'invalid_item'), TX.ANSWER)
+        await io.sleep(1.0)
+        b1 = await io.request('crafting', 'open', {}, ('state',), TX.ANSWER)
+        items1 = (((b1 or {}).get('data') or {}).get('items') if isinstance(b1, dict) else None) or []
+        action = (reply or {}).get('action') if isinstance(reply, dict) else None
+        CR.count(st['fusions'], action or 'no answer')
+        self.craft_text((reply or {}).get('message') if isinstance(reply, dict) else None)
+        fs = CR.fusion_findings(cid, True, reply, items0, items1, pbp)
+        for kind, detail in fs:
+            self.craft_find(kind, detail)
+        m['plain'] = False
+        return False if fs else (True if action == 'fused_success' else None)
+
+    async def craft_exchange(self, io, f):
+        """the Orb Exchange: one orb it holds more of than its plan needs, sold for gold when the bid is fair (CR.exchange_plan); the wallet read
+        back (the orb in escrow). A tester's book is the testers' own (orbexchange.lua realmOf): a tester in a player's book is a finding"""
+        st = self.craft_stats()
+        meta = await io.request('orbExchange', 'open', {}, ('meta',), TX.ANSWER)
+        d = (meta or {}).get('data') if isinstance(meta, dict) else None
+        if not isinstance(d, dict):
+            CR.count(st['exchange'], 'no window')
+            return None
+        if d.get('realmName') not in (None, 'Testers'):
+            self.craft_find('a tester trades in a player book of the Orb Exchange', 'realm %s (%s)' % (d.get('realm'), d.get('realmName')))
+            return False
+        have = {str(k): int(v or 0) for k, v in (d.get('have') or {}).items()} if isinstance(d.get('have'), dict) else {}
+        extra = CR.extra_orbs(have)
+        if not extra:
+            CR.count(st['exchange'], 'nothing to sell')
+            return None
+        key = sorted(extra, key=lambda k: (-extra[k], k))[0]
+        bk = await io.request('orbExchange', 'book', {'base': key, 'quote': 'gold'}, ('book', 'error'), TX.ANSWER)
+        order, why = CR.exchange_plan(extra, (bk or {}).get('data') if isinstance(bk, dict) else None, d.get('gold'))
+        if order is None:
+            CR.count(st['exchange'], 'looked (%s)' % ('not fair' if 'not fair' in why else 'no price'))
+            return None
+        done = await io.request('orbExchange', 'place', order, ('done', 'error'), TX.ANSWER)
+        act = (done or {}).get('action') if isinstance(done, dict) else None
+        self.craft_text(((done or {}).get('data') or {}).get('text') if isinstance(done, dict) else None)
+        if act != 'done':
+            CR.count(st['exchange'], 'refused' if act == 'error' else 'no answer')
+            return None
+        CR.count(st['exchange'], 'placed')
+        w = await io.request('orbExchange', 'wallet', {}, ('wallet',), TX.ANSWER)
+        h1 = (((w or {}).get('data') or {}).get('have') or {}) if isinstance(w, dict) else {}
+        if isinstance(h1, dict) and key in have and int(h1.get(key) or 0) >= have[key]:
+            self.craft_find('an orb not taken by an exchange order', '%s: %d held before, %s after an order of 1' % (key, have[key], h1.get(key)))
+            return False
+        return True
+
     # ---------------------------------------------------------------- O803: walk, explore, decide by needs
     clock = None
     explorer = None
@@ -5534,6 +5987,8 @@ class TesterBot(LT.Bot):
         scores.update(STY.needs(self.style_state(now), self.persona, self.style_of()['taste']))   # O812: its look, its mount
         if self.style_ready(now):
             ready.add('style')
+        scores.update(CR.needs(self.craft_state(now), self.persona))   # O810: crafting and professions
+        ready |= self.craft_ready(now)   # O810: its own cooldown (CR.COOLDOWN), not the scheduler's
         if soc.get('role') or soc.get('invite_from'):
             ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
         trade = self.trade_state(now)
@@ -7419,6 +7874,8 @@ def report_text(a):
         text += '\n'.join(PVP.report_lines(pv, model, why)) + '\n'
     if res.get('style'):   # O812: mounts ridden, the speed check, looks and cosmetics worn, unlocks, the findings
         text += '\n'.join(STY.report_lines(res['style'])) + '\n'
+    if res.get('craft'):   # O810: professions, gathers, crafts, orbs, salvage, gambles, fusions, the exchange, gold, findings
+        text += '\n'.join(CR.report_lines(res['craft'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):

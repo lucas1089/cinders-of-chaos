@@ -1962,6 +1962,9 @@ jobs:
       - name: Tester bots ride mounts and wear cosmetics (taste, picks within the owned set and the pair gate, ride rules by place, step time and speed proof, change timing, outfit packets, finding rules, store with test coins; O812)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_style_test.py
+      - name: Tester bots craft and use professions (profession and spot pick, recipe pick by use and gold, orb plan, budgets, fusion plain-copy rule, findings, determinism, wiring; O810)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_craft_test.py
 
       - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
         if: env.CI_ALL == 'true'

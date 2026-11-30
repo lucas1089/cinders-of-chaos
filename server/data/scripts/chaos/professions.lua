@@ -1155,9 +1155,12 @@ function P.probe(player)
 	-- Fishing skill's tries (the stock cast adds one), the nearest fresh corpse tagged for flaying that the bot may take and the nearest fishable water,
 	-- each with the client id and the place in the tile that a use packet names, and a guide to each (walk, or use the tool).
 	out.prof = {}
-	for _, key in ipairs({"flaying", "angling"}) do
-		local e = S.levels[key]
-		out.prof[key] = {level = e.level, xp = e.xp, gathered = e.gathered}
+	-- O810: all four professions (the bots check that a gather that worked raised its profession: tester_craft.py)
+	for _, p in ipairs(cfg.professions) do
+		local e = S.levels[p.key]
+		if e then
+			out.prof[p.key] = {level = e.level, xp = e.xp, gathered = e.gathered}
+		end
 	end
 	local okF, tries = pcall(function() return player:getSkillTries(SKILL_FISHING) end)
 	local okL, flevel = pcall(function() return player:getSkillLevel(SKILL_FISHING) end)
