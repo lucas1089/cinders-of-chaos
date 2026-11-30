@@ -60,6 +60,8 @@ GOALS = {
     'back': ('Walk to a hunt', 'walk back to a hunt by the temple teleport, the hall stairs and the hunt teleport (O803)'),
     'quest': ('Quest', 'the next quest of its log: walk to the NPC, talk, do the step, come back to turn it in (O806)'),
     'npc': ('Talk to an NPC', 'walk to an NPC no bot talked to yet, greet it and follow the keywords it offers (O806)'),
+    'market': ('Market', 'the market at the depot: list 1 to 3 items at a price from the history, buy what it needs, cancel stale offers (O805)'),
+    'trade': ('Trade', 'a trade with a tester near: agree in chat, then the trade window (O805)'),
 }
 
 
@@ -181,16 +183,19 @@ def behaviour_view(name, checks_todo=None, level=None, class_name=None):
     return {'goal': label, 'why': clean(why), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
-def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None):
+def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None):
     """O803: goal, why, plan of a need the bot picked by its scores (tester_explore.needs / choose): the reason of the score is the why,
     the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step.
-    O806: `quest` (the quest step and the NPC in talk, in words) is the plan's first step"""
+    O805: `trade` (the deal in progress in words) ends the why too. O806: `quest` (the quest step and the NPC in talk, in words) is the
+    plan's first step"""
     label, what = GOALS.get(name, (name.capitalize(), ''))
     w = why or what or 'picked by its needs'
     if score is not None:
         w = '%s (score %d)' % (w, round(score))
     if party:
         w = '%s; %s' % (w, party)
+    if trade:
+        w = '%s; trade: %s' % (w, trade)
     plan = [p for p in (steps or []) if p] or ['Finish: ' + what if what else 'Finish', 'Then the needs are weighed again after a short pause (0.3 to 2 s)']
     if quest:
         plan = ['Now: %s' % quest] + plan

@@ -10257,6 +10257,81 @@ Not run on the live server yet: no server was at hand for this change. Unverifie
 the NPCs round the map marks only, so NPCs far from every mark are missed), the private NPC answer type (0xAA type 10 by the NPC's name),
 the base NPC library's answer to "oi", the keywords and trip texts of the base NPCs, the main quest plan's `label` as the NPC's name, and
 the reward of each step (the findings above say so if any is off).
+### Bots use the market and trade (O805)
+
+Owner 2026-11-30 (pt-BR): "Faça os bots usarem o mercado e trocarem itens entre eles."
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`), then Comandos > Ações
+rápidas > Testers e bots > card Testers > Iniciar. The helper changes (v49, `!tester count`): Iniciar copies the new helper into
+`data/scripts` and restarts the server with its countdown so it loads (the card's restart; no separate update button). For the market writes (list, buy, buy orders) also switch closed test mode on: same card, line
+"Modo fechado" > Ligar (without it the bots browse and read prices only, the report says so). No new button and no new `chaos-ctl.sh`
+command. Shell fallback: `chaos-ctl.sh testers closed on`, `chaos-ctl.sh testers start N
+MINUTOS --checks --restart 300`. The report (card Testers > Relatório) has the new section "Market and trades (O805)".
+
+Files: `tools/tester_trade.py` (the pure parts), `tools/testers.py` (the wiring: `do_market`, `market_sell`, `market_buy`, `do_trade`,
+`deal_start`, `deal_play`, `deal_step`, `trade_read`, `trade_text_seen`, `trade_ext`, `trade_tick`, `TradeHubRun`, `market_finish`),
+`tools/tester_core.py` (behaviours `market` and `trade`, weight 0: picked by need only), `tools/bot_live.py` (`decision_view` shows the
+trade in progress), `tools/tester_helper.lua` v49 (`!tester count ID...`: the money carried, the bank and the count of up to 8 item ids,
+read only). Tests: `python3 -I server/tools/tester_trade_test.py` (the rules and the wiring on a fake market and a fake trade window),
+`tests/tester_helper_test.lua` (the command on a fake player), `testers_test.py`, `bot_live_test.py`. Only the walking run (the default):
+`--teleports`, closed test mode (its own `closed_market` check), `--journey` and `--video` never open the market or a trade window, and a
+bot a check holds (`PARTY_BUSY`, a scenario) is never asked.
+
+**The market.** A need of the O803 scores: the time since the last visit, a full bag, few potions and the trader share of its personality.
+- The bot walks to the depot locker (the market item is in it) on foot, opens the market (opcode `market`), reads its wallet, the Sell tab,
+  the newest Browse page and My Offers.
+- Prices: the history of the item key (`prices`: the typical price, else the 7 day median, else the last sale), undercut 2 to 8 %, never
+  under the NPC sell price the bots learned at the shops nor the market floor (100 gold); with no history the NPC price x 1.3 to 2.
+- It lists 1 to 3 items (a piece its class cannot wear first; never a potion, a coin or a row the server marks), at most 4 active offers a
+  bot and 200 in the run; now and then (1 in 20) a coin price, which the testers' book must refuse (`coinsAllowed` false: a coin offer
+  that is taken is a finding and cancelled).
+- It buys what it needs when the price is fair (at most 15 % over the history, under the shop's own price, or a quarter of the visit's
+  budget when nothing is known): potions when short, a piece of its class (the server's equip rules) and of its level, an orb of the two
+  kinds it uses; 2 buys a visit, a claim so two bots never go for one offer. Budget: the bank above a potion reserve (3000 + 40 a level),
+  half of it a visit, 200,000 a purchase.
+- Short of potions with no offer that fits: now and then a buy order 20 % under the shop price. Its own offers older than 15 minutes
+  and its orders are cancelled. The run's market writes are capped at 30 a minute (bursts of 6).
+
+**Trades between bots.** Two testers within 6 tiles on one floor, neither held by a check, one deal a bot, a new one every 4 minutes at most:
+- a piece its class cannot wear goes to a near class that can (`tester_checks.load_equip_rules` / `equip_fits`), for gold;
+- potions go to a party member that said "to sem pot" in the last 2 minutes (a gift; the receiver puts its cheapest junk, the engine needs an
+  item on both sides);
+- now and then a sale of a sell item (more often for a trader).
+
+The chat first ("vendo X" / "alguem quer X?", "quanto?", "N gold", "fechado" / "caro, passo", "valeu"; say when near, else a private
+message; other bots never answer a deal line), then the trade window: the seller sends 0x7D with its backpack slot, the buyer its coin
+stack (the smallest worth the price) or its cheapest item, both accept (0x7F). The buyer says no now and then (15 %), and when the price
+is over its budget or the item's worth. Both read `!tester count` of the item, the payment and their money before and after.
+
+**Findings** (the report lists them by kind with the first bot and the detail):
+- a listing fee or a sales tax not as `market_config.lua` says (read from the file at the start: fee 1 %, 100 to 1,000,000; tax 5 %);
+- an offer listed but not on the first Browse page while fewer than a page were listed after it;
+- a buy refused with gold enough (not a race, an own offer or a rule);
+- gold not moved after a market buy, or to the seller after a sale (its wallet push less the tax);
+- a coin price taken in the testers' book;
+- price history not updated after a sale (the 7 day count of the key);
+- a sale notification not received (no "bought your" line and no sale toast in 10 s, the seller online);
+- a trade window that never opened, that never closed after both accepted, or that closed by itself;
+- an item not moved, duplicated or lost in a trade; gold not moved, duplicated or lost in a trade.
+
+**Clean-up.** The testers trade in their own book (realm 900000001, `market_core.lua` `TESTER_REALM`): `realmClause` keeps it out of every
+player's Browse, history and `orderFind`. When a walking run ends with closed test mode on, `market_finish` deletes that book (offers and
+their modifiers, buy orders, price history), as closed mode does. Tester rows are test data only.
+
+**Players never buy tester offers.** Read from the code, not measured: a player's browse, buy and `orderFind` only see their own realm, so a
+tester offer can never reach a player and a player offer never reaches a bot. The bots therefore trade among themselves only. One gap
+found: the Orb Exchange (`orbexchange.lua`) takes the realm from the season only and has no tester guard, so a tester order would meet a
+player's there; the bots never use it.
+
+**Report.** "Market and trades (O805)": market visits, offers listed (coin prices), sold, bought, cancelled, buy orders, browse pages and
+price looks, gold through the market with fees and taxes, what held a write back (closed mode off, the write cap), the server's refusals,
+trades started by kind, done, declined, failed with why, items and gold moved, the findings. Data: run.json `trade`. The staff bot map (O727)
+shows the deal in progress at the end of the why ("trade: sale Orc Tooth x1 Tester Abc -> Tester Abd for 300 gold (offered)").
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the 10.98 trade packets as assumed
+(client 0x7D position, client id, stack position, partner id; server 0x7D / 0x7E with the trader name and the item count; 0x7F close),
+the texts "... wants to trade with you." and "Trade cancelled.", the language of the market's sale line, the wallet push to the seller,
+and the market writes with closed mode on.
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 

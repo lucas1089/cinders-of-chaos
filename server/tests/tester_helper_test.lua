@@ -4877,6 +4877,29 @@ do
 	Game.getSpectators, ChaosPoi, Tile, Game.getNpcs = savedSpect, savedPoi, savedTile, savedGetNpcs
 end
 
+-- ------------------------------------------------------------------ O805: bots that use the market and trade with each other
+do
+	check(HELPER_VERSION >= 49, "the helper is version 49 or later (O805: count)")
+	check(H.COMMANDS.count and H.parseCommand("count 2148 7618 #12") == "count", "count is a registered command")
+	local ids = H.parseCount("7618 2148 7618")
+	check(ids and #ids == 2 and ids[1] == 7618 and ids[2] == 2148, "count: the ids in order, each once")
+	eq(#H.parseCount(""), 0, "count: no id is the gold only")
+	check(H.parseCount("x") == nil and H.parseCount("0") == nil and H.parseCount("70000") == nil and H.parseCount("1.5") == nil,
+		"count: only item ids")
+	check(H.parseCount("1 2 3 4 5 6 7 8") ~= nil and select(2, H.parseCount("1 2 3 4 5 6 7 8 9")) == H.COUNT_USAGE, "count: at most 8 ids")
+	local tc = creature(268435490, "Tester Cnt", {store = {[ST] = 1}})
+	tc.bank, tc.money, tc.items = 5000, 340, {[7618] = 12}
+	function tc:getMoney() return self.money end
+	function tc:getItemCount(id) return self.items[id] or 0 end
+	talks["!tester"].onSay(tc, "!tester", "count 7618 2160 #31")
+	local m = last(tc)
+	check(m:find('"bank":5000', 1, true) and m:find('"money":340', 1, true) and m:find('"id":7618', 1, true) and m:find('"n":12', 1, true)
+		and m:find('"id":2160', 1, true) and m:find('"seq":31', 1, true), "count: bank, gold carried, each id with its count, the command number")
+	eq(#tc.log.items, 0, "count: nothing added (no top-up)")
+	talks["!tester"].onSay(tc, "!tester", "count banana")
+	check(last(tc):find(H.COUNT_USAGE, 1, true) ~= nil, "count: the usage for a word")
+end
+
 print = origPrint
 print(string.format("tester_helper_test: %d checks, %d failures", count, failures))
 os.exit(failures == 0 and 0 or 1)

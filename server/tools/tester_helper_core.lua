@@ -3049,4 +3049,28 @@ function H.npcPage(list, page)
 	return out, pages, #all
 end
 
+-- ---------------------------------------------------------------- O805 bots that use the market and trade with each other
+-- `!tester count [ID ...]`: the gold the bot carries, its bank and how many of each item id it holds (read only: no potion top-up, unlike
+-- `bag`). The bots read it before and after a trade window and a market buy: gold or an item that did not move, one that came twice.
+H.COMMANDS.count = true
+H.COUNT_MAX = 8
+H.COUNT_USAGE = "usage: count [ID ...] (at most 8 item ids)"
+function H.parseCount(arg)
+	local ids, seen = {}, {}
+	for w in tostring(arg or ""):gmatch("%S+") do
+		local n = tonumber(w)
+		if not n or n ~= math.floor(n) or n < 1 or n > 65535 then
+			return nil, H.COUNT_USAGE
+		end
+		if not seen[n] then
+			seen[n] = true
+			ids[#ids + 1] = n
+		end
+	end
+	if #ids > H.COUNT_MAX then
+		return nil, H.COUNT_USAGE
+	end
+	return ids
+end
+
 return H

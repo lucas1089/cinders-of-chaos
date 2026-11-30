@@ -80,6 +80,17 @@ a faction turn-in, the ascension's Calling, the line spell quest) and picks by i
 talks (hi / oi, the keywords offered, yes / no, windows, bye), does the step and comes back to turn it in; a step it cannot do is put
 aside with its reason. Now and then it greets an NPC no bot talked to yet in its share of the map (helper v49 `!tester npcs`). The report
 adds "Quests and NPCs (O806)".
+
+Market and trades (O805, tester_trade.py, helper v49 `!tester count`; the walking run): the market is a need (time since the last visit, a
+full bag, few potions, the trader share): the bot walks to the depot, reads its wallet, the Sell tab, a Browse page and My Offers, cancels
+stale offers, lists 1 to 3 items at the history's price undercut a little (never under the NPC sell price), buys potions, a piece of its class
+and level or an orb it uses when the price is fair, posts a buy order of potions now and then, keeping a potion reserve. The server takes a
+tester's list, buy and order only in closed test mode (data/chaos_testers_closed): with the switch off the bots browse and read prices only.
+Two testers near agree in chat ("vendo X", "quanto?", "fechado" / "caro, passo", "valeu") and run the engine's trade window (0x7D, 0x7F); a
+piece its class cannot wear goes to a class that can, potions go to a party member that said "to sem pot". Findings: a fee or tax unlike
+market_config, an offer missing from browse, a buy refused with gold enough, gold or an item not moved, duplicated or lost, a window that
+never opens or closes by itself, price history not updated, a sale notification not received. The testers' book (realm 900000001) is cleaned
+when the run ends. The report adds "Market and trades (O805)".
 --retreat-at N (O662): the bots retreat under N percent health instead of 30 (a timid player): the scenario that forces a second retreat in a loop, so the
 raid's Leave button and the Town Portal refusal inside a dungeon are asked live (tester_checks.py retreat_at).
 """
@@ -114,6 +125,7 @@ import bot_live as BL  # noqa: E402  (the live state of the bots for the staff m
 import tester_explore as TE  # noqa: E402  (bots that walk, explore and decide by their needs, O803)
 import tester_social as SOC  # noqa: E402  (bots in parties and talking, O804)
 import tester_quests as TQ  # noqa: E402  (bots do quests and talk with NPCs, O806)
+import tester_trade as TT  # noqa: E402  (bots use the market and trade with each other, O805)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -470,6 +482,20 @@ def closed_tables():
 
 def closed_clean(ids):
     return TCL.clean_statements(closed_tables(), ids)
+
+
+def market_finish(a):
+    """O805: after a walking run, the testers' market book (realm 900000001: offers, buy orders, price history) goes, like the closed
+    run's; players never saw it (market_core.lua realmClause). Nothing to do while closed test mode is off: the server took no write"""
+    if getattr(a, 'journey', False) or getattr(a, 'video', False) or not TCL.flag_on(a.server_dir):
+        return
+    try:
+        st = TT.clean_statements(closed_tables())
+        if st:
+            sql(st)
+            print('testers\' market book cleaned (%d statements)' % len(st), flush=True)
+    except (Exception, SystemExit) as e:  # noqa: BLE001 - the report must still be written
+        print('testers\' market book not cleaned: %s' % e, flush=True)
 
 
 def closed_finish(a, entries):
@@ -1741,6 +1767,29 @@ def social_hub(results):
     if hub is None:
         hub = results.social_hub = SocialHub(results)
     return hub
+
+
+class TradeHubRun(TT.TradeHub):
+    """O805: the run's market book, deals and notices (one per Results); its findings also go to the run log"""
+
+    def __init__(self, results):
+        if results.d.get('trade') is None:
+            results.d['trade'] = TT.new_trade(TT.market_rules())
+        stats = results.d['trade']
+        TT.TradeHub.__init__(self, stats, TT.market_rules(), TT.history_rules())
+        self.results = results
+        self.tick_at = 0.0
+
+    def finding(self, kind, bot, detail, pos=None):
+        TT.TradeHub.finding(self, kind, bot, detail, pos)
+        self.results.log(None, 'FINDING', '%s: %s: %s' % (bot, kind, detail))
+
+
+def trade_hub(results):
+    hub = getattr(results, 'trade_hub', None)
+    if hub is None:
+        hub = results.trade_hub = TradeHubRun(results)
+    return hub
 BAG_EVERY = 240  # seconds between the bag clean-ups (and potion top-ups) of a bot
 ROOM_FAILS_BAG = 3  # "not enough room" messages that call a clean-up at once
 PING_EVERY = 2.0  # seconds between the pings of a session (the engine kicks 60 s after the last one)
@@ -1908,6 +1957,7 @@ class TesterBot(LT.Bot):
                 res, new = self.hub().parties.left(self.name, time.monotonic(), 'logout')
                 if res == 'handover':
                     self.results.log(self, 'party', 'logged out; %s leads the party now' % new)
+                self.thub().drop(self.name, time.monotonic(), 'logged out')   # O805: its open deal ends
             if getattr(self, 'idle_watch', None) is not None and self.walking():
                 TE.merge_stand(self.world(), self.idle_watch)   # O803: the stands of this session into the report
             for kind in list(self.pending):   # O802: the session ended (relog, kick) before the heal could be seen
@@ -2011,7 +2061,11 @@ class TesterBot(LT.Bot):
                 party = '%s of %d, leader %s' % ('leads a party' if g.leader == self.name else 'in a party', g.size(), g.leader)
             said = self.talker.last_line if self.talker is not None else None
         quest = self.quest_live if why and name in ('quest', 'npc') else None   # O806: the quest step and the NPC in talk
-        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest) if why else BL.behaviour_view(name, todo)
+        trade = None
+        if why and self.walking():   # O805: the trade in progress on the staff map
+            d = self.thub().deal_of(self.name)
+            trade = '%s (%s)' % (d.label(), d.state) if d is not None else None
+        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade) if why else BL.behaviour_view(name, todo)
         self.live_set(cls=self.cls, level=self.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
 
     # ---------------------------------------------------------------- what the server sends
@@ -2077,8 +2131,12 @@ class TesterBot(LT.Bot):
             items = parse_shop(plain, self.shop_npc)
             if items is not None:
                 self.shop = items
+                if getattr(self, 'thub', None) is not None and self.walking():
+                    self.thub().learn_shop(items)   # O805: the NPC prices the market prices lean on
             elif b'\x7a' + struct.pack('<H', len(self.shop_npc)) + self.shop_npc.encode('latin-1', 'replace') in plain:
                 self.shop_unreadable = True   # O802: the window came but could not be read: its own line in the report
+        if plain[:1] in (b'\x7d', b'\x7e', b'\x7f') and getattr(self, 'trade_read', None) is not None and self.walking():
+            self.trade_read(plain)   # O805: the trade window of a deal between two bots
         if b'\xfa' in plain:
             self.modals.extend(parse_modal(plain, MODAL_IDS))
             del self.modals[:-8]
@@ -2149,6 +2207,7 @@ class TesterBot(LT.Bot):
             if f:
                 TE.add_finding(self.world(), f[0], getattr(self, 'last_pos', None), f[1], self.name)
             self.social_text(text)   # O804: an invite that reached the bot, a line the server refused
+            self.trade_text_seen(text)   # O805: a trade request, a cancelled window, a market sale line
         if kind == 'helper':
             hk, data = detail
             seq = data.get('seq') if isinstance(data, dict) else None
@@ -2251,6 +2310,8 @@ class TesterBot(LT.Bot):
             return
         if not isinstance(msg, dict):
             return
+        if getattr(self, 'trade_ext', None) is not None and self.walking():
+            self.trade_ext(op, msg)   # O805: the market wallet and the sale toast
         for name in ('groundLoot', 'lootfilter'):   # O678: the explode, tiles and beam messages the loot burst check reads
             if op == self.args.ops.get(name):
                 self.msgs.append((time.monotonic(), name, msg.get('action'), msg.get('data')))
@@ -3172,7 +3233,8 @@ class TesterBot(LT.Bot):
             if self.fighting() and t.rng.random() < 0.25:
                 self.talk('pull', 'party')
             elif self.mana is not None and self.mana_max and self.mana < 0.15 * self.mana_max and t.rng.random() < 0.4:
-                self.talk('no_pot', 'party')
+                if self.talk('no_pot', 'party'):
+                    self.thub().short[self.name] = time.monotonic()   # O805: a party member near may give it potions
             await self.stroll(clock, 2.0 + 2.0 * t.rng.random(), 'next to the leader')
             return True
         # the leader keeps the hunt; it fills the party, reads it, waits for a member that fell back
@@ -3221,7 +3283,7 @@ class TesterBot(LT.Bot):
             SOC.count(h.stats['heard'], 'channel' if ch.startswith('channel:') else ch)
             if ch in ('pm', 'party'):
                 h.deliveries.heard(self.name, who, row['text'], ch)
-            if SOC.is_answer(row['text']):
+            if SOC.is_answer(row['text']) or TT.is_deal_line(row['text']):   # O805: a deal's line is answered by the deal
                 continue
             g = h.parties.group_of(self.name)
             lo, hi = SOC.level_window(self.level, h.rule)
@@ -3275,6 +3337,7 @@ class TesterBot(LT.Bot):
             return
         h = self.hub()
         h.tick(now)
+        self.trade_tick(now)   # O805: sale lines that never came, deals nobody plays
         t = self.talker_of()
         last, self.soc_tick = self.soc_tick, now
         g = h.parties.group_of(self.name)
@@ -3523,6 +3586,571 @@ class TesterBot(LT.Bot):
             return self.failed('journey', {'err': 'no answer to !tester journey (the helper file is older than v20)'})
         return True
 
+    # ---------------------------------------------------------------- O805: the market and trades between bots (tester_trade.py)
+    mk_wallet = None      # (monotonic time, bank) of the newest market `wallet` message
+    mk_listed = None      # offer id -> monotonic time it was listed (this bot's own)
+    mk_orders = None      # buy order id -> monotonic time it was posted
+    mk_sold_seen = None   # ids of sold rows of My Offers whose tax was checked
+    mk_closed_at = None
+    mk_closed = None
+    deal_closed_sent = False
+
+    def thub(self):
+        return trade_hub(self.results)
+
+    def market_on(self):
+        """closed test mode (data/chaos_testers_closed): the server takes a tester's list, buy, order and fill only while it is on; read at
+        most every 30 s"""
+        now = time.monotonic()
+        if self.mk_closed_at is None or now - self.mk_closed_at > 30.0:
+            sd = getattr(self.args, 'server_dir', '') or ''
+            self.mk_closed = bool(sd) and bool(TCL.flag_on(sd))
+            self.mk_closed_at = now
+        return self.mk_closed
+
+    async def mreq(self, action, data, expect, timeout=6.0, bot=None):
+        """a market request (opcode `market`) of this bot or of `bot`; -> the answer's {action, data} or None"""
+        b = bot or self
+        return await KeyIO(b, b.clock_ref()).request('market', action, data, expect, timeout)
+
+    def trade_fits(self):
+        rules = getattr(self.args, 'trade_equip', None)
+        return (lambda item, cls, level: TX.equip_fits(rules, item, cls, level)) if rules else None
+
+    def bot_named(self, name):
+        return self.hub().bots().get(name)
+
+    def potions_low(self):
+        p = (self.bag_report or {}).get('potions') or {}
+        return bool(p) and min(int(p.get('health') or 0), int(p.get('mana') or 0)) < 10
+
+    def trade_state(self, now):
+        """the facts tester_trade.needs weighs"""
+        h = self.thub()
+        d = h.deal_of(self.name)
+        st = {'deal_turn': d is not None, 'deal_label': d.label() if d is not None else '',
+              'market_ok': (self.level or 0) >= h.rules['min_level'] and not self.stay,
+              'since_market': (now - self.done_at['market']) if self.done_at and 'market' in self.done_at else None,
+              'bag': TC.bag_fill(self.bag_report) if self.bag_report else 0.0, 'potions_low': self.potions_low(),
+              'in_town': self.hunt_since is None}
+        if d is not None or self.name in PARTY_BUSY:
+            return st
+        fits = self.trade_fits()
+        rows = (self.bag_report or {}).get('rows') or []
+        st['unusable'] = len([r for r in rows if r.get('s') and fits(r.get('id'), self.cls, self.level) is False]) if fits else 0
+        near = [b for _, b in self.near_testers(TT.TRADE_NEAR) if b.social_free() and h.deal_of(b.name) is None]
+        st['near'] = len(near) if h.may_deal(self.name, now) else 0
+        g = self.group()
+        if g is not None and st['near']:
+            names = {b.name for b in near}
+            short = [n for n in g.names() if n != self.name and n in names and now - h.short.get(n, -1e9) < 120.0]
+            st['gift_to'] = short[0] if short else None
+        return st
+
+    def deal_say(self, d, kind, **kw):
+        """a line of the deal to the partner: said when it stands near, else a private message; the run's chat cap holds it too"""
+        if not self.conn:
+            return None
+        t, sh = self.talker_of(), self.hub()
+        other = d.other(self.name)
+        text = TT.deal_line(kind, t.lang, t.rng, **kw)
+        now = time.monotonic()
+        if not text or not sh.cap.take(now, text):
+            return None
+        ob = self.bot_named(other)
+        dist = SOC.tiles(self.last_pos, getattr(ob, 'last_pos', None)) if ob is not None else None
+        if dist is not None and dist <= TT.TRADE_NEAR:
+            self.conn.send(SOC.pkt_say(text))
+            ch = 'say'
+        else:
+            self.conn.send(SOC.pkt_pm(other, text))
+            sh.deliveries.expect('pm', self.name, [other], text, now)
+            ch = 'pm'
+        sh.deliveries.spoke(self.name, ch, text, now)
+        SOC.count(sh.stats['lines'], ch)
+        t.last_line = (ch, text)
+        self.results.log(self, 'trade', '%s%s: %s' % (ch, (' to ' + other) if ch == 'pm' else '', text))
+        return text
+
+    async def count_read(self, ids):
+        """`!tester count` (helper v49): {id: n, 'money': gold carried, 'bank': bank} or None"""
+        ids = [int(i) for i in ids if i]
+        r = await self.helper_says(' '.join(['count'] + [str(i) for i in ids[:8]]), 'count', 6.0)
+        if not isinstance(r, dict) or r.get('err'):
+            return None
+        out = {'money': int(r.get('money') or 0), 'bank': int(r.get('bank') or 0)}
+        for row in r.get('n') or []:
+            if isinstance(row, dict) and row.get('id'):
+                out[int(row['id'])] = int(row.get('n') or 0)
+        return out
+
+    def trade_ext(self, op, msg):
+        """O805: the market's wallet message (also the one a sale pushes to its seller) and the sale toast"""
+        a = msg.get('action')
+        if op == self.args.ops.get('market') and a == 'wallet':
+            data = msg.get('data') or {}
+            if isinstance(data.get('gold'), (int, float)):
+                self.mk_wallet = (time.monotonic(), int(data['gold']))
+        elif op == self.args.ops.get('notifications') and a == 'sale':
+            self.thub().noticed(self.name)
+
+    def trade_text_seen(self, text):
+        """O805: a trade text of the server: the partner wants to trade, the window was cancelled, a sale line of the market"""
+        r = TT.trade_text(text)
+        if r is None:
+            return
+        h = self.thub()
+        kind, who = r
+        if kind == 'sold':
+            if not h.noticed(self.name, text):
+                h.noticed(self.name)
+            return
+        d = h.deal_of(self.name)
+        if d is None:
+            return
+        if kind == 'wants' and who == d.other(self.name):
+            d.wants_seen = time.monotonic()
+        elif kind == 'cancelled':
+            d.closed_at = d.closed_at or time.monotonic()
+            if not self.deal_closed_sent:
+                d.cancelled = True
+
+    def trade_read(self, plain):
+        """O805: the trade window packets of the bot's open deal (0x7D own offer, 0x7E the partner's, 0x7F closed)"""
+        h = self.thub()
+        d = h.deal_of(self.name)
+        if d is None:
+            return
+        now = time.monotonic()
+        other = d.other(self.name)
+        for kind, name, _n, _cid in TT.parse_trade(plain, [self.name, other]):
+            if kind == 'own' and name == self.name:
+                d.window.setdefault(self.name, now)
+            elif kind == 'counter' and name == other:
+                d.counter.setdefault(self.name, now)
+        if plain[:1] == b'\x7f' and d.state in ('countered', 'accepted'):
+            d.closed_at = d.closed_at or now
+
+    def trade_tick(self, now):
+        """O805, once a second for the run: sale lines that never came, deals of a bot a check took, deals nobody plays"""
+        h = self.thub()
+        if now - h.tick_at < 1.0:
+            return
+        h.tick_at = now
+        bots = self.hub().bots()
+        for n in h.due_notices(now, lambda name: name in bots):
+            h.finding('a sale notification not received', n['seller'], 'offer %s (%s) bought, no sale line or toast in %d s' % (
+                n['offer'], n['name'], TT.NOTICE_WAIT))
+        for name in list(h.of):
+            if name in PARTY_BUSY:
+                h.drop(name, now, 'a check took it')
+            elif name not in bots:
+                h.drop(name, now, 'logged out')
+        for d in list(h.deals.values()):
+            if d.is_open() and now - d.at > TT.DEAL_BUDGET * 2:
+                h.end(d, 'failed', now, 'nobody played it')
+
+    # -- the market
+    async def do_market(self, clock):
+        """O805: to the depot on foot (the market item is in the locker), the market window: the wallet, the Sell tab, a Browse page, My
+        Offers; stale offers cancelled, 1 to 3 items listed at a price from the history, 1 or 2 wanted offers bought when fair, now and then
+        a buy order for potions. -> True / False / None (not judged)"""
+        h = self.thub()
+        m = h.stats['market']
+        R = h.rules
+        rng = self.rng()
+        if (self.level or 0) < R['min_level'] or self.name in PARTY_BUSY:
+            return None
+        self.live_set(goal='Market', why='the market at the depot locker (its market item), on foot', plan=[
+            'Walk to the depot', 'Open the market', 'Cancel stale offers', 'List 1 to 3 items', 'Buy what it needs'])
+        if not await self.walk_depot(clock):
+            self.fallback('market: the walk to the depot did not arrive')
+        m['visits'] += 1
+        closed = self.market_on()
+        h.stats['closed'] = bool(closed) if h.stats.get('closed') is not False else False
+        if self.mk_listed is None:
+            self.mk_listed, self.mk_orders, self.mk_sold_seen = {}, {}, set()
+        await self.mreq('open', {}, ['meta'], 6.0)
+        w = await self.mreq('wallet', {}, ['wallet'])
+        bank = ((w or {}).get('data') or {}).get('gold')
+        s = await self.mreq('sellable', {}, ['sellable'])
+        sellable = ((s or {}).get('data') or {}).get('items') or []
+        page = await self.mreq('browse', {'sort': 'new'}, ['page', 'error'])
+        rows = ((page or {}).get('data') or {}).get('rows') or []
+        m['browsed'] += 1 if page else 0
+        h.learn_rows(rows)
+        mine = await self.mreq('mine', {}, ['mine'])
+        md = (mine or {}).get('data') or {}
+        for row in md.get('closed') or []:   # sold rows of My Offers: the tax the server took
+            if row.get('state') == 'sold' and row.get('id') not in self.mk_sold_seen:
+                self.mk_sold_seen.add(row.get('id'))
+                f = TT.tax_finding(row.get('paid'), row.get('tax'), R, row.get('cur') or 'gold')
+                if f:
+                    h.finding('a sales tax not as market_config says', self.name, f, self.last_pos)
+        if s is None and page is None:
+            return self.failed('market', {'err': 'no answer from the market window'})
+        self.live_set(now='browsed %d offers, %d items it may sell' % (len(rows), len(sellable)))
+        if not closed:
+            TT.count(m['held'], 'closed test mode off (browse only)')
+            return True
+        now = time.monotonic()
+        active = md.get('active') or []
+        for oid in TT.stale(active, self.mk_listed, now, R)[:2]:
+            if not h.cap.take(now):
+                TT.count(m['held'], 'the run\'s write cap')
+                break
+            r = await self.mreq('cancel', {'id': oid}, ['done', 'error'])
+            if r is not None and r.get('action') == 'done':
+                m['cancelled'] += 1
+                h.gone(oid)
+                self.mk_listed.pop(oid, None)
+                active = [o for o in active if o.get('id') != oid]
+        for oid, at in list(self.mk_orders.items()):
+            if now - at > TT.STALE_AGE and h.cap.take(now):
+                r = await self.mreq('orderCancel', {'id': oid}, ['done', 'error'])
+                if r is not None and r.get('action') == 'done':
+                    m['order_cancels'] += 1
+                self.mk_orders.pop(oid, None)
+        bank = await self.market_sell(h, sellable, active, bank, rng)
+        await self.market_buy(h, rows, bank, rng)
+        return True
+
+    async def market_sell(self, h, sellable, active, bank, rng):
+        m, R = h.stats['market'], h.rules
+        room = min(h.room(self.name), R['max_active'] - len(active))
+        me = {'name': self.name, 'cls': self.cls, 'level': self.level}
+        for row in TT.pick_listings(sellable, me, rng, room, self.trade_fits(), h.potion_ids):
+            now = time.monotonic()
+            pr = await self.mreq('prices', {'sid': row.get('sid'), 'rarity': row.get('rarity') or 0, 'ilvl': row.get('ilvl') or 0}, ['prices'])
+            m['priced'] += 1 if pr else 0
+            stats = ((pr or {}).get('data') or {}).get('gold')
+            gold, why = TT.price_offer(stats, h.npc_sell.get(row.get('item')), rng, R, row.get('count') or 1)
+            coins = 1 + int(rng.random() * 50) if rng.random() < 0.05 else 0   # now and then a coin price: the testers' book is gold only
+            if not h.cap.take(now):
+                TT.count(m['held'], 'the run\'s write cap')
+                break
+            data = {'ref': row.get('ref'), 'count': row.get('count') or 1, 'gold': gold, 'coins': coins, 'days': min(R['durations'])}
+            r = await self.mreq('list', data, ['done', 'error'])
+            rd = (r or {}).get('data') or {}
+            if coins:
+                m['coin_offers'] += 1
+                if r is not None and r.get('action') == 'done':
+                    h.finding('a coin price taken in the testers\' book', self.name, 'offer %s listed for %d coins' % (rd.get('id'), coins),
+                              self.last_pos)
+                    await self.mreq('cancel', {'id': rd.get('id')}, ['done', 'error'])
+                continue
+            if r is None or r.get('action') != 'done' or rd.get('what') != 'list':
+                TT.count(m['refused'], 'list: ' + str(rd.get('text') or 'no answer')[:50])
+                continue
+            oid = rd.get('id')
+            h.listed(oid, self.name, now, gold, row.get('name') or '', row.get('sid'))
+            self.mk_listed[oid] = now
+            self.results.log(self, 'market', 'listed %s x%s for %d gold (%s)' % (row.get('name'), row.get('count'), gold, why))
+            w = await self.mreq('wallet', {}, ['wallet'])
+            after = ((w or {}).get('data') or {}).get('gold')
+            m['fees'] += TT.fee(R, gold)
+            f = TT.fee_finding(bank, after, gold, R)
+            if f:
+                h.finding('a listing fee not as market_config says', self.name, f, self.last_pos)
+            bank = after if after is not None else bank
+            await asyncio.sleep(TT.BROWSE_WAIT)
+            pg = await self.mreq('browse', {'sort': 'new'}, ['page', 'error'])
+            if pg is not None and pg.get('action') == 'page':
+                f = TT.browse_finding(oid, (pg.get('data') or {}).get('rows'), h.newer_than(oid), R['page_size'])
+                if f:
+                    h.finding('an offer listed but not in browse', self.name, f, self.last_pos)
+            self.live_set(now='listed %s for %d gold' % (row.get('name'), gold))
+        return bank
+
+    async def market_buy(self, h, rows, bank, rng):
+        m, R = h.stats['market'], h.rules
+        if bank is None:
+            return
+        _, spend = TT.budget(bank, self.level)
+        me = {'name': self.name, 'cls': self.cls, 'level': self.level, 'potions_low': self.potions_low(),
+              'orbs': TT.orbs_used(self.index, h.orb_names)}
+        fits = self.trade_fits()
+        cache = {}
+        for r in [r for r in rows if TT.wants(r, me, fits)][:4]:
+            pr = await self.mreq('prices', {'id': r.get('id')}, ['prices'])
+            m['priced'] += 1 if pr else 0
+            cache[r.get('id')] = ((pr or {}).get('data') or {}).get('gold')
+        now = time.monotonic()
+        picks = TT.pick_buys(rows, me, h, spend, lambda r: cache.get(r.get('id')), lambda r: h.npc_buy.get(r.get('item')), fits, now, rng)
+        bought_potion = False
+        for row, why in picks:
+            oid, price = row.get('id'), int(row.get('gold') or 0)
+            if not h.claim(oid, self.name, now) or not h.cap.take(now):
+                TT.count(m['held'], 'claimed by another bot or the write cap')
+                continue
+            seller = self.bot_named(row.get('seller'))
+            sw = None
+            if seller is not None:
+                r0 = await self.mreq('wallet', {}, ['wallet'], bot=seller)
+                sw = ((r0 or {}).get('data') or {}).get('gold')
+                h.expect_notice(seller.name, oid, str(row.get('name') or ''), time.monotonic())   # before the buy: the line may come first
+            t_buy = time.monotonic()
+            r = await self.mreq('buy', {'id': oid, 'cur': 'gold'}, ['done', 'error'])
+            rd = (r or {}).get('data') or {}
+            if r is None or r.get('action') != 'done' or rd.get('what') != 'buy':
+                h.notices = [n for n in h.notices if n['offer'] != oid]
+                text = rd.get('text') or 'no answer'
+                TT.count(m['refused'], 'buy: ' + str(text)[:50])
+                f = TT.refused_finding(text, bank, price) if r is not None else None
+                if f:
+                    h.finding('a buy refused with gold enough', self.name, f, self.last_pos)
+                continue
+            m['bought'] += 1
+            m['sold'] += 1
+            m['gold_out'] += price
+            tx, net = TT.tax(R, 'gold', price)
+            m['taxes'] += tx
+            m['gold_in'] += net
+            h.gone(oid)
+            bought_potion = bought_potion or TT.POTION_RE.search(str(row.get('name') or '')) is not None
+            self.results.log(self, 'market', 'bought %s x%s for %d gold from %s (%s)' % (
+                row.get('name'), row.get('count'), price, row.get('seller'), why))
+            self.live_set(now='bought %s for %d gold' % (row.get('name'), price))
+            w = await self.mreq('wallet', {}, ['wallet'])
+            after = ((w or {}).get('data') or {}).get('gold')
+            f = TT.buy_moved_finding(bank, after, price)
+            if f:
+                h.finding('gold not moved after a market buy', self.name, f, self.last_pos)
+            bank = after if after is not None else (bank - price)
+            if seller is not None and seller.alive and seller.cid in ONLINE:
+                end = time.monotonic() + TT.WALLET_WAIT
+                while time.monotonic() < end and not (seller.mk_wallet and seller.mk_wallet[0] > t_buy):
+                    await asyncio.sleep(0.25)
+                sa = seller.mk_wallet[1] if seller.mk_wallet and seller.mk_wallet[0] > t_buy else None
+                f = TT.sale_moved_finding(sw, sa, price, R) if sw is not None else None
+                if f:
+                    h.finding('gold not moved to the seller after a sale', seller.name, f, getattr(seller, 'last_pos', None))
+            before = cache.get(oid)
+            if isinstance(before, dict):
+                await asyncio.sleep(0.4)
+                pr = await self.mreq('prices', {'id': oid}, ['prices'])
+                f = TT.history_finding(before, ((pr or {}).get('data') or {}).get('gold') or {}) if pr is not None else None
+                if f:
+                    h.finding('price history not updated after a sale', self.name, '%s: %s' % (row.get('name'), f), self.last_pos)
+        if me['potions_low'] and not bought_potion and len(self.mk_orders or {}) < TT.ORDER_MAX and rng.random() < TT.ORDER_P \
+                and h.potion_names:
+            cid = sorted(h.potion_names)[int(rng.random() * len(h.potion_names))]
+            found = await self.mreq('orderFind', {'q': h.potion_names[cid]}, ['orderFind'])
+            items = ((found or {}).get('data') or {}).get('items') or []
+            _, spend = TT.budget(bank, self.level)
+            plan = TT.order_plan(items[0] if items else None, h.npc_buy.get(cid), spend, rng, R)
+            if plan is not None and h.cap.take(time.monotonic()):
+                plan['filter'] = {}
+                r = await self.mreq('orderPost', plan, ['done', 'error'])
+                rd = (r or {}).get('data') or {}
+                if r is not None and r.get('action') == 'done' and rd.get('what') == 'orderPost':
+                    m['orders'] += 1
+                    m['fees'] += TT.fee(R, plan['price'] * plan['quantity'])
+                    self.mk_orders[rd.get('id')] = time.monotonic()
+                    self.results.log(self, 'market', 'buy order: %dx %s at %d gold' % (plan['quantity'], h.potion_names[cid], plan['price']))
+                else:
+                    TT.count(m['refused'], 'orderPost: ' + str(rd.get('text') or 'no answer')[:50])
+
+    # -- trades between two bots
+    async def do_trade(self, clock):
+        """O805: a trade with a tester near: its move in an open deal, else a new deal (a gift of potions to a party member that ran out, a
+        piece its class cannot wear to a class that can, now and then a sale). -> True / False / None (not judged)"""
+        if self.name in PARTY_BUSY or self.stay:
+            return None
+        h = self.thub()
+        d = h.deal_of(self.name)
+        if d is None:
+            d = await self.deal_start(time.monotonic())
+            if d is None:
+                return None
+        return await self.deal_play(d, clock)
+
+    async def deal_start(self, now):
+        h = self.thub()
+        if not h.may_deal(self.name, now):
+            return None
+        rep = await self.helper_says('bag', 'bag', 6.0)
+        if not isinstance(rep, dict) or rep.get('err'):
+            return None
+        self.bag_report = rep
+        rows = rep.get('rows') or []
+        fits = self.trade_fits()
+        near = [b for _, b in self.near_testers(TT.TRADE_NEAR) if b.social_free() and h.deal_of(b.name) is None]
+        if not near:
+            return None
+        rng = self.talker_of().rng
+        g = self.group()
+        names = {b.name for b in near}
+        short = [n for n in (g.names() if g is not None else []) if n != self.name and n in names and now - h.short.get(n, -1e9) < 120.0]
+        pots = [r for r in rows if r.get('k') == 'supply' and r.get('cid') in h.potion_ids] or [r for r in rows if r.get('k') == 'supply']
+        if short and pots:
+            d = h.start('gift', self.name, short[0], dict(pots[0], name='potions'), now)
+            if d is not None:
+                d.go('agreed', now)
+                h.short.pop(short[0], None)
+                self.deal_say(d, 'gift')
+            return d
+        others = [{'name': b.name, 'cls': b.cls, 'level': b.level, 'pos': b.last_pos, 'free': True} for b in near]
+        me = {'name': self.name, 'cls': self.cls, 'level': self.level, 'pos': self.last_pos}
+        for r in rows:
+            if not r.get('s') or r.get('k') in ('supply', 'currency', 'container', 'locked'):
+                continue
+            to = TT.pick_receiver(r.get('id'), me, others, fits)
+            if to:
+                ask, _ = TT.price_offer(None, h.npc_sell.get(r.get('cid')), rng, h.rules, r.get('n') or 1)
+                d = h.start('handoff', self.name, to, dict(r, name='item %s' % r.get('id')), now, ask)
+                if d is not None:
+                    self.deal_say(d, 'sell_offer', item=d.item_name)
+                return d
+        sell = [r for r in rows if r.get('k') == 'sell']
+        trader = float(((self.persona or {}).get('mix') or {}).get('trader', 0.25))
+        if sell and rng.random() < 0.3 + 0.7 * trader:
+            r = rng.choice(sell)
+            ask, _ = TT.price_offer(None, h.npc_sell.get(r.get('cid')), rng, h.rules, r.get('n') or 1)
+            d = h.start('sale', self.name, rng.choice(near).name, dict(r, name='item %s' % r.get('id')), now, ask)
+            if d is not None:
+                self.deal_say(d, 'sell_offer', item=d.item_name)
+            return d
+        return None
+
+    async def deal_play(self, d, clock):
+        """this bot's moves in the deal `d` until it ends (its partner plays its own in its own act loop)"""
+        h = self.thub()
+        self.deal_closed_sent = False
+        role = d.role(self.name)
+        plan = {'seller': ['Offer the item in the trade window', 'Accept the partner\'s gold or item', 'Check what moved'],
+                'buyer': ['Ask the price', 'Put gold or an item in the window', 'Accept', 'Check what moved']}.get(role, [])
+        while d.is_open() and self.alive and not self.died and not clock['stop']:
+            now = time.monotonic()
+            self.live_set(goal='Trade', why='%s (%s, %s)' % (d.label(), role, d.state), plan=plan)
+            if d.late(now):
+                if (d.window or d.counter) and self.conn:
+                    self.deal_closed_sent = True
+                    self.conn.send(TT.PKT_CLOSE)
+                h.end(d, 'failed', now, 'the deal took over %d s (%s)' % (TT.DEAL_BUDGET, d.state))
+                break
+            if self.bot_named(d.other(self.name)) is None:
+                h.end(d, 'failed', now, 'the partner logged out')
+                break
+            if d.turn(self.name) or d.state == 'accepted':
+                await self.deal_step(d, role, now)
+            await asyncio.sleep(0.4)
+        if d.state == 'done':
+            return True
+        return False if d.state == 'failed' else None
+
+    async def deal_pay_row(self, d, gift):
+        """the buyer's row for the window: coins worth the price, else its cheapest item (a gift: its cheapest item)"""
+        rep = await self.helper_says('bag', 'bag', 6.0)
+        if not isinstance(rep, dict) or rep.get('err'):
+            return None, None
+        rows = rep.get('rows') or []
+        row, worth = (None, 0) if gift else TT.pay_stack(rows, d.ask)
+        if row is None:
+            row = TT.cheapest(rows, keep=(d.item_id,))
+        if row is None:
+            return None, rep
+        d.pay_row, d.bag_cid = row, rep.get('bagClientId')
+        if row.get('id') in TT.COINS:
+            d.pay_gold = worth or TT.COINS[row['id']] * int(row.get('n') or 1)
+        else:
+            d.pay_item = row.get('id')
+        return row, rep
+
+    async def deal_step(self, d, role, now):
+        h = self.thub()
+        st = d.state
+        other = self.bot_named(d.other(self.name))
+        if other is None:
+            return
+        if st == 'proposed' and role == 'buyer':
+            self.deal_say(d, 'ask_price')
+            d.go('asked', now)
+        elif st == 'asked' and role == 'seller':
+            self.deal_say(d, 'price', price=d.ask)
+            d.go('priced', now)
+        elif st == 'priced' and role == 'buyer':
+            row, rep = await self.deal_pay_row(d, False)
+            value = h.npc_sell.get(d.item.get('cid'), 0) * d.count or None
+            ok, why = TT.buyer_says_yes(d, TT.budget(int((rep or {}).get('gold') or 0), self.level)[1], value, self.talker_of().rng)
+            if not ok or row is None:
+                self.deal_say(d, 'no_deal')
+                h.end(d, 'declined', now, why if not ok else 'nothing to pay with')
+                return
+            self.deal_say(d, 'deal')
+            d.go('agreed', now)
+        elif st == 'agreed' and role == 'seller':
+            before = await self.count_read([d.item_id] + ([d.pay_item] if d.pay_item else []))
+            if before is not None:
+                d.before[self.name] = before
+            await self.open_bag(self.bag_report or {})
+            self.conn.send(TT.pkt_request(d.item.get('i', 0), d.item.get('cid', 0), other.cid))
+            d.sent_at = time.monotonic()
+            d.go('offered', d.sent_at)
+        elif st == 'offered' and role == 'buyer':
+            if not d.window.get(d.seller):
+                if now - getattr(d, 'sent_at', now) > TT.WINDOW_WAIT:
+                    h.finding('a trade window that never opened', d.seller, '%s: 0x7D sent, no own offer window in %d s' % (
+                        d.label(), TT.WINDOW_WAIT))
+                    h.end(d, 'failed', now, 'the window never opened')
+                return
+            if getattr(d, 'pay_row', None) is None:
+                row, _ = await self.deal_pay_row(d, d.kind == 'gift')
+                if row is None:
+                    if other.conn:
+                        other.deal_closed_sent = True
+                        other.conn.send(TT.PKT_CLOSE)
+                    h.end(d, 'declined', now, 'nothing to put in the window')
+                    return
+            before = await self.count_read([d.item_id] + ([d.pay_item] if d.pay_item else []))
+            if before is not None:
+                d.before[self.name] = before
+            if d.pay_item and d.seller in d.before:   # the seller read before the buyer chose its item: its count of it is read now
+                more = await other.count_read([d.pay_item])
+                if more is not None:
+                    d.before[d.seller][d.pay_item] = more.get(d.pay_item, 0)
+            await self.open_bag({'bagClientId': getattr(d, 'bag_cid', None)})
+            self.conn.send(TT.pkt_request(d.pay_row.get('i', 0), d.pay_row.get('cid', 0), other.cid))
+            d.go('countered', time.monotonic())
+        elif st == 'countered' and self.name not in d.accepted:
+            if d.counter.get(self.name):
+                self.conn.send(TT.PKT_ACCEPT)
+                d.accepted[self.name] = time.monotonic()
+                if len(d.accepted) == 2:
+                    d.go('accepted', time.monotonic())
+            elif now - d.moved_at > TT.WINDOW_WAIT:
+                h.finding('a trade window that never opened', self.name, '%s: no counter offer window in %d s' % (d.label(), TT.WINDOW_WAIT))
+                self.deal_closed_sent = True
+                self.conn.send(TT.PKT_CLOSE)
+                h.end(d, 'failed', now, 'the counter offer never showed')
+        elif st == 'accepted' and self.name not in d.after:
+            if d.cancelled:
+                h.finding('a trade window that closed by itself', self.name, '%s: "Trade cancelled." after both accepted' % d.label())
+                h.end(d, 'failed', now, 'cancelled by the server')
+                return
+            if not d.closed_at and now - d.moved_at < TT.CLOSE_WAIT:
+                return
+            if not d.closed_at:
+                h.finding('a trade window that never closed', self.name, '%s: no close %d s after both accepted' % (d.label(), TT.CLOSE_WAIT))
+            after = await self.count_read([d.item_id] + ([d.pay_item] if d.pay_item else []))
+            d.after[self.name] = after if after is not None else {}
+            if len(d.after) == 2:
+                self.deal_judge(d)
+
+    def deal_judge(self, d):
+        """both sides read after the close: what moved against what was put (tester_trade.trade_findings)"""
+        h = self.thub()
+        d.before = {k: v for k, v in d.before.items() if v}
+        d.after = {k: v for k, v in d.after.items() if v}
+        bad = TT.trade_findings(d)
+        for kind, detail in bad:
+            h.finding(kind, self.name, detail, self.last_pos)
+        moved = not any(k.startswith('an item not moved') or k.startswith('gold not moved') for k, _ in bad)
+        h.end(d, 'done' if moved else 'failed', time.monotonic(), '' if moved else 'nothing moved')
+        if moved:
+            self.deal_say(d, 'thanks_trade')
+            self.results.log(self, 'trade', 'done: ' + d.label())
+
     # ---------------------------------------------------------------- O803: walk, explore, decide by needs
     clock = None
     explorer = None
@@ -3595,7 +4223,13 @@ class TesterBot(LT.Bot):
         ready = self.sched.ready(now) | {'rest', 'back', 'hunt', 'wander', 'quest', 'npc'}
         if soc.get('role') or soc.get('invite_from'):
             ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
+        trade = self.trade_state(now)
+        scores.update(TT.needs(trade, self.persona))   # O805: the market and trades with other bots
+        if trade.get('deal_turn') or trade.get('gift_to'):
+            ready.add('trade')   # a deal waits for its move: no cooldown of the scheduler
         got = TE.choose(scores, ready, self.rng())
+        if trade.get('deal_turn') and 'trade' in scores and not (got and got[0] == 'rest'):
+            got = ('trade', scores['trade'][0], scores['trade'][1])   # O805: a deal waits for its move: the partner stands there waiting
         if got is None:
             return 'wander', 'nothing else is ready: a few steps', None
         name, score, why = got
@@ -4581,6 +5215,9 @@ def run(a):
                 a.server_dir, LT.parse_vocations(LT.read_text(os.path.join(a.server_dir, 'data', 'XML', 'vocations.xml')))).items()}
         except (OSError, ValueError):
             a.auto_table, a.auto_names = None, {}
+    a.trade_equip = None
+    if getattr(a, 'walk', False) and not a.closed and not getattr(a, 'journey', False) and not getattr(a, 'video', False):
+        a.trade_equip = TX.load_equip_rules(a.server_dir)   # O805: which class may wear a piece a bot trades away
     a.backpack_client_id = 0
     a.after_login = ''
     a.closed_plan = {'guilds': [], 'of': {}}
@@ -4620,6 +5257,8 @@ def run(a):
     finally:
         if a.closed:
             closed_finish(a, entries)
+        elif getattr(a, 'walk', False):
+            market_finish(a)
 
 
 # ------------------------------------------------------------------------------------------------ report
@@ -4704,6 +5343,8 @@ def report_text(a):
         text += '\n'.join(SOC.report_lines(res['social'])) + '\n'
     if res.get('quests'):   # O806: the NPCs talked to, the keywords, the quests and their findings
         text += '\n'.join(TQ.report_lines(res['quests'])) + '\n'
+    if res.get('trade'):   # O805: the market and the trades between bots, the findings of both
+        text += '\n'.join(TT.report_lines(res['trade'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):

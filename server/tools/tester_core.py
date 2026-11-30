@@ -36,6 +36,8 @@ BEHAVIOURS = {
     'explore':  (10, 45),    # O803: walk to a place no bot reached yet, note what is wrong on the way (tester_explore.py)
     'rest':     (0, 0),      # O803: after a flee or a death, a slow walk in the protection zone until the health is back (picked by need only)
     'back':     (0, 0),      # O803: the walk back to a hunt by the hall (picked by need only)
+    'market':   (0, 240),    # O805: the market at the depot: list, browse, buy, cancel (picked by need only, walking runs; tester_trade.py)
+    'trade':    (0, 60),     # O805: a trade with another tester near, its chat and the trade window (picked by need only, walking runs)
 }
 
 
