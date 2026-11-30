@@ -35,6 +35,7 @@ namespace Chaos.Core
                 Title = "Art with required credit", Pt = "Arte com crédito obrigatório", Note = "",
                 Entries = new[]
                 {
+                    new CreditEntry { Name = "vinish.dev free VFX", Author = "vinish.dev", Licence = "CC BY 4.0 (credit required, changes allowed)", Credit = "VFX by vinish.dev (https://vinish.dev/free-vfx), CC BY 4.0, resized and re-timed", Use = "the HD effects option of the game (hdfx): procedural effect sheets cut to 32 frames, resized to 64 or 128 px cells and re-timed to our effects (client/tools/sprites/gen_hd_fx.py, O801)", Source = "https://vinish.dev/free-vfx (sheets at https://vinish-vfx.pages.dev)" },
                     new CreditEntry { Name = "Will's Pixel Explosions", Author = "Will Tice / unTied Games", Licence = "purchased; the licence asks for credit", Credit = "Will's Pixel Explosions - Will Tice / unTied Games" },
                     new CreditEntry { Name = "Super Pixel Effects Gigapack", Author = "Will Tice / unTied Games", Licence = "purchased; the licence asks for credit", Credit = "Super Pixel Effects Gigapack - Will Tice / unTied Games" },
                     new CreditEntry { Name = "Abyssal Jelly", Author = "elie automata", Licence = "free pack; commercial use and changes allowed; the licence asks for credit; shipped only inside the game, the files are never shared on their own", Credit = "Abyssal Jelly - elie automata", Use = "the look of the Rotmother, a world boss (client pair 73)" },

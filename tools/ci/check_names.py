@@ -33,7 +33,7 @@ DENY_HASHES = {
     '8c649a8f85f3d89d',  # another ARPG named in early docs
 }
 ART_PACKS = re.compile(r'\bwst(_|\b)|raven ?fantasy|pixel ?spellcraft|anime ?ki ?auras|mutter ?pixel|pocket ?cozy|bloom ?pixle|'
-                       r'pixel ?(status ?effects|projectiles|fireworks|blood ?vfx)|animated ?vfx', re.I)
+                       r'pixel ?(status ?effects|projectiles|fireworks|blood ?vfx)|animated ?vfx|vinish', re.I)
 CREDITS_FILES = ('docs/CREDITS.md', 'client/overlay/modules/client_chaos_credits/credits_data.lua',
                  'website/overlay/plugins/chaos/credits/credits_data.json', 'unity/Client/Assets/Chaos/Core/CreditsData.cs')
 SKIP = ('client/base-patches/', 'mapeditor/patches/', 'tools/ci/check_names.py')

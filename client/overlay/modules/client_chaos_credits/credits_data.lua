@@ -19,6 +19,7 @@ ChaosCreditsData = {
     pt = "Arte com cr\233dito obrigat\243rio",
     note = "",
     entries = {
+      { name = "vinish.dev free VFX", author = "vinish.dev", licence = "CC BY 4.0 (credit required, changes allowed)", credit = "VFX by vinish.dev (https://vinish.dev/free-vfx), CC BY 4.0, resized and re-timed", use = "the HD effects option of the game (hdfx): procedural effect sheets cut to 32 frames, resized to 64 or 128 px cells and re-timed to our effects (client/tools/sprites/gen_hd_fx.py, O801)", source = "https://vinish.dev/free-vfx (sheets at https://vinish-vfx.pages.dev)" },
       { name = "Will's Pixel Explosions", author = "Will Tice / unTied Games", licence = "purchased; the licence asks for credit", credit = "Will's Pixel Explosions - Will Tice / unTied Games" },
       { name = "Super Pixel Effects Gigapack", author = "Will Tice / unTied Games", licence = "purchased; the licence asks for credit", credit = "Super Pixel Effects Gigapack - Will Tice / unTied Games" },
       { name = "Abyssal Jelly", author = "elie automata", licence = "free pack; commercial use and changes allowed; the licence asks for credit; shipped only inside the game, the files are never shared on their own", credit = "Abyssal Jelly - elie automata", use = "the look of the Rotmother, a world boss (client pair 73)" },

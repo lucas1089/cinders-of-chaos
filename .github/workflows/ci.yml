@@ -230,6 +230,9 @@ jobs:
           # the bolt from the sky, drawn by code (O614, joins pair 73): the script draws the committed table and sums, ids file, tags; the test holds the drawing to its bar (same bytes twice, alpha, palette, the strike reaches the target tile)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_lightning_fx.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_lightning_fx_test.py
+          # HD effects (O801, base patch 0220): the classify rules, hand rows kept, build sizes, budget and map file on synthetic sheets and a synthetic pair; the committed table, index, atlases and sums (the sheets of the hdfx source are fetched, never needed here)
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_hd_fx_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_hd_fx.py --check
           # the effects of the purchased 32 px sets no pair held yet (O735, pair 82 at 5442..): table, sums, ids file, tags, catalog (the art is never in git); the test cuts synthetic sheets and builds a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_more_fx.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_more_fx_test.py
@@ -1066,6 +1069,17 @@ jobs:
           "$d/chaoswear_test"
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoswear_test.cpp -o "$d/chaoswear_asan"
           "$d/chaoswear_asan"
+
+      - name: HD effects, frame, square and turn (C++; header from base patch 0220, O801)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/client\/chaoshdfx\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0220-hd-effects.patch > "$d/chaoshdfx.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -I "$d" client/tools/chaoshdfx_test.cpp -o "$d/chaoshdfx_test"
+          "$d/chaoshdfx_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoshdfx_test.cpp -o "$d/chaoshdfx_asan"
+          "$d/chaoshdfx_asan"
 
       - name: Eased bars bookkeeping (C++; header from base patch 0146)
         if: env.CI_ALL == 'true'
@@ -2911,6 +2925,11 @@ jobs:
       - name: Christmas decor sits at its ids (gen_xmas_decor.py live, pair 93, O792; flags, phases, footprints and sums of the table, pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_xmas_decor.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Every effect and missile of the pair has an HD effects row (gen_hd_fx.py live, O801)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_hd_fx.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Decor flames sit at their ids (gen_decor_flames.py live, pair 74, O623)

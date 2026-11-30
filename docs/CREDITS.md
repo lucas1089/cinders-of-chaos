@@ -52,6 +52,12 @@ files may not be extracted, decrypted or reused elsewhere: some art is licensed 
 
 ## Art with required credit {pt-BR: Arte com crédito obrigatório}
 
+- **vinish.dev free VFX**
+  - Author: vinish.dev
+  - Licence: CC BY 4.0 (credit required, changes allowed)
+  - Credit: VFX by vinish.dev (https://vinish.dev/free-vfx), CC BY 4.0, resized and re-timed
+  - Used for: the HD effects option of the game (hdfx): procedural effect sheets cut to 32 frames, resized to 64 or 128 px cells and re-timed to our effects (client/tools/sprites/gen_hd_fx.py, O801)
+  - Source: https://vinish.dev/free-vfx (sheets at https://vinish-vfx.pages.dev)
 - **Will's Pixel Explosions**
   - Author: Will Tice / unTied Games
   - Licence: purchased; the licence asks for credit

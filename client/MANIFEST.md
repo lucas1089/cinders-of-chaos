@@ -9036,3 +9036,46 @@ pair. The repository keeps the table and the sums only.
 - **Owner steps**: a client package with pair 93, then admin app Comandos > "Par do cliente" > Gravar 93
   (`chaos-ctl.sh client-pair set 93`), then the next install update (Painel > Atualizar servidor > Aplicar e reiniciar) runs
   the steps `xmasdecor` and `xmascheck`. The decor appears on 1 December by itself (Brasilia time).
+
+## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
+Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos
+os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
+- **Option**: Options > Graphics > Effects, "HD effects" / "Efeitos em HD" (dataset `hdEffects`, base patch 0220), default
+  off, saved with the other settings, applied at once (no restart). On: every magic effect and missile of the pair that has a
+  row is drawn from a smooth HD animation sheet (the frame of the elapsed time, a one-shot spread over the effect's own time, a
+  loop by its fps; a square of `scale` tiles centred on the effect's tile plus the row's offset; additive for light looks; a
+  missile turned to its flight). The opacity slider still applies. Off: nothing changes.
+- **Module `game_hdfx`**: reads `data/hdfx/index.txt` and `map.txt` the first time the option is on (a player who keeps it off
+  pays nothing), hands the keys and rows to the engine (`g_client.setHdEffectKey`, `setHdEffect`), flips
+  `g_client.setHdEffectsEnabled`. A client without 0220 has none of these: nothing changes. Logic test: `hdfx_logic_test.lua`
+  (client loop; also parses the committed index and map and finds every sheet).
+- **Source "hdfx"**: free procedural VFX sheets under CC BY 4.0, credited in docs/CREDITS.md ("resized and re-timed"; the
+  source's name is written only there, `check_names.py`). 60 keys in `art_import/hd_fx_sources.csv` (key, category); spell
+  looks only, no sci-fi, vehicle, muzzle, thruster, cartoon or celebration sheets. `gen_hd_fx.py fetch DIR` downloads each key's
+  json and 1024 px sheet (8 x 8 cells of 128 px, 64 frames, 30 fps) and holds them to `hd_fx_sources.sums` (sha256, a mismatch
+  is refused; `--write-sums` records a new key). Downloads are data only, read as JSON or a picture.
+- **The match, `art_import/hd_fx_map.csv`** (kind, id, key, scale, duration_ms, offset_x, offset_y, blend, reason, measured):
+  one row per non-blank effect (4,866 of pair 92's 8,316) and missile (253). `gen_hd_fx.py classify DAT SPR` measures each: the
+  element from `server/data/spells/spell_fx_elements.csv` (else, and for missiles, the alpha weighted mean colour: grey ->
+  neutral, dark orange -> physical, then by hue), the shape (column, ring, big at 2.5 tiles, loop, scatter, burst; missile), the
+  scale (alpha box over 0.75, 1 to 6 tiles in halves), the offset of the art's centre from the tile's, the time from the dat.
+  `LIBRARY` in the script picks the key per element and shape. `keep` draws the pixel sprite with the option on: physical and
+  neutral missiles (arrows, bolts, stones) and the footprints 5334-5353. **Hand fixes**: change a row's key, scale, offset or
+  blend and write anything but `auto` in `reason` (a word of why); `classify` never rewrites such a row. Then `build` and commit.
+- **Build**: `gen_hd_fx.py build SRC_DIR` writes `client/overlay/data/hdfx`: per key one PNG (32 of the 64 frames, fps halved,
+  the time kept; 64 px cells, 128 px when a row draws the key above 2 tiles; 8 columns; straight alpha), `index.txt`
+  (`key NAME FILE COLS ROWS FRAMES FPS CELL LOOP`), `map.txt` (`e|m ID KEY SCALE DURATION OFFX OFFY ADD`, the keep rows left out)
+  and `art_import/hd_fx_atlases.sums`. Missiles fly right in the sheet; the engine turns them (no heading strips). Budget 25 MB,
+  held by `--check`; today 59 keys, 15.2 MB.
+- **Checks**: `gen_hd_fx.py --check` (offline, CI: table rules, every key in the index and back, grids, `map.txt` current,
+  atlases against their sums, budget), `gen_hd_fx_test.py` (synthetic sheets and pair: classify rules, hand rows kept, build
+  sizes, budget, map file, fetch against the sums), `gen_hd_fx.py live DAT SPR` (job live-pair: every non-blank effect and missile
+  of the pair has a row), the header test `client/tools/chaoshdfx_test.cpp`. `preview DAT SPR SRC_DIR OUT.mp4`: pixel left, HD
+  right, a sample, never committed.
+- **First pass (2026-11-30, pair 92)**: 5,119 rows, 77 keep (57 missiles, 20 footprints). Seen in the preview as the worst, for
+  the owner to fix first: effect 71 (a creature picture) as a curse aura, 58 (a card picture) as a heal aura, 57 (a red target
+  square) as a fire splash, 70 (a winged sigil) as stun stars, 189 / 190 / 192 (a pouch and a crescent) as fog, fire and poison,
+  1 (a red blood drop) as a dark crack (nearly unseen), 241 (a violet hex shield) as a standing portal, 245 (white cracks) as
+  dust, 237 (pink lightning orbs) as a dark nova, missile 6 (three arrows) as a light arrow. Big canvases often get the largest
+  scale (6 tiles on 2,469 rows): the owner may lower it per row.
+- **Not done**: no in-client recording (no local server in this session); not built for Windows or Android; Unity untouched.
