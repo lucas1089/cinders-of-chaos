@@ -126,6 +126,7 @@ import tester_explore as TE  # noqa: E402  (bots that walk, explore and decide b
 import tester_social as SOC  # noqa: E402  (bots in parties and talking, O804)
 import tester_quests as TQ  # noqa: E402  (bots do quests and talk with NPCs, O806)
 import tester_trade as TT  # noqa: E402  (bots use the market and trade with each other, O805)
+import tester_home as TH  # noqa: E402  (bots use the depot, the bank and houses, O807)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -1661,6 +1662,13 @@ class ExploreIO(JourneyIO):
                                                    'Note what is wrong on the way: a refused step, a stuck spot, a wrong landing'])
 
 
+class HomeIO(JourneyIO):
+    """O807: the locker the journey walks to is the depot visit of tester_home.py (store, take back, read again)"""
+
+    async def open_locker(self, lk):
+        return await TH.depot_at_locker(self.bot, self, lk)
+
+
 class BusyNames:
     """the bot names in a party check now (partner() picks among the others; leave frees both). A name frees itself
     PARTY_HOLD_S after it was taken: a check cut off by the bot's death never sends the leave, and the two names stayed
@@ -2092,7 +2100,9 @@ class TesterBot(LT.Bot):
                     text = LT.disconnect_text(self.conn.decrypt(last)) if last else None
                 except Exception:  # noqa: BLE001
                     pass
-                if not self.died:
+                if TH.bed_logout(self, time.monotonic(), text):
+                    pass   # O807: the bed of the bot's own house logged it out (the engine's sleep): no kick
+                elif not self.died:
                     self.results.count('kicks', text or 'connection closed without a message', self)
 
     def read(self, plain):
@@ -2140,6 +2150,8 @@ class TesterBot(LT.Bot):
         if b'\xfa' in plain:
             self.modals.extend(parse_modal(plain, MODAL_IDS))
             del self.modals[:-8]
+        if self.home_seen is not None and (b'\x6e' in plain or b'\x97' in plain):
+            TH.seen(self.home_seen, plain)   # O807: the container a depot locker opens, the house's guest list window
         # O800: the texts first: a refusal the server sends with its answer in one tick ("You do not have room or capacity for any
         # coins." and then the bank's state) is in the bot's recent texts when the effect scenario judges that answer
         for text in TC.strings_of(plain):
@@ -2156,6 +2168,12 @@ class TesterBot(LT.Bot):
 
     shop_npc = None
     shop_unreadable = False
+    # O807: the depot, the bank and houses (tester_home.py): what the errand watches for, the bot's house, a bank move asked, the last balance
+    home_seen = None
+    home_house = None
+    home_reason = None
+    home_bank = None
+    bed_at = None
     # O800: the defaults of a bare test double (TesterBot.__new__) that never ran __init__
     health_hist = None
     trouble = None
@@ -2815,7 +2833,9 @@ class TesterBot(LT.Bot):
     async def do_depot(self, clock):
         if self.walking():
             self.talk_party_or('depot', 'say')   # O804: "vou depot"
-            if await self.walk_depot(clock):   # O803: the Town Portal, then the locker beside the temple on foot
+            if self.name in PARTY_BUSY:
+                return None   # O807: a check holds the bot
+            if await self.walk_depot(clock, HomeIO(self, clock)):   # O803: the Town Portal, then the locker beside the temple on foot; O807: the visit
                 return True
             self.fallback('depot: the walk to the locker did not arrive')
         r = await self.helper_says('depot', 'depot')
@@ -4220,6 +4240,7 @@ class TesterBot(LT.Bot):
         soc = self.social_state(now)
         scores.update(SOC.needs(soc, self.persona))   # O804: party life and talk
         scores.update(TQ.needs(self.quest_state(now), self.persona))   # O806: quests and NPC talk
+        scores.update(TH.needs(self.home_state(now), self.persona))   # O807: the bank and the house
         ready = self.sched.ready(now) | {'rest', 'back', 'hunt', 'wander', 'quest', 'npc'}
         if soc.get('role') or soc.get('invite_from'):
             ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
@@ -4380,11 +4401,12 @@ class TesterBot(LT.Bot):
             return True
         return False
 
-    async def walk_depot(self, clock):
-        """O803: the Town Portal, then the depot locker beside the temple on foot, opened. -> True when it was opened"""
+    async def walk_depot(self, clock, io=None):
+        """O803: the Town Portal, then the depot locker beside the temple on foot, opened. -> True when it was opened. O807: `io` a HomeIO, whose
+        locker is the depot visit of tester_home.py"""
         if not await self.go_town(clock, 'the depot'):
             return False
-        io = JourneyIO(self, clock)
+        io = io or JourneyIO(self, clock)
         j = self.route()
         s = await j.look(io)
         if not isinstance(s, dict) or s.get('zone') != 'temple':
@@ -5027,6 +5049,32 @@ class TesterBot(LT.Bot):
         self.hunt_since = None
         return bool(talk.answered)
 
+    # ---------------------------------------------------------------- O807: the depot, the bank and houses (tester_home.py)
+    def home_state(self, now):
+        """the facts tester_home.needs weighs"""
+        rep = self.bag_report or {}
+        home = TH.home_of(self.results)
+        gold = (rep.get('gold') or 0) + (self.home_bank or 0)
+        hh = self.home_house
+        return {'carried': rep.get('gold') or 0, 'bank': self.home_bank, 'level': self.level, 'reason': self.home_reason,
+                'since': {k: now - t for k, t in (self.done_at or {}).items() if k in ('bank', 'house')},
+                'owns': hh is not None, 'leave_why': TH.leave_due(hh, now, self.clock_ref()) if hh else None,
+                'candidate': TH.house_candidate(self.index, self.persona),
+                'house_ok': TH.house_ok(self.level, gold, home.get('cheapest') or TH.HOUSE_PRICE_GUESS, home, self.name), 'busy': self.name in PARTY_BUSY,
+                'resting': bool(self.back_at)}
+
+    async def do_bank(self, clock):
+        """O807: the banker on foot, one move a player makes, proved by the gold before and after"""
+        if not self.walking() or self.name in PARTY_BUSY:
+            return None
+        return await TH.bank_visit(self, JourneyIO(self, clock), clock, ONLINE, PARTY_BUSY)
+
+    async def do_house(self, clock):
+        """O807: a house of its own: bought at the broker, used a while, left before the run ends"""
+        if not self.walking() or self.name in PARTY_BUSY:
+            return None
+        return await TH.house_errand(self, JourneyIO(self, clock), clock, ONLINE, PARTY_BUSY)
+
 
 # ------------------------------------------------------------------------------------------------ run
 def class_spells(spells, model, vocation, level, auto=None):
@@ -5185,6 +5233,7 @@ def run(a):
     a.game_port = 0
     a.login_timeout = 30.0
     a.ops = load_ops(a.server_dir)
+    a.orb_ids = TH.load_orb_ids(a.server_dir)   # O807: crafting orbs go to the depot
     a.next_request = None
     a.on_answer = None
     a.scenarios_runner = None
@@ -5345,6 +5394,8 @@ def report_text(a):
         text += '\n'.join(TQ.report_lines(res['quests'])) + '\n'
     if res.get('trade'):   # O805: the market and the trades between bots, the findings of both
         text += '\n'.join(TT.report_lines(res['trade'])) + '\n'
+    if res.get('home'):   # O807: depot visits, bank moves proved, houses
+        text += '\n'.join(TH.report_lines(res['home'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):

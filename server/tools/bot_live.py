@@ -43,7 +43,9 @@ GOALS = {
     'hunt': ('Hunt', 'stay at the hunt spot, fight the helper\'s target and cast the class rotation'),
     'wander': ('Wander', 'a few random steps'),
     'town': ('Town', 'back to the temple, walk a bit, then back to the hunt'),
-    'depot': ('Depot', 'open the depot locker next to the temple'),
+    'depot': ('Depot', 'open the depot locker next to the temple; O807: store loot, take back what it needs, read the stash again'),
+    'bank': ('Bank', 'the banker on foot: the balance, one deposit, withdrawal or transfer, proved by the gold before and after (O807)'),
+    'house': ('House', 'its own house: bought at the broker, the door, the guest list, an item or two, the bed, left before the run ends (O807)'),
     'shop': ('Shop', 'hi, trade, buy potions, sell, bye at an NPC'),
     'party': ('Party', 'party life: invite a near tester of a level that shares, answer an invite, follow the leader, leave when it is over (O804)'),
     'pm': ('Message', 'a word that fits: to a friend by private message, or a greeting to a tester near (O804)'),
@@ -183,15 +185,17 @@ def behaviour_view(name, checks_todo=None, level=None, class_name=None):
     return {'goal': label, 'why': clean(why), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
-def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None):
+def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None):
     """O803: goal, why, plan of a need the bot picked by its scores (tester_explore.needs / choose): the reason of the score is the why,
     the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step.
     O805: `trade` (the deal in progress in words) ends the why too. O806: `quest` (the quest step and the NPC in talk, in words) is the
-    plan's first step"""
+    plan's first step. O807: `errand` (the depot, bank or house errand in words: "deposit 12000 gold at Cassian Auric") follows the why"""
     label, what = GOALS.get(name, (name.capitalize(), ''))
     w = why or what or 'picked by its needs'
     if score is not None:
         w = '%s (score %d)' % (w, round(score))
+    if errand:
+        w = '%s; %s' % (w, errand)
     if party:
         w = '%s; %s' % (w, party)
     if trade:

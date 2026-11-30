@@ -3147,6 +3147,127 @@ function commands.npcs(player, arg)
 	tell(player, "npcs", {npcs = list, page = o.page, pages = pages, total = total, pos = posOf(pos)})
 end
 
+-- O807: "!tester house [mine | free [N] | look ID | leave]" (H.parseHouse): the facts a person sees of its own house and of the free houses of its
+-- town, for the bots that buy one at the broker (Halvard Deedkeeper, the base's !buyhouse rules), walk in through its door, put a guest on its
+-- list ("aleta sio"), put an item down and take it back, sleep in its bed and leave it (!leavehouse). `look ID` tells whether the bot stands in
+-- that house and whether it has an owner (never who). `leave` is TEST ONLY: the bot's own house given back when its own !leavehouse failed (the
+-- bot counts it as a finding and a fallback). Assumed engine API (TFS 1.4.2): Game.getHouses, House:getId/getName/getTown/getExitPosition/
+-- getRent/getOwnerGuid/setOwnerGuid/getTiles/getDoors/getBeds/getAccessList/getTileCount, Player:getHouse, Tile:getHouse/getItems/getThingIndex.
+local function houseFacts(house, player, full)
+	local okE, e = pcall(function() return house:getExitPosition() end)
+	local entry = okE and e and posOf(e) or nil
+	local okT, town = pcall(function() return house:getTown() end)
+	local out = {id = house:getId(), name = house:getName(), town = okT and town and town:getId() or nil, entry = entry,
+		owned = (house:getOwnerGuid() or 0) > 0}
+	local tiles, me = {}, player:getPosition()
+	for _, tile in ipairs(house:getTiles() or {}) do
+		local p = tile:getPosition()
+		local top = tile:getTopCreature()
+		tiles[#tiles + 1] = {x = p.x, y = p.y, z = p.z, free = tile:getGround() ~= nil and not tile:hasFlag(TILESTATE_BLOCKSOLID)
+			and (top == nil or top:getId() == player:getId())}
+		if p.x == me.x and p.y == me.y and p.z == me.z then
+			out.inside = true
+		end
+	end
+	out.tiles = #tiles
+	out.inside = out.inside or false
+	out.pos = posOf(me)
+	out.spot = H.insideTile(tiles, entry)
+	out.doors = {}
+	for _, door in ipairs(house:getDoors() or {}) do
+		local p = door:getPosition()
+		local tile = Tile(p)
+		local okS, sp = pcall(function() return tile:getThingIndex(door) end)
+		out.doors[#out.doors + 1] = {x = p.x, y = p.y, z = p.z, cid = ItemType(door:getId()):getClientId(), sp = okS and sp or 1,
+			open = tile ~= nil and not tile:hasFlag(TILESTATE_BLOCKSOLID)}
+	end
+	if not full then
+		return out
+	end
+	out.beds = {}
+	for _, bed in ipairs(house.getBeds and house:getBeds() or {}) do
+		local p = bed:getPosition()
+		local okS, sp = pcall(function() return Tile(p):getThingIndex(bed) end)
+		out.beds[#out.beds + 1] = {x = p.x, y = p.y, z = p.z, cid = ItemType(bed:getId()):getClientId(), sp = okS and sp or 1}
+	end
+	local okG, list = pcall(function() return house:getAccessList(GUEST_LIST or 0x100) end)
+	out.guests = H.houseGuests(okG and list or "")
+	out.items = {}
+	for _, tile in ipairs(house:getTiles() or {}) do
+		for _, item in ipairs(tile:getItems() or {}) do
+			local it = ItemType(item:getId())
+			if #out.items < H.HOUSE_ITEMS and it:isMovable() then
+				local p = item:getPosition()
+				local okS, sp = pcall(function() return tile:getThingIndex(item) end)
+				out.items[#out.items + 1] = {id = item:getId(), cid = it:getClientId(), x = p.x, y = p.y, z = p.z, sp = okS and sp or 1}
+			end
+		end
+	end
+	local okR, rent = pcall(function() return house:getRent() end)
+	out.rent = okR and rent or nil
+	local okP, period = pcall(function() return configManager.getString(configKeys.HOUSE_RENT_PERIOD) end)
+	out.period = okP and period or nil
+	local okQ, q = pcall(function() return db.storeQuery("SELECT `paid` FROM `houses` WHERE `id` = " .. string.format("%d", house:getId())) end)
+	if okQ and q then
+		out.paid = result.getNumber(q, "paid")
+		result.free(q)
+	end
+	return out
+end
+
+local function ownHouse(player)
+	local ok, house = pcall(function() return player:getHouse() end)
+	return ok and house or nil
+end
+
+function commands.house(player, arg)
+	local h, usage = H.parseHouse(arg)
+	if not h then
+		tell(player, "house", {err = usage})
+		return
+	end
+	if h.what == "mine" then
+		local house = ownHouse(player)
+		tell(player, "house", house and houseFacts(house, player, true) or {none = true})
+		return
+	elseif h.what == "leave" then
+		local house = ownHouse(player)
+		if not house or house:getOwnerGuid() ~= player:getGuid() then
+			tell(player, "house", {none = true})
+			return
+		end
+		house:setOwnerGuid(0) -- TEST ONLY: the tester's own house back to the pool (its items go to the tester's inbox, as at a leave)
+		tell(player, "house", {left = true, id = house:getId()})
+		return
+	end
+	local houses = Game.getHouses and Game.getHouses() or {}
+	if h.what == "look" then
+		for _, house in ipairs(houses) do
+			if house:getId() == h.id then
+				tell(player, "house", houseFacts(house, player, false))
+				return
+			end
+		end
+		tell(player, "house", {err = "no such house", id = h.id})
+		return
+	end
+	local okP, perSqm = pcall(function() return configManager.getNumber(configKeys.HOUSE_PRICE) end)
+	perSqm = okP and tonumber(perSqm) or nil
+	if not perSqm or perSqm < 0 then
+		tell(player, "house", {houses = {}, off = true})
+		return
+	end
+	local rows = {}
+	for _, house in ipairs(houses) do
+		local okE, e = pcall(function() return house:getExitPosition() end)
+		local okT, town = pcall(function() return house:getTown() end)
+		rows[#rows + 1] = {id = house:getId(), name = house:getName(), owner = house:getOwnerGuid(), town = okT and town and town:getId() or nil,
+			entry = okE and e and posOf(e) or nil, tiles = house:getTileCount()}
+	end
+	local okW, townId = pcall(function() return player:getTown():getId() end)
+	tell(player, "house", {houses = H.freeHouses(rows, okW and townId or nil, posOf(player:getPosition()), h.n, perSqm == 0 and 1000 or perSqm)})
+end
+
 -- "!tester pvp [state | path]": reads ChaosTesters.pvpProbe (O652): the PvP place the bot stands in, the closed switch, the foe the rules allow (a tester
 -- in a place, the nearest in sight or the nearest a system lists), the hits a rule cancelled (on a player, outside a place, the switch off), the
 -- arena / battleground / Marches views and `seasonListed` (testers with a row in the season ratings: 0). `path` is the engine's path to the guide's goal.

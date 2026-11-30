@@ -1947,6 +1947,9 @@ jobs:
       - name: Tester bots use the market and trade with each other (market numbers, fee and tax, prices from the history, buys and listings, findings, deals, trade window packets, clean-up, wiring on fakes; O805)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_trade_test.py
+      - name: Tester bots use the depot, the bank and houses (keep plan, player amounts, bank proof, house pick and caps, findings, wiring on fake bots; O807)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_home_test.py
 
       - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
         if: env.CI_ALL == 'true'

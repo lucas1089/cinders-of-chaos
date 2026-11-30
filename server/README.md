@@ -10332,6 +10332,73 @@ Not run on the live server yet: no server was at hand for this change. Unverifie
 (client 0x7D position, client id, stack position, partner id; server 0x7D / 0x7E with the trader name and the item count; 0x7F close),
 the texts "... wants to trade with you." and "Trade cancelled.", the language of the market's sale line, the wallet push to the seller,
 and the market writes with closed mode on.
+### Bots use the depot, the bank and houses (O807)
+
+Owner 2026-11-30 (pt-BR): "Faça os bots usarem depot, banco e casas."
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new
+`server/tools`), then Comandos > Ações rápidas > Testers e bots > card Testers > Iniciar. The helper changed (v49, `!tester house`): on a
+run that is already going, card Testers > Atualizar loads it. No new button and no new `chaos-ctl.sh` command. Shell fallback:
+`chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card Testers > Relatório, `chaos-ctl.sh testers report`) has
+the new section "Depot, bank and houses (O807)".
+
+Files: `tools/tester_home.py` (the pure parts and the three errands), `tools/testers.py` (the wiring: `home_state`, `do_bank`,
+`do_house`, `HomeIO` for the depot walk, the 0x6E / 0x97 sniff in `read`, the bed logout in `drain`, the report), `tools/tester_core.py`
+(behaviours `bank` and `house`, weight 0: picked by need only, so the `--teleports` scheduler never runs them), `tools/bot_live.py`
+(`decision_view` takes the errand: "deposit 12000 gold", "buys Tallow Row 4 at Halvard Deedkeeper"), `tools/tester_helper.lua` and
+`tools/tester_helper_core.lua` (v49). Tests: `python3 -I server/tools/tester_home_test.py` (the rules and the wiring on fake bots, a
+fake banker, fake stash messages, a fake house list), `tests/tester_helper_test.lua` section O807. Only the walking run (O803) does
+this: `--teleports`, closed test mode, `--journey` and `--video` keep their own rules. A bot a check or `PARTY_BUSY` holds runs no errand,
+is never sent gold and is never put on a guest list.
+
+**Depot.** The walking `depot` need (O803) now walks to the locker and uses it. The depot is retired (O316): the locker opens the
+stash (one per character, every town the same). The bot reads it (`SendItems`), stores up to 3 items by a keep plan (crafting orbs of
+`data/lib/chaos_crafting.lua`, pieces the Loot Buyer refuses, the best spare gear piece; never potions, coins or a bag), reads it again,
+takes one stored piece back now and then (only with potions enough: the helper tops potions up), moves one item inside the bag, reads
+the stash a last time and closes the locker containers. "A depot of another town shown" cannot happen with one stash; the count check
+below catches a stash that changed under the bot.
+
+**Bank.** Cassian Auric on foot (the Town Portal first, `enter npc` the counted fallback): "hi", "balance", the word of the move (it
+opens the bank window, opcode 60), the move through the window as a player clicks it, "bye". Amounts a player uses: keeps potion money in
+hand (1000 + 40 a level, at most 50000), deposits the rest after a hunt (a quarter of the time "deposit all"), withdraws when the purse
+is under half the potion money, gold in the bank for a house rent, gold in hand for a purchase (`home_reason` of the other errands),
+now and then sends 1 to 5 % of its balance (at most 10000, from 2000 up) to a party member or another online tester. Every move is
+proved by `!tester gold` (backpack and bank) before and after, the server's lines in between and the window's last state; gold another
+tester sent in between is taken out first. A refusal the server explains (no room, balance too low, busy) is no move.
+
+**Houses.** Rare: bots of level 100 or more with the price twice over in gold, mostly trader and social personalities, at most 2 owners
+at a time and 4 houses a run. The bot reads `!tester house free` (its town's free houses, nearest first, the broker's price), walks to
+Halvard Deedkeeper: "hi", "list", "buy <name>", "yes", "bye"; then the house: the entry, the door used when closed, the inside tile.
+In its house: "aleta sio" and the guest list window (0x97, answered with 0x8A) with a party member or another tester added, one or two
+bag items put on the floor and taken back, the rent looked at (`houses.paid`, the rent period), and in about a third of the stays the
+bed (the engine logs the character out: no kick counted). After 4 to 12 minutes, or 7 minutes before the run ends, it leaves with
+`!leavehouse` inside; when that fails `!tester house leave` (TEST ONLY, its own house only) gives it back as a counted fallback and a
+finding. After the leave the bot tries the door again: a house that lets it in is a finding.
+
+**Findings** (the report lists them by kind with the first bot and the detail): the depot locker did not open; an item stored in the
+depot is not there after reopen; an item count changed in the depot without a move; an item taken from the depot is not in the
+backpack; a bank move that moved no gold (with the exact server lines and the gold before / after); a bank move that moved the wrong
+amount; a bank move refused with gold enough; the bank window and the backpack disagree; the banker said a balance that is not the
+bank; a transfer that did not reach the other tester; banker text with a Lua value or a placeholder (nil, %s, %d, {name}); a house buy
+refused with level and gold enough; a house sold but the bot is not its owner; a house buy that took the wrong gold; the broker does
+not know a house of its own list; a house door that does not open for its owner; a house that lets a character in that is not invited;
+the guest list was not kept; the guest list window did not open; an item put down in the house is not there; an item inside the house
+was lost; rent charged twice; a bed logout that does not work; a house that could not be left.
+
+**Report.** "Depot, bank and houses (O807)": depot visits, locker opened, items stored / taken back / moved, stash reads; bank visits,
+balance looks, deposits / withdrawals / transfers with the gold moved, moves proved, refusals by text; houses: list looks, bought,
+left, refusals by reason, guests put on a list and kept, items put down and taken back, beds and their logouts, rent looks, former
+owners kept out, each stay; fallbacks; findings. Data: run.json `home`.
+
+**Tester data only.** Gold moves only between testers (the transfer target is a tester of the run, online, not held). Houses: only free
+houses are bought, the helper's `leave` gives back only the bot's own house, `testers.py cleanup` sets `houses.owner = 0` for every
+tester. That SQL line holds only with the server down: a running server writes its houses from memory at the next save, so the in-game
+leave before the run ends is the real guarantee (stop the server before a cleanup, as the admin app's Apagar does).
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the locker's container and the
+stash window it opens, the bank window answers (opcode 60 `open`), the banker and broker lines, the premium rule of the base house
+purchase, "aleta sio" and its 0x97 / 0x8A window, the bed logout, the door's solid state, `Player:getHouse`, `House:getAccessList`
+with `GUEST_LIST`, `houses.paid`, the `houseRentPeriod` and `housePriceEachSQM` config keys.
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 

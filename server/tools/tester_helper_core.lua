@@ -3073,4 +3073,99 @@ function H.parseCount(arg)
 	return ids
 end
 
+-- ---------------------------------------------------------------- O807: `!tester house` (bots use the depot, the bank and houses)
+-- mine | free [N] | look ID | leave: the facts of the bot's own house, the free houses of its town nearest first, one house (its entry, doors,
+-- beds and whether the bot stands in it; never the name of another owner), and the TEST ONLY give-back of the bot's own house when its own
+-- !leavehouse did not work (testers.py counts it). Nothing here buys a house or moves a character.
+H.COMMANDS.house = true
+H.HOUSE_FREE = 6       -- houses of `free` by default
+H.HOUSE_FREE_MAX = 12
+H.HOUSE_ITEMS = 20     -- movable items of the own house in the answer
+H.HOUSE_USAGE = "usage: house [mine | free [N] | look ID | leave]"
+
+function H.parseHouse(arg)
+	local s = tostring(arg or "")
+	if s:match("^%s*$") then
+		return {what = "mine"}
+	end
+	local word, rest = s:match("^%s*(%a+)%s*(.-)%s*$")
+	word = word and word:lower()
+	if word == "mine" or word == "leave" then
+		if rest ~= "" then
+			return nil, H.HOUSE_USAGE
+		end
+		return {what = word}
+	elseif word == "free" then
+		local n = rest == "" and H.HOUSE_FREE or tonumber(rest:match("^(%d+)$"))
+		if not n or n < 1 then
+			return nil, H.HOUSE_USAGE
+		end
+		return {what = "free", n = math.min(n, H.HOUSE_FREE_MAX)}
+	elseif word == "look" then
+		local id = tonumber(rest:match("^(%d+)$") or "")
+		if not id or id < 1 then
+			return nil, H.HOUSE_USAGE
+		end
+		return {what = "look", id = id}
+	end
+	return nil, H.HOUSE_USAGE
+end
+
+-- the price of a house as the broker says it (service_npcs_core.lua K.price: tiles x the price of a tile)
+function H.housePrice(tiles, perSqm)
+	tiles, perSqm = tonumber(tiles) or 0, tonumber(perSqm) or 0
+	if tiles < 1 or perSqm < 1 then
+		return 0
+	end
+	return math.floor(tiles * perSqm)
+end
+
+-- rows {id, name, town, owner, entry = {x, y, z}, tiles}: the free ones (owner 0) of `town` (nil: any), nearest to `from` first (a floor counts
+-- 50 tiles), at most n; {id, name, entry, tiles, price, d}
+function H.freeHouses(rows, town, from, n, perSqm)
+	local out = {}
+	for _, h in ipairs(rows or {}) do
+		local e = type(h) == "table" and h.entry
+		if e and tonumber(e.x) and (tonumber(h.owner) or 0) == 0 and (town == nil or h.town == town) then
+			local d = from and (math.max(math.abs(e.x - from.x), math.abs(e.y - from.y)) + 50 * math.abs(e.z - from.z)) or 0
+			out[#out + 1] = {id = h.id, name = tostring(h.name or ""):sub(1, 60), entry = {x = e.x, y = e.y, z = e.z}, tiles = h.tiles,
+				price = H.housePrice(h.tiles, perSqm), d = d}
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.d ~= b.d then return a.d < b.d end
+		return (a.id or 0) < (b.id or 0)
+	end)
+	while #out > (n or H.HOUSE_FREE) do
+		out[#out] = nil
+	end
+	return out
+end
+
+-- the names of an access list text (one per line; "#" starts a comment, a "!" line is an exclusion the base keeps): at most 50
+function H.houseGuests(text)
+	local out = {}
+	for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
+		line = line:gsub("\r", ""):match("^%s*(.-)%s*$")
+		if line ~= "" and line:sub(1, 1) ~= "#" and #out < 50 then
+			out[#out + 1] = line:sub(1, 40)
+		end
+	end
+	return out
+end
+
+-- the free walkable tile of a house nearest its entry: tiles {x, y, z, free}; nil when none
+function H.insideTile(tiles, entry)
+	local best, bd
+	for _, t in ipairs(tiles or {}) do
+		if t.free and entry then
+			local d = math.max(math.abs(t.x - entry.x), math.abs(t.y - entry.y)) + 50 * math.abs(t.z - entry.z)
+			if not bd or d < bd then
+				best, bd = {x = t.x, y = t.y, z = t.z}, d
+			end
+		end
+	end
+	return best
+end
+
 return H
