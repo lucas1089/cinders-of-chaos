@@ -9991,6 +9991,37 @@ One hour, 100 bots, without `--checks`: 2105 deaths (about 21 a bot), 628 hunts 
 - **REAL proof.** The admin app's plain Iniciar and "Iniciar contando como jogadores" (and the desktop app's) now pass `--checks`, so a
   full run carries the system checks; after its checks a bot goes back to its hunt and plays on. Needs a new APK release.
 
+### The 4 h run of 2026-11-29 (O802)
+
+100 bots, 5086 logins, 3705 deaths. What the report showed and what changed (helper v47):
+
+- **Lua errors.** A timer error printed the interface, "in a timer event called from:" and "(Unknown scriptfile)" before its message:
+  `tester_core.parse_log` joined two lines and lost it. A Lua Script Error now joins up to `LUA_JOIN` (5) lines until its message
+  line (`file.lua:12:` or "attempt to"); its stack traceback is skipped (a frame "in function 'error'" is no new error).
+- **Potions.** A heal or potion try waited under one key (`setdefault`): a potion drunk 1.1 s after the last was tried and never
+  judged (about 15000 of 51818). `TesterBot.pend` / `settle` count every try. A potion is ok on a health rise or on the bot's own
+  "Aaaah..." (`potions_config.lua` `sound`, said by the drinker: `TC.own_speech` reads the 0xAA speech of its own name); the flasks
+  are never used up (O273), so no count drops. A session end (relog, kick) leaves the waiting tries expected.
+- **Flee.** `TC.flee_outcome` fails only on a death, a missing or refused teleport, or a fall of more than `FLEE_FALL` (25 %) of the
+  max health: a burn ticking in the temple ("24 to 23") is fine. `FLEE_AT` 25 -> 40: a death took 103 % of the health in its last
+  5 s (about 21 % a second) and 96 % of the town answers came within 2 s; 40 % leaves 1.9 s.
+- **Monsters far above the bot.** Lyrael is a hunt monster of level 308 (pool and spawns near 33412, 31886, 4), not a boss; it killed
+  85 testers. The look round a spot sees the living monsters only. The helper remembers for an hour (`H.rememberHot`, cells of 16
+  tiles) where a monster above the hot limit was seen or killed a tester; `safeHunt` and `!tester hunt` treat such a spot as hot
+  ("a monster seen here before").
+- **"not possible".** Only the first one was named (after `opcodes:usekey`). Each one within `ACT_WINDOW` (1.5 s) of a use, potion,
+  cast or keep move now carries that action: "not possible (after spell ...)". The next run splits the 69575.
+- **Bag keeping.** The junk plan starts at `BAG_FULL` (0.7, was `BAG_JAM` 0.9) and drops to under 0.6, the locked pieces the Loot
+  Buyer refuses after the junk; `MAX_DROPS` 8 (was 3); a visit sells up to 40 kinds (was 12), a kind held over 100 more than once
+  (`TC.sale_counts`).
+- **Trade window.** A window that came and could not be read is named apart ("a window came, unreadable"); a window cut short
+  still lists what it holds.
+- **Effects.** `bank_gold_moves`, `daily_claim_sets_day` and `hunt_session_reset` run in the temple (`town` in
+  `gen_tester_scenarios.py`): at the hunt every kill pays its gold into the bank (`autoloot.lua`) and a sale too (`autosell.lua`),
+  and a kill after the reset counts again. The daily window the login queue opens itself (`Login` 1) is not the claim's answer
+  (`ignore`); a day that rolled over between the open and the claim is a skip (`skip_if` `changed`). A failed effect names what the
+  server said meanwhile.
+
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
 Owner log 2026-10-28: every autosave printed `[Error - Game::saveIncremental] Could not save player Tester Ach.` (summary

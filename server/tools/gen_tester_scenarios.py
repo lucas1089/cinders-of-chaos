@@ -120,8 +120,14 @@ FLAGS = {'mapMarkers': ['party', 'poi'], 'mapmarks': ['on']}
 # the coins or the reward). An effect that did not hold while one of them came is counted as refused with that text, not as a
 # failed effect; every text must be in a server file of the opcode. Live run 2026-11-29: 64 withdrawals and 52 daily claims of
 # bots whose backpacks were full were filed as "effects that did not hold" (the bag keeping was fixed in testers.py, O800).
+# `town` (O802): the effect runs in the temple (`!tester town` first, `!tester hunt` after): its numbers move only by the request
+# there. At the hunt the gold of every kill goes into the bank by itself (autoloot.lua) and a sale into it too (autosell.lua): the
+# 4 h run of 2026-11-29 measured a withdrawal of 500 as -494, +282, +9692 on the bank; a kill after the reset of the hunt meter
+# counted again before its answer. `ignore` (O802): answers of the reply kind that are not the answer to the step (the daily
+# window the login queue opens by itself, Login 1). `skip_if` (O802): conditions on the answer against the step before under
+# which the effect cannot be judged (the server day rolled over between the open and the claim: the server resyncs the window).
 EFFECTS = [
-    {'name': 'bank_gold_moves', 'system': 'bank', 'opcode': 'bank',
+    {'name': 'bank_gold_moves', 'system': 'bank', 'opcode': 'bank', 'town': True,
      'about': 'withdrawing gold takes it from the bank balance into the backpack, depositing moves it back',
      'steps': [
          {'action': 'openBank', 'reply': 'open', 'need': [['at_least', ['data', 1], 500]]},
@@ -131,16 +137,19 @@ EFFECTS = [
          {'action': 'deposit', 'data': ['gold', 500], 'reply': 'open',
           'expect': [['delta', ['data', 1], 500], ['delta', ['data', 0], -500]]},
      ]},
-    {'name': 'daily_claim_sets_day', 'system': 'daily', 'opcode': 'daily',
+    {'name': 'daily_claim_sets_day', 'system': 'daily', 'opcode': 'daily', 'town': True,
      'about': 'the claim of a day not yet taken marks the day as taken',
      'steps': [
-         {'action': 'open', 'reply': 'OpenDailyWindow', 'need': [['eq', ['data', 'TakenReward'], 0]]},
+         {'action': 'open', 'reply': 'OpenDailyWindow', 'need': [['eq', ['data', 'TakenReward'], 0]],
+          'ignore': [['eq', ['data', 'Login'], 1]]},
          {'action': 'calim', 'reply': 'OpenDailyWindow',
           'data': {'$answer': ['data', 'Day'], 'plus': 2, 'table': [6, 7, 1, 2, 3, 4, 5]},
+          'ignore': [['eq', ['data', 'Login'], 1]],
+          'skip_if': [['changed', ['data', 'Day']]],
           'expect': [['eq', ['data', 'TakenReward'], 1]],
           'refused_by': ['You do not have enough room or capacity for the reward.']},
      ]},
-    {'name': 'hunt_session_reset', 'system': 'hunt', 'opcode': 'hunt',
+    {'name': 'hunt_session_reset', 'system': 'hunt', 'opcode': 'hunt', 'town': True,
      'about': 'the reset of the hunt meter zeroes experience, kills, damage, healing, loot and supplies',
      'steps': [
          {'action': 'open', 'reply': 'state', 'need': [['at_least', ['data', 'dmg'], 1]]},

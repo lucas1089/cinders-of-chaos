@@ -1882,6 +1882,53 @@ function H.spotState(level, monsters)
 	return "ok"
 end
 
+-- O802: the hunt spots where a monster far above a tester was seen or killed one, remembered for HOT_MEMORY seconds. The look
+-- round a spot sees the living monsters only: a level 308 hunt monster (Lyrael, 85 testers dead in the 4 h run of 2026-11-29,
+-- one hit of 376 on a level 30 tester with 369 health) that was dead or away at the look came back to the bots after it.
+-- Cells of HOT_CELL tiles per floor; a spot reads its own cell and the eight round it. store: {[key] = {level, at}}
+H.HOT_CELL = 16
+H.HOT_MEMORY = 3600
+local function hotKey(x, y, z)
+	return string.format("%d:%d:%d", math.floor(x / H.HOT_CELL), math.floor(y / H.HOT_CELL), z)
+end
+
+function H.rememberHot(store, pos, level, now)
+	level = tonumber(level) or 0
+	if type(store) ~= "table" or type(pos) ~= "table" or not pos.x or level <= 0 then
+		return
+	end
+	local k = hotKey(pos.x, pos.y, pos.z)
+	local e = store[k]
+	if not e or e.level < level or now - e.at > H.HOT_MEMORY then
+		store[k] = {level = level, at = now}
+	else
+		e.at = now
+	end
+end
+
+-- the highest level remembered round `pos` (within the memory), or nil
+function H.recallHot(store, pos, now)
+	if type(store) ~= "table" or type(pos) ~= "table" or not pos.x then
+		return nil
+	end
+	local best
+	for dx = -1, 1 do
+		for dy = -1, 1 do
+			local e = store[hotKey(pos.x + dx * H.HOT_CELL, pos.y + dy * H.HOT_CELL, pos.z)]
+			if e and now - e.at <= H.HOT_MEMORY and (not best or e.level > best) then
+				best = e.level
+			end
+		end
+	end
+	return best
+end
+
+-- true when a monster of the remembered level round `pos` is above the hot limit of `level` (the margin of H.hotSpot)
+function H.rememberedHot(store, pos, level, now)
+	local lv = H.recallHot(store, pos, now)
+	return lv ~= nil and H.hotSpot(level, {{"remembered", lv}}) ~= nil, lv
+end
+
 -- `hunt [move | easier]` (O800): plain = the bot's spot (moved when it is hot or empty); move = another spot of its level (the
 -- bot found nothing to fight there); easier = a spot of a lower band (the bot died or fled twice in a row: a careful player
 -- steps down). -> "spot", "move", "easier" or nil
@@ -2107,7 +2154,7 @@ end
 H.TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 H.EQUIP_MARGIN = 1 -- a piece must score this much more than the worn one
 H.BAG_FULL = 0.7 -- the share of the backpack slots that sends a bot to sell
-H.BAG_JAM = 0.9 -- the share left after selling that makes it drop junk
+H.BAG_JAM = 0.9 -- a bag this full after the keeping counts as jammed (O802: the drops start at BAG_FULL now)
 H.REPORT_MAX = 24 -- rows of the answer (a text message of the game is not a place for 60 items)
 
 -- `shop <npc>`: a trader of the list only, any other name is no trader
@@ -2169,33 +2216,45 @@ function H.betterPiece(worn, rows, refused)
 	return best
 end
 
--- the rows to drop when the bag has `size` slots and `used` are taken: only at BAG_JAM or more, junk first, the weakest and
--- the smallest stack first, until the used share is 0.1 under BAG_JAM. Never a supply, coins, a bag, a locked item
--- or anything the Loot Buyer buys (that is sold, not dropped). Returns row indexes.
+-- the rows to drop when the bag has `size` slots and `used` are taken: at BAG_FULL or more (O802: was BAG_JAM), junk first,
+-- the weakest and the smallest stack first, then (O802) the locked items the Loot Buyer refuses (a unique: a tester is no
+-- collector), until the used share is under BAG_FULL - 0.1. Never a supply, coins, a bag or anything the Loot Buyer buys (that
+-- is sold, not dropped). The 4 h run of 2026-11-29: a bag kept at 0.8 to 0.9 full ran out of room for the next kill within
+-- 30 s (267 times) and a bag full of locked pieces was wiped 75 times. Returns row indexes.
 function H.junkPlan(rows, used, size)
 	local out = {}
-	if size <= 0 or used / size < H.BAG_JAM then
+	if size <= 0 or used / size < H.BAG_FULL then
 		return out
 	end
-	local junk = {}
+	local function order(list)
+		table.sort(list, function(a, b)
+			local ra, rb = rows[a], rows[b]
+			if (ra.score or 0) ~= (rb.score or 0) then
+				return (ra.score or 0) < (rb.score or 0)
+			end
+			if (ra.count or 1) ~= (rb.count or 1) then
+				return (ra.count or 1) < (rb.count or 1)
+			end
+			return a < b
+		end)
+		return list
+	end
+	local junk, locked = {}, {}
 	for i, r in ipairs(rows or {}) do
 		if r.kind == "junk" then
 			junk[#junk + 1] = i
+		elseif r.kind == "locked" then
+			locked[#locked + 1] = i
 		end
 	end
-	table.sort(junk, function(a, b)
-		local ra, rb = rows[a], rows[b]
-		if (ra.score or 0) ~= (rb.score or 0) then
-			return (ra.score or 0) < (rb.score or 0)
-		end
-		if (ra.count or 1) ~= (rb.count or 1) then
-			return (ra.count or 1) < (rb.count or 1)
-		end
-		return a < b
-	end)
+	order(junk)
+	order(locked)
+	for _, i in ipairs(locked) do
+		junk[#junk + 1] = i
+	end
 	local left = used
 	for _, i in ipairs(junk) do
-		if left / size < H.BAG_JAM - 0.1 then
+		if left / size < H.BAG_FULL - 0.1 then
 			break
 		end
 		out[#out + 1] = i

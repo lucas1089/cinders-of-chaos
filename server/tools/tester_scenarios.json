@@ -90,7 +90,8 @@
      "reply": "open"
     }
    ],
-   "system": "bank"
+   "system": "bank",
+   "town": true
   },
   {
    "about": "the claim of a day not yet taken marks the day as taken",
@@ -99,6 +100,16 @@
    "steps": [
     {
      "action": "open",
+     "ignore": [
+      [
+       "eq",
+       [
+        "data",
+        "Login"
+       ],
+       1
+      ]
+     ],
      "need": [
       [
        "eq",
@@ -139,13 +150,33 @@
        1
       ]
      ],
+     "ignore": [
+      [
+       "eq",
+       [
+        "data",
+        "Login"
+       ],
+       1
+      ]
+     ],
      "refused_by": [
       "You do not have enough room or capacity for the reward."
      ],
-     "reply": "OpenDailyWindow"
+     "reply": "OpenDailyWindow",
+     "skip_if": [
+      [
+       "changed",
+       [
+        "data",
+        "Day"
+       ]
+      ]
+     ]
     }
    ],
-   "system": "daily"
+   "system": "daily",
+   "town": true
   },
   {
    "about": "the reset of the hunt meter zeroes experience, kills, damage, healing, loot and supplies",
@@ -216,7 +247,8 @@
      "reply": "state"
     }
    ],
-   "system": "hunt"
+   "system": "hunt",
+   "town": true
   },
   {
    "about": "saving the live build fills slot 1, deleting it empties the slot again",
