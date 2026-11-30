@@ -10399,6 +10399,89 @@ Not run on the live server yet: no server was at hand for this change. Unverifie
 stash window it opens, the bank window answers (opcode 60 `open`), the banker and broker lines, the premium rule of the base house
 purchase, "aleta sio" and its 0x97 / 0x8A window, the bed logout, the door's solid state, `Player:getHouse`, `House:getAccessList`
 with `GUEST_LIST`, `houses.paid`, the `houseRentPeriod` and `housePriceEachSQM` config keys.
+### Bots in guilds and wars (O808)
+
+Owner 2026-11-30 (pt-BR): "Faça os bots usarem guilds e entrarem em guerras."
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`
+and the changed `guildwar_core.lua` / `guildwar.lua`), then Comandos > Ações rápidas > Testers e bots > card Testers > Iniciar. The guild
+life needs the closed switch on (same card, line "Modo fechado" > Ligar; shell `chaos-ctl.sh testers closed on`): the server lets a
+tester use only a tester guild and only in closed test mode (`testers_core.lua` `K.guildBlocked`). With the switch off nothing is founded
+and the report says so in one line. Helper unchanged (v48), so no Testers > Atualizar for this change; no new button and no new
+`chaos-ctl.sh` command. Shell fallback: `chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card Testers >
+Relatório, `chaos-ctl.sh testers report`) has the new section "Guilds and wars (O808)".
+
+Files: `tools/tester_guild.py` (the pure parts), `tools/testers.py` (the wiring: `GuildHub`, `guild_hub`, `do_guild`, `guild_state`,
+`guild_found`, `guild_answer`, `guild_routine`, `guild_look`, `guild_deposit`, `guild_hall`, `guild_door`, `guild_boss`, `guild_war_look`,
+`guild_declare`, `guild_war_answer`, `guild_war_fight`, `guild_war_end`, `guild_say`, `guild_read`, `guild_read_back`, `guild_finish`,
+`guild_clean`), `tools/bot_live.py` (`decision_view` shows the guild and the war), `data/scripts/chaos/guildwar_core.lua`
+(`C.boardVisible`), `data/scripts/chaos/guildwar.lua` (the board filter), `website/overlay/plugins/chaos/guildwar_lib.php` (the realm
+filter). Tests: `python3 -I server/tools/tester_guild_test.py` (the rules and the wiring on fake bots), `testers_test.py`,
+`bot_live_test.py`, `tests/guildwar_test.lua` (luajit and lua5.3), `website/tests/chaos_guildwars_page_test.php`. Only the walking run
+(O803) has a guild life: `--teleports`, closed test mode (its own two guilds Alfa and Bravo, O582), `--journey` and `--video` do not.
+
+How the server sees guilds (read from the files): a guild is founded, joined and left on the website (`guild.lua`: "Guilds are founded
+and joined on the website."), as rows of `guilds`, `guild_ranks`, `guild_membership` and `guild_invites`; the engine reads a character's
+guild and rank at its login. So the bots write the same rows the website writes, by exact names, and the character it concerns logs
+out and in again in the temple; 6 s after the login the bot reads its guild back with `!tester closed` (guild name, rank level, side).
+
+**Guild life.**
+- One guild per 4 walking testers online, at most 4 a run, named "Tester Guild" plus a word (Brasa, Cinza, Corvo ... Sombra; the closed
+  checks keep Alfa and Bravo). The founder is the most leader-minded free bot (its O803 social share, more for a social main persona).
+- The leader or a vice-leader invites a free tester (in no guild, walking, not held by a check): its O804 friends first, then a tester
+  it greeted, then any. The invite is the website's row and a private message ("bora party?" lines of O804). The invited bot takes it
+  (55 % plus its social share, more for a friend's invite) or declines by private message; an invite waits 5 minutes.
+- Ranks: the leader names up to two vice-leaders among members of 4 minutes or more; a member leaves now and then (6 % an hour) with a
+  goodbye in the guild channel, the leader or a vice kicks a lower rank now and then (4 % an hour); never below 3 members during a war.
+- Every 45 s or so a member looks at the guild window (opcode `guild`, `refresh`): its members and rank levels against the bots' view,
+  the bank. Then by chance a deposit of 1,000 to 5,000 gold (`deposit`, the bank read again), a line in the guild channel (channel 0,
+  opened with 0x98 after the login, said only after the server's 0xAC), a visit to the hall (the leader takes the free hall of a tester
+  guild from the window, `buyHall`; a member walks to the Guild Hall Portal by `!tester guildboss path`, steps in, looks round, back by
+  the Town Portal; `guildboss hall` only as the counted fallback), the guild boss once a guild and run (the leader of level 150 or more:
+  `tester_checks.check_closed_guildboss` under `PARTY_BUSY`), and now and then a tester of no guild tries the hall portal (it must not let
+  it in).
+
+**Wars.**
+- Two tester guilds of 3 or more members, close strength (the sums of the members' levels within 1.6 x), no war or offer between them,
+  no pair cooldown, room under `maxWars`: the leader or a vice-leader of level 50 or more declares in the Guild Wars window (`guildWar`,
+  `declare`) with the smallest frag limit (10), the shortest war (6 h) and no stake. The other side's leader or vice sees the offer in its
+  `refresh` and accepts. The rules are `guildwar_config.lua`'s, read at the start (`tester_guild.rules`).
+- At war, members gather: a party of guild mates (O804), the guild channel ("todo mundo pras Marches"), the temple by the Town Portal,
+  the Marches by its window (`pvpZone`, `enter`). There a bot attacks (0xA1) only a member of the enemy guild that is a tester in the same
+  PvP place with the closed switch on (`tester_guild.fight_targets`, `K.pvpRefusal`); a player, a guild mate, a tester of another guild
+  or a foe outside the place is left alone and counted. A foe beaten there is a defeat (the place's own count), not a death.
+- The end: every PvP place of the testers cancels the lethal hit (nobody dies there) and `guildwar.lua` counts a war kill only on a death,
+  so a war between testers never reaches its frag limit. It ends by surrender: after its session (8 to 20 minutes of the run, seeded) or
+  when the run ends within 2 minutes, the side that beat fewer foes gives up (`surrender`). A war the server should have ended (limit or
+  time) is a finding. Sieges and conquest are not part of it: the siege is a castle event of its own schedule (`siege_config.lua`), the
+  closed check `closed_siege` covers it.
+
+**No player is touched, no public list shows the testers.** Only "Tester Xxx" names are invited or attacked (the pure rules and the SQL
+builders refuse any other name), a tester guild has testers only, and the server refuses a mixed guild or a hit on a player anyway
+(`K.guildBlocked`, `K.pvpRefusal`). The run removes its guilds and wars at its end and leftovers at its start (`guild_finish`), and `testers
+cleanup` removes them too (`guild_clean`: guilds of these names owned by a tester, their wars, war kills, ranks, members, invites,
+the Chaos guild tables). Boards: the guild window's top board and the guild boss board already hide tester guilds from players
+(`ChaosTesters.guildVisible`, O592); the war boards of the Guild Wars window now show a war of the testers' realm (900000001) to
+testers only (`C.boardVisible`), and the website's Guild Wars page leaves that realm out (`guildwar_lib.php`). The base website's guild
+list is outside this repository and lists every guild: the tester guilds appear there while a run lasts.
+
+**Findings** (by kind with the first bot and the detail): a guild change the server did not take at the login; the guild window shows no
+guild for a member, or its members or ranks differ from the bots' view (two looks in a row); the website rows could not be written; guild
+bank gold not moved; a tester guild could not take its free hall; a guild hall portal let a non-member in; a guild chat line a member
+never saw; a war declare, accept or surrender refused when the rules allow it (a rate limit or cooldown text is no finding); a war declare
+refused with its cost paid; war frags not counted, or counted twice or without a kill; a war the server did not end at its frag limit or
+time; a player in the testers' PvP place during a war; a war member aimed at a player (the server cancelled the hit); a skull after a war
+fight in a PvP place.
+
+**Report.** "Guilds and wars (O808)": guilds founded (names), members, invites (expired), joins, declines, leaves, kicks, new logins for
+a guild change, ranks, guild window looks, deposits, hall visits, guild lines said and heard, wars declared, accepted, ended by reason,
+offers closed, war fights and minutes in a PvP place, foes beaten, foes left alone, the war score shown against the counted kills the bots
+expect, guild boss runs by result, the rules read, the findings. Data: run.json `guilds`. The staff bot map (O727) shows the guild and the
+war at the end of the why ("in Tester Guild Brasa (vice), at war with Tester Guild Corvo (0 : 0)").
+
+Not run on the live server yet. Unverified until the next run: the website rows taken at the login (the base schema's rank trigger, the
+`guild_invites` table), that the engine's save does not undo a membership, the guild channel id 0 and its 0xAC, the guild and Guild Wars
+window answers on a live server, the Marches' foe list of `!tester pvp state` with two guilds inside, the hall portal walk.
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 

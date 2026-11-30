@@ -127,6 +127,7 @@ import tester_social as SOC  # noqa: E402  (bots in parties and talking, O804)
 import tester_quests as TQ  # noqa: E402  (bots do quests and talk with NPCs, O806)
 import tester_trade as TT  # noqa: E402  (bots use the market and trade with each other, O805)
 import tester_home as TH  # noqa: E402  (bots use the depot, the bank and houses, O807)
+import tester_guild as TG  # noqa: E402  (bots in guilds and at war, O808)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -508,6 +509,22 @@ def closed_finish(a, entries):
         print('closed test mode: the clean-up failed (%s): testers cleanup --yes removes them' % e, flush=True)
 
 
+def guild_clean(ids):
+    """O808: the guilds the bots founded in a walking run (tester_guild.WORDS names owned by testers), their wars, ranks, members, invites"""
+    return TG.clean_statements(closed_tables(), ids)
+
+
+def guild_finish(a, entries, when='end'):
+    """O808: a walking run's tester guilds and wars go at its start (leftovers) and its end; a run of no walk made none"""
+    if not getattr(a, 'walk', False) or getattr(a, 'closed', False) or getattr(a, 'journey', False) or getattr(a, 'video', False):
+        return
+    try:
+        sql(guild_clean([int(b['player_id']) for b in entries if b.get('player_id')]))
+        print('guilds of the bots (O808): %s' % ('leftovers removed' if when == 'start' else 'guilds and wars of the run removed'), flush=True)
+    except (SystemExit, OSError, subprocess.SubprocessError) as e:
+        print('guilds of the bots (O808): the clean-up failed (%s): testers cleanup --yes removes them' % e, flush=True)
+
+
 # ------------------------------------------------------------------------------------------------ cleanup
 def cleanup_targets(state_bots, db_rows):
     """the (player ids, account ids) cleanup may delete. db_rows: [(player id, player name, account id, account name,
@@ -576,6 +593,7 @@ def cleanup(a):
     has_houses = bool(rows(sql(["SELECT 1 FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = DATABASE() AND "
                                 "`TABLE_NAME` = 'houses';"])))
     stmts = closed_clean(players) + cleanup_statements(tables, players, accounts, has_houses)
+    stmts = guild_clean(players) + stmts   # O808: guilds the bots founded in a walking run
     print('cleanup: %d characters, %d accounts; rows in %d tables' % (len(players), len(accounts), len(tables)))
     if a.dry:
         print('\n'.join(stmts))
@@ -1798,6 +1816,95 @@ def trade_hub(results):
     if hub is None:
         hub = results.trade_hub = TradeHubRun(results)
     return hub
+
+
+def sql_try(statements):
+    """O808: sql() for a bot's step in the run: False on a database error in place of the run's exit"""
+    try:
+        sql(statements)
+        return True
+    except (SystemExit, OSError, subprocess.SubprocessError):
+        return False
+
+
+def sql_rows_try(statements):
+    """O808: the rows of sql(), None on a database error"""
+    try:
+        return rows(sql(statements))
+    except (SystemExit, OSError, subprocess.SubprocessError):
+        return None
+
+
+class GuildHub:
+    """O808: the run's tester guilds and wars as the bots see them (one per Results), the guild chat deliveries, the closed switch; shared by
+    the bots of the process. The guild life needs the closed switch (testers_core.lua K.guildBlocked: a tester uses a tester guild only in
+    closed test mode): with it off nothing is founded and the report says why"""
+
+    SWITCH_EVERY = 60.0   # seconds between two reads of the closed switch
+
+    def __init__(self, results, args):
+        self.results = results
+        self.cfg = TG.rules()
+        if results.d.get('guilds') is None:
+            results.d['guilds'] = TG.new_stats(self.cfg)
+        self.stats = results.d['guilds']
+        self.reg = TG.Guilds(self.stats, random.Random(80808), self.cfg)
+        self.deliveries = SOC.Deliveries()
+        self.book = TG.FragBook()
+        server_dir = getattr(args, 'server_dir', '') or ''
+        self.on_reader = lambda: TCL.flag_on(server_dir) if server_dir else False
+        self.same_ip = not str(getattr(args, 'host', '127.0.0.1')).startswith('127.')   # loadtest: a source address per bot over 127.x
+        self.switch_at, self.switch = -1e9, False
+        self.tick_at = 0.0
+        self.present = None   # the guild tables that exist (guild_invites is the website's, may be missing)
+        self.hall_portal = None   # the Guild Hall Portal tile a member's walk ended at (`!tester guildboss path` dest)
+
+    def on(self, now=None):
+        now = time.monotonic() if now is None else now
+        if now - self.switch_at >= self.SWITCH_EVERY:
+            self.switch_at = now
+            try:
+                self.switch = bool(self.on_reader())
+            except Exception:  # noqa: BLE001 - an unreadable switch is off, as the server reads it
+                self.switch = False
+            if self.switch:
+                self.stats['on'] = True   # on at least once in the run
+            elif self.stats.get('on') is not True:
+                self.stats['on'] = False
+                self.stats['off_why'] = ('the closed switch is off (data/chaos_testers_closed): a tester uses a tester guild only in closed test '
+                                         'mode (testers_core.lua K.guildBlocked); chaos-ctl.sh testers closed on')
+        return self.switch
+
+    def finding(self, kind, bot, detail, pos=None):
+        TE.add_finding(self.stats, kind, pos, detail, bot)
+        self.results.log(None, 'FINDING', '%s: %s: %s' % (bot, kind, detail))
+
+    def tick(self, now, bots):
+        """once a second for the run: guild lines that never came, wars the server should have ended"""
+        if now - self.tick_at < 1.0:
+            return
+        self.tick_at = now
+        for d in self.deliveries.due(now, lambda n: n in bots):
+            self.finding('a guild chat line a member never saw', d['from'], '%s did not see "%s"' % (d['to'], d['text']))
+        for w in list(self.reg.wars.values()):
+            why = TG.war_end_due(w, now)
+            if why is None:
+                w.over_since = None
+                continue
+            w.over_since = w.over_since or now
+            if now - w.over_since > TG.WAR_END_GRACE:
+                w.over_since = now + 3600.0   # once an hour at most
+                self.finding('a war the server did not end at its %s' % ('frag limit' if why == 'limit' else 'time'), w.a,
+                             'war %s: %s against %s, score %d : %d' % (w.id, w.a, w.b, w.kills.get(w.a, 0), w.kills.get(w.b, 0)))
+
+
+def guild_hub(results, args=None):
+    hub = getattr(results, 'guild_hub', None)
+    if hub is None:
+        hub = results.guild_hub = GuildHub(results, args)
+    return hub
+
+
 BAG_EVERY = 240  # seconds between the bag clean-ups (and potion top-ups) of a bot
 ROOM_FAILS_BAG = 3  # "not enough room" messages that call a clean-up at once
 PING_EVERY = 2.0  # seconds between the pings of a session (the engine kicks 60 s after the last one)
@@ -1953,6 +2060,7 @@ class TesterBot(LT.Bot):
             if self.talker is not None:
                 self.talker.queue = []
             self.conn.send(SOC.PKT_CHANNELS)
+            self.guild_login()   # O808: the guild channel of a member
             if self.deaths_at and time.monotonic() - self.deaths_at[-1] < 120:
                 self.say_after_login = (time.monotonic() + 3.0 + 5.0 * self.rng().random(), 'death')   # "morri kkk"
         if self.args.after_login:
@@ -2073,7 +2181,8 @@ class TesterBot(LT.Bot):
         if why and self.walking():   # O805: the trade in progress on the staff map
             d = self.thub().deal_of(self.name)
             trade = '%s (%s)' % (d.label(), d.state) if d is not None else None
-        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade) if why else BL.behaviour_view(name, todo)
+        guild = TG.live_words(self.ghub().reg, self.name) if why and self.walking() else None   # O808: guild and war on the staff map
+        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild) if why else BL.behaviour_view(name, todo)
         self.live_set(cls=self.cls, level=self.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
 
     # ---------------------------------------------------------------- what the server sends
@@ -2161,6 +2270,7 @@ class TesterBot(LT.Bot):
         if self.walking():
             try:
                 self.social_read(plain)   # O804: lines of other testers, channels, the invite shield
+                self.guild_read(plain)   # O808: guild channel lines, the bot's skull
             except (IndexError, struct.error, ValueError) as e:
                 self.results.count('failures', 'talk: unreadable message (%s)' % type(e).__name__, self)
         if self.npc_listen is not None:
@@ -3358,6 +3468,7 @@ class TesterBot(LT.Bot):
         h = self.hub()
         h.tick(now)
         self.trade_tick(now)   # O805: sale lines that never came, deals nobody plays
+        self.ghub().tick(now, h.bots())   # O808: guild lines that never came, wars the server should have ended
         t = self.talker_of()
         last, self.soc_tick = self.soc_tick, now
         g = h.parties.group_of(self.name)
@@ -3389,6 +3500,586 @@ class TesterBot(LT.Bot):
                 asked.pop(cid, None)
                 self.chan_failed = (self.chan_failed or set()) | {cid}   # asked once a session: one finding, not one every 10 s
                 h.finding('a channel the server did not open', self.name, 'channel %d asked (0x98), no 0xAC in 10 s' % cid, self.last_pos)
+
+    # ---------------------------------------------------------------- O808: guilds and wars (tester_guild.py)
+    guild_step_at = None
+    guild_login_at = None
+    guild_verify = None      # the change of its guild rows a new login must show (read back with `!tester closed`)
+    guild_skull = None
+    guild_hall_at = -1e9
+    guild_mismatch = 0
+    guild_attack_seq = 0
+
+    def ghub(self):
+        return guild_hub(self.results, getattr(self, 'args', None))
+
+    async def guild_sql(self, statements):
+        """the website's rows (guild_* tables) written by the run's process, off the event loop; True when the database took them"""
+        if not statements:
+            return True
+        return await asyncio.get_event_loop().run_in_executor(None, sql_try, statements)
+
+    async def guild_tables(self):
+        h = self.ghub()
+        if h.present is None:
+            got = await asyncio.get_event_loop().run_in_executor(None, sql_rows_try, [
+                "SELECT `TABLE_NAME` FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = DATABASE() AND (`TABLE_NAME` LIKE 'guild%' "
+                "OR `TABLE_NAME` LIKE 'chaos_guild%');"])
+            h.present = {r[0] for r in got if r} if got is not None else set()
+        return h.present
+
+    def guild_login(self):
+        """a new session: the guild channel (0) is opened when the bot is in a guild; the read-back of a change waits RELOG_LOOK seconds"""
+        self.guild_login_at = time.monotonic()
+        self.guild_skull = None
+        if self.walking() and self.ghub().reg.guild_of(self.name) is not None:
+            self.open_channel(TG.CHANNEL)
+
+    def guild_state(self, now):
+        """the facts tester_guild.needs weighs (empty: no guild life now: the switch is off, the bot is held, not a walking run)"""
+        if not self.walking() or self.name in PARTY_BUSY or self.stay:
+            return {}
+        h = self.ghub()
+        if not h.on(now):
+            return {}
+        reg = h.reg
+        st = {'on': True, 'since': None if self.guild_step_at is None else now - self.guild_step_at}
+        if reg.relog.get(self.name):
+            st['relog'] = reg.relog[self.name]
+            return st
+        if self.guild_verify and self.guild_login_at is not None and now - self.guild_login_at >= TG.RELOG_LOOK:
+            st['verify'] = self.guild_verify
+            return st
+        g = reg.guild_of(self.name)
+        bots = self.hub().bots()
+        if g is None:
+            inv = reg.invite_of(self.name, now)
+            st['invite'] = inv[0] if inv else None
+            free = sorted((b for b in bots.values() if reg.of.get(b.name) is None and b.social_free()),
+                          key=lambda b: (-TG.founder_score(b.persona), b.name))
+            wanted = TG.founders_wanted(len(free) + sum(1 for b in bots.values() if reg.of.get(b.name)), len(reg.guilds))
+            names = [b.name for b in free]
+            st['may_found'] = self.name in names and TG.may_found(self.persona, names.index(self.name), wanted)
+            st['door'] = h.hall_portal is not None and self.rng().random() < 0.05
+            return st
+        rank = g.members.get(self.name, 1)
+        st.update(guild=g.name, rank=rank)
+        w = reg.war_of(g.name)
+        st['war'] = w.enemy(g.name) if w is not None else None
+        if TG.can('accept', rank, h.cfg):
+            st['offer'] = next((x.a for x in reg.wars.values() if x.status == 'pending' and x.b == g.name), None)
+            if w is None and self.level >= int(h.cfg['war']['minLevel']):
+                levels = {b.name: b.level for b in bots.values()}
+                pairs = [p for p in TG.war_pairs(reg, levels, now) if g.name in p]
+                st['pair'] = next((b if a == g.name else a for a, b in pairs), None)
+        return st
+
+    async def do_guild(self, clock):
+        """O808: one step of guild life (tester_guild.py): a new login after a change of its rows, the read-back, an invite answered, a guild
+        founded, a war answered, fought, given up or declared, a look at the guild (members, ranks, bank, chat), an invite, a rank, a kick,
+        a leave, the hall, the guild boss. -> True / False / None (not judged)"""
+        if not self.walking() or self.name in PARTY_BUSY:
+            return None
+        now = time.monotonic()
+        h = self.ghub()
+        st = self.guild_state(now)
+        if not st:
+            return None
+        self.guild_step_at = now
+        reg = h.reg
+        await self.guild_tables()
+        if st.get('relog'):
+            why = reg.relog.pop(self.name)
+            self.guild_verify = why
+            h.stats['guilds']['relogs'] += 1
+            self.live_set(goal='Guild', why='%s: logs out and in again (the engine reads the guild at login)' % why)
+            return await self.do_relog(clock)
+        if st.get('verify'):
+            return await self.guild_read_back()
+        g = reg.guild_of(self.name)
+        if g is None:
+            if st.get('invite'):
+                return await self.guild_answer(now)
+            if st.get('may_found'):
+                return await self.guild_found(now)
+            if st.get('door'):
+                return await self.guild_door(clock)
+            return None
+        if st.get('offer'):
+            return await self.guild_war_answer(clock, g, st['offer'])
+        w = reg.war_of(g.name)
+        if w is not None:
+            await self.guild_war_look(clock, g)
+            w = reg.war_of(g.name)
+            if w is not None and TG.can('surrender', st['rank'], h.cfg) and TG.surrender_due(w, g.name, now, self.clock_ref()['until'] - now):
+                return await self.guild_war_end(clock, g, w)
+            if w is not None:
+                return await self.guild_war_fight(clock, g, w)
+        if st.get('pair'):
+            return await self.guild_declare(clock, g, st['pair'])
+        return await self.guild_routine(clock, g, st['rank'])
+
+    def guild_say(self, kind, **kw):
+        """a guild line (tester_guild.LINES) in the guild channel; the members whose channel is open are waited for (their delivery)"""
+        h = self.ghub()
+        if not self.walking() or not self.alive or self.died or not self.conn:
+            return None
+        g = h.reg.guild_of(self.name)
+        if g is None or TG.CHANNEL not in (self.chan_open or set()):
+            return None
+        now = time.monotonic()
+        t = self.talker_of()
+        text = TG.guild_line(t, kind, now, self.hub().cap, **kw)
+        if text is None:
+            return None
+        self.conn.send(SOC.pkt_channel(TG.CHANNEL, text))
+        bots = self.hub().bots()
+        h.deliveries.expect('guild', self.name, [n for n in g.members if n in bots and TG.CHANNEL in (bots[n].chan_open or set())
+                                                 and not h.reg.relog.get(n)], text, now)
+        h.stats['lines'] += 1
+        t.last_line = ('guild', text)
+        self.results.log(self, 'talk', 'guild: %s' % text)
+        return text
+
+    def guild_read(self, plain):
+        """O808, from the server's messages: guild channel lines of other testers (their delivery), the bot's own skull (0x90)"""
+        if not self.walking():
+            return
+        h = self.ghub()
+        if b'\x90' in plain and self.cid:
+            s = TG.parse_skull(plain, self.cid)
+            if s is not None:
+                self.guild_skull = s
+        if b'\xaa' not in plain or not h.deliveries.pending:
+            return
+        for row in SOC.parse_talk(plain):
+            if SOC.channel_of(row) == 'channel:%d' % TG.CHANNEL and row.get('name') != self.name:
+                h.stats['heard'] += 1
+                h.deliveries.heard(self.name, row.get('name'), row.get('text'), 'guild')
+
+    async def guild_read_back(self):
+        """the helper's view of the bot's own guild after the new login (`!tester closed`: guild name, rank level, side) against the bots'
+        own view; a change the server did not take is a finding"""
+        h = self.ghub()
+        why, self.guild_verify = self.guild_verify, None
+        r = await self.helper_says('closed', 'closed', 6.0)
+        if not isinstance(r, dict) or r.get('err'):
+            return None
+        g = h.reg.guild_of(self.name)
+        diff = TG.helper_diff(g.name if g else None, g.members.get(self.name) if g else None, r)
+        if diff:
+            h.finding('a guild change the server did not take at the login', self.name, '%s: %s' % (why, diff), self.last_pos)
+            return False
+        if g is not None:
+            self.open_channel(TG.CHANNEL)
+            await asyncio.sleep(1.0)
+            if why.startswith('joined'):
+                self.guild_say('joined')
+            elif why.startswith('founded'):
+                self.guild_say('hello')
+        return True
+
+    async def guild_found(self, now):
+        h = self.ghub()
+        name = TG.guild_name(self.rng(), list(h.reg.guilds))
+        if name is None:
+            return None
+        self.live_set(goal='Guild', why='founds %s on the website (leader-minded, few guilds yet)' % name,
+                      plan=['Write the guild rows as the website does', 'Log out and in again', 'Invite testers it partied with'])
+        if not await self.guild_sql(TG.found_statements(name, self.name)):
+            h.finding('the website rows of a guild could not be written', self.name, 'found %s' % name)
+            return False
+        h.reg.founded(name, self.name, now)
+        h.stats['names'].append(name)
+        self.results.log(self, 'guild', 'founded %s' % name)
+        return True
+
+    async def guild_answer(self, now):
+        h = self.ghub()
+        inv = h.reg.invite_of(self.name, now)
+        if not inv:
+            return None
+        guild, _, by = inv
+        t = self.talker_of()
+        if TG.wants_join(self.persona, t.rng, by in t.friends):
+            if not await self.guild_sql(TG.join_statements(guild, self.name, h.present)):
+                h.finding('the website rows of a join could not be written', self.name, 'join %s' % guild)
+                return False
+            h.reg.joined(self.name, guild, now)
+            self.talk('accept', 'pm', to=by)
+            self.results.log(self, 'guild', 'joined %s (invited by %s)' % (guild, by))
+            return True
+        await self.guild_sql(TG.uninvite_statements(self.name, h.present))
+        h.reg.declined(self.name)
+        self.talk('decline', 'pm', to=by)
+        self.results.log(self, 'guild', 'declined the invite of %s' % guild)
+        return True
+
+    async def guild_routine(self, clock, g, rank):
+        """a look at the guild window (members against the bots' view, the bank), then one more thing by chance: an invite, a rank, a kick,
+        a leave, a deposit, a line, the hall, the guild boss"""
+        h = self.ghub()
+        reg = h.reg
+        now = time.monotonic()
+        rng = self.rng()
+        bots = self.hub().bots()
+        state = await self.guild_look(clock, g)
+        war = reg.war_of(g.name)
+        min_war = int(h.cfg['war']['minMembers'])
+        if TG.can('invite', rank) and g.size() + sum(1 for v in reg.invites.values() if v[0] == g.name) < g.goal:
+            t = self.talker_of()
+            cands = [{'name': b.name, 'level': b.level, 'free': reg.of.get(b.name) is None and b.name not in reg.invites and b.social_free()}
+                     for b in bots.values() if b is not self]
+            name = TG.pick_invitee(cands, rng, t.friends, list(t.greeted))
+            if name is not None and await self.guild_sql(TG.invite_statements(g.name, name, h.present)):
+                reg.invite(g.name, name, self.name, now)
+                self.talk('invite_ask', 'pm', to=name, name=name)
+                self.results.log(self, 'guild', 'invites %s into %s' % (name, g.name))
+                return True
+        if rank == 3 and len(g.vices()) < TG.MAX_VICE:
+            ready = sorted(n for n, r in g.members.items() if r == 1 and now - g.joined.get(n, now) >= TG.PROMOTE_AFTER)
+            if ready and rng.random() < 0.5:
+                n = rng.choice(ready)
+                if await self.guild_sql(TG.rank_statements(g.name, n, 2)):
+                    reg.ranked(n, 2)
+                    self.guild_say('promo', name=n)
+                    self.results.log(self, 'guild', '%s named vice-leader' % n)
+                    return True
+        step = TG.GUILD_GAP / 3600.0
+        lower = sorted(n for n, r in g.members.items() if n != self.name and TG.can('kick', rank, h.cfg, r))
+        if lower and rng.random() < TG.KICK_PER_HOUR * step * len(lower) and not (war is not None and g.size() <= min_war):
+            n = rng.choice(lower)
+            if await self.guild_sql(TG.leave_statements(g.name, n)):
+                reg.left(n, 'kick')
+                self.results.log(self, 'guild', 'kicked %s from %s' % (n, g.name))
+                return True
+        if TG.can('leave', rank) and rng.random() < TG.LEAVE_PER_HOUR * step and not (war is not None and g.size() <= min_war):
+            self.guild_say('leave')
+            if await self.guild_sql(TG.leave_statements(g.name, self.name)):
+                reg.left(self.name, 'leave')
+                self.results.log(self, 'guild', 'left %s' % g.name)
+                return True
+        roll = rng.random()
+        if roll < 0.25 and isinstance(state, dict) and TG.can('deposit', rank, h.cfg):
+            return await self.guild_deposit(clock, g, state)
+        if roll < 0.4 and now - self.guild_hall_at >= TG.HALL_GAP:
+            return await self.guild_hall(clock, g, rank)
+        if roll < 0.5 and rank == 3 and g.boss_tries < TG.BOSS_TRIES and self.level >= int(h.cfg['boss']['minLevel']):
+            return await self.guild_boss(clock, g)
+        if roll < 0.75:
+            self.guild_say('hello')
+        return True if state is not None else None
+
+    async def guild_look(self, clock, g):
+        """the guild window (opcode guild, `refresh`): its member list and ranks against the bots' own view (two looks in a row before a
+        finding); -> the window's `guild` table or None"""
+        h = self.ghub()
+        r = await KeyIO(self, clock).request('guild', 'refresh', {}, ['state', 'none'], 6.0)
+        if not isinstance(r, dict):
+            return None
+        h.stats['guilds']['looks'] += 1
+        data = r.get('data') or {}
+        if r.get('action') == 'none' or not isinstance(data.get('guild'), dict):
+            if self.guild_verify is None and not h.reg.relog.get(self.name):
+                self.guild_mismatch += 1
+                if self.guild_mismatch >= TG.MISMATCH_LOOKS:
+                    self.guild_mismatch = 0
+                    h.finding('the guild window shows no guild for a member', self.name, "in %s by the bots' view" % g.name, self.last_pos)
+            return None
+        diff = TG.members_diff(g.members, data.get('members'))
+        if data['guild'].get('name') != g.name:
+            diff = 'the window shows %s' % data['guild'].get('name')
+        if diff and not any(h.reg.relog.get(n) for n in g.members):
+            self.guild_mismatch += 1
+            if self.guild_mismatch >= TG.MISMATCH_LOOKS:
+                self.guild_mismatch = 0
+                h.finding("the guild window's members differ from the bots' own view", self.name, '%s: %s' % (g.name, diff), self.last_pos)
+        else:
+            self.guild_mismatch = 0
+        g.bank = data['guild'].get('bank')
+        return data['guild']
+
+    async def guild_deposit(self, clock, g, state):
+        h = self.ghub()
+        amount = max(int(h.cfg['bank']['minDeposit']), self.rng().randint(*TG.DEPOSIT))
+        before = state.get('bank')
+        r = await KeyIO(self, clock).request('guild', 'deposit', {'amount': amount}, ['message'], 6.0)
+        if not isinstance(r, dict):
+            return None
+        ok = bool((r.get('data') or {}).get('ok'))
+        await asyncio.sleep(0.5)
+        after = await self.guild_look(clock, g)
+        moved = TG.bank_moved(before, (after or {}).get('bank'), amount, ok)
+        if moved:
+            h.finding('guild bank gold not moved', self.name, moved, self.last_pos)
+        if ok:
+            h.stats['guilds']['deposits'] += 1
+            h.stats['guilds']['deposited'] += amount
+            self.guild_say('bank')
+        return ok
+
+    def step_onto(self, dest):
+        """one step from where the bot stands onto `dest` (a neighbour tile: the portal the path ended next to)"""
+        p = self.last_pos
+        if not p or not isinstance(dest, dict) or not self.conn:
+            return False
+        dx = max(-1, min(1, int(dest.get('x', p[0])) - int(p[0])))
+        dy = max(-1, min(1, int(dest.get('y', p[1])) - int(p[1])))
+        if (dx, dy) not in STEP_BYTES:
+            return False
+        self.conn.send(bytes([STEP_BYTES[(dx, dy)]]))
+        self.moved()
+        return True
+
+    async def guild_hall(self, clock, g, rank):
+        """the guild hall: the leader buys the free hall of a tester guild (the guild window), a member walks to the Guild Hall Portal by the
+        engine path, steps in and looks round; the helper's `guildboss hall` only when the walk does not take it there (a counted fallback)"""
+        h = self.ghub()
+        self.guild_hall_at = time.monotonic()
+        a = await self.helper_says('guildboss state', 'guildboss', 6.0)
+        if not isinstance(a, dict) or a.get('err'):
+            return None
+        if not a.get('hasHall'):
+            if rank != 3:
+                return None
+            r = await KeyIO(self, clock).request('guild', 'buyHall', {'from': 'bank'}, ['message'], 6.0)
+            if r is None:
+                return None
+            d = r.get('data') or {}
+            if not d.get('ok') and TG.refusal_kind(d.get('text')) == 'refused':
+                h.finding('a tester guild could not take its free hall', self.name, str(d.get('text', ''))[:90], self.last_pos)
+            g.hall = bool(d.get('ok')) or g.hall
+            return bool(d.get('ok'))
+        self.live_set(goal='Guild hall', why='a visit to the hall of %s' % g.name, plan=['Walk to the Guild Hall Portal', 'Step in, look round'])
+        if not a.get('inHall'):
+            await self.go_town(clock, 'to the Guild Hall Portal')
+            for _ in range(4):
+                p = await self.helper_says('guildboss path', 'guildboss', 6.0)
+                if not isinstance(p, dict) or p.get('err'):
+                    break
+                if isinstance(p.get('dest'), dict):
+                    h.hall_portal = p['dest']
+                steps = TX.raid_path_steps(p.get('path'))
+                if p.get('here') or not steps:
+                    self.step_onto(p.get('dest'))
+                    await asyncio.sleep(1.5)
+                    break
+                await self.walk_path(steps)
+            a = await self.helper_says('guildboss state', 'guildboss', 6.0)
+        if not (isinstance(a, dict) and a.get('inHall')):
+            got = await self.helper_says('guildboss hall', 'guildboss', 6.0)
+            self.fallback('guild hall: the walk did not take it in')
+            if not (isinstance(got, dict) and got.get('inHall')):
+                return False
+        h.stats['guilds']['hall_visits'] += 1
+        self.guild_say('hall')
+        await self.stroll(clock, 5.0 + 4.0 * self.rng().random(), 'looks round the guild hall')
+        await self.go_town(clock, 'out of the guild hall')
+        return True
+
+    async def guild_door(self, clock):
+        """a tester of no guild tries the Guild Hall Portal: it must not take it into a hall"""
+        h = self.ghub()
+        dest = h.hall_portal
+        if not dest:
+            return None
+        why = await self.walk_to('toward %d %d %d' % (int(dest['x']), int(dest['y']), int(dest['z'])), clock)
+        if why != 'foot':
+            return None
+        self.step_onto(dest)
+        await asyncio.sleep(2.0)
+        if TG.in_hall_area(self.last_pos, h.cfg):
+            h.finding('a guild hall portal let a non-member in', self.name, 'stood at %s' % (self.last_pos,), self.last_pos)
+            await self.go_town(clock, 'out of a hall it should not be in')
+            return False
+        return True
+
+    async def guild_boss(self, clock, g):
+        """the guild boss with the bot's guild (tester_checks.check_closed_guildboss: the free hall, the Summoning Stone, Gorvath), once a
+        guild and run; the bot is held (PARTY_BUSY) while it plays"""
+        h = self.ghub()
+        g.boss_tries += 1
+        h.stats['boss']['tries'] += 1
+        self.guild_say('boss')
+        PARTY_BUSY.update([self.name])
+        try:
+            res = await TX.check_closed_guildboss(CheckIO(self, clock), self.name, self.cls, self.level)
+            status, text = res.status, res.detail
+        except Exception as e:  # noqa: BLE001 - the run goes on; the report names it
+            status, text = 'error', str(e)[:80]
+        finally:
+            PARTY_BUSY.discard(self.name)
+        SOC.count(h.stats['boss']['results'], str(status))
+        self.results.log(self, 'guild', 'guild boss: %s %s' % (status, text))
+        return status != 'error'
+
+    async def guild_war_look(self, clock, g):
+        """the guild war window (opcode guildWar, `refresh`): offers, the active war and its score, the end; the score against the kills the
+        bots expect -> the state data or None"""
+        h = self.ghub()
+        r = await KeyIO(self, clock).request('guildWar', 'refresh', {'tab': 'wars'}, ['state'], 6.0)
+        if not isinstance(r, dict):
+            return None
+        data = r.get('data') or {}
+        now = time.monotonic()
+        for ev, w in TG.sync_wars(h.reg, g.name, data, now):
+            self.results.log(self, 'guild', 'war %s: %s (%s against %s)' % (w.id, ev, w.a, w.b))
+            if ev == 'ended':
+                self.guild_say('peace', guild=w.enemy(g.name))
+        for w in h.reg.wars.values():
+            if g.name in (w.a, w.b) and w.status in ('active', 'ended'):
+                bad = h.book.check(w, g.name, w.kills.get(g.name, 0))
+                if bad:
+                    h.finding(bad[0], self.name, 'war %s: %s' % (w.id, bad[1]), self.last_pos)
+                    h.book.expected[(w.id, g.name)] = w.kills.get(g.name, 0)   # one finding per difference
+        h.stats['wars']['frags_shown'] = sum(sum(w.kills.values()) for w in h.reg.wars.values())
+        h.stats['wars']['frags_expected'] = sum(h.book.expected.values())
+        return data
+
+    async def guild_declare(self, clock, g, target):
+        h = self.ghub()
+        now = time.monotonic()
+        info = TG.declare_info(h.reg, g.name, target, now, g.members.get(self.name, 1), self.level)
+        if TG.declare_error(info, h.cfg):
+            return None
+        before = await self.guild_war_look(clock, g)
+        terms = TG.war_terms(h.cfg)
+        self.live_set(goal='Guild war', why='declares war on %s (close strength)' % target,
+                      plan=['Declare in the Guild Wars window', 'Wait for the answer', 'Gather in the PvP place'])
+        r = await KeyIO(self, clock).request('guildWar', 'declare', dict(terms, target=target), ['message'], 6.0)
+        if not isinstance(r, dict):
+            return None
+        d = r.get('data') or {}
+        g.declared_at = now
+        after = await self.guild_war_look(clock, g)
+        if d.get('ok'):
+            self.guild_say('war', guild=target)
+            return True
+        text = str(d.get('text', ''))[:90]
+        if TG.refusal_kind(text) == 'refused':
+            h.finding('a war declare refused when the rules allow it', self.name, '%s against %s: %s' % (g.name, target, text), self.last_pos)
+        paid = TG.stake_paid(((before or {}).get('guild') or {}).get('bank'), ((after or {}).get('guild') or {}).get('bank'), False)
+        if paid:
+            h.finding('a war declare refused with its cost paid', self.name, paid, self.last_pos)
+        return False
+
+    async def guild_war_answer(self, clock, g, enemy):
+        h = self.ghub()
+        w = next((x for x in h.reg.wars.values() if x.status == 'pending' and x.b == g.name and x.a == enemy), None)
+        if w is None:
+            return None
+        r = await KeyIO(self, clock).request('guildWar', 'accept', {'id': w.id}, ['message'], 6.0)
+        if not isinstance(r, dict):
+            return None
+        d = r.get('data') or {}
+        await self.guild_war_look(clock, g)
+        if d.get('ok'):
+            self.guild_say('war', guild=enemy)
+            return True
+        text = str(d.get('text', ''))[:90]
+        if TG.refusal_kind(text) == 'refused':
+            h.finding('a war accept refused when the rules allow it', self.name, 'war %s of %s: %s' % (w.id, enemy, text), self.last_pos)
+        return False
+
+    async def guild_war_end(self, clock, g, w):
+        h = self.ghub()
+        r = await KeyIO(self, clock).request('guildWar', 'surrender', {'id': w.id}, ['message'], 6.0)
+        if not isinstance(r, dict):
+            return None
+        d = r.get('data') or {}
+        await self.guild_war_look(clock, g)
+        if d.get('ok'):
+            h.reg.ended(w.id, time.monotonic(), 'surrender')
+            self.results.log(self, 'guild', 'surrendered the war %s against %s' % (w.id, w.enemy(g.name)))
+            return True
+        text = str(d.get('text', ''))[:90]
+        if TG.refusal_kind(text) == 'refused':
+            h.finding('a war surrender refused when the rules allow it', self.name, 'war %s: %s' % (w.id, text), self.last_pos)
+        return False
+
+    async def guild_war_fight(self, clock, g, w):
+        """the war in the PvP place of the testers (the Marches): with its guild's members in a party (O804), the bot attacks only members of
+        the enemy guild that are testers in the same place (tester_guild.fight_targets); a foe beaten there is a defeat, not a death, so no war
+        kill is expected; a player in the place, a hit on a player cancelled, a skull after the fight are findings"""
+        h = self.ghub()
+        bots = self.hub().bots()
+        enemy = w.enemy(g.name)
+        eg = h.reg.guilds.get(enemy)
+        enemies = sorted(eg.members) if eg else []
+        if not any(n in bots for n in enemies):
+            return None   # no enemy member in game
+        P = self.hub().parties
+        if self.group() is None and not P.invited(self.name):   # O804: the guild's members gather in a party
+            mates = [n for n in sorted(g.members) if n != self.name and n in bots and bots[n].social_free() and P.free(n)]
+            if mates:
+                self.invite(mates[0])
+        self.guild_say('gather')
+        self.live_set(goal='Guild war', why='%s at war with %s: to the PvP place with the members' % (g.name, enemy),
+                      plan=['To the temple', 'Into the Marches', 'Fight only members of %s' % enemy, 'Back to town'])
+        if not await self.go_town(clock, 'to the PvP place for the war'):
+            return None
+        await KeyIO(self, clock).request('pvpZone', 'enter', {'accept': True}, ['*'], 6.0)
+        h.stats['wars']['fights'] += 1
+        t0 = time.monotonic()
+        first, kills0, cancelled0, inside_seen, place = None, None, None, False, None
+        left_alone = set()
+        while time.monotonic() - t0 < TG.WAR_FIGHT and self.alive and not self.died and not self.clock_ref()['stop']:
+            s = await self.helper_says('pvp state', 'pvp', 6.0)
+            if not isinstance(s, dict) or s.get('err'):
+                break
+            zone = s.get('zone') or {}
+            if not zone.get('inside'):
+                if inside_seen or time.monotonic() - t0 > 12.0:
+                    break
+                await asyncio.sleep(2.0)
+                continue
+            inside_seen = True
+            place = s.get('place') or 'zone'
+            kills0 = int(zone.get('kills') or 0) if kills0 is None else kills0
+            cancelled0 = int(s.get('cancelledPlayer') or 0) if cancelled0 is None else cancelled0
+            if int(zone.get('others') or 0) > 0:
+                h.finding("a player in the testers' PvP place during a war", self.name, '%s player(s) in the %s' % (zone['others'], place),
+                          self.last_pos)
+            foes = [dict(f, place=place, tester=f.get('name') in bots) for f in zone.get('foes') or [] if isinstance(f, dict)]
+            targets = TG.fight_targets({'pos': self.last_pos, 'place': place}, foes, enemies, s.get('closed'))
+            for f in foes:
+                if f not in targets and f.get('name') not in left_alone:
+                    left_alone.add(f.get('name'))
+                    h.stats['wars']['refused_targets'] += 1
+            if targets:
+                f = targets[0]
+                eb = bots.get(f.get('name'))
+                if eb is not None and eb.cid:
+                    self.guild_attack_seq += 1
+                    self.conn.send(b'\xA1' + struct.pack('<II', eb.cid, self.guild_attack_seq))
+                    first = first or f.get('name')
+                d = SOC.tiles(self.last_pos, (f.get('x'), f.get('y'), f.get('z')))
+                if d is None or d > 3:
+                    await self.walk_to('toward %d %d %d' % (int(f['x']), int(f['y']), int(f['z'])), clock)
+                else:
+                    await asyncio.sleep(2.0)
+            else:
+                await self.stroll(clock, 3.0, 'waits for a member of %s' % enemy)
+            beaten = int(zone.get('kills') or 0) - kills0
+            if beaten > 0:
+                kills0 += beaten
+                w.defeats[g.name] = w.defeats.get(g.name, 0) + beaten
+                h.stats['wars']['defeats'] += beaten
+                self.guild_say('beat', guild=enemy)
+        if first:
+            self.conn.send(b'\xBE')   # stop the attack
+        h.stats['wars']['fight_s'] += time.monotonic() - t0
+        s = await self.helper_says('pvp state', 'pvp', 6.0) if self.alive else None
+        if isinstance(s, dict) and cancelled0 is not None and int(s.get('cancelledPlayer') or 0) > cancelled0:
+            h.finding('a war member aimed at a player (the server cancelled the hit)', self.name, '%d hit(s)' % (
+                int(s.get('cancelledPlayer') or 0) - cancelled0), self.last_pos)
+        sk = TG.skull_finding(self.guild_skull, place, True)
+        if sk:
+            h.finding('a skull after a war fight in a PvP place', self.name, sk, self.last_pos)
+        await self.go_town(clock, 'out of the PvP place')
+        await self.guild_war_look(clock, g)
+        self.results.log(self, 'guild', 'war fight against %s: %s' % (enemy, ('attacked %s' % first) if first else 'no enemy in reach'))
+        return True if inside_seen else None
 
     async def do_opcodes(self, clock):
         """a scenario of the coverage layer (tester_scenarios.py): its steps with a pause between them"""
@@ -4248,6 +4939,8 @@ class TesterBot(LT.Bot):
         scores.update(TT.needs(trade, self.persona))   # O805: the market and trades with other bots
         if trade.get('deal_turn') or trade.get('gift_to'):
             ready.add('trade')   # a deal waits for its move: no cooldown of the scheduler
+        scores.update(TG.needs(self.guild_state(now), self.persona))   # O808: guild life and wars (paced by tester_guild.GUILD_GAP)
+        ready.add('guild')
         got = TE.choose(scores, ready, self.rng())
         if trade.get('deal_turn') and 'trade' in scores and not (got and got[0] == 'rest'):
             got = ('trade', scores['trade'][0], scores['trade'][1])   # O805: a deal waits for its move: the partner stands there waiting
@@ -5283,6 +5976,7 @@ def run(a):
     entries = entries[:min(a.count or len(entries), TC.MAX_BOTS)]
     if a.closed:
         closed_start(a, entries, st)
+    guild_finish(a, entries, 'start')   # O808: tester guilds left by an older walking run
     if a.rsa_key == '':
         # the login key the server really uses (rsaKeyFile, patch 0046), not key.pem: with another key every login block
         # is unreadable and the server closes the connection without a word
@@ -5308,6 +6002,7 @@ def run(a):
             closed_finish(a, entries)
         elif getattr(a, 'walk', False):
             market_finish(a)
+        guild_finish(a, entries)   # O808: the run's tester guilds and wars
 
 
 # ------------------------------------------------------------------------------------------------ report
@@ -5396,6 +6091,8 @@ def report_text(a):
         text += '\n'.join(TT.report_lines(res['trade'])) + '\n'
     if res.get('home'):   # O807: depot visits, bank moves proved, houses
         text += '\n'.join(TH.report_lines(res['home'])) + '\n'
+    if res.get('guilds'):   # O808: tester guilds, ranks, the bank, the hall, wars and their findings
+        text += '\n'.join(TG.report_lines(res['guilds'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):

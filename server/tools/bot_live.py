@@ -64,6 +64,8 @@ GOALS = {
     'npc': ('Talk to an NPC', 'walk to an NPC no bot talked to yet, greet it and follow the keywords it offers (O806)'),
     'market': ('Market', 'the market at the depot: list 1 to 3 items at a price from the history, buy what it needs, cancel stale offers (O805)'),
     'trade': ('Trade', 'a trade with a tester near: agree in chat, then the trade window (O805)'),
+    'guild': ('Guild', 'guild life: found, invite, join, ranks, chat, the bank, the hall, the guild boss; wars: declare, accept, fight only '
+                       'enemy testers in a PvP place, give up (O808)'),
 }
 
 
@@ -185,11 +187,12 @@ def behaviour_view(name, checks_todo=None, level=None, class_name=None):
     return {'goal': label, 'why': clean(why), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
-def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None):
+def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None, guild=None):
     """O803: goal, why, plan of a need the bot picked by its scores (tester_explore.needs / choose): the reason of the score is the why,
     the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step.
     O805: `trade` (the deal in progress in words) ends the why too. O806: `quest` (the quest step and the NPC in talk, in words) is the
-    plan's first step. O807: `errand` (the depot, bank or house errand in words: "deposit 12000 gold at Cassian Auric") follows the why"""
+    plan's first step. O807: `errand` (the depot, bank or house errand in words: "deposit 12000 gold at Cassian Auric") follows the why.
+    O808: `guild` (its guild and war in words) follows the party"""
     label, what = GOALS.get(name, (name.capitalize(), ''))
     w = why or what or 'picked by its needs'
     if score is not None:
@@ -198,6 +201,8 @@ def decision_view(name, why='', score=None, steps=None, party=None, said=None, q
         w = '%s; %s' % (w, errand)
     if party:
         w = '%s; %s' % (w, party)
+    if guild:   # O808: its guild and war in words (tester_guild.live_words)
+        w = '%s; %s' % (w, guild)
     if trade:
         w = '%s; trade: %s' % (w, trade)
     plan = [p for p in (steps or []) if p] or ['Finish: ' + what if what else 'Finish', 'Then the needs are weighed again after a short pause (0.3 to 2 s)']
