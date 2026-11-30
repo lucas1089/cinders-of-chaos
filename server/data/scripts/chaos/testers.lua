@@ -6,7 +6,8 @@
 --     Chaos.testerGuids, so rankings, records, the chronicle and Discord leave it out
 --   * the name plate shows the title TESTER (top priority); every look at it says it is a test character
 --   * no combat, trade or party between a tester and a player (summons count as their master)
---   * Game.broadcastMessage drops a broadcast that names a tester (level, achievement, record, prize broadcasts)
+--   * Game.broadcastMessage drops a broadcast that names a tester (level, achievement, record, prize broadcasts), and so does
+--     Chaos.broadcast on its per-player path (Chaos.broadcastBlocked)
 --   * closed test mode (O582, data/chaos_testers_closed, chaos-ctl.sh testers closed on): two testers may fight, queue and trade
 --     with each other only while it is on; a tester and a player never meet in any of those, on or off. The guards of the
 --     systems (arena, battleground, pvpzone, guild, guildwar, market) ask the rules of testers_core.lua
@@ -570,6 +571,13 @@ if ChaosDepot and ChaosDepot.onMoveItem and not X.rawDepotMove then
 		return X.rawDepotMove(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
 	end
 end
+
+-- Chaos.broadcast (i18n_core.lua) sends one message per player while anyone online reads another language: that path skips
+-- the Game.broadcastMessage wrapper below, so it asks this filter itself (a tester's name in any language's text)
+function X.broadcastBlocked(text)
+	return next(Chaos.testerGuids) ~= nil and K.mentions(text, Chaos.testerGuids)
+end
+Chaos.broadcastBlocked = X.broadcastBlocked
 
 if Game and Game.broadcastMessage and not X.rawBroadcast then
 	X.rawBroadcast = Game.broadcastMessage

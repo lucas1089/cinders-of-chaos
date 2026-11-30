@@ -1326,6 +1326,137 @@ function H.craftScan(here, reach, itemsAt, cat)
 	return nil
 end
 
+-- O816: the roulettes and the Gambler as a person who bets sees them (tester_wager.py, server/README.md "Bots use the roulettes and the Gambler
+-- (O816)").
+--   !tester wager [state]       the roulette levers known (a wide scan round the temple once, kept for the run), the nearest one, the tokens of each
+--                               roulette the bot carries, its gold, `scan` while the scan runs, and the spins recorded since the last read (drained)
+--   !tester wager path AID      the way on foot next to the lever of that roulette (its action id)
+--   !tester wager go AID        TEST ONLY: the bot on a free tile next to that lever when no walk got there (the bot counts it as a fallback)
+--   !tester wager piece ID      the item levels and rarities of the items of server id ID the bot carries (a Gambler piece read back)
+-- A spin record is written by the helper's wrap of ChaosPrizes.rouletteReward for a tester only: the winning tile's item before the prize was given
+-- (what the roulette showed), the gives of ChaosPrizes.give during the reward (what it gave), the gold and the items held before and after. The lever,
+-- the token and the window are the bot's own packets; nothing is given or taken here.
+H.COMMANDS.wager = true
+H.ROULETTE_AIDS = {[18562] = "boss", [18563] = "exercise", [18564] = "premium", [18565] = "crystal", [18566] = "crystal"}
+H.WAGER_SCAN = {radius = 120, floors = 3, perTick = 1500, tickMs = 50, retry = 600}
+H.WAGER_KEEP = 30 -- spin records kept per bot until it reads them
+H.WAGER_GIVES = 8 -- gives of one reward kept in its record
+H.COIN_VALUE = {[2148] = 1, [2152] = 100, [2160] = 10000}
+
+function H.parseWager(arg)
+	local usage = "usage: wager [state | path AID | go AID | piece ID]"
+	local words = {}
+	for w in tostring(arg or ""):gmatch("%S+") do
+		words[#words + 1] = w:lower()
+	end
+	local what = words[1] or "state"
+	if what == "state" and #words <= 1 then
+		return {what = "state"}
+	end
+	if #words ~= 2 then
+		return nil, usage
+	end
+	local n = tonumber(words[2])
+	if not n or n ~= math.floor(n) then
+		return nil, usage
+	end
+	if (what == "path" or what == "go") and H.ROULETTE_AIDS[n] then
+		return {what = what, aid = n}
+	end
+	if what == "piece" and n >= 100 and n <= 65535 then
+		return {what = "piece", id = n}
+	end
+	return nil, usage
+end
+
+-- the wide scan, a slice at a time: state {cx, cy, r, zlo, zhi, x, y, z, done, tiles}; itemsAt(x, y, z) -> {{aid, id, clientId, stackpos}};
+-- found[aid] = {aid, title, pos, clientId, stackpos} (the first lever of each action id). wagerScanStep returns true when the scan is through.
+function H.wagerScanStart(center, cfg)
+	cfg = cfg or H.WAGER_SCAN
+	local zlo = math.max(0, center.z - cfg.floors)
+	return {cx = center.x, cy = center.y, r = cfg.radius, zlo = zlo, zhi = math.min(15, center.z + cfg.floors),
+		x = center.x - cfg.radius, y = center.y - cfg.radius, z = zlo, done = false, tiles = 0}
+end
+
+function H.wagerScanStep(s, n, itemsAt, found)
+	while n > 0 and not s.done do
+		for _, it in ipairs(itemsAt(s.x, s.y, s.z) or {}) do
+			local title = H.ROULETTE_AIDS[it.aid]
+			if title and not found[it.aid] then
+				found[it.aid] = {aid = it.aid, title = title, pos = {x = s.x, y = s.y, z = s.z}, clientId = it.clientId, stackpos = it.stackpos}
+			end
+		end
+		s.tiles, n = s.tiles + 1, n - 1
+		s.x = s.x + 1
+		if s.x > s.cx + s.r then
+			s.x, s.y = s.cx - s.r, s.y + 1
+			if s.y > s.cy + s.r then
+				s.y, s.z = s.cy - s.r, s.z + 1
+				if s.z > s.zhi then
+					s.done = true
+				end
+			end
+		end
+	end
+	return s.done
+end
+
+-- the nearest known lever to `here` (its own floor first, then the distance): a copy {aid, title, pos, clientId, stackpos, d (nil on another
+-- floor)} or nil
+function H.nearestLever(levers, here)
+	local best, bk
+	for _, l in pairs(levers or {}) do
+		local p = l.pos
+		local d = math.max(math.abs(p.x - here.x), math.abs(p.y - here.y))
+		local k = (p.z == here.z and 0 or 100000) + d
+		if not bk or k < bk or (k == bk and l.aid < best.aid) then
+			best, bk = l, k
+		end
+	end
+	if not best then
+		return nil
+	end
+	local out = {}
+	for k, v in pairs(best) do
+		out[k] = v
+	end
+	out.d = best.pos.z == here.z and math.max(math.abs(best.pos.x - here.x), math.abs(best.pos.y - here.y)) or nil
+	return out
+end
+
+-- the gold of the coins among the gives of a reward
+function H.coinValue(gives)
+	local g = 0
+	for _, e in ipairs(gives or {}) do
+		g = g + (H.COIN_VALUE[tonumber(e.id)] or 0) * (tonumber(e.n) or 0)
+	end
+	return g
+end
+
+-- one spin record from the values the engine file read: v = {aid, title, shown = {id, count} or nil, kind, level, ok (the reward's return), err (an
+-- error of the reward), gives, money0, money1, held0, held1, t}
+function H.spinRecord(v)
+	local gives = {}
+	for i, e in ipairs(v.gives or {}) do
+		if i > H.WAGER_GIVES then
+			break
+		end
+		gives[#gives + 1] = {id = tonumber(e.id), n = tonumber(e.n) or 1, where = e.where}
+	end
+	local shown = type(v.shown) == "table" and tonumber(v.shown.id) and {id = tonumber(v.shown.id), count = tonumber(v.shown.count) or 1} or nil
+	return {t = v.t, aid = tonumber(v.aid), title = v.title, shown = shown, kind = v.kind, level = v.level, ok = v.ok and true or false,
+		err = v.err, gives = gives, gold = H.coinValue(gives), money0 = v.money0, money1 = v.money1, held0 = v.held0, held1 = v.held1}
+end
+
+-- a record onto a bot's list, the oldest dropped past `keep`
+function H.pushSpin(list, rec, keep)
+	list[#list + 1] = rec
+	while #list > (keep or H.WAGER_KEEP) do
+		table.remove(list, 1)
+	end
+	return list
+end
+
 -- O657: the exercise dummy, the mount and the kill task as a person sees them.
 --   !tester dummy [state | path | give | clear]   the exercise weapon the bot carries, the nearest training dummy, the skill the weapon trains and its tries;
 --                                                 `give` is the TEST ONLY exercise weapon of the class (a tester only, logged), `clear` takes it again,
@@ -3230,6 +3361,20 @@ function H.insideTile(tiles, entry)
 		end
 	end
 	return best
+end
+
+-- ---------------------------------------------------------------- O815 bots that use the Character Bazaar and auctions (v52)
+-- `!tester auction expire offer ID | order ID`: TEST ONLY, closed test mode: the bot's own active offer (or buy order) of the testers' book
+-- (realm 900000001) expires now, so the run sees the market's own sweep return the item (or the escrow) without waiting a day
+H.COMMANDS.auction = true
+H.AUCTION_USAGE = "usage: auction expire offer ID | auction expire order ID"
+function H.parseAuction(arg)
+	local what, kind, id = tostring(arg or ""):match("^%s*(%a+)%s+(%a+)%s+(%d+)%s*$")
+	id = tonumber(id)
+	if what ~= "expire" or (kind ~= "offer" and kind ~= "order") or not id or id < 1 or id > 2147483647 then
+		return nil, H.AUCTION_USAGE
+	end
+	return {what = what, kind = kind, id = id}
 end
 
 return H

@@ -1968,6 +1968,21 @@ jobs:
       - name: Tester bots use the Codex and achievements (Codex pick by need and its text and link rules, Bestiary kills against own kills, achievement book, goals, titles, rewards, pt-BR texts, public lists skip testers, wiring; O813)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_codex_test.py
+      - name: Tester bots use the shops and the exchange NPC (wants, NPC pick, gold budget and reserve, buy and sale plans, price and gold proofs, gold loops, Conquest vendor and flask upgrade, text and pt-BR, reach, wiring; O814)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_shops_test.py
+      - name: Tester bots in events and invasions (templates held to the Lua files, hearing in English and pt-BR, schedule and resets in Brasilia time, decision, players first, invasion watch, reward / text / chest / board findings, wiring; O817)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_events_test.py
+      - name: Tester bots use the Character Bazaar and auctions (bazaar rules, ring and spares, bids by personality, lock, settle, fee, account and public findings, market undercut, fill, expiry, cancel, coins, history, clean-up by names, wiring; O815)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_auction_test.py
+      - name: Tester bots use the roulettes and the Gambler (configs read, the draw and refresh price as the Lua, chi-square shares with too few, spins by personality, piece pick, findings, stock watch, report, wiring; O816)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_wager_test.py
+      - name: Tester bots use the season pass and the daily rewards (daily window against the bot's streak, claims and second claims, Brasilia resets, pass state against the config, claimAll and the premium probe, bounty board, tasks and their bonus, pt-BR texts, the tester guard of daily.lua, wiring; O818)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_daily_test.py
 
       - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
         if: env.CI_ALL == 'true'

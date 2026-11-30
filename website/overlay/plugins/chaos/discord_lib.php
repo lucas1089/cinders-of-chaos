@@ -214,6 +214,9 @@ final class ChaosDiscordWorker {
 		$link = $this->siteUrl !== '' ? "\n" . $this->siteUrl . '/page?plugin=chaos&p=bazaar' : '';
 		foreach ($rows as $r) {
 			$last = max($last, (int)$r['id']);
+			if (preg_match('/^Tester [A-Z][a-z][a-z]$/', (string)$r['player_name']) === 1) {
+				continue; // a tester bot's auction (closed test mode, O815): never posted, like ChaosBazaar::open() never shows it
+			}
 			$kind = $r['action'] === 'sold' ? 'bazaar_sale' : 'bazaar_list';
 			if (isset($this->off[$kind])) {
 				continue;

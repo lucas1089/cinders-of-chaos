@@ -110,6 +110,24 @@ eq(sent[1].text, "Boss foi morto!", "pt-BR line") eq(sent[2].text, "Boss is slai
 sent = {}
 Chaos.broadcast(1, function(lang) return lang == "pt-BR" and "oi" or "hi" end)
 eq(sent[1].text, "oi", "a builder: pt-BR") eq(sent[2].text, "hi", "a builder: English")
+-- the tester filter (testers.lua sets Chaos.broadcastBlocked): a broadcast naming a tester goes to nobody on either path
+Chaos.broadcastBlocked = function(text) return text:find("Tester Abc", 1, true) ~= nil end
+sent = {}
+Chaos.broadcast(1, "%s is slain!", "Tester Abc")
+eq(#sent, 0, "blocked: no line to a pt-BR or English reader")
+Chaos.broadcast(1, "%s is slain!", "Boss")
+eq(#sent, 2, "not blocked: one line each")
+online, sent = {b}, {}
+local before = #broadcasts
+Chaos.broadcast(1, "%s is slain!", "Tester Abc")
+eq(#broadcasts, before, "blocked: no engine broadcast either")
+sent = {}
+Chaos.broadcast(1, function(lang) return lang == "pt-BR" and "Tester Abc venceu" or "a winner" end)
+online = {a, b}
+sent = {}
+Chaos.broadcast(1, function(lang) return lang == "pt-BR" and "Tester Abc venceu" or "a winner" end)
+eq(#sent, 1, "a text that names a tester only in one language is held back from that reader")
+Chaos.broadcastBlocked = nil
 
 -- ---------------------------------------------------------------- the hello (i18n.lua)
 ChaosOpcodes.displayScale = 157

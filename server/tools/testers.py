@@ -105,6 +105,11 @@ level queue for the arena (1v1; a party of two or three for 2v2 / 3v3), walk to 
 hunters and a share of the others ask a tester for a duel in the Marches ("x1?"), and the battleground is called when two teams of testers are
 online. Only a tester in a PvP place is ever a target (tester_pvp.may_attack). The report adds "PvP and arena (O811)"; the run's tester arena
 records, ratings, honor and Marches rows are removed when it ends.
+Roulettes and the Gambler (O816, tester_wager.py; the walking run, only while closed test mode is on): a bot that carries roulette tokens
+walks to the lever and spins like a player (its personality keeps some), each prize read back from the helper's record (`!tester wager`, v53)
+and checked against what the tile showed; after its last token one more pull must be refused. The Gambler gets a budget per visit, the slot of a
+gap or of its worst piece, now and then an early refresh; the stock is watched across a relog. The report adds "Roulettes and the Gambler
+(O816)": prize and rarity shares against the configs by chi-square, "too few" under the sample it needs.
 --retreat-at N (O662): the bots retreat under N percent health instead of 30 (a timid player): the scenario that forces a second retreat in a loop, so the
 raid's Leave button and the Town Portal refusal inside a dungeon are asked live (tester_checks.py retreat_at).
 """
@@ -147,6 +152,11 @@ import tester_pvp as PVP  # noqa: E402  (bots in PvP and the arena, O811)
 import tester_style as STY  # noqa: E402  (bots ride mounts and wear cosmetics, O812)
 import tester_craft as CR  # noqa: E402  (bots that craft and use professions, O810)
 import tester_codex as CDX  # noqa: E402  (bots use the Codex and the achievements, O813)
+import tester_shops as SH  # noqa: E402  (bots use the NPC shops and the exchange NPCs, O814)
+import tester_events as EV  # noqa: E402  (bots take part in the events and the invasions, O817)
+import tester_auction as TA  # noqa: E402  (bots use the Character Bazaar and the market auction deeper, O815)
+import tester_wager as WG  # noqa: E402  (bots use the roulettes and the Gambler, O816)
+import tester_daily as DLY  # noqa: E402  (bots use the season pass and the daily rewards, O818)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -594,6 +604,8 @@ def cleanup(a):
     st = load_state(a.state)
     pids = [int(b['player_id']) for b in st.get('bots', []) if b.get('player_id')]
     accs = [b['account'] for b in st.get('bots', []) if safe_account(b.get('account'))]
+    spares = [s for s in st.get('spares', []) if safe_account(s.get('account')) and safe_name(s.get('name'))]   # O815: the bazaar ring
+    accs += [s['account'] for s in spares]
     cand = rows(sql([
         "SELECT p.`id`, p.`name`, a.`id`, a.`name`, IFNULL(s.`value`, 0) FROM `players` p JOIN `accounts` a ON a.`id` = "
         "p.`account_id` LEFT JOIN `player_storage` s ON s.`player_id` = p.`id` AND s.`key` = %d WHERE p.`id` IN (%s) "
@@ -612,6 +624,7 @@ def cleanup(a):
         print('no tester characters or accounts in the database')
         if not a.dry:
             st['bots'] = []
+            st.pop('spares', None)
             save_state(a.state, st)
         return
     tables = rows(sql(["SELECT `TABLE_NAME`, `COLUMN_NAME` FROM `information_schema`.`COLUMNS` WHERE "
@@ -622,6 +635,7 @@ def cleanup(a):
                                 "`TABLE_NAME` = 'houses';"])))
     stmts = closed_clean(players) + cleanup_statements(tables, players, accounts, has_houses)
     stmts = guild_clean(players) + stmts   # O808: guilds the bots founded in a walking run
+    stmts = TA.clean_statements(closed_tables(), [s['name'] for s in spares], [s['account'] for s in spares]) + stmts   # O815: bazaar rows by exact names
     print('cleanup: %d characters, %d accounts; rows in %d tables' % (len(players), len(accounts), len(tables)))
     if a.dry:
         print('\n'.join(stmts))
@@ -632,6 +646,7 @@ def cleanup(a):
         print('kicked %d tester characters still in game, waited %d s for their save' % (kicked, a.kick_wait))
     sql(stmts)
     st['bots'] = []
+    st.pop('spares', None)
     st['cleaned'] = int(time.time())
     save_state(a.state, st)
     print('tester accounts, characters and their rows deleted')
@@ -935,6 +950,7 @@ class KeyIO:
                 bot.waiters.remove(waiter)
 
 
+DAILY_BOOKS = {}   # O818: state folder path -> {bot name: its daily claim day and streak} (tester_daily.BOOK_FILE)
 REQUEST_GAP = 0.35   # O660: seconds between two requests of the same opcode (one window): above the 250 and 300 ms rate limits of the windows
 
 
@@ -2145,6 +2161,18 @@ SPEAK_RE = re.compile(rb'\xaa[\x00-\xff]{4}[\x00-\xff]{2}')  # a creature speaks
 _CRAFT_DATA = {}
 
 
+def shop_data(server_dir):
+    """O814: the NPC lists (installed and repository files), the market floor rule and the Conquest vendor's level, read once a run"""
+    if 'cat' not in _SHOP_DATA:
+        _SHOP_DATA['cat'] = SH.read_catalog(server_dir)
+        _SHOP_DATA['floor'] = SH.floor_rule(os.path.join(server_dir or SH.SERVER, SH.MARKET_FILE))
+        _SHOP_DATA['cmin'] = SH.conquest_min(server_dir)
+    return _SHOP_DATA
+
+
+_SHOP_DATA = {}
+
+
 def craft_book():
     """O810: professions_config.lua read once a run (tester_craft.read_professions)"""
     if 'book' not in _CRAFT_DATA:
@@ -2152,11 +2180,169 @@ def craft_book():
     return _CRAFT_DATA['book']
 
 
+_WAGER_DATA = {}
+
+
+def wager_book():
+    """O816: the roulette configs, the Gambler's numbers, the hunting gold curve and the texts, read once a run (tester_wager.py)"""
+    if not _WAGER_DATA:
+        _WAGER_DATA.update(roulettes=WG.read_roulettes(), gamble=WG.read_gamble(), hunting=WG.read_hunting(), formats=WG.text_formats(),
+                           pt=WG.pt_map(), watch=WG.StockWatch())
+    return _WAGER_DATA
+
+
 def craft_allow():
     """O810: the item fusion allowlist read once a run (tester_craft.read_fusion_allow)"""
     if 'allow' not in _CRAFT_DATA:
         _CRAFT_DATA['allow'] = CR.read_fusion_allow()
     return _CRAFT_DATA['allow']
+
+
+# ------------------------------------------------------------------------------------------------ O815: the Character Bazaar and the market deeper
+class AuctionHubRun(TA.AuctionHub):
+    """O815: the run's ring of bazaar accounts, the auctions, the deeper market steps (tester_auction.AuctionHub); its findings also go to the
+    run log"""
+
+    def __init__(self, results):
+        if results.d.get('auction') is None:
+            results.d['auction'] = TA.new_stats(TA.bazaar_rules())
+        TA.AuctionHub.__init__(self, TA.bazaar_rules(), TT.market_rules(), results.d['auction'])
+        self.results = results
+        self.owner = {}   # spare name -> the tester account it is on now
+
+    def finding(self, kind, bot, detail, pos=None):
+        TA.AuctionHub.finding(self, kind, bot, detail, pos)
+        self.results.log(None, 'FINDING', '%s: %s: %s' % (bot, kind, detail))
+
+
+def auction_hub(results):
+    hub = getattr(results, 'auction_hub', None)
+    if hub is None:
+        hub = results.auction_hub = AuctionHubRun(results)
+    return hub
+
+
+def bazaar_cli(site):
+    """the php CLI of the bots' door to the bazaar (website plugins/chaos/bazaar_testers.php) and why it cannot run, else None"""
+    path = os.path.join(site or '', 'plugins', 'chaos', 'bazaar_testers.php')
+    if not site or not os.path.isfile(os.path.join(site, 'config.local.php')):
+        return None, 'no config.local.php in %s (--site, or CHAOS_SITE_DIR)' % (site or '?')
+    if not os.path.isfile(path):
+        return None, 'no plugins/chaos/bazaar_testers.php in %s (install the website again)' % site
+    if shutil.which('php') is None:
+        return None, 'no php CLI on the server'
+    return path, None
+
+
+def bazaar_call(path, site, server_dir, req):
+    """one request to bazaar_testers.php (closed test mode and tester rows only, by name): its JSON answer, or {'ok': False, 'error'}"""
+    try:
+        out = subprocess.run(['php', path, '--site', site, '--server-dir', server_dir or ''], input=json.dumps(req), capture_output=True,
+                             text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as e:
+        return {'ok': False, 'error': str(e)[:120]}
+    for line in reversed((out.stdout or '').strip().splitlines()):
+        try:
+            v = json.loads(line)
+        except ValueError:
+            continue
+        return v if isinstance(v, dict) else {'ok': False, 'error': 'not an object'}
+    return {'ok': False, 'error': ((out.stderr or '').strip() or 'no answer')[:120]}
+
+
+def spare_entries(names, classes, server_dir):
+    """O815: the throwaway bazaar accounts of the ring, one spare character each ("Tester Xxx" from Tester Zzz down, level
+    tester_auction.SPARE_LEVEL, the class of its ring bot, in a temple): [{'account', 'password', 'name', ...}] for setup_statements"""
+    data = os.path.join(server_dir, 'data')
+    vocs = LT.parse_vocations(LT.read_text(os.path.join(data, 'XML', 'vocations.xml')))
+    temples = [m[1:] for m in LT.poi_marks(LT.read_text(os.path.join(data, 'chaos_poi.lua'))) if m[0] == 'temple']
+    out = []
+    for k, (name, cls) in enumerate(zip(names, classes)):
+        if cls not in vocs or not temples or not safe_name(name):
+            return []
+        hp, mana, ml, skill = LT.class_stats(cls, TA.SPARE_LEVEL, vocs[cls])
+        out.append({'account': new_account_name(), 'password': secrets.token_urlsafe(18), 'name': name, 'class': cls,
+                    'vocation': vocs[cls]['id'], 'level': TA.SPARE_LEVEL, 'hp': hp, 'mana': mana, 'ml': ml, 'skill': skill, 'town': 1,
+                    'pos': list(temples[k % len(temples)]), 'cap': 17970 + (TA.SPARE_LEVEL - 8) * int(vocs[cls].get('cap', 20))})
+    return out
+
+
+def spare_statements(entries, iterations=120000):
+    """the INSERTs of the spares: as setup's, with lastlogin 0 (a character never in game: its first login is a player's first login,
+    the beta's starter coins come to its account then while the beta is on)"""
+    st = setup_statements(entries, lambda e: pbkdf2_hash(e['password'], iterations))
+    return [s.replace('UNIX_TIMESTAMP() - 86400', '0') for s in st]
+
+
+class ProbeBot(LT.Bot):
+    """O815: one login of a spare character by a tester account (the lock, the seller after the sale, the buyer): the character list,
+    then the game for tester_auction.LOCK_READ seconds; the connection closes (the spare stands in a temple, a protection zone: it leaves
+    at once). Its own source address (127.2.x.y) so the probes never share the bots' addresses"""
+
+    def __init__(self, k, args, n_rsa, account, password, name):
+        self.index = k
+        self.account, self.password, self.name = account, password, name
+        self.args, self.n, self.stats = args, n_rsa, {'no_challenge': 0}
+        self.source = '127.2.%d.%d' % (1 + k // 250, 1 + k % 250) if args.host.startswith('127.') else None
+        self.conn = None
+        self.alive = False
+        self.stage = 'start'
+        self.cid = 0
+        self.guard_wait = 0
+        self.abort_at = None
+
+    async def charlist(self):
+        c = await self.open(self.args.port)
+        c.key = self.key()
+        rsa1 = b'\x00' + struct.pack('<4I', *c.key) + LT.string(self.account) + LT.string(self.password)
+        rsa2 = b'\x00' + LT.string('') + b'\x00'
+        body = (b'\x01' + struct.pack('<HHI', LT.OS_OTCLIENT_LINUX, LT.VERSION, self.args.client_id) + struct.pack('<3I', 0, 0, 0)
+                + b'\x00' + LT.rsa_block(rsa1, self.n) + LT.rsa_block(rsa2, self.n))
+        c.send_raw(body)
+        await c.w.drain()
+        msg = c.decrypt(await asyncio.wait_for(c.read_message(), 15))
+        c.w.close()
+        return TA.parse_charlist(msg)
+
+    async def probe(self, enter=True):
+        """{'result': 'in' | 'refused' | 'error' | 'listed' | 'not listed', 'text', 'names', 'listed'}"""
+        try:
+            cl = await self.charlist()
+        except Exception as e:  # noqa: BLE001 - a probe reports, it never breaks the run
+            return {'result': 'error', 'text': LT.failure_reason('the character list', e), 'names': None, 'listed': None}
+        if cl['error']:
+            return {'result': 'refused', 'text': cl['error'], 'names': None, 'listed': None}
+        out = {'names': cl['names'], 'listed': self.name in cl['names']}
+        if not enter or not out['listed']:
+            out.update(result='listed' if out['listed'] else 'not listed', text='')
+            return out
+        if not cl['session'] or not cl['world']:
+            out.update(result='error', text='no session key / world in the login answer')
+            return out
+        c = None
+        try:
+            c = await self.enter_game(cl['session'], cl['world'])
+            end = time.monotonic() + TA.LOCK_READ
+            out.update(result='in', text='in game for %d s' % TA.LOCK_READ)
+            while time.monotonic() < end:
+                try:
+                    plain = c.decrypt(await asyncio.wait_for(c.read_message(), max(0.1, end - time.monotonic())))
+                except asyncio.TimeoutError:
+                    break
+                text = LT.disconnect_text(plain)
+                if text:
+                    out.update(result='refused', text=text)
+                    break
+        except Exception as e:  # noqa: BLE001
+            text = str(e)
+            out.update(result='refused' if text.startswith('game refused') else 'error', text=text[:120])
+        finally:
+            if c is not None:
+                try:
+                    c.w.close()
+                except Exception:  # noqa: BLE001
+                    pass
+        return out
 
 
 class TesterBot(LT.Bot):
@@ -2269,6 +2455,7 @@ class TesterBot(LT.Bot):
                 self.results.count('kicks', 'login: ' + reason, self)
             return False
         self.results.d['logins'] += 1
+        self.logins_n = getattr(self, 'logins_n', 0) + 1   # O816: a relog inside a Gambler window (tester_wager.StockWatch)
         self.live_set(cls=self.cls, level=self.level)
         self.results.log(self, 'login', 'in game')
         self.alive, self.died, self.health, self.health_at = True, False, 100, None
@@ -2424,13 +2611,20 @@ class TesterBot(LT.Bot):
             said = self.talker.last_line if self.talker is not None else None
         look = STY.view(self.style) if why and self.walking() else None   # O812: its mount and its look on the staff map
         chase = CDX.goal_words(self.codex_goal()) if why and self.walking() else None   # O813: the achievement it chases
+        event = EV.live_words(self.events.get('cur')) if why and self.walking() and self.events else None   # O817: the event it plays
+        bet = WG.live_words(self.wager_mem) if why and name == 'wager' else None   # O816: its tokens and Gambler gold on the staff map
+        if why and self.walking() and self.daily_task():   # O818: the task of the day it works on
+            chase = '; '.join(x for x in (chase, DLY.task_words(self.daily_task())) if x)
         quest = self.quest_live if why and name in ('quest', 'npc') else None   # O806: the quest step and the NPC in talk
         trade = None
         if why and self.walking():   # O805: the trade in progress on the staff map
             d = self.thub().deal_of(self.name)
             trade = '%s (%s)' % (d.label(), d.state) if d is not None else None
         guild = TG.live_words(self.ghub().reg, self.name) if why and self.walking() else None   # O808: guild and war on the staff map
-        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase) if why else BL.behaviour_view(name, todo)
+        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase, event=event) if why else BL.behaviour_view(name, todo)
+        auction = self.ac_live if why and name == 'auction' else None   # O815: the auction or market step in progress
+        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase, auction=auction) if why else BL.behaviour_view(name, todo)
+        v = BL.decision_view(name, why, score, party=party, said=said, quest=quest, trade=trade, guild=guild, look=look, chase=chase, bet=bet) if why else BL.behaviour_view(name, todo)
         self.live_set(cls=self.cls, level=self.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
 
     # ---------------------------------------------------------------- what the server sends
@@ -2593,6 +2787,7 @@ class TesterBot(LT.Bot):
                 TE.add_finding(self.world(), f[0], getattr(self, 'last_pos', None), f[1], self.name)
             self.social_text(text)   # O804: an invite that reached the bot, a line the server refused
             self.trade_text_seen(text)   # O805: a trade request, a cancelled window, a market sale line
+            self.event_heard(text, kind, 'text')   # O817: an event line (broadcast), a reward line
         if kind == 'helper':
             hk, data = detail
             seq = data.get('seq') if isinstance(data, dict) else None
@@ -2718,6 +2913,10 @@ class TesterBot(LT.Bot):
             self.style_ext(op, msg)   # O812: the level-up wings, the looks of the footprints and pieces, the dissolve kills
         if getattr(self, 'codex_ext', None) is not None and self.walking():
             self.codex_ext(op, msg)   # O813: achievement lists and unlocks, Bestiary kills, its own kills (the loot filter)
+        if getattr(self, 'event_ext', None) is not None and self.walking():
+            self.event_ext(op, msg)   # O817: the event toasts, the invasion HUD and calendar, its kills at an event
+        if getattr(self, 'daily_ext', None) is not None and self.walking():
+            self.daily_ext(op, msg)   # O818: the pass tier rows, bounty progress, its own kills
         hook = getattr(self.args, 'on_answer', None)
         if hook:
             hook(self, op, msg)
@@ -5996,8 +6195,16 @@ class TesterBot(LT.Bot):
             ready.add('style')
         scores.update(CR.needs(self.craft_state(now), self.persona))   # O810: crafting and professions
         ready |= self.craft_ready(now)   # O810: its own cooldown (CR.COOLDOWN), not the scheduler's
+        scores.update(WG.needs(self.wager_state(now), self.persona))   # O816: the roulettes and the Gambler (closed test mode only)
+        ready |= self.wager_ready(now)   # O816: its own gap (WG.WAGER_GAP)
         scores.update(self.codex_needs(now))   # O813: the Codex and the achievements (their own gaps)
         ready |= {'codex', 'achieve'}
+        scores.update(self.shops_needs(now))   # O814: the NPC shops and the exchange NPCs (their own gaps)
+        ready |= {'shops', 'exchange'}
+        scores.update(self.event_needs(now))   # O817: an event it heard, the weekly windows (their own gaps)
+        ready |= {'event', 'weekly'}
+        scores.update(self.daily_needs(now))   # O818: the daily reward, the tasks of the day, the season pass
+        ready.add('daily')
         if soc.get('role') or soc.get('invite_from'):
             ready.add('party')   # in a party (or an invite waits): no cooldown of the scheduler
         trade = self.trade_state(now)
@@ -6009,7 +6216,10 @@ class TesterBot(LT.Bot):
         pvp = PVP.needs(self.pvp_state(now), self.persona, self.index)   # O811: PvP and the arena (tester_pvp.py)
         scores.update(pvp)
         ready |= set(pvp)
+        scores.update(TA.needs(self.auction_state(now), self.persona))   # O815: the Character Bazaar and the market deeper (its own gaps)
+        ready.add('auction')
         CDX.goal_boost(scores, self.codex_goal())   # O813: the need that works toward the achievement it chases
+        DLY.task_boost(scores, self.daily_task())   # O818: the need that moves the task of the day it chases
         got = TE.choose(scores, ready, self.rng())
         if trade.get('deal_turn') and 'trade' in scores and not (got and got[0] == 'rest'):
             got = ('trade', scores['trade'][0], scores['trade'][1])   # O805: a deal waits for its move: the partner stands there waiting
@@ -7549,6 +7759,392 @@ class TesterBot(LT.Bot):
             st['pets']['refused'] += 1
 
 
+    # ---------------------------------------------------------------- O814: the NPC shops and the exchange NPCs (tester_shops.py)
+    shops = None
+
+    def shops_of(self):
+        """what the bot knows of its potions, tools, empty slots and the exchange NPCs; kept over its sessions"""
+        if self.shops is None:
+            self.shops = {'shops_at': None, 'exchange_at': None, 'found_at': None, 'potions': None, 'tools': None, 'gaps': [],
+                          'conquest': None, 'flask': None}
+        return self.shops
+
+    def shops_free(self):
+        """the bot may walk to a shop: a walking bot no check, no party check, no keystone scenario, no raid and no fight holds"""
+        a = getattr(self, 'args', None)
+        return bool(self.walking() and self.alive and not self.died and self.name not in PARTY_BUSY and not self.stay
+                    and not self.in_raid and not (getattr(a, 'checks', False) and not self.checks_done)
+                    and not (getattr(a, 'keystones', False) and not self.keytest_done))
+
+    def shops_facts(self):
+        """the facts of SH.wants: the potions and tools it counted (`!tester count`: the bag report tops potions up), its empty slots, the bag"""
+        rep, m = self.bag_report or {}, self.shops_of()
+        return {'potions': m['potions'], 'tools': m['tools'], 'gaps': m['gaps'], 'level': self.level,
+                'bag': TC.bag_fill(rep) if rep else 0.0, 'sells': int(rep.get('sell') or 0) if rep else 0}
+
+    def shops_needs(self, now):
+        m = self.shops_of()
+        cmin = shop_data(getattr(self.args, 'server_dir', None))['cmin']
+        due = SH.conquest_due(m['conquest'], self.level, m['gaps']) if m['conquest'] and int(self.level or 0) >= cmin else None
+        ago = {k: (now - m[k + '_at']) if m[k + '_at'] is not None else None for k in ('shops', 'exchange')}
+        return SH.needs({'free': self.shops_free() and not self.fighting(), 'busy': self.name in PARTY_BUSY, 'resting': bool(self.back_at),
+                         'wants': SH.wants(self.shops_facts(), self.persona), 'since_shops': ago['shops'], 'since_exchange': ago['exchange'],
+                         'level': self.level, 'exchange_due': due, 'exchange_min': min(cmin, SH.FLASK_MIN)}, self.persona)
+
+    async def shops_look(self, now):
+        """the potions and tools counted (`!tester count`, helper v49), the worn slots now and then (`!tester found`)"""
+        m = self.shops_of()
+        ids = [SH.POTIONS['health'][1], SH.POTIONS['mana'][1]] + sorted(SH.TOOLS)
+        c = await SH.counts(self, ids)
+        if c is not None:
+            m['potions'] = {'health': c['n'].get(ids[0], 0), 'mana': c['n'].get(ids[1], 0)}
+            m['tools'] = {t: c['n'].get(t, 0) for t in SH.TOOLS}
+        if m['found_at'] is None or now - m['found_at'] >= SH.FOUND_EVERY:
+            f = await self.helper_says('found', 'found', 6.0)
+            if isinstance(f, dict) and not f.get('err'):
+                m['found_at'] = now
+                m['gaps'] = sorted(TX.slot_gaps(f).values())
+        await self.npcs_known()
+        return self.quests_world().get('npcs_all') or {}
+
+    def shops_protect(self):
+        """server ids no sale may take: crafting orbs, profession materials (O810), the items its market offers list (O805)"""
+        out = set(getattr(self.args, 'orb_ids', None) or ())
+        try:
+            out |= set(craft_book()['materials'])
+        except Exception:  # noqa: BLE001 - no professions file: the Loot Buyer refuses materials anyway
+            pass
+        h = self.thub()
+        out |= {v.get('sid') for v in h.listings.values() if v.get('seller') == self.name and v.get('sid') is not None}
+        return out
+
+    def shops_reach_once(self, positions):
+        """the hub shops against their temple (a static look, once a run)"""
+        st = SH.stats_of(self.results)
+        if st.get('reach_seen') or not positions:
+            return
+        st['reach_seen'] = True
+        st['floor_rule'] = shop_data(getattr(self.args, 'server_dir', None))['floor']
+        for kind, detail in SH.reach_findings(positions):
+            SH.add_finding(st, kind, self.name, detail)
+
+    async def do_shops(self, clock):
+        """O814: an NPC shop on foot: the NPC its wants name (potions, a tool, a basic piece, loot to sell), hi, trade, buy, sell, bye"""
+        if not self.shops_free():
+            return None
+        m, now = self.shops_of(), time.monotonic()
+        m['shops_at'] = now
+        why = (self.shops_needs(now).get('shops') or (0, ''))[1]
+        positions = await self.shops_look(now)
+        data = shop_data(getattr(self.args, 'server_dir', None))
+        SH.stats_of(self.results)['floor_rule'] = data['floor']
+        self.shops_reach_once(positions)
+        ok = await SH.shop_errand(self, JourneyIO(self, clock), clock, self.shops_facts(), data['cat'], positions, self.shops_protect(), why)
+        m['shops_at'] = time.monotonic()
+        self.hunt_since = None
+        return ok
+
+    async def do_exchange(self, clock):
+        """O814: an exchange NPC on foot: Iselde Varrow's window (Conquest Tokens, shards) or Veyra's Everfull flask upgrade"""
+        if not self.shops_free():
+            return None
+        m, now = self.shops_of(), time.monotonic()
+        m['exchange_at'] = now
+        data = shop_data(getattr(self.args, 'server_dir', None))
+        due = SH.conquest_due(m['conquest'], self.level, m['gaps']) if m['conquest'] else None
+        npc = SH.exchange_pick(self.level, data['cmin'], self.persona, self.rng(), SH.CONQUEST if due else None)
+        if npc is None:
+            return None
+        why = (self.shops_needs(now).get('exchange') or (0, ''))[1]
+        positions = await self.shops_look(now)
+        ok = await SH.exchange_errand(self, JourneyIO(self, clock), clock, npc, m['gaps'], None, m, data['cat'], positions, why)
+        m['exchange_at'] = time.monotonic()
+        self.hunt_since = None
+        return ok
+    # ---------------------------------------------------------------- O816: the roulettes and the Gambler (tester_wager.py)
+    # A wager visit is one need of the walking run (`wager`, WG.needs, its own gap WG.WAGER_GAP): the tokens it carries for each roulette (its
+    # bag look, then `!tester wager`), the spins its personality wants (WG.spins_wanted), the walk to the lever, the pulls, the prize of each
+    # read back from the helper's record; or a visit to the Gambler with a budget of its own (WG.visit_budget), the slot it needs, an early
+    # refresh now and then, the stock and the rarities watched. Only while closed test mode is on: a spin and a purchase change its items and
+    # gold (the market's rule, O805).
+    wager_mem = None
+
+    def wager_stats(self):
+        st = self.results.d.get('wager')
+        if st is None:
+            st = self.results.d['wager'] = WG.new_stats()
+            st['source'] = ', '.join(sorted(r['file'] for r in wager_book()['roulettes'].values())) + ', ' + wager_book()['gamble'].get('source', '')
+        return st
+
+    def wager_me(self):
+        m = self.wager_mem
+        if m is None:
+            if self.persona is None:
+                self.persona = TE.personality(self.index)
+            m = self.wager_mem = {'last': None, 'gamble_at': None, 'tokens': {}, 'free': {}, 'rng': random.Random(8161 * (self.index + 1))}
+            self.wager_stats()['bots'][self.name] = {'keep': WG.keep_share(self.persona), 'bet': WG.bet(self.persona)}
+        return m
+
+    def wager_busy(self):
+        """a check or a party check holds the bot, or it is not walking: no wager visit"""
+        return self.name in PARTY_BUSY or self.checks_stay() or (self.checks is not None and not self.checks_done) or not self.walking()
+
+    def wager_tokens(self):
+        """{title: tokens held}: the newest of its bag look (top-level rows) and its last `!tester wager` answer"""
+        m, out = self.wager_me(), {}
+        rows = (self.bag_report or {}).get('rows') or []
+        for title, r in wager_book()['roulettes'].items():
+            n = sum(int(x.get('n') or 1) for x in rows if isinstance(x, dict) and int(x.get('id') or 0) == int(r.get('token') or -1))
+            out[title] = max(n, int(m['tokens'].get(title) or 0))
+        return out
+
+    def wager_state(self, now):
+        m = self.wager_me()
+        books = wager_book()['roulettes']
+        spins = {t: WG.spins_wanted(n, books[t]['need'], self.persona) for t, n in self.wager_tokens().items() if t in books}
+        return {'closed': bool(self.market_on()), 'busy': self.wager_busy(), 'resting': bool(self.back_at), 'party': self.group() is not None,
+                'since': None if m['last'] is None else now - m['last'], 'spins': spins, 'level': self.level,
+                'min_level': wager_book()['gamble']['min_level'],
+                'gamble_due': m['gamble_at'] is None or now - m['gamble_at'] >= WG.GAMBLE_GAP}
+
+    def wager_ready(self, now):
+        m = self.wager_me()
+        return {'wager'} if m['last'] is None or now - m['last'] >= WG.WAGER_GAP else set()
+
+    def wager_find(self, kind, detail):
+        WG.add_finding(self.wager_stats(), kind, detail, self.name)
+        self.results.log(self, 'BUG', 'wager finding: %s: %s' % (kind, detail))
+
+    def wager_texts(self, lines):
+        b = wager_book()
+        for line in lines or []:
+            for kind, detail in WG.text_findings(line, b['formats'], b['pt']):
+                self.wager_find(kind, detail)
+
+    def wager_live(self, step, why, title=None, extra=None):
+        if self.results.live is not None:
+            v = BL.decision_view('wager', '%s: %s' % (step, why), None, steps=WG.live_steps(step, why, title, extra))
+            self.live_set(goal=v['goal'], why=v['why'], plan=v['plan'])
+
+    async def wager_look(self, io):
+        """`!tester wager` (helper v53): its tokens, the levers, its gold, the spins recorded. None when the helper is older"""
+        r = await io.helper('wager', 'wager', TX.ANSWER)
+        if not isinstance(r, dict) or r.get('err'):
+            return None
+        m = self.wager_me()
+        m['tokens'] = {t: int((v or {}).get('n') or 0) for t, v in (r.get('tokens') or {}).items()}
+        if r.get('v'):
+            self.wager_stats()['helper'] = int(r['v'])   # the report names the helper version of the run
+        return r
+
+    async def do_wager(self, clock):
+        """O816: one wager visit (tester_wager.py): the look, the step (spins of the roulette whose tokens it carries, or the Gambler), played
+        and read back. None (not judged) when nothing was to do, closed mode is off or the helper is older than this need"""
+        if self.wager_busy():
+            return None
+        m, st = self.wager_me(), self.wager_stats()
+        m['last'] = time.monotonic()
+        if not self.market_on():
+            WG.note_step(st, 'none', 'closed mode off')
+            return None
+        io = ExploreIO(self, clock)   # its use_at reads the server's lines of a pull (a lever on the map)
+        look = await self.wager_look(io)
+        if look is None:
+            WG.note_step(st, 'look', 'no wager answer (helper older than v53)')
+            return None
+        books = wager_book()['roulettes']
+        f = {'spins': {t: WG.spins_wanted(m['tokens'].get(t, 0), books[t]['need'], self.persona) for t in books},
+             'gamble_due': m['gamble_at'] is None or time.monotonic() - m['gamble_at'] >= WG.GAMBLE_GAP, 'level': self.level,
+             'min_level': wager_book()['gamble']['min_level']}
+        step, title, why = WG.next_step(f, m['rng'])
+        if step is None:
+            WG.note_step(st, 'none', why)
+            return None
+        self.results.log(self, 'do', 'wager: %s (%s)' % (step, why))
+        self.wager_live(step, why, title)
+        if step == 'spin':
+            ok = await self.wager_spins(clock, io, look, title, f['spins'][title])
+        else:
+            ok = await self.wager_gamble(clock, io, look)
+        WG.note_step(st, step, 'ok' if ok else 'not judged' if ok is None else 'failed')
+        if self.walking() and not self.wager_busy():
+            self.want_back, self.hunt_since = True, None   # it walked to a lever or the Gambler: the walk back to its hunt is the next `back` need
+        return ok
+
+    async def wager_walk(self, clock, lever, title):
+        """next to a roulette lever on foot (legs toward it when it is far on its floor, the temple first from another floor); the helper's
+        `wager go` last, counted. -> 'foot', 'helper' or why not"""
+        p = lever.get('pos') or {}
+        goal = (int(p.get('x') or 0), int(p.get('y') or 0), int(p.get('z') or 0))
+        here = TE.pos_of(self.last_pos)
+        if here and here[2] != goal[2]:
+            await self.go_town(clock, 'the %s roulette is on another floor: from the temple' % title)
+            here = TE.pos_of(self.last_pos)
+        if here and here[2] == goal[2] and TE.cheb(here, goal) > 25:
+            t = {'kind': 'mark', 'k': 'lever', 'n': '%s roulette' % title, 'x': goal[0], 'y': goal[1], 'z': goal[2]}
+            await TE.walk_watch(ExploreIO(self, clock), self.explorer_of(), self.world(), t, 4)
+        how = await self.walk_to('pos %d %d %d' % goal, clock)
+        if how in ('foot', 'gone'):
+            return how
+        r = await self.helper_says('wager go %d' % int(lever.get('aid') or 0), 'wager', 6.0)
+        if isinstance(r, dict) and r.get('go'):
+            TE.note_fallback(self.world(), 'wager: the %s roulette lever: %s' % (title, how))
+            self.wager_stats()['fallbacks'] += 1
+            return 'helper'
+        return how
+
+    async def wager_pull(self, io, lever, title, wait):
+        """one pull of the lever (0x82 on its tile, as a click) and the record of the spin: (record or None, tokens after, the text lines)"""
+        p = lever.get('pos') or {}
+        n0 = self.recent_n
+        await io.use_at({'x': p.get('x'), 'y': p.get('y'), 'z': p.get('z')}, lever.get('clientId'), lever.get('stackpos') or 1)
+        t0 = time.monotonic()
+        rec, after = None, None
+        aids = wager_book()['roulettes'][title]['aids']
+        while time.monotonic() - t0 < wait and io.alive():
+            await io.sleep(2.0)
+            r = await io.helper('wager', 'wager', TX.ANSWER)
+            if isinstance(r, dict) and not r.get('err'):
+                after = int(((r.get('tokens') or {}).get(title) or {}).get('n') or 0)
+                mine = [s for s in r.get('spins') or [] if isinstance(s, dict) and int(s.get('aid') or 0) in aids]
+                if mine:
+                    rec = mine[-1]
+                    break
+        new = min(self.recent_n - n0, len(self.recent))
+        return rec, after, list(self.recent[-new:]) if new > 0 else []
+
+    async def wager_spins(self, clock, io, look, title, n):
+        """the spins of one roulette: the walk to its lever, `n` pulls with their prizes and findings, the token count read before and after
+        each; after its last token, one more pull once per roulette and run (a spin without a token must be refused)"""
+        st, m = self.wager_stats(), self.wager_me()
+        roul = wager_book()['roulettes'][title]
+        lever = next((l for l in look.get('levers') or [] if isinstance(l, dict) and int(l.get('aid') or 0) in roul['aids']), None)
+        if lever is None:
+            WG.note_step(st, 'spin', 'scan running' if look.get('scan') else 'no lever found')
+            return None
+        how = await self.wager_walk(clock, lever, title)
+        if how not in ('foot', 'helper'):
+            return None
+        row = WG.roulette_row(st, title)
+        held = int(m['tokens'].get(title) or 0)
+        row['kept'] += max(0, held - n * roul['need'])
+        done = 0
+        for _ in range(n):
+            if not io.alive():
+                break
+            before = held
+            rec, after, lines = await self.wager_pull(io, lever, title, WG.SPIN_WAIT)
+            self.wager_texts(lines)
+            free = bool(m['free'].get(title))
+            outcome, key, fs = WG.spin_findings(rec, roul, self.level, wager_book()['hunting'], before, after, free)
+            for kind, detail in fs:
+                self.wager_find(kind, detail)
+            WG.note_spin(st, title, outcome, key, (before - after) if after is not None else 0)
+            m['free'][title] = rec is not None and not rec.get('ok')
+            if after is not None:
+                held = m['tokens'][title] = after
+            if outcome == 'refused':
+                break
+            done += 1
+            self.wager_live('spin', '%d of %d at the %s roulette' % (done, n, title), title, 'Last prize: %s' % (key or outcome))
+            self.results.log(self, 'do', 'wager: %s roulette: %s' % (title, key or outcome))
+            await io.sleep(WG.SPIN_GAP)
+        probes = st.setdefault('probed', [])
+        if held < roul['need'] and title not in probes and not m['free'].get(title) and io.alive():
+            probes.append(title)
+            st['probes']['tried'] += 1
+            rec, _, lines = await self.wager_pull(io, lever, title, WG.SPIN_WAIT / 2)
+            self.wager_texts(lines)
+            f = WG.probe_finding(rec, m['free'].get(title))
+            if f:
+                self.wager_find(*f)
+            else:
+                st['probes']['refused'] += 1
+        return True if done else None
+
+    async def wager_gamble(self, clock, io, look):
+        """the Gambler: the visit's budget, the stock watched, the slot it needs (a gap first, then its worst piece), an early refresh when it
+        likes to bet, each purchase read back (the gold, the reveal, the piece and its item level), the rarities counted against the window's odds"""
+        st, m = self.wager_stats(), self.wager_me()
+        g, book = st['gamble'], wager_book()
+        m['gamble_at'] = time.monotonic()
+        gold = int(look.get('money') or 0) + int(look.get('bank') or 0)
+        budget = WG.visit_budget(self.persona, self.level, gold, book['hunting'])
+        found, _ = await TX.found_look(io)
+        why, _ = await TX.chore_walk(io, self.name, 'Mordecai Ashwager')
+        if why:
+            return None
+        g['visits'] += 1
+        try:
+            reply = await io.request('gamble', 'open', {}, ('state',), TX.ANSWER)
+            a = (reply or {}).get('data') if isinstance(reply, dict) else None
+            if not isinstance(a, dict):
+                return None
+            f = book['watch'].note(self.name, a, getattr(self, 'logins_n', 0))
+            if f:
+                self.wager_find(*f)
+            odds = WG.rarity_shares(a)
+            if odds:
+                g['odds'] = odds
+            left, bought, refreshed, any_ok = budget, set(), False, None
+            for _ in range(WG.PIECES_MAX + 1):
+                row, why = WG.pick_piece(a.get('items'), found, left, bought)
+                if row is None:
+                    if WG.refresh_wanted(a, left, self.persona, refreshed):
+                        refreshed = True
+                        await io.sleep(TX.GAMBLE_GAP)
+                        r = await io.request('gamble', 'reroll', {'w': a.get('w')}, ('result',), TX.ANSWER)
+                        res = (r or {}).get('data') if isinstance(r, dict) else None
+                        await io.sleep(TX.GAMBLE_GAP)
+                        again = await io.request('gamble', 'open', {}, ('state',), TX.ANSWER)
+                        b = (again or {}).get('data') if isinstance(again, dict) else None
+                        for kind, detail in WG.refresh_findings(book['gamble'], a, b, res, a.get('money'), (b or {}).get('money')):
+                            self.wager_find(kind, detail)
+                        self.wager_texts([(res or {}).get('text')] if isinstance(res, dict) else [])
+                        if isinstance(res, dict) and res.get('ok') and isinstance(b, dict):
+                            spent = int(a.get('money') or 0) - int(b.get('money') or 0)
+                            g['refresh']['n'] += 1
+                            g['refresh']['gold'] += max(0, spent)
+                            left -= max(0, spent)
+                            book['watch'].note(self.name, b, getattr(self, 'logins_n', 0))
+                            a = b
+                            continue
+                    elif WG.pick_piece(a.get('items'), found, gold, bought)[0] is not None:
+                        g['stops'] += 1
+                    break
+                self.wager_live('gamble', why, None, '%s (%s) for %s gold' % (row.get('n'), row.get('sn'), row.get('p')))
+                await io.sleep(TX.GAMBLE_GAP)
+                r = await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('result',), TX.ANSWER)
+                res = (r or {}).get('data') if isinstance(r, dict) else None
+                await io.sleep(TX.GAMBLE_GAP)
+                again = await io.request('gamble', 'open', {}, ('state',), TX.ANSWER)
+                b = (again or {}).get('data') if isinstance(again, dict) else None
+                pc = await io.helper('wager piece %d' % int(row.get('id') or 0), 'wager', TX.ANSWER)
+                pieces = pc.get('pieces') if isinstance(pc, dict) and isinstance(pc.get('pieces'), list) else None
+                for kind, detail in WG.buy_findings(row, a, b, res, pieces):
+                    self.wager_find(kind, detail)
+                self.wager_texts([(res or {}).get('text')] if isinstance(res, dict) else [])
+                ok = isinstance(res, dict) and bool(res.get('ok'))
+                any_ok = bool(any_ok) or ok
+                if ok:
+                    g['pieces'] += 1
+                    g['gold'] += int(row.get('p') or 0)
+                    m['spent'] = int(m.get('spent') or 0) + int(row.get('p') or 0)
+                    WG.count(g['slots'], str(row.get('s')))
+                    WG.count(g['why'], why.split(':')[0])
+                    rv = res.get('reveal') if isinstance(res.get('reveal'), dict) else {}
+                    if rv.get('rn'):
+                        WG.count(g['rarities'], str(rv['rn']))
+                    left -= int(row.get('p') or 0)
+                    bought.add(row.get('s'))
+                    self.results.log(self, 'do', 'wager: the Gambler: %s %s for %s gold (%s)' % (rv.get('rn') or '?', row.get('n'), row.get('p'), why))
+                if not isinstance(b, dict) or len(bought) >= WG.PIECES_MAX:
+                    break
+                a = b
+            return any_ok
+        finally:
+            await io.request('gamble', 'close', {}, [], TX.ANSWER)
+
     # ---------------------------------------------------------------- O813: the Codex and the achievements (tester_codex.py)
     codex = None
 
@@ -7825,6 +8421,1068 @@ class TesterBot(LT.Bot):
             self.talk_party_or('title_on', 'say', what=pick)
             self.results.log(self, 'codex', 'wears the title %s' % pick)
 
+    # ---------------------------------------------------------------- O818: the season pass and the daily rewards (tester_daily.py)
+    daily = None
+
+    def daily_of(self):
+        """what the bot knows of its daily reward, its tasks and its season pass; the claim day and streak come from the run's state folder"""
+        if self.daily is None:
+            path = self.daily_book_path()
+            if path not in DAILY_BOOKS:
+                DAILY_BOOKS[path] = DLY.load_books(path) if path else {}
+            self.daily = {'book': dict(DAILY_BOOKS[path].get(self.name) or DLY.new_book()), 'look_at': None, 'look_day': None,
+                          'login_at': time.monotonic(), 'kills': 0, 'seen': set(), 'tier_chunks': [], 'tiers': {}, 'tiers_season': None,
+                          'prev': None, 'prev_at': 0.0, 'prev_kills': 0, 'board': None, 'bwatch': {}, 'tasks': [], 'probed': False,
+                          'twice_day': None, 'noted': set(), 'counted': False, 'static': False}
+        return self.daily
+
+    def daily_book_path(self):
+        folder = getattr(getattr(self, 'args', None), 'state', '') or ''
+        return os.path.join(folder, DLY.BOOK_FILE) if isinstance(folder, str) and folder else ''
+
+    def daily_save(self):
+        path = self.daily_book_path()
+        books = DAILY_BOOKS.setdefault(path, {})
+        books[self.name] = dict(self.daily_of()['book'])
+        if path:
+            try:
+                write_private(path, json.dumps(books, indent=1, sort_keys=True))
+            except OSError:
+                pass
+
+    def daily_stats(self):
+        st = self.results.d.get('daily')
+        if st is None:
+            st = self.results.d['daily'] = DLY.new_stats()
+        return st
+
+    def daily_finding(self, kind, detail):
+        c = self.daily_of()
+        key = (kind, str(detail)[:50])
+        if key in c['noted']:
+            return
+        c['noted'].add(key)
+        TE.add_finding(self.daily_stats(), kind, getattr(self, 'last_pos', None), detail, self.name)
+        self.results.log(self, 'FINDING', '%s: %s' % (kind, detail))
+
+    def daily_task(self):
+        return self.daily['tasks'] if self.daily is not None else None
+
+    def daily_needs(self, now):
+        c = self.daily_of()
+        return DLY.needs({'free': self.codex_free(), 'fight': self.fighting(), 'now': now, 'now_ts': time.time(), 'since_login': now - c['login_at'],
+                          'look_at': c['look_at'], 'look_day': c['look_day'], 'level': self.level}, self.persona)
+
+    def daily_ext(self, op, msg):
+        """the tier rows of the pass (`tiers` chunks), the bounty progress pushes and its own kills (the loot filter's `kill` names the monster)"""
+        ops, data, action = self.args.ops, msg.get('data'), msg.get('action')
+        if not isinstance(data, dict):
+            return
+        c = self.daily_of()   # its kills count from the login on (a bounty of a monster it kills)
+        if op == ops.get('seasonPass') and action == 'tiers':
+            c['tier_chunks'].append(data)
+        elif op == ops.get('bounty') and action == 'progress' and data.get('state') == 'done' and data.get('key') in c['bwatch']:
+            c['bwatch'].pop(data['key'], None)
+            self.daily_stats()['tasks']['bounties_done'] += 1
+        elif op == ops.get('lootfilter') and action == 'kill' and data.get('m'):
+            m = str(data['m']).lower()
+            c['kills'] += 1
+            c['seen'].add(m)
+            for w in c['bwatch'].values():
+                if w['name'] == m:
+                    w['kills'] += 1
+
+    async def do_daily(self, clock):
+        """O818: the daily reward claimed in its window, the season pass read, claimed and held to the config, the bounty board read and a contract
+        of a monster of its hunt taken; the tasks of the day picked by level and personality (their need scores more)"""
+        if not self.codex_free():
+            return None
+        c, st, rng = self.daily_of(), self.daily_stats(), self.rng()
+        now, ts = time.monotonic(), time.time()
+        c['look_at'], c['look_day'] = now, DLY.day_key(ts)
+        if not c['counted']:
+            c['counted'] = True
+            st['bots'] += 1
+        sdir = getattr(self.args, 'server_dir', None) or DLY.SERVER
+        if not c['static']:   # once a bot: the server texts this module reads and the challenge texts must have their pt-BR
+            c['static'] = True
+            for kind, detail in DLY.missing_pt(sdir, DLY.load_pass(sdir)):
+                self.daily_finding(kind, detail)
+        io = CheckIO(self, clock)
+        pt = self.codex_pt()
+        pmap = DLY.pt_map(sdir) if pt else None
+        if pt:
+            self.codex_hello('pt-BR')
+            await asyncio.sleep(0.3)
+        try:
+            ok = await self.daily_reward(io, ts, pt, pmap, sdir)
+            await self.daily_pass(io, ts, pt, pmap, sdir)
+            await self.daily_bounty(io, ts, sdir)
+        finally:
+            if pt:
+                self.codex_hello('en')   # the bot's other checks read the English texts
+        old = c['tasks'][0][0] if c['tasks'] else None
+        c['tasks'] = DLY.pick_tasks(c['prev'], self.persona, self.level, rng, has_bounty=bool(c['board']), cfg=DLY.load_pass(sdir))
+        if c['tasks'] and c['tasks'][0][0] != old:
+            DLY.count(st['tasks']['chased'], c['tasks'][0][0])
+            self.results.log(self, 'daily', 'chases the %s' % DLY.task_words(c['tasks']))
+        return ok
+
+    def daily_texts(self, n0):
+        new = min(self.recent_n - n0, len(self.recent))
+        return list(self.recent[-new:]) if new > 0 else []
+
+    async def daily_reward(self, io, ts, pt, pmap, sdir):
+        c, st = self.daily_of(), self.daily_stats()
+        cfg = DLY.load_daily(sdir) or {}
+        today = DLY.day_key(ts)
+        probe = await io.helper('daily state', 'daily', TX.ANSWER)   # the server's own day key (`!tester daily`, read only)
+        if isinstance(probe, dict) and probe.get('today') and min(DLY.to_midnight(ts), 86400 - DLY.to_midnight(ts)) > DLY.RESET_SLACK:
+            if int(probe['today']) != today:
+                self.daily_finding('a reset at the wrong time', "the server's day is %s, Brasilia's %s" % (probe['today'], today))
+        reply = await io.request('daily', 'open', {}, ['OpenDailyWindow'], TX.ANSWER)
+        v = DLY.window_view((reply or {}).get('data') if isinstance(reply, dict) else None)
+        if v is None:
+            return self.failed('daily', {'err': 'no daily window'})
+        st['daily']['looks'] += 1
+        for kind, detail in DLY.window_problems(v, c['book'], today, ts, cfg):
+            self.daily_finding(kind, detail)
+        if v['taken']:
+            st['daily']['taken'] += 1
+            if not c['book'].get('last'):   # its first look: the window's streak is what it remembers from now on
+                c['book'] = dict(DLY.book_after_claim(c['book'], today, v['streak']), claims=int(c['book'].get('claims') or 0))
+                self.daily_save()
+            if c['twice_day'] != today:   # once a day: the window's claim again (a person clicks twice): nothing may come
+                c['twice_day'] = today
+                st['daily']['twice_probes'] += 1
+                n0 = self.recent_n
+                await io.request('daily', 'calim', DLY.claim_value(v['slot']), ['OpenDailyWindow'], TX.ANSWER)
+                await asyncio.sleep(1.0)
+                for kind, detail in DLY.twice_problems(self.daily_texts(n0), pmap):
+                    self.daily_finding(kind, detail)
+        else:
+            n0 = self.recent_n
+            again = await io.request('daily', 'calim', DLY.claim_value(v['slot']), ['OpenDailyWindow'], TX.ANSWER)
+            await asyncio.sleep(1.0)
+            after = DLY.window_view((again or {}).get('data') if isinstance(again, dict) else None)
+            if after is None or not after['taken']:
+                reopen = await io.request('daily', 'open', {}, ['OpenDailyWindow'], TX.ANSWER)
+                after = DLY.window_view((reopen or {}).get('data') if isinstance(reopen, dict) else None) or after
+            found, paid = DLY.claim_problems(v, after, self.daily_texts(n0), cfg, pt, pmap)
+            for kind, detail in found:
+                self.daily_finding(kind, detail)
+            if paid:
+                st['daily']['claims'] += 1
+                c['book'] = DLY.book_after_claim(c['book'], today, after['streak'])
+                self.daily_save()
+                DLY.count(st['daily']['streaks'], str(after['streak']))
+                st['daily']['streak_max'] = max(st['daily']['streak_max'], after['streak'])
+                self.results.log(self, 'daily', 'claimed day %d, streak %d' % (v['slot'], after['streak']))
+                if self.rng().random() < 0.3:
+                    self.talk_party_or('daily_claim', 'say', what=str(after['streak']))
+            else:
+                st['daily']['refused'] += 1
+        await io.request('daily', 'closed', {}, [], 1.0)   # the window closed: the next login window may open
+        return True
+
+    async def daily_pass(self, io, ts, pt, pmap, sdir):
+        c, st = self.daily_of(), self.daily_stats()
+        cfg = DLY.load_pass(sdir)
+        if cfg is None:
+            return
+        if int(self.level or 0) < cfg['minLevel']:
+            st['pass']['below_level'] += 1
+            return
+        reply = await io.request('seasonPass', 'open', {}, ['state'], TX.ANSWER)
+        a = (reply or {}).get('data') if isinstance(reply, dict) else None
+        if not isinstance(a, dict) or not (a.get('season') or {}).get('id'):
+            st['pass']['no_season'] += 1
+            return
+        now = time.monotonic()
+        st['pass']['looks'] += 1
+        for kind, detail in DLY.pass_problems(a, cfg, ts, pt, pmap):
+            self.daily_finding(kind, detail)
+        prev = c['prev']
+        if prev is not None:
+            own = {'kills': c['kills'] - c['prev_kills'], 'age': now - c['prev_at']}
+            for kind, detail in DLY.progress_problems(prev, a, cfg, own, now):
+                self.daily_finding(kind, detail)
+            if (prev.get('season') or {}).get('id') == a['season']['id']:
+                st['pass']['xp_gained'] += max(0, int(a.get('xp') or 0) - int(prev.get('xp') or 0))
+                up = int(a.get('tier') or 0) - int(prev.get('tier') or 0)
+                if up > 0:
+                    st['pass']['level_ups'] += up
+                    self.talk_party_or('pass_tier', 'say', what=str(a.get('tier')))
+                r0 = DLY.challenge_rows(prev)
+                for k, r in DLY.challenge_rows(a).items():
+                    if r.get('done') and k in r0 and not r0[k].get('done'):
+                        st['tasks']['done'] += 1
+                        st['tasks']['counted_own'] += 1 if (cfg['challenges'].get(k) or {}).get('stat') == 'kill' else 0
+                        self.results.log(self, 'daily', 'challenge done: %s' % r.get('text'))
+                        if self.rng().random() < 0.4:
+                            self.talk_party_or('task_done', 'say', what=str(r.get('text') or k).lower())
+        if c['tiers_season'] != a['season']['id']:   # the tier rows once a season: what each claim must give
+            c['tier_chunks'] = []
+            await io.request('seasonPass', 'tiers', {'season': a['season']['id']}, ['tiers'], TX.ANSWER)
+            await self.wait_until(lambda: any(int(ch.get('last') or 0) >= int(ch.get('total') or 0) for ch in c['tier_chunks']), 3.0)
+            c['tiers'], c['tiers_season'] = DLY.tier_rows(c['tier_chunks']), a['season']['id']
+        b = a
+        if DLY.claimable(a, 0) or DLY.claimable(a, 1):
+            n0 = self.recent_n
+            await io.request('seasonPass', 'claimAll', {}, ['state'], TX.ANSWER)
+            await asyncio.sleep(1.0)
+            again = await io.request('seasonPass', 'open', {}, ['state'], TX.ANSWER)
+            b = (again or {}).get('data') if isinstance(again, dict) else None
+            texts = self.daily_texts(n0)
+            st['pass']['claims'] += 1
+            for track, key in ((0, 'tiers_claimed'), (1, 'premium_claimed')):
+                found, got = DLY.pass_claim_problems(a, b, texts, c['tiers'], pt, pmap, track)
+                for kind, detail in found:
+                    self.daily_finding(kind, detail)
+                st['pass'][key] += len(got)
+            if not isinstance(b, dict):
+                b = a
+        reached = int(b.get('tier') or 0)
+        if DLY.PREMIUM_PROBE and not b.get('premium') and reached >= 1 and not c['probed']:
+            c['probed'] = True   # once a session: the premium reward of a reached tier, without the premium track, must be refused
+            st['pass']['premium_probes'] += 1
+            tier = 1 + self.rng().randrange(reached)
+            again = await io.request('seasonPass', 'claim', {'tier': tier, 'track': 1}, ['state'], TX.ANSWER)
+            after = (again or {}).get('data') if isinstance(again, dict) else None
+            for kind, detail in DLY.premium_probe_problems(b, after, tier):
+                self.daily_finding(kind, detail)
+        DLY.count(st['pass']['tiers'], str(reached))
+        c['prev'], c['prev_at'], c['prev_kills'] = b, now, c['kills']
+
+    async def daily_bounty(self, io, ts, sdir):
+        c, st = self.daily_of(), self.daily_stats()
+        reply = await io.request('bounty', 'open', {}, ['board'], TX.ANSWER)
+        board = (reply or {}).get('data') if isinstance(reply, dict) else None
+        if not isinstance(board, dict):
+            return
+        now = time.monotonic()
+        keys = {x['key']: x for x in DLY.board_contracts(board)}
+        for key in list(c['bwatch']):   # a contract of an earlier day is gone with the roll; a finished one is counted
+            x = keys.get(key)
+            if x is None:
+                c['bwatch'].pop(key, None)
+            elif x.get('state') == 'done':
+                c['bwatch'].pop(key, None)
+                st['tasks']['bounties_done'] += 1
+        for kind, detail in DLY.bounty_problems(board, c['bwatch'], now, ts, DLY.load_bounty(sdir)['rollHour']):
+            self.daily_finding(kind, detail)
+        c['board'] = board
+        pick = DLY.pick_bounty(board, c['seen'], self.persona, self.level, self.rng())
+        if pick is None:
+            return
+        again = await io.request('bounty', 'accept', {'key': pick['key']}, ['board'], TX.ANSWER)
+        after = (again or {}).get('data') if isinstance(again, dict) else None
+        took = next((x for x in DLY.board_contracts(after) if x['key'] == pick['key'] and x.get('state') == 'active'), None) if after else None
+        if took is not None:
+            c['bwatch'][pick['key']] = {'name': str(pick.get('name') or '').lower(), 'kills': 0, 'at': now}
+            st['tasks']['bounties_taken'] += 1
+            c['board'] = after
+            self.results.log(self, 'daily', 'took the bounty %s x%s' % (pick.get('name'), pick.get('count')))
+
+
+    # ---------------------------------------------------------------- O817: the events and the invasions (tester_events.py)
+    events = None
+
+    def event_of(self):
+        """what the bot heard of the events and plays now; kept over its sessions"""
+        if self.events is None:
+            self.events = {'pending': None, 'cur': None, 'playing': False, 'kills': 0, 'rewards': [], 'weekly_at': None,
+                           'login_at': time.monotonic(), 'counted': False, 'noted': set(), 'decided': {}}
+        return self.events
+
+    def event_stats(self):
+        st = self.results.d.get('events')
+        if st is None:
+            st = self.results.d['events'] = EV.new_stats()
+            st['pt_gaps'] = EV.pt_gaps(getattr(self.args, 'events_pt', None) or {})
+        return st
+
+    def event_finding(self, kind, detail):
+        e = self.event_of()
+        key = (kind, str(detail)[:50])
+        if key in e['noted']:
+            return
+        e['noted'].add(key)
+        TE.add_finding(self.event_stats(), kind, getattr(self, 'last_pos', None), detail, self.name)
+        self.results.log(self, 'FINDING', '%s: %s' % (kind, detail))
+
+    def event_cfg(self):
+        return getattr(self.args, 'events_cfg', None) or {}
+
+    def event_heard(self, text, kind, via):
+        """a line of the server: an event line: counted, its text and schedule
+        checked, the event pending for the bot's decision, the waves and the end of the one it plays, a reward line"""
+        e = self.event_of()
+        h = EV.hear(text, getattr(self.args, 'events_pt', None))
+        if h is None:
+            return
+        st, now = self.event_stats(), time.monotonic()
+        key = EV.note_heard(st, h, via, time.time(), self.name)
+        for k, d in EV.text_problems(text, h):
+            self.event_finding(k, d)
+        f, k, ph = EV.facts(h), h['kind'], h['phase']
+        row = st['events'].get(key) or {}
+        if ph in ('start', 'open') and k in ('invasion', 'worldboss', 'xmas', 'harvest') and row.get('bots') == 1:
+            bad = EV.schedule_problem(k, time.time(), self.event_cfg())   # the first bot that hears it checks the clock
+            if bad:
+                self.event_finding(*bad)
+        if ph == 'reward':
+            if via == 'text':   # the toast repeats the line
+                e['rewards'].append(text)
+                if not e['playing']:
+                    for kk, d in EV.reward_problems(k, [text]):
+                        self.event_finding(kk, d)
+            return
+        if ph == 'refused':
+            EV.skip(st, k, 'turned back by the server: %s' % text[:60])
+            return
+        cur, pend = e['cur'], e['pending']
+        if cur and cur.get('kind') == k and ph == 'wave':
+            cur['wave'], cur['waves'] = f.get('wave'), f.get('waves')
+        if ph in ('end', 'cancel', 'close'):
+            if pend and (pend.get('kind') == k or (k == 'worldevent' and pend.get('kind') in ('storm', 'golden', 'merchant')
+                                                   and pend.get('area') == f.get('area'))):
+                e['pending'] = None
+                EV.skip(st, pend['kind'], 'over before the bot was free')
+            return
+        if ph in ('warn', 'start', 'open') and k != 'worldevent' and not (cur and cur.get('kind') == k) \
+                and not (pend and pend.get('kind') == k):
+            e['pending'] = {'kind': k, 'phase': ph, 'area': f.get('area'), 'heard_at': now,
+                            'at': now + 60.0 * (f.get('minutes') or 0) if ph == 'warn' else now}
+
+    def event_ext(self, op, msg):
+        """the toasts of the notification opcode, the invasion HUD and its end, the upcoming events window, its kills at an event"""
+        ops, data, action = self.args.ops, msg.get('data'), msg.get('action')
+        e = self.event_of()
+        if op == ops.get('notifications') and action in ('invasion', 'worldevent') and msg.get('message'):
+            self.event_heard(str(msg['message']), None, 'toast')
+        elif op == ops.get('invasion') and isinstance(data, dict):
+            if action == 'hud':
+                cur = e['cur']
+                if cur and cur.get('kind') == 'invasion':
+                    cur['wave'], cur['waves'] = data.get('wave'), data.get('waves')
+                elif not e['pending'] and data.get('phase') == 'running' and data.get('area') and not e.get('hud_seen'):
+                    e['hud_seen'] = True   # the HUD of a running invasion the bot heard no line of (it logged in during it)
+                    EV.count(self.event_stats()['heard_by'], 'hud')
+                    e['pending'] = {'kind': 'invasion', 'phase': 'start', 'area': data.get('area'), 'heard_at': time.monotonic(),
+                                    'at': time.monotonic()}
+            elif action == 'end':
+                e['hud_seen'] = False
+        elif op == ops.get('lootfilter') and action == 'kill' and e['playing']:
+            e['kills'] += 1
+
+    def event_needs(self, now):
+        e = self.event_of()
+        return EV.needs({'free': self.codex_free(), 'fight': self.fighting(), 'now': now, 'pending': e['pending'],
+                         'since_login': now - e['login_at'], 'weekly_at': e['weekly_at']}, self.persona)
+
+    def event_bot(self, kind):
+        """the bot as tester_events.decide reads it: level, personality, what keeps it, its party and whether its leader went"""
+        busy = None
+        if self.grun is not None or self.name in self.group_hub().held:
+            busy = 'in a group run'
+        elif self.name in PARTY_BUSY:
+            busy = 'held by a party check'
+        elif self.thub().deal_of(self.name) is not None:
+            busy = 'a trade in progress'
+        party = None
+        g = self.group()
+        if g is not None:
+            lead = self.hub().bots().get(g.leader)
+            went = ((getattr(lead, 'events', None) or {}).get('decided') or {}).get(kind)
+            party = {'leader': g.leader == self.name, 'leader_in': None if went is None else went == 'join'}
+        return {'level': int(self.level or 0), 'mix': (self.persona or {}).get('mix') or {}, 'busy': busy, 'party': party}
+
+    async def event_closed(self):
+        a = await self.helper_says('closed', 'closed', TX.ANSWER)
+        return bool(isinstance(a, dict) and a.get('on'))
+
+    async def do_event(self, clock):
+        """O817: an event the bot heard: its decision by level, personality, its party and the players there; an invasion played on foot,
+        the testers' own goblin in closed mode, the reason it stays out of the others"""
+        if not self.codex_free():
+            return None
+        e, st, rng, cfg = self.event_of(), self.event_stats(), self.rng(), self.event_cfg()
+        ev, e['pending'] = e['pending'], None
+        if not ev:
+            return None
+        if not e['counted']:
+            e['counted'] = True
+            st['bots'] += 1
+        kind = ev['kind']
+        info = {'kind': kind, 'closed': False, 'running': True}
+        a, area = None, None
+        if kind in ('invasion', 'goblin'):
+            info['closed'] = await self.event_closed()
+        if kind == 'invasion':
+            a = await self.helper_says('invasion state', 'invasion', TX.ANSWER)
+            if not isinstance(a, dict) or a.get('err'):
+                EV.skip(st, kind, 'no answer to !tester invasion (old helper file)')
+                return None
+            ar = a.get('area') or {}
+            area = EV.area_of(cfg, ar.get('name') or ev.get('area'))
+            info.update(area_level=ar.get('level') or (area or {}).get('level'), min_level=(cfg.get('invasion') or {}).get('minLevel', 0),
+                        players=a.get('players'), running=bool(a.get('running')))
+        elif kind == 'worldboss':
+            info['min_level'] = (cfg.get('worldboss') or {}).get('minLevel', 0)
+        elif kind in ('storm', 'golden'):
+            area = EV.area_of(cfg, ev.get('area'))
+            p = getattr(self, 'last_pos', None)
+            info['in_area'] = bool(area and p and p[2] == area['z'] and area['x1'] <= p[0] <= area['x2'] and area['y1'] <= p[1] <= area['y2'])
+        verdict, why = EV.decide(info, self.event_bot(kind), rng)
+        e['decided'][kind] = verdict
+        self.results.log(self, 'event', '%s: %s (%s)' % (EV.LABELS.get(kind, kind), verdict, why))
+        if verdict == 'back':
+            st['stepped_back'] += 1
+            EV.skip(st, kind, 'stepped back: real players at the event')
+            return True
+        if verdict == 'skip':
+            EV.skip(st, kind, why)
+            return True
+        EV.count(st['joined'], kind)
+        if kind == 'invasion':
+            return await self.event_invasion(CheckIO(self, clock), a, area, clock)
+        if kind == 'goblin':   # closed mode: the testers' own goblin (`!tester goblin spawn`, TEST ONLY, O650)
+            e['cur'] = {'kind': 'goblin', 'state': 'the chase'}
+            try:
+                res = await TX.check_goblin_walk(CheckIO(self, clock), self.name, self.cls, self.level)
+            finally:
+                e['cur'] = None
+            st['goblin']['played'] += 1
+            EV.count(st['goblin']['results'], str(getattr(res, 'status', 'none')))
+            self.want_back, self.hunt_since = True, None
+            return True
+        return True   # a world event where it hunts: it hunts on
+
+    async def event_invasion(self, io, a, area, clock):
+        """an invasion on foot: the area's breach point by the engine path (from the temple when that fails), the checks' chase loop with
+        its own rotation and the retreat rule, until the end or its budget; the waves, kills, deaths, time, the cancel rule and the reward"""
+        e, st, rng, cfg = self.event_of(), self.event_stats(), self.rng(), self.event_cfg()
+        inv = st['invasion']
+        name = (a.get('area') or {}).get('name') or (area or {}).get('name') or '?'
+        e['cur'] = {'kind': 'invasion', 'area': name, 'wave': a.get('wave'), 'waves': a.get('waves'), 'state': 'on the way'}
+        self.live_goal('event', 'an invasion of its band: on foot to %s' % name)
+        target = a.get('target') or (area or {}).get('target')
+        try:
+            if not (a.get('area') or {}).get('inArea') and isinstance(target, dict):
+                where = 'pos %d %d %d' % (target['x'], target['y'], target.get('z', 7))
+                how = await self.walk_to(where, clock)
+                if how != 'foot' and 'no path' in how and await self.go_town(clock, 'the invasion of %s: the way from the temple' % name):
+                    how = await self.walk_to(where, clock)
+                if how != 'foot' and 'no path' in how:
+                    inv['unreachable'] += 1
+                    self.event_finding('an event announced and not reachable', 'the invasion of %s: no path from the temple to %s (%s)' % (
+                        name, where[4:], how))
+                    return False
+            watch = EV.InvasionWatch(area, cfg, time.monotonic())
+            r = {'name': self.name, 'lead': True, 'walker': TX.RaidWalker(), 'inside': False}
+            trace = TX.new_trace(a, [], cancelled=0)
+            e['playing'], kills0, deaths0, e['rewards'] = True, e['kills'], len(self.deaths_at), []
+            e['cur']['state'] = 'the fight'
+            self.talk_party_or('event_go', 'say', what=name)
+
+            def look(s, t):
+                done = watch.see(s, time.monotonic())
+                t['cancelled'] = max(0, watch.cancelled)   # the hits cancelled at this invasion (the count is kept over the login)
+                if isinstance(s.get('wave'), int):
+                    e['cur']['wave'], e['cur']['waves'] = s['wave'], s.get('waves')
+                return done
+            t0 = time.monotonic()
+            io.raid_mode([self.name], True, keep_flee=True)
+            try:
+                await TX.chase_play(io, r, trace, {'cmd': 'invasion', 'budget': EV.budget((self.persona or {}).get('mix'), rng), 'look': look})
+            finally:
+                io.raid_mode([self.name], False)
+            if watch.ended:
+                await asyncio.sleep(EV.REWARD_WAIT)   # the end's reward lines
+            e['playing'] = False
+            status, text = TX.invasion_walk_verdict(trace)
+            if status == TX.FAIL and not trace.get('faults'):
+                self.event_finding('a tester hit landed at a players\' event', text)
+            for k, d in watch.findings + EV.reward_problems('invasion', e['rewards']):
+                self.event_finding(k, d)
+            if watch.ended and not e['rewards']:
+                st['rewards']['none_due'] += 1
+            st['rewards']['got'] += len(e['rewards'])
+            inv['played'] += 1
+            inv['waves'] += len(watch.seen_waves)
+            inv['kills'] += e['kills'] - kills0
+            inv['cancelled'] += max(0, watch.cancelled)
+            inv['deaths'] += len(self.deaths_at) - deaths0
+            inv['secs'] += int(time.monotonic() - t0)
+            self.results.log(self, 'event', 'invasion of %s: %d wave(s) seen, %d kill(s), %d hit(s) cancelled, %d s%s' % (
+                name, len(watch.seen_waves), e['kills'] - kills0, watch.cancelled, time.monotonic() - t0, ', it ended' if watch.ended else ''))
+            if watch.ended:
+                self.talk_party_or('event_done', 'say', what=name)
+            return True
+        finally:
+            e['playing'], e['cur'] = False, None
+            self.want_back, self.hunt_since = True, None   # the walk back to a hunt is the `back` need
+
+    async def do_weekly(self, clock):
+        """O817: the weekly windows a person looks at: the weekly chest (a tester is credited nothing), the weekly class board (no tester on
+        it), the upcoming events; each reset time against its rule
+        (Brasilia time); now and then the Weekly Challenge through the closed check's own play"""
+        if not self.codex_free():
+            return None
+        e, st, rng, cfg = self.event_of(), self.event_stats(), self.rng(), self.event_cfg()
+        e['weekly_at'] = time.monotonic()
+        if not e['counted']:
+            e['counted'] = True
+            st['bots'] += 1
+        wk = st['weekly']
+        wk['looks'] += 1
+        io = CheckIO(self, clock)
+        hours = cfg.get('resetHour') or {}
+        found = []
+        got = await io.request('weeklyChest', 'open', {}, ['state'], EV.WINDOW_WAIT)
+        await io.request('weeklyChest', 'close', {}, [], 1.0)
+        if isinstance(got, dict) and isinstance(got.get('data'), dict):
+            wk['chest'] += 1
+            v = got['data']
+            found += EV.chest_problems(v)
+            found += [x for x in [EV.reset_problem('the weekly chest', v.get('endsIn'), time.time(), hours.get('chest', 6), weekly=True)] if x]
+        got = await io.request('leaderboard', 'get', {'board': 'weekly_xp'}, ['board'], EV.WINDOW_WAIT)
+        if isinstance(got, dict) and isinstance(got.get('data'), dict):
+            wk['board'] += 1
+            b = got['data']
+            found += EV.board_problems(b, self.name)
+            found += [x for x in [EV.reset_problem('the weekly class board', b.get('resetIn'), time.time(), hours.get('board', 6), weekly=True)] if x]
+        got = await io.request('invasion', 'calendar', {'open': False}, ['calendar'], EV.WINDOW_WAIT)
+        if isinstance(got, dict) and isinstance(got.get('data'), dict):
+            EV.count(st['heard_by'], 'calendar')
+            for row in got['data'].get('list') or []:
+                if isinstance(row, dict) and row.get('kind') == 'invasion' and isinstance(row.get('at'), int) and row.get('when') != 'now':
+                    bad = EV.schedule_problem('invasion', row['at'], cfg)
+                    if bad:
+                        found.append((bad[0], 'the events window: ' + bad[1]))
+        for k, d in found:
+            self.event_finding(k, d)
+        if not e.get('challenge_done') and rng.random() < EV.CHALLENGE_CHANCE:   # the Weekly Challenge, once a run, by the closed check's play (O651)
+            e['challenge_done'] = True
+            e['cur'] = {'kind': 'weekly', 'area': 'the Weekly Challenge', 'state': 'the run'}
+            try:
+                res = await TX.check_weekly_challenge(io, self.name, self.cls, self.level)
+            finally:
+                e['cur'] = None
+            status = str(getattr(res, 'status', 'none'))
+            EV.count(wk['challenge'], status)
+            if status == TX.FAIL:
+                self.event_finding('a tester listed on a public board', 'the Weekly Challenge: %s' % str(getattr(res, 'text', ''))[:90])
+            self.want_back, self.hunt_since = True, None
+        return True
+
+    # ---------------------------------------------------------------- O815: the Character Bazaar and the market deeper (tester_auction.py)
+    ac_live = None   # the auction or market step in words, for the staff map (BL.decision_view auction=)
+
+    def ahub(self):
+        return auction_hub(self.results)
+
+    def auction_state(self, now):
+        """the facts tester_auction.needs weighs: walking runs only, closed test mode on, never a bot a check or a party run holds"""
+        h = self.ahub()
+        st = {'on': self.walking() and bool(self.market_on()) and (self.level or 0) >= int(h.market.get('min_level') or 8),
+              'busy': self.name in PARTY_BUSY or bool(self.stay) or self.fighting(), 'in_town': self.hunt_since is None}
+        if not st['on'] or st['busy']:
+            return st
+        if h.ring_failed is None and h.auction_due(now) and (not h.ring or self.name in h.ring):
+            st['ring_open'] = True
+        st['market_due'] = h.market_due(self.name, now)
+        return st
+
+    def auction_note(self, text):
+        self.ac_live = text
+        self.live_set(now=text)
+        self.results.log(self, 'auction', text)
+
+    async def bz(self, path, site, req):
+        """one request to the bots' door to the bazaar (php CLI), off the event loop"""
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, bazaar_call, path, site, getattr(self.args, 'server_dir', '') or '', req)
+
+    async def auction_probe(self, account, password, name, k, enter=True):
+        return await ProbeBot(k, self.args, self.n, account, password, name).probe(enter)
+
+    async def do_auction(self, clock):
+        """O815: the Character Bazaar (a ring of throwaway tester accounts, a spare character listed and bid on, the settle) or one step of
+        the market deeper (an undercut war, a buy order filled by another bot, expiry, cancel and relist, a coin offer). -> True / False /
+        None (not judged)"""
+        if not self.walking() or self.name in PARTY_BUSY or self.stay:
+            return None
+        h, now = self.ahub(), time.monotonic()
+        closed = bool(self.market_on())
+        h.stats['closed'] = closed if h.stats.get('closed') is not False else False
+        if not closed:
+            return None
+        if h.ring_failed is None and h.auction_due(now) and (not h.ring or self.name in h.ring):
+            return await self.auction_bazaar()
+        step = h.market_due(self.name, now)
+        if step is None:
+            return None
+        h.market_done(self.name, now)
+        return await self.auction_market(clock, step)
+
+    # -- the bazaar
+    async def auction_bazaar(self):
+        h = self.ahub()
+        site = getattr(self.args, 'site', '') or ''
+        path, why = bazaar_cli(site)
+        if path is None:
+            h.stats['site'], h.stats['site_why'] = False, why
+            h.ring_failed = why
+            return None
+        h.stats['site'] = True
+        h.busy = self.name
+        h.auction_at = time.monotonic()
+        try:
+            if not h.ring and not await self.auction_ring():
+                return None
+            return await self.auction_run(path, site)
+        finally:
+            h.busy = None
+            self.ac_live = None
+
+    async def auction_ring(self):
+        """the ring: RING free walking bots, each with a throwaway tester account of its own and one spare character on it (the state first,
+        as setup: a cleanup after a crash finds them by name), then each spare's first login"""
+        h, b = self.ahub(), self.ahub().stats['bazaar']
+        bots = self.hub().bots()
+        names = TA.pick_ring([(n, (o.persona or {}).get('main') or '', o.social_free()) for n, o in bots.items()])
+        if not names:
+            TA.count(b['held'], 'fewer than %d free walking bots for the ring' % TA.RING)
+            return False
+        loop = asyncio.get_running_loop()
+        taken = await loop.run_in_executor(None, sql_rows_try, ["SELECT `name` FROM `players` WHERE `name` LIKE 'Tester %';"])
+        if taken is None:
+            h.ring_failed = h.stats['ring_why'] = 'the database did not answer the name list'
+            return False
+        try:
+            entries = spare_entries(TA.spare_names([r[0] for r in taken if r], len(names)), [bots[n].cls for n in names], self.args.server_dir)
+        except OSError as e:
+            entries = []
+            h.stats['ring_why'] = 'vocations.xml or chaos_poi.lua not read: %s' % e
+        if len(entries) != len(names):
+            h.ring_failed = h.stats.get('ring_why') or 'no spare characters (class or temple missing)'
+            return False
+        stt = load_state(self.args.state)
+        stt.setdefault('spares', []).extend({'account': e['account'], 'password': e['password'], 'name': e['name']} for e in entries)
+        save_state(self.args.state, stt)
+        stmts = spare_statements(entries, int(getattr(self.args, 'hash_iterations', 0) or 120000))
+        if not await loop.run_in_executor(None, sql_try, stmts):
+            h.ring_failed = h.stats['ring_why'] = 'the spare characters were not written'
+            return False
+        for n, e in zip(names, entries):
+            h.ring[n] = {'account': e['account'], 'password': e['password'], 'spare': e['name']}
+            h.owner[e['name']] = e['account']
+        b['spares'] += len(entries)
+        h.ring_at = time.monotonic()
+        h.stats['ring_why'] = '%s, spares %s' % (', '.join(names), ', '.join(e['name'] for e in entries))
+        for k, e in enumerate(entries):   # a player's first login: the beta's starter coins come to the account then (while the beta is on)
+            p = await self.auction_probe(e['account'], e['password'], e['name'], k)
+            TA.count(b['logins'], 'first login: ' + p['result'])
+            b['first_logins'] += 1 if p['result'] == 'in' else 0
+        await asyncio.sleep(TA.OFFLINE_WAIT / 2)
+        return True
+
+    async def auction_offline(self, path, site, spare):
+        end = time.monotonic() + TA.OFFLINE_WAIT
+        while time.monotonic() < end:
+            s = await self.bz(path, site, {'action': 'state', 'players': [spare]})
+            if s.get('ok') and not ((s.get('players') or {}).get(spare) or {}).get('online'):
+                return True
+            await asyncio.sleep(1.0)
+        return False
+
+    async def auction_run(self, path, site):
+        """one auction: list, the lock, a bid under the minimum, the war, the test end, a late bid, the settle twice, the coins, the
+        character's account"""
+        h = self.ahub()
+        b, R, rng = h.stats['bazaar'], h.rules, self.rng()
+        k = h.auctions
+        h.auctions += 1
+        names = sorted(h.ring)
+        holders = set(h.owner.values())
+        sellers = [n for n in names if h.ring[n]['account'] in holders]
+        if not sellers:
+            TA.count(b['held'], 'no ring account holds a spare')
+            return None
+        seller = sellers[k % len(sellers)]
+        sacc = h.ring[seller]['account']
+        spare = sorted(s for s, acc in h.owner.items() if acc == sacc)[0]
+        bidders = [n for n in names if n != seller]
+        baccs = [h.ring[n]['account'] for n in bidders]
+        accs = [h.ring[n]['account'] for n in names]
+        pw = {h.ring[n]['account']: h.ring[n]['password'] for n in names}
+        bots = self.hub().bots()
+
+        def persona(n):
+            return getattr(bots.get(n), 'persona', None)
+        self.live_set(goal='Bazaar and auctions', why='the Character Bazaar: %s lists %s, %s bid' % (seller, spare, ' and '.join(bidders)),
+                      plan=['List the spare', 'A login of it (the lock)', 'Bids of the others', 'End it (closed test mode)', 'Settle',
+                            'Logins of the seller and the buyer'])
+        await self.auction_offline(path, site, spare)
+        s0 = await self.bz(path, site, {'action': 'state', 'accounts': accs, 'players': [spare]})
+        if not s0.get('ok'):
+            TA.count(b['held'], 'state: %s' % str(s0.get('refused') or s0.get('error'))[:50])
+            return False
+        start = s0.get('coins') or {}
+        plan = TA.listing_plan(persona(seller), rng, R)
+        r = await self.bz(path, site, {'action': 'list', 'seller': sacc, 'player': spare, 'min': plan['min'], 'buyout': 0, 'days': plan['days']})
+        if not r.get('ok'):
+            TA.count(b['held'], 'list refused: %s' % str(r.get('text') or r.get('refused') or r.get('error'))[:50])
+            return False
+        lid = r.get('id')
+        b['listed'] += 1
+        self.auction_note('%s listed %s (listing %s, minimum %d coins)' % (seller, spare, lid, plan['min']))
+        s1 = await self.bz(path, site, {'action': 'state', 'listing': lid})
+        f = TA.public_finding(dict(s1, id=lid)) if s1.get('ok') else None
+        if f:
+            h.finding('a tester listing on the public page', seller, f)
+        p = await self.auction_probe(sacc, pw[sacc], spare, 0)   # the lock: the listed character must not enter the game
+        b['lock_checks'] += 1
+        TA.count(b['logins'], 'listed: ' + p['result'])
+        f = TA.lock_finding(p)
+        if f:
+            h.finding('the bazaar lock not held', seller, f)
+            await self.auction_offline(path, site, spare)
+        lst = s1.get('listing') or {}
+        minp, cur = int(lst.get('min_price') or plan['min']), int(lst.get('current_bid') or 0)
+        low = TA.low_bid(cur, minp, R)
+        r = await self.bz(path, site, {'action': 'bid', 'bidder': baccs[0], 'listing': lid, 'amount': low})
+        b['low_bids'] += 1
+        f = TA.bid_refusal_finding(r, low, 'under the minimum')
+        if f:
+            h.finding('a bid accepted under the minimum', bidders[0], f)
+            cur = low
+        budgets = {acc: TA.bid_budget(persona(n), (start or {}).get(acc, 0), rng) for n, acc in zip(bidders, baccs)}
+        top = baccs[0] if f else None
+        for turn in range(TA.BID_TURNS):
+            n, acc = bidders[turn % len(bidders)], baccs[turn % len(baccs)]
+            if acc == top:
+                continue
+            amount = TA.next_bid(cur, minp, R, budgets.get(acc, 0), rng, persona(n))
+            if amount is None:
+                TA.count(b['bids_refused'], 'over its budget (bidder)')
+                if turn >= len(bidders) - 1:
+                    break
+                continue
+            r = await self.bz(path, site, {'action': 'bid', 'bidder': acc, 'listing': lid, 'amount': amount})
+            if r.get('ok'):
+                b['bids'] += 1
+                cur, top = amount, acc
+                self.auction_note('%s bids %d coins on %s' % (n, amount, spare))
+            else:
+                TA.count(b['bids_refused'], str(r.get('text') or r.get('refused') or r.get('error'))[:40])
+        r = await self.bz(path, site, {'action': 'shorten', 'listing': lid})
+        if not r.get('ok'):
+            TA.count(b['held'], 'the test end refused: %s' % str(r.get('refused') or r.get('error') or 'not active')[:40])
+        late_acc = next((a for a in baccs if a != top), baccs[0])
+        late = TA.min_next_bid(cur, minp, R)
+        r = await self.bz(path, site, {'action': 'bid', 'bidder': late_acc, 'listing': lid, 'amount': late})
+        b['late_bids'] += 1
+        f = TA.bid_refusal_finding(r, late, 'after the end')
+        if f:
+            h.finding('a bid accepted after the end', bidders[baccs.index(late_acc)], f)
+            top = late_acc
+        await self.bz(path, site, {'action': 'settle', 'listing': lid})   # the worker's path (ChaosBazaar::settle)
+        b['settles'] += 1
+        s2 = await self.bz(path, site, {'action': 'state', 'accounts': accs, 'listing': lid})
+        r2 = await self.bz(path, site, {'action': 'settle', 'listing': lid})
+        s3 = await self.bz(path, site, {'action': 'state', 'accounts': accs, 'listing': lid})
+        if s2.get('ok') and s3.get('ok'):
+            f = TA.double_settle_finding(r2, s2.get('coins') or {}, s3.get('coins') or {})
+            if f:
+                h.finding('a double settlement', seller, f)
+        lst = s2.get('listing') or {}
+        status = lst.get('status')
+        TA.count(b, {'sold': 'sold', 'expired': 'expired', 'cancelled': 'cancelled'}.get(status, 'failed'))
+        winner = top if status == 'sold' else None
+        if s2.get('ok'):
+            for kind, d in TA.settle_findings(start, s2.get('coins') or {}, lst, R, sacc, winner, baccs, s2.get('escrow')):
+                h.finding(kind, seller, d)
+        if status != 'sold':
+            self.auction_note('the auction of %s ended %s (%s)' % (spare, status, lst.get('reason') or 'no bid'))
+            return True
+        b['coins_paid'] += int(lst.get('current_bid') or 0)
+        b['fees'] += int(lst.get('fee') or 0)
+        self.auction_note('%s sold to %s for %d coins' % (spare, names[accs.index(winner)] if winner in accs else '?', int(lst.get('current_bid') or 0)))
+        await self.auction_offline(path, site, spare)
+        s4 = await self.bz(path, site, {'action': 'state', 'players': [spare]})
+        owner = ((s4.get('players') or {}).get(spare) or {}).get('account') if s4.get('ok') else None
+        sp = await self.auction_probe(sacc, pw[sacc], spare, 1, enter=False)
+        bp = await self.auction_probe(winner, pw[winner], spare, 2)
+        TA.count(b['logins'], 'seller after the sale: ' + sp['result'])
+        TA.count(b['logins'], 'buyer after the sale: ' + bp['result'])
+        for kind, d in TA.account_findings(owner, winner, sp, bp):
+            h.finding(kind, seller, d)
+        h.owner[spare] = owner if owner in pw else winner
+        return True
+
+    # -- the market deeper
+    def auction_partner(self):
+        """another walking bot that may trade now (not held by a check, a party run or a deal of O805)"""
+        th, lo = self.thub(), int(self.ahub().market.get('min_level') or 8)
+        for o in sorted(self.hub().bots().values(), key=lambda o: o.name):
+            if o is not self and o.social_free() and (o.level or 0) >= lo and th.deal_of(o.name) is None and o.name not in self.ahub().ring:
+                return o
+        return None
+
+    async def auction_market(self, clock, step):
+        h = self.ahub()
+        m, R = h.stats['market'], h.market
+        self.live_set(goal='Bazaar and auctions', why='the market deeper: %s (the testers\' book, realm %d)' % (step, TA.REALM))
+        self.ac_live = 'market: ' + step
+        try:
+            if not await self.walk_depot(clock):
+                self.fallback('auction: the walk to the depot did not arrive')
+            if await self.mreq('open', {}, ['meta'], 6.0) is None:
+                return self.failed('auction', {'err': 'no answer from the market window'})
+            return await getattr(self, 'auction_' + step)(h, m, R, self.rng())
+        finally:
+            self.ac_live = None
+
+    async def auction_sellable(self, bot=None):
+        s = await self.mreq('sellable', {}, ['sellable'], bot=bot)
+        return [r for r in (((s or {}).get('data') or {}).get('items') or []) if isinstance(r, dict) and r.get('ref')]
+
+    async def auction_mine(self, bot=None):
+        r = await self.mreq('mine', {}, ['mine'], bot=bot)
+        return (r or {}).get('data') if r is not None else None
+
+    async def auction_list(self, m, row, gold, bot=None, coins=0):
+        """an offer of one stack of `row` (O805's list request); -> its id or None (the refusal counted)"""
+        R = self.ahub().market
+        data = {'ref': row.get('ref'), 'count': row.get('count') or 1, 'gold': gold, 'coins': coins, 'days': min(R['durations'])}
+        r = await self.mreq('list', data, ['done', 'error'], bot=bot)
+        rd = (r or {}).get('data') or {}
+        if r is None or r.get('action') != 'done' or rd.get('what') != 'list':
+            TA.count(m['refused'], 'list: ' + str(rd.get('text') or 'no answer')[:50])
+            return None
+        return rd.get('id')
+
+    async def auction_undercut(self, h, m, R, rng):
+        """two bots list the same kind and undercut each other within the floor; the lowest offer is bought by the other (the history sees
+        that one deal only), the rest cancelled"""
+        other = self.auction_partner()
+        if other is None:
+            TA.count(m['held'], 'undercut: no partner free')
+            return None
+        mine, theirs = await self.auction_sellable(), await self.auction_sellable(other)
+        kinds = {r.get('sid'): r for r in theirs}
+        common = [(r, kinds[r.get('sid')]) for r in mine if r.get('sid') in kinds]
+        if not common:
+            TA.count(m['held'], 'undercut: no item kind both carry')
+            return None
+        a_row, b_row = common[int(rng.random() * len(common))]
+        npc = self.thub().npc_sell.get(a_row.get('item'))
+        floor = TA.floor_price(R, npc, max(int(a_row.get('count') or 1), int(b_row.get('count') or 1)))
+        price = int(floor * (1.6 + 0.6 * rng.random()))
+        m['wars'] += 1
+        offers = []   # (id, seller bot, price)
+        sides = [(self, a_row), (other, b_row)]
+        for turn in range(TA.war_rounds(rng)):
+            who, row = sides[turn % 2]
+            if turn:
+                price = TA.undercut(price, floor, rng)
+                if price is None:
+                    m['war_floor_stops'] += 1
+                    break
+            oid = await self.auction_list(m, row, price, bot=None if who is self else who)
+            if oid is None:
+                break
+            offers.append((oid, who, price))
+            m['war_listings'] += 1
+            self.auction_note('%s lists %s for %d gold (undercut war)' % (who.name, row.get('name'), price))
+            await asyncio.sleep(TT.BROWSE_WAIT)
+            sides[turn % 2] = (who, next((r for r in await self.auction_sellable(None if who is self else who) if r.get('sid') == row.get('sid')),
+                                         row))
+        if not offers:
+            return True
+        oid, seller, price = offers[-1]
+        buyer = other if seller is self else self
+        bb = None if buyer is self else buyer
+        p0 = await self.mreq('prices', {'id': oid}, ['prices'], bot=bb)
+        r = await self.mreq('buy', {'id': oid, 'cur': 'gold'}, ['done', 'error'], bot=bb)
+        if r is not None and r.get('action') == 'done':
+            await asyncio.sleep(0.4)
+            p1 = await self.mreq('prices', {'id': oid}, ['prices'], bot=bb)
+            m['history_checks'] += 1
+            f = TA.history_finding(((p0 or {}).get('data') or {}).get('gold'), ((p1 or {}).get('data') or {}).get('gold'), price)
+            if f:
+                h.finding('a price in the history from outside the testers\' book', buyer.name, f)
+        else:
+            TA.count(m['refused'], 'buy: ' + str(((r or {}).get('data') or {}).get('text') or 'no answer')[:50])
+        for oid, who, _ in offers[:-1]:
+            await self.auction_cancel_one(h, m, oid, None if who is self else who)
+        return True
+
+    async def auction_cancel_one(self, h, m, oid, bot=None):
+        r = await self.mreq('cancel', {'id': oid}, ['done', 'error'], bot=bot)
+        if r is None or r.get('action') != 'done':
+            TA.count(m['refused'], 'cancel: ' + str(((r or {}).get('data') or {}).get('text') or 'no answer')[:50])
+            return False
+        m['cancels'] += 1
+        await asyncio.sleep(1.0)
+        md = await self.auction_mine(bot)
+        if md is not None:
+            f = TA.cancel_finding(TA.find_row(md.get('closed'), oid), md.get('owed'))
+            if f:
+                h.finding('a cancel losing the item', (bot or self).name, 'offer %s: %s' % (oid, f))
+        return True
+
+    async def auction_cancel(self, h, m, R, rng):
+        """cancel and relist: one stack listed, cancelled (back in the stash or the inbox, nothing owed), listed again once it is back"""
+        rows = await self.auction_sellable()
+        if not rows:
+            TA.count(m['held'], 'cancel: nothing to list')
+            return None
+        row = rows[int(rng.random() * len(rows))]
+        gold = TA.floor_price(R, self.thub().npc_sell.get(row.get('item')), row.get('count')) * 3
+        oid = await self.auction_list(m, row, gold)
+        if oid is None:
+            return True
+        await self.auction_cancel_one(h, m, oid)
+        again = next((r for r in await self.auction_sellable() if r.get('sid') == row.get('sid')), None)
+        if again is None:
+            TA.count(m['held'], 'relist: the item is in the stash, not the backpack')
+            return True
+        oid2 = await self.auction_list(m, again, gold)
+        if oid2 is not None:
+            m['relists'] += 1
+            self.auction_note('cancelled and listed %s again' % row.get('name'))
+            await self.auction_cancel_one(h, m, oid2)
+        return True
+
+    async def auction_expire(self, h, m, R, rng):
+        """an offer and a buy order of its own expire now (`!tester auction expire`, helper v52); the market's own sweep closes them: the
+        item and the escrow must come back"""
+        rows = await self.auction_sellable()
+        if rows:
+            row = rows[int(rng.random() * len(rows))]
+            oid = await self.auction_list(m, row, TA.floor_price(R, self.thub().npc_sell.get(row.get('item')), row.get('count')) * 3)
+            if oid is not None:
+                r = await self.helper_says('auction expire offer %d' % int(oid), 'auction', 6.0)
+                if not isinstance(r, dict) or r.get('err'):
+                    TA.count(m['held'], 'expire: %s' % ((r or {}).get('err') if isinstance(r, dict) else 'no helper answer (v52)'))
+                    await self.auction_cancel_one(h, m, oid)
+                else:
+                    md = await self.auction_expiry_wait(oid)
+                    m['expired'] += 1
+                    f = TA.expiry_finding(TA.find_row((md or {}).get('closed'), oid), (md or {}).get('owed'))
+                    if f:
+                        h.finding(f[0], self.name, 'offer %s: %s' % (oid, f[1]))
+        await self.auction_order_expire(h, m, R, rng)
+        return True
+
+    async def auction_expiry_wait(self, oid, order=False):
+        end = time.monotonic() + float(TA.SWEEP_SLACK) + 60.0
+        data = None
+        while time.monotonic() < end and self.alive:
+            await asyncio.sleep(10.0)
+            if order:
+                r = await self.mreq('myOrders', {}, ['myOrders'])
+                data = (r or {}).get('data') if r is not None else data
+                row = TA.find_row((data or {}).get('closed'), oid)
+            else:
+                data = await self.auction_mine() or data
+                row = TA.find_row((data or {}).get('closed'), oid)
+            if row is not None and (order or not (data or {}).get('owed')):
+                break
+        return data
+
+    async def auction_order_expire(self, h, m, R, rng):
+        rows = await self.auction_sellable()
+        if not rows:
+            return
+        row = rows[0]
+        price = int(R.get('price_min') or 100)
+        r = await self.mreq('orderPost', {'sid': row.get('sid'), 'quantity': 1, 'price': price, 'cur': 'gold', 'days': min(R['durations']),
+                                          'filter': {}}, ['done', 'error'])
+        rd = (r or {}).get('data') or {}
+        if r is None or r.get('action') != 'done' or rd.get('what') != 'orderPost':
+            TA.count(m['refused'], 'orderPost: ' + str(rd.get('text') or 'no answer')[:50])
+            return
+        m['orders'] += 1
+        w = await self.mreq('wallet', {}, ['wallet'])
+        bank1 = ((w or {}).get('data') or {}).get('gold')
+        a = await self.helper_says('auction expire order %d' % int(rd.get('id')), 'auction', 6.0)
+        if not isinstance(a, dict) or a.get('err'):
+            TA.count(m['held'], 'expire order: %s' % ((a or {}).get('err') if isinstance(a, dict) else 'no helper answer (v52)'))
+            await self.mreq('orderCancel', {'id': rd.get('id')}, ['done', 'error'])
+            return
+        data = await self.auction_expiry_wait(rd.get('id'), order=True)
+        w = await self.mreq('wallet', {}, ['wallet'])
+        bank2 = ((w or {}).get('data') or {}).get('gold')
+        m['order_expired'] += 1
+        f = TA.order_expiry_finding(TA.find_row((data or {}).get('closed'), rd.get('id')), bank1, bank2, price)
+        if f:
+            h.finding(f[0], self.name, 'order %s: %s' % (rd.get('id'), f[1]))
+
+    async def auction_fill(self, h, m, R, rng):
+        """a buy order of another bot filled by this one: the order posted for a kind this bot carries, the fill, the seller paid"""
+        other = self.auction_partner()
+        rows = await self.auction_sellable()
+        if other is None or not rows:
+            TA.count(m['held'], 'fill: %s' % ('no partner free' if other is None else 'nothing to fill with'))
+            return None
+        row = rows[int(rng.random() * len(rows))]
+        price = TA.floor_price(R, self.thub().npc_sell.get(row.get('item')), 1)
+        r = await self.mreq('orderPost', {'sid': row.get('sid'), 'quantity': 1, 'price': price, 'cur': 'gold', 'days': min(R['durations']),
+                                          'filter': {}}, ['done', 'error'], bot=other)
+        rd = (r or {}).get('data') or {}
+        if r is None or r.get('action') != 'done' or rd.get('what') != 'orderPost':
+            TA.count(m['refused'], 'orderPost: ' + str(rd.get('text') or 'no answer')[:50])
+            return True
+        m['orders'] += 1
+        oid = rd.get('id')
+        fl = await self.mreq('fillable', {'id': oid}, ['fillable', 'error'])
+        fd = (fl or {}).get('data') or {}
+        item = next((i for i in fd.get('items') or [] if isinstance(i, dict) and not i.get('why')), None)
+        if item is None:
+            TA.count(m['held'], 'fill: no item of ours fits the order')
+            await self.mreq('orderCancel', {'id': oid}, ['done', 'error'], bot=other)
+            return True
+        w = await self.mreq('wallet', {}, ['wallet'])
+        bank0 = ((w or {}).get('data') or {}).get('gold')
+        n = int(item.get('fill') or 1)
+        r = await self.mreq('fill', {'id': oid, 'ref': item.get('ref'), 'sid': item.get('sid'), 'iid': item.get('iid'), 'count': n},
+                            ['done', 'error'])
+        if r is None or r.get('action') != 'done' or ((r.get('data') or {}).get('what') != 'fill'):
+            TA.count(m['refused'], 'fill: ' + str(((r or {}).get('data') or {}).get('text') or 'no answer')[:50])
+            await self.mreq('orderCancel', {'id': oid}, ['done', 'error'], bot=other)
+            return True
+        m['fills'] += 1
+        await asyncio.sleep(1.0)
+        w = await self.mreq('wallet', {}, ['wallet'])
+        bank1 = ((w or {}).get('data') or {}).get('gold')
+        mo = await self.mreq('myOrders', {}, ['myOrders'], bot=other)
+        od = (mo or {}).get('data') or {}
+        after = TA.find_row((od.get('active') or []) + (od.get('closed') or []), oid)
+        for kind, d in TA.fill_findings(R, bank0, bank1, price, n, {'filled': 0}, after):
+            h.finding(kind, self.name, 'order %s of %s: %s' % (oid, other.name, d))
+        self.auction_note('filled the buy order of %s (%s)' % (other.name, row.get('name')))
+        return True
+
+    async def auction_coins(self, h, m, R, rng):
+        """the testers' book is gold only: an offer priced in Chaos Coins must be refused"""
+        rows = await self.auction_sellable()
+        if not rows:
+            TA.count(m['held'], 'coins: nothing to list')
+            return None
+        row = rows[int(rng.random() * len(rows))]
+        m['coin_tries'] += 1
+        data = {'ref': row.get('ref'), 'count': row.get('count') or 1, 'gold': 0, 'coins': 1 + int(rng.random() * 50), 'days': min(R['durations'])}
+        r = await self.mreq('list', data, ['done', 'error'])
+        f = TA.coin_finding(r, 'an offer')
+        if f:
+            h.finding('a coin offer taken in the testers\' book', self.name, f)
+            await self.auction_cancel_one(h, m, ((r or {}).get('data') or {}).get('id'))
+        return True
 
 # ------------------------------------------------------------------------------------------------ run
 def class_spells(spells, model, vocation, level, auto=None):
@@ -7986,6 +9644,7 @@ def run(a):
     a.orb_ids = TH.load_orb_ids(a.server_dir)   # O807: crafting orbs go to the depot
     a.client_pair = STY.live_pair(cfg)   # O812: the pair the shipped client is on (the looks the bots may wear)
     a.ach_defs = CDX.load_achievements(a.server_dir)   # O813: the achievement list of the server (stat, target, English texts)
+    a.events_cfg, a.events_pt = EV.load_config(a.server_dir), EV.load_pt(a.server_dir)   # O817: the event rules and their pt-BR lines
     a.next_request = None
     a.on_answer = None
     a.scenarios_runner = None
@@ -8164,8 +9823,18 @@ def report_text(a):
         text += '\n'.join(STY.report_lines(res['style'])) + '\n'
     if res.get('craft'):   # O810: professions, gathers, crafts, orbs, salvage, gambles, fusions, the exchange, gold, findings
         text += '\n'.join(CR.report_lines(res['craft'])) + '\n'
+    if res.get('shops'):   # O814: visits per shop NPC, bought / sold and gold, the exchanges, the findings
+        text += '\n'.join(SH.report_lines(res['shops'])) + '\n'
+    if res.get('wager'):   # O816: spins per roulette, prizes and shares against the weights, the Gambler's gold, pieces and rarities, findings
+        text += '\n'.join(WG.report_lines(res['wager'], wager_book()['roulettes'])) + '\n'
     if res.get('codex'):   # O813: Codex entries read, Bestiary unlocks seen, achievements progressed / earned, titles, the findings
         text += '\n'.join(CDX.report_lines(res['codex'])) + '\n'
+    if res.get('events'):   # O817: events heard, joined, skipped with the reason, waves, kills, deaths, rewards, the findings
+        text += '\n'.join(EV.report_lines(res['events'])) + '\n'
+    if res.get('auction'):   # O815: the Character Bazaar (spares, the lock, bids, the settle, the accounts) and the market deeper, findings
+        text += '\n'.join(TA.report_lines(res['auction'])) + '\n'
+    if res.get('daily'):   # O818: daily claims and streaks, pass tiers and claims, tasks done and counted, the findings
+        text += '\n'.join(DLY.report_lines(res['daily'])) + '\n'
     if not log:
         text += '(no server log given: --log)\n'
     if r.get('activity'):
@@ -8205,7 +9874,8 @@ def parse(argv):
     defaults = {'--count': TC.DEFAULT_BOTS if a.cmd == 'setup' else None, '--state': DEFAULT_STATE, '--server-dir': '',
                 '--levels': ','.join(str(v) for v in LEVELS), '--classes': 'auto', '--hash-iterations': 120000, '--town': 1,
                 '--minutes': TC.DEFAULT_MINUTES, '--host': '127.0.0.1', '--port': 7171, '--log': '',
-                '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': ''}
+                '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': '',
+                '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int}
     vals = dict(defaults)
     flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--teleports': False}

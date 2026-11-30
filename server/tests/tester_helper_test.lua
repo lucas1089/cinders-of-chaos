@@ -4900,6 +4900,38 @@ do
 	check(last(tc):find(H.COUNT_USAGE, 1, true) ~= nil, "count: the usage for a word")
 end
 
+-- ------------------------------------------------------------------ O815: the Character Bazaar and auctions (`auction expire`)
+do
+	check(HELPER_VERSION >= 52, "the helper is version 52 or later (O815: auction expire)")
+	check(H.COMMANDS.auction and H.parseCommand("auction expire offer 12 #4") == "auction", "auction is a registered command")
+	local a = H.parseAuction(" expire offer 77 ")
+	check(a and a.what == "expire" and a.kind == "offer" and a.id == 77, "auction expire offer ID")
+	eq(H.parseAuction("expire order 5").kind, "order", "auction expire order ID")
+	check(H.parseAuction("expire offer") == nil and H.parseAuction("expire bid 3") == nil and H.parseAuction("expire offer 0") == nil
+		and select(2, H.parseAuction("sell offer 3")) == H.AUCTION_USAGE, "auction: anything else is the usage")
+	local savedK, savedSel, savedDb = ChaosTestersCore, Chaos.select, db
+	local closed, rows, queries = false, {{id = 77}}, {}
+	ChaosTestersCore = {closedOn = function() return closed end}
+	Chaos.select = function(q) queries[#queries + 1] = q return rows end
+	db = {query = function(q) queries[#queries + 1] = q return true end}
+	local ta = creature(268435491, "Tester Auc", {store = {[ST] = 1}})
+	ta.getGuid = function() return 93 end
+	talks["!tester"].onSay(ta, "!tester", "auction expire offer 77 #40")
+	check(last(ta):find("closed test mode is off", 1, true) and #queries == 0, "auction: nothing while closed test mode is off")
+	closed = true
+	talks["!tester"].onSay(ta, "!tester", "auction expire offer 77 #41")
+	local m = last(ta)
+	check(m:find('"what":"expire"', 1, true) and m:find('"id":77', 1, true) and m:find('"seq":41', 1, true), "auction: the offer expires now: " .. m)
+	check(queries[1]:find("`seller_id` = 93", 1, true) and queries[1]:find("`realm` = 900000001", 1, true) and queries[1]:find("`state` = 0", 1, true),
+		"auction: only the tester's own active offer of the testers' book")
+	check(queries[2]:find("UPDATE `chaos_market_offers` SET `expires`", 1, true) and queries[2]:find("`seller_id` = 93", 1, true), "auction: the update keeps the same keys")
+	queries, rows = {}, {}
+	talks["!tester"].onSay(ta, "!tester", "auction expire order 9 #42")
+	check(last(ta):find("not an active order", 1, true) and #queries == 1 and queries[1]:find("`buyer_id` = 93", 1, true),
+		"auction: an order not of the tester is refused, nothing updated")
+	ChaosTestersCore, Chaos.select, db = savedK, savedSel, savedDb
+end
+
 -- ------------------------------------------------------------------ O807: the depot, the bank and houses
 do
 	check(HELPER_VERSION >= 49, "the helper is version 49 or later (O807: house mine / free / look / leave)")

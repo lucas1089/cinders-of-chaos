@@ -9858,6 +9858,9 @@ Never, on or off:
 - Weekly leaderboards (`LB.record`), records (`memberOf`), the chronicle (`memberList`): tester guids skipped.
 - Discord queue (`discord.lua` `X.queue`): an event naming a tester is dropped.
 - `Game.broadcastMessage`: a broadcast naming a tester is dropped (level, achievement, prize lines).
+- `Chaos.broadcast` (i18n_core.lua): while anyone online reads pt-BR it sends one line per player and never reaches the
+  `Game.broadcastMessage` wrapper, so it asks `Chaos.broadcastBlocked` (testers.lua: the same name filter, `K.mentions`) on both
+  paths; a line that names a tester goes to nobody (tests/i18n_test.lua, tests/testers_test.lua).
 - Base in-game highscores (opcode 73) and the top 3 statues: `patch_tester_filters.py` (install step `events`).
 - Website: `website/patches/znotex-chaos-testers.patch` (highscores, latest deaths); `chaos_tester_sql()` on the
   sidebar top 10, class ladders, boards, records and mentors.
@@ -10868,6 +10871,379 @@ with the testers (every table with a player or account column).
 Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the achievements `get` answer and
 its chunks for a tester, the Bestiary `kill` push matched to the loot filter's monster name on real kills (a party kill credits the most
 damage and the last hit), the title round trip, the language hello in the middle of a session, and the unlock text of a reward.
+
+### Bots use the shops and the exchange NPC (O814)
+
+Owner 2026-11-30 (pt-BR): tester bots use the NPC shops and the exchange NPC like players.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new
+`server/tools`), then Comandos > Ações rápidas > Testers e bots > card Testers > Iniciar. Nothing else to switch on: the shops and the
+exchange are two needs of the walking run (the default of `testers.py run`, O803). No new button, no new `chaos-ctl.sh` command and no new
+helper command (HELPER_VERSION stays 50; the errands use `count` of v49, `found`, `npcs list` and `enter npc`). Shell fallback:
+`chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card Testers > Relatório, `chaos-ctl.sh testers report`) has
+the new section "Shops and exchange (O814)".
+
+Files: `tools/tester_shops.py` (the pure parts: the NPC lists of the installed and repository `data/npc/*.xml` and of the windows the bots
+read, the wants, the needs, the NPC pick, the gold budget and reserve, the buy and sale plans, the verdicts, the exchange picks and
+verdicts, the text rules, the report; and the two errands), `tools/testers.py` (the wiring: `shops_needs` in `decide`, `do_shops`,
+`do_exchange`, `shops_look`, `shops_protect`, the report hook), `tools/bot_live.py` (goals "Shops" and "Exchange"; the errand in words
+follows the why through the `errand` keyword of `decision_view`). Tests: `python3 -I server/tools/tester_shops_test.py` (the rules on
+the real NPC files and the wiring on fake bots).
+
+**Who runs it.** A walking bot only: not `--teleports`, not closed test mode, not `--journey`, not `--video`; never a bot a check,
+`PARTY_BUSY`, a keystone scenario or a raid holds, never in a fight.
+
+**The shops.** A bot counts its health and mana potions, rope and shovel by `!tester count` (the bag report tops the potions up, so it is
+not read for them) and its worn slots by `!tester found` now and then. It wants: potions under its mark (20 plus 70 x its hunter share:
+a hunter keeps 90, a trader 20), loot to sell when the backpack is 60 % full and holds what the Loot Buyer buys, a rope or a shovel it
+lacks, a basic piece for an empty slot (level 40 and up, the Gambler). It walks to the nearest NPC whose list sells the want (Veyra the
+Apothecary for potions and tools; the Wandering Merchant only where a bot saw him), on foot from the temple (`reach_npc`: the Town
+Portal, the hall, the engine path, the Go to NPC button; the helper's `enter npc` last, counted). Then "hi", "trade", the window read,
+the buys inside a budget (a reserve of 500 + 25 per level, at most 200000, stays; one visit spends a share of what is above it: hunter
+60 %, explorer 45 %, social 40 %, trader 30 %), the sales (only rows the bag report marks `sell`: never a worn piece, the sale packet
+ignores the equipment; never a supply, currency, container or locked item such as a quest item; never a crafting orb, a profession
+material of O810 or an item the bot lists on the market, O805; a trader sells every kind, the others a share), the window closed, "bye".
+At the Gambler the bot uses his window (opcode `gamble`) for the empty slot. Every buy and sale is proved by the gold in the backpack and
+the bank and the item count before and after, and by the server's own line ("Bought 55x health potion for 2475 gold.", "Sold ...").
+No gold or item grant: the testers' own gold and items only.
+
+**The exchange NPC.** Two NPCs exchange in this game, both covered:
+- Iselde Varrow, the Conquest vendor (`conquest.lua`, opcode `conquest`, level 50): Conquest Tokens for a unique or set piece of the
+  bot's level band, and two Ascended Shards of one kind for one of another (her conversion). This is "the exchange NPC": she is the
+  one a player brings tokens and items to for other items. The bot says "hi" and "wares" (her window opens), reads the state, buys the
+  piece that fills an empty slot (else the cheapest it may wear) when the tokens are there, else converts shards of its richest kind
+  into its scarcest when it keeps at least one, reads the state again, "bye".
+- Veyra the Apothecary's Everfull flask upgrade (potions and the flask for the next tier, level 80 and up): "hi", "upgrade", the line
+  she names when there are several, "yes" when the bot holds the potions she asks, "bye".
+Left to their own errands: the faction quartermasters' token turn-in (O806 `chore_faction`), the Material Broker's tools and materials
+(O810), the Orb Exchange (O805 / O810), Osric the Chandler's Candlemarks (O653 check).
+
+**Findings.** A price in the window other than the gold charged; gold taken and no item given, or an item and no gold; an item sold for
+another price than shown (the Loot Buyer may pay a rare copy more than its list, never less); a sale that took the item and paid no
+gold; an item the NPC lists and refuses with the gold there (a refusal a player meets, such as no money, no room, the level, is
+counted, not a finding); a sell price above a buy price in one window or above what another NPC sells it for (a gold loop); the unset
+price 4294967295; an NPC price under the market floor rule (`market_config.lua` has no NPC price floor today: the report says so and the
+check is off until a key `npcFloor` exists); no trade window from a shop NPC; an exchange that takes and gives nothing, gives the wrong
+count, takes another token price than shown, or refuses with everything held; an exchange keyword ("wares", "upgrade") with no answer;
+NPC text with nil, %s, {name} or an unreplaced |PLAYERNAME|, or an English line that has a pt-BR translation said to a pt-BR bot; a hub
+shop (Loot Buyer, Veyra, the Gambler, Iselde Varrow) more than 80 tiles from Cinderhold's temple or on another floor, or one the walk did
+not reach.
+
+**Report.** "Shops and exchange (O814)": visits per NPC, windows read, items bought and the gold paid, items and kinds sold and the gold
+earned, the exchange (Conquest looks, trades and tokens, conversions, flask asks and upgrades, silent keywords), the wants that sent a
+bot, the refusals a player meets, the market floor rule, helper teleports in place of walking, the findings. Data: run.json `shops`.
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the walk to Iselde Varrow and the
+Gambler from the temple, her "wares" opening the window for a tester, the `count` answer right after a buy (the gold of a bank payment
+included), the Loot Buyer's sale lines for several kinds at once, the pt-BR texts of the NPC greetings for a pt-BR bot, and Veyra's
+upgrade answers with the potions in the backpack.
+### Bots in events and invasions (O817)
+
+Owner 2026-11-30 (pt-BR): tester bots take part in the events and the invasions like players.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`
+and the two changed server scripts below), then Comandos > Ações rápidas > Testers e bots > card Testers > Modo fechado > Ligar when the bots
+may play an event although real players are in it (and their own treasure goblin), then Testers > Iniciar. Without closed mode the bots
+still hear every event and play an invasion with no real player in it. No new button, no new `chaos-ctl.sh` command and no new helper
+command (the helper stays at version 50). Shell fallback: `chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card
+Testers > Relatório, `chaos-ctl.sh testers report`) has the new section "Events and invasions (O817)".
+
+Files: `tools/tester_events.py` (the pure parts: the event templates and their pt-BR, hearing a line, the rules read from the configs, the
+schedule and reset checks in Brasilia time, the decision, the invasion watch, the reward, text, chest and board checks, the needs, the
+staff map words, the report), `tools/testers.py` (the wiring: `event_heard`, `event_ext`, `event_needs`, `event_bot`, `do_event`,
+`event_invasion`, `do_weekly`; hooks in `on_text`, `on_extended`, `decide`, `live_goal` and the report), `tools/bot_live.py` (goals "event"
+and "weekly"; `decision_view` ends the why with the event the bot plays: "event: Invasion of Cinderhold, wave 2/5 (the fight)"). Tests:
+`python3 -I server/tools/tester_events_test.py` (the rules on the real Lua files and configs, the wiring on fake bots), `testers_test.py`,
+`bot_live_test.py`, `tests/invasion_test.lua`, `tests/community_test.lua`. `--teleports`, closed checks (`--closed`), `--journey` and
+`--video` leave it alone, and so does every bot a check, a party check (`PARTY_BUSY`), a group run or a trade holds.
+
+**Hearing.** A bot learns of an event the way a person does: the broadcast line (`EVENT_ADVANCE`), the toast of the notification opcode
+(79, actions `invasion` and `worldevent`), the invasion HUD (opcode 251 `hud`: a bot that logs in during an invasion sees it there) and the
+upcoming events window (opcode 251 `calendar`). Each line is matched against the server's own templates (held to the Lua files by the test)
+in English and in pt-BR (`i18n_strings.lua`). A warning ("in 10 minutes") waits until a minute before the start.
+
+**Deciding.** By level (an invasion is played from half to four times its area level, never below `minLevel`), what keeps the bot (a
+group run, a party check, a trade), its party (a member goes or stays with its leader, O804) and its personality (a hunter drops its hunt,
+a trader seldom goes). Skipped with the server's reason and counted: the world boss (its portal turns a tester back, O595), the Haunted
+Harvest and the Christmas tree (they refuse a tester), a world treasure goblin (a tester's hit is cancelled), the Wandering Merchant (a
+shop: not this task's), the guild siege (the closed check `closed_siege` plays the testers' own, O592). A Chaos Storm or Golden Hour is
+played only where the bot hunts anyway.
+
+**Players first.** The invasion probe (`!tester invasion state`) now names the real players at the event (`players`, testers not counted).
+With one there and closed mode off, the bot steps back (counted in the report): it takes no share of what the players compete for. In
+closed mode the bots play on, and a goblin call becomes the testers' own goblin (`!tester goblin spawn`, TEST ONLY, the closed check's
+play `check_goblin_walk`).
+
+**Invasions.** The bot walks to the area's breach point by the engine path (from the temple when the first walk finds no path), then
+fights by the checks' chase loop (`tester_checks.chase_play`: its own rotation, the guide, the heal-and-step-back rule of O658 / O659)
+until the end or its budget (240 to 600 s by its hunter share). It keeps the waves it saw, its kills (loot filter `kill`), its deaths, the
+time and the hits the server cancelled (O650: a tester's hit on an invader does nothing, it stands in no contribution book, so no reward
+is due), and says so in chat ("bora defender {what}", "{what} acabou").
+
+**Weekly windows.** About four minutes after the login and then every 30 minutes the bot opens what a person looks at: the weekly chest
+(a tester is credited nothing), the weekly class board (no tester on it), the upcoming events window, each reset time checked against its
+rule (Monday 06:00 Brasilia); once a run, on a quarter of its looks, the Weekly Challenge through the closed check's own play
+(`check_weekly_challenge`, O651). The season pass and the daily rewards are O818 (`tester_daily.py`), not here.
+
+**Findings** (by kind, with the first bot and the detail): an event announced and not reachable (no path even from the temple); a reward to
+a tester at a players' event, a reward given twice; a wave that never spawns (no first wave 90 s after `firstWaveSeconds`) or never ends
+(invaders left 90 s past `maxWaveSeconds`); monsters out of the event area (more than 3 tiles outside its box); an event started outside its
+schedule in Brasilia time (an invasion off its rows and the random window, the world boss off its hours, Christmas or the harvest off its
+window: a staff start explains it, the detail says so); event text with nil / %s / {name}; a weekly reset not at its time; a tester
+credited at a players' event (the invasion book, the weekly chest); a tester listed on a public board. The report also lists the event
+lines that have no pt-BR (today: the invasion reward line, which `invasion.lua` sends in English only).
+
+**Public results.** Already without testers: the invasion book, reward and HUD top (O650), the world boss arena, the harvest, the
+Christmas tree, the goblin board, the weekly chest, the Weekly Challenge and weekly class boards, the season ladders, records and firsts,
+the Chronicle. O817 adds two: the invasion's wave and boss size counted the players near the area, testers included, so bots made the
+waves bigger for the players (`invasion.lua` `playersNear` now skips testers); the community goal took a tester's points and could list it
+as a top contributor (`community.lua` `X.contribute` gives a tester nothing).
+
+**Needs a live server:** an invasion played to its end (real waves, the breach path from the temple, kills and cancelled hits), the toasts
+and the HUD as the client receives them, the step back with a real player present, the weekly windows' answers and reset times, a
+goblin of the testers in closed mode.
+### Bots use the Character Bazaar and auctions (O815)
+
+Owner 2026-11-30 (pt-BR): tester bots use the Character Bazaar and the market auction deeper, like players, in the walking run.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new
+`server/tools`, the helper v52 and the website files), then Comandos > Ações rápidas > Testers e bots > Testers > Modo fechado > Ligar
+(every write that moves coins, gold, items or a character needs closed test mode, as O805), then Testers > Iniciar. No new button and no
+new `chaos-ctl.sh` command. Shell fallback: `chaos-ctl.sh testers closed on`, then `chaos-ctl.sh testers start N MINUTOS --restart 300`.
+The report (card Testers > Relatório, `chaos-ctl.sh testers report`) has the new section "Bazaar and auctions (O815)".
+
+Files: `tools/tester_auction.py` (the pure parts: the numbers of `bazaar_config.lua`, the fee and the next bid as `bazaar_core.lua`, the
+spare names and the ring, listing plans, budgets and bids by personality, every finding rule, the market rules, the login answer, the
+needs, the hub, the clean-up by exact names, the report), `tools/testers.py` (the wiring: `do_auction`, `auction_bazaar`, `auction_ring`,
+`auction_run`, `auction_market` and its steps, `ProbeBot`, `bazaar_call`, `spare_entries`, option `--site`, the cleanup), `tools/bot_live.py`
+(goal "Bazaar and auctions", `decision_view(auction=...)` ends the why with the auction in words), `tools/tester_helper.lua` and
+`tester_helper_core.lua` (v52: `!tester auction expire offer ID | order ID`), the website's `plugins/chaos/bazaar_testers.php` (a php CLI)
+and `bazaar_testers_lib.php`, `bazaar_lib.php` (a tester gate, `shortenForTest`), `discord_lib.php` (no tester listing to Discord). Tests:
+`python3 -I server/tools/tester_auction_test.py` (the rules, and the wiring on fake bots, a fake bazaar and a fake market),
+`php website/tests/chaos_bazaar_testers_test.php`, `chaos_discord_worker_test.php`, `server/tests/tester_helper_test.lua` (the helper's
+parse), `testers_test.py`, `bot_live_test.py`. `--teleports`, `--closed`, `--journey` and `--video` leave it alone, and so does every bot a
+check, a party check (`PARTY_BUSY`) or a group run holds; with closed test mode off nothing is written (the report says so).
+
+Before: the bazaar saw a tester only in the closed check `closed_bazaar` (a listing row written by SQL, the lock read back), and the market
+only as O805 left it (one listing at a price from the history, a buy, now and then a buy order).
+
+**The Character Bazaar.** The bots cannot log in to the website, so `testers.py` drives `bazaar_lib.php` (the class the page and the worker
+use) through `bazaar_testers.php`, a php CLI on the server like `bazaar_worker.php`: one JSON request on stdin, one JSON line back. It
+refuses everything unless the closed switch is on (`data/chaos_testers_closed`, read from the site's server data or `--server-dir`) and
+every account it names is a tester account (`tstbot` and 10 hex digits, every character on it a "Tester Xxx" with the tester storage
+7102900 = 1) and every character it names is such a character. Names come in, never ids. Without the gate (any page request) a tester
+character still cannot be listed and a tester listing cannot be bid on. The site folder is `--site` (default `CHAOS_SITE_DIR`, else
+`/var/www/chaos`); without its `config.local.php`, without the CLI or without `php` the bazaar part is skipped and the report says why.
+- *The ring.* When the first auction is due (at most 2 a run, 15 minutes apart), three free walking bots (traders and social bots first)
+  become the ring: each gets a throwaway tester account of its own (a new `tstbot` name) with one spare character (from Tester Zzz down,
+  level 60, its bot's class, in a temple, `lastlogin` 0). The state file lists them before the INSERTs (`spares`), as setup does, so a
+  cleanup after a crash finds them. Each spare logs in once: a player's first login, so the open beta's starter coins (`beta_config.lua`,
+  once per account) come to its account while the beta is on. These are the only coins the bids use; with none every bid is refused for
+  coins and the auction ends expired (that path is checked too).
+- *One auction.* A ring account that holds a spare lists it (minimum by personality: a trader asks more; no buyout; the shortest
+  duration). Then: its `state` (is it on the public list?); a login of the listed spare (`ProbeBot`, the character list and the game for
+  4 s from its own source address 127.2.x.y: the lock must refuse it); a bid one coin under the minimum (must be refused); the bid war, the
+  other two ring accounts in turns within a budget of their coins by personality (a hunter jumps up to 20 %); the end through the test
+  switch `shorten` (closed mode, tester listings only: `ends_at` = now); a bid after the end (must be refused); the worker's `settle`, then
+  `settle` once more (it must move nothing). Then the coins of every ring account against the start: the seller got the price less the fee
+  of `bazaar_config.lua` (10 %), the winner paid the price once, the outbid got their escrow back, no escrow left. A sold spare: the run waits
+  for it to leave `players_online`, reads its account (the winner's), lists the seller's characters (the spare is gone) and logs it in with
+  the winner (it must enter). The spare then belongs to the winner's ring account and may be listed by it in the next auction.
+- *Findings:* the bazaar lock not held, a bid accepted under the minimum, a bid accepted after the end, gold or fee wrong (the fee, the
+  seller's coins, the winner's, an outbid refund, escrow left), a double settlement, character on the wrong account (its account, the seller
+  still lists it), the buyer cannot log the character in, a tester listing on the public page, an auction with a bid not sold or without a
+  bid not expired.
+
+**What stays visible of a tester listing.** The public page (`ChaosBazaar::open`, and `bazaar.php` with it) leaves tester names out, and
+the Discord feed (`discord_lib.php scanBazaar`) skips them. What stays: the staff panel's recent list (`adminRecent`), the seller's own
+"my listings" (`ofSeller`, a tester account never logs in to the site), the `chaos_bazaar_log` and `chaos_bazaar_bids` rows, the coins in
+`chaos_shop_coins` of the ring accounts. A player account cannot bid on a tester listing (no gate on a page request).
+
+**The market deeper** (the testers' own book, realm 900000001, gold only; the market item at the depot, on foot, as O805). Each bot takes
+one step about every 8 minutes, in turn:
+- *undercut war:* it and a partner (another free walking bot outside the ring) list one stack of a kind both carry and undercut each other
+  by 3 to 10 % a turn, two to four listings, never under the floor (the market's gold minimum and what the NPC pays for the stack); the
+  other buys the lowest offer, the price history is read before and after (one sale more, at that price), the rest cancelled;
+- *a buy order filled by another bot:* the partner posts a buy order for one unit of a kind this bot carries, this bot fills it
+  (`fillable`, `fill`); its bank must grow by the price less the tax, the order's filled count by one;
+- *expiry:* one of its offers and a buy order of one unit expire now (`!tester auction expire offer ID | order ID`, helper v52, TEST
+  ONLY: `expires` = now on its own active row of the testers' book, nothing else); the market's own sweep (60 s) closes them: the offer
+  `expired` with nothing owed (the item back), the order `expired` with its escrow in the bank;
+- *cancel and relist:* a stack listed, cancelled (state `cancelled`, nothing owed), listed again once it is back in the backpack, cancelled;
+- *coin offer:* a stack priced in Chaos Coins must be refused (the testers' book is gold only).
+- *Findings:* expiry not returning the item, an expired order not refunding, a filled order not paying, a cancel losing the item, a coin
+  offer taken in the testers' book, a price in the history from outside the testers' book.
+
+**Report.** "Bazaar and auctions (O815)": the rules read, the ring, spares made and their first logins, listed, lock checks, bids, refusals
+by reason, sold, expired, failed, coins paid and fees, settles, the logins of the spares by result, the market steps (wars and their
+listings and floor stops, orders and fills, expiries, cancels and relists, coin tries, history checks), the findings. Data: run.json
+`auction`. The staff bot map (O727) shows the goal "Bazaar and auctions" with the step in progress ("Tester Zzz sold to Tester Bbb for
+420 coins").
+
+**Clean-up.** `testers.py cleanup` (card Testers > Apagar os testers, `chaos-ctl.sh testers cleanup --yes`) removes the spares with the
+testers: first the bazaar rows by exact names (the bids and the log of the spares' listings, the listings by `player_name`, the coins of the
+ring accounts by account name; any name that is not "Tester Xxx" or `tstbot...` is dropped), then the characters and the accounts with
+every other row by id, as before. The spares stay between runs until that cleanup (a sold spare is on another ring account, a tester's).
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the php CLI on the VPS (its
+`config.local.php`, the database user's rights), the starter coins at a spare's first login (only while the beta is on), the lock's
+refusal text over the wire and the probe's read of it, the seller's and the buyer's logins after a transfer (`slotFree` of the buyer's
+account), the market's refusal of a remote `list` of the partner bot, `fillable` for a stack, the sweep after the helper's expiry.
+### Bots use the roulettes and the Gambler (O816)
+
+Tester bots spin the roulettes and buy at the Gambler like players, in the walking run.
+
+**How the owner runs it.** Admin app:
+1. Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar. The VPS gets the new `server/tools` and helper v53.
+2. Comandos > Ações rápidas > Testers e bots > card Testers > Modo fechado > Ligar.
+3. Testers > Iniciar.
+
+A spin and a purchase change the tester's own items and gold. So the need runs only while closed test mode is on, as the market of O805.
+No new button and no new `chaos-ctl.sh` command.
+Shell fallback: `chaos-ctl.sh testers closed on`, then `chaos-ctl.sh testers start N MINUTOS --restart 300`.
+The report (card Testers > Relatório, `chaos-ctl.sh testers report`) has the section "Roulettes and the Gambler (O816)".
+Its first line names the helper version that answered the bots (`v` of the `wager` answer).
+
+Files:
+- `tools/tester_wager.py`: the pure parts. Readers of the four roulette configs, `gamble_config.lua`, `hunt_gold_config.lua` and the texts. The draw of `ChaosPrizesCore.odds` and `ChaosGambleCore.rerollPrice` in Python. The statistics rule, the choices, the findings and the report.
+- `tools/testers.py`: the wiring. `do_wager`, `wager_state`, `wager_ready`, `wager_spins`, `wager_pull`, `wager_walk`, `wager_gamble`.
+- `tools/bot_live.py`: goal "Bet"; `decision_view` ends the why with its tokens and its Gambler gold.
+- `tools/tester_helper.lua` v53, `tools/tester_helper_core.lua`: the command `!tester wager`.
+
+Tests:
+- `python3 -I server/tools/tester_wager_test.py`: the rules on the real configs, the Lua draw and refresh price held equal, the wiring on fake bots.
+- `tests/wager_testers_test.lua` in the server loop: the parser, the lever scan, the spin record, the wrap.
+
+`--teleports`, `--journey` and `--video` leave it alone. So does every bot a check or a party check (`PARTY_BUSY`) holds.
+
+**Helper v53: `!tester wager [state | path AID | go AID | piece ID]`.** The older commands stay.
+- `state`: its tokens per roulette, its gold and bank, the levers found and the spin records since the last read, at most 10 a read.
+- `path AID`: the engine path next to a lever.
+- `go AID`: TEST ONLY. It puts the bot next to the lever when no walk got there. The server log says so, and the report counts it.
+- `piece ID`: the item level and rarity of each copy of an item the bot holds.
+
+The base lever scripts are not in this repository. So the helper finds the levers by their action ids (boss 18562, exercise 18563, premium 18564, crystal 18565 and 18566). It scans round the temple in slices, 120 tiles on three floors, and keeps what it finds.
+It wraps `ChaosPrizes.rouletteReward` for testers only. For a tester it records the prize shown on the tile, what `ChaosPrizes.give` gave, and the gold and items held before and after. Everyone else gets the reward as before.
+
+**Roulettes.** A bot holding tokens weighs the need "wager". Its own gap is 10 minutes.
+- Its personality keeps a share of the tokens: hunters spin all, traders keep about two thirds. At most 8 spins a visit.
+- It walks to the lever in legs, then the engine path. The helper's `go` is the counted fallback.
+- It pulls the lever with the client's use packet, as a click does. Then it reads the record of the spin.
+- After its last token it pulls once more, once per roulette and run. That pull must be refused.
+- A spin after one with no prize is free on the server, so it is not judged as "without a token".
+
+**Gambler.** From level 40, at most every 30 minutes.
+- A budget per visit: up to 12 % of its gold and bank, scaled by how much it likes to bet. Never above 0.6 of an hour of hunting gold at its level.
+- The slot: a slot it does not wear first, then the slot it wears worst.
+- An early refresh when the window offers one, it costs at most half the budget left, and the bot likes to bet. At most once a visit.
+- At most two pieces a visit. Each is read back: the gold, the reveal, the piece the bot now holds and its item level.
+
+**Statistics rule.** Chi-square goodness of fit of the counts against the configured shares.
+- Prize shares come from the weights by the server's own draw. Gambler rarities come from the odds the window shows.
+- Rare categories are pooled until every bucket expects at least 5.
+- The test needs at least 30 observations, more when the commonest share leaves a small rest: 5 / (the smaller of the top share and its rest).
+- p < 0.001 is outside the band. With fewer observations the report says "too few" and makes no finding.
+- At about two spins per bot visit, a roulette needs about 15 bot visits per run to be judged.
+
+**Findings.**
+- A token taken and no prize.
+- A prize shown different from the prize given. Gold is checked against the hunting curve; a chest against its tier.
+- A prize not in the roulette's pool.
+- A prize share outside its band, with enough spins.
+- A spin allowed without a token.
+- Gold taken without a piece. The Gambler took other gold than the price.
+- A piece or item level other than the one shown.
+- A stock that changes inside a window, after a relog too.
+- A refresh priced different from the config.
+- Rarity shares outside their band.
+- Text with nil, %s or {name}, or a sentence of these systems without pt-BR.
+
+**Report.** Spins per roulette, tokens spent and kept, prizes, shares against the weights and the fit. Then pulls without a token, the Gambler's visits, gold, pieces, slots, refreshes and rarities, and the findings.
+The staff bot map shows goal "Bet", the step, and the tokens and Gambler gold of the bot.
+
+**Needs a live server.** The scan's lever positions, the lever's refusal texts, the roulette's turn time against the 25 s wait, the spin records, the rarity names of the reveal and the item levels `piece` reads.
+### Bots use the season pass and the daily rewards (O818)
+
+Owner 2026-11-30 (pt-BR): tester bots use the season pass and the daily rewards like players.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new `server/tools`
+and `daily.lua`), then Comandos > Ações rápidas > Testers e bots > card Testers > Iniciar. Nothing else to switch on: the daily reward, the
+tasks of the day and the season pass are part of the walking run (the default of `testers.py run`, O803). No new button, no new
+`chaos-ctl.sh` command and no new helper command (the helper stays as it is; the bot reads the server's day with the `!tester daily` of
+O650). Shell fallback: `chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card Testers > Relatório,
+`chaos-ctl.sh testers report`) has the new section "Season pass and daily rewards (O818)".
+
+Files: `tools/tester_daily.py` (the pure parts: the readers of `seasonpass_config.lua`, `daily_config.lua`, `Chaos.daily` and
+`bounty_config.lua`, Brasilia time, the daily window against the bot's memory, the claim rules, the pass state against the config, two
+states of one bot, claimAll and the premium probe, the bounty board, the tasks it chases, the needs, the report), `tools/testers.py` (the
+wiring: `do_daily`, `daily_reward`, `daily_pass`, `daily_bounty`, `daily_ext`, `daily_needs`, `daily_of`, `daily_save`), `tools/bot_live.py`
+(goal "Daily rewards"; the why of a need ends with the task the bot works on, with the achievement of O813). Tests: `python3 -I
+server/tools/tester_daily_test.py` (the rules on the real configs and pt-BR tables, and the wiring on fake bots), `testers_test.py`,
+`bot_live_test.py`, `server/tests/daily_test.lua` (the tester guard). `--teleports`, closed test mode, `--journey` and `--video` leave it
+alone, and so does every bot a check, a party check (`PARTY_BUSY`), a keystone scenario or a raid holds.
+
+Before: the closed checks `daily_claim` (O650) and `chore_pass` (O653) claimed once through the helper; the quest log of O806 claims the
+daily reward as a quest. No bot kept a streak, read its tasks, worked toward them or held the pass to its config.
+
+**When.** About 20 s after a login (the server's login windows open first), at once after Brasilia midnight (a new day: daily_core.lua
+keys the day with `os.date` on a server set to America/Sao_Paulo, `chaos-ctl.sh timezone`), and every 9 to 15 minutes (a hunter more
+often), the act loop picks "daily". Not in a fight.
+
+**Daily reward** (opcode 207, `daily.lua`). The bot opens the window (`open`), claims the day with the number the window itself sends
+(`calim`: the client's map of the slot), reads the window back and closes it (`closed`, so the next login window may open). It keeps its
+last claim day and streak in the run's state folder (`daily_book.json`, mode 600, next to `run.json`), so a run that spans days, and the
+next run, know what the streak must be. On a day already taken it tries the claim once more, as a person clicking twice: nothing may come.
+
+**Tasks of the day.** The season pass challenges (daily and weekly, `seasonpass_config.lua` `challenges`: kills, experience, bounties,
+rifts, bosses, goblins, invasions) and the bounty board (opcode 223). The bot picks up to three open challenges it can do: by level (no
+rift or boss task below level 50) and personality (hunters kills and bosses, explorers experience and goblins, traders bounties, social
+bots rifts and invasions), the near ones first. The need that moves the first one (hunt or group run) scores 6 more ("toward the task X"),
+so the bot works it with what the other needs already do. On the board it takes one open contract of its own band whose monster it already
+kills at its hunt (a hunt contract; a hunter also an elite one) and counts its own kills of that monster (the loot filter's `kill`).
+
+**Season pass** (opcode 227, `seasonpass.lua`, from level 10). The state (tier, pass XP, the claimed strings of both tracks, the challenges,
+the source caps), the tier rows once a season (`tiers`), claimAll when a reached tier is open, the state again. The free track always; the
+premium track only when the tester already owns it: the bots never buy it (the beta's test coins are spent by O812's store only). Once a
+session a bot without the premium track asks for the premium reward of a reached tier: it must be refused. Level before and after, and the
+pass XP between two looks, go to the report.
+
+**Findings** (the report lists them by kind with the first bot and the detail):
+- a claim refused when due (the daily window still offers the day after the claim, claimAll leaves a reachable free tier open; a full
+  backpack the server named is no finding), a claim given twice (a second claim of the day paid, a day the bot claimed offered again);
+- a streak reset early (claimed yesterday, or one day missed with a grace charge, and the window shows a broken or lower streak), a streak
+  not reset after a missed day (more days missed than grace covers and the streak kept), a streak different after a claim, a daily slot
+  that does not follow the streak;
+- a reset at the wrong time: the daily window's NextIn, the challenges' resetIn (midnight, Monday), the bounty roll (06:00) more than 3
+  minutes off Brasilia time, or the server's day key (`!tester daily`) another date than Brasilia's;
+- a task done but not counted: its own kills since the last look ahead of a kill challenge's progress, or of an accepted bounty's, by more
+  than 2 after 30 s;
+- pass experience different from the config: tier, into and need against `tierXp` and `maxTier`, a challenge's XP against `dailyXp` /
+  `weeklyXp`, a challenge done and the pass XP moved less than it gives, a source over its cap;
+- a reward shown different from given: the daily text's day, streak and count against the window and `Chaos.daily`, a challenge's target
+  and text against the config, the claim text against the tier rows (an English bot);
+- a premium reward claimable without the premium track; progress going backwards (pass XP, a challenge);
+- texts with nil, `%s` or `{name}`; for a pt-BR bot a text shown in English; a server text this module reads or a challenge text without
+  pt-BR (none on the data of this change).
+
+**Report.** "Season pass and daily rewards (O818)": bots, daily looks, claims, days already taken, refusals, second claims tried, the
+longest streak and the streaks reached; pass looks, tiers claimed (free, and premium when owned), tier ups and pass XP seen, premium
+claims tried without it, bots below the pass level or with no season; the tasks chased, challenges done, bounties taken and done; the
+findings. Data: run.json `daily`. The staff bot map (O727) shows "Daily rewards" as the goal and ends the why of other needs with the
+task chased ("task Slay 300 monsters (10/300, by hunt)").
+
+**Testers stay off the public lists.** The season pass has no ranking, no first and no announcement: tier and challenge texts go to the
+account's own characters; the season ladders already skip testers (`season.lua`, O653); the website lists neither. The daily reward's
+title milestone (30, 100 and 180 days) was broadcast with `Chaos.broadcast`, which sends one text per player as soon as anyone online
+reads pt-BR, so testers.lua's filter of `Game.broadcastMessage` did not see it: `daily.lua` now announces no tester (test in
+`server/tests/daily_test.lua`), and `Chaos.broadcast` itself now asks the tester filter on both paths (`Chaos.broadcastBlocked`). What stays: the login streak title in the look text of a tester (seen by whoever looks at it), the bounty
+completion firework at its own position, and the rows on its own account (`chaos_daily_account`, `chaos_seasonpass*`,
+`chaos_bounty`), which `testers.py cleanup` (card Testers > Apagar os testers, `chaos-ctl.sh testers cleanup --yes`) deletes with the
+testers.
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the daily window round trip with a
+real streak across a Brasilia midnight, the pass state of a tester in an active season, the tier chunks, claimAll's texts in pt-BR, the
+premium refusal, and the bounty board counting a real kill against the loot filter's monster name (a renamed monster or a party kill may
+count differently).
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 

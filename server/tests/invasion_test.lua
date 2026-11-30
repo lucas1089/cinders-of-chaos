@@ -875,6 +875,13 @@ do
 		Chaos.isTester = function(p) return p.tester == true end
 		local oldMulti = Chaos.isMultiClient
 		Chaos.isMultiClient = function() return false end
+		-- O817: the players at the event: a tester is not one (the probe's count, the waves' factor)
+		Game.getPlayers = function() return {bot, human} end
+		eq(ChaosInvasion.probe(bot).players, 1, "probe: one real player at the event, the tester bot left out")
+		eq(ChaosInvasion.playersNear(st.area), 1, "the waves grow for the player only")
+		Game.getPlayers = function() return {bot} end
+		eq(ChaosInvasion.probe(bot).players, 0, "probe: only testers: no player at the event")
+		Game.getPlayers = function() return {bot, human} end -- the block's own players (the end of the block puts the list back)
 		-- no invader yet: the guide walks to the breach point
 		local p0 = ChaosInvasion.probe(bot)
 		ok(p0.running and p0.area.name == "Cinderhold" and p0.area.inArea and p0.credited == false and p0.invader == nil and p0.guide.area == "target", "probe: running, no invader in sight")

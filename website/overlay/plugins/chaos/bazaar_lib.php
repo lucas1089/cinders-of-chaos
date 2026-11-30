@@ -63,6 +63,8 @@ final class ChaosBazaar {
 	/** @var callable(int $accountId): bool  true when the account may own one more character */
 	private $slotFree;
 	private array $tables = array();
+	/** @var callable(int $sellerAccount, int $otherAccount): bool|null  closed test mode only (bazaar_testers.php, O815) */
+	private $testerGate = null;
 
 	public function __construct(ChaosPayDb $db, array $cfg, ?callable $clock = null, ?callable $mailer = null, ?callable $slotFree = null) {
 		$this->db = $db;
@@ -94,6 +96,18 @@ final class ChaosBazaar {
 	}
 
 	public function config(): array { return $this->cfg; }
+
+	/**
+	 * Closed test mode (O815, bazaar_testers.php only; the page and the worker never call it): a tester bot's character may be listed and
+	 * bid on, but only when $gate(seller account, other account) holds, that is both accounts are tester accounts (the CLI's rule: a
+	 * "tstbot..." account whose every character is a marked "Tester Xxx") and the closed switch is on. Without the gate a tester listing
+	 * is never shown, listed or bid on, as before.
+	 */
+	public function setTesterGate(?callable $gate): void { $this->testerGate = $gate; }
+
+	private function testerAllowed(int $sellerAccount, int $otherAccount): bool {
+		return $this->testerGate !== null && (bool)($this->testerGate)($sellerAccount, $otherAccount);
+	}
 	private function now(): int { return (int)($this->clock)(); }
 
 	private function has(string $table): bool {
@@ -350,6 +364,10 @@ final class ChaosBazaar {
 			return array(false, $tooMany, 0);
 		}
 		$why = $this->blockers($playerId, $sellerAccount);
+		$named = $this->one('SELECT `name` FROM `players` WHERE `id` = ?;', [$playerId]);
+		if ($named && self::isTesterName((string)$named['name']) && !$this->testerAllowed($sellerAccount, $sellerAccount)) {
+			$why[] = 'Tester characters cannot be listed.'; // O815: only the closed test mode's CLI lists one, between tester accounts
+		}
 		if ($why) {
 			$this->log(0, $sellerAccount, $playerId, 'list_refused', implode(' ', $why));
 			return array(false, implode(' ', $why), 0);
@@ -403,8 +421,9 @@ final class ChaosBazaar {
 		if (!$l || $l['status'] !== 'active' || (int)$l['ends_at'] <= $now) {
 			return array(false, 'This auction is not open.');
 		}
-		if (self::isTesterName((string)($l['player_name'] ?? ''))) {
-			// the staff's tester bots (closed test mode, O582) are never for sale: no Chaos Coins ever move for them
+		if (self::isTesterName((string)($l['player_name'] ?? '')) && !$this->testerAllowed((int)$l['seller_account_id'], $accountId)) {
+			// the staff's tester bots (closed test mode, O582) are never for sale to anyone else: no Chaos Coins of a player ever move for
+			// them; only another tester account bids, through the closed test mode's CLI (O815, bazaar_testers.php)
 			return array(false, 'This auction is not open.');
 		}
 		if ((int)$l['seller_account_id'] === $accountId) {
@@ -473,6 +492,29 @@ final class ChaosBazaar {
 			return array(true, sprintf('You bought %s for %d Chaos Coins.', $l['player_name'], $amount));
 		}
 		return array(true, sprintf('You lead with %d Chaos Coins. They are held until you are outbid (then they come back) or you win.', $amount));
+	}
+
+	/**
+	 * Closed test mode (O815): the auction of a tester listing ends now (ends_at = now), so the run need not wait a day. Only an active
+	 * listing of a tester character whose seller (and leading bidder, when there is one) pass the gate; anything else is refused.
+	 * The settle is the normal one (settle / settleDue). True when the end moved.
+	 */
+	public function shortenForTest(int $listingId): bool {
+		$l = $this->listing($listingId);
+		if (!$l || $l['status'] !== 'active' || !self::isTesterName((string)($l['player_name'] ?? ''))) {
+			return false;
+		}
+		$seller = (int)$l['seller_account_id'];
+		$bidder = (int)$l['bidder_account_id'];
+		if (!$this->testerAllowed($seller, $seller) || ($bidder > 0 && !$this->testerAllowed($seller, $bidder))) {
+			return false;
+		}
+		$ok = $this->db->exec("UPDATE `chaos_bazaar_listings` SET `ends_at` = ? WHERE `id` = ? AND `status` = 'active' AND `ends_at` > ?;",
+			[$this->now(), $listingId, $this->now()]) === 1;
+		if ($ok) {
+			$this->log($listingId, $seller, (int)$l['player_id'], 'test_end', 'closed test mode: the auction ends now');
+		}
+		return $ok;
 	}
 
 	// ------------------------------------------------------------------ end of an auction

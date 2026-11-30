@@ -408,4 +408,27 @@ do
 	assert(bot.cancel and bot.cancel:find("already collected", 1, true), "a second claim the same day is refused")
 end
 
+-- ---------------------------------------------------------------- a tester's title milestone is announced to nobody (O818)
+do
+	local function to30(p)
+		DY.accounts[p:getAccountId()] = {streak = 29, best = 29, grace = 0, last = TODAY - 1, claims = 29}
+		local slot = D.slotOf(30)
+		call(p, "calim", map[slot])
+		return DY.accounts[p:getAccountId()]
+	end
+	room = 1000
+	local human, tester = mkPlayer(60), mkPlayer(61)
+	tester.st[Chaos.storage.tester] = 1
+	local n0 = #broadcasts
+	eq(to30(human).streak, 30, "a player reaches 30 days")
+	eq(#broadcasts, n0 + 1, "a player's title milestone is broadcast")
+	eq(to30(tester).streak, 30, "a tester reaches 30 days too")
+	eq(#broadcasts, n0 + 1, "a tester's title milestone is not broadcast")
+	local said = false
+	for _, t in ipairs(tester.msgs) do
+		said = said or t:find("Login streak of 30 days", 1, true) ~= nil
+	end
+	eq(said, true, "the tester still reads its own milestone")
+end
+
 print("daily_test: OK")
