@@ -20415,6 +20415,13 @@ the fee, selling into a bid, an orb-for-orb trade with the placing fee, cancel a
 login, a real crash with pending orders, rate limit and size refusals, a season character's book, and the totals of
 gold and of every orb checked after each step (equal to the start minus the fees).
 
+### Testers on their own book
+
+A tester (`Chaos.isTester`, closed test mode) places its orders on the testers' book, realm 900000001, the market's
+`TESTER_REALM` (`ChaosOrbExchangeCore.ownRealm`). The makers query of a player excludes that realm, so a player never
+sees, fills or is filled by a tester order. The season merge (`mergeWhere`) never moves a tester order to the standard
+book. `tests/orbexchange_test.lua` holds the rule.
+
 ## Guild levels and guild halls (`guild.lua`, `guild_hall.lua`, `guild_core.lua`, `guild_config.lua`, `sql/chaos_guild.sql`)
 
 Guilds earn guild XP (GXP) from what their members already do, level from 1 to 20, and unlock small perks and a
