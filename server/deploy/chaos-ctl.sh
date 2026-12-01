@@ -3396,7 +3396,8 @@ PY
       local src="$REPO/server/deploy/$1.service" dst="$SYSD/$1.service"
       [ -f "$src" ] || die "no $src (CHAOS_REPO; the checkout must be at a release with O826)"
       if ! cmp -s "$src" "$dst" 2>/dev/null; then
-        mkdir -p "$SYSD" && cp -f "$src" "$dst.new" && chmod 644 "$dst.new" && mv -f "$dst.new" "$dst" || die "cannot write $dst"
+        mkdir -p "$SYSD" || die "cannot write $dst"
+        install -m 0644 "$src" "$dst" || die "cannot write $dst"
       fi
       systemctl daemon-reload || die "systemctl daemon-reload failed"
     }
@@ -3459,12 +3460,12 @@ PY
       echo "wsbridge=active"
       echo "health=$h"
     }
-    cf_host() { cat "$cfstate/hostname" 2>/dev/null | head -n 1; }
+    cf_host() { head -n 1 "$cfstate/hostname" 2>/dev/null; }
     # the Debian / Ubuntu package from Cloudflare's own repository (https://pkg.cloudflare.com), its signing key first
     cf_install() {
       command -v cloudflared >/dev/null 2>&1 && return 0
       echo "installing cloudflared from pkg.cloudflare.com"
-      mkdir -p --mode=0755 /usr/share/keyrings || return 1
+      { mkdir -p /usr/share/keyrings && chmod 0755 /usr/share/keyrings; } || return 1
       curl -fsSL --proto '=https' --max-time 60 https://pkg.cloudflare.com/cloudflare-main.gpg \
         -o /usr/share/keyrings/cloudflare-main.gpg || return 1
       printf 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main\n' \
@@ -3509,8 +3510,9 @@ PY
         # cf-tunnel-setup HOSTNAME, the tunnel token on stdin (one line; an empty line keeps the saved one)
         [ $# -eq 1 ] || die "cf-tunnel-setup HOSTNAME (e.g. play.example.org; the tunnel token on stdin, one line)"
         cfhost=${1,,}
-        [[ $cfhost =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$ ]] && [ ${#cfhost} -le 253 ] ||
+        if ! { [[ $cfhost =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$ ]] && [ ${#cfhost} -le 253 ]; }; then
           die "not a host name: use the Public Hostname of the tunnel, e.g. play.example.org"
+        fi
         ctok=""
         IFS= read -r -t 30 -n 4100 ctok; crc=$?
         [ "$crc" -le 128 ] || die "no token on stdin (timed out)"
@@ -3531,12 +3533,12 @@ PY
           (umask 077; printf '# Cloudflare tunnel token (chaos-ctl.sh cf-tunnel-setup); root only\nTUNNEL_TOKEN=%s\n' "$ctok" > "$cfenv.new") ||
             { unset ctok; die "cannot write $cfenv"; }
           unset ctok
-          chmod 600 "$cfenv.new" && mv -f "$cfenv.new" "$cfenv" || die "cannot write $cfenv"
+          { chmod 600 "$cfenv.new" && mv -f "$cfenv.new" "$cfenv"; } || die "cannot write $cfenv"
           echo "token=saved"
         else
           echo "token=kept"
         fi
-        mkdir -p "$cfstate" && printf '%s\n' "$cfhost" > "$cfstate/hostname" || die "cannot write $cfstate/hostname"
+        { mkdir -p "$cfstate" && printf '%s\n' "$cfhost" > "$cfstate/hostname"; } || die "cannot write $cfstate/hostname"
         wb_start
         unit_install "$cfunit"
         systemctl enable "$cfunit" >/dev/null 2>&1 || true
