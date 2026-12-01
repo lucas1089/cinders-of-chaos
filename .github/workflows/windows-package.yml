@@ -112,6 +112,11 @@ on:
         type: boolean
         required: false
         default: false
+      harden_runtime:
+        description: "Player release (O828, base patches 0225 / 0226): -DCHAOS_HARDEN_RUNTIME=ON, anti-debug stops the sprite key at the login, the process denies other programs its memory (Windows DACL, Linux not dumpable). Overlays that inject into the game stop working. Never for a test build"
+        type: boolean
+        required: false
+        default: false
       map_editor:
         description: "Map editor of the Windows zip: ours (newest mapeditor-* release of 'Map editor build'; upstream with a warning when there is none) or upstream (their release)"
         type: choice
@@ -144,6 +149,9 @@ env:
   ENCRYPT_PAIR: ${{ inputs.encrypt_pair && 'true' || 'false' }}
   REQUIRE_PAIR_KEY: ${{ inputs.encrypt_pair && 'ON' || 'OFF' }}
   OBFUSCATE: ${{ inputs.obfuscate && 'ON' || 'OFF' }}
+  # O828: the release hardening of the clients, and the release id (watermark) the encrypted pair carries: the client
+  # build in the high 32 bits, this workflow's run number in the low ones (client/tools/pair_watermark.py read)
+  HARDEN_RUNTIME: ${{ inputs.harden_runtime && 'ON' || 'OFF' }}
   # vcpkg registry state for the engine's libraries (tag 2023.12.12: Boost 1.83); fmt is pinned to 9.1.0 below
   ENGINE_VCPKG_BASELINE: c8696863d371ab7f46e213d8f5ca923c4aef2a00
   MARIADB_VERSION: "10.11.14"
@@ -510,6 +518,7 @@ jobs:
           # O827: only a run with the options on changes the recipe (a default run keeps its cache)
           if [ "$REQUIRE_PAIR_KEY" = ON ]; then recipe="$recipe pairkey"; fi
           if [ "$OBFUSCATE" = ON ]; then recipe="$recipe obfuscate"; fi
+          if [ "$HARDEN_RUNTIME" = ON ]; then recipe="$recipe hardenrt"; fi
           hardening=$(sha256sum ../chaos/client/tools/chaos_hardening.cmake | cut -d' ' -f1)
           hash=$({ echo "$recipe"; echo "vs=$vs"; echo "key=$keyhash"; echo "flags=$hardening"; printf '%s\n' "$files" | xargs -d '\n' sha256sum; } | sha256sum | cut -d' ' -f1)
           echo "recipe: $recipe"; echo "visual studio: $vs"; echo "source files: $(wc -l <<<"$files")"; echo "key hash: $hash"
@@ -553,7 +562,7 @@ jobs:
           if not exist vcpkg git clone https://github.com/microsoft/vcpkg vcpkg
           call vcpkg\bootstrap-vcpkg.bat -disableMetrics
           if errorlevel 1 exit /b 1
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_TOOLCHAIN_FILE=%CD%\vcpkg\scripts\buildsystems\vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows-static -DCHAOS_CLIENT_BUILD=%CLIENT_BUILD% -DCHAOS_REQUIRE_LAUNCHER=ON -DCHAOS_REQUIRE_PAIR_KEY=%REQUIRE_PAIR_KEY% -DCHAOS_OBFUSCATE=%OBFUSCATE% -DCMAKE_POLICY_DEFAULT_CMP0069=NEW -DCMAKE_PROJECT_INCLUDE=%GITHUB_WORKSPACE%\chaos\client\tools\chaos_hardening.cmake
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_TOOLCHAIN_FILE=%CD%\vcpkg\scripts\buildsystems\vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows-static -DCHAOS_CLIENT_BUILD=%CLIENT_BUILD% -DCHAOS_REQUIRE_LAUNCHER=ON -DCHAOS_REQUIRE_PAIR_KEY=%REQUIRE_PAIR_KEY% -DCHAOS_OBFUSCATE=%OBFUSCATE% -DCHAOS_HARDEN_RUNTIME=%HARDEN_RUNTIME% -DCMAKE_POLICY_DEFAULT_CMP0069=NEW -DCMAKE_PROJECT_INCLUDE=%GITHUB_WORKSPACE%\chaos\client\tools\chaos_hardening.cmake
           if errorlevel 1 exit /b 1
           cmake --build build --parallel %NUMBER_OF_PROCESSORS%
           if errorlevel 1 exit /b 1
@@ -978,7 +987,7 @@ jobs:
             mkdir -p "$P/server/pair_keys"
             python3 -I chaos/client/tools/encrypt_pair.py keygen "$P/server/pair_keys/$pair"
             python3 -I chaos/client/tools/encrypt_pair.py encrypt-dir "$P/client/data/things/1098" --pair "$pair" \
-              --key-file "$P/server/pair_keys/$pair"
+              --key-file "$P/server/pair_keys/$pair" --release-id "$(( (CLIENT_BUILD << 32) | GITHUB_RUN_NUMBER ))"
             printf '\r\n-- O827: the sprite pair key of this package (engine patch 0098)\r\npairKeyDir = "pair_keys"\r\n' \
               >> "$P/server/config.lua"
           fi
@@ -1030,7 +1039,8 @@ jobs:
             # O827: the live key (secret CHAOS_PAIR_KEY); prints only its fingerprint
             if [ "$ENCRYPT_PAIR" = true ]; then
               python3 -I chaos/client/tools/encrypt_pair.py encrypt-dir "$C/data/things/1098" \
-                --pair "$(python3 -I chaos/server/tools/client_pair.py assets)" --key-env CHAOS_PAIR_KEY
+                --pair "$(python3 -I chaos/server/tools/client_pair.py assets)" --key-env CHAOS_PAIR_KEY \
+                --release-id "$(( (CLIENT_BUILD << 32) | GITHUB_RUN_NUMBER ))"
             fi
             python3 -I chaos/client/tools/set_server_host.py "$C" "$SERVER_HOST" --site-url "$SITE_URL"
             python3 -I chaos/client/tools/set_rsa_key.py "$C" --from-env CHAOS_RSA_PUBLIC \
@@ -1044,6 +1054,14 @@ jobs:
             python3 -I chaos/client/tools/pack_client.py build "$C" "$C.pack"
             rm -rf "$C/init.lua" "$C/data" "$C/modules" "$C/mods" "$C/layouts"
             mv "$C.pack" "$C/chaos.pack"
+            # O828: what this build says about its protections (chaos-ctl.sh hardening-status on the VPS reads it)
+            rid=0
+            if [ "$ENCRYPT_PAIR" = true ]; then
+              rid=$(( (CLIENT_BUILD << 32) | GITHUB_RUN_NUMBER ))
+            fi
+            python3 -I chaos/client/tools/hardening_manifest.py write "$C/chaos_hardening.json" --build "$CLIENT_BUILD" \
+              --release-id "$rid" --platform windows --pair-key "$REQUIRE_PAIR_KEY" --harden-runtime "$HARDEN_RUNTIME" \
+              --obfuscate "$OBFUSCATE"
             ls -la "$C"
           ) &
           client_pid=$!
@@ -1370,6 +1388,7 @@ jobs:
           if [ "$OBFUSCATE" = ON ]; then
             recipe="$recipe obfuscate flags=$(sha256sum "$GITHUB_WORKSPACE/chaos/client/tools/chaos_hardening.cmake" | cut -d' ' -f1)"
           fi
+          if [ "$HARDEN_RUNTIME" = ON ]; then recipe="$recipe hardenrt"; fi
           hash=$({ echo "$recipe"; echo "g++ $gcc"; echo "$debs"; echo "key=$keyhash"; printf '%s\n' "$files" | xargs -d '\n' sha256sum; } | sha256sum | cut -d' ' -f1)
           echo "recipe: $recipe"; echo "g++ $gcc"; echo "source files: $(wc -l <<<"$files")"; echo "key hash: $hash"
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
@@ -1392,7 +1411,7 @@ jobs:
           cd build
           cmake "$GITHUB_WORKSPACE/game" -DCMAKE_BUILD_TYPE=Release -DLUAJIT=ON \
             -DPHYSFS_LIBRARY=/usr/lib/x86_64-linux-gnu/libphysfs.so -DOPENAL_LIBRARY=/usr/lib/x86_64-linux-gnu/libopenal.so \
-            -DCHAOS_CLIENT_BUILD="$CLIENT_BUILD" -DCHAOS_REQUIRE_PAIR_KEY="$REQUIRE_PAIR_KEY" \
+            -DCHAOS_CLIENT_BUILD="$CLIENT_BUILD" -DCHAOS_REQUIRE_PAIR_KEY="$REQUIRE_PAIR_KEY" -DCHAOS_HARDEN_RUNTIME="$HARDEN_RUNTIME" \
             $([ "$OBFUSCATE" = ON ] && echo "-DCMAKE_PROJECT_INCLUDE=$GITHUB_WORKSPACE/chaos/client/tools/chaos_hardening.cmake -DCHAOS_OBFUSCATE=ON")
           make -j"$(nproc)"
 
@@ -1442,7 +1461,8 @@ jobs:
               exit 1
             fi
             python3 -I chaos/client/tools/encrypt_pair.py encrypt-dir "$P/data/things/1098" \
-              --pair "$(python3 -I chaos/server/tools/client_pair.py assets)" --key-env CHAOS_PAIR_KEY
+              --pair "$(python3 -I chaos/server/tools/client_pair.py assets)" --key-env CHAOS_PAIR_KEY \
+              --release-id "$(( (CLIENT_BUILD << 32) | GITHUB_RUN_NUMBER ))"
           fi
           # the same updater settings as the Windows client (client/MANIFEST.md "Signed updater")
           if [ -n "$UPDATE_MANIFEST" ] && [ -n "$UPDATE_PUBLIC_KEY" ]; then

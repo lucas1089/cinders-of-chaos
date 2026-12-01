@@ -279,6 +279,13 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   --replace`. Pela VPS também: `sudo .../chaos-ctl.sh pair-key-install N ARQUIVO` com o arquivo da chave enviado por scp
   (apague o arquivo depois). Botão novo: precisa do APK novo (Config > Atualização do app). server/README.md "Sprite key
   on the server (O827)".
+- **Proteções do cliente** (`hardening-status [ARQUIVO]`, O828; aba Comandos > Ações rápidas > Cliente e site > cartão
+  Chave das sprites > Proteções do cliente): só leitura. Mostra o que o cliente publicado diz que liga (`hardening.json`
+  de `updates/live`, escrito pela publicação a partir do `chaos_hardening.json` do pacote): sprites cifradas, marca da
+  versão (`release_id`: build e execução do workflow), chave mascarada, antidepurador, trava do processo, flags de
+  compilação, Play Integrity; e a chave da Play Integrity do servidor (`playintegrity_config.lua`: ligada, modo,
+  verificador) e se o arquivo da conta de serviço do Google existe (nunca o conteúdo). Botão novo: precisa do APK novo
+  (Config > Atualização do app). server/README.md "Raising the cost of a memory dump (O828)".
 - **Par do cliente** (`client-pair show | set N`, aba Comandos > cartão Par do cliente > Ver / Gravar): grava no `config.lua` (`chaosClientPair`) o par de sprites do cliente já publicado. O
   Atualizar servidor só instala os itens de um par novo (par 55: globos e brasa; par 56: armas de punho novas e as armas acima
   do nível 800) depois de gravar o número do par, depois de publicar a atualização do cliente. Número menor que o gravado é
@@ -522,6 +529,7 @@ Windows podem ter cada um a sua chave. Rodar de novo com a mesma chave não dupl
 update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `cf-tunnel-setup ENDEREÇO` (token no stdin), `cf-tunnel-status`, `cf-tunnel-firewall [status | on]`, `wsbridge [status | start | stop | build]`, `health`, `cleanup [--yes]`, `account-create NOME`,
 update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `pair-key-install N [ARQUIVO] [--replace]` e `pair-key-status` (chave das sprites, O827), `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `health`, `cleanup [--yes]`, `account-create NOME`,
 update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `cf-tunnel-setup ENDEREÇO` (token no stdin), `cf-tunnel-status`, `cf-tunnel-firewall [status | on]`, `wsbridge [status | start | stop | build]`, `health`, `cleanup [--yes]`, `account-create NOME`, `minievent-status`,
+update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `pair-key-install N [ARQUIVO] [--replace]` e `pair-key-status` (chave das sprites, O827), `hardening-status [ARQUIVO]` (proteções do cliente, O828), `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `health`, `cleanup [--yes]`, `account-create NOME`,
 `account-password NOME`, `discord-set CANAL` (URL no stdin) | `discord-enable` | `discord-disable` | `discord-test [CANAL|all]` | `discord-status`, `discord-bot status | install | set NOME | start | stop | restart | logs [N] | patchnotes`, `pay-status`, `pay-set NOME` (valor no stdin), `pay-test`, `pay-enable`, `pay-disable`, `newplayer-funnel`, `survey`, `game-health [--days N] [--kv | --json] [--pt]`, `balance-report [--days N | --season ID|current] [--pt] [--json] [--save] [--dm] | last | auto | timer on|off|status`, `install-admin`, `spectate NOME`, `spectate-pair [status | fetch | log [N]]`. Todos com argumentos conferidos (números, nomes, tags de release), nada de
 shell livre. Rode `chaos-ctl.sh help`. Aviso, expulsar, abrir, fechar e salvar passam pelo arquivo `remote.cmd`
 (`server/README.md`, "Remote admin commands"): o servidor do jogo precisa estar com os scripts novos.
@@ -549,6 +557,7 @@ acima).
 | `update TAG`, `rollback` | AR > Servidor > Versão do servidor (Voltar versão em Mais) |
 | `xp-rate`, `client-pair`, `beta-mode`, `clientservices-impl` | AR > Servidor > Taxa de XP / Modo beta (testes); AR > Cliente e site > Par do cliente / Serviços da tela de login (Rust) |
 | `pair-key-install`, `pair-key-status` | AR > Cliente e site > Chave das sprites (Gravar chave / Ver chaves; O827, APK novo) |
+| `hardening-status` | AR > Cliente e site > Chave das sprites > Proteções do cliente (O828, APK novo) |
 | `account-create`, `account-password`, `gm-set`, `vocations` | AR > Jogadores > Contas (Direitos de staff e Classes (ids) em Mais) |
 | `minievent-status` | AR > Jogadores > Mini-eventos > Estado (O829) |
 | `discord-*`, `discord-bot *` | AR > Discord e pagamentos > Discord / Bot do Discord (webhooks, Instalar, os valores e o patch automático em Mais) |

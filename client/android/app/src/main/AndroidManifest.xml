@@ -43,6 +43,11 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <!-- Play Integrity (O828, PlayIntegrity.java): "p" + the Google Cloud project number, from -PchaosPlayIntegrity;
+             "p0" = built without it (every request answers "unavailable") -->
+        <meta-data
+            android:name="com.cindersofchaos.client.PLAY_INTEGRITY_PROJECT"
+            android:value="${chaosPlayIntegrityProject}"/>
         <!-- the PackageInstaller answers the app update here (ApkUpdater, InstallResultReceiver) -->
         <receiver
             android:name=".InstallResultReceiver"

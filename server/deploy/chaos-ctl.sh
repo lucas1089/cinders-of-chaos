@@ -140,6 +140,13 @@
 #                               different key already there is kept unless --replace (players of that pair would need a
 #                               new client). The login server reads it at the next login, no restart
 #   pair-key-status             key=value lines: dir, count, then pair=N fingerprint=F mode=M per key file; never a key
+#   hardening-status [FILE]     key=value lines (O828, server/README.md "Raising the cost of a memory dump (O828)"): what
+#                               the published client build says about its protections (FILE, default
+#                               CHAOS_SITE_DIR/updates/live/hardening.json, written by publish_client_update.sh from the
+#                               package's chaos_hardening.json): client_build, release_id (the pair watermark), pair_key,
+#                               pair_watermark, key_masked, anti_debug, process_lock, obfuscate, play_integrity on|off;
+#                               then the server's Play Integrity switch (playintegrity_config.lua enabled, mode,
+#                               verifier set yes|no) and whether the Google key file is there (never its content)
 #   admin-desktop-releases      the JSON list of the admin-desktop-v* releases of the repository (tag_name, draft, assets
 #                               with name and size) for the desktop admin app's self-update (O530: the app has no token)
 #   admin-desktop-asset-url TAG NAME
@@ -5419,6 +5426,48 @@ print(hmac.new(k, b"chaos-pair-fingerprint/v1", hashlib.sha256).hexdigest()[:16]
         printf '%s' "$pklines"
         ;;
     esac
+    ;;
+  hardening-status)
+    # O828: read only. The client build's own claims (a public file of the site) and the server's Play Integrity switch
+    [ $# -le 1 ] || die "hardening-status [FILE]"
+    hsfile=${1:-$(setting CHAOS_SITE_DIR /var/www/chaos)/updates/live/hardening.json}
+    hskey=${CHAOS_PLAY_INTEGRITY_KEY:-/etc/chaos/play_integrity.json}
+    python3 -I - "$hsfile" "$SERVER/data/scripts/chaos/playintegrity_config.lua" "$hskey" <<'PY'
+import json, os, re, sys
+path, cfg, key = sys.argv[1:4]
+print("file=" + path)
+measures = ("pair_key", "pair_watermark", "key_masked", "anti_debug", "process_lock", "obfuscate", "play_integrity")
+try:
+    doc = json.load(open(path, encoding="utf-8"))
+    assert isinstance(doc, dict) and doc.get("format") == 1 and isinstance(doc.get("protections"), dict)
+except FileNotFoundError:
+    doc = None
+    print("published=no (no hardening.json: the live package was built before O828, or nothing is published)")
+except Exception:
+    doc = None
+    print("published=unreadable")
+if doc is not None:
+    rid = int(doc.get("release_id") or 0)
+    print("published=yes")
+    print("client_build=%s" % doc.get("client_build"))
+    print("platform=%s" % doc.get("platform"))
+    print("release_id=%d" % rid)
+    if rid:
+        print("release=build %d run %d" % (rid >> 32, rid & 0xFFFFFFFF))
+    for m in measures:
+        print("%s=%s" % (m, "on" if doc["protections"].get(m) else "off"))
+try:
+    text = open(cfg, encoding="utf-8").read()
+    def val(name):
+        m = re.search(r"^\s*" + name + r"\s*=\s*([^,\n]+)", text, re.M)
+        return m.group(1).strip() if m else ""
+    print("server_play_integrity=%s" % ("on" if val("enabled") == "true" else "off"))
+    print("server_play_integrity_mode=%s" % val("mode").strip('"'))
+    print("server_play_integrity_verifier=%s" % ("yes" if val("verifier").strip('"') else "no"))
+except OSError:
+    print("server_play_integrity=unknown (no playintegrity_config.lua in the server folder)")
+print("play_integrity_key=%s" % ("yes mode=%o" % (os.stat(key).st_mode & 0o777) if os.path.isfile(key) else "no"))
+PY
     ;;
   ''|help|-h|--help)
     sed -n '2,/^set -uo/p' "$SELF" | sed '$d' | sed 's/^# \{0,1\}//'

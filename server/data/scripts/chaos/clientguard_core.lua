@@ -31,6 +31,10 @@ function G.hello(pid, msg, cfg)
 	if not w or w.done then
 		return true
 	end
+	-- another message on the same opcode (the Play Integrity token of playintegrity.lua, O828) is not the hello
+	if type(msg) == "table" and type(msg.action) == "string" and msg.action ~= "hello" then
+		return true
+	end
 	w.done = true
 	if type(msg) ~= "table" or msg.action ~= "hello" or type(msg.data) ~= "table" then
 		return false, "malformed module hello"

@@ -52,6 +52,18 @@ def test_vectors():
                        "eb44a1ca905c4d0000000000000000", "header")
     eq(hashlib.sha256(enc).hexdigest(), "2b0c794619cdbf57ef8aa50b9c0ffbbc0aeb72e52b72fa34b125c5164514b280", "file")
     eq(E.fingerprint(KP), "a758746919ebbced", "fingerprint")
+    # O828: the release id in the header's last 8 bytes (build 30, run 7), the same hex as chaospairkey_test.cpp section 6
+    marked = E.encrypt_bytes(KP, 93, PLAIN, chunk=4096, file_id=FID, rel_id=E.release_id(30, 7))
+    eq(marked[:64].hex(), "43485052010000005d000000001000001027000000000000101112131415161718191a1b1c1d1e1f9845395b0700d9bc8f"
+                          "eb44a1ca905c4d070000001e000000", "header with release id")
+    eq(hashlib.sha256(marked).hexdigest(), "f10552921e409fb0fd9ab7eb52844af670eebf35286336946c6108bdc838dee7", "file with release id")
+    eq(E.parse_header(marked)["release_id"], 0x0000001E00000007, "release id read")
+    eq(E.parse_header(enc)["release_id"], 0, "no release id in an O827 file")
+    eq(E.decrypt_bytes(KP, marked), PLAIN, "release id: round trip")
+    changed = bytearray(marked)
+    changed[56] ^= 1  # the release id is in every chunk's additional data: it cannot be edited without the key
+    raises(lambda: E.decrypt_bytes(KP, bytes(changed)), "release id changed", "authenticate")
+    raises(lambda: E.release_id(1 << 32, 0), "build too big", "build")
     eq(E.login_proof(GUARD, XTEA, "tester", 31, 93).hex(),
        "27cc0e978dc9462b331165e5c585da7056e294682fa9f90fe7a30e30074b94f2", "proof")
     eq(E.login_request(GUARD, XTEA, "tester", 31, 93).hex(),
@@ -187,6 +199,12 @@ def test_dir_and_cli():
         open(os.path.join(empty, "Tibia.spr"), "wb").write(b"x" * 100)
         eq(run_cli("encrypt-dir", empty, "--pair", "93", "--key-file", key_file).returncode, 1, "no dat")
         eq(open(os.path.join(empty, "Tibia.spr"), "rb").read(), b"x" * 100, "no dat: nothing written")
+        # --release-id on the command line (O828), read back by info and by pair_watermark.py
+        one = os.path.join(tmp, "one.bin")
+        open(one, "wb").write(PLAIN)
+        r = run_cli("encrypt", one, one + ".enc", "--pair", "93", "--key-file", key_file, "--release-id", "0x1e00000007")
+        eq(r.returncode, 0, "encrypt --release-id: " + r.stderr)
+        eq("release id 128849018887" in run_cli("info", one + ".enc").stdout, True, "info shows the release id")
         eq(run_cli("selftest").returncode, 0, "selftest")
 
 

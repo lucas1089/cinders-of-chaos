@@ -7823,5 +7823,10 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Gathering Race"] = "Gathering Race",
   ["Arena Free-for-all"] = "Arena Free-for-all",
   ["Profession Surge"] = "Profession Surge",
+  -- raising the cost of a memory dump (O828): the anti-debug login stop (base patch 0225, gamelib/protocollogin.lua) and
+  -- Play Integrity on Android (base patch 0229, game_chaosguard)
+  ["A debugger is attached to the game. Close it and start the game again through the launcher."] = "Há um depurador conectado ao jogo. Feche-o e abra o jogo de novo pelo launcher.",
+  ["Play Integrity"] = "Verificação do Google Play",
+  ["This device did not pass the Google Play integrity check. Install the game from the Play Store on a device that is not rooted or modified."] = "Este aparelho não passou na verificação de integridade do Google Play. Instale o jogo pela Play Store num aparelho sem root e sem modificações.",
 }
 return ChaosLocaleStrings['pt-BR']

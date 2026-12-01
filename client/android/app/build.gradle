@@ -10,6 +10,10 @@
 //   chaosClientBuild the client build number: versionCode, and CHAOS_CLIENT_BUILD baked into the engine (1..65535).
 //   chaosVersionName shown version name (default: "1.<build>").
 //   chaosEmulatorEngine  "true": the debug APK keeps an unoptimised (-O0) engine, for the CI emulator only (see buildTypes).
+//   chaosPlayIntegrity   the Google Cloud project number for Play Integrity (O828, PlayIntegrity.java): adds the Play
+//                        Integrity library and writes the number into the manifest. Unset: no library, "unavailable".
+//   chaosHardenRuntime   "true": -DCHAOS_HARDEN_RUNTIME=ON (base patches 0225 / 0226, O828): the anti-debug stop of
+//                        the sprite key and the release flag of the hello. A player release only, never a test build.
 // The client guard key is read by CMake from the environment variable CHAOS_CLIENT_KEY (src/client/CMakeLists.txt);
 // without it the engine gets the public development key, which only a test server accepts.
 // The release signing key: CHAOS_KS_FILE, CHAOS_KS_PASS, CHAOS_KS_ALIAS (environment). Without them the release build is
@@ -31,6 +35,10 @@ def depsPrefix = prop('chaosDepsPrefix')
 def assetsDir = prop('chaosAssetsDir')
 def cmakeExtra = (prop('chaosCmakeExtra') ?: '').trim() ? prop('chaosCmakeExtra').trim().split(/\s+/) as List : []
 def emulatorEngine = prop('chaosEmulatorEngine') == 'true'
+def playIntegrity = prop('chaosPlayIntegrity') ?: ''
+if (playIntegrity && !(playIntegrity ==~ /\d{1,20}/))
+    throw new GradleException('chaosPlayIntegrity must be the Google Cloud project number (digits only)')
+def hardenRuntime = prop('chaosHardenRuntime') == 'true'
 
 android {
     namespace 'com.cindersofchaos.client'
@@ -43,6 +51,7 @@ android {
         targetSdk 35
         versionCode = build.toInteger()
         versionName = prop('chaosVersionName') ?: "1.${build}"
+        manifestPlaceholders = [chaosPlayIntegrityProject: "p${playIntegrity ?: '0'}"]
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild {
             cmake {
@@ -51,7 +60,8 @@ android {
                         // the vcpkg tree is outside the NDK sysroot: search it for headers, libraries and packages
                         '-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH', '-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH',
                         '-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH',
-                        "-DCMAKE_PREFIX_PATH=${depsPrefix ?: ''}"
+                        "-DCMAKE_PREFIX_PATH=${depsPrefix ?: ''}",
+                        "-DCHAOS_HARDEN_RUNTIME=${hardenRuntime ? 'ON' : 'OFF'}"
                 // OpenAL Soft is shared (triplet): the engine's find_library looks for .a only on Android, so name the .so
                 if (depsPrefix && file("${depsPrefix}/lib/libopenal.so").exists())
                     arguments "-DOPENAL_LIBRARY=${depsPrefix}/lib/libopenal.so"
@@ -142,5 +152,13 @@ android {
     }
     lint {
         abortOnError false
+    }
+}
+
+// Play Integrity (O828): only an APK built with the project number carries the library (PlayIntegrity.java reaches it
+// through reflection, so the default build needs nothing from Google)
+dependencies {
+    if (playIntegrity) {
+        implementation 'com.google.android.play:integrity:1.4.0'
     }
 }

@@ -1,0 +1,606 @@
+# Chaos: the sprite pair key whole only for the instant it is used (O828; client/BASE.md "0227"; src/client/chaospairkey.h
+# of base patch 0223; after 0001-0226).
+#  * KeyStore keeps Kp in two random shares (A in the locked page, B = Kp XOR A on the heap, split again at every set);
+#    withKey() puts it together in a locked scratch slot of the page (16 slots, a wiped stack buffer when all are busy)
+#    only for the call and wipes the slot. atRestForTest() lets the test prove Kp is not in the bytes kept at rest.
+#  * Reader keeps the file key XOR-masked (mask and masked key in separate allocations) and unmasks it into a scratch
+#    slot for the one AES-GCM call of a chunk; a chunk slot is wiped (its whole buffer) before reuse, dropCache() and
+#    dropIdle() (chunks not read for 3 s) wipe them, readAll() leaves none.
+#  * Header bytes 56..63 (reserved, zero) carry the release id of the build that encrypted the file (encrypt_pair.py
+#    --release-id, client/tools/pair_watermark.py read): authenticated in every chunk. 0 = none, so older pair files open.
+#  * pointer overloads of hmacSha256 / hkdfSha256 / keyCheck / gcm, so the key does not pass through a heap string.
+# Honest limit: both halves are in the same process; this defeats a scan for the key bytes, not a reverse engineer.
+# Test: client/tools/chaospairkey_test.cpp (ci.yml cuts the header from 0223 and applies this patch to it).
+diff -ru a/src/client/chaospairkey.h b/src/client/chaospairkey.h
+--- a/src/client/chaospairkey.h
++++ b/src/client/chaospairkey.h
+@@ -30,6 +30,18 @@
+ // Honest limit: a client that is logged in holds Kp in memory, so this stops taking the art from the files plus the
+ // exe offline; it does not stop a memory dump of a running, logged-in client.
+ //
++// Base patch 0227 (O828) raises the cost of that dump, it does not stop it:
++//   * KeyStore keeps Kp split in two random shares (one in the locked page, one on the heap, a new split at every
++//     set), never whole at rest; withKey() puts it together in a locked scratch slot only for the call and wipes it.
++//   * Reader keeps its file key XOR-masked (mask and masked key in separate allocations); chunk() unmasks it into a
++//     locked scratch slot for the one AES-GCM call and wipes the slot before it returns.
++//   * a decrypted chunk slot is wiped (its whole buffer) before it is reused, dropCache() and dropIdle() wipe every
++//     slot; the sprite manager (base patch 0228) drops idle chunks every few seconds.
++//   * header bytes 56..63 carry the release id of the build that made the pair file (encrypt_pair.py --release-id,
++//     client/tools/pair_watermark.py): a leaked pair file names its build. 0 = none. The id is in every chunk's
++//     additional data, so it cannot be changed without the key.
++// Decoded sprites still live as images and GPU textures while they are drawn: that is the exposure left.
++//
+ // Header only, so chaospairkey_test.cpp builds it on its own against OpenSSL.
+ #pragma once
+ 
+@@ -48,6 +60,9 @@
+ #include <openssl/crypto.h>
+ #include <openssl/evp.h>
+ #include <openssl/hmac.h>
++#include <openssl/rand.h>
++
++#include <chrono>
+ 
+ #if defined(_WIN32)
+ #ifndef NOMINMAX
+@@ -95,11 +110,11 @@
+     s.clear();
+ }
+ 
+-inline std::string hmacSha256(const std::string& key, const std::string& data)
++inline std::string hmacSha256(const unsigned char* key, size_t keyLen, const std::string& data)
+ {
+     unsigned char out[EVP_MAX_MD_SIZE];
+     unsigned int outLen = 0;
+-    if (!HMAC(EVP_sha256(), key.data(), static_cast<int>(key.size()),
++    if (!HMAC(EVP_sha256(), key, static_cast<int>(keyLen),
+               reinterpret_cast<const unsigned char*>(data.data()), data.size(), out, &outLen) || outLen != 32)
+         return std::string();
+     std::string r(reinterpret_cast<const char*>(out), outLen);
+@@ -107,10 +122,18 @@
+     return r;
+ }
+ 
++inline std::string hmacSha256(const std::string& key, const std::string& data)
++{
++    return hmacSha256(reinterpret_cast<const unsigned char*>(key.data()), key.size(), data);
++}
++
+ // RFC 5869 HKDF-SHA256 (extract + expand), the same as encrypt_pair.py _hkdf_sha256
+-inline std::string hkdfSha256(const std::string& ikm, const std::string& salt, const std::string& info, size_t length)
++inline std::string hkdfSha256(const unsigned char* ikm, size_t ikmLen, const std::string& salt, const std::string& info,
++                              size_t length)
+ {
+-    std::string prk = hmacSha256(salt, ikm);
++    std::string ikmCopy(reinterpret_cast<const char*>(ikm), ikmLen); // HMAC's data argument; wiped below
++    std::string prk = hmacSha256(salt, ikmCopy);
++    cleanse(ikmCopy);
+     if (prk.empty())
+         return std::string();
+     std::string okm, t;
+@@ -133,6 +156,11 @@
+     return okm;
+ }
+ 
++inline std::string hkdfSha256(const std::string& ikm, const std::string& salt, const std::string& info, size_t length)
++{
++    return hkdfSha256(reinterpret_cast<const unsigned char*>(ikm.data()), ikm.size(), salt, info, length);
++}
++
+ inline void putU16(std::string& s, uint32_t v)
+ {
+     s.push_back(static_cast<char>(v & 0xFF));
+@@ -201,6 +229,7 @@
+     uint64_t plainLen = 0;
+     std::string fileId; // 16 bytes
+     std::string check;  // 16 bytes
++    uint64_t releaseId = 0; // bytes 56..63 (base patch 0227, O828): the build that made the file, 0 = none
+     std::string raw;    // the 64 header bytes (every chunk's additional data starts with them)
+ };
+ 
+@@ -220,9 +249,7 @@
+ {
+     if (std::memcmp(h, MAGIC, 4) != 0 || h[4] != VERSION || h[6] != 0 || h[7] != 0)
+         return false;
+-    for (size_t i = 56; i < HEADER_LEN; ++i)
+-        if (h[i] != 0)
+-            return false;
++    out.releaseId = getU64(h + 56); // base patch 0227: was reserved (zero) before
+     out.flags = h[5];
+     out.pair = getU32(h + 8);
+     out.chunk = getU32(h + 12);
+@@ -233,12 +260,19 @@
+     return out.pair > 0 && validChunk(out.chunk) && out.plainLen > 0 && out.plainLen < (1ull << 40);
+ }
+ 
+-inline std::string keyCheck(const std::string& pairKey, const std::string& fileId)
++inline std::string keyCheck(const unsigned char* pairKey, const std::string& fileId)
+ {
+-    const std::string m = hmacSha256(pairKey, infoCheck() + fileId);
++    const std::string m = hmacSha256(pairKey, KEY_LEN, infoCheck() + fileId);
+     return m.empty() ? m : m.substr(0, CHECK_LEN);
+ }
+ 
++inline std::string keyCheck(const std::string& pairKey, const std::string& fileId)
++{
++    if (pairKey.size() != KEY_LEN)
++        return std::string();
++    return keyCheck(reinterpret_cast<const unsigned char*>(pairKey.data()), fileId);
++}
++
+ // a short public name of a key (encrypt_pair.py fingerprint, chaos-ctl.sh pair-key-status): never the key itself
+ inline std::string fingerprint(const std::string& pairKey)
+ {
+@@ -262,7 +296,7 @@
+     return n;
+ }
+ 
+-inline bool gcm(bool encrypt, const std::string& key, const std::string& nonce, const std::string& aad,
++inline bool gcm(bool encrypt, const unsigned char* k, const std::string& nonce, const std::string& aad,
+                 const unsigned char* in, size_t len, unsigned char* out, unsigned char* tag)
+ {
+     EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+@@ -271,7 +305,6 @@
+     bool ok = false;
+     do {
+         int n = 0;
+-        const auto k = reinterpret_cast<const unsigned char*>(key.data());
+         const auto iv = reinterpret_cast<const unsigned char*>(nonce.data());
+         if (encrypt) {
+             if (EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) != 1 ||
+@@ -309,9 +342,17 @@
+     return ok;
+ }
+ 
++inline bool gcm(bool encrypt, const std::string& key, const std::string& nonce, const std::string& aad,
++                const unsigned char* in, size_t len, unsigned char* out, unsigned char* tag)
++{
++    if (key.size() != KEY_LEN)
++        return false;
++    return gcm(encrypt, reinterpret_cast<const unsigned char*>(key.data()), nonce, aad, in, len, out, tag);
++}
++
+ // A whole pair file in memory (tests and the dat, which is small). fileId: 16 bytes (random in encrypt_pair.py).
+ inline bool encrypt(const std::string& pairKey, uint32_t pair, uint32_t chunk, const std::string& fileId, bool testKey,
+-                    const std::string& plain, std::string& out)
++                    const std::string& plain, std::string& out, uint64_t releaseId = 0)
+ {
+     if (pairKey.size() != KEY_LEN || fileId.size() != ID_LEN || pair == 0 || !validChunk(chunk) || plain.empty())
+         return false;
+@@ -326,7 +367,7 @@
+     putU64(h, plain.size());
+     h += fileId;
+     h += keyCheck(pairKey, fileId);
+-    h.append(8, '\0');
++    putU64(h, releaseId); // base patch 0227: the release id (0 = none)
+     if (h.size() != HEADER_LEN)
+         return false;
+     std::string fileKey = hkdfSha256(pairKey, fileId, infoChunk(), KEY_LEN);
+@@ -352,14 +393,49 @@
+     return ok;
+ }
+ 
++// A locked scratch slot of KeyStore's page for a key that is put together only for one call (base patch 0227); falls
++// back to a stack buffer when every slot is in use. Wiped when it goes out of scope. Defined after KeyStore.
++unsigned char* scratchAcquire();
++void scratchRelease(unsigned char* p);
++
++class KeyScratch
++{
++public:
++    KeyScratch() : m_p(scratchAcquire())
++    {
++        if (!m_p)
++            m_p = m_local;
++    }
++    ~KeyScratch()
++    {
++        OPENSSL_cleanse(m_p, KEY_LEN);
++        if (m_p != m_local)
++            scratchRelease(m_p);
++    }
++    KeyScratch(const KeyScratch&) = delete;
++    KeyScratch& operator=(const KeyScratch&) = delete;
++    unsigned char* data() { return m_p; }
++    bool locked() const { return m_p != m_local; }
++
++private:
++    unsigned char m_local[KEY_LEN] = {};
++    unsigned char* m_p;
++};
++
+ // Reads a pair file on demand. pread(offset, dst, n) must fill exactly n bytes of the file at offset (false on an I/O
+ // error). Thread safe (one lock): the sprite shards' background readers and the main thread may share a Reader.
++// The file key is kept XOR-masked (base patch 0227); a decrypted chunk is wiped before its slot is reused.
+ class Reader
+ {
+ public:
+     using PRead = std::function<bool(uint64_t offset, unsigned char* dst, size_t n)>;
++    // a slot not read for this long is wiped by dropIdle (the sprite manager calls it every few seconds)
++    static constexpr int64_t IDLE_MS = 3000;
+ 
+-    Reader(PRead pread, uint64_t fileSize) : m_pread(std::move(pread)), m_fileSize(fileSize) {}
++    Reader(PRead pread, uint64_t fileSize)
++        : m_pread(std::move(pread)), m_fileSize(fileSize), m_keyMasked(new unsigned char[KEY_LEN]())
++    {
++    }
+     ~Reader() { wipe(); }
+     Reader(const Reader&) = delete;
+     Reader& operator=(const Reader&) = delete;
+@@ -367,6 +443,15 @@
+     // reads and checks the header; pairKey (32 bytes) is used for the key check and the file key, then not kept
+     bool open(const std::string& pairKey)
+     {
++        if (pairKey.size() != KEY_LEN) {
++            std::lock_guard<std::mutex> lock(m_lock);
++            return fail("no pair key");
++        }
++        return open(reinterpret_cast<const unsigned char*>(pairKey.data()));
++    }
++
++    bool open(const unsigned char* pairKey)
++    {
+         std::lock_guard<std::mutex> lock(m_lock);
+         m_error.clear();
+         if (m_fileSize < HEADER_LEN + TAG_LEN)
+@@ -378,14 +463,23 @@
+             return fail("not a pair file of version 1");
+         if (encryptedSize(m_header.plainLen, m_header.chunk) != m_fileSize)
+             return fail("the file size does not match its header (cut or padded)");
+-        if (pairKey.size() != KEY_LEN)
++        if (!pairKey)
+             return fail("no pair key");
+         const std::string check = keyCheck(pairKey, m_header.fileId);
+         if (check.size() != CHECK_LEN || CRYPTO_memcmp(check.data(), m_header.check.data(), CHECK_LEN) != 0)
+             return fail("wrong pair key for this file (pair " + std::to_string(m_header.pair) + ")");
+-        m_fileKey = hkdfSha256(pairKey, m_header.fileId, infoChunk(), KEY_LEN);
+-        if (m_fileKey.size() != KEY_LEN)
++        std::string fileKey = hkdfSha256(pairKey, KEY_LEN, m_header.fileId, infoChunk(), KEY_LEN);
++        if (fileKey.size() != KEY_LEN) {
++            cleanse(fileKey);
+             return fail("key derivation failed");
++        }
++        if (RAND_bytes(m_keyMask, KEY_LEN) != 1) {
++            cleanse(fileKey);
++            return fail("no random mask for the file key");
++        }
++        for (size_t i = 0; i < KEY_LEN; ++i)
++            m_keyMasked[i] = static_cast<unsigned char>(fileKey[i]) ^ m_keyMask[i];
++        cleanse(fileKey);
+         m_chunks = chunkCount(m_header.plainLen, m_header.chunk);
+         m_open = true;
+         return true;
+@@ -437,30 +531,86 @@
+             cleanse(out);
+             return false;
+         }
++        dropCache();
+         return true;
+     }
+ 
+-    void wipe()
++    // wipes every decrypted chunk now (the next read decrypts again); the file key stays (masked)
++    void dropCache()
+     {
+         std::lock_guard<std::mutex> lock(m_lock);
+-        cleanse(m_fileKey);
++        for (auto& s : m_slots)
++            wipeSlot(s);
++    }
++
++    // wipes the chunks not read for IDLE_MS; returns how many
++    size_t dropIdle(int64_t nowMs = nowMillis())
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        size_t n = 0;
+         for (auto& s : m_slots) {
+-            if (!s.data.empty())
+-                OPENSSL_cleanse(s.data.data(), s.data.size());
+-            s.data.clear();
+-            s.index = UINT64_MAX;
++            if (s.index != UINT64_MAX && nowMs - s.lastMs >= IDLE_MS) {
++                wipeSlot(s);
++                ++n;
++            }
+         }
++        return n;
++    }
++
++    // how many chunks are decrypted in memory now (at most CACHE_SLOTS)
++    size_t cachedChunks() const
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        size_t n = 0;
++        for (const auto& s : m_slots)
++            n += s.index != UINT64_MAX ? 1 : 0;
++        return n;
++    }
++
++    void wipe()
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        OPENSSL_cleanse(m_keyMask, KEY_LEN);
++        if (m_keyMasked)
++            OPENSSL_cleanse(m_keyMasked.get(), KEY_LEN);
++        for (auto& s : m_slots)
++            wipeSlot(s);
+         m_open = false;
+     }
+ 
++    // tests only (chaospairkey_test.cpp): the bytes this Reader keeps of its key at rest (the mask and the masked key)
++    std::string atRestForTest() const
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        return std::string(reinterpret_cast<const char*>(m_keyMask), KEY_LEN) +
++               std::string(reinterpret_cast<const char*>(m_keyMasked.get()), KEY_LEN);
++    }
++
++    static int64_t nowMillis()
++    {
++        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++    }
++
+ private:
+     struct Slot
+     {
+         uint64_t index = UINT64_MAX;
+         uint64_t used = 0;
++        int64_t lastMs = 0;
+         std::vector<unsigned char> data;
+     };
+ 
++    // the whole buffer, its spare capacity included (a shorter last chunk leaves old bytes past size())
++    static void wipeSlot(Slot& s)
++    {
++        if (s.data.capacity() > 0) {
++            s.data.resize(s.data.capacity());
++            OPENSSL_cleanse(s.data.data(), s.data.size());
++        }
++        s.data.clear();
++        s.index = UINT64_MAX;
++    }
++
+     bool fail(const std::string& why)
+     {
+         m_error = why;
+@@ -474,10 +624,12 @@
+         if (index >= m_chunks)
+             return nullptr;
+         ++m_clock;
++        const int64_t now = nowMillis();
+         Slot* victim = &m_slots[0];
+         for (auto& s : m_slots) {
+             if (s.index == index) {
+                 s.used = m_clock;
++                s.lastMs = now;
+                 return &s;
+             }
+             if (s.used < victim->used)
+@@ -487,32 +639,41 @@
+         const size_t len = static_cast<size_t>(std::min<uint64_t>(m_header.chunk, m_header.plainLen - index * m_header.chunk));
+         const uint64_t at = HEADER_LEN + index * (static_cast<uint64_t>(m_header.chunk) + TAG_LEN);
+         m_buffer.resize(len + TAG_LEN);
+-        victim->index = UINT64_MAX;
++        wipeSlot(*victim);
+         victim->data.resize(len);
+         if (!m_pread(at, m_buffer.data(), len + TAG_LEN)) {
+             m_error = "cannot read chunk " + std::to_string(index);
+             return nullptr;
+         }
+-        if (!gcm(false, m_fileKey, chunkNonce(index), chunkAad(m_header.raw, index, last), m_buffer.data(), len,
+-                 victim->data.data(), m_buffer.data() + len)) {
+-            OPENSSL_cleanse(victim->data.data(), victim->data.size());
++        bool ok;
++        {
++            KeyScratch key; // the file key put together only for this call, in a locked slot, wiped on leaving
++            for (size_t i = 0; i < KEY_LEN; ++i)
++                key.data()[i] = m_keyMasked[i] ^ m_keyMask[i];
++            ok = gcm(false, key.data(), chunkNonce(index), chunkAad(m_header.raw, index, last), m_buffer.data(), len,
++                     victim->data.data(), m_buffer.data() + len);
++        }
++        if (!ok) {
++            wipeSlot(*victim);
+             m_error = "chunk " + std::to_string(index) + " does not authenticate (corrupt or changed file)";
+             return nullptr;
+         }
+         victim->index = index;
+         victim->used = m_clock;
++        victim->lastMs = now;
+         return victim;
+     }
+ 
+     PRead m_pread;
+     uint64_t m_fileSize = 0;
+     Header m_header;
+-    std::string m_fileKey;
++    unsigned char m_keyMask[KEY_LEN] = {};        // random per open
++    std::unique_ptr<unsigned char[]> m_keyMasked; // file key XOR mask, a separate allocation
+     uint64_t m_chunks = 0;
+     bool m_open = false;
+     uint64_t m_clock = 0;
+     std::array<Slot, CACHE_SLOTS> m_slots;
+-    std::vector<unsigned char> m_buffer;
++    std::vector<unsigned char> m_buffer; // ciphertext only
+     std::string m_error;
+     mutable std::mutex m_lock;
+ };
+@@ -607,10 +768,14 @@
+ // One locked page (mlock / VirtualLock where the OS allows; on Linux also left out of core dumps), holding up to
+ // SLOTS keys by pair number. Never written to disk; wiped by wipeAll() (main() calls it when the client ends) and
+ // again when the static store is destroyed at exit.
++// Base patch 0227 (O828): a key is never whole at rest. set() splits it into a random share A (in the locked page) and
++// B = key XOR A (in a separate heap block), with a new A every time; withKey() puts it together in one of the page's
++// SCRATCH slots only for the call and wipes the slot. get() still returns a copy for callers that need one.
+ class KeyStore
+ {
+ public:
+     static constexpr size_t SLOTS = 8;
++    static constexpr size_t SCRATCH = 16;
+ 
+     static KeyStore& instance()
+     {
+@@ -634,7 +799,16 @@
+         }
+         if (free == SLOTS)
+             free = 0; // full: the oldest slot goes
+-        std::memcpy(m_page + free * KEY_LEN, key.data(), KEY_LEN);
++        unsigned char* a = m_page + free * KEY_LEN;
++        unsigned char* b = m_shareB.get() + free * KEY_LEN;
++        if (RAND_bytes(a, KEY_LEN) != 1) {
++            OPENSSL_cleanse(a, KEY_LEN);
++            OPENSSL_cleanse(b, KEY_LEN);
++            m_pairs[free] = 0;
++            return false;
++        }
++        for (size_t i = 0; i < KEY_LEN; ++i)
++            b[i] = static_cast<unsigned char>(key[i]) ^ a[i];
+         m_pairs[free] = pair;
+         return true;
+     }
+@@ -642,20 +816,33 @@
+     bool has(uint32_t pair) const
+     {
+         std::lock_guard<std::mutex> lock(m_lock);
+-        for (size_t i = 0; i < SLOTS; ++i)
+-            if (pair != 0 && m_pairs[i] == pair)
+-                return true;
+-        return false;
++        return slotOf(pair) < SLOTS;
++    }
++
++    // fn(key) with the key put together in a locked scratch slot for the call only; false when there is no such key
++    bool withKey(uint32_t pair, const std::function<void(const unsigned char*)>& fn) const
++    {
++        KeyScratch scratch;
++        {
++            std::lock_guard<std::mutex> lock(m_lock);
++            const size_t i = slotOf(pair);
++            if (i >= SLOTS)
++                return false;
++            const unsigned char* a = m_page + i * KEY_LEN;
++            const unsigned char* b = m_shareB.get() + i * KEY_LEN;
++            for (size_t k = 0; k < KEY_LEN; ++k)
++                scratch.data()[k] = a[k] ^ b[k];
++        }
++        fn(scratch.data());
++        return true;
+     }
+ 
+-    // a short-lived copy for Reader::open (the caller wipes it with cleanse)
++    // a short-lived copy (the caller wipes it with cleanse); withKey() keeps the key off the heap
+     std::string get(uint32_t pair) const
+     {
+-        std::lock_guard<std::mutex> lock(m_lock);
+-        for (size_t i = 0; i < SLOTS; ++i)
+-            if (pair != 0 && m_pairs[i] == pair)
+-                return std::string(reinterpret_cast<const char*>(m_page + i * KEY_LEN), KEY_LEN);
+-        return std::string();
++        std::string out;
++        withKey(pair, [&](const unsigned char* k) { out.assign(reinterpret_cast<const char*>(k), KEY_LEN); });
++        return out;
+     }
+ 
+     bool locked() const { return m_locked; }
+@@ -664,10 +851,49 @@
+     {
+         std::lock_guard<std::mutex> lock(m_lock);
+         if (m_page)
+-            OPENSSL_cleanse(m_page, m_size);
++            OPENSSL_cleanse(m_page, SLOTS * KEY_LEN);
++        if (m_shareB)
++            OPENSSL_cleanse(m_shareB.get(), SLOTS * KEY_LEN);
+         m_pairs.fill(0);
+     }
+ 
++    // a scratch slot of the locked page, nullptr when all are in use (KeyScratch falls back to its own buffer)
++    unsigned char* acquireScratch()
++    {
++        std::lock_guard<std::mutex> lock(m_scratchLock);
++        if (!m_page)
++            return nullptr;
++        for (size_t i = 0; i < SCRATCH; ++i) {
++            if (!m_scratchUsed[i]) {
++                m_scratchUsed[i] = true;
++                return m_page + (SLOTS + i) * KEY_LEN;
++            }
++        }
++        return nullptr;
++    }
++
++    void releaseScratch(unsigned char* p)
++    {
++        std::lock_guard<std::mutex> lock(m_scratchLock);
++        if (!m_page || p < m_page + SLOTS * KEY_LEN || p >= m_page + (SLOTS + SCRATCH) * KEY_LEN)
++            return;
++        const size_t i = static_cast<size_t>(p - m_page) / KEY_LEN - SLOTS;
++        OPENSSL_cleanse(p, KEY_LEN);
++        m_scratchUsed[i] = false;
++    }
++
++    // tests only (chaospairkey_test.cpp): every byte the store keeps at rest (the page and the heap shares)
++    std::string atRestForTest() const
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        std::string out;
++        if (m_page)
++            out.assign(reinterpret_cast<const char*>(m_page), m_size);
++        if (m_shareB)
++            out.append(reinterpret_cast<const char*>(m_shareB.get()), SLOTS * KEY_LEN);
++        return out;
++    }
++
+     ~KeyStore()
+     {
+         wipeAll();
+@@ -678,16 +904,19 @@
+     KeyStore()
+     {
+         m_pairs.fill(0);
++        m_scratchUsed.fill(false);
++        m_shareB.reset(new unsigned char[SLOTS * KEY_LEN]());
++        const size_t need = (SLOTS + SCRATCH) * KEY_LEN;
+ #if defined(_WIN32)
+         SYSTEM_INFO info;
+         GetSystemInfo(&info);
+-        m_size = std::max<size_t>(info.dwPageSize, SLOTS * KEY_LEN);
++        m_size = std::max<size_t>(info.dwPageSize, need);
+         m_page = static_cast<unsigned char*>(VirtualAlloc(nullptr, m_size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+         if (m_page)
+             m_locked = VirtualLock(m_page, m_size) != 0;
+ #else
+         const long page = sysconf(_SC_PAGESIZE);
+-        m_size = std::max<size_t>(page > 0 ? static_cast<size_t>(page) : 4096, SLOTS * KEY_LEN);
++        m_size = std::max<size_t>(page > 0 ? static_cast<size_t>(page) : 4096, need);
+         void* p = mmap(nullptr, m_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+         m_page = p == MAP_FAILED ? nullptr : static_cast<unsigned char*>(p);
+         if (m_page) {
+@@ -701,6 +930,14 @@
+             std::memset(m_page, 0, m_size);
+     }
+ 
++    size_t slotOf(uint32_t pair) const
++    {
++        for (size_t i = 0; i < SLOTS; ++i)
++            if (pair != 0 && m_pairs[i] == pair)
++                return i;
++        return SLOTS;
++    }
++
+     void release()
+     {
+         if (!m_page)
+@@ -720,8 +957,14 @@
+     unsigned char* m_page = nullptr;
+     size_t m_size = 0;
+     bool m_locked = false;
++    std::unique_ptr<unsigned char[]> m_shareB; // share B of every slot, apart from the page
+     std::array<uint32_t, SLOTS> m_pairs;
++    std::array<bool, SCRATCH> m_scratchUsed;
+     mutable std::mutex m_lock;
++    std::mutex m_scratchLock;
+ };
+ 
++inline unsigned char* scratchAcquire() { return KeyStore::instance().acquireScratch(); }
++inline void scratchRelease(unsigned char* p) { KeyStore::instance().releaseScratch(p); }
++
+ } // namespace chaospairkey

@@ -403,6 +403,7 @@ pub static ACTIONS: &[Action] = &[
     act(Game, "Serviços de login", "Python ligado", "clientservices-impl python").t(60),
     act(Game, "Par do cliente", "Ver", "client-pair show").t(30),
     act(Game, "Par do cliente", "Definir", "client-pair set {n}").p(PAIR_P).ask().live(Live::NextInstall).t(30),
+    act(Game, "Chave das sprites", "Proteções do cliente", "hardening-status").t(30).h("O que o cliente publicado diz que liga (sprites cifradas, marca da versão, antidepurador, trava do processo, Play Integrity) e a chave da Play Integrity do servidor; só leitura. server/README.md \"Raising the cost of a memory dump (O828)\""),
     act(Game, "Chave das sprites", "Ver chaves", "pair-key-status").t(30).h("Os pares que têm chave no servidor de login e a impressão digital de cada uma; nunca a chave. docs/ADMIN_APP.md"),
     act(Game, "Chave das sprites", "Gravar chave", "pair-key-install {n}").p(PAIR_KEY_P).ask().t(60).h("O cliente publicado traz as sprites cifradas; o servidor de login entrega a chave do par só a um cliente oficial. A chave (64 dígitos hex, gerada na máquina do build) vai pelo stdin e só fica na VPS (/etc/chaos/pair_keys/N, modo 600). Trocar a chave de um par que já tem outra é pela VPS (--replace). docs/ADMIN_APP.md"),
     act(Game, "Mapa", "Publicar áreas da caixa de entrada", "areas-publish").t(120),

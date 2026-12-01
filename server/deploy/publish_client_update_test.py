@@ -605,6 +605,18 @@ sys.exit(22)
         a = payload().get('android_apk') or {}
         check(r.returncode == 0 and a.get('version_code') == 33 and 'app update: 1.33 code 33' in r.stdout and verify(),
               'game files and APK in one publish: ' + r.stdout + r.stderr)
+        # O828: the package's chaos_hardening.json becomes updates/live/hardening.json; a package without it removes it
+        hard = os.path.join(zips, 'hard.zip')
+        doc = {'format': 1, 'client_build': 13, 'release_id': (13 << 32) | 7, 'platform': 'windows',
+               'protections': {'pair_key': True, 'anti_debug': True, 'process_lock': False}}
+        make_zip(hard, public, url, extra={'CindersOfChaos-Client/chaos_hardening.json': json.dumps(doc)})
+        r = run('--version', '92', hard, extra=env_apk)
+        hpath = os.path.join(live, 'hardening.json')
+        check(r.returncode == 0 and os.path.isfile(hpath) and json.load(open(hpath)) == doc,
+              'the hardening manifest is published: ' + r.stdout + r.stderr)
+        check('hardening: anti_debug, pair_key' in r.stdout, 'its protections are printed: ' + r.stdout)
+        r = run('--version', '93', good, extra=env_apk)
+        check(r.returncode == 0 and not os.path.exists(hpath), 'a package without it removes the old one')
         # refusals change nothing
         before = open(os.path.join(live, 'manifest.json')).read()
         low, lowi = make_apk_files('app30', 30, '1.30')

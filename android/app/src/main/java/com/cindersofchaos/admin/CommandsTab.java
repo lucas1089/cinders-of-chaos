@@ -509,7 +509,9 @@ final class CommandsTab {
         b.addView(ui.help("O cliente publicado traz as sprites cifradas; o servidor de login entrega a chave do par só a "
                 + "um cliente oficial, depois do login. Grave aqui a chave do par antes de publicar o cliente desse par "
                 + "(64 dígitos hex, gerada na máquina do build). Só a impressão digital aparece de volta. Trocar a chave de "
-                + "um par que já tem outra é pela VPS (--replace). docs/ADMIN_APP.md"), ui.gap(4));
+                + "um par que já tem outra é pela VPS (--replace). Proteções do cliente mostra o que o cliente "
+                + "publicado liga (antidepurador, trava do processo, marca da versão) e a Play Integrity do servidor. "
+                + "docs/ADMIN_APP.md"), ui.gap(4));
         TextInputLayout pair = ui.field("Par", "1 a 65535, ex.: 93.", "", InputType.TYPE_CLASS_NUMBER);
         b.addView(pair, ui.gap(8));
         TextInputLayout key = ui.field("Chave do par", "64 dígitos hex.", "",
@@ -549,6 +551,10 @@ final class CommandsTab {
                     });
         });
         b.addView(ui.evenRow(see, save), ui.gap(8));
+        // O828: what the published client build says about its protections and the server's Play Integrity switch
+        MaterialButton hard = ui.secondary("Proteções do cliente", R.drawable.ic_refresh);
+        hard.setOnClickListener(v -> ctl("Proteções do cliente", "hardening-status", 30, null));
+        b.addView(hard, ui.gap(8));
         add(c, 0);
     }
 

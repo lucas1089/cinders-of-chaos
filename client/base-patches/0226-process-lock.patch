@@ -1,0 +1,361 @@
+# Chaos: lock the process against other programs reading its memory (O828; client/BASE.md "0226"; docs/CLIENT_HARDENING.md;
+# src/client/chaosproclock.h (new, pure), chaosproclock.cpp (new), CMakeLists.txt, src/main.cpp; after 0001-0225).
+# Release builds only (-DCHAOS_HARDEN_RUNTIME=ON of 0225); a development build changes nothing. Run once from main()
+# right after the anti-debug probes; every step is best effort, logged and reported in the guard signal (p=...).
+#  * Linux desktop: prctl(PR_SET_DUMPABLE, 0) and RLIMIT_CORE 0: other processes of the same user cannot ptrace the game
+#    nor read /proc/<pid>/mem, and a crash writes no core file. Android: nothing (a release APK is already not dumpable).
+#  * Windows: the process DACL denies PROCESS_VM_READ / VM_WRITE / VM_OPERATION / CREATE_THREAD to World; SeDebugPrivilege
+#    removed from the token; SetProcessMitigationPolicy image load (no remote, no low-label DLL) and extension points
+#    off. Not turned on, with the reason in chaosproclock.h: Microsoft-signed-only DLLs (the GPU driver and OpenAL are not)
+#    and no dynamic code (LuaJIT and the GPU shader compiler write code).
+#  * Side effects named in docs/CLIENT_HARDENING.md: injecting overlays and full crash dumps stop working.
+# Honest limit: an administrator (SeDebugPrivilege), root or a kernel driver still reads the memory.
+# Header test: client/tools/chaosproclock_test.cpp (ci.yml cuts it from this patch). Checked: applies with --fuzz=0 after
+# 0001-0225; g++ -fsyntax-only on Linux with and without CHAOS_HARDEN_RUNTIME. The Windows calls were not compiled here.
+diff -ru a/src/client/CMakeLists.txt b/src/client/CMakeLists.txt
+--- a/src/client/CMakeLists.txt
++++ b/src/client/CMakeLists.txt
+@@ -220,6 +220,11 @@
+     ${CMAKE_CURRENT_LIST_DIR}/chaosruntimeguard.h
+     ${CMAKE_CURRENT_LIST_DIR}/chaosruntimeguard.cpp
+ )
++# Cinders of Chaos (base patch 0226, O828): the process lock (release builds only: CHAOS_HARDEN_RUNTIME above)
++set(client_SOURCES ${client_SOURCES}
++    ${CMAKE_CURRENT_LIST_DIR}/chaosproclock.h
++    ${CMAKE_CURRENT_LIST_DIR}/chaosproclock.cpp
++)
+ set(client_SOURCES ${client_SOURCES}
+     ${CMAKE_CURRENT_LIST_DIR}/chaosticket.h
+     ${CMAKE_CURRENT_LIST_DIR}/chaoslauncher.h
+diff -ru a/src/main.cpp b/src/main.cpp
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -23,6 +23,7 @@
+ #include <framework/core/application.h>
+ #include <client/chaospairglue.h>
+ #include <client/chaosruntimeguard.h>
++#include <client/chaosproclock.h>
+ #include <framework/core/config.h>
+ #include <framework/core/resourcemanager.h>
+ #include <framework/core/eventdispatcher.h>
+@@ -178,6 +179,8 @@
+     g_logger.setLogFile(compactName + ".log");
+     // Cinders of Chaos (base patch 0225, O828): the anti-debug probes, once, before any thread starts
+     chaosruntimeguard::startup();
++    // Cinders of Chaos (base patch 0226, O828): the process lock (release builds; after the probes, which need ptrace)
++    chaosproclock::apply();
+ 
+     // setup application name and version
+     g_app.setName("CindersOfChaos"); // Cinders of Chaos (base patch 0102): the per-user write dir is named after this
+diff -ru a/src/client/chaosproclock.h b/src/client/chaosproclock.h
+--- /dev/null
++++ b/src/client/chaosproclock.h
+@@ -0,0 +1,127 @@
++// Cinders of Chaos process lock, the pure decision (client/base-patches/0226-process-lock.patch, client/BASE.md 0226,
++// O828). Which lock steps run on which platform and build, the access a Windows DACL denies, the report words. The OS
++// calls are in chaosproclock.cpp. Tested by client/tools/chaosproclock_test.cpp (ci.yml cuts the header out of the patch).
++//
++// Steps (release builds only, -DCHAOS_HARDEN_RUNTIME=ON; a development build changes nothing):
++//   Linux desktop  nodump   prctl(PR_SET_DUMPABLE, 0) and no core file: another process of the same user can no longer
++//                           ptrace this one nor read /proc/<pid>/mem, and a crash writes no core file with the art in it.
++//                           Side effect: no core dump for a crash report (the client's own crash log still works).
++//   Android        none     a release APK is not debuggable, so Android already makes the process non-dumpable; the
++//                           system crash handler (tombstones) needs it as it is.
++//   Windows        dacl     the process's own DACL denies PROCESS_VM_READ / VM_WRITE / VM_OPERATION / CREATE_THREAD to
++//                           everyone (World): another program of the same user cannot open it to read or write its
++//                           memory. Side effects: overlays that inject into the game (some recorders, chat overlays) and
++//                           Windows Error Reporting's full dump do not work.
++//                  nodebugpriv  SeDebugPrivilege removed from our own token (a game never needs it).
++//                  imageload    SetProcessMitigationPolicy ProcessImageLoadPolicy: no DLL from a remote (network) share and
++//                           none with a low mandatory label.
++//                  extpoints    ProcessExtensionPointDisablePolicy: legacy injection points (AppInit_DLLs, legacy hooks,
++//                           Winsock LSPs) are not loaded into the game.
++//   Never turned on (and why):
++//                  signedonly   ProcessSignaturePolicy MicrosoftSignedOnly: the GPU driver's OpenGL DLL and OpenAL are
++//                           not signed by Microsoft; the game would not draw.
++//                  nodyncode    ProcessDynamicCodePolicy ProhibitDynamicCode: LuaJIT and the GPU driver's shader compiler
++//                           write code at run time; the game would crash.
++//
++// Honest limit: none of this stops an administrator / root or a kernel driver: SeDebugPrivilege (which an administrator
++// can enable for its own tools) bypasses a DACL, root ignores PR_SET_DUMPABLE, and a driver reads any memory.
++#pragma once
++
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace chaosproclock
++{
++
++enum class Platform : int { Windows = 0, LinuxDesktop = 1, Android = 2, Other = 3 };
++
++struct Plan
++{
++    bool nodump = false;
++    bool dacl = false;
++    bool nodebugpriv = false;
++    bool imageload = false;
++    bool extpoints = false;
++    bool signedonly = false; // never: see above
++    bool nodyncode = false;  // never: see above
++};
++
++inline Platform currentPlatform()
++{
++#if defined(_WIN32)
++    return Platform::Windows;
++#elif defined(ANDROID) || defined(__ANDROID__)
++    return Platform::Android;
++#elif defined(__linux__)
++    return Platform::LinuxDesktop;
++#else
++    return Platform::Other;
++#endif
++}
++
++inline Plan plan(Platform p, bool release)
++{
++    Plan out;
++    if (!release)
++        return out;
++    switch (p) {
++        case Platform::Windows:
++            out.dacl = true;
++            out.nodebugpriv = true;
++            out.imageload = true;
++            out.extpoints = true;
++            break;
++        case Platform::LinuxDesktop:
++            out.nodump = true;
++            break;
++        default:
++            break;
++    }
++    return out;
++}
++
++// the access rights the DACL denies to World (winnt.h values, checked against windows.h in chaosproclock.cpp)
++constexpr uint32_t PROCESS_CREATE_THREAD_ = 0x0002;
++constexpr uint32_t PROCESS_VM_OPERATION_ = 0x0008;
++constexpr uint32_t PROCESS_VM_READ_ = 0x0010;
++constexpr uint32_t PROCESS_VM_WRITE_ = 0x0020;
++constexpr uint32_t PROCESS_QUERY_LIMITED_INFORMATION_ = 0x1000;
++constexpr uint32_t SYNCHRONIZE_ = 0x00100000;
++
++inline uint32_t deniedAccess() { return PROCESS_VM_READ_ | PROCESS_VM_WRITE_ | PROCESS_VM_OPERATION_ | PROCESS_CREATE_THREAD_; }
++
++// what stays allowed to the user's own other programs (the task manager shows and ends the game)
++inline uint32_t keptAccess() { return PROCESS_QUERY_LIMITED_INFORMATION_ | SYNCHRONIZE_ | 0x0001 /* PROCESS_TERMINATE */; }
++
++// the plan's steps by name, in the order chaosproclock.cpp runs them
++inline std::vector<std::string> steps(const Plan& p)
++{
++    std::vector<std::string> s;
++    if (p.nodump) s.push_back("nodump");
++    if (p.dacl) s.push_back("dacl");
++    if (p.nodebugpriv) s.push_back("nodebugpriv");
++    if (p.imageload) s.push_back("imageload");
++    if (p.extpoints) s.push_back("extpoints");
++    if (p.signedonly) s.push_back("signedonly");
++    if (p.nodyncode) s.push_back("nodyncode");
++    return s;
++}
++
++// "dacl+,nodebugpriv+,imageload-" (a step that did not take keeps the game running; it is only reported)
++inline std::string describe(const std::vector<std::pair<std::string, bool>>& results)
++{
++    std::string s;
++    for (const auto& r : results) {
++        if (!s.empty())
++            s += ',';
++        s += r.first + (r.second ? "+" : "-");
++    }
++    return s.empty() ? std::string("none") : s;
++}
++
++// the platform calls (chaosproclock.cpp): runs the plan of this platform and build once, from main(), right after the
++// runtime guard's probes; each step's result goes to chaosruntimeguard::note and the log
++void apply();
++
++} // namespace chaosproclock
+diff -ru a/src/client/chaosproclock.cpp b/src/client/chaosproclock.cpp
+--- /dev/null
++++ b/src/client/chaosproclock.cpp
+@@ -0,0 +1,177 @@
++// Cinders of Chaos process lock (client base patch 0226, O828). The plan and its reasons: chaosproclock.h. Every step
++// is best effort: one that fails is logged and reported (chaosruntimeguard::note), the game always goes on.
++#include "chaosproclock.h"
++#include "chaosruntimeguard.h"
++
++#include <framework/core/logger.h>
++#include <framework/stdext/stdext.h>
++
++#include <utility>
++#include <vector>
++
++#if defined(_WIN32)
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#include <aclapi.h>
++#include <sddl.h>
++#if defined(_MSC_VER)
++#pragma comment(lib, "advapi32.lib") // a default library of both MSVC and MinGW; named so a trimmed link line still has it
++#endif
++static_assert(chaosproclock::PROCESS_VM_READ_ == PROCESS_VM_READ, "winnt.h value");
++static_assert(chaosproclock::PROCESS_VM_WRITE_ == PROCESS_VM_WRITE, "winnt.h value");
++static_assert(chaosproclock::PROCESS_VM_OPERATION_ == PROCESS_VM_OPERATION, "winnt.h value");
++static_assert(chaosproclock::PROCESS_CREATE_THREAD_ == PROCESS_CREATE_THREAD, "winnt.h value");
++#elif defined(__linux__)
++#include <sys/prctl.h>
++#include <sys/resource.h>
++#endif
++
++namespace chaosproclock
++{
++
++namespace
++{
++#if defined(_WIN32)
++// deny the memory rights to World first (a deny ACE wins), then allow the user and SYSTEM the rest. The game's own
++// handle (GetCurrentProcess) is a pseudo handle with every right: the DACL never limits the game itself.
++bool lockDacl()
++{
++    PSID world = nullptr;
++    SID_IDENTIFIER_AUTHORITY worldAuth = SECURITY_WORLD_SID_AUTHORITY;
++    if (!AllocateAndInitializeSid(&worldAuth, 1, SECURITY_WORLD_RID, 0, 0, 0, 0, 0, 0, 0, &world))
++        return false;
++    PSID system = nullptr;
++    SID_IDENTIFIER_AUTHORITY ntAuth = SECURITY_NT_AUTHORITY;
++    if (!AllocateAndInitializeSid(&ntAuth, 1, SECURITY_LOCAL_SYSTEM_RID, 0, 0, 0, 0, 0, 0, 0, &system)) {
++        FreeSid(world);
++        return false;
++    }
++    bool ok = false;
++    HANDLE token = nullptr;
++    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
++        DWORD len = 0;
++        GetTokenInformation(token, TokenUser, nullptr, 0, &len);
++        std::vector<unsigned char> buf(len ? len : 1);
++        if (len && GetTokenInformation(token, TokenUser, buf.data(), len, &len)) {
++            PSID user = reinterpret_cast<TOKEN_USER*>(buf.data())->User.Sid;
++            EXPLICIT_ACCESSW ea[3] = {};
++            ea[0].grfAccessPermissions = deniedAccess();
++            ea[0].grfAccessMode = DENY_ACCESS;
++            ea[0].Trustee.TrusteeForm = TRUSTEE_IS_SID;
++            ea[0].Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
++            ea[0].Trustee.ptstrName = reinterpret_cast<LPWSTR>(world);
++            ea[1].grfAccessPermissions = (PROCESS_ALL_ACCESS & ~deniedAccess());
++            ea[1].grfAccessMode = SET_ACCESS;
++            ea[1].Trustee.TrusteeForm = TRUSTEE_IS_SID;
++            ea[1].Trustee.TrusteeType = TRUSTEE_IS_USER;
++            ea[1].Trustee.ptstrName = reinterpret_cast<LPWSTR>(user);
++            ea[2].grfAccessPermissions = (PROCESS_ALL_ACCESS & ~deniedAccess());
++            ea[2].grfAccessMode = SET_ACCESS;
++            ea[2].Trustee.TrusteeForm = TRUSTEE_IS_SID;
++            ea[2].Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
++            ea[2].Trustee.ptstrName = reinterpret_cast<LPWSTR>(system);
++            PACL acl = nullptr;
++            if (SetEntriesInAclW(3, ea, nullptr, &acl) == ERROR_SUCCESS) {
++                ok = SetSecurityInfo(GetCurrentProcess(), SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
++                                     nullptr, nullptr, acl, nullptr) == ERROR_SUCCESS;
++                LocalFree(acl);
++            }
++        }
++        CloseHandle(token);
++    }
++    FreeSid(system);
++    FreeSid(world);
++    return ok;
++}
++
++bool dropDebugPrivilege()
++{
++    HANDLE token = nullptr;
++    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token))
++        return false;
++    TOKEN_PRIVILEGES tp = {};
++    tp.PrivilegeCount = 1;
++    bool ok = LookupPrivilegeValueW(nullptr, L"SeDebugPrivilege", &tp.Privileges[0].Luid) != 0;
++    if (ok) {
++        tp.Privileges[0].Attributes = SE_PRIVILEGE_REMOVED;
++        ok = AdjustTokenPrivileges(token, FALSE, &tp, sizeof(tp), nullptr, nullptr) != 0;
++        // ERROR_NOT_ALL_ASSIGNED: the token never had it (a normal user): that is the state we want
++        if (ok && GetLastError() == ERROR_NOT_ALL_ASSIGNED)
++            ok = true;
++    }
++    CloseHandle(token);
++    return ok;
++}
++
++// SetProcessMitigationPolicy is looked up at run time: Windows 7 has none (the step is then reported as not taken)
++using SetPolicyFn = BOOL(WINAPI*)(PROCESS_MITIGATION_POLICY, PVOID, SIZE_T);
++SetPolicyFn setPolicyFn()
++{
++    HMODULE k32 = GetModuleHandleW(L"kernel32.dll");
++    return k32 ? reinterpret_cast<SetPolicyFn>(reinterpret_cast<void*>(GetProcAddress(k32, "SetProcessMitigationPolicy"))) : nullptr;
++}
++
++bool imageLoadPolicy()
++{
++    SetPolicyFn set = setPolicyFn();
++    if (!set)
++        return false;
++    PROCESS_MITIGATION_IMAGE_LOAD_POLICY p = {};
++    p.NoRemoteImages = 1;
++    p.NoLowMandatoryLabelImages = 1;
++    return set(ProcessImageLoadPolicy, &p, sizeof(p)) != 0;
++}
++
++bool extensionPointPolicy()
++{
++    SetPolicyFn set = setPolicyFn();
++    if (!set)
++        return false;
++    PROCESS_MITIGATION_EXTENSION_POINT_DISABLE_POLICY p = {};
++    p.DisableExtensionPoints = 1;
++    return set(ProcessExtensionPointDisablePolicy, &p, sizeof(p)) != 0;
++}
++#endif
++
++#if defined(__linux__) && !defined(ANDROID) && !defined(__ANDROID__)
++bool noDump()
++{
++    bool ok = prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) == 0;
++    struct rlimit none = { 0, 0 };
++    ok = setrlimit(RLIMIT_CORE, &none) == 0 && ok;
++    return ok && prctl(PR_GET_DUMPABLE, 0, 0, 0, 0) == 0;
++}
++#endif
++} // namespace
++
++void apply()
++{
++    const Plan p = plan(currentPlatform(), chaosruntimeguard::hardened());
++    std::vector<std::pair<std::string, bool>> results;
++    for (const std::string& step : steps(p)) {
++        bool ok = false;
++#if defined(_WIN32)
++        if (step == "dacl")
++            ok = lockDacl();
++        else if (step == "nodebugpriv")
++            ok = dropDebugPrivilege();
++        else if (step == "imageload")
++            ok = imageLoadPolicy();
++        else if (step == "extpoints")
++            ok = extensionPointPolicy();
++#elif defined(__linux__) && !defined(ANDROID) && !defined(__ANDROID__)
++        if (step == "nodump")
++            ok = noDump();
++#endif
++        results.emplace_back(step, ok);
++        chaosruntimeguard::note(step, ok);
++    }
++    if (results.empty())
++        g_logger.info(stdext::format("Process lock: off (%s build)", chaosruntimeguard::hardened() ? "release, nothing for this platform" : "development"));
++    else
++        g_logger.info("Process lock: " + describe(results));
++}
++
++} // namespace chaosproclock

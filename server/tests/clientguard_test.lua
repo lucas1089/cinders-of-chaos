@@ -75,7 +75,12 @@ eq(why:find("only 19 of our client modules", 1, true) ~= nil, true, "modules rea
 G.login(4, 100, info("verified", "enforce", 7), cfg)
 eq(select(2, G.hello(4, nil, cfg)), "malformed module hello", "not JSON")
 G.login(4, 100, info("verified", "enforce", 7), cfg)
-eq(select(2, G.hello(4, hello(7, 60, "hi"), cfg)), "malformed module hello", "other action")
+-- another action on the opcode (the Play Integrity token, O828) is not the hello: ignored, the hello is still due
+eq((G.hello(4, { action = "integrity", data = { state = "ok", token = "x" } }, cfg)), true, "other action ignored")
+eq(G.watch[4].done, false, "still waiting for the hello")
+eq(G.expire(4, 100 + cfg.helloTimeout, cfg) ~= nil, true, "an integrity message alone does not replace the hello")
+G.login(4, 100, info("verified", "enforce", 7), cfg)
+eq(select(2, G.hello(4, { action = 7, data = {} }, cfg)), "malformed module hello", "action not a string")
 G.login(4, 100, info("verified", "enforce", 7), cfg)
 eq(select(2, G.hello(4, { action = "hello", data = { build = "x", modules = 3 } }, cfg)), "malformed module hello", "build not a number")
 

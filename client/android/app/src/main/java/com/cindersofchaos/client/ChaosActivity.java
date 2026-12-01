@@ -33,7 +33,8 @@ import java.util.concurrent.Semaphore;
  * (src/framework/platform/androidwindow.cpp); commitText is the way back (patch 0164 names its C function).
  * restartApp is called after the game data download (patch 0167): it starts the game again in a new process.
  * splashProgress and splashHide drive the loading screen shown until the first frame (patch 0168).
- * apkUpdate is the way to ApkUpdater, the app updating itself (patch 0169).
+ * apkUpdate is the way to ApkUpdater, the app updating itself (patch 0169), and to PlayIntegrity (ops integrity_start /
+ * integrity_status, base patch 0229, O828).
  */
 public class ChaosActivity extends android.app.NativeActivity {
     static {
@@ -280,6 +281,10 @@ public class ChaosActivity extends android.app.NativeActivity {
             case "cancel":
                 updater.cancel();
                 return "1";
+            case "integrity_start":
+                return PlayIntegrity.get(this).start(a);
+            case "integrity_status":
+                return PlayIntegrity.get(this).status();
             default:
                 return "";
         }

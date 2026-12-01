@@ -1,0 +1,176 @@
+# Chaos: clear sprite bytes leave memory fast (O828; client/BASE.md "0228"; src/client/chaospairglue.h / .cpp,
+# spritemanager.cpp; after 0001-0227).
+#  * getSpriteImageCasual: the record buffer (the sprite's clear bytes) is zeroed, spare capacity included, before it is
+#    freed, also when decoding throws.
+#  * the address table of a pair .spr or shard is read, then the Reader's chunks are dropped (dropCache).
+#  * chaospairglue opens a Reader with the key put together only for open() (KeyStore::withKey of 0227), keeps a list of
+#    the open Readers, and from the first pair dat on wipes their chunks idle for 3 s every 2 s (startIdleSweep). The
+#    Reader never holds more than the 4 chunks it needs (256 KB); RAM use does not grow.
+# What stays: a decoded sprite is an image and a GPU texture while the game draws it. That is the real exposure left
+# (docs/CLIENT_HARDENING.md). Checked: applies with --fuzz=0 after 0001-0227; g++ -fsyntax-only of both files on Linux.
+diff -ru a/src/client/chaospairglue.h b/src/client/chaospairglue.h
+--- a/src/client/chaospairglue.h
++++ b/src/client/chaospairglue.h
+@@ -44,4 +44,13 @@
+ bool hasKey(int pair);
+ void wipeKeys();
+ 
++// Cinders of Chaos (base patch 0228, O828): the clear sprite bytes leave memory fast
++// zeroes a buffer that held decrypted sprite bytes (the sprite manager's record buffer, before it is freed)
++void wipe(void* data, size_t n);
++// wipes the decrypted chunks a Reader holds now (after the address table is read: the next sprite decrypts again)
++void dropCache(const std::shared_ptr<chaospairkey::Reader>& reader);
++// every open Reader wipes the chunks it has not read for a few seconds; started once (main thread), runs every 2 s
++void startIdleSweep();
++size_t dropIdle();
++
+ } // namespace chaospairglue
+diff -ru a/src/client/chaospairglue.cpp b/src/client/chaospairglue.cpp
+--- a/src/client/chaospairglue.cpp
++++ b/src/client/chaospairglue.cpp
+@@ -5,6 +5,7 @@
+ #include "chaosguard_builtin.h"
+ #include "chaosruntimeguard.h"
+ 
++#include <framework/core/eventdispatcher.h>
+ #include <framework/core/filestream.h>
+ #include <framework/core/resourcemanager.h>
+ #include <framework/core/logger.h>
+@@ -31,6 +32,11 @@
+     }
+ };
+ 
++// base patch 0228: every Reader opened, so the idle sweep can wipe their chunks
++std::mutex g_readersLock;
++std::vector<std::weak_ptr<chaospairkey::Reader>> g_readers;
++bool g_sweepStarted = false;
++
+ std::string xteaBytes(uint32_t k1, uint32_t k2, uint32_t k3, uint32_t k4)
+ {
+     std::string s;
+@@ -85,23 +91,29 @@
+         error = "not a pair file: " + full;
+         return nullptr;
+     }
+-    std::string key = chaospairkey::KeyStore::instance().get(header.pair);
+-    if (key.empty()) {
+-        error = stdext::format("no key for sprite pair %d yet (the login server sends it after the login)", header.pair);
+-        return nullptr;
+-    }
+     auto reader = std::make_shared<chaospairkey::Reader>(
+         [handle](uint64_t offset, unsigned char* dst, size_t n) {
+             return PHYSFS_seek(handle->file, offset) != 0 &&
+                    PHYSFS_readBytes(handle->file, dst, n) == static_cast<PHYSFS_sint64>(n);
+         },
+         static_cast<uint64_t>(size));
+-    const bool ok = reader->open(key);
+-    chaospairkey::cleanse(key);
++    // base patch 0228: the key is put together in a locked scratch slot only for open() (KeyStore::withKey, 0227)
++    bool ok = false;
++    if (!chaospairkey::KeyStore::instance().withKey(header.pair, [&](const unsigned char* key) { ok = reader->open(key); })) {
++        error = stdext::format("no key for sprite pair %d yet (the login server sends it after the login)", header.pair);
++        return nullptr;
++    }
+     if (!ok) {
+         error = full + ": " + reader->error();
+         return nullptr;
+     }
++    {
++        std::lock_guard<std::mutex> lock(g_readersLock);
++        g_readers.erase(std::remove_if(g_readers.begin(), g_readers.end(),
++                                       [](const std::weak_ptr<chaospairkey::Reader>& w) { return w.expired(); }),
++                        g_readers.end());
++        g_readers.push_back(reader);
++    }
+     return reader;
+ }
+ 
+@@ -137,6 +149,7 @@
+     if (!reader->readAll(plain))
+         stdext::throw_exception(path + ": " + reader->error());
+     reader->wipe();
++    startIdleSweep(); // base patch 0228: from here on the sprite readers drop idle chunks
+     return std::make_shared<FileStream>(g_resources.resolvePath(path), std::move(plain));
+ }
+ 
+@@ -180,4 +193,43 @@
+ 
+ void wipeKeys() { chaospairkey::KeyStore::instance().wipeAll(); }
+ 
++void wipe(void* data, size_t n)
++{
++    if (data && n > 0)
++        OPENSSL_cleanse(data, n);
++}
++
++void dropCache(const std::shared_ptr<chaospairkey::Reader>& reader)
++{
++    if (reader)
++        reader->dropCache();
++}
++
++size_t dropIdle()
++{
++    std::vector<std::shared_ptr<chaospairkey::Reader>> live;
++    {
++        std::lock_guard<std::mutex> lock(g_readersLock);
++        for (const auto& w : g_readers)
++            if (auto r = w.lock())
++                live.push_back(r);
++    }
++    size_t n = 0;
++    const int64_t now = chaospairkey::Reader::nowMillis();
++    for (const auto& r : live)
++        n += r->dropIdle(now);
++    return n;
++}
++
++void startIdleSweep()
++{
++    {
++        std::lock_guard<std::mutex> lock(g_readersLock);
++        if (g_sweepStarted)
++            return;
++        g_sweepStarted = true;
++    }
++    g_dispatcher.cycleEvent([] { dropIdle(); }, 2000);
++}
++
+ } // namespace chaospairglue
+diff -ru a/src/client/spritemanager.cpp b/src/client/spritemanager.cpp
+--- a/src/client/spritemanager.cpp
++++ b/src/client/spritemanager.cpp
+@@ -291,6 +291,7 @@
+                 stdext::throw_exception(stdext::format("sprite %d has an address outside the shard", shard.firstId + k));
+             addresses[k] = address;
+         }
++        chaospairglue::dropCache(enc); // base patch 0228: no chunk of the address table stays decrypted
+         shard.pair = enc;
+         shard.file = f;
+         ok = true;
+@@ -865,6 +866,7 @@
+                 stdext::throw_exception("Incomplete sprite address table: " + chaospairglue::errorOf(enc));
+             for (uint32& address : m_spriteAddresses)
+                 address = stdext::readULE32(reinterpret_cast<const uint8*>(&address));
++            chaospairglue::dropCache(enc); // base patch 0228: no chunk of the address table stays decrypted
+             m_spritesPair = enc;
+             m_spritesFile = nullptr;
+             m_loaded = true;
+@@ -1069,6 +1071,17 @@
+         // Read the record in bulk instead of doing filesystem I/O per channel.
+         uint8 header[5];
+         std::vector<uint8> data;
++        // Cinders of Chaos (base patch 0228, O828): the record's clear bytes are zeroed before the buffer is freed,
++        // also when decoding throws (the decoded image itself lives on as the sprite's image and texture)
++        struct WipeRecord
++        {
++            std::vector<uint8>& v;
++            ~WipeRecord()
++            {
++                v.resize(v.capacity()); // no reallocation: the spare capacity is wiped too
++                chaospairglue::wipe(v.data(), v.size());
++            }
++        } wipeRecord{ data };
+         if (spritesPair) {
+             // base patch 0223: only the 64 KB chunk(s) holding this record are decrypted (the Reader keeps four)
+             if (chaospairglue::read(spritesPair, spriteAddress, header, sizeof(header)) != sizeof(header))

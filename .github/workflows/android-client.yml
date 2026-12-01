@@ -74,6 +74,16 @@ on:
         type: boolean
         required: false
         default: false
+      harden_runtime:
+        description: "Player release (O828, base patches 0225 / 0226): -DCHAOS_HARDEN_RUNTIME=ON, a debugger stops the sprite key at the login and the hello says release build (the server's Play Integrity asks only those). Never for a test APK"
+        type: boolean
+        required: false
+        default: false
+      play_integrity:
+        description: "Player release on Google Play (O828): pack the Play Integrity library with the project number of the repository variable CHAOS_PLAY_INTEGRITY_PROJECT (server/README.md \"Raising the cost of a memory dump (O828)\")"
+        type: boolean
+        required: false
+        default: false
       smoke_test:
         description: "Start the APK on an emulator (x86_64 image with arm64 translation) and keep its logcat as an artifact"
         type: boolean
@@ -106,6 +116,10 @@ env:
   # a play test APK (smoke_play) talks to the emulator's host, where the job runs the server package
   SERVER_HOST: ${{ inputs.smoke_play && '10.0.2.2' || inputs.server_host || '127.0.0.1' }}
   SITE_URL: ${{ inputs.site_url }}
+  # O828: release hardening of the player APK (inputs harden_runtime, play_integrity)
+  HARDEN_RUNTIME: ${{ inputs.harden_runtime && 'true' || 'false' }}
+  PLAY_INTEGRITY: ${{ inputs.play_integrity && 'true' || 'false' }}
+  PLAY_INTEGRITY_PROJECT: ${{ vars.CHAOS_PLAY_INTEGRITY_PROJECT }}
   # the game through the Cloudflare tunnel (O826, base patch 0221): wss://play.DOMAIN, or empty for plain TCP. A
   # repository variable (Settings > Secrets and variables > Actions > Variables), not a secret: it is a public address
   WS_URL: ${{ vars.CHAOS_WS_URL }}
@@ -286,6 +300,17 @@ jobs:
           if [ "${{ steps.ks.outputs.release }}" = yes ]; then TASK=assembleRelease; fi
           EXTRA=()
           if [ "$RMLUI" = true ]; then EXTRA=(-PchaosCmakeExtra=-DCHAOS_RMLUI=ON); fi
+          # O828: the player release's hardening (anti-debug, the release flag) and Play Integrity
+          if [ "$HARDEN_RUNTIME" = true ]; then
+            EXTRA+=(-PchaosHardenRuntime=true)
+          fi
+          if [ "$PLAY_INTEGRITY" = true ]; then
+            if ! [[ "$PLAY_INTEGRITY_PROJECT" =~ ^[0-9]{1,20}$ ]]; then
+              echo "::error::play_integrity needs the repository variable CHAOS_PLAY_INTEGRITY_PROJECT (the Google Cloud project number, digits only)"
+              exit 1
+            fi
+            EXTRA+=(-PchaosPlayIntegrity="$PLAY_INTEGRITY_PROJECT")
+          fi
           gradle --no-daemon ":app:$TASK" \
             -PchaosClientDir="$GITHUB_WORKSPACE/game" \
             -PchaosDepsPrefix="$GITHUB_WORKSPACE/vcpkg_installed/$VCPKG_TRIPLET" \

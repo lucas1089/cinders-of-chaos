@@ -1,0 +1,61 @@
+# Chaos: Play Integrity for the official Android client (O828; client/BASE.md "0229"; server/README.md "Raising the cost of a
+# memory dump (O828)"; src/framework/core/resourcemanager.h / .cpp, luafunctions.cpp; after 0001-0228).
+#  * g_resources.playIntegrity(op, nonce): op "start" with the login server's nonce asks the Java shell for a token
+#    ("1" / "0"), op "status" polls it ("state<TAB>token or error"); "" off Android. Same JNI call as the APK updater
+#    (androidApkUpdate of base patch 0169, ops integrity_start / integrity_status of ChaosActivity.apkUpdate).
+#  * The Java side is client/android/app/src/main/java/com/cindersofchaos/client/PlayIntegrity.java: the Play Integrity
+#    library through reflection, so an APK built without it (the default) answers "unavailable". The token is sent by
+#    game_chaosguard to the server's check (data/scripts/chaos/playintegrity.lua), never read by the client.
+# Checked: applies with --fuzz=0 after 0001-0228; g++ -fsyntax-only on Linux. Not built for Android here.
+diff -ru a/src/framework/core/resourcemanager.h b/src/framework/core/resourcemanager.h
+--- a/src/framework/core/resourcemanager.h
++++ b/src/framework/core/resourcemanager.h
+@@ -118,6 +118,9 @@
+     bool startApkUpdate(const std::string& url, const std::string& sha256, int size, const std::string& signerSha256);
+     std::string apkUpdateStatus();
+     void cancelApkUpdate();
++    // Cinders of Chaos Play Integrity (base patch 0229, O828): op "start" with the server's nonce asks the Java shell
++    // for a token (answers "1" or "0"), op "status" polls it ("state<TAB>token or error"); "" off Android
++    std::string playIntegrity(const std::string& op, const std::string& nonce);
+     
+     std::map<std::string, std::string> filesChecksums();
+     std::string selfChecksum();
+diff -ru a/src/framework/core/resourcemanager.cpp b/src/framework/core/resourcemanager.cpp
+--- a/src/framework/core/resourcemanager.cpp
++++ b/src/framework/core/resourcemanager.cpp
+@@ -1657,6 +1657,23 @@
+ #endif
+ }
+ 
++// Cinders of Chaos (base patch 0229, O828): Play Integrity through the same JNI call (ChaosActivity.apkUpdate, ops
++// "integrity_start" / "integrity_status", PlayIntegrity.java). The token goes to the login server's check unread.
++std::string ResourceManager::playIntegrity(const std::string& op, const std::string& nonce)
++{
++#if defined(ANDROID)
++    if (op != "start" && op != "status")
++        return "";
++    if (nonce.size() > 512)
++        return "";
++    return androidApkUpdate("integrity_" + op, nonce, "", "", 0);
++#else
++    (void)op;
++    (void)nonce;
++    return "";
++#endif
++}
++
+ std::map<std::string, std::string> ResourceManager::filesChecksums()
+ {
+     std::map<std::string, std::string> ret;
+diff -ru a/src/framework/luafunctions.cpp b/src/framework/luafunctions.cpp
+--- a/src/framework/luafunctions.cpp
++++ b/src/framework/luafunctions.cpp
+@@ -297,6 +297,8 @@
+     g_lua.bindSingletonFunction("g_resources", "startApkUpdate", &ResourceManager::startApkUpdate, &g_resources);
+     g_lua.bindSingletonFunction("g_resources", "apkUpdateStatus", &ResourceManager::apkUpdateStatus, &g_resources);
+     g_lua.bindSingletonFunction("g_resources", "cancelApkUpdate", &ResourceManager::cancelApkUpdate, &g_resources);
++    // Cinders of Chaos Play Integrity (base patch 0229, O828)
++    g_lua.bindSingletonFunction("g_resources", "playIntegrity", &ResourceManager::playIntegrity, &g_resources);
+     g_lua.bindSingletonFunction("g_resources", "updateData", &ResourceManager::updateData, &g_resources);
+     g_lua.bindSingletonFunction("g_resources", "updateExecutable", &ResourceManager::updateExecutable, &g_resources);
+     g_lua.bindSingletonFunction("g_resources", "createArchive", &ResourceManager::createArchive, &g_resources);
