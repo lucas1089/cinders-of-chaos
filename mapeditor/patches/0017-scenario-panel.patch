@@ -510,14 +510,14 @@ index 0000000..4bacb88
 +                const double p = std::clamp(group.density * o.density, 0.0, 1.0);
 +                if (unit(o.seed, x, y, salt + 101u + static_cast<uint32_t>(g)) >= p) continue;
 +                if (group.block) {
-+                    bool near = false;
-+                    for (int dy = -1; dy <= 1 && !near; ++dy)
++                    bool adjacent = false;
++                    for (int dy = -1; dy <= 1 && !adjacent; ++dy)
 +                        for (int dx = -1; dx <= 1; ++dx) {
 +                            const int ax = x + dx, ay = y + dy;
 +                            if (ax < 0 || ay < 0 || ax >= w || ay >= h) continue;
-+                            if (blocked[static_cast<size_t>(ay) * w + ax]) { near = true; break; }
++                            if (blocked[static_cast<size_t>(ay) * w + ax]) { adjacent = true; break; }
 +                        }
-+                    if (near) continue;
++                    if (adjacent) continue;
 +                    blocked[i] = 1;
 +                }
 +                const int id = pickWeighted(group.items, unit(o.seed, x, y, salt + 211u + static_cast<uint32_t>(g)));
