@@ -702,6 +702,7 @@ def main():
     test_pay()
     test_engine_build()
     test_github_private()
+    test_pair_key()
     test_server_user()
     test_timezone()
     test_launch_check()
@@ -3128,6 +3129,86 @@ answer(404)
         check(not any(token in t or token[11:] in t for t in seen), 'no output of any engine-build command holds the token')
         check(token[11:] not in calls() and 'Bearer' not in calls() and 'github_pat' not in calls(), 'the token is never on a command line')
         check(run('engine-build', 'frobnicate').returncode != 0, 'engine-build: an unknown subcommand is refused')
+
+
+def test_pair_key():
+    """pair-key-install N [FILE] [--replace] | pair-key-status (O827): the key of a sprite pair in a temporary
+    CHAOS_PAIR_KEY_DIR, mode 600, one step, the fingerprint of client/tools/encrypt_pair.py, never the key on the output;
+    refusals (not a key, a different key without --replace, a bad pair number). Throwaway keys only."""
+    import hashlib
+    import hmac
+    import stat
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        os.makedirs(stub)
+        p = os.path.join(stub, 'systemctl')
+        with open(p, 'w') as f:
+            f.write(SYSTEMCTL)
+        os.chmod(p, 0o755)
+        kdir = os.path.join(tmp, 'etc', 'pair_keys')
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_SERVER_DIR=os.path.join(tmp, 'server'), CHAOS_ENV=os.path.join(tmp, 'chaos.env'),
+                   CHAOS_REPO=os.path.join(tmp, 'repo'), CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'),
+                   CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'no.log'),
+                   CHAOS_PAIR_KEY_DIR=kdir)
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR'):
+            env.pop(k, None)
+
+        def run(*args, stdin=''):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=env, input=stdin, capture_output=True, text=True,
+                                  timeout=60)
+
+        def fp(key):
+            return hmac.new(key, b'chaos-pair-fingerprint/v1', hashlib.sha256).hexdigest()[:16]
+
+        k1 = bytes(range(32))
+        k2 = bytes(range(1, 33))
+        check(fp(k1) == 'a758746919ebbced', 'pair key: the fingerprint of encrypt_pair.py')
+        r = run('pair-key-status')
+        check(r.returncode == 0 and 'count=0' in r.stdout and 'dir=' + kdir in r.stdout, 'pair key: none yet ' + r.stdout)
+        r = run('pair-key-install', '93', stdin=k1.hex().upper() + '\r\n')
+        out = r.stdout + r.stderr
+        check(r.returncode == 0 and fp(k1) in out, 'pair key: installed from stdin ' + out)
+        check(k1.hex() not in out.lower(), 'pair key: the key is never printed')
+        path = os.path.join(kdir, '93')
+        check(open(path).read() == k1.hex() + '\n', 'pair key: the file holds the key in lower case')
+        check(stat.S_IMODE(os.stat(path).st_mode) == 0o600, 'pair key: mode 600')
+        check(stat.S_IMODE(os.stat(kdir).st_mode) == 0o700, 'pair key: folder mode 700')
+        check([n for n in os.listdir(kdir) if n.startswith('.new')] == [], 'pair key: no temporary file left')
+        # the same key again: nothing changes; another key: refused unless --replace
+        r = run('pair-key-install', '93', stdin=k1.hex() + '\n')
+        check(r.returncode == 0 and 'nothing changed' in r.stdout, 'pair key: same key again')
+        r = run('pair-key-install', '93', stdin=k2.hex() + '\n')
+        check(r.returncode != 0 and open(path).read() == k1.hex() + '\n', 'pair key: another key refused')
+        check(k2.hex() not in (r.stdout + r.stderr).lower(), 'pair key: a refused key is not printed')
+        r = run('pair-key-install', '93', '--replace', stdin=k2.hex() + '\n')
+        check(r.returncode == 0 and open(path).read() == k2.hex() + '\n' and fp(k2) in r.stdout, 'pair key: --replace')
+        # an uploaded file: 32 raw bytes, left where it is
+        up = os.path.join(tmp, 'upload.key')
+        with open(up, 'wb') as f:
+            f.write(k1)
+        r = run('pair-key-install', '94', up)
+        check(r.returncode == 0 and fp(k1) in r.stdout and open(os.path.join(kdir, '94'), 'rb').read() == k1,
+              'pair key: from a raw file ' + r.stdout + r.stderr)
+        check(os.path.exists(up), 'pair key: the uploaded file is left for the owner to delete')
+        # refusals: not a key, a bad pair number, a missing file, an empty stdin
+        for args, stdin, label in ((('95',), 'zz' * 32 + '\n', 'not hex'), (('95',), 'ab' * 31 + '\n', 'short'),
+                                   (('0',), k1.hex() + '\n', 'pair 0'), (('70000',), k1.hex() + '\n', 'pair too big'),
+                                   (('x',), k1.hex() + '\n', 'pair not a number'),
+                                   (('95', os.path.join(tmp, 'none')), '', 'no file'), (('95',), '', 'empty stdin')):
+            r = run('pair-key-install', *args, stdin=stdin)
+            check(r.returncode != 0, 'pair key: refused ' + label)
+        check(not os.path.exists(os.path.join(kdir, '95')), 'pair key: nothing written for a refusal')
+        check([n for n in os.listdir(kdir) if n.startswith('.new')] == [], 'pair key: no temporary file after refusals')
+        # status: pair numbers and fingerprints, never a key
+        with open(os.path.join(kdir, 'README'), 'w') as f:
+            f.write('not a pair')
+        r = run('pair-key-status')
+        check(r.returncode == 0 and 'count=2' in r.stdout, 'pair key: status count ' + r.stdout)
+        check('pair=93 fingerprint=%s mode=600' % fp(k2) in r.stdout, 'pair key: status of 93')
+        check('pair=94 fingerprint=%s mode=600' % fp(k1) in r.stdout, 'pair key: status of 94')
+        check(k1.hex() not in r.stdout and k2.hex() not in r.stdout, 'pair key: status never prints a key')
+        check(run('pair-key-status', 'x').returncode != 0, 'pair key: status takes no argument')
 
 
 def test_github_private():

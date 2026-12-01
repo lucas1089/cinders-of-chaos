@@ -5167,6 +5167,12 @@ by one (client/BASE.md 0048; docs/LAUNCH.md "Client updates").
   nothing of the newer exe (an owner check per release). A manifest with a file over 1 GiB would instead be refused
   whole by their updater, so they would never even see the new-client message.
 
+**Encrypted shards (O827).** With the `windows-package.yml` input `encrypt_pair` the dat and every shard are pair files
+of `tools/encrypt_pair.py encrypt-dir` (64 KB AES-256-GCM chunks under the pair key, base patch 0223): the index keeps its
+signature and ranges and names the encrypted size and sha256, so `spr_shards.py check` and the updater accept them
+(`check` skips the inner header test of a file that starts with `CHPR`). The client reads only the chunk that holds a
+sprite. The key comes from the login server (server/README.md "Sprite key on the server (O827)").
+
 ## Client pack (new, base patch 0102, `tools/pack_client.py`)
 
 From build 13 the client ships the whole tree (`init.lua`, `data/` with the dat/spr, `layouts/`, `modules/`, `mods/`)

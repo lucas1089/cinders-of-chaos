@@ -651,6 +651,18 @@ jobs:
           g++ -std=c++17 -fsanitize=address,undefined -I "$d" server/tools/chaoswidemissile_test.cpp -o "$d/chaoswidemissile_asan"
           "$d/chaoswidemissile_asan"
 
+      - name: "Sprite pair key on the login server (C++ on Crypto++; header from server src-patch 0098, O827)"
+        if: env.CI_ALL == 'true'
+        run: |
+          sudo apt-get install -y -qq libcrypto++-dev
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/chaospairkey\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            server/src-patches/0098-sprite-pair-key.patch > "$d/chaospairkey.h"
+          g++ -std=c++17 -Wall -Wextra -I "$d" server/tools/chaospairkey_server_test.cpp -lcryptopp -o "$d/chaospairkey_server_test"
+          "$d/chaospairkey_server_test"
+          g++ -std=c++17 -fsanitize=address,undefined -I "$d" server/tools/chaospairkey_server_test.cpp -lcryptopp -o "$d/chaospairkey_server_asan"
+          "$d/chaospairkey_server_asan"
+
       - name: RmlUi layer input logic (C++; routing between OTUI and RmlUi, touch scroll, repaint signature; O334)
         if: env.CI_ALL == 'true'
         run: |
@@ -1091,6 +1103,16 @@ jobs:
           "$d/chaoswebsocket_test"
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoswebsocket_test.cpp -o "$d/chaoswebsocket_asan"
           "$d/chaoswebsocket_asan"
+      - name: "Sprite pair key, chunked pair files and the login wrap (C++; header from base patch 0223, O827)"
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/client\/chaospairkey\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0223-server-held-pair-key.patch > "$d/chaospairkey.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -I "$d" client/tools/chaospairkey_test.cpp -lcrypto -pthread -o "$d/chaospairkey_test"
+          "$d/chaospairkey_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaospairkey_test.cpp -lcrypto -pthread -o "$d/chaospairkey_asan"
+          "$d/chaospairkey_asan"
 
       - name: Eased bars bookkeeping (C++; header from base patch 0146)
         if: env.CI_ALL == 'true'
@@ -1651,6 +1673,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/sprites/spr_shards_test.py
 
+      - name: Sprite pair encryption tool (O827; format vectors shared with base patch 0223 and src-patch 0098, encrypt-dir on synthetic shards)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/encrypt_pair_test.py
+
       - name: Server hang watchdog (status probe, restart decision)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/chaos_watchdog_test.py
@@ -1838,6 +1864,10 @@ jobs:
       - name: Base XP gain in the stats (src-patch 0096, O774)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/base_xp_gain_patch_test.py
+
+      - name: Sprite pair key patches (src-patch 0098 and base patch 0223, O827)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/pair_key_patch_test.py
 
       - name: Base raids with unknown monsters (patch_base_raids.py, install_all step baseraids)
         if: env.CI_ALL == 'true'

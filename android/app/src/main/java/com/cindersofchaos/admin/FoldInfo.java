@@ -57,6 +57,7 @@ final class FoldInfo {
             {"Casas do mapa", "mapa"},
             {"Dados de spawn", "mapa"},
             {"Par do cliente", "cliente"},
+            {"Chave das sprites", "cliente"},
             {"Site e update do client", "cliente"},
             {"Serviços da tela de login (Rust)", "cliente"},
             {"Discord (anúncios do jogo)", "integracoes"},

@@ -41755,3 +41755,64 @@ write.
 - **Tests.** `server/tests/xmas_event_test.lua` (the config, the core, the engine on a mock: the window, the gift, the
   character and account caps, the next day, testers, the exchange, the respawn rule and caps, the clean-up at the end), in
   the server loop; `gold_faucets_model.lua --check`.
+
+## Sprite key on the server (O827) (engine `src-patches/0098-sprite-pair-key.patch`, `src/chaospairkey.h`, client base patch 0223, `client/tools/encrypt_pair.py`, `chaos-ctl.sh pair-key-install` / `pair-key-status`)
+
+**What it does.** The client's sprite pair (`Tibia.dat`, the sprite shards of `Tibia.spr`) ships encrypted with a pair key
+Kp: 32 random bytes per pair release, made on the build machine with `python3 -I client/tools/encrypt_pair.py keygen
+FILE` (mode 600, prints only the fingerprint). Kp is not in the client: the VPS holds it in `pairKeyDir/<pair number>`
+(config.lua `pairKeyDir`, default `/etc/chaos/pair_keys`, mode 600). After the account login has passed (password,
+authenticator token, the client guard gate of `0021`) the login server sends Kp of the client's pair, wrapped for that one
+login, before the character list. The client keeps it in memory only, in a locked page that is left out of core dumps and
+wiped at exit (base patch 0223 "KeyStore"), and reads the sprites from the encrypted files on demand, 64 KB at a time.
+
+**The channel, and why the account login.** The request rides in the second RSA block of the account login packet,
+after the token and the stay-logged byte: `CPK1`, the pair number and a proof, HMAC-SHA256 with the client guard key
+(base patch 0035) over the session's XTEA key, the account, the client build and the pair. The answer is login opcode
+`0xC7` inside the XTEA session: the pair, a status (0 ok, 1 no key on this server for that pair, 2 refused) and 60 bytes:
+Kp under AES-256-GCM with a key that is an HKDF of the guard key salted with the XTEA key and bound to the account and
+the pair, a new random nonce each login. Chosen over the game protocol's guard handshake (extended opcode 189) because
+the client needs the dat before the game login: the map packets after the game login are read with it, and the
+character list's outfits are drawn from it. The XTEA key goes under RSA, so only this server and this client know it;
+a recorded login cannot be replayed into a key, and a key wrapped for one session, account or build opens for no other.
+
+**Who gets it.** Only a client whose proof checks against one of the keys of `clientGuardKey` (the official build) and
+which passed the guard gate. A stock or third-party client, an exe built with another key, and another client let in
+from a staff IP (`clientGuardStaffIps`) get status 2 and no key; a refusal and a missing key are written to the client
+guard log. A client that did not ask (a dev build with a plain pair) gets nothing new.
+
+**Setting it up (owner).** Admin app: aba Comandos > Ações rápidas > Cliente e site > card Chave das sprites > Gravar
+chave (the pair number and the 64 hex digits; the key goes on stdin, only the fingerprint comes back) and Ver chaves
+(pairs and fingerprints, never a key). Needs the APK with the card (Config > Atualização do app). Shell fallback:
+`read -rs K; printf '%s\n' "$K" | sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh pair-key-install N`, or `sudo
+.../chaos-ctl.sh pair-key-install N FILE` with the key file uploaded by scp (delete it after); `pair-key-status`. A
+different key for a pair that already has one is refused unless `--replace` (players of that pair would need a new
+client). The login server reads the file at each login: no restart. Order for a release: make the key, install it on
+the VPS, then build the client with it (GitHub secret `CHAOS_PAIR_KEY`, `windows-package.yml` input `encrypt_pair`),
+then publish. Check that the fingerprints match: `encrypt_pair.py fingerprint --key-file FILE` on the build machine and
+Ver chaves in the app. Keep a copy of the key off the VPS: without it the pair's clients cannot be served again.
+
+**Release build.** `windows-package.yml` input `encrypt_pair` builds both clients with `-DCHAOS_REQUIRE_PAIR_KEY=ON`
+(a plain pair is refused, the sprite dump bindings are gone) and encrypts the pair: the separate Windows and Linux
+downloads with the secret `CHAOS_PAIR_KEY`, the full Windows zip with a key of its own made in the run for its own local
+server (`server\pair_keys\<pair>`, config.lua `pairKeyDir = "pair_keys"`; that key opens only that zip's pair). Input
+`obfuscate` adds `-fvisibility=hidden` and a stripped symbol table to the Linux client through
+`client/tools/chaos_hardening.cmake` (`CHAOS_OBFUSCATE`); the Windows exe already has LTO, no PDB and no exports, and
+the guard key was already split into XOR-masked parts (`0035`). The default run (both off) is as before.
+
+**Honest limits.** This stops offline file theft: a copied client folder, the downloaded zip, the update files and
+`chaos.pack` hold no readable sprite and no key to them. It does not stop a player who runs the official client and
+dumps its memory during play: Kp and the decrypted chunks are in that process while it runs, and the guard key that
+makes the proof is in the exe (only obfuscated). Anyone who can run a client that passes the guard can get Kp. It is a
+higher wall, not a lock: what a player sees on screen can always be copied. Changing Kp means a new client release for
+that pair. Release Lua is still plain text inside `chaos.pack` (LuaJIT bytecode was not adopted: the bytecode of the
+build machine's LuaJIT must match the engine's, GC64 included, and the module digests of `game_chaosguard` are taken over
+the files). The base client's HTTP login has no XTEA session and gets no key.
+
+**Tests.** `server/tools/chaospairkey_server_test.cpp` (ci.yml cuts `src/chaospairkey.h` out of `0098`: the proof, the
+request, the wrap and the fingerprint equal the client's bytes, the request parse, the key file reader, every refusal),
+`server/tools/pair_key_patch_test.py` (the patch shape, the answer before the character list, the shared constants of
+`0098` and `0223`, no key in either patch, the apply with `--fuzz=0`), `client/tools/chaospairkey_test.cpp` and
+`client/tools/encrypt_pair_test.py` (the format), `chaos_ctl_test.py` `test_pair_key`. Applied with `--fuzz=0` after
+`0001`-`0097` to the base tree; the changed files pass `g++ -fsyntax-only` there. The engine was not built and linked,
+and no client has logged in through it yet.

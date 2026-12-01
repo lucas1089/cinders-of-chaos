@@ -1,0 +1,1523 @@
+# Chaos: the sprite pair encrypted with a key the server holds (O827; client/BASE.md "0223"; src/client/chaospairkey.h (new,
+# pure), chaospairglue.h / .cpp (new), spritemanager.h / .cpp, thingtypemanager.cpp, luafunctions_client.cpp, CMakeLists.txt,
+# src/main.cpp, modules game_things/things.lua, client_entergame/entergame.lua, gamelib/protocollogin.lua; after 0001-0220).
+# The dat, a single .spr and the sprite shards of 0048 can be pair files (client/tools/encrypt_pair.py): a 64 byte header
+# CHPR, then the plaintext in chunks of 64 KB, each AES-256-GCM with a nonce from its index and the header in its additional
+# data. The pair key Kp (32 random bytes per pair release) is not in the exe: the login server sends it.
+#  * chaospairkey.h: the format (header, file key = HKDF(Kp, file id), chunk i), a seekable Reader (a read callback, four
+#    decrypted chunks cached, a lock for the shard workers), the login request (CPK1, u16 pair, an HMAC proof with the client
+#    guard key over the session's XTEA key, the account, the build and the pair) and the unwrap of the answer, the KeyStore
+#    (one page, mlock + MADV_DONTDUMP or VirtualLock, wiped at exit). Same vectors as encrypt_pair.py.
+#  * chaospairglue: a Reader over a PhysFS file with the key of its pair; the dat decrypted into memory for loadDat; the
+#    Lua glue g_game.getChaosPairNumber / hasChaosPairKey / isChaosPairKeyRequired / getChaosPairRequest /
+#    installChaosPairKey (the key itself never reaches Lua).
+#  * SpriteManager: a pair .spr or shard is read through its Reader: only the chunk that holds a sprite is decrypted.
+#  * -DCHAOS_REQUIRE_PAIR_KEY=ON (a player release): a plain dat or spr is refused and the sprite dump / save bindings
+#    (saveSpr, dumpSprites, encryptSprites) are not bound. OFF (the default, a dev build): a plain pair loads as before.
+#  * things.lua: a pair dat without its key waits (isWaitingForPairKey); entergame.lua lets the login go ahead;
+#    protocollogin.lua puts the request into the second RSA block after the token, reads login opcode 0xC7 (u16 pair, u8
+#    status 0 ok / 1 no key / 2 refused, 60 bytes: nonce, wrapped key, tag) before the character list, installs the key and
+#    loads the things, so the character list draws its outfits. No key: the login stops with a message.
+# Server side: src-patch 0098. Header test: client/tools/chaospairkey_test.cpp (ci.yml cuts the header out of this patch).
+# Checked: applies with --fuzz=0 after 0001-0220; the changed C++ files pass g++ -fsyntax-only against the base tree. The whole
+# client was not built and linked, nor run against a server.
+diff -ru a/src/client/CMakeLists.txt b/src/client/CMakeLists.txt
+--- a/src/client/CMakeLists.txt
++++ b/src/client/CMakeLists.txt
+@@ -189,6 +189,22 @@
+ else()
+     message(STATUS "Launcher-only start: off")
+ endif()
++# Cinders of Chaos (base patch 0223, client/BASE.md "0223", O827): the sprite pair (Tibia.dat, Tibia.spr, the shards)
++# encrypted with a pair key the login server sends after the login (chaospairkey.h). OFF by default: a development
++# build still loads a plain pair. A player release passes -DCHAOS_REQUIRE_PAIR_KEY=ON (windows-package.yml input
++# encrypt_pair): a plain pair is refused and the sprite dump functions of g_sprites are not bound.
++option(CHAOS_REQUIRE_PAIR_KEY "Refuse a plain sprite pair (the pair must be encrypted with the server's pair key)" OFF)
++if(CHAOS_REQUIRE_PAIR_KEY)
++    add_definitions(-DCHAOS_REQUIRE_PAIR_KEY=1)
++    message(STATUS "Sprite pair key: required (a plain Tibia.dat / .spr is refused)")
++else()
++    message(STATUS "Sprite pair key: optional (a plain pair loads: development build)")
++endif()
++set(client_SOURCES ${client_SOURCES}
++    ${CMAKE_CURRENT_LIST_DIR}/chaospairkey.h
++    ${CMAKE_CURRENT_LIST_DIR}/chaospairglue.h
++    ${CMAKE_CURRENT_LIST_DIR}/chaospairglue.cpp
++)
+ set(client_SOURCES ${client_SOURCES}
+     ${CMAKE_CURRENT_LIST_DIR}/chaosticket.h
+     ${CMAKE_CURRENT_LIST_DIR}/chaoslauncher.h
+diff -ru a/src/client/luafunctions_client.cpp b/src/client/luafunctions_client.cpp
+--- a/src/client/luafunctions_client.cpp
++++ b/src/client/luafunctions_client.cpp
+@@ -24,6 +24,7 @@
+ #include "luavaluecasts_client.h"
+ #include "game.h"
+ #include "chaosguard.h"
++#include "chaospairglue.h"
+ #include "chaostoolscan.h"
+ #include "gameconfig.h"
+ #include "tile.h"
+@@ -152,7 +153,7 @@
+ 
+     g_lua.registerSingletonClass("g_sprites");
+     g_lua.bindSingletonFunction("g_sprites", "loadSpr", &SpriteManager::loadSpr, &g_sprites);
+-#ifdef WITH_ENCRYPTION
++#if defined(WITH_ENCRYPTION) && !defined(CHAOS_REQUIRE_PAIR_KEY) // Chaos (0223): no sprite dump in a release build
+     g_lua.bindSingletonFunction("g_sprites", "saveSpr", &SpriteManager::saveSpr, &g_sprites);
+     g_lua.bindSingletonFunction("g_sprites", "saveSpr64", &SpriteManager::saveSpr64, &g_sprites);
+     g_lua.bindSingletonFunction("g_sprites", "dumpSprites", &SpriteManager::dumpSprites, &g_sprites);
+@@ -299,6 +300,16 @@
+     // Chaos (base patch 0035): the client guard's identifier and build (the account login packet is built in Lua)
+     g_lua.bindClassStaticFunction("g_game", "getChaosClientId", std::function<uint32()>([]() { return chaosguard::clientId(); }));
+     g_lua.bindClassStaticFunction("g_game", "getChaosClientBuild", std::function<int()>([]() { return static_cast<int>(chaosguard::build()); }));
++    // Chaos (base patch 0223, O827): the sprite pair key. protocollogin.lua asks for it in the account login and hands
++    // the server's answer to C++; the key itself never reaches Lua (chaospairglue.h, chaospairkey.h)
++    g_lua.bindClassStaticFunction("g_game", "getChaosPairNumber", std::function<int(std::string)>([](std::string path) { return chaospairglue::pairOf(path); }));
++    g_lua.bindClassStaticFunction("g_game", "hasChaosPairKey", std::function<bool(int)>([](int pair) { return chaospairglue::hasKey(pair); }));
++    g_lua.bindClassStaticFunction("g_game", "isChaosPairKeyRequired", std::function<bool()>([]() { return !chaospairglue::plainAllowed(); }));
++    g_lua.bindClassStaticFunction("g_game", "getChaosPairRequest", std::function<std::string(uint32, uint32, uint32, uint32, std::string, int)>(
++        [](uint32 k1, uint32 k2, uint32 k3, uint32 k4, std::string account, int pair) { return chaospairglue::loginRequest(k1, k2, k3, k4, account, pair); }));
++    g_lua.bindClassStaticFunction("g_game", "installChaosPairKey", std::function<bool(int, std::string, uint32, uint32, uint32, uint32, std::string)>(
++        [](int pair, std::string wrapped, uint32 k1, uint32 k2, uint32 k3, uint32 k4, std::string account) {
++            return chaospairglue::installKey(pair, wrapped, k1, k2, k3, k4, account); }));
+     // Chaos (base patch 0207): the known-tool scan of the bot detection (Windows only; codes only, never a name or a title)
+     g_lua.bindClassStaticFunction("g_game", "chaosScanTools", std::function<std::string(const std::string&)>([](const std::string& spec) { return chaos::toolscan::scan(spec); }));
+     g_lua.bindSingletonFunction("g_game", "loginWorld", &Game::loginWorld, &g_game);
+diff -ru a/src/client/spritemanager.cpp b/src/client/spritemanager.cpp
+--- a/src/client/spritemanager.cpp
++++ b/src/client/spritemanager.cpp
+@@ -24,6 +24,7 @@
+ #include "spritedecoder.h"
+ #include "game.h"
+ #include "thingtypemanager.h"
++#include "chaospairglue.h"
+ #include <framework/core/resourcemanager.h>
+ #include <framework/core/filestream.h>
+ #ifdef __EMSCRIPTEN__
+@@ -84,6 +85,7 @@
+     m_loaded = false;
+     m_isHdMod = false;
+     m_spritesFile = nullptr;
++    m_spritesPair = nullptr;
+     stopShardWorkers();
+     m_shards.clear();
+     m_loadMillis = 0;
+@@ -235,26 +237,61 @@
+ 
+     bool ok = false;
+     try {
+-        PHYSFS_File* handle = PHYSFS_openRead(shard.path.c_str());
+-        if (!handle)
++        // Cinders of Chaos (base patch 0223, O827): a shard encrypted with the pair key is read through its Reader
++        // (the index holds the encrypted file's size; the sprite addresses are offsets in the plaintext)
++        const int pair = chaospairglue::pairOf(shard.path, true);
++        if (pair < 0)
+             stdext::throw_exception("cannot open the file");
+-        FileStreamPtr f = std::make_shared<FileStream>(shard.path, handle, false);
+-        if (f->size() != shard.size)
+-            stdext::throw_exception("the file changed size after the index was read");
+-        const uint32 sig = f->getU32();
+-        const uint32 count = f->getU32();
++        FileStreamPtr f;
++        std::shared_ptr<chaospairkey::Reader> enc;
++        uint64 plainSize = shard.size;
++        if (pair > 0) {
++            std::string why;
++            enc = chaospairglue::open(shard.path, why, true);
++            if (!enc)
++                stdext::throw_exception(why);
++            if (chaospairglue::fileSize(enc) != shard.size)
++                stdext::throw_exception("the file changed size after the index was read");
++            plainSize = chaospairglue::plainSize(enc);
++            if (plainSize > 0xFFFFFFFFull)
++                stdext::throw_exception("shard too large");
++        } else {
++            if (!chaospairglue::plainAllowed())
++                stdext::throw_exception("this release build refuses a plain sprite file (the pair must be encrypted, O827)");
++            PHYSFS_File* handle = PHYSFS_openRead(shard.path.c_str());
++            if (!handle)
++                stdext::throw_exception("cannot open the file");
++            f = std::make_shared<FileStream>(shard.path, handle, false);
++            if (f->size() != shard.size)
++                stdext::throw_exception("the file changed size after the index was read");
++        }
++        auto readAt = [&](uint64 offset, void* dst, uint32 n) -> bool {
++            if (enc)
++                return chaospairglue::read(enc, offset, dst, n) == static_cast<int64_t>(n);
++            f->seek(static_cast<uint>(offset));
++            return f->read(dst, 1, n) == static_cast<int>(n);
++        };
++        uint8 head[8];
++        if (!readAt(0, head, 8))
++            stdext::throw_exception(enc ? chaospairglue::errorOf(enc) : std::string("incomplete header"));
++        const uint32 sig = stdext::readULE32(head);
++        const uint32 count = stdext::readULE32(head + 4);
+         if (sig != m_signature || count != shard.count)
+             stdext::throw_exception("header does not match the index");
++        if (static_cast<uint64>(8) + 4ull * shard.count > plainSize)
++            stdext::throw_exception("shard too small for its sprites");
+         uint32* addresses = m_spriteAddresses.data() + (shard.firstId - 1);
+         const uint32 tableBytes = shard.count * 4;
+-        if (tableBytes > 0 && f->read(addresses, 1, tableBytes) != static_cast<int>(tableBytes))
+-            stdext::throw_exception("incomplete address table");
++        if (tableBytes > 0 && !readAt(8, addresses, tableBytes))
++            stdext::throw_exception(enc ? chaospairglue::errorOf(enc) : std::string("incomplete address table"));
++        const uint64 lastStart = plainSize - 5;
+         for (uint32 k = 0; k < shard.count; ++k) {
+             const uint32 address = stdext::readULE32(reinterpret_cast<const uint8*>(&addresses[k]));
+-            if (address != 0 && (address < 8 + tableBytes || address > shard.size - 5))
++            if (address != 0 && (address < 8 + tableBytes || address > lastStart))
+                 stdext::throw_exception(stdext::format("sprite %d has an address outside the shard", shard.firstId + k));
+             addresses[k] = address;
+         }
++        shard.pair = enc;
+         shard.file = f;
+         ok = true;
+     } catch (std::exception& e) {
+@@ -524,6 +561,7 @@
+     m_loaded = false;
+     m_isHdMod = false;
+     m_spritesFile = nullptr;
++    m_spritesPair = nullptr;
+     stopShardWorkers();
+     m_shards.clear();
+     m_spriteAddresses.clear();
+@@ -802,6 +840,42 @@
+     try {
+         file = g_resources.guessFilePath(file, "spr");
+ 
++        // Cinders of Chaos (base patch 0223, O827): a .spr encrypted with the pair key: the signature, count and
++        // address table come through its Reader; the records are read on demand (getSpriteImageCasual)
++        const int pair = chaospairglue::pairOf(file);
++        if (pair > 0) {
++            std::string why;
++            auto enc = chaospairglue::open(file, why);
++            if (!enc)
++                stdext::throw_exception(why);
++            const uint64 plainSize = chaospairglue::plainSize(enc);
++            const bool u32 = g_game.getFeature(Otc::GameSpritesU32);
++            uint8 head[8];
++            const uint32 headLen = u32 ? 8 : 6;
++            if (plainSize > 0xFFFFFFFFull || chaospairglue::read(enc, 0, head, headLen) != headLen)
++                stdext::throw_exception("Invalid sprite file: " + chaospairglue::errorOf(enc));
++            m_signature = stdext::readULE32(head);
++            m_spritesCount = u32 ? static_cast<int>(stdext::readULE32(head + 4)) : stdext::readULE16(head + 4);
++            m_spritesOffset = static_cast<int>(headLen);
++            if (static_cast<uint64>(m_spritesCount) > (plainSize - headLen) / 4)
++                stdext::throw_exception("Invalid sprite address table");
++            m_spriteAddresses.resize(m_spritesCount);
++            const uint32 indexBytes = static_cast<uint32>(m_spritesCount) * 4;
++            if (indexBytes > 0 && chaospairglue::read(enc, headLen, m_spriteAddresses.data(), indexBytes) != indexBytes)
++                stdext::throw_exception("Incomplete sprite address table: " + chaospairglue::errorOf(enc));
++            for (uint32& address : m_spriteAddresses)
++                address = stdext::readULE32(reinterpret_cast<const uint8*>(&address));
++            m_spritesPair = enc;
++            m_spritesFile = nullptr;
++            m_loaded = true;
++            g_lua.callGlobalField("g_sprites", "onLoadSpr", file);
++            return true;
++        }
++        if (pair < 0)
++            stdext::throw_exception("cannot read the sprite file");
++        if (!chaospairglue::plainAllowed())
++            stdext::throw_exception("this release build refuses a plain sprite file (the pair must be encrypted, O827)");
++
+         // SPR packs can be hundreds of MiB. Keep only their index and
+         // stream individual records; ResourceManager still buffers encrypted
+         // or compressed files when seeking requires it. Browser preload files
+@@ -849,6 +923,7 @@
+     catch (stdext::exception& e) {
+         g_logger.error(stdext::format("Failed to load sprites from '%s': %s", file, e.what()));
+         m_spritesFile = nullptr;
++        m_spritesPair = nullptr;
+         m_spriteAddresses.clear();
+         return false;
+     }
+@@ -957,11 +1032,12 @@
+             return image;
+         }
+ 
+-        if (id <= 0 || id > m_spritesCount || (!m_spritesFile && m_shards.empty()))
++        if (id <= 0 || id > m_spritesCount || (!m_spritesFile && !m_spritesPair && m_shards.empty()))
+             return nullptr;
+ 
+         // sharded (base patch 0048): the shard whose range holds the id; its address table is read by then
+         FileStreamPtr spritesFile = m_spritesFile;
++        std::shared_ptr<chaospairkey::Reader> spritesPair = m_spritesPair; // base patch 0223: a pair file
+         if (!m_shards.empty()) {
+             const auto it = std::upper_bound(m_shards.begin(), m_shards.end(), static_cast<uint32>(id),
+                                              [](uint32 value, const SprShard& shard) { return value < shard.firstId; });
+@@ -981,6 +1057,7 @@
+                                              static_cast<int>(m_shardBackgroundMillis)));
+             }
+             spritesFile = shard.file;
++            spritesPair = shard.pair;
+         }
+ 
+         const uint32 spriteAddress = m_spriteAddresses[id - 1];
+@@ -989,16 +1066,28 @@
+         if (spriteAddress == 0)
+             return nullptr;
+ 
+-        spritesFile->seek(spriteAddress);
+-
+         // Read the record in bulk instead of doing filesystem I/O per channel.
+         uint8 header[5];
+-        if (spritesFile->read(header, 1, sizeof(header)) != sizeof(header))
+-            stdext::throw_exception("Incomplete sprite header");
+-        const uint16 pixelDataSize = stdext::readULE16(header + 3);
+-        std::vector<uint8> data(pixelDataSize);
+-        if (spritesFile->read(data.data(), 1, pixelDataSize) != pixelDataSize)
+-            stdext::throw_exception("Incomplete sprite pixels");
++        std::vector<uint8> data;
++        if (spritesPair) {
++            // base patch 0223: only the 64 KB chunk(s) holding this record are decrypted (the Reader keeps four)
++            if (chaospairglue::read(spritesPair, spriteAddress, header, sizeof(header)) != sizeof(header))
++                stdext::throw_exception("Incomplete sprite header: " + chaospairglue::errorOf(spritesPair));
++            const uint16 pixelDataSize = stdext::readULE16(header + 3);
++            data.resize(pixelDataSize);
++            if (pixelDataSize > 0 &&
++                chaospairglue::read(spritesPair, static_cast<uint64>(spriteAddress) + sizeof(header), data.data(),
++                                    pixelDataSize) != pixelDataSize)
++                stdext::throw_exception("Incomplete sprite pixels: " + chaospairglue::errorOf(spritesPair));
++        } else {
++            spritesFile->seek(spriteAddress);
++            if (spritesFile->read(header, 1, sizeof(header)) != sizeof(header))
++                stdext::throw_exception("Incomplete sprite header");
++            const uint16 pixelDataSize = stdext::readULE16(header + 3);
++            data.resize(pixelDataSize);
++            if (spritesFile->read(data.data(), 1, pixelDataSize) != pixelDataSize)
++                stdext::throw_exception("Incomplete sprite pixels");
++        }
+ 
+         auto image = std::make_shared<Image>(Size(m_baseSpriteSize, m_baseSpriteSize));
+ 
+diff -ru a/src/client/spritemanager.h b/src/client/spritemanager.h
+--- a/src/client/spritemanager.h
++++ b/src/client/spritemanager.h
+@@ -33,6 +33,8 @@
+ #include <mutex>
+ #include <thread>
+ 
++namespace chaospairkey { class Reader; } // Cinders of Chaos (base patch 0223): a sprite file under the pair key
++
+ //@bindsingleton g_sprites
+ class SpriteManager
+ {
+@@ -127,6 +129,9 @@
+     int m_baseSpriteSize = 32;
+     int m_scaleFactor = 1;
+     FileStreamPtr m_spritesFile;
++    // Cinders of Chaos (base patch 0223, O827): the single .spr when it is encrypted with the pair key (read on demand,
++    // 64 KB chunks); m_spritesFile is null then
++    std::shared_ptr<chaospairkey::Reader> m_spritesPair;
+     std::vector<uint32> m_spriteAddresses;
+ 
+     // a sharded .spr (<name>.sprshards + <name>.NNN.spr, base patch 0048): each shard holds one id range and its own
+@@ -140,6 +145,7 @@
+         uint32 count = 0;
+         uint32 size = 0;
+         FileStreamPtr file;
++        std::shared_ptr<chaospairkey::Reader> pair; // base patch 0223: the shard is a pair file (file is null then)
+         std::string error;
+         bool errorLogged = false;
+         std::unique_ptr<std::mutex> lock;
+diff -ru a/src/client/thingtypemanager.cpp b/src/client/thingtypemanager.cpp
+--- a/src/client/thingtypemanager.cpp
++++ b/src/client/thingtypemanager.cpp
+@@ -30,6 +30,7 @@
+ #include "game.h"
+ #include "const.h"
+ #include "negativeoffset.h"
++#include "chaospairglue.h"
+ 
+ #include <framework/core/resourcemanager.h>
+ #include <framework/core/configmanager.h>
+@@ -434,7 +435,9 @@
+     try {
+         file = g_resources.guessFilePath(file, "dat");
+ 
+-        FileStreamPtr fin = g_resources.openFile(file, g_game.getFeature(Otc::GameDontCacheFiles));
++        // Cinders of Chaos (base patch 0223, O827): a dat encrypted with the pair key is decrypted into memory for the
++        // load (the key came from the login server); a plain dat only in a build without CHAOS_REQUIRE_PAIR_KEY
++        FileStreamPtr fin = chaospairglue::openDat(file, g_game.getFeature(Otc::GameDontCacheFiles));
+ 
+         const size_t datSize = fin->size();
+         m_datSignature = fin->getU32();
+diff -ru a/src/main.cpp b/src/main.cpp
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -21,6 +21,7 @@
+  */
+ 
+ #include <framework/core/application.h>
++#include <client/chaospairglue.h>
+ #include <framework/core/config.h>
+ #include <framework/core/resourcemanager.h>
+ #include <framework/core/eventdispatcher.h>
+@@ -266,6 +267,7 @@
+ 
+     // unload modules and terminate everything in dependency order
+     shutdownApplicationRuntime();
++    chaospairglue::wipeKeys(); // Cinders of Chaos (base patch 0223, O827): the sprite pair key leaves memory at exit
+ 
+     // Cinders of Chaos (base patch 0101): a restart asked during the run starts the client again only now, after
+     // every thread is joined and the settings are saved
+diff -ru a/modules/game_things/things.lua b/modules/game_things/things.lua
+--- a/modules/game_things/things.lua
++++ b/modules/game_things/things.lua
+@@ -2,6 +2,9 @@
+ loaded = false
+ loading = false
+ lastError = nil
++-- Cinders of Chaos (base patch 0223, O827): the pair number of an encrypted dat whose key has not come from the login
++-- server yet; the account login asks for it (protocollogin.lua) and loads the things once it is installed
++waitingPairKey = nil
+ local successfulLoad = nil
+ local loadedDatPath = nil
+ 
+@@ -17,6 +20,14 @@
+   return loading
+ end
+ 
++function isWaitingForPairKey()
++  return waitingPairKey ~= nil
++end
++
++function getWaitingPairNumber()
++  return waitingPairKey
++end
++
+ function getLoadError()
+   return lastError
+ end
+@@ -135,6 +146,20 @@
+     return
+   end
+ 
++  -- Cinders of Chaos (base patch 0223, O827): an encrypted pair loads only with its key, which the login server sends
++  -- after the account login; until then the login goes ahead and asks for it
++  waitingPairKey = nil
++  if g_game.getChaosPairNumber then
++    local datFile = g_resources.guessFilePath(datPath, 'dat')
++    local pairNumber = g_resources.fileExists(datFile) and g_game.getChaosPairNumber(datFile) or 0
++    if pairNumber > 0 and not g_game.hasChaosPairKey(pairNumber) then
++      invalidateAssetCache()
++      waitingPairKey = pairNumber
++      loading = false
++      return
++    end
++  end
++
+   -- From this point native state may be replaced, so an older identity can no
+   -- longer be trusted even if this attempt later fails.
+   invalidateAssetCache()
+diff -ru a/modules/client_entergame/entergame.lua b/modules/client_entergame/entergame.lua
+--- a/modules/client_entergame/entergame.lua
++++ b/modules/client_entergame/entergame.lua
+@@ -95,6 +95,11 @@
+     return nil
+   end
+ 
++  -- Cinders of Chaos (base patch 0223, O827): an encrypted pair waits for its key from the account login
++  if gameThings.isWaitingForPairKey and gameThings.isWaitingForPairKey() then
++    return nil
++  end
++
+   if gameThings.getLoadError then
+     return gameThings.getLoadError()
+   end
+@@ -878,7 +883,8 @@
+     g_proxy.clear()
+   end
+ 
+-  if modules.game_things.isLoaded() then
++  local thingsWaitKey = modules.game_things.isWaitingForPairKey and modules.game_things.isWaitingForPairKey()
++  if modules.game_things.isLoaded() or thingsWaitKey then
+     g_logger.info("Connecting to: " .. server_ip .. ":" .. server_port)
+     protocolLogin:login(server_ip, server_port, G.account, G.password, G.authenticatorToken, G.stayLogged)
+   else
+diff -ru a/modules/gamelib/protocollogin.lua b/modules/gamelib/protocollogin.lua
+--- a/modules/gamelib/protocollogin.lua
++++ b/modules/gamelib/protocollogin.lua
+@@ -11,6 +11,9 @@
+ LoginServerCharacterList = 100
+ LoginServerExtendedCharacterList = 101
+ LoginServerProxyList = 110
++-- Cinders of Chaos (base patch 0223, O827): the sprite pair key, wrapped for this login (u16 pair, u8 status, 60 bytes)
++LoginServerChaosPairKey = 0xC7
++local ChaosPairWrappedLen = 60
+ LoginServerAstraBoostedInfo = 0xA1
+ LoginServerAstraCastList = 0xA2
+ LoginServerAstraCapabilities = 0xA3
+@@ -69,8 +72,18 @@
+   self:disconnect()
+ end
+ 
++-- Cinders of Chaos (base patch 0223, O827): the pair number whose key this login asks for, or nil
++local function chaosPairWanted()
++  local things = modules.game_things
++  if not g_game.getChaosPairRequest or not things or not things.isWaitingForPairKey or not things.isWaitingForPairKey() then
++    return nil
++  end
++  return things.getWaitingPairNumber()
++end
++
+ function ProtocolLogin:sendLoginPacket()
+   self.astraLoginCapabilities = 0
++  self.chaosPairWanted = nil
+   local msg = OutputMessage.create()
+   msg:addU8(ClientOpcodes.ClientEnterAccount)
+   local operatingSystem = g_game.getOs()
+@@ -183,6 +196,20 @@
+       msg:addU8(booleantonumber(self.stayLogged))
+     end
+ 
++    -- Cinders of Chaos (base patch 0223, O827): the sprite pair key request (CPK1, the pair, a proof made with the
++    -- client guard key over this session's XTEA key and the account) rides in the RSA block, after the token
++    local pairNumber = chaosPairWanted()
++    if pairNumber then
++      local key = self:getXteaKey()
++      local request = g_game.getChaosPairRequest(key[1], key[2], key[3], key[4], self.accountName, pairNumber)
++      if request:len() > 0 and g_crypt.rsaGetSize() - (msg:getMessageSize() - offset) >= request:len() then
++        for i = 1, request:len() do
++          msg:addU8(request:byte(i))
++        end
++        self.chaosPairWanted = pairNumber
++      end
++    end
++
+     paddingBytes = g_crypt.rsaGetSize() - (msg:getMessageSize() - offset)
+     assert(paddingBytes >= 0)
+     for i = 1, paddingBytes do
+@@ -230,9 +257,19 @@
+       -- TODO: prompt for token here
+       local unknown = msg:getU8()
+       signalcall(self.onLoginError, self, tr("Invalid authentification token."))
++    elseif opcode == LoginServerChaosPairKey then
++      if not self:parseChaosPairKey(msg) then
++        break
++      end
+     elseif opcode == LoginServerCharacterList then
++      if not self:checkChaosPairKey() then
++        break
++      end
+       self:parseCharacterList(msg)
+     elseif opcode == LoginServerExtendedCharacterList then
++      if not self:checkChaosPairKey() then
++        break
++      end
+       self:parseExtendedCharacterList(msg)
+     elseif opcode == LoginServerUpdate then
+       local signature = msg:getString()
+@@ -266,6 +303,47 @@
+   self.astraLoginCapabilities = version == AstraLoginCapabilitiesVersion and capabilities or 0
+ end
+ 
++-- Cinders of Chaos (base patch 0223, O827): the login server's answer to the pair key request. The key goes straight
++-- to C++ (it is unwrapped there with the client guard key and kept in a locked page); the things load with it.
++function ProtocolLogin:parseChaosPairKey(msg)
++  local pairNumber = msg:getU16()
++  local status = msg:getU8()
++  local wrapped = {}
++  for i = 1, ChaosPairWrappedLen do
++    wrapped[i] = string.char(msg:getU8())
++  end
++  wrapped = table.concat(wrapped)
++  if status == 1 then
++    signalcall(self.onLoginError, self, tr('The server has no key for sprite pair %d. Update the client through the launcher.', pairNumber))
++    return false
++  elseif status ~= 0 then
++    signalcall(self.onLoginError, self, tr('The server did not accept this client for the sprite key. Start the game through the launcher.'))
++    return false
++  end
++  local key = self:getXteaKey()
++  if pairNumber ~= self.chaosPairWanted or
++     not g_game.installChaosPairKey(pairNumber, wrapped, key[1], key[2], key[3], key[4], self.accountName) then
++    signalcall(self.onLoginError, self, tr('The sprite key from the server does not open sprite pair %d.', pairNumber))
++    return false
++  end
++  modules.game_things.load()
++  if not modules.game_things.isLoaded() then
++    signalcall(self.onLoginError, self, modules.game_things.getLoadError() or tr('The sprite key from the server does not open sprite pair %d.', pairNumber))
++    return false
++  end
++  return true
++end
++
++-- the character list needs the things loaded: a pair that asked for its key and got none stops here
++function ProtocolLogin:checkChaosPairKey()
++  local things = modules.game_things
++  if things and things.isWaitingForPairKey and things.isWaitingForPairKey() then
++    signalcall(self.onLoginError, self, tr('The server sent no key for the sprites of this client. Update the server or the client.'))
++    return false
++  end
++  return true
++end
++
+ function ProtocolLogin:parseError(msg)
+   local errorMessage = msg:getString()
+   signalcall(self.onLoginError, self, errorMessage)
+diff -ru a/src/client/chaospairkey.h b/src/client/chaospairkey.h
+--- /dev/null
++++ b/src/client/chaospairkey.h
+@@ -0,0 +1,727 @@
++// Cinders of Chaos sprite pair key (client/base-patches/0223-server-held-pair-key.patch, client/BASE.md 0223, O827).
++//
++// The sprite pair (Tibia.dat and every Tibia*.spr, the shards included) is encrypted with a pair key Kp: 32 random
++// bytes per pair release that live only on the game server (/etc/chaos/pair_keys/<pair>, mode 600) and on the machine
++// that encrypts the pair (client/tools/encrypt_pair.py). Nothing in the exe opens the pair. The login server sends Kp
++// after it accepted the account and the client proved it is the official build (server src-patch 0098); the client
++// keeps it in RAM only (KeyStore: a locked page where the OS allows, wiped at exit), never on disk.
++//
++// Pair file (byte-identical to encrypt_pair.py; vectors in client/tools/chaospairkey_test.cpp):
++//   header (64 bytes) = magic "CHPR" | version 1 | flags (bit 0: test key) | 2 reserved | pair u32 | chunk size u32 |
++//                       plaintext length u64 | file id (16 random bytes) | key check (16) | 8 reserved   (little endian)
++//   key check         = HMAC-SHA256(Kp, "chaos-pair-check/v1" || file id)[:16]   (a wrong key is told before decrypting)
++//   file key          = HKDF-SHA256(ikm Kp, salt file id, info "chaos-pair-chunk/v1", 32)
++//   chunk i           = AES-256-GCM(file key, nonce u64le(i) || 4 zero bytes, additional data header || u64le(i) ||
++//                       u8(last chunk ? 1 : 0)) of plaintext bytes [i * chunk, min((i + 1) * chunk, length)), then
++//                       its 16-byte tag. Chunk i starts at 64 + i * (chunk + 16).
++// Every chunk is authenticated on its own, so a sprite is read by decrypting only the chunk(s) it lies in (Reader keeps
++// four decrypted chunks): the whole pair is never in memory (Android cannot hold 1 GB). A reordered, cut or swapped
++// chunk fails its tag; the header is in every chunk's additional data.
++//
++// Login (the account login packet; the server half is src/chaospairkey.h of server src-patch 0098):
++//   request  (in the second RSA block, after the token)  = string "CPK1" | u16 pair | 32-byte proof
++//   proof    = HMAC-SHA256(guard key, "chaos-pair-proof/v1" || xtea key (16 bytes as sent) || u16 #account ||
++//              account || u16 build || u16 pair)
++//   answer   (login opcode 0xC7, inside the XTEA session) = u16 pair | u8 status (0 ok, 1 no key on the server,
++//              2 proof refused) | when 0: 12-byte nonce | 32-byte wrapped key | 16-byte tag
++//   wrap key = HKDF-SHA256(ikm guard key, salt xtea key, info "chaos-pair-wrap/v1" || u16 #account || account ||
++//              u16 pair, 32); wrapped key = AES-256-GCM(wrap key, nonce, Kp, additional data "CPK1" || u16 pair)
++//
++// Honest limit: a client that is logged in holds Kp in memory, so this stops taking the art from the files plus the
++// exe offline; it does not stop a memory dump of a running, logged-in client.
++//
++// Header only, so chaospairkey_test.cpp builds it on its own against OpenSSL.
++#pragma once
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <functional>
++#include <map>
++#include <memory>
++#include <mutex>
++#include <string>
++#include <vector>
++
++#include <openssl/crypto.h>
++#include <openssl/evp.h>
++#include <openssl/hmac.h>
++
++#if defined(_WIN32)
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#else
++#include <sys/mman.h>
++#include <unistd.h>
++#endif
++
++namespace chaospairkey
++{
++
++constexpr char MAGIC[4] = { 'C', 'H', 'P', 'R' };
++constexpr uint8_t VERSION = 1;
++constexpr size_t HEADER_LEN = 64;
++constexpr size_t TAG_LEN = 16;
++constexpr size_t KEY_LEN = 32;
++constexpr size_t ID_LEN = 16;
++constexpr size_t CHECK_LEN = 16;
++constexpr size_t NONCE_LEN = 12;
++constexpr uint8_t FLAG_TEST = 0x01;
++constexpr uint32_t DEFAULT_CHUNK = 65536;
++constexpr uint32_t MIN_CHUNK = 4096;
++constexpr uint32_t MAX_CHUNK = 1u << 20;
++constexpr size_t CACHE_SLOTS = 4;
++constexpr uint8_t LOGIN_OPCODE = 0xC7; // the login server's answer (server src-patch 0098)
++constexpr size_t PROOF_LEN = 32;
++constexpr size_t WRAPPED_LEN = NONCE_LEN + KEY_LEN + TAG_LEN;
++
++enum Status : uint8_t { STATUS_OK = 0, STATUS_NO_KEY = 1, STATUS_REFUSED = 2 };
++
++inline const std::string& infoCheck() { static const std::string s = "chaos-pair-check/v1"; return s; }
++inline const std::string& infoChunk() { static const std::string s = "chaos-pair-chunk/v1"; return s; }
++inline const std::string& infoProof() { static const std::string s = "chaos-pair-proof/v1"; return s; }
++inline const std::string& infoWrap() { static const std::string s = "chaos-pair-wrap/v1"; return s; }
++inline const std::string& infoFingerprint() { static const std::string s = "chaos-pair-fingerprint/v1"; return s; }
++inline const std::string& requestMarker() { static const std::string s = "CPK1"; return s; }
++
++inline void cleanse(std::string& s)
++{
++    if (!s.empty())
++        OPENSSL_cleanse(&s[0], s.size());
++    s.clear();
++}
++
++inline std::string hmacSha256(const std::string& key, const std::string& data)
++{
++    unsigned char out[EVP_MAX_MD_SIZE];
++    unsigned int outLen = 0;
++    if (!HMAC(EVP_sha256(), key.data(), static_cast<int>(key.size()),
++              reinterpret_cast<const unsigned char*>(data.data()), data.size(), out, &outLen) || outLen != 32)
++        return std::string();
++    std::string r(reinterpret_cast<const char*>(out), outLen);
++    OPENSSL_cleanse(out, sizeof(out));
++    return r;
++}
++
++// RFC 5869 HKDF-SHA256 (extract + expand), the same as encrypt_pair.py _hkdf_sha256
++inline std::string hkdfSha256(const std::string& ikm, const std::string& salt, const std::string& info, size_t length)
++{
++    std::string prk = hmacSha256(salt, ikm);
++    if (prk.empty())
++        return std::string();
++    std::string okm, t;
++    uint8_t counter = 1;
++    while (okm.size() < length) {
++        std::string input = t + info;
++        input.push_back(static_cast<char>(counter));
++        t = hmacSha256(prk, input);
++        if (t.empty()) {
++            cleanse(prk);
++            cleanse(okm);
++            return std::string();
++        }
++        okm += t;
++        ++counter;
++    }
++    cleanse(prk);
++    cleanse(t);
++    okm.resize(length);
++    return okm;
++}
++
++inline void putU16(std::string& s, uint32_t v)
++{
++    s.push_back(static_cast<char>(v & 0xFF));
++    s.push_back(static_cast<char>((v >> 8) & 0xFF));
++}
++inline void putU32(std::string& s, uint32_t v)
++{
++    for (int i = 0; i < 4; ++i)
++        s.push_back(static_cast<char>((v >> (8 * i)) & 0xFF));
++}
++inline void putU64(std::string& s, uint64_t v)
++{
++    for (int i = 0; i < 8; ++i)
++        s.push_back(static_cast<char>((v >> (8 * i)) & 0xFF));
++}
++inline uint32_t getU32(const unsigned char* p)
++{
++    return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) | (static_cast<uint32_t>(p[2]) << 16) |
++           (static_cast<uint32_t>(p[3]) << 24);
++}
++inline uint64_t getU64(const unsigned char* p)
++{
++    uint64_t v = 0;
++    for (int i = 0; i < 8; ++i)
++        v |= static_cast<uint64_t>(p[i]) << (8 * i);
++    return v;
++}
++
++inline std::string toHex(const std::string& bytes)
++{
++    static const char digits[] = "0123456789abcdef";
++    std::string out;
++    for (unsigned char c : bytes) {
++        out.push_back(digits[c >> 4]);
++        out.push_back(digits[c & 15]);
++    }
++    return out;
++}
++
++inline bool fromHex(const std::string& hex, std::string& out)
++{
++    out.clear();
++    if (hex.size() % 2 != 0)
++        return false;
++    for (size_t i = 0; i < hex.size(); i += 2) {
++        int v = 0;
++        for (size_t j = 0; j < 2; ++j) {
++            const char c = hex[i + j];
++            v <<= 4;
++            if (c >= '0' && c <= '9') v |= c - '0';
++            else if (c >= 'a' && c <= 'f') v |= c - 'a' + 10;
++            else if (c >= 'A' && c <= 'F') v |= c - 'A' + 10;
++            else { out.clear(); return false; }
++        }
++        out.push_back(static_cast<char>(v));
++    }
++    return true;
++}
++
++// ---------------------------------------------------------------------------------------------- the pair file format
++struct Header
++{
++    uint8_t flags = 0;
++    uint32_t pair = 0;
++    uint32_t chunk = 0;
++    uint64_t plainLen = 0;
++    std::string fileId; // 16 bytes
++    std::string check;  // 16 bytes
++    std::string raw;    // the 64 header bytes (every chunk's additional data starts with them)
++};
++
++inline bool validChunk(uint32_t chunk) { return chunk >= MIN_CHUNK && chunk <= MAX_CHUNK && (chunk & (chunk - 1)) == 0; }
++
++inline uint64_t chunkCount(uint64_t plainLen, uint32_t chunk) { return chunk ? (plainLen + chunk - 1) / chunk : 0; }
++
++// the size on disk of a pair file holding plainLen bytes
++inline uint64_t encryptedSize(uint64_t plainLen, uint32_t chunk)
++{
++    return HEADER_LEN + plainLen + TAG_LEN * chunkCount(plainLen, chunk);
++}
++
++inline bool isPairFile(const unsigned char* first4) { return std::memcmp(first4, MAGIC, 4) == 0; }
++
++inline bool parseHeader(const unsigned char* h, Header& out)
++{
++    if (std::memcmp(h, MAGIC, 4) != 0 || h[4] != VERSION || h[6] != 0 || h[7] != 0)
++        return false;
++    for (size_t i = 56; i < HEADER_LEN; ++i)
++        if (h[i] != 0)
++            return false;
++    out.flags = h[5];
++    out.pair = getU32(h + 8);
++    out.chunk = getU32(h + 12);
++    out.plainLen = getU64(h + 16);
++    out.fileId.assign(reinterpret_cast<const char*>(h + 24), ID_LEN);
++    out.check.assign(reinterpret_cast<const char*>(h + 40), CHECK_LEN);
++    out.raw.assign(reinterpret_cast<const char*>(h), HEADER_LEN);
++    return out.pair > 0 && validChunk(out.chunk) && out.plainLen > 0 && out.plainLen < (1ull << 40);
++}
++
++inline std::string keyCheck(const std::string& pairKey, const std::string& fileId)
++{
++    const std::string m = hmacSha256(pairKey, infoCheck() + fileId);
++    return m.empty() ? m : m.substr(0, CHECK_LEN);
++}
++
++// a short public name of a key (encrypt_pair.py fingerprint, chaos-ctl.sh pair-key-status): never the key itself
++inline std::string fingerprint(const std::string& pairKey)
++{
++    const std::string m = hmacSha256(pairKey, infoFingerprint());
++    return m.empty() ? m : toHex(m.substr(0, 8));
++}
++
++inline std::string chunkAad(const std::string& header, uint64_t index, bool last)
++{
++    std::string aad = header;
++    putU64(aad, index);
++    aad.push_back(static_cast<char>(last ? 1 : 0));
++    return aad;
++}
++
++inline std::string chunkNonce(uint64_t index)
++{
++    std::string n;
++    putU64(n, index);
++    putU32(n, 0);
++    return n;
++}
++
++inline bool gcm(bool encrypt, const std::string& key, const std::string& nonce, const std::string& aad,
++                const unsigned char* in, size_t len, unsigned char* out, unsigned char* tag)
++{
++    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
++    if (!ctx)
++        return false;
++    bool ok = false;
++    do {
++        int n = 0;
++        const auto k = reinterpret_cast<const unsigned char*>(key.data());
++        const auto iv = reinterpret_cast<const unsigned char*>(nonce.data());
++        if (encrypt) {
++            if (EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) != 1 ||
++                EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, static_cast<int>(nonce.size()), nullptr) != 1 ||
++                EVP_EncryptInit_ex(ctx, nullptr, nullptr, k, iv) != 1)
++                break;
++            if (!aad.empty() && EVP_EncryptUpdate(ctx, nullptr, &n, reinterpret_cast<const unsigned char*>(aad.data()),
++                                                  static_cast<int>(aad.size())) != 1)
++                break;
++            if (len > 0 && (EVP_EncryptUpdate(ctx, out, &n, in, static_cast<int>(len)) != 1 || n != static_cast<int>(len)))
++                break;
++            unsigned char spare[16];
++            if (EVP_EncryptFinal_ex(ctx, spare, &n) != 1 ||
++                EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, static_cast<int>(TAG_LEN), tag) != 1)
++                break;
++        } else {
++            if (EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) != 1 ||
++                EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, static_cast<int>(nonce.size()), nullptr) != 1 ||
++                EVP_DecryptInit_ex(ctx, nullptr, nullptr, k, iv) != 1)
++                break;
++            if (!aad.empty() && EVP_DecryptUpdate(ctx, nullptr, &n, reinterpret_cast<const unsigned char*>(aad.data()),
++                                                  static_cast<int>(aad.size())) != 1)
++                break;
++            if (len > 0 && (EVP_DecryptUpdate(ctx, out, &n, in, static_cast<int>(len)) != 1 || n != static_cast<int>(len)))
++                break;
++            if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, static_cast<int>(TAG_LEN), tag) != 1)
++                break;
++            unsigned char spare[16];
++            if (EVP_DecryptFinal_ex(ctx, spare, &n) != 1) // the tag did not authenticate
++                break;
++        }
++        ok = true;
++    } while (false);
++    EVP_CIPHER_CTX_free(ctx);
++    return ok;
++}
++
++// A whole pair file in memory (tests and the dat, which is small). fileId: 16 bytes (random in encrypt_pair.py).
++inline bool encrypt(const std::string& pairKey, uint32_t pair, uint32_t chunk, const std::string& fileId, bool testKey,
++                    const std::string& plain, std::string& out)
++{
++    if (pairKey.size() != KEY_LEN || fileId.size() != ID_LEN || pair == 0 || !validChunk(chunk) || plain.empty())
++        return false;
++    std::string h;
++    h.append(MAGIC, 4);
++    h.push_back(static_cast<char>(VERSION));
++    h.push_back(static_cast<char>(testKey ? FLAG_TEST : 0));
++    h.push_back('\0');
++    h.push_back('\0');
++    putU32(h, pair);
++    putU32(h, chunk);
++    putU64(h, plain.size());
++    h += fileId;
++    h += keyCheck(pairKey, fileId);
++    h.append(8, '\0');
++    if (h.size() != HEADER_LEN)
++        return false;
++    std::string fileKey = hkdfSha256(pairKey, fileId, infoChunk(), KEY_LEN);
++    if (fileKey.size() != KEY_LEN)
++        return false;
++    out = h;
++    const uint64_t n = chunkCount(plain.size(), chunk);
++    bool ok = true;
++    for (uint64_t i = 0; i < n && ok; ++i) {
++        const size_t at = static_cast<size_t>(i * chunk);
++        const size_t len = std::min<size_t>(chunk, plain.size() - at);
++        std::string ct(len, '\0');
++        unsigned char tag[TAG_LEN];
++        ok = gcm(true, fileKey, chunkNonce(i), chunkAad(h, i, i + 1 == n),
++                 reinterpret_cast<const unsigned char*>(plain.data() + at), len,
++                 reinterpret_cast<unsigned char*>(&ct[0]), tag);
++        out += ct;
++        out.append(reinterpret_cast<const char*>(tag), TAG_LEN);
++    }
++    cleanse(fileKey);
++    if (!ok)
++        out.clear();
++    return ok;
++}
++
++// Reads a pair file on demand. pread(offset, dst, n) must fill exactly n bytes of the file at offset (false on an I/O
++// error). Thread safe (one lock): the sprite shards' background readers and the main thread may share a Reader.
++class Reader
++{
++public:
++    using PRead = std::function<bool(uint64_t offset, unsigned char* dst, size_t n)>;
++
++    Reader(PRead pread, uint64_t fileSize) : m_pread(std::move(pread)), m_fileSize(fileSize) {}
++    ~Reader() { wipe(); }
++    Reader(const Reader&) = delete;
++    Reader& operator=(const Reader&) = delete;
++
++    // reads and checks the header; pairKey (32 bytes) is used for the key check and the file key, then not kept
++    bool open(const std::string& pairKey)
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        m_error.clear();
++        if (m_fileSize < HEADER_LEN + TAG_LEN)
++            return fail("too small to be a pair file");
++        unsigned char h[HEADER_LEN];
++        if (!m_pread(0, h, HEADER_LEN))
++            return fail("cannot read the header");
++        if (!parseHeader(h, m_header))
++            return fail("not a pair file of version 1");
++        if (encryptedSize(m_header.plainLen, m_header.chunk) != m_fileSize)
++            return fail("the file size does not match its header (cut or padded)");
++        if (pairKey.size() != KEY_LEN)
++            return fail("no pair key");
++        const std::string check = keyCheck(pairKey, m_header.fileId);
++        if (check.size() != CHECK_LEN || CRYPTO_memcmp(check.data(), m_header.check.data(), CHECK_LEN) != 0)
++            return fail("wrong pair key for this file (pair " + std::to_string(m_header.pair) + ")");
++        m_fileKey = hkdfSha256(pairKey, m_header.fileId, infoChunk(), KEY_LEN);
++        if (m_fileKey.size() != KEY_LEN)
++            return fail("key derivation failed");
++        m_chunks = chunkCount(m_header.plainLen, m_header.chunk);
++        m_open = true;
++        return true;
++    }
++
++    const Header& header() const { return m_header; }
++    uint64_t plainSize() const { return m_header.plainLen; }
++    uint64_t fileSize() const { return m_fileSize; }
++    std::string error() const
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        return m_error;
++    }
++
++    // copies plaintext [offset, offset + n) into dst; returns the bytes copied (less only at the end of the file),
++    // -1 when a chunk does not authenticate or cannot be read
++    int64_t read(uint64_t offset, void* dst, size_t n)
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        if (!m_open)
++            return -1;
++        if (offset >= m_header.plainLen || n == 0)
++            return 0;
++        n = static_cast<size_t>(std::min<uint64_t>(n, m_header.plainLen - offset));
++        auto* out = static_cast<unsigned char*>(dst);
++        size_t done = 0;
++        while (done < n) {
++            const uint64_t at = offset + done;
++            const uint64_t index = at / m_header.chunk;
++            const Slot* slot = chunk(index);
++            if (!slot)
++                return -1;
++            const size_t inChunk = static_cast<size_t>(at - index * m_header.chunk);
++            const size_t take = (std::min)(n - done, slot->data.size() - inChunk);
++            std::memcpy(out + done, slot->data.data() + inChunk, take);
++            done += take;
++        }
++        return static_cast<int64_t>(done);
++    }
++
++    // the whole plaintext (the dat); false on any failure
++    bool readAll(std::string& out)
++    {
++        out.clear();
++        if (!m_open || m_header.plainLen > (1ull << 31))
++            return false;
++        out.resize(static_cast<size_t>(m_header.plainLen));
++        if (read(0, &out[0], out.size()) != static_cast<int64_t>(out.size())) {
++            cleanse(out);
++            return false;
++        }
++        return true;
++    }
++
++    void wipe()
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        cleanse(m_fileKey);
++        for (auto& s : m_slots) {
++            if (!s.data.empty())
++                OPENSSL_cleanse(s.data.data(), s.data.size());
++            s.data.clear();
++            s.index = UINT64_MAX;
++        }
++        m_open = false;
++    }
++
++private:
++    struct Slot
++    {
++        uint64_t index = UINT64_MAX;
++        uint64_t used = 0;
++        std::vector<unsigned char> data;
++    };
++
++    bool fail(const std::string& why)
++    {
++        m_error = why;
++        m_open = false;
++        return false;
++    }
++
++    // the decrypted chunk (cached in one of CACHE_SLOTS slots, least recently used replaced); nullptr on failure
++    const Slot* chunk(uint64_t index)
++    {
++        if (index >= m_chunks)
++            return nullptr;
++        ++m_clock;
++        Slot* victim = &m_slots[0];
++        for (auto& s : m_slots) {
++            if (s.index == index) {
++                s.used = m_clock;
++                return &s;
++            }
++            if (s.used < victim->used)
++                victim = &s;
++        }
++        const bool last = index + 1 == m_chunks;
++        const size_t len = static_cast<size_t>(std::min<uint64_t>(m_header.chunk, m_header.plainLen - index * m_header.chunk));
++        const uint64_t at = HEADER_LEN + index * (static_cast<uint64_t>(m_header.chunk) + TAG_LEN);
++        m_buffer.resize(len + TAG_LEN);
++        victim->index = UINT64_MAX;
++        victim->data.resize(len);
++        if (!m_pread(at, m_buffer.data(), len + TAG_LEN)) {
++            m_error = "cannot read chunk " + std::to_string(index);
++            return nullptr;
++        }
++        if (!gcm(false, m_fileKey, chunkNonce(index), chunkAad(m_header.raw, index, last), m_buffer.data(), len,
++                 victim->data.data(), m_buffer.data() + len)) {
++            OPENSSL_cleanse(victim->data.data(), victim->data.size());
++            m_error = "chunk " + std::to_string(index) + " does not authenticate (corrupt or changed file)";
++            return nullptr;
++        }
++        victim->index = index;
++        victim->used = m_clock;
++        return victim;
++    }
++
++    PRead m_pread;
++    uint64_t m_fileSize = 0;
++    Header m_header;
++    std::string m_fileKey;
++    uint64_t m_chunks = 0;
++    bool m_open = false;
++    uint64_t m_clock = 0;
++    std::array<Slot, CACHE_SLOTS> m_slots;
++    std::vector<unsigned char> m_buffer;
++    std::string m_error;
++    mutable std::mutex m_lock;
++};
++
++// ------------------------------------------------------------------------------------------------------------ login
++inline std::string loginProof(const std::string& guardKey, const std::string& xtea16, const std::string& account,
++                              uint16_t build, uint16_t pair)
++{
++    if (guardKey.size() != KEY_LEN || xtea16.size() != 16 || account.size() > 0xFFFF)
++        return std::string();
++    std::string data = infoProof() + xtea16;
++    putU16(data, static_cast<uint32_t>(account.size()));
++    data += account;
++    putU16(data, build);
++    putU16(data, pair);
++    return hmacSha256(guardKey, data);
++}
++
++// what the client appends to the second RSA block: string "CPK1" | u16 pair | proof
++inline std::string loginRequest(const std::string& guardKey, const std::string& xtea16, const std::string& account,
++                                uint16_t build, uint16_t pair)
++{
++    const std::string proof = loginProof(guardKey, xtea16, account, build, pair);
++    if (proof.size() != PROOF_LEN)
++        return std::string();
++    std::string r;
++    putU16(r, static_cast<uint32_t>(requestMarker().size()));
++    r += requestMarker();
++    putU16(r, pair);
++    r += proof;
++    return r;
++}
++
++inline std::string wrapKey(const std::string& guardKey, const std::string& xtea16, const std::string& account,
++                           uint16_t pair)
++{
++    std::string info = infoWrap();
++    putU16(info, static_cast<uint32_t>(account.size()));
++    info += account;
++    putU16(info, pair);
++    return hkdfSha256(guardKey, xtea16, info, KEY_LEN);
++}
++
++inline std::string wrapAad(uint16_t pair)
++{
++    std::string aad = requestMarker();
++    putU16(aad, pair);
++    return aad;
++}
++
++// the server's side (tests here; the server has its own copy in src-patch 0098): nonce (12) | wrapped Kp | tag
++inline std::string wrap(const std::string& guardKey, const std::string& xtea16, const std::string& account, uint16_t pair,
++                        const std::string& nonce, const std::string& pairKey)
++{
++    if (nonce.size() != NONCE_LEN || pairKey.size() != KEY_LEN)
++        return std::string();
++    std::string k = wrapKey(guardKey, xtea16, account, pair);
++    if (k.size() != KEY_LEN)
++        return std::string();
++    std::string ct(KEY_LEN, '\0');
++    unsigned char tag[TAG_LEN];
++    const bool ok = gcm(true, k, nonce, wrapAad(pair), reinterpret_cast<const unsigned char*>(pairKey.data()), KEY_LEN,
++                        reinterpret_cast<unsigned char*>(&ct[0]), tag);
++    cleanse(k);
++    if (!ok)
++        return std::string();
++    return nonce + ct + std::string(reinterpret_cast<const char*>(tag), TAG_LEN);
++}
++
++// the wrapped key of the 0xC7 answer -> Kp (32 bytes), "" when it does not authenticate
++inline std::string unwrap(const std::string& guardKey, const std::string& xtea16, const std::string& account,
++                          uint16_t pair, const std::string& wrapped)
++{
++    if (wrapped.size() != WRAPPED_LEN)
++        return std::string();
++    std::string k = wrapKey(guardKey, xtea16, account, pair);
++    if (k.size() != KEY_LEN)
++        return std::string();
++    std::string pairKey(KEY_LEN, '\0');
++    unsigned char tag[TAG_LEN];
++    std::memcpy(tag, wrapped.data() + NONCE_LEN + KEY_LEN, TAG_LEN);
++    const bool ok = gcm(false, k, wrapped.substr(0, NONCE_LEN), wrapAad(pair),
++                        reinterpret_cast<const unsigned char*>(wrapped.data() + NONCE_LEN), KEY_LEN,
++                        reinterpret_cast<unsigned char*>(&pairKey[0]), tag);
++    cleanse(k);
++    if (!ok)
++        cleanse(pairKey);
++    return pairKey;
++}
++
++// ----------------------------------------------------------------------------------------- the key in memory only
++// One locked page (mlock / VirtualLock where the OS allows; on Linux also left out of core dumps), holding up to
++// SLOTS keys by pair number. Never written to disk; wiped by wipeAll() (main() calls it when the client ends) and
++// again when the static store is destroyed at exit.
++class KeyStore
++{
++public:
++    static constexpr size_t SLOTS = 8;
++
++    static KeyStore& instance()
++    {
++        static KeyStore store;
++        return store;
++    }
++
++    bool set(uint32_t pair, const std::string& key)
++    {
++        if (pair == 0 || key.size() != KEY_LEN || !m_page)
++            return false;
++        std::lock_guard<std::mutex> lock(m_lock);
++        size_t free = SLOTS;
++        for (size_t i = 0; i < SLOTS; ++i) {
++            if (m_pairs[i] == pair) {
++                free = i;
++                break;
++            }
++            if (m_pairs[i] == 0 && free == SLOTS)
++                free = i;
++        }
++        if (free == SLOTS)
++            free = 0; // full: the oldest slot goes
++        std::memcpy(m_page + free * KEY_LEN, key.data(), KEY_LEN);
++        m_pairs[free] = pair;
++        return true;
++    }
++
++    bool has(uint32_t pair) const
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        for (size_t i = 0; i < SLOTS; ++i)
++            if (pair != 0 && m_pairs[i] == pair)
++                return true;
++        return false;
++    }
++
++    // a short-lived copy for Reader::open (the caller wipes it with cleanse)
++    std::string get(uint32_t pair) const
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        for (size_t i = 0; i < SLOTS; ++i)
++            if (pair != 0 && m_pairs[i] == pair)
++                return std::string(reinterpret_cast<const char*>(m_page + i * KEY_LEN), KEY_LEN);
++        return std::string();
++    }
++
++    bool locked() const { return m_locked; }
++
++    void wipeAll()
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        if (m_page)
++            OPENSSL_cleanse(m_page, m_size);
++        m_pairs.fill(0);
++    }
++
++    ~KeyStore()
++    {
++        wipeAll();
++        release();
++    }
++
++private:
++    KeyStore()
++    {
++        m_pairs.fill(0);
++#if defined(_WIN32)
++        SYSTEM_INFO info;
++        GetSystemInfo(&info);
++        m_size = std::max<size_t>(info.dwPageSize, SLOTS * KEY_LEN);
++        m_page = static_cast<unsigned char*>(VirtualAlloc(nullptr, m_size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
++        if (m_page)
++            m_locked = VirtualLock(m_page, m_size) != 0;
++#else
++        const long page = sysconf(_SC_PAGESIZE);
++        m_size = std::max<size_t>(page > 0 ? static_cast<size_t>(page) : 4096, SLOTS * KEY_LEN);
++        void* p = mmap(nullptr, m_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++        m_page = p == MAP_FAILED ? nullptr : static_cast<unsigned char*>(p);
++        if (m_page) {
++            m_locked = mlock(m_page, m_size) == 0;
++#if defined(MADV_DONTDUMP)
++            madvise(m_page, m_size, MADV_DONTDUMP);
++#endif
++        }
++#endif
++        if (m_page)
++            std::memset(m_page, 0, m_size);
++    }
++
++    void release()
++    {
++        if (!m_page)
++            return;
++#if defined(_WIN32)
++        if (m_locked)
++            VirtualUnlock(m_page, m_size);
++        VirtualFree(m_page, 0, MEM_RELEASE);
++#else
++        if (m_locked)
++            munlock(m_page, m_size);
++        munmap(m_page, m_size);
++#endif
++        m_page = nullptr;
++    }
++
++    unsigned char* m_page = nullptr;
++    size_t m_size = 0;
++    bool m_locked = false;
++    std::array<uint32_t, SLOTS> m_pairs;
++    mutable std::mutex m_lock;
++};
++
++} // namespace chaospairkey
+diff -ru a/src/client/chaospairglue.h b/src/client/chaospairglue.h
+--- /dev/null
++++ b/src/client/chaospairglue.h
+@@ -0,0 +1,47 @@
++// Cinders of Chaos sprite pair key, the engine glue (client base patch 0223, O827; the format and the maths:
++// chaospairkey.h). Opens a pair file of the sprite pair (Tibia.dat, Tibia.spr, the shards) through PhysFS with the
++// pair key the login server sent, and builds / installs the login request and answer for protocollogin.lua.
++#pragma once
++
++#include <cstdint>
++#include <memory>
++#include <string>
++
++#include <framework/core/declarations.h>
++
++namespace chaospairkey { class Reader; }
++
++namespace chaospairglue
++{
++
++// false in a build configured with -DCHAOS_REQUIRE_PAIR_KEY=ON (a player release): a plain Tibia.dat / .spr is refused
++bool plainAllowed();
++
++// the pair number in the header of a pair file; 0 for a plain file, -1 when the file cannot be read. resolved: path is
++// a final PhysFS path already (the sprite shard workers, which must not call g_resources.resolvePath off the main thread)
++int pairOf(const std::string& path, bool resolved = false);
++
++// a Reader over the pair file at path, opened with the key of its pair; nullptr with `error` set when the key has not
++// come from the server yet, is wrong, or the file is damaged
++std::shared_ptr<chaospairkey::Reader> open(const std::string& path, std::string& error, bool resolved = false);
++
++// reads through a Reader without including chaospairkey.h (and the OS headers of its key store) in the engine's files:
++// the bytes copied (fewer only at the end of the file), -1 when a chunk does not authenticate
++int64_t read(const std::shared_ptr<chaospairkey::Reader>& reader, uint64_t offset, void* dst, size_t n);
++uint64_t plainSize(const std::shared_ptr<chaospairkey::Reader>& reader);
++uint64_t fileSize(const std::shared_ptr<chaospairkey::Reader>& reader);
++std::string errorOf(const std::shared_ptr<chaospairkey::Reader>& reader);
++
++// the dat for ThingTypeManager::loadDat: a pair file decrypted into memory, else the plain file (refused when
++// plainAllowed() is false); throws stdext::exception on failure
++FileStreamPtr openDat(const std::string& path, bool dontCache);
++
++// Lua glue (g_game.*, protocollogin.lua): the request block of the account login packet (binary, "" on failure) and
++// the server's answer (the wrapped key of login opcode 0xC7) installed into the key store
++std::string loginRequest(uint32_t k1, uint32_t k2, uint32_t k3, uint32_t k4, const std::string& account, int pair);
++bool installKey(int pair, const std::string& wrapped, uint32_t k1, uint32_t k2, uint32_t k3, uint32_t k4,
++                const std::string& account);
++bool hasKey(int pair);
++void wipeKeys();
++
++} // namespace chaospairglue
+diff -ru a/src/client/chaospairglue.cpp b/src/client/chaospairglue.cpp
+--- /dev/null
++++ b/src/client/chaospairglue.cpp
+@@ -0,0 +1,176 @@
++// Cinders of Chaos sprite pair key, the engine glue (client base patch 0223, O827). See chaospairglue.h.
++
++#include "chaospairglue.h"
++#include "chaospairkey.h"
++#include "chaosguard_builtin.h"
++
++#include <framework/core/filestream.h>
++#include <framework/core/resourcemanager.h>
++#include <framework/core/logger.h>
++#include <framework/stdext/stdext.h>
++
++#ifndef PHYSFS_DEPRECATED
++#define PHYSFS_DEPRECATED
++#endif
++#include <physfs.h>
++
++namespace chaospairglue
++{
++
++namespace
++{
++// one PhysFS handle per Reader, closed with it; the Reader's lock serialises every read
++struct Handle
++{
++    PHYSFS_File* file = nullptr;
++    ~Handle()
++    {
++        if (file)
++            PHYSFS_close(file);
++    }
++};
++
++std::string xteaBytes(uint32_t k1, uint32_t k2, uint32_t k3, uint32_t k4)
++{
++    std::string s;
++    for (uint32_t k : { k1, k2, k3, k4 })
++        chaospairkey::putU32(s, k); // as msg:addU32 sends it (little endian)
++    return s;
++}
++} // namespace
++
++bool plainAllowed()
++{
++#ifdef CHAOS_REQUIRE_PAIR_KEY
++    return false;
++#else
++    return true;
++#endif
++}
++
++int pairOf(const std::string& path, bool resolved)
++{
++    const std::string full = resolved ? path : g_resources.resolvePath(path);
++    PHYSFS_File* f = PHYSFS_openRead(full.c_str());
++    if (!f)
++        return -1;
++    unsigned char h[chaospairkey::HEADER_LEN];
++    const PHYSFS_sint64 n = PHYSFS_readBytes(f, h, sizeof(h));
++    PHYSFS_close(f);
++    if (n < 4)
++        return -1;
++    if (!chaospairkey::isPairFile(h))
++        return 0;
++    chaospairkey::Header header;
++    if (n != static_cast<PHYSFS_sint64>(sizeof(h)) || !chaospairkey::parseHeader(h, header))
++        return -1;
++    return static_cast<int>(header.pair);
++}
++
++std::shared_ptr<chaospairkey::Reader> open(const std::string& path, std::string& error, bool resolved)
++{
++    const std::string full = resolved ? path : g_resources.resolvePath(path);
++    auto handle = std::make_shared<Handle>();
++    handle->file = PHYSFS_openRead(full.c_str());
++    if (!handle->file) {
++        error = "cannot open " + full;
++        return nullptr;
++    }
++    const PHYSFS_sint64 size = PHYSFS_fileLength(handle->file);
++    unsigned char h[chaospairkey::HEADER_LEN];
++    chaospairkey::Header header;
++    if (size < static_cast<PHYSFS_sint64>(sizeof(h)) || PHYSFS_readBytes(handle->file, h, sizeof(h)) != sizeof(h) ||
++        !chaospairkey::parseHeader(h, header)) {
++        error = "not a pair file: " + full;
++        return nullptr;
++    }
++    std::string key = chaospairkey::KeyStore::instance().get(header.pair);
++    if (key.empty()) {
++        error = stdext::format("no key for sprite pair %d yet (the login server sends it after the login)", header.pair);
++        return nullptr;
++    }
++    auto reader = std::make_shared<chaospairkey::Reader>(
++        [handle](uint64_t offset, unsigned char* dst, size_t n) {
++            return PHYSFS_seek(handle->file, offset) != 0 &&
++                   PHYSFS_readBytes(handle->file, dst, n) == static_cast<PHYSFS_sint64>(n);
++        },
++        static_cast<uint64_t>(size));
++    const bool ok = reader->open(key);
++    chaospairkey::cleanse(key);
++    if (!ok) {
++        error = full + ": " + reader->error();
++        return nullptr;
++    }
++    return reader;
++}
++
++int64_t read(const std::shared_ptr<chaospairkey::Reader>& reader, uint64_t offset, void* dst, size_t n)
++{
++    return reader ? reader->read(offset, dst, n) : -1;
++}
++
++uint64_t plainSize(const std::shared_ptr<chaospairkey::Reader>& reader) { return reader ? reader->plainSize() : 0; }
++
++uint64_t fileSize(const std::shared_ptr<chaospairkey::Reader>& reader) { return reader ? reader->fileSize() : 0; }
++
++std::string errorOf(const std::shared_ptr<chaospairkey::Reader>& reader)
++{
++    return reader ? reader->error() : std::string("no reader");
++}
++
++FileStreamPtr openDat(const std::string& path, bool dontCache)
++{
++    const int pair = pairOf(path);
++    if (pair < 0)
++        stdext::throw_exception("cannot read " + path);
++    if (pair == 0) {
++        if (!plainAllowed())
++            stdext::throw_exception("this release build refuses a plain dat (the pair must be encrypted, O827)");
++        return g_resources.openFile(path, dontCache);
++    }
++    std::string error;
++    auto reader = open(path, error);
++    if (!reader)
++        stdext::throw_exception(error);
++    std::string plain;
++    if (!reader->readAll(plain))
++        stdext::throw_exception(path + ": " + reader->error());
++    reader->wipe();
++    return std::make_shared<FileStream>(g_resources.resolvePath(path), std::move(plain));
++}
++
++std::string loginRequest(uint32_t k1, uint32_t k2, uint32_t k3, uint32_t k4, const std::string& account, int pair)
++{
++    if (pair <= 0 || pair > 0xFFFF)
++        return std::string();
++    std::string key = chaosguard::builtInKey();
++    const std::string request = chaospairkey::loginRequest(key, xteaBytes(k1, k2, k3, k4), account, chaosguard::build(),
++                                                           static_cast<uint16_t>(pair));
++    chaosguard::wipe(key);
++    return request;
++}
++
++bool installKey(int pair, const std::string& wrapped, uint32_t k1, uint32_t k2, uint32_t k3, uint32_t k4,
++                const std::string& account)
++{
++    if (pair <= 0 || pair > 0xFFFF)
++        return false;
++    std::string key = chaosguard::builtInKey();
++    std::string pairKey = chaospairkey::unwrap(key, xteaBytes(k1, k2, k3, k4), account, static_cast<uint16_t>(pair),
++                                               wrapped);
++    chaosguard::wipe(key);
++    const bool ok = !pairKey.empty() && chaospairkey::KeyStore::instance().set(static_cast<uint32_t>(pair), pairKey);
++    chaospairkey::cleanse(pairKey);
++    if (ok)
++        g_logger.info(stdext::format("Sprite pair %d: key received from the login server (kept in memory only%s)", pair,
++                                     chaospairkey::KeyStore::instance().locked() ? ", locked page" : ""));
++    else
++        g_logger.error(stdext::format("Sprite pair %d: the key from the login server does not open", pair));
++    return ok;
++}
++
++bool hasKey(int pair) { return pair > 0 && chaospairkey::KeyStore::instance().has(static_cast<uint32_t>(pair)); }
++
++void wipeKeys() { chaospairkey::KeyStore::instance().wipeAll(); }
++
++} // namespace chaospairglue
