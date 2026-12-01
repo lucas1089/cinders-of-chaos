@@ -492,6 +492,12 @@ eq(rp.d['failures'].get('not possible (after use key 5)'), 1, 'O802: a "not poss
 pb.acted = ('use key 5', _time.monotonic() - 10)
 pb.on_text('Sorry, not possible.')
 eq(rp.d['failures'].get('not possible'), 1, 'O802: long after any action it stays plain')
+# O823: a "not possible" right after a potion: the engine found no such potion in the bags; that kind is not drunk again until `info`
+pb.helper['info'] = {'potions': {'health': 266, 'mana': 268}}
+pb.mark_act('mana potion')
+pb.on_text('Sorry, not possible.')
+eq(rp.d['failures'].get('not possible (after mana potion)'), 1, 'O823: named after the mana potion')
+eq(pb.helper['info']['potions'], {'health': 266, 'mana': 0}, 'O823: no mana potion until the next info names one it carries')
 b_ = rp.d['behaviours']['potion']
 eq(b_['tried'], b_['ok'] + b_['failed'] + b_['expected'], 'every try is judged once')
 
@@ -2305,8 +2311,10 @@ _f = _res803.d['explore']['findings'].get('a Lua value in a text')
 ok(_f and _f['first']['pos'] == [100, 200, 7] and _f['first']['bot'] == _w.name, 'a Lua value in a server text is a finding with the position')
 _w.on_text('[tester-helper] info {"cid":5,"level":30}')
 eq(_res803.d['explore']['findings']['a Lua value in a text']['n'], 1, 'the helper lines are no finding')
-_w.on_extended(77, '{"action":"open","data":{broken')
-_w.on_extended(77, '{"action":"open","data":{broken again')
+_w.on_extended(39, '{k\xffj.\x272\x27\x07\x00^k\xffj/')   # O823: map bytes after a false 0x32 header (x 10034): no window answer
+ok('a window answer that is not JSON' not in _res803.d['explore']['findings'], 'O823: the bytes of another message are no finding')
+_w.on_extended(238, '{"action":"open","data":{broken')   # an opcode of ours (args.ops)
+_w.on_extended(238, '{"action":"open","data":{broken again')
 eq(_res803.d['explore']['findings']['a window answer that is not JSON']['n'], 1, 'a window answer that does not parse: once per window')
 _w.on_extended(78, 'plain text payload')
 eq(_res803.d['explore']['findings']['a window answer that is not JSON']['n'], 1, 'a payload that is not meant as JSON is none')

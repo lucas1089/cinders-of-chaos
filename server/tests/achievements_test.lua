@@ -345,6 +345,34 @@ do
 	local hasCat = false
 	for _, t in ipairs(titles) do if t.key == "achievement_cat:rifts" then hasCat = true end end
 	eq(hasCat, true, "Ann holds Riftwarden: Bob completed Rifts on the same account")
+	-- O823: counters are not lost by a relog. The database holds goblin_kills 0, memory 3 (written every 30 s and at a
+	-- logout). A death or a lost connection runs no onLogout; a logout's write is an async query a quick relog can pass.
+	local dbStats = {goblin_kills = 0, deaths = 2}
+	Chaos.select = function(q)
+		local out = {}
+		if q:find("`stat`, `value`", 1, true) then
+			for k, v in pairs(dbStats) do out[#out + 1] = {stat = k, value = v} end
+		end
+		return out
+	end
+	local cid = mkPlayer(9, "Cid")
+	A.stats[9], A.unlocked[9], A.dirty[9] = {goblin_kills = 3, deaths = 4}, {}, {goblin_kills = true, deaths = true}
+	A.loadPlayer(9) -- the relog after a death: the old copy is still in memory
+	eq(A.stats[9].goblin_kills, 3, "O823: a relog after a death keeps the goblin kills")
+	eq(A.stats[9].deaths, 4, "O823: and the deaths")
+	eq(A.dirty[9].goblin_kills, true, "O823: memory ahead: written again")
+	A.onLogout(cid)
+	eq(A.stats[9], nil, "O823: logout: the counters leave memory")
+	A.loadPlayer(9) -- the relog reads before the queued write landed
+	eq(A.stats[9].goblin_kills, 3, "O823: a relog right after a logout keeps the counters")
+	eq(A.recent[9], nil, "O823: the logout copy is used once")
+	dbStats.deaths = 9
+	A.stats[9] = nil
+	A.loadPlayer(9)
+	eq(A.stats[9].deaths, 9, "O823: the database ahead wins")
+	local m, d = K.mergeStats({a = 1}, {a = 2, ["bad key!"] = 5}, {b = 1})
+	eq(m.a, 2); eq(m.b, 1); eq(m["bad key!"], nil, "O823: no invalid key"); eq(d.a, true)
+	A.stats[9], A.unlocked[9], A.dirty[9] = nil, nil, nil
 	ChaosCosmetics, ChaosTitles, json = nil, nil, nil
 end
 

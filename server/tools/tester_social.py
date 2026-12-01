@@ -64,9 +64,13 @@ SHIELD_INVITED = 1       # SHIELD_WHITEYELLOW: the invited player sees it on the
 SAY, WHISPER, YELL, PRIVATE_FROM, PRIVATE_TO, CHANNEL_Y, CHANNEL_O = 1, 2, 3, 4, 5, 7, 8
 PRIVATE_NP, PRIVATE_PN, BROADCAST, CHANNEL_R1, PRIVATE_RED_FROM, PRIVATE_RED_TO = 10, 12, 13, 14, 15, 16
 MONSTER_SAY, MONSTER_YELL = 36, 37
-POS_TYPES = {SAY, WHISPER, YELL, MONSTER_SAY, MONSTER_YELL}
-CHANNEL_TYPES = {CHANNEL_Y, CHANNEL_O, CHANNEL_R1}
-PRIVATE_TYPES = {PRIVATE_FROM, PRIVATE_TO, PRIVATE_NP, PRIVATE_RED_FROM, PRIVATE_RED_TO, BROADCAST}
+SPELL, CHANNEL_MANAGER = 9, 6
+# O823: the engine's sendCreatureSay writes the speaker's position for every type it sends, the NPC's answer (10) and a spell (9)
+# included (the Unity core's live-checked Chat.cs: position for 1, 2, 3, 9, 10, 36, 37). The NPC answer was read as a private line
+# with no position: its text was read 5 bytes early and lost, so the bots heard no NPC (1 NPC of 441 talked to, 111 silent greetings)
+POS_TYPES = {SAY, WHISPER, YELL, SPELL, PRIVATE_NP, MONSTER_SAY, MONSTER_YELL}
+CHANNEL_TYPES = {CHANNEL_MANAGER, CHANNEL_Y, CHANNEL_O, CHANNEL_R1}
+PRIVATE_TYPES = {PRIVATE_FROM, PRIVATE_TO, PRIVATE_PN, PRIVATE_RED_FROM, PRIVATE_RED_TO, BROADCAST}
 
 SHARE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos', 'party_xp_core.lua')
 STOCK_SHARE = {'num': 2, 'den': 3, 'range': 30, 'floors': 1, 'source': 'the stock engine rule (party_xp_core.lua not found)'}

@@ -99,6 +99,18 @@ eq(W.on_push({'id': 1, 'kills': 11, 'stage': 1, 'next': 50}, 403.0), [], 'discov
 eq(W.discovered, 1, 'the bot counted a discovery')
 eq(kinds(W.on_push({'id': 2, 'kills': 3, 'stage': 1, 'next': 9}, 404.0)), ['progress going backwards'], 'kills and stage went down')
 eq(kinds(W.on_push({'id': 'x'}, 405.0)), ['a Bestiary answer that is not readable'], 'a broken push')
+# O823: the server sends the push at the death, the loot filter's `kill` after the loot: the push comes first
+W2 = CDX.BestiaryWatch()
+W2.on_list({'first': True, 'last': True, 'rows': [[7, 'Urzog', 'humanoid', 'hard', 90, 9, 1, 0]]})
+eq(W2.on_push({'id': 7, 'kills': 10, 'stage': 1, 'next': 50}, 500.0), [], 'O823: the push before the own kill')
+eq(W2.on_own_kill('Urzog', 500.3), 7, 'O823: the own kill after its push')
+eq(W2.due(500.3 + CDX.KILL_WAIT + 1), [], 'O823: a push that came first counts the kill (was: "stays at 10 kills")')
+W2.on_push({'id': 7, 'kills': 11, 'stage': 1, 'next': 50}, 600.0)   # a party member's kill: no own kill follows
+W2.on_own_kill('Urzog', 600.0 + CDX.KILL_WAIT + 5)                  # an own kill much later: that push is too old
+eq(kinds(W2.due(600.0 + 2 * CDX.KILL_WAIT + 6)), ['a Bestiary kill not counted'], 'O823: an old push does not cover a later kill')
+# O823: goblin_kills counts the treasure goblins of the config only (achievements.lua isGoblinName)
+ok(CDX.is_goblin('Treasure Goblin') and CDX.is_goblin('gem goblin') and CDX.is_goblin('Shard Goblin'), 'O823: the treasure goblins')
+ok(not CDX.is_goblin('Mountain Goblin') and not CDX.is_goblin('Mechanic Goblin') and not CDX.is_goblin('Goblin Leader'), 'O823: a hunt goblin is not one')
 
 # ---------------------------------------------------------------- the achievement book
 B = CDX.AchBook()

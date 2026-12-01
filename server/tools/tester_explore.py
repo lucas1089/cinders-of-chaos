@@ -311,6 +311,22 @@ TEXT_RULES = (
     ('a format placeholder in a text', re.compile(r'%[0-9.]*[sdifx]\b|%\{|\$\{')),
     ('a template placeholder in a text', re.compile(r'\{[A-Za-z_][A-Za-z0-9_.]*\}')),
 )
+TEMPLATE_RE = re.compile(r'\{([A-Za-z_][A-Za-z0-9_.]*)\}')
+# O823: an NPC marks the words a player may say in braces ("I can {heal} you", "Ask me to {sell}"): that is the NPC system's keyword
+# markup, not a template left unfilled (5112 false findings in the run of 2026-11-30). A brace is a template when its name is one of
+# a template's variables or looks like a variable of code: an underscore, a dot, a digit or camelCase ({item_name}, {cfg.x}, {playerName})
+TEMPLATE_KEYS = frozenset(('name', 'player', 'playername', 'count', 'amount', 'price', 'cost', 'value', 'level', 'target', 'who',
+                           'what', 'n', 'x', 'y', 'z', 'id', 'time', 'seconds', 'minutes', 'monster', 'item', 'number'))
+
+
+def is_template_name(word):
+    """True when a {word} reads as a template variable left unfilled; False for an NPC keyword ({heal}, {trade}, {Thais})"""
+    w = str(word or '')
+    if not w:
+        return False
+    if w.lower() in TEMPLATE_KEYS or re.search(r'[_.0-9]', w) or re.search(r'[a-z][A-Z]', w):
+        return True
+    return False
 
 
 def text_finding(text):
@@ -320,7 +336,10 @@ def text_finding(text):
     if not t or t.startswith('[tester-') or t.lstrip()[:1] in ('{', '[') or '":' in t or t.count(' ') < 2:
         return None
     for kind, rx in TEXT_RULES:
-        if rx.search(t):
+        if kind == 'a template placeholder in a text':
+            if any(is_template_name(w) for w in TEMPLATE_RE.findall(t)):
+                return kind, t[:120]
+        elif rx.search(t):
             return kind, t[:120]
     return None
 
@@ -367,9 +386,22 @@ def gate_finding(gate, before, after, ground=True):
     return None
 
 
-def window_finding(op, text):
-    """(kind, detail) of a window answer (extended opcode) that starts as JSON and does not parse"""
-    return 'a window answer that is not JSON', 'opcode %s: %s' % (op, str(text)[:60])
+def window_finding(op, text, known=None):
+    """(kind, detail) of a window answer (extended opcode) that starts as JSON and does not parse; None when it is no window answer.
+    O823: the bots find the 0x32 header by a scan of the decrypted message, so the bytes of another message can look like one: a
+    position x 10034 is the bytes 0x32 0x27, read as "opcode 39" (no opcode of ours) followed by map bytes (27 false findings in the
+    run of 2026-11-30). A window answer is text: a body with control bytes or bytes that are not UTF-8 is no answer, nor is an opcode
+    outside `known` (the opcodes of chaos_constants.lua) when that set is given"""
+    t = str(text or '')
+    if known is not None and op not in known:
+        return None
+    if re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', t):
+        return None
+    try:
+        t.encode('latin-1').decode('utf-8')
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return None
+    return 'a window answer that is not JSON', 'opcode %s: %s' % (op, t[:60])
 
 
 # ------------------------------------------------------------------------------------------------ what to explore next

@@ -5,6 +5,7 @@
 --   K.validate(data)                      -> list of problem strings, set of bad entry numbers (left out of the index)
 --   K.add(stats, key, amount)             counter += amount (amount > 0); returns true when it changed
 --   K.setMax(stats, key, value)           counter = max(counter, value); values never go down
+--   K.mergeStats(fromDb, ...)             a login's counters: the higher of the database and memory copies (O823)
 --   K.progressOf(def, stats, points)      -> value (capped at target), target
 --   K.evaluate(index, stats, unlocked)    -> list of defs that are met now and not in `unlocked` (id -> time), in list
 --                                            order; achievements on "points" see the points of the new ones too
@@ -153,6 +154,26 @@ function K.setMax(stats, key, value)
 	end
 	stats[key] = value
 	return true
+end
+
+-- O823: the counters of a login: the higher of the database and the memory copies (a death or a lost connection runs
+-- no onLogout, a logout's write may still be queued when the relog reads). Counters only go up (K.add, K.setMax, the
+-- GREATEST save). -> merged stats, dirty keys (memory ahead: written again)
+function K.mergeStats(fromDb, ...)
+	local out, dirty = {}, {}
+	for key, v in pairs(fromDb or {}) do
+		out[key] = tonumber(v) or 0
+	end
+	for i = 1, select("#", ...) do
+		local mem = select(i, ...)
+		for key, v in pairs(type(mem) == "table" and mem or {}) do
+			v = tonumber(v) or 0
+			if validKey(key) and v > (out[key] or 0) then
+				out[key], dirty[key] = v, true
+			end
+		end
+	end
+	return out, dirty
 end
 
 function K.progressOf(def, stats, points)

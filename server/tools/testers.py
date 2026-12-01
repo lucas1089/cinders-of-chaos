@@ -2838,6 +2838,12 @@ class TesterBot(LT.Bot):
                 act = getattr(self, 'acted', None)
                 if act and now - act[1] <= ACT_WINDOW:
                     detail = 'not possible (after %s)' % act[0]
+                    if act[0] in ('health potion', 'mana potion'):
+                        # O823: the engine found no such potion in the bags: drink none of that kind until the next `info` names
+                        # one the bot carries (the helper answers the potions it holds since v54)
+                        pots = (self.helper.get('info') or {}).get('potions')
+                        if isinstance(pots, dict):
+                            pots[act[0].split()[0]] = 0
             elif detail == 'not enough room':
                 self.room_fails += 1
                 if now - self.bag_at < 30:
@@ -2894,9 +2900,11 @@ class TesterBot(LT.Bot):
         except ValueError:
             seen = self.__dict__.setdefault('bad_json', set())
             if text[:1] in ('{', '[') and op not in seen and self.walking():
-                seen.add(op)   # O803: once per window and bot
-                kind, detail = TE.window_finding(op, text)
-                TE.add_finding(self.world(), kind, getattr(self, 'last_pos', None), detail, self.name)
+                ops = getattr(self.args, 'ops', None)
+                f = TE.window_finding(op, text, set(ops.values()) if ops else None)   # O823: None for the bytes of another message
+                if f:
+                    seen.add(op)   # O803: once per window and bot
+                    TE.add_finding(self.world(), f[0], getattr(self, 'last_pos', None), f[1], self.name)
             return
         if not isinstance(msg, dict):
             return
@@ -8419,7 +8427,7 @@ class TesterBot(LT.Bot):
             m = str(data['m'])
             st['bestiary']['own_kills'] += 1
             c['beast'].on_own_kill(m, now)
-            if 'goblin' in m.lower():
+            if CDX.is_goblin(m):   # the server's goblin_kills: the treasure goblins only, not a Mountain Goblin (O823)
                 c['book'].own['goblin_kills'] += 1
             if m.lower() not in c['seen_monsters']:
                 c['seen_monsters'].add(m.lower())

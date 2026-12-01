@@ -318,7 +318,7 @@ class Conn:
 
 
 def talk_pkt(name, text):
-    return b'\xaa' + struct.pack('<I', 7) + SOC.pstr(name) + struct.pack('<H', 0) + bytes([SOC.PRIVATE_NP]) + SOC.pstr(text)
+    return b'\xaa' + struct.pack('<I', 7) + SOC.pstr(name) + struct.pack('<H', 0) + bytes([SOC.PRIVATE_NP]) + struct.pack('<HHB', 32960, 32081, 7) + SOC.pstr(text)   # O823: with the NPC's position
 
 
 async def _no_sleep(*a, **k):

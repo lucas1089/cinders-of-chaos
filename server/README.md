@@ -11380,6 +11380,39 @@ the testers themselves, so a pair row there may take a bot outside the hub.
 Not run on the live server yet: no server was at hand for this change. Unverified until the first run: the real walks to every row, the
 pairing of the module steps, the time limits against real rows, the opcode answers, and the walking of a guided run with closed mode on.
 
+### Tester report fixes (O823)
+
+From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their
+counts over a relog (their own sections). Bot fixes, so the report shows real faults only:
+
+- **Bestiary kill not counted**: the server sends the Bestiary `kill` push at the death, the loot filter's `kill` after the
+  loot is dropped, so the push came first and the bot waited for another one. `tester_codex.py` `BestiaryWatch` keeps a push
+  that came first for `KILL_WAIT` seconds and counts the bot's kill with it.
+- **goblin_kills behind the bot's count**: the bot counted every monster with "goblin" in its name (Mountain Goblin); the
+  server counts the treasure goblins of `treasure_goblin_config.lua` (`ChaosTreasureGoblin.isGoblinName`). `tester_codex.py`
+  `is_goblin` reads the same names.
+- **Template placeholder in a text**: an NPC marks its keywords in braces ("I can {heal} you"). `tester_explore.py`
+  `is_template_name` reports a brace only for a template variable: one of `TEMPLATE_KEYS` ({count}, {name}, {player}...), or a
+  name with an underscore, a dot, a digit or camelCase.
+- **Window answer that is not JSON (opcode 39)**: no opcode of ours. The bot finds the 0x32 header by a scan of the decrypted
+  message, and a position x 10034 is the bytes 0x32 0x27. `tester_explore.py` `window_finding` drops a body with control
+  bytes, one that is not UTF-8 and an opcode that is not in `chaos_constants.lua`.
+- **NPCs that did not answer hi**: the NPC's answer (talk type 10) carries the NPC's position, like a say (the engine's
+  `sendCreatureSay`). `tester_social.py` `parse_talk` read it as a private line with no position, so the text came out wrong
+  and the bots heard no NPC. Before the fix the run reached 1 NPC of 441. Helper `path npc` now walks to a tile in talk range
+  across a counter when no tile next to the NPC is free (`H.NPC_TALK` = 3).
+- **Not possible after a mana potion**: the helper's `info` named the stock potion's client id even when the bot carried
+  none. The engine found no such item in the bags and answered "Sorry, not possible." `info` now names the Everfull flask of
+  the highest tier the bot carries and may drink (`H.pickPotion`), else a stock potion it carries, else 0. A "not possible"
+  right after a potion stops that kind until the next `info`.
+- **Helper v54**: `mount give` writes no storage key in the engine's reserved range (the current mount 10002011: "Accessing
+  reserved range", 311 log lines a run). It tames the mount and names its client id (`look`). The engine sets the current mount
+  when the bot sends the outfit packet (0xD3) with that mount, and clears it at `removeMount`. The `mount_ride` check still
+  needs that packet before the mount button (mounts are another change).
+
+Tests: `tests/bestiary_test.lua`, `tests/achievements_test.lua`, `tests/tester_helper_test.lua`, `tools/tester_codex_test.py`,
+`tools/tester_explore_test.py`, `tools/tester_social_test.py`, `tools/tester_quests_test.py`, `tools/testers_test.py`.
+
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
 Owner log 2026-10-28: every autosave printed `[Error - Game::saveIncremental] Could not save player Tester Ach.` (summary
@@ -25259,6 +25292,10 @@ Achievements in the top menu, or Character > Achievements), extended opcode 250 
   {stats}`: each at least once), optional `hidden`, `title` (24 characters at most) and `reward` (`gold`, `items`, `outfit =
   {name, female, male, addons}`, `mount = {name, id}`; outfits and mounts the base server already has). Bad entries are
   printed at startup and left out. Never rename a live `id`: it is what the database stores.
+- **A relog keeps the counters (O823).** A death or a lost connection runs no `onLogout`, so the old copy stays in memory with
+  counts not yet written (every 30 s), and a logout's write is an async query a quick relog's read can pass. The login keeps
+  the higher value of the database, the copy still in memory and the logout copy (`A.recent`, kept 10 minutes):
+  `achievements_core.lua` `K.mergeStats`; a counter where memory is ahead is written again. Test: `tests/achievements_test.lua`.
 - **Counters** (per character, they only go up): `ChaosAchievements.progress(who, key, amount)` and `.set(who, key, value)`
   (the higher value is kept); `who` is a Player, a guid or `{guid, name}`. Offline characters are written straight to the
   database and checked at their next login. Online counters are saved every 30 s, at logout and at shutdown; unlocks at once.
@@ -29675,6 +29712,12 @@ extended opcode 253 (`ChaosOpcodes.bestiary`), tables `chaos_bestiary` (kills pe
 7100870-7100879 (`Chaos.storage.bestiary`: +0 task points, +1 / +2 the day and level of the day's board). Every number
 is in `bestiary_config.lua`; the pure rules in `bestiary_core.lua`.
 
+- **A relog keeps the kills (O823).** Kills are written every `flushSeconds`, at a new stage and at logout; a death or a lost
+  connection runs no `onLogout`, and a logout's write is an async query a quick relog's read can pass, so a relog used to
+  read fewer kills than the character had (the tester report of 2026-11-30: counts going backwards, kills "not counted").
+  The login keeps the higher count of the database, the state still in memory and the logout copy (`X.recent`, kept 10
+  minutes): `bestiary_core.lua` `C.mergeKills`; the kill write is `GREATEST(kills, VALUES(kills))`, it never lowers a count.
+  Test: `tests/bestiary_test.lua`.
 - **The catalogue** is built at startup from every name in `monster/monsters.xml` plus the Lua-registered types
   (`MonsterType(name)` loads each one: this engine loads monster files on first use, so `Game.getMonsterTypes()` alone
   lists only those already spawned). Left out: experience below 1, no outfit, `excludeNames` / `excludePatterns`
