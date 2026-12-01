@@ -748,6 +748,10 @@ for lv in T.LEVELS:
     ok(len(set(band)) == 10, 'band %d: 10 different classes' % lv)
 eq(len({c for c, _ in plan}), 15, 'every class plays')
 eq(T.plan_bots(3, [('A', 1)], [30, 100]), [('A', 30), ('A', 100), ('A', 30)], 'one class: the bands in turn')
+cls21 = [('K%d' % k, 1) for k in range(21)]
+plan = T.plan_bots(21, cls21, [250, 500, 1000, 1500, 2000])
+eq(sorted(c for c, _ in plan), sorted(c for c, _ in cls21), '21 testers over 21 classes: every class once')
+eq([l for _, l in plan], [[250, 500, 1000, 1500, 2000][i % 5] for i in range(21)], 'the bands still in turn')
 
 # ---------------------------------------------------------------- the activity log of a run
 
