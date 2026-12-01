@@ -710,6 +710,12 @@ mod tests {
 
     #[test]
     fn cf_tunnel_token_goes_to_stdin() {
+        let find = |t: &str| {
+            ACTIONS
+                .iter()
+                .find(|a| a.template == t)
+                .unwrap_or_else(|| panic!("{t}"))
+        };
         let setup = find("cf-tunnel-setup {host}");
         assert!(setup.confirm, "Configurar asks first");
         let (line, stdin) = build(setup, &["play.example.org".into(), "eyJabc".into()]).unwrap();
