@@ -1,0 +1,1415 @@
+{
+ "about": "Cinders of Chaos scenario panel concepts (O824), written by server/tools/gen_editor_scenarios.py",
+ "version": 1,
+ "joiners": [
+  "with",
+  "com",
+  "and",
+  "e",
+  "plus",
+  "mais",
+  "of",
+  "de",
+  "do",
+  "da",
+  "in",
+  "em",
+  "no",
+  "na",
+  "over",
+  "sobre",
+  "cheio",
+  "full",
+  "some",
+  "algumas",
+  "alguns"
+ ],
+ "stopwords": [
+  "a",
+  "an",
+  "the",
+  "o",
+  "os",
+  "as",
+  "um",
+  "uma",
+  "small",
+  "big",
+  "little",
+  "pequeno",
+  "pequena",
+  "grande",
+  "area",
+  "zone",
+  "zona"
+ ],
+ "pathBase": "grass",
+ "below": {
+  "open": "cave",
+  "solid": "earth",
+  "openShare": 0.55,
+  "scale": 7,
+  "smooth": 4
+ },
+ "shore": {
+  "e": 36483,
+  "in_ew": 36484,
+  "in_ne": 36485,
+  "in_new": 36486,
+  "in_ns": 36487,
+  "in_nse": 36488,
+  "in_nsew": 36489,
+  "in_nsw": 36490,
+  "in_nw": 36491,
+  "in_se": 36492,
+  "in_sew": 36493,
+  "in_sw": 36494,
+  "n": 36495,
+  "ne": 36496,
+  "nw": 36497,
+  "s": 36498,
+  "se": 36499,
+  "sw": 36500,
+  "w": 36501
+ },
+ "concepts": [
+  {
+   "key": "grass",
+   "words": [
+    "grass",
+    "grama",
+    "plains",
+    "planicie",
+    "campo",
+    "meadow",
+    "prado"
+   ],
+   "role": "area",
+   "source": "brush:cinders thick lush grass",
+   "grounds": [
+    [
+     36300,
+     100
+    ]
+   ],
+   "decor": [
+    {
+     "name": "grass_tufts",
+     "items": [
+      [
+       6216,
+       1
+      ],
+      [
+       6217,
+       1
+      ],
+      [
+       6218,
+       1
+      ],
+      [
+       6219,
+       1
+      ]
+     ],
+     "density": 0.06,
+     "block": false
+    },
+    {
+     "name": "flowers",
+     "items": [
+      [
+       6226,
+       1
+      ],
+      [
+       6227,
+       1
+      ],
+      [
+       6228,
+       1
+      ]
+     ],
+     "density": 0.025,
+     "block": false
+    },
+    {
+     "name": "bushes",
+     "items": [
+      [
+       2767,
+       1
+      ],
+      [
+       2785,
+       1
+      ]
+     ],
+     "density": 0.012,
+     "block": true
+    }
+   ],
+   "scale": 10,
+   "smooth": 2,
+   "share": 0.32,
+   "width": 3,
+   "colour": "#4f8a3a"
+  },
+  {
+   "key": "forest",
+   "words": [
+    "forest",
+    "floresta",
+    "woods",
+    "mata",
+    "bosque",
+    "trees",
+    "arvore"
+   ],
+   "role": "area",
+   "source": "brush:cinders dense grass",
+   "grounds": [
+    [
+     36313,
+     100
+    ]
+   ],
+   "decor": [
+    {
+     "name": "trees:broadleaf,conifer,autumn",
+     "items": [
+      [
+       36106,
+       1
+      ],
+      [
+       36120,
+       1
+      ],
+      [
+       36124,
+       1
+      ],
+      [
+       36130,
+       1
+      ],
+      [
+       36132,
+       1
+      ],
+      [
+       36138,
+       1
+      ],
+      [
+       36140,
+       1
+      ],
+      [
+       36144,
+       1
+      ],
+      [
+       36148,
+       1
+      ],
+      [
+       36164,
+       1
+      ],
+      [
+       36168,
+       1
+      ],
+      [
+       36172,
+       1
+      ],
+      [
+       36176,
+       1
+      ],
+      [
+       36216,
+       1
+      ],
+      [
+       36220,
+       1
+      ],
+      [
+       36224,
+       1
+      ],
+      [
+       36260,
+       1
+      ],
+      [
+       36264,
+       1
+      ],
+      [
+       36266,
+       1
+      ],
+      [
+       36272,
+       1
+      ],
+      [
+       36274,
+       1
+      ],
+      [
+       36282,
+       1
+      ],
+      [
+       36284,
+       1
+      ],
+      [
+       36290,
+       1
+      ],
+      [
+       36292,
+       1
+      ],
+      [
+       36298,
+       1
+      ]
+     ],
+     "density": 0.11,
+     "block": true
+    },
+    {
+     "name": "bushes",
+     "items": [
+      [
+       2767,
+       1
+      ],
+      [
+       2785,
+       1
+      ]
+     ],
+     "density": 0.04,
+     "block": true
+    },
+    {
+     "name": "ferns",
+     "items": [
+      [
+       4015,
+       1
+      ],
+      [
+       4018,
+       1
+      ]
+     ],
+     "density": 0.035,
+     "block": true
+    },
+    {
+     "name": "grass_tufts",
+     "items": [
+      [
+       6216,
+       1
+      ],
+      [
+       6217,
+       1
+      ],
+      [
+       6218,
+       1
+      ],
+      [
+       6219,
+       1
+      ]
+     ],
+     "density": 0.05,
+     "block": false
+    },
+    {
+     "name": "small_mushrooms",
+     "items": [
+      [
+       4181,
+       1
+      ],
+      [
+       4182,
+       1
+      ],
+      [
+       4183,
+       1
+      ],
+      [
+       17744,
+       1
+      ],
+      [
+       17745,
+       1
+      ]
+     ],
+     "density": 0.012,
+     "block": false
+    }
+   ],
+   "scale": 9,
+   "smooth": 2,
+   "share": 0.32,
+   "width": 3,
+   "colour": "#2f6a2a"
+  },
+  {
+   "key": "cave",
+   "words": [
+    "cave",
+    "caverna",
+    "caves",
+    "gruta",
+    "caverns"
+   ],
+   "role": "area",
+   "source": "family:cave",
+   "grounds": [
+    [
+     351,
+     6
+    ],
+    [
+     352,
+     1
+    ],
+    [
+     353,
+     1
+    ],
+    [
+     354,
+     1
+    ],
+    [
+     355,
+     1
+    ]
+   ],
+   "decor": [
+    {
+     "name": "pebbles",
+     "items": [
+      [
+       3610,
+       1
+      ],
+      [
+       3611,
+       1
+      ],
+      [
+       3613,
+       1
+      ]
+     ],
+     "density": 0.05,
+     "block": false
+    },
+    {
+     "name": "stalagmites",
+     "items": [
+      [
+       386,
+       1
+      ],
+      [
+       387,
+       1
+      ],
+      [
+       390,
+       1
+      ],
+      [
+       391,
+       1
+      ],
+      [
+       17765,
+       1
+      ]
+     ],
+     "density": 0.03,
+     "block": true
+    },
+    {
+     "name": "small_mushrooms",
+     "items": [
+      [
+       4181,
+       1
+      ],
+      [
+       4182,
+       1
+      ],
+      [
+       4183,
+       1
+      ],
+      [
+       17744,
+       1
+      ],
+      [
+       17745,
+       1
+      ]
+     ],
+     "density": 0.015,
+     "block": false
+    },
+    {
+     "name": "boulders",
+     "items": [
+      [
+       9419,
+       1
+      ],
+      [
+       9421,
+       1
+      ],
+      [
+       13867,
+       1
+      ]
+     ],
+     "density": 0.01,
+     "block": true
+    }
+   ],
+   "scale": 7,
+   "smooth": 4,
+   "share": 0.34,
+   "width": 3,
+   "colour": "#6b5a48"
+  },
+  {
+   "key": "earth",
+   "words": [
+    "earth",
+    "terra",
+    "rock",
+    "rocha",
+    "pedra"
+   ],
+   "role": "area",
+   "source": "family:earth",
+   "grounds": [
+    [
+     101,
+     150
+    ],
+    [
+     5711,
+     1
+    ],
+    [
+     5712,
+     1
+    ],
+    [
+     5713,
+     1
+    ],
+    [
+     5714,
+     1
+    ],
+    [
+     5715,
+     1
+    ],
+    [
+     5716,
+     1
+    ],
+    [
+     5717,
+     1
+    ],
+    [
+     5718,
+     1
+    ],
+    [
+     5719,
+     1
+    ],
+    [
+     5720,
+     1
+    ],
+    [
+     5721,
+     1
+    ],
+    [
+     5722,
+     1
+    ],
+    [
+     5723,
+     1
+    ],
+    [
+     5724,
+     1
+    ],
+    [
+     5725,
+     1
+    ],
+    [
+     5726,
+     1
+    ]
+   ],
+   "decor": [],
+   "scale": 7,
+   "smooth": 4,
+   "share": 0.3,
+   "width": 3,
+   "colour": "#3a2f26"
+  },
+  {
+   "key": "desert",
+   "words": [
+    "desert",
+    "deserto",
+    "dunes",
+    "dunas"
+   ],
+   "role": "area",
+   "source": "brush:cinders fine sand",
+   "grounds": [
+    [
+     36430,
+     100
+    ]
+   ],
+   "decor": [
+    {
+     "name": "dry_grass",
+     "items": [
+      [
+       10738,
+       1
+      ],
+      [
+       10739,
+       1
+      ],
+      [
+       10740,
+       1
+      ]
+     ],
+     "density": 0.025,
+     "block": false
+    },
+    {
+     "name": "pebbles",
+     "items": [
+      [
+       3610,
+       1
+      ],
+      [
+       3611,
+       1
+      ],
+      [
+       3613,
+       1
+      ]
+     ],
+     "density": 0.02,
+     "block": false
+    },
+    {
+     "name": "trees:palm",
+     "items": [
+      [
+       36184,
+       1
+      ],
+      [
+       36186,
+       1
+      ],
+      [
+       36188,
+       1
+      ],
+      [
+       36192,
+       1
+      ],
+      [
+       36194,
+       1
+      ],
+      [
+       36196,
+       1
+      ],
+      [
+       36198,
+       1
+      ],
+      [
+       36200,
+       1
+      ],
+      [
+       36202,
+       1
+      ],
+      [
+       36204,
+       1
+      ],
+      [
+       36206,
+       1
+      ],
+      [
+       36208,
+       1
+      ],
+      [
+       36210,
+       1
+      ],
+      [
+       36244,
+       1
+      ],
+      [
+       36248,
+       1
+      ],
+      [
+       36250,
+       1
+      ]
+     ],
+     "density": 0.008,
+     "block": true
+    },
+    {
+     "name": "ruddy_rocks",
+     "items": [
+      [
+       24939,
+       1
+      ],
+      [
+       24940,
+       1
+      ],
+      [
+       24941,
+       1
+      ],
+      [
+       24942,
+       1
+      ],
+      [
+       24943,
+       1
+      ],
+      [
+       24944,
+       1
+      ]
+     ],
+     "density": 0.006,
+     "block": true
+    }
+   ],
+   "scale": 11,
+   "smooth": 2,
+   "share": 0.3,
+   "width": 3,
+   "colour": "#d8c27a"
+  },
+  {
+   "key": "beach",
+   "words": [
+    "beach",
+    "praia",
+    "shore",
+    "litoral",
+    "areia",
+    "sand"
+   ],
+   "role": "area",
+   "source": "brush:cinders fine sand",
+   "grounds": [
+    [
+     36430,
+     100
+    ]
+   ],
+   "decor": [
+    {
+     "name": "trees:palm",
+     "items": [
+      [
+       36184,
+       1
+      ],
+      [
+       36186,
+       1
+      ],
+      [
+       36188,
+       1
+      ],
+      [
+       36192,
+       1
+      ],
+      [
+       36194,
+       1
+      ],
+      [
+       36196,
+       1
+      ],
+      [
+       36198,
+       1
+      ],
+      [
+       36200,
+       1
+      ],
+      [
+       36202,
+       1
+      ],
+      [
+       36204,
+       1
+      ],
+      [
+       36206,
+       1
+      ],
+      [
+       36208,
+       1
+      ],
+      [
+       36210,
+       1
+      ],
+      [
+       36244,
+       1
+      ],
+      [
+       36248,
+       1
+      ],
+      [
+       36250,
+       1
+      ]
+     ],
+     "density": 0.02,
+     "block": true
+    },
+    {
+     "name": "pebbles",
+     "items": [
+      [
+       3610,
+       1
+      ],
+      [
+       3611,
+       1
+      ],
+      [
+       3613,
+       1
+      ]
+     ],
+     "density": 0.015,
+     "block": false
+    }
+   ],
+   "scale": 8,
+   "smooth": 2,
+   "share": 0.25,
+   "width": 3,
+   "colour": "#e6d394"
+  },
+  {
+   "key": "swamp",
+   "words": [
+    "swamp",
+    "pantano",
+    "mire",
+    "marsh",
+    "brejo",
+    "mangue",
+    "lamaçal",
+    "lama"
+   ],
+   "role": "area",
+   "source": "family:mud",
+   "grounds": [
+    [
+     11561,
+     1
+    ]
+   ],
+   "decor": [
+    {
+     "name": "swamp_reeds",
+     "items": [
+      [
+       2774,
+       1
+      ],
+      [
+       2775,
+       1
+      ],
+      [
+       2777,
+       1
+      ],
+      [
+       2780,
+       1
+      ]
+     ],
+     "density": 0.05,
+     "block": true
+    },
+    {
+     "name": "swamp_lichen",
+     "items": [
+      [
+       18865,
+       1
+      ],
+      [
+       18866,
+       1
+      ],
+      [
+       18867,
+       1
+      ],
+      [
+       18896,
+       1
+      ],
+      [
+       18897,
+       1
+      ]
+     ],
+     "density": 0.03,
+     "block": false
+    },
+    {
+     "name": "trees:swamp,dead",
+     "items": [
+      [
+       36126,
+       1
+      ],
+      [
+       36134,
+       1
+      ],
+      [
+       36166,
+       1
+      ],
+      [
+       36178,
+       1
+      ],
+      [
+       36182,
+       1
+      ],
+      [
+       36190,
+       1
+      ],
+      [
+       36222,
+       1
+      ],
+      [
+       36226,
+       1
+      ],
+      [
+       36234,
+       1
+      ],
+      [
+       36238,
+       1
+      ],
+      [
+       36246,
+       1
+      ],
+      [
+       36252,
+       1
+      ]
+     ],
+     "density": 0.03,
+     "block": true
+    },
+    {
+     "name": "high_grass",
+     "items": [
+      [
+       10914,
+       1
+      ],
+      [
+       10915,
+       1
+      ]
+     ],
+     "density": 0.03,
+     "block": true
+    },
+    {
+     "name": "rotten_plants",
+     "items": [
+      [
+       10802,
+       1
+      ],
+      [
+       10803,
+       1
+      ]
+     ],
+     "density": 0.01,
+     "block": true
+    }
+   ],
+   "scale": 9,
+   "smooth": 0,
+   "share": 0.32,
+   "width": 3,
+   "colour": "#4d5a35"
+  },
+  {
+   "key": "lava",
+   "words": [
+    "lava",
+    "magma",
+    "vulcao",
+    "volcano"
+   ],
+   "role": "area",
+   "source": "family:lava",
+   "grounds": [
+    [
+     598,
+     7
+    ],
+    [
+     599,
+     1
+    ],
+    [
+     600,
+     1
+    ],
+    [
+     601,
+     1
+    ]
+   ],
+   "decor": [],
+   "scale": 12,
+   "smooth": 0,
+   "share": 0.25,
+   "width": 3,
+   "colour": "#c8461e"
+  },
+  {
+   "key": "snow",
+   "words": [
+    "snow",
+    "neve",
+    "ice",
+    "gelo",
+    "frozen",
+    "tundra",
+    "inverno",
+    "winter"
+   ],
+   "role": "area",
+   "source": "brush:cinders fresh snow",
+   "grounds": [
+    [
+     36443,
+     100
+    ]
+   ],
+   "decor": [
+    {
+     "name": "snow_bits",
+     "items": [
+      [
+       6715,
+       1
+      ],
+      [
+       6716,
+       1
+      ],
+      [
+       6717,
+       1
+      ],
+      [
+       6718,
+       1
+      ]
+     ],
+     "density": 0.04,
+     "block": false
+    },
+    {
+     "name": "snowy_stones",
+     "items": [
+      [
+       6999,
+       1
+      ],
+      [
+       7000,
+       1
+      ],
+      [
+       7002,
+       1
+      ]
+     ],
+     "density": 0.02,
+     "block": true
+    },
+    {
+     "name": "trees:frost",
+     "items": [
+      [
+       36110,
+       1
+      ],
+      [
+       36118,
+       1
+      ],
+      [
+       36254,
+       1
+      ]
+     ],
+     "density": 0.03,
+     "block": true
+    },
+    {
+     "name": "snowy_dead_trees",
+     "items": [
+      [
+       2697,
+       1
+      ],
+      [
+       7020,
+       1
+      ],
+      [
+       7021,
+       1
+      ],
+      [
+       7022,
+       1
+      ]
+     ],
+     "density": 0.012,
+     "block": true
+    }
+   ],
+   "scale": 10,
+   "smooth": 2,
+   "share": 0.3,
+   "width": 3,
+   "colour": "#e8eef4"
+  },
+  {
+   "key": "ruins",
+   "words": [
+    "ruins",
+    "ruinas",
+    "ruina",
+    "ruin",
+    "escombros"
+   ],
+   "role": "area",
+   "source": "family:flagstone",
+   "grounds": [
+    [
+     3152,
+     25
+    ],
+    [
+     3153,
+     25
+    ],
+    [
+     3154,
+     5
+    ],
+    [
+     3155,
+     5
+    ],
+    [
+     3156,
+     3
+    ],
+    [
+     3157,
+     1
+    ]
+   ],
+   "decor": [
+    {
+     "name": "rubble",
+     "items": [
+      [
+       5619,
+       1
+      ],
+      [
+       5620,
+       1
+      ],
+      [
+       5621,
+       1
+      ],
+      [
+       5622,
+       1
+      ],
+      [
+       5707,
+       1
+      ]
+     ],
+     "density": 0.05,
+     "block": true
+    },
+    {
+     "name": "broken_pillars",
+     "items": [
+      [
+       3766,
+       1
+      ],
+      [
+       3792,
+       1
+      ],
+      [
+       22308,
+       1
+      ],
+      [
+       22310,
+       1
+      ],
+      [
+       22312,
+       1
+      ]
+     ],
+     "density": 0.025,
+     "block": true
+    },
+    {
+     "name": "debris_grey",
+     "items": [
+      [
+       1308,
+       1
+      ],
+      [
+       1311,
+       1
+      ],
+      [
+       1313,
+       1
+      ],
+      [
+       1315,
+       1
+      ]
+     ],
+     "density": 0.05,
+     "block": false
+    }
+   ],
+   "scale": 6,
+   "smooth": 3,
+   "share": 0.22,
+   "width": 3,
+   "colour": "#8a8478"
+  },
+  {
+   "key": "mountain",
+   "words": [
+    "mountain",
+    "montanha",
+    "mountains",
+    "serra",
+    "hills",
+    "morro",
+    "highland"
+   ],
+   "role": "area",
+   "source": "family:mountain",
+   "grounds": [
+    [
+     919,
+     1
+    ]
+   ],
+   "decor": [],
+   "scale": 16,
+   "smooth": 0,
+   "share": 0.22,
+   "width": 3,
+   "colour": "#5d5148"
+  },
+  {
+   "key": "road",
+   "words": [
+    "road",
+    "estrada",
+    "caminho",
+    "path",
+    "trilha",
+    "trail",
+    "rua"
+   ],
+   "role": "path",
+   "source": "brush:cinders flagstone floor",
+   "grounds": [
+    [
+     36378,
+     100
+    ]
+   ],
+   "decor": [],
+   "scale": 10,
+   "smooth": 0,
+   "share": 0.3,
+   "width": 2,
+   "colour": "#9c8e74"
+  },
+  {
+   "key": "river",
+   "words": [
+    "river",
+    "rio",
+    "stream",
+    "riacho",
+    "corrego"
+   ],
+   "role": "river",
+   "source": "water:water_deep",
+   "grounds": [
+    [
+     36456,
+     1
+    ]
+   ],
+   "decor": [],
+   "scale": 10,
+   "smooth": 0,
+   "share": 0.3,
+   "width": 3,
+   "colour": "#2d5f8c"
+  },
+  {
+   "key": "water",
+   "words": [
+    "water",
+    "agua",
+    "lake",
+    "lago",
+    "pond",
+    "lagoa",
+    "sea",
+    "mar"
+   ],
+   "role": "water",
+   "source": "water:water_deep",
+   "grounds": [
+    [
+     36456,
+     1
+    ]
+   ],
+   "decor": [],
+   "scale": 9,
+   "smooth": 3,
+   "share": 0.25,
+   "width": 3,
+   "colour": "#2d5f8c"
+  }
+ ]
+}

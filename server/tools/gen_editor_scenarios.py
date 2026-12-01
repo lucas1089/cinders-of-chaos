@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Concept table of the scenario panel of our map editor (O824).
+
+    python3 -I server/tools/gen_editor_scenarios.py [--out FILE] [--check]
+
+Writes mapeditor/data/1098/cinders/cinders_scenarios.json. The editor's scenario panel (patch 0018,
+editor/map/mapview_scenario.cpp and the core editor/core/cindersscenario.h) reads it: each concept has the words of a
+prompt in English and pt-BR, a role (area, path, water, river), its grounds with weights, its decoration groups with a
+density per tile, and the noise numbers of its patches. mapeditor/tools/merge_brushes.py copies it into the editor's
+data/1098/cinders/ (the build workflow and the Windows package run it). --check fails when the committed file
+differs from what this script writes (CI).
+
+The ids come from our tables, never from a hand list of ids:
+  mapeditor/data/1098/cinders/cinders_brushes.json   our 12 pack grounds (grass, forest, desert, beach, snow, road)
+  server/data/scripts/chaos/areagen_config.lua        the area planner families (cave, earth, lava, mud, mountain,
+                                                      flagstone), the pack's deep water and its 19 shore pieces
+  server/tools/areaplan/decor_kits.json               the planner's decoration groups (ids, blocking or not)
+  server/data/items/art_items.csv                     the pack trees by family (2x2 ones only)
+  server/tools/editor_scripts/cinders_editor.lua      NOISE_PRESETS: the noise scale and smoothing of cave, lava,
+                                                      highland and mire
+What this script decides (CONCEPTS below): which ground and groups each concept takes and the densities. Every id is
+a server id (the editor places server ids). Grounds of a stock brush (cave, earth, lava, mountain) and our 12 brushes
+are bordered by the editor's border logic; mud, flagstone and the deep water have no editor brush, so the panel lays
+no border on them (the water gets our shore pieces from the core instead)."""
+import argparse
+import csv
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+BRUSHES = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders', 'cinders_brushes.json')
+AREAGEN = os.path.join(ROOT, 'server', 'data', 'scripts', 'chaos', 'areagen_config.lua')
+KITS = os.path.join(ROOT, 'server', 'tools', 'areaplan', 'decor_kits.json')
+ART_ITEMS = os.path.join(ROOT, 'server', 'data', 'items', 'art_items.csv')
+EDITOR_LUA = os.path.join(ROOT, 'server', 'tools', 'editor_scripts', 'cinders_editor.lua')
+OUT = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders', 'cinders_scenarios.json')
+
+# ground sources: ('brush', NAME of cinders_brushes.json) or ('family', NAME of areagen_config.lua families) or
+# ('water', NAME of areagen_config.lua water.families)
+# decor: (group of decor_kits.json | 'trees:FAMILY,FAMILY' of art_items.csv, density per inner tile)
+# noise: a NOISE_PRESETS name of cinders_editor.lua (scale and smooth) or (scale, smooth)
+CONCEPTS = [
+    {'key': 'grass', 'words': ['grass', 'grama', 'plains', 'planicie', 'campo', 'meadow', 'prado'],
+     'role': 'area', 'ground': ('brush', 'cinders thick lush grass'),
+     'decor': [('grass_tufts', 0.06), ('flowers', 0.025), ('bushes', 0.012)], 'noise': (10, 2), 'share': 0.32,
+     'colour': '#4f8a3a'},
+    {'key': 'forest', 'words': ['forest', 'floresta', 'woods', 'mata', 'bosque', 'trees', 'arvore'],
+     'role': 'area', 'ground': ('brush', 'cinders dense grass'),
+     'decor': [('trees:broadleaf,conifer,autumn', 0.11), ('bushes', 0.04), ('ferns', 0.035), ('grass_tufts', 0.05),
+               ('small_mushrooms', 0.012)], 'noise': (9, 2), 'share': 0.32, 'colour': '#2f6a2a'},
+    {'key': 'cave', 'words': ['cave', 'caverna', 'caves', 'gruta', 'caverns'],
+     'role': 'area', 'ground': ('family', 'cave'),
+     'decor': [('pebbles', 0.05), ('stalagmites', 0.03), ('small_mushrooms', 0.015), ('boulders', 0.01)],
+     'noise': 'cave', 'share': 0.34, 'colour': '#6b5a48'},
+    {'key': 'earth', 'words': ['earth', 'terra', 'rock', 'rocha', 'pedra'],
+     'role': 'area', 'ground': ('family', 'earth'), 'decor': [], 'noise': 'cave', 'share': 0.30,
+     'colour': '#3a2f26'},
+    {'key': 'desert', 'words': ['desert', 'deserto', 'dunes', 'dunas'],
+     'role': 'area', 'ground': ('brush', 'cinders fine sand'),
+     'decor': [('dry_grass', 0.025), ('pebbles', 0.02), ('trees:palm', 0.008), ('ruddy_rocks', 0.006)],
+     'noise': (11, 2), 'share': 0.30, 'colour': '#d8c27a'},
+    {'key': 'beach', 'words': ['beach', 'praia', 'shore', 'litoral', 'areia', 'sand'],
+     'role': 'area', 'ground': ('brush', 'cinders fine sand'),
+     'decor': [('trees:palm', 0.02), ('pebbles', 0.015)], 'noise': (8, 2), 'share': 0.25, 'colour': '#e6d394'},
+    {'key': 'swamp', 'words': ['swamp', 'pantano', 'mire', 'marsh', 'brejo', 'mangue', 'lamaçal', 'lama'],
+     'role': 'area', 'ground': ('family', 'mud'),
+     'decor': [('swamp_reeds', 0.05), ('swamp_lichen', 0.03), ('trees:swamp,dead', 0.03), ('high_grass', 0.03),
+               ('rotten_plants', 0.01)], 'noise': 'mire', 'share': 0.32, 'colour': '#4d5a35'},
+    {'key': 'lava', 'words': ['lava', 'magma', 'vulcao', 'volcano'],
+     'role': 'area', 'ground': ('family', 'lava'),
+     'decor': [], 'noise': 'lava', 'share': 0.25, 'colour': '#c8461e'},
+    {'key': 'snow', 'words': ['snow', 'neve', 'ice', 'gelo', 'frozen', 'tundra', 'inverno', 'winter'],
+     'role': 'area', 'ground': ('brush', 'cinders fresh snow'),
+     'decor': [('snow_bits', 0.04), ('snowy_stones', 0.02), ('trees:frost', 0.03), ('snowy_dead_trees', 0.012)],
+     'noise': (10, 2), 'share': 0.30, 'colour': '#e8eef4'},
+    {'key': 'ruins', 'words': ['ruins', 'ruinas', 'ruina', 'ruin', 'escombros'],
+     'role': 'area', 'ground': ('family', 'flagstone'),
+     'decor': [('rubble', 0.05), ('broken_pillars', 0.025), ('debris_grey', 0.05)], 'noise': (6, 3),
+     'share': 0.22, 'colour': '#8a8478'},
+    {'key': 'mountain', 'words': ['mountain', 'montanha', 'mountains', 'serra', 'hills', 'morro', 'highland'],
+     'role': 'area', 'ground': ('family', 'mountain'), 'decor': [], 'noise': 'highland', 'share': 0.22,
+     'colour': '#5d5148'},
+    {'key': 'road', 'words': ['road', 'estrada', 'caminho', 'path', 'trilha', 'trail', 'rua'],
+     'role': 'path', 'ground': ('brush', 'cinders flagstone floor'), 'decor': [], 'noise': (10, 0), 'width': 2,
+     'colour': '#9c8e74'},
+    {'key': 'river', 'words': ['river', 'rio', 'stream', 'riacho', 'corrego'],
+     'role': 'river', 'ground': ('water', 'water_deep'), 'decor': [], 'noise': (10, 0), 'width': 3,
+     'colour': '#2d5f8c'},
+    {'key': 'water', 'words': ['water', 'agua', 'lake', 'lago', 'pond', 'lagoa', 'sea', 'mar'],
+     'role': 'water', 'ground': ('water', 'water_deep'), 'decor': [], 'noise': (9, 3), 'share': 0.25,
+     'colour': '#2d5f8c'},
+]
+JOINERS = ['with', 'com', 'and', 'e', 'plus', 'mais', 'of', 'de', 'do', 'da', 'in', 'em', 'no', 'na', 'over',
+           'sobre', 'cheio', 'full', 'some', 'algumas', 'alguns']
+STOPWORDS = ['a', 'an', 'the', 'o', 'os', 'as', 'um', 'uma', 'small', 'big', 'little', 'pequeno', 'pequena',
+             'grande', 'area', 'zone', 'zona']
+BELOW = {'open': 'cave', 'solid': 'earth', 'openShare': 0.55}
+PATH_BASE = 'grass'
+
+
+def read_brush_grounds(path=BRUSHES):
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    return {name: [[int(i), int(w)] for i, w in g['items']] for name, g in data['grounds'].items()}
+
+
+def lua_block(text, name, start=0):
+    """the text of the table `name = { ... }` (balanced braces) after `start`"""
+    m = re.compile(r'\b' + re.escape(name) + r'\s*=\s*\{').search(text, start)
+    if not m:
+        raise ValueError('no table %s' % name)
+    depth, i = 0, m.end() - 1
+    while i < len(text):
+        if text[i] == '{':
+            depth += 1
+        elif text[i] == '}':
+            depth -= 1
+            if depth == 0:
+                return text[m.end():i], m.end()
+        i += 1
+    raise ValueError('unbalanced table %s' % name)
+
+
+def read_areagen(path=AREAGEN):
+    """{'families': {name: [[id, w], ...]}, 'water': {name: [[id, w]]}, 'shore': {piece: id}}"""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    water, wpos = lua_block(text, 'water')
+    wfam, _ = lua_block(water, 'families')
+    shore, _ = lua_block(water, 'shore')
+    out = {'families': {}, 'water': {}, 'shore': {}}
+    # the top-level families table comes after the water block
+    fams, _ = lua_block(text, 'families', wpos + len(water))
+    for target, block in (('families', fams), ('water', wfam)):
+        for m in re.finditer(r'\b(\w+)\s*=\s*\{', block):
+            try:
+                body, _ = lua_block(block, m.group(1), m.start())
+            except ValueError:
+                continue
+            if 'grounds' not in body or m.group(1) in out[target]:
+                continue
+            grounds, _ = lua_block(body, 'grounds')
+            pairs = [[int(a), int(b)] for a, b in re.findall(r'\{\s*(\d+)\s*,\s*(\d+)\s*\}', grounds)]
+            if pairs:
+                out[target][m.group(1)] = pairs
+    for k, v in re.findall(r'\b(\w+)\s*=\s*(\d+)', shore):
+        out['shore'][k] = int(v)
+    return out
+
+
+def read_noise_presets(path=EDITOR_LUA):
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    block, _ = lua_block(text, 'NOISE_PRESETS')
+    out = {}
+    for name, body in re.findall(r'\b(\w+)\s*=\s*\{(bands.*?)\}\s*,?\s*\n', block):
+        scale = re.search(r'scale\s*=\s*(\d+)', body)
+        smooth = re.search(r'smooth\s*=\s*(\d+)', body)
+        if scale:
+            out[name] = (int(scale.group(1)), int(smooth.group(1)) if smooth else 0)
+    return out
+
+
+def read_kits(path=KITS):
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)['groups']
+
+
+def read_trees(path=ART_ITEMS):
+    """{family: [server ids of the 2x2 trees]}"""
+    out = {}
+    with open(path, newline='', encoding='utf-8') as f:
+        for r in csv.DictReader(f):
+            if r['kind'] != 'tree' or r['size'] != '2x2':
+                continue
+            extra = dict(kv.split('=', 1) for kv in r['extra'].split(';') if '=' in kv)
+            out.setdefault(extra.get('family', ''), []).append(int(r['server_id']))
+    return out
+
+
+def build(brushes=None, areagen=None, presets=None, kits=None, trees=None):
+    brushes = read_brush_grounds() if brushes is None else brushes
+    areagen = read_areagen() if areagen is None else areagen
+    presets = read_noise_presets() if presets is None else presets
+    kits = read_kits() if kits is None else kits
+    trees = read_trees() if trees is None else trees
+    concepts = []
+    for c in CONCEPTS:
+        src, name = c['ground']
+        table = {'brush': brushes, 'family': areagen['families'], 'water': areagen['water']}[src]
+        if name not in table:
+            raise ValueError('%s: no %s %r' % (c['key'], src, name))
+        noise = presets[c['noise']] if isinstance(c['noise'], str) else c['noise']
+        decor = []
+        for group, density in c['decor']:
+            if group.startswith('trees:'):
+                ids = []
+                for fam in group[6:].split(','):
+                    if fam not in trees:
+                        raise ValueError('%s: no 2x2 tree of family %s' % (c['key'], fam))
+                    ids += trees[fam]
+                decor.append({'name': group, 'items': [[i, 1] for i in sorted(ids)], 'density': density,
+                              'block': True})
+                continue
+            if group not in kits:
+                raise ValueError('%s: no decor group %s' % (c['key'], group))
+            g = kits[group]
+            decor.append({'name': group, 'items': [[int(i), 1] for i in g['ids']], 'density': density,
+                          'block': bool(g['block'])})
+        entry = {'key': c['key'], 'words': c['words'], 'role': c['role'], 'source': '%s:%s' % (src, name),
+                 'grounds': table[name], 'decor': decor, 'scale': noise[0], 'smooth': noise[1],
+                 'share': c.get('share', 0.3), 'width': c.get('width', 3), 'colour': c['colour']}
+        concepts.append(entry)
+    keys = [c['key'] for c in concepts]
+    for k in (PATH_BASE, BELOW['open'], BELOW['solid']):
+        if k not in keys:
+            raise ValueError('no concept %s' % k)
+    seen = {}
+    for c in concepts:
+        for w in c['words']:
+            if w in seen:
+                raise ValueError('word %r in %s and %s' % (w, seen[w], c['key']))
+            if w in JOINERS or w in STOPWORDS:
+                raise ValueError('word %r of %s is a joiner or stopword' % (w, c['key']))
+            seen[w] = c['key']
+    cave = presets.get('cave', (7, 4))
+    return {
+        'about': 'Cinders of Chaos scenario panel concepts (O824), written by server/tools/gen_editor_scenarios.py',
+        'version': 1,
+        'joiners': JOINERS,
+        'stopwords': STOPWORDS,
+        'pathBase': PATH_BASE,
+        'below': {'open': BELOW['open'], 'solid': BELOW['solid'], 'openShare': BELOW['openShare'],
+                  'scale': cave[0], 'smooth': cave[1]},
+        'shore': dict(sorted(areagen['shore'].items())),
+        'concepts': concepts,
+    }
+
+
+def render(data):
+    return json.dumps(data, indent=1, ensure_ascii=False, sort_keys=False) + '\n'
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--out', default=OUT)
+    ap.add_argument('--check', action='store_true', help='fail when the committed file is not current')
+    args = ap.parse_args(argv)
+    text = render(build())
+    if args.check:
+        try:
+            with open(args.out, encoding='utf-8') as f:
+                old = f.read()
+        except OSError:
+            old = None
+        if old != text:
+            print('%s is not current: run python3 -I server/tools/gen_editor_scenarios.py' % args.out)
+            return 1
+        print('cinders_scenarios.json is current')
+        return 0
+    with open(args.out, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text)
+    print('wrote %s' % args.out)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

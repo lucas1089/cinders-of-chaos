@@ -1,0 +1,342 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 1 Dec 2026 11:00:00 +0000
+Subject: [PATCH] Palette: Recent strip and palette groups over the grid
+
+A quick palette bar sits over the palette grid in every theme. Its
+Recent strip shows the last 18 brushes used (the editor's existing
+Recent list, kept in the settings per client profile): a click picks
+a brush again, Clear empties the list, "Save as group" saves the strip
+as a new named palette. Its Groups row shows the palettes of "My
+Palettes" as buttons: a click opens the group, a right click renames
+it, adds the Recent strip to it or deletes it. The Recent palette's
+item menu also gets "Save Recent as Palette Group...". A multi-selection
+of the grid is saved as a group with the existing My Palettes > New
+palette... entry.
+
+PaletteController gains renameCustomPalette(old, new), refused when the
+new name is taken. Groups stay in the editor settings
+(customPalettesJson), never in the map.
+
+Result: the bar is hidden while Recent and My Palettes are empty; the
+palettes and the Recent list keep their storage.
+---
+ cmake/QmlFiles.cmake                         |   1 +
+ editor/qml/PalettePanel.qml                  |  40 ++++
+ editor/qml/components/QuickPaletteBar.qml    | 191 +++++++++++++++++++
+ editor/qml/controllers/AppController.qml     |   3 +
+ editor/qml/controllers/PaletteController.qml |  12 ++
+ 5 files changed, 247 insertions(+)
+ create mode 100644 editor/qml/components/QuickPaletteBar.qml
+
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 1df96dc..278fa32 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -34,6 +34,7 @@ set(DME_QML_FILES
+     editor/qml/components/OverlayEntryModel.qml
+     editor/qml/components/PaletteBrushButton.qml
+     editor/qml/components/PaletteBrushSizeSelector.qml
++    editor/qml/components/QuickPaletteBar.qml
+     editor/qml/components/PaletteCellMotion.qml
+     editor/qml/components/PaletteItemGrid.qml
+     editor/qml/components/PaletteSmoothScroll.qml
+diff --git a/editor/qml/PalettePanel.qml b/editor/qml/PalettePanel.qml
+index cd24da0..f555dd5 100644
+--- a/editor/qml/PalettePanel.qml
++++ b/editor/qml/PalettePanel.qml
+@@ -711,6 +711,20 @@ Rectangle {
+                 }
+             }
+ 
++            QuickPaletteBar {
++                objectName: "githubQuickPaletteBar"
++                width: parent.width
++                app: paletteRoot.app
++                mapCtrl: paletteRoot.mapCtrl
++                onGroupClicked: name => paletteCol.selectCustomPalette(name)
++                onSaveRecentRequested: serverIds => {
++                    newPaletteField.text = "";
++                    newPaletteDialog.pendingServerIds = serverIds;
++                    newPaletteDialog.targetCategory = "";
++                    newPaletteDialog.open();
++                }
++            }
++
+             Flow {
+                 width: parent.width
+                 visible: !paletteCol.creatureMode && !paletteCol.houseMode
+@@ -923,6 +937,21 @@ Rectangle {
+                 }
+             }
+ 
++            QuickPaletteBar {
++                objectName: "quickPaletteBar"
++                width: parent.width
++                app: paletteRoot.app
++                mapCtrl: paletteRoot.mapCtrl
++                fluentUi: paletteRoot.fluentUi
++                onGroupClicked: name => paletteCol.selectCustomPalette(name)
++                onSaveRecentRequested: serverIds => {
++                    newPaletteField.text = "";
++                    newPaletteDialog.pendingServerIds = serverIds;
++                    newPaletteDialog.targetCategory = "";
++                    newPaletteDialog.open();
++                }
++            }
++
+             Flow {
+                 width: parent.width
+                 visible: !paletteRoot.fluentUi && !paletteCol.creatureMode && !paletteCol.houseMode
+@@ -1266,6 +1295,17 @@ Rectangle {
+             height: visible ? implicitHeight : 0
+             onTriggered: app.clearRecentBrushes()
+         }
++        DmeMenuItem {
++            text: "Save Recent as Palette Group..."
++            visible: paletteCol.currentKind === "Recent" && app.recentBrushIds.length > 0
++            height: visible ? implicitHeight : 0
++            onTriggered: {
++                newPaletteField.text = "";
++                newPaletteDialog.pendingServerIds = app.recentBrushIds.slice(0, 18);
++                newPaletteDialog.targetCategory = "";
++                newPaletteDialog.open();
++            }
++        }
+         MenuSeparator {}
+         DmeMenuItem {
+             text: "Remove from \"" + (paletteCol.currentKind === "My Palettes" ? paletteCol.currentCustomName : paletteCol.currentSubName) + "\""
+diff --git a/editor/qml/components/QuickPaletteBar.qml b/editor/qml/components/QuickPaletteBar.qml
+new file mode 100644
+index 0000000..044be10
+--- /dev/null
++++ b/editor/qml/components/QuickPaletteBar.qml
+@@ -0,0 +1,191 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++import "../themes/fluent/Colors.js" as Colors
++
++// Cinders of Chaos (O824): quick palettes over the palette grid. The Recent strip shows the last 18 brushes
++// used (the Recent list of the editor settings, a click picks one again, Clear empties it); the Groups row shows
++// the named palettes of "My Palettes" (a click opens one, a right click renames or deletes it, "+ Recent" saves
++// the strip as a new group). A multi-selection of the grid is saved as a group with its context menu
++// (My Palettes > New palette...). Everything lives in the editor settings, never in the map.
++Column {
++    id: root
++    required property var app
++    required property var mapCtrl
++    property bool fluentUi: false
++    readonly property int stripSize: 18
++    readonly property var recentIds: (app.recentBrushIds || []).slice(0, stripSize)
++    readonly property int cell: 26
++    signal groupClicked(string name)
++    signal saveRecentRequested(var serverIds)
++
++    spacing: 3
++    visible: recentIds.length > 0 || app.customPaletteNames.length > 0
++
++    Row {
++        width: root.width
++        spacing: 4
++        visible: root.recentIds.length > 0
++        Text {
++            text: "Recent"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++            font.pixelSize: 11
++            font.bold: true
++            anchors.verticalCenter: parent.verticalCenter
++        }
++        Item { width: Math.max(0, root.width - 140); height: 1 }
++        DmeButton {
++            objectName: "quickRecentSave"
++            text: "Save as group"
++            height: 20
++            onClicked: root.saveRecentRequested(root.recentIds.slice())
++        }
++        DmeButton {
++            objectName: "quickRecentClear"
++            text: "Clear"
++            height: 20
++            onClicked: root.app.clearRecentBrushes()
++        }
++    }
++
++    Flow {
++        objectName: "quickRecentStrip"
++        width: root.width
++        spacing: 2
++        visible: root.recentIds.length > 0
++        Repeater {
++            model: root.recentIds
++            delegate: Rectangle {
++                required property int modelData
++                readonly property int clientId: Backend.otbReader.clientIdForServerId(modelData)
++                width: root.cell
++                height: root.cell
++                radius: 3
++                color: root.mapCtrl.brushServerId === modelData ? "#40ffffff" : "#20000000"
++                border.width: 1
++                border.color: root.mapCtrl.brushServerId === modelData ? "#d0d0a0" : "#40ffffff"
++                Image {
++                    anchors.fill: parent
++                    anchors.margins: 1
++                    fillMode: Image.PreserveAspectFit
++                    smooth: false
++                    source: parent.clientId > 0
++                            ? "image://paletteitem/" + parent.clientId + "/" + Backend.sprReader.itemImagesRevision : ""
++                }
++                MouseArea {
++                    id: recentMouse
++                    anchors.fill: parent
++                    hoverEnabled: true
++                    onClicked: root.mapCtrl.useGroundBrush(parent.modelData)
++                    ToolTip.visible: containsMouse
++                    ToolTip.delay: 450
++                    ToolTip.text: (typeof Backend.otbReader.nameForServerId === "function"
++                                   && Backend.otbReader.nameForServerId(parent.modelData) || "Item")
++                                  + "  (" + parent.modelData + ")"
++                }
++            }
++        }
++    }
++
++    Flow {
++        objectName: "quickGroupRow"
++        width: root.width
++        spacing: 3
++        visible: root.app.customPaletteNames.length > 0
++        Text {
++            text: "Groups"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++            font.pixelSize: 11
++            font.bold: true
++            height: 20
++            verticalAlignment: Text.AlignVCenter
++        }
++        Repeater {
++            model: root.app.customPaletteNames
++            delegate: DmeButton {
++                required property string modelData
++                text: modelData + " (" + (root.app.customPalettes[modelData] || []).length + ")"
++                height: 20
++                onClicked: root.groupClicked(modelData)
++                MouseArea {
++                    anchors.fill: parent
++                    acceptedButtons: Qt.RightButton
++                    onClicked: {
++                        groupMenu.name = parent.modelData;
++                        groupMenu.popup();
++                    }
++                }
++            }
++        }
++    }
++
++    DmeMenu {
++        id: groupMenu
++        property string name: ""
++        DmeMenuItem {
++            text: "Rename \"" + groupMenu.name + "\"..."
++            onTriggered: renameDialog.openFor(groupMenu.name)
++        }
++        DmeMenuItem {
++            text: "Add Recent to \"" + groupMenu.name + "\""
++            enabled: root.recentIds.length > 0
++            onTriggered: root.app.addItemsToPalette(groupMenu.name, root.recentIds)
++        }
++        DmeMenuItem {
++            text: "Delete \"" + groupMenu.name + "\""
++            onTriggered: root.app.deleteCustomPalette(groupMenu.name)
++        }
++    }
++
++    DmeDialog {
++        id: renameDialog
++        objectName: "quickGroupRename"
++        property string oldName: ""
++        property string error: ""
++        title: "Rename palette group"
++        function openFor(name) {
++            oldName = name;
++            error = "";
++            open();
++        }
++        function commit() {
++            const name = renameField.text.trim();
++            if (name === "" || name === oldName) {
++                close();
++                return;
++            }
++            if (!root.app.renameCustomPalette(oldName, name)) {
++                error = "A group named \"" + name + "\" already exists.";
++                return;
++            }
++            close();
++        }
++        onOpened: {
++            renameField.text = oldName;
++            renameField.selectAll();
++            renameField.forceActiveFocus();
++        }
++        contentItem: Column {
++            spacing: 8
++            DmeTextField {
++                id: renameField
++                width: 220
++                placeholderText: "Group name"
++                onAccepted: renameDialog.commit()
++            }
++            Text {
++                visible: renameDialog.error !== ""
++                text: renameDialog.error
++                color: "#e08070"
++                font.pixelSize: 11
++            }
++            Row {
++                spacing: 6
++                anchors.horizontalCenter: parent.horizontalCenter
++                DmeButton { text: "OK"; width: 90; onClicked: renameDialog.commit() }
++                DmeButton { text: "Cancel"; width: 90; onClicked: renameDialog.close() }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/controllers/AppController.qml b/editor/qml/controllers/AppController.qml
+index 86ccd33..6988955 100644
+--- a/editor/qml/controllers/AppController.qml
++++ b/editor/qml/controllers/AppController.qml
+@@ -120,6 +120,9 @@ Item {
+     function deleteCustomPalette(name) {
+         palettes.deleteCustomPalette(name);
+     }
++    function renameCustomPalette(oldName, newName) {
++        return palettes.renameCustomPalette(oldName, newName);
++    }
+     function addItemToPalette(name, serverId) {
+         palettes.addItemToPalette(name, serverId);
+     }
+diff --git a/editor/qml/controllers/PaletteController.qml b/editor/qml/controllers/PaletteController.qml
+index 4c7ff00..752a177 100644
+--- a/editor/qml/controllers/PaletteController.qml
++++ b/editor/qml/controllers/PaletteController.qml
+@@ -103,6 +103,18 @@ QtObject {
+         save();
+     }
+ 
++    // Cinders of Chaos (O824): rename a group of My Palettes; false when the new name is taken or empty
++    function renameCustomPalette(oldName, newName) {
++        if (!newName || customPalettes[oldName] === undefined || customPalettes[newName] !== undefined)
++            return false;
++        var copy = JSON.parse(JSON.stringify(customPalettes));
++        copy[newName] = copy[oldName];
++        delete copy[oldName];
++        customPalettes = copy;
++        save();
++        return true;
++    }
++
+     function addItemToPalette(name, serverId) {
+         addItemsToPalette(name, [serverId]);
+     }

@@ -1,0 +1,1796 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 1 Dec 2026 13:05:32 +0000
+Subject: [PATCH] Scenario panel: words become an area in one undo step
+
+Tools > Scenario Panel... (Ctrl+Shift+E) opens a non-modal panel. The
+user types what the area is ("cave", "cave with forest", "deserto com
+cavernas", "grass, river") and presses Generate in area. The first
+concept is the base ground, the others become noise-shaped patches
+(cave, forest, swamp, lava, ...) or winding paths (road, river). The
+words come in English and Portuguese; "with", "com", "and", "e" and a
+comma join them.
+
+The generator is a header-only core, editor/core/cindersscenario.h
+(std only, deterministic per seed, tested outside the editor): a seeded
+fractal noise field per concept, blob patches by coverage, decoration
+scattered by ground with a density and no two trees side by side,
+shores on water, floors below as cave or earth. Its ground and
+decoration ids come from data/1098/cinders/cinders_scenarios.json, the
+table the package ships.
+
+MapView gains scenarioInfo, generateScenario, previewScenarioOnMap,
+applyScenario and clearScenario (editor/map/mapview_scenario.cpp). The
+area is the selection of the current floor (its shape is the mask) or a
+box of the chosen size round the cursor, else the view centre. Apply
+writes every floor in one undo group, places grounds and items with
+automagic off, then borders the changed tiles and their ring with the
+editor's own border logic. "Animate creation" reveals the result in
+waves from the centre over about 0.8 s with the placement sparkle on
+changed tiles; the end state is the same with it off. The render keeps
+a sparkle whose start time lies in the future until it is due.
+
+The panel has a seed field with "New variation", a size picker (20 to
+120), Floors 1-3, a decoration density, an organic edge switch, presets
+(prompt, size, seed, floors in the settings), a preview picture, Show
+on map (the Lua preview layer), Apply, Clear, Undo, a progress bar and
+a log ("cave: 438 SQMs", "Auto-border: ...", "Done, 2/2 concepts
+applied. Ctrl+Z undoes.").
+
+Result: one Ctrl+Z removes a generated area on every floor it wrote.
+---
+ CMakeLists.txt                          |   2 +
+ cmake/QmlFiles.cmake                    |   2 +
+ editor/core/cindersscenario.h           | 678 ++++++++++++++++++++++++
+ editor/core/hotkeysettings.cpp          |   1 +
+ editor/map/mapview.h                    |  24 +
+ editor/map/mapview_render.cpp           |   2 +
+ editor/map/mapview_scenario.cpp         | 495 +++++++++++++++++
+ editor/qml/EditorScene.qml              |  16 +-
+ editor/qml/components/MainMenuBar.qml   |   8 +
+ editor/qml/dialogs/ScenarioDialog.qml   | 357 +++++++++++++
+ editor/qml/tools/ScenarioDialogTool.qml |  10 +
+ 11 files changed, 1594 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersscenario.h
+ create mode 100644 editor/map/mapview_scenario.cpp
+ create mode 100644 editor/qml/dialogs/ScenarioDialog.qml
+ create mode 100644 editor/qml/tools/ScenarioDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index df22168..6e5c945 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -180,6 +180,8 @@ add_executable(DewralMapEditor
+     editor/map/mapview_query.cpp
+     editor/map/mapview_selection.cpp
+     editor/map/mapview_selectsame.cpp
++    editor/map/mapview_scenario.cpp
++    editor/core/cindersscenario.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 278fa32..34a9224 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -80,6 +80,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/GenerationLibraryDialog.qml
+     editor/qml/dialogs/GoToPositionDialog.qml
+     editor/qml/dialogs/GroundClusterGeneratorDialog.qml
++    editor/qml/dialogs/ScenarioDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -178,6 +179,7 @@ set(DME_QML_FILES
+     editor/qml/tools/GenerationLibraryDialogTool.qml
+     editor/qml/tools/GoToPositionDialogTool.qml
+     editor/qml/tools/GroundClusterGeneratorDialogTool.qml
++    editor/qml/tools/ScenarioDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cindersscenario.h b/editor/core/cindersscenario.h
+new file mode 100644
+index 0000000..4bacb88
+--- /dev/null
++++ b/editor/core/cindersscenario.h
+@@ -0,0 +1,678 @@
++#ifndef CINDERSSCENARIO_H
++#define CINDERSSCENARIO_H
++
++// Scenario generator of the scenario panel and the organic brush shape (Cinders of Chaos, O824).
++//
++// Header only, plain C++17 and the standard library: no Qt, so the logic is tested on its own
++// (cinders mapeditor/tools/scenario_core_test.cpp, cut from the patch). The editor side
++// (editor/map/mapview_scenario.cpp) reads the concept table from data/1098/cinders/cinders_scenarios.json,
++// runs generate() and writes the result into the map in one undo action.
++//
++// What it does, in order:
++//  - parsePrompt(): the words of a prompt ("cave with forest", "deserto com cavernas", "grass, river") become
++//    concepts of the table; the first one is the base, the others are patches (blobs) or paths
++//  - generate(): per floor, a seeded value-noise field per concept; patches take the cells above the noise
++//    threshold that gives their coverage share, then a cellular smoothing makes blobs; a path concept
++//    ("road", "river") is a winding line across the long side; water cells get shore pieces by their land sides;
++//    decoration is scattered per concept and ground with a density, never on a path, a water cell or an edge
++//    cell, blocking pieces never side by side; floors below are cave floors in solid rock (darker each floor)
++//  - blobCovers(): the organic brush footprint, a circle whose radius wanders with the angle
++//  - waveOf(): the wave a cell appears in when the creation is animated (from the centre outwards)
++// Everything is a function of the seed: the same prompt, size, seed and mask give the same cells.
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_scenario {
++
++struct Weighted {
++    int id = 0;
++    int weight = 1;
++};
++
++struct DecorGroup {
++    std::string name;
++    std::vector<Weighted> items;
++    double density = 0.0; // chance per inner tile, 0..1
++    bool block = false;   // a blocking piece: never next to another blocking piece
++};
++
++struct Concept {
++    std::string key;
++    std::vector<std::string> words;
++    std::string role = "area"; // area | path | water | river (a water path)
++    std::vector<Weighted> grounds;
++    std::vector<DecorGroup> decor;
++    double scale = 9.0;  // tiles per noise cell of the first octave
++    int smooth = 2;      // cellular smoothing passes of its patches
++    double share = 0.30; // coverage share as a patch
++    int width = 3;       // width of a path
++    unsigned colour = 0x808080u;
++};
++
++struct Table {
++    std::vector<Concept> concepts;
++    std::vector<std::string> joiners;
++    std::vector<std::string> stopwords;
++    std::string pathBase = "grass";   // the base when a prompt names only a path ("road")
++    std::string belowOpen = "cave";   // floors below: open cave floor ...
++    std::string belowSolid = "earth"; // ... in solid rock
++    double belowOpenShare = 0.55;
++    double belowScale = 7.0;
++    int belowSmooth = 4;
++    std::map<std::string, int> shore; // shore piece ids by name (n, e, in_ns, ne, ...)
++
++    int find(const std::string &key) const
++    {
++        for (size_t i = 0; i < concepts.size(); ++i)
++            if (concepts[i].key == key) return static_cast<int>(i);
++        return -1;
++    }
++};
++
++// ------------------------------------------------------------------ hashing and noise
++
++inline uint32_t mix32(uint32_t h)
++{
++    h ^= h >> 16;
++    h *= 0x7feb352dU;
++    h ^= h >> 15;
++    h *= 0x846ca68bU;
++    h ^= h >> 16;
++    return h;
++}
++
++inline uint32_t hash4(uint32_t seed, int32_t x, int32_t y, uint32_t salt)
++{
++    uint32_t h = mix32(seed ^ 0x9e3779b9U);
++    h = mix32(h ^ static_cast<uint32_t>(x) * 0x85ebca6bU);
++    h = mix32(h ^ static_cast<uint32_t>(y) * 0xc2b2ae35U);
++    h = mix32(h ^ salt * 0x27d4eb2fU);
++    return h;
++}
++
++// 0 <= v < 1
++inline double unit(uint32_t seed, int32_t x, int32_t y, uint32_t salt)
++{
++    return static_cast<double>(hash4(seed, x, y, salt)) / 4294967296.0;
++}
++
++inline double smoothStep(double t) { return t * t * (3.0 - 2.0 * t); }
++
++// value noise at (x, y) in lattice units: 0 <= v < 1
++inline double valueNoise(uint32_t seed, uint32_t salt, double x, double y)
++{
++    const double fx0 = std::floor(x), fy0 = std::floor(y);
++    const int32_t ix = static_cast<int32_t>(fx0), iy = static_cast<int32_t>(fy0);
++    const double fx = smoothStep(x - fx0), fy = smoothStep(y - fy0);
++    const double a = unit(seed, ix, iy, salt), b = unit(seed, ix + 1, iy, salt);
++    const double c = unit(seed, ix, iy + 1, salt), d = unit(seed, ix + 1, iy + 1, salt);
++    const double top = a + (b - a) * fx;
++    const double bottom = c + (d - c) * fx;
++    return top + (bottom - top) * fy;
++}
++
++// fractal sum of three octaves, persistence 0.5: 0 <= v < 1, smooth over about `scale` tiles
++inline double fractal(uint32_t seed, uint32_t salt, double x, double y, double scale)
++{
++    if (scale < 1.0) scale = 1.0;
++    double sum = 0.0, amp = 1.0, total = 0.0, freq = 1.0 / scale;
++    for (uint32_t o = 0; o < 3; ++o) {
++        sum += amp * valueNoise(seed, salt * 31u + o, x * freq + o * 17.31, y * freq + o * 9.73);
++        total += amp;
++        amp *= 0.5;
++        freq *= 2.0;
++    }
++    const double v = sum / total;
++    return v >= 1.0 ? 0.999999 : v;
++}
++
++// ------------------------------------------------------------------ prompt
++
++// lower case; the Latin-1 letters of UTF-8 (two bytes, 0xC3 lead) folded to plain ASCII: pântano -> pantano
++inline std::string normalise(const std::string &text)
++{
++    std::string out;
++    out.reserve(text.size());
++    for (size_t i = 0; i < text.size(); ++i) {
++        const unsigned char c = static_cast<unsigned char>(text[i]);
++        if (c == 0xC3 && i + 1 < text.size()) {
++            const unsigned char d = static_cast<unsigned char>(text[i + 1]) | 0x20; // upper -> lower (0x80.. -> 0xA0..)
++            ++i;
++            char base = 0;
++            if (d >= 0xA0 && d <= 0xA5) base = 'a';
++            else if (d == 0xA7) base = 'c';
++            else if (d >= 0xA8 && d <= 0xAB) base = 'e';
++            else if (d >= 0xAC && d <= 0xAF) base = 'i';
++            else if (d == 0xB1) base = 'n';
++            else if ((d >= 0xB2 && d <= 0xB6) || d == 0xB8) base = 'o';
++            else if (d >= 0xB9 && d <= 0xBC) base = 'u';
++            else if (d == 0xBD || d == 0xBF) base = 'y';
++            if (base) out.push_back(base);
++            continue;
++        }
++        if (c >= 'A' && c <= 'Z') out.push_back(static_cast<char>(c - 'A' + 'a'));
++        else out.push_back(static_cast<char>(c));
++    }
++    return out;
++}
++
++// the words of a text: letters and digits; ',' '+' '&' and ';' stand alone (joiners)
++inline std::vector<std::string> tokens(const std::string &text)
++{
++    const std::string s = normalise(text);
++    std::vector<std::string> out;
++    std::string cur;
++    auto flush = [&]() {
++        if (!cur.empty()) out.push_back(cur);
++        cur.clear();
++    };
++    for (char ch : s) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c >= 0x80) {
++            cur.push_back(ch);
++        } else {
++            flush();
++            if (ch == ',' || ch == '+' || ch == '&' || ch == ';') out.push_back(std::string(1, ch));
++        }
++    }
++    flush();
++    return out;
++}
++
++struct Prompt {
++    std::vector<int> concepts;        // indices into Table::concepts, first = base, no repeats
++    std::vector<std::string> unknown; // words that are neither a concept, a joiner nor a stopword
++    std::string error;
++};
++
++inline int conceptForWord(const Table &table, const std::string &word)
++{
++    std::vector<std::string> forms{word};
++    if (word.size() > 3 && word.back() == 's') forms.push_back(word.substr(0, word.size() - 1));
++    if (word.size() > 4 && word.compare(word.size() - 2, 2, "es") == 0)
++        forms.push_back(word.substr(0, word.size() - 2));
++    for (const std::string &form : forms)
++        for (size_t i = 0; i < table.concepts.size(); ++i)
++            for (const std::string &w : table.concepts[i].words)
++                if (normalise(w) == form) return static_cast<int>(i);
++    return -1;
++}
++
++inline Prompt parsePrompt(const Table &table, const std::string &text)
++{
++    Prompt p;
++    const auto listed = [](const std::vector<std::string> &list, const std::string &word) {
++        for (const std::string &w : list)
++            if (w == word) return true;
++        return false;
++    };
++    for (const std::string &tok : tokens(text)) {
++        if (tok == "," || tok == "+" || tok == "&" || tok == ";" || listed(table.joiners, tok)
++            || listed(table.stopwords, tok))
++            continue;
++        const int c = conceptForWord(table, tok);
++        if (c < 0) {
++            if (!listed(p.unknown, tok)) p.unknown.push_back(tok);
++            continue;
++        }
++        if (std::find(p.concepts.begin(), p.concepts.end(), c) == p.concepts.end()) p.concepts.push_back(c);
++    }
++    if (p.concepts.empty()) p.error = "no known concept in the prompt";
++    return p;
++}
++
++// ------------------------------------------------------------------ generation
++
++struct Options {
++    int width = 40;
++    int height = 40;
++    uint32_t seed = 1;
++    int floors = 1;            // 1-3: the floor of the area and the floors below it
++    double density = 1.0;      // decoration density factor, 0-3
++    bool organicEdge = true;   // a box area gets a noisy edge instead of straight sides
++    std::vector<uint8_t> mask; // width * height, 1 = in the area (a selection); empty = the whole box
++};
++
++struct Cell {
++    int16_t kind = -1;        // -1: outside the area, untouched
++    bool path = false;
++    uint16_t ground = 0;
++    std::vector<uint16_t> items; // shore pieces first, then decoration
++};
++
++struct Floor {
++    int dz = 0; // 0 = the floor of the area, 1 = one floor below ...
++    std::vector<Cell> cells;
++};
++
++struct Result {
++    bool ok = false;
++    std::string error;
++    int width = 0;
++    int height = 0;
++    std::vector<Floor> floors;
++    std::vector<std::pair<int, int>> counts; // (kind, tiles) of floor 0, base first
++    int tiles = 0;                           // tiles of every floor
++    int decorations = 0;
++    int shores = 0;
++    std::vector<std::string> log;
++};
++
++namespace detail {
++
++inline int pickWeighted(const std::vector<Weighted> &list, double u)
++{
++    int total = 0;
++    for (const Weighted &w : list) total += std::max(0, w.weight);
++    if (total <= 0) return list.empty() ? 0 : list.front().id;
++    int r = static_cast<int>(u * total);
++    for (const Weighted &w : list) {
++        if (r < std::max(0, w.weight)) return w.id;
++        r -= std::max(0, w.weight);
++    }
++    return list.back().id;
++}
++
++inline bool isWater(const Concept &c) { return c.role == "water" || c.role == "river"; }
++inline bool isPath(const Concept &c) { return c.role == "path" || c.role == "river"; }
++
++// 5-of-9 smoothing of a membership grid inside the area; cells outside the area count as `outside`
++inline void smoothGrid(std::vector<uint8_t> &on, const std::vector<uint8_t> &area, int w, int h, int passes,
++                       bool outside)
++{
++    for (int p = 0; p < passes; ++p) {
++        std::vector<uint8_t> next = on;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const int i = y * w + x;
++                if (!area[static_cast<size_t>(i)]) continue;
++                int n = 0;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) {
++                        const int nx = x + dx, ny = y + dy;
++                        const bool in = nx >= 0 && ny >= 0 && nx < w && ny < h
++                                        && area[static_cast<size_t>(ny * w + nx)];
++                        if (in ? on[static_cast<size_t>(ny * w + nx)] != 0 : outside) ++n;
++                    }
++                next[static_cast<size_t>(i)] = n >= 5 ? 1 : 0;
++            }
++        on.swap(next);
++    }
++}
++
++} // namespace detail
++
++// the area cells of the box: the mask (or the whole box), with a noisy edge when organicEdge is on and the
++// area is at least 8 x 8
++inline std::vector<uint8_t> areaCells(const Options &o)
++{
++    const int w = o.width, h = o.height;
++    std::vector<uint8_t> area(static_cast<size_t>(w) * h, 1);
++    if (!o.mask.empty())
++        for (size_t i = 0; i < area.size() && i < o.mask.size(); ++i) area[i] = o.mask[i] ? 1 : 0;
++    if (!o.organicEdge || w < 8 || h < 8) return area;
++    // distance to the outside, 4-neighbour steps, capped at 4
++    std::vector<int> dist(area.size(), 4);
++    for (int pass = 0; pass < 4; ++pass)
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const size_t i = static_cast<size_t>(y) * w + x;
++                if (!area[i]) { dist[i] = 0; continue; }
++                int best = dist[i];
++                const int nx[4] = {x - 1, x + 1, x, x};
++                const int ny[4] = {y, y, y - 1, y + 1};
++                for (int k = 0; k < 4; ++k) {
++                    const bool out = nx[k] < 0 || ny[k] < 0 || nx[k] >= w || ny[k] >= h
++                                     || !area[static_cast<size_t>(ny[k]) * w + nx[k]];
++                    const int d = out ? 1 : dist[static_cast<size_t>(ny[k]) * w + nx[k]] + 1;
++                    best = std::min(best, d);
++                }
++                dist[i] = best;
++            }
++    std::vector<uint8_t> keep = area;
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = static_cast<size_t>(y) * w + x;
++            if (!area[i] || dist[i] >= 4) continue;
++            const double n = fractal(o.seed, 7u, x, y, 3.0);
++            keep[i] = n < dist[i] / 4.0 + 0.12 ? 1 : 0;
++        }
++    detail::smoothGrid(keep, area, w, h, 1, false);
++    // no hole inside: a dropped cell deep in the area comes back
++    for (size_t i = 0; i < keep.size(); ++i)
++        if (area[i] && dist[i] >= 4) keep[i] = 1;
++    return keep;
++}
++
++// the shore piece names of a water tile from which of its 8 neighbours are land: the pieces are named after the
++// land sides, "in_" pieces for two or more sides, a corner piece for land on a diagonal whose sides are water
++inline std::vector<std::string> shorePieces(bool n, bool e, bool s, bool w, bool ne, bool nw, bool se, bool sw)
++{
++    std::vector<std::string> out;
++    const int k = int(n) + int(e) + int(s) + int(w);
++    if (k == 4) out.push_back("in_nsew");
++    else if (k == 3) out.push_back(!w ? "in_nse" : !s ? "in_new" : !e ? "in_nsw" : "in_sew");
++    else if (k == 2) {
++        if (n && s) out.push_back("in_ns");
++        else if (e && w) out.push_back("in_ew");
++        else out.push_back(std::string("in_") + (n ? "n" : "s") + (e ? "e" : "w"));
++    } else if (k == 1) out.push_back(n ? "n" : e ? "e" : s ? "s" : "w");
++    if (ne && !n && !e) out.push_back("ne");
++    if (nw && !n && !w) out.push_back("nw");
++    if (se && !s && !e) out.push_back("se");
++    if (sw && !s && !w) out.push_back("sw");
++    return out;
++}
++
++// the centre line of a path along the long side: one offset across per step
++inline std::vector<int> pathLine(int length, int across, uint32_t seed, uint32_t salt, double scale)
++{
++    std::vector<int> line(static_cast<size_t>(std::max(0, length)));
++    const double amp = std::min(across / 3.0, 6.0);
++    const double mid = (across - 1) / 2.0;
++    for (int t = 0; t < length; ++t) {
++        const double v = fractal(seed, salt, t, 0.5, std::max(4.0, scale));
++        line[static_cast<size_t>(t)] = static_cast<int>(std::lround(mid + amp * (2.0 * v - 1.0) * 1.6));
++        line[static_cast<size_t>(t)] = std::clamp(line[static_cast<size_t>(t)], 0, std::max(0, across - 1));
++    }
++    return line;
++}
++
++namespace detail {
++
++inline void scatterDecor(const Table &table, const Options &o, Floor &f, const std::vector<uint8_t> &area,
++                         uint32_t salt, int &decorations)
++{
++    const int w = o.width, h = o.height;
++    std::vector<uint8_t> blocked(area.size(), 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = static_cast<size_t>(y) * w + x;
++            Cell &cell = f.cells[i];
++            if (cell.kind < 0 || cell.path) continue;
++            const Concept &c = table.concepts[static_cast<size_t>(cell.kind)];
++            if (isWater(c) || c.decor.empty()) continue;
++            bool inner = true;
++            const int nx[4] = {x - 1, x + 1, x, x};
++            const int ny[4] = {y, y, y - 1, y + 1};
++            for (int k = 0; k < 4 && inner; ++k) {
++                if (nx[k] < 0 || ny[k] < 0 || nx[k] >= w || ny[k] >= h) { inner = false; break; }
++                const Cell &n = f.cells[static_cast<size_t>(ny[k]) * w + nx[k]];
++                if (n.kind != cell.kind || n.path) inner = false;
++            }
++            if (!inner) continue;
++            for (size_t g = 0; g < c.decor.size(); ++g) {
++                const DecorGroup &group = c.decor[g];
++                if (group.items.empty()) continue;
++                const double p = std::clamp(group.density * o.density, 0.0, 1.0);
++                if (unit(o.seed, x, y, salt + 101u + static_cast<uint32_t>(g)) >= p) continue;
++                if (group.block) {
++                    bool near = false;
++                    for (int dy = -1; dy <= 1 && !near; ++dy)
++                        for (int dx = -1; dx <= 1; ++dx) {
++                            const int ax = x + dx, ay = y + dy;
++                            if (ax < 0 || ay < 0 || ax >= w || ay >= h) continue;
++                            if (blocked[static_cast<size_t>(ay) * w + ax]) { near = true; break; }
++                        }
++                    if (near) continue;
++                    blocked[i] = 1;
++                }
++                const int id = pickWeighted(group.items, unit(o.seed, x, y, salt + 211u + static_cast<uint32_t>(g)));
++                if (id > 0) {
++                    cell.items.push_back(static_cast<uint16_t>(id));
++                    ++decorations;
++                }
++                break; // one piece per tile
++            }
++        }
++}
++
++inline void pickGrounds(const Table &table, const Options &o, Floor &f, uint32_t salt)
++{
++    for (int y = 0; y < o.height; ++y)
++        for (int x = 0; x < o.width; ++x) {
++            Cell &cell = f.cells[static_cast<size_t>(y) * o.width + x];
++            if (cell.kind < 0) continue;
++            const Concept &c = table.concepts[static_cast<size_t>(cell.kind)];
++            cell.ground = static_cast<uint16_t>(pickWeighted(c.grounds, unit(o.seed, x, y, salt + 17u)));
++        }
++}
++
++} // namespace detail
++
++inline Result generate(const Table &table, const Prompt &prompt, const Options &opts)
++{
++    Result r;
++    Options o = opts;
++    if (prompt.concepts.empty()) { r.error = prompt.error.empty() ? "no known concept in the prompt" : prompt.error; return r; }
++    if (o.width < 1 || o.height < 1 || o.width > 1024 || o.height > 1024) { r.error = "the size must be 1-1024 a side"; return r; }
++    o.floors = std::clamp(o.floors, 1, 3);
++    o.density = std::clamp(o.density, 0.0, 3.0);
++    if (static_cast<long long>(o.width) * o.height * o.floors > 100000) {
++        r.error = "at most 100000 tiles (width x height x floors)";
++        return r;
++    }
++    if (!o.mask.empty() && o.mask.size() != static_cast<size_t>(o.width) * o.height) {
++        r.error = "the mask does not match the size";
++        return r;
++    }
++    for (int c : prompt.concepts)
++        if (c < 0 || c >= static_cast<int>(table.concepts.size())) { r.error = "bad concept index"; return r; }
++
++    const int w = o.width, h = o.height;
++    r.width = w;
++    r.height = h;
++    const std::vector<uint8_t> area = areaCells(o);
++
++    int base = prompt.concepts.front();
++    std::vector<int> patches, paths;
++    for (size_t k = 0; k < prompt.concepts.size(); ++k) {
++        const int c = prompt.concepts[k];
++        const Concept &cc = table.concepts[static_cast<size_t>(c)];
++        if (k == 0) {
++            if (detail::isPath(cc)) {
++                const int pb = table.find(table.pathBase);
++                if (pb < 0) { r.error = "the path base concept " + table.pathBase + " is not in the table"; return r; }
++                base = pb;
++                paths.push_back(c);
++            }
++            continue;
++        }
++        if (c == base) continue;
++        if (detail::isPath(cc)) paths.push_back(c);
++        else patches.push_back(c);
++    }
++    for (int c : prompt.concepts)
++        if (table.concepts[static_cast<size_t>(c)].grounds.empty()) {
++            r.error = "the concept " + table.concepts[static_cast<size_t>(c)].key + " has no ground";
++            return r;
++        }
++    if (table.concepts[static_cast<size_t>(base)].grounds.empty()) {
++        r.error = "the concept " + table.concepts[static_cast<size_t>(base)].key + " has no ground";
++        return r;
++    }
++
++    // ---- floor 0
++    Floor f0;
++    f0.dz = 0;
++    f0.cells.resize(area.size());
++    for (size_t i = 0; i < area.size(); ++i)
++        if (area[i]) f0.cells[i].kind = static_cast<int16_t>(base);
++
++    const int nPatch = static_cast<int>(patches.size());
++    for (int k = 0; k < nPatch; ++k) {
++        const int c = patches[static_cast<size_t>(k)];
++        const Concept &cc = table.concepts[static_cast<size_t>(c)];
++        const uint32_t salt = 1000u + 37u * static_cast<uint32_t>(c);
++        std::vector<double> values;
++        values.reserve(area.size());
++        std::vector<double> field(area.size(), 0.0);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const size_t i = static_cast<size_t>(y) * w + x;
++                if (f0.cells[i].kind != base) continue;
++                field[i] = fractal(o.seed, salt, x, y, cc.scale);
++                values.push_back(field[i]);
++            }
++        if (values.empty()) continue;
++        const double share = std::clamp(cc.share / std::max(1.0, std::sqrt(static_cast<double>(nPatch))), 0.02, 0.6);
++        std::sort(values.begin(), values.end());
++        const size_t cut = std::min(values.size() - 1,
++                                    static_cast<size_t>((1.0 - share) * static_cast<double>(values.size())));
++        const double threshold = values[cut];
++        std::vector<uint8_t> on(area.size(), 0), room(area.size(), 0);
++        for (size_t i = 0; i < area.size(); ++i) {
++            room[i] = f0.cells[i].kind == base ? 1 : 0;
++            on[i] = room[i] && field[i] >= threshold ? 1 : 0;
++        }
++        detail::smoothGrid(on, room, w, h, cc.smooth, false);
++        for (size_t i = 0; i < area.size(); ++i)
++            if (on[i] && room[i]) f0.cells[i].kind = static_cast<int16_t>(c);
++    }
++
++    for (size_t k = 0; k < paths.size(); ++k) {
++        const int c = paths[k];
++        const Concept &cc = table.concepts[static_cast<size_t>(c)];
++        const bool horizontal = w >= h;
++        const int length = horizontal ? w : h, across = horizontal ? h : w;
++        const std::vector<int> line = pathLine(length, across, o.seed, 5000u + 53u * static_cast<uint32_t>(k), cc.scale * 2.0);
++        const int baseWidth = std::max(1, cc.width);
++        int prev = line.empty() ? 0 : line.front();
++        for (int t = 0; t < length; ++t) {
++            const int centre = line[static_cast<size_t>(t)];
++            const int wide = baseWidth + (unit(o.seed, t, 0, 6000u + static_cast<uint32_t>(k)) < 0.25 ? 1 : 0);
++            const int lo = std::min(prev, centre) - (wide - 1) / 2;
++            const int hi = std::max(prev, centre) + wide / 2;
++            for (int a = lo; a <= hi; ++a) {
++                if (a < 0 || a >= across) continue;
++                const int x = horizontal ? t : a, y = horizontal ? a : t;
++                Cell &cell = f0.cells[static_cast<size_t>(y) * w + x];
++                if (cell.kind < 0) continue;
++                cell.kind = static_cast<int16_t>(c);
++                cell.path = true;
++            }
++            prev = centre;
++        }
++    }
++
++    detail::pickGrounds(table, o, f0, 0u);
++
++    // shores on water next to land (outside the area counts as land)
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            Cell &cell = f0.cells[static_cast<size_t>(y) * w + x];
++            if (cell.kind < 0 || !detail::isWater(table.concepts[static_cast<size_t>(cell.kind)])) continue;
++            const auto land = [&](int ax, int ay) {
++                if (ax < 0 || ay < 0 || ax >= w || ay >= h) return true;
++                const Cell &n = f0.cells[static_cast<size_t>(ay) * w + ax];
++                return n.kind < 0 || !detail::isWater(table.concepts[static_cast<size_t>(n.kind)]);
++            };
++            for (const std::string &name : shorePieces(land(x, y - 1), land(x + 1, y), land(x, y + 1), land(x - 1, y),
++                                                       land(x + 1, y - 1), land(x - 1, y - 1), land(x + 1, y + 1),
++                                                       land(x - 1, y + 1))) {
++                const auto it = table.shore.find(name);
++                if (it == table.shore.end() || it->second <= 0) continue;
++                cell.items.push_back(static_cast<uint16_t>(it->second));
++                ++r.shores;
++            }
++        }
++
++    detail::scatterDecor(table, o, f0, area, 0u, r.decorations);
++
++    std::map<int, int> count;
++    for (const Cell &cell : f0.cells)
++        if (cell.kind >= 0) ++count[cell.kind];
++    if (count.count(base)) r.counts.push_back({base, count[base]});
++    for (int c : prompt.concepts)
++        if (c != base && count.count(c)) r.counts.push_back({c, count[c]});
++    for (const auto &kv : count) r.tiles += kv.second;
++    for (const auto &pc : r.counts) {
++        const Concept &cc = table.concepts[static_cast<size_t>(pc.first)];
++        std::string kind = pc.first == base ? "base" : detail::isPath(cc) ? "path" : "patches";
++        r.log.push_back(cc.key + ": " + std::to_string(pc.second) + " SQMs (" + kind + ")");
++    }
++    r.floors.push_back(std::move(f0));
++
++    // ---- floors below: cave floor in rock, the open share smaller each floor down
++    if (o.floors > 1) {
++        const int open = table.find(table.belowOpen), solid = table.find(table.belowSolid);
++        if (open < 0 || solid < 0 || table.concepts[static_cast<size_t>(open)].grounds.empty()
++            || table.concepts[static_cast<size_t>(solid)].grounds.empty()) {
++            r.error = "the table has no " + table.belowOpen + " / " + table.belowSolid + " for the floors below";
++            r.floors.clear();
++            return r;
++        }
++        for (int dz = 1; dz < o.floors; ++dz) {
++            Floor f;
++            f.dz = dz;
++            f.cells.resize(area.size());
++            std::vector<uint8_t> on(area.size(), 0);
++            const double share = std::max(0.25, table.belowOpenShare - 0.06 * (dz - 1));
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x) {
++                    const size_t i = static_cast<size_t>(y) * w + x;
++                    if (!area[i]) continue;
++                    on[i] = fractal(o.seed + 7919u * static_cast<uint32_t>(dz), 3000u, x, y, table.belowScale) < share ? 1 : 0;
++                }
++            detail::smoothGrid(on, area, w, h, table.belowSmooth, false);
++            int nOpen = 0, nSolid = 0;
++            for (size_t i = 0; i < area.size(); ++i) {
++                if (!area[i]) continue;
++                f.cells[i].kind = static_cast<int16_t>(on[i] ? open : solid);
++                (on[i] ? nOpen : nSolid)++;
++            }
++            detail::pickGrounds(table, o, f, 100u * static_cast<uint32_t>(dz));
++            detail::scatterDecor(table, o, f, area, 100u * static_cast<uint32_t>(dz), r.decorations);
++            r.tiles += nOpen + nSolid;
++            r.log.push_back("floor +" + std::to_string(dz) + " down: " + table.belowOpen + " " + std::to_string(nOpen)
++                            + ", " + table.belowSolid + " " + std::to_string(nSolid));
++            r.floors.push_back(std::move(f));
++        }
++    }
++    r.log.push_back("decoration: " + std::to_string(r.decorations) + " pieces"
++                    + (r.shores ? ", shore: " + std::to_string(r.shores) + " pieces" : std::string()));
++    r.ok = true;
++    return r;
++}
++
++// ------------------------------------------------------------------ organic brush and animation
++
++// the organic brush footprint: a circle of radius `size` whose edge wanders between 0.6 and 1 of it with the
++// angle (eight control points round the circle, a new shape per seed); size 0 is one tile
++inline bool blobCovers(int dx, int dy, int size, uint32_t seed)
++{
++    if (size <= 0) return dx == 0 && dy == 0;
++    if (std::abs(dx) > size || std::abs(dy) > size) return false;
++    const double d = std::sqrt(static_cast<double>(dx * dx + dy * dy));
++    if (d <= size * 0.55) return true;
++    const double pi = 3.14159265358979323846;
++    const double t = (std::atan2(static_cast<double>(dy), static_cast<double>(dx)) + pi) / (2.0 * pi) * 8.0;
++    const int i0 = static_cast<int>(std::floor(t)) % 8;
++    const int i1 = (i0 + 1) % 8;
++    const double f = smoothStep(t - std::floor(t));
++    const double a = unit(seed, i0, 0, 77u), b = unit(seed, i1, 0, 77u);
++    const double radius = size * (0.6 + 0.4 * (a + (b - a) * f)) + 0.5;
++    return d <= radius;
++}
++
++// the wave (0 .. waves-1) a cell of a w x h box appears in: by its distance from the centre, with a little noise
++inline int waveOf(int x, int y, int w, int h, int waves, uint32_t seed)
++{
++    if (waves <= 1) return 0;
++    const double cx = (w - 1) / 2.0, cy = (h - 1) / 2.0;
++    const double maxD = std::sqrt(cx * cx + cy * cy) + 1e-9;
++    const double d = std::sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / maxD;
++    const double jitter = (unit(seed, x, y, 99u) - 0.5) * 0.15;
++    const int wave = static_cast<int>(std::floor((d + jitter) * waves));
++    return std::clamp(wave, 0, waves - 1);
++}
++
++} // namespace cinders_scenario
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index c36b971..e10c934 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -65,6 +65,7 @@ const Command commands[] = {
+     {"dungeon_generator", "Dungeon Generator", "Tools", "", "editor"},
+     {"terrain_generator", "Terrain Generator", "Tools", "", "editor"},
+     {"ground_prefab_generator", "Ground Prefab Generator", "Tools", "", "editor"},
++    {"scenario_panel", "Scenario Panel", "Tools", "Ctrl+Shift+E", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+     {"show_palette", "Show palette", "View", "Ctrl+B", "window"},
+     {"show_fps", "Show FPS", "View", "", "window"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 81ac0e5..8d881e3 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -42,6 +42,8 @@
+ 
+ class QTimer;
+ 
++namespace cinders_scenario { struct Table; struct Result; }
++
+ class MapView : public QQuickItem
+ {
+     Q_OBJECT
+@@ -795,6 +797,17 @@ public:
+     // visible area, else (scope "floor") the whole floor; at most 100000 tiles. x, y < 0 picks the one selected
+     // tile, else the right-clicked one. Returns success, count, limited, what, scope and a log line.
+     Q_INVOKABLE QVariantMap selectSame(int x, int y, bool preferItem, const QString &scope);
++    // Cinders of Chaos (O824): the scenario panel. scenarioInfo() loads data/1098/cinders/cinders_scenarios.json
++    // (concepts, words, colours); generateScenario() runs the generator (editor/core/cindersscenario.h) on the
++    // selection of the current floor, else on a box of options.width x options.height round the cursor or the view
++    // centre, and returns the log, counts and a preview picture (a data: URL) without changing the map;
++    // previewScenarioOnMap() shows it over the map; applyScenario() writes it in one undo action, borders it with the
++    // editor's border logic and, when animate is on, reveals it in waves from the centre with a sparkle.
++    Q_INVOKABLE QVariantMap scenarioInfo();
++    Q_INVOKABLE QVariantMap generateScenario(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap previewScenarioOnMap();
++    Q_INVOKABLE QVariantMap applyScenario(bool animate);
++    Q_INVOKABLE void clearScenario();
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+     Q_INVOKABLE QVariantMap replaceSameWithBrush();
+     // removes the top item (never the ground) of every selected tile, or of the right-clicked tile
+@@ -1174,6 +1187,17 @@ private:
+     struct ActiveEffect { int x, y, z; qint64 startMs; };
+     std::vector<ActiveEffect> m_activeEffects;
+     bool m_placeEffect = true;
++    // the scenario panel (O824): the concept table, the last generated result and where it goes, the reveal waves
++    bool loadScenarioTable();
++    void scenarioRevealStep();
++    std::shared_ptr<cinders_scenario::Table> m_scenarioTable;
++    std::shared_ptr<cinders_scenario::Result> m_scenarioResult;
++    QString m_scenarioTableError;
++    QString m_scenarioPath;
++    int m_scenarioX = 0, m_scenarioY = 0, m_scenarioZ = 7;
++    quint32 m_scenarioSeed = 1;
++    std::vector<QVariantList> m_scenarioReveal;
++    int m_scenarioRevealIndex = 0;
+     // the last Select Same (O824): 1 item, 2 ground; the item id or the ground brush
+     int m_selectSameMode = 0;
+     int m_selectSameId = 0;
+diff --git a/editor/map/mapview_render.cpp b/editor/map/mapview_render.cpp
+index 5467fe0..2ae116a 100644
+--- a/editor/map/mapview_render.cpp
++++ b/editor/map/mapview_render.cpp
+@@ -203,6 +203,8 @@ void MapView::renderCollectEffectInstances(std::vector<float> &out)
+     std::vector<ActiveEffect> keep;
+     keep.reserve(m_activeEffects.size());
+     for (const ActiveEffect &e : m_activeEffects) {
++        // an effect may start later (the scenario panel's waves, O824): kept, not drawn yet
++        if (now < e.startMs) { keep.push_back(e); continue; }
+         const int frame = static_cast<int>((now - e.startMs) / frameMs);
+         if (frame >= frames) continue;
+         keep.push_back(e);
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+new file mode 100644
+index 0000000..48f8561
+--- /dev/null
++++ b/editor/map/mapview_scenario.cpp
+@@ -0,0 +1,495 @@
++// Cinders of Chaos (O824): the scenario panel. A prompt ("cave with forest", "deserto com cavernas") becomes an
++// area of grounds, patches, paths and decoration through the header-only generator editor/core/cindersscenario.h,
++// with the concept table data/1098/cinders/cinders_scenarios.json (written by our server/tools/gen_editor_scenarios.py
++// and copied into the editor's data folder by mapeditor/tools/merge_brushes.py).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "cindersscenario.h"
++#include "dmedatadir.h"
++
++#include <QBuffer>
++#include <QByteArray>
++#include <QDir>
++#include <QFile>
++#include <QImage>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QPainter>
++#include <QSet>
++#include <QTimer>
++#include <algorithm>
++#include <cmath>
++#include <vector>
++
++namespace cs = cinders_scenario;
++
++namespace {
++
++constexpr int kRevealWaves = 8;
++constexpr int kRevealStepMs = 100;    // 8 waves in about 0.8 s
++constexpr int kRevealTileLimit = 20000;
++constexpr int kSparkleLimit = 4000;
++
++std::vector<cs::Weighted> weightedList(const QJsonArray &array)
++{
++    std::vector<cs::Weighted> out;
++    for (const QJsonValue &v : array) {
++        const QJsonArray pair = v.toArray();
++        if (pair.size() < 1) continue;
++        const int id = pair.at(0).toInt();
++        const int weight = pair.size() > 1 ? pair.at(1).toInt(1) : 1;
++        if (id > 0 && id <= 65535) out.push_back({id, std::max(0, weight)});
++    }
++    return out;
++}
++
++std::vector<std::string> stringList(const QJsonArray &array)
++{
++    std::vector<std::string> out;
++    for (const QJsonValue &v : array) out.push_back(v.toString().toStdString());
++    return out;
++}
++
++QString scenarioFile(QString *searched)
++{
++    const QDir data(dmeDataDir());
++    QStringList candidates{data.filePath(QStringLiteral("1098/cinders/cinders_scenarios.json"))};
++    for (const QString &dir : data.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
++        candidates << data.filePath(dir + QStringLiteral("/cinders/cinders_scenarios.json"));
++    for (const QString &path : candidates)
++        if (QFile::exists(path)) return path;
++    if (searched) *searched = candidates.first();
++    return QString();
++}
++
++} // namespace
++
++bool MapView::loadScenarioTable()
++{
++    if (m_scenarioTable) return true;
++    QString searched;
++    const QString path = scenarioFile(&searched);
++    if (path.isEmpty()) {
++        m_scenarioTableError = QStringLiteral("The scenario table is missing: %1").arg(searched);
++        return false;
++    }
++    QFile file(path);
++    if (!file.open(QIODevice::ReadOnly)) {
++        m_scenarioTableError = QStringLiteral("Cannot read %1").arg(path);
++        return false;
++    }
++    QJsonParseError parseError;
++    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
++    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
++        m_scenarioTableError = QStringLiteral("%1: %2").arg(path, parseError.errorString());
++        return false;
++    }
++    const QJsonObject root = doc.object();
++    auto table = std::make_shared<cs::Table>();
++    table->joiners = stringList(root.value(QStringLiteral("joiners")).toArray());
++    table->stopwords = stringList(root.value(QStringLiteral("stopwords")).toArray());
++    table->pathBase = root.value(QStringLiteral("pathBase")).toString(QStringLiteral("grass")).toStdString();
++    const QJsonObject below = root.value(QStringLiteral("below")).toObject();
++    table->belowOpen = below.value(QStringLiteral("open")).toString(QStringLiteral("cave")).toStdString();
++    table->belowSolid = below.value(QStringLiteral("solid")).toString(QStringLiteral("earth")).toStdString();
++    table->belowOpenShare = below.value(QStringLiteral("openShare")).toDouble(0.55);
++    table->belowScale = below.value(QStringLiteral("scale")).toDouble(7.0);
++    table->belowSmooth = below.value(QStringLiteral("smooth")).toInt(4);
++    const QJsonObject shore = root.value(QStringLiteral("shore")).toObject();
++    for (auto it = shore.begin(); it != shore.end(); ++it) table->shore[it.key().toStdString()] = it.value().toInt();
++    for (const QJsonValue &value : root.value(QStringLiteral("concepts")).toArray()) {
++        const QJsonObject o = value.toObject();
++        cs::Concept c;
++        c.key = o.value(QStringLiteral("key")).toString().toStdString();
++        c.words = stringList(o.value(QStringLiteral("words")).toArray());
++        c.role = o.value(QStringLiteral("role")).toString(QStringLiteral("area")).toStdString();
++        c.grounds = weightedList(o.value(QStringLiteral("grounds")).toArray());
++        c.scale = o.value(QStringLiteral("scale")).toDouble(9.0);
++        c.smooth = o.value(QStringLiteral("smooth")).toInt(2);
++        c.share = o.value(QStringLiteral("share")).toDouble(0.3);
++        c.width = o.value(QStringLiteral("width")).toInt(3);
++        bool ok = false;
++        const uint colour = o.value(QStringLiteral("colour")).toString().mid(1).toUInt(&ok, 16);
++        c.colour = ok ? colour : 0x808080u;
++        for (const QJsonValue &g : o.value(QStringLiteral("decor")).toArray()) {
++            const QJsonObject go = g.toObject();
++            cs::DecorGroup group;
++            group.name = go.value(QStringLiteral("name")).toString().toStdString();
++            group.items = weightedList(go.value(QStringLiteral("items")).toArray());
++            group.density = go.value(QStringLiteral("density")).toDouble(0.0);
++            group.block = go.value(QStringLiteral("block")).toBool(false);
++            c.decor.push_back(std::move(group));
++        }
++        if (!c.key.empty()) table->concepts.push_back(std::move(c));
++    }
++    if (table->concepts.empty()) {
++        m_scenarioTableError = QStringLiteral("%1 has no concepts").arg(path);
++        return false;
++    }
++    m_scenarioPath = path;
++    m_scenarioTable = table;
++    m_scenarioTableError.clear();
++    return true;
++}
++
++QVariantMap MapView::scenarioInfo()
++{
++    QVariantMap result;
++    const bool ok = loadScenarioTable();
++    result.insert(QStringLiteral("success"), ok);
++    if (!ok) {
++        result.insert(QStringLiteral("error"), m_scenarioTableError);
++        return result;
++    }
++    QVariantList concepts;
++    for (const cs::Concept &c : m_scenarioTable->concepts) {
++        QStringList words;
++        for (const std::string &w : c.words) words << QString::fromStdString(w);
++        concepts.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(c.key)},
++                                    {QStringLiteral("role"), QString::fromStdString(c.role)},
++                                    {QStringLiteral("words"), words},
++                                    {QStringLiteral("colour"), QStringLiteral("#%1").arg(c.colour, 6, 16, QLatin1Char('0'))}});
++    }
++    result.insert(QStringLiteral("concepts"), concepts);
++    result.insert(QStringLiteral("path"), m_scenarioPath);
++    return result;
++}
++
++QVariantMap MapView::generateScenario(const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    if (!loadScenarioTable()) {
++        result.insert(QStringLiteral("error"), m_scenarioTableError);
++        return result;
++    }
++    const cs::Table &table = *m_scenarioTable;
++    const QString text = options.value(QStringLiteral("prompt")).toString();
++    const cs::Prompt prompt = cs::parsePrompt(table, text.toStdString());
++    QStringList unknown;
++    for (const std::string &w : prompt.unknown) unknown << QString::fromStdString(w);
++    result.insert(QStringLiteral("unknown"), unknown);
++    if (prompt.concepts.empty()) {
++        QStringList keys;
++        for (const cs::Concept &c : table.concepts) keys << QString::fromStdString(c.key);
++        result.insert(QStringLiteral("error"), QStringLiteral("No known word in \"%1\". Try: %2.").arg(text, keys.join(QStringLiteral(", "))));
++        return result;
++    }
++
++    cs::Options o;
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    o.floors = std::clamp(options.value(QStringLiteral("floors"), 1).toInt(), 1, 3);
++    o.density = std::clamp(options.value(QStringLiteral("density"), 1.0).toDouble(), 0.0, 3.0);
++    o.organicEdge = options.value(QStringLiteral("organicEdge"), true).toBool();
++    const int z = m_navigationController.floor();
++    int originX = 0, originY = 0;
++    QString where;
++
++    // the selection of the current floor, else a box round the cursor or the view centre
++    std::vector<quint64> picked;
++    if (options.value(QStringLiteral("useSelection"), true).toBool())
++        for (quint64 key : m_selectionController.selected())
++            if (selZ(key) == z) picked.push_back(key);
++    if (picked.size() > 1) {
++        int minX = 65535, minY = 65535, maxX = 0, maxY = 0;
++        for (quint64 key : picked) {
++            minX = std::min(minX, selX(key));
++            maxX = std::max(maxX, selX(key));
++            minY = std::min(minY, selY(key));
++            maxY = std::max(maxY, selY(key));
++        }
++        o.width = maxX - minX + 1;
++        o.height = maxY - minY + 1;
++        if (o.width > 1024 || o.height > 1024) {
++            result.insert(QStringLiteral("error"), QStringLiteral("The selection is wider than 1024 tiles."));
++            return result;
++        }
++        o.mask.assign(static_cast<size_t>(o.width) * o.height, 0);
++        for (quint64 key : picked)
++            o.mask[static_cast<size_t>(selY(key) - minY) * o.width + (selX(key) - minX)] = 1;
++        o.organicEdge = options.value(QStringLiteral("organicEdgeInSelection"), false).toBool();
++        originX = minX;
++        originY = minY;
++        where = QStringLiteral("selection, %1 tiles").arg(picked.size());
++    } else {
++        o.width = std::clamp(options.value(QStringLiteral("width"), 40).toInt(), 4, 316);
++        o.height = std::clamp(options.value(QStringLiteral("height"), 40).toInt(), 4, 316);
++        int cx = m_hoverX, cy = m_hoverY;
++        if (cx < 0 || cy < 0) {
++            const int tileSize = std::max(1, m_navigationController.tileSize());
++            cx = static_cast<int>(m_navigationController.originX() + width() / tileSize / 2.0);
++            cy = static_cast<int>(m_navigationController.originY() + height() / tileSize / 2.0);
++        }
++        originX = std::clamp(cx - o.width / 2, 0, 65535 - o.width);
++        originY = std::clamp(cy - o.height / 2, 0, 65535 - o.height);
++        where = QStringLiteral("%1 x %2 at %3, %4").arg(o.width).arg(o.height).arg(originX).arg(originY);
++    }
++    if (z + o.floors - 1 > 15) o.floors = 16 - z;
++
++    auto generated = std::make_shared<cs::Result>(cs::generate(table, prompt, o));
++    if (!generated->ok) {
++        result.insert(QStringLiteral("error"), QString::fromStdString(generated->error));
++        return result;
++    }
++    m_scenarioResult = generated;
++    m_scenarioX = originX;
++    m_scenarioY = originY;
++    m_scenarioZ = z;
++    m_scenarioSeed = o.seed;
++
++    // the preview picture: one colour per concept, decoration darker, outside transparent
++    const int w = generated->width, h = generated->height;
++    const int scale = std::clamp(192 / std::max(w, h), 1, 6);
++    QImage image(w * scale, h * scale, QImage::Format_ARGB32);
++    image.fill(Qt::transparent);
++    {
++        QPainter painter(&image);
++        const cs::Floor &f = generated->floors.front();
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const cs::Cell &cell = f.cells[static_cast<size_t>(y) * w + x];
++                if (cell.kind < 0) continue;
++                const uint rgb = table.concepts[static_cast<size_t>(cell.kind)].colour;
++                QColor colour(QRgb(0xff000000u | rgb));
++                if (!cell.items.empty()) colour = colour.darker(165);
++                painter.fillRect(x * scale, y * scale, scale, scale, colour);
++            }
++    }
++    QByteArray png;
++    QBuffer buffer(&png);
++    buffer.open(QIODevice::WriteOnly);
++    image.save(&buffer, "PNG");
++
++    QStringList log;
++    QStringList applied;
++    for (const auto &count : generated->counts)
++        applied << QString::fromStdString(table.concepts[static_cast<size_t>(count.first)].key);
++    log << QStringLiteral("Prompt: %1 (%2)").arg(applied.join(QStringLiteral(" + ")), where);
++    if (!unknown.isEmpty()) log << QStringLiteral("Unknown words skipped: %1").arg(unknown.join(QStringLiteral(", ")));
++    for (const std::string &line : generated->log) log << QString::fromStdString(line);
++    log << QStringLiteral("Variation #%1, %2 tiles. Apply writes it; Ctrl+Z undoes.").arg(o.seed).arg(generated->tiles);
++
++    QVariantList counts;
++    for (const auto &count : generated->counts) {
++        const cs::Concept &c = table.concepts[static_cast<size_t>(count.first)];
++        counts.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(c.key)},
++                                  {QStringLiteral("tiles"), count.second},
++                                  {QStringLiteral("colour"), QStringLiteral("#%1").arg(c.colour, 6, 16, QLatin1Char('0'))}});
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    result.insert(QStringLiteral("counts"), counts);
++    result.insert(QStringLiteral("concepts"), static_cast<int>(prompt.concepts.size()));
++    result.insert(QStringLiteral("x"), originX);
++    result.insert(QStringLiteral("y"), originY);
++    result.insert(QStringLiteral("z"), z);
++    result.insert(QStringLiteral("width"), w);
++    result.insert(QStringLiteral("height"), h);
++    result.insert(QStringLiteral("floors"), static_cast<int>(generated->floors.size()));
++    result.insert(QStringLiteral("tiles"), generated->tiles);
++    result.insert(QStringLiteral("decorations"), generated->decorations);
++    result.insert(QStringLiteral("seed"), static_cast<qint64>(o.seed));
++    result.insert(QStringLiteral("preview"), QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.toBase64()));
++    return result;
++}
++
++QVariantMap MapView::previewScenarioOnMap()
++{
++    if (!m_scenarioResult) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("Generate first.")}};
++    const cs::Result &r = *m_scenarioResult;
++    QVariantList tiles;
++    for (const cs::Floor &f : r.floors)
++        for (int y = 0; y < r.height; ++y)
++            for (int x = 0; x < r.width; ++x) {
++                const cs::Cell &cell = f.cells[static_cast<size_t>(y) * r.width + x];
++                if (cell.kind < 0 || cell.ground == 0) continue;
++                QVariantList items{QVariantMap{{QStringLiteral("id"), static_cast<int>(cell.ground)}, {QStringLiteral("count"), 0}}};
++                for (uint16_t id : cell.items)
++                    items.append(QVariantMap{{QStringLiteral("id"), static_cast<int>(id)}, {QStringLiteral("count"), 0}});
++                tiles.append(QVariantMap{{QStringLiteral("x"), m_scenarioX + x},
++                                         {QStringLiteral("y"), m_scenarioY + y},
++                                         {QStringLiteral("z"), m_scenarioZ + f.dz},
++                                         {QStringLiteral("items"), items}});
++            }
++    const QVariantMap patch{{QStringLiteral("success"), true},
++                            {QStringLiteral("originX"), m_scenarioX},
++                            {QStringLiteral("originY"), m_scenarioY},
++                            {QStringLiteral("originZ"), m_scenarioZ},
++                            {QStringLiteral("tiles"), tiles}};
++    return setLuaPreview(patch, m_scenarioX, m_scenarioY, m_scenarioZ);
++}
++
++void MapView::clearScenario()
++{
++    m_scenarioReveal.clear();
++    m_scenarioRevealIndex = 0;
++    m_scenarioResult.reset();
++    clearLuaPreview();
++}
++
++QVariantMap MapView::applyScenario(bool animate)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_scenarioResult || !m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Generate first."));
++        return result;
++    }
++    if (!m_brushController.store()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Map brushes are not available."));
++        return result;
++    }
++    const std::shared_ptr<cs::Result> generated = m_scenarioResult;
++    const cs::Result &r = *generated;
++    const int w = r.width, h = r.height;
++    m_scenarioReveal.clear();
++    clearLuaPreview();
++
++    // the old look of the floor of the area, wave by wave, for the reveal
++    std::vector<QVariantList> reveal;
++    const bool reveal_on = animate && r.tiles <= kRevealTileLimit;
++    if (reveal_on) {
++        reveal.assign(kRevealWaves, QVariantList());
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const cs::Floor &f = r.floors.front();
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                if (f.cells[static_cast<size_t>(y) * w + x].kind < 0) continue;
++                const int wave = cs::waveOf(x, y, w, h, kRevealWaves, m_scenarioSeed);
++                if (wave == 0) continue;
++                QVariantList items;
++                if (const OtbmTile *tile = m_otbm->tileAt(m_scenarioX + x, m_scenarioY + y, m_scenarioZ))
++                    for (const OtbmMapItem &item : tile->items)
++                        items.append(QVariantMap{{QStringLiteral("id"), static_cast<int>(item.server_id)},
++                                                 {QStringLiteral("count"), std::min<int>(255, item.count)}});
++                reveal[static_cast<size_t>(wave)].append(QVariantMap{{QStringLiteral("x"), m_scenarioX + x},
++                                                                     {QStringLiteral("y"), m_scenarioY + y},
++                                                                     {QStringLiteral("z"), m_scenarioZ},
++                                                                     {QStringLiteral("items"), items}});
++            }
++    }
++
++    int written = 0, skippedHouse = 0, bordered = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        beginEditBatch();
++        const bool savedBulk = m_brushController.bulkEdit();
++        const bool savedAuto = m_brushController.automagic();
++        const bool savedFx = m_placeEffect;
++        const int savedFloor = m_navigationController.floor();
++        m_brushController.setBulkEdit(true);
++        m_placeEffect = false;
++        m_otbm->beginUndoGroup();
++        for (const cs::Floor &f : r.floors) {
++            const int z = m_scenarioZ + f.dz;
++            if (z < 0 || z > 15) continue;
++            // the border logic works on the current floor: the floor of this layer while it is written
++            m_navigationController.floor() = z;
++            m_groundNameCache.clear();
++            m_brushController.automagic() = false;
++            QSet<quint64> changed;
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x) {
++                    const cs::Cell &cell = f.cells[static_cast<size_t>(y) * w + x];
++                    if (cell.kind < 0 || cell.ground == 0) continue;
++                    const int mx = m_scenarioX + x, my = m_scenarioY + y;
++                    const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++                    if (tile && tile->is_house) { ++skippedHouse; continue; }
++                    bool removed = false;
++                    while (m_otbm->removeTopItem(mx, my, z)) removed = true;
++                    if (removed) onTileEdited(mx, my, z);
++                    placeItemOnFloor(mx, my, z, cell.ground);
++                    for (uint16_t id : cell.items) placeItemOnFloor(mx, my, z, id);
++                    changed.insert(posKey(mx, my));
++                    ++written;
++                }
++            m_brushController.automagic() = true;
++            m_groundNameCache.clear();
++            QSet<quint64> ring;
++            for (const quint64 pk : changed) {
++                const int cx = static_cast<int>(pk >> 32), cy = static_cast<int>(pk & 0xffffffffu);
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) ring.insert(posKey(cx + dx, cy + dy));
++            }
++            for (const quint64 pk : ring) {
++                const int bx = static_cast<int>(pk >> 32), by = static_cast<int>(pk & 0xffffffffu);
++                if (bx < 0 || by < 0 || bx > 65535 || by > 65535) continue;
++                recomputeBordersAt(bx, by);
++                ++bordered;
++            }
++        }
++        m_otbm->endUndoGroup();
++        m_navigationController.floor() = savedFloor;
++        m_groundNameCache.clear();
++        m_placeEffect = savedFx;
++        m_brushController.automagic() = savedAuto;
++        m_brushController.setBulkEdit(savedBulk);
++        endEditBatch();
++    }
++    refreshAfterEdit(0);
++
++    // the sparkle over the changed tiles of the floor of the area, wave by wave
++    if (animate) {
++        const qint64 now = m_effectClock.elapsed();
++        const cs::Floor &f = r.floors.front();
++        const int total = std::max(1, r.tiles);
++        const double keep = std::min(1.0, static_cast<double>(kSparkleLimit) / total);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                if (f.cells[static_cast<size_t>(y) * w + x].kind < 0) continue;
++                if (keep < 1.0 && cs::unit(m_scenarioSeed, x, y, 4242u) >= keep) continue;
++                const int wave = cs::waveOf(x, y, w, h, kRevealWaves, m_scenarioSeed);
++                m_activeEffects.push_back({m_scenarioX + x, m_scenarioY + y, m_scenarioZ,
++                                           now + static_cast<qint64>(wave) * kRevealStepMs});
++            }
++    }
++    if (reveal_on) {
++        m_scenarioReveal = std::move(reveal);
++        m_scenarioRevealIndex = 0;
++        scenarioRevealStep();
++    }
++    emit contentUpdated();
++    update();
++
++    const cs::Table &table = *m_scenarioTable;
++    QStringList log;
++    for (const auto &count : r.counts)
++        log << QStringLiteral("%1: %2 SQMs").arg(QString::fromStdString(table.concepts[static_cast<size_t>(count.first)].key))
++                   .arg(count.second);
++    log << QStringLiteral("Auto-border: %1 tiles checked").arg(bordered);
++    if (skippedHouse) log << QStringLiteral("%1 house tiles left as they were").arg(skippedHouse);
++    log << QStringLiteral("Done, %1/%1 concepts applied, %2 tiles written. Ctrl+Z undoes.").arg(r.counts.size()).arg(written);
++    m_scenarioResult.reset();
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    result.insert(QStringLiteral("tiles"), written);
++    return result;
++}
++
++void MapView::scenarioRevealStep()
++{
++    // wave k shows: the new tiles of waves 0..k, the old tiles of the rest (a Lua preview over the map)
++    ++m_scenarioRevealIndex;
++    QVariantList hidden;
++    for (size_t k = static_cast<size_t>(m_scenarioRevealIndex); k < m_scenarioReveal.size(); ++k)
++        hidden.append(m_scenarioReveal[k]);
++    if (hidden.isEmpty()) {
++        m_scenarioReveal.clear();
++        clearLuaPreview();
++        return;
++    }
++    const QVariantMap patch{{QStringLiteral("success"), true},
++                            {QStringLiteral("originX"), m_scenarioX},
++                            {QStringLiteral("originY"), m_scenarioY},
++                            {QStringLiteral("originZ"), m_scenarioZ},
++                            {QStringLiteral("tiles"), hidden}};
++    setLuaPreview(patch, m_scenarioX, m_scenarioY, m_scenarioZ);
++    QTimer::singleShot(kRevealStepMs, this, [this]() {
++        if (!m_scenarioReveal.empty()) scenarioRevealStep();
++    });
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 15f981c..44d21e5 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -22,7 +22,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -399,6 +399,7 @@ DmeWindow {
+         terrainGeneratorDialog: terrainGeneratorDialog
+         dungeonGeneratorDialog: dungeonGeneratorDialog
+         groundClusterGeneratorDialog: groundClusterGeneratorDialog
++        scenarioDialog: scenarioDialog
+         themeDialog: themeDialog
+         borderizeConfirm: borderizeMapConfirm
+         randomizeConfirm: randomizeMapConfirm
+@@ -1099,6 +1100,19 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    QtObject {
++        id: scenarioDialog
++        function open() {
++            if (!scenarioLoader.ensureLoaded()) return false;
++            scenarioLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: scenarioLoader
++        toolSource: Qt.resolvedUrl("tools/ScenarioDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 5dfe418..8dc0d44 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -39,6 +39,7 @@ DmeMenuBar {
+     required property var terrainGeneratorDialog
+     required property var dungeonGeneratorDialog
+     required property var groundClusterGeneratorDialog
++    required property var scenarioDialog
+     required property var themeDialog
+     required property var borderizeConfirm
+     required property var randomizeConfirm
+@@ -610,6 +611,13 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded
+             onTriggered: menuBar.groundClusterGeneratorDialog.open()
+         }
++        Action {
++            id: hotkeyAction_scenario_panel
++            shortcut: menuBar.commandShortcut("scenario_panel")
++            text: "Scenario Panel..."
++            enabled: Backend.otbmReader.loaded
++            onTriggered: menuBar.scenarioDialog.open()
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+new file mode 100644
+index 0000000..98abace
+--- /dev/null
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -0,0 +1,357 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O824): the scenario panel. Words become an area: "cave", "cave with forest",
++// "deserto com cavernas", "grass, river". The first concept is the base, the others patches or paths. It works on
++// the selection of the current floor, else on a box of the chosen size round the cursor (or the view centre).
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var concepts: []
++    property var lastResult: ({})
++    property bool pending: false
++    property string previewSource: ""
++    property string logText: ""
++    property real progress: 0
++
++    title: "Scenario Panel"
++    width: 560
++    height: Math.min(760, Math.max(360, Overlay.overlay ? Overlay.overlay.height - 40 : 760))
++    movable: true
++    modal: false
++    dim: false
++
++    readonly property var sizes: [20, 30, 40, 60, 80, 120]
++
++    Settings {
++        id: saved
++        category: "cindersScenario"
++        property string prompt: "cave with forest"
++        property int sizeIndex: 2
++        property int floors: 1
++        property int density: 100
++        property int seed: 47
++        property bool animate: true
++        property bool organicEdge: true
++        property string presetsJson: "[]"
++    }
++
++    function presets() {
++        try {
++            const list = JSON.parse(saved.presetsJson);
++            return Array.isArray(list) ? list : [];
++        } catch (e) {
++            return [];
++        }
++    }
++    function presetNames() {
++        return presets().map(p => p.name);
++    }
++    function log(lines) {
++        logText = (Array.isArray(lines) ? lines.join("\n") : String(lines)) + (logText ? "\n\n" + logText : "");
++    }
++    function options() {
++        return {
++            prompt: promptField.text,
++            seed: Number(saved.seed),
++            width: sizes[saved.sizeIndex] || 40,
++            height: sizes[saved.sizeIndex] || 40,
++            floors: saved.floors,
++            density: saved.density / 100.0,
++            organicEdge: saved.organicEdge,
++            useSelection: useSelectionBox.checked
++        };
++    }
++    function generate() {
++        saved.prompt = promptField.text;
++        progress = 0.3;
++        const r = mapCtrl.generateScenario(options());
++        lastResult = r;
++        pending = !!r.success;
++        progress = r.success ? 0.6 : 0;
++        if (!r.success) {
++            previewSource = "";
++            log("Error: " + r.error);
++            return false;
++        }
++        previewSource = r.preview;
++        log(r.log);
++        return true;
++    }
++    function apply() {
++        if (!pending && !generate())
++            return;
++        const r = mapCtrl.applyScenario(saved.animate);
++        pending = false;
++        progress = r.success ? 1 : 0;
++        log(r.success ? r.log : "Error: " + r.error);
++    }
++    function newVariation() {
++        saved.seed = 1 + Math.floor(Math.random() * 999998);
++        pending = false;
++    }
++
++    onOpened: {
++        const info = mapCtrl.scenarioInfo();
++        concepts = info.success ? info.concepts : [];
++        if (!info.success)
++            log("Error: " + info.error);
++        promptField.text = saved.prompt;
++    }
++    onClosed: {
++        if (pending)
++            mapCtrl.clearScenario();
++        pending = false;
++    }
++
++    contentItem: Flickable {
++        clip: true
++        contentWidth: width
++        contentHeight: body.implicitHeight
++        ScrollBar.vertical: ScrollBar {}
++
++        Column {
++            id: body
++            width: parent.width - 12
++            spacing: 8
++
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                color: "#c9d1d9"
++                font.pixelSize: 11
++                text: "Type what the area is: cave, forest, desert, swamp, lava, snow, grass, road, river, water, ruins, "
++                      + "mountain, beach (or in Portuguese: caverna, floresta, deserto, pântano, neve, grama, estrada, rio, "
++                      + "água, ruínas, montanha, praia). Join them with \"with\", \"com\", \"and\", \"e\" or a comma: the "
++                      + "first is the base, the others become patches or paths. Select an area on the map first, or the "
++                      + "panel uses the size below round the cursor."
++            }
++
++            DmeTextField {
++                id: promptField
++                objectName: "scenarioPrompt"
++                width: parent.width
++                placeholderText: "cave with forest"
++                onAccepted: dialog.apply()
++                onTextChanged: dialog.pending = false
++            }
++
++            Row {
++                spacing: 6
++                DmeComboBox {
++                    id: presetCombo
++                    width: 170
++                    model: ["Presets..."].concat(dialog.presetNames())
++                    currentIndex: 0
++                    onActivated: index => {
++                        if (index <= 0) return;
++                        const p = dialog.presets()[index - 1];
++                        promptField.text = p.prompt;
++                        saved.sizeIndex = p.sizeIndex;
++                        saved.seed = p.seed;
++                        saved.floors = p.floors || 1;
++                        dialog.pending = false;
++                    }
++                }
++                DmeTextField {
++                    id: presetName
++                    width: 130
++                    placeholderText: "Preset name"
++                }
++                DmeButton {
++                    text: "Save preset"
++                    onClicked: {
++                        const name = presetName.text.trim() || promptField.text.trim();
++                        if (!name) return;
++                        const list = dialog.presets().filter(p => p.name !== name);
++                        list.push({name: name, prompt: promptField.text, sizeIndex: saved.sizeIndex,
++                                   seed: saved.seed, floors: saved.floors});
++                        saved.presetsJson = JSON.stringify(list);
++                        dialog.log("Preset saved: " + name);
++                    }
++                }
++                DmeButton {
++                    text: "Delete"
++                    enabled: presetCombo.currentIndex > 0
++                    onClicked: {
++                        const name = dialog.presetNames()[presetCombo.currentIndex - 1];
++                        saved.presetsJson = JSON.stringify(dialog.presets().filter(p => p.name !== name));
++                        presetCombo.currentIndex = 0;
++                    }
++                }
++            }
++
++            Row {
++                spacing: 8
++                Text { text: "Size"; color: "#c9d1d9"; anchors.verticalCenter: parent.verticalCenter }
++                DmeComboBox {
++                    width: 90
++                    model: dialog.sizes.map(s => s + " x " + s)
++                    currentIndex: saved.sizeIndex
++                    onActivated: index => { saved.sizeIndex = index; dialog.pending = false; }
++                }
++                Text { text: "Floors"; color: "#c9d1d9"; anchors.verticalCenter: parent.verticalCenter }
++                DmeSpinBox {
++                    width: 70
++                    from: 1; to: 3
++                    value: saved.floors
++                    onValueModified: { saved.floors = value; dialog.pending = false; }
++                }
++                Text { text: "Decoration %"; color: "#c9d1d9"; anchors.verticalCenter: parent.verticalCenter }
++                DmeSpinBox {
++                    width: 80
++                    from: 0; to: 300; stepSize: 10
++                    value: saved.density
++                    onValueModified: { saved.density = value; dialog.pending = false; }
++                }
++            }
++
++            Row {
++                spacing: 8
++                Text {
++                    text: "Variation #" + saved.seed
++                    color: "#e3b341"
++                    font.bold: true
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                DmeButton {
++                    objectName: "scenarioVariation"
++                    text: "New variation"
++                    onClicked: {
++                        dialog.newVariation();
++                        dialog.generate();
++                    }
++                }
++                DmeSpinBox {
++                    width: 110
++                    from: 1; to: 999999
++                    value: saved.seed
++                    onValueModified: { saved.seed = value; dialog.pending = false; }
++                }
++            }
++
++            Flow {
++                width: parent.width
++                spacing: 12
++                DmeCheckBox {
++                    id: useSelectionBox
++                    text: "Use the selection (" + dialog.mapCtrl.selectionCount + " tiles)"
++                    checked: true
++                }
++                DmeCheckBox {
++                    text: "Animate creation"
++                    checked: saved.animate
++                    onClicked: saved.animate = !saved.animate
++                }
++                DmeCheckBox {
++                    text: "Organic edge"
++                    checked: saved.organicEdge
++                    onClicked: { saved.organicEdge = !saved.organicEdge; dialog.pending = false; }
++                }
++            }
++
++            Flow {
++                width: parent.width
++                spacing: 6
++                DmeButton {
++                    objectName: "scenarioGenerateApply"
++                    text: "Generate in area"
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: {
++                        dialog.pending = false;
++                        dialog.apply();
++                    }
++                }
++                DmeButton {
++                    text: "Preview"
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: dialog.generate()
++                }
++                DmeButton {
++                    text: "Show on map"
++                    enabled: dialog.pending
++                    onClicked: {
++                        const r = dialog.mapCtrl.previewScenarioOnMap();
++                        dialog.log(r.success ? "Shown on the map (Apply writes it, Clear hides it)." : "Error: " + r.error);
++                    }
++                }
++                DmeButton {
++                    text: "Apply"
++                    enabled: dialog.pending
++                    onClicked: dialog.apply()
++                }
++                DmeButton {
++                    text: "Clear"
++                    enabled: dialog.pending
++                    onClicked: {
++                        dialog.mapCtrl.clearScenario();
++                        dialog.pending = false;
++                        dialog.previewSource = "";
++                    }
++                }
++                DmeButton {
++                    text: "Undo"
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: dialog.mapCtrl.undo()
++                }
++            }
++
++            ProgressBar {
++                width: parent.width
++                from: 0; to: 1
++                value: dialog.progress
++            }
++
++            Row {
++                spacing: 10
++                width: parent.width
++                Rectangle {
++                    width: 196; height: 196
++                    color: "#161b22"
++                    border.color: "#484f58"
++                    Image {
++                        anchors.centerIn: parent
++                        width: 192; height: 192
++                        fillMode: Image.PreserveAspectFit
++                        smooth: false
++                        source: dialog.previewSource
++                    }
++                    Text {
++                        anchors.centerIn: parent
++                        visible: dialog.previewSource === ""
++                        text: "Preview"
++                        color: "#6e7681"
++                    }
++                }
++                Column {
++                    spacing: 2
++                    width: parent.width - 206
++                    Repeater {
++                        model: dialog.lastResult && dialog.lastResult.counts ? dialog.lastResult.counts : []
++                        delegate: Row {
++                            required property var modelData
++                            spacing: 6
++                            Rectangle { width: 12; height: 12; color: modelData.colour; border.color: "#000" }
++                            Text { text: modelData.key + ": " + modelData.tiles + " SQMs"; color: "#c9d1d9"; font.pixelSize: 11 }
++                        }
++                    }
++                }
++            }
++
++            TextArea {
++                width: parent.width
++                height: 170
++                readOnly: true
++                wrapMode: TextEdit.Wrap
++                text: dialog.logText
++                color: "#c9d1d9"
++                font.family: "Consolas"
++                font.pixelSize: 11
++                background: Rectangle { color: "#0d1117"; border.color: "#30363d" }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/tools/ScenarioDialogTool.qml b/editor/qml/tools/ScenarioDialogTool.qml
+new file mode 100644
+index 0000000..88c2f7a
+--- /dev/null
++++ b/editor/qml/tools/ScenarioDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++ScenarioDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    onClosed: Qt.callLater(() => environment.scenarioLoader.active = false)
++}

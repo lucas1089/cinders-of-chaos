@@ -130,8 +130,13 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0012 minimap-export-formats-scale-box | File > Export Minimap writes PNG, JPG or WebP, at 1/8 to 8 pixels a tile, for one floor, a floor range or all floors, the whole floor or a box (O789, below). | None (feature) | n/a |
 | 0013 ground-border-preview | A ground brush shows its ground and the border pieces the stroke would lay under the cursor, before the click (O789, below). | None (feature) | n/a |
 | 0014 search-all-palettes | "Search All Palettes" in the palette panel; Find Item names the palettes of each result and opens it there (O789, below). | None (feature) | n/a |
+| 0015 select-same-context-tools | Select Same, Replace Same with Current Brush, Erase Top Layer, Re-borderize Around, Borderize Selection and Capture Brush on the map's right-click menu and the Edit menu (O824, below). | None (feature) | n/a |
+| 0016 quick-palettes | A Recent strip of the last 18 brushes and a row of palette groups over the palette grid; groups can be renamed (O824, below). | None (feature) | n/a |
+| 0017 scenario-panel | Tools > Scenario Panel: words become an area in one undo step; generator core `editor/core/cindersscenario.h` (O824, below). | None (feature) | n/a |
+| 0018 organic-brush | "Organic shape" switch of the brush size box: a click paints a noise-edged blob (O824, below). | None (feature) | n/a |
 
-All fourteen apply on the pin (`check_patches.sh`).
+All eighteen apply on the pin (`check_patches.sh`). 0015-0018 are not built yet: the first Windows CI run after
+them proves the compile and the upstream `ctest` (O824, below).
 The first CI run builds them on Windows. 0001-0014 were also built on Linux (Qt 6.10.3, gcc, O789) and passed
 the upstream CI `ctest` subset plus `ground_border_priority`, `map_item_locations`, `map_goto_render` and
 `advanced_brush_qml` (all QML tests) under Xvfb.
@@ -302,6 +307,78 @@ searches every palette and tileset at once ("All palettes (N)"); untick it to go
 Fluent theme has the same switch in the palette menu. Search > Find Item shows under each result the palettes
 that hold it (`Item > Trinkets, RAW > Others`) and "Show in Palette" opens the first of them with the item
 chosen.
+
+## Scenario panel, quick palettes and select same (O824)
+
+The owner sent two videos of another editor and asked for the same kind of tools. Each feature was written from
+the description only; no code, text or art of another editor was looked up or used. What ours had at the pin:
+
+| Feature | At the pin | Where | Added |
+|---|---|---|---|
+| Recent brushes | Recent palette kind (20 entries, Clear Recent) | `PaletteController.qml` (`recentBrushesJson`), `PalettePanel.qml` | Recent strip of 18 over the grid, 0016 |
+| Palette groups | My Palettes: named palettes from a multi-selection, add, delete | `PaletteController.qml` (`customPalettesJson`), `PalettePanel.qml` | Groups row, rename, save Recent as a group, 0016 |
+| Filter, grid / list, icon size | Had it | `PalettePanel.qml` | Nothing |
+| Copy, cut, delete, properties, copy position | Had it (right-click menu, Copy Position / Copy Position As) | `MapWorkspace.qml` | Nothing |
+| Borderize selection | Edit > Border Options > Borderize Selection (Ctrl+B) | `MainMenuBar.qml` | Also on the right-click menu, 0015 |
+| Capture brush | Select X Brush / Select RAW entries per item | `MapWorkspace.qml`, `ContextBrushes.js` | One "Capture Brush" entry for the clicked tile, 0015 |
+| Select same | Not there | | 0015 |
+| Erase top layer, re-borderize around | Not there | | 0015 |
+| Area generators | Terrain Generator (learns a profile from the map), Ground Prefab Generator, Dungeon Generator, procedural brush, Lua preview layer | `mapterraingenerator.cpp`, `mapterrainprofile.cpp`, `mapgroundclustergenerator.cpp`, `mapview_lua.cpp` | Scenario panel from words, 0017 |
+| Placement sparkle | Had it (effect 3 on placed tiles) | `mapview_render.cpp` | Delayed start for the animated creation, 0017 |
+| Organic brush shape | Square or circle only | `mapbrushcontroller.h` | Organic shape, 0018 |
+
+Not done yet: "Learn from map" for the scenario panel (the Terrain Generator already learns a profile),
+"Auto-complete in selection" and "Auto-organize selection".
+
+**Select same, patch 0015.** Click a tile with the right button: Select Same > "Same Item in View" (or "in Selection") picks every tile of the
+current floor whose top item is the clicked item (or the item clicked in the tile's item list), "Same ground"
+"Same Ground ..." every tile with the same ground brush (the same ground id when it has no brush). The search runs in the selection
+when more than one tile is selected, else in the visible map area; "... on Whole Floor" searches the whole floor.
+It stops at 100,000 tiles and says so in a toast. Edit > Select Same (Ctrl+Shift+A) does the same for the one
+selected tile. Then Delete, Cut, Copy and Replace Items work on the result as usual, and Edit > Replace Same with
+Current Brush puts the current brush on every matching tile (a ground brush with its borders) in one undo step.
+
+**More right-click tools, patch 0015.** Erase Top Layer removes the top item (never the ground) of each selected
+tile, or of the clicked tile. Borderize Selection runs the existing borderize on the selection. Re-borderize Around
+borders the clicked tile and 2 tiles round it again (with a selection: the selection and 1 tile round it). Capture Brush makes the brush of the clicked tile the
+current brush (doodad, door, wall, carpet, table or ground; the raw item when it has none).
+
+**Quick palettes, patch 0016.** Over the palette grid: the Recent strip shows the last 18 brushes used (a click
+picks one again, Clear empties the list, "Save as group" saves the strip as a new group). The Groups row shows
+the groups of My Palettes as buttons: a click opens the group, a right click renames it, adds the Recent strip
+to it or deletes it. A multi-selection of the grid becomes a group with the grid's menu, My Palettes > New
+palette. Everything lives in the editor settings, never in the map.
+
+**Scenario panel, patch 0017.** Tools > Scenario Panel... (Ctrl+Shift+E). Type what the area is and press
+Generate in area. Words in English or Portuguese: cave / caverna, forest / floresta, desert / deserto, swamp /
+pântano / mire, lava, snow / neve, grass / grama / plains, road / estrada / caminho, river / rio, water / água,
+ruins / ruínas, mountain / montanha, beach / praia (plurals work too). "with", "com", "and", "e" or a comma join
+them: the first is the base ground, the others are blobs of their ground inside it (cave with forest: cave
+ground with grass patches and trees) or winding paths (road, river). The area is the selection of the current
+floor, its shape kept; with nothing selected it is a box of the chosen size (20 to 120) round the cursor, else
+the view centre. "New variation" draws a new seed ("Variation #N"); the same words, size and seed give the same
+area. Floors 1-3 also write the floors below (cave or earth ground). Decoration % scales the trees, bushes and
+stones the table gives each ground; trees never stand side by side. Preview shows a small picture first, Show on
+map the result as a ghost, Apply writes it. Apply is one undo step on every floor: Ctrl+Z or Undo removes it.
+The changed tiles and their ring get borders from the editor's own border rule. "Animate creation" shows the
+area in waves from the centre over about 0.8 s with a sparkle on the changed tiles; the end state is the same with
+it off. Presets keep the words, size, seed and floors in the settings. The log shows what was written
+("cave: 438 SQMs", "Auto-border: ...", "Done, 2/2 concepts applied ... Ctrl+Z undoes.").
+
+The generator is `editor/core/cindersscenario.h`, plain C++17 with no Qt, tested by
+`mapeditor/tools/scenario_core_test.cpp` (CI cuts the header out of patch 0017). Its grounds and decorations
+come from `data/1098/cinders/cinders_scenarios.json`, written by `server/tools/gen_editor_scenarios.py` from our
+brushes (`mapeditor/data/1098/cinders/`), the area planner families (`areagen_config.lua`), the noise presets of
+our script pack and the decoration kits; `merge_brushes.py` copies it into the package.
+
+**Organic brush, patch 0018.** Tick "Organic shape" under the brush sizes: a brush of size 1 or more paints a
+blob with a noisy edge instead of a square or a circle, borders it as usual and sparkles on the painted tiles.
+Each click draws a new blob; the outline on the map shows the next one. The switch stays in the settings.
+
+**What is checked here and what CI must prove.** The patches apply on the pin (`check_patches.sh`). The changed
+C++ files pass `g++ -fsyntax-only` against the Qt 6.4 headers of a Linux machine and the QML files parse with
+`qmlformat`. The editor was not built or run here: the next Windows run of `mapeditor-build.yml` must compile it
+and pass the upstream `ctest`, then the owner tries the panel on a map.
 
 ## Findings without a patch yet
 
