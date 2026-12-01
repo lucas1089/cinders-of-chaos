@@ -6529,17 +6529,25 @@ class Chores(unittest.TestCase):
         def stock(sold, money):
             return {'w': 7, 'money': money, 'items': [{'i': 1, 'id': 2400, 'n': 'Sealed Sword', 'sn': 'weapon', 'p': 300, 'sold': sold or None},
                                                       {'i': 2, 'id': 2401, 'n': 'Dear', 'p': 99999}]}
-        bags = [{'used': 10}, {'used': 11}]
+        counts = [{'money': 1000, 'n': [{'id': 2400, 'n': 0}]}, {'money': 700, 'n': [{'id': 2400, 'n': 1}]}]
         io = ChoreIO({('gamble', 'open'): [st(stock(False, 1000)), st(stock(True, 700))]})
-        io.answers['bag'] = lambda self: bags.pop(0)
+        io.answers['count 2400'] = lambda self: counts.pop(0)
+        io.answers['bag'] = lambda me: me.said.append('bag read')
         r = self.go(TX.check_chore_gamble, io)
         self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertNotIn('bag read', io.said, 'O821: the backpack slot count is not read')
         self.assertIn(('gamble', 'buy', {'i': 1, 'w': 7, 'id': 2400}), io.asked)
-        bags[:] = [{'used': 10}, {'used': 10}]
+        counts[:] = [{'n': [{'id': 2400, 'n': 2}]}, {'n': [{'id': 2400, 'n': 2}]}]
         io = ChoreIO({('gamble', 'open'): [st(stock(False, 1000)), st(stock(True, 700))]})
-        io.answers['bag'] = lambda self: bags.pop(0)
+        io.answers['count 2400'] = lambda self: counts.pop(0)
         r = self.go(TX.check_chore_gamble, io)
-        self.assertEqual((r.status, 'no new item' in r.detail), (TX.FAIL, True))
+        self.assertEqual((r.status, 'no new copy of item 2400' in r.detail), (TX.FAIL, True))
+        counts[:] = [{'n': [{'id': 2400, 'n': 0}]}, {'n': [{'id': 2400, 'n': 0}]}]
+        inbox = {'action': 'result', 'data': {'ok': True, 'text': 'The seal breaks: a [Magic] Sealed Sword. Your backpack is full: it went to your inbox.'}}
+        io = ChoreIO({('gamble', 'open'): [st(stock(False, 1000)), st(stock(True, 700))], ('gamble', 'buy'): inbox})
+        io.answers['count 2400'] = lambda self: counts.pop(0)
+        r = self.go(TX.check_chore_gamble, io)
+        self.assertEqual((r.status, 'inbox' in r.detail), (TX.PASS, True), 'a piece sent to the inbox is no loss')
         io = ChoreIO({('gamble', 'open'): [st(stock(False, 1000)), st(stock(False, 700))]})
         r = self.go(TX.check_chore_gamble, io)
         self.assertEqual((r.status, 'not marked sold' in r.detail), (TX.FAIL, True))
@@ -9458,6 +9466,21 @@ class Live660(unittest.TestCase):
             TX.chore_walk = walked
         self.assertEqual(r.status, TX.SKIP, r.detail)
         self.assertIn('refused the purchase: refused: You are too far from Mordecai.', r.detail)
+
+    def test_o821_the_gambler_proof_is_the_item_count_not_the_backpack_slots(self):
+        # the walking run of 30 Nov: 'stock 11 (leather boots) was paid for and the backpack holds no new item (14 -> 3 slots)': the
+        # 265100 gold left eleven coin stacks and the boots went onto the empty feet slot; the count of the item id rose by one
+        row = {'i': 11, 'p': 265100, 'id': 2643, 'n': 'leather boots', 'sn': 'Boots'}
+        a = {'money': 300000, 'items': [dict(row)]}
+        b = {'money': 34900, 'items': [dict(row, sold=True)]}
+        self.assertEqual(TX.gamble_verdict(row, a, b, 0, 1)[0], TX.PASS)
+        self.assertEqual(TX.gamble_verdict(row, a, b, None, None)[0], TX.PASS, 'an old helper without count: the gold and the sold mark')
+        self.assertEqual(TX.gamble_verdict(row, a, b, 1, 1)[0], TX.FAIL, 'no new copy and no inbox: a real loss')
+        self.assertEqual(TX.gamble_held({'n': [{'id': 2643, 'n': 3}]}, 2643), 3)
+        self.assertIsNone(TX.gamble_held({'err': 'usage'}, 2643))
+        self.assertIsNone(TX.gamble_held(None, 2643))
+        self.assertTrue(TX.gamble_inbox({'data': {'ok': True, 'text': 'O selo se quebra. Sua mochila está cheia: foi para a sua caixa de entrada.'}}))
+        self.assertFalse(TX.gamble_inbox({'data': {'ok': True, 'text': 'The seal breaks.'}}))
 
     def test_free_slots_and_the_keep_rounds(self):
         self.assertEqual(TX.bag_free({'used': 18, 'size': 20}), 2)

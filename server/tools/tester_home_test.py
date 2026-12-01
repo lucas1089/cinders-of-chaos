@@ -125,6 +125,21 @@ eq([k for k, _ in TH.bank_verdict(tr, {'money': 10, 'bank': 9000}, {'money': 10,
 eq(TH.bank_verdict(dep, {'money': 5000, 'bank': 100}, {'money': 3000, 'bank': 2400},
                    ['Tester Ccc transferred 300 gold to your bank account.', 'You deposited 2000 gold. Bank balance: 2400 gold.']), (2000, []),
    'gold another tester sent in between is no wrong amount')
+# O821: the walking run of 30 Nov (Tester Aca): 16 gold reached the bank on their own during the visit (auto loot of a late corpse)
+eq(TH.credits(['Auto loot: 16 gold to your bank.', 'Tester Ccc transferred 300 gold to your bank account.', 'Temple']), 16,
+   'a server credit is counted, a transfer is left to incoming')
+eq(TH.credits(['Auto Loot: 16 de ouro no seu banco.', 'Seu pet buscou 5 de ouro para o seu banco.',
+               'Auto seller: sold 2 swords for 40 gold (to your bank).']), 61, 'pt-BR lines and the auto seller')
+dep2 = {'kind': 'deposit', 'amount': 42200, 'me': 'Tester Aca'}
+eq(TH.bank_verdict(dep2, {'money': 42200, 'bank': 41066}, {'money': 0, 'bank': 83282}, ['Auto loot: 16 gold to your bank.',
+                   'You deposited 42200 gold. Bank balance: 83282 gold.'], [0, 83282]), (42200, []),
+   'a deposit with a server credit in between is no wrong amount')
+eq([k for k, _ in TH.bank_verdict(dep2, {'money': 42200, 'bank': 41066}, {'money': 0, 'bank': 83282}, [])[1]], [TH.F_WRONG],
+   'without a line the 16 gold stay a wrong amount (the old reading had no fresh read before the move)')
+eq(TH.balance_finding(41082, 41066, 41082), None, 'the banker said the bank read after the talk: no finding')
+eq(TH.balance_finding(41082, 41066, None), 'the banker said 41082, the bank holds 41066', 'no second read: the old finding')
+eq(TH.balance_finding(50000, 41066, 41082), 'the banker said 50000, the bank holds 41066 then 41082', 'a real wrong balance')
+eq(TH.balance_said('Your account holds 41082 gold coins.') and TH.balance_finding(None, 41066), None, 'no balance line: no finding')
 eq([k for k, _ in TH.bank_verdict(dep, {'money': 5000, 'bank': 100}, {'money': 3000, 'bank': 2100}, [], [5000, 100])[1]], [TH.F_WINDOW],
    'the window shows the old state')
 ok(TH.text_leak('Your account holds nil gold coins.') and TH.text_leak('Your balance is %d.') and not TH.text_leak('Your account holds 5 gold coins.'),
@@ -315,7 +330,7 @@ try:
     ok(sc['bank'][0] > 20, 'the act loop weighs the bank: %r' % (sc['bank'],))
     dseed = next(x for x in range(50) if TH.bank_plan(30000, 100, A.level, random.Random(x))['kind'] == 'deposit')
     damt = TH.bank_plan(30000, 100, A.level, random.Random(dseed))['amount']
-    A.answers['gold'] = [{'money': 30000, 'bank': 100}, {'money': 30000 - damt, 'bank': 100 + damt}]
+    A.answers['gold'] = [{'money': 30000, 'bank': 100}, {'money': 30000, 'bank': 100}, {'money': 30000 - damt, 'bank': 100 + damt}]   # before, after the talk (O821), after
     A.npc = {'balance': ['Your account holds 100 gold coins.'], 'deposit': ['Your account is open. You can deposit, withdraw or transfer gold. '
                                                                              'Your balance is 100 gold coins.']}
 
@@ -334,8 +349,26 @@ try:
     ok('walk npc Cassian Auric' in A.cmds, 'on foot to the banker')
     eq(H['findings'], {}, 'no finding')
 
+    # --- O821: 16 gold reach the bank on their own between the first read and the banker's line (Tester Aca, 30 Nov)
+    A.answers['gold'] = [{'money': 30000, 'bank': 100}, {'money': 30000, 'bank': 116}, {'money': 30000 - damt, 'bank': 116 + damt}]
+    A.npc = {'balance': ['Your account holds 116 gold coins.'], 'deposit': ['Your balance is 116 gold coins.']}
+
+    def late_server(pkt):
+        if pkt[:2] == b'\x32\x3c':
+            req = json.loads(pkt[4:].decode())
+            if req['action'] == 'deposit':
+                A.on_text('You deposited %d gold. Bank balance: %d gold.' % (req['data'][1], 116 + req['data'][1]))
+                A.on_extended(60, json.dumps({'action': 'open', 'data': [30000 - req['data'][1], 116 + req['data'][1], 0, 0]}))
+    A.conn.server = late_server
+    A._rng = random.Random(dseed)
+    okl = asyncio.run(A.do_bank(clock))
+    ok(okl and H['bank']['deposits'] == 2 and H['findings'] == {}, 'O821: a late credit is neither a wrong balance nor a wrong amount: %r'
+       % (H['findings'],))
+    A.npc = {'balance': ['Your account holds 100 gold coins.'], 'deposit': ['Your account is open. You can deposit, withdraw or transfer gold. '
+                                                                             'Your balance is 100 gold coins.']}
+
     # --- a deposit that moves nothing
-    A.answers['gold'] = [{'money': 30000, 'bank': 100}, {'money': 30000, 'bank': 100}]
+    A.answers['gold'] = [{'money': 30000, 'bank': 100}, {'money': 30000, 'bank': 100}, {'money': 30000, 'bank': 100}]
     A.conn.server = lambda pkt: A.on_text('You deposited %d gold. Bank balance: %d gold.' % (damt, 100 + damt)) if pkt[:2] == b'\x32\x3c' else None
     A._rng = random.Random(dseed)
     asyncio.run(A.do_bank(clock))
@@ -357,7 +390,7 @@ try:
             break
     A._rng = random.Random(seed)
     want = TH.bank_plan(keep, 100000, A.level, random.Random(seed), partner='Tester Bbb')['amount']
-    A.answers['gold'] = [{'money': keep, 'bank': 100000}, {'money': keep, 'bank': 100000 - want}]
+    A.answers['gold'] = [{'money': keep, 'bank': 100000}, {'money': keep, 'bank': 100000}, {'money': keep, 'bank': 100000 - want}]
     A._rng = random.Random(seed)
     asyncio.run(A.do_bank(clock))
     eq((H['bank']['transfers'], H['bank']['gold_sent']), (1, want), 'a transfer to a tester, proved on both sides')

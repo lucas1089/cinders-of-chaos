@@ -2410,6 +2410,7 @@ class TesterBot(LT.Bot):
         self.modals = []   # O655: the modal windows the server opened (parse_modal), the newest last
         self.recent_n = 0
         self.recent = []   # O655: the last server text lines (a check reads what a cast or a word was answered with)
+        self.helper_buf = None   # O821: a long helper answer the server split, joined again (tester_core.helper_join)
         self.class_index = 0  # this bot's place among the bots of its class (the keystone scenario starts there)
         self.keytest_done = False
         self.keytest_flushed = False
@@ -2780,6 +2781,9 @@ class TesterBot(LT.Bot):
         return '; ' + facts if facts else ''
 
     def on_text(self, text):
+        self.helper_buf, text = TC.helper_join(getattr(self, 'helper_buf', None), text)   # O821: a split helper answer
+        if text is None:
+            return
         bar = TC.cast_bar(text)   # O665: the cast bar of the bot's own cast-time spell
         if bar:
             self.cast_until = time.monotonic() + bar[1] / 1000.0 + TC.CAST_SLOP if bar[0] == 'start' else 0.0
@@ -6025,7 +6029,7 @@ class TesterBot(LT.Bot):
 
     async def craft_gamble(self, io, f):
         """the Gambler (Mordecai Ashwager): the cheapest sealed piece inside its gamble budget, bought by the window; the gold, the sold mark and
-        the bag read back (tester_checks.gamble_verdict), an offer above its level or a unique from it are findings"""
+        the item count read back (tester_checks.gamble_verdict), an offer above its level or a unique from it are findings"""
         m, st, b = self.craft_me(), self.craft_stats(), self.craft_me()['budget']
         m['gamble_at'] = time.monotonic()
         why, _ = await TX.chore_walk(io, self.name, 'Mordecai Ashwager')
@@ -6043,16 +6047,14 @@ class TesterBot(LT.Bot):
                     st['budget_stops'] += 1
                 return None
             bench0 = await io.request('crafting', 'open', {}, ('state',), TX.ANSWER)
-            bag0 = await io.helper('bag', 'bag', TX.HELPER_WAIT)
+            held0 = await TX.gamble_count(io, row)   # O821: the copies of the item by its id, not the backpack's used slots
             await io.sleep(TX.GAMBLE_GAP)
-            await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), TX.ANSWER)
+            bought = await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), TX.ANSWER)
             await io.sleep(1.0)
             again = await io.request('gamble', 'open', {}, ('state',), TX.ANSWER)
-            bag1 = await io.helper('bag', 'bag', TX.HELPER_WAIT)
+            held1 = await TX.gamble_count(io, row)
             bench1 = await io.request('crafting', 'open', {}, ('state',), TX.ANSWER)
-            status, text = TX.gamble_verdict(row, a, (again or {}).get('data') if isinstance(again, dict) else None,
-                                             (bag0 or {}).get('used') if isinstance(bag0, dict) else None,
-                                             (bag1 or {}).get('used') if isinstance(bag1, dict) else None)
+            status, text = TX.gamble_verdict(row, a, (again or {}).get('data') if isinstance(again, dict) else None, held0, held1, bought)
             items = lambda x: (((x or {}).get('data') or {}).get('items') if isinstance(x, dict) else None) or []   # noqa: E731
             for kind, detail in CR.gamble_findings(self.level, a.get('items'), row if status == TX.PASS else None, items(bench0), items(bench1)):
                 self.craft_find(kind, detail)

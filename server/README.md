@@ -10402,6 +10402,12 @@ houses are bought, the helper's `leave` gives back only the bot's own house, `te
 tester. That SQL line holds only with the server down: a running server writes its houses from memory at the next save, so the in-game
 leave before the run ends is the real guarantee (stop the server before a cleanup, as the admin app's Apagar does).
 
+O821: the bank proof reads the bank again after the "hi, balance" talk and proves the move from that read; the banker's balance is a
+finding only when it matches neither read; gold the server put into the bank on its own during the move ("Auto loot: 16 gold to your
+bank.", a pet's fetch, the auto seller, in English or pt-BR: `tester_home.credits`) is counted like a tester's transfer. The walking run
+of 2026-11-30 had "+42216 (want +42200)" and "the banker said 41082, the bank holds 41066" on one visit: 16 gold arrived between the
+first read and the talk.
+
 Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the locker's container and the
 stash window it opens, the bank window answers (opcode 60 `open`), the banker and broker lines, the premium rule of the base house
 purchase, "aleta sio" and its 0x97 / 0x8A window, the bed logout, the door's solid state, `Player:getHouse`, `House:getAccessList`
@@ -10794,6 +10800,11 @@ allowlist or of a kept copy; a Gambler offer above the character level or a uniq
 gave materials; a gather spot that gives nothing over 6 uses; a server text with nil or a placeholder; a crafting window that did not
 answer or answered broken JSON; a tester in a player's book of the Orb Exchange.
 
+O821: the Gambler purchase (here and in the check `chore_gamble`) is proved by the copies of the bought item, `!tester count ID`
+before and after (worn or in any bag), or by the Gambler's line that the piece went to the inbox; the backpack's used slots proved
+nothing (the walking run of 2026-11-30: 22 false "item lost" findings, "14 -> 3 slots": the gold paid leaves its coin stacks, the piece
+goes onto an empty body slot, and `!tester bag` tops up the supplies). An older helper without `count`: the gold and the sold mark only.
+
 **Report.** "Crafting and professions (O810)": professions taken and their levels, gathers by kind and spot (tries, tool used, gathered),
 crafts by recipe (ok / refused / fault), orbs used, gems and runes, salvage, gambles, fusions, orb exchange orders, materials sold, gold
 spent by kind, budget stops, steps, findings. Data: run.json `craft`.
@@ -10962,6 +10973,10 @@ not reach.
 **Report.** "Shops and exchange (O814)": visits per NPC, windows read, items bought and the gold paid, items and kinds sold and the gold
 earned, the exchange (Conquest looks, trades and tokens, conversions, flask asks and upgrades, silent keywords), the wants that sent a
 bot, the refusals a player meets, the market floor rule, helper teleports in place of walking, the findings. Data: run.json `shops`.
+
+O821: the NPC lists are keyed by the item's own name from the installed items.xml (`tester_shops.item_names`), the name the trade window
+shows; a base list names its entries as it likes (Hedtor's "bow" is item 2684, a carrot), and matching by that name made 14 false gold
+loops in the run of 2026-11-30. The game rule and its CI check: "Item prices", "No gold loop between two shops (O821)".
 
 Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the walk to Iselde Varrow and the
 Gambler from the temple, her "wares" opening the window for a tester, the `count` answer right after a buy (the gold of a bank payment
@@ -20145,6 +20160,16 @@ the gold per hour.
 | recipes whose product sells for less than its materials (equipment: 20%) | 168 | 0 (+148 crafted equipment capped on purpose: the merchant cap, the Gambler's price, an hour of hunting) |
 | crafted equipment whose expected sale beats materials + cost | 20 | 0 |
 | crafting loops (NPC-bought materials + cost < product) | 0 | 0 |
+
+**No gold loop between two shops (O821).** After the table pass, the install step `itemprices` raises every price an NPC
+asks for an item to at least the most any NPC pays for the same item id, whether the table prices it or not (the staff
+test NPCs, a file name with "test", trade at token prices and are left out of both sides); on an installed server it
+changed nothing (0 loops by id). `python3 -I tools/ci/check_npc_prices.py [DATA_DIR]` holds the rule in CI on the repo's
+NPC files (and on an installed data folder when given one): per item id, the lowest ask is at least the highest pay and
+at least the table price the Loot Buyer pays. The items are matched by server id, never by the name a list gives: the
+tester report of 2026-11-30 ("Cuthwin buys bow for 75, Hedtor sells it for 4") read a base list that names item 2684, a
+carrot, "bow"; the bot reads the lists by their item names now (`tester_shops.read_catalog` with the installed
+items.xml).
 
 Also found: the old `gen_sell_prices.py` read the `{id, buy, sell}` tables of NPCs that trade in a coin of their own
 (a crafting NPC's "dorn coins") as gold, and counted NPCs that are not in the game. `gen_sell_prices.py` now runs
@@ -29398,6 +29423,25 @@ arena = a radius 8 box round its spawn). The box took in the PZ carpet, and Mire
 Tests: `tests/pz_guard_test.lua` (the guard, its install, and static checks over every Chaos script: a load-time copy
 of the combat functions comes after `chaos_constants.lua`; direct `addHealth(-x)` only in reviewed places),
 `tests/boss_mechanics_test.lua` (the display wyrm beside a PZ carpet).
+
+**A hit of a gone creature (O821).** The same wrapper drops a hit whose target or caster is gone (nil, or an id of a
+creature that died or logged out; the caster 0 is the engine's "no caster"), as the engine drops it, but without its
+"luaDoTargetCombat(). Creature not found" line. The walking run of 2026-11-30 logged that line 38 times, all in timer
+events: an `addEvent` (a damage over time tick, a delayed strike, a pet or minion hit) fires after its creature is
+gone. The guard covers every such timer at once, since every system reaches the engine through it; nothing that landed
+before is dropped. `ChaosPzGuard.goneDropped` counts them. Tests: `tests/pz_guard_test.lua` section O821.
+
+## Long text messages split (`textsplit_core.lua`, `textsplit.lua`, O821)
+
+The engine refuses a string over 8192 bytes, and with src-patch 0013 the whole text message (opcode 0xb4) is dropped:
+the walking run of 2026-11-30 logged "network message too big, not sent: opcode 0xb4, 2 bytes written before it
+overflowed, to player Tester Ady". `textsplit.lua` wraps `Player.sendTextMessage` once: a text over 8000 bytes goes out
+as several messages of the same type, cut after the last line break, else the last space, else at a UTF-8 character
+boundary; the pieces joined are the text again (the extra arguments of a combat message ride on the first piece). The
+server log names the calling line once (`[chaos textsplit] a text message of N bytes to NAME split in K (from
+FILE:LINE)`), so the long message can be shortened where it is made: the run's log did not say which text it was. The
+tester bots join a helper answer that came in pieces (`tester_core.helper_join`). Tests: `tests/textsplit_test.lua`
+(luajit and lua5.3), `tools/testers_test.py`.
 
 ## Name plates and titles (`nameplate.lua`, `nameplate_core.lua`, `titles.lua`, client `game_nameplate`, base patch 0022)
 

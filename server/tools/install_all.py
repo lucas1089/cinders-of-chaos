@@ -387,8 +387,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                chaosClientPair is below 55 or missing (README "Client pair guard")
   itemprices   tools/install_item_prices.py      the item price table (data/lib/chaos_item_prices_data.lua): the Loot Buyer NPC
                in data/npc, every NPC's sell price of a priced item set to the table, NPC buy prices below twice the
-               sell price raised (no arbitrage; README "Item prices"; after packitems, fistweapons and runes, which
-               write shop entries too)
+               sell price raised, then every ask raised to the most any NPC pays for that item (no gold loop, O821;
+               README "Item prices"; after packitems, fistweapons and runes, which write shop entries too)
   worldtexts   tools/patch_base_texts.py         the old world's names in NPC dialogue and keywords, travel, the quest log,
                raids, achievements, item descriptions, script messages and the map's signs and books
                (data/npc/base_world_names.csv + the NPC and monster lists; README "Base world texts"; after npcnames)

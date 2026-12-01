@@ -54,6 +54,25 @@ eq(first(TC.Scheduler(3)), first(TC.Scheduler(3)), 'a seed gives the same choice
 
 # ---------------------------------------------------------------- texts and anomaly rules
 eq(TC.classify('[tester-helper] info {"cid":5,"level":30}'), ('helper', ('info', {'cid': 5, 'level': 30})), 'helper')
+# O821: a helper answer over 8000 bytes comes in pieces (textsplit.lua cuts after a space, else at the size); joined again
+_long = '[tester-helper] npcs ' + json.dumps({'rows': ['npc %d stands here' % i for i in range(900)]})
+_pieces, _rest = [], _long
+while len(_rest) > 8000:
+    _cut = _rest[:8000].rfind(' ') + 1 or 8000
+    _pieces.append(_rest[:_cut])
+    _rest = _rest[_cut:]
+_pieces.append(_rest)
+_buf, _out = None, []
+for _p in _pieces:
+    _buf, _t = TC.helper_join(_buf, _p)
+    if _t is not None:
+        _out.append(_t)
+eq((len(_pieces) > 2, _out, _buf), (True, [_long], None), 'a split helper answer is joined to one line')
+eq(TC.classify(_out[0])[1][1]['rows'][899], 'npc 899 stands here', 'the joined answer parses')
+eq(TC.helper_join(None, 'You are exhausted.'), (None, 'You are exhausted.'), 'another text passes')
+eq(TC.helper_join(None, '[tester-helper] bag {"used":'), (None, '[tester-helper] bag {"used":'), 'a short broken helper line passes as before')
+_b, _t = TC.helper_join(None, _pieces[0])
+eq(TC.helper_join(_b, 'x' * (TC.HELPER_JOIN_MAX + 1)), (None, None), 'a buffer that never parses is dropped')
 eq(TC.classify('Lua Script Error: [Action Interface] data/x.lua:12: attempt to index a nil value')[0], 'lua_error',
    'a Lua error text')
 eq(TC.classify('You are exhausted.'), ('failure', 'exhausted'), 'a failure text')

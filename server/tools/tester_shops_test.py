@@ -142,6 +142,33 @@ loop = SH.loop_findings('A', [{'name': 'rope', 'buy': 5, 'sell': 9}, {'name': 'x
 eq([k for k, _ in loop], [SH.F_LOOP, SH.F_UNSET], 'a sell price above the buy price, the unset price')
 cross = SH.loop_findings('A', [{'name': 'health potion', 'buy': 0, 'sell': 60}], cat)
 ok(cross and cross[0][0] == SH.F_LOOP and SH.APOTHECARY in cross[0][1], 'a buyer that pays more than another NPC asks: %r' % cross)
+# O821: the report of 30 Nov ("Cuthwin buys bow for 75, Hedtor sells it for 4"): Hedtor's list names item 2684 (a carrot)
+# "bow"; with the installed items.xml the entries are keyed by the item's own name, so no false loop
+import shutil  # noqa: E402
+import tempfile  # noqa: E402
+_srv = tempfile.mkdtemp(prefix='chaos_shops_')
+try:
+    os.makedirs(os.path.join(_srv, 'data', 'npc'))
+    os.makedirs(os.path.join(_srv, 'data', 'items'))
+    with open(os.path.join(_srv, 'data', 'items', 'items.xml'), 'w') as f:
+        f.write('<items>\n<item id="2455" article="a" name="crossbow">\n</item>\n<item id="2456" article="a" name="bow" />\n'
+                '<item fromid="2683" toid="2684" article="a" name="carrot" />\n<item id="2696" name="cheese" />\n</items>\n')
+    with open(os.path.join(_srv, 'data', 'npc', 'Hedtor.xml'), 'w') as f:
+        f.write('<npc name="Hedtor"><parameters><parameter key="shop_buyable" value="\n\t\t\tbow,2684,4;\n\t\t\tcrossbow,2696,5;'
+                '\n\t\t\tDagger,2455,20" /></parameters></npc>\n')
+    with open(os.path.join(_srv, 'data', 'npc', 'Cuthwin.xml'), 'w') as f:
+        f.write('<npc name="Cuthwin"><parameters><parameter key="shop_sellable" value="bow,2456,75;crossbow,2455,90" /></parameters></npc>\n')
+    eq(SH.item_names(_srv).get(2684), 'carrot', 'items.xml names, a fromid / toid range')
+    cat2 = SH.read_catalog(_srv)
+    eq(cat2['Hedtor']['buy'].get('carrot'), (2684, 4), "Hedtor's list keyed by the item's own name")
+    win = [{'name': 'bow', 'buy': 0, 'sell': 75}, {'name': 'crossbow', 'buy': 0, 'sell': 90}]
+    got = SH.loop_findings('Cuthwin', win, {'Hedtor': cat2['Hedtor']})
+    ok(any('crossbow' in d and 'Hedtor sells it for 20' in d for _, d in got) and not any(' bow ' in d for _, d in got),
+       'by the item names: no bow loop, the real crossbow entry (2455 at 20) is one: %r' % got)
+    plain = {'Hedtor': SH.parse_npc_xml(open(os.path.join(_srv, 'data', 'npc', 'Hedtor.xml')).read())}
+    ok(any(' bow ' in d for _, d in SH.loop_findings('Cuthwin', win, plain)), 'by the list names alone the bow looks like a loop (the old false finding)')
+finally:
+    shutil.rmtree(_srv, ignore_errors=True)
 eq(SH.floor_rule(os.path.join(HERE, '..', SH.MARKET_FILE)), None, 'market_config.lua has no NPC price floor today')
 eq(SH.floor_findings('A', WIN, None), [], 'no rule: the check is off')
 eq([k for k, _ in SH.floor_findings('A', WIN, 48)], [SH.F_FLOOR], 'under a floor: a finding')
