@@ -284,6 +284,9 @@ ok("SELECT 'Tester Aaa', `id`, 1, 4, 100" in st[1], 'the character: group 1 (a p
 ok("SELECT `id`, 7102900, 1 FROM `players` WHERE `name` = 'Tester Aaa'" in st[2], 'the tester storage')
 eq(len(st), 6, 'account, character, marker and hunt spot rows')
 ok(', 3000, 1, 100, 200, 7' in st[1], 'O656: a bot with no cap keeps the old 3000')
+# O822: the character is male, the sex of its look 128 (the column's default 0 made a female in a male look: the engine's mount
+# toggle refuses silently for a look of the other sex, Player::toggleMount, and the outfit window is the female one)
+ok("`looktype`, `sex`)" in st[1] and "86400, 128, 1 FROM" in st[1], 'O822: a male tester in the male look 128')
 st2 = T.setup_statements([dict(bot, cap=17970 + 92 * 25)], lambda b: 'HASH')
 ok(', 20270, 1, 100, 200, 7' in st2[1], 'O656: the capacity of the bot is the real one of its level (17970 + gaincap a level)')
 try:

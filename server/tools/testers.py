@@ -395,9 +395,9 @@ def setup_statements(bots, pw_hash_of):
                   % (b['account'], pw_hash_of(b)))
         st.append("INSERT INTO `players` (`name`, `account_id`, `group_id`, `vocation`, `level`, `health`, `healthmax`, "
                   "`experience`, `mana`, `manamax`, `maglevel`, `skill_fist`, `skill_club`, `skill_sword`, `skill_axe`, "
-                  "`skill_dist`, `skill_shielding`, `cap`, `town_id`, `posx`, `posy`, `posz`, `lastlogin`, `looktype`) "
+                  "`skill_dist`, `skill_shielding`, `cap`, `town_id`, `posx`, `posy`, `posz`, `lastlogin`, `looktype`, `sex`) "
                   "SELECT '%s', `id`, 1, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, "
-                  "UNIX_TIMESTAMP() - 86400, 128 FROM `accounts` WHERE `name` = '%s';"
+                  "UNIX_TIMESTAMP() - 86400, 128, 1 FROM `accounts` WHERE `name` = '%s';"
                   % (b['name'], b['vocation'], b['level'], b['hp'], b['hp'], LT.exp_for_level(b['level']), b['mana'],
                      b['mana'], b['ml'], b['skill'], b['skill'], b['skill'], b['skill'], b['skill'], b['skill'],
                      b.get('cap', 3000), b['town'], b['pos'][0], b['pos'][1], b['pos'][2], b['account']))
@@ -7582,7 +7582,8 @@ class TesterBot(LT.Bot):
                           'last_change': None, 'events': {}, 'mounted': False, 'mount': None, 'mounts': [], 'outfit': None, 'outfit_name': None,
                           'mount_name': None, 'pieces': [], 'pet': None, 'rows': None, 'wardrobe': None, 'saved': None, 'toggle_at': -99.0,
                           'next_ok': 0.0, 'track': [], 'seen_outfit': None, 'window': None, 'window_asked': None, 'bought': 0,
-                          'level_due': None, 'tick_at': None, 'counted': False, 'noted': set(), 'pz': None}
+                          'level_due': None, 'tick_at': None, 'counted': False, 'noted': set(), 'pz': None,
+                          'view': STY.CosmeticView()}
         return self.style
 
     def style_stats(self):
@@ -7646,8 +7647,12 @@ class TesterBot(LT.Bot):
                 s['others_at'] = time.monotonic()
                 self.style_stats()['level_wings']['seen'] += 1
         elif op == ops.get('cosmetics') and msg.get('action') == 'looks' and isinstance(data, dict):
-            entry = (data.get('names') or {}).get(self.name) if isinstance(data.get('names'), dict) else None
-            for kind, detail in STY.looks_problems(entry, s.get('rows')):
+            names = data.get('names') if isinstance(data.get('names'), dict) else {}
+            if self.name in names:   # O822: judged against the rows that follow it (a select sends the look before its rows)
+                s['view'].on_looks(names[self.name])
+        elif op == ops.get('cosmetics') and msg.get('action') == 'state' and isinstance(data, dict) and isinstance(data.get('rows'), list):
+            s['rows'] = data['rows']   # O822: every rows the server sends, also the ones a select sends unasked
+            for kind, detail in s['view'].on_state(data['rows']):
                 self.style_finding(kind, detail)
         elif op == ops.get('cosmetics') and msg.get('action') == 'kdis':
             for kind, detail in STY.dissolve_problems(data, self.style_stats().get('pair')):
@@ -7728,6 +7733,7 @@ class TesterBot(LT.Bot):
         st = self.style_stats()
         STY.add_speed(st, bool(before.get('mounted')), before.get('speed'))
         STY.add_speed(st, bool(after.get('mounted')), after.get('speed'))
+        STY.add_speed_pair(st, before, after)   # O822: the verdict of the report reads the same bot before and after its toggle
         for kind, detail in STY.mount_findings(before, after, want, texts):
             self.style_finding(kind, detail)
         s['mounted'] = bool(after.get('mounted'))

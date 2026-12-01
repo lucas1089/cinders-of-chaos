@@ -134,14 +134,27 @@ ok(STY.step_ms(320) < STY.step_ms(220), 'faster mounted')
 eq(STY.step_ms(0) is None or STY.step_ms(0) > 0, True, 'speed 0 reads')
 _tr = [(0.0, (1, 1, 7), False), (1.0, (3, 1, 7), False), (1.5, (3, 1, 6), False), (3.0, (4, 1, 6), True), (3.4, (5, 1, 6), True)]
 eq(STY.pace_samples(_tr), [(False, 2, 1.0), (True, 1, 0.4)], 'pace samples: one floor, one mount state')
-_st = {'foot': [220, 220, 222], 'mounted': [260, 262], 'pace': {'foot': [40, 14.0], 'mounted': [40, 12.0]}}
+_st = {'pairs': [[220, 260], [220, 262], [222, 262]], 'pace': {'foot': [40, 14.0], 'mounted': [40, 12.0]}}
 _p = STY.speed_proof(_st)
-eq((_p['verdict'], _p['walk_foot_ms'], _p['walk_mount_ms']), ('applied', 350, 300), 'the speed proof: applied, walked times')
-_p = STY.speed_proof({'foot': [220], 'mounted': [220]})
+eq((_p['verdict'], _p['gain'], _p['rides'], _p['walk_foot_ms'], _p['walk_mount_ms']), ('applied', 40, 3, 350, 300),
+   'the speed proof: applied, the gain of a toggle, walked times')
+_p = STY.speed_proof({'pairs': [[220, 220]]})
 eq(_p['verdict'], 'not applied', 'the same speed mounted: not applied')
 eq(STY.speed_proof({})['verdict'], 'unknown', 'no ride: unknown')
-_p = STY.speed_proof({'foot': [220], 'mounted': [400], 'pace': {'foot': [40, 14.0], 'mounted': [40, 14.0]}})
+_p = STY.speed_proof({'pairs': [[220, 400]], 'pace': {'foot': [40, 14.0], 'mounted': [40, 14.0]}})
 ok(_p['lead'], 'the walk is not faster mounted: a lead')
+# O822: the run of 2026-11-30: every foot speed of 150 high level bots (median 2536) and three rides of lower level bots (2036 -> 2056).
+# The medians of the two lists said "not applied"; the same bot before and after its own toggle gained +20 each time
+_st = {'foot': [2536] * 140 + [2036] * 3, 'mounted': [2056] * 3, 'pairs': [[2036, 2056], [1800, 1820], [2400, 2420]]}
+_p = STY.speed_proof(_st)
+eq((_p['verdict'], _p['gain'], _p['foot_speed'], _p['mount_speed']), ('applied', 20, 2036, 2056), 'O822: paired speeds: applied (+20)')
+eq(STY.speed_proof({'foot': [2536], 'mounted': [2056]})['verdict'], 'unknown', 'O822: speeds of other bots are never compared')
+_sp = STY.new_stats()
+eq(STY.add_speed_pair(_sp, {'mounted': False, 'speed': 300}, {'mounted': True, 'speed': 320}), [300, 320], 'a ride: foot, mounted')
+eq(STY.add_speed_pair(_sp, {'mounted': True, 'speed': 320}, {'mounted': False, 'speed': 300}), [300, 320], 'a dismount: foot, mounted')
+eq(STY.add_speed_pair(_sp, {'mounted': False, 'speed': 300}, {'mounted': False, 'speed': 300}), None, 'a refused toggle: no pair')
+eq(STY.add_speed_pair(_sp, None, {'mounted': True, 'speed': 300}), None, 'no state before: no pair')
+eq(_sp['speed']['pairs'], [[300, 320], [300, 320]], 'two pairs kept')
 
 # ---------------------------------------------------------------- when to change, the needs
 eq(STY.change_due(100.0, 80.0, t0)[0], False, 'never twice within a minute')
@@ -211,6 +224,19 @@ _rows2 = [dict(ROWS[0], owned=False)]
 eq(STY.looks_problems({'f': 'ember'}, _rows2)[0][0], 'a cosmetic shown that is not unlocked', 'a footprint it never unlocked')
 eq(STY.looks_problems({'f': 'unknown'}, ROWS), [], 'a piece the window does not list: not judged')
 eq(STY.looks_problems(False, ROWS), [], 'nothing shown')
+# O822: the look a select broadcasts comes before the rows of the same select: judged against those rows, never the old ones
+_old = [dict(r, selected=None) if r['kind'] == 'footprint' else dict(r) for r in ROWS]
+_new = [dict(r) for r in ROWS]   # frost (id 2) in use
+ok(STY.looks_problems({'f': 'frost'}, _old), 'the old rows would call the new footprint not worn (the race of the report)')
+_cv = STY.CosmeticView(_old)
+_cv.on_looks({'f': 'frost'})
+eq(_cv.on_state(_new), [], 'O822: the look judged against the rows that follow it: no finding')
+eq((_cv.rows, _cv.pending), (_new, None), 'the view keeps the new rows, nothing waits')
+_cv.on_looks({'f': 'frost'})
+eq(_cv.on_state(_old)[0][0], 'a cosmetic shown that is not worn', 'O822: rows that still do not wear it: a finding')
+eq(_cv.on_state(_old), [], 'judged once')
+eq(_cv.on_state('x'), [], 'rows that are no list: ignored')
+eq(_cv.rows, _old, 'and kept out')
 eq(STY.dissolve_problems({'m': 'melt'}, 72)[0][0], 'a kill dissolve the client pair does not draw', 'a dissolve of pair 73 at 72')
 eq(STY.dissolve_problems({'m': 'melt', 'p': 1}, 88), [], 'at pair 88 fine')
 _saved = {'worn': {'footprint': 2, 'head': 4}, 'outfit': _o, 'mount': 368}
@@ -265,12 +291,14 @@ _st = STY.new_stats()
 eq(STY.report_lines(None), [], 'no section without numbers')
 STY.add_speed(_st, False, 220)
 STY.add_speed(_st, True, 260)
+STY.add_speed_pair(_st, {'mounted': False, 'speed': 220}, {'mounted': True, 'speed': 260})
 STY.add_pace(_st, [(False, 2, 0.7), (True, 2, 0.6)])
 STY.count(_st['worn'], 'footprint')
 _st['findings']['mount speed not applied'] = {'n': 2, 'first': {'bot': 'Tester Aaa', 'detail': 'speed 220 on foot, 220 mounted'}, 'examples': []}
 _lines = STY.report_lines(_st)
 eq(_lines[0], '== Mounts and cosmetics (O812)', 'the section heading')
 ok(any('the mount speed is applied' in x for x in _lines) and any('footprint 1' in x for x in _lines), 'speed and worn kinds')
+ok(any('220 on foot, 260 mounted, +40 a toggle' in x and 'medians of 1' in x for x in _lines), 'O822: the paired speeds in the report')
 ok(any('2x mount speed not applied' in x for x in _lines), 'the findings')
 eq(STY.view({'mounted': True, 'mount_name': 'Widow Queen', 'outfit_name': 'Hunter', 'pieces': ['Frost Steps'], 'pet': 'wolf'}),
    'rides Widow Queen; wears Hunter; with Frost Steps; pet wolf', 'the staff map words')
@@ -367,6 +395,7 @@ asyncio.run(A.ride_for(clock, 'route', 40))
 ok(b'\xd4\x01' in A.conn.out, 'the mount button packet')
 st = res.d['style']
 eq((st['mounts']['rides'], st['speed']['foot'], st['speed']['mounted']), (1, [220], [262]), 'a ride with its speeds')
+eq(st['speed']['pairs'], [[220, 262]], 'O822: the ride paired: the same bot before and after')
 eq(st['findings'], {}, 'no finding')
 ok(A.style['mounted'], 'it rides')
 # at the hunt: off
@@ -481,7 +510,21 @@ eq(st['findings']['level-up wings not played']['n'], _n0, 'a crowd\'s plays in t
 # the looks broadcast and a dissolve kill
 F.style['rows'] = [dict(ROWS[0], owned=False)]
 F.style_ext(225, {'action': 'looks', 'data': {'names': {'Tester Fff': {'f': 'ember'}}}})
+ok('a cosmetic shown that is not unlocked' not in st['findings'], 'O822: the look waits for the rows that follow it')
+F.style_ext(225, {'action': 'state', 'data': {'rows': [dict(ROWS[0], owned=False)]}})
 ok('a cosmetic shown that is not unlocked' in st['findings'], 'a footprint shown on the bot that it never unlocked')
+# O822: a select: the server sends the new look, then the new rows, then the result; the bot held the rows of before the select
+Gg = mk(13, 'Tester Ggh')
+Gg.style_of()['rows'] = _old
+_nw = dict(st['findings'].get('a cosmetic shown that is not worn') or {}).get('n', 0)
+Gg.style_ext(225, {'action': 'looks', 'data': {'names': {'Tester Ggh': {'f': 'frost'}, 'Tester Other': {'f': 'ember'}}}})
+Gg.style_ext(225, {'action': 'state', 'data': {'rows': _new}})
+Gg.style_ext(225, {'action': 'result', 'data': {'ok': True, 'text': 'Frost Steps is in use.'}})
+eq(dict(st['findings'].get('a cosmetic shown that is not worn') or {}).get('n', 0), _nw, 'O822: the footprint just chosen is no finding')
+eq(Gg.style['rows'], _new, 'O822: the rows a select sends unasked are the bot\'s rows (its relog check reads them)')
+# O822: back to the default: the select sends rows with no footprint and no look; the next relog check must not miss the old one
+Gg.style_ext(225, {'action': 'state', 'data': {'rows': _old}})
+eq(STY.worn(Gg.style['rows']).get('footprint'), None, 'O822: the default chosen: nothing worn kept for the relog check')
 res.d['style']['pair'] = 72
 F.style_ext(225, {'action': 'kdis', 'data': {'m': 'melt'}})
 ok('a kill dissolve the client pair does not draw' in st['findings'], 'a dissolve the live pair does not draw')

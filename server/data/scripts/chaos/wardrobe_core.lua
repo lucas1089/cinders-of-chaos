@@ -222,7 +222,9 @@ function W.list(cat, src, own)
 		return shop[kind] and shop[kind][key] or nil
 	end
 	for _, e in ipairs(cat.outfit or {}) do
-		local addons = (own.access and 3) or W.outfitAddons(e.look, own.hasOutfit)
+		-- O822: a premium outfit needs premium. Player:hasOutfit has no premium rule, the engine's Player::canWear and the
+		-- outfit window (Player::getOutfitAddons) have it: without this the wardrobe offered outfits the engine refuses
+		local addons = (own.access and 3) or (premiumOk(e) and W.outfitAddons(e.look, own.hasOutfit)) or nil
 		local s = src.outfit[e.look]
 		if e.free then
 			s = s and ("Free; addons: " .. s) or "Free" -- an outfit everyone has: the source is its addons'

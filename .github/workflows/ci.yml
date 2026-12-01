@@ -1797,6 +1797,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_login_outfit_test.py
 
+      - name: The chosen look survives a relog (patch_base_login_look.py, install_all step loginlook, O822)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_login_look_test.py
+
       - name: NPC shop prices of -1 sent as 0 (patch_shop_prices.py, install_all step shopprices)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_shop_prices_test.py

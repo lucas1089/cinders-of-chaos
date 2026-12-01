@@ -6667,7 +6667,11 @@ look, shaders `{n, o, s}` by shader name.
 - **Owned**: the engine's rules. `Player:hasOutfit(look, 0)` and the addons (3, else 1 and 2), `Player:hasMount(id)`;
   wings, auras and shaders by the bits of the reserved storages `Player::hasWing / hasAura / hasShader` read
   (10002012 / 10002023 / 10002034 + (id - 1) // 31, bit (id - 1) % 31); an access player owns everything, a premium
-  entry needs premium.
+  entry needs premium. Outfits too since O822: `Player:hasOutfit` has no premium rule, the engine's `Player::canWear` and
+  the outfit window (`Player::getOutfitAddons`) have it, so the wardrobe used to mark the premium stock outfits (Barbarian,
+  Druid, Wizard, Noblewoman, Summoner, Warrior and their male twins) owned for a character without premium, the outfit
+  window left them out and the engine refused them (tester report 2026-11-30: 249 refusals, 100 bots with the two lists
+  apart). `freePremium` is off on this server.
 - **Source**: exclusives (`exclusives_core.lua` `K.how`: "Achievement: ...", "Boss: ..., rare drop"), class looks
   ("Class: <name>", `class_looks_core.lua`), store offers at any depth of `shop_config.lua` ("Store"); an outfit with
   `unlocked="yes"` is "Free" ("Free; addons: Store" when its addons are sold). Unknown otherwise.
@@ -10705,6 +10709,32 @@ Not run on the live server yet: no server was at hand for this change. Unverifie
 the base engine sends it to a client without the markers, the speed numbers of a mount, the wardrobe and Cosmetics answers for a tester,
 the beta coins on a tester account and a purchase with them, the pets state of a tester with no pet, and the level-up wings for its own
 level up (the findings above say so if any of it is off).
+
+**Fixes after the run of 2026-11-30 (O822).** The section of that report and what each finding was:
+- "THE MOUNT SPEED IS NOT APPLIED" (2536 on foot, 2056 mounted): a bot error. The verdict compared the median of every foot speed of
+  the run (150 bots, most of high level) with the median of the three rides (other bots, lower levels). Each ride had gained the mount's
+  speed (no per-toggle "mount speed not applied" finding came; mounts.xml gives 20 or 30). Now each toggle that changes the mount state
+  records a pair, the speed of that bot just before and just after (`tester_style.add_speed_pair`), and the verdict, the medians and the
+  "+N a toggle" of the report come from the pairs only. Note for the owner: +20 speed changes the engine's step time only at low speeds
+  (speed 2056 and 2076 both step in 150 ms); a mount is a look at high level, which is the stock rule and was left as it is.
+- "an outfit refused although owned" (looks 147-149) and "the wardrobe and the outfit window disagree" (140-142, 147-149 only in the
+  wardrobe): a game error, the wardrobe (see "Wardrobe catalogue": premium outfits). The outfit window was right.
+- "the outfit changed after relog" (look 13x -> 128): a game error, the base `login.lua` (see "The chosen look survives a relog (O822)").
+  The bots made it worse: they were created female (the `sex` column's default 0) in the male look 128. `testers.py setup` now writes
+  `sex` 1 with look 128.
+- "mount refused where it is allowed" (1x, the text after the toggle was an unrelated mana and rune line): the engine's
+  `Player::toggleMount` refuses without a word when the worn look is not an outfit of the character's sex. That was the female tester
+  in look 128 (from the setup, or put back by the old login restore). Fixed by the two items above; the finding rule stays.
+- "a cosmetic shown that is not worn" (122x, the Laurel Steps footprint): a bot error. A `select` makes the server write the choice,
+  broadcast the new look (`looks`), send the fresh rows (`state`) and then the `result`; the bot judged the look at once against its rows
+  of before the select. `tester_style.CosmeticView` keeps the bot's own look until the rows that follow it and judges it then; every
+  `state` the server sends becomes the bot's rows (`style_ext`).
+- "a cosmetic lost after relog" (3x, killfx 142, footprint 460): a bot error. Back to the default (id 0) is a `select` with no new
+  look, so the bot did not ask for the rows again and kept the old piece as worn for the next relog check. The rows a select sends unasked
+  are its rows now (same `style_ext` change).
+
+Tests: `tester_style_test.py` (paired speeds and the run's numbers, the look and rows order of a select on a fake bot, the default
+choice), `testers_test.py` (the setup's sex), `tests/wardrobe_test.lua`, `tools/patch_base_login_look_test.py`.
 ### Bots craft and use professions (O810)
 
 Owner 2026-11-30 (pt-BR): "Faça os bots usarem crafting e profissões."
@@ -34004,6 +34034,24 @@ mostrar primeiro como funciona o helper. depois introduza as outras coisas."
   first minute, quiet first login"): Daily Reward only, closed, quest step 1 toast and row, the Helper from the row, Auto setup, step 2. The Core.LiveCheck scenario
   `newplayer` checks it on the wire (O761c): Daily Reward (Login 1) only, no first-hint, outfit or modal window, `closed`, step 1 on 178 with its toast, `mqHelper`,
   step 2. Neither has run live yet.
+
+## The chosen look survives a relog (O822, `tools/patch_base_login_look.py`, install step `loginlook`)
+
+The base `data/creaturescripts/scripts/logout.lua` writes the worn look into the storages 709919-709923 (look type, addons, wings,
+aura, shader), the boat (`scripts/customs/boat/boat_navigation.lua`) writes them when a character boards a ship, and the base
+`login.lua` put the stored look back at every login. A death, a kick or a dropped connection runs no logout event, so the storages
+kept the look of an older session and the login swapped the saved look type for it, colours kept (tester report 2026-11-30: 51
+characters back in look 128 after a relog). The engine saves the look itself (`IOLoginData::savePlayer`, `defaultOutfit`), so the
+stored look is needed only when the saved one cannot be worn (a ship look after a crash or a death aboard).
+
+`patch_base_login_look.py DATA_DIR [--dry-run]` changes the condition of that restore: the stored look type is set, the character
+cannot wear the saved look (`player:hasOutfit`) and can wear the stored one. Nothing else changes (the boat's own step-out restore, the
+logout writes, the outfit columns of `patch_base_save.py`). Marker line, idempotent, LF and CRLF; a login.lua without the stock line
+is reported and left alone. `install_all.py` step `loginlook`, after `loginoutfit`. Test: `python3 -I server/tools/patch_base_login_look_test.py`
+(the restore runs in luajit and lua5.3 on a mock player before and after the patch).
+
+**How the owner applies it.** Admin app: tab Painel > card Atualizar servidor > button Verificar, then Aplicar e reiniciar (the
+update runs `install_all.py`, the step comes with it). Shell fallback: `chaos-ctl.sh update-apply`.
 
 ## Welcome path (O370, `welcomepath.lua`, `welcomepath_core.lua`, `welcomepath_config.lua`, client `game_goals`)
 

@@ -171,6 +171,26 @@ for _, e in ipairs(blist.outfit) do
 		eq(e.b, nil, "an exclusive has no store link: " .. tostring(e.n))
 	end
 end
+-- O822: a premium outfit is owned only with premium. Player:hasOutfit has no premium rule (Player::canWear and the outfit
+-- window, Player::getOutfitAddons, have it), so the wardrobe marked Barbarian, Druid, Wizard owned for a character without
+-- premium, the outfit window left them out and the engine refused them (tester report 2026-11-30: 249 refusals)
+local premCat = W.catalogue({outfits = [[<outfits>
+	<outfit type="0" looktype="137" name="Hunter" premium="no" unlocked="yes" enabled="yes" />
+	<outfit type="0" looktype="147" name="Barbarian" premium="yes" unlocked="yes" enabled="yes" />
+</outfits>]]}, 0)
+eq(premCat.outfit[2].premium, true, "premium outfit read")
+local unlockedAll = function(look, addons) return addons == 0 end -- what the engine's hasOutfit says of an unlocked look
+local premOwn = {access = false, premium = false, hasOutfit = unlockedAll, hasMount = function() return false end,
+	value = function() return nil end}
+local pl = W.list(premCat, nil, premOwn)
+eq(pl.outfit[1].o, 1, "a free outfit owned without premium")
+eq(pl.outfit[2].o, nil, "a premium outfit not owned without premium")
+eq(pl.outfit[2].a, nil, "no addons for a premium outfit without premium")
+premOwn.premium = true
+eq(W.list(premCat, nil, premOwn).outfit[2].o, 1, "a premium outfit owned with premium")
+premOwn.premium, premOwn.access = false, true
+eq(W.list(premCat, nil, premOwn).outfit[2].o, 1, "an access player owns a premium outfit")
+
 eq(W.hash("abc"), W.hash("abc"), "hash stable")
 eq(W.hash("abc") ~= W.hash("abd"), true, "hash differs")
 eq(#W.hash("x"), 8, "hash length")

@@ -172,6 +172,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                monster Orc Armor"): they name the Orc Leader (README "Base raid fixes"; after monsternames)
   loginoutfit  tools/patch_base_login_outfit.py  creaturescripts/scripts/login.lua: no outfit window at a character's first login; it comes
                later, once, as an introduction (intros.lua; README "Quiet first login (O761)")
+  loginlook    tools/patch_base_login_look.py    creaturescripts/scripts/login.lua: the look stored at a logout comes back only when the saved
+               look cannot be worn (a ship look); a death left an older session's look there (README "The chosen look survives a relog (O822)")
   widespellids tools/patch_wide_spell_ids.py     config.lua chaosWideSpellIds = false when the key is missing (the owner's value is kept): 16-bit spell
                ids on the wire for a client that asks, engine src-patch 0079 (README "Wide spell ids")
   shopprices   tools/patch_shop_prices.py        modules.lua ShopModule.requestTrade: the trade window gets 0, not -1 (sent as 4294967295), for "not sold" /
@@ -1204,6 +1206,14 @@ def step_loginoutfit(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('baseraids') + 1, 'loginoutfit')  # login.lua: the first login opens no outfit window (O761)
+
+
+def step_loginlook(server, data, ctx):
+    args = [tool('patch_base_login_look.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'patch_base_login_look.py'))
+
+
+STEPS.insert(STEPS.index('loginoutfit') + 1, 'loginlook')  # login.lua: the stored look only for a look that cannot be worn (O822)
 
 
 def step_shopprices(server, data, ctx):
