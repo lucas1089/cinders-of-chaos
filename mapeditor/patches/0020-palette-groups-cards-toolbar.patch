@@ -1,0 +1,1183 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 1 Dec 2026 13:38:28 +0000
+Subject: [PATCH 2/3] Palette: groups, badges, item cards and the palette
+ toolbar
+
+The palette grid (O825) gets:
+
+- A toolbar row under the Recent strip: Sort (palette order, ID, name,
+  kind), a kind filter (grounds, walls, carpets, tables, doodads, doors,
+  plain items), a tag filter (walkable, unpassable, unmovable, blocks
+  missiles, pickupable, stackable, hangable, rotatable, light, minimap
+  colour), Group / Ungroup, Cards and Reset. The choices are kept in
+  the editor settings (category cindersPalette). The search box above
+  filters the grid live as before; while it has text nothing is grouped.
+- Group: one cell per brush (ground, wall, carpet, table, doodad, door);
+  a corner triangle marks a cell that stands for a group or variants, a
+  round dot a doodad with a multi-tile composite. A click picks the cell
+  as before and shows the members; a click on a member picks it. The
+  palette menu offers "New Palette from Group" and "Copy Group Server
+  IDs".
+- Cards: the hover card replaces the tooltip: icon, name, brush, the
+  kind line "Carpet | SID 4398 / CID 4858", Properties (minimap colour
+  swatch, rotation cycle "Rotates (2/8)" of items.xml rotateTo, light,
+  ground speed), Attributes with coloured dots, and a right column by
+  kind: Variants (3 thumbs, then "N+"), Composite, Wall Pieces (Pole, H,
+  V, NW ...), Carpet Layout (CNW N CNE / W center E / CSW S CSE), Table
+  Pieces, or the door's other state. A field the editor has no data for
+  (decay is not read) is not shown.
+
+Backend::paletteCard and Backend::paletteArrange fill the facts from the
+OTB, the dat, items.xml and the brushes and run the rules of
+editor/core/cinderspalettecard.h; BrushStore::paletteBrushInfo and
+paletteBrushKey name the brush of an item and its pieces.
+
+Result: with the defaults (palette order, all kinds, any tag, Group off)
+the grid shows the same cells as before; Cards is on and replaces the
+tooltip of the item grid.
+---
+ cmake/QmlFiles.cmake                      |   2 +
+ editor/core/backend.cpp                   | 199 +++++++++++++
+ editor/core/backend.h                     |   4 +
+ editor/core/brushstore.cpp                |  99 +++++++
+ editor/core/brushstore.h                  |  14 +
+ editor/qml/PalettePanel.qml               |  89 ++++++
+ editor/qml/components/PaletteItemCard.qml | 330 ++++++++++++++++++++++
+ editor/qml/components/PaletteItemGrid.qml | 151 +++++++++-
+ editor/qml/components/PaletteViewBar.qml  |  84 ++++++
+ 9 files changed, 970 insertions(+), 2 deletions(-)
+ create mode 100644 editor/qml/components/PaletteItemCard.qml
+ create mode 100644 editor/qml/components/PaletteViewBar.qml
+
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 34a9224..491dc3a 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -35,6 +35,8 @@ set(DME_QML_FILES
+     editor/qml/components/PaletteBrushButton.qml
+     editor/qml/components/PaletteBrushSizeSelector.qml
+     editor/qml/components/QuickPaletteBar.qml
++    editor/qml/components/PaletteItemCard.qml
++    editor/qml/components/PaletteViewBar.qml
+     editor/qml/components/PaletteCellMotion.qml
+     editor/qml/components/PaletteItemGrid.qml
+     editor/qml/components/PaletteSmoothScroll.qml
+diff --git a/editor/core/backend.cpp b/editor/core/backend.cpp
+index dd82ea6..88b10e4 100644
+--- a/editor/core/backend.cpp
++++ b/editor/core/backend.cpp
+@@ -3,6 +3,7 @@
+ #include "wallbrushexport.h"
+ #include "brushpngexport.h"
+ #include "obdexport.h"
++#include "cinderspalettecard.h"
+ 
+ #include <QDir>
+ #include <QImageWriter>
+@@ -145,3 +146,201 @@ QString Backend::exportObd(int serverId, const QUrl &destination)
+ {
+     return ObdExport::save(m_datReader, m_sprReader, m_otbReader.clientIdForServerId(serverId), destination);
+ }
++
++// Cinders of Chaos (O825): palette groups and item cards. The facts come from the OTB, the dat, items.xml
++// and the brushes; a field none of them has stays off the card (cinderspalettecard.h).
++namespace {
++namespace pc = cinders_palettecard;
++
++pc::Kind paletteKind(const QString &kind)
++{
++    pc::Kind out = pc::Kind::Item;
++    if (!kind.isEmpty()) pc::kindFromName(kind.toStdString(), out);
++    return out;
++}
++
++pc::ItemFacts paletteFacts(const OtbReader &otb, const DatReader &dat, int serverId, const QString &kind)
++{
++    pc::ItemFacts f;
++    f.serverId = serverId;
++    f.kind = paletteKind(kind);
++    const QVariantMap details = otb.detailsAt(otb.rowForServerId(serverId));
++    if (details.isEmpty()) return f;
++    f.clientId = details.value(QStringLiteral("clientId")).toInt();
++    f.name = details.value(QStringLiteral("name")).toString().toStdString();
++    const QStringList flags = details.value(QStringLiteral("flags")).toStringList();
++    f.unpassable = flags.contains(QStringLiteral("Unpassable"));
++    f.moveable = flags.contains(QStringLiteral("Moveable"));
++    f.blocksMissiles = flags.contains(QStringLiteral("Blocks missiles"));
++    f.pickupable = flags.contains(QStringLiteral("Pickupable"));
++    f.stackable = flags.contains(QStringLiteral("Stackable"));
++    f.hangable = flags.contains(QStringLiteral("Hangable"));
++    f.rotatable = flags.contains(QStringLiteral("Rotatable"));
++    f.ground = otb.isClientGroundForServerId(serverId);
++    if (const ClientItem *item = dat.itemByClientId(static_cast<uint16_t>(f.clientId))) {
++        if (item->has(ClientProperty::Minimap)) {
++            f.hasMinimap = true;
++            f.minimapIndex = item->minimap_color;
++        }
++        if (item->has(ClientProperty::Light)) {
++            f.lightLevel = item->light_level;
++            f.lightColour = item->light_color;
++        }
++        if (item->has(ClientProperty::Ground)) f.groundSpeed = item->ground_speed;
++    }
++    f.rotateTo = otb.rotateToForServerId(serverId);
++    if (f.rotateTo > 0) {
++        const auto cycle = pc::rotateCycle(serverId, [&otb](int id) { return otb.rotateToForServerId(id); });
++        f.rotateIndex = cycle.first;
++        f.rotateCount = cycle.second;
++    }
++    return f;
++}
++
++QVariantMap paletteThumb(const OtbReader &otb, int serverId, const QString &label = QString())
++{
++    return {{QStringLiteral("serverId"), serverId},
++            {QStringLiteral("clientId"), serverId > 0 ? otb.clientIdForServerId(serverId) : 0},
++            {QStringLiteral("label"), label}};
++}
++} // namespace
++
++QVariantMap Backend::paletteCard(int serverId) const
++{
++    QVariantMap card;
++    if (m_otbReader.rowForServerId(serverId) < 0) return card;
++    const BrushStore::PaletteBrushInfo brush = m_brushStore.paletteBrushInfo(serverId);
++    const pc::ItemFacts f = paletteFacts(m_otbReader, m_datReader, serverId, brush.kind);
++
++    card.insert(QStringLiteral("serverId"), serverId);
++    card.insert(QStringLiteral("clientId"), f.clientId);
++    card.insert(QStringLiteral("name"), f.name.empty() ? QStringLiteral("Item %1").arg(serverId)
++                                                       : QString::fromStdString(f.name));
++    card.insert(QStringLiteral("brush"), brush.name);
++    card.insert(QStringLiteral("kind"), QString::fromStdString(pc::kindName(f.kind)));
++    card.insert(QStringLiteral("kindLine"), QString::fromStdString(pc::kindLine(f.kind, serverId, f.clientId)));
++
++    QVariantList props;
++    for (const pc::Property &p : pc::properties(f))
++        props.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(p.key)},
++                                 {QStringLiteral("label"), QString::fromStdString(p.label)},
++                                 {QStringLiteral("value"), QString::fromStdString(p.value)},
++                                 {QStringLiteral("colour"), QString::fromStdString(p.colour)}});
++    card.insert(QStringLiteral("properties"), props);
++    QVariantList attrs;
++    for (const pc::Attribute &a : pc::attributes(f))
++        attrs.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(a.key)},
++                                 {QStringLiteral("label"), QString::fromStdString(a.label)},
++                                 {QStringLiteral("colour"), QString::fromStdString(a.colour)}});
++    card.insert(QStringLiteral("attributes"), attrs);
++
++    const int members = static_cast<int>(brush.members.size());
++    const bool composite = !brush.composite.isEmpty();
++    const QString section = QString::fromStdString(pc::rightSection(f.kind, members, composite, brush.doorSwitch > 0));
++    card.insert(QStringLiteral("section"), section);
++    card.insert(QStringLiteral("badge"), QString::fromStdString(pc::badgeName(pc::badgeFor(f.kind, members, composite))));
++    card.insert(QStringLiteral("memberCount"), members);
++
++    if (section == QLatin1String("variants")) {
++        const pc::Thumbs t = pc::thumbs(std::vector<int>(brush.members.cbegin(), brush.members.cend()));
++        QVariantList shown;
++        for (int id : t.shown) shown.append(paletteThumb(m_otbReader, id));
++        card.insert(QStringLiteral("thumbs"), shown);
++        card.insert(QStringLiteral("more"), QString::fromStdString(t.more));
++    } else if (section == QLatin1String("wall") || section == QLatin1String("table")) {
++        QVariantList pieces;
++        const std::vector<pc::Slot> &order = section == QLatin1String("wall") ? pc::wallPieces() : pc::tablePieces();
++        for (const pc::Slot &slot : order)
++            for (const auto &have : brush.slotItems)
++                if (have.first == QString::fromStdString(slot.key))
++                    pieces.append(paletteThumb(m_otbReader, have.second, QString::fromStdString(slot.label)));
++        card.insert(QStringLiteral("thumbs"), pieces);
++    } else if (section == QLatin1String("carpet")) {
++        QVariantList grid;
++        for (const pc::Slot &slot : pc::carpetLayout()) {
++            int id = 0;
++            for (const auto &have : brush.slotItems)
++                if (have.first == QString::fromStdString(slot.key)) id = have.second;
++            grid.append(paletteThumb(m_otbReader, id, QString::fromStdString(slot.label)));
++        }
++        card.insert(QStringLiteral("thumbs"), grid);
++    } else if (section == QLatin1String("composite")) {
++        int minX = 0, minY = 0, maxX = 0, maxY = 0;
++        bool first = true;
++        for (const BrushStore::DoodadTile &tile : brush.composite) {
++            if (tile.dz != 0) continue;
++            minX = first ? tile.dx : std::min(minX, tile.dx);
++            minY = first ? tile.dy : std::min(minY, tile.dy);
++            maxX = first ? tile.dx : std::max(maxX, tile.dx);
++            maxY = first ? tile.dy : std::max(maxY, tile.dy);
++            first = false;
++        }
++        QVariantList tiles;
++        for (const BrushStore::DoodadTile &tile : brush.composite) {
++            if (tile.dz != 0 || tile.items.isEmpty()) continue;
++            QVariantMap t = paletteThumb(m_otbReader, tile.items.back());
++            t.insert(QStringLiteral("x"), tile.dx - minX);
++            t.insert(QStringLiteral("y"), tile.dy - minY);
++            tiles.append(t);
++        }
++        card.insert(QStringLiteral("thumbs"), tiles);
++        card.insert(QStringLiteral("compositeWidth"), first ? 0 : maxX - minX + 1);
++        card.insert(QStringLiteral("compositeHeight"), first ? 0 : maxY - minY + 1);
++    } else if (section == QLatin1String("door")) {
++        card.insert(QStringLiteral("thumbs"),
++                    QVariantList{paletteThumb(m_otbReader, brush.doorSwitch,
++                                              m_brushStore.isDoorOpen(serverId) ? QStringLiteral("Closes to")
++                                                                                : QStringLiteral("Opens to"))});
++    }
++    QVariantList memberList;
++    for (int id : brush.members) memberList.append(id);
++    card.insert(QStringLiteral("members"), memberList);
++    return card;
++}
++
++QVariantMap Backend::paletteArrange(const QVariantList &serverIds, const QVariantMap &options) const
++{
++    pc::Options o;
++    o.sort = options.value(QStringLiteral("sort"), QStringLiteral("palette")).toString().toStdString();
++    o.kind = options.value(QStringLiteral("kind"), QStringLiteral("all")).toString().toStdString();
++    o.tag = options.value(QStringLiteral("tag"), QStringLiteral("all")).toString().toStdString();
++    o.grouped = options.value(QStringLiteral("grouped")).toBool();
++    o.searching = options.value(QStringLiteral("searching")).toBool();
++    const bool needTags = o.tag != "all" && !o.tag.empty();
++    const bool needNames = o.sort == "name" || o.sort == "kind";
++
++    std::vector<pc::Entry> entries;
++    entries.reserve(static_cast<size_t>(serverIds.size()));
++    for (const QVariant &value : serverIds) {
++        const int sid = value.toInt();
++        if (sid <= 0) continue;
++        pc::Entry e;
++        e.serverId = sid;
++        const QString key = m_brushStore.paletteBrushKey(sid);
++        e.groupKey = key.toStdString();
++        e.kind = paletteKind(key.section(QLatin1Char(':'), 0, 0));
++        if (needNames) e.name = m_otbReader.nameForServerId(sid).toStdString();
++        if (needTags) e.tags = pc::tagsOf(paletteFacts(m_otbReader, m_datReader, sid, QString()));
++        entries.push_back(std::move(e));
++    }
++
++    QVariantList ids;
++    QVariantMap groups;
++    QVariantMap badges;
++    for (const pc::Cell &cell : pc::arrange(entries, o)) {
++        ids.append(cell.serverId);
++        if (!o.grouped || o.searching) continue;
++        const BrushStore::PaletteBrushInfo brush = m_brushStore.paletteBrushInfo(cell.serverId);
++        const pc::Kind kind = paletteKind(brush.kind);
++        const int count = std::max(static_cast<int>(cell.members.size()), static_cast<int>(brush.members.size()));
++        const pc::Badge badge = pc::badgeFor(kind, count, !brush.composite.isEmpty());
++        if (badge == pc::Badge::None) continue;
++        QVariantList members;
++        for (int id : cell.members) members.append(id);
++        for (int id : brush.members)
++            if (!members.contains(id)) members.append(id);
++        groups.insert(QString::number(cell.serverId), members);
++        badges.insert(QString::number(cell.serverId), QString::fromStdString(pc::badgeName(badge)));
++    }
++    return {{QStringLiteral("ids"), ids}, {QStringLiteral("groups"), groups}, {QStringLiteral("badges"), badges}};
++}
+diff --git a/editor/core/backend.h b/editor/core/backend.h
+index 8534103..282dafc 100644
+--- a/editor/core/backend.h
++++ b/editor/core/backend.h
+@@ -117,6 +117,10 @@ public:
+     Q_INVOKABLE QString exportWallBrush(const QVariantList &cells, const QUrl &destination);
+     Q_INVOKABLE QString exportGroundBrushes(const QVariantList &brushes, const QUrl &destination);
+     Q_INVOKABLE QString exportWallBrushes(const QVariantList &brushes, const QUrl &destination);
++    // Cinders of Chaos (O825): the hover card of a palette item, and the palette grid sorted, filtered and
++    // grouped by the palette toolbar (options: sort, kind, tag, grouped, searching).
++    Q_INVOKABLE QVariantMap paletteCard(int serverId) const;
++    Q_INVOKABLE QVariantMap paletteArrange(const QVariantList &serverIds, const QVariantMap &options) const;
+ 
+ signals:
+     void otbmReaderChanged();
+diff --git a/editor/core/brushstore.cpp b/editor/core/brushstore.cpp
+index dce8ced..6eb03fb 100644
+--- a/editor/core/brushstore.cpp
++++ b/editor/core/brushstore.cpp
+@@ -1717,3 +1717,102 @@ QJsonObject BrushStore::generationCatalog() const
+     for (quint32 mask : kBorderTypes) table.append(qint64(mask));
+     return {{"grounds", grounds}, {"walls", walls}, {"prefabs", prefabs}, {"border_types", table}};
+ }
++
++// Cinders of Chaos (O825): palette groups and item cards. A door first (doors are wall items too), then the
++// wall, carpet, table, doodad and ground brushes.
++QString BrushStore::paletteBrushKey(int serverId) const
++{
++    const auto door = m_doors.constFind(serverId);
++    if (door != m_doors.cend())
++        return door->brush.isEmpty() ? QString() : QStringLiteral("door:") + door->brush;
++    QString name = m_wallByServerId.value(serverId);
++    if (!name.isEmpty()) return QStringLiteral("wall:") + name;
++    name = m_carpetByServerId.value(serverId);
++    if (!name.isEmpty()) return QStringLiteral("carpet:") + name;
++    name = m_tableByServerId.value(serverId);
++    if (!name.isEmpty()) return QStringLiteral("table:") + name;
++    name = doodadBrushForItem(serverId);
++    if (!name.isEmpty()) return QStringLiteral("doodad:") + name;
++    name = m_groundByServerId.value(serverId);
++    if (!name.isEmpty()) return QStringLiteral("ground:") + name;
++    return {};
++}
++
++BrushStore::PaletteBrushInfo BrushStore::paletteBrushInfo(int serverId) const
++{
++    PaletteBrushInfo info;
++    const auto addMember = [&info](int id) {
++        if (id > 0 && !info.members.contains(id)) info.members.append(id);
++    };
++    const auto door = m_doors.constFind(serverId);
++    if (door != m_doors.cend()) {
++        info.kind = QStringLiteral("door");
++        info.name = door->brush;
++        info.doorSwitch = door->switchTo;
++        addMember(serverId);
++        addMember(door->switchTo);
++        return info;
++    }
++    QString name = m_wallByServerId.value(serverId);
++    if (const WallDef *def = name.isEmpty() ? nullptr : wallDef(name)) {
++        info.kind = QStringLiteral("wall");
++        info.name = name;
++        for (int i = 0; i < static_cast<int>(def->align.size()); ++i) {
++            const WallDef::Node &node = def->align[static_cast<size_t>(i)];
++            if (node.items.isEmpty()) continue;
++            info.slotItems.append({QString::number(i), node.items.front().first});
++            for (const auto &item : node.items) addMember(item.first);
++        }
++        return info;
++    }
++    const auto connected = [&](const QHash<QString, ConnectedDef> &defs, const QString &brush,
++                               const QStringList &order, const QString &kind) {
++        const auto it = defs.constFind(brush);
++        if (it == defs.cend()) return false;
++        info.kind = kind;
++        info.name = brush;
++        QStringList keys = order;
++        for (auto ai = it->align.cbegin(); ai != it->align.cend(); ++ai)
++            if (!keys.contains(ai.key())) keys.append(ai.key());
++        for (const QString &key : keys) {
++            const auto node = it->align.constFind(key);
++            if (node == it->align.cend() || node->items.isEmpty()) continue;
++            info.slotItems.append({key, node->items.front().first});
++            for (const auto &item : node->items) addMember(item.first);
++        }
++        return true;
++    };
++    name = m_carpetByServerId.value(serverId);
++    if (!name.isEmpty()
++        && connected(m_carpets, name,
++                     {"cnw", "n", "cne", "w", "center", "e", "csw", "s", "cse", "dnw", "dne", "dse", "dsw"},
++                     QStringLiteral("carpet")))
++        return info;
++    name = m_tableByServerId.value(serverId);
++    if (!name.isEmpty()
++        && connected(m_tables, name, {"alone", "horizontal", "vertical", "west", "east", "north", "south"},
++                     QStringLiteral("table")))
++        return info;
++    name = doodadBrushForItem(serverId);
++    if (const DoodadDef *def = name.isEmpty() ? nullptr : doodadDef(name)) {
++        info.kind = QStringLiteral("doodad");
++        info.name = name;
++        for (const DoodadDef::Alt &alt : def->alts) {
++            for (const QPair<int, int> &single : alt.singles) addMember(single.first);
++            for (const DoodadDef::Composite &composite : alt.composites) {
++                if (info.composite.isEmpty() && composite.tiles.size() > 1) info.composite = composite.tiles;
++                for (const DoodadTile &tile : composite.tiles)
++                    for (int id : tile.items) addMember(id);
++            }
++        }
++        return info;
++    }
++    name = m_groundByServerId.value(serverId);
++    if (const GroundDef *def = name.isEmpty() ? nullptr : groundDef(name)) {
++        info.kind = QStringLiteral("ground");
++        info.name = name;
++        for (const auto &item : def->items) addMember(item.first);
++        return info;
++    }
++    return info;
++}
+diff --git a/editor/core/brushstore.h b/editor/core/brushstore.h
+index 4104216..4c5c2eb 100644
+--- a/editor/core/brushstore.h
++++ b/editor/core/brushstore.h
+@@ -138,6 +138,20 @@ public:
+     Q_INVOKABLE bool isTableBrushItem(int serverId) const { return m_tableByServerId.contains(serverId); }
+     int computeTableItem(const QString &name, bool n, bool w, bool e, bool s) const;
+ 
++    // Cinders of Chaos (O825): the brush an item belongs to, for the palette groups and item cards.
++    // kind is "door", "wall", "carpet", "table", "doodad", "ground" or empty (a plain item).
++    struct PaletteBrushInfo {
++        QString kind;
++        QString name;
++        QVector<int> members;                   // every item of the brush, slot order, no repeats
++        QVector<QPair<QString, int>> slotItems; // slot key and its first item (wall index, carpet / table key)
++        QVector<DoodadTile> composite;          // the first composite of a doodad with more than one tile
++        int doorSwitch = 0;                     // the item a door switches to
++    };
++    PaletteBrushInfo paletteBrushInfo(int serverId) const;
++    // "kind:name" of the brush an item belongs to, empty when none (hash lookups only)
++    QString paletteBrushKey(int serverId) const;
++
+ private:
+     friend class ClientLoadService;
+     friend struct ClientPreparedState;
+diff --git a/editor/qml/PalettePanel.qml b/editor/qml/PalettePanel.qml
+index f555dd5..94edca2 100644
+--- a/editor/qml/PalettePanel.qml
++++ b/editor/qml/PalettePanel.qml
+@@ -304,6 +304,17 @@ Rectangle {
+         onKindRequested: kind => paletteCol.selectKind(kind)
+     }
+ 
++    // Cinders of Chaos (O825): the palette toolbar choices (PaletteViewBar), kept in the editor settings
++    Settings {
++        id: paletteView
++        category: "cindersPalette"
++        property string sort: "palette"
++        property string kind: "all"
++        property string tag: "all"
++        property bool grouped: false
++        property bool cards: true
++    }
++
+     PaletteFilter {
+         id: paletteFilter
+         sourceModel: Backend.otbReader
+@@ -393,11 +404,47 @@ Rectangle {
+         property bool searchAllPalettes: false
+         readonly property bool searchingAll: searchAllPalettes && pendingSearchText.trim().length > 0
+         onSearchingAllChanged: applyIds()
++        // Cinders of Chaos (O825): the toolbar sorts, filters and groups the open palette (Backend.paletteArrange);
++        // with the defaults (palette order, all kinds, any tag, no groups) the grid is the one of before.
++        property var groupBadges: ({})
++        property var groupMembers: ({})
++        readonly property bool arranging: paletteView.grouped || paletteView.sort !== "palette"
++                                          || paletteView.kind !== "all" || paletteView.tag !== "all"
++        readonly property bool searchActive: pendingSearchText.trim().length > 0
++        onSearchActiveChanged: {
++            if (paletteView.grouped)
++                applyIds();
++        }
++        Connections {
++            target: paletteView
++            function onSortChanged() { paletteCol.applyIds(); }
++            function onKindChanged() { paletteCol.applyIds(); }
++            function onTagChanged() { paletteCol.applyIds(); }
++            function onGroupedChanged() { paletteCol.applyIds(); }
++        }
+         function applyIds() {
++            groupBadges = ({});
++            groupMembers = ({});
+             if (currentIds === null || searchingAll) {
+                 paletteFilter.mode = "all";
+                 return;
+             }
++            if (arranging && currentIds.length > 0) {
++                const arranged = Backend.paletteArrange(currentIds, {
++                    sort: paletteView.sort,
++                    kind: paletteView.kind,
++                    tag: paletteView.tag,
++                    grouped: paletteView.grouped,
++                    searching: searchActive
++                });
++                groupBadges = arranged.badges;
++                groupMembers = arranged.groups;
++                if (quickCollection || paletteView.sort !== "palette")
++                    paletteFilter.setOrderedIds(arranged.ids);
++                else
++                    paletteFilter.setIds(arranged.ids);
++                return;
++            }
+             if (quickCollection)
+                 paletteFilter.setOrderedIds(currentIds);
+             else
+@@ -725,6 +772,14 @@ Rectangle {
+                 }
+             }
+ 
++            PaletteViewBar {
++                objectName: "githubPaletteViewBar"
++                width: parent.width
++                view: paletteView
++                visible: !paletteCol.creatureMode && !paletteCol.houseMode
++                         && paletteCol.currentKind !== "Doodad Palette"
++            }
++
+             Flow {
+                 width: parent.width
+                 visible: !paletteCol.creatureMode && !paletteCol.houseMode
+@@ -952,6 +1007,15 @@ Rectangle {
+                 }
+             }
+ 
++            PaletteViewBar {
++                objectName: "paletteViewBar"
++                width: parent.width
++                view: paletteView
++                fluentUi: paletteRoot.fluentUi
++                visible: !paletteCol.creatureMode && !paletteCol.houseMode
++                         && paletteCol.currentKind !== "Doodad Palette"
++            }
++
+             Flow {
+                 width: parent.width
+                 visible: !paletteRoot.fluentUi && !paletteCol.creatureMode && !paletteCol.houseMode
+@@ -1043,6 +1107,9 @@ Rectangle {
+                 filterModel: paletteFilter
+                 currentKind: paletteCol.currentKind
+                 githubUi: paletteRoot.githubUi
++                groupBadges: paletteCol.groupBadges
++                groupMembers: paletteCol.groupMembers
++                cardsEnabled: paletteView.cards
+                 onContextMenuRequested: serverId => {
+                     palItemMenu.sid = serverId;
+                     palItemMenu.serverIds = grid.selectedServerIds.slice();
+@@ -1198,6 +1265,28 @@ Rectangle {
+             enabled: palItemMenu.sid > 0
+             onTriggered: Backend.fileTools.setClipboard(String(palItemMenu.sid))
+         }
++        // Cinders of Chaos (O825): the members of a grouped cell
++        DmeMenuItem {
++            objectName: "paletteGroupToPalette"
++            readonly property var members: paletteCol.groupMembers[palItemMenu.sid] || []
++            text: "New Palette from Group (" + members.length + ")..."
++            visible: members.length > 1
++            height: visible ? implicitHeight : 0
++            onTriggered: {
++                newPaletteField.text = "";
++                newPaletteDialog.pendingServerIds = members.slice();
++                newPaletteDialog.targetCategory = "";
++                newPaletteDialog.open();
++            }
++        }
++        DmeMenuItem {
++            objectName: "paletteGroupCopyIds"
++            readonly property var members: paletteCol.groupMembers[palItemMenu.sid] || []
++            text: "Copy Group Server IDs"
++            visible: members.length > 1
++            height: visible ? implicitHeight : 0
++            onTriggered: Backend.fileTools.setClipboard(members.join(", "))
++        }
+         DmeMenuItem {
+             text: "Export sprite..."
+             enabled: palItemMenu.sid > 0
+diff --git a/editor/qml/components/PaletteItemCard.qml b/editor/qml/components/PaletteItemCard.qml
+new file mode 100644
+index 0000000..4fcb5bd
+--- /dev/null
++++ b/editor/qml/components/PaletteItemCard.qml
+@@ -0,0 +1,330 @@
++import QtQuick
++import QtQuick.Window
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O825): the hover card of a palette cell. A dark panel next to the cell: icon, name, the kind
++// line ("Carpet | SID 4398 / CID 4858"), Properties (minimap colour swatch, rotation, light, ground speed),
++// Attributes with coloured dots and a right column by kind: Variants (3 thumbs, then "N+"), Composite (the
++// tiles of the first multi-tile composite), Wall Pieces, Carpet Layout (3 x 3), Table Pieces or the door's
++// other state. The fields come from Backend.paletteCard (editor/core/cinderspalettecard.h): a field the editor
++// has no data for is not shown. Like GithubToolTip it is an Item on the window's content item, not a Popup.
++Item {
++    id: root
++
++    property Item targetItem
++    property bool targetHovered: false
++    property int serverId: 0
++    property int delay: 450
++    property bool ready: false
++    readonly property var card: ready && serverId > 0 ? Backend.paletteCard(serverId) : ({})
++    readonly property bool hasCard: card.serverId !== undefined
++    readonly property int thumbSize: 34
++
++    function schedule() {
++        ready = false;
++        reveal.stop();
++        if (targetHovered && serverId > 0)
++            reveal.start();
++    }
++    onTargetHoveredChanged: schedule()
++    onServerIdChanged: schedule()
++    onTargetItemChanged: schedule()
++    Timer { id: reveal; interval: root.delay; onTriggered: root.ready = true }
++
++    readonly property Item hostItem: {
++        if (!targetItem)
++            return null;
++        var targetWindow = targetItem.Window.window;
++        if (targetWindow && targetWindow.contentItem)
++            return targetWindow.contentItem;
++        return targetItem.parent;
++    }
++
++    visible: ready && targetHovered && hasCard && hostItem !== null
++    parent: hostItem
++    z: 1000
++    width: body.implicitWidth + 20
++    height: body.implicitHeight + 16
++
++    readonly property point cellPosition: targetItem && root.parent
++                                          ? targetItem.mapToItem(root.parent, 0, 0) : Qt.point(0, 0)
++    x: {
++        if (!targetItem || !root.parent)
++            return 0;
++        var right = cellPosition.x + targetItem.width + 8;
++        if (right + width <= root.parent.width - 8)
++            return Math.round(right);
++        return Math.round(Math.max(8, cellPosition.x - width - 8));
++    }
++    y: {
++        if (!targetItem || !root.parent)
++            return 0;
++        return Math.round(Math.max(8, Math.min(root.parent.height - height - 8, cellPosition.y)));
++    }
++
++    function thumbSource(clientId) {
++        return clientId > 0 ? "image://paletteitem/" + clientId + "/" + Backend.sprReader.itemImagesRevision : "";
++    }
++
++    Rectangle {
++        anchors.fill: parent
++        radius: 6
++        color: "#f01b1f24"
++        border.color: "#3d444d"
++        border.width: 1
++    }
++
++    component Heading: Text {
++        color: "#e6edf3"
++        font.pixelSize: 11
++        font.bold: true
++    }
++
++    component Thumb: Column {
++        id: thumb
++        property int clientId: 0
++        property string label: ""
++        property int size: root.thumbSize
++        spacing: 1
++        Rectangle {
++            width: thumb.size
++            height: thumb.size
++            radius: 3
++            color: "#0d1117"
++            border.color: "#30363d"
++            Image {
++                anchors.fill: parent
++                anchors.margins: 1
++                fillMode: Image.PreserveAspectFit
++                smooth: false
++                asynchronous: true
++                source: root.thumbSource(thumb.clientId)
++            }
++        }
++        Text {
++            visible: thumb.label !== ""
++            width: thumb.size
++            horizontalAlignment: Text.AlignHCenter
++            text: thumb.label
++            color: "#8b949e"
++            font.pixelSize: 9
++            elide: Text.ElideRight
++        }
++    }
++
++    Row {
++        id: body
++        x: 10
++        y: 8
++        spacing: 14
++
++        Column {
++            spacing: 6
++            width: Math.max(170, implicitWidth)
++
++            Row {
++                spacing: 8
++                Rectangle {
++                    width: 48
++                    height: 48
++                    radius: 4
++                    color: "#0d1117"
++                    border.color: "#30363d"
++                    Image {
++                        anchors.fill: parent
++                        anchors.margins: 2
++                        fillMode: Image.PreserveAspectFit
++                        smooth: false
++                        asynchronous: true
++                        source: root.thumbSource(root.card.clientId || 0)
++                    }
++                }
++                Column {
++                    spacing: 2
++                    anchors.verticalCenter: parent.verticalCenter
++                    Text {
++                        text: root.card.name || ""
++                        color: "#f0f6fc"
++                        font.pixelSize: 13
++                        font.bold: true
++                    }
++                    Text {
++                        text: root.card.kindLine || ""
++                        color: "#8b949e"
++                        font.pixelSize: 11
++                    }
++                    Text {
++                        visible: (root.card.brush || "") !== ""
++                        text: "Brush: " + (root.card.brush || "")
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++            }
++
++            Heading {
++                visible: (root.card.properties || []).length > 0
++                text: "Properties"
++            }
++            Repeater {
++                model: root.card.properties || []
++                delegate: Row {
++                    required property var modelData
++                    spacing: 6
++                    Rectangle {
++                        visible: modelData.colour !== ""
++                        width: 12
++                        height: 12
++                        radius: 2
++                        color: modelData.colour !== "" ? modelData.colour : "transparent"
++                        border.color: "#6e7681"
++                        anchors.verticalCenter: parent.verticalCenter
++                    }
++                    Text {
++                        text: modelData.label + (modelData.value !== "" ? ": " + modelData.value : "")
++                        color: "#c9d1d9"
++                        font.pixelSize: 11
++                    }
++                }
++            }
++
++            Heading {
++                visible: (root.card.attributes || []).length > 0
++                text: "Attributes"
++            }
++            Flow {
++                width: 170
++                spacing: 8
++                Repeater {
++                    model: root.card.attributes || []
++                    delegate: Row {
++                        required property var modelData
++                        spacing: 4
++                        Rectangle {
++                            width: 8
++                            height: 8
++                            radius: 4
++                            color: modelData.colour
++                            anchors.verticalCenter: parent.verticalCenter
++                        }
++                        Text {
++                            text: modelData.label
++                            color: "#c9d1d9"
++                            font.pixelSize: 11
++                        }
++                    }
++                }
++            }
++        }
++
++        Column {
++            spacing: 6
++            visible: (root.card.section || "") !== ""
++
++            Heading {
++                text: ({
++                    variants: "Variants (" + (root.card.memberCount || 0) + ")",
++                    composite: "Composite",
++                    wall: "Wall Pieces",
++                    carpet: "Carpet Layout",
++                    table: "Table Pieces",
++                    door: "Door"
++                })[root.card.section || ""] || ""
++            }
++
++            // variants: up to 3 thumbs, then "N+"
++            Row {
++                visible: root.card.section === "variants"
++                spacing: 4
++                Repeater {
++                    model: root.card.section === "variants" ? root.card.thumbs : []
++                    delegate: Thumb {
++                        required property var modelData
++                        clientId: modelData.clientId
++                    }
++                }
++                Text {
++                    visible: (root.card.more || "") !== ""
++                    text: root.card.more || ""
++                    color: "#e3b341"
++                    font.pixelSize: 12
++                    font.bold: true
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++            }
++
++            // wall and table pieces: labelled thumbs, 4 a row
++            Grid {
++                visible: root.card.section === "wall" || root.card.section === "table"
++                columns: 4
++                spacing: 4
++                Repeater {
++                    model: root.card.section === "wall" || root.card.section === "table" ? root.card.thumbs : []
++                    delegate: Thumb {
++                        required property var modelData
++                        clientId: modelData.clientId
++                        label: modelData.label
++                    }
++                }
++            }
++
++            // carpet layout: CNW N CNE / W center E / CSW S CSE
++            Grid {
++                visible: root.card.section === "carpet"
++                columns: 3
++                spacing: 3
++                Repeater {
++                    model: root.card.section === "carpet" ? root.card.thumbs : []
++                    delegate: Thumb {
++                        required property var modelData
++                        clientId: modelData.clientId
++                        label: modelData.label
++                    }
++                }
++            }
++
++            // composite: the tiles at their offsets
++            Item {
++                visible: root.card.section === "composite"
++                readonly property int tile: Math.max(12, Math.min(32, Math.floor(128 / Math.max(1, root.card.compositeWidth || 1,
++                                                                                                    root.card.compositeHeight || 1))))
++                width: (root.card.compositeWidth || 0) * tile
++                height: (root.card.compositeHeight || 0) * tile
++                Rectangle {
++                    anchors.fill: parent
++                    color: "#0d1117"
++                    border.color: "#30363d"
++                }
++                Repeater {
++                    model: root.card.section === "composite" ? root.card.thumbs : []
++                    delegate: Image {
++                        required property var modelData
++                        x: modelData.x * parent.tile
++                        y: modelData.y * parent.tile
++                        width: parent.tile
++                        height: parent.tile
++                        fillMode: Image.PreserveAspectFit
++                        smooth: false
++                        asynchronous: true
++                        source: root.thumbSource(modelData.clientId)
++                    }
++                }
++            }
++
++            // door: the other state
++            Row {
++                visible: root.card.section === "door"
++                spacing: 4
++                Repeater {
++                    model: root.card.section === "door" ? root.card.thumbs : []
++                    delegate: Thumb {
++                        required property var modelData
++                        clientId: modelData.clientId
++                        label: modelData.label
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/PaletteItemGrid.qml b/editor/qml/components/PaletteItemGrid.qml
+index b792c69..d53ad83 100644
+--- a/editor/qml/components/PaletteItemGrid.qml
++++ b/editor/qml/components/PaletteItemGrid.qml
+@@ -22,6 +22,24 @@ Item {
+ 
+     signal contextMenuRequested(int serverId)
+ 
++    // Cinders of Chaos (O825): palette groups and item cards. groupBadges and groupMembers come from
++    // Backend.paletteArrange (keyed by the server id of the cell that stands for the group); with cardsEnabled the
++    // hover card replaces the tooltip.
++    property var groupBadges: ({})
++    property var groupMembers: ({})
++    property bool cardsEnabled: false
++    property Item hoveredCell: null
++    property int hoveredServerId: 0
++
++    function useServerId(serverId) {
++        if (root.currentKind === "RAW Palette"
++                || root.currentKind === "Item Palette"
++                || root.currentKind === "Collection Palette")
++            root.mapCtrl.brushServerId = serverId;
++        else
++            root.mapCtrl.useGroundBrush(serverId);
++    }
++
+     readonly property int count: grid.count
+     property alias currentIndex: grid.currentIndex
+     readonly property var selectedServerIds: selection.selectedServerIds
+@@ -168,6 +186,41 @@ Item {
+                 }
+             }
+ 
++            // Cinders of Chaos (O825): a corner triangle on a cell that holds a group or variants, a round dot on a
++            // composite doodad.
++            readonly property string groupBadge: typeof serverId !== "undefined" ? (root.groupBadges[serverId] || "") : ""
++            Canvas {
++                objectName: "paletteGroupBadge"
++                visible: paletteCell.groupBadge === "group"
++                anchors.top: parent.top
++                anchors.right: parent.right
++                width: 11
++                height: 11
++                onPaint: {
++                    const ctx = getContext("2d");
++                    ctx.reset();
++                    ctx.fillStyle = "#e3b341";
++                    ctx.beginPath();
++                    ctx.moveTo(0, 0);
++                    ctx.lineTo(width, 0);
++                    ctx.lineTo(width, height);
++                    ctx.closePath();
++                    ctx.fill();
++                }
++            }
++            Rectangle {
++                objectName: "paletteCompositeBadge"
++                visible: paletteCell.groupBadge === "composite"
++                anchors.top: parent.top
++                anchors.right: parent.right
++                anchors.margins: 3
++                width: 8
++                height: 8
++                radius: 4
++                color: "#e3b341"
++                border.color: "#1b1f24"
++            }
++
+             Text {
+                 visible: !root.listView && !root.fluentUi
+                 anchors.bottom: parent.bottom
+@@ -230,16 +283,26 @@ Item {
+                     if (!ids.length && typeof spriteId !== "undefined") ids.push("Sprite ID: " + spriteId);
+                     return (name || "Unnamed item") + (ids.length ? "\n" + ids.join("  ") : "");
+                 }
+-                ToolTip.visible: !root.githubUi && !root.fluentUi && containsMouse
++                ToolTip.visible: !root.cardsEnabled && !root.githubUi && !root.fluentUi && containsMouse
+                 ToolTip.text: itemTooltip
+                 ToolTip.delay: 550
+ 
+                 GithubToolTip {
+                     targetItem: cellMouseArea
+-                    targetHovered: (root.githubUi || root.fluentUi) && cellMouseArea.containsMouse
++                    targetHovered: !root.cardsEnabled && (root.githubUi || root.fluentUi) && cellMouseArea.containsMouse
+                     message: cellMouseArea.itemTooltip
+                 }
+ 
++                onContainsMouseChanged: {
++                    if (containsMouse && typeof serverId !== "undefined") {
++                        root.hoveredCell = paletteCell;
++                        root.hoveredServerId = serverId;
++                    } else if (root.hoveredCell === paletteCell) {
++                        root.hoveredCell = null;
++                        root.hoveredServerId = 0;
++                    }
++                }
++
+                 onClicked: mouse => {
+                     if (typeof serverId === "undefined")
+                         return;
+@@ -258,6 +321,90 @@ Item {
+                     } else {
+                         root.mapCtrl.useGroundBrush(serverId);
+                     }
++                    // Cinders of Chaos (O825): a group cell also shows its members to pick one
++                    if (mouse.button === Qt.LeftButton
++                            && (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) === 0
++                            && (root.groupMembers[serverId] || []).length > 1)
++                        groupPopup.openFor(paletteCell, serverId);
++                }
++            }
++        }
++    }
++
++    PaletteItemCard {
++        objectName: "paletteItemCard"
++        targetItem: root.hoveredCell
++        targetHovered: root.cardsEnabled && root.hoveredCell !== null && !groupPopup.visible
++        serverId: root.hoveredServerId
++    }
++
++    Popup {
++        id: groupPopup
++        objectName: "paletteGroupPopup"
++        property int leader: 0
++        readonly property var members: leader > 0 ? (root.groupMembers[leader] || []) : []
++        readonly property int thumb: 34
++        function openFor(cell, serverId) {
++            leader = serverId;
++            parent = cell;
++            x = 0;
++            y = cell.height + 2;
++            open();
++        }
++        margins: 4
++        padding: 6
++        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
++        width: Math.min(8, Math.max(1, members.length)) * (thumb + 3) + 2 * padding
++        background: Rectangle {
++            radius: 6
++            color: "#f01b1f24"
++            border.color: "#3d444d"
++        }
++        contentItem: Column {
++            spacing: 4
++            Text {
++                text: "Group (" + groupPopup.members.length + "), pick one"
++                color: "#e6edf3"
++                font.pixelSize: 11
++                font.bold: true
++            }
++            Flow {
++                width: groupPopup.width - 2 * groupPopup.padding
++                spacing: 3
++                Repeater {
++                    model: groupPopup.members.slice(0, 64)
++                    delegate: Rectangle {
++                        required property int modelData
++                        readonly property int clientId: Backend.otbReader.clientIdForServerId(modelData)
++                        width: groupPopup.thumb
++                        height: groupPopup.thumb
++                        radius: 3
++                        color: root.mapCtrl.brushServerId === modelData ? "#2f6f4f" : (memberMouse.containsMouse ? "#303030" : "#0d1117")
++                        border.color: root.mapCtrl.brushServerId === modelData ? "#7fdc8f" : "#30363d"
++                        Image {
++                            anchors.fill: parent
++                            anchors.margins: 1
++                            fillMode: Image.PreserveAspectFit
++                            smooth: false
++                            asynchronous: true
++                            source: parent.clientId > 0
++                                    ? "image://paletteitem/" + parent.clientId + "/" + Backend.sprReader.itemImagesRevision : ""
++                        }
++                        MouseArea {
++                            id: memberMouse
++                            anchors.fill: parent
++                            hoverEnabled: true
++                            cursorShape: Qt.PointingHandCursor
++                            onClicked: {
++                                root.useServerId(parent.modelData);
++                                groupPopup.close();
++                            }
++                            ToolTip.visible: containsMouse
++                            ToolTip.delay: 400
++                            ToolTip.text: (Backend.otbReader.nameForServerId(parent.modelData) || "Item")
++                                          + "  (" + parent.modelData + ")"
++                        }
++                    }
+                 }
+             }
+         }
+diff --git a/editor/qml/components/PaletteViewBar.qml b/editor/qml/components/PaletteViewBar.qml
+new file mode 100644
+index 0000000..54fd2cb
+--- /dev/null
++++ b/editor/qml/components/PaletteViewBar.qml
+@@ -0,0 +1,84 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O825): the palette toolbar over the grid: sort (palette order, id, name, kind), filter by
++// kind and by tag, Group (one cell per brush or group, a corner badge, a click shows the members) and Cards (the
++// hover card instead of the tooltip). The search box above filters the grid live as before; while it has text
++// nothing is grouped. The choices live in `view` (the palette's Settings, category "cindersPalette").
++Flow {
++    id: root
++    required property var view
++    property bool fluentUi: false
++    readonly property int rowHeight: 22
++
++    readonly property var sortKeys: ["palette", "id", "name", "kind"]
++    readonly property var sortLabels: ["Sort: palette", "Sort: ID", "Sort: name", "Sort: kind"]
++    readonly property var kindKeys: ["all", "ground", "wall", "carpet", "table", "doodad", "door", "item"]
++    readonly property var kindLabels: ["All kinds", "Grounds", "Walls", "Carpets", "Tables", "Doodads", "Doors", "Plain items"]
++    readonly property var tagKeys: ["all", "walkable", "unpassable", "unmovable", "blocksmissiles", "pickupable",
++                                    "stackable", "hangable", "rotatable", "light", "minimap"]
++    readonly property var tagLabels: ["Any tag", "Walkable", "Unpassable", "Unmovable", "Blocks missiles", "Pickupable",
++                                      "Stackable", "Hangable", "Rotatable", "Light", "Minimap colour"]
++
++    spacing: 4
++
++    DmeComboBox {
++        objectName: "paletteSortCombo"
++        width: 104
++        height: root.rowHeight
++        model: root.sortLabels
++        currentIndex: Math.max(0, root.sortKeys.indexOf(root.view.sort))
++        onActivated: index => root.view.sort = root.sortKeys[index]
++    }
++    DmeComboBox {
++        objectName: "paletteKindFilterCombo"
++        width: 98
++        height: root.rowHeight
++        model: root.kindLabels
++        currentIndex: Math.max(0, root.kindKeys.indexOf(root.view.kind))
++        onActivated: index => root.view.kind = root.kindKeys[index]
++    }
++    DmeComboBox {
++        objectName: "paletteTagCombo"
++        width: 112
++        height: root.rowHeight
++        model: root.tagLabels
++        currentIndex: Math.max(0, root.tagKeys.indexOf(root.view.tag))
++        onActivated: index => root.view.tag = root.tagKeys[index]
++    }
++    DmeButton {
++        objectName: "paletteGroupToggle"
++        text: root.view.grouped ? "Ungroup" : "Group"
++        checked: root.view.grouped
++        height: root.rowHeight
++        onClicked: root.view.grouped = !root.view.grouped
++        ToolTip.visible: groupHover.hovered
++        ToolTip.delay: 500
++        ToolTip.text: "One cell per brush or group. A corner triangle marks a group, a dot a composite; click it to pick a member."
++        HoverHandler { id: groupHover }
++    }
++    DmeButton {
++        objectName: "paletteCardsToggle"
++        text: "Cards"
++        checked: root.view.cards
++        height: root.rowHeight
++        onClicked: root.view.cards = !root.view.cards
++        ToolTip.visible: cardsHover.hovered
++        ToolTip.delay: 500
++        ToolTip.text: "Show the item card (kind, ids, properties, attributes, pieces) when the pointer rests on a cell."
++        HoverHandler { id: cardsHover }
++    }
++    DmeButton {
++        objectName: "paletteViewReset"
++        visible: root.view.sort !== "palette" || root.view.kind !== "all" || root.view.tag !== "all"
++        text: "Reset"
++        height: root.rowHeight
++        onClicked: {
++            root.view.sort = "palette";
++            root.view.kind = "all";
++            root.view.tag = "all";
++        }
++    }
++}

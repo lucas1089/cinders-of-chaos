@@ -1,9 +1,9 @@
-# Editor de mapa: painel de cenário, paletas rápidas e selecionar iguais (O824)
+# Editor de mapa: painel de cenário, paletas rápidas, grupos e cartões da paleta (O824, O825)
 
-Guia curto para o dono. Detalhes técnicos: mapeditor/README.md, seção "Scenario panel, quick palettes and select
-same (O824)".
+Guia curto para o dono. Detalhes técnicos: mapeditor/README.md, seções "Scenario panel, quick palettes and select
+same (O824)" e "Palette groups and item cards (O825)".
 
-Estas funções chegam na próxima versão do editor que o CI do Windows compilar (patches 0015 a 0018).
+Estas funções chegam na próxima versão do editor que o CI do Windows compilar (patches 0015 a 0021).
 
 ## Painel de cenário
 
@@ -72,7 +72,59 @@ Acima da grade da paleta:
 
 Grupos e recentes ficam nas configurações do editor, nunca no mapa.
 
+## Barra da paleta (O825)
+
+Embaixo da faixa Recent, acima da grade de itens, há uma linha de botões. Ela aparece nas paletas de itens
+(Terrain, Item, RAW, Collection, Door, Recent, Favorites, My Palettes). Não aparece na Doodad, Creature e House.
+
+- Sort: ordem da paleta, por ID, por nome ou por tipo.
+- Filtro de tipo: chãos, paredes, tapetes, mesas, decorações, portas ou itens soltos.
+- Filtro de marca: andável, bloqueia passagem, fixo, bloqueia projéteis, pode pegar, empilhável, pendurável,
+  girável, luz ou cor no minimapa.
+- Group / Ungroup: junta os itens de cada pincel numa célula só.
+- Cards: liga ou desliga o cartão do item.
+- Reset: volta para a ordem da paleta, todos os tipos e qualquer marca.
+- A busca (Search...) continua filtrando a grade enquanto você digita. Com texto na busca, nada é agrupado.
+
+As escolhas ficam salvas nas configurações do editor. Group começa desligado e Cards ligado.
+
+## Grupos na grade (O825)
+
+1. Clique em Group na barra da paleta.
+2. Cada pincel vira uma célula: um chão com as variações, as peças de uma parede, um tapete, uma mesa, os itens
+   de uma decoração, uma porta e o outro estado dela.
+3. Triângulo amarelo no canto de cima: a célula guarda um grupo ou variações.
+   Bolinha amarela no canto: decoração com várias peças juntas (composta).
+4. Clique na célula. Ela vira o pincel como antes e abre os membros embaixo. Clique num membro para usar aquele.
+5. Botão direito na célula: "New Palette from Group" salva o grupo como paleta sua. "Copy Group Server IDs" copia
+   os IDs.
+
+## Cartão do item (O825)
+
+Com Cards ligado, pare o mouse sobre uma célula. Um cartão escuro aparece ao lado:
+
+- ícone, nome e o pincel;
+- a linha do tipo, por exemplo "Carpet | SID 4398 / CID 4858" (SID é o ID do servidor, CID o do cliente);
+- Properties: cor no minimapa com a amostra, "Rotates (2/8)" (posição no ciclo de giro), luz e velocidade do chão;
+- Attributes: bolinhas coloridas (andável, bloqueia passagem, fixo, bloqueia projéteis, pode pegar, empilhável,
+  pendurável, girável, luz);
+- à direita, conforme o tipo: Variants (3 miniaturas e depois "N+", N a mais), Composite (as peças juntas),
+  Wall Pieces (Pole, H, V, NW, NE, SW, SE, pontas, T e Cross), Carpet Layout (3 x 3: CNW N CNE / W center E /
+  CSW S CSE), Table Pieces ou o outro estado da porta.
+
+O cartão só mostra o que o editor lê dos arquivos. Decaimento ("Decays to") não aparece: o editor não lê esse dado.
+
+## Selecionar o grupo inteiro no mapa (O825)
+
+1. Botão direito num tile do mapa.
+2. Select Same > Same Brush Group in View (ou in Selection, ou on Whole Floor).
+3. O editor seleciona todo tile com um item do mesmo pincel: todas as peças da parede, o tapete, a decoração ou
+   o chão com as variações.
+4. Depois use Delete, Cut, Copy ou Replace Items. Replace Same não aceita um grupo, porque ele tem vários itens.
+
 ## Ainda não feito
 
 - "Learn from map" no painel de cenário. O Terrain Generator do editor já aprende um perfil do mapa.
 - Auto-complete in selection e Auto-organize selection.
+- Cartão e marcas na grade própria da paleta Doodad.
+- Marcas criadas por você. O filtro de marca lê só as propriedades dos itens.

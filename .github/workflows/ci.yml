@@ -1404,6 +1404,17 @@ jobs:
           python3 -I server/tools/gen_editor_scenarios.py --check
           python3 -I server/tools/gen_editor_scenarios_test.py
 
+      - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/editor\/core\/cinderspalettecard\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0019-palette-card-core.patch > "$d/cinderspalettecard.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -I "$d" mapeditor/tools/palette_card_test.cpp -o "$d/palette_card_test"
+          "$d/palette_card_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/palette_card_test.cpp -o "$d/palette_card_asan"
+          "$d/palette_card_asan"
+
       - name: Map editor brushes of our grounds (O514; brush from a painted sample O741; generated files up to date, the 12 piece mapping against the editor's rule and ChaosAreaGenCore.borderPieces, no dead id)
         if: env.CI_ALL == 'true'
         run: |
