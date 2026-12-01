@@ -138,9 +138,9 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0020 palette-groups-cards-toolbar | Palette toolbar (sort, kind, tag, Group, Cards), grouped cells with badges and a member picker, the hover item card (O825, below). | None (feature) | n/a |
 | 0021 select-same-brush-group | Select Same > Same Brush Group in View / on Whole Floor (O825, below). | None (feature) | n/a |
 
-All twenty-one apply on the pin (`check_patches.sh`). 0015-0021 are not built yet: the first Windows CI run after
-them proves the compile and the upstream `ctest` (O824, O825, below).
-The first CI run builds them on Windows. 0001-0014 were also built on Linux (Qt 6.10.3, gcc, O789) and passed
+All twenty-one apply on the pin (`check_patches.sh`). 0015-0021 compiled on Windows and passed the upstream `ctest`
+subset in `mapeditor-build.yml` run 46683079787 (main 6df4c53, O824, O825, below).
+CI builds them on Windows. 0001-0014 were also built on Linux (Qt 6.10.3, gcc, O789) and passed
 the upstream CI `ctest` subset plus `ground_border_priority`, `map_item_locations`, `map_goto_render` and
 `advanced_brush_qml` (all QML tests) under Xvfb.
 
@@ -380,8 +380,8 @@ Each click draws a new blob; the outline on the map shows the next one. The swit
 
 **What is checked here and what CI must prove.** The patches apply on the pin (`check_patches.sh`). The changed
 C++ files pass `g++ -fsyntax-only` against the Qt 6.4 headers of a Linux machine and the QML files parse with
-`qmlformat`. The editor was not built or run here: the next Windows run of `mapeditor-build.yml` must compile it
-and pass the upstream `ctest`, then the owner tries the panel on a map.
+`qmlformat`. Windows CI built it and passed the upstream `ctest` (run 46683079787); the owner still tries the panel
+on a map.
 
 ## Palette groups and item cards (O825)
 
@@ -445,8 +445,8 @@ the header out of patch 0019). The editor side: `Backend::paletteCard`, `Backend
 
 **Checked here.** The patches apply on the pin. `brushstore.cpp`, `backend.cpp` and `mapview_selectsame.cpp` pass
 `g++ -fsyntax-only -Wall -Wextra` against the Qt 6.4 headers of a Linux machine; the QML files parse with
-`qmlformat`. Not built or run: the next Windows run of `mapeditor-build.yml` must compile it, then the owner tries
-the toolbar and the card on a palette.
+`qmlformat`. Windows CI built it and passed the upstream `ctest` (run 46683079787); the owner still tries the
+toolbar and the card on a palette.
 
 Left: the card and the badges on the Doodad palette's own grid (`DoodadPaletteGrid.qml`), a drag to reorder
 cells, user tags of their own (the tag filter reads item flags only), decay data (not read by the editor).
