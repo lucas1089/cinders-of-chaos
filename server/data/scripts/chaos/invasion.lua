@@ -340,6 +340,13 @@ function V.calendar()
 			list[#list + 1] = e
 		end
 	end
+	-- the scheduled mini-events (O829, minievents.lua)
+	if ChaosMiniEvents and ChaosMiniEvents.calendar then
+		local ok, rows = pcall(ChaosMiniEvents.calendar, t)
+		for _, e in ipairs(ok and rows or {}) do
+			list[#list + 1] = e
+		end
+	end
 	if V.buff and I.buffActive(V.buff, t) then
 		list[#list + 1] = {kind = "buff", at = V.buff.endsAt, inSeconds = 0, when = "until " .. os.date("%H:%M", V.buff.endsAt),
 			name = string.format("Victory: +%d%% experience%s", math.floor((V.buff.xp - 1) * 100 + 0.5),

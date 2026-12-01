@@ -225,6 +225,7 @@ local function setup(monster, data)
 	-- O650: a world goblin is the players' (a tester's hit on it is cancelled), a testers' goblin (TG.testerSpawn) only the testers';
 	-- the guard is registered first: a cancelled hit does not wake the goblin
 	st.tester = data.tester and true or nil
+	st.minievent = data.minievent and true or nil -- O829: an Ember Rush goblin (minievents.lua pays by share at the end)
 	if ChaosTesters and ChaosTesters.markWorld then
 		pcall(ChaosTesters.markWorld, monster, st.tester and "testers" or "players")
 	end
@@ -694,6 +695,14 @@ function death.onDeath(creature, corpse, killer, mostDamageKiller, lastHitUnjust
 	local xp = G.experience(c, st.replacedExp, st.level)
 	if xp > 0 then
 		owner:addExperience(xp, true)
+	end
+
+	-- O829: an Ember Rush goblin drops no hoard and joins no board; the mini-event counts the kill and pays at its end
+	if st.minievent then
+		if ChaosMiniEvents and ChaosMiniEvents.onGoblinKilled then
+			pcall(ChaosMiniEvents.onGoblinKilled, owner, creature)
+		end
+		return true
 	end
 
 	if corpse and corpse:isContainer() then

@@ -6,13 +6,18 @@
 --                     end {result = win|breach|time|liberated|withdrawn, text}
 --                     hide {}
 --                     calendar {open, list = [{kind, when, inSeconds, name}]}
---   client -> server  query (after a reload: the HUD if an invasion runs) | calendar {open}
+--                     mini {kind, name, phase, time, top, joined, score, rank, idle, unit, place, left}   the scheduled
+--                          mini-event HUD (O829, server minievents.lua; MiniEventMath), every 2 s while one is announced
+--                          or runs; minihide {}
+--   client -> server  query (after a reload: the HUD if an invasion runs) | calendar {open} | minijoin | miniquery
 -- The toasts (30 / 10 / 1 minutes before, start, waves, end) come through game_chaosnotify ("invasion").
 
 local OPCODE = 251
 
 local hud
 local window
+local miniHud, miniData, miniAt, miniEvent -- O829: the mini-event HUD, its data, when it arrived, its clock event
+local miniFolded = false
 local data
 local receivedAt = 0
 local folded = false
@@ -60,8 +65,9 @@ end
 -- Under the character plate, 40 px from the left of the game view; beside the rift HUD while a rift runs. From there
 -- down to the first spot clear of the plate (and its energy shield bar), the buff bar, the party frames, the map
 -- overlay's corner box and control strip and the character's zone (cast bar), above the console (InvasionMath.place).
-place = function()
-  if not hud then return end
+place = function(w)
+  w = w or hud
+  if not w then return end
   local gi = modules.game_interface
   local mapPanel = gi.getMapPanel()
   if not mapPanel then return end
@@ -89,14 +95,14 @@ place = function()
     local r = ok and shownRect(w)
     if r and r.height > 0 and r.y > bottom / 2 then bottom = math.min(bottom, r.y) end
   end
-  local px, py = InvasionMath.place(x, top, hud:getWidth(), hud:getHeight(), obstacles, bottom)
+  local px, py = InvasionMath.place(x, top, w:getWidth(), w:getHeight(), obstacles, bottom)
   if not px then px, py = x, top end
-  if not (ChaosHudMove and ChaosHudMove.isMoved(hud)) then -- unless the player put it somewhere (game_hudmove)
-    if hud:getMarginLeft() ~= px - view.x then hud:setMarginLeft(px - view.x) end
-    if hud:getMarginTop() ~= py - view.y then hud:setMarginTop(py - view.y) end
+  if not (ChaosHudMove and ChaosHudMove.isMoved(w)) then -- unless the player put it somewhere (game_hudmove)
+    if w:getMarginLeft() ~= px - view.x then w:setMarginLeft(px - view.x) end
+    if w:getMarginTop() ~= py - view.y then w:setMarginTop(py - view.y) end
   end
   -- above the map overlay (game_mapoverlay draws the explored map see-through over the game view)
-  if overlay and mapPanel:getChildIndex(overlay) > mapPanel:getChildIndex(hud) then hud:raise() end
+  if overlay and mapPanel:getChildIndex(overlay) > mapPanel:getChildIndex(w) then w:raise() end
 end
 
 local function render()
@@ -185,6 +191,61 @@ local function onEnd(d)
   hud.result:setVisible(true)
 end
 
+-- ---------------------------------------------------------------- the mini-event HUD (O829)
+local function miniStop()
+  if miniEvent then removeEvent(miniEvent) miniEvent = nil end
+end
+
+local function miniClock()
+  miniEvent = nil
+  if not miniHud or not miniData then return end
+  local left = InvasionMath.left(miniData.time, miniAt, now())
+  miniHud.phase:setText(MiniEventMath.phaseLine(miniData, left))
+  miniHud.phase:setColor((miniData.phase == 'running' and left <= 60) and '#ff4030' or '#f4d27a')
+  miniEvent = scheduleEvent(miniClock, 500)
+end
+
+local function miniRender()
+  if not miniHud or not miniData then return end
+  local d = miniData
+  miniHud.title:setText(MiniEventMath.title(d))
+  miniHud.title:setColor(MiniEventMath.color(d.kind))
+  local where = MiniEventMath.placeLine(d)
+  miniHud.where:setText(where or '')
+  miniHud.where:setVisible(where ~= nil and not miniFolded)
+  miniHud.top:destroyChildren()
+  if not miniFolded then
+    for _, line in ipairs(MiniEventMath.topLines(d.top)) do
+      local l = g_ui.createWidget('InvasionTopLabel', miniHud.top)
+      l:setText(line)
+    end
+  end
+  miniHud.top:setVisible(not miniFolded)
+  local you, color = MiniEventMath.youLine(d)
+  miniHud.you:setText(you)
+  miniHud.you:setColor(color)
+  miniHud.you:setVisible(not miniFolded)
+  miniHud.join:setVisible(MiniEventMath.showJoin(d) and not miniFolded)
+  miniStop()
+  miniClock()
+  place(miniHud)
+  scheduleEvent(function() place(miniHud) end, 50)
+end
+
+local function miniHide()
+  miniStop()
+  miniData = nil
+  if miniHud then miniHud:setVisible(false) end
+end
+
+local function onMini(d)
+  if not miniHud then return end
+  miniData = d
+  miniAt = now()
+  miniHud:setVisible(true)
+  miniRender()
+end
+
 -- ---------------------------------------------------------------- window
 function hideWindow()
   if window then window:hide() end
@@ -205,7 +266,7 @@ local function showCalendar(d)
   for _, e in ipairs(list) do
     local row = g_ui.createWidget('InvasionEventRow', window.list)
     row.when:setText(tostring(e.when or ''))
-    row.name:setText(tostring(e.name or ''))
+    row.name:setText(e.kind == 'minievent' and MiniEventMath.title(e) or tostring(e.name or ''))
     row.name:setColor(InvasionMath.kindColor(e.kind))
     if (tonumber(e.inSeconds) or 0) > 0 then
       row:setTooltip(InvasionMath.countdown(e.inSeconds))
@@ -240,15 +301,21 @@ local function onExtendedOpcode(protocol, opcode, buffer)
     hideHud()
   elseif msg.action == 'calendar' then
     showCalendar(d)
+  elseif msg.action == 'mini' then
+    onMini(d)
+  elseif msg.action == 'minihide' then
+    miniHide()
   end
 end
 
 local function onGameStart()
   send('query')
+  send('miniquery')
 end
 
 local function onGameEnd()
   hideHud()
+  miniHide()
   hideWindow()
 end
 
@@ -268,6 +335,22 @@ function init()
       ChaosHudMove.attach(hud, 'invasionHud', { otui = '/modules/game_invasion/invasionhud', onDefault = place })
     end
   end
+  miniHud = g_ui.loadUI('minieventhud', modules.game_interface.getMapPanel())
+  if miniHud then
+    miniHud:setVisible(false)
+    miniHud.onClick = function()
+      miniFolded = not miniFolded
+      miniRender()
+      return true
+    end
+    miniHud.join.onClick = function()
+      send('minijoin')
+      return true
+    end
+    if ChaosHudMove then
+      ChaosHudMove.attach(miniHud, 'miniEventHud', { otui = '/modules/game_invasion/minieventhud', onDefault = function() place(miniHud) end })
+    end
+  end
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   if g_game.isOnline() then onGameStart() end
@@ -280,11 +363,15 @@ function terminate()
   if hideEvent then removeEvent(hideEvent) hideEvent = nil end
   if hud and ChaosHudMove then ChaosHudMove.detach(hud) end
   if hud then hud:destroy() hud = nil end
+  miniStop()
+  if miniHud and ChaosHudMove then ChaosHudMove.detach(miniHud) end
+  if miniHud then miniHud:destroy() miniHud = nil end
+  miniData = nil
   if window then window:destroy() window = nil end
   data = nil
 end
 
 -- for game_chaosmusic (O408): the HUD shows while the player is in an invasion
 function getState()
-  return { hud = hud ~= nil and hud:isVisible() or false }
+  return { hud = hud ~= nil and hud:isVisible() or false, mini = miniHud ~= nil and miniHud:isVisible() or false }
 end

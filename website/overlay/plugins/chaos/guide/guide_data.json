@@ -31,7 +31,7 @@
 		{"level": 15, "cards": ["charms", "loadouts"]},
 		{"level": 20, "cards": ["professions", "crafting", "salvage", "orbexchange"]},
 		{"level": 25, "cards": ["pets"]},
-		{"level": 30, "cards": ["invasion", "hideout", "transmog"]},
+		{"level": 30, "cards": ["invasion", "minievents", "hideout", "transmog"]},
 		{"level": 40, "cards": ["factions", "gamble"]},
 		{"level": 50, "cards": ["arena", "nemesis", "conquest", "guildwar"]},
 		{"level": 100, "cards": ["tower", "rift", "battleground", "descent", "siege"]},
@@ -159,6 +159,18 @@
 				{"id": "drops", "text": {"en": "A reward by your part: damage, healing, kills and time in the fight. Time counts only while you hit, heal or kill at least every 60 seconds. Players below level 30 get none.", "pt-BR": "Uma recompensa pela sua parte: dano, cura, abates e tempo na luta. O tempo só conta se você bater, curar ou abater pelo menos a cada 60 segundos. Quem está abaixo do nível 30 não ganha nada."}},
 				{"id": "death", "text": {"en": "A real death: you never lose items. Experience loss is none up to level 30, half at level 100, full from level 250; the first death of the day costs half.", "pt-BR": "Morte de verdade: você nunca perde itens. A perda de experiência é zero até o nível 30, metade no nível 100 e total a partir do nível 250; a primeira morte do dia custa metade."}},
 				{"id": "often", "text": {"en": "Every week: Wednesday 19:30 and Sunday 17:30. Some days bring a surprise invasion (35% of days). Each one lasts 20 minutes at most, with 5 waves; the last has a boss.", "pt-BR": "Toda semana: quarta-feira 19:30 e domingo 17:30. Alguns dias trazem uma invasão surpresa (35% dos dias). Cada uma dura no máximo 20 minutos, com 5 ondas; a última tem um chefe."}}
+			]
+		},
+		"minievents": {
+			"title": {"en": "Mini-events", "pt-BR": "Mini-eventos"},
+			"level": 30,
+			"menu": "Adventure > Events",
+			"rows": [
+				{"id": "who", "text": {"en": "Level 20+ (the Arena Free-for-all 150+). Joining is your choice: press Join in the event window, walk into the event's place or make the first hit or gather there.", "pt-BR": "Nível 20+ (a Arena Free-for-all 150+). Entrar é escolha sua: aperte Entrar na janela do evento, vá até o local do evento ou dê o primeiro golpe ou a primeira coleta lá."}},
+				{"id": "levels", "text": {"en": "The Ember Rush and the Champion Hunt take place in hunts of several level bands; the monsters follow the level of their hunt. The kinds in turn: Ember Rush, Champion Hunt, Gathering Race, Arena Free-for-all and Profession Surge.", "pt-BR": "A Ember Rush e a Champion Hunt acontecem em hunts de várias faixas de nível; os monstros seguem o nível da hunt. Os tipos se revezam: Ember Rush, Champion Hunt, Gathering Race, Arena Free-for-all e Profession Surge."}},
+				{"id": "drops", "text": {"en": "Gold in the bank and orbs by your level band and your part of the score; the top 3 get more. At most 3 rewarded events a day (Brasilia time). Only the seconds you act count: stand still 60 seconds and you stop counting.", "pt-BR": "Ouro no banco e orbes pela sua faixa de nível e pela sua parte da pontuação; os 3 primeiros ganham mais. No máximo 3 eventos com recompensa por dia (horário de Brasília). Só contam os segundos em que você age: parado 60 segundos, você deixa de contar."}},
+				{"id": "death", "text": {"en": "In the Arena Free-for-all a death between the joined costs nothing. Elsewhere: A real death: you never lose items. Experience loss is none up to level 30, half at level 100, full from level 250; the first death of the day costs half.", "pt-BR": "Na Arena Free-for-all a morte entre os inscritos não custa nada. Fora dela: Morte de verdade: você nunca perde itens. A perda de experiência é zero até o nível 30, metade no nível 100 e total a partir do nível 250; a primeira morte do dia custa metade."}},
+				{"id": "often", "text": {"en": "Every day at 00:30, 08:30, 10:30, 12:30, 14:30, 16:30, 18:30, 20:30 and 22:30 (Brasilia time), 10 to 20 minutes each. A broadcast and a toast come 10 and 1 minutes before. They show in the calendar.", "pt-BR": "Todo dia às 00:30, 08:30, 10:30, 12:30, 14:30, 16:30, 18:30, 20:30 e 22:30 (horário de Brasília), de 10 a 20 minutos cada. Um aviso e uma notificação chegam 10 e 1 minuto antes. Aparecem no calendário."}}
 			]
 		},
 		"bounty": {

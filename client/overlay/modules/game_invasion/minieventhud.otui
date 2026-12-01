@@ -1,0 +1,58 @@
+// Scheduled mini-event HUD (O829), the invasion HUD's pattern: top left of the map under the character plate, placed by
+// invasion.lua place() (the invasion HUD and this one never show together: a slot that finds an invasion is skipped).
+// Server: minievents.lua, opcode 251 actions "mini" / "minihide". Click it to fold it to the title and the clock.
+ChaosPanelDark
+  id: miniEventHud
+  width: 250
+  anchors.top: parent.top
+  anchors.left: parent.left
+  margin-top: 192
+  margin-left: 40
+  padding: 8
+  focusable: false
+  visible: false
+  layout:
+    type: verticalBox
+    fit-children: true
+
+  ChaosTitle
+    id: title
+    !text: tr('Mini-event')
+    phantom: true
+
+  InvasionHudLabel
+    id: phase
+    font: sans-bold-16px
+    color: #f4d27a
+
+  InvasionHudLabel
+    id: where
+    color: #a89c86
+    text-auto-resize: false
+    text-wrap: true
+    text-vertical-auto-resize: true
+    visible: false
+
+  UIWidget
+    id: top
+    phantom: true
+    margin-top: 4
+    layout:
+      type: verticalBox
+      fit-children: true
+
+  InvasionHudLabel
+    id: you
+    color: #e8dcc2
+    margin-top: 3
+    text-auto-resize: false
+    text-wrap: true
+    text-vertical-auto-resize: true
+
+  Button
+    id: join
+    !text: tr('Join')
+    !tooltip: tr('Join the mini-event')
+    height: 20
+    margin-top: 4
+    visible: false

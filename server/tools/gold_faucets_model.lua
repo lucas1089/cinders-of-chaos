@@ -39,6 +39,8 @@ local areaCfg = dofile("data/scripts/chaos/areagen_config.lua")
 local siegeCfg = dofile("data/scripts/chaos/siege_config.lua")
 local gobCfg = dofile("data/scripts/chaos/treasure_goblin_config.lua")
 local towerCfg = dofile("data/scripts/chaos/infinitytower_balance_config.lua")
+local miniCfg = dofile("data/scripts/chaos/minievents_config.lua")
+local MC = dofile("data/scripts/chaos/minievents_core.lua")
 
 local M = {}
 
@@ -315,6 +317,24 @@ function M.goblin()
 	end
 end
 
+-- ------------------------------------------------------------------ scheduled mini-events (O829)
+-- a solo player at rank 1 with the whole score (and the first champion slain): minievents_core.lua M.gold at the
+-- player's level, over the event's minutes
+function M.minievents()
+	local mc = BC.minievents
+	local order = {"emberrush", "champion", "gathering", "ffa"}
+	for _, kind in ipairs(order) do
+		local k = miniCfg.kinds[kind]
+		if k and k.reward ~= false then
+			for _, L in ipairs(levelsFrom(max(k.minLevel or 0, miniCfg.minLevel))) do
+				local gold = MC.gold(miniCfg, kind, L, 1, 1, true, HUNT)
+				add("event", string.format("Mini-event %s, solo rank 1", k.name), L, gold * 60 / k.minutes,
+					mc.kills[kind] or 0, "orbs by band, season pass XP; 3 a day")
+			end
+		end
+	end
+end
+
 -- ------------------------------------------------------------------ the Christmas event (O795, in its window only)
 local xmasCfg = dofile("data/scripts/chaos/xmas_event_config.lua")
 dofile("data/scripts/chaos/xmas_decor_core.lua")
@@ -378,6 +398,7 @@ function M.build()
 	M.trials()
 	M.siege()
 	M.goblin()
+	M.minievents()
 	M.xmas()
 	return rows
 end

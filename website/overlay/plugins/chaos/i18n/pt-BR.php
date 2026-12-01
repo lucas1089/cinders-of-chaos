@@ -350,6 +350,7 @@ return array(
 	'Cycle' => 'Ciclo',
 	'Now or next' => 'Agora ou a seguir',
 	'Every Monday at 06:00' => 'Toda segunda-feira às 06:00',
+	'%d minutes' => '%d minutos', // O829: the scheduled mini-events
 	'Season %d, running: until %s' => 'Temporada %d, em andamento: até %s',
 	'Season %d, starts %s' => 'Temporada %d, começa em %s',
 	'Read the patch notes' => 'Ler as notas de patch',

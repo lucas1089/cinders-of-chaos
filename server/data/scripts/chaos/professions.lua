@@ -571,6 +571,17 @@ function P.reward(player, S, prof, r)
 		giveMaterial(player, r.extra, 1)
 		msg(player, ChaosI18n.msg("Also found: 1 %s (a crafting material).", itemName(r.extra)), MESSAGE_STATUS_SMALL)
 	end
+	-- O829: the scheduled mini-events (minievents.lua): a Gathering Race counts the gather, a Profession Surge doubles the
+	-- profession experience
+	if ChaosMiniEvents then
+		if ChaosMiniEvents.onGather and r.count > 0 then
+			pcall(ChaosMiniEvents.onGather, player, prof, r.count)
+		end
+		local okMult, mult = pcall(ChaosMiniEvents.profXpMult or function() return 1 end)
+		if okMult and type(mult) == "number" and mult > 1 then
+			r.xp = math.floor(r.xp * mult + 0.5)
+		end
+	end
 	local before = e.level
 	local gained = K.addXp(cfg, e, r.xp)
 	e.dirty = true

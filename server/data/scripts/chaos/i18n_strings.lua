@@ -9570,5 +9570,50 @@ return {
 			"%s +%d (%d em mãos).",
 		["%s awakens: %s."] =
 			"%s desperta: %s.",
+		-- Scheduled mini-events (O829, minievents.lua, minievents_config.lua)
+		["Ember Rush"] = "Ember Rush",
+		["Champion Hunt"] = "Champion Hunt",
+		["Gathering Race"] = "Gathering Race",
+		["Arena Free-for-all"] = "Arena Free-for-all",
+		["Profession Surge"] = "Profession Surge",
+		["A swarm of treasure goblins pours into %s. Hit them, slay them: the hoard is shared by your part."] =
+			"Um enxame de treasure goblins invade %s. Acerte, mate: o tesouro é dividido pela sua parte.",
+		["A marked champion stalks the hunt of every level band. The first party to slay one wins the top reward."] =
+			"Um campeão marcado ronda a hunt de cada faixa de nível. O primeiro grupo a matar um leva a maior recompensa.",
+		["Gathering race: the most %s gathered in 15 minutes wins. Any node, any hunt."] =
+			"Gathering Race: vence quem mais coletar %s em 15 minutos. Qualquer ponto, qualquer hunt.",
+		["Free-for-all in %s: press Join in the event window, then every kill counts. No loss on death between the joined."] =
+			"Arena Free-for-all em %s: aperte Entrar na janela do evento, e cada abate conta. Sem perda na morte entre os inscritos.",
+		["Profession Surge: every gather gives double profession experience for 20 minutes."] =
+			"Profession Surge: cada coleta dá o dobro de experiência de profissão por 20 minutos.",
+		["%s has begun! %s"] = "%s começou! %s",
+		["%s in %d minute%s! %s Join from its window or walk in."] = "%s em %d minuto%s! %s Entre pela janela dele ou vá até lá.",
+		["%s reward (rank %d, %d%% of the score): %d gold to your bank%s%s."] =
+			"Recompensa de %s (posição %d, %d%% dos pontos): %d de ouro no seu banco%s%s.",
+		["Champion Hunt: %s slew the first champion (%s)! The top reward is theirs."] =
+			"Champion Hunt: %s matou o primeiro campeão (%s)! A maior recompensa é deles.",
+		["Champion Hunt: the %s champion of %s is slain."] = "Champion Hunt: o campeão %s de %s foi morto.",
+		["Champion Hunt: the champions are out: %s."] = "Champion Hunt: os campeões saíram: %s.",
+		["Ember Rush: %d treasure goblins pour into %s!"] = "Ember Rush: %d treasure goblins invadem %s!",
+		["Knocked out by %s: no loss in the free-for-all. You are safe for a few seconds."] =
+			"Nocauteado por %s: sem perda no Arena Free-for-all. Você está protegido por alguns segundos.",
+		["Mini-event: no reward, you were idle for most of it."] = "Mini-evento: sem recompensa, você ficou parado quase o tempo todo.",
+		["Mini-event: you already had %d rewards today."] = "Mini-evento: você já recebeu %d recompensas hoje.",
+		["Mini-event: this reward was already given."] = "Mini-evento: esta recompensa já foi entregue.",
+		["No mini-event is open right now."] = "Nenhum mini-evento está aberto agora.",
+		["The %s is over."] = "%s acabou.",
+		["The %s is over. Top: %s. Players rewarded: %d."] = "%s acabou. Melhores: %s. Jogadores recompensados: %d.",
+		["The %s is skipped: %s is running. The next one comes as planned."] =
+			"%s foi pulado: %s está em andamento. O próximo vem como planejado.",
+		["The %s was stopped."] = "%s foi interrompido.",
+		["The Profession Surge needs no joining: every gather counts."] = "O Profession Surge não precisa de inscrição: toda coleta conta.",
+		["The mini-events are the players': the testers stay out of them."] = "Os mini-eventos são dos jogadores: os testers ficam de fora.",
+		["You joined the %s. Act at least every %d seconds to keep counting."] =
+			"Você entrou em %s. Aja pelo menos a cada %d segundos para continuar contando.",
+		["You knocked out %s (+1 kill)."] = "Você nocauteou %s (+1 abate).",
+		["You need level %d for this mini-event."] = "Você precisa do nível %d para este mini-evento.",
+		["a mini-event is already running"] = "um mini-evento já está em andamento",
+		["the world boss"] = "o world boss",
+		["Mini-events"] = "Mini-eventos",
 	},
 }

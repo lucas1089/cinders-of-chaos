@@ -8937,7 +8937,7 @@ class TesterBot(LT.Bot):
             self.event_finding(k, d)
         f, k, ph = EV.facts(h), h['kind'], h['phase']
         row = st['events'].get(key) or {}
-        if ph in ('start', 'open') and k in ('invasion', 'worldboss', 'xmas', 'harvest') and row.get('bots') == 1:
+        if ph in ('start', 'open') and k in ('invasion', 'worldboss', 'xmas', 'harvest', 'minievent') and row.get('bots') == 1:
             bad = EV.schedule_problem(k, time.time(), self.event_cfg())   # the first bot that hears it checks the clock
             if bad:
                 self.event_finding(*bad)
@@ -8962,7 +8962,7 @@ class TesterBot(LT.Bot):
             return
         if ph in ('warn', 'start', 'open') and k != 'worldevent' and not (cur and cur.get('kind') == k) \
                 and not (pend and pend.get('kind') == k):
-            e['pending'] = {'kind': k, 'phase': ph, 'area': f.get('area'), 'heard_at': now,
+            e['pending'] = {'kind': k, 'phase': ph, 'area': f.get('area'), 'heard_at': now, 'sub': f.get('sub'),
                             'at': now + 60.0 * (f.get('minutes') or 0) if ph == 'warn' else now}
 
     def event_ext(self, op, msg):
@@ -9027,8 +9027,11 @@ class TesterBot(LT.Bot):
         kind = ev['kind']
         info = {'kind': kind, 'closed': False, 'running': True}
         a, area = None, None
-        if kind in ('invasion', 'goblin'):
+        if kind in ('invasion', 'goblin', 'minievent'):
             info['closed'] = await self.event_closed()
+        if kind == 'minievent':   # O829: the kind from the line, its level from minievents_config.lua
+            mc = cfg.get('minievent') or {}
+            info.update(sub=ev.get('sub'), min_level=mc.get('ffaLevel', 150) if ev.get('sub') == 'ffa' else mc.get('minLevel', 20))
         if kind == 'invasion':
             a = await self.helper_says('invasion state', 'invasion', TX.ANSWER)
             if not isinstance(a, dict) or a.get('err'):
@@ -9055,6 +9058,10 @@ class TesterBot(LT.Bot):
             EV.skip(st, kind, why)
             return True
         EV.count(st['joined'], kind)
+        if kind == 'minievent':   # O829 (closed mode): it joins as a player does, by the HUD's Join; it plays on with its own loop
+            self.conn.send(b'\x32' + bytes([self.args.ops.get('invasion') or 251])
+                           + LT.string(json.dumps({'action': 'minijoin', 'data': {}})))
+            return True
         if kind == 'invasion':
             return await self.event_invasion(CheckIO(self, clock), a, area, clock)
         if kind == 'goblin':   # closed mode: the testers' own goblin (`!tester goblin spawn`, TEST ONLY, O650)

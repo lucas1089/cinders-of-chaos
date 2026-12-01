@@ -1,0 +1,79 @@
+-- Pure helpers of the scheduled mini-event HUD (O829; no client API), tested by minieventmath_test.lua.
+-- Server: server/data/scripts/chaos/minievents.lua, opcode 251 action "mini":
+--   {kind, name, phase = announce|open|running|reward, time (seconds to the next phase), top = [{name, score}],
+--    joined, score, rank, idle, unit = points|kills|gathered, place, left (champions alive)}
+local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
+MiniEventMath = {}
+
+local COLORS = {
+  emberrush = '#f08a3a', champion = '#e05050', gathering = '#7fd07f', ffa = '#d070ff', surge = '#6ab8ff'
+}
+
+function MiniEventMath.color(kind)
+  return COLORS[kind] or '#e8b84a'
+end
+
+-- the event's name in the player's language (the server sends the English name, a key of pt_br.lua)
+function MiniEventMath.title(d)
+  d = type(d) == 'table' and d or {}
+  return tr(tostring(d.name or 'Mini-event'))
+end
+
+-- 725 -> "12:05"
+function MiniEventMath.clock(seconds)
+  seconds = math.max(0, math.floor(tonumber(seconds) or 0))
+  return string.format('%d:%02d', math.floor(seconds / 60), seconds % 60)
+end
+
+-- the line under the title: what the clock counts to
+function MiniEventMath.phaseLine(d, left)
+  d = type(d) == 'table' and d or {}
+  local c = MiniEventMath.clock(left)
+  if d.phase == 'announce' then return tr('Starts in %s', c) end
+  if d.phase == 'open' then return tr('Join now - it starts in %s', c) end
+  if d.phase == 'running' then return tr('Ends in %s', c) end
+  if d.phase == 'reward' then return tr('Counting the rewards...') end
+  return ''
+end
+
+function MiniEventMath.unitText(unit)
+  if unit == 'kills' then return tr('kills') end
+  if unit == 'gathered' then return tr('gathered') end
+  return tr('points')
+end
+
+-- "Where: Dragon Scar", "Champions left: 3", or nil
+function MiniEventMath.placeLine(d)
+  d = type(d) == 'table' and d or {}
+  if d.kind == 'champion' and tonumber(d.left) then return tr('Champions left: %d', tonumber(d.left)) end
+  if d.place and d.place ~= '' then return tr('Where: %s', tostring(d.place)) end
+  return nil
+end
+
+-- "1. Ann - 12", at most 3 rows; entries that are no table are left out
+function MiniEventMath.topLines(top)
+  local out = {}
+  for _, e in ipairs(type(top) == 'table' and top or {}) do
+    if type(e) == 'table' and #out < 3 then
+      out[#out + 1] = string.format('%d. %s - %d', #out + 1, tostring(e.name or '?'), tonumber(e.score) or 0)
+    end
+  end
+  return out
+end
+
+-- the player's own line and its colour
+function MiniEventMath.youLine(d)
+  d = type(d) == 'table' and d or {}
+  if d.kind == 'surge' then return tr('Every gather gives double profession experience.'), '#a8d8ff' end
+  if not d.joined then return tr('Not joined: press Join or walk in.'), '#a89c86' end
+  local line = tr('You: %d %s', tonumber(d.score) or 0, MiniEventMath.unitText(d.unit))
+  if tonumber(d.rank) then line = line .. ' ' .. tr('(rank %d)', tonumber(d.rank)) end
+  if d.idle and d.phase == 'running' then return line .. ' - ' .. tr('idle: act to keep counting'), '#ff8040' end
+  return line, '#e8dcc2'
+end
+
+-- the Join button: shown while one can join and has not
+function MiniEventMath.showJoin(d)
+  d = type(d) == 'table' and d or {}
+  return not d.joined and d.kind ~= 'surge' and (d.phase == 'open' or d.phase == 'running')
+end

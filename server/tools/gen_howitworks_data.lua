@@ -174,7 +174,7 @@ function Gen.load()
 		tower = loadConfig("infinitytower_balance_config"), rift = loadConfig("rift_config"), arena = loadConfig("arena_config"),
 		bg = loadConfig("battleground_config"), bossspawns = loadConfig("bossspawns_config"),
 		pocket = loadConfig("pocketboss_config"), descent = loadConfig("descent_config"), raid = loadConfig("raid_config"),
-		siege = loadConfig("siege_config"), invasion = loadConfig("invasion_config"), bounty = loadConfig("bounty_config"),
+		siege = loadConfig("siege_config"), invasion = loadConfig("invasion_config"), minievents = loadConfig("minievents_config"), bounty = loadConfig("bounty_config"),
 		daily = loadConfig("daily_config"), weeklychest = loadConfig("weeklychest_config"),
 		embercache = loadConfig("embercache_config"), season = loadConfig("season_config"),
 		factions = loadConfig("factions_config"), gamble = loadConfig("gamble_config"), worldBoss = Chaos.worldBoss,

@@ -109,7 +109,8 @@ end
 
 -- colour of an upcoming-events row by kind
 function InvasionMath.kindColor(kind)
-  local colors = { invasion = '#e0603a', storm = '#b07aff', merchant = '#e8b84a', golden = '#f6cf72', buff = '#7fd07f', world = '#a89c86' }
+  local colors = { invasion = '#e0603a', storm = '#b07aff', merchant = '#e8b84a', golden = '#f6cf72', buff = '#7fd07f', world = '#a89c86',
+    minievent = '#6ab8ff' }
   return colors[kind] or '#d6c9ae'
 end
 

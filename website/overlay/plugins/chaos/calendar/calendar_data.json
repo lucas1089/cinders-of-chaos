@@ -5,6 +5,7 @@
   "server/data/scripts/chaos/season_config.lua",
   "server/data/scripts/chaos/battleground_config.lua",
   "server/data/scripts/chaos/chaos_constants.lua",
+  "server/data/scripts/chaos/minievents_config.lua",
   "server/data/patchnotes/*.md",
   "website/tools/calendar_source.json"
  ],
@@ -351,5 +352,82 @@
     "en": "Whether account bans are kept at the beta wipe: to be confirmed by the owner."
    }
   }
- ]
+ ],
+ "miniEvents": {
+  "enabled": true,
+  "utcOffsetHours": -3,
+  "slots": [
+   "00:30",
+   "08:30",
+   "10:30",
+   "12:30",
+   "14:30",
+   "16:30",
+   "18:30",
+   "20:30",
+   "22:30"
+  ],
+  "rotation": [
+   "emberrush",
+   "champion",
+   "gathering",
+   "ffa",
+   "surge"
+  ],
+  "kinds": [
+   {
+    "id": "emberrush",
+    "name": "Ember Rush",
+    "minutes": 12,
+    "text": {
+     "pt-BR": "Um enxame de treasure goblins em uma hunt; o tesouro é dividido pela sua parte.",
+     "en": "A swarm of treasure goblins in one hunt; the hoard is shared by your part."
+    }
+   },
+   {
+    "id": "champion",
+    "name": "Champion Hunt",
+    "minutes": 15,
+    "text": {
+     "pt-BR": "Um campeão marcado em cada faixa de nível; o primeiro grupo a matar um leva a maior recompensa.",
+     "en": "A marked champion in every level band; the first party to slay one wins the top reward."
+    }
+   },
+   {
+    "id": "gathering",
+    "name": "Gathering Race",
+    "minutes": 15,
+    "text": {
+     "pt-BR": "Quem mais coletar de uma profissão em 15 minutos.",
+     "en": "The most of one profession gathered in 15 minutes."
+    }
+   },
+   {
+    "id": "ffa",
+    "name": "Arena Free-for-all",
+    "minutes": 15,
+    "text": {
+     "pt-BR": "Todos contra todos nas Scorched Marches, só entre os inscritos e sem perda na morte (nível 150+).",
+     "en": "Free-for-all in the Scorched Marches, only between the joined and with no loss on death (level 150+)."
+    }
+   },
+   {
+    "id": "surge",
+    "name": "Profession Surge",
+    "minutes": 20,
+    "text": {
+     "pt-BR": "Experiência de profissão em dobro para todos por 20 minutos.",
+     "en": "Double profession experience for everyone for 20 minutes."
+    }
+   }
+  ],
+  "title": {
+   "pt-BR": "Mini-eventos programados",
+   "en": "Scheduled mini-events"
+  },
+  "text": {
+   "pt-BR": "Eventos de 12 a 20 minutos a cada 2 horas, nas meias horas, das 08:30 até 00:30 (horário de Brasília). Aviso 10 e 1 minuto antes; entre pela janela do evento ou indo até o local. Até 3 recompensas por dia por personagem.",
+   "en": "12 to 20 minute events every 2 hours on the half hour, 08:30 to 00:30 (Brasilia time). Warned 10 and 1 minutes before; join from the event window or by walking in. Up to 3 rewards a day per character."
+  }
+ }
 }

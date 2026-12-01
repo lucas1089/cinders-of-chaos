@@ -26,7 +26,7 @@ local STAFF = {
 	["/guildwar"] = "guildwar.lua", ["/harvest"] = "harvest_event.lua", ["/natal"] = "xmas_decor.lua", ["/weekend"] = "weekend.lua", ["/hideout"] = "hideout.lua", ["/towerrun"] = "infinitytower.lua",
 	["/towerseason"] = "infinitytower.lua", ["/greaterseason"] = "greater_ladder.lua", ["/instances"] = "instance_limits.lua", ["/invasion"] = "invasion.lua",
 	["/itemfinder"] = "itemfinder.lua", ["/leaderboard"] = "leaderboard.lua", ["/market"] = "market.lua",
-	["/memorial"] = "memorial.lua", ["/mentor"] = "mentor.lua", ["/newplayerkit"] = "newplayer.lua",
+	["/memorial"] = "memorial.lua", ["/mentor"] = "mentor.lua", ["/minievent"] = "minievents.lua", ["/newplayerkit"] = "newplayer.lua",
 	["/gmnotify"] = "notifications.lua", ["/orbx"] = "orbexchange.lua", ["/pack30gallery"] = "admin/actions_pack30_gallery.lua", ["/pact"] = "pact.lua",
 	["/patchnotes"] = "patchnotes.lua", ["/pet"] = "pets.lua", ["/pocketboss"] = "pocketboss.lua", ["/pinnacle"] = "pinnacle.lua",
 	["/poi"] = "poi.lua", ["/professions"] = "professions.lua", ["/marches"] = "pvpzone.lua", ["/raid"] = "raid.lua",

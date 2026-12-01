@@ -228,6 +228,27 @@ P.features = {
 		often = {"Every week: {at}. Some days bring a surprise invasion ({chance}% of days). Each one lasts {mins} minutes at most, with {waves} waves; the last has a boss.",
 			"Toda semana: {at}. Alguns dias trazem uma invasão surpresa ({chance}% dos dias). Cada uma dura no máximo {mins} minutos, com {waves} ondas; a última tem um chefe."}},
 
+	{key = "minievents", title = {"Mini-events", "Mini-eventos"}, window = "game_chaosinfo", unlocks = {"events"},
+		values = function(C, H)
+			local M = C.minievents
+			local kinds = {}
+			for _, k in ipairs(M.rotation) do
+				kinds[#kinds + 1] = M.kinds[k].name
+			end
+			return {min = M.minLevel, ffa = M.kinds.ffa.minLevel, at = H.join(M.slots), kinds = H.join(kinds), cap = M.dailyRewards,
+				afk = M.afkSeconds}
+		end,
+		who = {"Level {min}+ (the Arena Free-for-all {ffa}+). Joining is your choice: press Join in the event window, walk into the event's place or make the first hit or gather there.",
+			"Nível {min}+ (a Arena Free-for-all {ffa}+). Entrar é escolha sua: aperte Entrar na janela do evento, vá até o local do evento ou dê o primeiro golpe ou a primeira coleta lá."},
+		levels = {"The Ember Rush and the Champion Hunt take place in hunts of several level bands; the monsters follow the level of their hunt. The kinds in turn: {kinds}.",
+			"A Ember Rush e a Champion Hunt acontecem em hunts de várias faixas de nível; os monstros seguem o nível da hunt. Os tipos se revezam: {kinds}."},
+		drops = {"Gold in the bank and orbs by your level band and your part of the score; the top 3 get more. At most {cap} rewarded events a day (Brasilia time). Only the seconds you act count: stand still {afk} seconds and you stop counting.",
+			"Ouro no banco e orbes pela sua faixa de nível e pela sua parte da pontuação; os 3 primeiros ganham mais. No máximo {cap} eventos com recompensa por dia (horário de Brasília). Só contam os segundos em que você age: parado {afk} segundos, você deixa de contar."},
+		death = {"In the Arena Free-for-all a death between the joined costs nothing. Elsewhere: {gentle}",
+			"Na Arena Free-for-all a morte entre os inscritos não custa nada. Fora dela: {gentle}"},
+		often = {"Every day at {at} (Brasilia time), 10 to 20 minutes each. A broadcast and a toast come 10 and 1 minutes before. They show in the calendar.",
+			"Todo dia às {at} (horário de Brasília), de 10 a 20 minutos cada. Um aviso e uma notificação chegam 10 e 1 minuto antes. Aparecem no calendário."}},
+
 	{key = "bounty", title = {"Bounty Board", "Bounty Board"}, window = "game_bounty", unlocks = {"bounty"},
 		goals = {"bounty1", "bounty10", "bounty25"},
 		values = function(C, H)
