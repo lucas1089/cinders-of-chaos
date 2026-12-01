@@ -5042,6 +5042,20 @@ class TesterBot(LT.Bot):
         io = KeyIO(self, clock)
         await asyncio.sleep(15 if first else 3)  # the helper's supplies; after a login the temple
         await io.go('town')
+        # after a death the bot rests in the temple first (TC.death_rest, doubled per recent death), as a hunt would: the keystones
+        # walked straight back to the hunt and a 21-class run had bots die 10-20 times in a row there (2026-12-01)
+        while self.alive and (getattr(self, 'back_at', None) or 0) > time.monotonic():
+            await asyncio.sleep(min(5.0, self.back_at - time.monotonic()))
+        if not getattr(self.args, 'no_gear', False) and getattr(self, 'keytest_geared', None) != getattr(self, 'cid', None):
+            # the checks' gear-up (O658) once per login, without its tree step (the keystones set the tree themselves): a bot with no
+            # armour died in under 15 s at its hunt for every keystone that needs hits (local 21-class run, 2026-12-01)
+            try:
+                g = await TX.gear_up(CheckIO(self, clock), self.name, self.cls, self.level, tree=False)
+                self.results.log(self, 'KEYTEST', 'gear-up %s: %s' % (g.status, g.detail))
+            except Exception as e:  # noqa: BLE001 - a gear-up that breaks is logged, the keystones go on
+                self.results.log(self, 'KEYTEST', 'gear-up broke: %s' % e)
+            if self.alive:
+                self.keytest_geared = getattr(self, 'cid', None)
         mark, rmark = len(test.results), len(test.resets)
         try:
             await test.run(io)

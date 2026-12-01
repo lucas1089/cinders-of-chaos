@@ -312,6 +312,18 @@ eq(t.finished, True, 'after the new login the run goes on and ends')
 eq(by(t, 'keystone 631 ksShadowTwin')['status'], TK.PASS, 'the cut-off node is done again')
 eq(s.nodes, [], 'tree clean')
 
+# cut off twice in the same node (it died at its hunt twice): the node is not tested and the next one goes on
+s = FakeServer(points=30)
+t = TK.KeyTest(KTABLE, 'Tester Aaa', 0, window=100, poll=10)
+for k in range(TK.NODE_CUTS):
+    s.alive, s.clock = True, 0
+    io = FakeIO(s, proc_after=10 ** 6)
+    io.leave_after = 30
+    asyncio.run(t.run(io))
+eq(t.pos, 1, 'past the node after %d cuts' % TK.NODE_CUTS)
+eq(by(t, 'keystone 631 ksShadowTwin')['status'], TK.NOT_TESTED, 'that node: not tested')
+ok('cut off 2 times' in by(t, 'keystone 631 ksShadowTwin')['detail'], 'with the reason')
+
 # the run ends for good while a bot is cut off: the nodes it did not get to are not tested, with the reason
 s = FakeServer(points=30)
 io = FakeIO(s)

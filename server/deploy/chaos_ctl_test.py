@@ -169,7 +169,7 @@ def main():
             f.write('CHAOS_DB_USER=chaos\nCHAOS_DB_PASS=secret\nCHAOS_DB_NAME=chaos\nCHAOS_BACKUP_DIR=%s\n' % tmp)
         log = os.path.join(tmp, 'server.log')
         with open(log, 'w') as f:
-            f.write('\n'.join('line %d' % i for i in range(100)) + '\nLua Script Error: boom\n')
+            f.write('\n'.join('line %d' % i for i in range(100)) + "\nToday's Boosted Boss: deep terror\nLua Script Error: boom\n")
         conf = os.path.join(tmp, 'ctl.conf')
         env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
                    CHAOS_SERVER_DIR=server, CHAOS_ENV=env_file, CHAOS_LOG=log,
@@ -208,6 +208,7 @@ def main():
         check(run('logs', '9999').stdout.count('\n') <= 102, 'logs: capped')
         r = run('errors')
         check('Lua Script Error' in r.stdout and 'line 3' not in r.stdout, 'errors: only the error lines')
+        check('terror' not in r.stdout, 'errors: whole words, a boss named deep terror is no error')
         check('Bob' in run('players').stdout, 'players: from players_online')
         check("WHEN 1 THEN 'Mystic'" in calls() and "WHEN 19 THEN 'Iron Sage'" in calls(),
               'players: the class name, not the vocation id')
