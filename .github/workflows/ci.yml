@@ -1986,6 +1986,9 @@ jobs:
       - name: Tester bots act like players (the time budget of field stints and town trips, needs put aside with a growing cool-off, one greeting per pair an hour, the idle and crowd guards, the report; 2 simulated hours of the whole decide loop; O819)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_timeuse_test.py
+      - name: Guided tester run (the checklist of every system, the split of 4 bots by area, pair rows, the row runner, the report; O820)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_guided_test.py
 
       - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
         if: env.CI_ALL == 'true'

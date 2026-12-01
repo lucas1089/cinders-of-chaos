@@ -10,7 +10,7 @@ by hand, as root:
   run      log them in and play until --minutes are over (default 60), then log out
              python3 -I testers.py run --key-file /etc/chaos/tester-client-key --server-dir SERVER
                  [--state DIR] [--minutes 60] [--count N] [--host 127.0.0.1] [--port 7171] [--log SERVER_LOG]
-                 [--scenarios FILE] [--ramp 1.0] [--keystones] [--checks]
+                 [--scenarios FILE] [--ramp 1.0] [--keystones] [--checks] [--guided]
   report   the bug harvest of the last run (the bots' results and the server log since the run started)
              python3 -I testers.py report [--state DIR] [--log SERVER_LOG] [--scenarios FILE]
   cleanup  delete the tester accounts, their characters and every database row of them; nothing else
@@ -45,6 +45,10 @@ from their level onward on foot, like a person: they read the next hunt of their
 hall's stairs and the hunt's teleport by the engine path, hunt, move on when the level has outgrown the hunt, go back to town by the Town Portal,
 sell, buy potions and open the depot on a trip, die and go on from the temple. Minutes per level are in the report against progression_model.lua
 --curve-json; every helper teleport in place of walking is counted with its reason. A run of its own: not with --keystones, --checks or --closed.
+--guided (O820, tester_guided.py): 4 bots (or --count N) share one checklist of every system (the checks of tester_checks.py, one action of each
+O804-O818 module, the journey's walk, a helper probe, a window per opcode of --scenarios) split by area; each walks its rows one after the other,
+a failed row is tried once more, then FAIL with the reason; a closed row with closed mode off is SKIP. The report's "Guided run (O820)" has a line
+per row (FAIL first) and the totals OK / FAIL / SKIP / no test yet. With --closed; not with --journey, --keystones, --checks or --video.
 --closed (O582, tester_closed.py; the switch data/chaos_testers_closed must be on): closed test mode. Two tester guilds are made
 before the bots log in; the bots then run the closed checks (arena, battleground, the Marches, guild war, market, the bazaar
 lock, the guards the server runs) among themselves, never with a player, and play the raid like a party of people (walk, fight, loot,
@@ -139,6 +143,7 @@ import tester_keystones as TK  # noqa: E402  (the keystone and mastery scenario,
 import tester_checks as TX  # noqa: E402  (the system checks, O110)
 import tester_closed as TCL  # noqa: E402  (closed test mode, O582)
 import tester_journey as TJ  # noqa: E402  (the levelling journey on foot, O654)
+import tester_guided as TGD  # noqa: E402  (the guided run: 4 bots walk a fixed checklist of every system, O820)
 import tester_weapons as TW  # noqa: E402  (what a weapon is worth to a class's spells, O665)
 import bot_live as BL  # noqa: E402  (the live state of the bots for the staff map, O727)
 import tester_explore as TE  # noqa: E402  (bots that walk, explore and decide by their needs, O803)
@@ -546,7 +551,8 @@ def guild_clean(ids):
 
 def guild_finish(a, entries, when='end'):
     """O808: a walking run's tester guilds and wars go at its start (leftovers) and its end; a run of no walk made none"""
-    if not getattr(a, 'walk', False) or getattr(a, 'closed', False) or getattr(a, 'journey', False) or getattr(a, 'video', False):
+    if not getattr(a, 'walk', False) or (getattr(a, 'closed', False) and not getattr(a, 'guided', False)) or getattr(a, 'journey', False) \
+            or getattr(a, 'video', False):   # O820: a guided run's guild rows walk like the free run's
         return
     try:
         sql(guild_clean([int(b['player_id']) for b in entries if b.get('player_id')]))
@@ -1403,7 +1409,8 @@ class CheckIO(KeyIO):
             if self.bot.name not in PARTY_BUSY:
                 for cid, other in sorted(ONLINE.items()):
                     if cid != self.bot.cid and other is not self.bot and other.alive and not other.died \
-                            and other.name not in PARTY_BUSY and (getattr(other, 'level', 0) or 0) >= min_level:
+                            and other.name not in PARTY_BUSY and (getattr(other, 'level', 0) or 0) >= min_level \
+                            and guided_free(other.name, self.bot.name):   # O820: in a guided run only the partner its pair row holds
                         PARTY_BUSY.update((self.bot.name, other.name))
                         return other.name
             if time.monotonic() >= end or not self.alive():
@@ -1417,7 +1424,7 @@ class CheckIO(KeyIO):
         while True:
             if self.bot.name not in PARTY_BUSY:
                 free = [o for cid, o in sorted(ONLINE.items()) if cid != self.bot.cid and o is not self.bot and o.alive and not o.died
-                        and o.name not in PARTY_BUSY and (getattr(o, 'level', 0) or 0) >= min_level]
+                        and o.name not in PARTY_BUSY and (getattr(o, 'level', 0) or 0) >= min_level and guided_free(o.name, self.bot.name)]
                 if len(free) >= n or (free and time.monotonic() >= end):
                     seen, picked, rest = {str(getattr(self.bot, 'cls', ''))}, [], []
                     for o in free:
@@ -3089,7 +3096,9 @@ class TesterBot(LT.Bot):
                     break
             if now >= next_pick:
                 name, why, score = None, None, None
-                if getattr(self.args, 'keystones', False) and not self.keytest_done:
+                if getattr(self.args, 'guided', False) and not self.guided_done:
+                    name = 'guided'   # O820: the checklist of the guided run, row by row (tester_guided.py)
+                elif getattr(self.args, 'keystones', False) and not self.keytest_done:
                     name = 'keytest'  # before anything else, until it is through (it goes on after a death and a new login)
                 elif (getattr(self.args, 'checks', False) or getattr(self.args, 'closed', False)) and not self.checks_done:
                     name = 'checks'  # then the system checks (tester_checks.py)
@@ -5086,7 +5095,7 @@ class TesterBot(LT.Bot):
         person does between errands, instead of standing at its hunt spot until a monster pack kills a bot that has no gear"""
         a = self.args
         return bool((getattr(a, 'checks', False) or getattr(a, 'closed', False)) and not getattr(a, 'journey', False)
-                    and not self.checks_done and not (getattr(a, 'keystones', False) and not self.keytest_done))
+                    and not getattr(a, 'guided', False) and not self.checks_done and not (getattr(a, 'keystones', False) and not self.keytest_done))
 
     def flush_checks(self):
         run = self.checks
@@ -6147,8 +6156,8 @@ class TesterBot(LT.Bot):
         """O803: the bot walks to its errands and hunts and decides by its needs; not in closed test mode, the journey or the video run (their own
         rules), not with --teleports (the run of before)"""
         a = getattr(self, 'args', None)
-        return bool(getattr(a, 'walk', False) and not getattr(a, 'closed', False) and not getattr(a, 'journey', False)
-                    and not getattr(a, 'video', False))
+        return bool(getattr(a, 'walk', False) and not (getattr(a, 'closed', False) and not getattr(a, 'guided', False))   # O820: a guided run walks, closed or not
+                    and not getattr(a, 'journey', False) and not getattr(a, 'video', False))
 
     def rng(self):
         if self._rng is None:
@@ -9646,6 +9655,266 @@ class TesterBot(LT.Bot):
             await self.auction_cancel_one(h, m, ((r or {}).get('data') or {}).get('id'))
         return True
 
+# ------------------------------------------------------------------------------------------------ the guided run (O820)
+GUIDED = {'hub': None}   # the GuidedHub of a --guided run (tester_guided.py); None in every other run
+GUIDED_STATUS = {TX.PASS: TGD.OK, TX.FAIL: TGD.FAIL, TX.SKIP: TGD.SKIP}
+GUIDED_ANSWER_WAIT = 6.0   # seconds an opcode row waits for the server's answers after its last action
+GUIDED_REST_MAX = 120.0    # seconds a bot that died rests in the temple (a slow walk) before its next row
+
+
+def guided_free(name, asker):
+    """io.partner: in a guided run a bot of the run is a partner only for the bot whose pair row holds it"""
+    hub = GUIDED['hub']
+    return True if hub is None else hub.free_for(name, asker)
+
+
+class GuidedIO(CheckIO):
+    """O820: what tester_guided.GuidedRun needs of a bot in game. A row is done by the step that already exists: a check of tester_checks.py
+    (through the bot's own CheckRun, so the level gates, the gear-up, the town between checks and the room in the bag are the checks' own), one
+    behaviour of the O804-O818 modules (do_<name>), the journey's walk (go_hunt / go_town), a helper probe or an opcode scenario. Every helper
+    teleport in place of a walk is counted for the row"""
+
+    def __init__(self, bot, clock):
+        super().__init__(bot, clock)
+        self.cls = bot.cls
+
+    def level(self):
+        return int(getattr(self.bot, 'level', 0) or 0)
+
+    def now(self):
+        return time.monotonic()
+
+    def online(self, name):
+        return any(b.name == name and b.alive and not b.died for b in ONLINE.values())
+
+    def closed_on(self):
+        a = self.bot.args
+        return bool(getattr(a, 'closed', False)) and bool(TCL.flag_on(getattr(a, 'server_dir', '') or ''))
+
+    def log(self, text):
+        self.bot.results.log(self.bot, 'GUIDED', text)
+
+    def show(self, row, last, todo):
+        if self.bot.results.live is not None:
+            v = BL.decision_view('guided', guided=(row, last, todo))
+            self.bot.live_set(cls=self.bot.cls, level=self.bot.level, goal=v['goal'], why=v['why'], spot='', plan=v['plan'])
+
+    def supplies_low(self):
+        return bool(self.bot.potions_low())
+
+    async def restock(self):
+        r = await TX.gear_up(self, self.bot.name, self.bot.cls, self.level())
+        return '%s %s' % (r.status, r.detail)
+
+    async def short_hunt(self, seconds):
+        if not await self.bot.go_hunt(self.clock, 'a short hunt the next row asks for', budget=TE.CHECK_COMMUTE):
+            return 'no hunt reached'
+        self.bot.stay = False
+        await self.sleep(seconds)
+        self.bot.stay = True
+        return 'hunted %d s' % seconds
+
+    async def timed_out(self, row):
+        """a try cut by its time limit: what a check holds while it runs is let go (the next row starts clean)"""
+        b = self.bot
+        b.rotation_paused = False
+        b.in_raid = False
+        b.heal_first = 0
+        b.heal_at = TC.HEAL_AT
+        release_party(b.name, *(row.get('partners') or []))
+        b.stay = True
+
+    def fb_count(self):
+        return sum((self.bot.world()['walks']['fallbacks'] or {}).values())
+
+    async def attempt(self, row):
+        """one try of a row -> (status, reason, helper teleports)"""
+        kind = row['via'][0]
+        mark = self.fb_count()
+        self.bot.stay = True
+        step = {'check': self.attempt_check, 'behaviour': self.attempt_behaviour, 'walk': self.attempt_walk, 'probe': self.attempt_probe,
+                'opcode': self.attempt_opcode}.get(kind)
+        if step is None:
+            return TGD.SKIP, 'no step: %s' % (row['via'][1:] or ('?',))[0], 0
+        status, reason, fb = await step(row)
+        self.bot.stay = True
+        fb += self.fb_count() - mark
+        if status not in (TGD.OK, TGD.SKIP) and not self.alive():
+            return 'died', 'the bot died or left the game in the row', fb
+        return status, reason, fb
+
+    async def attempt_check(self, row):
+        key = row['via'][1]
+        run = self.bot.guided_checks
+        run.only = {key}
+        run.done.discard(key)
+        n0 = len(run.results)
+        await run.run(self)
+        new = run.results[n0:]
+        for r in new:
+            if r.check == 'gear_up':
+                self.log('gear-up before %s: %s %s' % (key, r.status.upper(), r.detail))
+        mine = [r for r in new if r.check == key]
+        if not mine:
+            return ('died', 'the bot died in the check', 0) if not self.alive() else (TGD.FAIL, 'the check gave no result', 0)
+        r = mine[-1]
+        if r.status == TX.FAIL:
+            self.bot.results.log(self.bot, 'BUG', r.bug_line())
+        return GUIDED_STATUS.get(r.status, TGD.FAIL), r.detail, len(r.fallbacks)
+
+    async def attempt_behaviour(self, row):
+        name = row['via'][1]
+        fn = getattr(self.bot, 'do_' + name, None)
+        if fn is None:
+            return TGD.SKIP, 'no step do_%s in this testers.py' % name, 0
+        self.bot.stay = False   # the O804-O818 steps run only when no check holds the bot
+        try:
+            ok = await fn(self.clock)
+        finally:
+            self.bot.stay = True
+        if ok is None:
+            return TGD.SKIP, 'not judged: %s had nothing to do or its rule held it back (see its own report section)' % name, 0
+        if ok:
+            return TGD.OK, '', 0
+        return TGD.FAIL, '%s said failed (its finding is in its own report section and the log)' % name, 0
+
+    async def attempt_walk(self, row):
+        where = row['via'][1]
+        if where == 'town':
+            ok = await self.bot.go_town(self.clock, 'the guided row %s' % row['key'])
+        else:
+            ok = await self.bot.go_hunt(self.clock, 'the guided row %s' % row['key'])
+        return (TGD.OK, '', 0) if ok else (TGD.FAIL, 'did not arrive (%s)' % where, 0)
+
+    async def attempt_probe(self, row):
+        _, command, kind = row['via']
+        r = await self.bot.helper_says(command, kind, TX.HELPER_WAIT)
+        if not isinstance(r, dict):
+            return TGD.FAIL, 'no helper answer to !tester %s in %d s' % (command, TX.HELPER_WAIT), 0
+        if r.get('err'):
+            return TGD.FAIL, 'the helper said: %s' % str(r['err'])[:100], 0
+        if kind == 'info' and not (isinstance(r.get('level'), int) and r.get('pos')):
+            return TGD.FAIL, 'the answer holds no level or position', 0
+        return TGD.OK, '', 0
+
+    async def attempt_opcode(self, row):
+        bot, name = self.bot, row['via'][1]
+        runner = getattr(bot.args, 'scenarios_runner', None)
+        if runner is None:
+            return TGD.SKIP, 'no --scenarios table (chaos-ctl.sh passes tester_scenarios.json)', 0
+        num = runner.by_name.get(name)
+        if num is None:
+            return TGD.SKIP, 'the opcode %s is not in the installed constants' % name, 0
+        fb = 0
+        if row.get('place'):
+            await bot.walk_to_place(row['place'], self.clock)
+            if (bot.helper.pop('walk', None) or {}).get('fallback'):
+                fb = 1
+        key = runner.system_of(name)
+        c = runner.cov(bot, key)
+        ok0, ref0, tried0 = c['ok'], c['refused'], c['tried']
+
+        def send_ext(op, payload):
+            bot.conn.send(b'\x32' + bytes([op]) + LT.string(payload))
+
+        def use_hotkey(client_id):
+            bot.conn.send(b'\x82' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HBB', client_id, 0, 0))
+
+        for step in runner.opcode_steps(num):
+            if not self.alive():
+                break
+            runner.run_step(bot, step, ONLINE, send_ext, bot.say, use_hotkey)
+            await bot.conn.w.drain()
+            await self.sleep(getattr(runner, 'pause', 1.5))
+        end = time.monotonic() + GUIDED_ANSWER_WAIT
+        while time.monotonic() < end and self.alive() and c['ok'] == ok0 and c['refused'] == ref0:
+            await asyncio.sleep(0.3)
+        if c['tried'] == tried0:
+            return TGD.SKIP, 'nothing to ask yet (the payload needs a state the bot lacks)', fb
+        if c['ok'] > ok0:
+            return TGD.OK, '', fb
+        if c['refused'] > ref0:
+            ans = (runner.answers.get(bot.name, {}).get(num) or [None])[-1]
+            return TGD.SKIP, 'refused: %s' % (json.dumps(ans)[:100] if ans is not None else 'a refusal'), fb
+        return TGD.FAIL, 'no answer to %s in %d s' % (name, GUIDED_ANSWER_WAIT), fb
+
+
+def guided_setup(a, bots, results, clock):
+    """O820: the checklist (tester_guided.build_checklist with the scenario table), split among the bots of the run; each bot gets its GuidedRun
+    and a CheckRun of its own for the check rows; results.d['guided'] holds the plan, the rows no bot can test yet and every verdict"""
+    table = {}
+    if getattr(a, 'scenarios', ''):
+        try:
+            import tester_scenarios as TS
+            table = TS.load(a.scenarios)
+        except (OSError, ValueError) as e:
+            print('guided run: no scenario table (%s): the opcode rows are left out' % e, flush=True)
+    rows = TGD.build_checklist(table, TX.LEVEL_GATES, TX.CLOSED_KEYS)
+    plan = TGD.assign(rows, [{'name': b.name, 'cls': b.cls, 'level': b.level} for b in bots])
+    hub = GUIDED['hub'] = TGD.GuidedHub([b.name for b in bots])
+    st = results.d['guided'] = TGD.new_state(rows, plan, table)
+    runs = []
+
+    def sink(d):
+        st['rows'].append(d)
+        st['supplies'] = sum(g.supplies for g in runs)
+        st['hunts'] = sum(g.hunts for g in runs)
+        if hub.all_done():
+            clock['stop'] = True   # every bot is through its list: the run ends and its report is written
+    for b in bots:
+        b.guided = TGD.GuidedRun(b.name, plan.get(b.name, []), hub, seed=b.index, sink=sink)
+        b.guided_checks = TX.CheckRun(b.name, b.cls, b.level, only=['-'], closed=True, gear=not getattr(a, 'no_gear', False))
+        runs.append(b.guided)
+    print('guided run (O820): %d rows for %d bots (%s), %d with no test yet' % (
+        len(TGD.runnable(rows)), len(bots), ', '.join('%s %d' % (n, len(rs)) for n, rs in plan.items()),
+        len(rows) - len(TGD.runnable(rows))), flush=True)
+
+
+def guided_end(bots, results):
+    """O820: the rows no bot reached before the run ended are SKIP "not reached" (they show in the report, not silently missing)"""
+    if results.d.get('guided') is None:
+        return
+    for b in bots:
+        g = getattr(b, 'guided', None)
+        if g is not None and not g.finished:
+            g.finish('not reached: the run ended (its minutes were over or it was stopped)')
+    GUIDED['hub'] = None
+
+
+async def guided_do(self, clock):
+    """O820: the guided run's behaviour: the bot's rows one after the other (tester_guided.GuidedRun); after a death it rests first. A bot
+    through its list stays a partner for the others (a slow walk in the temple, never a stand) until every list is through"""
+    g = self.guided
+    hub = GUIDED['hub']
+    if g is None or hub is None:
+        self.guided_done = True
+        return None
+    self.stay = True
+    if self.back_at and time.monotonic() < self.back_at:
+        await self.stroll(clock, min(GUIDED_REST_MAX, self.back_at - time.monotonic()), 'rests in the temple before its next row')
+    self.back_at, self.rest_since = None, None
+    io = GuidedIO(self, clock)
+    if not g.finished:
+        if not await g.run(io):
+            return True   # the bot left the game: the next login goes on with the same row
+    if hub.all_done():
+        self.guided_done = True
+        self.stay = False
+        return True
+    if hub.held_by(self.name):
+        await io.sleep(2.0)
+    else:
+        self.live_set(goal='Guided run', why='its list is through: waits as a partner for the others', plan=['Helps a pair row of another bot'])
+        await self.stroll(clock, 10.0, 'its list is through: a partner for the others')
+    return True
+
+
+TesterBot.do_guided = guided_do      # O820: the behaviour `guided` of act()
+TesterBot.guided = None              # its GuidedRun (tester_guided.py), set by guided_setup
+TesterBot.guided_checks = None       # its CheckRun for the check rows (apart from self.checks: the O804-O818 steps run only while that is unset)
+TesterBot.guided_done = False
+
+
 # ------------------------------------------------------------------------------------------------ run
 def class_spells(spells, model, vocation, level, auto=None):
     """{'rotation': attack and support spells (loadtest.rotation_for), 'heal': the best healing spell (or None)}. `auto` (O663): (the Auto setup table of
@@ -9705,6 +9974,8 @@ async def run_bots(a, entries):
                                                                 getattr(a, 'auto_area', None)))))
         bots[-1].class_index = seen_class.get(e.get('class'), 0)
         seen_class[e.get('class')] = bots[-1].class_index + 1
+    if getattr(a, 'guided', False):
+        guided_setup(a, bots, results, clock)   # O820: the checklist split among the bots
     saver = asyncio.ensure_future(save_results_loop(a, results))
     liver = asyncio.ensure_future(live_loop(board)) if board is not None else None
     tasks = []
@@ -9714,6 +9985,7 @@ async def run_bots(a, entries):
         tasks.append(asyncio.ensure_future(bot.run(clock)))
         await asyncio.sleep(a.ramp)
     await asyncio.gather(*tasks)
+    guided_end(bots, results)   # O820: the rows no bot reached are SKIP "not reached"
     for bot in bots:
         bot.flush_keytest('the run ended before the bot was through: it was out of the game or dead')
         if bot.checks is not None and not bot.checks_flushed:
@@ -9817,7 +10089,7 @@ def run(a):
     a.checks_weapons = None   # O665
     a.auto_table, a.auto_names = None, {}   # O663: the Auto setup rotation the bots cast (autorotation_data.lua), set below
     a.checks_timers = None
-    if a.checks:
+    if a.checks or getattr(a, 'guided', False):   # O820: the guided run plays the checks as rows
         rot = os.path.join(HERE, '..', '..', 'client', 'overlay', 'modules', 'game_helperrotation', 'autorotation_data.lua')
         if os.path.exists(rot):
             a.checks_rotation = TX.load_table(rot)
@@ -9997,6 +10269,8 @@ def report_text(a):
         text += '\n'.join(EV.report_lines(res['events'])) + '\n'
     if res.get('auction'):   # O815: the Character Bazaar (spares, the lock, bids, the settle, the accounts) and the market deeper, findings
         text += '\n'.join(TA.report_lines(res['auction'])) + '\n'
+    if res.get('guided'):   # O820: the checklist of the guided run: FAIL rows first, the table, the totals
+        text += '\n'.join(TGD.report_lines(res['guided'])) + '\n'
     if res.get('daily'):   # O818: daily claims and streaks, pass tiers and claims, tasks done and counted, the findings
         text += '\n'.join(DLY.report_lines(res['daily'])) + '\n'
     if not log:
@@ -10042,7 +10316,7 @@ def parse(argv):
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int}
     vals = dict(defaults)
-    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--teleports': False}
+    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--teleports': False, '--guided': False}
     i = 1
     while i < len(argv):
         k = argv[i]
@@ -10077,6 +10351,12 @@ def parse(argv):
     if not 0 <= a.retreat_at <= 99:
         sys.exit('--retreat-at 1..99 (percent health; 0 or no option is the usual 30)')
     TX.set_retreat_at(a.retreat_at)   # O662: the scenario of a second retreat (0 = the usual 30 percent)
+    a.guided = flags['--guided']   # O820: 4 bots (or --count N) walk the checklist of tester_guided.py
+    if a.guided and (a.journey or a.keystones or a.video or a.checks):
+        sys.exit('--guided is a run of its own: not with --journey, --keystones, --video or --checks (it plays the checks as rows; '
+                 'server/README.md "Guided tester run (O820)")')
+    if a.guided and a.cmd == 'run' and a.count is None:
+        a.count = TGD.BOTS
     a.no_gear = flags['--no-gear']   # O658: no gear-up before the hard checks (the old gearless run, for a comparison)
     if a.journey and (a.keystones or a.checks or a.closed):
         sys.exit('--journey is a run of its own: not with --keystones, --checks or --closed (server/README.md "The levelling journey on foot (O654)")')

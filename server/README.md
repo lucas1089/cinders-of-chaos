@@ -11295,6 +11295,60 @@ the field share inside the target, no need picked again right after it could not
 sends the bot hunting, the crowd guard thins a crowd of 20 to 5).
 
 Not proved yet: the shares and the guards on the live server; the next walking run's report shows them.
+### Guided tester run (O820)
+
+Four tester bots walk one fixed checklist of every system, row by row, and say OK, FAIL or SKIP for each row.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new
+`server/tools`). For the closed rows (arena, PvP, market, raid, dungeons, the group queue) first Comandos > Ações rápidas > Testers e bots >
+card Testers > Mais > Modo fechado > Ligar. Then card Testers > Iniciar rodada guiada (4 bots). The result: card Testers > Relatório,
+section "Guided run (O820)". The button is new: the installed APK needs a new release first (Config > Atualização do app). Desktop admin
+app: Testers > "Iniciar rodada guiada (4 bots)". Shell fallback:
+`sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh testers start 4 90 --guided --restart 300` (`testers report` for the result).
+
+**The checklist** (`tools/tester_guided.py`, pure and seeded, `tools/tester_guided_test.py`) is data. Each row has an area, what the bot
+does, what proves it, the step that does it, a time limit and, for some, a level, a class, a closed flag or a partner count. The steps are
+the ones the run already has, nothing new in game:
+
+- every check of `tester_checks.py` (the open ones and the closed ones), each exactly once;
+- one action of each module of O804 to O818 (party, chat, market, trade, quests, NPCs, depot, bank, house, guild, dungeons and raids,
+  PvP, mounts and cosmetics, crafting, Codex, achievements, shops, exchange, events, weekly, bazaar, roulettes, daily rewards, exploring);
+- the journey's walk to the hunt of the level and back to town by the Town Portal, a helper probe (`!tester info`);
+- one row per window the client opens by an opcode (the sendable rows of `tester_scenarios.json`), sent from the place the table names;
+- "no test yet" rows: every system of `tester_scenarios.json` marked out or staff that no row covers, with the table's reason. They show
+  in the report and count apart; no bot plays them.
+
+Areas, in order: combat, classes and spells, loot and items, town and NPCs, economy, social, group content, endgame, cosmetics, events
+and daily, UI windows by opcode. Today 249 rows: 213 runnable, 36 with no test yet.
+
+**The split.** The rows go to the bots in area order, in even slices (4 bots: 54 / 53 / 53 / 53). A row for one class (the Beastmaster's
+wolf, the Necromancer's minions) or above a bot's level moves to a bot that fits. Inside a bot's list the long rows (time limit over 15
+minutes) and the Ascension walk come last. A pair row (party, loot of a stranger, arena, PvP, the closed market, raid, dungeons, the
+pinnacle party) names partners: the next bots of the ring. The run holds them (a hub in `tester_guided.py`): a held bot stops its own list,
+answers the pair row, and goes on after; two bots that ask each other never lock.
+
+**One row.** The bot walks there, does it, proves it, and logs one line (`GUIDED` in the log). A failed row is tried once more, then it is
+FAIL with both reasons. A closed row with closed mode off is SKIP "closed mode off"; a row for another class or a higher level is SKIP
+with that reason. Every row has a time limit from the config (`LIMITS` by kind, `LIMIT_ROW` for the long ones, each with its reason); a try
+over its limit is cut and counts as a failed try. A bot that dies in a row tries again after the next login; a second death is SKIP "died
+in both tries". Supplies only when the potions are low (the checks' gear-up), a short hunt only for a row that asks for one. A row ended by
+the run's minutes is SKIP "not reached". The run stops by itself when every list is through.
+
+**The report.** Section "Guided run (O820)": the totals OK / FAIL / SKIP / no test yet, supplies, short hunts and helper teleports, the
+FAIL rows first, then a table area / row / bot / result / seconds / reason, then the no-test rows with their reason. The staff bot map
+(O727) shows "Teste: <row>" as the goal and the last row's result as the why.
+
+**Flags.** `testers.py run --guided` means 4 bots unless N is given; it works with `--closed` and `--counted`; it is refused with
+`--journey`, `--keystones`, `--video` and `--checks` (it plays the checks as rows). `chaos-ctl.sh testers start [N] [MINUTOS] --guided`
+adds `--closed` by itself when closed test mode is on.
+
+**Limits.** Four bots cannot make two guilds of three: the guild war, the siege and the battleground match SKIP by their own rule. A module
+step that finds nothing to do (no deal, no quest in reach) is SKIP "not judged", its own section of the report says why. A window refused by
+the server (no state for it yet) is SKIP with the answer. The trade, party and dungeon steps of O804 and O809 choose their partners among
+the testers themselves, so a pair row there may take a bot outside the hub.
+
+Not run on the live server yet: no server was at hand for this change. Unverified until the first run: the real walks to every row, the
+pairing of the module steps, the time limits against real rows, the opcode answers, and the walking of a guided run with closed mode on.
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
