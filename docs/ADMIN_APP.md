@@ -316,6 +316,17 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   a ponte) e portas. Fechar portas fecha 7171 e 7172 à internet só se ainda não houver firewall (com gateways não
   muda nada); o SSH (este app) e o site ficam abertos. Passo a passo: server/README.md "Cloudflare WebSocket tunnel
   (O826)". O app precisa ser recompilado (APK novo) para ter o cartão; os comandos funcionam pelo SSH sem isso.
+- **Failsafe (volta sozinho)** (O830; Comandos > Ações rápidas > Sistema (VPS) > cartão Failsafe (volta sozinho):
+  Estado `failsafe-status`, Instalar ou atualizar `failsafe-install`, Ligar / Desligar volta automática `failsafe-set
+  autoRollback on | off`; no app desktop: VPS e manutenção > Failsafe (volta sozinho)): o vigia da VPS, a cada minuto,
+  reinicia o banco que caiu (e o jogo depois que o banco responde), os serviços ao lado do jogo que caíram, liga depois de
+  um reinício da VPS o que estava ligado, compacta os logs com o disco cheio e avisa no Discord quando o jogo cai 5 vezes
+  em 15 minutos. Estado mostra as chaves, o banco, os serviços, o disco e as últimas ações. Instalar copia o vigia e o
+  reinício automático do banco e liga o timer (não reinicia nada; rode uma vez e de novo quando uma atualização mudar o
+  vigia). A volta automática de versão vem desligada; ligada, volta à versão anterior uma vez quando as quedas vêm logo
+  depois de uma atualização (o banco não é mexido). Detalhes: server/README.md "Failsafe (O830)"; o que fazer fora da VPS:
+  docs/LAUNCH.md "Running it". O cartão é novo: precisa do APK novo (Config > Atualização do app); os comandos funcionam
+  pelo SSH sem isso.
 - **Contas** (`account-create NOME`, `account-password NOME`): a senha vai pela entrada do comando (stdin do SSH),
   nunca na linha de comando nem em log, e vira hash PBKDF2 como o site grava. O personagem se cria no client ou no site.
 - **Mini-eventos** (O829; Comandos > Ações rápidas > Jogadores > cartão Mini-eventos > Estado: `minievent-status`; no app
@@ -530,6 +541,7 @@ update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures]
 update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `pair-key-install N [ARQUIVO] [--replace]` e `pair-key-status` (chave das sprites, O827), `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `health`, `cleanup [--yes]`, `account-create NOME`,
 update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `cf-tunnel-setup ENDEREÇO` (token no stdin), `cf-tunnel-status`, `cf-tunnel-firewall [status | on]`, `wsbridge [status | start | stop | build]`, `health`, `cleanup [--yes]`, `account-create NOME`, `minievent-status`,
 update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `pair-key-install N [ARQUIVO] [--replace]` e `pair-key-status` (chave das sprites, O827), `hardening-status [ARQUIVO]` (proteções do cliente, O828), `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `health`, `cleanup [--yes]`, `account-create NOME`,
+update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `cf-tunnel-setup ENDEREÇO` (token no stdin), `cf-tunnel-status`, `cf-tunnel-firewall [status | on]`, `wsbridge [status | start | stop | build]`, `health`, `cleanup [--yes]`, `failsafe-status`, `failsafe-set KEY VALUE`, `failsafe-install`, `account-create NOME`, `minievent-status`,
 `account-password NOME`, `discord-set CANAL` (URL no stdin) | `discord-enable` | `discord-disable` | `discord-test [CANAL|all]` | `discord-status`, `discord-bot status | install | set NOME | start | stop | restart | logs [N] | patchnotes`, `pay-status`, `pay-set NOME` (valor no stdin), `pay-test`, `pay-enable`, `pay-disable`, `newplayer-funnel`, `survey`, `game-health [--days N] [--kv | --json] [--pt]`, `balance-report [--days N | --season ID|current] [--pt] [--json] [--save] [--dm] | last | auto | timer on|off|status`, `install-admin`, `spectate NOME`, `spectate-pair [status | fetch | log [N]]`. Todos com argumentos conferidos (números, nomes, tags de release), nada de
 shell livre. Rode `chaos-ctl.sh help`. Aviso, expulsar, abrir, fechar e salvar passam pelo arquivo `remote.cmd`
 (`server/README.md`, "Remote admin commands"): o servidor do jogo precisa estar com os scripts novos.
@@ -563,6 +575,7 @@ acima).
 | `discord-*`, `discord-bot *` | AR > Discord e pagamentos > Discord / Bot do Discord (webhooks, Instalar, os valores e o patch automático em Mais) |
 | `pay-*` | AR > Discord e pagamentos > Pagamentos (doações) (chaves, Sandbox / Live, categoria, webhooks e Desativar em Mais) |
 | `health`, `cleanup`, `backups`, `timezone [set]` | AR > Sistema (VPS) > Saúde e espaço (Limpar sobras e Ajustar para São Paulo em Mais) |
+| `failsafe-status`, `failsafe-install`, `failsafe-set autoRollback on / off` | AR > Sistema (VPS) > Failsafe (volta sozinho) > Estado / Instalar ou atualizar / Ligar volta automática / Desligar volta automática (O830; Instalar e Ligar em Mais; precisa do APK novo) |
 | `cf-tunnel-setup HOST` (token no stdin), `cf-tunnel-status`, `cf-tunnel-firewall [status / on]`, `wsbridge status / start / stop / build` | AR > Sistema (VPS) > Túnel Cloudflare > Configurar / Ver / Fechar portas / Ligar ponte / Desligar ponte / Recompilar ponte (O826; precisa do APK novo) |
 | `server-user status / fix / log / rollback` | AR > Sistema (VPS) > Servidor como usuário chaos (Corrigir e reiniciar e Desfazer em Mais) |
 | `vps info / upgrade / upgrade-log / reboot / reboot-cancel` | AR > Sistema (VPS) > VPS (Reiniciar em, Reiniciar VPS e Cancelar reinício em Mais) |

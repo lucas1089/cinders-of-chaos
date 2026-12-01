@@ -81,6 +81,10 @@ Cloudflare tunnel (wsbridge, cf-tunnel-setup / -status / -firewall, O826): stubs
 bridge's build.sh and the firewall script; the bridge built when missing and trusted in config.lua, the token only on stdin
 (mode 600, never printed or on a command line), the edge check, the firewall only when there is none.
 
+Failsafe (failsafe-status / -set / -install, O830): the status lines of chaos_failsafe.py with the paths of the settings, set
+writes one line and refusals write nothing, install copies the watchdog unit and timer and the database drop-in only when they
+differ, reloads systemd only then, enables the timer and restarts nothing.
+
 usage: python3 -I server/deploy/chaos_ctl_test.py
 """
 import json
@@ -712,6 +716,7 @@ def main():
     test_spawn_data()
     test_auto_update()
     test_cf_tunnel()
+    test_failsafe()
     print('chaos_ctl_test: %d failures' % failures)
     return 1 if failures else 0
 
@@ -5394,6 +5399,97 @@ def test_cf_tunnel():
               'cf-tunnel-firewall on: the gateways firewall is kept')
         for bad in (('cf-tunnel-firewall', 'off'), ('cf-tunnel-firewall', 'on', 'x')):
             check(run(*bad).returncode != 0, 'cf-tunnel-firewall refuses %r' % (bad,))
+
+
+def test_failsafe():
+    """chaos-ctl.sh failsafe-status / failsafe-set / failsafe-install (O830): the status lines of chaos_failsafe.py with
+    the paths of the settings, set writes one line (refusals write nothing), install copies the watchdog unit and timer and
+    the database drop-in only when they differ, reloads systemd only then, enables the timer, and restarts nothing"""
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        server = os.path.join(tmp, 'server')
+        repo = os.path.join(tmp, 'repo')
+        sysd = os.path.join(tmp, 'systemd')
+        os.makedirs(stub)
+        os.makedirs(os.path.join(server, 'data'))
+        os.makedirs(os.path.join(repo, 'server', 'tools'))
+        os.makedirs(os.path.join(repo, 'server', 'deploy'))
+        os.makedirs(sysd)
+        for n in ('chaos_failsafe.py', 'chaos_health.py', 'chaos_timezone.py', 'chaos_watchdog.py'):
+            shutil.copy(os.path.join(HERE, '..', 'tools', n), os.path.join(repo, 'server', 'tools', n))
+        for n in ('chaos-watchdog.service', 'chaos-watchdog.timer', 'chaos-db-failsafe.conf'):
+            shutil.copy(os.path.join(HERE, n), os.path.join(repo, 'server', 'deploy', n))
+        with open(os.path.join(stub, 'systemctl'), 'w') as f:
+            f.write(SYSTEMCTL)
+        os.chmod(os.path.join(stub, 'systemctl'), 0o755)
+        logs = os.path.join(tmp, 'logs')
+        os.makedirs(os.path.join(logs, 'crashes'))
+        for i in range(3):
+            stamp = time.strftime('crash-%Y%m%d-%H%M%S.log', time.localtime(time.time() - 60 * i))
+            open(os.path.join(logs, 'crashes', stamp), 'w').close()
+        conf = os.path.join(tmp, 'etc', 'failsafe.conf')
+        deploy = os.path.join(tmp, 'deploy-state')
+        with open(deploy, 'w') as f:
+            f.write('previous=abc\nstatus=deployed\ntime=%s\n'
+                    % time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time() - 600)))
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1', CHAOS_SERVER_DIR=server,
+                   CHAOS_REPO=repo, CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'), CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'),
+                   CHAOS_LOG=os.path.join(logs, 'server.log'), CHAOS_ENV=os.path.join(tmp, 'chaos.env'), CHAOS_SYSTEMD_DIR=sysd,
+                   CHAOS_FAILSAFE_CONF=conf, CHAOS_WATCHDOG_STATE=os.path.join(tmp, 'watchdog.json'),
+                   CHAOS_DEPLOY_STATE=deploy, CHAOS_BACKUP_DIR=os.path.join(tmp, 'backups'))
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR'):
+            env.pop(k, None)
+        with open(os.path.join(tmp, 'watchdog.json'), 'w') as f:
+            json.dump({'misses': 0, 'held_for_db': True, 'last_run': '2026-12-01 12:00:00',
+                       'actions': [['2026-12-01 11:59:00', 'chaos-wsbridge estava failed: reiniciado']]}, f)
+
+        def run(*args):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=env, capture_output=True, text=True, timeout=60)
+
+        def kv(r):
+            return dict(l.split('=', 1) for l in r.stdout.splitlines() if '=' in l)
+
+        def calls():
+            p = os.path.join(stub, 'calls')
+            return open(p).read() if os.path.exists(p) else ''
+
+        r = run('failsafe-status')
+        k = kv(r)
+        check(r.returncode == 0 and k.get('autoRollback') == 'off' and k.get('db') == 'on' and k.get('crashes_window') == '3'
+              and k.get('update_recent') == 'yes' and k.get('held_for_db') == 'yes' and k.get('actions') == '1'
+              and 'chaos-wsbridge' in k.get('action_1', '') and k.get('last_run') == '2026-12-01 12:00:00',
+              'failsafe-status: the lines: %r %s' % (k, r.stderr))
+        check(run('failsafe-status', 'x').returncode != 0, 'failsafe-status takes no arguments')
+        r = run('failsafe-set', 'autoRollback', 'on')
+        check(r.returncode == 0 and 'autoRollback=on' in open(conf).read(), 'failsafe-set autoRollback on: ' + r.stdout + r.stderr)
+        check(kv(run('failsafe-status')).get('autoRollback') == 'on', 'failsafe-status reads the setting back')
+        before = open(conf).read()
+        for bad in (('autoRollback', 'yes'), ('autoRollback',), ('rm', 'on'), ('autoRollback', 'on;id'),
+                    ('crashLoopCount', '1'), ('autoRollback', 'on', 'x'), ('$(id)', 'on')):
+            check(run('failsafe-set', *bad).returncode != 0, 'failsafe-set refuses %r' % (bad,))
+        check(open(conf).read() == before, 'a refused failsafe-set writes nothing')
+        check('restart' not in calls() and ' stop' not in calls(), 'status and set restart nothing')
+        # install: twice; the second changes nothing
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('failsafe-install')
+        k = kv(r)
+        check(r.returncode == 0 and k.get('changed') == 'yes' and k.get('database_units') == 'mariadb mysql',
+              'failsafe-install: %r %s' % (k, r.stderr))
+        for rel in ('chaos-watchdog.service', 'chaos-watchdog.timer', 'mariadb.service.d/chaos-failsafe.conf',
+                    'mysql.service.d/chaos-failsafe.conf'):
+            p = os.path.join(sysd, rel)
+            check(os.path.isfile(p) and stat.S_IMODE(os.stat(p).st_mode) == 0o644, 'failsafe-install wrote ' + rel)
+        check(open(os.path.join(sysd, 'mariadb.service.d', 'chaos-failsafe.conf')).read()
+              == open(os.path.join(HERE, 'chaos-db-failsafe.conf')).read(), 'the drop-in is the repository file')
+        c = calls()
+        check('systemctl daemon-reload' in c and 'systemctl enable --now chaos-watchdog.timer' in c, 'reload and timer: ' + c)
+        check(not re.search(r'systemctl (restart|stop|start) ', c), 'failsafe-install restarts nothing: ' + c)
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('failsafe-install')
+        check(r.returncode == 0 and kv(r).get('changed') == 'no' and 'installed=' not in r.stdout
+              and 'daemon-reload' not in calls() and 'enable --now chaos-watchdog.timer' in calls(),
+              'failsafe-install again: nothing copied, no reload, the timer still enabled: ' + r.stdout)
+        check(run('failsafe-install', 'x').returncode != 0, 'failsafe-install takes no arguments')
 
 
 if __name__ == '__main__':

@@ -248,6 +248,18 @@
 #                               and the UTC offset now must match too (server/tools/chaos_timezone.py)
 #   timezone set                timedatectl set-timezone to the expected zone (root), then the same lines, restart_needed=yes and
 #                               a note: the running game server keeps the old zone until it restarts. Never restarts by itself
+#   failsafe-status             the failsafe of the watchdog (O830, server/README.md "Failsafe (O830)"), read-only: key=value
+#                               lines of server/tools/chaos_failsafe.py: the switches (db, companions, crashLoop, autoRollback,
+#                               boot, disk), crashes in the window, a recent update, the last automatic rollback, the database
+#                               unit and its last SELECT 1, held_for_db, the companion units, free disk, the watchdog timer,
+#                               the last run and boot check, action_1..10 (newest first)
+#   failsafe-set KEY VALUE      one line of CHAOS_FAILSAFE_CONF (/etc/chaos/failsafe.conf): autoRollback on|off (off by
+#                               default), db / companions / crashLoop / boot / disk on|off, crashLoopCount 2-50,
+#                               crashLoopMinutes 5-240, diskMinFreeMB 100-1000000. The watchdog reads it at its next run
+#   failsafe-install            the watchdog unit and timer from the repo (only when they differ), the database drop-in
+#                               chaos-db-failsafe.conf (Restart=on-failure, RestartSec=5) for mariadb / mysql when installed,
+#                               daemon-reload when something changed, chaos-watchdog.timer enabled and started. Idempotent;
+#                               restarts nothing. Lines installed=, database_units=, changed=yes|no, watchdog_timer=
 #   house-fix [--write]         the house fixer (O742, O758; server/README.md "House fixer (O742)") on the world map of the
 #                               server folder: server/tools/fix_houses.py of the repo. No flag: the dry run, the plan (the
 #                               tile flag fixes PZ_ADD / PVP_CLEAR, the findings for a human), nothing written, the server
@@ -513,6 +525,8 @@
 # the server's config.lua). For clientservices-impl: CHAOS_SYSTEMD_DIR /etc/systemd/system. For the Cloudflare tunnel
 # (O826): CHAOS_CF_ENV /etc/chaos/cloudflared.env, CHAOS_CF_STATE /var/lib/chaos/cftunnel, CHAOS_CF_WEB_PORTS 80,443,
 # CHAOS_SYSTEMD_DIR.
+# For the failsafe (O830): CHAOS_FAILSAFE_CONF /etc/chaos/failsafe.conf, CHAOS_WATCHDOG_STATE /var/lib/chaos/watchdog.json,
+# CHAOS_DEPLOY_STATE /var/lib/chaos/deploy/state (chaos_update.sh), CHAOS_SYSTEMD_DIR.
 # For the bot map (O727): CHAOS_BOTLIVE_DIR $CHAOS_SERVER_DIR/data/chaos_botlive (the bots' state files the site reads),
 # CHAOS_BOTMAP_STATE /var/lib/chaos/botmap (the token of the tile folder), CHAOS_SITE_DIR, CHAOS_SITE_ENV.
 # For pay-*: CHAOS_PAY_ENV /etc/chaos/payments.env, CHAOS_PAY_USER root, CHAOS_PAY_GROUP www-data (the file's owner and
@@ -545,7 +559,7 @@ CHAOS_DISCORD_ENV CHAOS_DISCORD_LOG CHAOS_DISCORD_USER CHAOS_DISCORD_GROUP CHAOS
 CHAOS_SERVER_USER_STATE CHAOS_SERVER_USER_LOG CHAOS_BOT_USER CHAOS_BOT_ENV CHAOS_BOT_DIR CHAOS_BOT_DATA CHAOS_BOT_LOG \
 CHAOS_BOT_PYTHON CHAOS_BALANCE_DIR CHAOS_PAY_ENV CHAOS_PAY_USER CHAOS_PAY_GROUP CHAOS_PAYWORKER_LOG \
 CHAOS_ENGINE_TOKEN_FILE CHAOS_GITHUB_TOKEN_FILE CHAOS_BOTLIVE_DIR CHAOS_BOTMAP_STATE CHAOS_AUTOUPDATE_STATE \
-CHAOS_CF_ENV CHAOS_CF_STATE CHAOS_CF_WEB_PORTS "
+CHAOS_CF_ENV CHAOS_CF_STATE CHAOS_CF_WEB_PORTS CHAOS_FAILSAFE_CONF CHAOS_WATCHDOG_STATE CHAOS_DEPLOY_STATE "
 declare -A CFG=()
 # KEY=VALUE, optional "" or '' around the value, # comments; a value is a path or a unit name (no spaces, no $ or `)
 read_conf() {
@@ -636,6 +650,9 @@ SYSD=$(setting CHAOS_SYSTEMD_DIR /etc/systemd/system)
 SUSTATE=$(setting CHAOS_SERVER_USER_STATE /var/lib/chaos/server-user)
 SULOG=$(setting CHAOS_SERVER_USER_LOG /var/log/chaos/server-user.log)
 BALDIR=$(setting CHAOS_BALANCE_DIR /var/lib/chaos/balance)
+FSCONF=$(setting CHAOS_FAILSAFE_CONF /etc/chaos/failsafe.conf)
+FSSTATE=$(setting CHAOS_WATCHDOG_STATE /var/lib/chaos/watchdog.json)
+FSDEPLOY=$(setting CHAOS_DEPLOY_STATE /var/lib/chaos/deploy/state)
 if [ -z "$MYSQL" ]; then
   for c in mysql mariadb "$ROOT/mariadb/bin/mariadb"; do
     command -v "$c" >/dev/null 2>&1 && { MYSQL=$c; break; }
@@ -3788,6 +3805,56 @@ PY
         ;;
       *) die "timezone [set]" ;;
     esac
+    ;;
+  failsafe-status|failsafe-set)
+    # O830: the failsafe of the watchdog (server/tools/chaos_failsafe.py); status reads, set writes one line of the settings
+    fspy="$REPO/server/tools/chaos_failsafe.py"
+    [ -r "$fspy" ] || die "no $fspy"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    if [ "$cmd" = failsafe-status ]; then
+      [ $# -eq 0 ] || die "failsafe-status takes no arguments"
+      python3 -I "$fspy" status --conf "$FSCONF" --state "$FSSTATE" --update-state "$FSDEPLOY" --server "$SERVER" \
+        --log-dir "$(dirname "$LOG")" --backup-dir "${BACKUPDIR:-/var/backups/chaos}"
+      exit $?
+    fi
+    [ $# -eq 2 ] || die "failsafe-set KEY VALUE (autoRollback on|off; db, companions, crashLoop, boot, disk on|off; crashLoopCount, crashLoopMinutes, diskMinFreeMB a number)"
+    [[ $1 =~ ^(autoRollback|db|companions|crashLoop|boot|disk|crashLoopCount|crashLoopMinutes|diskMinFreeMB)$ ]] || die "failsafe-set: unknown setting"
+    [[ $2 =~ ^(on|off|[0-9]{1,7})$ ]] || die "failsafe-set: VALUE is on, off or a number"
+    python3 -I "$fspy" set "$1" "$2" --conf "$FSCONF" || die "failsafe-set: refused (see above)"
+    echo "note=the watchdog reads it at its next run (within a minute); nothing was restarted"
+    ;;
+  failsafe-install)
+    # O830: the watchdog unit and timer from the repository (only when they differ), the database drop-in
+    # (Restart=on-failure) for mariadb / mysql when installed, daemon-reload when something changed, the timer enabled and
+    # started. Idempotent; never restarts the game or the database.
+    [ $# -eq 0 ] || die "failsafe-install takes no arguments"
+    fschanged=0
+    for f in chaos-watchdog.service chaos-watchdog.timer; do
+      [ -f "$REPO/server/deploy/$f" ] || die "no $REPO/server/deploy/$f"
+      if ! cmp -s "$REPO/server/deploy/$f" "$SYSD/$f"; then
+        install -m 0644 "$REPO/server/deploy/$f" "$SYSD/$f" || die "cannot install $SYSD/$f"
+        echo "installed=$SYSD/$f"
+        fschanged=1
+      fi
+    done
+    fsdrop="$REPO/server/deploy/chaos-db-failsafe.conf"
+    [ -f "$fsdrop" ] || die "no $fsdrop"
+    fsdb=""
+    for db in mariadb mysql; do
+      [ "$(systemctl show "$db" -p LoadState --value 2>/dev/null)" = loaded ] || continue
+      fsdb="$fsdb $db"
+      if ! cmp -s "$fsdrop" "$SYSD/$db.service.d/chaos-failsafe.conf"; then
+        install -d -m 0755 "$SYSD/$db.service.d" || die "cannot create $SYSD/$db.service.d"
+        install -m 0644 "$fsdrop" "$SYSD/$db.service.d/chaos-failsafe.conf" || die "cannot install the $db drop-in"
+        echo "installed=$SYSD/$db.service.d/chaos-failsafe.conf"
+        fschanged=1
+      fi
+    done
+    [ "$fschanged" = 0 ] || systemctl daemon-reload || die "systemctl daemon-reload failed"
+    systemctl enable --now chaos-watchdog.timer || die "cannot enable chaos-watchdog.timer"
+    echo "database_units=${fsdb# }"
+    echo "changed=$([ "$fschanged" = 1 ] && echo yes || echo no)"
+    echo "watchdog_timer=$(systemctl is-enabled chaos-watchdog.timer 2>/dev/null),$(systemctl is-active chaos-watchdog.timer 2>/dev/null)"
     ;;
   house-fix)
     # O758 (owner 2026-11-24 "Corretor de casas: pode fazer"): the house fixer of O742 as a button. The dry run reads the map

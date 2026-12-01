@@ -305,6 +305,24 @@ sudo systemctl enable --now chaos-server chaos-clientservices chaos-backup.timer
 - `chaos-health.timer`: every 5 minutes `server/tools/chaos_health.py` checks the services, ports, status protocol,
   database, disk, backups and new log errors, and posts to `CHAOS_ALERT_WEBHOOK` when something fails or recovers,
   plus a daily summary at 09:00 (section 9).
+- **Failsafe: o jogo volta sozinho (O830).** App admin: Comandos > Ações rápidas > Sistema (VPS) > Failsafe (volta
+  sozinho) > Instalar ou atualizar (uma vez, e de novo depois de uma atualização que muda os arquivos do vigia), depois
+  Estado. No shell: `sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh failsafe-install` e `... failsafe-status`. A cada
+  minuto `chaos-watchdog.timer`, além do vigia de travamento acima: reinicia o banco de dados que caiu (e o jogo depois
+  que o banco responde; o jogo não fica reiniciando contra um banco morto), reinicia `chaos-clientservices`,
+  `chaos-wsbridge` e `chaos-cloudflared` quando estão ligados mas caíram (no máximo 3 vezes por hora; parar à mão deixa parado), liga depois de um
+  reinício da VPS toda unidade ligada que ficou parada, compacta os logs quando o disco enche (nunca apaga saves, backups
+  ou o banco) e avisa no Discord quando o jogo cai 5 vezes em 15 minutos. A volta automática de versão vem desligada:
+  App admin, mesmo card > Ligar volta automática (shell: `... failsafe-set autoRollback on`). Detalhes: server/README.md
+  "Failsafe (O830)".
+- **Fora da VPS (dois passos do dono).** Nada na VPS religa uma VPS que está desligada. (1) No painel do provedor da
+  VPS, ligue a opção de reiniciar sozinha quando trava ou cai (o nome muda por provedor: "auto-restart", "reiniciar em
+  caso de falha", "recuperação automática"); depois de um reinício, `systemd` sobe o jogo e o banco e o failsafe confere o
+  resto (primeira passada 3 minutos depois do boot). (2) Crie um monitor de disponibilidade grátis fora da VPS (qualquer
+  serviço de "uptime monitor" com checagem HTTP e TCP a cada 5 minutos) com dois alvos: o site (`https://SEU-SITE/`,
+  HTTP 200) e a porta de status do jogo (TCP `IP-OU-ENDEREÇO:7171`; atrás dos gateways, a porta pública deles); como
+  aviso, o mesmo webhook do Discord de `CHAOS_ALERT_WEBHOOK` (o tipo de aviso "webhook" ou "Discord" do serviço). Assim
+  uma VPS desligada ou sem rede avisa no Discord, coisa que nenhum script dentro dela consegue.
 
 Firewall (ufw example):
 

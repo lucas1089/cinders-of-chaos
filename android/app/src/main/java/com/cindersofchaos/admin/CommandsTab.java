@@ -257,6 +257,7 @@ final class CommandsTab {
         buildDiscordBot();
         buildPayments();
         buildHealth();
+        buildFailsafe();
         buildLaunchCheck();
         buildServerUser();
         buildVps();
@@ -1808,6 +1809,35 @@ final class CommandsTab {
                 + "reinicia nada sozinho.", "Ajustar", true, () -> timezone("Ajustar fuso", "timezone set", true)));
         b.addView(ui.evenRow(tz, tzSet), ui.gap(4));
         add(c, 0).more(clean, tzSet);
+    }
+
+    // the failsafe of the watchdog (chaos-ctl.sh failsafe-status | failsafe-set autoRollback on|off | failsafe-install, O830;
+    // server/README.md "Failsafe (O830)"): the game comes back by itself; the owner sees what it did and switches the
+    // automatic rollback
+    private void buildFailsafe() {
+        MaterialCardView c = ui.titledCard("Failsafe (volta sozinho)");
+        LinearLayout b = Ui.body(c);
+        b.addView(ui.help("A cada minuto o vigia da VPS confere e conserta sozinho: reinicia o banco de dados quando cai "
+                + "(e o jogo depois que o banco responde), os serviços ao lado do jogo (tela de login, ponte e túnel), "
+                + "liga depois de um reinício da VPS o que estava ligado e compacta os logs quando o disco enche. Se o jogo "
+                + "cair 5 vezes em 15 minutos logo depois de uma atualização, avisa no Discord; com a volta automática "
+                + "ligada, volta à versão anterior uma vez (o banco não é mexido). A VPS desligada não volta daqui: veja "
+                + "docs/LAUNCH.md, Running it."));
+        MaterialButton status = ui.primary("Estado", R.drawable.ic_refresh);
+        status.setOnClickListener(v -> ctl("Failsafe", "failsafe-status", 60, null));
+        MaterialButton install = ui.secondary("Instalar ou atualizar", 0);
+        install.setOnClickListener(v -> a.confirm("Instalar o failsafe?", "Copia o vigia e o reinício automático do banco "
+                + "(só o que mudou) e liga o timer. Não reinicia o jogo nem o banco.", "Instalar", false,
+                () -> ctl("Instalar failsafe", "failsafe-install", 120, null)));
+        b.addView(ui.evenRow(status, install), ui.gap(8));
+        MaterialButton rbOn = ui.danger("Ligar volta automática", 0);
+        rbOn.setOnClickListener(v -> a.confirm("Ligar a volta automática?", "Se o jogo cair 5 vezes em 15 minutos até 2 "
+                + "horas depois de uma atualização, o vigia volta à versão anterior sozinho, uma vez. O banco não é mexido.",
+                "Ligar", true, () -> ctl("Volta automática", "failsafe-set autoRollback on", 30, null)));
+        MaterialButton rbOff = ui.secondary("Desligar volta automática", 0);
+        rbOff.setOnClickListener(v -> ctl("Volta automática", "failsafe-set autoRollback off", 30, null));
+        b.addView(ui.evenRow(rbOn, rbOff), ui.gap(4));
+        add(c, R.drawable.ic_refresh).more(install, rbOn);
     }
 
     // the clock zone of the VPS: the command exits 1 when the zone is wrong, so its lines are read whatever the exit code
