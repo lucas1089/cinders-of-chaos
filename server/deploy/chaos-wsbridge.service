@@ -1,0 +1,52 @@
+# Cinders of Chaos WebSocket bridge of the Cloudflare tunnel (O826; server/README.md "Cloudflare WebSocket tunnel
+# (O826)"). cloudflared (chaos-cloudflared.service) hands each player's WebSocket to this bridge on 127.0.0.1:8099; the
+# bridge opens a TCP connection to the engine from 127.0.0.2 (the one source in proxyProtocolTrusted), sends a PROXY v2
+# header with the player's address (CF-Connecting-IP) and relays the bytes: /login -> 7171, /game -> 7172. It listens on
+# loopback only and reaches loopback only (IPAddressDeny below). Built by chaos-ctl.sh wsbridge build into
+# /opt/chaos/bin/wsbridge-rs (server/services/wsbridge-rs); installed and started by chaos-ctl.sh wsbridge start.
+# GET /healthz on 127.0.0.1:8099 answers "ok open=.. relays=.." (chaos-ctl.sh wsbridge status).
+
+[Unit]
+Description=Cinders of Chaos WebSocket bridge (Cloudflare tunnel to the game ports)
+After=network.target chaos-server.service
+
+[Service]
+Type=simple
+User=chaos
+Group=chaos
+ExecStart=/opt/chaos/bin/wsbridge-rs --listen 127.0.0.1:8099 --route /login=127.0.0.1:7171 --route /game=127.0.0.1:7172 --source 127.0.0.2
+Restart=always
+RestartSec=2
+StandardOutput=append:/var/log/chaos/wsbridge.log
+StandardError=append:/var/log/chaos/wsbridge.log
+# loopback only, both ways
+IPAddressAllow=localhost
+IPAddressDeny=any
+RestrictAddressFamilies=AF_INET AF_INET6
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+LimitCORE=0
+# two threads of 128 KiB stack per player; 4000 players at most (--max-total)
+LimitNOFILE=16384
+TasksMax=9000
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

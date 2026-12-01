@@ -270,6 +270,10 @@ const MINS_P: &[Param] = &[int("mins", "Minutos", 1, 60, "5")];
 const XP_P: &[Param] = &[int("n", "Multiplicador (1 a 100)", 1, 100, "1")];
 const PAIR_P: &[Param] = &[int("n", "Par do cliente", 1, 9999, "1")];
 const ENGINE_TOKEN_P: &[Param] = &[secret("token", "Token do GitHub (vazio apaga)")];
+const CF_SETUP_P: &[Param] = &[
+    text("host", "Endereço do jogo (ex.: play.seudominio.com)"),
+    secret("token", "Token do túnel (eyJ...; vazio mantém o salvo)"),
+];
 const TESTERS_P: &[Param] = &[int("n", "Bots", 1, 150, "100"), int("m", "Minutos", 1, 1440, "60")];
 // O797: a run counted as players lasts at most 720 minutes (the switch at most 12 h)
 const TESTERS_COUNTED_P: &[Param] = &[int("n", "Bots", 1, 150, "100"), int("m", "Minutos", 1, 720, "240")];
@@ -476,6 +480,14 @@ pub static ACTIONS: &[Action] = &[
     act(Testers, "Mapa dos bots", "Montar o mapa", "botmap-build").ask().t(900).h("Desenha o mundo instalado, andar por andar, no site; precisa de python3 com numpy e Pillow na VPS."),
     act(Testers, "Mapa dos bots", "Novo endereço do mapa", "botmap-build --rotate").ask().t(900).h("Monta de novo com outro código secreto e apaga a pasta antiga."),
     // ---- VPS e manutenção
+    act(Machine, "Túnel Cloudflare", "Ver", "cf-tunnel-status").t(60).h("Túnel, ponte, borda (edge=ok: https://ENDEREÇO/login responde a ponte), portas e proxyProtocolTrusted. O jogo pela Cloudflare: server/README.md \"Cloudflare WebSocket tunnel (O826)\"."),
+    act(Machine, "Túnel Cloudflare", "Configurar", "cf-tunnel-setup {host}").p(CF_SETUP_P).ask().t(1200).h("Instala o cloudflared (repositório da Cloudflare), guarda o token (stdin, /etc/chaos/cloudflared.env, modo 600), compila e liga a ponte e o túnel. Na Cloudflare, o Public Hostname do túnel aponta para http://127.0.0.1:8099. Token vazio mantém o salvo."),
+    act(Machine, "Túnel Cloudflare", "Fechar portas 7171 e 7172", "cf-tunnel-firewall on").ask().t(300).h("Só com Borda ok e o cliente novo com os jogadores. Sem firewall: liga o do servidor com as portas do jogo fechadas à internet (SSH e site abertos). Com gateways: nada muda."),
+    act(Machine, "Túnel Cloudflare", "Ver portas", "cf-tunnel-firewall status").t(30),
+    act(Machine, "Túnel Cloudflare", "Ligar ponte", "wsbridge start").t(1200).h("Compila se faltar (cargo), instala e liga chaos-wsbridge; põe 127.0.0.2 em proxyProtocolTrusted (vale no próximo reinício do jogo)."),
+    act(Machine, "Túnel Cloudflare", "Desligar ponte", "wsbridge stop").ask().t(60).h("Quem joga pela Cloudflare cai e não entra até ligar de novo."),
+    act(Machine, "Túnel Cloudflare", "Recompilar ponte", "wsbridge build").ask().t(1200),
+    act(Machine, "Túnel Cloudflare", "Estado da ponte", "wsbridge status").t(30),
     act(Machine, "Saúde e espaço", "Ver sobras a limpar", "cleanup").t(120),
     act(Machine, "Saúde e espaço", "Limpar sobras", "cleanup --yes").ask().t(120),
     act(Machine, "Saúde e espaço", "Backups", "backups"),
@@ -694,6 +706,34 @@ mod tests {
             Some("\n"),
             "empty removes the token"
         );
+    }
+
+    #[test]
+    fn cf_tunnel_token_goes_to_stdin() {
+        let find = |t: &str| {
+            ACTIONS
+                .iter()
+                .find(|a| a.template == t)
+                .unwrap_or_else(|| panic!("{t}"))
+        };
+        let setup = find("cf-tunnel-setup {host}");
+        assert!(setup.confirm, "Configurar asks first");
+        let (line, stdin) = build(setup, &["play.example.org".into(), "eyJabc".into()]).unwrap();
+        assert_eq!(
+            line, "cf-tunnel-setup 'play.example.org'",
+            "the token is never on the command line"
+        );
+        assert_eq!(stdin.as_deref(), Some("eyJabc\n"));
+        assert_eq!(
+            build(setup, &["play.example.org".into(), "".into()])
+                .unwrap()
+                .1
+                .as_deref(),
+            Some("\n"),
+            "empty keeps the saved token"
+        );
+        assert!(find("cf-tunnel-firewall on").confirm && find("wsbridge stop").confirm);
+        assert!(!find("cf-tunnel-status").confirm && !find("wsbridge status").confirm);
     }
 
     #[test]

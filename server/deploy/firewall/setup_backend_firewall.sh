@@ -2,12 +2,15 @@
 # Lock the real Cinders of Chaos game server behind its gateways (docs/LAUNCH.md "Gateways and DDoS"): the game ports
 # take connections from the gateways only, with per-IP limits as a second layer. Debian / Ubuntu with nftables; root.
 #
-# usage: sudo ./setup_backend_firewall.sh GATEWAY_IPS [--admin-ips LIST|any] [--extra-ips LIST]
+# usage: sudo ./setup_backend_firewall.sh GATEWAY_IPS|none [--admin-ips LIST|any] [--extra-ips LIST]
 #                                         [--services any|off|LIST] [--web-ports LIST] [--ssh-port N]
 #                                         [--login-port N] [--game-port N] [--dry-run] [--force]
 #
 #   GATEWAY_IPS   the gateways' public IPv4 addresses, comma separated (a.b.c.d or a.b.c.d/nn): the same list as
-#                 proxyProtocolTrusted in config.lua (prod_config.py --proxy-trusted)
+#                 proxyProtocolTrusted in config.lua (prod_config.py --proxy-trusted). "none": no gateway, the game
+#                 comes only through the Cloudflare tunnel (server/README.md "Cloudflare WebSocket tunnel (O826)"):
+#                 the tunnel's bridge reaches the game ports over loopback, which is never filtered, so the game
+#                 ports take nothing from the internet (only --extra-ips, if given)
 #   --admin-ips   who may SSH in (a list, or "any": open to everyone, rate limited). Required: there is no default,
 #                 because a wrong guess locks you out. Run over SSH with a list that leaves out your own address, it
 #                 stops (--force to do it anyway)
@@ -121,8 +124,13 @@ done
 for p in "$SSH_PORT" "$LOGIN_PORT" "$GAME_PORT"; do valid_port "$p" || die "bad port: $p"; done
 [ -f "$TEMPLATE" ] || die "template not found: $TEMPLATE"
 
-GATEWAYS=$(address_list "$GATEWAYS_ARG" GATEWAY_IPS)
-[ -n "$GATEWAYS" ] || die "no gateway address"
+if [ "$GATEWAYS_ARG" = none ]; then
+	GATEWAYS=""
+else
+	GATEWAYS=$(address_list "$GATEWAYS_ARG" GATEWAY_IPS)
+	[ -n "$GATEWAYS" ] || die "no gateway address (or none: the game through the Cloudflare tunnel only)"
+fi
+FROM=${GATEWAYS:-loopback only (the tunnel)}
 EXTRA_LIST=$(address_list "$EXTRA" --extra-ips)
 WEB_LIST=$(port_list "$WEB_PORTS" --web-ports)
 
@@ -162,6 +170,7 @@ render() {
 	local text
 	text=$(<"$TEMPLATE")
 	local gw="elements = { $GATEWAYS }" extra="# none (--extra-ips)"
+	[ -n "$GATEWAYS" ] || gw="# none: the game through the Cloudflare tunnel over loopback (O826)"
 	[ -z "$EXTRA_LIST" ] || extra="elements = { $EXTRA_LIST }"
 	text=${text//@GATEWAY_ELEMENTS@/$gw}
 	text=${text//@EXTRA_ELEMENTS@/$extra}
@@ -183,7 +192,7 @@ if grep -q '@[A-Z_]*@' "$TMP/chaos-backend.nft"; then
 fi
 
 if [ "$DRY" = 1 ]; then
-	say "dry run: game ports $LOGIN_PORT, $GAME_PORT from $GATEWAYS${EXTRA_LIST:+ and $EXTRA_LIST}"
+	say "dry run: game ports $LOGIN_PORT, $GAME_PORT from $FROM${EXTRA_LIST:+ and $EXTRA_LIST}"
 	if command -v nft >/dev/null && [ "$(id -u)" = 0 ]; then
 		nft -c -f "$TMP/chaos-backend.nft" && say "nft rules: valid" || say "nft rules: nft -c FAILED"
 	else
@@ -218,5 +227,6 @@ if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: activ
 	say "ufw is active too. A packet must pass both: keep ufw's allow rules for $LOGIN_PORT, $GAME_PORT, $SERVICES_PORT and SSH"
 	say "(this table narrows them), or turn ufw off (sudo ufw disable) and let this table be the firewall."
 fi
-say "done: $LOGIN_PORT and $GAME_PORT only from $GATEWAYS${EXTRA_LIST:+ and $EXTRA_LIST}"
+say "done: $LOGIN_PORT and $GAME_PORT only from $FROM${EXTRA_LIST:+ and $EXTRA_LIST}"
 say "check from a machine that is not a gateway: nc -vz -w 3 <this server's IP> $GAME_PORT must time out"
+[ -n "$GATEWAYS" ] || say "tunnel only: config.lua proxyProtocolTrusted must hold 127.0.0.2 (the bridge's source; chaos-ctl.sh wsbridge start sets it)"

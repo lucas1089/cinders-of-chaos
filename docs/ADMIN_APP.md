@@ -289,6 +289,17 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   `/opt/chaos/bin`, grava o drop-in `10-rust.conf` do systemd e reinicia só `chaos-clientservices` (o jogo não
   reinicia). Compilação que falha não muda nada; serviço que não sobe volta sozinho para o Python. Atualizar servidor
   recompila enquanto estiver ligado. O app precisa ser recompilado para ter o cartão; o comando funciona pelo SSH sem isso.
+- **Túnel Cloudflare** (O826; `cf-tunnel-setup ENDEREÇO`, `cf-tunnel-status`, `cf-tunnel-firewall on`, `wsbridge
+  start | stop | build | status`; aba Comandos > Ações rápidas > Sistema (VPS) > cartão Túnel Cloudflare): o jogo pela
+  Cloudflare num WebSocket, com o IP da VPS escondido. Configurar recebe o endereço (ex.: `play.seudominio.com`) e o
+  token do túnel (o texto longo `eyJ...` da Cloudflare; vai pelo stdin do SSH, nunca na linha de comando; vazio
+  mantém o salvo): instala o `cloudflared` do repositório da Cloudflare, guarda o token em
+  `/etc/chaos/cloudflared.env` (modo 600), compila a ponte `server/services/wsbridge-rs` (cargo, alguns minutos), põe
+  `127.0.0.2` em `proxyProtocolTrusted` do `config.lua` (vale no próximo reinício do jogo) e liga
+  `chaos-wsbridge` e `chaos-cloudflared`. Ver mostra túnel, ponte, borda (ok quando `https://ENDEREÇO/login` responde
+  a ponte) e portas. Fechar portas fecha 7171 e 7172 à internet só se ainda não houver firewall (com gateways não
+  muda nada); o SSH (este app) e o site ficam abertos. Passo a passo: server/README.md "Cloudflare WebSocket tunnel
+  (O826)". O app precisa ser recompilado (APK novo) para ter o cartão; os comandos funcionam pelo SSH sem isso.
 - **Contas** (`account-create NOME`, `account-password NOME`): a senha vai pela entrada do comando (stdin do SSH),
   nunca na linha de comando nem em log, e vira hash PBKDF2 como o site grava. O personagem se cria no client ou no site.
 - **Discord** (`discord-set CANAL`, `discord-enable`, `discord-disable`, `discord-test`, `discord-status`; aba Comandos >
@@ -493,7 +504,7 @@ Windows podem ter cada um a sua chave. Rodar de novo com a mesma chave não dupl
 `panel NOME ACAO JSON`, `reload-files`, `reload-file NOME [CONFIG]` (uma tabela `*_config.lua` no jogo sem /reload, grupo 6), `update TAG now|at-save` e `rollback now|at-save` (layout padrão; no kit, `rollback now` é
 `update-rollback`), `update-check`, `update-apply [--no-client] [--no-downloads] [--no-site] [--no-map]`, `update-status`,
 `update-rollback`, `update-log`, `engine-build [status | start [--client-build N] | log [N]]` (recompila o engine no GitHub, O436), `github-token-set` (o token do repositório privado no stdin, O530; `engine-build-token-set` é o mesmo) e `github-token-status`, `admin-desktop-releases` e `admin-desktop-asset-url TAG NOME` (o auto-atualizar do app do PC pergunta à VPS), `publish-update TAG` (atualização do cliente, docs/LAUNCH.md "Publishing a client
-update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `health`, `cleanup [--yes]`, `account-create NOME`,
+update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `cf-tunnel-setup ENDEREÇO` (token no stdin), `cf-tunnel-status`, `cf-tunnel-firewall [status | on]`, `wsbridge [status | start | stop | build]`, `health`, `cleanup [--yes]`, `account-create NOME`,
 `account-password NOME`, `discord-set CANAL` (URL no stdin) | `discord-enable` | `discord-disable` | `discord-test [CANAL|all]` | `discord-status`, `discord-bot status | install | set NOME | start | stop | restart | logs [N] | patchnotes`, `pay-status`, `pay-set NOME` (valor no stdin), `pay-test`, `pay-enable`, `pay-disable`, `newplayer-funnel`, `survey`, `game-health [--days N] [--kv | --json] [--pt]`, `balance-report [--days N | --season ID|current] [--pt] [--json] [--save] [--dm] | last | auto | timer on|off|status`, `install-admin`, `spectate NOME`, `spectate-pair [status | fetch | log [N]]`. Todos com argumentos conferidos (números, nomes, tags de release), nada de
 shell livre. Rode `chaos-ctl.sh help`. Aviso, expulsar, abrir, fechar e salvar passam pelo arquivo `remote.cmd`
 (`server/README.md`, "Remote admin commands"): o servidor do jogo precisa estar com os scripts novos.
@@ -524,6 +535,7 @@ acima).
 | `discord-*`, `discord-bot *` | AR > Discord e pagamentos > Discord / Bot do Discord (webhooks, Instalar, os valores e o patch automático em Mais) |
 | `pay-*` | AR > Discord e pagamentos > Pagamentos (doações) (chaves, Sandbox / Live, categoria, webhooks e Desativar em Mais) |
 | `health`, `cleanup`, `backups`, `timezone [set]` | AR > Sistema (VPS) > Saúde e espaço (Limpar sobras e Ajustar para São Paulo em Mais) |
+| `cf-tunnel-setup HOST` (token no stdin), `cf-tunnel-status`, `cf-tunnel-firewall [status / on]`, `wsbridge status / start / stop / build` | AR > Sistema (VPS) > Túnel Cloudflare > Configurar / Ver / Fechar portas / Ligar ponte / Desligar ponte / Recompilar ponte (O826; precisa do APK novo) |
 | `server-user status / fix / log / rollback` | AR > Sistema (VPS) > Servidor como usuário chaos (Corrigir e reiniciar e Desfazer em Mais) |
 | `vps info / upgrade / upgrade-log / reboot / reboot-cancel` | AR > Sistema (VPS) > VPS (Reiniciar em, Reiniciar VPS e Cancelar reinício em Mais) |
 | `services`, `service`, `service-log` | AR > Sistema (VPS) > Serviços |

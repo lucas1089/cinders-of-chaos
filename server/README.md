@@ -33341,6 +33341,98 @@ backend source address as the only trusted one; `tools/loadtest.py` through it):
 Not run: `setup_gateway.sh` and `setup_backend_firewall.sh` for real (apt, systemd, files under /etc; their dry runs,
 which render and check every file, were run), a gateway on a real VPS with real DDoS filtering, the Windows build.
 
+## Cloudflare WebSocket tunnel (O826) (`services/wsbridge-rs/`, `deploy/chaos-wsbridge.service`, `deploy/chaos-cloudflared.service`, `chaos-ctl.sh cf-tunnel-*`, `wsbridge`, client base patch 0221)
+
+The game reaches the VPS through Cloudflare, so the VPS address is never published and its game ports can be closed to
+the internet. The path:
+
+```
+client  wss://play.DOMAIN/login and /game   (TLS WebSocket, client base patch 0221)
+  -> Cloudflare edge (DDoS protection, TLS)
+  -> cloudflared on the VPS (chaos-cloudflared.service; outbound connections only, no open port)
+  -> http://127.0.0.1:8099  our bridge (chaos-wsbridge.service, server/services/wsbridge-rs)
+  -> TCP from 127.0.0.2 with a PROXY v2 header (the player's address from CF-Connecting-IP)
+  -> the engine on 127.0.0.1:7171 (login) and 127.0.0.1:7172 (game)
+```
+
+**The bridge** (`server/services/wsbridge-rs`, Rust, no dependency, `#![deny(unsafe_code)]` except the one Linux socket
+bind of `upstream::connect_from`): RFC 6455 server side written for this (handshake, masked client frames, binary
+messages, fragmentation, ping / pong, the close handshake). One WebSocket is one TCP connection to the engine; each
+binary message's bytes go to the engine as they are and each engine read goes back as one binary message, so the game
+protocol is the same byte stream as over TCP. Routes: `/login` -> 7171, `/game` -> 7172; any other path 404.
+- **Player address:** `CF-Connecting-IP`, believed only because the bridge listens on loopback (only cloudflared reaches
+  it). An IPv6 player gets `Cf-Pseudo-IPv4` when Cloudflare sends one (in 240.0.0.0/4), else our own pseudo IPv4 of
+  the /64 (FNV-1a in 240.0.0.0/4): the engine stores IPv4 only (patch 0025), and one /64 is one household for bans and
+  the 2-characters-per-IP rule. A request without `CF-Connecting-IP` is refused (403) unless `--allow-missing-cf-ip` (a
+  local test only).
+- **PROXY v2 from 127.0.0.2:** engine patch 0025 believes a PROXY header only from `proxyProtocolTrusted`, and
+  127.0.0.0/8 must stay direct (the watchdog and the health check on 127.0.0.1). The bridge binds its engine
+  connections to 127.0.0.2 and only that address goes into `proxyProtocolTrusted` (`chaos-ctl.sh wsbridge start` adds
+  it and keeps the gateways). The header is written before the 101 answer, so a refused engine (502) never opens a
+  WebSocket.
+- **Limits** (flags, defaults): 16 open connections per player address, 4000 in all (503), 60 new connections a minute
+  per address (429), 120 messages a second per connection with a burst of 400 (close 1008), a message at most 64 KiB
+  (1009), text frames refused (1003), unmasked frames refused (1002), 120 s without traffic either way (1001; the client
+  pings every 30 s), 10 s and 8 KiB for the HTTP head. A refusal answers with the header `X-Chaos-Bridge: wsbridge`, so
+  a check through Cloudflare can tell the bridge from an error page. Log lines: one per kind every 10 s at most.
+- **Health:** `GET /healthz` straight on 127.0.0.1:8099 (no `CF-Connecting-IP`) answers
+  `ok open=N relays=N relayed_bytes=N refused=N`; through the tunnel the same path is 404.
+- **Tests:** `cd server/services/wsbridge-rs && cargo test --locked` (unit tests of the frame, handshake, PROXY, address
+  and limit code; `tests/bridge.rs` runs the real server against a fake engine that checks the PROXY header bytes and
+  the source 127.0.0.2: echo both ways, a large message, fragments, ping, close, the engine closing first, every
+  refusal and close code). The client side was also run against it: a test program linked with the client's objects
+  read and wrote through the bridge over ws:// and over wss:// (client/BASE.md "0221").
+
+**cloudflared** (Cloudflare, Apache-2.0; docs/CREDITS.md): installed by `cf-tunnel-setup` from Cloudflare's own Debian
+package repository (`pkg.cloudflare.com`, its signing key in `/usr/share/keyrings/cloudflare-main.gpg`), never kept in
+this repository; apt updates it (`--no-autoupdate`). The tunnel is remotely managed: created in the Cloudflare
+dashboard, run with its token. The token is in `/etc/chaos/cloudflared.env` (`TUNNEL_TOKEN=`, root, mode 600), read by
+systemd (`EnvironmentFile`), never on a command line; the unit runs as a dynamic user with the sandbox lines.
+
+**Client:** `wsHost = "wss://play.DOMAIN"` on the server entry of init.lua (`client/tools/set_server_host.py --ws-url`;
+the release workflows read the repository variable `CHAOS_WS_URL`, empty = plain TCP as before). The client logs in at
+`/login` and replaces the world address of the character list with the same host at `/game`. The launcher does not
+connect to the game and needs nothing. Android: the same engine code (client/BASE.md "0221").
+
+**Firewall:** `chaos-ctl.sh cf-tunnel-firewall on` runs `deploy/firewall/setup_backend_firewall.sh none --admin-ips any`
+only when the VPS has no backend firewall yet: 7171 / 7172 then take nothing from the internet (loopback, so the
+bridge, is never filtered), SSH stays open to everyone with a rate limit (the admin app comes from changing addresses),
+the website ports (`CHAOS_CF_WEB_PORTS`, default 80,443) and 8090 stay open. A VPS that already has the gateways'
+firewall keeps it: its game ports already take only the gateways and loopback, and the tunnel works beside them.
+`proxyProtocolRequired = true` stays possible (127.0.0.2 is trusted).
+
+**Not over the tunnel:** the cast / spectator port (`castPort`) and the login-screen services (8090; use
+`--site-url`, so they go through the website); the website itself is only hidden when its own DNS record is proxied
+by Cloudflare too. The SSH of the admin app still goes to the VPS address.
+
+**Passos do dono (pt-BR):**
+
+1. Na Cloudflare (o domínio já com os servidores de nome da Cloudflare): Zero Trust > Networks > Tunnels > Create a
+   tunnel > Cloudflared. Dê um nome (ex.: chaos) e copie o token (o texto longo que começa com `eyJ`). Não rode o
+   comando de instalação que a página mostra: o app faz isso.
+2. Ainda no túnel: Public Hostname > Add: subdomínio `play`, o seu domínio, Service `HTTP`, URL `127.0.0.1:8099`.
+   Em Network do domínio, deixe WebSockets ligado (vem ligado).
+3. No app de admin: Comandos > Ações rápidas > Sistema (VPS) > Túnel Cloudflare: Endereço do jogo
+   `play.seudominio.com`, cole o token, toque em Configurar (alguns minutos: instala o cloudflared, compila a ponte e
+   liga os dois). Pelo shell, se precisar: `printf '%s\n' 'TOKEN' | sudo chaos-ctl.sh cf-tunnel-setup play.seudominio.com`
+   (o token vai pela entrada, nunca como argumento).
+4. Reinicie o jogo uma vez (Painel > Ações > Reiniciar), para ele aceitar a ponte (`127.0.0.2` em
+   `proxyProtocolTrusted`).
+5. No mesmo cartão, toque em Ver: Túnel ligado, Ponte ligada, Borda ok. Pelo shell: `sudo chaos-ctl.sh cf-tunnel-status`
+   (`edge=ok`).
+6. Gere o cliente novo com o endereço: no GitHub, Settings > Secrets and variables > Actions > Variables, crie
+   `CHAOS_WS_URL` = `wss://play.seudominio.com`; depois a build do Windows e do Android como sempre (Painel >
+   Recompilar engine, ou a atualização automática). O cliente entra pela Cloudflare; sem a variável continua por IP.
+7. Quando os jogadores estiverem no cliente novo: Túnel Cloudflare > Fechar portas (7171 e 7172 fechadas à internet; o
+   SSH e o site continuam). Pelo shell: `sudo chaos-ctl.sh cf-tunnel-firewall on`.
+8. Troque o IP da VPS no provedor se ele já foi publicado antes (o antigo continua nos registros de DNS antigos), e não
+   publique mais o IP: o registro DNS `play` é o do túnel (a Cloudflare cria sozinha, laranja).
+
+Para desligar: Túnel Cloudflare > Desligar ponte (`sudo chaos-ctl.sh wsbridge stop`); quem joga por IP só volta a
+entrar se as portas estiverem abertas (rode de novo `setup_backend_firewall.sh` com os gateways, ou remova a tabela
+`inet chaos_backend`). Notes on latency, the free plan and Under Attack Mode: docs/HOSTING.md "Cloudflare tunnel for
+the game (O826)".
+
 ## Display scale (`display_scale.lua`, `display_scale_core.lua`, `display_scale_config.lua`, engine `src-patches/0037-display-scale.patch`, client `game_chaosscale`)
 
 **Seen in a client (2026-11-26, V15).** A level 800 Elementalist on two Dragon Lords: every health loss the server logged

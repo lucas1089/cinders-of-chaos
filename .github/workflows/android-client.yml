@@ -106,6 +106,9 @@ env:
   # a play test APK (smoke_play) talks to the emulator's host, where the job runs the server package
   SERVER_HOST: ${{ inputs.smoke_play && '10.0.2.2' || inputs.server_host || '127.0.0.1' }}
   SITE_URL: ${{ inputs.site_url }}
+  # the game through the Cloudflare tunnel (O826, base patch 0221): wss://play.DOMAIN, or empty for plain TCP. A
+  # repository variable (Settings > Secrets and variables > Actions > Variables), not a secret: it is a public address
+  WS_URL: ${{ vars.CHAOS_WS_URL }}
   PLAY_TEST: ${{ inputs.smoke_play && 'true' || 'false' }}
   ALLOW_DEV_KEY: ${{ inputs.allow_dev_key && 'true' || 'false' }}
   RMLUI: ${{ inputs.rmlui && 'true' || 'false' }}
@@ -174,7 +177,7 @@ jobs:
             echo "::error::No CHAOS_RSA_PUBLIC (the game server's login key, server/tools/rsa_key.py public). Set it, or tick allow_dev_key for a test build."; exit 1
           fi
           # not compiled in: written into init.lua, which goes into data.zip
-          python3 -I chaos/client/tools/set_server_host.py game "$SERVER_HOST" --site-url "$SITE_URL"
+          python3 -I chaos/client/tools/set_server_host.py game "$SERVER_HOST" --site-url "$SITE_URL" --ws-url "$WS_URL"
           if [ "$PLAY_TEST" = true ]; then
             # the server package on the runner has the public default login key; this APK is for the play test only
             echo "::warning::smoke_play: this APK has the public development login key and the server 10.0.2.2. Never give it out."

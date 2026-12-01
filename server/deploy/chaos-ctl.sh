@@ -185,6 +185,28 @@
 #                               back on python. python: removes the drop-in and restarts. update-apply / chaos_update.sh
 #                               rebuild the binary while the switch is on. status prints clientservices_impl=rust|python,
 #                               binary=present|missing, unit=ACTIVE
+#   wsbridge [status | start | stop | build]
+#                               the WebSocket bridge of the Cloudflare tunnel (O826, server/README.md "Cloudflare
+#                               WebSocket tunnel (O826)"): build compiles server/services/wsbridge-rs into
+#                               CHAOS_ROOT/bin/wsbridge-rs (cargo, --locked); start builds it when missing, installs
+#                               chaos-wsbridge.service, adds 127.0.0.2 (its source) to proxyProtocolTrusted of config.lua
+#                               (backup .before-wsbridge; applies at the next game restart), starts it and checks
+#                               http://127.0.0.1:8099/healthz; stop disables it. status prints wsbridge=, binary=,
+#                               health=, proxy_trusted=yes|no
+#   cf-tunnel-setup HOSTNAME    the tunnel token on stdin (one line, eyJ...; an empty line keeps the saved one): installs
+#                               cloudflared from Cloudflare's package repository when missing, writes the token to
+#                               CHAOS_CF_ENV (/etc/chaos/cloudflared.env, mode 600, TUNNEL_TOKEN=; never on a command
+#                               line or in any output), keeps HOSTNAME in CHAOS_CF_STATE, runs wsbridge start, installs
+#                               and starts chaos-cloudflared.service. In Cloudflare the tunnel's Public Hostname
+#                               HOSTNAME points at http://127.0.0.1:8099
+#   cf-tunnel-status            cloudflared=, token=saved|missing, host=, cf_tunnel=, wsbridge=, health=, proxy_trusted=,
+#                               firewall=open|gateways|tunnel-only, edge=ok (https://HOST/login answers the bridge's 426)
+#   cf-tunnel-firewall [status | on]
+#                               on: with no backend firewall yet (firewall=open), runs
+#                               firewall/setup_backend_firewall.sh none: 7171 / 7172 closed to the internet (loopback, so
+#                               the tunnel, always passes), SSH open to everyone rate limited (the admin app), the
+#                               website ports CHAOS_CF_WEB_PORTS (80,443) and 8090 open; with a firewall already there
+#                               (gateways) nothing changes: the game ports already take only the gateways and loopback
 #   backups                     the newest database dumps and data archives (date, size, path)
 #   site-install                website/install_site.sh CHAOS_ENV CHAOS_SITE_ENV in the background (site-log)
 #   areas-publish [--pictures] [--rotate]
@@ -468,7 +490,9 @@
 # /var/log/chaos/vps-upgrade.log. For spectate: CHAOS_SPECTATE_PAIR
 # $CHAOS_ROOT/pair, CHAOS_SPECTATE_STATE /var/lib/chaos/spectate (lock, renewal time, the dat index), CHAOS_PAIR_BRANCH
 # windows-assets, CHAOS_SPECTATE_LOG /var/log/chaos/spectate-pair.log. For cast: CHAOS_CAST_PORT (else castPort of
-# the server's config.lua). For clientservices-impl: CHAOS_SYSTEMD_DIR /etc/systemd/system.
+# the server's config.lua). For clientservices-impl: CHAOS_SYSTEMD_DIR /etc/systemd/system. For the Cloudflare tunnel
+# (O826): CHAOS_CF_ENV /etc/chaos/cloudflared.env, CHAOS_CF_STATE /var/lib/chaos/cftunnel, CHAOS_CF_WEB_PORTS 80,443,
+# CHAOS_SYSTEMD_DIR.
 # For the bot map (O727): CHAOS_BOTLIVE_DIR $CHAOS_SERVER_DIR/data/chaos_botlive (the bots' state files the site reads),
 # CHAOS_BOTMAP_STATE /var/lib/chaos/botmap (the token of the tile folder), CHAOS_SITE_DIR, CHAOS_SITE_ENV.
 # For pay-*: CHAOS_PAY_ENV /etc/chaos/payments.env, CHAOS_PAY_USER root, CHAOS_PAY_GROUP www-data (the file's owner and
@@ -500,7 +524,8 @@ CHAOS_SPECTATE_LOG CHAOS_CAST_PORT CHAOS_SYSTEMD_DIR CHAOS_AREAS_STATE CHAOS_STA
 CHAOS_DISCORD_ENV CHAOS_DISCORD_LOG CHAOS_DISCORD_USER CHAOS_DISCORD_GROUP CHAOS_LOGROTATE_FILE \
 CHAOS_SERVER_USER_STATE CHAOS_SERVER_USER_LOG CHAOS_BOT_USER CHAOS_BOT_ENV CHAOS_BOT_DIR CHAOS_BOT_DATA CHAOS_BOT_LOG \
 CHAOS_BOT_PYTHON CHAOS_BALANCE_DIR CHAOS_PAY_ENV CHAOS_PAY_USER CHAOS_PAY_GROUP CHAOS_PAYWORKER_LOG \
-CHAOS_ENGINE_TOKEN_FILE CHAOS_GITHUB_TOKEN_FILE CHAOS_BOTLIVE_DIR CHAOS_BOTMAP_STATE CHAOS_AUTOUPDATE_STATE "
+CHAOS_ENGINE_TOKEN_FILE CHAOS_GITHUB_TOKEN_FILE CHAOS_BOTLIVE_DIR CHAOS_BOTMAP_STATE CHAOS_AUTOUPDATE_STATE \
+CHAOS_CF_ENV CHAOS_CF_STATE CHAOS_CF_WEB_PORTS "
 declare -A CFG=()
 # KEY=VALUE, optional "" or '' around the value, # comments; a value is a path or a unit name (no spaces, no $ or `)
 read_conf() {
@@ -3351,6 +3376,234 @@ PY
         echo "clientservices_impl=python"
         ;;
       *) die "clientservices-impl [status | rust | python]" ;;
+    esac
+    ;;
+  wsbridge|cf-tunnel-setup|cf-tunnel-status|cf-tunnel-firewall)
+    # The game through Cloudflare over a WebSocket (O826; server/README.md "Cloudflare WebSocket tunnel (O826)").
+    wbunit=chaos-wsbridge
+    cfunit=chaos-cloudflared
+    wbbin="$ROOT/bin/wsbridge-rs"
+    wbbuild="$REPO/server/services/wsbridge-rs/build.sh"
+    wbhealth="http://127.0.0.1:8099/healthz"
+    cfenv=$(setting CHAOS_CF_ENV /etc/chaos/cloudflared.env)
+    cfstate=$(setting CHAOS_CF_STATE /var/lib/chaos/cftunnel)
+    nftfile=${CHAOS_NFT_FILE:-/etc/nftables.d/chaos-backend.nft}
+    fwscript="$REPO/server/deploy/firewall/setup_backend_firewall.sh"
+    # the bridge's source address: the engine (patch 0025) takes a PROXY header from it, 127.0.0.1 stays direct
+    wbsrc=127.0.0.2
+    # unit_install NAME: the unit file of the checkout into SYSD when it differs; daemon-reload after
+    unit_install() {
+      local src="$REPO/server/deploy/$1.service" dst="$SYSD/$1.service"
+      [ -f "$src" ] || die "no $src (CHAOS_REPO; the checkout must be at a release with O826)"
+      if ! cmp -s "$src" "$dst" 2>/dev/null; then
+        mkdir -p "$SYSD" || die "cannot write $dst"
+        install -m 0644 "$src" "$dst" || die "cannot write $dst"
+      fi
+      systemctl daemon-reload || die "systemctl daemon-reload failed"
+    }
+    # proxy_trusted: yes when config.lua's proxyProtocolTrusted names the bridge's source
+    proxy_trusted() {
+      local line
+      line=$(grep -E '^[[:space:]]*proxyProtocolTrusted[[:space:]]*=' "$SERVER/config.lua" 2>/dev/null | tail -n 1)
+      printf '%s\n' "$line" | grep -qE "[\"', ]${wbsrc//./\\.}([\"', ]|\$)"
+    }
+    # trust_bridge: add the bridge's source to proxyProtocolTrusted (keeps the gateways; applies at the next restart)
+    trust_bridge() {
+      local cfg="$SERVER/config.lua" real
+      [ -f "$cfg" ] || die "no $cfg"
+      proxy_trusted && { echo "proxy_trusted=yes"; return 0; }
+      real=$(readlink -f "$cfg")
+      cp -p "$real" "$real.before-wsbridge" || die "cannot back up $cfg"
+      python3 -I - "$real" "$wbsrc" <<'PY' || die "cannot write proxyProtocolTrusted in $cfg"
+import os, re, sys
+path, src = sys.argv[1], sys.argv[2]
+text = open(path, encoding='utf-8', newline='').read()
+pat = re.compile(r'^([ \t]*proxyProtocolTrusted[ \t]*=[ \t]*)(["\'])(.*?)\2', re.M)
+m = None
+for m in pat.finditer(text):
+    pass
+if m:
+    items = [x for x in re.split(r'[\s,;]+', m.group(3)) if x]
+    if src not in items:
+        items.append(src)
+    text = text[:m.start()] + m.group(1) + '"' + ','.join(items) + '"' + text[m.end():]
+else:
+    nl = '\r\n' if '\r\n' in text else '\n'
+    if text and not text.endswith('\n'):
+        text += nl
+    text += '-- the Cloudflare tunnel bridge (chaos-ctl.sh wsbridge start, O826)' + nl + 'proxyProtocolTrusted = "' + src + '"' + nl
+tmp = path + '.wsbridge.new'
+with open(tmp, 'w', encoding='utf-8', newline='') as f:
+    f.write(text)
+os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+os.replace(tmp, path)
+PY
+      proxy_trusted || die "proxyProtocolTrusted still lacks $wbsrc in $cfg"
+      echo "proxy_trusted=added (applies at the next restart of the game server, or /reload config)"
+    }
+    wb_health() { curl -sS --max-time 5 "$wbhealth" 2>/dev/null | head -n 1; }
+    wb_build() {
+      [ -f "$wbbuild" ] || die "no $wbbuild (CHAOS_REPO; the checkout must be at a release with O826)"
+      bash "$wbbuild" "$wbbin" || die "the Rust build failed (cargo needed on this machine); nothing changed"
+    }
+    wb_start() {
+      [ -x "$wbbin" ] || wb_build
+      unit_install "$wbunit"
+      trust_bridge
+      systemctl enable "$wbunit" >/dev/null 2>&1 || true
+      systemctl restart "$wbunit" || die "the bridge did not start (chaos-ctl.sh service-log $wbunit)"
+      sleep "${CHAOS_WB_SETTLE:-2}"
+      systemctl is-active --quiet "$wbunit" || die "the bridge did not stay up (chaos-ctl.sh service-log $wbunit)"
+      local h
+      h=$(wb_health)
+      [[ $h == ok* ]] || die "the bridge is up but $wbhealth does not answer ok (${h:-no answer})"
+      echo "wsbridge=active"
+      echo "health=$h"
+    }
+    cf_host() { head -n 1 "$cfstate/hostname" 2>/dev/null; }
+    # the Debian / Ubuntu package from Cloudflare's own repository (https://pkg.cloudflare.com), its signing key first
+    cf_install() {
+      command -v cloudflared >/dev/null 2>&1 && return 0
+      echo "installing cloudflared from pkg.cloudflare.com"
+      { mkdir -p /usr/share/keyrings && chmod 0755 /usr/share/keyrings; } || return 1
+      curl -fsSL --proto '=https' --max-time 60 https://pkg.cloudflare.com/cloudflare-main.gpg \
+        -o /usr/share/keyrings/cloudflare-main.gpg || return 1
+      printf 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main\n' \
+        > /etc/apt/sources.list.d/cloudflared.list || return 1
+      DEBIAN_FRONTEND=noninteractive apt-get update -q || return 1
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -q cloudflared || return 1
+      command -v cloudflared >/dev/null 2>&1
+    }
+    fw_mode() {
+      if [ ! -f "$nftfile" ]; then echo open
+      elif grep -q 'none: the game through the Cloudflare tunnel' "$nftfile"; then echo tunnel-only
+      else echo gateways; fi
+    }
+    case $cmd in
+      wsbridge)
+        sub=${1:-status}
+        [ $# -le 1 ] || die "wsbridge [status | start | stop | build]"
+        case $sub in
+          status)
+            echo "wsbridge=$(systemctl is-active "$wbunit" 2>/dev/null || true)"
+            if [ -x "$wbbin" ]; then echo "binary=present"; else echo "binary=missing"; fi
+            h=$(wb_health)
+            echo "health=${h:-no answer}"
+            if proxy_trusted; then echo "proxy_trusted=yes"; else echo "proxy_trusted=no"; fi
+            ;;
+          build)
+            wb_build
+            if systemctl is-active --quiet "$wbunit" 2>/dev/null; then
+              systemctl restart "$wbunit" || die "restart failed"
+              echo "wsbridge=restarted (players on the tunnel log in again)"
+            fi
+            ;;
+          start) wb_start ;;
+          stop)
+            systemctl disable --now "$wbunit" >/dev/null 2>&1 || systemctl stop "$wbunit" || true
+            echo "wsbridge=$(systemctl is-active "$wbunit" 2>/dev/null || true) (players on the tunnel cannot log in until wsbridge start)"
+            ;;
+          *) die "wsbridge [status | start | stop | build]" ;;
+        esac
+        ;;
+      cf-tunnel-setup)
+        # cf-tunnel-setup HOSTNAME, the tunnel token on stdin (one line; an empty line keeps the saved one)
+        [ $# -eq 1 ] || die "cf-tunnel-setup HOSTNAME (e.g. play.example.org; the tunnel token on stdin, one line)"
+        cfhost=${1,,}
+        if ! { [[ $cfhost =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$ ]] && [ ${#cfhost} -le 253 ]; }; then
+          die "not a host name: use the Public Hostname of the tunnel, e.g. play.example.org"
+        fi
+        ctok=""
+        IFS= read -r -t 30 -n 4100 ctok; crc=$?
+        [ "$crc" -le 128 ] || die "no token on stdin (timed out)"
+        ctok=${ctok%$'\r'}
+        cx=""
+        if IFS= read -r -t 2 -n 1 cx && [ -n "$cx" ]; then unset ctok; die "one line only on stdin; nothing changed"; fi
+        ctok=${ctok#"${ctok%%[![:space:]]*}"}
+        ctok=${ctok%"${ctok##*[![:space:]]}"}
+        if [ -z "$ctok" ]; then
+          [ -s "$cfenv" ] || die "token-missing: paste the tunnel token (Cloudflare: Zero Trust > Networks > Tunnels > the tunnel > install, the long eyJ... text)"
+        elif ! [[ $ctok =~ ^eyJ[A-Za-z0-9_=+/-]{40,4000}$ ]]; then
+          unset ctok
+          die "that is not a tunnel token (the long text that starts with eyJ); nothing changed"
+        fi
+        cf_install || die "cloudflared-install-failed: could not install cloudflared from pkg.cloudflare.com; nothing else changed"
+        if [ -n "$ctok" ]; then
+          mkdir -p "$(dirname "$cfenv")" || die "cannot create $(dirname "$cfenv")"
+          (umask 077; printf '# Cloudflare tunnel token (chaos-ctl.sh cf-tunnel-setup); root only\nTUNNEL_TOKEN=%s\n' "$ctok" > "$cfenv.new") ||
+            { unset ctok; die "cannot write $cfenv"; }
+          unset ctok
+          { chmod 600 "$cfenv.new" && mv -f "$cfenv.new" "$cfenv"; } || die "cannot write $cfenv"
+          echo "token=saved"
+        else
+          echo "token=kept"
+        fi
+        { mkdir -p "$cfstate" && printf '%s\n' "$cfhost" > "$cfstate/hostname"; } || die "cannot write $cfstate/hostname"
+        wb_start
+        unit_install "$cfunit"
+        systemctl enable "$cfunit" >/dev/null 2>&1 || true
+        systemctl restart "$cfunit" || die "the tunnel did not start (chaos-ctl.sh service-log $cfunit)"
+        sleep "${CHAOS_CF_SETTLE:-3}"
+        systemctl is-active --quiet "$cfunit" || die "the tunnel did not stay up: check the token (chaos-ctl.sh service-log $cfunit)"
+        echo "cf_tunnel=active"
+        echo "host=$cfhost"
+        echo "next: in Cloudflare, the tunnel's Public Hostname $cfhost -> http://127.0.0.1:8099; then cf-tunnel-status (edge=ok), then cf-tunnel-firewall on"
+        ;;
+      cf-tunnel-status)
+        [ $# -eq 0 ] || die "cf-tunnel-status takes no arguments"
+        if command -v cloudflared >/dev/null 2>&1; then
+          echo "cloudflared=$(cloudflared --version 2>/dev/null | head -n 1 | tr -cd 'A-Za-z0-9 ._()-' | cut -c1-80)"
+        else
+          echo "cloudflared=missing"
+        fi
+        if [ -s "$cfenv" ]; then echo "token=saved"; else echo "token=missing"; fi
+        cfhost=$(cf_host)
+        echo "host=${cfhost:-none}"
+        echo "cf_tunnel=$(systemctl is-active "$cfunit" 2>/dev/null || true)"
+        echo "wsbridge=$(systemctl is-active "$wbunit" 2>/dev/null || true)"
+        h=$(wb_health)
+        echo "health=${h:-no answer}"
+        if proxy_trusted; then echo "proxy_trusted=yes"; else echo "proxy_trusted=no"; fi
+        echo "firewall=$(fw_mode)"
+        # through Cloudflare: a plain GET of /login is refused by the bridge with 426 and its mark
+        if [ -n "$cfhost" ]; then
+          ehead=$(curl -sS --proto '=https' --max-time 15 -o /dev/null -D - "https://$cfhost/login" 2>/dev/null | tr -d '\r')
+          ecode=$(printf '%s\n' "$ehead" | sed -n '1s/^HTTP\/[0-9.]* \([0-9]*\).*/\1/p')
+          if [ "$ecode" = 426 ] && printf '%s\n' "$ehead" | grep -qi '^x-chaos-bridge: wsbridge'; then
+            echo "edge=ok"
+          elif [ -z "$ecode" ]; then
+            echo "edge=no answer (DNS of $cfhost, or the tunnel is down)"
+          else
+            echo "edge=HTTP $ecode (not the bridge: check the Public Hostname -> http://127.0.0.1:8099)"
+          fi
+        else
+          echo "edge=not checked (no host: cf-tunnel-setup HOSTNAME)"
+        fi
+        ;;
+      cf-tunnel-firewall)
+        sub=${1:-status}
+        [ $# -le 1 ] || die "cf-tunnel-firewall [status | on]"
+        case $sub in
+          status) echo "firewall=$(fw_mode)" ;;
+          on)
+            mode=$(fw_mode)
+            if [ "$mode" != open ]; then
+              echo "firewall=$mode (already closed: 7171 / 7172 take only the gateways and loopback; nothing changed)"
+              exit 0
+            fi
+            [ -f "$fwscript" ] || die "no $fwscript (CHAOS_REPO)"
+            # SSH stays open to everyone (rate limited): the admin app comes from changing addresses
+            sshp=$(sshd -T 2>/dev/null | awk '$1 == "port" {print $2; exit}')
+            num "$sshp" || sshp=22
+            webp=$(setting CHAOS_CF_WEB_PORTS 80,443)
+            [[ $webp =~ ^[0-9,]*$ ]] || die "CHAOS_CF_WEB_PORTS: ports, comma separated"
+            bash "$fwscript" none --admin-ips any --ssh-port "$sshp" --web-ports "$webp" --services any --force ||
+              die "the firewall script failed; nothing changed"
+            echo "firewall=$(fw_mode)"
+            ;;
+          *) die "cf-tunnel-firewall [status | on]" ;;
+        esac
+        ;;
     esac
     ;;
   backups)

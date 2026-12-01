@@ -540,6 +540,11 @@ Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mo
   - Licence: MIT (Copyright (c) 2026 Michael Araque); the notice is kept in the header of each adapted tool
   - Used for: the ideas and parts of the logic of our sprite forge tools, rewritten in Python at commit 4e33791: the picture to pixel grid clean-up, the layered idle loops of items and decor, the pack and wall set cut, the walk sheet layout and derived directions (client/tools/sprites/pixel_grid.py, idle_loop.py, sheet_cut.py, walk_sheet.py, O781, docs/SPRITE_FORGE.md); no Dotsmith code or model ships in the game
   - Source: https://github.com/michyaraque/dotsmith
+- **cloudflared**
+  - Author: Cloudflare, Inc.
+  - Licence: Apache-2.0
+  - Used for: the Cloudflare tunnel of the game (O826): installed on the server from Cloudflare's package repository by chaos-ctl.sh cf-tunnel-setup; not shipped in the game packages and not kept in this repository
+  - Source: https://github.com/cloudflare/cloudflared
 
 <!-- credits:end -->
 

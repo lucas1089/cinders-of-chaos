@@ -84,6 +84,31 @@ try:
 except ValueError:
     pass
 
+# --ws-url: the game through the Cloudflare tunnel (base patch 0221, O826)
+INIT_WS = INIT.replace('    port = 7171,\n', '    port = 7171,\n    wsHost = "",\n')
+check(S.apply(INIT_WS, 'play.example.org') == S.apply(INIT, 'play.example.org').replace(
+    '    port = 7171,\n', '    port = 7171,\n    wsHost = "",\n'), 'no --ws-url: wsHost stays empty (plain TCP)')
+w = S.ws_url('wss://Play.Example.org/')
+check(w == 'wss://Play.Example.org', 'ws url: trailing slash dropped')
+t3 = S.apply(INIT_WS, 'play.example.org', site, w)
+check('wsHost = "wss://Play.Example.org"' in t3, 'wsHost written')
+check('host = "play.example.org"' in t3, 'the TCP host kept beside it')
+check(S.apply(t3, 'play.example.org', site, w) == t3, 'idempotent with the ws url')
+check('wsHost = ""' in S.apply(t3, 'play.example.org', site), 'run again without: back to plain TCP')
+check(S.ws_url('wss://play.example.org:8443') == 'wss://play.example.org:8443' and S.ws_url(' ') == '', 'port, empty')
+for bad in ('ws://play.example.org', 'https://play.example.org', 'wss://play.example.org/login', 'wss://a b',
+            'wss://play.example.org:0', 'wss://play.example.org:70000', 'wss://x"y', 'play.example.org'):
+    try:
+        S.ws_url(bad)
+        check(False, 'ws url refused: ' + bad)
+    except ValueError:
+        pass
+try:
+    S.apply(INIT, 'h', '', 'wss://play.example.org')
+    check(False, 'a client without patch 0221 refuses a ws url')
+except ValueError:
+    pass
+
 # the command line, as the workflow calls it
 with tempfile.TemporaryDirectory() as d:
     with open(os.path.join(d, 'init.lua'), 'w', encoding='utf-8') as f:
