@@ -249,6 +249,7 @@ final class CommandsTab {
         buildClientPair();
         buildBeta();
         buildClientServicesImpl();
+        buildCfTunnel();
         buildAccounts();
         buildDiscord();
         buildDiscordBot();
@@ -565,6 +566,97 @@ final class CommandsTab {
         py.setOnClickListener(v -> ctl("Python ligado", "clientservices-impl python", 60, null));
         b.addView(see, ui.gap(8));
         b.addView(ui.evenRow(rust, py), ui.gap(4));
+        add(c, 0).mirror(now);
+    }
+
+    /** A Public Hostname of the tunnel: letters, digits, dots and hyphens, at least one dot (goes on a command line). */
+    static boolean validTunnelHost(String h) {
+        return h != null && h.length() <= 253
+                && h.matches("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+");
+    }
+
+    // O826: the game through Cloudflare over a WebSocket (chaos-ctl.sh cf-tunnel-setup / cf-tunnel-status /
+    // cf-tunnel-firewall, wsbridge); the tunnel token goes on stdin, never on the command line
+    private void buildCfTunnel() {
+        MaterialCardView c = ui.titledCard("Túnel Cloudflare");
+        LinearLayout b = Ui.body(c);
+        TextView now = ui.text("Toque em Ver para ler o estado.");
+        b.addView(now);
+        b.addView(ui.help("O jogo pela Cloudflare (WebSocket): o IP da VPS fica escondido. Na Cloudflare: Zero Trust > "
+                + "Networks > Tunnels > crie o túnel, copie o token (o texto longo que começa com eyJ) e, em Public "
+                + "Hostname, ligue o endereço (ex.: play.seudominio.com) a http://127.0.0.1:8099. Aqui: cole o endereço "
+                + "e o token e toque em Configurar (instala o cloudflared, compila a ponte e liga os dois). O token vai "
+                + "pelo SSH, nunca na linha de comando. Depois: Ver (borda = ok) e Fechar portas. Reinicie o jogo uma "
+                + "vez para ele aceitar a ponte."), ui.gap(4));
+        TextInputLayout host = ui.field("Endereço do jogo", "Ex.: play.seudominio.com", "",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_URI);
+        TextInputLayout token = ui.field("Token do túnel", "Vazio mantém o token salvo.", "",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        b.addView(host, ui.gap(8));
+        b.addView(token, ui.gap(4));
+        MaterialButton see = ui.secondary("Ver", R.drawable.ic_refresh);
+        see.setOnClickListener(v -> a.ctlAction("cf-tunnel-status", 60, f -> {
+            if (!f.ok) {
+                result.show("Túnel Cloudflare", f);
+                return;
+            }
+            String raw = f.raw;
+            now.setText("Túnel: " + (raw.contains("cf_tunnel=active") ? "ligado" : "desligado")
+                    + " · Ponte: " + (raw.contains("wsbridge=active") ? "ligada" : "desligada")
+                    + " · Borda: " + (raw.contains("edge=ok") ? "ok" : "sem resposta")
+                    + " · Portas: " + (raw.contains("firewall=open") ? "abertas" : "fechadas")
+                    + (raw.contains("proxy_trusted=no") ? " · falta liberar a ponte (Ligar ponte)" : ""));
+            result.show("Túnel Cloudflare", f);
+        }));
+        MaterialButton setup = ui.secondary("Configurar", 0);
+        setup.setOnClickListener(v -> {
+            String h = Ui.value(host).trim().toLowerCase(java.util.Locale.ROOT);
+            String t = Ui.value(token).trim();
+            if (!validTunnelHost(h)) {
+                host.setError("Um endereço como play.seudominio.com.");
+                return;
+            }
+            host.setError(null);
+            if (!t.isEmpty() && !t.startsWith("eyJ")) {
+                token.setError("Cole o token inteiro (começa com eyJ).");
+                return;
+            }
+            token.setError(null);
+            if (!a.store.configured()) {
+                a.snack("Configure o servidor na aba Config.", false);
+                return;
+            }
+            a.confirm("Configurar o túnel?", "Instala o cloudflared, compila a ponte (alguns minutos) e liga o túnel "
+                    + "para " + h + ". Quem joga por IP continua jogando até você fechar as portas.", "Configurar", false,
+                    () -> {
+                        result.running("Túnel Cloudflare");
+                        a.ctlAction("cf-tunnel-setup " + h, 1200, t + "\n", f -> {
+                            result.show("Túnel Cloudflare", f);
+                            a.snack("Túnel Cloudflare: " + (f.ok ? "ligado" : f.title), f.ok);
+                            if (f.ok) {
+                                Ui.setValue(token, "");
+                            }
+                        });
+                    });
+        });
+        MaterialButton bridge = ui.secondary("Ligar ponte", 0);
+        bridge.setOnClickListener(v -> ctl("Ponte ligada", "wsbridge start", 1200, null));
+        MaterialButton bridgeOff = ui.secondary("Desligar ponte", 0);
+        bridgeOff.setOnClickListener(v -> a.confirm("Desligar a ponte?", "Quem joga pela Cloudflare cai e não entra até "
+                + "você ligar de novo.", "Desligar", true, () -> ctl("Ponte desligada", "wsbridge stop", 60, null)));
+        MaterialButton rebuild = ui.secondary("Recompilar ponte", 0);
+        rebuild.setOnClickListener(v -> a.confirm("Recompilar a ponte?", "Compila de novo (alguns minutos) e reinicia a "
+                + "ponte: quem joga pela Cloudflare entra de novo.", "Recompilar", false,
+                () -> ctl("Ponte recompilada", "wsbridge build", 1200, null)));
+        MaterialButton close = ui.secondary("Fechar portas", 0);
+        close.setOnClickListener(v -> a.confirm("Fechar as portas 7171 e 7172?", "Só depois de Ver mostrar Borda: ok e "
+                + "do cliente novo estar com os jogadores: quem joga por IP não entra mais. O SSH (este app) e o site "
+                + "continuam abertos.", "Fechar", true,
+                () -> ctl("Portas fechadas", "cf-tunnel-firewall on", 300, null)));
+        b.addView(see, ui.gap(8));
+        b.addView(ui.evenRow(setup, close), ui.gap(4));
+        b.addView(ui.evenRow(bridge, bridgeOff), ui.gap(4));
+        b.addView(rebuild, ui.gap(4));
         add(c, 0).mirror(now);
     }
 

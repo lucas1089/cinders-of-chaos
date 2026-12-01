@@ -1,0 +1,22 @@
+[package]
+name = "wsbridge-rs"
+version = "1.0.0"
+edition = "2021"
+description = "Cinders of Chaos WebSocket bridge (O826): cloudflared on loopback -> PROXY v2 -> the game's TCP ports"
+publish = false
+
+[lib]
+name = "wsbridge"
+path = "src/lib.rs"
+
+[[bin]]
+name = "wsbridge-rs"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true

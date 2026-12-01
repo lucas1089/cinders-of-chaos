@@ -1,0 +1,45 @@
+# Cinders of Chaos Cloudflare tunnel (O826; server/README.md "Cloudflare WebSocket tunnel (O826)"). cloudflared
+# (Cloudflare, Apache-2.0; installed from Cloudflare's package repository by chaos-ctl.sh cf-tunnel-setup, never kept
+# in this repository) opens outbound connections to Cloudflare and brings the players' wss://play.DOMAIN/login and
+# /game back to the bridge on 127.0.0.1:8099 (chaos-wsbridge.service). Nothing listens on a public port for it.
+# The tunnel is managed in the Cloudflare dashboard (Zero Trust > Networks > Tunnels): its Public Hostname
+# play.DOMAIN points at http://127.0.0.1:8099. The token is in /etc/chaos/cloudflared.env (TUNNEL_TOKEN=..., root
+# only, mode 600, written by chaos-ctl.sh cf-tunnel-setup from stdin): systemd reads it, it is never on a command line.
+
+[Unit]
+Description=Cinders of Chaos Cloudflare tunnel (cloudflared)
+Wants=network-online.target
+After=network-online.target chaos-wsbridge.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+EnvironmentFile=/etc/chaos/cloudflared.env
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+AmbientCapabilities=
+LimitCORE=0
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

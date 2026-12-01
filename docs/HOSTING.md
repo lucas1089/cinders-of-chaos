@@ -152,6 +152,14 @@ Not part of the reliability check. Use only if self-run gateways keep falling.
 - X4B: anycast TCP forwarding, PoPs in São Paulo, Amsterdam and London, from US$ 10/month. PROXY support not confirmed. https://www.x4b.net/
 - Cloudflare Spectrum: TCP proxy with a PROXY header. Arbitrary ports need Enterprise. https://developers.cloudflare.com/spectrum/reference/configuration-options/
 
+### 3e. Cloudflare tunnel for the game (O826)
+
+Another way to hide the backend IP, with no gateway machine: the client speaks the game over a TLS WebSocket to `wss://play.DOMAIN`, Cloudflare carries it to `cloudflared` on the VPS (outbound only), and our bridge turns it back into the engine's TCP stream with a PROXY header. Setup and owner steps: server/README.md "Cloudflare WebSocket tunnel (O826)". Notes, not measured on our server:
+- Latency. A player connects to the nearest Cloudflare data center (São Paulo for most Brazilian players) and Cloudflare carries the bytes to the data center that holds the tunnel's connections, which `cloudflared` opens to the ones nearest the VPS. Inside Brazil expect a few ms over a direct connection; the WebSocket framing adds 2 to 14 bytes a message. EU players enter in Europe and cross on Cloudflare's network, so one name serves both regions (section 5 does not apply). Measure a real login before closing the game ports.
+- Free plan. Tunnels and WebSockets work on the Free plan; nothing to buy. Cloudflare closes idle WebSockets after about 100 s (the client pings every 30 s) and may close open WebSockets when it restarts its edge servers: the client then shows a disconnect and the player logs in again, as after any connection loss. No published per-message size limit applies to game packets (ours stay far under the bridge's 64 KiB). Read Cloudflare's current service terms before launch.
+- Under Attack Mode and Bot Fight Mode answer with a browser challenge page, which the game client cannot solve: the login then fails. Leave them off for `play.DOMAIN` (a Configuration Rule for that hostname with Security Level off, or the setting off for the zone), and protect the website hostname instead. The bridge has its own per-address limits.
+- What stays visible: the SSH of the admin app and any DNS record that is not proxied (grey cloud). The website hides the VPS only when its record is proxied too. If the IP was published before, move the VPS to a new IP.
+
 Warning on "Tibia filters". Our client is protocol 10.98 with our own client guard. A strict "Tibia only" filter may drop it. Test a real login through each gateway before paying for months.
 
 Warning on the backend. The gateway sends a PROXY v2 header before the game bytes. A game-aware filter on the backend's network may drop that. This matters most for a Hypehost backend. Ask the host to whitelist the gateway IPs or turn the game filter off for them. The cloud filters are generic L3/L4 and should not care.

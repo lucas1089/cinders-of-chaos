@@ -77,6 +77,10 @@ with a DM, the kit update with --at-save and a wait past the save, the previous 
 done, the pair raised only to the published client's pair, --reinstall for it at the next save, publish-apk of the live
 build, --now, a rolled-back update with the server started again and a DM, the log, no token anywhere.
 
+Cloudflare tunnel (wsbridge, cf-tunnel-setup / -status / -firewall, O826): stubs for systemctl, curl, cloudflared, sshd, the
+bridge's build.sh and the firewall script; the bridge built when missing and trusted in config.lua, the token only on stdin
+(mode 600, never printed or on a command line), the edge check, the firewall only when there is none.
+
 usage: python3 -I server/deploy/chaos_ctl_test.py
 """
 import json
@@ -704,6 +708,7 @@ def main():
     test_house_fix()
     test_spawn_data()
     test_auto_update()
+    test_cf_tunnel()
     print('chaos_ctl_test: %d failures' % failures)
     return 1 if failures else 0
 
@@ -5010,6 +5015,191 @@ def test_spawn_data():
         os.unlink(os.path.join(tools, 'gen_poi.py'))
         r = run('spawn-data')
         check(r.returncode != 0 and 'gen_poi.py' in r.stderr and calls() == '', 'spawn-data: a missing tool is named: ' + r.stderr)
+
+
+CF_SYSTEMCTL = '''#!/usr/bin/env bash
+echo "systemctl $*" >> "$STUB/calls"
+case "$*" in
+  is-active*) if [ -n "${STUB_DOWN:-}" ]; then echo inactive; exit 3; fi; echo active ;;
+esac
+exit 0
+'''
+CF_CURL = '''#!/usr/bin/env bash
+echo "curl $*" >> "$STUB/calls"
+case "$*" in
+  *healthz*) echo "ok open=0 relays=3 relayed_bytes=120 refused=1" ;;
+  *https://*/login*)
+    case "${STUB_EDGE:-ok}" in
+      ok) printf 'HTTP/2 426\\r\\nx-chaos-bridge: wsbridge\\r\\ncontent-length: 0\\r\\n\\r\\n' ;;
+      404) printf 'HTTP/2 404\\r\\n\\r\\n' ;;
+      *) exit 6 ;;
+    esac ;;
+  *) exit 22 ;;
+esac
+'''
+CF_FW = '''#!/usr/bin/env bash
+echo "firewall $*" >> "$STUB/calls"
+printf 'set gateways {\\n\\t\\t# none: the game through the Cloudflare tunnel over loopback (O826)\\n}\\n' > "$CHAOS_NFT_FILE"
+'''
+
+
+def test_cf_tunnel():
+    """chaos-ctl.sh wsbridge / cf-tunnel-setup / cf-tunnel-status / cf-tunnel-firewall (O826): the bridge built when missing,
+    its unit installed, 127.0.0.2 added to proxyProtocolTrusted (the gateways kept, a backup, once), the health check; the
+    tunnel token only on stdin, one line, an eyJ... shape, mode 600, never in any output or on a command line, an empty
+    line keeps the saved one; the hostname checked; the status lines and the edge check through the bridge's 426; the
+    firewall only when there is none (setup_backend_firewall.sh none, SSH open, the web ports), never twice."""
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        repo = os.path.join(tmp, 'repo')
+        server = os.path.join(tmp, 'server')
+        root = os.path.join(tmp, 'root')
+        sysd = os.path.join(tmp, 'sysd')
+        deploy = os.path.join(repo, 'server', 'deploy')
+        wbdir = os.path.join(repo, 'server', 'services', 'wsbridge-rs')
+        for d in (stub, server, root, os.path.join(deploy, 'firewall'), wbdir):
+            os.makedirs(d)
+        for name, body in (('systemctl', CF_SYSTEMCTL), ('curl', CF_CURL), ('apt-get', RECORD),
+                           ('cloudflared', '#!/bin/sh\necho "cloudflared version 2025.1.0 (built x)"\n'),
+                           ('sshd', '#!/bin/sh\nprintf "port 2222\\npermitrootlogin no\\n"\n')):
+            p = os.path.join(stub, name)
+            with open(p, 'w') as f:
+                f.write(body)
+            os.chmod(p, 0o755)
+        for unit in ('chaos-wsbridge.service', 'chaos-cloudflared.service'):
+            shutil.copy(os.path.join(HERE, unit), os.path.join(deploy, unit))
+        fw = os.path.join(deploy, 'firewall', 'setup_backend_firewall.sh')
+        with open(fw, 'w') as f:
+            f.write(CF_FW)
+        with open(os.path.join(wbdir, 'build.sh'), 'w') as f:
+            f.write('#!/bin/sh\necho "build $1" >> "$STUB/calls"\n[ ! -f "$0.fail" ] || exit 3\n'
+                    'mkdir -p "$(dirname "$1")"\necho bin > "$1"; chmod 755 "$1"\n')
+        cfg = os.path.join(server, 'config.lua')
+        with open(cfg, 'w') as f:
+            f.write('ip = "203.0.113.5"\nproxyProtocolTrusted = "203.0.113.10" -- the gateways\nproxyProtocolRequired = false\n')
+        cfenv = os.path.join(tmp, 'etc', 'cloudflared.env')
+        nft = os.path.join(tmp, 'chaos-backend.nft')
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_SERVER_DIR=server, CHAOS_ENV=os.path.join(tmp, 'none.env'), CHAOS_REPO=repo, CHAOS_ROOT=root,
+                   CHAOS_SYSTEMD_DIR=sysd, CHAOS_CF_ENV=cfenv, CHAOS_CF_STATE=os.path.join(tmp, 'cfstate'),
+                   CHAOS_NFT_FILE=nft, CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'),
+                   CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'no.log'),
+                   CHAOS_WB_SETTLE='0', CHAOS_CF_SETTLE='0')
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_KIT_DIR', 'STUB_DOWN', 'STUB_EDGE', 'CHAOS_CF_WEB_PORTS'):
+            env.pop(k, None)
+        token = 'eyJhIjoiMTIzNDU2Nzg5MCIsInQiOiJhYmNkZWYiLCJzIjoiWlhoaGJYQnNaUT09In0' + 'A' * 40
+
+        def run(*args, stdin=None, extra=None):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=dict(env, **(extra or {})), input=stdin,
+                                  capture_output=True, text=True, timeout=60)
+
+        def calls():
+            c = os.path.join(stub, 'calls')
+            return open(c).read() if os.path.exists(c) else ''
+
+        def kv(r):
+            return dict(line.split('=', 1) for line in r.stdout.splitlines() if '=' in line and ' ' not in line.split('=', 1)[0])
+
+        # the bridge: missing at first; start builds it, installs the unit, trusts 127.0.0.2, checks the health
+        k = kv(run('wsbridge'))
+        check(k.get('binary') == 'missing' and k.get('proxy_trusted') == 'no', 'wsbridge status at first: %r' % k)
+        r = run('wsbridge', 'start')
+        k = kv(r)
+        check(r.returncode == 0 and k.get('wsbridge') == 'active' and k.get('health', '').startswith('ok open='),
+              'wsbridge start: ' + r.stdout + r.stderr)
+        check('build %s/bin/wsbridge-rs' % root in calls(), 'wsbridge start: builds the missing binary')
+        check(open(os.path.join(sysd, 'chaos-wsbridge.service')).read() == open(os.path.join(HERE, 'chaos-wsbridge.service')).read(),
+              'wsbridge start: the unit installed')
+        check('systemctl daemon-reload' in calls() and 'systemctl restart chaos-wsbridge' in calls(), 'wsbridge start: reload, restart')
+        text = open(cfg).read()
+        check('proxyProtocolTrusted = "203.0.113.10,127.0.0.2" -- the gateways\n' in text,
+              'wsbridge start: 127.0.0.2 added, gateway kept: ' + text)
+        check(os.path.exists(cfg + '.before-wsbridge') and 'proxy_trusted=added' in r.stdout, 'wsbridge start: backup, note')
+        r = run('wsbridge', 'start')
+        check(r.returncode == 0 and open(cfg).read() == text and 'proxy_trusted=yes' in r.stdout, 'wsbridge start again: config once')
+        check(calls().count('build ') == 1, 'wsbridge start again: no second build')
+        k = kv(run('wsbridge', 'status'))
+        check(k.get('binary') == 'present' and k.get('proxy_trusted') == 'yes' and k.get('wsbridge') == 'active',
+              'wsbridge status: %r' % k)
+        r = run('wsbridge', 'build')
+        check(r.returncode == 0 and calls().count('build ') == 2 and 'wsbridge=restarted' in r.stdout,
+              'wsbridge build: rebuilds, restarts')
+        open(os.path.join(wbdir, 'build.sh.fail'), 'w').close()
+        check(run('wsbridge', 'build').returncode != 0, 'wsbridge build: a failed build is an error')
+        os.unlink(os.path.join(wbdir, 'build.sh.fail'))
+        r = run('wsbridge', 'stop')
+        check(r.returncode == 0 and 'systemctl disable --now chaos-wsbridge' in calls(), 'wsbridge stop')
+        # a config without the line gets one
+        with open(cfg, 'w') as f:
+            f.write('ip = "203.0.113.5"')
+        check(run('wsbridge', 'start').returncode == 0 and open(cfg).read().endswith('\nproxyProtocolTrusted = "127.0.0.2"\n'),
+              'wsbridge start: a config without proxyProtocolTrusted gets the line')
+        r = run('wsbridge', 'start', extra={'STUB_DOWN': '1'})
+        check(r.returncode != 0 and 'did not stay up' in r.stderr, 'wsbridge start: a unit that stops is an error')
+        for bad in (('wsbridge', 'go'), ('wsbridge', 'start', 'x')):
+            check(run(*bad).returncode != 0, 'wsbridge refuses %r' % (bad,))
+
+        # cf-tunnel-setup: refusals write nothing
+        os.unlink(os.path.join(stub, 'calls'))
+        for args, stdin, why in ((('cf-tunnel-setup',), token + '\n', 'no host'),
+                                 (('cf-tunnel-setup', 'play'), token + '\n', 'a single label'),
+                                 (('cf-tunnel-setup', 'play.example.org;id'), token + '\n', 'shell characters'),
+                                 (('cf-tunnel-setup', 'play.example.org', 'x'), token + '\n', 'two arguments'),
+                                 (('cf-tunnel-setup', 'play.example.org'), 'not-a-token\n', 'not a token'),
+                                 (('cf-tunnel-setup', 'play.example.org'), token + '\n' + token + '\n', 'two lines'),
+                                 (('cf-tunnel-setup', 'play.example.org'), '\n', 'empty with nothing saved')):
+            r = run(*args, stdin=stdin)
+            check(r.returncode != 0 and not os.path.exists(cfenv), 'cf-tunnel-setup refuses %s: %s' % (why, r.stderr))
+            check(token not in r.stdout + r.stderr, 'cf-tunnel-setup: the token is never printed (%s)' % why)
+        check('systemctl' not in calls(), 'cf-tunnel-setup: a refusal starts nothing')
+        # the setup
+        r = run('cf-tunnel-setup', 'Play.Example.org', stdin=token + '\n')
+        k = kv(r)
+        check(r.returncode == 0 and k.get('token') == 'saved' and k.get('cf_tunnel') == 'active'
+              and k.get('host') == 'play.example.org', 'cf-tunnel-setup: ' + r.stdout + r.stderr)
+        check(open(cfenv).read().endswith('TUNNEL_TOKEN=%s\n' % token) and stat.S_IMODE(os.stat(cfenv).st_mode) == 0o600,
+              'cf-tunnel-setup: the token file, mode 600')
+        check(token not in r.stdout + r.stderr + calls(), 'cf-tunnel-setup: the token in no output and on no command line')
+        check(os.path.exists(os.path.join(sysd, 'chaos-cloudflared.service')) and 'systemctl restart chaos-cloudflared' in calls()
+              and 'systemctl restart chaos-wsbridge' in calls(), 'cf-tunnel-setup: both units installed and started')
+        check('apt-get' not in calls(), 'cf-tunnel-setup: cloudflared present, nothing installed')
+        r = run('cf-tunnel-setup', 'play.example.org', stdin='\n')
+        check(r.returncode == 0 and kv(r).get('token') == 'kept' and token in open(cfenv).read(),
+              'cf-tunnel-setup: an empty line keeps the token')
+        r = run('cf-tunnel-setup', 'play.example.org', stdin=token + '\n', extra={'STUB_DOWN': '1'})
+        check(r.returncode != 0, 'cf-tunnel-setup: a tunnel that does not stay up is an error')
+
+        # status: no token in it; the edge through the bridge
+        r = run('cf-tunnel-status')
+        k = kv(r)
+        check(r.returncode == 0 and k.get('cloudflared', '').startswith('cloudflared version') and k.get('token') == 'saved'
+              and k.get('host') == 'play.example.org' and k.get('edge') == 'ok' and k.get('firewall') == 'open'
+              and k.get('proxy_trusted') == 'yes', 'cf-tunnel-status: %r' % k)
+        check(token not in r.stdout + r.stderr, 'cf-tunnel-status: no token')
+        check('https://play.example.org/login' in calls(), 'cf-tunnel-status: asks the hostname')
+        check(kv(run('cf-tunnel-status', extra={'STUB_EDGE': '404'})).get('edge', '').startswith('HTTP 404'),
+              'cf-tunnel-status: not the bridge')
+        check(kv(run('cf-tunnel-status', extra={'STUB_EDGE': 'down'})).get('edge', '').startswith('no answer'),
+              'cf-tunnel-status: no answer')
+        check(run('cf-tunnel-status', 'x').returncode != 0, 'cf-tunnel-status takes no arguments')
+
+        # the firewall: only when there is none, with SSH open (its port from sshd) and the web ports
+        check(kv(run('cf-tunnel-firewall')).get('firewall') == 'open', 'cf-tunnel-firewall status: open')
+        r = run('cf-tunnel-firewall', 'on')
+        check(r.returncode == 0 and kv(r).get('firewall') == 'tunnel-only', 'cf-tunnel-firewall on: ' + r.stdout + r.stderr)
+        check('firewall none --admin-ips any --ssh-port 2222 --web-ports 80,443 --services any --force' in calls(),
+              'cf-tunnel-firewall on: the firewall script with none: ' + calls())
+        n = calls().count('firewall none')
+        r = run('cf-tunnel-firewall', 'on')
+        check(r.returncode == 0 and calls().count('firewall none') == n and 'nothing changed' in r.stdout,
+              'cf-tunnel-firewall on: once')
+        with open(nft, 'w') as f:
+            f.write('set gateways {\n\t\telements = { 203.0.113.10 }\n}\n')
+        r = run('cf-tunnel-firewall', 'on')
+        check(r.returncode == 0 and 'firewall=gateways' in r.stdout and calls().count('firewall none') == n,
+              'cf-tunnel-firewall on: the gateways firewall is kept')
+        for bad in (('cf-tunnel-firewall', 'off'), ('cf-tunnel-firewall', 'on', 'x')):
+            check(run(*bad).returncode != 0, 'cf-tunnel-firewall refuses %r' % (bad,))
 
 
 if __name__ == '__main__':

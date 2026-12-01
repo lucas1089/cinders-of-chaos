@@ -126,6 +126,9 @@ env:
   CLIENT_BUILD: ${{ inputs.client_build || '1' }}
   SERVER_HOST: ${{ inputs.server_host || '127.0.0.1' }}
   SITE_URL: ${{ inputs.site_url }}
+  # the game through the Cloudflare tunnel (O826, base patch 0221): wss://play.DOMAIN, or empty for plain TCP. A
+  # repository variable (Settings > Secrets and variables > Actions > Variables), not a secret: it is a public address
+  WS_URL: ${{ vars.CHAOS_WS_URL }}
   ALLOW_DEV_KEY: ${{ inputs.allow_dev_key && 'true' || 'false' }}
   # vcpkg registry state for the engine's libraries (tag 2023.12.12: Boost 1.83); fmt is pinned to 9.1.0 below
   ENGINE_VCPKG_BASELINE: c8696863d371ab7f46e213d8f5ca923c4aef2a00
@@ -988,7 +991,7 @@ jobs:
           (
             set -euo pipefail
             cp -a clienttree "$C"
-            python3 -I chaos/client/tools/set_server_host.py "$C" "$SERVER_HOST" --site-url "$SITE_URL"
+            python3 -I chaos/client/tools/set_server_host.py "$C" "$SERVER_HOST" --site-url "$SITE_URL" --ws-url "$WS_URL"
             python3 -I chaos/client/tools/set_rsa_key.py "$C" --from-env CHAOS_RSA_PUBLIC \
               $([ "$ALLOW_DEV_KEY" = true ] && echo --allow-default)
             python3 -I chaos/client/tools/make_update_manifest.py build "$C" --dry-run --min-package "$CLIENT_BUILD"
@@ -1386,7 +1389,7 @@ jobs:
               --manifest "$UPDATE_MANIFEST" --public-key "$UPDATE_PUBLIC_KEY" --package "$CLIENT_BUILD" \
               --baseline "${PKG_TAG#winpkg-}"
           fi
-          python3 -I chaos/client/tools/set_server_host.py "$P" "$SERVER_HOST" --site-url "$SITE_URL"
+          python3 -I chaos/client/tools/set_server_host.py "$P" "$SERVER_HOST" --site-url "$SITE_URL" --ws-url "$WS_URL"
           python3 -I chaos/client/tools/set_rsa_key.py "$P" --from-env CHAOS_RSA_PUBLIC \
             $([ "$ALLOW_DEV_KEY" = true ] && echo --allow-default)
           python3 -I chaos/client/tools/make_update_manifest.py build "$P" --dry-run --min-package "$CLIENT_BUILD"

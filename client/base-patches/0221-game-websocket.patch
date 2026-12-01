@@ -1,0 +1,890 @@
+# Chaos: the game over a WebSocket through Cloudflare (O826; client/BASE.md "0221"; src/framework/net/chaoswebsocket.h
+# (new, pure), connection.h, connection.cpp, modules/client_entergame/entergame.lua, init.lua; after 0001-0220).
+# The login and game ports of the VPS stay closed to the internet: the client reaches wss://play.DOMAIN/login and /game,
+# Cloudflare passes the WebSocket to a cloudflared tunnel on the VPS (outbound only), and the bridge
+# server/services/wsbridge-rs turns each one back into the engine's TCP stream with a PROXY v2 header carrying the
+# player's real address (server/README.md "Cloudflare WebSocket tunnel (O826)"). Plain TCP stays the default.
+#  * chaoswebsocket.h: the address rules (wss:// with TLS, or ws:// only to a loopback host for a local test bridge; a DNS
+#    name or IPv4 host, an optional port, a path; no user, IPv6, query or fragment), Input (the bytes of the binary
+#    messages and the three read rules of Connection: N bytes, up to a delimiter, what is there), the limits (unread bytes
+#    4 MiB, one message 1 MiB, a send cut in 16 KiB messages; handshake 15 s, idle 60 s under Cloudflare's 100 s cut).
+#  * Connection: a host that starts with wss:// or ws:// takes the WebSocket path (the port argument is ignored): resolve
+#    (an IPv4 address first), TCP, TLS with SNI and the certificate check of framework/http/tls.h (the same trust store
+#    rules as the HTTP client, Android included), the upgrade by boost.beast (the base's own websocket library), then
+#    binary messages both ways. What Protocol writes in one tick goes out as binary messages of at most 16 KiB; read,
+#    read_until and read_some take their bytes from the messages in order, so the protocol sees the same stream as over
+#    TCP. The server's close frame (and a TLS end without its close notice) is an end of file, as a TCP close. getIp is
+#    the edge's address. Keep-alive pings by beast.
+#  * entergame.lua: a server's `wsHost = "wss://play.DOMAIN"` in init.lua (or a wss:// address typed in the host field)
+#    logs in at /login; the characters' world address becomes the same host at /game (port 443, unused). An address
+#    without a path gets /login.
+#  * init.lua: `wsHost = ""` on the server entry (client/tools/set_server_host.py --ws-url sets it).
+# Android: the same engine code (boost.beast and the ANDROID branch of tls.h, the bundled or system CA folders); built
+# for Linux only here, not on Android. The emscripten branch of Connection is not touched.
+# Header test: client/tools/chaoswebsocket_test.cpp (ci.yml cuts the header out of this patch). Checked: applies with
+# --fuzz=0 after 0001-0220 on the files of a local Linux build; every file that includes connection.h compiled, and a
+# test program linked with the client's objects read and wrote through the Rust bridge to a fake engine over ws:// and
+# over wss:// (a local TLS front with a test certificate; an untrusted one refused). The whole client was not linked.
+diff -ru a/init.lua b/init.lua
+--- a/init.lua
++++ b/init.lua
+@@ -53,6 +53,9 @@
+     host = "127.0.0.1",
+     port = 7171,
+     version = 1098,
++    -- game over a WebSocket through the Cloudflare tunnel (O826): wsHost = "wss://play.DOMAIN" logs in at /login and
++    -- plays at /game; empty = plain TCP to host:port (client/tools/set_server_host.py --ws-url sets it)
++    wsHost = "",
+     -- boosted creature/boss and event calendar on the login screen (server/tools/clientservices.py)
+     clientServicesLink = "http://127.0.0.1:8090/clientservices"
+   }
+diff -ru a/modules/client_entergame/entergame.lua b/modules/client_entergame/entergame.lua
+--- a/modules/client_entergame/entergame.lua
++++ b/modules/client_entergame/entergame.lua
+@@ -116,6 +116,10 @@
+       if not server.host then server.host = "" end
+       if not server.port then server.port = 7171 end
+       if not server.version then server.version = GameInfo.version end
++      -- Chaos (base patch 0221): wsHost = "wss://play.DOMAIN" logs in over a WebSocket through the Cloudflare tunnel (O826)
++      if not server.loginLink and type(server.wsHost) == 'string' and server.wsHost ~= "" then
++        server.loginLink = server.wsHost:gsub('/+$', '') .. '/login'
++      end
+       if not server.loginLink and server.host ~= "" then
+         server.loginLink = string.format('%s:%d:%d', server.host, server.port, server.version)
+       end
+@@ -203,6 +207,15 @@
+ end
+ 
+ local function onCharacterList(protocol, characters, account, otui)
++  -- Chaos (base patch 0221): logged in over a WebSocket, the world is the same host at /game (the server's world
++  -- address is its own and is not reachable through the tunnel)
++  if G.chaosWsGame then
++    for _, characterInfo in pairs(characters) do
++      characterInfo.worldIp = G.chaosWsGame
++      characterInfo.worldHost = G.chaosWsGame
++      characterInfo.worldPort = 443
++    end
++  end
+   if characterListEvent then
+     removeEvent(characterListEvent)
+   end
+@@ -804,7 +817,20 @@
+   g_settings.set('hiddenEmail', enterGame.accountNameTextEdit:isTextHidden() and 1 or 0)
+ 
+   local server_params = G.host:split(":")
+-  if G.host:lower():find("http") ~= nil then
++  -- Chaos (base patch 0221): "wss://HOST[/PATH]" is the login over a WebSocket (O826); the game goes to the same host
++  -- at /game. Plain TCP "IP:PORT:VERSION" stays the default.
++  G.chaosWsGame = nil
++  local wsBase, wsPath = G.host:match("^([wW][sS][sS]?://[^/]+)(.*)$")
++  if wsBase then
++    wsPath = wsPath:gsub('/+$', '')
++    if wsPath == '' then wsPath = '/login' end
++    if wsPath:sub(-6) == '/login' then
++      G.chaosWsGame = wsBase .. wsPath:sub(1, -7) .. '/game'
++    else
++      G.chaosWsGame = wsBase .. '/game'
++    end
++    server_params = { wsBase .. wsPath, '443', tostring(G.clientVersion) }
++  elseif G.host:lower():find("http") ~= nil then
+     if #server_params >= 4 then
+       G.host = server_params[1] .. ":" .. server_params[2] .. ":" .. server_params[3]
+       G.clientVersion = tonumber(server_params[4])
+diff -ru a/src/framework/net/chaoswebsocket.h b/src/framework/net/chaoswebsocket.h
+--- /dev/null
++++ b/src/framework/net/chaoswebsocket.h
+@@ -0,0 +1,278 @@
++// Cinders of Chaos (base patch 0221, client/BASE.md "0221"): the pure core of the game connection over a WebSocket (O826).
++// The client reaches the game through Cloudflare: wss://play.DOMAIN/login and wss://play.DOMAIN/game, a TLS WebSocket that
++// the server's bridge (server/services/wsbridge-rs) turns back into the engine's TCP stream. Connection (connection.cpp)
++// speaks RFC 6455 through boost.beast (the same library as the base's framework/http/websocket.cpp: the handshake,
++// masking, binary frames, ping / pong and the close handshake); this header holds what is ours and needs no boost:
++//   * the address rules: wss:// (TLS, the normal case) or ws:// (plain, only to a loopback host: a local test bridge), a
++//     DNS name or IPv4 host, an optional port, a path, no user, query or fragment;
++//   * Input: the bytes of the binary messages in arrival order, and the three read rules of Connection (read N bytes,
++//     read up to a delimiter, read what is there), so Protocol sees the same byte stream as over TCP;
++//   * the limits: unread bytes held at most INPUT_LIMIT, one message at most MESSAGE_LIMIT, the handshake and keep-alive times.
++// Test: client/tools/chaoswebsocket_test.cpp (ci.yml cuts this header out of the patch).
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <string>
++#include <vector>
++
++namespace ChaosWs {
++
++constexpr size_t URL_LIMIT = 512;
++// unread bytes the client holds: far above one game packet (the bridge sends at most 16 KiB a message)
++constexpr size_t INPUT_LIMIT = 4u * 1024u * 1024u;
++// one message from the server
++constexpr size_t MESSAGE_LIMIT = 1u * 1024u * 1024u;
++// one message to the server: the bytes of a tick are cut in pieces of this size (the bridge refuses a message over 64 KiB)
++constexpr size_t SEND_CHUNK = 16u * 1024u;
++// TCP connect, TLS and the upgrade together
++constexpr int HANDSHAKE_SECONDS = 15;
++// no frame for this long: beast pings at half of it, a dead link ends after it. Under Cloudflare's 100 s idle cut.
++constexpr int IDLE_SECONDS = 60;
++
++struct Url
++{
++    bool tls = true;
++    std::string host; // lower case
++    uint16_t port = 443;
++    std::string path = "/";
++};
++
++inline bool startsWithNoCase(const std::string& s, const char* prefix)
++{
++    const size_t n = std::strlen(prefix);
++    if (s.size() < n)
++        return false;
++    for (size_t i = 0; i < n; ++i) {
++        char c = s[i];
++        if (c >= 'A' && c <= 'Z')
++            c = static_cast<char>(c - 'A' + 'a');
++        if (c != prefix[i])
++            return false;
++    }
++    return true;
++}
++
++// A login host or world host the client should reach over a WebSocket.
++inline bool isUrl(const std::string& s)
++{
++    return startsWithNoCase(s, "wss://") || startsWithNoCase(s, "ws://");
++}
++
++inline bool isIPv4(const std::string& h)
++{
++    int parts = 0;
++    size_t i = 0;
++    while (i <= h.size()) {
++        size_t j = i;
++        int value = 0;
++        while (j < h.size() && h[j] >= '0' && h[j] <= '9' && j - i < 3) {
++            value = value * 10 + (h[j] - '0');
++            ++j;
++        }
++        if (j == i || value > 255)
++            return false;
++        ++parts;
++        if (j == h.size())
++            return parts == 4;
++        if (h[j] != '.')
++            return false;
++        i = j + 1;
++    }
++    return false;
++}
++
++inline bool isLoopbackHost(const std::string& host)
++{
++    return host == "localhost" || (isIPv4(host) && host.compare(0, 4, "127.") == 0);
++}
++
++// "wss://play.example.org/login" -> {tls, "play.example.org", 443, "/login"}. false and a reason when it is not one the
++// client may use.
++inline bool parseUrl(const std::string& text, Url& out, std::string& error)
++{
++    out = Url();
++    if (text.empty() || text.size() > URL_LIMIT) {
++        error = "empty or too long";
++        return false;
++    }
++    size_t pos;
++    if (startsWithNoCase(text, "wss://")) {
++        out.tls = true;
++        out.port = 443;
++        pos = 6;
++    } else if (startsWithNoCase(text, "ws://")) {
++        out.tls = false;
++        out.port = 80;
++        pos = 5;
++    } else {
++        error = "not a ws:// or wss:// address";
++        return false;
++    }
++    const size_t slash = text.find('/', pos);
++    const std::string authority = text.substr(pos, slash == std::string::npos ? std::string::npos : slash - pos);
++    const std::string path = slash == std::string::npos ? "/" : text.substr(slash);
++
++    std::string host = authority;
++    const size_t colon = authority.find(':');
++    if (colon != std::string::npos) {
++        host = authority.substr(0, colon);
++        const std::string port = authority.substr(colon + 1);
++        if (port.empty() || port.size() > 5 || port.find_first_not_of("0123456789") != std::string::npos) {
++            error = "bad port";
++            return false;
++        }
++        const unsigned long p = std::stoul(port);
++        if (p == 0 || p > 65535) {
++            error = "bad port";
++            return false;
++        }
++        out.port = static_cast<uint16_t>(p);
++    }
++    if (host.empty() || host.size() > 253 || host.front() == '.' || host.front() == '-' || host.back() == '.' ||
++        host.back() == '-') {
++        error = "bad host";
++        return false;
++    }
++    for (char& c : host) {
++        if (c >= 'A' && c <= 'Z')
++            c = static_cast<char>(c - 'A' + 'a');
++        const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
++        if (!ok) {
++            error = "bad host (a DNS name or an IPv4 address; no user, no IPv6)";
++            return false;
++        }
++    }
++    for (char c : path) {
++        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '/' ||
++                        c == '-' || c == '_' || c == '.' || c == '~';
++        if (!ok) {
++            error = "bad path (no query or fragment)";
++            return false;
++        }
++    }
++    if (!out.tls && !isLoopbackHost(host)) {
++        error = "plain ws:// only to a loopback host (use wss://)";
++        return false;
++    }
++    out.host = host;
++    out.path = path;
++    return true;
++}
++
++// The Host header: the port only when it is not the scheme's own.
++inline std::string hostHeader(const Url& url)
++{
++    if ((url.tls && url.port == 443) || (!url.tls && url.port == 80))
++        return url.host;
++    return url.host + ":" + std::to_string(url.port);
++}
++
++// The same server with another path: the game connection's address from the login's.
++inline std::string withPath(const Url& url, const std::string& path)
++{
++    return std::string(url.tls ? "wss://" : "ws://") + hostHeader(url) + path;
++}
++
++// The bytes of the server's binary messages, read by Connection's three rules.
++class Input
++{
++public:
++    // false: more than INPUT_LIMIT unread bytes (the caller ends the connection)
++    bool append(const uint8_t* data, size_t size)
++    {
++        if (size > INPUT_LIMIT || this->size() + size > INPUT_LIMIT)
++            return false;
++        if (m_offset > 0 && m_offset >= m_buffer.size() / 2) {
++            m_buffer.erase(m_buffer.begin(), m_buffer.begin() + static_cast<std::ptrdiff_t>(m_offset));
++            m_offset = 0;
++        }
++        m_buffer.insert(m_buffer.end(), data, data + size);
++        return true;
++    }
++
++    size_t size() const { return m_buffer.size() - m_offset; }
++    const uint8_t* data() const { return m_buffer.data() + m_offset; }
++    uint8_t* data() { return m_buffer.data() + m_offset; }
++
++    void consume(size_t n)
++    {
++        m_offset += n < size() ? n : size();
++        if (m_offset == m_buffer.size()) {
++            m_buffer.clear();
++            m_offset = 0;
++        }
++    }
++
++    void clear()
++    {
++        m_buffer.clear();
++        m_offset = 0;
++    }
++
++    // read(n): n bytes once they are all there, else 0
++    size_t readyExact(size_t n) const { return n > 0 && size() >= n ? n : 0; }
++
++    // read_until(delim): the bytes up to and with the first delim, else 0
++    size_t readyUntil(const std::string& delim) const
++    {
++        if (delim.empty() || size() < delim.size())
++            return 0;
++        const uint8_t* d = data();
++        for (size_t i = 0; i + delim.size() <= size(); ++i) {
++            if (std::memcmp(d + i, delim.data(), delim.size()) == 0)
++                return i + delim.size();
++        }
++        return 0;
++    }
++
++    // read_some(): whatever is there, at most max
++    size_t readySome(size_t max) const { return size() < max ? size() : max; }
++
++private:
++    std::vector<uint8_t> m_buffer;
++    size_t m_offset = 0;
++};
++
++// The pending read of Connection.
++enum class ReadMode { None, Exact, Until, Some };
++
++inline size_t ready(const Input& in, ReadMode mode, size_t bytes, const std::string& delim, size_t someMax)
++{
++    switch (mode) {
++        case ReadMode::Exact:
++            return in.readyExact(bytes);
++        case ReadMode::Until:
++            return in.readyUntil(delim);
++        case ReadMode::Some:
++            return in.readySome(someMax);
++        default:
++            return 0;
++    }
++}
++
++// The close codes the bridge sends, for the log line.
++inline const char* closeText(uint16_t code)
++{
++    switch (code) {
++        case 1000:
++            return "closed by the server";
++        case 1001:
++            return "idle or going away";
++        case 1002:
++            return "protocol error";
++        case 1003:
++            return "text message refused";
++        case 1008:
++            return "too many messages";
++        case 1009:
++            return "message too large";
++        case 1011:
++            return "server error";
++        default:
++            return "closed";
++    }
++}
++
++} // namespace ChaosWs
+diff -ru a/src/framework/net/connection.cpp b/src/framework/net/connection.cpp
+--- a/src/framework/net/connection.cpp
++++ b/src/framework/net/connection.cpp
+@@ -29,6 +29,17 @@
+ #include <framework/util/extras.h>
+ #include <chrono>
+ 
++#ifndef __EMSCRIPTEN__
++// Chaos (base patch 0221): the game over a WebSocket (O826)
++#include "chaoswebsocket.h"
++#include <framework/http/tls.h>
++#include <boost/beast/core.hpp>
++#include <boost/beast/ssl.hpp>
++#include <boost/beast/websocket.hpp>
++#include <boost/beast/websocket/ssl.hpp>
++#include <deque>
++#endif
++
+ #ifdef __EMSCRIPTEN__
+ #include "browsermessagebudget.h"
+ #include "browserwebsocket.h"
+@@ -42,6 +53,73 @@
+ #ifndef __EMSCRIPTEN__
+ std::list<std::shared_ptr<asio::streambuf>> Connection::m_outputStreams;
+ 
++// Chaos (base patch 0221): one game connection over a WebSocket (O826; the pure rules in chaoswebsocket.h). TLS for
++// wss://, a plain stream only for ws:// to a loopback test bridge. boost.beast does RFC 6455 (masking, binary frames,
++// ping / pong, the close handshake) as for the base's framework/http/websocket.cpp.
++struct ChaosWsLink
++{
++    using Tls = boost::beast::websocket::stream<boost::beast::ssl_stream<boost::beast::tcp_stream>>;
++    using Plain = boost::beast::websocket::stream<boost::beast::tcp_stream>;
++
++    ChaosWs::Url url;
++    std::shared_ptr<asio::ssl::context> context;
++    std::unique_ptr<Tls> tls;
++    std::unique_ptr<Plain> plain;
++    boost::beast::flat_buffer message;
++    ChaosWs::Input input;
++    std::deque<std::shared_ptr<std::vector<uint8>>> queue;
++    bool writing = false;
++    bool open = false;
++    bool closing = false;
++    ChaosWs::ReadMode mode = ChaosWs::ReadMode::None;
++    uint32 bytes = 0;
++    std::string until;
++
++    template <typename F> void with(F&& f)
++    {
++        if (tls)
++            f(*tls);
++        else if (plain)
++            f(*plain);
++    }
++
++    // the close handshake once the last queued message is out; a link that never opened just drops its socket
++    void shutdown(const std::shared_ptr<ChaosWsLink>& self)
++    {
++        closing = true;
++        if (!open) {
++            with([](auto& ws) { boost::beast::get_lowest_layer(ws).close(); });
++            return;
++        }
++        if (writing || !queue.empty())
++            return; // Connection::wsOnWrite comes back here
++        open = false;
++        with([self](auto& ws) {
++            ws.async_close(boost::beast::websocket::close_code::normal, [self](const boost::system::error_code&) {
++                self->with([](auto& s) { boost::beast::get_lowest_layer(s).close(); });
++            });
++        });
++    }
++};
++
++namespace
++{
++// one TLS context for every game WebSocket: the trust store (on Windows the system's root certificates) is read once
++std::shared_ptr<asio::ssl::context> chaosWsTlsContext(std::string& error)
++{
++    static std::shared_ptr<asio::ssl::context> context;
++    static std::string contextError;
++    if (!context && contextError.empty()) {
++        auto made = std::make_shared<asio::ssl::context>(asio::ssl::context::tls_client);
++        contextError = HttpTls::configureContext(*made);
++        if (contextError.empty())
++            context = made;
++    }
++    error = contextError;
++    return context;
++}
++}
++
+ Connection::Connection() :
+         m_readTimer(g_ioService),
+         m_writeTimer(g_ioService),
+@@ -105,6 +183,13 @@
+     m_writeTimer.cancel();
+     m_delayedWriteTimer.cancel();
+ 
++    // Chaos (base patch 0221): a WebSocket ends with its close handshake after the last queued message
++    if(m_ws) {
++        auto link = m_ws;
++        link->mode = ChaosWs::ReadMode::None;
++        link->shutdown(link);
++    }
++
+     if(m_socket.is_open()) {
+         boost::system::error_code ec;
+         m_socket.shutdown(boost::asio::ip::tcp::socket::shutdown_both, ec);
+@@ -119,6 +204,13 @@
+     m_error.clear();
+     m_connectCallback = connectCallback;
+ 
++    // Chaos (base patch 0221): a wss:// host is the game through the Cloudflare tunnel (O826); the port is in the address
++    m_ws.reset();
++    if(ChaosWs::isUrl(host)) {
++        wsStart(host);
++        return;
++    }
++
+     asio::ip::tcp::resolver::query query(host, stdext::unsafe_cast<std::string>(port));
+     m_resolver.async_resolve(query, std::bind(&Connection::onResolve, asConnection(), std::placeholders::_1, std::placeholders::_2));
+ 
+@@ -167,6 +259,22 @@
+     std::shared_ptr<asio::streambuf> outputStream = m_outputStream;
+     m_outputStream = nullptr;
+ 
++    // Chaos (base patch 0221): what was written in this tick is sent as binary messages of at most SEND_CHUNK bytes
++    if(m_ws) {
++        if(!outputStream)
++            return;
++        const std::vector<uint8> all(asio::buffers_begin(outputStream->data()), asio::buffers_end(outputStream->data()));
++        outputStream->consume(outputStream->size());
++        m_outputStreams.push_back(outputStream);
++        for(size_t at = 0; at < all.size(); at += ChaosWs::SEND_CHUNK) {
++            const size_t n = std::min(ChaosWs::SEND_CHUNK, all.size() - at);
++            m_ws->queue.push_back(std::make_shared<std::vector<uint8>>(all.begin() + at, all.begin() + at + n));
++        }
++        if(!all.empty() && m_ws->open && !m_ws->writing)
++            wsWriteNext(m_ws);
++        return;
++    }
++
+     asio::async_write(m_socket,
+                       *outputStream,
+                       std::bind(&Connection::onWrite, asConnection(), std::placeholders::_1, std::placeholders::_2, outputStream));
+@@ -181,6 +289,9 @@
+     if(!m_connected)
+         return;
+ 
++    if(m_ws)
++        return wsRead(1, bytes, "", callback); // Chaos (base patch 0221)
++
+     m_recvCallback = callback;
+ 
+     asio::async_read(m_socket,
+@@ -197,6 +308,9 @@
+     if(!m_connected)
+         return;
+ 
++    if(m_ws)
++        return wsRead(2, 0, what, callback); // Chaos (base patch 0221)
++
+     m_recvCallback = callback;
+ 
+     asio::async_read_until(m_socket,
+@@ -214,6 +328,9 @@
+     if(!m_connected)
+         return;
+ 
++    if(m_ws)
++        return wsRead(3, 0, "", callback); // Chaos (base patch 0221)
++
+     m_recvCallback = callback;
+ 
+     m_socket.async_read_some(asio::mutable_buffer(m_inputStream.prepare(RECV_BUFFER_SIZE)),
+@@ -334,20 +451,273 @@
+ int Connection::getIp()
+ {
+     boost::system::error_code error;
+-    const boost::asio::ip::tcp::endpoint ip = m_socket.remote_endpoint(error);
+-    if(!error)
++    boost::asio::ip::tcp::endpoint ip;
++    // Chaos (base patch 0221): over a WebSocket, the address of the edge the client talks to
++    if(m_ws)
++        m_ws->with([&](auto& ws) { ip = boost::beast::get_lowest_layer(ws).socket().remote_endpoint(error); });
++    else
++        ip = m_socket.remote_endpoint(error);
++    if(!error && ip.address().is_v4())
+         return boost::asio::detail::socket_ops::host_to_network_long(ip.address().to_v4().to_ulong());
+ 
+     g_logger.error("Getting remote ip");
+     return 0;
+ }
++
++// ---- Chaos (base patch 0221): the game over a WebSocket (O826) ----
++
++void Connection::wsFail(const boost::system::error_code& error, const std::string& why)
++{
++    g_logger.error("Game WebSocket: " + why);
++    boost::asio::post(g_ioService, std::bind(&Connection::handleError, asConnection(), error));
++}
++
++void Connection::wsStart(const std::string& address)
++{
++    auto link = std::make_shared<ChaosWsLink>();
++    std::string error;
++    if(!ChaosWs::parseUrl(address, link->url, error))
++        return wsFail(asio::error::invalid_argument, "address " + address + ": " + error);
++
++    if(link->url.tls) {
++        link->context = chaosWsTlsContext(error);
++        if(!link->context)
++            return wsFail(asio::error::invalid_argument, "TLS: " + error);
++        link->tls = std::make_unique<ChaosWsLink::Tls>(g_ioService, *link->context);
++        link->tls->next_layer().set_verify_mode(asio::ssl::verify_peer);
++        link->tls->next_layer().set_verify_callback(HttpTls::certificateVerifier(link->url.host));
++        if(!SSL_set_tlsext_host_name(link->tls->next_layer().native_handle(), link->url.host.c_str()))
++            return wsFail(asio::error::invalid_argument, "TLS: the server name");
++    } else {
++        link->plain = std::make_unique<ChaosWsLink::Plain>(g_ioService);
++    }
++    m_ws = link;
++
++    asio::ip::tcp::resolver::query query(link->url.host, std::to_string(link->url.port));
++    m_resolver.async_resolve(query, std::bind(&Connection::wsOnResolve, asConnection(), std::placeholders::_1, std::placeholders::_2));
++
++    // the whole handshake (resolve, TCP, TLS, upgrade) within HANDSHAKE_SECONDS
++    m_readTimer.cancel();
++    m_readTimer.expires_from_now(std::chrono::seconds(ChaosWs::HANDSHAKE_SECONDS));
++    m_readTimer.async_wait(std::bind(&Connection::onTimeout, asConnection(), std::placeholders::_1));
++}
++
++void Connection::wsOnResolve(const boost::system::error_code& error, asio::ip::tcp::resolver::iterator endpointIterator)
++{
++    if(error == asio::error::operation_aborted || !m_ws || !m_connecting)
++        return;
++    if(error)
++        return handleError(error);
++
++    // an IPv4 address of the edge first (a player without IPv6 must not wait on an AAAA record), else the first one
++    asio::ip::tcp::endpoint endpoint = endpointIterator->endpoint();
++    for(auto it = endpointIterator; it != asio::ip::tcp::resolver::iterator(); ++it) {
++        if(it->endpoint().address().is_v4()) {
++            endpoint = it->endpoint();
++            break;
++        }
++    }
++    auto self = asConnection();
++    m_ws->with([&](auto& ws) {
++        auto& tcp = boost::beast::get_lowest_layer(ws);
++        tcp.expires_after(std::chrono::seconds(ChaosWs::HANDSHAKE_SECONDS));
++        tcp.async_connect(endpoint, std::bind(&Connection::wsOnConnect, self, std::placeholders::_1));
++    });
++}
++
++void Connection::wsOnConnect(const boost::system::error_code& error)
++{
++    if(error == asio::error::operation_aborted || !m_ws || !m_connecting)
++        return;
++    if(error)
++        return handleError(error);
++
++    m_ws->with([](auto& ws) {
++        boost::system::error_code ec;
++        boost::beast::get_lowest_layer(ws).socket().set_option(asio::ip::tcp::no_delay(true), ec);
++    });
++    if(m_ws->tls) {
++        m_ws->tls->next_layer().async_handshake(asio::ssl::stream_base::client,
++                                                std::bind(&Connection::wsOnTls, asConnection(), std::placeholders::_1));
++    } else {
++        wsUpgrade();
++    }
++}
++
++void Connection::wsOnTls(const boost::system::error_code& error)
++{
++    if(error == asio::error::operation_aborted || !m_ws || !m_connecting)
++        return;
++    if(error) {
++        g_logger.error("Game WebSocket: TLS with " + m_ws->url.host + ": " + error.message());
++        return handleError(error);
++    }
++    wsUpgrade();
++}
++
++void Connection::wsUpgrade()
++{
++    auto self = asConnection();
++    auto link = m_ws;
++    link->with([&](auto& ws) {
++        // from here the WebSocket's own clocks: the upgrade, then pings at half the idle time (the tunnel cuts at 100 s)
++        boost::beast::get_lowest_layer(ws).expires_never();
++        boost::beast::websocket::stream_base::timeout opt{};
++        opt.handshake_timeout = std::chrono::seconds(ChaosWs::HANDSHAKE_SECONDS);
++        opt.idle_timeout = std::chrono::seconds(ChaosWs::IDLE_SECONDS);
++        opt.keep_alive_pings = true;
++        ws.set_option(opt);
++        ws.binary(true);
++        ws.read_message_max(ChaosWs::MESSAGE_LIMIT);
++        ws.async_handshake(ChaosWs::hostHeader(link->url), link->url.path,
++                           std::bind(&Connection::wsOnHandshake, self, std::placeholders::_1));
++    });
++}
++
++void Connection::wsOnHandshake(const boost::system::error_code& error)
++{
++    if(error == asio::error::operation_aborted || !m_ws || !m_connecting)
++        return;
++    if(error) {
++        g_logger.error("Game WebSocket: upgrade at " + ChaosWs::withPath(m_ws->url, m_ws->url.path) + ": " + error.message());
++        return handleError(error);
++    }
++
++    m_readTimer.cancel();
++    m_activityTimer.restart();
++    auto link = m_ws;
++    link->open = true;
++    m_connected = true;
++    if(m_connectCallback)
++        m_connectCallback();
++    m_connecting = false;
++    if(!m_connected || m_ws != link)
++        return;
++    wsReadNext();
++    if(!link->queue.empty() && !link->writing)
++        wsWriteNext(link);
++}
++
++void Connection::wsReadNext()
++{
++    auto self = asConnection();
++    auto link = m_ws;
++    link->with([&](auto& ws) {
++        ws.async_read(link->message, std::bind(&Connection::wsOnRead, self, std::placeholders::_1, std::placeholders::_2));
++    });
++}
++
++void Connection::wsOnRead(const boost::system::error_code& error, size_t)
++{
++    if(error == asio::error::operation_aborted)
++        return;
++    auto link = m_ws;
++    if(!link || !m_connected)
++        return;
++    if(error) {
++        if(error == boost::beast::websocket::error::closed) {
++            uint16_t code = 0;
++            link->with([&](auto& ws) { code = static_cast<uint16_t>(ws.reason().code); });
++            g_logger.info("Game WebSocket: " + std::string(ChaosWs::closeText(code)) + " (" + std::to_string(code) + ")");
++            // the server's end, as a TCP connection's end of file
++            return handleError(asio::error::eof);
++        }
++        // the edge ended TLS without its close notice (after the close frame or not): also the server's end
++        if(error == asio::ssl::error::stream_truncated) {
++            g_logger.info("Game WebSocket: the server ended the connection");
++            return handleError(asio::error::eof);
++        }
++        return handleError(error);
++    }
++
++    m_activityTimer.restart();
++    bool binary = true;
++    link->with([&](auto& ws) { binary = ws.got_binary(); });
++    if(!binary) {
++        g_logger.error("Game WebSocket: a text message (binary only)");
++        return handleError(asio::error::invalid_argument);
++    }
++    const auto data = link->message.data();
++    if(!link->input.append(static_cast<const uint8*>(data.data()), data.size())) {
++        g_logger.error("Game WebSocket: more unread data than the client holds");
++        return handleError(asio::error::no_buffer_space);
++    }
++    link->message.consume(link->message.size());
++    wsSatisfy();
++    if(m_connected && m_ws == link)
++        wsReadNext();
++}
++
++void Connection::wsWriteNext(const std::shared_ptr<ChaosWsLink>& link)
++{
++    if(link->queue.empty() || link->writing)
++        return;
++    link->writing = true;
++    auto self = asConnection();
++    auto bytes = link->queue.front();
++    link->with([&](auto& ws) {
++        ws.async_write(asio::buffer(*bytes), [self, link, bytes](const boost::system::error_code& error, size_t) {
++            self->wsOnWrite(link, error);
++        });
++    });
++}
++
++void Connection::wsOnWrite(const std::shared_ptr<ChaosWsLink>& link, const boost::system::error_code& error)
++{
++    link->writing = false;
++    if(!link->queue.empty())
++        link->queue.pop_front();
++    if(error) {
++        link->queue.clear();
++        if(error != asio::error::operation_aborted && m_connected && m_ws == link)
++            handleError(error);
++        return;
++    }
++    if(!link->queue.empty())
++        wsWriteNext(link);
++    else if(link->closing)
++        link->shutdown(link);
++}
++
++void Connection::wsRead(int mode, uint32 bytes, const std::string& until, const RecvCallback& callback)
++{
++    m_recvCallback = callback;
++    m_ws->mode = mode == 1 ? ChaosWs::ReadMode::Exact : mode == 2 ? ChaosWs::ReadMode::Until : ChaosWs::ReadMode::Some;
++    m_ws->bytes = bytes;
++    m_ws->until = until;
++
++    m_readTimer.cancel();
++    m_readTimer.expires_from_now(std::chrono::seconds(READ_TIMEOUT));
++    m_readTimer.async_wait(std::bind(&Connection::onTimeout, asConnection(), std::placeholders::_1));
++
++    // never inside read(): the callback calls read() again, and buffered packets would nest one call per packet
++    boost::asio::post(g_ioService, std::bind(&Connection::wsSatisfy, asConnection()));
++}
++
++void Connection::wsSatisfy()
++{
++    auto link = m_ws;
++    if(!link || !m_connected || link->mode == ChaosWs::ReadMode::None)
++        return;
++    const size_t n = ChaosWs::ready(link->input, link->mode, link->bytes, link->until, RECV_BUFFER_SIZE);
++    if(n == 0)
++        return;
++    m_readTimer.cancel();
++    m_activityTimer.restart();
++    link->mode = ChaosWs::ReadMode::None;
++    // the bytes leave the buffer before the callback, which may already ask for the next read
++    std::vector<uint8> chunk(link->input.data(), link->input.data() + n);
++    link->input.consume(n);
++    if(m_recvCallback)
++        m_recvCallback(chunk.data(), static_cast<uint32>(n));
++}
+ #else
+ 
+ #include <limits>
+ 
+ namespace
+ {
+-constexpr size_t WEB_MAX_INPUT_BUFFER = 327680U * 4U;
++constexpr size_t WEB_INPUT_LIMIT_BUFFER = 327680U * 4U;
+ 
+ std::mutex webConnectionsMutex;
+ struct WebConnectionEntry {
+@@ -368,7 +738,7 @@
+ {
+     std::lock_guard<std::mutex> lock(webConnectionsMutex);
+     webConnections[socket] = {connection, generation,
+-                              std::make_shared<astra_browser::MessageBudget>(WEB_MAX_INPUT_BUFFER, 4096)};
++                              std::make_shared<astra_browser::MessageBudget>(WEB_INPUT_LIMIT_BUFFER, 4096)};
+ }
+ 
+ void unregisterWebConnection(EMSCRIPTEN_WEBSOCKET_T socket)
+@@ -749,7 +1119,7 @@
+         return;
+     compactWebInput();
+     const size_t buffered = m_webInput.size() - m_webInputOffset;
+-    if (bytes.size() > WEB_MAX_INPUT_BUFFER || buffered > WEB_MAX_INPUT_BUFFER - bytes.size()) {
++    if (bytes.size() > WEB_INPUT_LIMIT_BUFFER || buffered > WEB_INPUT_LIMIT_BUFFER - bytes.size()) {
+         handleError(boost::system::errc::make_error_code(boost::system::errc::message_size));
+         return;
+     }
+diff -ru a/src/framework/net/connection.h b/src/framework/net/connection.h
+--- a/src/framework/net/connection.h
++++ b/src/framework/net/connection.h
+@@ -30,6 +30,9 @@
+ 
+ #ifdef __EMSCRIPTEN__
+ #include <emscripten/websocket.h>
++#else
++// Chaos (base patch 0221): a game connection over a WebSocket (O826, chaoswebsocket.h); defined in connection.cpp
++struct ChaosWsLink;
+ #endif
+ 
+ class Connection : public LuaObject
+@@ -81,6 +84,23 @@
+   void onRecv(const boost::system::error_code &error, size_t recvSize);
+   void onTimeout(const boost::system::error_code &error);
+   void handleError(const boost::system::error_code &error);
++
++  // Chaos (base patch 0221): host "wss://HOST[:PORT]/PATH" (or ws:// to a loopback test bridge) is the game over a
++  // WebSocket through the Cloudflare tunnel (O826): resolve, TCP, TLS, upgrade, then binary messages both ways; the
++  // reads below take their bytes from the messages, so Protocol sees the same stream as over TCP
++  void wsStart(const std::string &address);
++  void wsOnResolve(const boost::system::error_code &error, asio::ip::tcp::resolver::iterator endpointIterator);
++  void wsOnConnect(const boost::system::error_code &error);
++  void wsOnTls(const boost::system::error_code &error);
++  void wsUpgrade();
++  void wsOnHandshake(const boost::system::error_code &error);
++  void wsReadNext();
++  void wsOnRead(const boost::system::error_code &error, size_t size);
++  void wsWriteNext(const std::shared_ptr<ChaosWsLink> &link);
++  void wsOnWrite(const std::shared_ptr<ChaosWsLink> &link, const boost::system::error_code &error);
++  void wsRead(int mode, uint32 bytes, const std::string &until, const RecvCallback &callback);
++  void wsSatisfy();
++  void wsFail(const boost::system::error_code &error, const std::string &why);
+ #else
+   enum class WebReadMode { None, Exact, Until, Some };
+ 
+@@ -113,6 +133,7 @@
+   static std::list<std::shared_ptr<asio::streambuf>> m_outputStreams;
+   std::shared_ptr<asio::streambuf> m_outputStream;
+   asio::streambuf m_inputStream;
++  std::shared_ptr<ChaosWsLink> m_ws; // Chaos (base patch 0221): set while the connection is a WebSocket
+ #else
+   EMSCRIPTEN_WEBSOCKET_T m_websocket = 0;
+   uint64_t m_webGeneration = 0;
