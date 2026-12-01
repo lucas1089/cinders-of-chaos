@@ -294,6 +294,23 @@ class Rules(unittest.TestCase):
         with self.assertRaises(G.TileError):
             self.build(os.path.join(self.d, 'o'), floors={3})
 
+    def test_a_stray_tile_far_away_costs_only_its_own_block(self):
+        # the live map had floor 0 spanning 32678 x 31558 tiles: one stray tile far from the rest; a dense raster of that box was refused
+        self.tiles[(32700, 31600, 7)] = dict(items=[SAND])
+        with open(self.map, 'wb') as f:
+            f.write(town_bytes([(1, 'Ashford', (105, 105, 7))], self.tiles))
+        out = os.path.join(self.d, 'o')
+        meta = self.build(out, levels=2)
+        self.assertEqual(meta['bbox'], [100, 100, 32700, 31600])
+        ox, oy = meta['origin']
+        tx, ty = (32700 - ox) // G.SPAN, (31600 - oy) // G.SPAN
+        with Image.open(os.path.join(out, '7', '1', str(tx), '%d.png' % ty)) as im:
+            px = np.asarray(im.convert('RGBA'))
+        cx, cy = ((32700 - ox) % G.SPAN) * G.CELL, ((31600 - oy) % G.SPAN) * G.CELL
+        self.assertEqual(tuple(px[cy + 4, cx + 4][:3]), SW[SAND][1])
+        self.assertEqual(int(px[0, 0][3]) if (cx, cy) != (0, 0) else 0, 0)
+        self.assertEqual(meta['floors'][0]['tiles'], 4)       # the room and the stray tile: one map tile each, at both zooms
+
     def test_floor_filter(self):
         out = os.path.join(self.d, 'o')
         meta = self.build(out, levels=1, floors={7})
