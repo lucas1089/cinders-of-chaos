@@ -131,6 +131,15 @@
 #                               token), contents ok|refused|no-access|unknown|none, actions (same), ready yes|no, error
 #                               (private-repo: no token saved ...; token-refused; no-access)
 #   engine-build-token-set      the same command under its name of before O530 (it checks Actions instead of Contents)
+#   pair-key-install N [FILE] [--replace]
+#                               the key of client sprite pair N (O827, server/README.md "Sprite key on the server (O827)"):
+#                               64 hex digits on stdin (one line) or the uploaded key file FILE (64 hex digits or 32 raw
+#                               bytes; the file is left where it is, delete it after), written to CHAOS_PAIR_KEY_DIR/N
+#                               (/etc/chaos/pair_keys, mode 600, the config.lua pairKeyDir) in one step; prints only the
+#                               fingerprint (16 hex digits, the same as client/tools/encrypt_pair.py fingerprint). A
+#                               different key already there is kept unless --replace (players of that pair would need a
+#                               new client). The login server reads it at the next login, no restart
+#   pair-key-status             key=value lines: dir, count, then pair=N fingerprint=F mode=M per key file; never a key
 #   admin-desktop-releases      the JSON list of the admin-desktop-v* releases of the repository (tag_name, draft, assets
 #                               with name and size) for the desktop admin app's self-update (O530: the app has no token)
 #   admin-desktop-asset-url TAG NAME
@@ -5323,6 +5332,82 @@ PY
         fi
         ;;
       *) die "journey start [N] [MINUTES] [--level L] | stop | status | report | cleanup [--yes]" ;;
+    esac
+    ;;
+  pair-key-install|pair-key-status)
+    # O827: the sprite pair keys of the login server (engine src-patch 0098). The key is never printed nor put on a
+    # command line: the fingerprint is computed by python3 reading the file
+    PKDIR=${CHAOS_PAIR_KEY_DIR:-/etc/chaos/pair_keys}
+    pk_fp() {
+      python3 -I -c '
+import hashlib, hmac, sys
+t = open(sys.argv[1], "rb").read()
+hexish = all(chr(c) in "0123456789abcdefABCDEF" for c in t)
+k = t if len(t) == 32 and not hexish else bytes.fromhex(t.decode("ascii").strip())
+assert len(k) == 32
+print(hmac.new(k, b"chaos-pair-fingerprint/v1", hashlib.sha256).hexdigest()[:16])' "$1" 2>/dev/null
+    }
+    case $cmd in
+      pair-key-install)
+        pkn="" pkf="" pkrep=0
+        for a in "$@"; do
+          case $a in
+            --replace) pkrep=1 ;;
+            *) if [ -z "$pkn" ]; then pkn=$a; elif [ -z "$pkf" ]; then pkf=$a; else die "pair-key-install N [FILE] [--replace]"; fi ;;
+          esac
+        done
+        { [[ $pkn =~ ^[0-9]{1,5}$ ]] && [ "$((10#$pkn))" -ge 1 ] && [ "$((10#$pkn))" -le 65535 ]; } ||
+          die "pair-key-install N [FILE] [--replace]: N is the pair number (1-65535)"
+        pkn=$((10#$pkn))
+        install -d -m 0700 "$PKDIR" || die "cannot create $PKDIR"
+        chmod 0700 "$PKDIR" 2>/dev/null || true
+        pktmp=$(mktemp "$PKDIR/.new.XXXXXX") || die "cannot write in $PKDIR"
+        trap 'rm -f "$pktmp"' EXIT
+        chmod 0600 "$pktmp"
+        if [ -n "$pkf" ]; then
+          [ -f "$pkf" ] || die "no file $pkf"
+          pksz=$(stat -c %s -- "$pkf" 2>/dev/null || echo 0)
+          [ "$pksz" -le 200 ] || die "$pkf is not a key file (too large); nothing changed"
+          cat -- "$pkf" > "$pktmp" || die "cannot read $pkf"
+        else
+          pkline=""
+          IFS= read -r -t 30 -n 200 pkline || [ -n "$pkline" ] || die "no key on stdin (64 hex digits, one line)"
+          pkline=${pkline%$'\r'}
+          pkline=${pkline//[[:space:]]/}
+          [[ $pkline =~ ^[0-9a-fA-F]{64}$ ]] || { unset pkline; die "that is not a pair key (64 hex digits); nothing changed"; }
+          printf '%s\n' "${pkline,,}" > "$pktmp" || die "cannot write $PKDIR"
+          unset pkline
+        fi
+        pkfp=$(pk_fp "$pktmp") || pkfp=""
+        [ -n "$pkfp" ] || die "that is not a pair key (64 hex digits or 32 raw bytes); nothing changed"
+        if [ -f "$PKDIR/$pkn" ]; then
+          pkold=$(pk_fp "$PKDIR/$pkn") || pkold=""
+          if [ "$pkold" = "$pkfp" ]; then
+            echo "pair-key-install: pair $pkn already has this key (fingerprint $pkfp); nothing changed"
+            exit 0
+          fi
+          [ $pkrep -eq 1 ] || die "pair $pkn already has another key (fingerprint ${pkold:-unreadable}); a client of that pair opens only with its own key. Use --replace to change it; nothing changed"
+        fi
+        mv -f -- "$pktmp" "$PKDIR/$pkn" || die "cannot replace $PKDIR/$pkn"
+        trap - EXIT
+        echo "pair-key-install: pair $pkn saved in $PKDIR/$pkn (mode 600), fingerprint $pkfp. The login server sends it from the next login (pairKeyDir in config.lua: $PKDIR)"
+        ;;
+      pair-key-status)
+        [ $# -eq 0 ] || die "pair-key-status (no arguments)"
+        echo "dir=$PKDIR"
+        pkc=0 pklines=""
+        if [ -d "$PKDIR" ]; then
+          while IFS= read -r f; do
+            b=${f##*/}
+            [[ $b =~ ^[0-9]+$ ]] || continue
+            pkc=$((pkc + 1))
+            fp=$(pk_fp "$f") || fp=""
+            pklines+="pair=$b fingerprint=${fp:-unreadable} mode=$(stat -c %a -- "$f" 2>/dev/null)"$'\n'
+          done < <(find "$PKDIR" -maxdepth 1 -type f | sort -V)
+        fi
+        echo "count=$pkc"
+        printf '%s' "$pklines"
+        ;;
     esac
     ;;
   ''|help|-h|--help)

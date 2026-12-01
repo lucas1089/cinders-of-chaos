@@ -247,6 +247,7 @@ final class CommandsTab {
 
         buildXp();
         buildClientPair();
+        buildPairKey();
         buildBeta();
         buildClientServicesImpl();
         buildCfTunnel();
@@ -497,6 +498,57 @@ final class CommandsTab {
         });
         b.addView(ui.evenRow(see, save), ui.gap(8));
         add(c, 0).mirror(now);
+    }
+
+    // the sprite pair keys of the login server (O827, chaos-ctl.sh pair-key-install N | pair-key-status; engine patch 0098):
+    // the key goes on stdin, stays on the VPS only (/etc/chaos/pair_keys/N, mode 600) and is never shown back
+    private void buildPairKey() {
+        MaterialCardView c = ui.titledCard("Chave das sprites");
+        LinearLayout b = Ui.body(c);
+        b.addView(ui.help("O cliente publicado traz as sprites cifradas; o servidor de login entrega a chave do par só a "
+                + "um cliente oficial, depois do login. Grave aqui a chave do par antes de publicar o cliente desse par "
+                + "(64 dígitos hex, gerada na máquina do build). Só a impressão digital aparece de volta. Trocar a chave de "
+                + "um par que já tem outra é pela VPS (--replace). docs/ADMIN_APP.md"), ui.gap(4));
+        TextInputLayout pair = ui.field("Par", "1 a 65535, ex.: 93.", "", InputType.TYPE_CLASS_NUMBER);
+        b.addView(pair, ui.gap(8));
+        TextInputLayout key = ui.field("Chave do par", "64 dígitos hex.", "",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        b.addView(key, ui.gap(8));
+        MaterialButton see = ui.secondary("Ver chaves", R.drawable.ic_refresh);
+        see.setOnClickListener(v -> ctl("Chaves das sprites", "pair-key-status", 30, null));
+        MaterialButton save = ui.secondary("Gravar chave", R.drawable.ic_save);
+        save.setOnClickListener(v -> {
+            int n = UpdateInfo.num(Ui.value(pair));
+            if (n < 1 || n > 65535) {
+                pair.setError("De 1 a 65535.");
+                return;
+            }
+            pair.setError(null);
+            String k = Ui.value(key).replaceAll("\\s", "");
+            if (!k.matches("[0-9a-fA-F]{64}")) {
+                key.setError("64 dígitos hex.");
+                return;
+            }
+            key.setError(null);
+            String cmd = "pair-key-install " + n;
+            a.confirm("Gravar a chave do par " + n + "?", "A chave vai pelo SSH e fica só na VPS. O servidor de login passa "
+                    + "a entregá-la no próximo login, sem reiniciar.", "Gravar", false, () -> {
+                        if (!a.store.configured()) {
+                            a.snack("Configure o servidor na aba Config.", false);
+                            return;
+                        }
+                        result.running("Chave do par " + n);
+                        a.ctlAction(cmd, 60, k + "\n", f -> {
+                            result.show("Chave do par " + n, f);
+                            a.snack("Chave do par " + n + ": " + (f.ok ? "gravada" : f.title), f.ok);
+                            if (f.ok && key.getEditText() != null) {
+                                key.getEditText().setText("");
+                            }
+                        });
+                    });
+        });
+        b.addView(ui.evenRow(see, save), ui.gap(8));
+        add(c, 0);
     }
 
     // beta test mode: lifts the weekly / daily gameplay limits for testers, never the store's (chaos-ctl.sh beta-mode)

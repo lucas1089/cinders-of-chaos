@@ -240,10 +240,14 @@ def check(shard_dir, name='Tibia', quiet=False, hashes=True):
         if os.path.getsize(full) != size:
             raise ShardError('%s: %d bytes, the index says %d' % (fname, os.path.getsize(full), size))
         with open(full, 'rb') as f:
-            sig, n = struct.unpack('<II', f.read(8))
-        if sig != idx['signature'] or n != count:
-            raise ShardError('%s: header says signature %d, %d sprites; the index %d, %d' % (
-                fname, sig, n, idx['signature'], count))
+            head = f.read(8)
+        # a shard encrypted with the pair key (client/tools/encrypt_pair.py, O827) starts with CHPR: its header
+        # cannot be read without the key; the index holds the encrypted file's size and SHA-256 instead
+        if head[:4] != b'CHPR':
+            sig, n = struct.unpack('<II', head)
+            if sig != idx['signature'] or n != count:
+                raise ShardError('%s: header says signature %d, %d sprites; the index %d, %d' % (
+                    fname, sig, n, idx['signature'], count))
         if hashes and sha256_file(full) != sha:
             raise ShardError('%s: SHA-256 differs from the index' % fname)
     if not quiet:

@@ -1,0 +1,494 @@
+# The login server sends the sprite pair key to the official client (O827, server/README.md "Sprite key on the server
+# (O827)"; client side: client base patch 0223). The client's sprite pair is encrypted with a pair key Kp (32 random
+# bytes per pair release, client/tools/encrypt_pair.py). Kp lives on the VPS only, one file per pair number in
+# pairKeyDir (config.lua, default /etc/chaos/pair_keys, mode 600; admin app or chaos-ctl.sh pair-key-install N).
+#   * src/chaospairkey.h (new, Crypto++, header only): the request a client puts after the token in the second RSA block
+#     of the account login (CPK1, u16 pair, an HMAC proof with the client guard key over the session's XTEA key, the
+#     account, the build and the pair), the proof check against every key of clientGuardKey, the key file reader (64 hex
+#     digits or 32 raw bytes, read at each login), the wrap (AES-256-GCM under an HKDF of the guard key salted with the
+#     XTEA key), the answer.
+#   * protocollogin: the rest of the second RSA block and the XTEA key go to getCharacterList; after the password, the
+#     authenticator token and the client guard gate, login opcode 0xC7 (u16 pair, u8 status 0 ok / 1 no key / 2 refused,
+#     60 bytes) goes before the session key and the character list. A client that did not ask gets nothing new; a
+#     client that fails the guard gate (a staff IP's other client) or whose proof fails gets status 2 and no key.
+#     Failures are written to the client guard log.
+#   * clientguard: ClientGuard::guardKeys(), a copy of the usable keys. configmanager: pairKeyDir.
+# Test: server/tools/chaospairkey_server_test.cpp (ci.yml cuts the header out of this patch; the same vectors as the
+# client) and server/tools/pair_key_patch_test.py. Checked: applies with --fuzz=0 after 0001-0097 on the base tree; the
+# changed files pass g++ -fsyntax-only there. The engine was not built and linked, nor run against a client.
+diff --git a/src/clientguard.h b/src/clientguard.h
+--- a/src/clientguard.h
++++ b/src/clientguard.h
+@@ -16,6 +16,7 @@
+ 
+ #include <cstdint>
+ #include <string>
++#include <vector>
+ 
+ namespace ClientGuard {
+ 
+@@ -55,6 +56,8 @@
+ // the client's answer "cg1:<build>:<64 hex digits>" against every configured key
+ Answer checkAnswer(const std::string& payload, const std::string& nonce, const std::string& account,
+                    const std::string& character, uint16_t build);
++// Chaos (patch 0098): a copy of the usable keys (raw 32 bytes each), for the sprite pair key proof (src/chaospairkey.h)
++std::vector<std::string> guardKeys();
+ // the HMAC itself (raw 32 bytes); exposed for the startup self-test
+ std::string mac(const std::string& key, const std::string& nonce, const std::string& account,
+                 const std::string& character, uint16_t build);
+diff --git a/src/clientguard.cpp b/src/clientguard.cpp
+--- a/src/clientguard.cpp
++++ b/src/clientguard.cpp
+@@ -428,6 +428,12 @@
+ 	return k.keys.empty() ? Answer::NoKey : Answer::Wrong;
+ }
+ 
++std::vector<std::string> guardKeys()
++{
++	std::lock_guard<std::mutex> guard(cacheLock);
++	return keys().keys;
++}
++
+ void log(const std::string& event, uint32_t ip, const std::string& account, const std::string& character,
+          uint32_t clientId, const std::string& detail)
+ {
+diff --git a/src/configmanager.h b/src/configmanager.h
+--- a/src/configmanager.h
++++ b/src/configmanager.h
+@@ -96,6 +96,7 @@
+ 			CLIENT_GUARD_LOG_FILE,
+ 			PROXY_PROTOCOL_TRUSTED, // Chaos (patch 0025): PROXY protocol from the gateways
+ 			RSA_KEY_FILE, // Chaos (patch 0046): the login key file(s)
++			PAIR_KEY_DIR, // Chaos (patch 0098): the sprite pair keys, one file per pair number
+ 
+ 			LAST_STRING_CONFIG /* this must be the last one */
+ 		};
+diff --git a/src/configmanager.cpp b/src/configmanager.cpp
+--- a/src/configmanager.cpp
++++ b/src/configmanager.cpp
+@@ -340,6 +340,9 @@
+ 	string[CLIENT_GUARD_DOWNLOAD_URL] = getGlobalString(L, "clientGuardDownloadUrl", "");
+ 	string[CLIENT_GUARD_STAFF_IPS] = getGlobalString(L, "clientGuardStaffIps", "");
+ 	string[CLIENT_GUARD_LOG_FILE] = getGlobalString(L, "clientGuardLogFile", "data/logs/clientguard.log");
++	// Chaos (patch 0098): the sprite pair keys (src/chaospairkey.h, server/README.md "Sprite key on the server (O827)"):
++	// pairKeyDir/<pair number> holds the key of that pair (64 hex digits, mode 600; chaos-ctl.sh pair-key-install)
++	string[PAIR_KEY_DIR] = getGlobalString(L, "pairKeyDir", "/etc/chaos/pair_keys");
+ 	integer[CLIENT_GUARD_TIMEOUT] = getGlobalNumber(L, "clientGuardTimeout", 10);
+ 	// Chaos (patch 0047): failed-login limits (src/loginlimit.h, server/README.md "Failed-login limits"). After
+ 	// loginFailMaxPerIp failed logins from one IP, or loginFailMaxPerAccount on one account name, within loginFailWindow
+diff --git a/src/protocollogin.h b/src/protocollogin.h
+--- a/src/protocollogin.h
++++ b/src/protocollogin.h
+@@ -32,7 +32,7 @@
+ 		// nullptr when the name or password was wrong
+ 		// Chaos (patch 0021): clientId is the client version field; guardReason is set when the client guard's login gate
+ 		// failed for a staff IP (clientGuardStaffIps): only a staff account may go on then
+-		void getCharacterList(const std::string& accountName, const std::string& password, const std::string& token, uint16_t version, const std::shared_ptr<Account>& account, uint32_t clientId, const std::string& guardReason);
++		void getCharacterList(const std::string& accountName, const std::string& password, const std::string& token, uint16_t version, const std::shared_ptr<Account>& account, uint32_t clientId, const std::string& guardReason, const std::string& pairRequest, const std::string& xtea16);
+ };
+ 
+ #endif
+diff --git a/src/protocollogin.cpp b/src/protocollogin.cpp
+--- a/src/protocollogin.cpp
++++ b/src/protocollogin.cpp
+@@ -12,6 +12,7 @@
+ #include "iologindata.h"
+ #include "ban.h"
+ #include "clientguard.h"
++#include "chaospairkey.h"
+ #include "loginlimit.h"
+ #include "game.h"
+ 
+@@ -51,7 +52,7 @@
+ 	}
+ }
+ 
+-void ProtocolLogin::getCharacterList(const std::string& accountName, const std::string& password, const std::string& token, uint16_t version, const std::shared_ptr<Account>& checkedAccount, uint32_t clientId, const std::string& guardReason)
++void ProtocolLogin::getCharacterList(const std::string& accountName, const std::string& password, const std::string& token, uint16_t version, const std::shared_ptr<Account>& checkedAccount, uint32_t clientId, const std::string& guardReason, const std::string& pairRequest, const std::string& xtea16)
+ {
+ 	if (!checkedAccount) {
+ 		disconnectClient("Account name or password is not correct.", version);
+@@ -86,6 +87,23 @@
+ 		output->addByte(0);
+ 	}
+ 
++	// Chaos (patch 0098, O827): the sprite pair key, wrapped for this login, to a client that asked for it with a proof
++	// made with the client guard key; before the character list, whose outfits the client draws with the pair
++	const ChaosPairKey::Request pairReq = ChaosPairKey::parseRequest(reinterpret_cast<const uint8_t*>(pairRequest.data()), pairRequest.size());
++	if (pairReq.present) {
++		uint8_t status = ChaosPairKey::Refused;
++		const std::string body = ChaosPairKey::answer(ClientGuard::guardKeys(), g_config.getString(ConfigManager::PAIR_KEY_DIR), xtea16,
++		                                              accountName, ClientGuard::buildOf(clientId), pairReq,
++		                                              guardReason.empty() && ClientGuard::isOfficialClientId(clientId), status);
++		output->addByte(ChaosPairKey::LOGIN_OPCODE);
++		output->addBytes(body.data(), body.size());
++		if (status != ChaosPairKey::Ok) {
++			auto connection = getConnection();
++			ClientGuard::log(status == ChaosPairKey::NoKey ? "sprite pair key: none for this pair" : "sprite pair key refused",
++			                 connection ? connection->getIP() : 0, accountName, "", clientId, fmt::format("pair {:d}", pairReq.pair));
++		}
++	}
++
+ 	const std::string& motd = g_config.getString(ConfigManager::MOTD);
+ 	if (!motd.empty()) {
+ 		//Add MOTD
+@@ -184,6 +202,8 @@
+ 	key[1] = msg.get<uint32_t>();
+ 	key[2] = msg.get<uint32_t>();
+ 	key[3] = msg.get<uint32_t>();
++	// Chaos (patch 0098): the XTEA key as the client sent it, for the sprite pair key's proof and wrap
++	const std::string xtea16 = ChaosPairKey::xteaBytes(key[0], key[1], key[2], key[3]);
+ 	enableXTEAEncryption();
+ 	setXTEAKey(std::move(key));
+ 
+@@ -250,6 +270,11 @@
+ 	}
+ 
+ 	std::string authToken = msg.getString();
++	// Chaos (patch 0098): the rest of the second RSA block may carry the sprite pair key request (src/chaospairkey.h)
++	std::string pairRequest;
++	if (msg.getBufferPosition() < msg.getLength()) {
++		pairRequest.assign(reinterpret_cast<const char*>(msg.getBuffer()) + msg.getBufferPosition(), msg.getLength() - msg.getBufferPosition());
++	}
+ 
+ 	// Chaos (patch 0021): the client guard's login gate (src/clientguard.h). In "enforce" another client is refused here,
+ 	// before the password check; from a staff IP the decision waits for the account type (getCharacterList)
+@@ -278,9 +303,9 @@
+ 
+ 	// Chaos (patch 0014): the password check (database + PBKDF2) runs on the login worker, the answer on the dispatcher
+ 	auto thisPtr = std::static_pointer_cast<ProtocolLogin>(shared_from_this());
+-	bool queued = IOLoginData::loginserverAuthenticationAsync(accountName, password, [thisPtr, accountName, password, authToken, version, clientId, guardReason, clientIp](std::shared_ptr<Account> account) {
++	bool queued = IOLoginData::loginserverAuthenticationAsync(accountName, password, [thisPtr, accountName, password, authToken, version, clientId, guardReason, clientIp, pairRequest, xtea16](std::shared_ptr<Account> account) {
+ 		loginLimitRecord(clientIp, accountName, account != nullptr);
+-		thisPtr->getCharacterList(accountName, password, authToken, version, account, clientId, guardReason);
++		thisPtr->getCharacterList(accountName, password, authToken, version, account, clientId, guardReason, pairRequest, xtea16);
+ 	});
+ 	if (!queued) {
+ 		disconnectClient("Too many logins at the moment.\nPlease try again in a few seconds.", version);
+diff --git a/src/chaospairkey.h b/src/chaospairkey.h
+new file mode 100644
+--- /dev/null
++++ b/src/chaospairkey.h
+@@ -0,0 +1,322 @@
++// Cinders of Chaos engine patch 0098 (server/src-patches/0098-sprite-pair-key.patch, O827): the login server sends the
++// sprite pair key to the official client. Part of the engine, under its GPL-2.0 License (LICENSE in the server source root).
++//
++// The client's sprite pair (Tibia.dat, Tibia.spr, the shards) is encrypted with a pair key Kp: 32 random bytes per pair
++// release, kept on the VPS in pairKeyDir/<pair> (default /etc/chaos/pair_keys, mode 600; chaos-ctl.sh pair-key-install)
++// and on the build machine, never in the client. After the account login has passed (password, token, client guard gate)
++// a client that asked for it gets Kp of its pair, wrapped for this one login:
++//   request  (second RSA block, after the token and the stay-logged byte) = u16 4 | "CPK1" | u16 pair | 32-byte proof
++//   proof    = HMAC-SHA256(guard key, "chaos-pair-proof/v1" || xtea key (four u32 little endian) || u16 #account ||
++//              account || u16 build || u16 pair)                       (all u16 little endian)
++//   answer   = login opcode 0xC7 | u16 pair | u8 status (0 ok, 1 no key for this pair, 2 refused) | 60 bytes
++//   60 bytes = nonce (12) | AES-256-GCM(wrap key, nonce, Kp, additional data "CPK1" || u16 pair) | tag (16); zeros when
++//              status is not 0
++//   wrap key = HKDF-SHA256(ikm guard key, salt xtea key, info "chaos-pair-wrap/v1" || u16 #account || account || u16 pair)
++// The proof shows the client holds a guard key of clientGuardKey (client base patch 0035); the wrap binds Kp to this
++// session's XTEA key (sent under RSA, so only the server and this client know it), the account and the build key.
++// Client side and the shared vectors: client base patch 0223 (src/client/chaospairkey.h), client/tools/encrypt_pair.py;
++// test: server/tools/chaospairkey_server_test.cpp (cut out of this patch by ci.yml).
++// Limits: this keeps the pair unreadable on disk and in a copied client folder. A player's own running client holds Kp in
++// memory, so a memory dump during play can still take it (server/README.md "Sprite key on the server (O827)").
++
++#ifndef FS_CHAOSPAIRKEY_H_5B2E8C14A7D04F6BB1C93E7A0D62F815
++#define FS_CHAOSPAIRKEY_H_5B2E8C14A7D04F6BB1C93E7A0D62F815
++
++#include <cryptopp/aes.h>
++#include <cryptopp/filters.h>
++#include <cryptopp/gcm.h>
++#include <cryptopp/hkdf.h>
++#include <cryptopp/hmac.h>
++#include <cryptopp/misc.h>
++#include <cryptopp/osrng.h>
++#include <cryptopp/sha.h>
++
++#include <cctype>
++#include <cstdint>
++#include <fstream>
++#include <sstream>
++#include <string>
++#include <vector>
++
++namespace ChaosPairKey {
++
++constexpr uint8_t LOGIN_OPCODE = 0xC7;
++constexpr size_t KEY_LEN = 32;
++constexpr size_t PROOF_LEN = 32;
++constexpr size_t NONCE_LEN = 12;
++constexpr size_t TAG_LEN = 16;
++constexpr size_t WRAPPED_LEN = NONCE_LEN + KEY_LEN + TAG_LEN; // 60
++constexpr size_t REQUEST_LEN = 2 + 4 + 2 + PROOF_LEN;         // 40
++
++enum Status : uint8_t { Ok = 0, NoKey = 1, Refused = 2 };
++
++inline void putU16(std::string& s, uint32_t v)
++{
++	s.push_back(static_cast<char>(v & 0xFF));
++	s.push_back(static_cast<char>((v >> 8) & 0xFF));
++}
++
++inline void putU32(std::string& s, uint32_t v)
++{
++	for (int i = 0; i < 4; ++i) {
++		s.push_back(static_cast<char>((v >> (8 * i)) & 0xFF));
++	}
++}
++
++inline const CryptoPP::byte* bytes(const std::string& s) { return reinterpret_cast<const CryptoPP::byte*>(s.data()); }
++
++inline void cleanse(std::string& s)
++{
++	if (!s.empty()) {
++		CryptoPP::SecureWipeBuffer(reinterpret_cast<CryptoPP::byte*>(&s[0]), s.size());
++	}
++	s.clear();
++}
++
++inline std::string xteaBytes(uint32_t k0, uint32_t k1, uint32_t k2, uint32_t k3)
++{
++	std::string s;
++	for (uint32_t k : {k0, k1, k2, k3}) {
++		putU32(s, k); // as the client's msg:addU32 sent them
++	}
++	return s;
++}
++
++inline std::string hmacSha256(const std::string& key, const std::string& data)
++{
++	CryptoPP::HMAC<CryptoPP::SHA256> h(bytes(key), key.size());
++	std::string out(CryptoPP::SHA256::DIGESTSIZE, '\0');
++	h.CalculateDigest(reinterpret_cast<CryptoPP::byte*>(&out[0]), bytes(data), data.size());
++	return out;
++}
++
++inline std::string hkdfSha256(const std::string& ikm, const std::string& salt, const std::string& info)
++{
++	CryptoPP::HKDF<CryptoPP::SHA256> hkdf;
++	std::string out(KEY_LEN, '\0');
++	hkdf.DeriveKey(reinterpret_cast<CryptoPP::byte*>(&out[0]), out.size(), bytes(ikm), ikm.size(), bytes(salt),
++	               salt.size(), bytes(info), info.size());
++	return out;
++}
++
++inline std::string proof(const std::string& guardKey, const std::string& xtea16, const std::string& account,
++                         uint16_t build, uint16_t pair)
++{
++	std::string data = "chaos-pair-proof/v1" + xtea16;
++	putU16(data, static_cast<uint32_t>(account.size()));
++	data += account;
++	putU16(data, build);
++	putU16(data, pair);
++	return hmacSha256(guardKey, data);
++}
++
++inline std::string request(const std::string& guardKey, const std::string& xtea16, const std::string& account,
++                           uint16_t build, uint16_t pair)
++{
++	std::string r;
++	putU16(r, 4);
++	r += "CPK1";
++	putU16(r, pair);
++	return r + proof(guardKey, xtea16, account, build, pair);
++}
++
++struct Request {
++	bool present = false;
++	uint16_t pair = 0;
++	std::string proof;
++};
++
++// the request in the rest of the second RSA block (what follows the token): right after the stay-logged byte (a client
++// with the session key feature) or right after the token
++inline Request parseRequest(const uint8_t* data, size_t len)
++{
++	Request r;
++	for (size_t skip : {static_cast<size_t>(1), static_cast<size_t>(0)}) {
++		if (len < skip + REQUEST_LEN) {
++			continue;
++		}
++		const uint8_t* p = data + skip;
++		if (p[0] == 4 && p[1] == 0 && p[2] == 'C' && p[3] == 'P' && p[4] == 'K' && p[5] == '1') {
++			r.present = true;
++			r.pair = static_cast<uint16_t>(p[6] | (p[7] << 8));
++			r.proof.assign(reinterpret_cast<const char*>(p + 8), PROOF_LEN);
++			return r;
++		}
++	}
++	return r;
++}
++
++// true when the proof was made with one of the configured guard keys; `matched` is that key
++inline bool checkProof(const std::vector<std::string>& guardKeys, const std::string& xtea16, const std::string& account,
++                       uint16_t build, const Request& req, std::string& matched)
++{
++	if (!req.present || req.pair == 0 || req.proof.size() != PROOF_LEN) {
++		return false;
++	}
++	for (const std::string& key : guardKeys) {
++		if (key.size() != KEY_LEN) {
++			continue;
++		}
++		const std::string want = proof(key, xtea16, account, build, req.pair);
++		if (CryptoPP::VerifyBufsEqual(bytes(want), bytes(req.proof), PROOF_LEN)) {
++			matched = key;
++			return true;
++		}
++	}
++	return false;
++}
++
++inline std::string wrapKey(const std::string& guardKey, const std::string& xtea16, const std::string& account,
++                           uint16_t pair)
++{
++	std::string info = "chaos-pair-wrap/v1";
++	putU16(info, static_cast<uint32_t>(account.size()));
++	info += account;
++	putU16(info, pair);
++	return hkdfSha256(guardKey, xtea16, info);
++}
++
++// nonce (12) | AES-256-GCM of Kp | tag (16); "" on bad sizes
++inline std::string wrap(const std::string& guardKey, const std::string& xtea16, const std::string& account, uint16_t pair,
++                        const std::string& nonce, const std::string& pairKey)
++{
++	if (guardKey.size() != KEY_LEN || xtea16.size() != 16 || nonce.size() != NONCE_LEN || pairKey.size() != KEY_LEN) {
++		return std::string();
++	}
++	std::string k = wrapKey(guardKey, xtea16, account, pair);
++	std::string aad = "CPK1";
++	putU16(aad, pair);
++	std::string sealed;
++	try {
++		CryptoPP::GCM<CryptoPP::AES>::Encryption e;
++		e.SetKeyWithIV(bytes(k), k.size(), bytes(nonce), nonce.size());
++		CryptoPP::AuthenticatedEncryptionFilter f(e, new CryptoPP::StringSink(sealed), false, TAG_LEN);
++		f.ChannelPut(CryptoPP::AAD_CHANNEL, bytes(aad), aad.size());
++		f.ChannelMessageEnd(CryptoPP::AAD_CHANNEL);
++		f.ChannelPut(CryptoPP::DEFAULT_CHANNEL, bytes(pairKey), pairKey.size());
++		f.ChannelMessageEnd(CryptoPP::DEFAULT_CHANNEL);
++	} catch (const CryptoPP::Exception&) {
++		cleanse(k);
++		return std::string();
++	}
++	cleanse(k);
++	if (sealed.size() != KEY_LEN + TAG_LEN) {
++		return std::string();
++	}
++	return nonce + sealed;
++}
++
++inline std::string randomNonce()
++{
++	std::string n(NONCE_LEN, '\0');
++	CryptoPP::AutoSeededRandomPool rng;
++	rng.GenerateBlock(reinterpret_cast<CryptoPP::byte*>(&n[0]), n.size());
++	return n;
++}
++
++inline std::string fingerprint(const std::string& pairKey)
++{
++	static const char* hex = "0123456789abcdef";
++	const std::string m = hmacSha256(pairKey, "chaos-pair-fingerprint/v1");
++	std::string out;
++	for (size_t i = 0; i < 8; ++i) {
++		out.push_back(hex[(static_cast<uint8_t>(m[i]) >> 4) & 15]);
++		out.push_back(hex[static_cast<uint8_t>(m[i]) & 15]);
++	}
++	return out;
++}
++
++// a key file: 64 hex digits (surrounding white space allowed) or exactly 32 raw bytes; "" when neither
++inline std::string parseKeyFile(const std::string& text)
++{
++	if (text.size() == KEY_LEN) {
++		bool hexLike = true;
++		for (char c : text) {
++			hexLike = hexLike && std::isxdigit(static_cast<unsigned char>(c));
++		}
++		if (!hexLike) {
++			return text;
++		}
++	}
++	size_t a = 0, b = text.size();
++	while (a < b && std::isspace(static_cast<unsigned char>(text[a]))) {
++		++a;
++	}
++	while (b > a && std::isspace(static_cast<unsigned char>(text[b - 1]))) {
++		--b;
++	}
++	if (b - a != 2 * KEY_LEN) {
++		return std::string();
++	}
++	std::string out;
++	for (size_t i = a; i < b; i += 2) {
++		int v = 0;
++		for (size_t j = 0; j < 2; ++j) {
++			const char c = static_cast<char>(std::tolower(static_cast<unsigned char>(text[i + j])));
++			if (c >= '0' && c <= '9') {
++				v = v * 16 + (c - '0');
++			} else if (c >= 'a' && c <= 'f') {
++				v = v * 16 + (c - 'a' + 10);
++			} else {
++				return std::string();
++			}
++		}
++		out.push_back(static_cast<char>(v));
++	}
++	return out;
++}
++
++// Kp of `pair` from dir/<pair>; "" when there is none or it is not a key (read at each login: a key installed while
++// the server runs is used at once, a removed one stops being sent)
++inline std::string readKey(const std::string& dir, uint16_t pair)
++{
++	if (dir.empty() || pair == 0) {
++		return std::string();
++	}
++	std::ifstream in(dir + "/" + std::to_string(pair), std::ios::binary);
++	if (!in) {
++		return std::string();
++	}
++	std::ostringstream ss;
++	ss << in.rdbuf();
++	std::string text = ss.str();
++	std::string key = parseKeyFile(text);
++	cleanse(text);
++	return key;
++}
++
++// the 63 bytes after the opcode for this login: the wrapped key, or the status with zeros
++inline std::string answer(const std::vector<std::string>& guardKeys, const std::string& keyDir, const std::string& xtea16,
++                          const std::string& account, uint16_t build, const Request& req, bool guardPassed,
++                          uint8_t& status)
++{
++	std::string out;
++	putU16(out, req.pair);
++	std::string guardKey;
++	std::string body;
++	if (!guardPassed || !checkProof(guardKeys, xtea16, account, build, req, guardKey)) {
++		status = Refused;
++	} else {
++		std::string pairKey = readKey(keyDir, req.pair);
++		if (pairKey.empty()) {
++			status = NoKey;
++		} else {
++			body = wrap(guardKey, xtea16, account, req.pair, randomNonce(), pairKey);
++			status = body.empty() ? NoKey : Ok;
++		}
++		cleanse(pairKey);
++	}
++	cleanse(guardKey);
++	out.push_back(static_cast<char>(status));
++	if (status == Ok) {
++		out += body;
++	} else {
++		out.append(WRAPPED_LEN, '\0');
++	}
++	cleanse(body);
++	return out;
++}
++
++} // namespace ChaosPairKey
++
++#endif

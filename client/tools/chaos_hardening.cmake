@@ -93,6 +93,26 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND WIN32)
     endif()
 endif()
 
+# --- CHAOS_OBFUSCATE (O827, windows-package.yml input obfuscate; off by default): fewer names in the binary for a reader.
+# GCC / Clang: hidden symbol visibility (nothing is exported from the exe; the Lua bindings are compiled in, never looked
+# up by name) and the symbol table stripped at link (-s). MSVC adds nothing: a Release exe there has no exports and no PDB
+# is shipped, and LTO (above) already merges and renames across files. The client guard key was already split and
+# XOR-masked at build time (base patch 0035); the sprite pair key is never in the exe (base patch 0223).
+if(CHAOS_OBFUSCATE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    _chaos_try_cxx("-fvisibility=hidden" _chaos_cxx)
+    if(NOT CMAKE_VERSION VERSION_LESS 3.18)
+        include(CheckLinkerFlag)
+        foreach(_f -s -Wl,--exclude-libs,ALL)
+            string(MAKE_C_IDENTIFIER "CHAOS_LINK_${_f}" _id)
+            check_linker_flag(CXX "${_f}" ${_id})
+            if(${_id})
+                set(_chaos_link "${_chaos_link} ${_f}")
+                list(APPEND _chaos_on "${_f}")
+            endif()
+        endforeach()
+    endif()
+endif()
+
 # appended, never replacing what the toolchain or the base set (/EHsc, /O2, the runtime library)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}${_chaos_cxx}")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}${_chaos_cxx}")

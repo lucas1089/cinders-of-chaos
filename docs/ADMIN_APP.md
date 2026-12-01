@@ -270,6 +270,15 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
 
 - **Taxa de XP** (`xp-rate show | set N | reset [restart]`): x1 a x100 sobre os estágios da release, com backup do
   `config.lua` (`config.lua.before-xp-DATA`). Gravar vale no próximo reinício; Gravar e reiniciar reinicia já.
+- **Chave das sprites** (`pair-key-install N`, `pair-key-status`, O827; aba Comandos > Ações rápidas > Cliente e site >
+  cartão Chave das sprites > Ver chaves / Gravar chave): o cliente publicado traz as sprites cifradas e o servidor de login
+  entrega a chave do par só a um cliente oficial, depois do login. Grave a chave do par (64 dígitos hex, gerada na máquina
+  do build com `client/tools/encrypt_pair.py keygen`) antes de publicar o cliente desse par. A chave vai pelo stdin, fica só
+  na VPS (`/etc/chaos/pair_keys/N`, modo 600) e o app mostra só a impressão digital. Uma chave diferente para um par que já
+  tem chave é recusada; trocar é pela VPS: `read -rs K; printf '%s\n' "$K" | sudo .../chaos-ctl.sh pair-key-install N
+  --replace`. Pela VPS também: `sudo .../chaos-ctl.sh pair-key-install N ARQUIVO` com o arquivo da chave enviado por scp
+  (apague o arquivo depois). Botão novo: precisa do APK novo (Config > Atualização do app). server/README.md "Sprite key
+  on the server (O827)".
 - **Par do cliente** (`client-pair show | set N`, aba Comandos > cartão Par do cliente > Ver / Gravar): grava no `config.lua` (`chaosClientPair`) o par de sprites do cliente já publicado. O
   Atualizar servidor só instala os itens de um par novo (par 55: globos e brasa; par 56: armas de punho novas e as armas acima
   do nível 800) depois de gravar o número do par, depois de publicar a atualização do cliente. Número menor que o gravado é
@@ -505,6 +514,7 @@ Windows podem ter cada um a sua chave. Rodar de novo com a mesma chave não dupl
 `update-rollback`), `update-check`, `update-apply [--no-client] [--no-downloads] [--no-site] [--no-map]`, `update-status`,
 `update-rollback`, `update-log`, `engine-build [status | start [--client-build N] | log [N]]` (recompila o engine no GitHub, O436), `github-token-set` (o token do repositório privado no stdin, O530; `engine-build-token-set` é o mesmo) e `github-token-status`, `admin-desktop-releases` e `admin-desktop-asset-url TAG NOME` (o auto-atualizar do app do PC pergunta à VPS), `publish-update TAG` (atualização do cliente, docs/LAUNCH.md "Publishing a client
 update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `cf-tunnel-setup ENDEREÇO` (token no stdin), `cf-tunnel-status`, `cf-tunnel-firewall [status | on]`, `wsbridge [status | start | stop | build]`, `health`, `cleanup [--yes]`, `account-create NOME`,
+update"), `publish-log`, `site-install`, `site-log`, `areas-publish [--pictures] [--rotate]`, `house-fix [--write]`, `spawn-data [--write]`, `xp-rate`, `client-pair [show | set N]`, `pair-key-install N [ARQUIVO] [--replace]` e `pair-key-status` (chave das sprites, O827), `beta-mode [status | on | off] [restart]`, `clientservices-impl [status | rust | python]`, `health`, `cleanup [--yes]`, `account-create NOME`,
 `account-password NOME`, `discord-set CANAL` (URL no stdin) | `discord-enable` | `discord-disable` | `discord-test [CANAL|all]` | `discord-status`, `discord-bot status | install | set NOME | start | stop | restart | logs [N] | patchnotes`, `pay-status`, `pay-set NOME` (valor no stdin), `pay-test`, `pay-enable`, `pay-disable`, `newplayer-funnel`, `survey`, `game-health [--days N] [--kv | --json] [--pt]`, `balance-report [--days N | --season ID|current] [--pt] [--json] [--save] [--dm] | last | auto | timer on|off|status`, `install-admin`, `spectate NOME`, `spectate-pair [status | fetch | log [N]]`. Todos com argumentos conferidos (números, nomes, tags de release), nada de
 shell livre. Rode `chaos-ctl.sh help`. Aviso, expulsar, abrir, fechar e salvar passam pelo arquivo `remote.cmd`
 (`server/README.md`, "Remote admin commands"): o servidor do jogo precisa estar com os scripts novos.
@@ -531,6 +541,7 @@ acima).
 | `spectate`, `cast`, `spectate-pair status / fetch / log` | AR > Jogadores > Assistir jogador |
 | `update TAG`, `rollback` | AR > Servidor > Versão do servidor (Voltar versão em Mais) |
 | `xp-rate`, `client-pair`, `beta-mode`, `clientservices-impl` | AR > Servidor > Taxa de XP / Modo beta (testes); AR > Cliente e site > Par do cliente / Serviços da tela de login (Rust) |
+| `pair-key-install`, `pair-key-status` | AR > Cliente e site > Chave das sprites (Gravar chave / Ver chaves; O827, APK novo) |
 | `account-create`, `account-password`, `gm-set`, `vocations` | AR > Jogadores > Contas (Direitos de staff e Classes (ids) em Mais) |
 | `discord-*`, `discord-bot *` | AR > Discord e pagamentos > Discord / Bot do Discord (webhooks, Instalar, os valores e o patch automático em Mais) |
 | `pay-*` | AR > Discord e pagamentos > Pagamentos (doações) (chaves, Sandbox / Live, categoria, webhooks e Desativar em Mais) |

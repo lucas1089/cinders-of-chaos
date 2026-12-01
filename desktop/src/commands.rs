@@ -274,6 +274,11 @@ const CF_SETUP_P: &[Param] = &[
     text("host", "Endereço do jogo (ex.: play.seudominio.com)"),
     secret("token", "Token do túnel (eyJ...; vazio mantém o salvo)"),
 ];
+// O827: the key of a sprite pair (64 hex digits) goes on stdin; the pair number on the command line
+const PAIR_KEY_P: &[Param] = &[
+    int("n", "Par", 1, 65535, "93"),
+    secret("key", "Chave do par (64 dígitos hex)"),
+];
 const TESTERS_P: &[Param] = &[int("n", "Bots", 1, 150, "100"), int("m", "Minutos", 1, 1440, "60")];
 // O797: a run counted as players lasts at most 720 minutes (the switch at most 12 h)
 const TESTERS_COUNTED_P: &[Param] = &[int("n", "Bots", 1, 150, "100"), int("m", "Minutos", 1, 720, "240")];
@@ -397,6 +402,8 @@ pub static ACTIONS: &[Action] = &[
     act(Game, "Serviços de login", "Python ligado", "clientservices-impl python").t(60),
     act(Game, "Par do cliente", "Ver", "client-pair show").t(30),
     act(Game, "Par do cliente", "Definir", "client-pair set {n}").p(PAIR_P).ask().live(Live::NextInstall).t(30),
+    act(Game, "Chave das sprites", "Ver chaves", "pair-key-status").t(30).h("Os pares que têm chave no servidor de login e a impressão digital de cada uma; nunca a chave. docs/ADMIN_APP.md"),
+    act(Game, "Chave das sprites", "Gravar chave", "pair-key-install {n}").p(PAIR_KEY_P).ask().t(60).h("O cliente publicado traz as sprites cifradas; o servidor de login entrega a chave do par só a um cliente oficial. A chave (64 dígitos hex, gerada na máquina do build) vai pelo stdin e só fica na VPS (/etc/chaos/pair_keys/N, modo 600). Trocar a chave de um par que já tem outra é pela VPS (--replace). docs/ADMIN_APP.md"),
     act(Game, "Mapa", "Publicar áreas da caixa de entrada", "areas-publish").t(120),
     act(Game, "Mapa", "Novo endereço das áreas", "areas-publish --rotate").ask().t(120),
     act(Game, "Mapa", "Ver correções de casas", "house-fix").t(600).h("Só lê o mapa (O758): as correções de flags das casas que o corretor faria e o que fica para uma pessoa. O servidor continua ligado."),

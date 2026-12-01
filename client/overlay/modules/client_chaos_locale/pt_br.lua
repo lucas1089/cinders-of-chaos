@@ -7797,5 +7797,10 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Achievement: Hired Blade (complete 25 bounty contracts)."] = "Conquista: Hired Blade (complete 25 contratos de recompensa).",
   ["Boss: The Rotmother (rare drop, whole account)."] = "Chefe: The Rotmother (drop raro, para a conta toda).",
   ["Boss: the Ashen Sepulchre's first four bosses (rare drop, whole account)."] = "Chefe: os quatro primeiros chefes do Ashen Sepulchre (drop raro, para a conta toda).",
+  -- the sprite pair key at the account login (client base patch 0223, O827; gamelib/protocollogin.lua)
+  ["The server has no key for sprite pair %d. Update the client through the launcher."] = "O servidor não tem a chave do par de sprites %d. Atualize o cliente pelo launcher.",
+  ["The server did not accept this client for the sprite key. Start the game through the launcher."] = "O servidor não aceitou este cliente para a chave das sprites. Abra o jogo pelo launcher.",
+  ["The sprite key from the server does not open sprite pair %d."] = "A chave das sprites enviada pelo servidor não abre o par de sprites %d.",
+  ["The server sent no key for the sprites of this client. Update the server or the client."] = "O servidor não enviou a chave das sprites deste cliente. Atualize o servidor ou o cliente.",
 }
 return ChaosLocaleStrings['pt-BR']

@@ -102,6 +102,16 @@ on:
         type: boolean
         required: false
         default: false
+      encrypt_pair:
+        description: "Sprite pair key (O827): build the clients with -DCHAOS_REQUIRE_PAIR_KEY=ON (a plain pair is refused, no sprite dump) and encrypt the pair. The separate downloads use the secret CHAOS_PAIR_KEY (the key of pair client_pair.py assets, also installed on the VPS: admin app Chave das sprites); the full Windows zip gets a key of its own for its local server. Off: as before"
+        type: boolean
+        required: false
+        default: false
+      obfuscate:
+        description: "Extra release flags (O827): Linux client through chaos_hardening.cmake with LTO, -fvisibility=hidden and stripped symbols (CHAOS_OBFUSCATE); the Windows exe already has LTO, no PDB and no exports"
+        type: boolean
+        required: false
+        default: false
       map_editor:
         description: "Map editor of the Windows zip: ours (newest mapeditor-* release of 'Map editor build'; upstream with a warning when there is none) or upstream (their release)"
         type: choice
@@ -130,6 +140,10 @@ env:
   # repository variable (Settings > Secrets and variables > Actions > Variables), not a secret: it is a public address
   WS_URL: ${{ vars.CHAOS_WS_URL }}
   ALLOW_DEV_KEY: ${{ inputs.allow_dev_key && 'true' || 'false' }}
+  # O827 (client base patch 0223, engine patch 0098): the sprite pair encrypted, its key held by the login server
+  ENCRYPT_PAIR: ${{ inputs.encrypt_pair && 'true' || 'false' }}
+  REQUIRE_PAIR_KEY: ${{ inputs.encrypt_pair && 'ON' || 'OFF' }}
+  OBFUSCATE: ${{ inputs.obfuscate && 'ON' || 'OFF' }}
   # vcpkg registry state for the engine's libraries (tag 2023.12.12: Boost 1.83); fmt is pinned to 9.1.0 below
   ENGINE_VCPKG_BASELINE: c8696863d371ab7f46e213d8f5ca923c4aef2a00
   MARIADB_VERSION: "10.11.14"
@@ -493,6 +507,9 @@ jobs:
           vs=${vs:-image-${ImageVersion:-unknown}}
           keyhash=$(printf '%s' "$CHAOS_CLIENT_KEY" | sha256sum | cut -d' ' -f1)
           recipe="client-win-v3 windows-2025 x64-windows-static Release Ninja lto+harden launcher-only build=$CLIENT_BUILD"
+          # O827: only a run with the options on changes the recipe (a default run keeps its cache)
+          if [ "$REQUIRE_PAIR_KEY" = ON ]; then recipe="$recipe pairkey"; fi
+          if [ "$OBFUSCATE" = ON ]; then recipe="$recipe obfuscate"; fi
           hardening=$(sha256sum ../chaos/client/tools/chaos_hardening.cmake | cut -d' ' -f1)
           hash=$({ echo "$recipe"; echo "vs=$vs"; echo "key=$keyhash"; echo "flags=$hardening"; printf '%s\n' "$files" | xargs -d '\n' sha256sum; } | sha256sum | cut -d' ' -f1)
           echo "recipe: $recipe"; echo "visual studio: $vs"; echo "source files: $(wc -l <<<"$files")"; echo "key hash: $hash"
@@ -536,7 +553,7 @@ jobs:
           if not exist vcpkg git clone https://github.com/microsoft/vcpkg vcpkg
           call vcpkg\bootstrap-vcpkg.bat -disableMetrics
           if errorlevel 1 exit /b 1
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_TOOLCHAIN_FILE=%CD%\vcpkg\scripts\buildsystems\vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows-static -DCHAOS_CLIENT_BUILD=%CLIENT_BUILD% -DCHAOS_REQUIRE_LAUNCHER=ON -DCMAKE_POLICY_DEFAULT_CMP0069=NEW -DCMAKE_PROJECT_INCLUDE=%GITHUB_WORKSPACE%\chaos\client\tools\chaos_hardening.cmake
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_TOOLCHAIN_FILE=%CD%\vcpkg\scripts\buildsystems\vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows-static -DCHAOS_CLIENT_BUILD=%CLIENT_BUILD% -DCHAOS_REQUIRE_LAUNCHER=ON -DCHAOS_REQUIRE_PAIR_KEY=%REQUIRE_PAIR_KEY% -DCHAOS_OBFUSCATE=%OBFUSCATE% -DCMAKE_POLICY_DEFAULT_CMP0069=NEW -DCMAKE_PROJECT_INCLUDE=%GITHUB_WORKSPACE%\chaos\client\tools\chaos_hardening.cmake
           if errorlevel 1 exit /b 1
           cmake --build build --parallel %NUMBER_OF_PROCESSORS%
           if errorlevel 1 exit /b 1
@@ -952,6 +969,19 @@ jobs:
           # keep the configured, unpacked tree (updater settings already written) for the separate client download,
           # which sets the server host and RSA key into init.lua before packing
           cp -a "$P/client" clienttree
+          # O827: with encrypt_pair the exe refuses a plain pair. The full package plays on its own local server, so it
+          # gets a key of its own (made here, never the live one): the client's pair is encrypted with it and the server
+          # reads it from server\pair_keys\<pair> (config.lua pairKeyDir). The key is in this zip by design: it opens
+          # only this zip's pair.
+          if [ "$ENCRYPT_PAIR" = true ]; then
+            pair=$(python3 -I chaos/server/tools/client_pair.py assets)
+            mkdir -p "$P/server/pair_keys"
+            python3 -I chaos/client/tools/encrypt_pair.py keygen "$P/server/pair_keys/$pair"
+            python3 -I chaos/client/tools/encrypt_pair.py encrypt-dir "$P/client/data/things/1098" --pair "$pair" \
+              --key-file "$P/server/pair_keys/$pair"
+            printf '\r\n-- O827: the sprite pair key of this package (engine patch 0098)\r\npairKeyDir = "pair_keys"\r\n' \
+              >> "$P/server/config.lua"
+          fi
           # the full local package has no live update site: its launcher gets no launcher.json (so it only plays) and
           # start-client.bat starts the game through it with --play-local (the game wants a start ticket, base patch 0198);
           # chaos_build.txt tells it the client build
@@ -970,9 +1000,14 @@ jobs:
         env:
           CHAOS_RSA_PUBLIC: ${{ secrets.CHAOS_RSA_PUBLIC || vars.CHAOS_RSA_PUBLIC }}
           CHAOS_CLIENT_KEY: ${{ secrets.CHAOS_CLIENT_KEY }}
+          CHAOS_PAIR_KEY: ${{ secrets.CHAOS_PAIR_KEY }}
         run: |
           set -euo pipefail
           P=CindersOfChaos
+          if [ "$ENCRYPT_PAIR" = true ] && ! [[ "$CHAOS_PAIR_KEY" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error::encrypt_pair needs the secret CHAOS_PAIR_KEY (64 hex digits: client/tools/encrypt_pair.py keygen on the build machine; the same key on the VPS: admin app Chave das sprites)"
+            exit 1
+          fi
           crlf() { sed 's/\r$//; s/$/\r/' "$1" > "$2"; }
           info() {
             {
@@ -992,6 +1027,12 @@ jobs:
             set -euo pipefail
             cp -a clienttree "$C"
             python3 -I chaos/client/tools/set_server_host.py "$C" "$SERVER_HOST" --site-url "$SITE_URL" --ws-url "$WS_URL"
+            # O827: the live key (secret CHAOS_PAIR_KEY); prints only its fingerprint
+            if [ "$ENCRYPT_PAIR" = true ]; then
+              python3 -I chaos/client/tools/encrypt_pair.py encrypt-dir "$C/data/things/1098" \
+                --pair "$(python3 -I chaos/server/tools/client_pair.py assets)" --key-env CHAOS_PAIR_KEY
+            fi
+            python3 -I chaos/client/tools/set_server_host.py "$C" "$SERVER_HOST" --site-url "$SITE_URL"
             python3 -I chaos/client/tools/set_rsa_key.py "$C" --from-env CHAOS_RSA_PUBLIC \
               $([ "$ALLOW_DEV_KEY" = true ] && echo --allow-default)
             python3 -I chaos/client/tools/make_update_manifest.py build "$C" --dry-run --min-package "$CLIENT_BUILD"
@@ -1013,6 +1054,10 @@ jobs:
           # and the full package keeps its own
           cp -al "$P/server" "$P/mariadb" "$P/start-server.bat" "$P/stop-server.bat" "$S/"
           cp --remove-destination "$P/server/config.lua" "$S/server/config.lua"
+          # O827: the full package's own pair key stays out of the separate server (it reads pairKeyDir's default,
+          # /etc/chaos/pair_keys, or what its owner sets)
+          rm -rf "$S/server/pair_keys"
+          sed -i '/^-- O827: the sprite pair key of this package/d; /^pairKeyDir = "pair_keys"/d' "$S/server/config.lua"
           python3 -I - "$S/server/config.lua" "$SERVER_HOST" <<'PY'
           import re, sys
           path, host = sys.argv[1], sys.argv[2]
@@ -1320,6 +1365,11 @@ jobs:
           gcc=$(g++ -dumpfullversion -dumpmachine | tr '\n' ' ')
           keyhash=$(printf '%s' "$CHAOS_CLIENT_KEY" | sha256sum | cut -d' ' -f1)
           recipe="client-linux-v1 ubuntu-22.04 Release make LUAJIT=ON PHYSFS=libphysfs.so OPENAL=libopenal.so build=$CLIENT_BUILD"
+          # O827: only a run with the options on changes the recipe (a default run keeps its cache)
+          if [ "$REQUIRE_PAIR_KEY" = ON ]; then recipe="$recipe pairkey"; fi
+          if [ "$OBFUSCATE" = ON ]; then
+            recipe="$recipe obfuscate flags=$(sha256sum "$GITHUB_WORKSPACE/chaos/client/tools/chaos_hardening.cmake" | cut -d' ' -f1)"
+          fi
           hash=$({ echo "$recipe"; echo "g++ $gcc"; echo "$debs"; echo "key=$keyhash"; printf '%s\n' "$files" | xargs -d '\n' sha256sum; } | sha256sum | cut -d' ' -f1)
           echo "recipe: $recipe"; echo "g++ $gcc"; echo "source files: $(wc -l <<<"$files")"; echo "key hash: $hash"
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
@@ -1342,7 +1392,8 @@ jobs:
           cd build
           cmake "$GITHUB_WORKSPACE/game" -DCMAKE_BUILD_TYPE=Release -DLUAJIT=ON \
             -DPHYSFS_LIBRARY=/usr/lib/x86_64-linux-gnu/libphysfs.so -DOPENAL_LIBRARY=/usr/lib/x86_64-linux-gnu/libopenal.so \
-            -DCHAOS_CLIENT_BUILD="$CLIENT_BUILD"
+            -DCHAOS_CLIENT_BUILD="$CLIENT_BUILD" -DCHAOS_REQUIRE_PAIR_KEY="$REQUIRE_PAIR_KEY" \
+            $([ "$OBFUSCATE" = ON ] && echo "-DCMAKE_PROJECT_INCLUDE=$GITHUB_WORKSPACE/chaos/client/tools/chaos_hardening.cmake -DCHAOS_OBFUSCATE=ON")
           make -j"$(nproc)"
 
       # the compiled files only, in built/ (the cache path); package_client.sh wants exactly one ELF executable there
@@ -1370,6 +1421,7 @@ jobs:
         env:
           CHAOS_RSA_PUBLIC: ${{ secrets.CHAOS_RSA_PUBLIC || vars.CHAOS_RSA_PUBLIC }}
           CHAOS_CLIENT_KEY: ${{ secrets.CHAOS_CLIENT_KEY }}
+          CHAOS_PAIR_KEY: ${{ secrets.CHAOS_PAIR_KEY }}
         run: |
           set -euo pipefail
           P=CindersOfChaos-Client-Linux
@@ -1383,6 +1435,15 @@ jobs:
           python3 -I chaos/client/tools/sprites/spr_shards.py split things/Tibia.spr "$P/data/things/1098"
           python3 -I chaos/client/tools/sprites/spr_shards.py verify things/Tibia.spr "$P/data/things/1098"
           rm -rf things
+          # O827: the pair encrypted with the live key (secret CHAOS_PAIR_KEY); the exe was built to refuse a plain one
+          if [ "$ENCRYPT_PAIR" = true ]; then
+            if ! [[ "$CHAOS_PAIR_KEY" =~ ^[0-9a-fA-F]{64}$ ]]; then
+              echo "::error::encrypt_pair needs the secret CHAOS_PAIR_KEY (64 hex digits)"
+              exit 1
+            fi
+            python3 -I chaos/client/tools/encrypt_pair.py encrypt-dir "$P/data/things/1098" \
+              --pair "$(python3 -I chaos/server/tools/client_pair.py assets)" --key-env CHAOS_PAIR_KEY
+          fi
           # the same updater settings as the Windows client (client/MANIFEST.md "Signed updater")
           if [ -n "$UPDATE_MANIFEST" ] && [ -n "$UPDATE_PUBLIC_KEY" ]; then
             python3 -I chaos/client/tools/set_update_config.py "$P" \
