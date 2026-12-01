@@ -7470,8 +7470,38 @@ def gamble_pick(st):
     return rows[0] if rows else None
 
 
-def gamble_verdict(row, a, b, used_before, used_after):
-    """(status, text) for a purchase: the money falls by the price, the row is marked sold, the backpack holds one more thing"""
+def gamble_held(reply, iid):
+    """the copies of server item iid a `!tester count ID` answer reports (worn and in every bag the character carries), or None"""
+    if not isinstance(reply, dict) or reply.get('err') or iid is None:
+        return None
+    for e in reply.get('n') or []:
+        if isinstance(e, dict) and str(e.get('id')) == str(iid):
+            return int(e.get('n') or 0)
+    return None
+
+
+INBOX_WORDS = ('inbox', 'caixa de entrada')
+
+
+def gamble_inbox(reply):
+    """true when the Gambler's `result` says the piece went to the inbox (a full backpack or no capacity)"""
+    d = (reply or {}).get('data') if isinstance(reply, dict) else None
+    text = str((d or {}).get('text') or '').lower() if isinstance(d, dict) else ''
+    return any(w in text for w in INBOX_WORDS)
+
+
+async def gamble_count(io, row):
+    """O821: the copies of the stock row's item the character holds (`!tester count ID`), or None"""
+    iid = row.get('id')
+    if iid is None:
+        return None
+    return gamble_held(await io.helper('count %s' % iid, 'count', HELPER_WAIT), iid)
+
+
+def gamble_verdict(row, a, b, held_before, held_after, bought=None):
+    """(status, text) for a purchase: the money falls by the price, the row is marked sold, the character holds one more copy of the
+    item (O821: counted by its server id, worn or in any bag; the backpack's used slots proved nothing: the gold paid leaves coin
+    stacks, an empty slot of the body takes the piece, and `!tester bag` tops up the supplies) or the Gambler said it went to the inbox"""
     if not isinstance(b, dict):
         return SKIP, 'no state after the purchase'
     spent = int(a.get('money') or 0) - int(b.get('money') or 0)
@@ -7480,9 +7510,12 @@ def gamble_verdict(row, a, b, used_before, used_after):
     now = next((e for e in b.get('items') or [] if e.get('i') == row.get('i')), None)
     if now is not None and not now.get('sold'):
         return FAIL, 'stock %s was paid for and is not marked sold' % row.get('i')
-    if used_before is not None and used_after is not None and used_after <= used_before:
-        return FAIL, 'stock %s (%s) was paid for and the backpack holds no new item (%s -> %s slots)' % (row.get('i'), row.get('n'), used_before, used_after)
-    return PASS, 'bought %s (%s) for %s gold: marked sold, the bag holds it' % (row.get('n'), row.get('sn'), row['p'])
+    if gamble_inbox(bought):
+        return PASS, 'bought %s (%s) for %s gold: marked sold, it went to the inbox' % (row.get('n'), row.get('sn'), row['p'])
+    if held_before is not None and held_after is not None and held_after <= held_before:
+        return FAIL, 'stock %s (%s) was paid for and the character holds no new copy of item %s (%s -> %s) and no inbox was named' % (
+            row.get('i'), row.get('n'), row.get('id'), held_before, held_after)
+    return PASS, 'bought %s (%s) for %s gold: marked sold, the character holds it' % (row.get('n'), row.get('sn'), row['p'])
 
 
 async def check_chore_gamble(io, name, cls, level):
@@ -7499,15 +7532,13 @@ async def check_chore_gamble(io, name, cls, level):
         row = gamble_pick(a)
         if row is None:
             return Result(key, name, cls, SKIP, 'the Gambler has %d piece(s); the bot has %s gold for none' % (len(a.get('items') or []), a.get('money')), fallbacks)
-        bag0 = await io.helper('bag', 'bag', HELPER_WAIT)
+        held0 = await gamble_count(io, row)
         await io.sleep(GAMBLE_GAP)   # O660: the window answers one request in 300 ms (cfg.requestMs): a buy right after the open is dropped, unanswered
         bought = await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), ANSWER)
         await io.sleep(1.0)
         again = await io.request('gamble', 'open', {}, ('state',), ANSWER)
-        bag1 = await io.helper('bag', 'bag', HELPER_WAIT)
-        status, text = gamble_verdict(row, a, (again or {}).get('data') if isinstance(again, dict) else None,
-                                      (bag0 or {}).get('used') if isinstance(bag0, dict) else None,
-                                      (bag1 or {}).get('used') if isinstance(bag1, dict) else None)
+        held1 = await gamble_count(io, row)
+        status, text = gamble_verdict(row, a, (again or {}).get('data') if isinstance(again, dict) else None, held0, held1, bought)
         if status == FAIL and gamble_refused(bought):   # O660: the server said no and charged nothing: a refusal, not a free purchase
             status, text = SKIP, 'the Gambler refused the purchase: %s' % gamble_refusal(bought, None)
         return Result(key, name, cls, status, text, fallbacks)

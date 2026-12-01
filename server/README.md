@@ -6667,7 +6667,11 @@ look, shaders `{n, o, s}` by shader name.
 - **Owned**: the engine's rules. `Player:hasOutfit(look, 0)` and the addons (3, else 1 and 2), `Player:hasMount(id)`;
   wings, auras and shaders by the bits of the reserved storages `Player::hasWing / hasAura / hasShader` read
   (10002012 / 10002023 / 10002034 + (id - 1) // 31, bit (id - 1) % 31); an access player owns everything, a premium
-  entry needs premium.
+  entry needs premium. Outfits too since O822: `Player:hasOutfit` has no premium rule, the engine's `Player::canWear` and
+  the outfit window (`Player::getOutfitAddons`) have it, so the wardrobe used to mark the premium stock outfits (Barbarian,
+  Druid, Wizard, Noblewoman, Summoner, Warrior and their male twins) owned for a character without premium, the outfit
+  window left them out and the engine refused them (tester report 2026-11-30: 249 refusals, 100 bots with the two lists
+  apart). `freePremium` is off on this server.
 - **Source**: exclusives (`exclusives_core.lua` `K.how`: "Achievement: ...", "Boss: ..., rare drop"), class looks
   ("Class: <name>", `class_looks_core.lua`), store offers at any depth of `shop_config.lua` ("Store"); an outfit with
   `unlocked="yes"` is "Free" ("Free; addons: Store" when its addons are sold). Unknown otherwise.
@@ -10398,6 +10402,12 @@ houses are bought, the helper's `leave` gives back only the bot's own house, `te
 tester. That SQL line holds only with the server down: a running server writes its houses from memory at the next save, so the in-game
 leave before the run ends is the real guarantee (stop the server before a cleanup, as the admin app's Apagar does).
 
+O821: the bank proof reads the bank again after the "hi, balance" talk and proves the move from that read; the banker's balance is a
+finding only when it matches neither read; gold the server put into the bank on its own during the move ("Auto loot: 16 gold to your
+bank.", a pet's fetch, the auto seller, in English or pt-BR: `tester_home.credits`) is counted like a tester's transfer. The walking run
+of 2026-11-30 had "+42216 (want +42200)" and "the banker said 41082, the bank holds 41066" on one visit: 16 gold arrived between the
+first read and the talk.
+
 Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the locker's container and the
 stash window it opens, the bank window answers (opcode 60 `open`), the banker and broker lines, the premium rule of the base house
 purchase, "aleta sio" and its 0x97 / 0x8A window, the bed logout, the door's solid state, `Player:getHouse`, `House:getAccessList`
@@ -10705,6 +10715,32 @@ Not run on the live server yet: no server was at hand for this change. Unverifie
 the base engine sends it to a client without the markers, the speed numbers of a mount, the wardrobe and Cosmetics answers for a tester,
 the beta coins on a tester account and a purchase with them, the pets state of a tester with no pet, and the level-up wings for its own
 level up (the findings above say so if any of it is off).
+
+**Fixes after the run of 2026-11-30 (O822).** The section of that report and what each finding was:
+- "THE MOUNT SPEED IS NOT APPLIED" (2536 on foot, 2056 mounted): a bot error. The verdict compared the median of every foot speed of
+  the run (150 bots, most of high level) with the median of the three rides (other bots, lower levels). Each ride had gained the mount's
+  speed (no per-toggle "mount speed not applied" finding came; mounts.xml gives 20 or 30). Now each toggle that changes the mount state
+  records a pair, the speed of that bot just before and just after (`tester_style.add_speed_pair`), and the verdict, the medians and the
+  "+N a toggle" of the report come from the pairs only. Note for the owner: +20 speed changes the engine's step time only at low speeds
+  (speed 2056 and 2076 both step in 150 ms); a mount is a look at high level, which is the stock rule and was left as it is.
+- "an outfit refused although owned" (looks 147-149) and "the wardrobe and the outfit window disagree" (140-142, 147-149 only in the
+  wardrobe): a game error, the wardrobe (see "Wardrobe catalogue": premium outfits). The outfit window was right.
+- "the outfit changed after relog" (look 13x -> 128): a game error, the base `login.lua` (see "The chosen look survives a relog (O822)").
+  The bots made it worse: they were created female (the `sex` column's default 0) in the male look 128. `testers.py setup` now writes
+  `sex` 1 with look 128.
+- "mount refused where it is allowed" (1x, the text after the toggle was an unrelated mana and rune line): the engine's
+  `Player::toggleMount` refuses without a word when the worn look is not an outfit of the character's sex. That was the female tester
+  in look 128 (from the setup, or put back by the old login restore). Fixed by the two items above; the finding rule stays.
+- "a cosmetic shown that is not worn" (122x, the Laurel Steps footprint): a bot error. A `select` makes the server write the choice,
+  broadcast the new look (`looks`), send the fresh rows (`state`) and then the `result`; the bot judged the look at once against its rows
+  of before the select. `tester_style.CosmeticView` keeps the bot's own look until the rows that follow it and judges it then; every
+  `state` the server sends becomes the bot's rows (`style_ext`).
+- "a cosmetic lost after relog" (3x, killfx 142, footprint 460): a bot error. Back to the default (id 0) is a `select` with no new
+  look, so the bot did not ask for the rows again and kept the old piece as worn for the next relog check. The rows a select sends unasked
+  are its rows now (same `style_ext` change).
+
+Tests: `tester_style_test.py` (paired speeds and the run's numbers, the look and rows order of a select on a fake bot, the default
+choice), `testers_test.py` (the setup's sex), `tests/wardrobe_test.lua`, `tools/patch_base_login_look_test.py`.
 ### Bots craft and use professions (O810)
 
 Owner 2026-11-30 (pt-BR): "Faça os bots usarem crafting e profissões."
@@ -10763,6 +10799,11 @@ a craft; an orb that does nothing, that changed another piece, not counted off, 
 allowlist or of a kept copy; a Gambler offer above the character level or a unique from it; a profession not rising after a gather that
 gave materials; a gather spot that gives nothing over 6 uses; a server text with nil or a placeholder; a crafting window that did not
 answer or answered broken JSON; a tester in a player's book of the Orb Exchange.
+
+O821: the Gambler purchase (here and in the check `chore_gamble`) is proved by the copies of the bought item, `!tester count ID`
+before and after (worn or in any bag), or by the Gambler's line that the piece went to the inbox; the backpack's used slots proved
+nothing (the walking run of 2026-11-30: 22 false "item lost" findings, "14 -> 3 slots": the gold paid leaves its coin stacks, the piece
+goes onto an empty body slot, and `!tester bag` tops up the supplies). An older helper without `count`: the gold and the sold mark only.
 
 **Report.** "Crafting and professions (O810)": professions taken and their levels, gathers by kind and spot (tries, tool used, gathered),
 crafts by recipe (ok / refused / fault), orbs used, gems and runes, salvage, gambles, fusions, orb exchange orders, materials sold, gold
@@ -10932,6 +10973,10 @@ not reach.
 **Report.** "Shops and exchange (O814)": visits per NPC, windows read, items bought and the gold paid, items and kinds sold and the gold
 earned, the exchange (Conquest looks, trades and tokens, conversions, flask asks and upgrades, silent keywords), the wants that sent a
 bot, the refusals a player meets, the market floor rule, helper teleports in place of walking, the findings. Data: run.json `shops`.
+
+O821: the NPC lists are keyed by the item's own name from the installed items.xml (`tester_shops.item_names`), the name the trade window
+shows; a base list names its entries as it likes (Hedtor's "bow" is item 2684, a carrot), and matching by that name made 14 false gold
+loops in the run of 2026-11-30. The game rule and its CI check: "Item prices", "No gold loop between two shops (O821)".
 
 Not run on the live server yet: no server was at hand for this change. Unverified until the next run: the walk to Iselde Varrow and the
 Gambler from the temple, her "wares" opening the window for a tester, the `count` answer right after a buy (the gold of a bank payment
@@ -11349,6 +11394,39 @@ the testers themselves, so a pair row there may take a bot outside the hub.
 
 Not run on the live server yet: no server was at hand for this change. Unverified until the first run: the real walks to every row, the
 pairing of the module steps, the time limits against real rows, the opcode answers, and the walking of a guided run with closed mode on.
+
+### Tester report fixes (O823)
+
+From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their
+counts over a relog (their own sections). Bot fixes, so the report shows real faults only:
+
+- **Bestiary kill not counted**: the server sends the Bestiary `kill` push at the death, the loot filter's `kill` after the
+  loot is dropped, so the push came first and the bot waited for another one. `tester_codex.py` `BestiaryWatch` keeps a push
+  that came first for `KILL_WAIT` seconds and counts the bot's kill with it.
+- **goblin_kills behind the bot's count**: the bot counted every monster with "goblin" in its name (Mountain Goblin); the
+  server counts the treasure goblins of `treasure_goblin_config.lua` (`ChaosTreasureGoblin.isGoblinName`). `tester_codex.py`
+  `is_goblin` reads the same names.
+- **Template placeholder in a text**: an NPC marks its keywords in braces ("I can {heal} you"). `tester_explore.py`
+  `is_template_name` reports a brace only for a template variable: one of `TEMPLATE_KEYS` ({count}, {name}, {player}...), or a
+  name with an underscore, a dot, a digit or camelCase.
+- **Window answer that is not JSON (opcode 39)**: no opcode of ours. The bot finds the 0x32 header by a scan of the decrypted
+  message, and a position x 10034 is the bytes 0x32 0x27. `tester_explore.py` `window_finding` drops a body with control
+  bytes, one that is not UTF-8 and an opcode that is not in `chaos_constants.lua`.
+- **NPCs that did not answer hi**: the NPC's answer (talk type 10) carries the NPC's position, like a say (the engine's
+  `sendCreatureSay`). `tester_social.py` `parse_talk` read it as a private line with no position, so the text came out wrong
+  and the bots heard no NPC. Before the fix the run reached 1 NPC of 441. Helper `path npc` now walks to a tile in talk range
+  across a counter when no tile next to the NPC is free (`H.NPC_TALK` = 3).
+- **Not possible after a mana potion**: the helper's `info` named the stock potion's client id even when the bot carried
+  none. The engine found no such item in the bags and answered "Sorry, not possible." `info` now names the Everfull flask of
+  the highest tier the bot carries and may drink (`H.pickPotion`), else a stock potion it carries, else 0. A "not possible"
+  right after a potion stops that kind until the next `info`.
+- **Helper v54**: `mount give` writes no storage key in the engine's reserved range (the current mount 10002011: "Accessing
+  reserved range", 311 log lines a run). It tames the mount and names its client id (`look`). The engine sets the current mount
+  when the bot sends the outfit packet (0xD3) with that mount, and clears it at `removeMount`. The `mount_ride` check still
+  needs that packet before the mount button (mounts are another change).
+
+Tests: `tests/bestiary_test.lua`, `tests/achievements_test.lua`, `tests/tester_helper_test.lua`, `tools/tester_codex_test.py`,
+`tools/tester_explore_test.py`, `tools/tester_social_test.py`, `tools/tester_quests_test.py`, `tools/testers_test.py`.
 
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
@@ -20083,6 +20161,16 @@ the gold per hour.
 | crafted equipment whose expected sale beats materials + cost | 20 | 0 |
 | crafting loops (NPC-bought materials + cost < product) | 0 | 0 |
 
+**No gold loop between two shops (O821).** After the table pass, the install step `itemprices` raises every price an NPC
+asks for an item to at least the most any NPC pays for the same item id, whether the table prices it or not (the staff
+test NPCs, a file name with "test", trade at token prices and are left out of both sides); on an installed server it
+changed nothing (0 loops by id). `python3 -I tools/ci/check_npc_prices.py [DATA_DIR]` holds the rule in CI on the repo's
+NPC files (and on an installed data folder when given one): per item id, the lowest ask is at least the highest pay and
+at least the table price the Loot Buyer pays. The items are matched by server id, never by the name a list gives: the
+tester report of 2026-11-30 ("Cuthwin buys bow for 75, Hedtor sells it for 4") read a base list that names item 2684, a
+carrot, "bow"; the bot reads the lists by their item names now (`tester_shops.read_catalog` with the installed
+items.xml).
+
 Also found: the old `gen_sell_prices.py` read the `{id, buy, sell}` tables of NPCs that trade in a coin of their own
 (a crafting NPC's "dorn coins") as gold, and counted NPCs that are not in the game. `gen_sell_prices.py` now runs
 `gen_item_prices.py`.
@@ -25229,6 +25317,10 @@ Achievements in the top menu, or Character > Achievements), extended opcode 250 
   {stats}`: each at least once), optional `hidden`, `title` (24 characters at most) and `reward` (`gold`, `items`, `outfit =
   {name, female, male, addons}`, `mount = {name, id}`; outfits and mounts the base server already has). Bad entries are
   printed at startup and left out. Never rename a live `id`: it is what the database stores.
+- **A relog keeps the counters (O823).** A death or a lost connection runs no `onLogout`, so the old copy stays in memory with
+  counts not yet written (every 30 s), and a logout's write is an async query a quick relog's read can pass. The login keeps
+  the higher value of the database, the copy still in memory and the logout copy (`A.recent`, kept 10 minutes):
+  `achievements_core.lua` `K.mergeStats`; a counter where memory is ahead is written again. Test: `tests/achievements_test.lua`.
 - **Counters** (per character, they only go up): `ChaosAchievements.progress(who, key, amount)` and `.set(who, key, value)`
   (the higher value is kept); `who` is a Player, a guid or `{guid, name}`. Offline characters are written straight to the
   database and checked at their next login. Online counters are saved every 30 s, at logout and at shutdown; unlocks at once.
@@ -29332,6 +29424,25 @@ Tests: `tests/pz_guard_test.lua` (the guard, its install, and static checks over
 of the combat functions comes after `chaos_constants.lua`; direct `addHealth(-x)` only in reviewed places),
 `tests/boss_mechanics_test.lua` (the display wyrm beside a PZ carpet).
 
+**A hit of a gone creature (O821).** The same wrapper drops a hit whose target or caster is gone (nil, or an id of a
+creature that died or logged out; the caster 0 is the engine's "no caster"), as the engine drops it, but without its
+"luaDoTargetCombat(). Creature not found" line. The walking run of 2026-11-30 logged that line 38 times, all in timer
+events: an `addEvent` (a damage over time tick, a delayed strike, a pet or minion hit) fires after its creature is
+gone. The guard covers every such timer at once, since every system reaches the engine through it; nothing that landed
+before is dropped. `ChaosPzGuard.goneDropped` counts them. Tests: `tests/pz_guard_test.lua` section O821.
+
+## Long text messages split (`textsplit_core.lua`, `textsplit.lua`, O821)
+
+The engine refuses a string over 8192 bytes, and with src-patch 0013 the whole text message (opcode 0xb4) is dropped:
+the walking run of 2026-11-30 logged "network message too big, not sent: opcode 0xb4, 2 bytes written before it
+overflowed, to player Tester Ady". `textsplit.lua` wraps `Player.sendTextMessage` once: a text over 8000 bytes goes out
+as several messages of the same type, cut after the last line break, else the last space, else at a UTF-8 character
+boundary; the pieces joined are the text again (the extra arguments of a combat message ride on the first piece). The
+server log names the calling line once (`[chaos textsplit] a text message of N bytes to NAME split in K (from
+FILE:LINE)`), so the long message can be shortened where it is made: the run's log did not say which text it was. The
+tester bots join a helper answer that came in pieces (`tester_core.helper_join`). Tests: `tests/textsplit_test.lua`
+(luajit and lua5.3), `tools/testers_test.py`.
+
 ## Name plates and titles (`nameplate.lua`, `nameplate_core.lua`, `titles.lua`, client `game_nameplate`, base patch 0022)
 
 Over every player the client draws three lines, like a name plate: the **active title** (coloured by where it comes from),
@@ -29645,6 +29756,12 @@ extended opcode 253 (`ChaosOpcodes.bestiary`), tables `chaos_bestiary` (kills pe
 7100870-7100879 (`Chaos.storage.bestiary`: +0 task points, +1 / +2 the day and level of the day's board). Every number
 is in `bestiary_config.lua`; the pure rules in `bestiary_core.lua`.
 
+- **A relog keeps the kills (O823).** Kills are written every `flushSeconds`, at a new stage and at logout; a death or a lost
+  connection runs no `onLogout`, and a logout's write is an async query a quick relog's read can pass, so a relog used to
+  read fewer kills than the character had (the tester report of 2026-11-30: counts going backwards, kills "not counted").
+  The login keeps the higher count of the database, the state still in memory and the logout copy (`X.recent`, kept 10
+  minutes): `bestiary_core.lua` `C.mergeKills`; the kill write is `GREATEST(kills, VALUES(kills))`, it never lowers a count.
+  Test: `tests/bestiary_test.lua`.
 - **The catalogue** is built at startup from every name in `monster/monsters.xml` plus the Lua-registered types
   (`MonsterType(name)` loads each one: this engine loads monster files on first use, so `Game.getMonsterTypes()` alone
   lists only those already spawned). Left out: experience below 1, no outfit, `excludeNames` / `excludePatterns`
@@ -34004,6 +34121,24 @@ mostrar primeiro como funciona o helper. depois introduza as outras coisas."
   first minute, quiet first login"): Daily Reward only, closed, quest step 1 toast and row, the Helper from the row, Auto setup, step 2. The Core.LiveCheck scenario
   `newplayer` checks it on the wire (O761c): Daily Reward (Login 1) only, no first-hint, outfit or modal window, `closed`, step 1 on 178 with its toast, `mqHelper`,
   step 2. Neither has run live yet.
+
+## The chosen look survives a relog (O822, `tools/patch_base_login_look.py`, install step `loginlook`)
+
+The base `data/creaturescripts/scripts/logout.lua` writes the worn look into the storages 709919-709923 (look type, addons, wings,
+aura, shader), the boat (`scripts/customs/boat/boat_navigation.lua`) writes them when a character boards a ship, and the base
+`login.lua` put the stored look back at every login. A death, a kick or a dropped connection runs no logout event, so the storages
+kept the look of an older session and the login swapped the saved look type for it, colours kept (tester report 2026-11-30: 51
+characters back in look 128 after a relog). The engine saves the look itself (`IOLoginData::savePlayer`, `defaultOutfit`), so the
+stored look is needed only when the saved one cannot be worn (a ship look after a crash or a death aboard).
+
+`patch_base_login_look.py DATA_DIR [--dry-run]` changes the condition of that restore: the stored look type is set, the character
+cannot wear the saved look (`player:hasOutfit`) and can wear the stored one. Nothing else changes (the boat's own step-out restore, the
+logout writes, the outfit columns of `patch_base_save.py`). Marker line, idempotent, LF and CRLF; a login.lua without the stock line
+is reported and left alone. `install_all.py` step `loginlook`, after `loginoutfit`. Test: `python3 -I server/tools/patch_base_login_look_test.py`
+(the restore runs in luajit and lua5.3 on a mock player before and after the patch).
+
+**How the owner applies it.** Admin app: tab Painel > card Atualizar servidor > button Verificar, then Aplicar e reiniciar (the
+update runs `install_all.py`, the step comes with it). Shell fallback: `chaos-ctl.sh update-apply`.
 
 ## Welcome path (O370, `welcomepath.lua`, `welcomepath_core.lua`, `welcomepath_config.lua`, client `game_goals`)
 

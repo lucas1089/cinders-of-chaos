@@ -570,6 +570,46 @@ do
 	p = X.probe(pr)
 	eq(#p.active, 0, "O657 probe: no task held"); eq(p.guide, nil, "O657 probe: no guide without a task")
 	X.players[91] = nil
+	-- O823: kills are not lost by a relog. The database holds 9 Urzog kills, memory 12 (written every 120 s and at a
+	-- logout). A death or a lost connection runs no onLogout; a logout's write is an async query that a quick relog's
+	-- read can pass. Either way the login keeps the higher count and writes it again (never lower: GREATEST).
+	local dbKills = {urzog = 9}
+	local writes = {}
+	local oldSelect, oldAsync = Chaos.select, db.asyncQuery
+	Chaos.select = function(q)
+		local out = {}
+		if q:find("`monster`, `kills`", 1, true) then
+			for k, v in pairs(dbKills) do out[#out + 1] = {monster = k, kills = v} end
+		end
+		return out
+	end
+	db.asyncQuery = function(q) writes[#writes + 1] = q; return true end
+	X.catalogue = {byKey = {}, list = {}}
+	local urz = {getGuid = function() return 92 end, getStorageValue = function() return -1 end}
+	X.players[92] = {guid = 92, kills = {urzog = 12, rat = 1}, dirty = {urzog = true}, tasks = {}}
+	X.loadPlayer(urz) -- the relog after a death: the old state is still in memory
+	eq(X.players[92].kills.urzog, 12, "O823: a relog after a death keeps the kills of memory")
+	eq(X.players[92].kills.rat, 1, "O823: and a monster the database has not seen yet")
+	eq(X.players[92].dirty.urzog, true, "O823: memory ahead of the database: written again")
+	X.onLogout(urz) -- a plain logout: its write is queued, the state leaves memory
+	eq(X.players[92], nil, "O823: logout: the state leaves the players")
+	X.loadPlayer(urz) -- the relog reads the database before the queued write landed
+	eq(X.players[92].kills.urzog, 12, "O823: a relog right after a logout keeps the kills")
+	eq(X.recent[92], nil, "O823: the logout copy is used once")
+	dbKills.urzog = 20 -- the database ahead (another write): it wins
+	X.players[92] = nil
+	X.loadPlayer(urz)
+	eq(X.players[92].kills.urzog, 20, "O823: the database ahead wins")
+	eq(X.players[92].dirty.urzog, nil, "O823: nothing to write again")
+	local found = false
+	for _, q in ipairs(writes) do
+		if q:find("GREATEST(`kills`, VALUES(`kills`))", 1, true) then found = true end
+	end
+	eq(found, true, "O823: a kill write never lowers the saved count")
+	local m, d = C.mergeKills({a = 3, b = 5}, {a = 4, b = 2}, nil, {c = 1})
+	eq(m.a, 4); eq(m.b, 5); eq(m.c, 1); eq(d.a, true); eq(d.b, nil); eq(d.c, true)
+	X.players[92], X.recent[92] = nil, nil
+	Chaos.select, db.asyncQuery = oldSelect, oldAsync
 	setmetatable(_G, nil)
 end
 

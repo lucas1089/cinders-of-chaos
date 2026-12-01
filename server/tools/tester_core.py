@@ -107,6 +107,36 @@ SOLD_RE = re.compile(r'^Sold (?:(\d+)x )?(.+) for ([\d,]+) gold\.$')  # loot_buy
 ADVANCE_RE = re.compile(r'You advanced from Level (\d+) to Level (\d+)\.')
 DEATH_RE = re.compile(r'You are dead\.')
 HELPER_RE = re.compile(r'^\[tester-helper\] ([a-z]+) (\{.*\})$')
+HELPER_HEAD = re.compile(r'^\[tester-helper\] [a-z]+ \{')
+# O821: the server splits a text message over 8000 bytes (data/scripts/chaos/textsplit_core.lua K.max) into pieces that
+# join to the text again; a helper answer that long comes in pieces, the first one of nearly that size
+SPLIT_PIECE = 7000
+HELPER_JOIN_MAX = 262144
+
+
+def _helper_whole(text):
+    m = HELPER_RE.match(text)
+    if not m:
+        return False
+    try:
+        json.loads(m.group(2))
+        return True
+    except ValueError:
+        return False
+
+
+def helper_join(buf, text):
+    """O821: joins a long helper answer the server sent in pieces (textsplit.lua). -> (the buffer to keep, the text to handle now
+    or None). A helper line that does not parse and is about a piece long starts a buffer; the next texts join it until the JSON
+    parses (or the buffer grows past HELPER_JOIN_MAX: dropped). Every other text passes as it is"""
+    if buf is not None:
+        buf += text
+        if _helper_whole(buf):
+            return None, buf
+        return (buf if len(buf) <= HELPER_JOIN_MAX else None), None
+    if len(text) >= SPLIT_PIECE and HELPER_HEAD.match(text) and not _helper_whole(text):
+        return text, None
+    return None, text
 
 
 TEXT_RE = re.compile(rb'[\x20-\x7e\xa0-\xff\n]+')

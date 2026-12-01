@@ -50,6 +50,17 @@ def main():
         lua_gold = ("shopModule:addSellableItem({'a'}, %d, 3, 'a')\nshopModule:addBuyableItem({'b'}, %d, 1, 1, 'b')\n"
                     "local shop = {{id = %d, buy = 1, sell = 2, name = 'c'}}\nplayer:removeMoney(1)\n" % (a, b, c))
         lua_coin = "local shop = {\n    {id=%d, buy=1, sell=2, name='c'},\n}\nplayer:getStorageValue(48077)\n" % c
+        # O821: an item the table does not price; one NPC pays 50 for it, another asks 3 (a gold loop), a third asks 80
+        loop = 2
+        assert loop not in prices
+        open(os.path.join(npc, 'Payer.xml'), 'w').write(
+            '<npc name="Payer"><parameter key="shop_sellable" value="loop thing,%d,50" /></npc>\n' % loop)
+        open(os.path.join(npc, 'Cheap.xml'), 'w').write(
+            '<npc name="Cheap"><parameter key="shop_buyable" value="loop thing,%d,3" /></npc>\n' % loop)
+        open(os.path.join(npc, 'scripts', 'dear.lua'), 'w').write(
+            "shopModule:addBuyableItem({'x'}, %d, 80, 'x')\nshopModule:addBuyableItem({'y'}, %d, 2, 'y')\n" % (loop, free))
+        staff_xml = '<npc name="Staff"><parameter key="shop_buyable" value="loop thing,%d,1" /></npc>\n' % loop
+        open(os.path.join(npc, 'Staff test.xml'), 'w').write(staff_xml)
         open(os.path.join(npc, 'scripts', 'trader.lua'), 'w').write(lua_gold)
         open(os.path.join(npc, 'scripts', 'coins.lua'), 'w').write(lua_coin)
 
@@ -68,6 +79,12 @@ def main():
         check("addBuyableItem({'b'}, %d, %d, 1" % (b, I.min_buy(prices[b], share)) in lua, 'lua addBuyableItem raised, subtype kept')
         check("buy = %d, sell = %d" % (I.min_buy(prices[c], share), prices[c]) in lua, 'lua gold table rewritten')
         check(open(os.path.join(npc, 'scripts', 'coins.lua')).read() == lua_coin, 'a table shop in another coin is untouched')
+        check('loop thing,%d,50"' % loop in open(os.path.join(npc, 'Cheap.xml')).read(),
+              'O821: an unpriced buy price under what another NPC pays is raised to it')
+        dear = open(os.path.join(npc, 'scripts', 'dear.lua')).read()
+        check("addBuyableItem({'x'}, %d, 80," % loop in dear, 'O821: a buy price above every NPC pay stays')
+        check("addBuyableItem({'y'}, %d, 7," % free in dear, 'O821: a Lua buy price under an XML pay (free thing 7) is raised')
+        check(open(os.path.join(npc, 'Staff test.xml')).read() == staff_xml, 'O821: a staff test NPC (token prices) is left alone')
         check(any('3 sell price' in n or 'sell price(s)' in n for n in notes), 'report line')
 
         before = {f: open(os.path.join(r, f)).read() for r, _, fs in os.walk(npc) for f in fs}
@@ -77,6 +94,7 @@ def main():
         check(any('0 file(s) changed' in n for n in again), 'second run reports no change')
 
         shops = B.shops(d)
+        check(loop in shops and free in shops, 'O821: the loop items are read back')
         for iid, s in shops.items():
             if s['sell'] and s['buy']:
                 check(max(p for _, p in s['sell']) <= min(p for _, p in s['buy']), 'no arbitrage on item %d' % iid)

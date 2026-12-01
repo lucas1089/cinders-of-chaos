@@ -34,6 +34,7 @@ CODEX_FILE = os.path.join(HERE, '..', '..', 'client', 'overlay', 'modules', 'gam
 CLIENT_PT_FILE = os.path.join(HERE, '..', '..', 'client', 'overlay', 'modules', 'client_chaos_locale', 'pt_br.lua')
 ACH_FILE = os.path.join('data', 'scripts', 'chaos', 'achievements_data.lua')
 SERVER_PT_FILE = os.path.join('data', 'scripts', 'chaos', 'i18n_strings.lua')
+GOBLIN_FILE = os.path.join('data', 'scripts', 'chaos', 'treasure_goblin_config.lua')
 
 CODEX_GAP = 600.0       # seconds between two looks at the Codex of a bot with no explorer share and nothing new
 ACH_GAP = 420.0         # seconds between two looks at the achievements (a new level or an unlock brings it forward)
@@ -394,6 +395,8 @@ class BestiaryWatch:
         self.kills = {}      # id -> kills
         self.stage = {}      # id -> stage
         self.pending = []    # [(due, name, id, kills before)]
+        self.early = []      # [(at, id)] pushes no own kill was waiting for: the server sends the push at the death, the
+                             # loot filter's `kill` comes after the loot is dropped (O823), so a push often comes first
         self.discovered = 0  # stage 0 -> 1 seen in a push (the bot's own count of discoveries)
         self.chunks = []
 
@@ -420,7 +423,12 @@ class BestiaryWatch:
 
     def on_own_kill(self, name, now):
         i = self.by_name.get(str(name or '').lower())
+        self.early = [e for e in self.early if e[0] >= now - KILL_WAIT]
         if i is not None:
+            for n, e in enumerate(self.early):
+                if e[1] == i:
+                    del self.early[n]   # its push already came: counted
+                    return i
             self.pending.append((now + KILL_WAIT, self.names.get(i, name), i, self.kills.get(i, 0)))
             del self.pending[:-40]
         return i
@@ -446,7 +454,11 @@ class BestiaryWatch:
         if stage >= 1 and sbefore == 0:
             self.discovered += 1
         self.kills[i], self.stage[i] = max(kills, before or 0), max(stage, sbefore)
+        waiting = [p for p in self.pending if p[2] == i and kills > p[3]]
         self.pending = [p for p in self.pending if not (p[2] == i and kills > p[3])]
+        if not waiting:
+            self.early.append((now, i))
+            del self.early[:-40]
         return out
 
     def due(self, now):
@@ -454,6 +466,24 @@ class BestiaryWatch:
         late = [p for p in self.pending if p[0] <= now]
         self.pending = [p for p in self.pending if p[0] > now]
         return [('a Bestiary kill not counted', '%s: killed by the bot, the entry stays at %d kills' % (p[1], p[3])) for p in late]
+
+
+# ------------------------------------------------------------------------------------------------ the goblins of goblin_kills
+def goblin_names(server_dir=SERVER):
+    """the monster names the server counts as goblin_kills (achievements.lua: ChaosTreasureGoblin.isGoblinName, the config's
+    `name` and its variants' names), lower case. A hunt monster with 'goblin' in its name (Mountain Goblin) is not one (O823)."""
+    path = os.path.join(server_dir or SERVER, GOBLIN_FILE)
+    if ('gob', path) in _CACHE:
+        return _CACHE[('gob', path)]
+    text = _read(path) or ''
+    names = {'treasure goblin'}
+    names.update(n.lower() for n in re.findall(r'\bname\s*=\s*"([^"]+)"', text))
+    _CACHE[('gob', path)] = frozenset(names)
+    return _CACHE[('gob', path)]
+
+
+def is_goblin(name, server_dir=SERVER):
+    return str(name or '').strip().lower() in goblin_names(server_dir)
 
 
 # ------------------------------------------------------------------------------------------------ achievements

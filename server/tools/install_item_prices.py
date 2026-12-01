@@ -16,6 +16,9 @@ Lua side reads, so every NPC pays what ChaosItemPrices says.
    - what an NPC asks for an item is raised to at least price / buyShare (2 x the sell price) where it was lower, so
      no NPC sells an item for less than another one pays (no arbitrage; the base server's unspawned staff NPC "H.L."
      sold gear at 1-720 gold)
+   - then, for every item (the table prices it or not), what an NPC asks is raised to at least the most any NPC pays
+     for it, so no gold loop is left between two shops (O821); the staff test NPCs (a file name with "test", token
+     prices) are left out of both sides
    Only the numbers change: names, order, spacing and subtypes stay. Fluid entries (a subtype) are left alone.
 Run after the steps that write NPC shops (packitems, fistweapons, runes): install_all.py step `itemprices`.
 Idempotent: a second run changes nothing.
@@ -30,6 +33,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import item_prices_base as B  # noqa: E402
+
 DATA_LUA = os.path.join(SERVER, 'data', 'lib', 'chaos_item_prices_data.lua')
 REPO_NPC = os.path.join(SERVER, 'data', 'npc')
 NPC_NAME = 'Loot Buyer'
@@ -66,7 +72,17 @@ def min_buy(price, share):
     return int(math.ceil(price / share))
 
 
-def patch_value(value, side, prices, share, stats):
+def buy_price(iid, price, prices, share, floor):
+    """what an NPC asks for item iid: raised to price / buyShare under the table price, then to the cross-shop floor"""
+    new = price
+    if iid in prices and price < prices[iid]:
+        new = min_buy(prices[iid], share)
+    if floor and 0 < new < floor.get(iid, 0):
+        new = floor[iid]
+    return new
+
+
+def patch_value(value, side, prices, share, stats, floor=None):
     """one shop_sellable / shop_buyable list: the entries split on ';', only the price number changes"""
     out = []
     for entry in value.split(';'):
@@ -75,12 +91,10 @@ def patch_value(value, side, prices, share, stats):
             out.append(entry)
             continue
         iid, price = int(m.group(2)), int(m.group(4))
-        new = price
-        if iid in prices:
-            if side == 'sell':
-                new = prices[iid]
-            elif price < prices[iid]:
-                new = min_buy(prices[iid], share)
+        if side == 'sell':
+            new = prices.get(iid, price)
+        else:
+            new = buy_price(iid, price, prices, share, floor)
         if new != price:
             stats[side] += 1
             entry = m.group(1) + m.group(2) + m.group(3) + str(new) + m.group(5)
@@ -88,23 +102,21 @@ def patch_value(value, side, prices, share, stats):
     return ';'.join(out)
 
 
-def patch_xml(text, prices, share, stats):
+def patch_xml(text, prices, share, stats, floor=None):
     def sub(m):
         side = 'sell' if m.group(2) == 'shop_sellable' else 'buy'
-        return m.group(1) + patch_value(m.group(3), side, prices, share, stats) + m.group(4)
+        return m.group(1) + patch_value(m.group(3), side, prices, share, stats, floor) + m.group(4)
     return XML_PARAM.sub(sub, text)
 
 
-def patch_lua(text, prices, share, stats):
+def patch_lua(text, prices, share, stats, floor=None):
     def call(m):
         side = 'sell' if m.group(2) == 'Sellable' else 'buy'
         iid, price = int(m.group(3)), int(m.group(5))
-        new = price
-        if iid in prices:
-            if side == 'sell':
-                new = prices[iid]
-            elif price < prices[iid]:
-                new = min_buy(prices[iid], share)
+        if side == 'sell':
+            new = prices.get(iid, price)
+        else:
+            new = buy_price(iid, price, prices, share, floor)
         if new == price:
             return m.group(0)
         stats[side] += 1
@@ -116,41 +128,75 @@ def patch_lua(text, prices, share, stats):
 
     def table(m):
         iid = int(m.group(1))
-        if iid not in prices:
+        if iid not in prices and not (floor and iid in floor):
             return m.group(0)
         body = m.group(0)
 
         def sell(s):
-            if int(s.group(2)) == prices[iid]:
+            if iid not in prices or int(s.group(2)) == prices[iid]:
                 return s.group(0)
             stats['sell'] += 1
             return s.group(1) + str(prices[iid])
 
         def buy(b):
-            if int(b.group(2)) >= prices[iid]:
+            price = int(b.group(2))
+            new = buy_price(iid, price, prices, share, floor)
+            if new == price:
                 return b.group(0)
             stats['buy'] += 1
-            return b.group(1) + str(min_buy(prices[iid], share))
+            return b.group(1) + str(new)
         return LUA_TBUY.sub(buy, LUA_TSELL.sub(sell, body))
     return LUA_TABLE.sub(table, text)
+
+
+def sell_floor(texts):
+    """{item id: the most any NPC pays for it} over the shop texts {path: text} (XML lists, Lua calls, gold tables);
+    fluid entries (a subtype) and the staff test NPCs are left out"""
+    floor = {}
+
+    def put(iid, price):
+        if iid > 0 and price > floor.get(iid, 0):
+            floor[iid] = price
+    for path, text in texts.items():
+        if path.endswith('.xml'):
+            for value in B.XML_SELL.findall(text):
+                for iid, price in B._xml_entries(value):
+                    put(iid, price)
+            continue
+        for iid, price in B.LUA_SELL.findall(text):
+            put(int(iid), int(price))
+        for m in (B.LUA_TABLE.finditer(text) if GOLD.search(text) else ()):
+            s = B.LUA_TSELL.search(m.group(0))
+            if s:
+                put(int(m.group(1)), int(s.group(1)))
+    return floor
 
 
 def patch_shops(data_dir, prices, share, dry):
     notes, files = [], 0
     total = {'sell': 0, 'buy': 0}
     paths = sorted(glob.glob(os.path.join(data_dir, 'npc', '*.xml'))) + sorted(glob.glob(os.path.join(data_dir, 'npc', 'scripts', '*.lua')))
+    texts, first = {}, {}
     for path in paths:
         if os.path.basename(path) == NPC_NAME + '.xml' or os.path.basename(path) == 'loot_buyer.lua':
             continue
-        text = read(path)
+        first[path] = read(path)
         stats = {'sell': 0, 'buy': 0}
-        new = patch_xml(text, prices, share, stats) if path.endswith('.xml') else patch_lua(text, prices, share, stats)
-        if new != text:
+        texts[path] = patch_xml(first[path], prices, share, stats) if path.endswith('.xml') else patch_lua(first[path], prices, share, stats)
+        total['sell'] += stats['sell']
+        total['buy'] += stats['buy']
+    # O821: no NPC asks less for an item than another NPC pays for it, priced by the table or not
+    trade = {p: t for p, t in texts.items() if 'test' not in os.path.basename(p).lower()}
+    floor = sell_floor(trade)
+    for path, text in trade.items():
+        stats = {'sell': 0, 'buy': 0}
+        texts[path] = patch_xml(text, prices, share, stats, floor) if path.endswith('.xml') else patch_lua(text, prices, share, stats, floor)
+        total['buy'] += stats['buy']
+    for path in paths:
+        if path in texts and texts[path] != first[path]:
             files += 1
-            total['sell'] += stats['sell']
-            total['buy'] += stats['buy']
             if not dry:
-                write(path, new)
+                write(path, texts[path])
     notes.append('npc shops: %d file(s) changed, %d sell price(s) set to the table, %d buy price(s) raised to the floor%s'
                  % (files, total['sell'], total['buy'], ' (dry run)' if dry else ''))
     return notes

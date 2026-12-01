@@ -86,6 +86,9 @@ BANK_TEXTS = {
     'transfer': re.compile(r'You transferred (\d+) gold to (.+?)\.$'),
 }
 INCOMING = re.compile(r'^(.+?) transferred (\d+) gold to your bank account\.')
+# O821: gold the server put into the bank on its own while the bot stood at the banker (auto loot of a late corpse, a pet's fetch,
+# the auto seller, a reward): "Auto loot: 16 gold to your bank." / "Auto Loot: 16 de ouro no seu banco."
+CREDITS = (re.compile(r'(\d+) gold \(?to your bank\b'), re.compile(r'(\d+) de ouro \(?(?:no|para o) seu banco\b'))
 # refusals a player meets in normal play (counted, never a finding)
 EXPECTED_REFUSALS = ('do not have room or capacity', 'bank is busy', 'need level', 'between realms', 'cannot transfer to yourself',
                      'is not available')
@@ -301,6 +304,29 @@ def incoming(texts, me=None):
     return n
 
 
+def credits(texts):
+    """gold the server lines say went into the bank on their own (not a tester's transfer: `incoming`)"""
+    n = 0
+    for t in texts or []:
+        if INCOMING.match(t):
+            continue
+        for rx in CREDITS:
+            m = rx.search(t)
+            if m:
+                n += int(m.group(1))
+                break
+    return n
+
+
+def balance_finding(said, *reads):
+    """O821: the banker's balance against the bank read before and after the talk; gold the server credits in between (a late
+    auto loot) moves it, so a finding only when the line matches neither read. -> the detail or None"""
+    held = [r for r in reads if isinstance(r, int)]
+    if said is None or not held or said in held:
+        return None
+    return 'the banker said %d, the bank holds %s' % (said, ' then '.join(str(r) for r in held))
+
+
 def bank_verdict(plan, before, after, texts, window=None, peer_got=None):
     """(moved gold, [(finding, detail)]) of one move proved by the gold in the backpack and the bank before and after (`!tester gold`:
     money, bank), the server's lines in between and the bank window's last state (carried, bank). A refusal the server explains is no
@@ -311,7 +337,8 @@ def bank_verdict(plan, before, after, texts, window=None, peer_got=None):
     if not isinstance(before, dict) or not isinstance(after, dict):
         return 0, []
     dc = int(after.get('money') or 0) - int(before.get('money') or 0)
-    db = int(after.get('bank') or 0) - int(before.get('bank') or 0) - incoming(texts, plan.get('me'))
+    extra = incoming(texts, plan.get('me')) + credits(texts)
+    db = int(after.get('bank') or 0) - int(before.get('bank') or 0) - extra
     out = []
     refusal = next((t for t in texts if any(r in t for r in BANK_REFUSALS)), None)
     if refusal:
@@ -346,7 +373,7 @@ def bank_verdict(plan, before, after, texts, window=None, peer_got=None):
             k, n, dc, want_c, db, want_b, said)))
     if isinstance(window, (list, tuple)) and len(window) >= 2 and all(isinstance(v, int) for v in window[:2]):
         a_c, a_b = int(after.get('money') or 0), int(after.get('bank') or 0)
-        if window[0] != a_c or window[1] not in (a_b, a_b - incoming(texts, plan.get('me'))):
+        if window[0] != a_c or window[1] not in (a_b, a_b - extra):
             out.append((F_WINDOW, 'the window shows %d carried and %d in the bank, the helper reads %d and %d' % (window[0], window[1], a_c, a_b)))
     if k == 'transfer' and peer_got is False:
         out.append((F_PEER, '%d gold to %s: the sender lost it, no "transferred" line reached the other tester' % (n, plan.get('to'))))
@@ -780,8 +807,11 @@ async def bank_visit(bot, io, clock, online, busy):
             _finding(bot, F_TEXT, t[:160])
     seen = [balance_said(t) for t in said if balance_said(t) is not None]
     bank['looks'] += 1
-    if seen and seen[-1] != before['bank']:
-        _finding(bot, F_BALANCE, 'the banker said %d, the bank holds %d ("%s")' % (seen[-1], before['bank'], said[-1][:100]))
+    now = await gold_now(bot)   # O821: the bank again after the talk: the server may have credited gold meanwhile (a late auto loot)
+    wrong = balance_finding(seen[-1] if seen else None, before['bank'], now['bank'] if now else None)
+    if wrong:
+        _finding(bot, F_BALANCE, '%s ("%s")' % (wrong, said[-1][:100]))
+    before = now or before   # the move is proved from the read right before it
     ok = True
     if plan['kind'] != 'balance':
         await _say_npc(bot, io, {'deposit': 'deposit', 'deposit_all': 'deposit all', 'withdraw': 'withdraw', 'transfer': 'transfer'}[plan['kind']])

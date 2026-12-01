@@ -79,6 +79,8 @@ A.stats = A.stats or {} -- guid -> {stat = value}
 A.unlocked = A.unlocked or {} -- guid -> {id = unlock time}
 A.dirty = A.dirty or {} -- guid -> {stat = true}
 A.accounts = A.accounts or {} -- account id -> {ids, points}
+A.recent = A.recent or {} -- guid -> {stats, at}: the counters at a logout, merged into a relog (O823)
+local RECENT_SECONDS = 600
 
 local function log(text)
 	print("[ChaosAchievements] " .. text)
@@ -112,8 +114,14 @@ local function loadPlayer(guid)
 		guid, {{"achievement", "s"}, {"unlocked_at", "n"}})) do
 		unlocked[r.achievement] = r.unlocked_at
 	end
-	A.stats[guid], A.unlocked[guid], A.dirty[guid] = stats, unlocked, {}
+	-- O823: a relog after a death or a lost connection (no onLogout: the old copy is still here, its last counts not
+	-- written) or right after a logout (its write may still be queued): the higher count of each counter
+	local recent = A.recent[guid]
+	local merged, dirty = K.mergeStats(stats, A.stats[guid], recent and recent.stats)
+	A.recent[guid] = nil
+	A.stats[guid], A.unlocked[guid], A.dirty[guid] = merged, unlocked, dirty
 end
+A.loadPlayer = loadPlayer -- (tests)
 
 local function flush(guid)
 	local dirty, stats = A.dirty[guid], A.stats[guid]
@@ -891,12 +899,16 @@ end
 login:register()
 
 local logout = CreatureEvent("ChaosAchievementsLogout")
-function logout.onLogout(player)
+function A.onLogout(player)
 	local guid = player:getGuid()
 	flush(guid)
+	if A.stats[guid] then
+		A.recent[guid] = {stats = A.stats[guid], at = os.time()}
+	end
 	A.stats[guid], A.unlocked[guid], A.dirty[guid] = nil, nil, nil
 	return true
 end
+logout.onLogout = A.onLogout
 logout:register()
 
 local ext = CreatureEvent("ChaosAchievementsExtended")
@@ -992,6 +1004,12 @@ function think.onThink(interval)
 	end
 	for guid in pairs(A.dirty) do
 		flush(guid)
+	end
+	local now = os.time()
+	for guid, r in pairs(A.recent) do
+		if now - r.at > RECENT_SECONDS then
+			A.recent[guid] = nil
+		end
 	end
 	return true
 end

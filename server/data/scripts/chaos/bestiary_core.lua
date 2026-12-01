@@ -9,6 +9,8 @@
 --   .buildEntry(info, spawnInfo, cfg)                a catalogue entry from monster data (see bestiary.lua)
 --   .summary(catalogue, killsOf, cfg)                totals, per category counts and points
 --   .addKill(kills, th)                              new kills, old stage, new stage
+--   .mergeKills(fromDb, ...)                         kills of a login: the higher of the database and the memory
+--                                                    copies (a relog before the last write landed, O823); merged, dirty keys
 --   .window(level, w)                                level window {lo, hi} for tasks
 --   .huntTask(entry, level, cfg) / .canTakeHunt      a hunt task for an entry and whether a character may take it
 --   .offers(day, guid, level, catalogue, cfg)        the board of a character for a task day (seeded)
@@ -154,6 +156,27 @@ function C.addKill(kills, th)
 	local before = C.stageOf(kills, th)
 	kills = kills + 1
 	return kills, before, C.stageOf(kills, th)
+end
+
+-- O823: a relog reads the database while the last write may still be queued (logout flush is an async query), and a
+-- death or a lost connection never runs onLogout at all: the kills of the memory copies would be lost and the count
+-- would go backwards. Kills only go up, so the login takes the higher count of each monster; the keys where memory
+-- is ahead are dirty (written again).
+function C.mergeKills(fromDb, ...)
+	local out, dirty = {}, {}
+	for key, n in pairs(fromDb or {}) do
+		out[key] = tonumber(n) or 0
+	end
+	for i = 1, select("#", ...) do
+		local mem = select(i, ...)
+		for key, n in pairs(type(mem) == "table" and mem or {}) do
+			n = tonumber(n) or 0
+			if n > (out[key] or 0) then
+				out[key], dirty[key] = n, true
+			end
+		end
+	end
+	return out, dirty
 end
 
 function C.rankOf(points, cfg)

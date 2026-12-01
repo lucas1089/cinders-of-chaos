@@ -327,19 +327,24 @@ def pace_samples(track, max_tiles=20, max_gap=30.0):
 
 
 def speed_proof(st):
-    """the speed check of the run from st = {'foot': [speeds], 'mounted': [speeds], 'pace': {'foot': [tiles, seconds], 'mounted': [...]}}:
-    {foot_speed, mount_speed, foot_ms, mount_ms (expected by the step formula), walk_foot_ms, walk_mount_ms (measured per tile),
-    verdict ('applied', 'not applied', 'unknown'), lead (the walk is not faster mounted, a lead: the bot's own pace may hide it)}"""
+    """the speed check of the run from st = {'pairs': [[foot, mounted]], 'pace': {'foot': [tiles, seconds], 'mounted': [...]}}:
+    {foot_speed, mount_speed, gain, rides, foot_ms, mount_ms (expected by the step formula), walk_foot_ms, walk_mount_ms (measured per tile),
+    verdict ('applied', 'not applied', 'unknown'), lead (the walk is not faster mounted, a lead: the bot's own pace may hide it)}.
+    O822: the verdict comes from the pairs only (the speed of ONE bot just before and just after its own toggle). The report of 2026-11-30
+    compared the median of every foot speed of the run (150 bots, high levels) with the median of the three rides (other bots, lower
+    levels): 2536 against 2056 read as "not applied" although each ride gained the mount's speed"""
     st = st or {}
 
     def med(v):
-        v = sorted(int(x) for x in v or [] if x)
+        v = sorted(int(x) for x in v or [] if x is not None)
         return v[len(v) // 2] if v else None
-    fs, ms = med(st.get('foot')), med(st.get('mounted'))
-    out = {'foot_speed': fs, 'mount_speed': ms, 'foot_ms': step_ms(fs) if fs else None, 'mount_ms': step_ms(ms) if ms else None,
-           'walk_foot_ms': None, 'walk_mount_ms': None, 'verdict': 'unknown', 'lead': False}
-    if fs and ms:
-        out['verdict'] = 'applied' if ms > fs else 'not applied'
+    pairs = [(int(f), int(m)) for f, m in st.get('pairs') or [] if f and m]
+    fs, ms = med([f for f, _ in pairs]), med([m for _, m in pairs])
+    gain = med([m - f for f, m in pairs])
+    out = {'foot_speed': fs, 'mount_speed': ms, 'gain': gain, 'rides': len(pairs), 'foot_ms': step_ms(fs) if fs else None,
+           'mount_ms': step_ms(ms) if ms else None, 'walk_foot_ms': None, 'walk_mount_ms': None, 'verdict': 'unknown', 'lead': False}
+    if pairs:
+        out['verdict'] = 'applied' if gain > 0 else 'not applied'
     pace = st.get('pace') or {}
     f, m = pace.get('foot') or [0, 0.0], pace.get('mounted') or [0, 0.0]
     if f[0] >= PACE_MIN_TILES:
@@ -347,8 +352,8 @@ def speed_proof(st):
     if m[0] >= PACE_MIN_TILES:
         out['walk_mount_ms'] = int(round(1000.0 * m[1] / m[0]))
     if out['walk_foot_ms'] and out['walk_mount_ms'] and out['foot_ms'] and out['mount_ms'] and out['foot_ms'] > out['mount_ms']:
-        gain = out['foot_ms'] - out['mount_ms']
-        out['lead'] = out['walk_foot_ms'] - out['walk_mount_ms'] < PACE_SLACK * gain
+        gain_ms = out['foot_ms'] - out['mount_ms']
+        out['lead'] = out['walk_foot_ms'] - out['walk_mount_ms'] < PACE_SLACK * gain_ms
     return out
 
 
@@ -571,6 +576,30 @@ def looks_problems(entry, rows):
     return out
 
 
+class CosmeticView:
+    """O822: the bot's Cosmetics rows as the server sent them last and its own `looks` entry, judged against the rows that follow it.
+    A `select` makes the server write the choice, broadcast the new look (`looks`), send the fresh rows (`state`) and only then the
+    `result`: the look judged at once met the rows of before the select (the report of 2026-11-30: 122 "a cosmetic shown that is not worn",
+    the footprint just chosen). Every `state` the server sends is the bot's current rows, also the one a select sends unasked (a choice
+    back to the default changes the rows with no look of its own to wait for: the relog check then compared rows of before it)."""
+
+    def __init__(self, rows=None):
+        self.rows = rows
+        self.pending = None
+
+    def on_looks(self, entry):
+        """its own entry of a `looks` message (a dict, or False for none): kept until the next rows"""
+        self.pending = entry
+
+    def on_state(self, rows):
+        """the rows of a `state` message: the view's rows from now; -> the findings of a look that waited for them"""
+        if not isinstance(rows, list):
+            return []
+        self.rows = rows
+        entry, self.pending = self.pending, None
+        return looks_problems(entry, rows) if entry is not None else []
+
+
 def dissolve_problems(data, pair=None):
     """[(kind, detail)] of a dissolve kill (`kdis`) the bot was sent: a mode or a ground overlay of a pair above the live one"""
     if not isinstance(data, dict):
@@ -688,7 +717,7 @@ def store_problems(before, after, cost, owned_after, message=None):
 def new_stats():
     return {'bots': 0, 'mounts': {'owned': 0, 'bots_owning': 0, 'rides': 0, 'dismounts': 0, 'refused': 0, 'mounted_s': 0.0, 'changed': 0,
                                   'windows': 0, 'walked_no_mount': 0},
-            'speed': {'foot': [], 'mounted': [], 'pace': {'foot': [0, 0.0], 'mounted': [0, 0.0]}},
+            'speed': {'foot': [], 'mounted': [], 'pairs': [], 'pace': {'foot': [0, 0.0], 'mounted': [0, 0.0]}},
             'worn': {}, 'changes': {'outfit': 0, 'cosmetic': 0, 'refused': 0, 'by': {}}, 'unlocks': {}, 'store': {'bought': 0, 'coins': 0, 'refused': 0},
             'pets': {'owned': 0, 'summoned': 0, 'refused': 0}, 'level_wings': {'own': 0, 'seen': 0, 'missing': 0}, 'shown': 0,
             'pair': None, 'findings': {}}
@@ -702,6 +731,20 @@ def add_speed(st, mounted, speed):
     v = st['speed']['mounted' if mounted else 'foot']
     if speed and len(v) < 500:
         v.append(int(speed))
+
+
+def add_speed_pair(st, before, after):
+    """O822: the speed of one bot just before and just after its own toggle, when the toggle changed the mount state: [foot, mounted]"""
+    if not isinstance(before, dict) or not isinstance(after, dict) or bool(before.get('mounted')) == bool(after.get('mounted')):
+        return None
+    foot, mounted = (before, after) if after.get('mounted') else (after, before)
+    if not foot.get('speed') or not mounted.get('speed'):
+        return None
+    v = st['speed'].setdefault('pairs', [])
+    pair = [int(foot['speed']), int(mounted['speed'])]
+    if len(v) < 500:
+        v.append(pair)
+    return pair
 
 
 def add_pace(st, samples):
@@ -722,11 +765,13 @@ def report_lines(st):
                ' walks of bots with no mount %d' % (m.get('owned', 0), m.get('bots_owning', 0), m.get('rides', 0), m.get('dismounts', 0), m.get('refused', 0),
                                                     float(m.get('mounted_s') or 0) / 60.0, m.get('changed', 0), m.get('windows', 0), m.get('walked_no_mount', 0)))
     sp = speed_proof(st.get('speed'))
-    out.append('  speed: %s on foot, %s mounted (the server\'s numbers, medians): %s; step time by the engine formula %s / %s ms, walked %s / %s ms a tile%s' % (
-        sp['foot_speed'] or '-', sp['mount_speed'] or '-', {'applied': 'the mount speed is applied', 'not applied': 'THE MOUNT SPEED IS NOT APPLIED',
-                                                             'unknown': 'not measured (no ride)'}[sp['verdict']],
-        sp['foot_ms'] or '-', sp['mount_ms'] or '-', sp['walk_foot_ms'] or '-', sp['walk_mount_ms'] or '-',
-        '; lead: the walk is not faster mounted' if sp['lead'] else ''))
+    out.append('  speed: %s on foot, %s mounted, %s a toggle (the server\'s numbers of the same bot before and after its own toggle, medians of %d):'
+               ' %s; step time by the engine formula %s / %s ms, walked %s / %s ms a tile%s' % (
+                   sp['foot_speed'] or '-', sp['mount_speed'] or '-', ('%+d' % sp['gain']) if sp['gain'] is not None else '-', sp['rides'],
+                   {'applied': 'the mount speed is applied', 'not applied': 'THE MOUNT SPEED IS NOT APPLIED',
+                    'unknown': 'not measured (no ride)'}[sp['verdict']],
+                   sp['foot_ms'] or '-', sp['mount_ms'] or '-', sp['walk_foot_ms'] or '-', sp['walk_mount_ms'] or '-',
+                   '; lead: the walk is not faster mounted' if sp['lead'] else ''))
     w = st.get('worn') or {}
     ch = st.get('changes') or {}
     out.append('  worn by kind: %s' % (', '.join('%s %d' % (k, w[k]) for k in sorted(w, key=lambda k: (-w[k], k))) or 'nothing'))

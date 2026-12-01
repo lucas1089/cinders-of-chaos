@@ -85,6 +85,8 @@ local ITEMS = bountyCfg.items -- Orb of Upheaval and Orb of Fate server ids
 ChaosBestiary = ChaosBestiary or {}
 local X = ChaosBestiary
 X.players = X.players or {} -- guid -> state (kept over /reload scripts; written back at logout)
+X.recent = X.recent or {} -- guid -> {kills, at}: the kills at a logout, merged into a relog (O823)
+local RECENT_SECONDS = 600
 X.catalogue = nil -- built at first use (the scripts load before the monsters)
 
 local RACES = {[1] = "venom", [2] = "blood", [3] = "undead", [4] = "fire", [5] = "energy"}
@@ -264,6 +266,11 @@ local function loadPlayer(player)
 		cfg.tableKills, guid), {{"monster", "s"}, {"kills", "n"}})) do
 		st.kills[r.monster] = r.kills
 	end
+	-- O823: a relog after a death or a lost connection (no onLogout: the old state is still here, its last kills not
+	-- written) or right after a logout (its write may still be queued): the higher count of each monster
+	local old, recent = X.players[guid], X.recent[guid]
+	st.kills, st.dirty = C.mergeKills(st.kills, old and old.kills, recent and recent.kills)
+	X.recent[guid] = nil
 	loadTasks(st)
 	recount(st)
 	X.players[guid] = st
@@ -306,7 +313,7 @@ local function flush(st)
 			part[#part + 1] = values[j]
 		end
 		db.asyncQuery(string.format("INSERT INTO `%s` (`player_id`, `monster`, `kills`) VALUES %s " ..
-			"ON DUPLICATE KEY UPDATE `kills` = VALUES(`kills`)", cfg.tableKills, table.concat(part, ", ")))
+			"ON DUPLICATE KEY UPDATE `kills` = GREATEST(`kills`, VALUES(`kills`))", cfg.tableKills, table.concat(part, ", ")))
 	end
 end
 X.flush = flush
@@ -1113,6 +1120,12 @@ function flusher.onThink(interval)
 	for guid, st in pairs(X.players) do
 		flush(st)
 	end
+	local t = os.time()
+	for guid, r in pairs(X.recent) do
+		if t - r.at > RECENT_SECONDS then
+			X.recent[guid] = nil
+		end
+	end
 	return true
 end
 flusher:interval(cfg.flushSeconds * 1000)
@@ -1144,10 +1157,11 @@ login:type("login")
 login:register()
 
 local logout = CreatureEvent("ChaosBestiaryLogout")
-function logout.onLogout(player)
+function X.onLogout(player)
 	local st = X.players[player:getGuid()]
 	if st then
 		flush(st)
+		X.recent[player:getGuid()] = {kills = st.kills, at = os.time()}
 		for _, t in pairs(st.tasks) do
 			if t.status == 0 then
 				db.asyncQuery(string.format("UPDATE `%s` SET `progress` = %d, `mc` = %d WHERE `player_id` = %d AND " ..
@@ -1158,6 +1172,7 @@ function logout.onLogout(player)
 	X.players[player:getGuid()] = nil
 	return true
 end
+logout.onLogout = X.onLogout
 logout:type("logout")
 logout:register()
 

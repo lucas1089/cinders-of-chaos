@@ -5,6 +5,12 @@
 -- damage (a negative amount of any type but healing) to a player on a PZ tile is dropped, like the engine drops it.
 -- Allowed through: healing and mana gain (positive amounts), a creature hurting itself (a self cost), a caster player
 -- with PlayerFlag_IgnoreProtectionZone (staff).
+-- O821: a hit whose target (or caster) is gone is dropped here too, as the engine drops it, without the engine's
+-- "luaDoTargetCombat(). Creature not found" line: a timer (addEvent: a damage over time tick, a delayed telegraph, a
+-- pet or minion strike) that keeps a creature id fires after the creature died or logged out (the walking run of
+-- 2026-11-30 logged it 38 times). The engine's rule: a caster of 0 is no caster; nil (a `Creature(cid)` lookup of a
+-- gone caster) or a number that names no creature any more is gone, as a target too. A userdata passes as before (the
+-- engine reads it without a lookup). Nothing that lands today is dropped: the engine refused all of these already.
 -- chaos_constants.lua loads this file and calls ChaosPzGuard.install() before any system captures the globals.
 -- tests/pz_guard_test.lua. Lua 5.1 / LuaJIT and Lua 5.3.
 
@@ -92,9 +98,31 @@ function Z.blocks(caster, target, ctype, min, max)
 	return true
 end
 
--- a doTargetCombat-shaped function that drops PZ hits
+-- O821: an argument the engine reads as "Creature not found": nil, or an id of a dead or logged out creature; the
+-- caster 0 is the engine's "no caster"
+function Z.gone(v, caster)
+	if v == nil or v == false then
+		return true
+	end
+	if type(v) == "number" then
+		if caster and v == 0 then
+			return false
+		end
+		if type(Creature) ~= "function" and type(Creature) ~= "table" then
+			return false -- no lookup to ask (a bare test engine): as before
+		end
+		return try(Creature, v) == nil
+	end
+	return false
+end
+
+-- a doTargetCombat-shaped function that drops PZ hits and hits of a gone creature (O821)
 function Z.wrap(raw)
 	return function(caster, target, ctype, min, max, ...)
+		if Z.gone(target, false) or Z.gone(caster, true) then
+			Z.goneDropped = (Z.goneDropped or 0) + 1
+			return false
+		end
 		if Z.blocks(caster, target, ctype, min, max) then
 			Z.dropped = (Z.dropped or 0) + 1
 			return false

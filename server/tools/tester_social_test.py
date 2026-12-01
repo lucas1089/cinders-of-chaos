@@ -256,12 +256,18 @@ def talk_pkt(name, kind, tail, text, level=100):
 
 msg = (b'\x8c\x01\x02\x03\x04\x50' + talk_pkt('Tester Bbb', SOC.SAY, struct.pack('<HHB', 1000, 1000, 7), 'oi')
        + talk_pkt('Tester Ccc', SOC.CHANNEL_Y, struct.pack('<H', 1), 'puxa mais') + talk_pkt('Tester Ddd', SOC.PRIVATE_FROM, b'', 'eae, upou?')
-       + talk_pkt('Rat', SOC.MONSTER_SAY, struct.pack('<HHB', 1, 2, 7), 'Meep!') + talk_pkt('Ana', SOC.PRIVATE_NP, b'', 'Welcome!'))
+       + talk_pkt('Rat', SOC.MONSTER_SAY, struct.pack('<HHB', 1, 2, 7), 'Meep!') + talk_pkt('Ana', SOC.PRIVATE_NP, struct.pack('<HHB', 100, 100, 7), 'Welcome!'))
 rows_ = SOC.parse_talk(msg)
 eq([(r['name'], SOC.channel_of(r), r['text']) for r in rows_],
    [('Tester Bbb', 'say', 'oi'), ('Tester Ccc', 'party', 'puxa mais'), ('Tester Ddd', 'pm', 'eae, upou?'), ('Rat', None, 'Meep!'),
     ('Ana', None, 'Welcome!')], 'say, party channel, private message; a monster and an NPC are no tester line')
 eq(SOC.parse_talk(b'\xaa\x00\x01'), [], 'a cut message: nothing')
+# O823: an NPC's answer (type 10) carries the NPC's position like a say (the engine's sendCreatureSay): read without it, the text
+# was taken from the position bytes and the bots heard no NPC
+_npc = talk_pkt('Osric the Chandler', SOC.PRIVATE_NP, struct.pack('<HHB', 32960, 32081, 7), 'Welcome, Tester Adb! I sell {candles}.', level=0)
+eq([(r['name'], r['text']) for r in SOC.parse_talk(_npc)], [('Osric the Chandler', 'Welcome, Tester Adb! I sell {candles}.')],
+   'O823: an NPC answer with its position is read')
+eq([r['text'] for r in SOC.parse_talk(talk_pkt('Tester Bbb', 9, struct.pack('<HHB', 1, 2, 7), 'kah dhun'))], ['kah dhun'], 'O823: a spell words line')
 eq(SOC.parse_talk(b'\x10\xaa' + talk_pkt('Tester Bbb', SOC.CHANNEL_Y, struct.pack('<H', 6), 'vendo loot'))[0]['channel'], 6,
    'a stray 0xAA byte before the speech is skipped')
 eq(SOC.pkt_say('oi'), b'\x96\x01\x02\x00oi', 'say')

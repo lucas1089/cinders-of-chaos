@@ -124,6 +124,15 @@ ok(not TE.set_regions(world, [{'key': '2:2:7', 'x': 1, 'y': 1, 'z': 7}]), 'the r
 # ---------------------------------------------------------------- findings
 eq(TE.text_finding('You see a %s.'), ('a format placeholder in a text', 'You see a %s.'), 'a %s placeholder')
 eq(TE.text_finding('Welcome back, {name} of the guild.')[0], 'a template placeholder in a text', 'a {name} placeholder')
+# O823: an NPC's keyword markup is no template (the run of 2026-11-30: 5112 false findings)
+eq(TE.text_finding('Welcome, young Tester Aab! If you are heavily wounded or poisoned, I can {heal} you for free.'), None, 'O823: an NPC keyword {heal}')
+eq(TE.text_finding("Ore, herbs, hides and fish, Tester Aac: I pay for all of it. Ask me to {sell}, about this week's {demand}, or {trade}."), None,
+   'O823: several NPC keywords')
+eq(TE.text_finding('I can bring you to {Thais} for a few coins.'), None, 'O823: a place name as a keyword')
+eq(TE.text_finding('You found {item_name} in the chest.')[0], 'a template placeholder in a text', 'O823: an underscore name is a template')
+eq(TE.text_finding('Well done, {playerName}, take this.')[0], 'a template placeholder in a text', 'O823: a camelCase name is a template')
+eq(TE.text_finding('The chest holds {count} pieces of gold.')[0], 'a template placeholder in a text', 'O823: {count} is a template')
+eq(TE.text_finding('Ask me to {sell} or pay {cost.gold} now.')[0], 'a template placeholder in a text', 'O823: a template next to a keyword')
 eq(TE.text_finding('Your reward: nil gold coins.')[0], 'a Lua value in a text', 'nil in a sentence')
 eq(TE.text_finding('You got table: 0x55d0c0 from the chest.')[0], 'a Lua value in a text', 'a Lua table printed')
 eq(TE.text_finding('You gained 1500 experience points.'), None, 'a normal text')
@@ -148,6 +157,13 @@ eq(TE.gate_finding(st, (9, 10, 7), (10, 10, 7))[0], 'stairs did not move the bot
 eq(TE.gate_finding(st, (9, 10, 7), (10, 10, 5))[0], 'stairs led to an unexpected floor', 'stairs two floors up')
 eq(TE.gate_finding(dict(st, change='down'), (9, 10, 7), (10, 10, 8)), None, 'stairs down')
 eq(TE.window_finding(77, '{"broken'), ('a window answer that is not JSON', 'opcode 77: {"broken'), 'a window answer that does not parse')
+# O823: map bytes after a false 0x32 header (x 10034 = 0x32 0x27: "opcode 39") are no window answer
+_bin = (b'{k\xffj.\x272\x27\x07\x00^k\xffj/\x272\x27\x07\x00').decode('latin-1')
+eq(TE.window_finding(39, _bin), None, 'O823: binary bytes after a false header: no finding')
+eq(TE.window_finding(39, '{"broken', {77, 250}), None, 'O823: an opcode the server does not use: no finding')
+eq(TE.window_finding(77, '{"broken', {77, 250})[0], 'a window answer that is not JSON', 'O823: a known opcode that does not parse')
+_pt = '{"nome":"Ma' + 'çã'.encode('utf-8').decode('latin-1')
+eq(TE.window_finding(77, _pt)[0], 'a window answer that is not JSON', 'O823: pt-BR UTF-8 text is text')
 w2 = TE.new_world()
 for i in range(6):
     TE.add_finding(w2, 'k', (i, 0, 7), 'd%d' % i, 'Tester A')

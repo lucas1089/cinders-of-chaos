@@ -54,6 +54,25 @@ eq(first(TC.Scheduler(3)), first(TC.Scheduler(3)), 'a seed gives the same choice
 
 # ---------------------------------------------------------------- texts and anomaly rules
 eq(TC.classify('[tester-helper] info {"cid":5,"level":30}'), ('helper', ('info', {'cid': 5, 'level': 30})), 'helper')
+# O821: a helper answer over 8000 bytes comes in pieces (textsplit.lua cuts after a space, else at the size); joined again
+_long = '[tester-helper] npcs ' + json.dumps({'rows': ['npc %d stands here' % i for i in range(900)]})
+_pieces, _rest = [], _long
+while len(_rest) > 8000:
+    _cut = _rest[:8000].rfind(' ') + 1 or 8000
+    _pieces.append(_rest[:_cut])
+    _rest = _rest[_cut:]
+_pieces.append(_rest)
+_buf, _out = None, []
+for _p in _pieces:
+    _buf, _t = TC.helper_join(_buf, _p)
+    if _t is not None:
+        _out.append(_t)
+eq((len(_pieces) > 2, _out, _buf), (True, [_long], None), 'a split helper answer is joined to one line')
+eq(TC.classify(_out[0])[1][1]['rows'][899], 'npc 899 stands here', 'the joined answer parses')
+eq(TC.helper_join(None, 'You are exhausted.'), (None, 'You are exhausted.'), 'another text passes')
+eq(TC.helper_join(None, '[tester-helper] bag {"used":'), (None, '[tester-helper] bag {"used":'), 'a short broken helper line passes as before')
+_b, _t = TC.helper_join(None, _pieces[0])
+eq(TC.helper_join(_b, 'x' * (TC.HELPER_JOIN_MAX + 1)), (None, None), 'a buffer that never parses is dropped')
 eq(TC.classify('Lua Script Error: [Action Interface] data/x.lua:12: attempt to index a nil value')[0], 'lua_error',
    'a Lua error text')
 eq(TC.classify('You are exhausted.'), ('failure', 'exhausted'), 'a failure text')
@@ -284,6 +303,9 @@ ok("SELECT 'Tester Aaa', `id`, 1, 4, 100" in st[1], 'the character: group 1 (a p
 ok("SELECT `id`, 7102900, 1 FROM `players` WHERE `name` = 'Tester Aaa'" in st[2], 'the tester storage')
 eq(len(st), 6, 'account, character, marker and hunt spot rows')
 ok(', 3000, 1, 100, 200, 7' in st[1], 'O656: a bot with no cap keeps the old 3000')
+# O822: the character is male, the sex of its look 128 (the column's default 0 made a female in a male look: the engine's mount
+# toggle refuses silently for a look of the other sex, Player::toggleMount, and the outfit window is the female one)
+ok("`looktype`, `sex`)" in st[1] and "86400, 128, 1 FROM" in st[1], 'O822: a male tester in the male look 128')
 st2 = T.setup_statements([dict(bot, cap=17970 + 92 * 25)], lambda b: 'HASH')
 ok(', 20270, 1, 100, 200, 7' in st2[1], 'O656: the capacity of the bot is the real one of its level (17970 + gaincap a level)')
 try:
@@ -489,6 +511,12 @@ eq(rp.d['failures'].get('not possible (after use key 5)'), 1, 'O802: a "not poss
 pb.acted = ('use key 5', _time.monotonic() - 10)
 pb.on_text('Sorry, not possible.')
 eq(rp.d['failures'].get('not possible'), 1, 'O802: long after any action it stays plain')
+# O823: a "not possible" right after a potion: the engine found no such potion in the bags; that kind is not drunk again until `info`
+pb.helper['info'] = {'potions': {'health': 266, 'mana': 268}}
+pb.mark_act('mana potion')
+pb.on_text('Sorry, not possible.')
+eq(rp.d['failures'].get('not possible (after mana potion)'), 1, 'O823: named after the mana potion')
+eq(pb.helper['info']['potions'], {'health': 266, 'mana': 0}, 'O823: no mana potion until the next info names one it carries')
 b_ = rp.d['behaviours']['potion']
 eq(b_['tried'], b_['ok'] + b_['failed'] + b_['expected'], 'every try is judged once')
 
@@ -2302,8 +2330,10 @@ _f = _res803.d['explore']['findings'].get('a Lua value in a text')
 ok(_f and _f['first']['pos'] == [100, 200, 7] and _f['first']['bot'] == _w.name, 'a Lua value in a server text is a finding with the position')
 _w.on_text('[tester-helper] info {"cid":5,"level":30}')
 eq(_res803.d['explore']['findings']['a Lua value in a text']['n'], 1, 'the helper lines are no finding')
-_w.on_extended(77, '{"action":"open","data":{broken')
-_w.on_extended(77, '{"action":"open","data":{broken again')
+_w.on_extended(39, '{k\xffj.\x272\x27\x07\x00^k\xffj/')   # O823: map bytes after a false 0x32 header (x 10034): no window answer
+ok('a window answer that is not JSON' not in _res803.d['explore']['findings'], 'O823: the bytes of another message are no finding')
+_w.on_extended(238, '{"action":"open","data":{broken')   # an opcode of ours (args.ops)
+_w.on_extended(238, '{"action":"open","data":{broken again')
 eq(_res803.d['explore']['findings']['a window answer that is not JSON']['n'], 1, 'a window answer that does not parse: once per window')
 _w.on_extended(78, 'plain text payload')
 eq(_res803.d['explore']['findings']['a window answer that is not JSON']['n'], 1, 'a payload that is not meant as JSON is none')

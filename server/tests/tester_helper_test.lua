@@ -1774,6 +1774,26 @@ do
 	talks["!tester"].onSay(t5, "!tester", "info")
 	check(last(t5):find('"seq"', 1, true) == nil, "a command with no number: an answer with none")
 	talks["!tester"].onSay(t5, "!tester", "info #11")
+	-- O823: the potion the bot drinks is one it carries: else the engine finds no such item and answers "Sorry, not possible."
+	local ever = dofile("data/scripts/chaos/potions_config.lua") and ChaosPotionsConfig.everfull
+	local held = {}
+	local function cnt(id) return held[id] or 0 end
+	eq(H.pickPotion("mana", ever, cnt, 300, 7620), nil, "O823: pickPotion: nothing carried, no potion (was the stock mana potion's id)")
+	held[7620] = 5
+	eq(H.pickPotion("mana", ever, cnt, 300, 7620), 7620, "O823: pickPotion: the stock potion it carries")
+	held[32086] = 1
+	eq(H.pickPotion("mana", ever, cnt, 300, 7620), 32086, "O823: pickPotion: an Everfull flask before the stock potion")
+	held[32265] = 1
+	eq(H.pickPotion("mana", ever, cnt, 300, 7620), 32265, "O823: pickPotion: the highest tier carried")
+	eq(H.pickPotion("mana", ever, cnt, 100, 7620), 32086, "O823: pickPotion: not a tier above its level")
+	eq(H.pickPotion("health", ever, cnt, 300, 7618), nil, "O823: pickPotion: the mana flasks are no health potion")
+	local savedIT = ItemType
+	ItemType = function(id) return {getClientId = function() return id + 100000 end} end
+	t5.getItemCount = function(_, id) return id == 32086 and 1 or 0 end
+	talks["!tester"].onSay(t5, "!tester", "info #12")
+	check(last(t5):find('"mana":' .. (32086 + 100000), 1, true) and last(t5):find('"health":0', 1, true),
+		"O823: info: the mana flask it carries, no health potion it does not carry: " .. last(t5))
+	ItemType, t5.getItemCount = savedIT, nil
 	events.TesterHelperLogout.onLogout(t5)
 	eq(T.seq[t5:getId()], nil, "a logout forgets the number")
 
@@ -2039,6 +2059,24 @@ do
 	Creature = function(name) return nil end
 	talks["!tester"].onSay(t6, "!tester", "path npc Nobody #68")
 	check(last(t6):find('"err":"no such NPC"', 1, true), "path: no such NPC")
+	-- O823: a shopkeeper behind its counter: no tile next to it is free, a person talks across the counter (talk range H.NPC_TALK)
+	local keeper = {isNpc = function() return true end, getPosition = function() return {x = 60, y = 51, z = 7} end,
+		getName = function() return "Material Broker" end}
+	Creature = function(name) return name == "Material Broker" and keeper or nil end
+	t6.pos = {x = 50, y = 51, z = 7}
+	t6.getPathTo = function(self, pos, minD, maxD)
+		t6.pathAsked = {pos = pos, minD = minD, maxD = maxD}
+		if maxD <= 1 then return false end
+		return {1, 1, 1, 1, 1, 1, 1}
+	end
+	talks["!tester"].onSay(t6, "!tester", "path npc Material Broker #69")
+	check(last(t6):find('"path":[1,1,1,1,1,1,1]', 1, true) and t6.pathAsked.maxD == H.NPC_TALK,
+		"O823: path npc: no tile next to the NPC: the way to a tile in its talk range: " .. last(t6))
+	t6.pos = {x = 58, y = 51, z = 7}
+	talks["!tester"].onSay(t6, "!tester", "path npc Material Broker #69")
+	check(last(t6):find('"here":true', 1, true) and last(t6):find('"across":true', 1, true), "O823: path npc: across the counter in talk range: here")
+	Creature = function(name) return nil end
+	t6.pos = {x = 40, y = 51, z = 7}
 
 	local closeCalls = 0
 	ChaosDungeons = {probe = function(p)
@@ -3664,14 +3702,25 @@ do
 	m.hasMount = function(_, id) return mounts[id] == true end
 	m.addMount = function(_, id) mounts[id] = true return true end
 	m.removeMount = function(_, id) mounts[id] = nil return true end
+	-- O823: the engine refuses a Lua write in its reserved range (10000000 and up: "Accessing reserved range", a log line each)
+	local reservedWrites = 0
+	local plainSet = m.setStorageValue
+	m.setStorageValue = function(self, key, v)
+		if tonumber(key) and key >= 10000000 and key < 20000000 then
+			reservedWrites = reservedWrites + 1
+			return false
+		end
+		return plainSet(self, key, v)
+	end
 	talks["!tester"].onSay(m, "!tester", "mount #430")
 	l = lastOf(m)
 	check(l:find('"mounted":false', 1, true) and l:find('"speed":220', 1, true) and l:find('"baseSpeed":220', 1, true) and l:find('"seq":430', 1, true), "mount state: not mounted, the speed: " .. l)
 	talks["!tester"].onSay(m, "!tester", "mount give #431")
 	l = lastOf(m)
 	local pick = H.pickMount(realMounts)
-	current = m:getStorageValue(10002011)
-	check(mounts[pick.id] == true and current == pick.id and l:find('"current":' .. pick.id, 1, true) and l:find('"granted":' .. pick.id, 1, true), "mount give: the cheapest free mount, owned and current: " .. l)
+	check(mounts[pick.id] == true and l:find('"granted":' .. pick.id, 1, true), "mount give: the cheapest free mount, owned: " .. l)
+	check(reservedWrites == 0, "O823: mount give writes no storage key of the engine's reserved range (10002011)")
+	check(l:find('"look":' .. pick.clientid, 1, true), "O823: mount give names the client id the bot puts in its outfit packet (the engine sets the current mount): " .. l)
 	mounted = true
 	talks["!tester"].onSay(m, "!tester", "mount state #432")
 	l = lastOf(m)
@@ -3682,6 +3731,8 @@ do
 	check(mounted == false and next(mounts) == nil and l:find('"cleared":true', 1, true) and l:find('"mounted":false', 1, true), "mount clear: dismounted, the mount taken back: " .. l)
 	talks["!tester"].onSay(m, "!tester", "mount clear #434")
 	check(lastOf(m):find('"cleared":false', 1, true), "mount clear: nothing was given")
+	check(reservedWrites == 0, "O823: mount clear writes no reserved storage key either (removeMount clears the current mount)")
+	check(HELPER_VERSION >= 54, "the helper is version 54 or later (O823: no reserved storage write)")
 	talks["!tester"].onSay(m, "!tester", "mount ride #435")
 	check(lastOf(m):find("usage: mount", 1, true), "mount: an unknown word")
 	m.addMount = function() error("no such call") end

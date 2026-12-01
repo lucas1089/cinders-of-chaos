@@ -395,9 +395,9 @@ def setup_statements(bots, pw_hash_of):
                   % (b['account'], pw_hash_of(b)))
         st.append("INSERT INTO `players` (`name`, `account_id`, `group_id`, `vocation`, `level`, `health`, `healthmax`, "
                   "`experience`, `mana`, `manamax`, `maglevel`, `skill_fist`, `skill_club`, `skill_sword`, `skill_axe`, "
-                  "`skill_dist`, `skill_shielding`, `cap`, `town_id`, `posx`, `posy`, `posz`, `lastlogin`, `looktype`) "
+                  "`skill_dist`, `skill_shielding`, `cap`, `town_id`, `posx`, `posy`, `posz`, `lastlogin`, `looktype`, `sex`) "
                   "SELECT '%s', `id`, 1, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, "
-                  "UNIX_TIMESTAMP() - 86400, 128 FROM `accounts` WHERE `name` = '%s';"
+                  "UNIX_TIMESTAMP() - 86400, 128, 1 FROM `accounts` WHERE `name` = '%s';"
                   % (b['name'], b['vocation'], b['level'], b['hp'], b['hp'], LT.exp_for_level(b['level']), b['mana'],
                      b['mana'], b['ml'], b['skill'], b['skill'], b['skill'], b['skill'], b['skill'], b['skill'],
                      b.get('cap', 3000), b['town'], b['pos'][0], b['pos'][1], b['pos'][2], b['account']))
@@ -2410,6 +2410,7 @@ class TesterBot(LT.Bot):
         self.modals = []   # O655: the modal windows the server opened (parse_modal), the newest last
         self.recent_n = 0
         self.recent = []   # O655: the last server text lines (a check reads what a cast or a word was answered with)
+        self.helper_buf = None   # O821: a long helper answer the server split, joined again (tester_core.helper_join)
         self.class_index = 0  # this bot's place among the bots of its class (the keystone scenario starts there)
         self.keytest_done = False
         self.keytest_flushed = False
@@ -2780,6 +2781,9 @@ class TesterBot(LT.Bot):
         return '; ' + facts if facts else ''
 
     def on_text(self, text):
+        self.helper_buf, text = TC.helper_join(getattr(self, 'helper_buf', None), text)   # O821: a split helper answer
+        if text is None:
+            return
         bar = TC.cast_bar(text)   # O665: the cast bar of the bot's own cast-time spell
         if bar:
             self.cast_until = time.monotonic() + bar[1] / 1000.0 + TC.CAST_SLOP if bar[0] == 'start' else 0.0
@@ -2838,6 +2842,12 @@ class TesterBot(LT.Bot):
                 act = getattr(self, 'acted', None)
                 if act and now - act[1] <= ACT_WINDOW:
                     detail = 'not possible (after %s)' % act[0]
+                    if act[0] in ('health potion', 'mana potion'):
+                        # O823: the engine found no such potion in the bags: drink none of that kind until the next `info` names
+                        # one the bot carries (the helper answers the potions it holds since v54)
+                        pots = (self.helper.get('info') or {}).get('potions')
+                        if isinstance(pots, dict):
+                            pots[act[0].split()[0]] = 0
             elif detail == 'not enough room':
                 self.room_fails += 1
                 if now - self.bag_at < 30:
@@ -2894,9 +2904,11 @@ class TesterBot(LT.Bot):
         except ValueError:
             seen = self.__dict__.setdefault('bad_json', set())
             if text[:1] in ('{', '[') and op not in seen and self.walking():
-                seen.add(op)   # O803: once per window and bot
-                kind, detail = TE.window_finding(op, text)
-                TE.add_finding(self.world(), kind, getattr(self, 'last_pos', None), detail, self.name)
+                ops = getattr(self.args, 'ops', None)
+                f = TE.window_finding(op, text, set(ops.values()) if ops else None)   # O823: None for the bytes of another message
+                if f:
+                    seen.add(op)   # O803: once per window and bot
+                    TE.add_finding(self.world(), f[0], getattr(self, 'last_pos', None), f[1], self.name)
             return
         if not isinstance(msg, dict):
             return
@@ -6017,7 +6029,7 @@ class TesterBot(LT.Bot):
 
     async def craft_gamble(self, io, f):
         """the Gambler (Mordecai Ashwager): the cheapest sealed piece inside its gamble budget, bought by the window; the gold, the sold mark and
-        the bag read back (tester_checks.gamble_verdict), an offer above its level or a unique from it are findings"""
+        the item count read back (tester_checks.gamble_verdict), an offer above its level or a unique from it are findings"""
         m, st, b = self.craft_me(), self.craft_stats(), self.craft_me()['budget']
         m['gamble_at'] = time.monotonic()
         why, _ = await TX.chore_walk(io, self.name, 'Mordecai Ashwager')
@@ -6035,16 +6047,14 @@ class TesterBot(LT.Bot):
                     st['budget_stops'] += 1
                 return None
             bench0 = await io.request('crafting', 'open', {}, ('state',), TX.ANSWER)
-            bag0 = await io.helper('bag', 'bag', TX.HELPER_WAIT)
+            held0 = await TX.gamble_count(io, row)   # O821: the copies of the item by its id, not the backpack's used slots
             await io.sleep(TX.GAMBLE_GAP)
-            await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), TX.ANSWER)
+            bought = await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), TX.ANSWER)
             await io.sleep(1.0)
             again = await io.request('gamble', 'open', {}, ('state',), TX.ANSWER)
-            bag1 = await io.helper('bag', 'bag', TX.HELPER_WAIT)
+            held1 = await TX.gamble_count(io, row)
             bench1 = await io.request('crafting', 'open', {}, ('state',), TX.ANSWER)
-            status, text = TX.gamble_verdict(row, a, (again or {}).get('data') if isinstance(again, dict) else None,
-                                             (bag0 or {}).get('used') if isinstance(bag0, dict) else None,
-                                             (bag1 or {}).get('used') if isinstance(bag1, dict) else None)
+            status, text = TX.gamble_verdict(row, a, (again or {}).get('data') if isinstance(again, dict) else None, held0, held1, bought)
             items = lambda x: (((x or {}).get('data') or {}).get('items') if isinstance(x, dict) else None) or []   # noqa: E731
             for kind, detail in CR.gamble_findings(self.level, a.get('items'), row if status == TX.PASS else None, items(bench0), items(bench1)):
                 self.craft_find(kind, detail)
@@ -7582,7 +7592,8 @@ class TesterBot(LT.Bot):
                           'last_change': None, 'events': {}, 'mounted': False, 'mount': None, 'mounts': [], 'outfit': None, 'outfit_name': None,
                           'mount_name': None, 'pieces': [], 'pet': None, 'rows': None, 'wardrobe': None, 'saved': None, 'toggle_at': -99.0,
                           'next_ok': 0.0, 'track': [], 'seen_outfit': None, 'window': None, 'window_asked': None, 'bought': 0,
-                          'level_due': None, 'tick_at': None, 'counted': False, 'noted': set(), 'pz': None}
+                          'level_due': None, 'tick_at': None, 'counted': False, 'noted': set(), 'pz': None,
+                          'view': STY.CosmeticView()}
         return self.style
 
     def style_stats(self):
@@ -7646,8 +7657,12 @@ class TesterBot(LT.Bot):
                 s['others_at'] = time.monotonic()
                 self.style_stats()['level_wings']['seen'] += 1
         elif op == ops.get('cosmetics') and msg.get('action') == 'looks' and isinstance(data, dict):
-            entry = (data.get('names') or {}).get(self.name) if isinstance(data.get('names'), dict) else None
-            for kind, detail in STY.looks_problems(entry, s.get('rows')):
+            names = data.get('names') if isinstance(data.get('names'), dict) else {}
+            if self.name in names:   # O822: judged against the rows that follow it (a select sends the look before its rows)
+                s['view'].on_looks(names[self.name])
+        elif op == ops.get('cosmetics') and msg.get('action') == 'state' and isinstance(data, dict) and isinstance(data.get('rows'), list):
+            s['rows'] = data['rows']   # O822: every rows the server sends, also the ones a select sends unasked
+            for kind, detail in s['view'].on_state(data['rows']):
                 self.style_finding(kind, detail)
         elif op == ops.get('cosmetics') and msg.get('action') == 'kdis':
             for kind, detail in STY.dissolve_problems(data, self.style_stats().get('pair')):
@@ -7728,6 +7743,7 @@ class TesterBot(LT.Bot):
         st = self.style_stats()
         STY.add_speed(st, bool(before.get('mounted')), before.get('speed'))
         STY.add_speed(st, bool(after.get('mounted')), after.get('speed'))
+        STY.add_speed_pair(st, before, after)   # O822: the verdict of the report reads the same bot before and after its toggle
         for kind, detail in STY.mount_findings(before, after, want, texts):
             self.style_finding(kind, detail)
         s['mounted'] = bool(after.get('mounted'))
@@ -8413,7 +8429,7 @@ class TesterBot(LT.Bot):
             m = str(data['m'])
             st['bestiary']['own_kills'] += 1
             c['beast'].on_own_kill(m, now)
-            if 'goblin' in m.lower():
+            if CDX.is_goblin(m):   # the server's goblin_kills: the treasure goblins only, not a Mountain Goblin (O823)
                 c['book'].own['goblin_kills'] += 1
             if m.lower() not in c['seen_monsters']:
                 c['seen_monsters'].add(m.lower())

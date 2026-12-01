@@ -148,37 +148,74 @@ MSG_RE = re.compile(r'key="message_(greet|farewell|walkaway|sendtrade)"\s+value=
 NAME_RE = re.compile(r'<npc\s+name="([^"]+)"')
 
 
-def parse_list(value):
-    """the base shop list "name,id,price;..." -> {name lower: (server id, price)}"""
+ITEM_TAG_RE = re.compile(r'<item\s([^>]*)>')
+ITEM_ATTR_RE = re.compile(r'(\w+)="([^"]*)"')
+ITEMS_FILE = os.path.join('data', 'items', 'items.xml')
+
+
+def item_names(server_dir):
+    """{server id: item name lower} of the installed items.xml (fromid / toid ranges too), {} without one. O821: a base
+    NPC list names its entries as it likes (Hedtor's "bow" is item 2684, a carrot); the trade window shows the item's
+    own name, so the lists are keyed by it"""
+    out = {}
+    path = os.path.join(server_dir, ITEMS_FILE) if server_dir else None
+    if not path or not os.path.isfile(path):
+        return out
+    try:
+        with open(path, encoding='latin-1') as f:
+            text = f.read()
+    except OSError:
+        return out
+    for m in ITEM_TAG_RE.finditer(text):
+        a = dict(ITEM_ATTR_RE.findall(m.group(1)))
+        name = (a.get('name') or '').strip().lower()
+        if not name:
+            continue
+        try:
+            if 'id' in a:
+                out[int(a['id'])] = name
+            elif 'fromid' in a and 'toid' in a:
+                for i in range(int(a['fromid']), int(a['toid']) + 1):
+                    out[i] = name
+        except ValueError:
+            continue
+    return out
+
+
+def parse_list(value, names=None):
+    """the base shop list "name,id,price;..." -> {name lower: (server id, price)}; with `names` ({server id: item
+    name}) an entry is keyed by the item's own name, the name the trade window shows (O821)"""
     out = {}
     for part in (value or '').split(';'):
         bits = [b.strip() for b in part.split(',')]
         if len(bits) >= 3 and bits[0] and bits[1].isdigit() and bits[2].lstrip('-').isdigit():
-            out[bits[0].lower()] = (int(bits[1]), int(bits[2]))
+            out[(names or {}).get(int(bits[1])) or bits[0].lower()] = (int(bits[1]), int(bits[2]))
     return out
 
 
-def parse_npc_xml(text):
+def parse_npc_xml(text, names=None):
     """one NPC file -> {'name', 'buy' (the player buys), 'sell' (the NPC buys), 'msgs'} or None"""
     m = NAME_RE.search(text or '')
     if not m:
         return None
     row = {'name': m.group(1), 'buy': {}, 'sell': {}, 'msgs': {}, 'win': {}}
     for key, value in LIST_RE.findall(text):
-        row['buy' if key == 'shop_buyable' else 'sell'].update(parse_list(value))
+        row['buy' if key == 'shop_buyable' else 'sell'].update(parse_list(value, names))
     for key, value in MSG_RE.findall(text):
         row['msgs'][key] = value
     return row
 
 
 def read_catalog(server_dir=None):
-    """{npc name: row} of every NPC file of the installed server (base NPCs too) and of this repository (a name already read is kept)"""
+    """{npc name: row} of every NPC file of the installed server (base NPCs too) and of this repository (a name already read is kept);
+    the entries keyed by the item names of the installed items.xml (O821)"""
     out = {}
+    names = item_names(server_dir)
     for base in [d for d in (server_dir, SERVER) if d]:
         for path in sorted(glob.glob(os.path.join(base, NPC_DIR, '*.xml'))):
             try:
                 with open(path, encoding='utf-8', errors='replace') as f:
-                    row = parse_npc_xml(f.read())
+                    row = parse_npc_xml(f.read(), names)
             except OSError:
                 continue
             if row and row['name'] not in out:

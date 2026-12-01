@@ -1420,6 +1420,12 @@ jobs:
           python3 -I tools/ci/check_addhealth.py
           python3 -I tools/ci/check_addhealth_test.py
 
+      - name: No gold loop between NPC shops (an NPC asks at least what any NPC pays, by item id, O821)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I tools/ci/check_npc_prices.py
+          python3 -I tools/ci/check_npc_prices_test.py
+
       - name: Attack spell parity (every class and ascension has the same number of attack spells)
         if: env.CI_ALL == 'true'
         run: |
@@ -1796,6 +1802,10 @@ jobs:
       - name: No outfit window at the first login (patch_base_login_outfit.py, install_all step loginoutfit, O761)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_login_outfit_test.py
+
+      - name: The chosen look survives a relog (patch_base_login_look.py, install_all step loginlook, O822)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_login_look_test.py
 
       - name: NPC shop prices of -1 sent as 0 (patch_shop_prices.py, install_all step shopprices)
         if: env.CI_ALL == 'true'

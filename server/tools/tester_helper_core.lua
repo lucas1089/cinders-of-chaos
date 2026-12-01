@@ -168,6 +168,28 @@ end
 
 -- the engine directions of a path (Creature:getPathTo) as the list the bot walks: numbers 0-7 only, at most H.RAID_PATH_MAX of them
 H.RAID_PATH_MAX = 80
+-- O823: the potion a bot drinks for `line` ("health" / "mana"): the Everfull flask of that line it carries with the highest tier its
+-- level may drink, else the stock potion when it carries one, else nil. `everfull` = the config rows {id, line, tier, level},
+-- `count(id)` the items it carries. The bot used the stock potion's client id whether or not it held one: the engine found no such
+-- item in its bags and answered "Sorry, not possible." (9638 times after a mana potion in the run of 2026-11-30)
+function H.pickPotion(line, everfull, count, level, stockId)
+	local best
+	for _, e in ipairs(type(everfull) == "table" and everfull or {}) do
+		if type(e) == "table" and e.line == line and tonumber(e.id) and (tonumber(e.level) or 0) <= (tonumber(level) or 0)
+			and (tonumber(count(e.id)) or 0) > 0 and (not best or (e.tier or 1) > (best.tier or 1)) then
+			best = e
+		end
+	end
+	if best then
+		return best.id
+	end
+	if stockId and (tonumber(count(stockId)) or 0) > 0 then
+		return stockId
+	end
+	return nil
+end
+
+H.NPC_TALK = 3 -- tiles within which the NPC library hears a greeting (NpcHandler.talkRadius): `path npc` across a counter (O823)
 function H.pathDirections(path)
 	local out = {}
 	if type(path) ~= "table" then
@@ -1504,7 +1526,7 @@ function H.pickMount(mounts)
 			end
 		end
 	end
-	return best and {id = best.id, name = tostring(best.name or ""):sub(1, 30)} or nil
+	return best and {id = best.id, name = tostring(best.name or ""):sub(1, 30), clientid = tonumber(best.clientid)} or nil
 end
 
 -- a value cut down for a text line: scalars only, strings at most 90 characters, tables up to `depth` levels and 12 rows a list

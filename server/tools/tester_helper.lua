@@ -109,6 +109,8 @@
 --   * "!tester wager [state | path AID | go AID | piece ID]" (O816, v53): the roulette levers (a wide scan round the temple, kept), the tokens the
 --     bot carries, the spins recorded by the wrap of ChaosPrizes.rouletteReward (testers only: the prize shown on the tile, the gives, the gold
 --     and items before and after), the way to a lever, the TEST ONLY step next to it (`go`, logged) and a Gambler piece's item levels read back
+--   * v54 (O823): `mount give` writes no storage key of the engine's reserved range (the current mount, 10002011: the engine refused
+--     it with a log line each time); it tames the mount and names its client id (`look`) for the bot's outfit packet
 --   * once a minute it counts the testers in game; the server console gets "[tester-helper] testers online: N" when
 --     the count changed, and every 5 minutes anyway
 --   * anomalies (one console line each, "[tester-anomaly] <json>", testers.py report reads the server log): a hit taken
@@ -138,7 +140,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 53
+HELPER_VERSION = 54
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -191,18 +193,22 @@ local function tierPotions()
 end
 
 local function info(player)
-	local hp, mp = ItemType(7618), ItemType(7620)
 	local voc = player:getVocation()
 	local data = {cid = player:getId(), level = player:getLevel(), voc = voc and voc:getId() or nil, pos = posOf(player:getPosition()), -- O685: the class changes in a run (ascension)
-		potions = {health = hp and hp:getClientId() or 0, mana = mp and mp:getClientId() or 0}}
-	for line, e in pairs(tierPotions()) do -- O681: a flask of the model's tier that the bot carries is the potion it drinks
-		local okC, n = pcall(function() return player:getItemCount(e.id) end)
-		local it = okC and n and n > 0 and ItemType(e.id) or nil
-		if it then
-			data.potions[line] = it:getClientId()
-		end
+		potions = {health = 0, mana = 0}}
+	-- O681 / O823: the potion it drinks is one it carries: the Everfull flask of the highest tier its level may drink (tier 4, the
+	-- model's, when it holds it), else a stock potion it holds, else none (0: the bot drinks nothing; a client id of a potion it does
+	-- not carry made the engine answer "Sorry, not possible.")
+	local function count(id)
+		local ok, n = pcall(function() return player:getItemCount(id) end)
+		return ok and tonumber(n) or 0
 	end
 	local ever = ChaosPotionsConfig and ChaosPotionsConfig.everfull or {}
+	for line, stock in pairs({health = 7618, mana = 7620}) do
+		local id = H.pickPotion(line, ever, count, player:getLevel(), stock)
+		local it = id and ItemType(id)
+		data.potions[line] = it and it:getClientId() or 0
+	end
 	for _, e in ipairs(ever) do
 		if (e.tier or 1) <= 1 then -- the starting flasks; the O245 tiers share their key
 			local it = ItemType(e.id)
@@ -1145,6 +1151,17 @@ function commands.path(player, arg)
 		return
 	end
 	local dirs, why = pathTo(player, dest, 0, 1)
+	if not dirs and place.kind == "npc" and why == "no path" then
+		-- O823: a shopkeeper behind its counter has no free tile next to it: a person talks to it across the counter (the NPC
+		-- library hears within H.NPC_TALK tiles in sight). The bot stands there already, or walks to a tile in talk range
+		local d = math.max(math.abs(here.x - dest.x), math.abs(here.y - dest.y))
+		local okS, sight = pcall(function() return player:getPosition():isSightClear(Position(dest.x, dest.y, dest.z), true) end)
+		if d <= H.NPC_TALK and (not okS or sight) then
+			tell(player, "path", H.pathAnswer(here, dest, {}, {here = true, name = name, across = true}))
+			return
+		end
+		dirs, why = pathTo(player, dest, 0, H.NPC_TALK)
+	end
 	if not dirs then
 		tell(player, "path", H.pathAnswer(here, dest, {}, {err = why, name = name}))
 		return
@@ -3760,6 +3777,9 @@ end
 local mountGiven = {}
 -- O660: this engine (TFS 1.4.2) has Player:addMount / removeMount / hasMount and no setCurrentMount / getCurrentMount / toggleMount in Lua; the
 -- current mount is the player storage the engine reads itself (const.h PSTRG_MOUNTS_CURRENTMOUNT = PSTRG_RESERVED_RANGE_START + 2001 + 10)
+-- O823: Lua may read that key but never write it (luaPlayerSetStorageValue: "Accessing reserved range", 311 log lines a run): the helper
+-- only tames the mount; the engine sets the current mount itself when the bot sends the outfit packet (0xD3) with the mount's client id
+-- (`look` in the answer; Game::playerChangeOutfit), and clears it at removeMount (Player::untameMount)
 local MOUNT_CURRENT = 10002011
 local function mountState(player)
 	local tile = Tile(player:getPosition())
@@ -3793,7 +3813,6 @@ function commands.mount(player, arg)
 			if not player:hasMount(pick.id) then
 				player:addMount(pick.id)
 			end
-			player:setStorageValue(MOUNT_CURRENT, pick.id)
 		end)
 		if not ok then
 			tell(player, "mount", {err = "the engine refused the mount: " .. tostring(err):gsub("^.-:%d+: ", ""):sub(1, 80)}) -- O660: the words of the error, not the script path
@@ -3801,13 +3820,12 @@ function commands.mount(player, arg)
 		end
 		mountGiven[player:getId()] = pick.id
 		print(string.format("[tester-helper] %s: TEST ONLY mount %d (%s) given", player:getName(), pick.id, pick.name))
-		tell(player, "mount", H.cutAnswer(mountState(player), {name = pick.name}))
+		tell(player, "mount", H.cutAnswer(mountState(player), {name = pick.name, look = tonumber(pick.clientid) or nil}))
 	elseif what == "clear" then
 		local id = mountGiven[player:getId()]
 		pcall(function() player:toggleMount(false) end)
 		if id then
 			pcall(function() player:removeMount(id) end)
-			pcall(function() player:setStorageValue(MOUNT_CURRENT, 0) end)
 			mountGiven[player:getId()] = nil
 		end
 		tell(player, "mount", H.cutAnswer(mountState(player), {cleared = id and true or false}))

@@ -90,6 +90,30 @@ doTargetCombat = function(...) return outer(...) end
 landed = {}
 doTargetCombat(wyrm.id, lowbie, COMBAT_EARTHDAMAGE, -58, -58)
 check(#landed == 0, "a wrapper over the guard still drops PZ hits")
+doTargetCombat = outer
+
+-- ================================================================== O821: a timer that fires after its creature is gone
+-- the walking run of 2026-11-30: "luaDoTargetCombat(). Creature not found" 38 times, in timer events (a damage over
+-- time tick, a delayed strike: the id kept in addEvent named a creature that died or logged out)
+check(Z.gone(nil, false) and Z.gone(nil, true), "nil is gone (a Creature(cid) lookup that found nothing)")
+check(not Z.gone(0, true), "the caster 0 is the engine's no caster")
+check(Z.gone(0, false), "a target 0 is no creature")
+check(Z.gone(0x40009999, false) and Z.gone(0x40009999, true), "an id that names no creature any more")
+check(not Z.gone(wyrm.id, false) and not Z.gone(wyrm, true), "a live id or a userdata passes")
+local before = Z.goneDropped or 0
+landed = {}
+local tick = function(cid, targetId) return doTargetCombat(cid, targetId, COMBAT_EARTHDAMAGE, -20, -20, 0) end
+check(tick(wyrm.id, 0x10009999) == false, "a tick on a target that logged out returns false")
+check(tick(0x40009999, hunter.id) == false, "a tick of a caster that died returns false")
+check(tick(Creature(0x40009999), hunter.id) == false, "a nil caster (the lookup of a dead one) returns false")
+check(#landed == 0, "none of them reached the engine (no 'Creature not found' line)")
+check((Z.goneDropped or 0) - before == 3, "counted: " .. tostring((Z.goneDropped or 0) - before))
+check(tick(0, hunter.id) == true and #landed == 1, "a casterless hit on a live target lands")
+check(tick(wyrm.id, hunter.id) == true and #landed == 2, "a live caster on a live target lands")
+local savedCreature = Creature
+Creature = nil
+check(not Z.gone(0x40009999, false), "no lookup to ask (a bare test engine): passes as before")
+Creature = savedCreature
 
 -- ================================================================== static checks over every Chaos script
 local function listLua(dir)

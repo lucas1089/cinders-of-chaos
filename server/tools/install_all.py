@@ -172,6 +172,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                monster Orc Armor"): they name the Orc Leader (README "Base raid fixes"; after monsternames)
   loginoutfit  tools/patch_base_login_outfit.py  creaturescripts/scripts/login.lua: no outfit window at a character's first login; it comes
                later, once, as an introduction (intros.lua; README "Quiet first login (O761)")
+  loginlook    tools/patch_base_login_look.py    creaturescripts/scripts/login.lua: the look stored at a logout comes back only when the saved
+               look cannot be worn (a ship look); a death left an older session's look there (README "The chosen look survives a relog (O822)")
   widespellids tools/patch_wide_spell_ids.py     config.lua chaosWideSpellIds = false when the key is missing (the owner's value is kept): 16-bit spell
                ids on the wire for a client that asks, engine src-patch 0079 (README "Wide spell ids")
   shopprices   tools/patch_shop_prices.py        modules.lua ShopModule.requestTrade: the trade window gets 0, not -1 (sent as 4294967295), for "not sold" /
@@ -385,8 +387,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                chaosClientPair is below 55 or missing (README "Client pair guard")
   itemprices   tools/install_item_prices.py      the item price table (data/lib/chaos_item_prices_data.lua): the Loot Buyer NPC
                in data/npc, every NPC's sell price of a priced item set to the table, NPC buy prices below twice the
-               sell price raised (no arbitrage; README "Item prices"; after packitems, fistweapons and runes, which
-               write shop entries too)
+               sell price raised, then every ask raised to the most any NPC pays for that item (no gold loop, O821;
+               README "Item prices"; after packitems, fistweapons and runes, which write shop entries too)
   worldtexts   tools/patch_base_texts.py         the old world's names in NPC dialogue and keywords, travel, the quest log,
                raids, achievements, item descriptions, script messages and the map's signs and books
                (data/npc/base_world_names.csv + the NPC and monster lists; README "Base world texts"; after npcnames)
@@ -1204,6 +1206,14 @@ def step_loginoutfit(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('baseraids') + 1, 'loginoutfit')  # login.lua: the first login opens no outfit window (O761)
+
+
+def step_loginlook(server, data, ctx):
+    args = [tool('patch_base_login_look.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'patch_base_login_look.py'))
+
+
+STEPS.insert(STEPS.index('loginoutfit') + 1, 'loginlook')  # login.lua: the stored look only for a look that cannot be worn (O822)
 
 
 def step_shopprices(server, data, ctx):
