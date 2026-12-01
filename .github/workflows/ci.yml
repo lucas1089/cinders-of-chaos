@@ -1983,6 +1983,9 @@ jobs:
       - name: Tester bots use the season pass and the daily rewards (daily window against the bot's streak, claims and second claims, Brasilia resets, pass state against the config, claimAll and the premium probe, bounty board, tasks and their bonus, pt-BR texts, the tester guard of daily.lua, wiring; O818)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_daily_test.py
+      - name: Tester bots act like players (the time budget of field stints and town trips, needs put aside with a growing cool-off, one greeting per pair an hour, the idle and crowd guards, the report; 2 simulated hours of the whole decide loop; O819)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_timeuse_test.py
 
       - name: 'Bot live map, the bots'' side (O727): the state file of every bot (one JSON line, atomic, rate, heartbeat, 50 log lines, staleness), the views a journey, a behaviour and a check give, the hooks in testers.py'
         if: env.CI_ALL == 'true'

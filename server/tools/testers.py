@@ -157,6 +157,7 @@ import tester_events as EV  # noqa: E402  (bots take part in the events and the 
 import tester_auction as TA  # noqa: E402  (bots use the Character Bazaar and the market auction deeper, O815)
 import tester_wager as WG  # noqa: E402  (bots use the roulettes and the Gambler, O816)
 import tester_daily as DLY  # noqa: E402  (bots use the season pass and the daily rewards, O818)
+import tester_timeuse as TU  # noqa: E402  (bots act like players: the time budget, needs put aside, the idle and crowd guards, O819)
 
 DEFAULT_STATE = '/var/lib/chaos/testers'
 LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -3103,10 +3104,13 @@ class TesterBot(LT.Bot):
                 self.last = name
                 self.results.behaviour(name, 'tried')
                 self.live_goal(name, why, score)
+                t0 = time.monotonic()
                 try:
                     ok = await getattr(self, 'do_' + name)(clock)
                 except (ConnectionError, OSError, asyncio.IncompleteReadError):
                     break
+                if why is not None and self.walking():
+                    self.tu_after(name, ok, why, t0, time.monotonic())   # O819: put aside what could not act, count the trip's errands
                 # a behaviour cut short by the bot's own death or a dropped connection is not a failure of the system
                 # it tried: the deaths and kicks have their sections
                 cut = not ok and (self.died or not self.alive)
@@ -3144,6 +3148,7 @@ class TesterBot(LT.Bot):
                 self.talk_tick(now)   # O804: answers after their typing time, greetings, the run's party and delivery rules
                 self.style_tick(now)   # O812: minutes mounted, off the mount in a fight, the level-up wings awaited
                 self.codex_tick(now)   # O813: Bestiary kills awaited, the reward texts after an unlock
+                self.tu_tick(now)   # O819: the time use, the spot it stands at
             except (ConnectionError, OSError):
                 return
             await asyncio.sleep(TC.beat_delay(time.monotonic(), self.ready))   # O665: awake when the attack group is ready, not on a 0.25 s grid
@@ -3318,6 +3323,10 @@ class TesterBot(LT.Bot):
         O800: after a failed window the bot does what a person does at an empty spot: it asks for another spot of its level
         (`!tester hunt move`), it does not stand there for the next window"""
         await self.ride_for(clock, 'hunt', 0)   # O812: off the mount before the fight
+        if self.tu_move and self.walking():   # O819: the idle guard found it standing at its spot with no fight: it walks on
+            self.tu_move = False
+            await self.hunt_move_walk(clock)
+            return None
         outcome = TC.hunt_outcome(time.monotonic(), self.hunt_since, self.last_progress)
         if outcome == 'failed':
             self.results.count('failures', 'hunt: no experience in %d s at the hunt spot' % TC.HUNT_WINDOW, self)
@@ -3858,10 +3867,13 @@ class TesterBot(LT.Bot):
         if friends:
             return True if self.talk('friend', 'pm', to=t.rng.choice(friends)) else None
         near = self.near_testers(8)
-        if near:
-            other = near[0][1].name
-            t.greeted[other] = time.monotonic()
-            return True if self.talk('greet', 'say', name=other) else None
+        gr, now = self.tu_greets(), time.monotonic()
+        for _, b in near:   # O819: a tester near whose pair has not greeted within the hour
+            if not gr.greet(self.name, b.name, now):
+                self.tu_stats()['greet_skipped'] += 1
+                continue
+            t.greeted[b.name] = now
+            return True if self.talk('greet', 'say', name=b.name) else None
         return None
 
     def heard(self, plain):
@@ -3890,6 +3902,9 @@ class TesterBot(LT.Bot):
                 continue
             if kind == 'yes_party':
                 t.asked_by = (who, now)
+            if kind == 'greet_back' and not self.tu_greets().may_answer(self.name, who, now):
+                self.tu_stats()['greet_skipped'] += 1   # O819: one answer to a greeting, no greeting back and forth
+                continue
             t.schedule(now, 'pm' if ch.startswith('channel:') else ch, who, kind)
 
     def social_read(self, plain):
@@ -3955,10 +3970,11 @@ class TesterBot(LT.Bot):
             self.talk_party_or(kind, 'pm')
         if now >= self.greet_at:
             self.greet_at = now + 5.0
+            gr = self.tu_greets()   # O819: one greeting per pair of bots per hour (whoever greets first), never back and forth
             for _, b in self.near_testers(6):
-                if t.may_greet(b.name, now) and (g is None or b.name not in g.names()):
+                if t.may_greet(b.name, now) and (g is None or b.name not in g.names()) and gr.may_greet(self.name, b.name, now):
                     t.greeted[b.name] = now
-                    if t.rng.random() < 0.5:
+                    if t.rng.random() < 0.5 and gr.greet(self.name, b.name, now):
                         self.talk('greet', 'say', name=b.name)
                     break
         asked = self.chan_asked or {}
@@ -6220,12 +6236,25 @@ class TesterBot(LT.Bot):
         ready.add('auction')
         CDX.goal_boost(scores, self.codex_goal())   # O813: the need that works toward the achievement it chases
         DLY.task_boost(scores, self.daily_task())   # O818: the need that moves the task of the day it chases
+        # O819: talk is said in passing, never a behaviour that holds the bot; a need that could not act waits its cool-off; the guards;
+        # the time budget (field stints, town trips that bunch the errands)
+        scores.pop('pm', None)
+        ready -= self.tu_aside().blocked(now)
+        guard = self.tu_guards(now)
+        if guard is not None:
+            return guard
+        b = self.tu_budget()
+        scores, ready = b.filter(scores, ready, now, want_back=bool(self.want_back))
+        self.tu_errand = b.mode == 'trip' and b.town_due(scores, ready) is not None
         got = TE.choose(scores, ready, self.rng())
         if trade.get('deal_turn') and 'trade' in scores and not (got and got[0] == 'rest'):
             got = ('trade', scores['trade'][0], scores['trade'][1])   # O805: a deal waits for its move: the partner stands there waiting
         if got is None:
-            return 'wander', 'nothing else is ready: a few steps', None
+            return 'wander', 'nothing else is ready: a few steps; %s' % b.words(now), None
         name, score, why = got
+        b.picked(name, now)   # O819: a field need taken in a town trip ends the trip
+        why = '%s; %s' % (why, b.words(now))   # O819: the time-use bucket on the staff map
+        self.tu_side_talk(now, name)
         if name in self.sched.table:
             self.sched.ready_at[name] = now + self.sched.table[name][1]
         if self.done_at is None:
@@ -6233,6 +6262,139 @@ class TesterBot(LT.Bot):
         self.done_at[name] = now
         w['picks'][name] = w['picks'].get(name, 0) + 1
         return name, why, score
+
+    # ---------------------------------------------------------------- O819: bots act like players (tester_timeuse.py)
+    tu_b = None
+    tu_a = None
+    tu_s = None
+    tu_errand = False
+    tu_move = False
+    tu_side_at = 0.0
+    tu_crowd_at = 0.0
+    tu_tick_at = None
+    tu_pos_poll = 0.0
+
+    def tu_stats(self):
+        st = self.results.d.get('timeuse')
+        if st is None:
+            st = self.results.d['timeuse'] = TU.new_stats()
+        return st
+
+    def tu_budget(self):
+        if self.tu_b is None:
+            self.tu_b = TU.Budget(stats=self.tu_stats())
+        return self.tu_b
+
+    def tu_aside(self):
+        if self.tu_a is None:
+            self.tu_a = TU.Aside()
+        return self.tu_a
+
+    def tu_spot(self):
+        if self.tu_s is None:
+            self.tu_s = TU.SpotWatch()
+        return self.tu_s
+
+    def tu_greets(self):
+        h = self.hub()
+        g = h.__dict__.get('greets')
+        if g is None:
+            g = h.greets = TU.Greetings()
+        return g
+
+    def tu_at_hunt(self):
+        return self.hunt_since is not None and not self.back_at and not self.want_back
+
+    def tu_need_rest(self):
+        """a rest it needs: after a flee or a death, low health, the party resting"""
+        g = self.group() if self.walking() else None
+        return bool(self.back_at) or int(self.health or 0) < 60 or (g is not None and g.rest_until > time.monotonic())
+
+    def tu_guards(self, now):
+        """O819: the idle guard (stood over IDLE limit outside a fight, a window, a group wait or a rest it needs: a finding, then the hunt) and
+        the crowd guard (more than CROWD max testers in one temple area: the ones with no town errand leave first). -> a decision or None"""
+        spot, st = self.tu_spot(), self.tu_stats()
+        if spot.due() and not self.tu_need_rest():
+            stood, at = round(spot.stood), spot.anchor
+            goal = self.last or '-'
+            where = '%d,%d,%d' % tuple(at)
+            TE.add_finding(self.world(), 'a bot stood idle over %d s' % TU.IDLE['limit'], at,
+                           'stood idle %d s at %s doing %s' % (stood, where, goal), self.name)
+            TU.note_idle_spot(st, at, goal)
+            st['guards']['idle'] += 1
+            spot.reset()
+            self.results.log(self, 'do', 'idle guard: stood %d s at %s doing %s: goes hunting' % (stood, where, goal))
+            if self.tu_budget().mode == 'trip':
+                self.tu_budget().end_trip(now, 'the idle guard sent it hunting')
+            if self.tu_at_hunt():
+                self.tu_move = True   # at its spot already: do_hunt walks on to another
+                return 'hunt', 'idle guard: stood %d s at its hunt with no fight: walks on to another spot' % stood, None
+            self.want_back = True
+            return 'back', 'idle guard: stood %d s at %s doing %s: goes hunting' % (stood, where, goal), None
+        if self.hunt_since is None and self.last_pos and now >= self.tu_crowd_at and not self.tu_need_rest():
+            self.tu_crowd_at = now + TU.CROWD['every']
+            rows = []
+            for b in self.hub().bots().values():
+                if getattr(b, 'hunt_since', 0) is None and getattr(b, 'last_pos', None):
+                    stood = b.tu_s.stood if getattr(b, 'tu_s', None) is not None else 0.0
+                    rows.append((b.name, b.last_pos, bool(getattr(b, 'tu_errand', False)), stood))
+            crowd = TU.crowd_of(self.name, self.last_pos, rows)
+            if self.name in TU.crowd_leavers([(r[0], r[2], r[3]) for r in crowd]):
+                st['guards']['crowd'] += 1
+                self.want_back = True
+                if self.tu_budget().mode == 'trip':
+                    self.tu_budget().end_trip(now, 'left a temple crowd')
+                self.results.log(self, 'do', 'crowd guard: %d testers stand here, no town errand: leaves first' % len(crowd))
+                return 'back', 'crowd guard: %d testers stand in this temple area and it has no town errand: leaves first' % len(crowd), None
+        return None
+
+    def tu_side_talk(self, now, name):
+        """O819: a line in passing (on the walk, at the hunt, in the party) now and then; the send is at once, nothing waits for it"""
+        if name == 'rest' or now < self.tu_side_at:
+            return None
+        t = self.talker_of()
+        social = float(((self.persona or {}).get('mix') or {}).get('social', 0.25))
+        if t.rng.random() >= TU.TALK['side_p'] * (0.5 + 2.0 * social):
+            return None
+        lo, hi = TU.TALK['side_every']
+        self.tu_side_at = now + lo + (hi - lo) * t.rng.random()
+        said = self.chat_word()
+        if said:
+            self.tu_stats()['side_lines'] += 1
+        return said
+
+    def tu_after(self, name, ok, why, t0, now):
+        """O819: after a behaviour of the decide loop: a need that could not act is put aside (a cool-off growing on repeats, one report line);
+        an errand of a town trip counted; a talk that held the bot noted"""
+        a, st = self.tu_aside(), self.tu_stats()
+        if name in TU.TALKING:
+            st['talk_hold_max'] = round(max(float(st.get('talk_hold_max') or 0), now - t0), 2)
+        if ok is True:
+            a.ok(name)
+        elif name not in TU.NEVER_ASIDE and not self.died and self.alive:
+            reason = '%s: %s' % ('failed' if ok is False else 'nothing to do or refused', (why or '').split(';')[0][:60])
+            if a.put(name, now, reason) is not None:
+                TU.note_aside(st, name, reason)
+        self.tu_budget().errand_done(name)
+
+    def tu_tick(self, now):
+        """O819, in the guard loop: the time of the bot into its bucket (field / town / talk / rest / idle), the spot it stands at, the position
+        asked from the helper when the staff map does not ask it"""
+        if not self.walking() or not self.alive or self.died:
+            self.tu_tick_at = None
+            return
+        last, self.tu_tick_at = self.tu_tick_at, now
+        spot = self.tu_spot()
+        name = self.last or ''
+        spot.feed(now, self.last_pos, fight=self.fighting(), hold=name in TU.HOLDS, need_rest=self.tu_need_rest())
+        if last is not None:
+            dt = min(5.0, now - last)
+            bucket = 'idle' if spot.idle() else TU.bucket_of(name, self.tu_at_hunt())
+            self.tu_budget().add(bucket, dt)
+            TU.add_secs(self.tu_stats(), bucket, name if bucket != 'idle' else 'idle: ' + (name or '-'), dt)
+        if self.results.live is None and self.cid and now - max(getattr(self, 'live_pos_at', 0.0), self.tu_pos_poll) >= TU.IDLE['poll']:
+            self.tu_pos_poll = now
+            self.say('!tester info')   # the position for the idle guard (the staff map asks it already when it runs)
 
     def route(self):
         """the walking route of the journey (tester_journey.Journey: the temple teleport, the hall's stairs, the hunt teleports, the Town Portal),
@@ -9803,6 +9965,8 @@ def report_text(a):
             text += '(journey section not written: %s)\n' % e
     if res.get('explore'):   # O803: the walks, the decisions, the map coverage and the exploration findings
         text += '\n'.join(TE.report_lines(res['explore'])) + '\n'
+    if res.get('timeuse'):   # O819: field / town / talk / rest / idle, the idle spots, the needs put aside, the guards
+        text += '\n'.join(TU.report_lines(res['timeuse'])) + '\n'
     if res.get('social'):   # O804: parties, shared experience, lines said and heard, the findings of both
         text += '\n'.join(SOC.report_lines(res['social'])) + '\n'
     if res.get('quests'):   # O806: the NPCs talked to, the keywords, the quests and their findings

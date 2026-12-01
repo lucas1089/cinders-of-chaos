@@ -11245,6 +11245,57 @@ real streak across a Brasilia midnight, the pass state of a tester in an active 
 premium refusal, and the bounty board counting a real kill against the loot filter's monster name (a renamed monster or a party kill may
 count differently).
 
+### Bots act like players (O819)
+
+Owner 2026-11-30 (pt-BR, live run with two screenshots): about 20 testers of level 1200+ stood still in one temple for 30 minutes at full
+health, crowding one spot, and others stood talking ("e ai", "salve salve", "oi") the whole time. A test run is worthless while they stand.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the VPS gets the new
+`server/tools`), then Comandos > Ações rápidas > Testers e bots > card Testers > Iniciar. Nothing to switch on: it is part of the walking
+run (the default of `testers.py run`, O803). No new button, no new `chaos-ctl.sh` command, no new helper command. Shell fallback:
+`chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. The report (card Testers > Relatório, `chaos-ctl.sh testers report`) has
+the new section "Time use (O819)".
+
+**The causes.** Every town need of O804 to O818 (shops, Codex, daily, market, bank, guild ...) pulled the bot to town on its own and
+cleared its hunt; the walk back was one of a dozen needs each pick, so the next pick was mostly another errand. A need that could not act
+(closed mode off, nothing due, a refusal) returned at once without moving its own timer and came back a second later. Talk (`pm`) was a
+behaviour of its own, and a bot greeted the next tester in sight every 5 s, so a crowd greeted itself round. The stand watch of O803 only
+counted: nothing moved a bot that stood.
+
+**The budget.** `tools/tester_timeuse.py` holds the shares and caps in one place (`BUDGET`, `ASIDE`, `TALK`, `IDLE`, `CROWD`, each with its
+reason). A bot plays field stints and town trips: in a stint the town needs wait (an urgent one, score 50 or more, starts a trip at once:
+potions under the mark, a full bag, an invite, the daily of a new day); in a trip the errands go first and bunch (at most 6 errands or 7
+minutes off the field), the walk back waits for the trip's end and the other field needs are held under 30 (8 while the field share is
+above the target), then the bot leaves. The next stint (5 to 30 minutes) is sized so the field share comes back to 70 % (target 65 to 75 %); while it
+is above the target the small errands are worth a trip too. A session starts with a trip (the errands of the login). Field: hunt, the
+walk there, exploring, dungeons and raids, quests, events, PvP, the party. Town: every errand. A need someone waits on (an invite, a match,
+a deal: 85 or more) is never held.
+
+**The guards.**
+
+- A need that could not act (its behaviour returned nothing or failed) is put aside for 2 minutes, doubling on each repeat up to 30
+  minutes, and listed once in the report with why; a success clears its count.
+- Talk is said in passing (on the walk, at the hunt, in the party), one line per 90 to 240 s at most; `pm` is no longer a behaviour.
+  One greeting per pair of bots per hour (whoever greets first), one answer to it, no answer to the answer.
+- Idle guard: a bot that stood within 3 tiles for over 60 s outside a fight, a window it needs (up to 3 minutes), a group wait or a rest
+  it needs (after a flee or a death, health under 60 %) is a finding "stood idle N s at X,Y,Z doing GOAL" and is sent hunting (`back`; at
+  its own spot it walks on to another). The position is asked every 15 s when the staff map does not ask it already.
+- Crowd guard: when more than 5 testers stand in one temple area (10 tiles), the ones with no town errand leave first (the longest
+  standing first), until 5 are left.
+
+**Report and staff map.** Section "Time use (O819)": the share of the play time per bucket (field / town / talk / rest / idle) against
+the target, the time by behaviour, the town trips, lines said in passing and greetings skipped, the guards, the top idle spots with their
+counts, the needs put aside and why. The staff map's why ends with the time use ("time use: field 71 %, in the field (420 s of the stint
+left)" or "on a town trip (2 errands, 85 s)").
+
+Files: `tools/tester_timeuse.py` (the pure parts), `tools/testers.py` (the wiring: `decide`, `tu_guards`, `tu_after`, `tu_tick`,
+`tu_side_talk`, the greetings in `talk_tick`, `chat_word` and `heard`, the idle move in `do_hunt`). Tests: `python3 -I
+server/tools/tester_timeuse_test.py` (the units, then 10 walking testers through the whole decide loop on a simulated clock for 2 hours:
+the field share inside the target, no need picked again right after it could not act, no talk behaviour, the idle guard finds a stand and
+sends the bot hunting, the crowd guard thins a crowd of 20 to 5).
+
+Not proved yet: the shares and the guards on the live server; the next walking run's report shows them.
+
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
 Owner log 2026-10-28: every autosave printed `[Error - Game::saveIncremental] Could not save player Tester Ach.` (summary

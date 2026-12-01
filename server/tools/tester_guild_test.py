@@ -365,9 +365,9 @@ try:
     ok(not B.guild_state(now).get('may_found'), 'one guild for 4 testers: B does not')
     for k in ('quest_state', 'home_state'):   # the other O80x needs held quiet: this check is about the guild need
         if hasattr(A, k):
-            setattr(A, k, lambda now: {})
-    pick = A.decide(now)
-    eq(pick[0], 'guild', 'the act loop picks the guild need')
+            setattr(A, k, lambda now: {'busy': True})
+    picks = [A.decide(now)[0] for _ in range(12)]   # O819: one of the best three with some randomness, the town errands of the login trip
+    ok('guild' in picks, 'the act loop picks the guild need (%s)' % sorted(set(picks)))
     # A founds: the rows, a new login, the read-back
     ok(asyncio.run(A.do_guild({'stop': False})), 'A founds a guild')
     gname = H.reg.of.get('Tester Aaa')
