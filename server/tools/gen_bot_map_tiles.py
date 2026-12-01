@@ -144,30 +144,55 @@ def recipes(m, role, cid):
 
 
 class Floor:
-    """the recipe of one floor as dense rasters over the map's box (a margin on the right and bottom for the big swatches)"""
+    """the recipe of one floor, kept sparse: one SPAN x SPAN block per top zoom tile that holds a game tile. A map with a few tiles far from
+    the rest (a stray tile at 0, 0, a lone storage room) costs only the blocks it uses, never a raster over the whole box."""
 
     def __init__(self, m, rec, z, origin, atlas):
         t = m.tiles
         sel = np.flatnonzero(t['z'] == z)
         self.z = z
         self.count = len(sel)
+        self.margin = atlas.margin
         x = t['x'][sel].astype(np.int64)
         y = t['y'][sel].astype(np.int64)
         self.bbox = (int(x.min()), int(y.min()), int(x.max()), int(y.max())) if len(sel) else None
         self.origin = origin
+        self.have, self.layers = {}, {k: {} for k in ('ground', 'border', 'decor', 'solid')}
+        self.tiles = []
         if not len(sel):
             return
-        self.w = (self.bbox[2] - origin[0]) // SPAN * SPAN + SPAN + atlas.margin + 1
-        self.h = (self.bbox[3] - origin[1]) // SPAN * SPAN + SPAN + atlas.margin + 1
-        if self.w * self.h > MAX_RASTER:
-            raise TileError('floor %d spans %d x %d game tiles: a stray tile far from the rest? (--floors leaves a floor out)' % (z, self.w, self.h))
-        self.have = np.zeros((self.h, self.w), bool)
-        self.layers = {k: np.zeros((self.h, self.w), np.uint16) for k in ('ground', 'border', 'decor', 'solid')}
         xi, yi = x - origin[0], y - origin[1]
-        self.have[yi, xi] = True
-        for k, arr in self.layers.items():
-            arr[yi, xi] = rec[k][sel]
-        self.tiles = sorted({(int(a) // SPAN, int(b) // SPAN) for a, b in zip(xi, yi)})
+        bx, by = xi // SPAN, yi // SPAN
+        key = bx * (1 << 32) + by
+        order = np.argsort(key, kind='stable')
+        key, xi, yi, bx, by, sel = key[order], xi[order], yi[order], bx[order], by[order], sel[order]
+        starts = np.flatnonzero(np.r_[True, key[1:] != key[:-1]])
+        ends = np.r_[starts[1:], len(key)]
+        for s0, s1 in zip(starts, ends):
+            blk = (int(bx[s0]), int(by[s0]))
+            ly, lx = yi[s0:s1] - blk[1] * SPAN, xi[s0:s1] - blk[0] * SPAN
+            h = np.zeros((SPAN, SPAN), bool)
+            h[ly, lx] = True
+            self.have[blk] = h
+            for k, d in self.layers.items():
+                arr = np.zeros((SPAN, SPAN), np.uint16)
+                arr[ly, lx] = rec[k][sel[s0:s1]]
+                d[blk] = arr
+        self.tiles = sorted(self.have)
+
+    def window(self, name, x0, y0, size):
+        """the `size` x `size` cells of layer `name` (or 'have') from game tile (x0, y0) of the floor's origin; zero where no block is"""
+        src = self.have if name == 'have' else self.layers[name]
+        out = np.zeros((size, size), bool if name == 'have' else np.uint16)
+        for cy in range(y0 // SPAN, (y0 + size - 1) // SPAN + 1):
+            for cx in range(x0 // SPAN, (x0 + size - 1) // SPAN + 1):
+                blk = src.get((cx, cy))
+                if blk is None:
+                    continue
+                ya, xa = max(y0, cy * SPAN), max(x0, cx * SPAN)
+                yb, xb = min(y0 + size, (cy + 1) * SPAN), min(x0 + size, (cx + 1) * SPAN)
+                out[ya - y0:yb - y0, xa - x0:xb - x0] = blk[ya - cy * SPAN:yb - cy * SPAN, xa - cx * SPAN:xb - cx * SPAN]
+        return out
 
 
 # ------------------------------------------------------------------------------------------------ drawing
@@ -192,7 +217,7 @@ def draw_tile(floor, atlas, tx, ty):
     """the 256 x 256 RGBA picture of tile (tx, ty) of the top zoom, or None when no game tile of it exists"""
     x0, y0 = tx * SPAN, ty * SPAN
     m = atlas.margin
-    have = floor.have[y0:y0 + SPAN, x0:x0 + SPAN]
+    have = floor.window('have', x0, y0, SPAN)
     if not have.any():
         return None
     img = np.zeros((TILE, TILE, 4), np.uint8)
@@ -200,7 +225,7 @@ def draw_tile(floor, atlas, tx, ty):
     img[seen] = (FLAT[0], FLAT[1], FLAT[2], 255)
     for name in ('ground', 'border', 'decor', 'solid'):
         boost = name == 'solid'
-        region = floor.layers[name][y0:y0 + SPAN + m, x0:x0 + SPAN + m]
+        region = floor.window(name, x0, y0, SPAN + m)
         ids = region[:SPAN, :SPAN]
         if ids.any():
             rows = atlas.index[ids]
@@ -259,9 +284,6 @@ def tile_of(meta, x, y, zoom):
 
 
 # ------------------------------------------------------------------------------------------------ the build
-MAX_RASTER = 160_000_000     # cells (w * h) of one floor's raster: a box this big is a map with a stray tile far away
-
-
 def build(m, db, atlas, out, levels=5, floors=None, quantise=True, dry=False, log=print, towns=None):
     """draw the pyramid into `out`; -> the meta dict of meta.json"""
     if levels < 1 or levels > 8:
