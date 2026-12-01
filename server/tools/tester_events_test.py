@@ -312,6 +312,21 @@ def helper_for(bot, answers):
     bot.helper_says = says
 
 
+# the bots hear the start at a fixed 15:00 Brasilia (inside the random window 12-23 h): the run's own clock would find a start
+# outside the schedule after midnight (CI 2026-12-01 00:08)
+_event_heard = T.TesterBot.event_heard
+
+
+def _heard_at_three(self, *a, **k):
+    real = time.time
+    time.time = lambda: brt(2026, 11, 3, 15, 0)
+    try:
+        return _event_heard(self, *a, **k)
+    finally:
+        time.time = real
+
+
+T.TesterBot.event_heard = _heard_at_three
 START = 'INVASION! The Ashen Horde attacks Cinderhold! Defend Cinderhold: 5 waves in 20 minutes, the last one led by their warlord.'
 B = mk(1, 'Tester Aaa', max(30, A['level']))
 B.on_text(START)

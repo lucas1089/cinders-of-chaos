@@ -63,6 +63,7 @@ GOALS = {
     'keytest': ('Keystones', 'the keystone and mastery scenario of its class'),
     'checks': ('System checks', 'the system checks of its class'),
     'journey': ('Journey', 'the levelling journey on foot'),
+    'guided': ('Guided run', 'the checklist of the guided run: one row after the other, OK / FAIL / SKIP each (O820)'),
     'hold': ('Wait', 'waits in the temple (video run)'),
     'explore': ('Explore', 'walk to a place no bot reached yet and look for bugs on the way (O803)'),
     'rest': ('Rest', 'walk slowly in the protection zone until the health is back (O803)'),
@@ -201,7 +202,8 @@ def behaviour_view(name, checks_todo=None, level=None, class_name=None):
     return {'goal': label, 'why': clean(why), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
-def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None, guild=None, match=None, target=None, look=None, chase=None, event=None, auction=None, bet=None):
+def decision_view(name, why='', score=None, steps=None, party=None, said=None, quest=None, trade=None, errand=None, guild=None, match=None, target=None, look=None, chase=None, event=None, auction=None, bet=None,
+                  guided=None):
     """O803: goal, why, plan of a need the bot picked by its scores (tester_explore.needs / choose): the reason of the score is the why,
     the route steps the plan. O804: `party` (its party in words) ends the why, `said` ((channel, text): its last line) is the plan's last step.
     O805: `trade` (the deal in progress in words) ends the why too. O806: `quest` (the quest step and the NPC in talk, in words) is the
@@ -213,7 +215,10 @@ def decision_view(name, why='', score=None, steps=None, party=None, said=None, q
     O817: `event` (the event it heard or plays in words: tester_events.live_words) ends the why too
     O815: `auction` (the auction in progress in words: the listing, its bid, the step) ends the why too
     O816: `bet` (its roulette tokens and the Gambler gold of the run in words) ends the why too
-    O818: the task of the day it works on joins `chase`"""
+    O818: the task of the day it works on joins `chase`
+    O820: `guided` ((row, last, todo) of the guided run) is guided_view's goal "Teste: <row>", the last row's result as the why"""
+    if guided:
+        return guided_view(*guided)
     label, what = GOALS.get(name, (name.capitalize(), ''))
     w = why or what or 'picked by its needs'
     if score is not None:
@@ -246,6 +251,24 @@ def decision_view(name, why='', score=None, steps=None, party=None, said=None, q
     if said and len(said) == 2 and said[1]:
         plan = plan[:PLAN_MAX - 1] + ['Last line (%s): %s' % (said[0], said[1])]
     return {'goal': label, 'why': clean(w), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
+
+
+def guided_view(row, last=None, todo=None):
+    """O820: a bot of the guided run on the staff map: the row it tests as the goal ("Teste: <row>"), the result of its last row as the why,
+    the rows after it as the plan. row / last: dicts of tester_guided (key, area, does; result, seconds, reason)"""
+    row = row or {}
+    goal = 'Teste: %s' % (row.get('key') or '?')
+    if last:
+        w = 'last row %s: %s in %d s' % (last.get('key'), str(last.get('result') or '').upper(), int(last.get('seconds') or 0))
+        if last.get('reason'):
+            w += ' (%s)' % last['reason']
+    else:
+        w = 'the first row of its list'
+    if row.get('area'):
+        w += '; now %s: %s' % (row['area'], row.get('does') or '')
+    rest = [r for r in (todo or []) if r is not row and r.get('key') != row.get('key')]
+    plan = ['Teste: %s' % r.get('key') for r in rest] or ['The list is through: helps the others as a partner']
+    return {'goal': clean(goal), 'why': clean(w), 'plan': [clean(p) for p in plan][:PLAN_MAX]}
 
 
 def group_run_view(label, title=None, difficulty=None, stage=None, members=None, leader=None, why=None):

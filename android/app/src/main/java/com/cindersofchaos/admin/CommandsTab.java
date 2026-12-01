@@ -1300,6 +1300,16 @@ final class CommandsTab {
                     () -> ctl("Iniciar testers (jornada a pé)", "testers start " + n + " " + m + " --journey --level 8 --restart 300", 180, null));
         });
         b.addView(startJourney, ui.gap(8));
+        // O820: the guided run, a fixed command (4 bots, 90 minutes), the closed rows when Modo fechado > Ligar is on
+        MaterialButton startGuided = ui.secondary("Iniciar rodada guiada (4 bots)", 0);
+        startGuided.setOnClickListener(v -> a.confirm("Iniciar a rodada guiada com 4 bots por 90 min?", "Os 4 bots dividem "
+                + "uma lista de todos os sistemas do jogo por área e fazem item por item: andam até lá, fazem, provam e "
+                + "anotam OK, FALHA ou PULADO. Um item que falha tenta mais uma vez. Para os itens de modo fechado, ligue "
+                + "antes Modo fechado > Ligar; sem ele ficam PULADO. O resultado sai em Relatório, seção \"Guided run "
+                + "(O820)\". Se o ajudante de teste ainda não carregou, o servidor reinicia com 5 minutos de aviso.",
+                "Iniciar", true,
+                () -> ctl("Iniciar rodada guiada", "testers start 4 90 --guided --restart 300", 180, null)));
+        b.addView(startGuided, ui.gap(8));
         MaterialButton clean = ui.flat("Apagar os testers", 0);
         clean.setOnClickListener(v -> a.confirm("Apagar todas as contas de tester?", "Apaga as contas, os "
                 + "personagens e tudo deles. Se estão rodando, para agora e espera 2 minutos antes de apagar (um "

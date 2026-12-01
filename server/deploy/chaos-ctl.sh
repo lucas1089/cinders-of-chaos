@@ -271,7 +271,7 @@
 #                               creates the user "chaosadmin" and adds that ssh public key (a file, or - for stdin; keys
 #                               already there stay: one per device) and the
 #                               right to run this script as root; --full also gives it passwordless sudo for everything
-#   testers start [N] [MINUTES] [--restart SECONDS] [--keystones] [--checks] [--closed] [--journey [--level L]] [--counted]
+#   testers start [N] [MINUTES] [--restart SECONDS] [--keystones] [--checks] [--closed] [--journey [--level L]] [--guided] [--counted]
 #                               tester bots (server/README.md "Tester bots"): N characters "Tester Xxx" (default 100, at
 #                               most 150) play for MINUTES (default 60, at most 1440), then stop by themselves. Copies the
 #                               TEST ONLY helper into data/scripts; it loads at a server start, so without one since the
@@ -293,6 +293,10 @@
 #                               stairs and the hunt of their level, hunt, move on, town portal back, sell, buy and open the depot on a trip,
 #                               die and go on. testers report: minutes per level against the model, every helper teleport counted. A run of
 #                               its own: not with --keystones, --checks or --closed
+#                               --guided: the guided run (O820, server/README.md "Guided tester run (O820)"): 4 bots (N when given)
+#                               walk one checklist of every system, split by area, row after row: OK / FAIL / SKIP per row in testers
+#                               report ("Guided run (O820)"), a failed row tried once more; with closed test mode on the closed rows run
+#                               too (--closed is added), else they are SKIP "closed mode off". Not with --journey, --keystones or --checks
 #                               --counted: the testers count as players for the run (O797, `testers counted`): the switch ends at the
 #                               run's end plus 15 minutes (MINUTES at most 720, the switch lasts at most 12 h), and the run's stop
 #                               (by itself or testers stop) turns it off
@@ -4687,7 +4691,7 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         esac
         ;;
       start)
-        n=100 minutes=60 rsecs="" pos=0 keyarg="" checkarg="" closedarg="" journeyarg="" jlevel=8 countedarg=""
+        n=100 minutes=60 rsecs="" pos=0 keyarg="" checkarg="" closedarg="" journeyarg="" jlevel=8 countedarg="" guidedarg=""
         while [ $# -gt 0 ]; do
           case $1 in
             --keystones) keyarg=--keystones; shift ;;
@@ -4695,6 +4699,7 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
             --closed) closedarg=--closed; shift ;;
             --journey) journeyarg=--journey; shift ;;
             --counted) countedarg=1; shift ;;
+            --guided) guidedarg=--guided; shift ;;
             --level)
               jlevel=${2:-}
               num "$jlevel" || die "--level L (a number: the level the journey characters begin at)"
@@ -4706,15 +4711,19 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
               [ "$rsecs" -le 900 ] || die "at most 900 seconds"
               shift 2 ;;
             *)
-              num "$1" || die "testers start [N] [MINUTES] [--restart SECONDS] [--keystones] [--checks] [--closed] [--journey [--level L]] [--counted]"
-              [ $pos -lt 2 ] || die "testers start [N] [MINUTES] [--restart SECONDS] [--keystones] [--checks] [--closed] [--journey [--level L]] [--counted]"
+              num "$1" || die "testers start [N] [MINUTES] [--restart SECONDS] [--keystones] [--checks] [--closed] [--journey [--level L]] [--guided] [--counted]"
+              [ $pos -lt 2 ] || die "testers start [N] [MINUTES] [--restart SECONDS] [--keystones] [--checks] [--closed] [--journey [--level L]] [--guided] [--counted]"
               if [ $pos -eq 0 ]; then n=$1; else minutes=$1; fi
               pos=$((pos + 1)); shift ;;
           esac
         done
         if [ "$n" -lt 1 ] || [ "$n" -gt 150 ]; then die "N: 1 to 150 tester bots"; fi
         if [ "$minutes" -lt 1 ] || [ "$minutes" -gt 1440 ]; then die "MINUTES: 1 to 1440"; fi
-        if [ -n "$journeyarg" ] && [ -n "$keyarg$checkarg$closedarg" ]; then die "--journey is a run of its own: not with --keystones, --checks or --closed"; fi
+        if [ -n "$journeyarg" ] && [ -n "$keyarg$checkarg$closedarg$guidedarg" ]; then die "--journey is a run of its own: not with --keystones, --checks, --closed or --guided"; fi
+        if [ -n "$guidedarg" ] && [ -n "$keyarg$checkarg" ]; then die "--guided is a run of its own: not with --keystones or --checks (it plays the checks as rows)"; fi
+        # O820: the guided run is 4 bots unless N is given; with closed test mode on its closed rows run too
+        if [ -n "$guidedarg" ] && [ "$pos" -eq 0 ]; then n=4; fi
+        if [ -n "$guidedarg" ] && [ -z "$closedarg" ] && [ "$(CHAOS_CTL_NO_SUDO=1 "$SELF" testers closed status)" = closed=on ]; then closedarg=--closed; fi
         if [ -n "$countedarg" ] && [ "$minutes" -gt 720 ]; then die "--counted: MINUTES at most 720 (the switch lasts at most 12 h)"; fi
         p=$(testers_pid) && die "tester bots already running (pid $p): chaos-ctl.sh testers stop"
         dev_key_on && die "config.lua has clientGuardAllowDevKey = true: the tester bots never run with the development key"
@@ -4758,9 +4767,9 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         ( set -a; . "$ENVFILE"; [ -n "$DBSOCK" ] && CHAOS_DB_SOCKET=$DBSOCK; CHAOS_MYSQL=$MYSQL; set +a
           # shellcheck disable=SC2016
           exec setsid bash -c 'sleep "$1"; python3 -I "$2" run --key-file "$3" --server-dir "$4" --state "$5" \
-            --minutes "$6" --count "$7" --log "$8" --scenarios "${10}" ${11:+"${11}"} ${12:+"${12}"} ${13:+"${13}"} ${14:+"${14}"} --live-dir "${15}"; CHAOS_CTL_NO_SUDO=1 "$9" testers stop --finished' _ \
+            --minutes "$6" --count "$7" --log "$8" --scenarios "${10}" ${11:+"${11}"} ${12:+"${12}"} ${13:+"${13}"} ${14:+"${14}"} --live-dir "${15}" ${16:+"${16}"}; CHAOS_CTL_NO_SUDO=1 "$9" testers stop --finished' _ \
             "$delay" "$REPO/server/tools/testers.py" "$TKEY" "$SERVER" "$TSTATE" "$minutes" "$n" "$LOG" "$SELF" \
-            "$REPO/server/tools/tester_scenarios.json" "$keyarg" "$checkarg" "$closedarg" "$journeyarg" "$BLIVE" \
+            "$REPO/server/tools/tester_scenarios.json" "$keyarg" "$checkarg" "$closedarg" "$journeyarg" "$BLIVE" "$guidedarg" \
             >> "$TLOG" 2>&1 < /dev/null ) &
         echo $! > "$TSTATE/run.pid"
         date +%s > "$TSTATE/started"
@@ -4771,9 +4780,9 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
           touch "$TSTATE/counted_by_run"
         fi
         if [ "$delay" -gt 0 ]; then
-          echo "tester bots: $n for $minutes minutes${keyarg:+, keystones and masteries first}${checkarg:+, system checks}${closedarg:+, closed test mode}${journeyarg:+, levelling journey on foot from level $jlevel}${countedarg:+, counted as players}, starting in $delay s, after the restart (log $TLOG)"
+          echo "tester bots: $n for $minutes minutes${keyarg:+, keystones and masteries first}${checkarg:+, system checks}${closedarg:+, closed test mode}${journeyarg:+, levelling journey on foot from level $jlevel}${guidedarg:+, guided run (the checklist of every system, row by row)}${countedarg:+, counted as players}, starting in $delay s, after the restart (log $TLOG)"
         else
-          echo "tester bots: $n for $minutes minutes${keyarg:+, keystones and masteries first}${checkarg:+, system checks}${closedarg:+, closed test mode}${journeyarg:+, levelling journey on foot from level $jlevel}${countedarg:+, counted as players} (log $TLOG)"
+          echo "tester bots: $n for $minutes minutes${keyarg:+, keystones and masteries first}${checkarg:+, system checks}${closedarg:+, closed test mode}${journeyarg:+, levelling journey on foot from level $jlevel}${guidedarg:+, guided run (the checklist of every system, row by row)}${countedarg:+, counted as players} (log $TLOG)"
         fi
         ;;
       stop)
@@ -4850,7 +4859,7 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
           echo "(nothing deleted: chaos-ctl.sh testers cleanup --yes)"
         fi
         ;;
-      *) die "testers start [N] [MINUTES] [--restart SECONDS] [--keystones] [--checks] [--closed] [--journey [--level L]] | closed on|off|status | counted on [HOURS]|off|status | stop | status | report | log [N] | cleanup [--yes]" ;;
+      *) die "testers start [N] [MINUTES] [--restart SECONDS] [--keystones] [--checks] [--closed] [--journey [--level L]] [--guided] | closed on|off|status | counted on [HOURS]|off|status | stop | status | report | log [N] | cleanup [--yes]" ;;
     esac
     ;;
   botmap-build)

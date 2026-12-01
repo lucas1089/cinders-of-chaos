@@ -1589,6 +1589,28 @@ def test_testers():
         except OSError:
             pass
 
+        # --guided (O820): 4 bots unless N is given, the flag after --live-dir; a run of its own; closed rows SKIP while the switch is off
+        for bad in (('--guided', '--journey'), ('--guided', '--checks'), ('--guided', '--keystones'), ('--journey', '--guided')):
+            r = run('testers', 'start', '2', '1', *bad)
+            check(r.returncode != 0 and 'a run of its own' in r.stderr, 'start refused: %r: %s' % (bad, r.stderr))
+        before = tcalls()
+        r = run('testers', 'start', '--guided', extra={'STUB_BOTS': '5'})
+        check(r.returncode == 0 and 'tester bots: 4 for 60 minutes' in r.stdout and 'guided run' in r.stdout and 'closed test mode' not in r.stdout,
+              'start --guided: 4 bots by default: ' + r.stdout + r.stderr)
+        pid = int(open(os.path.join(state, 'run.pid')).read())
+        for _ in range(50):
+            if 'run --key-file' in tcalls()[len(before):]:
+                break
+            time.sleep(0.1)
+        new = tcalls()[len(before):]
+        check('--count 4 ' in new and new.split('--live-dir', 1)[1].split()[1:2] == ['--guided'] and '--closed' not in new,
+              'the run gets --count 4 and --guided after the live folder: ' + new)
+        run('testers', 'stop')
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
         # closed test mode (O582): the switch file, off by default, and --closed only with it on
         flag = os.path.join(server, 'data', 'chaos_testers_closed')
         r = run('testers', 'closed', 'status')
@@ -1616,6 +1638,23 @@ def test_testers():
         new = tcalls()[len(before):]
         check('--scenarios' in new and new.split('--scenarios', 1)[1].split()[1:2] == ['--closed'],
               'the run gets --closed after the table: ' + new)
+        run('testers', 'stop')
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except OSError:
+            pass
+        # O820: a guided run with the switch on gets --closed by itself (its closed rows run); N given wins over the 4
+        before = tcalls()
+        r = run('testers', 'start', '3', '90', '--guided', '--restart', '300', extra={'STUB_BOTS': '5'})
+        check(r.returncode == 0 and 'tester bots: 3 for 90 minutes' in r.stdout and 'closed test mode' in r.stdout and 'guided run' in r.stdout,
+              'start --guided with the switch on: ' + r.stdout + r.stderr)
+        pid = int(open(os.path.join(state, 'run.pid')).read())
+        for _ in range(50):
+            if 'run --key-file' in tcalls()[len(before):]:
+                break
+            time.sleep(0.1)
+        new = tcalls()[len(before):]
+        check('--count 3 ' in new and '--closed' in new and '--guided' in new, 'the guided run gets --closed while the switch is on: ' + new)
         run('testers', 'stop')
         try:
             os.killpg(pid, signal.SIGKILL)
