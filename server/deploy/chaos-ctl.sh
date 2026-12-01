@@ -966,7 +966,7 @@ error_report() {  # MODE (current|all) MAX SINCE (the unit's start time, the dat
       for (i = 1; i <= n[nr]; i++) { k = nr SUBSEP ord[nr, i]; delete cnt[k]; delete last[k] }
       n[nr] = 0; clr = nr
     }
-    # whole words only: "Today's Boosted Boss: deep terror" or "Terror Bird" is no error
+    # whole words only: a boss named deep terror or Terror Bird is no error
     function iserr(l) { return l ~ /Lua Script Error/ || tolower(l) ~ /(^|[^a-z])(errors?|exceptions?|segfault)([^a-z]|$)/ }
     BEGIN { nr = 0; newrun("?"); cur = ""; join = 0; pend = 0; clr = 1 }
     {
