@@ -338,6 +338,8 @@ server/
     treasure_goblin.lua  treasure_goblin_core.lua  treasure_goblin_config.lua (treasure goblins, see "Treasure goblins")
     invasion.lua  invasion_core.lua  invasion_config.lua  worldevents.lua (invasions and the small world events, see "Invasions and world events";
                                       the Wandering Merchant NPC is data/npc/Wandering Merchant.xml + npc/scripts/wandering_merchant.lua)
+    minievents.lua  minievents_core.lua  minievents_config.lua (scheduled mini-events at fixed Brasilia times, O829; see
+                                      "Scheduled mini-events (O829)")
     leaderboard.lua  leaderboard_core.lua  leaderboard_config.lua (weekly boards with titles, class ladder)
     season.lua  season_core.lua  season_config.lua (seasons; sql/chaos_season.sql, tools/patch_season_events.py)
     hunt.lua  hunt_core.lua  hunt_config.lua  hunt_supplies.lua (hunt tracker; supply prices from tools/gen_supply_prices.py)
@@ -811,7 +813,7 @@ collision check") and be added here.
 | 248 | `nameplate` | `nameplate.lua` | `game_nameplate` | |
 | 249 | `itemLink` | `itemlink.lua` | `game_chatlinks` | |
 | 250 | `achievements` | `achievements.lua` | `game_achievements` | |
-| 251 | `invasion` | `invasion.lua` | `game_invasion` | |
+| 251 | `invasion` | `invasion.lua`, `minievents.lua` | `game_invasion` | `minievents.lua` takes `minijoin` / `miniquery` and sends `mini` / `minihide` (O829) |
 | 252 | `guild` | `guild.lua`, `guild_hall.lua` | `game_guild` | |
 | 253 | `bestiary` | `bestiary.lua` | `game_bestiary` | |
 | 254 | `pets` | `pets.lua` | `game_pets` | |
@@ -913,6 +915,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7100040 - 7100041 | mirrors of the passive state for the spell scripts (another Lua state): 7100040 the tree's item find (`loot_config.lua` `itemFindStorage`), 7100041 the Vocation Trials' minion damage in whole percent (`Chaos.classes.companion.minionStorage`, O332, "Wolves as the main damage") |
 | 7104400 - 7104619 | Deck of Cards (`cards_config.lua` `deck.storage`, O570): +0 .. +80 copies owned of the card whose own storage is 37000 + n, +100 .. +180 the card is new (unseen), +200 the migration version done, +201 the Deck is open for good (the character held an old deck), +203 decks found by the migration; +202 free; the card on / off storages stay 37000-37080 |
 | 7106400 - 7106459 | pinnacle bosses (`pinnacle_config.lua` `storage`, O667): +0 .. +15 fragments held (boss index 0-3 x 4 + kind 0-3), +16 the focus (boss index + 1, 0 none), +20 .. +23 first kills (a bit per season, `season id % 30`), +24 .. +27 deathless (1 once), +28 .. +31 kills, +32 .. +35 kills since the last unique (the bad-luck count), +36 a run in progress (boss index + 1, given back at the next login after a crash), +37 when it opened, +38 the last opening; +39 .. +59 free |
+| 7106620 - 7106629 | scheduled mini-events (`minievents_config.lua` `storage`, O829): +0 the Brasilia day of the counters, +1 events rewarded that day, +2 the key (day x 100 + slot) of the last event rewarded; +3 .. +9 free |
 | 7106600 - 7106619 | chase pity (`chase_pity_config.lua` `storage`, `Chaos.storage.chasePity`, O753): +0 .. +4 the misses of rift, waystone, guardian, pocket, fragment; +5 .. +19 free |
 | 7107000 - 7108099 | spell ranks (`spell_ranks_config.lua` `storage`, `Chaos.storage.spellRanks`, O686): +0 .. +499 the packed state of the spell with that id (bits 0-4 rank, 5-6 Form I, 7-8 Form II, 9 awakened), +500 version of the block, +501 awakened spells held, +502 Form changes, +503 reserved (the launch grant was removed), +504 time of the last Form pick, +505 its spell id x 10 + tier (the free change window, phase 4), +510 .. +512 Seals (phase 7), +520 .. +529 awakened ids by slot, +600 .. +1099 SP in 1/10000 SP of the spell with that id |
 | 7101000 - 7101004 | ascension quest (`ascension_quest_config.lua`) |
@@ -16062,6 +16065,72 @@ Two hosts invade the same place at once and fight each other as well as the play
   name both hosts. pt-BR: `i18n_strings.lua` and `client_chaos_locale/pt_br.lua`.
 - **Tests.** `tests/invasion_test.lua` (O410 block: rival pick, edges, pairs, attack choice, damage cap and floor,
   experience share, side counts, main side, status text), `invasionmath_test.lua`. Not run on a live server.
+
+## Scheduled mini-events (O829) (`minievents.lua`, `minievents_core.lua`, `minievents_config.lua`)
+
+Short world events of 10 to 20 minutes at fixed Brasilia times, so a player who logs in at a known hour has something to
+join. Every number is in `minievents_config.lua`; the pure logic (schedule, phases, joining, scores, anti-AFK, rewards, the
+HUD rows, the calendar rows, the status) is `minievents_core.lua`, tested by `tests/minievents_test.lua` under luajit and
+lua5.3 (the core and the engine file on a mocked engine). Nothing is built and no map tile is added: the events use
+existing hunts (`professions_config.lua` `areas`), the treasure goblins, the monster tiers and the existing PvP place.
+
+**When.** Slots of a Brasilia day (UTC-3, read from the UTC clock plus `utcOffsetHours`, so a wrong machine zone does not
+move them): 00:30, then every 2 hours from 08:30 to 22:30; quiet from 01:00 to 08:30. Slot `i` of Brasilia day `d` runs
+`rotation[(d x #slots + i - 1) % #rotation + 1]`: 9 slots and 5 kinds, so the same hour sees every kind within 5 days.
+The slots stay clear of the world boss (03 / 09 / 15 / 21:00) and of the weekly invasions; a slot that still finds an
+invasion or a world boss running is skipped with a broadcast, and the next one runs as planned.
+
+**Kinds.**
+
+| Kind | Minutes | What counts |
+|---|---|---|
+| Ember Rush (`emberrush`) | 12 | a swarm of treasure goblins (`ChaosTreasureGoblin.spawn`, flagged `minievent`: no hoard of their own) in the hunt of one level band in turn (`huntBands`); hits 1, kills 10 |
+| Champion Hunt (`champion`) | 15 | a legendary champion (an existing monster of that hunt, `ChaosApplyTier`) in the hunt of every band; damage in thousandths of its health; the party that slays one first gets `first` on top |
+| Gathering Race (`gathering`) | 15 | gathers of one profession (delving, wortcunning, angling, flaying in turn); `professions.lua` P.reward calls `ChaosMiniEvents.onGather` |
+| Arena Free-for-all (`ffa`) | 15 | level 150+, only inside the PvP place of `places` (the Scorched Marches); hits and kills between the joined; a lethal hit between two joined knocks out (full health, `graceSeconds` without hits from another participant) instead of killing: no loss on death. It enables no fight: outside a PvP place nothing changes |
+| Profession Surge (`surge`) | 20 | double profession experience for everyone (`professions.lua` asks `profXpMult`); no joining, no reward |
+
+**Phases.** announce (broadcast and toast `worldevent` on opcode 79, 10 and 1 minutes before) -> open (`openSeconds`, the
+join window; the swarm and the champions come at its end) -> running -> reward (`rewardSeconds`) -> closed.
+
+**Joining** is opt-in: the Join button of the event HUD (opcode 251 action `minijoin`), walking into the event's place
+(Ember Rush, Champion Hunt) or the first act that counts (a hit on an event monster, a gather of the race). There is no
+chat command: the owner rule (`tests/no_player_talkactions_test.lua`) leaves the players only `!bless`. Level `minLevel`
+(20) and up; tester characters are refused outside closed test mode, staff characters are never ranked.
+
+**Anti-AFK.** Only the seconds a participant acted within `afkSeconds` (60) count; a reward needs `minActiveShare` of the
+running time (at most `minActiveSeconds`) and the kind's `minScore`. At most one counted hit a second. A disconnect keeps the
+score; coming back goes on with it.
+
+**Rewards.** Per character and Brasilia day at most `dailyRewards` (3) rewarded events (storages 7106620 - 7106629: the day,
+the count, the key of the last event rewarded so it is never paid twice). Bank gold = `hunt_gold_config.lua` `hunting` at
+the floor of the player's reward band x (`goldHours.base` + `goldHours.pool` x the player's share of the score) hours x the
+kind's `goldMult`, plus `goldHours.top[rank]` hours for the first three. Orbs by level band (`rewardBands`) and `topItems`
+for the top three. Season pass source `minievent` (`seasonpass_config.lua`, 60 XP, daily cap 180). The gold is a faucet
+row of `tools/gold_faucets_model.lua` (`M.minievents`, kill shares in `gold_faucets_balance_config.lua` `minievents`): the
+best mini-event plus its kills stays under 1.5x the hunting curve at every level (1.38 at most). A participant offline at
+the end gets the reward at the next login (kept in memory only: a restart before that forgets it).
+
+**Client.** game_invasion on opcode 251 (no new opcode): `mini` (the HUD: name, phase line and clock, place or champions
+left, top 3, your score, rank and idle warning, the Join button) and `minihide`; the client asks `miniquery` at game start.
+Pure helpers `minieventmath.lua` (`minieventmath_test.lua` in the client loop). The upcoming events window lists the
+mini-events (`ChaosInvasion.calendar` appends `ChaosMiniEvents.calendar`), and the website calendar shows the slots and the
+rotation (`website/tools/gen_calendar_data.py` reads `minievents_config.lua`; `calendar_data.json` key `miniEvents`). The
+How it works card `minievents` comes from `tools/howitworks_config.lua`.
+
+**Staff.** In game: `/minievent start KIND` (emberrush, champion, gathering, ffa, surge), `/minievent stop`,
+`/minievent next KIND` (the kind of the next slot not yet run), `/minievent status`. On the VPS the admin app shows the state:
+Comandos > Ações rápidas > Jogadores > Mini-eventos > Estado (desktop app: Jogadores > Mini-eventos). Shell fallback:
+`chaos-ctl.sh minievent-status` (key=value lines from `data/chaos_minievents.json`, written every minute by the server, read
+by `server/tools/minievent_status.py`; tested by `minievent_status_test.py` and `chaos_ctl_test.py` test_minievent_status).
+
+**Tester bots.** `tools/tester_events.py` hears the warnings, starts, skips, ends and rewards in English and pt-BR (only the
+five names, so other events are not read as one), checks a start against the slots, and decides: outside closed test mode
+the events are the players' (skip with that reason); in closed mode by level and personality (a hunter takes the fights, a
+trader or an explorer the race; the surge needs no joining). It joins through the HUD's opcode, as a player does.
+
+**Not run in a live game yet.** Assumptions: the hunt areas of `huntBands` exist in `professions_config.lua` (checked by the
+test), the champion names are monsters of those hunts, and the PvP place name is `pvp zone` (`ChaosBlessings.pvpPlace`).
 
 ## Leaderboards (`leaderboard.lua`, `leaderboard_core.lua`, `leaderboard_config.lua`)
 

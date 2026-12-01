@@ -106,6 +106,15 @@ return {
 		variantGold = 0.85, rollMean = 1.05
 	},
 
+	minievents = {
+		-- the scheduled mini-events (O829, minievents_config.lua): the worst case is a solo player at rank 1 with the whole
+		-- score (and the first champion), so the event's bank gold over its length (kinds[k].minutes) is its rate. kills: the
+		-- share of a hunt's corpse gold beside it: an Ember Rush or a Champion Hunt is played in a hunt (the hunt's packs
+		-- go on between the goblins and the champion, about half a hunt), a Gathering Race and the free-for-all drop no
+		-- corpse gold. The daily cap (3 rewarded events a day) keeps it a short bonus, not a farm
+		kills = {emberrush = 0.5, champion = 0.5, gathering = 0, ffa = 0}
+	},
+
 	xmas = {
 		-- the Christmas event (O795, xmas_event_config.lua): the daily gift is bank gold, xmas_event_core.lua E.giftGold
 		-- (goldHours x the curve); claimMinutes is the time a gift takes: walk to the town tree, the window, back to the

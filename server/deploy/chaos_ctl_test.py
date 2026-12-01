@@ -692,6 +692,7 @@ def main():
     test_testers()
     test_journey()
     test_botmap()
+    test_minievent_status()
     test_metrics()
     test_botcheck_top()
     test_newplayer()
@@ -1236,6 +1237,58 @@ url = a[a.index('--url') + 1]
 json.dump({'v': 1, 'url': url, 'built': int(time.time()), 'floors': [{'z': 7, 'tiles': 1}, {'z': 8, 'tiles': 1}]}, open(ptr, 'w'))
 print('tiles written: 2 floors, about 3 MB')
 """
+
+
+def test_minievent_status():
+    """chaos-ctl.sh minievent-status (O829): the key=value lines of server/tools/minievent_status.py from data/chaos_minievents.json,
+    no file, a broken file, the refusal of an argument"""
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        server = os.path.join(tmp, 'server')
+        repo = os.path.join(tmp, 'repo')
+        os.makedirs(stub)
+        os.makedirs(os.path.join(server, 'data'))
+        os.makedirs(os.path.join(repo, 'server', 'tools'))
+        shutil.copy(os.path.join(HERE, '..', 'tools', 'minievent_status.py'), os.path.join(repo, 'server', 'tools', 'minievent_status.py'))
+        for name, body in (('systemctl', SYSTEMCTL), ('mysql', MYSQL)):
+            pth = os.path.join(stub, name)
+            with open(pth, 'w') as f:
+                f.write(body)
+            os.chmod(pth, 0o755)
+        env_file = os.path.join(tmp, 'chaos.env')
+        with open(env_file, 'w') as f:
+            f.write('CHAOS_DB_USER=chaos\nCHAOS_DB_PASS=secret\n')
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1', CHAOS_SERVER_DIR=server,
+                   CHAOS_ENV=env_file, CHAOS_REPO=repo, CHAOS_MYSQL='mysql', CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'),
+                   CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'server.log'))
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR', 'CHAOS_DB_SOCKET'):
+            env.pop(k, None)
+
+        def run(*args):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=env, capture_output=True, text=True, timeout=60)
+
+        def kv(r):
+            return dict(l.split('=', 1) for l in r.stdout.splitlines() if '=' in l)
+
+        r = run('minievent-status')
+        check(r.returncode == 0 and kv(r).get('file') == 'no' and kv(r).get('running') == 'none',
+              'minievent-status: no file yet: ' + r.stdout + r.stderr)
+        sf = os.path.join(server, 'data', 'chaos_minievents.json')
+        with open(sf, 'w') as f:
+            json.dump({'at': int(time.time()) - 20, 'now': 'Tue 22:31', 'enabled': True,
+                       'running': {'kind': 'champion', 'name': 'Champion Hunt', 'phase': 'running', 'ends': '22:45', 'participants': 4,
+                                   'staff': False},
+                       'next': [{'when': 'Wed 00:30', 'kind': 'gathering', 'name': 'Gathering Race'}]}, f)
+        k = kv(run('minievent-status'))
+        check(k.get('file') == 'yes' and k.get('fresh') == 'yes' and k.get('enabled') == 'yes' and k.get('running') == 'champion'
+              and k.get('participants') == '4' and k.get('next') == '1' and k.get('next_1') == 'Wed 00:30 gathering Gathering Race',
+              'minievent-status: the lines: %r' % k)
+        with open(sf, 'w') as f:
+            f.write('{nope')
+        check(kv(run('minievent-status')).get('file') == 'no', 'minievent-status: a broken file')
+        check(run('minievent-status', 'x').returncode != 0, 'minievent-status takes no arguments')
+        os.remove(os.path.join(repo, 'server', 'tools', 'minievent_status.py'))
+        check(run('minievent-status').returncode != 0, 'minievent-status: no tool in the repository is an error')
 
 
 def test_botmap():

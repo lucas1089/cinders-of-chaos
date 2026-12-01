@@ -29,6 +29,7 @@ HelpSearchData = {
 		["raid"] = {level = 800, menu = "Adventure > Raid: Ashen Sepulchre"},
 		["siege"] = {level = 100, menu = "Adventure > Guild Siege"},
 		["invasion"] = {level = 30, menu = "Adventure > Events"},
+		["minievents"] = {level = 30, menu = "Adventure > Events"},
 		["bounty"] = {level = 8, menu = "Adventure > Bounty Board", words = {en = "contracts tasks gold orbs", pt = "contratos tarefas ouro orbes"}},
 		["daily"] = {menu = "Adventure > Daily Reward", words = {en = "login reward streak", pt = "recompensa login sequência"}},
 		["weeklychest"] = {menu = "Adventure > Weekly Chest"},

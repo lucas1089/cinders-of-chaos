@@ -1,9 +1,9 @@
 Module
   name: game_invasion
-  description: Invasion HUD (waves, invaders left, timer, breach meter, top defenders) and the upcoming events window (extended opcode 251)
+  description: Invasion HUD (waves, invaders left, timer, breach meter, top defenders) and the upcoming events window, the scheduled mini-event HUD (O829) (extended opcode 251)
   author: Cinders of Chaos
   sandboxed: true
-  scripts: [ invasionmath, invasion ]
+  scripts: [ invasionmath, minieventmath, invasion ]
   dependencies:
     - client_chaos_theme
     - game_interface

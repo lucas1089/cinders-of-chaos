@@ -378,6 +378,10 @@
 #   botmap-status               key=value lines: bots (entries in data/chaos_botlive, live and stale), stale, map (yes|no), built,
 #                               floors, size_mb, folder, page (the staff page's address from CHAOS_SITE_URL; the admin app opens it).
 #                               Read only
+#   minievent-status            the scheduled mini-events (O829) as key=value lines from data/chaos_minievents.json (the server
+#                               writes it every minute): file, fresh (written in the last 3 minutes), age_s, enabled, now, running
+#                               (kind or none; then name, phase, ends, participants, staff), next and next_1..next_6 (when, kind,
+#                               name in Brasilia time). Read only; start / stop / next are the in-game staff command /minievent
 #   discord-set CHANNEL         a Discord webhook URL of CHANNEL (records, bosses, players, announce, status, bazaar, drops,
 #                               default) into /etc/chaos/discord.env (CHAOS_DISCORD_ENV; mode 600, owner www-data). The URL
 #                               is read from stdin (one line), never from the command line, checked against
@@ -5188,6 +5192,12 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
     rm -f "$BMSTATE/pointer.new"
     echo "botmap-built: $bmdest"
     CHAOS_CTL_NO_SUDO=1 "$SELF" botmap-status | grep -E '^page=' || true
+    ;;
+  minievent-status)
+    [ $# -eq 0 ] || die "minievent-status takes no arguments"
+    [ -f "$REPO/server/tools/minievent_status.py" ] || die "no $REPO/server/tools/minievent_status.py (update the repository)"
+    command -v python3 >/dev/null 2>&1 || die "python3 is not installed"
+    python3 -I "$REPO/server/tools/minievent_status.py" "$SERVER/data/chaos_minievents.json"
     ;;
   botmap-status)
     [ $# -eq 0 ] || die "botmap-status takes no arguments"

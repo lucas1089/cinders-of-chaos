@@ -499,6 +499,71 @@ ok("EV.report_lines(res['events'])" in _src, 'the report has the O817 section')
 ok(any(x.startswith('== Events and invasions (O817)') for x in EV.report_lines(res.d['events'])), 'the section of this run')
 ok("seasonPass" not in _src[_src.find('async def do_weekly'):_src.find('async def do_weekly') + 6000], 'no season pass here (O818)')
 
+# ---------------------------------------------------------------- O829: the scheduled mini-events
+h = EV.hear('Ember Rush in 10 minutes! A swarm of treasure goblins pours into Dragon Scar. Hit them, slay them: the hoard is shared by '
+            'your part. Join from its window or walk in.')
+eq((h['kind'], h['phase']), ('minievent', 'warn'), 'a mini-event warning')
+eq(EV.facts(h), {'sub': 'emberrush', 'minutes': 10}, 'its kind and minutes')
+h = EV.hear('Arena Free-for-all has begun! Free-for-all in the Scorched Marches: press Join in the event window, then every kill counts. '
+            'No loss on death between the joined.')
+eq((h['phase'], EV.facts(h)['sub']), ('start', 'ffa'), 'a mini-event start names its kind')
+eq(EV.hear('The Gathering Race is over. Top: Ann (12). Players rewarded: 3.')['phase'], 'end', 'a mini-event end')
+eq(EV.hear('The Champion Hunt is skipped: an invasion is running. The next one comes as planned.')['phase'], 'cancel', 'a skipped slot')
+eq(EV.hear('Ember Rush reward (rank 1, 60% of the score): 12000 gold to your bank, 1x Orb of Upheaval.')['phase'], 'reward', 'a reward line')
+eq(EV.hear("The mini-events are the players': the testers stay out of them.")['phase'], 'refused', 'the refusal')
+eq(EV.hear('The Haunted Harvest has begun! Harvest Portals stand next to the temples.')['kind'], 'harvest', 'the harvest is no mini-event')
+eq(EV.hear('Golden Hour has begun! x'), None, 'a line of the same form with another name is no mini-event')
+eq(EV.hear('The Wolf Den is over.'), None, '"The %s is over." only for the five names')
+# pt-BR: the same lines in Portuguese (i18n_strings.lua)
+_ptw = PT.get('%s in %d minute%s! %s Join from its window or walk in.')
+ok(_ptw, 'the mini-event warning has its pt-BR')
+if _ptw:
+    _h = EV.hear(_ptw.replace('%s', 'Champion Hunt', 1).replace('%d', '1', 1).replace('%s', '', 1).replace('%s', 'Um campeão.', 1), PT)
+    eq(((_h or {}).get('lang'), EV.facts(_h).get('sub'), EV.facts(_h).get('minutes')), ('pt', 'champion', 1), 'a pt-BR warning is heard')
+_pte = PT.get('The %s is over. Top: %s. Players rewarded: %d.')
+if _pte:
+    _h = EV.hear(_pte.replace('%s', 'Ember Rush', 1).replace('%s', 'Ann (10)', 1).replace('%d', '2', 1), PT)
+    eq(((_h or {}).get('lang'), (_h or {}).get('phase')), ('pt', 'end'), 'a pt-BR end is heard')
+for _t in ('%s has begun! %s', 'The %s is over.', 'The %s was stopped.', "The mini-events are the players': the testers stay out of them.",
+           '%s reward (rank %d, %d%% of the score): %d gold to your bank%s%s.'):
+    ok(_t in PT, 'pt-BR of the mini-event line: ' + _t)
+ok('minievent' in EV.LABELS, 'the mini-event label')
+# the schedule: the slots of minievents_config.lua in Brasilia time
+mc = CFG['minievent']
+eq(len(mc['slots']), 9, 'nine mini-event slots read')
+eq((mc['minLevel'], mc['ffaLevel']), (20, 150), 'the levels read')
+eq(EV.schedule_problem('minievent', brt(2026, 12, 1, 22, 31), CFG), None, 'a mini-event at 22:31 Brasilia is on time')
+eq(EV.schedule_problem('minievent', brt(2026, 12, 2, 0, 30), CFG), None, 'and at 00:30')
+ok(EV.schedule_problem('minievent', brt(2026, 12, 2, 3, 30), CFG), 'not at 03:30 (the quiet night)')
+ok(EV.schedule_problem('minievent', brt(2026, 12, 1, 22, 50), CFG), 'not 20 minutes late')
+eq(EV.schedule_problem('minievent', 0, {}), None, 'no config: no finding')
+# deciding: the players' outside closed mode, by level and personality inside it
+MBOT = {'level': 300, 'mix': HUNTER, 'busy': None, 'party': None}
+eq(EV.decide({'kind': 'minievent', 'sub': 'champion', 'closed': False}, MBOT, R), ('skip', EV.MINI_PLAYERS), 'the players\' outside closed mode')
+eq(EV.decide({'kind': 'minievent', 'sub': 'surge', 'closed': True}, MBOT, R)[0], 'skip', 'the surge needs no joining')
+eq(EV.decide({'kind': 'minievent', 'sub': None, 'closed': True}, MBOT, R)[0], 'skip', 'no kind: skip')
+eq(EV.decide({'kind': 'minievent', 'sub': 'ffa', 'closed': True, 'min_level': 150}, dict(MBOT, level=100), R)[1],
+   'below the event level (100 < 150)', 'the free-for-all needs its level')
+eq(EV.decide({'kind': 'minievent', 'sub': 'champion', 'closed': True}, dict(MBOT, busy='a dungeon run'), R)[0], 'skip', 'busy: skip')
+eq(EV.decide({'kind': 'minievent', 'sub': 'gathering', 'closed': True}, dict(MBOT, party={'leader': False, 'leader_in': True}), R)[0],
+   'join', 'with its party leader')
+
+
+def _share(mix, sub, n=400):
+    r = random.Random(11)
+    return sum(EV.decide({'kind': 'minievent', 'sub': sub, 'closed': True}, dict(MBOT, mix=mix), r)[0] == 'join' for _ in range(n)) / n
+
+
+ok(_share(HUNTER, 'champion') > 0.5, 'a hunter takes the Champion Hunt (%.2f)' % _share(HUNTER, 'champion'))
+ok(_share(TRADER, 'champion') < 0.2, 'a trader seldom does (%.2f)' % _share(TRADER, 'champion'))
+ok(_share(TRADER, 'gathering') > 0.6, 'a trader takes the Gathering Race (%.2f)' % _share(TRADER, 'gathering'))
+ok(_share(HUNTER, 'gathering') < _share(TRADER, 'gathering'), 'a hunter less than a trader')
+ok(_share(HUNTER, 'ffa') > _share(TRADER, 'ffa'), 'the free-for-all pulls a hunter more than a trader')
+_d1 = [EV.decide({'kind': 'minievent', 'sub': 'emberrush', 'closed': True}, MBOT, random.Random(5)) for _ in range(3)]
+eq(len(set(_d1)), 1, 'seeded: the same decision')
+ok("info['closed'] = await self.event_closed()" in _src and "'minievent'" in _src[_src.find('async def do_event'):_src.find('async def event_invasion')]
+   and "'action': 'minijoin'" in _src, 'testers.py asks the closed switch and joins by the HUD opcode')
+
 for f in FAILS:
     print('FAIL ' + f)
 print('tester_events_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

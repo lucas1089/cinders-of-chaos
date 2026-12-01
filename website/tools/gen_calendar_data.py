@@ -7,6 +7,8 @@ drift from them:
   - server/data/scripts/chaos/season_config.lua          the seasons (id, name, tag, lengthDays; start and finish follow the launch)
   - server/data/scripts/chaos/battleground_config.lua    the PvP season cycle (weeks; the epoch follows the launch)
   - server/data/scripts/chaos/chaos_constants.lua        the Infinity Tower cycle (seasonLengthDays; the epoch follows the launch)
+  - server/data/scripts/chaos/minievents_config.lua      the scheduled mini-events (O829): slots, rotation, kinds and lengths;
+                                                         the page works out the day's events by the same rule as the server
   - server/data/patchnotes/*.md                          the patch notes that exist (a note a week)
   - website/tools/calendar_source.json                   the events (betas, wipe, launch), Season 2, the patch weekday, the
                                                          wipe rules, the open questions: the only hand-written file, in
@@ -182,6 +184,39 @@ def fill_tokens(text, launch, offsets):
     return text
 
 
+def lua_strings(text):
+    return re.findall(r'"([^"]*)"', text)
+
+
+def mini_events(problems, src):
+    """The scheduled mini-events (O829) of minievents_config.lua: the slots, the rotation and each kind's name and length.
+    Slot i (1-based) of Brasilia day d (days since 1970-01-01 there) runs rotation[(d x len(slots) + i - 1) % len(rotation)]."""
+    text = LCK.strip_comments(read(os.path.join(CHAOS, "minievents_config.lua")))
+    slots = lua_strings(block(text, "slots"))
+    rotation = lua_strings(block(text, "rotation"))
+    kinds_text = block(text, "kinds")
+    texts = src.get("miniEvents", {})
+    kinds = []
+    for k in rotation:
+        body = block(kinds_text, k)
+        name, minutes = field(body, "name"), field(body, "minutes")
+        if not body or not name or not minutes:
+            problems.append("minievents_config.lua: kind %s has no name or minutes" % k)
+            continue
+        if k not in texts.get("kinds", {}):
+            problems.append("calendar_source.json miniEvents.kinds has no text for %s" % k)
+        kinds.append({"id": k, "name": name, "minutes": minutes, "text": texts.get("kinds", {}).get(k)})
+    if not slots or not rotation:
+        problems.append("minievents_config.lua: no slots or rotation")
+    if sorted(slots) != slots or any(not re.match(r"^\d\d:\d\d$", x) for x in slots):
+        problems.append("minievents_config.lua: slots are HH:MM in order")
+    offset = re.search(r"\butcOffsetHours\s*=\s*(-?\d+)", text)
+    if not offset or int(offset.group(1)) != -3:
+        problems.append("minievents_config.lua: utcOffsetHours is not -3 (Brasilia)")
+    return {"enabled": re.search(r"\benabled\s*=\s*true", text) is not None, "utcOffsetHours": -3, "slots": slots,
+            "rotation": rotation, "kinds": kinds, "title": texts.get("title"), "text": texts.get("text")}
+
+
 def build(launch_text=None):
     """(data, problems). launch_text: a launch_config.lua text instead of the repository's (tests)."""
     problems = []
@@ -314,7 +349,8 @@ def build(launch_text=None):
         "generatedBy": "website/tools/gen_calendar_data.py (do not edit by hand)",
         "sources": ["server/data/scripts/chaos/launch_config.lua", "server/data/scripts/chaos/season_config.lua",
                     "server/data/scripts/chaos/battleground_config.lua", "server/data/scripts/chaos/chaos_constants.lua",
-                    "server/data/patchnotes/*.md", "website/tools/calendar_source.json"],
+                    "server/data/scripts/chaos/minievents_config.lua", "server/data/patchnotes/*.md",
+                    "website/tools/calendar_source.json"],
         "timezone": src["timezone"],
         "timezoneName": src["timezoneName"],
         "launch": {"open": is_open, "at": iso(launch) if launch else None},
@@ -327,6 +363,7 @@ def build(launch_text=None):
                        "latest": notes[-1] if notes else "", "title": pc["title"], "text": pc["text"]},
         "wipe": src["wipe"],
         "open": open_questions,
+        "miniEvents": mini_events(problems, src),
     }
     return data, problems
 

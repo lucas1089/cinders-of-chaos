@@ -15,7 +15,7 @@ function chaos_calendar_data(?string $file = null): array {
 	$file = $file ?? __DIR__ . '/calendar/calendar_data.json';
 	$text = is_file($file) ? file_get_contents($file) : false;
 	$json = $text === false ? null : json_decode((string)$text, true);
-	$out = array('events' => array(), 'seasons' => array(), 'cycles' => array(), 'nextSeason' => array(), 'patchnotes' => array(), 'wipe' => array(), 'open' => array(), 'launch' => array('open' => true, 'at' => null));
+	$out = array('events' => array(), 'seasons' => array(), 'cycles' => array(), 'nextSeason' => array(), 'patchnotes' => array(), 'wipe' => array(), 'open' => array(), 'launch' => array('open' => true, 'at' => null), 'miniEvents' => array());
 	if (!is_array($json)) {
 		return $out;
 	}
@@ -90,6 +90,52 @@ function chaos_calendar_view(array $data, int $now): array {
 		$cycles[] = array('cycle' => $c, 'show' => $show, 'soon' => !empty($c['soon']));
 	}
 	return array('next' => $next, 'seasons' => $seasons, 'cycles' => $cycles);
+}
+
+/**
+ * The next $n scheduled mini-events (O829) after $now (unix) by the server's own rule (minievents_core.lua): slot i
+ * (from 1) of Brasilia day d (days since 1970-01-01 there, UTC-3, no daylight saving) runs
+ * rotation[(d x count(slots) + i - 1) % count(rotation)]. Each: {at (unix), iso, kind, name, minutes, text, running}.
+ * An event that started less than its length ago is still listed (running). Empty when the schedule is off or missing.
+ */
+function chaos_calendar_minievents(array $mini, int $now, int $n = 6): array {
+	$slots = array();
+	foreach ($mini['slots'] ?? array() as $s) {
+		if (preg_match('/^(\d\d):(\d\d)$/', (string)$s, $m)) {
+			$slots[] = (int)$m[1] * 60 + (int)$m[2];
+		}
+	}
+	sort($slots);
+	$rot = array_values($mini['rotation'] ?? array());
+	$kinds = array();
+	foreach ($mini['kinds'] ?? array() as $k) {
+		$kinds[(string)$k['id']] = $k;
+	}
+	if (empty($mini['enabled']) || !$slots || !$rot) {
+		return array();
+	}
+	$off = (int)round((float)($mini['utcOffsetHours'] ?? -3) * 3600);
+	$day = intdiv($now + $off - (($now + $off) % 86400 + 86400) % 86400, 86400);
+	$out = array();
+	$tz = new DateTimeZone(sprintf('%+03d:00', intdiv($off, 3600)));
+	for ($d = $day - 1; $d <= $day + 3 && count($out) < $n; $d++) {
+		foreach ($slots as $i => $minute) {
+			$kind = $rot[($d * count($slots) + $i) % count($rot)];
+			$k = $kinds[$kind] ?? null;
+			if ($k === null) {
+				continue;
+			}
+			$at = $d * 86400 + $minute * 60 - $off;
+			$ends = $at + (int)$k['minutes'] * 60;
+			if ($ends <= $now || count($out) >= $n) {
+				continue;
+			}
+			$iso = (new DateTimeImmutable('@' . $at))->setTimezone($tz)->format('Y-m-d\TH:i:sP');
+			$out[] = array('at' => $at, 'iso' => $iso, 'kind' => $kind, 'name' => (string)$k['name'], 'minutes' => (int)$k['minutes'],
+				'text' => $k['text'] ?? '', 'running' => $at <= $now);
+		}
+	}
+	return $out;
 }
 
 }

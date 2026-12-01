@@ -214,6 +214,7 @@ local SITES = {
 	["autosell.lua"] = {}, ["autosell_core.lua"] = CORE_T, ["boss_mechanics.lua"] = {}, ["records.lua"] = {},
 	["records_core.lua"] = CORE_T, ["leaderboard_core.lua"] = CORE_T, ["worldboss.lua"] = {"pushBack%(player, fromPosition,%s*"},
 	["invasion.lua"] = {},
+	["minievents.lua"] = {"tell%([^,]+,%s*", "return false,%s*"},
 	["worldevents.lua"] = {}, ["rift.lua"] = RUN, ["raid.lua"] = RUN, ["season.lua"] = {}, ["arena_season.lua"] = {},
 	["daily.lua"] = {}, ["descent.lua"] = {}, ["itemsets.lua"] = {}, ["guildwar.lua"] = {}, ["uber.lua"] = {},
 	["ascension.lua"] = {}, ["season_modes.lua"] = {}, ["shop_services.lua"] = {},

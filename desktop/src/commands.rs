@@ -371,6 +371,7 @@ pub static ACTIONS: &[Action] = &[
     act(Players, "Contas", "Criar conta", "account-create {name}").p(ACC_P).t(60),
     act(Players, "Contas", "Trocar senha", "account-password {name}").p(ACC_P).ask().t(60),
     act(Players, "Contas", "Direitos de staff", "gm-set {name} {g}").p(GM_P).ask().t(60).h("O personagem precisa estar offline. 4 = GM, 6 = God; 1 tira os direitos."),
+    act(Players, "Mini-eventos", "Estado", "minievent-status").t(30).h("O evento de agora (fase, fim, inscritos) e os próximos horários (Brasília). Começar, parar ou escolher o próximo: no jogo, /minievent start TIPO | stop | next TIPO (staff)."),
     act(Players, "Bugs e sugestões", "Abertos (30 dias)", "feedback").t(90),
     act(Players, "Bugs e sugestões", "Todos (inclui fechados)", "feedback --all").t(90),
     act(Players, "Bugs e sugestões", "Fechar relatório", "feedback-close {id} {note}").p(FB_CLOSE_P).ask(),

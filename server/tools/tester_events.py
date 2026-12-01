@@ -29,6 +29,13 @@ board, the weekly chest, the Weekly Challenge and weekly class boards, the seaso
 testers near an area no longer make the waves and the boss bigger).
 
 The season pass and the daily rewards are O818 (tester_daily.py), not this module.
+
+O829, the scheduled mini-events (minievents.lua): heard from the broadcasts and the toasts (warn 10 and 1 minutes before, start, skip,
+end, reward); the names of the five kinds keep a line of another event from being read as one. They are the players': the server
+refuses a tester's join outside closed test mode, so the bot skips them with that reason; in closed mode it decides by level (the free-
+for-all needs level 150) and personality (a hunter takes the Ember Rush, the Champion Hunt and the free-for-all, a trader or an explorer
+the Gathering Race; the Profession Surge needs no joining) and joins by the HUD's Join (opcode 251 `minijoin`). A start is checked against the slots of
+minievents_config.lua in Brasilia time.
 """
 import calendar
 import os
@@ -96,7 +103,24 @@ TEMPLATES = (
     ('merchant', 'start', 'The Wandering Merchant has set up shop somewhere in %s until %s: orbs and rare goods, one of each per customer. '
                           'Find him!'),
     ('worldevent', 'end', 'The %s in %s is over.'),
+    # O829: the scheduled mini-events (minievents.lua); hear() takes them only when the first %s is a mini-event name (MINI_KINDS)
+    ('minievent', 'warn', '%s in %d minute%s! %s Join from its window or walk in.'),
+    ('minievent', 'start', '%s has begun! %s'),
+    ('minievent', 'end', 'The %s is over. Top: %s. Players rewarded: %d.'),
+    ('minievent', 'end', 'The %s is over.'),
+    ('minievent', 'cancel', 'The %s was stopped.'),
+    ('minievent', 'cancel', 'The %s is skipped: %s is running. The next one comes as planned.'),
+    ('minievent', 'reward', '%s reward (rank %d, %d%% of the score): %d gold to your bank%s%s.'),
+    ('minievent', 'refused', "The mini-events are the players': the testers stay out of them."),
 )
+# O829: the names of the mini-event kinds (minievents_config.lua kinds[*].name; proper names, the same in pt-BR) -> the kind
+MINI_KINDS = {'Ember Rush': 'emberrush', 'Champion Hunt': 'champion', 'Gathering Race': 'gathering', 'Arena Free-for-all': 'ffa',
+              'Profession Surge': 'surge'}
+# the share of each personality's pull toward a kind (decide): the fight kinds pull a hunter, the race a trader and an explorer
+MINI_PULL = {'emberrush': {'hunter': 0.6, 'social': 0.3, 'explorer': 0.2, 'trader': 0.1},
+             'champion': {'hunter': 0.7, 'social': 0.35, 'explorer': 0.15, 'trader': 0.0},
+             'gathering': {'hunter': 0.05, 'social': 0.15, 'explorer': 0.45, 'trader': 0.6},
+             'ffa': {'hunter': 0.55, 'social': 0.35, 'explorer': 0.05, 'trader': 0.0}}
 # the events the server keeps the testers out of (O595 / O650): heard, skipped with the server's own reason
 PLAYERS_ONLY = {
     'worldboss': "the world boss is the players' event: its portal turns a tester back (worldboss.lua, O595)",
@@ -109,9 +133,11 @@ SKIP_ONLY = {
     'merchant': 'the Wandering Merchant is a shop (one of each per customer): the shop errands are not this module\'s',
     'siege': "the guild siege of the players takes no tester: the testers' own siege is the closed check closed_siege (O592)",
 }
+# O829: a mini-event is the players' outside closed test mode (minievents.lua V.join refuses a tester)
+MINI_PLAYERS = "the mini-events are the players': the server refuses a tester's join outside closed test mode (minievents.lua, O829)"
 LABELS = {'invasion': 'Invasion', 'worldboss': 'World boss', 'goblin': 'Treasure goblin', 'harvest': 'Haunted Harvest', 'xmas': 'Christmas',
           'storm': 'Chaos Storm', 'golden': 'Golden Hour', 'merchant': 'Wandering Merchant', 'worldevent': 'World event', 'siege': 'Guild siege',
-          'weekly': 'Weekly windows'}
+          'weekly': 'Weekly windows', 'minievent': 'Mini-event'}
 
 LINES = {
     'event_go': {'pt': ['bora defender {what}', 'invasao em {what}, to indo', 'partiu {what}'],
@@ -178,6 +204,8 @@ def hear(text, pt_map=None):
         m = rx.match(t)
         if m and kind == 'goblin' and 'goblin' not in m.group(1).lower():
             continue   # "A %s appears!" names other monsters too
+        if m and kind == 'minievent' and phase != 'refused' and m.group(1) not in MINI_KINDS:
+            continue   # "%s has begun! %s" and "The %s is over." would read other lines too: only the five names
         if m:
             return {'kind': kind, 'phase': phase, 'args': list(m.groups()), 'lang': lang, 'template': tpl}
     return None
@@ -213,6 +241,10 @@ def facts(heard):
         out['area'] = a[0]
     elif k == 'worldevent':
         out['area'] = a[1]
+    elif k == 'minievent' and ph != 'refused' and a:
+        out['sub'] = MINI_KINDS.get(a[0])
+        if ph == 'warn':
+            out['minutes'] = num(1)
     return out
 
 
@@ -251,7 +283,12 @@ def load_config(server_dir=SERVER):
     harvest = _read(server_dir, CHAOS, 'harvest_event_config.lua')
     m = re.search(r'C\.window\s*=\s*\{\s*from\s*=\s*\{\s*month\s*=\s*(\d+),\s*day\s*=\s*(\d+)\s*\},\s*to\s*=\s*\{\s*month\s*=\s*(\d+),\s*day\s*=\s*(\d+)',
                   harvest)
+    mini = _read(server_dir, CHAOS, 'minievents_config.lua')
+    mslots = re.search(r'\bslots\s*=\s*\{([^}]*)\}', mini)
+    mffa = re.search(r'\bffa\s*=\s*\{[^\n]*minLevel\s*=\s*(\d+)', mini)
     return {
+        'minievent': {'slots': re.findall(r'"(\d\d):(\d\d)"', mslots.group(1)) if mslots else [],
+                      'minLevel': _num(mini, r'\n\tminLevel\s*=\s*(\d+)', 20), 'ffaLevel': int(mffa.group(1)) if mffa else 150},
         'invasion': {'schedule': inv.get('schedule') or [], 'random': inv.get('random') or {}, 'minLevel': int(inv.get('minLevel') or 0),
                      'firstWave': int(inv.get('firstWaveSeconds') or 30), 'maxWave': int((inv.get('waves') or {}).get('maxWaveSeconds') or 150),
                      'areas': areas},
@@ -341,6 +378,16 @@ def schedule_problem(kind, t, cfg):
             return None
         return ('an event started outside its schedule', 'the world boss portals at %s: its hours are every %dh from %02d:00 (a staff '
                 '/worldboss start?)' % (clock, c.get('interval', 6), c.get('offset', 3)))
+    if kind == 'minievent':
+        slots = ((cfg or {}).get('minievent') or {}).get('slots') or []
+        minute = lt.tm_hour * 60 + lt.tm_min
+        for h, mi in slots:
+            if 0 <= minute - (int(h) * 60 + int(mi)) <= START_SLACK // 60:
+                return None
+        if not slots:
+            return None
+        return ('an event started outside its schedule', 'a mini-event at %s: its slots are %s Brasilia (a staff /minievent start?)' % (
+            clock, ' '.join('%s:%s' % x for x in slots)))
     if kind in ('xmas', 'harvest'):
         if _in_window(lt, (cfg or {}).get(kind) or ((12, 1, 1, 6) if kind == 'xmas' else (10, 25, 11, 5))):
             return None
@@ -361,6 +408,8 @@ def decide(ev, bot, rng):
     closed switch is on), running. bot: level, mix (persona shares), busy (what keeps it, or None), party ({'leader': bool, 'leader_in':
     True / False / None})"""
     kind = ev.get('kind')
+    if kind == 'minievent':
+        return decide_mini(ev, bot, rng)
     if kind in PLAYERS_ONLY and not (kind == 'goblin' and ev.get('closed')):
         return 'skip', PLAYERS_ONLY[kind]
     if kind in SKIP_ONLY:
@@ -398,6 +447,34 @@ def decide(ev, bot, rng):
         if float(m.get('hunter', 0)) >= max(m.values() or [0]):
             return 'join', 'a hunter drops its hunt for an event of its band'
         return 'join', 'an event of its band: it goes (chance %d %% by its personality)' % round(100 * p)
+    return 'skip', 'its personality keeps it to its own plans (chance %d %%)' % round(100 * p)
+
+
+def decide_mini(ev, bot, rng):
+    """O829: ('join' | 'skip', reason) for a mini-event. ev: sub (the kind: emberrush, champion, gathering, ffa, surge), min_level,
+    closed; bot as decide reads it"""
+    if not ev.get('closed'):
+        return 'skip', MINI_PLAYERS
+    sub = ev.get('sub')
+    if sub == 'surge':
+        return 'skip', 'the Profession Surge needs no joining: its gathers count double where it gathers anyway'
+    if sub not in MINI_PULL:
+        return 'skip', 'a mini-event it cannot name (no kind in the line)'
+    level, need = int(bot.get('level') or 0), int(ev.get('min_level') or 0)
+    if level < need:
+        return 'skip', 'below the event level (%d < %d)' % (level, need)
+    if bot.get('busy'):
+        return 'skip', 'busy: %s' % bot['busy']
+    party = bot.get('party') or {}
+    if party and not party.get('leader') and party.get('leader_in') is not None:
+        return ('join', 'its party leader went: it goes with its party') if party['leader_in'] else \
+            ('skip', 'its party stays: it stays with its party')
+    m = bot.get('mix') or {}
+    pull = MINI_PULL[sub]
+    p = 0.1 + sum(pull[k] * float(m.get(k, 0.25)) for k in pull)
+    p = min(0.95, max(0.05, p))
+    if rng.random() < p:
+        return 'join', 'a %s suits it (chance %d %% by its personality)' % (LABELS.get('minievent'), round(100 * p))
     return 'skip', 'its personality keeps it to its own plans (chance %d %%)' % round(100 * p)
 
 

@@ -252,6 +252,7 @@ final class CommandsTab {
         buildClientServicesImpl();
         buildCfTunnel();
         buildAccounts();
+        buildMiniEvents();
         buildDiscord();
         buildDiscordBot();
         buildPayments();
@@ -710,6 +711,20 @@ final class CommandsTab {
         b.addView(ui.evenRow(bridge, bridgeOff), ui.gap(4));
         b.addView(rebuild, ui.gap(4));
         add(c, 0).mirror(now);
+    }
+
+    // the scheduled mini-events (chaos-ctl.sh minievent-status, O829, server/README.md "Scheduled mini-events (O829)"): read only; a start,
+    // a stop or the next kind is the in-game staff command /minievent
+    private void buildMiniEvents() {
+        MaterialCardView c = ui.titledCard("Mini-eventos");
+        LinearLayout b = Ui.body(c);
+        b.addView(ui.help("Eventos curtos de 10 a 20 minutos em horários fixos (Brasília): 00:30 e de 2 em 2 horas das 08:30 às 22:30. "
+                + "Mostra o evento de agora (fase, fim, inscritos) e os próximos. Para começar, parar ou escolher o próximo, use no jogo "
+                + "/minievent start TIPO, /minievent stop ou /minievent next TIPO (staff)."));
+        MaterialButton status = ui.primary("Estado", R.drawable.ic_refresh);
+        status.setOnClickListener(v -> ctl("Mini-eventos", "minievent-status", 30, null));
+        b.addView(status, ui.gap(8));
+        add(c, R.drawable.ic_refresh);
     }
 
     // accounts: the password goes on stdin, never on the command line (chaos-ctl.sh account-create / account-password)

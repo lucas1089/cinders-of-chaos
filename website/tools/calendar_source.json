@@ -385,5 +385,37 @@
       "pt-BR": "Começa no dia seguinte ao fim da Season 1, que ainda não tem data. Nome, modificador e o que passa para ela ainda são a definir.",
       "en": "Starts the day after Season 1 ends, which has no date yet. Its name, modifier and what carries into it are still to be set."
     }
+  },
+  "miniEvents": {
+    "title": {
+      "pt-BR": "Mini-eventos programados",
+      "en": "Scheduled mini-events"
+    },
+    "text": {
+      "pt-BR": "Eventos de 12 a 20 minutos a cada 2 horas, nas meias horas, das 08:30 até 00:30 (horário de Brasília). Aviso 10 e 1 minuto antes; entre pela janela do evento ou indo até o local. Até 3 recompensas por dia por personagem.",
+      "en": "12 to 20 minute events every 2 hours on the half hour, 08:30 to 00:30 (Brasilia time). Warned 10 and 1 minutes before; join from the event window or by walking in. Up to 3 rewards a day per character."
+    },
+    "kinds": {
+      "emberrush": {
+        "pt-BR": "Um enxame de treasure goblins em uma hunt; o tesouro é dividido pela sua parte.",
+        "en": "A swarm of treasure goblins in one hunt; the hoard is shared by your part."
+      },
+      "champion": {
+        "pt-BR": "Um campeão marcado em cada faixa de nível; o primeiro grupo a matar um leva a maior recompensa.",
+        "en": "A marked champion in every level band; the first party to slay one wins the top reward."
+      },
+      "gathering": {
+        "pt-BR": "Quem mais coletar de uma profissão em 15 minutos.",
+        "en": "The most of one profession gathered in 15 minutes."
+      },
+      "ffa": {
+        "pt-BR": "Todos contra todos nas Scorched Marches, só entre os inscritos e sem perda na morte (nível 150+).",
+        "en": "Free-for-all in the Scorched Marches, only between the joined and with no loss on death (level 150+)."
+      },
+      "surge": {
+        "pt-BR": "Experiência de profissão em dobro para todos por 20 minutos.",
+        "en": "Double profession experience for everyone for 20 minutes."
+      }
+    }
   }
 }

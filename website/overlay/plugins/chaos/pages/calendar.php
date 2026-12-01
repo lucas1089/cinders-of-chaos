@@ -93,6 +93,22 @@ $soonText = chaos_t('Coming soon');
 			</tbody>
 		</table>
 
+		<?php $mini = $data['miniEvents'] ?? array(); $miniNext = chaos_calendar_minievents($mini, $now, 6); if ($miniNext): ?>
+		<h2 class="chaos-subheading" id="chaos-calendar-minievents-title"><?= chaos_h(chaos_bi($mini['title'] ?? '')) ?></h2>
+		<p class="chaos-muted"><?= chaos_h(chaos_bi($mini['text'] ?? '')) ?></p>
+		<table class="chaos-table" id="chaos-calendar-minievents">
+			<thead><tr><th><?= chaos_h(chaos_t('When')) ?></th><th><?= chaos_h(chaos_t('What')) ?></th></tr></thead>
+			<tbody>
+			<?php foreach ($miniNext as $m): ?>
+				<tr class="minievent-<?= chaos_h($m['kind']) ?>">
+					<td><?= chaos_h($m['running'] ? chaos_t('Running now') : chaos_calendar_fmt($m['iso'], $lang)) ?></td>
+					<td><strong><?= chaos_h($m['name']) ?></strong> <span class="chaos-muted"><?= chaos_h(chaos_t('%d minutes', $m['minutes'])) ?></span><br><span class="chaos-muted"><?= chaos_h(chaos_bi($m['text'])) ?></span></td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php endif; ?>
+
 		<h2 class="chaos-subheading"><?= chaos_h(chaos_bi($data['patchnotes']['title'] ?? '')) ?></h2>
 		<?php $pn = $data['patchnotes']; if (!empty($pn['weekdayName'])): ?>
 			<p id="chaos-calendar-patchday"><strong><?= chaos_h(chaos_t('Patch note day: %s', chaos_bi($pn['weekdayName']))) ?></strong><?php if (empty($pn['firstRegular'])): ?> <span class="chaos-muted"><?= chaos_h(chaos_t('The first regular one: %s.', $soonText)) ?></span><?php else: ?> <span class="chaos-muted"><?= chaos_h(chaos_t('The first regular one: %s.', chaos_calendar_fmt((string)$pn['firstRegular'] . 'T00:00:00-03:00', $lang, false))) ?></span><?php endif; ?></p>

@@ -57,6 +57,16 @@ check(set(data["wipe"]) == {"betaToLaunch", "afterLaunch", "seasonToSeason"}, "t
 check([q["id"] for q in data["open"]] == ["launch-date", "season2", "beta-bans"], "open: the launch date is an open question")
 check("whenOpen" not in str(data["open"]), "the flag of a question is not in the data")
 check(g.render(data) == g.render(data), "rendering is stable")
+# O829: the scheduled mini-events from minievents_config.lua
+me = data["miniEvents"]
+check(me["slots"][0] == "00:30" and len(me["slots"]) == 9 and me["utcOffsetHours"] == -3, "mini-events: nine slots, Brasilia")
+check([k["id"] for k in me["kinds"]] == me["rotation"] and all(k["text"]["pt-BR"] and k["text"]["en"] for k in me["kinds"]),
+      "mini-events: every kind of the rotation with its texts in both languages")
+check(all(10 <= k["minutes"] <= 20 for k in me["kinds"]), "mini-events: 10-20 minutes")
+check(me["title"]["pt-BR"] and me["text"]["en"], "mini-events: title and text")
+pm = []
+g.mini_events(pm, {"miniEvents": {"kinds": {}}})
+check(any("no text for" in x for x in pm), "mini-events: a kind without a text is a problem")
 check(g.main(["--check"]) == 0, "the committed file is up to date")
 
 # ---------------------------------------------------------------- with an example launch (never the owner's date)

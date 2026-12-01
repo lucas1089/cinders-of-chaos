@@ -49,6 +49,7 @@ final class FoldInfo {
             {"Expulsar um personagem", "jogadores"},
             {"Assistir jogador", "jogadores"},
             {"Contas", "jogadores"},
+            {"Mini-eventos", "jogadores"},
             {"Testers", "testers"},
             {"Bots de jornada", "testers"},
             {"Mapa dos bots", "testers"},

@@ -102,13 +102,15 @@ return {
 	--   rift      a completed rift: xp + perTier x key tier
 	--   goblin    a treasure goblin slain
 	--   invasion  a defended invasion with a contribution (the Defender board record)
+	--   minievent a scheduled mini-event that paid its reward (minievents.lua, O829)
 	sources = {
 		exp = {name = "Experience", xp = 1, dailyCap = 300},
 		boss = {name = "Bosses", xp = 150, dailyCap = 600},
 		bounty = {name = "Bounty contracts", xp = 60, dailyCap = 600},
 		rift = {name = "Rifts", xp = 40, perTier = 8, dailyCap = 1200},
 		goblin = {name = "Treasure goblins", xp = 150, dailyCap = 450},
-		invasion = {name = "Invasions", xp = 120, dailyCap = 240}
+		invasion = {name = "Invasions", xp = 120, dailyCap = 240},
+		minievent = {name = "Mini-events", xp = 60, dailyCap = 180} -- O829: a rewarded scheduled mini-event (at most 3 a day)
 	},
 
 	-- Challenges: account-wide; each day one challenge of every daily slot is picked (the same for every account, from
