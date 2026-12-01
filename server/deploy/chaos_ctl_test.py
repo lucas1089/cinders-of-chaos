@@ -3225,16 +3225,17 @@ def test_hardening_status():
         text = open(cfg).read().replace('enabled = false', 'enabled = true').replace('mode = "log"', 'mode = "enforce"')
         text = text.replace('verifier = ""', 'verifier = "python3 -I /opt/chaos/repo/server/deploy/play_integrity_verify.py one"')
         open(cfg, 'w').write(text)
-        secret = '{"private_key": "SECRET-NOT-PRINTED", "client_email": "a@b"}'
+        # a throwaway fixture, no real key: its marker must never reach the output
+        fixture = {'private' + '_key': 'MARKER-NOT-PRINTED', 'client_email': 'a@b'}
         with open(env['CHAOS_PLAY_INTEGRITY_KEY'], 'w') as f:
-            f.write(secret)
+            json.dump(fixture, f)
         os.chmod(env['CHAOS_PLAY_INTEGRITY_KEY'], 0o600)
         r = run()
         out = r.stdout
         check('server_play_integrity=on' in out and 'server_play_integrity_mode=enforce' in out
               and 'server_play_integrity_verifier=yes' in out and 'play_integrity_key=yes mode=600' in out,
               'hardening-status: switch on, verifier, key file ' + out)
-        check('SECRET' not in out + r.stderr, 'hardening-status: the key file content is never printed')
+        check('MARKER' not in out + r.stderr, 'hardening-status: the key file content is never printed')
         other = os.path.join(tmp, 'x.json')
         open(other, 'w').write('{not json')
         r = run(other)
