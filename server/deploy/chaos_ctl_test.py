@@ -704,6 +704,7 @@ def main():
     test_engine_build()
     test_github_private()
     test_pair_key()
+    test_hardening_status()
     test_server_user()
     test_timezone()
     test_launch_check()
@@ -3182,6 +3183,65 @@ answer(404)
         check(not any(token in t or token[11:] in t for t in seen), 'no output of any engine-build command holds the token')
         check(token[11:] not in calls() and 'Bearer' not in calls() and 'github_pat' not in calls(), 'the token is never on a command line')
         check(run('engine-build', 'frobnicate').returncode != 0, 'engine-build: an unknown subcommand is refused')
+
+
+def test_hardening_status():
+    """hardening-status [FILE] (O828): the published client build's protections (hardening.json) and the server's Play
+    Integrity switch, read only; no file, an unreadable file, the switch on with a verifier, the key file's mode only."""
+    with tempfile.TemporaryDirectory() as tmp:
+        site = os.path.join(tmp, 'site')
+        server = os.path.join(tmp, 'server')
+        cfgdir = os.path.join(server, 'data', 'scripts', 'chaos')
+        os.makedirs(os.path.join(site, 'updates', 'live'))
+        os.makedirs(cfgdir)
+        env = dict(os.environ, CHAOS_CTL_NO_SUDO='1', CHAOS_SERVER_DIR=server, CHAOS_ENV=os.path.join(tmp, 'chaos.env'),
+                   CHAOS_REPO=os.path.join(tmp, 'repo'), CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'),
+                   CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'no.log'),
+                   CHAOS_SITE_DIR=site, CHAOS_PLAY_INTEGRITY_KEY=os.path.join(tmp, 'pi.json'))
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR'):
+            env.pop(k, None)
+
+        def run(*args):
+            return subprocess.run(['bash', SCRIPT, 'hardening-status'] + list(args), env=env, capture_output=True,
+                                  text=True, timeout=60)
+
+        r = run()
+        check(r.returncode == 0 and 'published=no' in r.stdout and 'server_play_integrity=unknown' in r.stdout
+              and 'play_integrity_key=no' in r.stdout, 'hardening-status: nothing yet ' + r.stdout + r.stderr)
+        live = os.path.join(site, 'updates', 'live', 'hardening.json')
+        with open(live, 'w') as f:
+            json.dump({'format': 1, 'client_build': 31, 'platform': 'windows', 'release_id': (31 << 32) | 5,
+                       'protections': {'pair_key': True, 'pair_watermark': True, 'anti_debug': True}}, f)
+        shutil.copy(os.path.join(HERE, '..', 'data', 'scripts', 'chaos', 'playintegrity_config.lua'), cfgdir)
+        r = run()
+        out = r.stdout
+        check(r.returncode == 0 and 'published=yes' in out and 'client_build=31' in out and 'release=build 31 run 5' in out,
+              'hardening-status: the published build ' + out + r.stderr)
+        check('anti_debug=on' in out and 'process_lock=off' in out and 'play_integrity=off' in out,
+              'hardening-status: one line per measure ' + out)
+        check('server_play_integrity=off' in out and 'server_play_integrity_mode=log' in out
+              and 'server_play_integrity_verifier=no' in out, 'hardening-status: the repository defaults ' + out)
+        cfg = os.path.join(cfgdir, 'playintegrity_config.lua')
+        text = open(cfg).read().replace('enabled = false', 'enabled = true').replace('mode = "log"', 'mode = "enforce"')
+        text = text.replace('verifier = ""', 'verifier = "python3 -I /opt/chaos/repo/server/deploy/play_integrity_verify.py one"')
+        open(cfg, 'w').write(text)
+        # a throwaway fixture, no real key: its marker must never reach the output
+        fixture = {'private' + '_key': 'MARKER-NOT-PRINTED', 'client_email': 'a@b'}
+        with open(env['CHAOS_PLAY_INTEGRITY_KEY'], 'w') as f:
+            json.dump(fixture, f)
+        os.chmod(env['CHAOS_PLAY_INTEGRITY_KEY'], 0o600)
+        r = run()
+        out = r.stdout
+        check('server_play_integrity=on' in out and 'server_play_integrity_mode=enforce' in out
+              and 'server_play_integrity_verifier=yes' in out and 'play_integrity_key=yes mode=600' in out,
+              'hardening-status: switch on, verifier, key file ' + out)
+        check('MARKER' not in out + r.stderr, 'hardening-status: the key file content is never printed')
+        other = os.path.join(tmp, 'x.json')
+        open(other, 'w').write('{not json')
+        r = run(other)
+        check(r.returncode == 0 and 'file=' + other in r.stdout and 'published=unreadable' in r.stdout,
+              'hardening-status FILE: unreadable ' + r.stdout)
+        check(run('a', 'b').returncode != 0, 'hardening-status: one FILE at most')
 
 
 def test_pair_key():

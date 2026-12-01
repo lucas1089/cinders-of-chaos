@@ -1,0 +1,612 @@
+# Chaos: anti-debug in the client guard (O828; client/BASE.md "0225"; docs/CLIENT_HARDENING.md; src/client/chaosantidebug.h
+# (new, pure), chaosruntimeguard.h / .cpp (new), CMakeLists.txt, src/main.cpp, luafunctions_client.cpp, chaospairglue.cpp,
+# modules/gamelib/protocollogin.lua; after 0001-0223).
+#  * chaosantidebug.h: the verdict clean / suspect / debugger from the probes' inputs. Strong signals (Windows
+#    IsDebuggerPresent, CheckRemoteDebuggerPresent, the PEB BeingDebugged byte; Linux / Android TracerPid) give
+#    "debugger"; weak ones (the timing check far over 250 ms, a refused self-attach while /proc could not be read) give
+#    "suspect", which never acts. Header test: client/tools/chaosantidebug_test.cpp (ci.yml cuts it from this patch).
+#  * chaosruntimeguard.cpp: the probes. Linux desktop release builds also run a forked self-attach probe once at start
+#    (a child attaches with ptrace and detaches; PR_SET_PTRACER for Yama). PTRACE_TRACEME itself is not used: it makes
+#    the parent (launcher or shell) the tracer and the client would freeze at its first signal.
+#  * -DCHAOS_HARDEN_RUNTIME=ON (a player release, windows-package.yml / android-client.yml input harden_runtime): on
+#    "debugger" the client neither asks for nor installs the sprite pair key (chaospairglue), so the login stops with
+#    "A debugger is attached to the game..." (protocollogin.lua, pt-BR in client_chaos_locale). OFF (the default, a dev
+#    build): only logged.
+#  * g_game.getChaosRuntimeGuard() (the guard signal "h=1;v=...;w=...;p=..." the module hello of game_chaosguard sends;
+#    the server logs it, clientguard.lua) and g_game.isChaosPairKeyBlocked().
+# Honest limit: an administrator / root hides a debugger from all of this or patches it out; it only raises the bar.
+# Checked: applies with --fuzz=0 after 0001-0223 (0222 and 0224 are not used); the changed C++ files pass g++ -fsyntax-only (Linux) against the base
+# tree, with and without CHAOS_HARDEN_RUNTIME. The Windows branches were not compiled here. The client was not built.
+diff -ru a/src/client/CMakeLists.txt b/src/client/CMakeLists.txt
+--- a/src/client/CMakeLists.txt
++++ b/src/client/CMakeLists.txt
+@@ -205,6 +205,21 @@
+     ${CMAKE_CURRENT_LIST_DIR}/chaospairglue.h
+     ${CMAKE_CURRENT_LIST_DIR}/chaospairglue.cpp
+ )
++# Cinders of Chaos (base patch 0225, client/BASE.md "0225", O828): the runtime guard. OFF by default: a development
++# build only logs what the anti-debug checks see. A player release passes -DCHAOS_HARDEN_RUNTIME=ON (windows-package.yml
++# and android-client.yml input harden_runtime): with a debugger attached the client does not ask for the sprite pair key.
++option(CHAOS_HARDEN_RUNTIME "Release runtime guard: act on an attached debugger (refuse the pair key)" OFF)
++if(CHAOS_HARDEN_RUNTIME)
++    add_definitions(-DCHAOS_HARDEN_RUNTIME=1)
++    message(STATUS "Runtime guard: release (a debugger stops the sprite key)")
++else()
++    message(STATUS "Runtime guard: development (only logged)")
++endif()
++set(client_SOURCES ${client_SOURCES}
++    ${CMAKE_CURRENT_LIST_DIR}/chaosantidebug.h
++    ${CMAKE_CURRENT_LIST_DIR}/chaosruntimeguard.h
++    ${CMAKE_CURRENT_LIST_DIR}/chaosruntimeguard.cpp
++)
+ set(client_SOURCES ${client_SOURCES}
+     ${CMAKE_CURRENT_LIST_DIR}/chaosticket.h
+     ${CMAKE_CURRENT_LIST_DIR}/chaoslauncher.h
+diff -ru a/src/main.cpp b/src/main.cpp
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -22,6 +22,7 @@
+ 
+ #include <framework/core/application.h>
+ #include <client/chaospairglue.h>
++#include <client/chaosruntimeguard.h>
+ #include <framework/core/config.h>
+ #include <framework/core/resourcemanager.h>
+ #include <framework/core/eventdispatcher.h>
+@@ -175,6 +176,8 @@
+ 
+     std::string compactName = g_resources.getCompactName();
+     g_logger.setLogFile(compactName + ".log");
++    // Cinders of Chaos (base patch 0225, O828): the anti-debug probes, once, before any thread starts
++    chaosruntimeguard::startup();
+ 
+     // setup application name and version
+     g_app.setName("CindersOfChaos"); // Cinders of Chaos (base patch 0102): the per-user write dir is named after this
+diff -ru a/src/client/luafunctions_client.cpp b/src/client/luafunctions_client.cpp
+--- a/src/client/luafunctions_client.cpp
++++ b/src/client/luafunctions_client.cpp
+@@ -25,6 +25,7 @@
+ #include "game.h"
+ #include "chaosguard.h"
+ #include "chaospairglue.h"
++#include "chaosruntimeguard.h"
+ #include "chaostoolscan.h"
+ #include "gameconfig.h"
+ #include "tile.h"
+@@ -310,6 +311,9 @@
+     g_lua.bindClassStaticFunction("g_game", "installChaosPairKey", std::function<bool(int, std::string, uint32, uint32, uint32, uint32, std::string)>(
+         [](int pair, std::string wrapped, uint32 k1, uint32 k2, uint32 k3, uint32 k4, std::string account) {
+             return chaospairglue::installKey(pair, wrapped, k1, k2, k3, k4, account); }));
++    // Chaos (base patch 0225, O828): the runtime guard's signal for the module hello and whether the pair key is held back
++    g_lua.bindClassStaticFunction("g_game", "getChaosRuntimeGuard", std::function<std::string()>([]() { chaosruntimeguard::check(); return chaosruntimeguard::report(); }));
++    g_lua.bindClassStaticFunction("g_game", "isChaosPairKeyBlocked", std::function<bool()>([]() { return chaosruntimeguard::blocksPairKey(); }));
+     // Chaos (base patch 0207): the known-tool scan of the bot detection (Windows only; codes only, never a name or a title)
+     g_lua.bindClassStaticFunction("g_game", "chaosScanTools", std::function<std::string(const std::string&)>([](const std::string& spec) { return chaos::toolscan::scan(spec); }));
+     g_lua.bindSingletonFunction("g_game", "loginWorld", &Game::loginWorld, &g_game);
+diff -ru a/src/client/chaospairglue.cpp b/src/client/chaospairglue.cpp
+--- a/src/client/chaospairglue.cpp
++++ b/src/client/chaospairglue.cpp
+@@ -3,6 +3,7 @@
+ #include "chaospairglue.h"
+ #include "chaospairkey.h"
+ #include "chaosguard_builtin.h"
++#include "chaosruntimeguard.h"
+ 
+ #include <framework/core/filestream.h>
+ #include <framework/core/resourcemanager.h>
+@@ -143,6 +144,8 @@
+ {
+     if (pair <= 0 || pair > 0xFFFF)
+         return std::string();
++    if (chaosruntimeguard::blocksPairKey()) // base patch 0225: a release build with a debugger attached asks for nothing
++        return std::string();
+     std::string key = chaosguard::builtInKey();
+     const std::string request = chaospairkey::loginRequest(key, xteaBytes(k1, k2, k3, k4), account, chaosguard::build(),
+                                                            static_cast<uint16_t>(pair));
+@@ -155,6 +158,10 @@
+ {
+     if (pair <= 0 || pair > 0xFFFF)
+         return false;
++    if (chaosruntimeguard::blocksPairKey()) { // base patch 0225: nor installs a key it got
++        wipeKeys();
++        return false;
++    }
+     std::string key = chaosguard::builtInKey();
+     std::string pairKey = chaospairkey::unwrap(key, xteaBytes(k1, k2, k3, k4), account, static_cast<uint16_t>(pair),
+                                                wrapped);
+diff -ru a/modules/gamelib/protocollogin.lua b/modules/gamelib/protocollogin.lua
+--- a/modules/gamelib/protocollogin.lua
++++ b/modules/gamelib/protocollogin.lua
+@@ -84,6 +84,7 @@
+ function ProtocolLogin:sendLoginPacket()
+   self.astraLoginCapabilities = 0
+   self.chaosPairWanted = nil
++  self.chaosPairBlocked = nil
+   local msg = OutputMessage.create()
+   msg:addU8(ClientOpcodes.ClientEnterAccount)
+   local operatingSystem = g_game.getOs()
+@@ -199,6 +200,11 @@
+     -- Cinders of Chaos (base patch 0223, O827): the sprite pair key request (CPK1, the pair, a proof made with the
+     -- client guard key over this session's XTEA key and the account) rides in the RSA block, after the token
+     local pairNumber = chaosPairWanted()
++    -- Cinders of Chaos (base patch 0225, O828): a release build with a debugger attached does not ask for the key
++    if pairNumber and g_game.isChaosPairKeyBlocked and g_game.isChaosPairKeyBlocked() then
++      self.chaosPairBlocked = true
++      pairNumber = nil
++    end
+     if pairNumber then
+       local key = self:getXteaKey()
+       local request = g_game.getChaosPairRequest(key[1], key[2], key[3], key[4], self.accountName, pairNumber)
+@@ -338,6 +344,10 @@
+ function ProtocolLogin:checkChaosPairKey()
+   local things = modules.game_things
+   if things and things.isWaitingForPairKey and things.isWaitingForPairKey() then
++    if self.chaosPairBlocked then
++      signalcall(self.onLoginError, self, tr('A debugger is attached to the game. Close it and start the game again through the launcher.'))
++      return false
++    end
+     signalcall(self.onLoginError, self, tr('The server sent no key for the sprites of this client. Update the server or the client.'))
+     return false
+   end
+diff -ru a/src/client/chaosantidebug.h b/src/client/chaosantidebug.h
+--- /dev/null
++++ b/src/client/chaosantidebug.h
+@@ -0,0 +1,182 @@
++// Cinders of Chaos anti-debug, the pure decision (client/base-patches/0225-anti-debug.patch, client/BASE.md 0225, O828).
++//
++// No OS call here: chaosruntimeguard.cpp gathers the inputs (the probes) and this header decides. Tested on its own by
++// client/tools/chaosantidebug_test.cpp (ci.yml cuts the header out of the patch).
++//
++// Verdict:
++//   debugger  one strong signal: IsDebuggerPresent, CheckRemoteDebuggerPresent or the PEB BeingDebugged byte (Windows),
++//             TracerPid > 0 in /proc/self/status (Linux, Android). These are only true while a debugger or a tracer
++//             (gdb, strace, x64dbg, ...) is attached to this process: a normal player never has one.
++//   suspect   only weak signals: the timing check ran far over its budget (a breakpoint or single stepping inside it,
++//             but also a machine that froze, a suspended laptop, a very busy VM), or the self-attach probe was refused
++//             while /proc could not be read. Logged and reported, never acted on.
++//   clean     nothing.
++// What the verdict does (blocksPairKey): only "debugger", only in a release build (CHAOS_HARDEN_RUNTIME): the client
++// does not ask for, nor install, the sprite pair key, so the login stops with a message. A development build only logs.
++//
++// Honest limit: a local attacker with admin / root rights hides a debugger from every one of these checks (or patches
++// them out of the exe). They raise the cost of the casual "attach and dump", nothing more.
++#pragma once
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdlib>
++#include <string>
++#include <vector>
++
++namespace chaosantidebug
++{
++
++enum class Verdict : int { Clean = 0, Suspect = 1, Debugger = 2 };
++
++// a probe that could not run (another OS, an API missing) is Unknown, never Yes
++enum class Tri : int { Unknown = -1, No = 0, Yes = 1 };
++
++// the forked self-attach probe of Linux desktop (chaosruntimeguard.cpp): a child process attaches to this one with
++// ptrace and detaches at once. PTRACE_TRACEME itself is not used: it would make the parent (the launcher or the shell)
++// this process's tracer, and the client would freeze at its first signal.
++enum class Probe : int {
++    NotRun = -1,  // not Linux desktop, not a release build, or fork failed
++    Attached = 0, // the child attached and detached: no tracer at that moment
++    Refused = 1,  // EPERM / EBUSY: a tracer, or only the kernel's ptrace rules (Yama ptrace_scope 2-3, a container)
++    TimedOut = 2  // the child did not answer in time (killed): inconclusive
++};
++
++struct Inputs
++{
++    Tri isDebuggerPresent = Tri::Unknown; // Windows IsDebuggerPresent()
++    Tri remoteDebugger = Tri::Unknown;    // Windows CheckRemoteDebuggerPresent(GetCurrentProcess())
++    Tri pebBeingDebugged = Tri::Unknown;  // Windows PEB->BeingDebugged
++    long tracerPid = -1;                  // Linux /proc/self/status TracerPid; -1 when it could not be read
++    Probe probe = Probe::NotRun;          // Linux desktop self-attach probe (startup only)
++    std::vector<int64_t> timingNs;        // the timing workload's runs, in nanoseconds (empty: not run)
++};
++
++struct Rules
++{
++    // the timing workload takes well under 1 ms on any player PC; only far over it counts, and only as "suspect"
++    int64_t timingBudgetNs = 250 * 1000 * 1000; // 250 ms
++    size_t timingMinRuns = 3;
++};
++
++struct Result
++{
++    Verdict verdict = Verdict::Clean;
++    std::vector<std::string> reasons; // short words, no path, no name: "peb", "tracer", "timing", ...
++};
++
++inline const char* verdictName(Verdict v)
++{
++    switch (v) {
++        case Verdict::Debugger: return "debugger";
++        case Verdict::Suspect: return "suspect";
++        default: return "clean";
++    }
++}
++
++// TracerPid of a /proc/<pid>/status text; -1 when there is no such line or it does not parse
++inline long parseTracerPid(const std::string& status)
++{
++    const std::string key = "TracerPid:";
++    size_t at = 0;
++    while (at < status.size()) {
++        size_t end = status.find('\n', at);
++        if (end == std::string::npos)
++            end = status.size();
++        if (status.compare(at, key.size(), key) == 0) {
++            size_t i = at + key.size();
++            while (i < end && (status[i] == ' ' || status[i] == '\t'))
++                ++i;
++            if (i == end || status[i] < '0' || status[i] > '9')
++                return -1;
++            long v = 0;
++            for (; i < end && status[i] >= '0' && status[i] <= '9'; ++i) {
++                if (v > 100000000L)
++                    return -1;
++                v = v * 10 + (status[i] - '0');
++            }
++            while (i < end && (status[i] == ' ' || status[i] == '\t' || status[i] == '\r'))
++                ++i;
++            return i == end ? v : -1;
++        }
++        at = end + 1;
++    }
++    return -1;
++}
++
++// the timing check: the fastest of the runs over the budget. The fastest, so one run slowed by the scheduler, a page
++// fault or a GC of the GPU driver does not count; a breakpoint or single stepping slows every run.
++inline bool timingOver(const std::vector<int64_t>& runs, const Rules& rules)
++{
++    if (runs.size() < rules.timingMinRuns)
++        return false;
++    int64_t fastest = runs[0];
++    for (int64_t r : runs) {
++        if (r < 0)
++            return false; // a clock that went backwards: no conclusion
++        fastest = (std::min)(fastest, r);
++    }
++    return fastest > rules.timingBudgetNs;
++}
++
++inline Result decide(const Inputs& in, const Rules& rules = Rules())
++{
++    Result r;
++    auto strong = [&](bool hit, const char* why) {
++        if (hit) {
++            r.verdict = Verdict::Debugger;
++            r.reasons.push_back(why);
++        }
++    };
++    strong(in.isDebuggerPresent == Tri::Yes, "present");
++    strong(in.remoteDebugger == Tri::Yes, "remote");
++    strong(in.pebBeingDebugged == Tri::Yes, "peb");
++    strong(in.tracerPid > 0, "tracer");
++    auto weak = [&](bool hit, const char* why) {
++        if (hit) {
++            if (r.verdict == Verdict::Clean)
++                r.verdict = Verdict::Suspect;
++            r.reasons.push_back(why);
++        }
++    };
++    weak(timingOver(in.timingNs, rules), "timing");
++    // a refused self-attach says something only when /proc could not tell (a refusal by the kernel's own ptrace rules
++    // is normal on many Linux desktops); with TracerPid known it adds nothing
++    weak(in.probe == Probe::Refused && in.tracerPid < 0, "probe");
++    return r;
++}
++
++// only a release build acts, and only on a debugger; "suspect" never blocks a player
++inline bool blocksPairKey(Verdict v, bool releaseBuild) { return releaseBuild && v == Verdict::Debugger; }
++
++// "debugger:peb,tracer" / "suspect:timing" / "clean" (the guard signal of the module hello; no path, no name)
++inline std::string summary(const Result& r)
++{
++    std::string s = verdictName(r.verdict);
++    if (!r.reasons.empty()) {
++        s += ':';
++        for (size_t i = 0; i < r.reasons.size(); ++i) {
++            if (i)
++                s += ',';
++            s += r.reasons[i];
++        }
++    }
++    return s;
++}
++
++// the worse of two verdicts (the report keeps the worst one seen this session)
++inline Verdict worse(Verdict a, Verdict b) { return static_cast<int>(a) >= static_cast<int>(b) ? a : b; }
++
++// the timing workload: a fixed xorshift loop the compiler cannot drop (the result is returned). Fast: about 20 us.
++inline uint64_t timingWork(uint64_t seed, int rounds = 20000)
++{
++    uint64_t x = seed | 1;
++    for (int i = 0; i < rounds; ++i) {
++        x ^= x << 13;
++        x ^= x >> 7;
++        x ^= x << 17;
++    }
++    return x;
++}
++
++} // namespace chaosantidebug
+diff -ru a/src/client/chaosruntimeguard.h b/src/client/chaosruntimeguard.h
+--- /dev/null
++++ b/src/client/chaosruntimeguard.h
+@@ -0,0 +1,30 @@
++// Cinders of Chaos runtime guard (client base patch 0225, client/BASE.md 0225, O828): the anti-debug probes of this
++// process and what the client does with their verdict (chaosantidebug.h decides). Later patches add their protections
++// to the same report (0226: the process lock).
++#pragma once
++
++#include <string>
++
++namespace chaosruntimeguard
++{
++
++// true in a build configured with -DCHAOS_HARDEN_RUNTIME=ON (a player release); false: a development build only logs
++bool hardened();
++
++// once, from main() before any thread starts: every probe, the Linux self-attach probe included; logs the verdict
++void startup();
++
++// the cheap probes again (no fork); returns the verdict now ("clean" / "suspect" / "debugger"), keeps the worst seen
++std::string check();
++
++// true when the client must not ask for nor install the sprite pair key now (release build and a debugger attached)
++bool blocksPairKey();
++
++// a protection of a later patch and whether it took (the process lock of 0226: "nodump", "dacl", ...)
++void note(const std::string& protection, bool ok);
++
++// the guard signal for the module hello (game_chaosguard): "h=1;v=clean;w=suspect:timing;p=nodump+,dacl-" (h hardened,
++// v the verdict now, w the worst this session, p the protections and whether each took). Never a path or a name.
++std::string report();
++
++} // namespace chaosruntimeguard
+diff -ru a/src/client/chaosruntimeguard.cpp b/src/client/chaosruntimeguard.cpp
+--- /dev/null
++++ b/src/client/chaosruntimeguard.cpp
+@@ -0,0 +1,238 @@
++// Cinders of Chaos runtime guard (client base patch 0225, O828). See chaosruntimeguard.h and chaosantidebug.h.
++//
++// The probes and what each can wrongly report (they are kept conservative for that reason):
++//   Windows IsDebuggerPresent / PEB BeingDebugged: set only while a user-mode debugger is attached (also when the game
++//     is started from Visual Studio or under Application Verifier). No known false positive for a player.
++//   Windows CheckRemoteDebuggerPresent: the same for a debugger in another process. No known false positive.
++//   Linux / Android TracerPid: any ptrace tracer: gdb, strace, ltrace, a crash reporter that attaches while the game
++//     runs. A player starting the game normally has none.
++//   Linux self-attach probe (release builds on Linux desktop only, once at startup, before any thread): refused by the
++//     kernel's own rules on many desktops (Yama ptrace_scope 2-3, Flatpak, containers), so a refusal counts only when
++//     /proc could not be read, and then only as "suspect".
++//   Timing: only "suspect", never acted on (a frozen or suspended machine looks the same).
++#include "chaosruntimeguard.h"
++#include "chaosantidebug.h"
++
++#include <framework/core/logger.h>
++#include <framework/stdext/stdext.h>
++
++#include <chrono>
++#include <cstdio>
++#include <fstream>
++#include <map>
++#include <mutex>
++#include <sstream>
++
++#if defined(_WIN32)
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#include <winternl.h>
++#elif defined(__linux__)
++#include <cerrno>
++#include <csignal>
++#include <sys/prctl.h>
++#include <sys/ptrace.h>
++#include <sys/types.h>
++#include <sys/wait.h>
++#include <unistd.h>
++#endif
++
++namespace chaosruntimeguard
++{
++
++namespace
++{
++std::mutex g_lock;
++chaosantidebug::Verdict g_worst = chaosantidebug::Verdict::Clean;
++std::string g_worstSummary = "clean";
++std::string g_nowSummary = "clean";
++chaosantidebug::Probe g_probe = chaosantidebug::Probe::NotRun;
++std::map<std::string, bool> g_notes;
++
++std::vector<int64_t> timingRuns()
++{
++    std::vector<int64_t> runs;
++    volatile uint64_t sink = 0;
++    for (int i = 0; i < 3; ++i) {
++        const auto t0 = std::chrono::steady_clock::now();
++        sink = sink + chaosantidebug::timingWork(static_cast<uint64_t>(t0.time_since_epoch().count()));
++        const auto t1 = std::chrono::steady_clock::now();
++        runs.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
++    }
++    (void)sink;
++    return runs;
++}
++
++#if defined(__linux__)
++long readTracerPid()
++{
++    std::ifstream f("/proc/self/status");
++    if (!f)
++        return -1;
++    std::stringstream ss;
++    ss << f.rdbuf();
++    return chaosantidebug::parseTracerPid(ss.str());
++}
++#endif
++
++#if defined(__linux__) && !defined(ANDROID) && !defined(__ANDROID__)
++// a child attaches to this process and detaches at once; the parent lets it (PR_SET_PTRACER, for Yama ptrace_scope 1)
++// and waits at most 2 s. Only from startup(), before any thread exists (fork copies one thread).
++chaosantidebug::Probe selfAttachProbe()
++{
++    int go[2];
++    if (pipe(go) != 0)
++        return chaosantidebug::Probe::NotRun;
++    const pid_t parent = getpid();
++    const pid_t child = fork();
++    if (child < 0) {
++        close(go[0]);
++        close(go[1]);
++        return chaosantidebug::Probe::NotRun;
++    }
++    if (child == 0) {
++        close(go[1]);
++        char c = 0;
++        if (read(go[0], &c, 1) != 1)
++            _exit(3);
++        if (ptrace(PTRACE_ATTACH, parent, nullptr, nullptr) != 0)
++            _exit(errno == EPERM || errno == EBUSY ? 1 : 3);
++        int status = 0;
++        waitpid(parent, &status, __WALL);
++        ptrace(PTRACE_DETACH, parent, nullptr, nullptr);
++        _exit(0);
++    }
++    close(go[0]);
++#if defined(PR_SET_PTRACER)
++    prctl(PR_SET_PTRACER, static_cast<unsigned long>(child), 0, 0, 0);
++#endif
++    const char c = 1;
++    const bool sent = write(go[1], &c, 1) == 1;
++    close(go[1]);
++    int status = 0;
++    pid_t done = 0;
++    for (int i = 0; sent && i < 200 && done == 0; ++i) {
++        done = waitpid(child, &status, WNOHANG);
++        if (done == 0)
++            usleep(10 * 1000);
++    }
++    if (done != child) {
++        kill(child, SIGKILL);
++        waitpid(child, &status, 0);
++#if defined(PR_SET_PTRACER)
++        prctl(PR_SET_PTRACER, 0, 0, 0, 0);
++#endif
++        return chaosantidebug::Probe::TimedOut;
++    }
++#if defined(PR_SET_PTRACER)
++    prctl(PR_SET_PTRACER, 0, 0, 0, 0); // nobody may attach any more
++#endif
++    if (!WIFEXITED(status))
++        return chaosantidebug::Probe::TimedOut;
++    switch (WEXITSTATUS(status)) {
++        case 0: return chaosantidebug::Probe::Attached;
++        case 1: return chaosantidebug::Probe::Refused;
++        default: return chaosantidebug::Probe::TimedOut;
++    }
++}
++#endif
++
++chaosantidebug::Inputs gather()
++{
++    chaosantidebug::Inputs in;
++#if defined(_WIN32)
++    in.isDebuggerPresent = IsDebuggerPresent() ? chaosantidebug::Tri::Yes : chaosantidebug::Tri::No;
++    BOOL remote = FALSE;
++    if (CheckRemoteDebuggerPresent(GetCurrentProcess(), &remote))
++        in.remoteDebugger = remote ? chaosantidebug::Tri::Yes : chaosantidebug::Tri::No;
++    const TEB* teb = NtCurrentTeb();
++    if (teb && teb->ProcessEnvironmentBlock)
++        in.pebBeingDebugged = teb->ProcessEnvironmentBlock->BeingDebugged ? chaosantidebug::Tri::Yes : chaosantidebug::Tri::No;
++#elif defined(__linux__)
++    in.tracerPid = readTracerPid();
++#endif
++    in.probe = g_probe;
++    in.timingNs = timingRuns();
++    return in;
++}
++
++std::string evaluate()
++{
++    const chaosantidebug::Result r = chaosantidebug::decide(gather());
++    const std::string now = chaosantidebug::summary(r);
++    std::lock_guard<std::mutex> lock(g_lock);
++    g_nowSummary = now;
++    if (static_cast<int>(r.verdict) > static_cast<int>(g_worst)) {
++        g_worst = r.verdict;
++        g_worstSummary = now;
++    }
++    return now;
++}
++
++chaosantidebug::Verdict verdictOf(const std::string& summary)
++{
++    if (summary.compare(0, 8, "debugger") == 0)
++        return chaosantidebug::Verdict::Debugger;
++    if (summary.compare(0, 7, "suspect") == 0)
++        return chaosantidebug::Verdict::Suspect;
++    return chaosantidebug::Verdict::Clean;
++}
++} // namespace
++
++bool hardened()
++{
++#ifdef CHAOS_HARDEN_RUNTIME
++    return true;
++#else
++    return false;
++#endif
++}
++
++void startup()
++{
++#if defined(__linux__) && !defined(ANDROID) && !defined(__ANDROID__)
++    if (hardened())
++        g_probe = selfAttachProbe();
++#endif
++    const std::string now = evaluate();
++    if (now == "clean")
++        g_logger.info(stdext::format("Runtime guard: %s (%s build)", now, hardened() ? "release" : "development"));
++    else
++        g_logger.warning(stdext::format("Runtime guard: %s (%s build%s)", now, hardened() ? "release" : "development",
++                                        hardened() ? "" : ", only logged"));
++}
++
++std::string check() { return evaluate(); }
++
++bool blocksPairKey()
++{
++    const std::string now = evaluate();
++    const bool block = chaosantidebug::blocksPairKey(verdictOf(now), hardened());
++    if (block)
++        g_logger.warning("Runtime guard: a debugger is attached; the sprite pair key is not asked for (release build)");
++    else if (verdictOf(now) == chaosantidebug::Verdict::Debugger)
++        g_logger.warning("Runtime guard: a debugger is attached (development build: only logged)");
++    return block;
++}
++
++void note(const std::string& protection, bool ok)
++{
++    std::lock_guard<std::mutex> lock(g_lock);
++    g_notes[protection] = ok;
++}
++
++std::string report()
++{
++    std::lock_guard<std::mutex> lock(g_lock);
++    std::string p;
++    for (const auto& n : g_notes) {
++        if (!p.empty())
++            p += ',';
++        p += n.first + (n.second ? "+" : "-");
++    }
++    return std::string("h=") + (hardened() ? "1" : "0") + ";v=" + g_nowSummary + ";w=" + g_worstSummary + ";p=" + p;
++}
++
++} // namespace chaosruntimeguard

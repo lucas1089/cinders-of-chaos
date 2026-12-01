@@ -1859,8 +1859,10 @@ for _, f in ipairs(handlerFiles) do
 	end
 end
 -- handlers on one opcode: an action reaches one of them (the map markers' hello is answered by both on purpose; the
--- display scale hello carries the client's language too, which i18n.lua keeps)
-local sharedOk = {[ChaosOpcodes.mapMarkers] = {hello = true}, [ChaosOpcodes.displayScale] = {hello = true}}
+-- display scale hello carries the client's language too, which i18n.lua keeps; the client guard's hello also tells
+-- playintegrity.lua the platform, O828)
+local sharedOk = {[ChaosOpcodes.mapMarkers] = {hello = true}, [ChaosOpcodes.displayScale] = {hello = true},
+	[ChaosOpcodes.clientGuardHello] = {hello = true}}
 for op, names in pairs(opcodeOwners) do
 	if #names > 1 then
 		local group = {}

@@ -624,6 +624,15 @@ say "build: version ${VERSION:-$((PREV + 1))}, min_package $MINPKG, encrypted ->
 python3 -I "$TOOL" "${args[@]}" || die "make_update_manifest.py build failed; nothing new was published"
 python3 -I "$TOOL" "${vargs[@]}" || die "verify failed: check $LIVE/manifest.json before players fetch it"
 NEWV=$(python3 -I -c 'import json,sys; print(json.loads(json.load(open(sys.argv[1]))["payload"])["version"])' "$LIVE/manifest.json")
+# O828: what the build says about its protections (client/tools/hardening_manifest.py), read by chaos-ctl.sh
+# hardening-status; a package without the file advertises nothing, so an older file does not stay behind
+if [ -f "$CLIENT/chaos_hardening.json" ]; then
+  cp "$CLIENT/chaos_hardening.json" "$LIVE/hardening.json.tmp" || die "cannot write $LIVE/hardening.json"
+  mv -f "$LIVE/hardening.json.tmp" "$LIVE/hardening.json"
+  say "hardening: $(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(", ".join(k for k, v in sorted(d.get("protections", {}).items()) if v) or "none")' "$LIVE/hardening.json" 2>/dev/null || echo unreadable)"
+else
+  rm -f "$LIVE/hardening.json"
+fi
 
 chk="skipped"
 if [ "$CHECK" = 1 ]; then

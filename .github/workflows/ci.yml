@@ -1103,16 +1103,35 @@ jobs:
           "$d/chaoswebsocket_test"
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoswebsocket_test.cpp -o "$d/chaoswebsocket_asan"
           "$d/chaoswebsocket_asan"
-      - name: "Sprite pair key, chunked pair files and the login wrap (C++; header from base patch 0223, O827)"
+      - name: "Sprite pair key, chunked pair files and the login wrap (C++; header from base patch 0223 with 0227 applied, O827 / O828)"
         if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
+          mkdir -p "$d/src/client"
           awk '/^\+\+\+ b\/src\/client\/chaospairkey\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
-            client/base-patches/0223-server-held-pair-key.patch > "$d/chaospairkey.h"
-          g++ -std=c++17 -O1 -Wall -Wextra -I "$d" client/tools/chaospairkey_test.cpp -lcrypto -pthread -o "$d/chaospairkey_test"
+            client/base-patches/0223-server-held-pair-key.patch > "$d/src/client/chaospairkey.h"
+          # O828: the key masked at rest, the release id, the chunk wipe (base patch 0227 changes only this header)
+          patch -d "$d" -p1 --fuzz=0 -i "$PWD/client/base-patches/0227-pair-key-masked.patch"
+          g++ -std=c++17 -O1 -Wall -Wextra -I "$d/src/client" client/tools/chaospairkey_test.cpp -lcrypto -pthread -o "$d/chaospairkey_test"
           "$d/chaospairkey_test"
-          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaospairkey_test.cpp -lcrypto -pthread -o "$d/chaospairkey_asan"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d/src/client" client/tools/chaospairkey_test.cpp -lcrypto -pthread -o "$d/chaospairkey_asan"
           "$d/chaospairkey_asan"
+
+      - name: "Raising the cost of a memory dump: anti-debug verdict, process lock plan, patches 0225-0229 (C++ headers from base patches 0225 / 0226, O828)"
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/client\/chaosantidebug\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0225-anti-debug.patch > "$d/chaosantidebug.h"
+          awk '/^\+\+\+ b\/src\/client\/chaosproclock\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0226-process-lock.patch > "$d/chaosproclock.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -I "$d" client/tools/chaosantidebug_test.cpp -o "$d/chaosantidebug_test"
+          "$d/chaosantidebug_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosantidebug_test.cpp -o "$d/chaosantidebug_asan"
+          "$d/chaosantidebug_asan"
+          g++ -std=c++17 -O1 -Wall -Wextra -I "$d" client/tools/chaosproclock_test.cpp -o "$d/chaosproclock_test"
+          "$d/chaosproclock_test"
+          python3 -I client/tools/hardening_patch_test.py
 
       - name: Eased bars bookkeeping (C++; header from base patch 0146)
         if: env.CI_ALL == 'true'
@@ -1357,6 +1376,13 @@ jobs:
           mkdir "$RUNNER_TEMP/apkt"
           javac -d "$RUNNER_TEMP/apkt" client/android/app/src/main/java/com/cindersofchaos/client/ApkFetcher.java client/android/tests/com/cindersofchaos/client/ApkFetcherTest.java
           java -cp "$RUNNER_TEMP/apkt" com.cindersofchaos.client.ApkFetcherTest
+
+      - name: Android Play Integrity status line (O828; PlayIntegrityStatus on a plain JVM)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ')
+        run: |
+          mkdir "$RUNNER_TEMP/pit"
+          javac -d "$RUNNER_TEMP/pit" client/android/app/src/main/java/com/cindersofchaos/client/PlayIntegrityStatus.java client/android/tests/com/cindersofchaos/client/PlayIntegrityStatusTest.java
+          java -cp "$RUNNER_TEMP/pit" com.cindersofchaos.client.PlayIntegrityStatusTest
 
   checks:
     needs: scope
@@ -1676,6 +1702,13 @@ jobs:
       - name: Sprite pair encryption tool (O827; format vectors shared with base patch 0223 and src-patch 0098, encrypt-dir on synthetic shards)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/encrypt_pair_test.py
+
+      - name: Pair watermark, client hardening manifest, Play Integrity verifier (O828)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/pair_watermark_test.py
+          python3 -I client/tools/hardening_manifest_test.py
+          python3 -I server/deploy/play_integrity_verify_test.py
 
       - name: Server hang watchdog (status probe, restart decision)
         if: env.CI_ALL == 'true'

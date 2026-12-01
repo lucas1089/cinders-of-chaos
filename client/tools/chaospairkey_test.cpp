@@ -1,7 +1,8 @@
 // Vectors of the sprite pair key (client base patch 0223, O827): src/client/chaospairkey.h against the bytes of
 // client/tools/encrypt_pair.py (the same inputs give the same file, proof and wrapped key; encrypt_pair_test.py holds
-// the Python side to the same hex). Throwaway keys only: none of them is a real key. The header is cut from the patch
-// (the line in CLAUDE.md and ci.yml "Sprite pair key"), then:
+// the Python side to the same hex). Throwaway keys only: none of them is a real key. The header is cut from patch 0223
+// and then patched by 0227 (O828: the key split at rest, the masked file key, the chunk wipes, the release id; the line
+// in CLAUDE.md and ci.yml "Sprite pair key"), then:
 //   g++ -std=c++17 -Wall -Wextra -I DIR client/tools/chaospairkey_test.cpp -lcrypto -pthread -o DIR/t && DIR/t
 #include "chaospairkey.h"
 
@@ -128,8 +129,11 @@ int main()
     }
     {
         std::string bad = enc;
-        bad[60] = 1; // a reserved byte of the header
-        CHECK(!readerOf(bad)->open(kp));
+        bad[60] = 1; // the release id of the header (base patch 0227): the header is in every chunk's additional data
+        auto rid = readerOf(bad);
+        CHECK(rid->open(kp));
+        char b[8];
+        CHECK(rid->read(0, b, 8) == -1); // so a changed release id does not decrypt
         bad = enc;
         bad[16] ^= 1; // the plaintext length
         CHECK(!readerOf(bad)->open(kp));
@@ -192,6 +196,77 @@ int main()
         CHECK(!ks.has(93) && ks.get(93).empty() && !ks.has(101));
         std::printf("key store page locked: %s (an unprivileged process may be refused; the key is still never on disk)\n",
                     ks.locked() ? "yes" : "no");
+    }
+
+    // 6. the release id (base patch 0227, O828): bytes 56..63 of the header, the same as encrypt_pair.py --release-id
+    {
+        std::string marked;
+        CHECK(encrypt(kp, 93, 4096, fileId, false, plain, marked, 0x0000001E00000007ull));
+        CHECK(toHex(marked.substr(0, HEADER_LEN)) ==
+              "43485052010000005d000000001000001027000000000000101112131415161718191a1b1c1d1e1f9845395b0700d9bc8feb44a1ca90"
+              "5c4d070000001e000000");
+        CHECK(sha256Hex(marked) == "f10552921e409fb0fd9ab7eb52844af670eebf35286336946c6108bdc838dee7"); // encrypt_pair_test.py
+        auto r = readerOf(marked);
+        CHECK(r->open(kp));
+        CHECK(r->header().releaseId == 0x0000001E00000007ull);
+        std::string all;
+        CHECK(r->readAll(all) && all == plain);
+        CHECK(readerOf(enc)->open(kp)); // 0 = none: the files of before 0227 open as they did
+    }
+
+    // 7. nothing whole at rest (base patch 0227, O828): the store keeps two shares, a reader a mask and a masked key
+    {
+        KeyStore& ks = KeyStore::instance();
+        CHECK(ks.set(93, kp));
+        const std::string rest = ks.atRestForTest();
+        CHECK(rest.size() >= 2 * KEY_LEN);
+        CHECK(rest.find(kp) == std::string::npos);
+        const std::string rest2 = (ks.set(93, kp), ks.atRestForTest());
+        CHECK(rest2 != rest); // a new split at every set
+        CHECK(rest2.find(kp) == std::string::npos);
+        bool seen = false;
+        CHECK(ks.withKey(93, [&](const unsigned char* k) { seen = std::memcmp(k, kp.data(), KEY_LEN) == 0; }));
+        CHECK(seen);
+        CHECK(!ks.withKey(4242, [&](const unsigned char*) {}));
+        CHECK(ks.atRestForTest().find(kp) == std::string::npos); // the scratch slot is wiped after the call
+        auto r = readerOf(enc);
+        CHECK(r->open(kp));
+        const std::string fileKey = hkdfSha256(kp, fileId, infoChunk(), KEY_LEN);
+        char b[16];
+        CHECK(r->read(5000, b, sizeof(b)) == sizeof(b));
+        const std::string held = r->atRestForTest();
+        CHECK(held.size() == 2 * KEY_LEN);
+        CHECK(held.find(fileKey) == std::string::npos && held.find(kp) == std::string::npos);
+        CHECK(ks.atRestForTest().find(fileKey) == std::string::npos); // the chunk's scratch slot is wiped too
+        // the scratch slots: locked ones while they last, then a wiped buffer of its own
+        {
+            std::vector<std::unique_ptr<KeyScratch>> all;
+            for (size_t i = 0; i < KeyStore::SCRATCH + 2; ++i)
+                all.emplace_back(new KeyScratch());
+            CHECK(all[0]->locked() == true);
+            CHECK(all[KeyStore::SCRATCH + 1]->locked() == false);
+        }
+        ks.wipeAll();
+    }
+
+    // 8. decrypted chunks leave memory (base patch 0227, O828): at most four, a drop wipes them, reads go on after it
+    {
+        auto r = readerOf(enc);
+        CHECK(r->open(kp));
+        char b[32];
+        for (uint64_t off = 0; off < plain.size(); off += 1000)
+            CHECK(r->read(off, b, sizeof(b)) == sizeof(b));
+        CHECK(r->cachedChunks() <= CACHE_SLOTS && r->cachedChunks() > 0);
+        r->dropCache();
+        CHECK(r->cachedChunks() == 0);
+        CHECK(r->read(9000, b, 8) == 8 && std::memcmp(b, plain.data() + 9000, 8) == 0);
+        CHECK(r->cachedChunks() == 1);
+        CHECK(r->dropIdle(Reader::nowMillis()) == 0);                    // just read: kept
+        CHECK(r->dropIdle(Reader::nowMillis() + Reader::IDLE_MS) == 1);  // idle: wiped
+        CHECK(r->cachedChunks() == 0);
+        std::string all;
+        CHECK(r->readAll(all) && all == plain);
+        CHECK(r->cachedChunks() == 0); // readAll (the dat) leaves no chunk behind
     }
 
     if (failures) {

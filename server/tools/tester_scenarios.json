@@ -8,7 +8,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 78,
+  "opcode": 79,
   "out": 25,
   "passive": 118,
   "place": 15,
@@ -9364,20 +9364,27 @@
    ]
   },
   "clientGuardHello": {
-   "actions": [],
+   "actions": [
+    "hello",
+    "integrity"
+   ],
    "client": [
     "game_chaosguard"
    ],
-   "dataKeys": [],
+   "dataKeys": [
+    "error"
+   ],
    "files": [
-    "clientguard.lua"
+    "clientguard.lua",
+    "playintegrity.lua"
    ],
    "opcode": 190,
-   "out": true,
+   "out": false,
    "skip": [],
    "skipWhy": {},
    "systems": [
-    "clientguard"
+    "clientguard",
+    "playintegrity"
    ]
   },
   "collectionLog": {
@@ -13514,6 +13521,16 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "playintegrity": {
+   "files": [
+    "playintegrity.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "clientGuardHello"
+   ],
+   "talkactions": []
   },
   "pocketboss": {
    "files": [

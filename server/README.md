@@ -750,7 +750,7 @@ collision check") and be added here.
 | 186 | `kiteWalk` | `kitewalk.lua` | `game_kitewalk` | client -> server: the option "Keep attacking while moving" |
 | 188 | `rightClickEquip` | `rightclick_equip.lua` | `game_rightclickequip` | |
 | 189 | `clientGuard` | engine (src-patch 0021) | client C++ (base patch 0035) | HMAC handshake, never reaches Lua |
-| 190 | `clientGuardHello` | `clientguard.lua` | `game_chaosguard` | client -> server |
+| 190 | `clientGuardHello` | `clientguard.lua`, `playintegrity.lua` | `game_chaosguard` | client -> server `hello {build, modules, platform, release, guard}` (both read it), `integrity {state, token}`; server -> client `integrity {nonce}`, `integrityResult {result}` (Play Integrity, O828) |
 | 169 | `botdet` | `botdet.lua` | `game_chaosguard` | client -> server `integrity` (module digests) and `tools` (codes of known tools, O722); server -> client `tools` (the list staff keep); see "Bot detection events and scores (O722)" |
 | 170 | `collectionLog` | `collection_log.lua` | `game_collectionlog` | client -> server `sync`; server -> client `state {rows, groups, pity, owned, seen, total}` (over 8192 bytes: `Chaos.send` splits it); see "Collection log (O753)" |
 | 191 | `levelWings` | `levelwings.lua` | `game_levelwings` | server -> client |
@@ -41885,3 +41885,90 @@ request, the wrap and the fingerprint equal the client's bytes, the request pars
 `client/tools/encrypt_pair_test.py` (the format), `chaos_ctl_test.py` `test_pair_key`. Applied with `--fuzz=0` after
 `0001`-`0097` to the base tree; the changed files pass `g++ -fsyntax-only` there. The engine was not built and linked,
 and no client has logged in through it yet.
+
+## Raising the cost of a memory dump (O828) (client base patches 0225-0229, `data/scripts/chaos/playintegrity*.lua`, `deploy/play_integrity_verify.py`, `chaos-ctl.sh hardening-status`, `client/tools/pair_watermark.py`, `client/tools/hardening_manifest.py`)
+
+**O que isto faz.** O O827 tirou as sprites legíveis da pasta do cliente. Mas, com o jogo aberto, a chave da pasta
+(Kp) e os pedaços decifrados ficam na memória do processo. O O828 deixa mais caro tirar isso de lá. Não deixa
+impossível. Tudo vale só no build de jogador (`-DCHAOS_HARDEN_RUNTIME=ON`, entrada `harden_runtime` dos workflows).
+O build de desenvolvimento só registra no log.
+
+- **Antidepurador (0225).** Na abertura, o cliente vê se há um depurador ligado. No Windows: `IsDebuggerPresent`,
+  `CheckRemoteDebuggerPresent` e o byte do PEB. No Linux e no Android: `TracerPid`. No Linux desktop, um teste de
+  ptrace em um processo filho. Com o veredito "debugger", o cliente não pede a chave das sprites e o login para com
+  uma mensagem. Um sinal fraco (relógio lento, /proc fechado) vira "suspect" e só vai para o log.
+- **Trava do processo (0226).** No Linux, o jogo fica "não despejável": outro programa do mesmo usuário não lê a
+  memória dele e uma queda não grava core. No Windows, o DACL do processo nega leitura e escrita de memória e criação
+  de thread a outros programas, tira o privilégio de depuração e recusa DLL remota. Overlays que se injetam no jogo
+  param de funcionar. O dump completo de uma queda também.
+- **Chave mascarada (0227).** A Kp fica em duas metades XOR em lugares diferentes. Ela só fica inteira durante a
+  chamada que a usa, e o espaço é zerado depois. Uma busca pelos 32 bytes da chave na memória não acha nada.
+- **Buffers zerados (0228).** Os bytes de cada sprite decifrada são zerados antes de liberar. Os pedaços parados há
+  3 s são apagados. O leitor guarda no máximo 4 pedaços (256 KB).
+- **Marca da versão.** Os bytes 56..63 do cabeçalho de cada arquivo da pasta levam o id da versão:
+  `(CLIENT_BUILD << 32) | número da execução do workflow`. O id é autenticado em todo pedaço: trocar o número quebra o
+  arquivo. Se uma pasta vazar decifrada de um arquivo nosso, `python3 -I client/tools/pair_watermark.py read --file F`
+  diz de qual build e execução ela veio. Leia a marca em um arquivo cifrado (`.spr`, shard ou dat).
+- **Play Integrity no Android (0229).** O servidor pede ao cliente Android um token do Google. O Google diz se o app é
+  o nosso, instalado pela Play Store, em um aparelho de verdade. Desligado por padrão.
+- **O que o cliente publicado liga.** `client/tools/hardening_manifest.py` escreve `chaos_hardening.json` no pacote. A
+  publicação copia o arquivo para `updates/live/hardening.json`. O botão abaixo lê esse arquivo.
+
+**Ver o estado (dono).** App de admin: aba Comandos > Ações rápidas > Cliente e site > card Chave das sprites >
+Proteções do cliente. Mostra o build publicado, a marca da versão, cada proteção ligada ou desligada, a chave da Play
+Integrity do servidor e se o arquivo da conta do Google existe (nunca o conteúdo). Botão novo: precisa do APK novo
+(Config > Atualização do app). No app desktop: Jogo > Chave das sprites > Proteções do cliente. Linha de comando, só
+se o app não der: `sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh hardening-status`.
+
+**Build de jogador.** Rode `windows-package.yml` com `encrypt_pair` e `harden_runtime` ligados (`obfuscate` também, se
+quiser). Para o Android, rode `android-client.yml` com `harden_runtime` ligado. A marca da versão entra sozinha em todo
+`encrypt-dir`. O padrão dos workflows continua desligado: um build de teste sai como antes.
+
+**Play Integrity: configurar no Google (uma vez).**
+1. Google Cloud Console: crie um projeto (ou use um que já existe). Anote o número do projeto.
+2. No projeto: APIs e serviços > Ativar APIs > "Play Integrity API" > Ativar.
+3. Play Console > o app do cliente > Integridade do app > API Play Integrity: vincule o projeto do passo 1.
+4. Cloud Console > IAM > Contas de serviço: crie uma conta e gere uma chave JSON. Não precisa de papel no projeto.
+5. Mande a chave para a VPS por scp e deixe em `/etc/chaos/play_integrity.json`, modo 600, dono o usuário do
+   servidor. Esse passo ainda não tem botão no app. Linha de comando: `sudo install -m 600 -o USUARIO chave.json
+   /etc/chaos/play_integrity.json`. Apague a cópia baixada.
+6. GitHub > Settings > Secrets and variables > Actions > Variables: crie `CHAOS_PLAY_INTEGRITY_PROJECT` com o número do
+   projeto. Rode `android-client.yml` com `play_integrity` ligado. O APK passa a levar a biblioteca do Google.
+7. No servidor, em `data/scripts/chaos/playintegrity_config.lua`: `verifier = "python3 -I
+   /opt/chaos/repo/server/deploy/play_integrity_verify.py one"` e `enabled = true`. Deixe `mode = "log"` alguns dias e
+   leia `data/logs/playintegrity.log`. Depois, se quiser barrar, passe para `mode = "enforce"`. Esse arquivo é editado
+   à mão na VPS: não há botão no app para ele. Reinicie o servidor depois.
+8. Teste a chave: `python3 -I server/deploy/play_integrity_verify.py check` na VPS. Ele só diz se a chave lê e assina.
+
+**Como o servidor decide.** Na hello do guarda (opcode 190), o cliente diz a plataforma e se é release. Para um
+Android release, o servidor manda um nonce. O cliente devolve o token. O servidor grava o token em
+`data/chaos_playintegrity/` e roda o verificador em segundo plano, que pergunta ao Google. O veredito precisa de app
+reconhecido (`requireApp`), aparelho íntegro (`requireDevice`), o nome do pacote certo, o nonce certo e no máximo 300
+s de idade. Licença da Play (`requireLicensed`) fica desligada: um APK instalado fora da loja pela atualização própria
+seria barrado. Em `mode = "log"`, só registra. Em `enforce`, quem falha recebe a mensagem e sai em 4 s. Sem resposta,
+erro do Google ou "unavailable" não barram (`refuseUnavailable = false`): uma queda do Google não tira ninguém do
+jogo.
+
+**Limites honestos.**
+- Um administrador do Windows, o root do Linux ou um driver de kernel ainda lê toda a memória. Também esconde o
+  depurador ou tira o teste do exe. Isto só sobe a barra para quem usa ferramentas comuns.
+- A sprite que o jogo desenha vira imagem e textura da placa de vídeo. Uma ferramenta de captura de GPU copia o que
+  está na tela. Nenhuma destas medidas impede isso.
+- As duas metades da chave estão no mesmo processo. A máscara vence uma busca pelos bytes, não quem lê o código.
+- A marca da versão diz de qual build veio um arquivo. Não diz qual jogador. Não há marca por sprite: a arte é de
+  paleta com alfa duro, e mudar pixels estragaria a arte e sairia na primeira troca de paleta.
+- A hello diz "release" pela palavra do próprio cliente. Um cliente modificado pode mentir. Por isso a Play Integrity
+  só vale no Android e o servidor não confia na palavra do cliente para mais nada.
+- Antivírus e overlays de gravação ou de chat por voz podem estranhar a trava do processo. O que cada um faz está em
+  `docs/CLIENT_HARDENING.md`.
+- O `hardening.json` é publicado só para o download do Windows. O APK do Android não tem esse arquivo.
+
+**Testes.** `client/tools/chaosantidebug_test.cpp` e `chaosproclock_test.cpp` (cabeçalhos cortados de 0225 e 0226;
+também com ASan / UBSan), `client/tools/hardening_patch_test.py` (forma dos patches, padrão desligado, aplicação com
+`--fuzz=0`), `client/tools/chaospairkey_test.cpp` com 0227 aplicado, `encrypt_pair_test.py` (vetor da marca, arquivo
+alterado recusado), `pair_watermark_test.py`, `hardening_manifest_test.py`, `server/deploy/play_integrity_verify_test.py`
+(JWT RS256, respostas falsas do Google), `client/android/tests/.../PlayIntegrityStatusTest.java`,
+`tests/playintegrity_test.lua`, `tests/clientguard_test.lua` e `tests/opcode_fuzz_test.lua` no loop do servidor,
+`game_chaosguard/playcheck_test.lua` no loop do cliente, `chaos_ctl_test.py` `test_hardening_status`,
+`publish_client_update_test.py`. O código C++ passa `g++ -fsyntax-only` no Linux. O código do Windows e o Java da Play
+Integrity não foram compilados aqui. O cliente não foi construído nem rodado.
