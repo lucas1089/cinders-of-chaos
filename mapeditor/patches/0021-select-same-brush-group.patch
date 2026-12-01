@@ -1,0 +1,125 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 1 Dec 2026 13:39:19 +0000
+Subject: [PATCH 3/3] Select Same: Same Brush Group
+
+The Select Same menu of the map (O824) gets "Same Brush Group in View"
+(or "in Selection") and "Same Brush Group on Whole Floor" (O825): every
+tile of the floor that holds an item of the brush the clicked item
+belongs to: all pieces of a wall brush, a carpet or a table, all items
+of a doodad, a ground and its variants (BrushStore::paletteBrushKey, a
+door first). The selection takes the matched item of each tile. The
+100,000 tile limit, the scopes and the toast are those of Select Same.
+Replace Same with Current Brush refuses a brush group (it takes one
+item or ground) and points to Replace Items.
+
+Result: the other Select Same entries are unchanged.
+---
+ editor/map/mapview_selectsame.cpp      | 38 ++++++++++++++++++++++++--
+ editor/qml/components/MapWorkspace.qml | 18 ++++++++++++
+ 2 files changed, 53 insertions(+), 3 deletions(-)
+
+diff --git a/editor/map/mapview_selectsame.cpp b/editor/map/mapview_selectsame.cpp
+index e59bf92..fafe3f3 100644
+--- a/editor/map/mapview_selectsame.cpp
++++ b/editor/map/mapview_selectsame.cpp
+@@ -69,9 +69,34 @@ QVariantMap MapView::selectSame(int x, int y, bool preferItem, const QString &sc
+         if (m_brushController.store()) brush = m_brushController.store()->groundBrushForServerId(groundId);
+     }
+ 
++    // Cinders of Chaos (O825): scope "group" / "group-floor" matches every item of the brush the picked item
++    // belongs to (the pieces of a wall, a carpet or a table, the items of a doodad, a ground and its variants)
++    const BrushStore *store = m_brushController.store();
++    QString groupKey;
++    QHash<int, bool> groupMatch;
++    if (scope.startsWith(QLatin1String("group"))) {
++        const int pickedId = mode == 1 ? itemId : groundId;
++        groupKey = store && pickedId > 0 ? store->paletteBrushKey(pickedId) : QString();
++        if (groupKey.isEmpty()) {
++            result.insert(QStringLiteral("error"), QStringLiteral("The picked item belongs to no brush."));
++            return result;
++        }
++        mode = 3;
++        itemId = pickedId;
++    }
++
+     // the index of the matched thing on a tile, -1 when the tile does not match
+     const auto matchIndex = [&](const OtbmTile &tile) -> int {
+         if (tile.items.empty()) return -1;
++        if (mode == 3) {
++            for (size_t i = tile.items.size(); i-- > 0;) {
++                const int sid = tile.items[i].server_id;
++                auto known = groupMatch.constFind(sid);
++                if (known == groupMatch.cend()) known = groupMatch.insert(sid, store->paletteBrushKey(sid) == groupKey);
++                if (known.value()) return static_cast<int>(i);
++            }
++            return -1;
++        }
+         if (mode == 1) {
+             const int last = static_cast<int>(tile.items.size()) - 1;
+             return tile.items.back().server_id == itemId ? last : -1;
+@@ -98,7 +123,7 @@ QVariantMap MapView::selectSame(int x, int y, bool preferItem, const QString &sc
+         if (found.size() >= kSelectSameLimit) { limited = true; return; }
+         found.insert(selKey(tile.x, tile.y, z), index);
+     };
+-    if (scope == QLatin1String("floor")) {
++    if (scope == QLatin1String("floor") || scope == QLatin1String("group-floor")) {
+         where = QStringLiteral("on floor %1").arg(z);
+         for (const OtbmTile &tile : m_otbm->tiles())
+             if (tile.z == z) take(tile);
+@@ -127,10 +152,12 @@ QVariantMap MapView::selectSame(int x, int y, bool preferItem, const QString &sc
+         if (!m_selectionController.wholeStack()) m_selectionController.entities.insert(it.key(), it.value());
+     }
+     m_selectSameMode = mode;
+-    m_selectSameId = mode == 1 ? itemId : groundId;
++    m_selectSameId = mode == 2 ? groundId : itemId;
+     m_selectSameBrush = brush;
+ 
+-    const QString what = mode == 1
++    const QString what = mode == 3
++        ? QStringLiteral("brush \"%1\"").arg(groupKey.section(QLatin1Char(':'), 1))
++        : mode == 1
+         ? QStringLiteral("item %1%2").arg(itemId).arg(
+               m_otb && !m_otb->nameForServerId(itemId).isEmpty()
+                   ? QStringLiteral(" (%1)").arg(m_otb->nameForServerId(itemId)) : QString())
+@@ -158,6 +185,11 @@ QVariantMap MapView::replaceSameWithBrush()
+         result.insert(QStringLiteral("error"), QStringLiteral("Use Select Same first."));
+         return result;
+     }
++    if (m_selectSameMode == 3) {
++        result.insert(QStringLiteral("error"),
++                      QStringLiteral("Replace Same takes one item or ground; a brush group holds several. Use Replace Items."));
++        return result;
++    }
+     const int brushId = m_brushController.serverId();
+     const QString groundBrush = m_brushController.groundBrush();
+     if (brushId <= 0) {
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 7089df2..0e5dda4 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -392,6 +392,24 @@ Item {
+                         workspace.app.showToast(r.success ? r.log : r.error);
+                     }
+                 }
++                MenuSeparator {}
++                // Cinders of Chaos (O825): every item of the clicked item's brush (wall pieces, carpet, doodad, ground)
++                DmeMenuItem {
++                    objectName: "selectSameBrushGroup"
++                    text: mapView.selectionCount > 1 ? "Same Brush Group in Selection" : "Same Brush Group in View"
++                    onTriggered: {
++                        const r = mapView.selectSame(mapArea.ctx.x, mapArea.ctx.y, true, "group");
++                        workspace.app.showToast(r.success ? r.log : r.error);
++                    }
++                }
++                DmeMenuItem {
++                    objectName: "selectSameBrushGroupFloor"
++                    text: "Same Brush Group on Whole Floor"
++                    onTriggered: {
++                        const r = mapView.selectSame(mapArea.ctx.x, mapArea.ctx.y, true, "group-floor");
++                        workspace.app.showToast(r.success ? r.log : r.error);
++                    }
++                }
+             }
+             Action {
+                 text: "Replace Same with Current Brush"

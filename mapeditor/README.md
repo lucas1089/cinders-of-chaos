@@ -134,9 +134,12 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0016 quick-palettes | A Recent strip of the last 18 brushes and a row of palette groups over the palette grid; groups can be renamed (O824, below). | None (feature) | n/a |
 | 0017 scenario-panel | Tools > Scenario Panel: words become an area in one undo step; generator core `editor/core/cindersscenario.h` (O824, below). | None (feature) | n/a |
 | 0018 organic-brush | "Organic shape" switch of the brush size box: a click paints a noise-edged blob (O824, below). | None (feature) | n/a |
+| 0019 palette-card-core | Rules of the palette groups and item cards, header-only core `editor/core/cinderspalettecard.h` (O825, below). | None (rules) | n/a |
+| 0020 palette-groups-cards-toolbar | Palette toolbar (sort, kind, tag, Group, Cards), grouped cells with badges and a member picker, the hover item card (O825, below). | None (feature) | n/a |
+| 0021 select-same-brush-group | Select Same > Same Brush Group in View / on Whole Floor (O825, below). | None (feature) | n/a |
 
-All eighteen apply on the pin (`check_patches.sh`). 0015-0018 are not built yet: the first Windows CI run after
-them proves the compile and the upstream `ctest` (O824, below).
+All twenty-one apply on the pin (`check_patches.sh`). 0015-0021 are not built yet: the first Windows CI run after
+them proves the compile and the upstream `ctest` (O824, O825, below).
 The first CI run builds them on Windows. 0001-0014 were also built on Linux (Qt 6.10.3, gcc, O789) and passed
 the upstream CI `ctest` subset plus `ground_border_priority`, `map_item_locations`, `map_goto_render` and
 `advanced_brush_qml` (all QML tests) under Xvfb.
@@ -379,6 +382,74 @@ Each click draws a new blob; the outline on the map shows the next one. The swit
 C++ files pass `g++ -fsyntax-only` against the Qt 6.4 headers of a Linux machine and the QML files parse with
 `qmlformat`. The editor was not built or run here: the next Windows run of `mapeditor-build.yml` must compile it
 and pass the upstream `ctest`, then the owner tries the panel on a map.
+
+## Palette groups and item cards (O825)
+
+The owner sent a video ("improved1") of a palette with grouped cells, corner badges, a hover card per item and a
+toolbar over the grid, and asked for the same. Written from the description only; no code, text or art of another
+editor was used. What ours had at the pin and after O824:
+
+| Feature | Before | Where | Added |
+|---|---|---|---|
+| Search box that filters the grid live | Had it (120 ms debounce; name, id, brush aliases) | `PalettePanel.qml` (`palSearch`), `palettefilter.cpp` | Nothing; while it has text nothing is grouped |
+| Search all palettes, hide invisible / named items | Had it (0014 for search all) | `PalettePanel.qml` | Nothing |
+| Recent strip, groups of My Palettes | 0016 | `QuickPaletteBar.qml` | Nothing |
+| Grid / list, icon size | Had it | `PaletteItemGrid.qml` | Nothing |
+| Item details | Tooltip with name, server and client id | `PaletteItemGrid.qml` | Hover card, 0020 |
+| Sort, filter by kind or tag, group / ungroup | Not there | | Toolbar row, 0020 |
+| Grouped cells, badges, expand | Not there (the Doodad palette has its own grid of doodad brushes) | | 0020 |
+| Select all of a brush group on the map | Select Same item or ground (0015) | `mapview_selectsame.cpp` | Same Brush Group, 0021 |
+
+**Toolbar, patch 0020.** Under the Recent strip, for the item grid (not the Doodad, Creature or House palette):
+Sort (palette order, ID, name, kind), a kind filter (grounds, walls, carpets, tables, doodads, doors, plain items),
+a tag filter (walkable, unpassable, unmovable, blocks missiles, pickupable, stackable, hangable, rotatable, light,
+minimap colour), Group / Ungroup, Cards, and Reset (back to palette order, all kinds, any tag). The choices are
+kept in the editor settings, category `cindersPalette`. Group starts off, Cards on. With the defaults the grid
+shows the same cells as before; only the tooltip became the card.
+
+**Groups, patch 0020.** With Group on, one cell stands for each brush of the open palette: a ground with its
+variants, the pieces of a wall, a carpet or a table, the items of a doodad, a door and its other state. The first
+member in the palette order (after the sort) stands for it. A yellow triangle in the top-right corner marks a cell
+that holds a group or variants; a round yellow dot marks a doodad with a multi-tile composite. A click picks the
+cell as before and opens the member picker under it (up to 64 thumbs, the brush's own items after the palette's);
+a click on a member picks that one. The palette's right-click menu adds "New Palette from Group (N)..." and "Copy
+Group Server IDs". While the search box has text the grid is not grouped, so every match shows.
+
+**Item card, patch 0020.** With Cards on, resting the pointer on a cell shows a dark card beside it: icon, name,
+brush name, the kind line (`Carpet | SID 4398 / CID 4858`), Properties (minimap colour with its swatch, the
+rotation cycle of items.xml `rotateTo` as "Rotates (2/8)" or "Rotates to N" for a chain that does not come back,
+light level and colour, ground speed), Attributes as coloured dots (walkable, unpassable, unmovable, blocks
+missiles, pickupable, stackable, hangable, rotatable, light) and a right column by kind: Variants (the first 3
+thumbs, then "N+"), Composite (the first multi-tile composite at its offsets), Wall Pieces (Pole, H, V, NW, NE,
+SW, SE, the ends, the T pieces, Cross, labelled), Carpet Layout (3 x 3: CNW N CNE / W center E / CSW S CSE),
+Table Pieces, or the door's other state ("Opens to" / "Closes to").
+Left out because the editor reads no such data: decay ("Decays", "Decays to"); items.xml is read for name, type,
+`rotateTo` and floor change only. A field with no value is not shown.
+
+The card is an Item on the window's content item like `GithubToolTip` (the editor window is not an
+ApplicationWindow); the member picker is a Popup like the palette's menus.
+
+**Same Brush Group, patch 0021.** Right-click a tile, Select Same > "Same Brush Group in View" (or "in Selection")
+or "on Whole Floor": every tile with an item of the brush the clicked item belongs to (`BrushStore::paletteBrushKey`:
+a door first, then wall, carpet, table, doodad, ground). Same limit and toast as Select Same. Replace Same refuses a
+group (it takes one item or ground).
+
+**Code.** The rules are `editor/core/cinderspalettecard.h` (patch 0019), plain C++17 with no Qt: kinds and their
+English / pt-BR names, the kind line, properties and attributes from the facts the editor has, the minimap colour
+(6 x 6 x 6 cube, 51 a step), the rotation cycle, the "N+" rule, the carpet layout, the wall and table piece labels
+(wall slot index = the sides it joins: north 1, west 2, east 4, south 8; 16 the extra slot), the badge, the card's
+right column, and the sort / kind / tag / group rules. `mapeditor/tools/palette_card_test.cpp` tests it (CI cuts
+the header out of patch 0019). The editor side: `Backend::paletteCard`, `Backend::paletteArrange`
+(`editor/core/backend.cpp`), `BrushStore::paletteBrushInfo` and `paletteBrushKey` (`editor/core/brushstore.cpp`),
+`PaletteViewBar.qml`, `PaletteItemCard.qml`, `PaletteItemGrid.qml`, `PalettePanel.qml`.
+
+**Checked here.** The patches apply on the pin. `brushstore.cpp`, `backend.cpp` and `mapview_selectsame.cpp` pass
+`g++ -fsyntax-only -Wall -Wextra` against the Qt 6.4 headers of a Linux machine; the QML files parse with
+`qmlformat`. Not built or run: the next Windows run of `mapeditor-build.yml` must compile it, then the owner tries
+the toolbar and the card on a palette.
+
+Left: the card and the badges on the Doodad palette's own grid (`DoodadPaletteGrid.qml`), a drag to reorder
+cells, user tags of their own (the tag filter reads item flags only), decay data (not read by the editor).
 
 ## Findings without a patch yet
 
