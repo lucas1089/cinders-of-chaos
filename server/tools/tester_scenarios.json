@@ -8,7 +8,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 77,
+  "opcode": 78,
   "out": 25,
   "passive": 118,
   "place": 15,
@@ -10182,7 +10182,9 @@
   "invasion": {
    "actions": [
     "calendar",
-    "query"
+    "query",
+    "miniquery",
+    "minijoin"
    ],
    "client": [
     "game_invasion"
@@ -10192,14 +10194,16 @@
     "text"
    ],
    "files": [
-    "invasion.lua"
+    "invasion.lua",
+    "minievents.lua"
    ],
    "opcode": 251,
    "out": false,
    "skip": [],
    "skipWhy": {},
    "systems": [
-    "invasion"
+    "invasion",
+    "minievents"
    ]
   },
   "itemFinder": {
@@ -13168,6 +13172,18 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "minievents": {
+   "files": [
+    "minievents.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "invasion"
+   ],
+   "talkactions": [
+    "/minievent"
+   ]
   },
   "moderation_purge": {
    "files": [
