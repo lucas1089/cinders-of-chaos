@@ -684,7 +684,13 @@ local function newPlayer(guid, level, vocId)
 	end
 	function p:getInbox()
 		local me = self
-		return {addItemEx = function(_, item) me.inbox[#me.inbox + 1] = item end}
+		return {addItemEx = function(_, item)
+			if me.inboxFull then
+				return 1
+			end
+			me.inbox[#me.inbox + 1] = item
+			return RETURNVALUE_NOERROR
+		end}
 	end
 	function p:save()
 		saves = saves + 1
@@ -900,6 +906,19 @@ hero.full = false
 check(res.result.ok, "bought with a full backpack")
 eq(#hero.inbox, 1, "into the inbox")
 has(res.result.text, "inbox", "the inbox text")
+
+-- full backpack and the inbox refuses too: no gold lost, the slot stays for sale
+do
+	local money0, mask0 = hero.money + hero.bank, hero.storage[7101903]
+	hero.full, hero.inboxFull = true, true
+	res = op(hero, "buy", {i = 5, w = window, id = st.items[5].id})
+	hero.full, hero.inboxFull = false, false
+	check(not res.result.ok, "refused when nothing takes the piece")
+	eq(hero.money + hero.bank, money0, "the price comes back")
+	eq(hero.storage[7101903], mask0, "the slot is not marked sold")
+	eq(#hero.inbox, 1, "nothing more in the inbox")
+	has(res.result.text, "bank account", "the refund text")
+end
 
 -- away from the Gambler: the window opens, buying does not
 hero.pos = {x = 900, y = 900, z = 7}
