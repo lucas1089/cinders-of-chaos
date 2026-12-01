@@ -27,6 +27,8 @@ TREE, LOG = 'passivetree', 'combatLog'
 GAP = 1.2         # seconds before each saving request: the server answers one plan, choice or reset a second per player
 ANSWER = 8.0      # seconds a request waits for its answer
 WINDOW = 150.0    # seconds a keystone with extra hits may take to show its first one
+NODE_CUTS = 2     # a node cut off this many times (the bot died at its hunt) is not tested; a local 21-class run of
+                  # 2026-12-01 had bots die 10-20 times at one keystone, losing hundreds of levels, before the next node
 POLL = 15.0       # seconds between two looks at the combat log
 TOLERANCE = 0.15  # totals are rounded to one decimal
 PROC_ROW = 'p:Keystones'   # the row of a keystone proc that has no label of its own (the fallback of combatlog_config.lua)
@@ -109,6 +111,7 @@ class KeyTest:
         self.stuck = None   # why the tree could not be cleared: every node after it is not tested
         self.order = None   # the rows in this bot's order (set by the first run)
         self.pos = 0        # the row the run is at: a run cut off by a death or a logout goes on there
+        self.cuts = {}      # row position -> times a run was cut off in it
         self.finished = False
 
     # ------------------------------------------------------------------ results
@@ -352,6 +355,10 @@ class KeyTest:
                 await self.keystone(io, row)
             if not io.alive():
                 del self.results[n:], self.resets[r:]  # cut off: timeouts of a dead connection are no result
+                self.cuts[self.pos] = self.cuts.get(self.pos, 0) + 1
+                if self.cuts[self.pos] >= NODE_CUTS:   # it keeps dying there: say so and go on with the next node
+                    self.skip(row, 'the bot was cut off %d times in this node (died at its hunt)' % self.cuts[self.pos])
+                    self.pos += 1
                 return self.results
             self.pos += 1
         self.finished = True

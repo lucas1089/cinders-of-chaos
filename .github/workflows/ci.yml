@@ -1391,6 +1391,19 @@ jobs:
           python3 -I mapeditor/tools/upstream_test.py
           python3 -I mapeditor/tools/merge_brushes_test.py
 
+      - name: Map editor scenario panel (O824; the generator core cut from mapeditor patch 0017, the scenario table up to date)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/editor\/core\/cindersscenario\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0017-scenario-panel.patch > "$d/cindersscenario.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -I "$d" mapeditor/tools/scenario_core_test.cpp -o "$d/scenario_core_test"
+          "$d/scenario_core_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/scenario_core_test.cpp -o "$d/scenario_core_asan"
+          "$d/scenario_core_asan"
+          python3 -I server/tools/gen_editor_scenarios.py --check
+          python3 -I server/tools/gen_editor_scenarios_test.py
+
       - name: Map editor brushes of our grounds (O514; brush from a painted sample O741; generated files up to date, the 12 piece mapping against the editor's rule and ChaosAreaGenCore.borderPieces, no dead id)
         if: env.CI_ALL == 'true'
         run: |

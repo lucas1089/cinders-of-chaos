@@ -6601,6 +6601,8 @@ return {
 			"O trato não pôde ser registrado. Seu ouro está na sua conta bancária; tente de novo.",
 		["That crate was empty. Your gold is in your bank account."] =
 			"Essa caixa estava vazia. Seu ouro está na sua conta bancária.",
+		["The crate could not reach your backpack or your inbox. Your gold is in your bank account."] =
+			"A caixa não coube na sua mochila nem na sua caixa de entrada. Seu ouro está na sua conta bancária.",
 		["The seal breaks: a [%s] %s (item level %d) for %s gold.%s"] =
 			"O selo se rompe: um [%s] %s (item level %d) por %s de ouro.%s",
 		["One crate at a time."] =

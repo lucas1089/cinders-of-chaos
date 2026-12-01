@@ -387,15 +387,17 @@ local function result(player, ok, text, reveal)
 end
 
 -- ---------------------------------------------------------------- buying
+-- "backpack", "inbox", or nil when neither took the piece (the caller refunds: O823 follow-up, a bot saw gold go and no item come)
 local function deliver(player, item)
-	if player:addItemEx(item, false) ~= (RETURNVALUE_NOERROR or 0) then
-		local inbox = player:getInbox()
-		if inbox then
-			inbox:addItemEx(item, INDEX_WHEREEVER or -1, FLAG_NOLIMIT)
-		end
-		return true
+	local NOERR = RETURNVALUE_NOERROR or 0
+	if player:addItemEx(item, false) == NOERR then
+		return "backpack"
 	end
-	return false
+	local inbox = player:getInbox()
+	if inbox and inbox:addItemEx(item, INDEX_WHEREEVER or -1, FLAG_NOLIMIT) == NOERR then
+		return "inbox"
+	end
+	return nil
 end
 
 local function rollRarity()
@@ -446,7 +448,18 @@ local function buyNow(player, d)
 		log("could not create item " .. e.id .. " for " .. player:getName() .. "; refunded " .. e.price)
 		return result(player, false, "That crate was empty. Your gold is in your bank account.")
 	end
-	local inbox = deliver(player, item)
+	local place = deliver(player, item)
+	if not place then
+		if item.remove then
+			pcall(item.remove, item)
+		end
+		player:setStorageValue(ST + 3, S.mask)
+		refund(player, e.price)
+		Chaos.saveCharacter(player)
+		log("could not deliver item " .. e.id .. " to " .. player:getName() .. "; refunded " .. e.price)
+		return result(player, false, "The crate could not reach your backpack or your inbox. Your gold is in your bank account.")
+	end
+	local inbox = place == "inbox"
 	Chaos.saveCharacter(player)
 	local name = itemName(e.id)
 	local reveal = {r = rarity, rn = rarityName(rarity), id = e.id, c = P.clientId(e.id), n = name, l = e.ilvl,

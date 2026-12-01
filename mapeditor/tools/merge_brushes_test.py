@@ -106,6 +106,22 @@ class T(unittest.TestCase):
         self.assertEqual(m.main([self.data]), 0)
         b = self.read('brushes.json')
         self.assertEqual(sum(1 for n in b['grounds'] if n.startswith('cinders ')), 12)
+        # the scenario panel's concept table (O824) is copied as it is
+        with open(os.path.join(m.FRAGMENTS, 'cinders_scenarios.json'), encoding='utf-8') as f:
+            want = f.read()
+        out = os.path.join(self.data, 'cinders', 'cinders_scenarios.json')
+        with open(out, encoding='utf-8') as f:
+            self.assertEqual(f.read(), want)
+        self.assertEqual(m.main([self.data]), 0)  # idempotent
+        with open(out, encoding='utf-8') as f:
+            self.assertEqual(f.read(), want)
+
+    def test_scenarios_optional_and_checked(self):
+        self.assertEqual(self.run_merge(), 0)
+        self.assertFalse(os.path.exists(os.path.join(self.data, 'cinders')))
+        write(self.frag, 'cinders_scenarios.json', {'concepts': []})
+        with self.assertRaises(SystemExit):
+            self.run_merge()
 
 
 if __name__ == '__main__':

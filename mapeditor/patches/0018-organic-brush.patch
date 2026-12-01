@@ -1,0 +1,197 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 1 Dec 2026 13:06:59 +0000
+Subject: [PATCH] Brush: organic shape
+
+The brush size box gets an "Organic shape" switch (kept in the editor
+settings). With it on, a brush of size 1 or more covers a blob with a
+noisy edge instead of a square or a circle: a full core of about half
+the size and a radius that wanders with the angle
+(cinders_scenario::blobCovers of editor/core/cindersscenario.h). Every
+finished stroke draws a new blob, so two clicks never give the same
+shape; the brush outline on the map shows the blob the next click
+paints. The ground brush borders the blob as usual and sparkles on the
+tiles it painted.
+
+MapView gains the organicBrush property (NOTIFY brushParamsChanged);
+the brush preview cache key reads the switch and the blob seed. The
+switch is hidden in the compact top bar and the framed one-row layout,
+and wherever the map controller has no organicBrush property.
+
+Result: with the switch off the brush is the square or circle of before.
+---
+ editor/map/mapbrushcontroller.h               | 19 +++++++++++
+ editor/map/mapview.h                          | 10 ++++++
+ editor/map/mapview_brush_types.cpp            |  6 ++++
+ editor/map/mapview_render.cpp                 |  1 +
+ .../components/PaletteBrushSizeSelector.qml   | 32 +++++++++++++++++++
+ 5 files changed, 68 insertions(+)
+
+diff --git a/editor/map/mapbrushcontroller.h b/editor/map/mapbrushcontroller.h
+index 46a6f7a..dc89a3e 100644
+--- a/editor/map/mapbrushcontroller.h
++++ b/editor/map/mapbrushcontroller.h
+@@ -5,6 +5,9 @@
+ #include <QString>
+ #include <QtGlobal>
+ #include <algorithm>
++#include <cstdint>
++
++#include "cindersscenario.h"
+ 
+ class BrushStore;
+ 
+@@ -33,8 +36,21 @@ public:
+         return true;
+     }
+ 
++    // Cinders of Chaos (O824): the organic shape. A click paints a noise-edged blob of the brush size
++    // (cinders_scenario::blobCovers) instead of a square or a circle; every finished stroke draws a new blob.
++    bool organic() const { return m_organic; }
++    bool setOrganic(bool on)
++    {
++        if (m_organic == on) return false;
++        m_organic = on;
++        return true;
++    }
++    uint32_t organicSeed() const { return m_organicSeed; }
++
+     bool covers(int dx, int dy) const
+     {
++        if (m_organic && m_size > 0)
++            return cinders_scenario::blobCovers(dx, dy, m_size, m_organicSeed);
+         if (m_shape == QLatin1String("circle"))
+             return dx * dx + dy * dy <= m_size * m_size;
+         return std::abs(dx) <= m_size && std::abs(dy) <= m_size;
+@@ -54,6 +70,7 @@ public:
+ 
+     void finishStroke()
+     {
++        if (m_organic) m_organicSeed = cinders_scenario::mix32(m_organicSeed + 0x9e3779b9u);
+         m_painting = false;
+         m_eraseStroke = false;
+         m_lastX = InvalidCoordinate;
+@@ -151,6 +168,8 @@ public:
+ private:
+     int m_size = 0;
+     QString m_shape = QStringLiteral("square");
++    bool m_organic = false;
++    uint32_t m_organicSeed = 0x4f524731u;
+     QSet<quint64> m_placed;
+     QSet<quint64> m_borderTiles;
+     bool m_bulkEdit = false;
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 8d881e3..43c5a18 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -68,6 +68,7 @@ class MapView : public QQuickItem
+     Q_PROPERTY(int brushSize READ brushSize WRITE setBrushSize NOTIFY brushParamsChanged)
+ 
+     Q_PROPERTY(QString brushShape READ brushShape WRITE setBrushShape NOTIFY brushParamsChanged)
++    Q_PROPERTY(bool organicBrush READ organicBrush WRITE setOrganicBrush NOTIFY brushParamsChanged)
+     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
+     Q_PROPERTY(bool queryBusy READ queryBusy NOTIFY queryBusyChanged)
+     Q_PROPERTY(int queryProgress READ queryProgress NOTIFY queryProgressChanged)
+@@ -480,6 +481,15 @@ public:
+         }
+     }
+ 
++    bool organicBrush() const { return m_brushController.organic(); }
++    void setOrganicBrush(bool on) {
++        if (m_brushController.setOrganic(on)) {
++            emit brushParamsChanged();
++            emit contentUpdated();
++            update();
++        }
++    }
++
+     bool brushCovers(int dx, int dy) const {
+         return m_brushController.covers(dx, dy);
+     }
+diff --git a/editor/map/mapview_brush_types.cpp b/editor/map/mapview_brush_types.cpp
+index e34770e..953e9ee 100644
+--- a/editor/map/mapview_brush_types.cpp
++++ b/editor/map/mapview_brush_types.cpp
+@@ -53,6 +53,12 @@ void MapView::paintGroundBrushAt(int cx, int cy)
+ 
+     m_placeEffect = savedFx;
+     m_brushController.bulkEdit() = savedBulk;
++    // Cinders of Chaos (O824): an organic blob sparkles on the tiles it painted, like a single placement.
++    if (savedFx && m_brushController.organic() && footprint.size() > 1) {
++        const qint64 now = m_effectClock.elapsed();
++        for (const auto &p : footprint)
++            m_activeEffects.push_back({p.first, p.second, m_navigationController.floor(), now});
++    }
+     endEditBatch();
+ }
+ void MapView::paintDoodadBrushAt(int cx, int cy)
+diff --git a/editor/map/mapview_render.cpp b/editor/map/mapview_render.cpp
+index 2ae116a..2c66763 100644
+--- a/editor/map/mapview_render.cpp
++++ b/editor/map/mapview_render.cpp
+@@ -144,6 +144,7 @@ quint64 MapView::renderPointerOverlayVersion() const
+     mix(static_cast<quint32>(m_brushController.houseBrush()));
+     mix(static_cast<quint32>(m_editController.activeZone()));
+     mix(qHash(m_brushController.shape()));
++    mix(m_brushController.organic() ? m_brushController.organicSeed() : 0u);
+     mix(qHash(m_brushController.groundBrush()));
+     mix(qHash(m_brushController.wallBrush()));
+     mix(qHash(m_brushController.doodadBrush()));
+diff --git a/editor/qml/components/PaletteBrushSizeSelector.qml b/editor/qml/components/PaletteBrushSizeSelector.qml
+index cf3c425..1d30a78 100644
+--- a/editor/qml/components/PaletteBrushSizeSelector.qml
++++ b/editor/qml/components/PaletteBrushSizeSelector.qml
+@@ -2,6 +2,7 @@ import QtQuick
+ import "../themes/tibia" as TibiaSkin
+ import QtQuick.Controls
+ import QtQuick.Window
++import QtCore
+ import Tibia 1.0
+ import "../style"
+ import "../themes/fluent/Colors.js" as Colors
+@@ -56,8 +57,23 @@ Item {
+     readonly property bool grayUi: Backend.uiTheme.style === "gray-dark"
+                                    || Backend.uiTheme.style === "gray-modern"
+ 
++    // Cinders of Chaos (O824): the organic shape switch, shown when the map view offers it (not in the compact
++    // top bar or the framed one-row layout). It is kept in the editor settings.
++    readonly property bool organicAvailable: !!mapCtrl && typeof mapCtrl.organicBrush === "boolean"
++    readonly property bool organicShown: organicAvailable && !compact && !framed
++    Settings {
++        id: organicSaved
++        category: "cindersBrush"
++        property bool organic: false
++    }
++    Component.onCompleted: {
++        if (organicAvailable && mapCtrl.organicBrush !== organicSaved.organic)
++            mapCtrl.organicBrush = organicSaved.organic;
++    }
++
+     implicitHeight: compact ? 30 : framed ? 40 : brushHeading.implicitHeight + brushContent.spacing + brushButtons.implicitHeight
+                     + (githubUi ? 1 + brushContent.spacing : 0) + (fluentUi ? 16 : 0)
++                    + (organicShown ? organicRow.implicitHeight + brushContent.spacing : 0)
+     Rectangle {
+         anchors.fill: parent
+         visible: root.fluentUi && !root.compact && !root.framed
+@@ -145,5 +161,21 @@ Item {
+             }
+         }
+     }
++
++    DmeCheckBox {
++        id: organicRow
++        objectName: "brushOrganic"
++        visible: root.organicShown
++        height: visible ? implicitHeight : 0
++        text: "Organic shape"
++        checked: root.organicAvailable && root.mapCtrl.organicBrush
++        onClicked: {
++            root.mapCtrl.organicBrush = !root.mapCtrl.organicBrush;
++            organicSaved.organic = root.mapCtrl.organicBrush;
++        }
++        ToolTip.visible: hovered
++        ToolTip.delay: 450
++        ToolTip.text: "A click paints a blob with a noisy edge of the brush size, then borders it. Each click draws a new blob."
++    }
+     }
+ }

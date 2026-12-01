@@ -1,0 +1,525 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 1 Dec 2026 10:00:00 +0000
+Subject: [PATCH] Select Same, Replace Same and more map context menu
+ tools
+
+"Select Same" selects every tile of the current floor whose top item is
+the picked one, or whose ground belongs to the same ground brush: in the
+selection when it has more than one tile, else in the visible area, or
+on the whole floor from the right-click menu. It stops at 100000 tiles
+and says so in its log line. The match is selected item by item, so
+Delete removes the matched item and Replace Same with Current Brush puts
+the current brush's item in its place (an item through
+replaceItemsOnSelection, a ground with a variation per tile and the
+borders laid again).
+
+The right-click menu gains Erase Top Layer (the top item, never the
+ground), Borderize Selection, Re-borderize Around (the clicked tile and
+two tiles round it, or the selection and one tile round it), the Select
+Same submenu, Replace Same and Capture Brush (the brush of the clicked
+item becomes the current brush, else the item as RAW). The Edit menu
+has Select Same (Ctrl+Shift+A, free in the default bindings), Replace
+Same and Erase Top Layer; the Selection menu lists the first two.
+
+Result: three new hotkey commands and menu entries; nothing changes
+until one is used.
+---
+ CMakeLists.txt                         |   1 +
+ editor/core/hotkeysettings.cpp         |   3 +
+ editor/map/mapview.h                   |  16 ++
+ editor/map/mapview_selectsame.cpp      | 290 +++++++++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml  |  29 +++
+ editor/qml/components/MapWorkspace.qml |  75 +++++++
+ 6 files changed, 414 insertions(+)
+ create mode 100644 editor/map/mapview_selectsame.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7a8806d..df22168 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -179,6 +179,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_item_context.cpp
+     editor/map/mapview_query.cpp
+     editor/map/mapview_selection.cpp
++    editor/map/mapview_selectsame.cpp
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 306bb3b..c36b971 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -32,6 +32,9 @@ const Command commands[] = {
+     {"borderize_map", "Borderize Map", "Edit", "", "editor"},
+     {"randomize_selection", "Randomize Selection", "Edit", "", "editor"},
+     {"randomize_map", "Randomize Map", "Edit", "", "editor"},
++    {"select_same", "Select Same", "Edit", "Ctrl+Shift+A", "editor"},
++    {"replace_same", "Replace Same with Current Brush", "Edit", "", "editor"},
++    {"erase_top_layer", "Erase Top Layer", "Edit", "", "editor"},
+     {"remove_items_by_id", "Remove Items by ID", "Edit", "", "editor"},
+     {"go_to_previous_position", "Go to Previous Position", "Edit", "P", "editor"},
+     {"go_to_position", "Go to Position", "Edit", "Ctrl+G", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 81f714b..81ac0e5 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -790,6 +790,18 @@ public:
+ 
+     Q_INVOKABLE int replaceItemsOnSelection(int fromId, int toId);
+ 
++    // Cinders of Chaos (O824): "Select Same" selects every tile of the current floor whose top item (or ground,
++    // by its brush) is the one of the picked tile, in the selection when it has more than one tile, else in the
++    // visible area, else (scope "floor") the whole floor; at most 100000 tiles. x, y < 0 picks the one selected
++    // tile, else the right-clicked one. Returns success, count, limited, what, scope and a log line.
++    Q_INVOKABLE QVariantMap selectSame(int x, int y, bool preferItem, const QString &scope);
++    // the tiles of the last Select Same that are still selected get the current brush in place of what matched
++    Q_INVOKABLE QVariantMap replaceSameWithBrush();
++    // removes the top item (never the ground) of every selected tile, or of the right-clicked tile
++    Q_INVOKABLE int eraseTopLayer();
++    // borders again on the tiles around (x, y) (radius tiles) or, x < 0, around the selection
++    Q_INVOKABLE int reborderizeAround(int x, int y, int radius);
++
+     Q_INVOKABLE int countItemOnSelection(int serverId) const;
+     Q_INVOKABLE QVariantList previewMonsterLabels(int centerX, int centerY, int z, int columns, int rows) const;
+     Q_INVOKABLE bool isPreviewWalkable(int x, int y, int z) const;
+@@ -1162,6 +1174,10 @@ private:
+     struct ActiveEffect { int x, y, z; qint64 startMs; };
+     std::vector<ActiveEffect> m_activeEffects;
+     bool m_placeEffect = true;
++    // the last Select Same (O824): 1 item, 2 ground; the item id or the ground brush
++    int m_selectSameMode = 0;
++    int m_selectSameId = 0;
++    QString m_selectSameBrush;
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_selectsame.cpp b/editor/map/mapview_selectsame.cpp
+new file mode 100644
+index 0000000..e59bf92
+--- /dev/null
++++ b/editor/map/mapview_selectsame.cpp
+@@ -0,0 +1,290 @@
++// Cinders of Chaos (O824): Select Same, Replace Same with Current Brush, Erase Top Layer and Re-borderize Around.
++#include "mapview.h"
++#include "mapview_p.h"
++
++#include <QSet>
++#include <algorithm>
++#include <cmath>
++#include <vector>
++
++namespace {
++constexpr int kSelectSameLimit = 100000;
++}
++
++QVariantMap MapView::selectSame(int x, int y, bool preferItem, const QString &scope)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    bool fromContext = false;
++    if (x < 0 || y < 0) {
++        if (m_selectionController.selected().size() == 1) {
++            const quint64 key = *m_selectionController.selected().cbegin();
++            x = selX(key);
++            y = selY(key);
++        } else {
++            x = m_itemController.contextX();
++            y = m_itemController.contextY();
++            fromContext = true;
++        }
++    } else {
++        fromContext = x == m_itemController.contextX() && y == m_itemController.contextY();
++    }
++
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    const OtbmTile *picked = m_otbm->tileAt(x, y, z);
++    if (!picked || picked->items.empty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("The picked tile is empty."));
++        return result;
++    }
++
++    // what to match: the top item, or the item right-clicked, or the ground
++    int mode = 2;
++    int itemId = 0;
++    const int count = static_cast<int>(picked->items.size());
++    if (preferItem) {
++        int index = -1;
++        if (fromContext && m_itemController.contextTargetsItem()) {
++            const int ci = m_itemController.contextItemIndex();
++            if (ci >= 0 && ci < count && itemCategory(picked->items[static_cast<size_t>(ci)].server_id) != 0)
++                index = ci;
++        }
++        if (index < 0 && itemCategory(picked->items.back().server_id) != 0) index = count - 1;
++        if (index >= 0) {
++            mode = 1;
++            itemId = picked->items[static_cast<size_t>(index)].server_id;
++        }
++    }
++    const int groundId = groundServerIdAt(picked);
++    QString brush;
++    if (mode == 2) {
++        if (groundId <= 0) {
++            result.insert(QStringLiteral("error"), QStringLiteral("The picked tile has no ground."));
++            return result;
++        }
++        if (m_brushController.store()) brush = m_brushController.store()->groundBrushForServerId(groundId);
++    }
++
++    // the index of the matched thing on a tile, -1 when the tile does not match
++    const auto matchIndex = [&](const OtbmTile &tile) -> int {
++        if (tile.items.empty()) return -1;
++        if (mode == 1) {
++            const int last = static_cast<int>(tile.items.size()) - 1;
++            return tile.items.back().server_id == itemId ? last : -1;
++        }
++        for (size_t i = 0; i < tile.items.size(); ++i) {
++            const uint16_t sid = tile.items[i].server_id;
++            if (itemCategory(sid) != 0) continue;
++            if (!brush.isEmpty()) {
++                const QString other = m_brushController.store()->groundBrushForServerId(sid);
++                return other == brush ? static_cast<int>(i) : -1;
++            }
++            return sid == groundId ? static_cast<int>(i) : -1;
++        }
++        return -1;
++    };
++
++    QString where;
++    QHash<quint64, int> found;
++    bool limited = false;
++    const auto take = [&](const OtbmTile &tile) {
++        if (limited) return;
++        const int index = matchIndex(tile);
++        if (index < 0) return;
++        if (found.size() >= kSelectSameLimit) { limited = true; return; }
++        found.insert(selKey(tile.x, tile.y, z), index);
++    };
++    if (scope == QLatin1String("floor")) {
++        where = QStringLiteral("on floor %1").arg(z);
++        for (const OtbmTile &tile : m_otbm->tiles())
++            if (tile.z == z) take(tile);
++    } else if (m_selectionController.selected().size() > 1) {
++        where = QStringLiteral("in the selection");
++        for (quint64 key : m_selectionController.selected()) {
++            if (selZ(key) != z) continue;
++            const OtbmTile *tile = m_otbm->tileAt(selX(key), selY(key), z);
++            if (tile) take(*tile);
++        }
++    } else {
++        where = QStringLiteral("in view");
++        const int tileSize = std::max(1, m_navigationController.tileSize());
++        const int minX = std::max(0, static_cast<int>(std::floor(m_navigationController.originX())));
++        const int minY = std::max(0, static_cast<int>(std::floor(m_navigationController.originY())));
++        const int maxX = std::min(65535, static_cast<int>(std::ceil(m_navigationController.originX() + width() / tileSize)));
++        const int maxY = std::min(65535, static_cast<int>(std::ceil(m_navigationController.originY() + height() / tileSize)));
++        if (maxX >= minX && maxY >= minY)
++            m_otbm->forEachTileInRegion(minX, minY, maxX, maxY, z, take);
++    }
++
++    m_selectionController.selected().clear();
++    m_selectionController.entities.clear();
++    for (auto it = found.cbegin(); it != found.cend(); ++it) {
++        m_selectionController.selected().insert(it.key());
++        if (!m_selectionController.wholeStack()) m_selectionController.entities.insert(it.key(), it.value());
++    }
++    m_selectSameMode = mode;
++    m_selectSameId = mode == 1 ? itemId : groundId;
++    m_selectSameBrush = brush;
++
++    const QString what = mode == 1
++        ? QStringLiteral("item %1%2").arg(itemId).arg(
++              m_otb && !m_otb->nameForServerId(itemId).isEmpty()
++                  ? QStringLiteral(" (%1)").arg(m_otb->nameForServerId(itemId)) : QString())
++        : (brush.isEmpty() ? QStringLiteral("ground %1").arg(groundId) : QStringLiteral("ground \"%1\"").arg(brush));
++    QString log = QStringLiteral("Select Same: %1 tiles with %2 %3").arg(found.size()).arg(what, where);
++    if (limited) log += QStringLiteral(" (stopped at %1 tiles)").arg(kSelectSameLimit);
++    notifySelectionChanged();
++    emit contentUpdated();
++    update();
++
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), static_cast<int>(found.size()));
++    result.insert(QStringLiteral("limited"), limited);
++    result.insert(QStringLiteral("what"), what);
++    result.insert(QStringLiteral("scope"), where);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++QVariantMap MapView::replaceSameWithBrush()
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || m_selectionController.selected().isEmpty() || m_selectSameMode == 0) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Use Select Same first."));
++        return result;
++    }
++    const int brushId = m_brushController.serverId();
++    const QString groundBrush = m_brushController.groundBrush();
++    if (brushId <= 0) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Pick a brush or an item in the palette first."));
++        return result;
++    }
++    if (m_selectSameMode == 1) {
++        // an item: the matched item becomes the brush's item where it is, the rest of the stack stays
++        const int n = replaceItemsOnSelection(m_selectSameId, brushId);
++        result.insert(QStringLiteral("success"), true);
++        result.insert(QStringLiteral("count"), n);
++        result.insert(QStringLiteral("log"), QStringLiteral("Replaced %1 items with item %2.").arg(n).arg(brushId));
++        return result;
++    }
++    // a ground: the current ground brush (a variation per tile) or the item as a ground, then the borders
++    if (groundBrush.isEmpty() && itemCategory(static_cast<uint16_t>(brushId)) != 0) {
++        result.insert(QStringLiteral("error"), QStringLiteral("The current brush is not a ground."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    std::vector<quint64> keys;
++    for (quint64 key : m_selectionController.selected())
++        if (selZ(key) == z) keys.push_back(key);
++
++    std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++    beginEditBatch();
++    const bool savedBulk = m_brushController.bulkEdit();
++    const bool savedAuto = m_brushController.automagic();
++    const bool savedFx = m_placeEffect;
++    m_brushController.setBulkEdit(true);
++    m_brushController.automagic() = false;
++    m_placeEffect = false;
++    m_otbm->beginUndoGroup();
++    int n = 0;
++    for (quint64 key : keys) {
++        const int id = groundBrush.isEmpty() || !m_brushController.store()
++            ? brushId : m_brushController.store()->pickGroundItem(groundBrush);
++        if (id <= 0) continue;
++        placeItemOnFloor(selX(key), selY(key), z, id);
++        ++n;
++    }
++    m_brushController.automagic() = true;
++    QSet<quint64> ring;
++    for (quint64 key : keys)
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) ring.insert(posKey(selX(key) + dx, selY(key) + dy));
++    for (const quint64 pk : ring) recomputeBordersAt(static_cast<int>(pk >> 32), static_cast<int>(pk & 0xffffffffu));
++    m_otbm->endUndoGroup();
++    m_placeEffect = savedFx;
++    m_brushController.automagic() = savedAuto;
++    m_brushController.setBulkEdit(savedBulk);
++    endEditBatch();
++    refreshAfterEdit(0);
++    m_selectSameMode = 0;
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), n);
++    result.insert(QStringLiteral("log"), QStringLiteral("Replaced the ground of %1 tiles with %2, borders laid again.")
++                                             .arg(n).arg(groundBrush.isEmpty() ? QString::number(brushId) : groundBrush));
++    return result;
++}
++
++int MapView::eraseTopLayer()
++{
++    if (!m_otbm) return 0;
++    std::vector<quint64> keys;
++    if (!m_selectionController.selected().isEmpty()) {
++        keys.assign(m_selectionController.selected().cbegin(), m_selectionController.selected().cend());
++    } else {
++        keys.push_back(selKey(m_itemController.contextX(), m_itemController.contextY(), m_navigationController.floor()));
++    }
++    int n = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        beginEditBatch();
++        m_otbm->beginUndoGroup();
++        for (quint64 key : keys) {
++            const int x = selX(key), y = selY(key), z = selZ(key);
++            const OtbmTile *tile = m_otbm->tileAt(x, y, z);
++            if (!tile || tile->items.empty()) continue;
++            const int last = static_cast<int>(tile->items.size()) - 1;
++            if (itemCategory(tile->items.back().server_id) == 0) continue; // only a ground: kept
++            if (m_otbm->removeItemAt(x, y, z, last)) { ++n; onTileEdited(x, y, z); }
++        }
++        m_otbm->endUndoGroup();
++        endEditBatch();
++    }
++    if (n > 0) {
++        m_selectionController.entities.clear();
++        notifySelectionChanged();
++        refreshAfterEdit(0);
++    }
++    return n;
++}
++
++int MapView::reborderizeAround(int x, int y, int radius)
++{
++    if (!m_otbm || !m_brushController.store() || !m_brushController.store()->hasData()) return 0;
++    radius = std::clamp(radius, 0, 16);
++    const int z = m_navigationController.floor();
++    QSet<quint64> spots;
++    if (x < 0 || y < 0) {
++        for (quint64 key : m_selectionController.selected()) {
++            if (selZ(key) != z) continue;
++            for (int dy = -radius; dy <= radius; ++dy)
++                for (int dx = -radius; dx <= radius; ++dx) spots.insert(posKey(selX(key) + dx, selY(key) + dy));
++        }
++    } else {
++        for (int dy = -radius; dy <= radius; ++dy)
++            for (int dx = -radius; dx <= radius; ++dx) spots.insert(posKey(x + dx, y + dy));
++    }
++    if (spots.isEmpty()) return 0;
++    std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++    beginEditBatch();
++    const bool savedBulk = m_brushController.bulkEdit();
++    const bool savedAuto = m_brushController.automagic();
++    m_brushController.setBulkEdit(true);
++    m_brushController.automagic() = true;
++    m_otbm->beginUndoGroup();
++    for (const quint64 pk : spots) {
++        const int px = static_cast<int>(pk >> 32), py = static_cast<int>(pk & 0xffffffffu);
++        if (px < 0 || py < 0 || px > 65535 || py > 65535) continue;
++        recomputeBordersAt(px, py);
++    }
++    m_otbm->endUndoGroup();
++    m_brushController.automagic() = savedAuto;
++    m_brushController.setBulkEdit(savedBulk);
++    endEditBatch();
++    refreshAfterEdit(0);
++    return static_cast<int>(spots.size());
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index cfbf932..5dfe418 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -192,6 +192,33 @@ DmeMenuBar {
+                 menuBar.selectionItemDialog.open();
+             }
+         }
++        Action {
++            id: hotkeyAction_select_same
++            text: "Select Same"
++            shortcut: menuBar.commandShortcut("select_same")
++            enabled: Backend.otbmReader.loaded
++            onTriggered: {
++                const r = menuBar.mapView.selectSame(-1, -1, true, "auto");
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
++        Action {
++            id: hotkeyAction_replace_same
++            text: "Replace Same with Current Brush"
++            shortcut: menuBar.commandShortcut("replace_same")
++            enabled: menuBar.mapView.selectionCount > 0
++            onTriggered: {
++                const r = menuBar.mapView.replaceSameWithBrush();
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
++        Action {
++            id: hotkeyAction_erase_top_layer
++            text: "Erase Top Layer"
++            shortcut: menuBar.commandShortcut("erase_top_layer")
++            enabled: menuBar.mapView.selectionCount > 0
++            onTriggered: menuBar.appController.showToast("Erased " + menuBar.mapView.eraseTopLayer() + " top items.")
++        }
+         MenuSeparator {}
+ 
+         DmeMenu {
+@@ -520,6 +547,8 @@ DmeMenuBar {
+         }
+         DmeMenuItem { action: hotkeyAction_borderize_selection }
+         DmeMenuItem { action: hotkeyAction_randomize_selection }
++        DmeMenuItem { action: hotkeyAction_select_same }
++        DmeMenuItem { action: hotkeyAction_replace_same }
+         MenuSeparator {}
+         Action {
+             id: hotkeyAction_clear_selection
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index cad921d..7089df2 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -340,6 +340,81 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: mapView.deleteSelectedTop()
+             }
++            Action {
++                text: "Erase Top Layer"
++                enabled: mapView.selectionCount > 0 || mapArea.ctx.hasItem
++                onTriggered: workspace.app.showToast("Erased " + mapView.eraseTopLayer() + " top items.")
++            }
++            Action {
++                text: "Borderize Selection"
++                enabled: mapView.selectionCount > 0
++                onTriggered: mapView.borderizeSelection()
++            }
++            Action {
++                text: "Re-borderize Around"
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const n = mapView.selectionCount > 1
++                        ? mapView.reborderizeAround(-1, -1, 1)
++                        : mapView.reborderizeAround(mapArea.ctx.x, mapArea.ctx.y, 2);
++                    workspace.app.showToast("Borders laid again on " + n + " tiles.");
++                }
++            }
++            MenuSeparator {}
++            DmeMenu {
++                title: "Select Same"
++                enabled: mapArea.ctx.hasItem
++                DmeMenuItem {
++                    text: mapView.selectionCount > 1 ? "Same Item in Selection" : "Same Item in View"
++                    onTriggered: {
++                        const r = mapView.selectSame(mapArea.ctx.x, mapArea.ctx.y, true, "auto");
++                        workspace.app.showToast(r.success ? r.log : r.error);
++                    }
++                }
++                DmeMenuItem {
++                    text: mapView.selectionCount > 1 ? "Same Ground in Selection" : "Same Ground in View"
++                    onTriggered: {
++                        const r = mapView.selectSame(mapArea.ctx.x, mapArea.ctx.y, false, "auto");
++                        workspace.app.showToast(r.success ? r.log : r.error);
++                    }
++                }
++                DmeMenuItem {
++                    text: "Same Item on Whole Floor"
++                    onTriggered: {
++                        const r = mapView.selectSame(mapArea.ctx.x, mapArea.ctx.y, true, "floor");
++                        workspace.app.showToast(r.success ? r.log : r.error);
++                    }
++                }
++                DmeMenuItem {
++                    text: "Same Ground on Whole Floor"
++                    onTriggered: {
++                        const r = mapView.selectSame(mapArea.ctx.x, mapArea.ctx.y, false, "floor");
++                        workspace.app.showToast(r.success ? r.log : r.error);
++                    }
++                }
++            }
++            Action {
++                text: "Replace Same with Current Brush"
++                enabled: mapView.selectionCount > 0
++                onTriggered: {
++                    const r = mapView.replaceSameWithBrush();
++                    workspace.app.showToast(r.success ? r.log : r.error);
++                }
++            }
++            DmeMenuItem {
++                objectName: "captureBrush"
++                text: "Capture Brush"
++                visible: mapArea.ctx.singleTile === true && mapArea.ctx.hasItem === true
++                height: visible ? implicitHeight : 0
++                onTriggered: {
++                    const o = mapArea.brushOptions;
++                    const pick = o.doodad || o.door || o.wall || o.carpet || o.table || o.collection || o.ground;
++                    if (pick)
++                        workspace.paletteNavigator.selectContextBrush(pick);
++                    else
++                        workspace.paletteNavigator.selectRaw(mapArea.ctx.serverId);
++                }
++            }
+             MenuSeparator {}
+             Action {
+                 text: "Copy Item Server Id"

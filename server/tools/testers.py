@@ -372,7 +372,16 @@ def plan_bots(count, classes, levels):
     the number of classes, and the classes shifted by one each round, so a band does not get the same classes (the
     load test's assign() fills the bands class by class: 100 testers over 15 classes never reached the last bands)"""
     wheel = [name for name, w in classes for _ in range(w)]
-    return [(wheel[(i + i // len(levels)) % len(wheel)], levels[i % len(levels)]) for i in range(count)]
+    plan = [(wheel[(i + i // len(levels)) % len(wheel)], levels[i % len(levels)]) for i in range(count)]
+    # the shift skips classes (21 testers over 21 classes left 3 out): with at least one tester a class, a class seen
+    # twice gives its later place to a class not seen yet, in the same band
+    missing = [c for c in dict.fromkeys(wheel) if c not in {c for c, _ in plan}]
+    seen = set()
+    for k, (c, lv) in enumerate(plan):
+        if c in seen and missing:
+            plan[k] = (missing.pop(0), lv)
+        seen.add(plan[k][0])
+    return plan
 
 
 def plan_classes(spec, vocations):
@@ -5033,6 +5042,20 @@ class TesterBot(LT.Bot):
         io = KeyIO(self, clock)
         await asyncio.sleep(15 if first else 3)  # the helper's supplies; after a login the temple
         await io.go('town')
+        # after a death the bot rests in the temple first (TC.death_rest, doubled per recent death), as a hunt would: the keystones
+        # walked straight back to the hunt and a 21-class run had bots die 10-20 times in a row there (2026-12-01)
+        while self.alive and (getattr(self, 'back_at', None) or 0) > time.monotonic():
+            await asyncio.sleep(min(5.0, self.back_at - time.monotonic()))
+        if not getattr(self.args, 'no_gear', False) and getattr(self, 'keytest_geared', None) != getattr(self, 'cid', None):
+            # the checks' gear-up (O658) once per login, without its tree step (the keystones set the tree themselves): a bot with no
+            # armour died in under 15 s at its hunt for every keystone that needs hits (local 21-class run, 2026-12-01)
+            try:
+                g = await TX.gear_up(CheckIO(self, clock), self.name, self.cls, self.level, tree=False)
+                self.results.log(self, 'KEYTEST', 'gear-up %s: %s' % (g.status, g.detail))
+            except Exception as e:  # noqa: BLE001 - a gear-up that breaks is logged, the keystones go on
+                self.results.log(self, 'KEYTEST', 'gear-up broke: %s' % e)
+            if self.alive:
+                self.keytest_geared = getattr(self, 'cid', None)
         mark, rmark = len(test.results), len(test.resets)
         try:
             await test.run(io)

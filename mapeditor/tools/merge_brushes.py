@@ -14,6 +14,9 @@ our entries go into them (no change of the editor's program):
   - each palette of the fragment's tilesets is set by category and name
 It stops (exit 1, nothing written) when one of our grounds lists an item id that a stock ground already owns, when
 a key of ours is a stock key we did not write (no "cinders" prefix), or when a file is missing or not JSON.
+The scenario panel's concept table (cinders_scenarios.json of the fragments folder, O824, written by
+server/tools/gen_editor_scenarios.py) is copied as it is to DATA_DIR/cinders/cinders_scenarios.json, where the patched
+editor reads it; it must be a JSON object with a "concepts" list. A fragments folder without it copies nothing.
 Idempotent: a second run changes nothing. The build workflow runs it on the release folder (so the self-updater's zip
 carries it) and the Windows package runs it again on whatever editor it unpacks. Test: merge_brushes_test.py."""
 import argparse
@@ -107,6 +110,17 @@ def main(argv):
     brushes = merge_brushes(load(sb), load(os.path.join(a.fragments, 'cinders_brushes.json')))
     tilesets = merge_tilesets(load(st), load(os.path.join(a.fragments, 'cinders_tilesets.json')))
     ch = [write_if_changed(sb, dump(brushes)), write_if_changed(st, dump(tilesets))]
+    scen = os.path.join(a.fragments, 'cinders_scenarios.json')
+    if os.path.exists(scen):
+        data = load(scen)
+        if not isinstance(data.get('concepts'), list) or not data['concepts']:
+            raise SystemExit('%s: no "concepts" list' % scen)
+        os.makedirs(os.path.join(a.data_dir, 'cinders'), exist_ok=True)
+        with open(scen, encoding='utf-8') as f:
+            text = f.read()
+        changed = write_if_changed(os.path.join(a.data_dir, 'cinders', 'cinders_scenarios.json'), text)
+        print('cinders/cinders_scenarios.json %s (%d concepts)' % ('changed' if changed else 'unchanged',
+                                                                 len(data['concepts'])))
     print('brushes.json %s, tilesets.json %s (%d of our grounds)' % (
         'changed' if ch[0] else 'unchanged', 'changed' if ch[1] else 'unchanged',
         sum(1 for n in brushes['grounds'] if n.startswith(PREFIXES[0]))))
