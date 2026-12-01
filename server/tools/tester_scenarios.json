@@ -10,7 +10,7 @@
   "closed": 15,
   "opcode": 77,
   "out": 25,
-  "passive": 117,
+  "passive": 118,
   "place": 15,
   "staff": 22
  },
@@ -14183,6 +14183,15 @@
    "opcodes": [],
    "talkactions": [],
    "why": "the tester rules themselves (tests/testers_test.lua)"
+  },
+  "textsplit": {
+   "files": [
+    "textsplit.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "tile_labels": {
    "files": [
