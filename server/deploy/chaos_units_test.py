@@ -9,6 +9,9 @@ service user or group, or a missing user is refused). Runs systemd-analyze verif
 
 The automatic daily update (O767): its two services and timers (commands, timeout, default times, no catch-up).
 
+The failsafe (O830): the watchdog service never stops its timer (no start rate limit, a timeout, optional env file, state
+directory, sandbox kept), the timer every minute without catch-up, the database drop-in Restart=on-failure.
+
 usage: python3 -I server/deploy/chaos_units_test.py
 """
 import glob
@@ -90,6 +93,24 @@ check('OnCalendar=*-*-* 03:00:00' in au['chaos-autoupdate-prep.timer'], 'chaos-a
 for n in ('chaos-autoupdate.timer', 'chaos-autoupdate-prep.timer'):
     check(not any(l.startswith('Persistent=') for l in au[n]) and 'WantedBy=timers.target' in au[n],
           n + ': no catch-up of a missed run, wanted by timers.target')
+
+# O830: the failsafe. The watchdog keeps running whatever one run does (no start rate limit, a timeout, the timer counts
+# from the last start and never catches up), reads the env file without failing when it is missing, keeps the sandbox;
+# the database drop-in restarts a database that dies (and leaves a clean stop alone)
+wd = lines(os.path.join(HERE, 'chaos-watchdog.service'))
+wdt = lines(os.path.join(HERE, 'chaos-watchdog.timer'))
+check('StartLimitIntervalSec=0' in wd, 'chaos-watchdog.service: a failed run must not stop later runs (StartLimitIntervalSec=0)')
+check('Type=oneshot' in wd and any(re.match(r'TimeoutStartSec=\d+min$', l) for l in wd), 'chaos-watchdog.service: oneshot with a timeout')
+check('EnvironmentFile=-/etc/chaos/chaos.env' in wd, 'chaos-watchdog.service: the env file, optional')
+check('StateDirectory=chaos' in wd, 'chaos-watchdog.service: /var/lib/chaos for the state file')
+check(any(l.startswith('ExecStart=/usr/bin/python3 -I /opt/chaos/repo/server/tools/chaos_watchdog.py') for l in wd)
+      and not any('--no-failsafe' in l for l in wd), 'chaos-watchdog.service runs the watchdog with the failsafe')
+for n in ('NoNewPrivileges=true', 'ProtectSystem=full', 'PrivateDevices=true', 'ProtectHome=true', 'LimitCORE=0'):
+    check(n in wd, 'chaos-watchdog.service lacks ' + n)
+check('OnUnitActiveSec=1min' in wdt and 'OnBootSec=3min' in wdt and 'WantedBy=timers.target' in wdt
+      and not any(l.startswith('Persistent=') for l in wdt), 'chaos-watchdog.timer: every minute, 3 min after boot, no catch-up')
+dbd = lines(os.path.join(HERE, 'chaos-db-failsafe.conf'))
+check(dbd == ['[Service]', 'Restart=on-failure', 'RestartSec=5'], 'chaos-db-failsafe.conf: %r' % dbd)
 
 # the guard of the root ExecStopPost
 stop = [l for l in srv if l.startswith('ExecStopPost=')]

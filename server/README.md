@@ -41972,3 +41972,51 @@ alterado recusado), `pair_watermark_test.py`, `hardening_manifest_test.py`, `ser
 `game_chaosguard/playcheck_test.lua` no loop do cliente, `chaos_ctl_test.py` `test_hardening_status`,
 `publish_client_update_test.py`. O código C++ passa `g++ -fsyntax-only` no Linux. O código do Windows e o Java da Play
 Integrity não foram compilados aqui. O cliente não foi construído nem rodado.
+## Failsafe (O830) (`tools/chaos_failsafe.py`, `tools/chaos_watchdog.py`, `deploy/chaos-watchdog.service` / `.timer`, `deploy/chaos-db-failsafe.conf`, `chaos-ctl.sh failsafe-status | failsafe-set | failsafe-install`)
+
+Pedido do dono (2026-12-01): "faça um failsafe, que coloca o server no ar novamente caso ele caia". O que já existia
+fica: `chaos-server.service` religa um crash (`Restart=always`, `StartLimitIntervalSec=0`), `tools/chaos_crashlog.sh`
+guarda o registro e avisa, o vigia (`chaos-watchdog.timer`) reinicia o jogo travado, `chaos-health.timer` só avisa e
+`deploy/chaos_update.sh --rollback` volta a versão à mão. O failsafe preenche o resto, como uma passada no começo de cada
+execução do vigia (uma vez por minuto). Cada parte se desliga em `/etc/chaos/failsafe.conf` (linhas `CHAVE=VALOR`,
+`chaos-ctl.sh failsafe-set`); uma parte que falha vai para o log e não para as outras nem o vigia de travamento.
+
+**Instalar (dono).** App admin: Comandos > Ações rápidas > Sistema (VPS) > Failsafe (volta sozinho) > Instalar ou
+atualizar; depois Estado. No app do PC: VPS e manutenção > Failsafe (volta sozinho). Shell, se precisar:
+`sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh failsafe-install`, depois `... failsafe-status`. O botão é novo:
+precisa do APK novo (Config > Atualização do app). `failsafe-install` copia `chaos-watchdog.service` / `.timer` do
+repositório só quando mudaram, põe o drop-in `chaos-db-failsafe.conf` (`Restart=on-failure`, `RestartSec=5`) em
+`/etc/systemd/system/mariadb.service.d/chaos-failsafe.conf` (e `mysql.service.d` quando essa unidade existe), faz
+`daemon-reload` só quando algo mudou e `enable --now chaos-watchdog.timer`. Pode rodar quantas vezes quiser; não
+reinicia o jogo nem o banco.
+
+| Parte (chave) | Padrão | O que faz |
+|---|---|---|
+| `db` | on | Banco (`mariadb` ou `mysql`, a unidade instalada) parado ou `failed`, ou `SELECT 1` (as credenciais `CHAOS_DB_*`, senha num arquivo 0600) falhando 2 vezes seguidas: reinicia o banco (no máximo a cada 5 min). Um jogo que fica reiniciando contra o banco morto (`auto-restart`, `activating` ou `failed`) é parado e "segurado"; quando o `SELECT 1` responde, o jogo é iniciado de novo. Um jogo que está no ar e respondendo fica como está (o motor reconecta). Enquanto o banco não responde, o vigia de travamento espera. |
+| `companions` | on | `chaos-clientservices`, `chaos-wsbridge`, `chaos-cloudflared`: só quando instalados e ligados (`enabled`) e `failed`, ou parados depois de um fim sujo (o `Result` do systemd não é `success`; parar à mão deixa parado): `restart`, no máximo 3 vezes por hora e 5 min entre um e outro por unidade; ao bater o limite, um aviso. |
+| `crashLoop` | on | `crashLoopCount` (5) paradas sujas (os registros `crash-*.log` do `chaos_crashlog.sh`) em `crashLoopMinutes` (15). Com uma atualização aplicada nas últimas 2 horas (`/var/lib/chaos/deploy/state`, `status=deployed`) e pelo menos K quedas depois dela, e `autoRollback` ligado: `chaos_update.sh --rollback --now --yes` numa unidade própria (`systemd-run`, log em `/var/log/chaos/update.log`), o banco nunca é mexido. Nunca duas vezes seguidas: outra volta automática só depois de uma atualização mais nova. Senão um aviso alto, uma vez por sequência, com o caminho do app: Comandos > Ações rápidas > Servidor > Versão do servidor > Mais > Voltar versão. Com o banco fora do ar nunca volta versão (a causa é o banco). |
+| `autoRollback` | **off** | Liga a volta automática acima. App: Failsafe (volta sozinho) > Ligar volta automática; shell `... failsafe-set autoRollback on`. |
+| `boot` | on | Uma vez por boot (pelo `boot_id`; a primeira passada é 3 min depois do boot) e na primeira execução: toda unidade `chaos-*` ligada que não está no ar (timers; serviços que não são `oneshot`) e o banco ligado são iniciados, e o aviso diz quais. O jogo espera o banco responder. Um jogo parado à mão depois do boot fica parado. |
+| `disk` | on | Espaço livre abaixo de `diskMinFreeMB` (1024) na pasta do servidor, de logs ou de backups: compacta os logs girados que ficaram sem compactar (`*.log-AAAAMMDD`, sobra do `delaycompress`; o `.gz` é gravado e sincronizado antes) e roda `logrotate -f /etc/logrotate.d/chaos` (no máximo uma vez por hora), avisa (no máximo a cada 6 horas). Nunca apaga saves, backups ou o banco. |
+
+Números: `crashLoopCount` 2-50, `crashLoopMinutes` 5-240, `diskMinFreeMB` 100-1000000. Os avisos vão para
+`CHAOS_ALERT_WEBHOOK` (o env file, que a unidade do vigia lê com `EnvironmentFile=-`), em português. Cada ação vai para
+`/var/log/chaos/crashes/watchdog.log` e para a lista de ações do estado (`/var/lib/chaos/watchdog.json`, gravado inteiro
+com rename; as 30 últimas). `failsafe-status` mostra as chaves, quedas na janela, atualização recente, última volta
+automática, a unidade do banco e o último `SELECT 1`, `held_for_db`, as unidades vizinhas, disco livre, o timer do vigia,
+a última passada, a conferência do boot e as 10 últimas ações.
+
+**O vigia não para.** `chaos-watchdog.service`: `StartLimitIntervalSec=0` (uma execução que falha não trava as próximas),
+`TimeoutStartSec=10min` (uma execução presa é morta e o timer começa a próxima), `StateDirectory=chaos`. O timer conta de
+cada início (`OnUnitActiveSec=1min`), seja qual for o resultado, sem `Persistent=`. A volta automática roda fora do vigia
+(`systemd-run`), porque `chaos_update.sh` para o timer do vigia enquanto trabalha e a execução do vigia acaba antes.
+
+**Fora da VPS.** Nada na VPS religa uma VPS desligada: os dois passos do dono (reinício automático no painel do provedor,
+um monitor de disponibilidade externo no site e na porta 7171 que avisa no webhook do Discord) estão em docs/LAUNCH.md
+"Running it".
+
+Testes: `server/tools/chaos_failsafe_test.py` (falsos para systemctl, o `SELECT 1`, o estado da atualização, os registros
+de queda e o df: banco caído reiniciado antes do jogo, jogo segurado e solto, vigia de travamento em pausa, vizinhos com
+limite, sequência de quedas com e sem atualização, volta automática ligada / desligada / nunca duas vezes / nunca com o
+banco fora, boot, disco sem apagar nada, uma parte que quebra), `chaos_watchdog_test.py`, `deploy/chaos_units_test.py`
+(o vigia e o drop-in), `deploy/chaos_ctl_test.py` `test_failsafe`. Não rodou numa VPS ainda.

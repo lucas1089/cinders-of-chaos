@@ -1,6 +1,9 @@
-# Cinders of Chaos: runs chaos-watchdog.service once a minute (docs/LAUNCH.md "Running it").
+# Cinders of Chaos: runs chaos-watchdog.service once a minute (docs/LAUNCH.md "Running it"; the failsafe of O830).
+# chaos-ctl.sh failsafe-install installs and enables it. OnUnitActiveSec counts from the last start, whatever its
+# result: a failed run does not stop the next (the service has no start rate limit). No Persistent=: a missed minute is
+# not caught up. The first run after a boot (3 min in) is the failsafe's boot check.
 [Unit]
-Description=Cinders of Chaos hang watchdog, every minute
+Description=Cinders of Chaos hang watchdog and failsafe, every minute
 
 [Timer]
 OnBootSec=3min

@@ -9,8 +9,14 @@ request from its dispatcher thread, so a stuck game loop never answers. After `-
 the watchdog restarts the service and writes a line to the crash log. Right after a start the map is still loading, so
 the first `--grace` seconds (default 300) of a run are skipped.
 
+Before that, every run is a pass of the failsafe (O830, server/tools/chaos_failsafe.py: database, companion units, crash
+loop, boot, disk; switched by /etc/chaos/failsafe.conf). While the database is down the hang restart waits. A failsafe
+part that fails is logged and never stops the run. --no-failsafe skips it. The state file keeps the miss count and the
+failsafe's state together.
+
 usage: python3 -I server/tools/chaos_watchdog.py [--host 127.0.0.1] [--port 7171] [--timeout 10] [--failures 3]
                                                  [--grace 300] [--unit chaos-server] [--state FILE] [--dry-run]
+                                                 [--no-failsafe] [--conf FILE] [--repo DIR] [--server DIR]
 """
 import json
 import os
@@ -68,6 +74,31 @@ def save_state(path, state):
     os.replace(tmp, path)
 
 
+def load_all(path):
+    """The whole state file (the miss count and the failsafe's keys); {} when missing or broken."""
+    try:
+        with open(path) as f:
+            state = json.load(f)
+        return state if isinstance(state, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def failsafe_pass(full, opts, dry):
+    """chaos_failsafe.run on the full state; (state, game_ok). Any error is logged and the hang check goes on."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import chaos_failsafe as F
+        fo = dict(F.OPTS)
+        fo.update({'--conf': opts['--conf'], '--unit': opts['--unit'], '--repo': opts['--repo'],
+                   '--server': opts['--server'], '--log': opts['--log'],
+                   '--log-dir': os.path.dirname(os.path.dirname(opts['--log']))})
+        return F.run(F.System(dry=dry), F.load_conf(fo['--conf']), full, fo)
+    except Exception as e:  # noqa: BLE001 - a failsafe bug must never stop the hang watchdog
+        log(opts['--log'], 'failsafe pass failed: %s: %s' % (type(e).__name__, e))
+        return full, True
+
+
 def decide(ok, state, failures):
     """The next state and whether to restart now: a restart happens on the `failures`-th miss in a row."""
     if ok:
@@ -108,13 +139,17 @@ def log(path, text):
 def main(argv):
     opts = {'--host': '127.0.0.1', '--port': '7171', '--timeout': '10', '--failures': '3', '--grace': '300',
             '--unit': 'chaos-server', '--state': '/var/lib/chaos/watchdog.json',
-            '--log': '/var/log/chaos/crashes/watchdog.log'}
+            '--log': '/var/log/chaos/crashes/watchdog.log', '--conf': '/etc/chaos/failsafe.conf',
+            '--repo': '/opt/chaos/repo', '--server': '/opt/chaos/server'}
     dry = False
+    failsafe = True
     i = 0
     while i < len(argv):
         a = argv[i]
         if a == '--dry-run':
             dry = True
+        elif a == '--no-failsafe':
+            failsafe = False
         elif a in opts and i + 1 < len(argv):
             opts[a] = argv[i + 1]
             i += 1
@@ -123,18 +158,36 @@ def main(argv):
             return 2
         i += 1
     unit = opts['--unit']
+    full = load_all(opts['--state'])
+    game_ok = True
+    if failsafe:
+        full, game_ok = failsafe_pass(full, opts, dry)
+
+    def keep(misses):
+        full['misses'] = misses
+        if not dry:
+            try:
+                os.makedirs(os.path.dirname(opts['--state']), exist_ok=True)
+                save_state(opts['--state'], full)
+            except OSError as e:
+                print('cannot write %s: %s' % (opts['--state'], e))
+
     uptime = unit_uptime(unit)
     if uptime is None:
+        keep(0)
         print('%s is not active: nothing to watch (systemd restarts it on its own)' % unit)
         return 0
+    if not game_ok:
+        keep(0)
+        print('the database does not answer: the hang check waits for it')
+        return 0
     if uptime < float(opts['--grace']):
+        keep(0)
         print('%s started %d s ago: still in the grace period' % (unit, uptime))
         return 0
     ok = ask_status(opts['--host'], int(opts['--port']), float(opts['--timeout']))
-    state, restart = decide(ok, load_state(opts['--state']), int(opts['--failures']))
-    if not dry:
-        os.makedirs(os.path.dirname(opts['--state']), exist_ok=True)
-        save_state(opts['--state'], state)
+    state, restart = decide(ok, {'misses': int(full.get('misses', 0) or 0)}, int(opts['--failures']))
+    keep(state['misses'])
     if ok:
         print('status answered')
         return 0
@@ -145,6 +198,11 @@ def main(argv):
     if dry:
         print('dry run: would run systemctl restart ' + unit)
         return 0
+    acts = full.setdefault('actions', [])
+    acts.append([time.strftime('%Y-%m-%d %H:%M:%S'), 'jogo travado (status sem resposta %s vezes): reiniciando %s'
+                 % (opts['--failures'], unit)])
+    del acts[:-30]
+    keep(0)
     subprocess.run(['systemctl', 'restart', unit], timeout=300)
     return 0
 

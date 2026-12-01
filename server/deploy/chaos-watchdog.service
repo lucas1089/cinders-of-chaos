@@ -1,15 +1,28 @@
-# Cinders of Chaos: hang watchdog for the game server (server/tools/chaos_watchdog.py; docs/LAUNCH.md "Running it").
+# Cinders of Chaos: hang watchdog and failsafe of the game server (server/tools/chaos_watchdog.py, chaos_failsafe.py;
+# docs/LAUNCH.md "Running it", server/README.md "Failsafe (O830)").
 # Run once a minute by chaos-watchdog.timer. When the status protocol does not answer 3 times in a row (and the server
-# has been up longer than 5 minutes), it restarts chaos-server and writes /var/log/chaos/crashes/watchdog.log.
+# has been up longer than 5 minutes), it restarts chaos-server and writes /var/log/chaos/crashes/watchdog.log. First, each
+# run is a failsafe pass (O830): the database, the companion units, the crash loop, the boot check, the disk guard,
+# each switched by /etc/chaos/failsafe.conf (chaos-ctl.sh failsafe-set). Install or refresh: chaos-ctl.sh failsafe-install.
 [Unit]
-Description=Cinders of Chaos hang watchdog
+Description=Cinders of Chaos hang watchdog and failsafe
 After=chaos-server.service
+# a run that fails (or is killed by the timeout below) never stops the next ones: no start rate limit on this unit
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
+# CHAOS_ALERT_WEBHOOK (the alerts) and CHAOS_DB_* (SELECT 1); "-": a missing file only means no alerts and no probe
+EnvironmentFile=-/etc/chaos/chaos.env
 ExecStart=/usr/bin/python3 -I /opt/chaos/repo/server/tools/chaos_watchdog.py --unit chaos-server --port 7171
-# runs as root (systemctl restart). It writes /var/lib/chaos/watchdog.json and /var/log/chaos/crashes/watchdog.log, so
-# /var stays writable (ProtectSystem=full); it needs no home, no devices and no kernel interfaces.
+# a hung run is killed, and the timer starts the next one (the state file /var/lib/chaos/watchdog.json is written whole
+# with a rename, so a killed run never leaves half a file)
+TimeoutStartSec=10min
+StateDirectory=chaos
+StateDirectoryMode=0755
+# runs as root (systemctl, systemd-run for the automatic rollback, logrotate). It writes /var/lib/chaos/watchdog.json,
+# /var/log/chaos (the log and the compressed rotated logs) and /var/lib/logrotate, so /var stays writable
+# (ProtectSystem=full); it needs no home, no devices and no kernel interfaces.
 NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true

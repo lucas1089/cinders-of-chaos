@@ -1714,6 +1714,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/chaos_watchdog_test.py
 
+      - name: Server failsafe (O830; database, companions, crash loop and rollback, boot, disk; fakes)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/chaos_failsafe_test.py
+
       - name: Server health alerts (state changes, error-line rate limit, daily summary)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/chaos_health_test.py

@@ -65,6 +65,7 @@ final class FoldInfo {
             {"Bot do Discord (bugs e patch notes)", "integracoes"},
             {"Pagamentos (doações)", "integracoes"},
             {"Saúde e espaço", "sistema"},
+            {"Failsafe (volta sozinho)", "sistema"},
             {"VPS", "sistema"},
             {"Serviços", "sistema"},
             {"Servidor como usuário chaos", "sistema"},
