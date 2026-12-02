@@ -256,6 +256,9 @@ jobs:
           # three hunt monster outfits 3744-3746 (O768, joins pair 86): Banshee, Werelion, Leaf Golem, our PixelLab drawings from words, sheared to the game's angle at import (art_import/relook_monsters); table, sums, words, the map with the two stock picks; the test imports a synthetic upright drop and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_relook_monsters.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_relook_monsters_test.py
+          # the Ghoul Shaman, outfit 3747 (O841, joins pair 94): the owner's own art, a walk of 8 a direction (art_import/owner_monsters), table, sums, sources, the monster file and its look map; the test imports a synthetic sheet and builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_owner_monsters.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_owner_monsters_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -2349,6 +2352,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_monster_relook_looks_test.py
 
+      - name: The Ghoul Shaman takes the Rimeshroud Revenant packs of Hushbone Barrows at pair 94 (install_owner_monsters.py, ownermonsters step, O841)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_owner_monsters_test.py
+
       - name: Fun costumes, the new Dusk Moth and the round Rune Seal appear at pair 72 (install_fun_looks.py, install_auras.py, O566)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_fun_looks_test.py
@@ -3156,6 +3163,11 @@ jobs:
       - name: Monster looks that match the name sit at their ids (gen_relook_monsters.py live, pair 86, O768)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_relook_monsters.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Owner monsters sit at their ids (gen_owner_monsters.py live, pair 94, O841; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_owner_monsters.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Code-drawn wings sit as drawn, the north view level with the south (gen_drawn_wings.py live, pair 89, O770)

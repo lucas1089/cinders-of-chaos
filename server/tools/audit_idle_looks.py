@@ -158,6 +158,7 @@ def write_idle(dat, pool=POOL, path=IDLE, allow_path=ALLOW):
     looks |= {new for _old, new in S.load_drive().values()}         # and the Drive pack looks of pair 81 (O726)
     looks |= {new for _old, new in S.load_relook().values()}        # and the O768 looks of pair 86
     looks |= {new for _old, new in S.load_drive(os.path.join(os.path.dirname(S.DRIVE), 'monster_apex_looks.csv')).values()}  # O763, pair 84
+    looks |= {new for _old, new in S.load_drive(os.path.join(os.path.dirname(S.DRIVE), 'monster_owner_looks.csv')).values()}  # O841, pair 94
     walk = {}
     facts = dat_facts(dat, looks, walk)
     with open(path, 'w', newline='', encoding='utf-8') as f:

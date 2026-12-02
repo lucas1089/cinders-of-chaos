@@ -41670,6 +41670,33 @@ talath pode ser maior". Options were shown in a video (V5b); the owner's picks:
 - Tests: `tools/install_monster_relook_looks_test.py` (the map, the guard end to end on a synthetic server, an earlier look moved
   on, idempotence, errors, the audits at pair 86, the pool generator, the step order).
 
+## Ghoul Shaman (O841) (`data/monster/owner_hunt_swaps.csv`, `data/monster/monster_owner_looks.csv`, install step `ownermonsters`, client pair 94)
+
+Owner 2026-12-02 (pt-BR): the ghoul shaman, "Arte nossa", a new hunt monster with a walk of "8 quadros".
+
+- **Monster** (`data/monster/monsters/chaos/ghoul_shaman.xml`, a file of ours, no boss): level 1430-1470 (1450), race undead, a
+  caster that keeps 4 tiles away. The pool was thin there (one hunt monster of level 1400, three of 1500). Stats by
+  `tools/tune_monsters.py` `OWNER_BAND` (`late_targets(1450)`, as `HIGH_BAND`): health 29,300, experience 33,100, speed 36,
+  melee 430-640, a death bolt, an earth wave, a death burst round it, a slow; heal 170-2,930. Resists 35 / 40 (earth, death),
+  holy and fire -15; armour and defence 55. Loot: the coin block of the late set and gear of our tables, no own drop. No pt-BR
+  name: no monster has one.
+- **Look.** Outfit 3747 of client pair 94, the owner's own art (`client/tools/sprites/gen_owner_monsters.py`, client/MANIFEST.md
+  "Owner monsters (O841)"): 3x3, idle 4, walk 8. The file keeps the stand-in look 3234 (the Rimeshroud Revenant's) in the
+  repository; it spawns nowhere before pair 94, so `check_content.py` holds it at pair 93. `monster_owner_looks.csv` (monster,
+  stand-in look, new look; `gen_owner_monsters.py looks`), look_idle.csv has 3747 (idle group of 4, 2 pictures).
+- **Hunt.** Hushbone Barrows (`hushbone_barrows`, 1450-1600, the crypt hunt): the Ghoul Shaman takes every pack of the Rimeshroud
+  Revenant (share 1, 61 of the plan's 561 monsters). The Rimeshroud Revenant keeps its other five hunts.
+- **Step `ownermonsters`** (`tools/install_owner_monsters.py`, right after `apexhunts`, the rule of `install_apex_hunts.py` with
+  its own mark `chaosowner="OLD"`). Guard `client_pair.PAIR_GHOUL` = 94: below it a WARNING and nothing written. At 94: the file
+  moves from 3234 to 3747; in the spawn file the plan's blocks whose monsters are all the old monster get the new name, whole
+  blocks only, so tiles and density stay; a block marked by the other step (`chaosapex`) is never touched. The bounty pool gets
+  the spawn counts and a row for the Ghoul Shaman. Idempotent; a rerun after `contentareas` moves the same blocks; a plan without
+  blocks, a missing file or a third look stops the step.
+- **Owner step**: a client package with pair 94, then admin app Comandos > "Par do cliente" > Gravar 94
+  (`chaos-ctl.sh client-pair set 94`), then Painel > Atualizar servidor. Below 94 nothing changes.
+- Tests: `tools/install_owner_monsters_test.py` (the committed swaps and map, the gate, a synthetic server below and at 94, dry
+  run, idempotence, the rerun, refusals, the step order); `client/tools/sprites/gen_owner_monsters_test.py`.
+
 ## Caster early damage (O764) (`spell_factor_config.lua` `early`, `spell_factor_core.lua`, `passivetree_effects.lua`, `tests/caster_early_test.lua`)
 
 Owner 2026-11-25 (pt-BR, translated): "Mage spell damage is too low early on. Maybe raise the spells' base damage a little and lower
