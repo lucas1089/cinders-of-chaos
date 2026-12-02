@@ -721,6 +721,14 @@ def pkt_open(channel):
 
 
 PKT_CHANNELS = b'\x97'   # the channel list (the answer is 0xAB)
+OWN_CHANNELS = (0, PARTY_CHANNEL)   # CHANNEL_GUILD and CHANNEL_PARTY: the engine makes them only while it builds the channel list (Chat::getChannelList)
+
+
+def pkt_open_asked(channel):
+    """what a bot sends to open `channel`: 0x98, and for the guild's and the party's own channel the channel list (0x97) first. The engine
+    creates those two only while it builds the list for the player, so a 0x98 alone finds no channel and gets no 0xAC (O832, as a person's
+    client asks the list before it opens one)"""
+    return (PKT_CHANNELS if channel in OWN_CHANNELS else b'') + pkt_open(channel)
 TEXT_OK = re.compile(rb'[\x20-\x7e\xa0-\xff]*')
 NAME_OK = re.compile(rb'[A-Za-z][A-Za-z \'-]{1,29}')
 

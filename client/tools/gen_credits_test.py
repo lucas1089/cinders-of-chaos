@@ -98,6 +98,14 @@ try:
 except G.CreditsError:
     pass
 
+# a Soon entry is parsed but left out of the game and the website (O833); a section left empty goes too
+held = G.parse(doc('## Kept {pt-BR: Fica}\n\n- **Shown**\n  - Used for: the game\n- **Held**\n  - Soon: the Unity client comes later\n\n'
+                   '## Only held {pt-BR: S\u00f3 em espera}\n\n- **Held too**\n  - Soon: the Android client comes later\n'))
+ok(held[0]['entries'][1].get('hold', '').startswith('the Unity client comes'), 'Soon is a known field')
+vis = G.shown(held)
+ok(len(vis) == 1 and [e['name'] for e in vis[0]['entries']] == ['Shown'], 'held entries and an emptied section are not shown')
+ok('Held' not in G.json_data(vis) and 'Held' not in G.lua_data(vis), 'held entries stay out of both outputs')
+
 # the real file: both outputs up to date
 with open(G.SOURCE, encoding='utf-8') as f:
     files = G.outputs(f.read())

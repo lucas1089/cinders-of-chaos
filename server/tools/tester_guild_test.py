@@ -379,7 +379,7 @@ try:
     A.guild_step_at = None
     A.answers['closed'] = {'guild': {'name': gname, 'level': 3, 'side': 'tester'}}
     ok(asyncio.run(A.do_guild({'stop': False})), 'the read-back: the server took it')
-    ok(SOC.pkt_open(TG.CHANNEL) in A.conn.out, 'A opens the guild channel')
+    ok(SOC.pkt_open_asked(TG.CHANNEL) in A.conn.out, 'A opens the guild channel (the channel list first, O832)')
     A.read(b'\xac\x00\x00\x05\x00Guild\x00\x00')
     ok(TG.CHANNEL in A.chan_open, '0xAC: the guild channel is open')
     # A invites (the window agrees), B joins

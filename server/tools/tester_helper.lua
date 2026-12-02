@@ -140,7 +140,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 54
+HELPER_VERSION = 55
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -3793,6 +3793,15 @@ local function mountState(player)
 	local okC, cur = pcall(function() return player:getStorageValue(MOUNT_CURRENT) end)
 	out.current = okC and tonumber(cur) or nil
 	out.granted = mountGiven[player:getId()]
+	-- O832: a fight moves the speed by itself (the out-of-combat speed of the charms goes at the first hit and comes back after it), so the
+	-- bot reads the fight state with the speed: a speed that moved with it is not the mount's
+	local okF, fight = pcall(function()
+		if Chaos and Chaos.inCombat then
+			return Chaos.inCombat(player)
+		end
+		return player:isPzLocked() or player:hasCondition(CONDITION_INFIGHT)
+	end)
+	out.inFight = okF and fight and true or false
 	return out
 end
 

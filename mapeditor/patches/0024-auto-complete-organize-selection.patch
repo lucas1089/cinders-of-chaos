@@ -1,0 +1,315 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 10:40:00 +0000
+Subject: [PATCH 3/3] Selection: Auto-complete and Auto-organize
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+"Auto-complete Selection" (pt-BR "Auto-completar seleção") fills the
+empty tiles of the selection on the current floor: a selected tile with
+no ground, and a position with no tile inside the area, which is the
+last dragged rectangle when every tile in it is selected and it holds
+the selection, else the holes the selection encloses. The ground is the
+dominant ground brush of the selection, a variation per tile (its most
+common id when it has no brush); house tiles are left alone. The
+filled tiles join the selection and get borders with their ring, by the
+editor's own border rule.
+
+"Auto-organize Selection" (pt-BR "Auto-organizar seleção") tidies every
+selected tile: one ground at the bottom (a second ground without
+attributes goes), a later copy of an item with the same id and count
+and no attributes goes, the bottom items by their items.otb top order,
+the other items in the order they had (the rule of placeItemOnFloor);
+then the borders of the selection are laid again.
+
+Each is one undo step. Both are on the map's right-click menu and the
+Tools menu, with hotkey commands auto_complete_selection and
+auto_organize_selection (no default keys). The rules are
+editor/core/cindersselection.h.
+
+Result: new menu entries; nothing changes until one is used.
+---
+ editor/core/hotkeysettings.cpp         |   2 +
+ editor/map/mapview.h                   |   7 +
+ editor/map/mapview_cinderstools.cpp    | 173 ++++++++++++++++++++++++-
+ editor/qml/components/MainMenuBar.qml  |  20 +++
+ editor/qml/components/MapWorkspace.qml |  16 +++
+ 5 files changed, 217 insertions(+), 1 deletion(-)
+
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index e10c934..09745fb 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -66,6 +66,8 @@ const Command commands[] = {
+     {"terrain_generator", "Terrain Generator", "Tools", "", "editor"},
+     {"ground_prefab_generator", "Ground Prefab Generator", "Tools", "", "editor"},
+     {"scenario_panel", "Scenario Panel", "Tools", "Ctrl+Shift+E", "editor"},
++    {"auto_complete_selection", "Auto-complete Selection", "Tools", "", "editor"},
++    {"auto_organize_selection", "Auto-organize Selection", "Tools", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+     {"show_palette", "Show palette", "View", "Ctrl+B", "window"},
+     {"show_fps", "Show FPS", "View", "", "window"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index ea956d4..9a7a759 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -828,6 +828,13 @@ public:
+     Q_INVOKABLE QVariantMap learnScenarioFromSelection(const QString &name);
+     Q_INVOKABLE QVariantMap setLearnedScenarios(const QString &json);
+     Q_INVOKABLE QString cindersToolLabel(const QString &action) const;
++    // Cinders of Chaos (O824): Auto-complete Selection fills the empty tiles of the selection (a selected tile
++    // with no ground, a position with no tile inside the dragged rectangle or the selection's outline) with the
++    // dominant ground brush of the selection and borders them; Auto-organize Selection keeps one ground at the
++    // bottom, removes duplicates without attributes, orders the stack by the editor's placement rule and borders the
++    // selection again. One undo step each; both return success, count and a log line.
++    Q_INVOKABLE QVariantMap autoCompleteSelection();
++    Q_INVOKABLE QVariantMap autoOrganizeSelection();
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+     Q_INVOKABLE QVariantMap replaceSameWithBrush();
+     // removes the top item (never the ground) of every selected tile, or of the right-clicked tile
+diff --git a/editor/map/mapview_cinderstools.cpp b/editor/map/mapview_cinderstools.cpp
+index 4bd300b..f4b359a 100644
+--- a/editor/map/mapview_cinderstools.cpp
++++ b/editor/map/mapview_cinderstools.cpp
+@@ -1,6 +1,7 @@
+ // Cinders of Chaos (O824): the selection tools. "Learn from Map" of the scenario panel turns the selection into a
+ // profile of shares (editor/core/cindersselection.h) that the panel keeps beside its presets and the generator
+-// uses as a concept of its own.
++// uses as a concept of its own; "Auto-complete Selection" fills the empty tiles of the selection with its dominant
++// ground and borders them; "Auto-organize Selection" tidies the stacks of the selection and borders them again.
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "cindersscenario.h"
+@@ -194,3 +195,173 @@ QVariantMap MapView::setLearnedScenarios(const QString &json)
+     result.insert(QStringLiteral("skipped"), skipped);
+     return result;
+ }
++
++// Cinders of Chaos (O824): Auto-complete Selection. The empty tiles of the selection (a selected tile with no
++// ground, a position with no tile inside the dragged rectangle or inside the selection's outline) get the dominant
++// ground brush of the selection, a variation per tile, then the borders, in one undo step.
++QVariantMap MapView::autoCompleteSelection()
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    if (!m_brushController.store()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Map brushes are not available."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    csel::FillPlan plan;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const std::vector<csel::Tile> tiles = cindersSelectedTiles(z, false);
++        // the last rubber band is the area only when every tile in it is selected and it holds the selection
++        csel::Rect rect;
++        rect.x0 = std::min(m_selectionController.anchorX(), m_selectionController.rubberX());
++        rect.x1 = std::max(m_selectionController.anchorX(), m_selectionController.rubberX());
++        rect.y0 = std::min(m_selectionController.anchorY(), m_selectionController.rubberY());
++        rect.y1 = std::max(m_selectionController.anchorY(), m_selectionController.rubberY());
++        if (!tiles.empty() && rect.x0 >= 0 && rect.y0 >= 0
++            && static_cast<qint64>(rect.x1 - rect.x0 + 1) * (rect.y1 - rect.y0 + 1) <= 4LL * csel::kFillLimit) {
++            bool all = true;
++            m_otbm->forEachTileInRegion(rect.x0, rect.y0, rect.x1, rect.y1, z, [&](const OtbmTile &tile) {
++                if (all && !m_selectionController.selected().contains(selKey(tile.x, tile.y, z))) all = false;
++            });
++            rect.valid = all;
++        }
++        plan = csel::fillPlan(tiles, rect);
++    }
++    if (!plan.ok()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Auto-complete: %1.").arg(QString::fromStdString(plan.error)));
++        return result;
++    }
++    const QString brush = QString::fromStdString(plan.brush);
++    const bool byId = brush.startsWith(QLatin1String("id:"));
++    int filled = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        beginEditBatch();
++        const bool savedBulk = m_brushController.bulkEdit();
++        const bool savedAuto = m_brushController.automagic();
++        const bool savedFx = m_placeEffect;
++        m_brushController.setBulkEdit(true);
++        m_brushController.automagic() = false;
++        m_placeEffect = false;
++        m_otbm->beginUndoGroup();
++        QSet<quint64> ring;
++        for (const auto &pos : plan.targets) {
++            int id = byId ? plan.groundId : m_brushController.store()->pickGroundItem(brush);
++            if (id <= 0) id = plan.groundId;
++            if (id <= 0) continue;
++            placeItemOnFloor(pos.first, pos.second, z, id);
++            m_selectionController.selected().insert(selKey(pos.first, pos.second, z));
++            ++filled;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) ring.insert(posKey(pos.first + dx, pos.second + dy));
++        }
++        m_brushController.automagic() = true;
++        m_groundNameCache.clear();
++        for (const quint64 pk : ring) {
++            const int bx = static_cast<int>(pk >> 32), by = static_cast<int>(pk & 0xffffffffu);
++            if (bx < 0 || by < 0 || bx > 65535 || by > 65535) continue;
++            recomputeBordersAt(bx, by);
++        }
++        m_otbm->endUndoGroup();
++        m_groundNameCache.clear();
++        m_placeEffect = savedFx;
++        m_brushController.automagic() = savedAuto;
++        m_brushController.setBulkEdit(savedBulk);
++        endEditBatch();
++    }
++    m_selectionController.entities.clear();
++    notifySelectionChanged();
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++
++    QString log = filled == 0
++        ? QStringLiteral("Auto-complete: no empty tile in the selection.")
++        : QStringLiteral("Auto-complete: %1 tiles filled with %2 (%3 selected without ground, %4 inside the %5), borders laid. Ctrl+Z undoes.")
++              .arg(filled).arg(byId ? QStringLiteral("ground %1").arg(plan.groundId) : QStringLiteral("\"%1\"").arg(brush))
++              .arg(plan.fromSelected).arg(plan.fromHoles)
++              .arg(plan.usedRect ? QStringLiteral("dragged rectangle") : QStringLiteral("selection's outline"));
++    if (plan.houseSkipped) log += QStringLiteral(" %1 house tiles left alone.").arg(plan.houseSkipped);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), filled);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// Cinders of Chaos (O824): Auto-organize Selection. Every selected tile of the floor: one ground at the bottom,
++// duplicates without attributes removed, the bottom items by their top order, the other items as they were, then
++// the borders laid again, in one undo step.
++QVariantMap MapView::autoOrganizeSelection()
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    if (m_selectionController.selected().isEmpty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Auto-organize: select an area first."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    int changedTiles = 0, duplicates = 0, extraGrounds = 0, moved = 0, bordered = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        const std::vector<csel::Tile> tiles = cindersSelectedTiles(z, false);
++        if (static_cast<int>(tiles.size()) > csel::kFillLimit) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Auto-organize: at most %1 tiles.").arg(csel::kFillLimit));
++            return result;
++        }
++        beginEditBatch();
++        const bool savedBulk = m_brushController.bulkEdit();
++        const bool savedAuto = m_brushController.automagic();
++        m_brushController.setBulkEdit(true);
++        m_otbm->beginUndoGroup();
++        for (const csel::Tile &t : tiles) {
++            const csel::StackPlan plan = csel::organizeStack(t.items);
++            if (!plan.changed) continue;
++            for (int index : plan.removed) m_otbm->removeItemAt(t.x, t.y, z, index);
++            std::vector<int> current;
++            for (int i = 0; i < static_cast<int>(t.items.size()); ++i)
++                if (std::find(plan.removed.begin(), plan.removed.end(), i) == plan.removed.end()) current.push_back(i);
++            for (const auto &step : csel::moveSteps(current, plan.order))
++                if (m_otbm->moveItemAt(t.x, t.y, z, step.first, step.second)) ++moved;
++            onTileEdited(t.x, t.y, z);
++            ++changedTiles;
++            duplicates += plan.duplicates;
++            extraGrounds += plan.extraGrounds;
++        }
++        if (m_brushController.store() && m_brushController.store()->hasData()) {
++            m_brushController.automagic() = true;
++            m_groundNameCache.clear();
++            for (const csel::Tile &t : tiles) {
++                recomputeBordersAt(t.x, t.y);
++                ++bordered;
++            }
++            m_groundNameCache.clear();
++        }
++        m_otbm->endUndoGroup();
++        m_brushController.automagic() = savedAuto;
++        m_brushController.setBulkEdit(savedBulk);
++        endEditBatch();
++    }
++    m_selectionController.entities.clear();
++    notifySelectionChanged();
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++
++    const QString log = QStringLiteral("Auto-organize: %1 tiles tidied (%2 duplicates and %3 extra grounds removed, %4 items moved), "
++                                       "borders laid again on %5 tiles. Ctrl+Z undoes.")
++                            .arg(changedTiles).arg(duplicates).arg(extraGrounds).arg(moved).arg(bordered);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), changedTiles);
++    result.insert(QStringLiteral("duplicates"), duplicates);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index d5a43ec..2e88455 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -623,6 +623,26 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+             onTriggered: menuBar.scenarioDialog.openLearn()
+         }
++        Action {
++            id: hotkeyAction_auto_complete_selection
++            shortcut: menuBar.commandShortcut("auto_complete_selection")
++            text: menuBar.mapView.cindersToolLabel("autocomplete")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++            onTriggered: {
++                const r = menuBar.mapView.autoCompleteSelection();
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
++        Action {
++            id: hotkeyAction_auto_organize_selection
++            shortcut: menuBar.commandShortcut("auto_organize_selection")
++            text: menuBar.mapView.cindersToolLabel("autoorganize")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++            onTriggered: {
++                const r = menuBar.mapView.autoOrganizeSelection();
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 9939f8c..618942e 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -362,6 +362,22 @@ Item {
+                     workspace.app.showToast("Borders laid again on " + n + " tiles.");
+                 }
+             }
++            Action {
++                text: mapView.cindersToolLabel("autocomplete")
++                enabled: mapView.selectionCount > 0
++                onTriggered: {
++                    const r = mapView.autoCompleteSelection();
++                    workspace.app.showToast(r.success ? r.log : r.error);
++                }
++            }
++            Action {
++                text: mapView.cindersToolLabel("autoorganize")
++                enabled: mapView.selectionCount > 0
++                onTriggered: {
++                    const r = mapView.autoOrganizeSelection();
++                    workspace.app.showToast(r.success ? r.log : r.error);
++                }
++            }
+             Action {
+                 text: mapView.cindersToolLabel("learn") + "..."
+                 enabled: mapView.selectionCount > 0

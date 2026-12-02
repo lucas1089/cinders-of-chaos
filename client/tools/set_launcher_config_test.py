@@ -49,7 +49,7 @@ class SetLauncherConfig(unittest.TestCase):
         cfg = json.load(open(os.path.join(self.d, 'launcher.json')))
         self.assertEqual(cfg, {'manifest': 'https://site.test/updates/live/manifest.json', 'public_key': KEY,
                                'game': 'Chaos.exe', 'baseline': 47,
-                               'feed': 'https://site.test/chaos_launcher_feed.php'})
+                               'feed': 'https://site.test/chaos_launcher_feed.php', 'unity_manifest': ''})
 
     def test_no_baseline_is_left_out(self):
         self.init(baseline='')
@@ -111,7 +111,8 @@ class SetLauncherConfig(unittest.TestCase):
         self.assertEqual(code, 0, err)
         cfg = json.load(open(emb))
         self.assertEqual(cfg, {'manifest': 'https://site.test/updates/live/manifest.json', 'public_key': KEY,
-                               'game': 'Chaos.exe', 'feed': 'https://site.test/chaos_launcher_feed.php'})
+                               'game': 'Chaos.exe', 'feed': 'https://site.test/chaos_launcher_feed.php',
+                               'unity_manifest': ''})
         os.remove(emb)
         for bad in (('http://site.test/m/manifest.json', KEY), ('https://site.test/manifest.json', 'zz')):
             self.assertNotEqual(self.run_embed_only(emb, *bad)[0], 0, bad)

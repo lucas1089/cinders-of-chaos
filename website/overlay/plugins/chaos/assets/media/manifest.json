@@ -5,48 +5,48 @@
    "size": 78132
   },
   "short-boss.en.mp4": {
-   "sha256": "323c2e5f416ae486115bccb178e83bf90a992de1412f5af21e0511e7e7fbb946",
-   "size": 1335867
+   "sha256": "b52e43849393fc4d389a5a959d8ae1b0b02a09c0092ea2777ca8e84514bccc2b",
+   "size": 1375102
   },
   "short-boss.pt-BR.jpg": {
    "sha256": "a1a55849dbe020b32bf743661f2ea94548110bffbe33fd409fdfc8caa872d0f5",
    "size": 78348
   },
   "short-boss.pt-BR.mp4": {
-   "sha256": "2a3b52f3beedc665d1efc8335918eb8d747b1ff2403bb6353b5687e9e03f528e",
-   "size": 1336633
+   "sha256": "3295f19cc443307b191a039884c50858bab71a988592e1b499b58f3b19e7cbff",
+   "size": 1387749
   },
   "short-classes.en.jpg": {
    "sha256": "5ab0aa3670c28bfb283fdd77a4bf81bc57d1c0fae1eba893b71d28329f1fa222",
    "size": 88278
   },
   "short-classes.en.mp4": {
-   "sha256": "b63d31c68c98311be818316e2f5b78e2462e1191b2e863357a75a84a82023218",
-   "size": 1898022
+   "sha256": "615fa54c03e863b99d3179439340c1bbb9141dd7506fa11e9eafa118ba7fd825",
+   "size": 1913577
   },
   "short-classes.pt-BR.jpg": {
    "sha256": "4c225538b82cceffca2fd959e101f11eb43717cfe4418be71116b2321bc2ac1c",
    "size": 88934
   },
   "short-classes.pt-BR.mp4": {
-   "sha256": "abff86d258e56464daf8003a9306303257175acd1314e92043c60759756131d9",
-   "size": 1877713
+   "sha256": "9a4fd8e7164595f7c3de7ad3e88649c8667364645ae7768df6114a42cb4ea339",
+   "size": 1920846
   },
   "short-rift.en.jpg": {
    "sha256": "810a2bf59bbd80f310fac1387592273db366943823beebe7647702c4d413e198",
    "size": 50648
   },
   "short-rift.en.mp4": {
-   "sha256": "7db99656852683c27b02f73f31b24885ca632f523f4ad3b854e29819dc2525ec",
-   "size": 1493736
+   "sha256": "85ac111eeb579aa8f4d8d15e555edea198fb2bf8e80caf396228c626c4669378",
+   "size": 1462273
   },
   "short-rift.pt-BR.jpg": {
    "sha256": "d63e59f2212d70db675f72527637d9f74c8bc62a65502a3ea5a8ce0cad676d18",
    "size": 50683
   },
   "short-rift.pt-BR.mp4": {
-   "sha256": "48311f9e8166a7f6eff264420221729ea36ab26e89c5cb760d13febff737a069",
-   "size": 1481606
+   "sha256": "78132eb0cedab173ad7ed70c1f64b0269c797c35ee116d0d319fe9248e4900de",
+   "size": 1443981
   },
   "shot-arena.jpg": {
    "sha256": "e2de5e6d43a55ca8d164e3d75c497b08a3dcf95ae6ec2fdc8179129466b264d6",
@@ -85,17 +85,17 @@
    "size": 104982
   },
   "trailer.en.mp4": {
-   "sha256": "c52164c0aaaa22892c662a1733da734f2668e955acfdaec0d783b34800f0e59d",
-   "size": 4760107
+   "sha256": "b5724f0364fbeeda5c9524ef9d7a9ccb50775a59aac9de9fb67cb2a981adb40e",
+   "size": 4528279
   },
   "trailer.pt-BR.jpg": {
    "sha256": "c0c1546e17960a34799e295bb2e648df91ab12345df940ad5b632041579d36c9",
    "size": 104753
   },
   "trailer.pt-BR.mp4": {
-   "sha256": "bc8c8a25fea1b69552e15b1635bda3a26398abf71c71a3b9f34ee88fa1a87813",
-   "size": 4748914
+   "sha256": "057743a26464cf570d02a3b5caf736ead73799e9050e43f289f1f4292b72f8bc",
+   "size": 4541845
   }
  },
- "total": 20830817
+ "total": 20471871
 }

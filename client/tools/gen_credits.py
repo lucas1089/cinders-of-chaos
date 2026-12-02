@@ -22,7 +22,7 @@ LUA_OUT = os.path.join(ROOT, 'client', 'overlay', 'modules', 'client_chaos_credi
 JSON_OUT = os.path.join(ROOT, 'website', 'overlay', 'plugins', 'chaos', 'credits', 'credits_data.json')
 
 BEGIN, END = '<!-- credits:begin -->', '<!-- credits:end -->'
-FIELDS = {'author': 'author', 'licence': 'licence', 'credit': 'credit', 'used for': 'use', 'source': 'source'}
+FIELDS = {'author': 'author', 'licence': 'licence', 'credit': 'credit', 'used for': 'use', 'source': 'source', 'soon': 'hold'}
 FIELD_ORDER = ('name', 'author', 'licence', 'credit', 'use', 'source')
 HEADING = re.compile(r'^##\s+(.+?)\s*\{pt-BR:\s*(.+?)\s*\}\s*$')
 ENTRY = re.compile(r'^-\s+\*\*(.+?)\*\*\s*$')
@@ -100,6 +100,17 @@ def parse(text):
     return sections
 
 
+def shown(sections):
+    """The sections the game and the website show: an entry with a `Soon:` line is left out (its client comes later,
+    O833: the Unity and Android clients), and so is a section with nothing left. docs/CREDITS.md still lists it."""
+    out = []
+    for s in sections:
+        entries = [e for e in s['entries'] if 'hold' not in e]
+        if entries or (s['note'] and not s['entries']):
+            out.append(dict(s, entries=entries))
+    return out
+
+
 def lua_string(text):
     out = ['"']
     for ch in text:
@@ -145,6 +156,7 @@ def json_data(sections):
 
 def outputs(text):
     sections = parse(text)
+    sections = shown(sections)
     return {LUA_OUT: lua_data(sections), JSON_OUT: json_data(sections)}
 
 

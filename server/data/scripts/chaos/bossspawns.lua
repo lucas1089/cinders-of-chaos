@@ -202,16 +202,24 @@ local function fillTowns(idx)
 end
 
 -- ---------------------------------------------------------------- tracking
+-- the killer's name for the public board; nil for a tester bot (O832: a tester never stands on a public list, the kill still counts)
+local function shownName(player)
+	if Chaos.isTester and Chaos.isTester(player) then
+		return nil
+	end
+	return player:getName()
+end
+
 local function playerName(creature)
 	if not creature then
 		return nil
 	end
 	if creature:isPlayer() then
-		return creature:getName()
+		return shownName(creature)
 	end
 	local master = creature:getMaster()
 	if master and master:isPlayer() then
-		return master:getName()
+		return shownName(master)
 	end
 	return nil
 end

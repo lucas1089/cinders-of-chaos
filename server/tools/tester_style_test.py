@@ -126,6 +126,13 @@ _M = dict(B0, mounted=True, speed=260)
 eq(STY.mount_findings(_M, _M, 'off')[0][0], 'dismount refused', 'toggled off, still mounted')
 eq(STY.mount_findings(_M, dict(B0, speed=260), 'off')[0][0], 'dismount left the mount speed', 'off the mount, its speed kept')
 eq(STY.mount_findings(_M, B0, 'off'), [], 'off the mount, the foot speed back')
+# O832: a fight between the reads moves the speed by itself (the out-of-combat speed of the charms): no verdict on the mount's part
+eq(STY.mount_findings(dict(_M, inFight=True), dict(B0, speed=260, inFight=False), 'off'), [], 'O832: the fight ended between the reads')
+eq(STY.mount_findings(dict(_M, inFight=False), dict(B0, speed=260, inFight=True), 'off'), [], 'O832: a fight began between the reads')
+eq(STY.mount_findings(dict(_M, inFight=True), dict(B0, speed=260, inFight=True), 'off'), [], 'O832: in a fight at both reads')
+eq(STY.mount_findings(_M, dict(B0, speed=260, baseSpeed=int(B0.get('baseSpeed') or 220) + 2), 'off'), [], 'O832: a level up between the reads')
+eq(STY.mount_findings(dict(_M, inFight=False), dict(B0, speed=260, inFight=False), 'off')[0][0], 'dismount left the mount speed', 'O832: calm at both reads: still the bug')
+eq(STY.mount_findings(dict(B0, inFight=True), dict(B0, mounted=True, speed=220, inFight=False), 'on'), [], 'O832: mount speed not judged across a fight')
 eq(STY.mount_findings(B0, {'err': 'x'}, 'on'), [], 'a helper error is no finding')
 
 # ---------------------------------------------------------------- the step time and the speed proof

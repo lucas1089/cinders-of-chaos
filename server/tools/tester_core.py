@@ -529,6 +529,18 @@ def use_packet(pos, sprite, stackpos=0, index=0):
     return b'\x82' + struct.pack('<HHB', *pos) + struct.pack('<HBB', sprite, stackpos, index)
 
 
+def close_container_packet(cid=0):
+    """close the open container `cid` (0x87, u8 container id). The use of an open backpack closes it again (the engine toggles a container
+    on use), so a bot that wants its backpack as container 0 closes that id first (O832)"""
+    return b'\x87' + struct.pack('<B', cid & 0xFF)
+
+
+def open_bag_packets(sprite):
+    """the backpack opened as container 0 whatever was open before: close 0, then use the backpack slot (O832: a backpack that was already
+    open was closed by the use, and a drag from (0xFFFF, 0x40, slot) then named no container)"""
+    return close_container_packet(0) + use_packet((0xFFFF, 3, 0), int(sprite))
+
+
 def use_with_packet(src, sprite, stackpos, dst, dst_sprite, dst_stackpos):
     """use an item on another (0x83): the item's position, sprite id and stack position, then the target's"""
     return (b'\x83' + struct.pack('<HHB', *src) + struct.pack('<HB', sprite, stackpos)
@@ -871,7 +883,7 @@ def parse_stats(plain):
 
 
 # ---------------------------------------------------------------- what the server draws on the map (O678)
-# The packets a client turns into pictures and items on the floor: 0x83 magic effect (position, u8 effect), 0x85 distance effect (from, to, u8 missile),
+# The packets a client turns into pictures and items on the floor: 0x83 magic effect (position, u16 effect: the engine sends a two byte id, O832), 0x85 distance effect (from, to, u8 missile),
 # 0x6A add a thing to a tile and 0x6B update a thing of a tile (position, u8 stack place, u16 client id). A decrypted server message holds
 # several packets and the bot reads none of them in order, so every lead byte is tried and a hit must read as a packet: positions on the floor
 # of the box (the death tile of a loot burst, nine tiles each way), a known effect byte. The loot burst check (O678, tester_checks.py) sorts the
@@ -892,8 +904,8 @@ def scan_world(plain, box):
     for i, byte in enumerate(plain):
         if byte not in WORLD_LEADS:
             continue
-        if byte == 0x83 and i + 7 <= len(plain):
-            x, y, z, effect = struct.unpack_from('<HHBB', plain, i + 1)
+        if byte == 0x83 and i + 8 <= len(plain):
+            x, y, z, effect = struct.unpack_from('<HHBH', plain, i + 1)
             if _pos_in(box, x, y, z):
                 out.append(('magic', (x, y, z), effect))
         elif byte == 0x85 and i + 12 <= len(plain):

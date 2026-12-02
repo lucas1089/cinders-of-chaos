@@ -179,12 +179,9 @@ the setup and start the game from the launcher. It wins over `CHAOS_CLIENT_WINDO
 as before (the configured link or "Coming soon"). `download/` is served as static files: `overlay/download/.htaccess` and the nginx block below deny scripts there
 and serve the `.exe` and `.sha256`; a character named `download` is refused (reserved list). The texts are `chaos_t()` keys with pt-BR entries;
 `tests/chaos_downloads_page_test.php` covers good, bad and missing sum, missing file, setup over the configured link, the web server rules and pt-BR.
-**Unity client (beta, O433 phase 16):** the downloads page always has a "Unity client (beta)" card (pt-BR: "Cliente Unity (beta)") next to the
-Windows and Linux ones. It says that the Unity client is a second client of the same game on the same server and account, still a beta,
-and that the launcher of the Windows client installs it ("choose Unity client (beta) next to Client"), so it has no download button of its own.
-`CHAOS_CLIENT_UNITY_URL` (empty by default; also an entry `unity_client` in Admin Panel > Downloads) adds a direct link to the card.
-Its texts are `chaos_t()` keys with pt-BR entries in `plugins/chaos/i18n/pt-BR.php`; `tests/chaos_downloads_page_test.php` checks the card,
-the optional link (an address that is a placeholder or hostile adds none) and that every text has a pt-BR entry.
+**Unity client: on hold (O833).** The owner put the Unity and Android clients on hold (2026-12-02). The downloads page names no
+second client: the old "Unity client (beta)" card is gone and an entry `unity_client` (`CHAOS_CLIENT_UNITY_URL`, written switched off)
+is skipped. `tests/chaos_downloads_page_test.php` checks both. The `updates/unity/` channel below stays for the developers.
 
 Local test (what was used to check it): `php -S 127.0.0.1:8095 -t "$CHAOS_SITE_DIR" website/setup/router.php`.
 The router stands in for the `.htaccess` deny rules and clean addresses; it is for local tests only.

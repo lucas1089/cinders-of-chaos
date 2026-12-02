@@ -5183,8 +5183,9 @@ class NemesisWorld(LaneWorld):
     """the Nemesis on one lane: a monster in sight, the TEST ONLY birth and call, the Nemesis 4 tiles from the bot; it loses `step` percent for every look
     the bot is within 5 tiles"""
     def __init__(self, sight=True, born_err=None, appear_err=None, never_arrive=False, step=40, never_hurt=False, die_after=None, enabled=True, level=100, has=False,
-                 record_stays=False, fade=False, far=False, blocked=(), min_level=50):
+                 record_stays=False, fade=False, far=False, blocked=(), min_level=50, avenged_before_born=0):
         super().__init__(blocked=blocked, die_after=die_after)
+        self.avenged_before_born = avenged_before_born
         self.sight, self.born_err, self.appear_err, self.never_arrive, self.step_hp = sight, born_err, appear_err, never_arrive, step
         self.never_hurt, self.enabled, self.level, self.has, self.record_stays, self.fade, self.far, self.min_level = never_hurt, enabled, level, has, record_stays, fade, far, min_level
         self.nem, self.hp, self.avenged, self.pending, self.closes, self.born_calls = None, 100, 0, False, 0, 0
@@ -5229,6 +5230,7 @@ class NemesisWorld(LaneWorld):
             self.born_calls += 1
             if self.born_err:
                 return dict(self.facts(), err=self.born_err)
+            self.avenged += self.avenged_before_born
             self.has = True
             return dict(self.facts(), born=True)
         if command == 'nemesis appear':
@@ -5295,6 +5297,15 @@ class NemesisWalk(unittest.TestCase):
         self.assertEqual(r.status, TX.PASS, r.detail)
         self.assertEqual(io.cmds.count('nemesis close'), 2)
         self.assertLess(io.cmds.index('nemesis close'), io.cmds.index('nemesis born'))
+
+    def test_avenged_that_rose_before_the_birth_is_no_fault_of_the_new_record(self):
+        # O832: the first state of the run is older than the birth (an earlier Nemesis slain meanwhile, a late answer): the count of the
+        # birth's own answer is the base, so the new record is not taken for one that outlived its kill
+        r, io = self.play(avenged_before_born=1)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('slain, avenged 2', r.detail)
+        r, io = self.play(avenged_before_born=1, record_stays=True)
+        self.assertEqual((r.status, 'record is still there' in r.detail), (TX.FAIL, True), 'a record that outlives the kill is still the bug')
 
     def test_the_skips(self):
         r, _ = self.play(enabled=False)
@@ -6464,6 +6475,14 @@ class Chores(unittest.TestCase):
         r = self.go(TX.check_chore_faction, io)
         self.assertEqual((r.status, 'gave no reputation' in r.detail), (TX.FAIL, True))
         self.assertEqual(self.go(TX.check_chore_faction, ChoreIO()).status, TX.SKIP)
+        # O832: a rival's gain lowers a faction below 0 (rivalry.floor -2000, ranks Wary and Hostile): legal; below rep.min is the bug
+        self.assertEqual(TX.FACTION_REP_MIN, -6000, 'factions_config.lua rep.min')
+        io = ChoreIO({('factions', 'open'): st({'factions': [f(-1, 0), dict(f(-2000, 0), k='vigil')], 'contracts': []})})
+        r = self.go(TX.check_chore_faction, io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        io = ChoreIO({('factions', 'open'): st({'factions': [f(-6001, 0)], 'contracts': []})})
+        r = self.go(TX.check_chore_faction, io)
+        self.assertEqual((r.status, 'below the floor -6000' in r.detail), (TX.FAIL, True), r.detail)
         io = ChoreIO({('factions', 'open'): st({'factions': [f(10, 0)], 'contracts': [{'key': 'c1', 'p': 9, 'n': 5}]})})
         r = self.go(TX.check_chore_faction, io)
         self.assertEqual((r.status, 'contract c1 shows 9 of 5' in r.detail), (TX.FAIL, True))
@@ -11259,9 +11278,13 @@ class LootBurst(unittest.TestCase):
         st, text = verdict(on=t['on'])
         self.assertEqual((st, 'stock distance effects' in text), (TX.FAIL, True), 'the owner that draws the burst must not read the stock flights')
         t = self.trace()
-        t['on']['a'] = burst_events(100.0, False, dev=0.25)
+        t['on']['a'] = [(e[0] + 0.25, e[1], e[2], e[3]) if e[1] == 'item' and e[3] == 3031 else e for e in burst_events(100.0, False)]
         st, text = verdict(on=t['on'])
-        self.assertEqual((st, 'no item landing on their tile' in text), (TX.FAIL, True), 'a landing 250 ms off the row is a bug')
+        self.assertEqual((st, 'no item landing on their tile' in text), (TX.FAIL, True), 'one landing 250 ms off its row and the others on time is a bug')
+        t = self.trace()
+        t['on']['a'] = burst_events(100.0, False, dev=0.8)
+        st, text = verdict(on=t['on'])
+        self.assertEqual((st, 'no item landing on their tile' in text), (TX.FAIL, True), 'every landing 800 ms late: more than the common lag allows')
         t = self.trace()
         t['on']['a'] = burst_events(100.0, False, land=False)
         self.assertEqual(verdict(on=t['on'])[0], TX.FAIL, 'a row that never lands')
@@ -11331,8 +11354,20 @@ class LootBurst(unittest.TestCase):
         n, hit, worst = TX.burst_launches(BURST_ROWS, 10.0, burst_events(10.0, True, dev=0.04), BURST_ORIGIN)
         self.assertEqual((n, hit), (3, 3))
         self.assertLess(abs(worst - 0.04), 1e-9)
-        m, missing, ids, worst = TX.burst_landings(BURST_ROWS, 10.0, burst_events(10.0, False, dev=-0.05), BURST_ORIGIN)
-        self.assertEqual((m, missing, ids), (3, [], 0))
+        m, missing, ids, worst, lag = TX.burst_landings(BURST_ROWS, 10.0, burst_events(10.0, False, dev=-0.05), BURST_ORIGIN)
+        self.assertEqual((m, missing, ids, lag), (3, [], 0, 0.0))
+
+    def test_a_lag_common_to_the_whole_burst_is_the_load_not_a_bug(self):
+        # O832: 150 bots in one process read the message late and the server ran the landings late, every row by about the same time
+        t = self.trace()
+        t['on']['a'] = burst_events(100.0, False, dev=0.32)
+        st, text = TX.loot_burst_verdict(t)
+        self.assertEqual(st, TX.PASS, text)
+        self.assertIn('common lag 320', text)
+        m, missing, ids, worst, lag = TX.burst_landings(BURST_ROWS, 10.0, [(e[0] + (0.03 if e[3] == 2666 else 0.0), e[1], e[2], e[3])
+                                                                             for e in burst_events(10.0, False, dev=0.2)], BURST_ORIGIN)
+        self.assertEqual((m, missing), (3, []))
+        self.assertLess(abs(lag - 0.2), 1e-9)
 
     def test_a_neighbours_flight_that_pairs_with_one_row_is_no_stock_effect_of_the_owner(self):
         t = self.trace()

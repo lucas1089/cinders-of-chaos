@@ -253,7 +253,7 @@
 #                               boot, disk), crashes in the window, a recent update, the last automatic rollback, the database
 #                               unit and its last SELECT 1, held_for_db, the companion units, free disk, the watchdog timer,
 #                               the last run and boot check, action_1..10 (newest first)
-#   failsafe-set KEY VALUE      one line of CHAOS_FAILSAFE_CONF (/etc/chaos/failsafe.conf): autoRollback on|off (off by
+#   failsafe-set KEY VALUE      one line of CHAOS_FAILSAFE_CONF (/etc/chaos/failsafe.conf): autoRollback on|off (on by
 #                               default), db / companions / crashLoop / boot / disk on|off, crashLoopCount 2-50,
 #                               crashLoopMinutes 5-240, diskMinFreeMB 100-1000000. The watchdog reads it at its next run
 #   failsafe-install            the watchdog unit and timer from the repo (only when they differ), the database drop-in

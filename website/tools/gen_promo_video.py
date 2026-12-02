@@ -69,13 +69,13 @@ TEXT = {
     'pt-BR': {
         'world': 'O mundo não acabou. Ele quebrou.', 'classes': '7 classes. 14 ascensões.', 'build': 'Monte sua build.',
         'loot': 'Loot que importa.', 'rift': 'Rifts. Torre Infinita.', 'raid': 'Raids e chefes de mundo.',
-        'pvp': 'PvP quando quiser.', 'free': 'Grátis. PC e Android.', 'choose': 'Escolha sua classe',
+        'pvp': 'PvP quando quiser.', 'free': 'Grátis. Para PC.', 'choose': 'Escolha sua classe',
         'hunts': 'Caçadas sem fim.', 'bosses': 'Chefes que não perdoam.',
     },
     'en': {
         'world': 'The world did not end. It broke.', 'classes': '7 classes. 14 ascensions.', 'build': 'Make your build.',
         'loot': 'Loot that matters.', 'rift': 'Rifts. Infinity Tower.', 'raid': 'Raids and world bosses.',
-        'pvp': 'PvP when you want it.', 'free': 'Free. PC and Android.', 'choose': 'Choose your class',
+        'pvp': 'PvP when you want it.', 'free': 'Free. On PC.', 'choose': 'Choose your class',
         'hunts': 'Endless hunts.', 'bosses': 'Bosses show no mercy.',
     },
 }

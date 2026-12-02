@@ -6375,6 +6375,8 @@ async def check_nemesis_walk(io, name, cls, level):
         born = await io.helper('nemesis born', 'nemesis', HELPER_WAIT)
         if not isinstance(born, dict) or born.get('err') or not born.get('born'):
             return Result(key, name, cls, SKIP, 'the Nemesis was not born: %s' % str((born or {}).get('err') or 'no answer')[:70])
+        if born.get('avenged') is not None:   # O832: the count when this record began, not the one of the first state (older: a kill since, a late answer)
+            trace['base'] = trace['avenged'] = int(born['avenged'])
         called = await io.helper('nemesis appear', 'nemesis', HELPER_WAIT)
         if not isinstance(called, dict) or called.get('err') or not called.get('appear'):
             return Result(key, name, cls, SKIP, 'it was not called: %s' % str((called or {}).get('err') or 'no answer')[:70])
@@ -6797,6 +6799,21 @@ async def check_gear_chase(io, name, cls, level):
 
 # the daily chores of a character, each played in its window to a result the window shows. A tester is on no season board and gets no chest from the
 # pool (the server's rules, tested in Lua); here is the bot's own side: what its windows show and what its requests do.
+def faction_rep_min(path=None):
+    """the lowest reputation a faction can show: factions_config.lua `rep.min` (O832: reputation below 0 is a rank of the design, Hostile and
+    Wary, reached by the rivalry loss of a gain of the rival faction down to rivalry.floor), -6000 when the file cannot be read"""
+    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos', 'factions_config.lua')
+    try:
+        with open(path, encoding='utf-8') as fh:
+            m = re.search(r'\brep\s*=\s*\{[^}]*\bmin\s*=\s*(-?\d+)', fh.read())
+    except OSError:
+        m = None
+    return int(m.group(1)) if m else -6000
+
+
+FACTION_REP_MIN = faction_rep_min()
+
+
 def faction_verdict(a, b, turned):
     """(status, text) from the faction windows before (a) and after (b) a turn-in of `turned` = (faction key, tokens held) or None"""
     fa = (a or {}).get('factions') or []
@@ -6804,8 +6821,8 @@ def faction_verdict(a, b, turned):
         return SKIP, 'the faction window listed no faction'
     contracts = (a or {}).get('contracts') or []
     for f in fa:
-        if f.get('rep') is not None and int(f['rep']) < 0:
-            return FAIL, 'faction %s shows %s reputation' % (f.get('k'), f['rep'])
+        if f.get('rep') is not None and int(f['rep']) < FACTION_REP_MIN:
+            return FAIL, 'faction %s shows %s reputation, below the floor %d of factions_config.lua' % (f.get('k'), f['rep'], FACTION_REP_MIN)
     for c in contracts:
         if int(c.get('p') or 0) > int(c.get('n') or 0) > 0:
             return FAIL, 'contract %s shows %s of %s' % (c.get('key'), c.get('p'), c.get('n'))
@@ -7141,6 +7158,9 @@ async def check_loot_stranger(io, name, cls, level):
 BURST_BOX_X = 11          # the tap's box: a little over the view of the client (9 tiles each way, 7 up and down)
 BURST_BOX_Y = 9
 BURST_TOL = 0.10          # seconds: a landing or a launch within this of the message's own numbers (start delay + flight)
+BURST_LAG_MAX = 0.5       # seconds: the largest common lag of the landings (O832: with 150 bots in one process the bot reads a message late and a busy
+                          # dispatcher runs the landing events late; the flights keep their spacing, so the rows are held to the message's numbers
+                          # plus one lag common to the burst, a row on its own off by more than BURST_TOL is still a bug)
 BURST_MAX_ROWS = 14       # loot_explosion_config.lua maxItems
 BURST_POFF = 3            # CONST_ME_POFF (loot_explosion_config.lua burst = "ME_POFF")
 BURST_ANIS = (4, 5, 10)   # the stock loot missiles: CONST_ANI_FIRE, CONST_ANI_ENERGY, CONST_ANI_SMALLSTONE (loot_explosion_config.lua missiles); a bot's own arrows
@@ -7153,14 +7173,32 @@ def burst_rows(msg):
     return [r for r in rows or [] if isinstance(r, dict) and isinstance(r.get('to'), (list, tuple)) and len(r['to']) == 3]
 
 
-def burst_landings(rows, t0, events, origin):
-    """the rows of one explode message (read at the monotonic time t0) against the item packets the bot read: -> (matched, missing, ids, worst) with
-    matched = rows that have an item packet on their landing tile (or the death tile: a landing falls back to it) within BURST_TOL of
-    t0 + (start delay + flight) / 1000, missing = the client ids of the rows with none, ids = matched rows whose client id was in no packet of that
-    window, worst = the largest deviation in seconds of the nearest packet of a matched row"""
-    matched, missing, ids, worst = 0, [], 0, 0.0
+def burst_lag(rows, t0, events, origin):
+    """the lag common to the landings of one burst in seconds, 0 to BURST_LAG_MAX: the median over the rows of the nearest item packet on the row's
+    tile (or the death tile) from BURST_TOL before its due time to BURST_LAG_MAX after it, minus the due time (O832)"""
+    offs = []
     for r in rows:
         due = t0 + (int(r.get('d') or 0) + int(r.get('fl') or 0)) / 1000.0
+        tiles = {tuple(int(v) for v in r['to']), tuple(int(v) for v in origin)}
+        near = [e[0] - due for e in events if e[1] == 'item' and tuple(e[2]) in tiles and -BURST_TOL <= e[0] - due <= BURST_LAG_MAX + BURST_TOL]
+        if near:
+            offs.append(min(near, key=abs))
+    if not offs:
+        return 0.0
+    offs.sort()
+    mid = offs[len(offs) // 2] if len(offs) % 2 else (offs[len(offs) // 2 - 1] + offs[len(offs) // 2]) / 2.0
+    return min(max(mid, 0.0), BURST_LAG_MAX)
+
+
+def burst_landings(rows, t0, events, origin):
+    """the rows of one explode message (read at the monotonic time t0) against the item packets the bot read: -> (matched, missing, ids, worst, lag)
+    with lag = burst_lag, matched = rows that have an item packet on their landing tile (or the death tile: a landing falls back to it) within
+    BURST_TOL of t0 + lag + (start delay + flight) / 1000, missing = the client ids of the rows with none, ids = matched rows whose client id was in no
+    packet of that window, worst = the largest deviation in seconds of the nearest packet of a matched row"""
+    matched, missing, ids, worst = 0, [], 0, 0.0
+    lag = burst_lag(rows, t0, events, origin)
+    for r in rows:
+        due = t0 + lag + (int(r.get('d') or 0) + int(r.get('fl') or 0)) / 1000.0
         tiles = {tuple(int(v) for v in r['to']), tuple(int(v) for v in origin)}
         near = [e for e in events if e[1] == 'item' and tuple(e[2]) in tiles and abs(e[0] - due) <= BURST_TOL]
         if not near:
@@ -7170,7 +7208,7 @@ def burst_landings(rows, t0, events, origin):
         worst = max(worst, min(abs(e[0] - due) for e in near))
         if not any(e[3] == int(r.get('id') or 0) for e in near):
             ids += 1
-    return matched, missing, ids, worst
+    return matched, missing, ids, worst, lag
 
 
 def burst_near(a, b, slack=1):
@@ -7247,13 +7285,14 @@ def loot_burst_verdict(t):
         return FAIL, 'the owner draws the burst itself and still read %d stock distance effects of its %d flights' % (hit_a, len(rows))
     if any(e[1] == 'magic' and e[3] == BURST_POFF and tuple(e[2]) == tuple(origin) and abs(e[0] - t0) <= BURST_TOL for e in on.get('a') or []):
         return FAIL, 'the owner draws the burst itself and still read the stock poff on the death tile'
-    matched, missing, ids, worst = burst_landings(rows, t0, on.get('a') or [], origin)
+    matched, missing, ids, worst, lag = burst_landings(rows, t0, on.get('a') or [], origin)
     if missing:
-        return FAIL, '%d of %d flights have no item landing on their tile within %d ms of start + flight (ids %s)' % (
-            len(missing), len(rows), int(BURST_TOL * 1000), ','.join(str(m) for m in missing[:4]))
+        return FAIL, '%d of %d flights have no item landing on their tile within %d ms of start + flight (common lag %d ms, at most %d; ids %s)' % (
+            len(missing), len(rows), int(BURST_TOL * 1000), int(round(lag * 1000)), int(BURST_LAG_MAX * 1000), ','.join(str(m) for m in missing[:4]))
     if ids:
         return FAIL, '%d landings carry another client id than the explode row' % ids
-    parts = ['one explode message, %d rows, every landing within %d ms (worst %d)' % (len(rows), int(BURST_TOL * 1000), int(worst * 1000))]
+    parts = ['one explode message, %d rows, every landing within %d ms (worst %d, common lag %d)' % (
+        len(rows), int(BURST_TOL * 1000), int(round(worst * 1000)), int(round(lag * 1000)))]
     if on.get('b') is not None:
         if on.get('b_msgs'):
             return FAIL, 'a stranger who never sent the capability read %d explode messages' % on['b_msgs']

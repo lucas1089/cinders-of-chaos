@@ -11427,6 +11427,8 @@ counts over a relog (their own sections). Bot fixes, so the report shows real fa
   reserved range", 311 log lines a run). It tames the mount and names its client id (`look`). The engine sets the current mount
   when the bot sends the outfit packet (0xD3) with that mount, and clears it at `removeMount`. The `mount_ride` check still
   needs that packet before the mount button (mounts are another change).
+- **Helper v55 (O832)**: `mount state` also names `inFight`. The out-of-combat speed of the charms goes at a fight's first hit
+  and comes back after it, so the bots judge the mount's speed only when both reads have the same fight state and base speed.
 
 Tests: `tests/bestiary_test.lua`, `tests/achievements_test.lua`, `tests/tester_helper_test.lua`, `tools/tester_codex_test.py`,
 `tools/tester_explore_test.py`, `tools/tester_social_test.py`, `tools/tester_quests_test.py`, `tools/testers_test.py`.
@@ -30336,7 +30338,8 @@ once the engine has placed it) the monsters of that type within `scanRadius` of 
 `ChaosBossSpawnsCore.match`: same type, the shown name for the renamed invasion bosses, and the place (within `radius` sqm and
 one floor of `pos`, inside a dungeon box, or anywhere). So a tower or rift copy of Morgashal never counts for the raid or the
 lair, and a map Orc Warlord is no Warchief Grashnak (only the running invasion's boss is). The death stores the time, the
-player with the most damage (else the last hit) and the kill count in `chaos_boss_spawns` (one row per boss key, created at
+player with the most damage (else the last hit; O832: no name when that player, or a summon's master, is a tester bot, the
+kill still counts, so a tester never stands on the public list) and the kill count in `chaos_boss_spawns` (one row per boss key, created at
 startup too); a boss removed without dying is dropped from "alive" when the list is built. Lair, island and raid entries
 whose monster type is not loaded on the server are left out (logged once).
 
@@ -37512,7 +37515,8 @@ the ground around the death tile. `enabled = false` in `loot_explosion_config.lu
   nothing is piled before every free tile has one. The death tile costs 6: a last resort. **Gold** (all its stacks) is one drop on one tile. Items leave in rank order,
   gold and plain first, **the rarest last** (a unique last), 50 to 80 ms apart (`staggerMinMs`, `staggerMaxMs`), each with a distance effect from the death tile
   (`missiles`: stone for gold and plain, energy for Magic / Rare / Legendary / Divine, fire for a unique), `flightBaseMs` + `flightPerTileMs` a tile (times the group's `flightMul`, O677) in the air, and a landing sparkle
-  for the rare groups (`land`); a poff on the death tile when it starts (`burst`). The items stay in the bag until they land and are found there again by a drop number
+  for the rare groups (`land`); a poff on the death tile when it starts (`burst`). O832: every landing is scheduled at the
+  explode moment for its start delay + flight, not from inside its launch event, so a busy dispatcher delays it once, not twice. The items stay in the bag until they land and are found there again by a drop number
   (no Lua object is held over the delay). The loot beams are the client's (O569, per ground tile): nothing is sent for them.
 * **Ownership** (the rule of the bag's corpse owner, same timings). Every loose item carries the custom attribute `chaos_loot` = owner id, owner time, vanish time, strict,
   drop number (`X.encode`). The killer and their party take it; a stranger is refused ("That loot belongs to someone else for 42 more seconds.") by `X.onMoveItem`, which
@@ -42043,7 +42047,7 @@ reinicia o jogo nem o banco.
 | `db` | on | Banco (`mariadb` ou `mysql`, a unidade instalada) parado ou `failed`, ou `SELECT 1` (as credenciais `CHAOS_DB_*`, senha num arquivo 0600) falhando 2 vezes seguidas: reinicia o banco (no máximo a cada 5 min). Um jogo que fica reiniciando contra o banco morto (`auto-restart`, `activating` ou `failed`) é parado e "segurado"; quando o `SELECT 1` responde, o jogo é iniciado de novo. Um jogo que está no ar e respondendo fica como está (o motor reconecta). Enquanto o banco não responde, o vigia de travamento espera. |
 | `companions` | on | `chaos-clientservices`, `chaos-wsbridge`, `chaos-cloudflared`: só quando instalados e ligados (`enabled`) e `failed`, ou parados depois de um fim sujo (o `Result` do systemd não é `success`; parar à mão deixa parado): `restart`, no máximo 3 vezes por hora e 5 min entre um e outro por unidade; ao bater o limite, um aviso. |
 | `crashLoop` | on | `crashLoopCount` (5) paradas sujas (os registros `crash-*.log` do `chaos_crashlog.sh`) em `crashLoopMinutes` (15). Com uma atualização aplicada nas últimas 2 horas (`/var/lib/chaos/deploy/state`, `status=deployed`) e pelo menos K quedas depois dela, e `autoRollback` ligado: `chaos_update.sh --rollback --now --yes` numa unidade própria (`systemd-run`, log em `/var/log/chaos/update.log`), o banco nunca é mexido. Nunca duas vezes seguidas: outra volta automática só depois de uma atualização mais nova. Senão um aviso alto, uma vez por sequência, com o caminho do app: Comandos > Ações rápidas > Servidor > Versão do servidor > Mais > Voltar versão. Com o banco fora do ar nunca volta versão (a causa é o banco). |
-| `autoRollback` | **off** | Liga a volta automática acima. App: Failsafe (volta sozinho) > Ligar volta automática; shell `... failsafe-set autoRollback on`. |
+| `autoRollback` | **on** (dono 2026-12-02) | Liga a volta automática acima. Para desligar: App: Failsafe (volta sozinho) > Desligar volta automática; shell `... failsafe-set autoRollback off`. App: Failsafe (volta sozinho) > Ligar volta automática; shell `... failsafe-set autoRollback on`. |
 | `boot` | on | Uma vez por boot (pelo `boot_id`; a primeira passada é 3 min depois do boot) e na primeira execução: toda unidade `chaos-*` ligada que não está no ar (timers; serviços que não são `oneshot`) e o banco ligado são iniciados, e o aviso diz quais. O jogo espera o banco responder. Um jogo parado à mão depois do boot fica parado. |
 | `disk` | on | Espaço livre abaixo de `diskMinFreeMB` (1024) na pasta do servidor, de logs ou de backups: compacta os logs girados que ficaram sem compactar (`*.log-AAAAMMDD`, sobra do `delaycompress`; o `.gz` é gravado e sincronizado antes) e roda `logrotate -f /etc/logrotate.d/chaos` (no máximo uma vez por hora), avisa (no máximo a cada 6 horas). Nunca apaga saves, backups ou o banco. |
 

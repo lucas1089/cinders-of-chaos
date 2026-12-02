@@ -505,7 +505,7 @@ pub static ACTIONS: &[Action] = &[
     act(Machine, "Failsafe (volta sozinho)", "Estado", "failsafe-status").t(60).h("O que o vigia faz sozinho a cada minuto: banco de dados, serviços ao lado do jogo, quedas seguidas, conferência do boot e disco. Mostra as últimas ações. server/README.md \"Failsafe (O830)\"."),
     act(Machine, "Failsafe (volta sozinho)", "Instalar ou atualizar", "failsafe-install").ask().t(120).h("Copia o vigia e o reinício automático do banco (só o que mudou) e liga o timer. Não reinicia nada."),
     act(Machine, "Failsafe (volta sozinho)", "Ligar volta automática", "failsafe-set autoRollback on").ask().t(30).h("Se o jogo cair 5 vezes em 15 minutos até 2 horas depois de uma atualização, volta à versão anterior sozinho (uma vez; o banco não é mexido)."),
-    act(Machine, "Failsafe (volta sozinho)", "Desligar volta automática", "failsafe-set autoRollback off").t(30).h("Padrão: só avisa no Discord, com o caminho para voltar a versão pelo app."),
+    act(Machine, "Failsafe (volta sozinho)", "Desligar volta automática", "failsafe-set autoRollback off").t(30).h("Desligada: só avisa no Discord, com o caminho para voltar a versão pelo app. Padrão: ligada."),
     act(Machine, "Conferir lançamento", "Conferir", "launch-check").t(120).h("Lê o servidor instalado e não muda nada: beta e cron das moedas de teste desligados, pagamentos sem mock, arquivos de teste, fuso, datas da Season 1 e do Founder Pack, chave do client, patch notes, contagens do banco, backup e versão instalada. A última linha soma FAIL, WARN e OK; sai 1 quando algo é FAIL."),
     act(Machine, "VPS", "Informações", "vps info").t(60),
     act(Machine, "VPS", "Atualizar o sistema", "vps upgrade").ask().t(30),

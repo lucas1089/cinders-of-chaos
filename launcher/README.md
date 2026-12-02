@@ -114,6 +114,8 @@ real gate stays the game server's client guard.
 
 ## Client choice (Unity client beta, O433 phase 16)
 
+**On hold (O833, owner 2026-12-02).** `client/tools/set_launcher_config.py` writes `"unity_manifest": ""`, so the choice below is not offered to players and a saved "unity" choice opens the main client. The code stays; drop that key to offer it again.
+
 Owner 2026-11-07 (pt-BR): "Quero que os jogadores consigam jogar em ambos os clientes." The window has a row "Cliente: Cliente principal | Cliente Unity (beta)"
 (`Client:` / `Main client` / `Unity client (beta)` in English) above the status card. It is there only when the Unity manifest address is known. The choice is
 saved in `.cinders_launcher/settings.json` (`{"client": "unity"}`; missing or odd means the main client) and the next start opens on it. Changing it while an

@@ -131,6 +131,29 @@ ok('an achievement counter behind the bot\'s own count' in kinds(f), 'it died 3 
 f2 = CDX.read_problems(B, R2, DEFS, 500.0, 50)
 eq([k for k in kinds(f2) if 'not granted' in k or 'behind' in k], [], 'each such finding once')
 eq(CDX.server_stats({'level_50': {'v': 3, 'u': 9}}, DEFS), {'level': 50}, 'an unlocked row says at least its target')
+# O832: bestiary_known shows at most its largest target: a bot past it counts on, the server value stays; no finding
+_bk = [i for i, d in DEFS.items() if d.get('stat') == 'bestiary_known']
+ok(_bk, 'an achievement counts bestiary_known')
+_top = CDX.stat_top(DEFS, 'bestiary_known')
+eq(_top, max(DEFS[i]['target'] for i in _bk), 'the largest target of the stat')
+B3 = CDX.AchBook()
+_r3 = {i: {'i': i, 'v': _top - 1, 't': DEFS[i]['target'], 'u': 0, 'n': DEFS[i]['name']} for i in _bk}
+CDX.read_problems(B3, _r3, DEFS, 0.0, 50)
+B3.own['bestiary_known'] = 9
+_r3b = {i: dict(r, v=min(_top, DEFS[i]['target']), u=0) for i, r in _r3.items()}
+eq([k for k in kinds(CDX.read_problems(B3, _r3b, DEFS, CDX.OWN_GRACE + 1, 50)) if 'behind' in k], [], 'O832: the server at the cap is no counter behind')
+B4 = CDX.AchBook()
+CDX.read_problems(B4, _r3, DEFS, 0.0, 50)
+B4.own['bestiary_known'] = 9
+_r4 = {i: dict(r, v=_top - 1) for i, r in _r3.items()}
+ok('an achievement counter behind the bot\'s own count' in kinds(CDX.read_problems(B4, _r4, DEFS, CDX.OWN_GRACE + 1, 50)), 'below the cap a counter that did not move is still a finding')
+# O832: a push before the list was read: the bot does not know the stage before, no discovery counted
+W5 = CDX.BestiaryWatch()
+W5.on_push({'id': 9, 'kills': 300, 'stage': 3, 'next': 0}, 1.0)
+eq(W5.discovered, 0, 'O832: a push before the list counts no discovery')
+W5.on_list({'first': True, 'last': True, 'rows': [[9, 'Bat', 'beast', 'easy', 5, 300, 3, 0], [10, 'Wolf', 'beast', 'easy', 9, 0, 0, 0]]})
+W5.on_push({'id': 10, 'kills': 1, 'stage': 1, 'next': 25}, 2.0)
+eq(W5.discovered, 1, 'an entry the list showed undiscovered: one discovery')
 # granted twice, reward texts
 B2 = CDX.AchBook()
 B2.rows = {'level_50': {'i': 'level_50', 'u': 123}}

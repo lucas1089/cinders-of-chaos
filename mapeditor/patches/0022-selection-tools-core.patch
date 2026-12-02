@@ -1,0 +1,807 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 10:00:00 +0000
+Subject: [PATCH 1/3] Selection tools: learn, auto-complete and auto-organize
+ rules (core)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The rules of three selection tools (O824) as a header-only core,
+editor/core/cindersselection.h, plain C++17 with no Qt, on top of the
+scenario core (cindersscenario.h), so they are tested on their own:
+the English and pt-BR names ("Learn from Map" / "Aprender do mapa",
+"Auto-complete Selection" / "Auto-completar seleção", "Auto-organize
+Selection" / "Auto-organizar seleção"); learn(): the tiles of a
+selection become a profile of shares and statistics only (ground
+brushes and ids by share, decoration groups with their density per
+tile of the ground they stood on, wall brushes by share, border pieces
+left out), never a position or a layout; addToTable() /
+expandLearned(): the profile as scenario concepts, the dominant ground
+with its decoration under the profile's word and a patch concept for
+each other ground of 5% or more, pulled in after it by the prompt;
+profileJson() for the panel's settings; fillPlan(): the empty tiles of
+a selection (a selected tile with no ground, a position inside the
+dragged rectangle or a hole the selection encloses) and the dominant
+ground brush that fills them; organizeStack() / moveSteps(): one
+ground at the bottom, duplicates without attributes removed, bottom
+items by their items.otb top order, other items in the order they had
+(the rule of MapView::placeItemOnFloor), and the moves that get there.
+
+Result: identical; nothing calls it yet.
+---
+ CMakeLists.txt                 |   1 +
+ editor/core/cindersselection.h | 752 +++++++++++++++++++++++++++++++++
+ 2 files changed, 753 insertions(+)
+ create mode 100644 editor/core/cindersselection.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b945e04..5177f6c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -183,6 +183,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_scenario.cpp
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
++    editor/core/cindersselection.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersselection.h b/editor/core/cindersselection.h
+new file mode 100644
+index 0000000..5abb8e8
+--- /dev/null
++++ b/editor/core/cindersselection.h
+@@ -0,0 +1,752 @@
++#ifndef CINDERSSELECTION_H
++#define CINDERSSELECTION_H
++
++// Selection tools of the map editor (Cinders of Chaos, O824): "Learn from Map" of the scenario panel,
++// "Auto-complete Selection" and "Auto-organize Selection".
++//
++// Header only, plain C++17 and the standard library: no Qt, so the logic is tested on its own
++// (cinders mapeditor/tools/selection_core_test.cpp, cut from the patch together with cindersscenario.h).
++// The editor side (editor/map/mapview_cinderstools.cpp) turns the selected tiles into Tile values, runs the
++// functions here and writes the result into the map in one undo action.
++//
++// What it does:
++//  - learn(): the tiles of a selection become a Profile of shares and statistics only: the ground brushes and
++//    their ids by share, the decoration groups (doodad brush, else the item) with their density per ground tile
++//    and the ground they stood on, the wall brushes by share. Border pieces are left out (the editor lays them
++//    again). No position and no layout is kept, so a generated area never copies the selection.
++//  - addToTable() / expandLearned(): a Profile becomes concepts of the scenario table: the main concept (the
++//    dominant ground brush with its decoration), addressed by the profile's word, and one patch concept for each
++//    other ground brush of 5% or more, which the prompt pulls in after the main one. Walls are recorded only:
++//    the scenario generator lays no walls.
++//  - profileJson(): the profile as one JSON object, kept by the panel beside its presets.
++//  - fillPlan(): the empty tiles of a selection (a selected tile with no ground, a hole the selection or the
++//    dragged rectangle encloses) and the dominant ground brush of the selection that fills them.
++//  - organizeStack() / moveSteps(): one ground at the bottom, duplicates (same id and count, no attributes) gone,
++//    the bottom items by their top order, the other items in the order they had: the editor's placement rule.
++
++#include "cindersscenario.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <map>
++#include <set>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_select {
++
++namespace cs = cinders_scenario;
++
++// ------------------------------------------------------------------ labels
++
++enum class Action { LearnFromMap, AutoComplete, AutoOrganize };
++
++// "en" (default) or "pt" (pt-BR)
++inline std::string actionName(Action action, const std::string &lang = "en")
++{
++    const bool pt = lang == "pt" || lang == "pt-BR" || lang == "pt_BR";
++    switch (action) {
++    case Action::LearnFromMap: return pt ? "Aprender do mapa" : "Learn from Map";
++    case Action::AutoComplete: return pt ? "Auto-completar sele\xC3\xA7\xC3\xA3o" : "Auto-complete Selection";
++    case Action::AutoOrganize: return pt ? "Auto-organizar sele\xC3\xA7\xC3\xA3o" : "Auto-organize Selection";
++    }
++    return {};
++}
++
++// the menu text: "Learn from Map (Aprender do mapa)"
++inline std::string menuLabel(Action action) { return actionName(action) + " (" + actionName(action, "pt") + ")"; }
++
++// "learn", "autocomplete", "autoorganize" (also the pt-BR words); false when unknown
++inline bool actionFromKey(const std::string &key, Action &out)
++{
++    const std::string k = cs::normalise(key);
++    if (k == "learn" || k == "aprender") { out = Action::LearnFromMap; return true; }
++    if (k == "autocomplete" || k == "autocompletar") { out = Action::AutoComplete; return true; }
++    if (k == "autoorganize" || k == "autoorganizar") { out = Action::AutoOrganize; return true; }
++    return false;
++}
++
++// ------------------------------------------------------------------ tiles
++
++enum class Kind { Ground, Border, Wall, Decor };
++
++struct StackItem {
++    int id = 0;
++    Kind kind = Kind::Decor;
++    std::string brush;  // ground or wall brush, decoration group ("doodad:Trees" or "item:2700"); may be empty
++    int category = 2;   // the editor's itemCategory: 0 ground, 1 bottom item, 2 other
++    int topOrder = 0;   // the bottom items' order from items.otb (lower lies lower)
++    bool block = false; // unpassable
++    bool extra = false; // has attributes (action or unique id, text, teleport, door id, contents ...)
++    int count = 1;
++};
++
++struct Tile {
++    int x = 0;
++    int y = 0;
++    bool house = false;
++    std::vector<StackItem> items; // bottom first, the way the map keeps them
++};
++
++inline bool hasGround(const Tile &t)
++{
++    for (const StackItem &it : t.items)
++        if (it.category == 0 || it.kind == Kind::Ground) return true;
++    return false;
++}
++
++// ------------------------------------------------------------------ learn
++
++struct GroundShare {
++    std::string brush;            // the ground brush, else "id:N"
++    std::vector<cs::Weighted> ids; // the ground ids of the brush seen, weight = tiles
++    int tiles = 0;
++    double share = 0.0; // of the tiles with a ground
++};
++
++struct DecorShare {
++    std::string group;  // doodad brush ("doodad:Trees"), else "item:N"
++    std::string ground; // the ground brush it stood on most
++    std::vector<cs::Weighted> ids;
++    int tiles = 0;
++    double density = 0.0; // tiles with the group / tiles of that ground
++    bool block = false;
++};
++
++struct WallShare {
++    std::string brush;
++    int tiles = 0;
++    double share = 0.0; // of the tiles with a ground
++};
++
++struct Profile {
++    std::string name;
++    std::string word; // the prompt word of the profile
++    int tiles = 0;        // selected tiles read
++    int groundTiles = 0;  // of them with a ground
++    int decorTiles = 0;   // with at least one decoration item
++    int borderItems = 0;  // left out
++    std::vector<GroundShare> grounds; // by share, largest first
++    std::vector<DecorShare> decor;    // by density, largest first
++    std::vector<WallShare> walls;     // by share, largest first
++    double decorDensity = 0.0;        // decorTiles / groundTiles
++    std::string error;
++    bool ok() const { return error.empty(); }
++};
++
++constexpr int kMinLearnTiles = 25;      // fewer ground tiles are no statistics
++constexpr double kPatchShareMin = 0.05; // a ground brush under this share is folded into the main concept
++constexpr int kLearnTileLimit = 100000;
++
++// the prompt word of a name: its lower case ASCII letters and digits run together, at most 32, because the prompt
++// reader splits a word at anything else ("Minha Caverna!" -> "minhacaverna", "Pântano 2" -> "pantano2")
++inline std::string slug(const std::string &name)
++{
++    std::string out;
++    for (char ch : cs::normalise(name)) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) out.push_back(ch);
++    }
++    if (out.size() > 32) out.resize(32);
++    return out;
++}
++
++namespace detail {
++
++inline std::vector<cs::Weighted> weightedFrom(const std::map<int, int> &counts)
++{
++    std::vector<cs::Weighted> out;
++    for (const auto &kv : counts) out.push_back({kv.first, kv.second});
++    std::stable_sort(out.begin(), out.end(), [](const cs::Weighted &a, const cs::Weighted &b) { return a.weight > b.weight; });
++    return out;
++}
++
++inline std::string groundKey(const StackItem &it)
++{
++    return it.brush.empty() ? "id:" + std::to_string(it.id) : it.brush;
++}
++
++} // namespace detail
++
++inline Profile learn(const std::vector<Tile> &tiles, const std::string &name)
++{
++    Profile p;
++    p.name = name;
++    p.word = slug(name);
++    if (p.word.empty()) { p.error = "the name needs a letter or a digit"; return p; }
++    if (tiles.size() > static_cast<size_t>(kLearnTileLimit)) {
++        p.error = "at most " + std::to_string(kLearnTileLimit) + " tiles";
++        return p;
++    }
++    std::map<std::string, std::map<int, int>> groundIds; // brush -> id -> tiles
++    std::map<std::string, int> groundTiles;
++    std::map<std::string, std::map<int, int>> decorIds;          // group -> id -> items
++    std::map<std::string, int> decorTiles;                       // group -> tiles
++    std::map<std::string, std::map<std::string, int>> decorOn;   // group -> ground -> tiles
++    std::map<std::string, int> decorBlock;                       // group -> blocking items
++    std::map<std::string, int> wallTiles;
++    for (const Tile &t : tiles) {
++        ++p.tiles;
++        std::string ground;
++        std::set<std::string> groups, walls;
++        for (const StackItem &it : t.items) {
++            if (it.kind == Kind::Ground || it.category == 0) {
++                if (ground.empty()) {
++                    ground = detail::groundKey(it);
++                    ++groundIds[ground][it.id];
++                }
++            } else if (it.kind == Kind::Border) {
++                ++p.borderItems;
++            } else if (it.kind == Kind::Wall) {
++                walls.insert(it.brush.empty() ? "id:" + std::to_string(it.id) : it.brush);
++            } else {
++                const std::string g = it.brush.empty() ? "item:" + std::to_string(it.id) : it.brush;
++                ++decorIds[g][it.id];
++                if (it.block) ++decorBlock[g];
++                groups.insert(g);
++            }
++        }
++        if (ground.empty()) continue; // a tile without a ground counts for nothing but the total
++        ++p.groundTiles;
++        ++groundTiles[ground];
++        if (!groups.empty()) ++p.decorTiles;
++        for (const std::string &g : groups) {
++            ++decorTiles[g];
++            ++decorOn[g][ground];
++        }
++        for (const std::string &w : walls) ++wallTiles[w];
++    }
++    if (p.groundTiles < kMinLearnTiles) {
++        p.error = "select at least " + std::to_string(kMinLearnTiles) + " tiles with a ground (" + std::to_string(p.groundTiles)
++                  + " now)";
++        return p;
++    }
++    const double gt = static_cast<double>(p.groundTiles);
++    for (const auto &kv : groundTiles) {
++        GroundShare g;
++        g.brush = kv.first;
++        g.tiles = kv.second;
++        g.share = kv.second / gt;
++        g.ids = detail::weightedFrom(groundIds[kv.first]);
++        p.grounds.push_back(std::move(g));
++    }
++    std::stable_sort(p.grounds.begin(), p.grounds.end(), [](const GroundShare &a, const GroundShare &b) {
++        return a.tiles != b.tiles ? a.tiles > b.tiles : a.brush < b.brush;
++    });
++    for (const auto &kv : decorTiles) {
++        DecorShare d;
++        d.group = kv.first;
++        d.tiles = kv.second;
++        int best = -1;
++        for (const auto &on : decorOn[kv.first])
++            if (on.second > best) { best = on.second; d.ground = on.first; }
++        const int onTiles = std::max(1, groundTiles[d.ground]);
++        d.density = std::min(1.0, static_cast<double>(decorOn[kv.first][d.ground]) / onTiles);
++        d.ids = detail::weightedFrom(decorIds[kv.first]);
++        int items = 0;
++        for (const cs::Weighted &w : d.ids) items += w.weight;
++        d.block = decorBlock[kv.first] * 2 > items; // most of its items block
++        p.decor.push_back(std::move(d));
++    }
++    std::stable_sort(p.decor.begin(), p.decor.end(), [](const DecorShare &a, const DecorShare &b) {
++        return a.density != b.density ? a.density > b.density : a.group < b.group;
++    });
++    for (const auto &kv : wallTiles) p.walls.push_back({kv.first, kv.second, kv.second / gt});
++    std::stable_sort(p.walls.begin(), p.walls.end(), [](const WallShare &a, const WallShare &b) {
++        return a.tiles != b.tiles ? a.tiles > b.tiles : a.brush < b.brush;
++    });
++    p.decorDensity = p.decorTiles / gt;
++    return p;
++}
++
++// a few lines for the panel's log
++inline std::vector<std::string> summary(const Profile &p)
++{
++    std::vector<std::string> out;
++    if (!p.ok()) { out.push_back("Learn from Map: " + p.error); return out; }
++    const auto pct = [](double v) {
++        char buf[32];
++        std::snprintf(buf, sizeof buf, "%.0f%%", v * 100.0);
++        return std::string(buf);
++    };
++    out.push_back("Learned \"" + p.name + "\" (word: " + p.word + ") from " + std::to_string(p.groundTiles)
++                  + " tiles with a ground");
++    std::string g = "Grounds:";
++    for (size_t i = 0; i < p.grounds.size() && i < 6; ++i)
++        g += (i ? ", " : " ") + p.grounds[i].brush + " " + pct(p.grounds[i].share);
++    out.push_back(g);
++    std::string d = "Decoration: " + pct(p.decorDensity) + " of the tiles";
++    for (size_t i = 0; i < p.decor.size() && i < 6; ++i)
++        d += (i ? ", " : "; ") + p.decor[i].group + " " + pct(p.decor[i].density) + " on " + p.decor[i].ground;
++    out.push_back(d);
++    if (!p.walls.empty()) {
++        std::string w = "Walls (kept in the profile, the generator lays none):";
++        for (size_t i = 0; i < p.walls.size() && i < 4; ++i)
++            w += (i ? ", " : " ") + p.walls[i].brush + " " + pct(p.walls[i].share);
++        out.push_back(w);
++    }
++    out.push_back("Shares only, no tile is copied. Type \"" + p.word + "\" in the prompt, or pick the preset.");
++    return out;
++}
++
++// ------------------------------------------------------------------ the profile in the scenario table
++
++inline std::string learnedKey(const std::string &word) { return "learned:" + word; }
++
++// the key of a table concept (not a learned one) the word already stands for ("cave", "caves"), else empty:
++// a learned profile may not take a word of the table
++inline std::string wordTaken(const cs::Table &table, const std::string &word)
++{
++    const int c = cs::conceptForWord(table, cs::normalise(word));
++    if (c < 0) return {};
++    const std::string &key = table.concepts[static_cast<size_t>(c)].key;
++    return key.compare(0, 8, "learned:") == 0 ? std::string() : key;
++}
++
++// removes the concepts of one learned word (all learned concepts when word is empty)
++inline void removeLearned(cs::Table &table, const std::string &word = std::string())
++{
++    const std::string main = word.empty() ? std::string("learned:") : learnedKey(word);
++    table.concepts.erase(std::remove_if(table.concepts.begin(), table.concepts.end(),
++                                        [&](const cs::Concept &c) {
++                                            if (word.empty()) return c.key.compare(0, main.size(), main) == 0;
++                                            return c.key == main || c.key.compare(0, main.size() + 1, main + "/") == 0;
++                                        }),
++                         table.concepts.end());
++}
++
++namespace detail {
++
++inline unsigned colourOf(const std::string &text)
++{
++    uint32_t h = 2166136261u;
++    for (char ch : text) h = (h ^ static_cast<unsigned char>(ch)) * 16777619u;
++    // a mid-bright colour: each channel 64..191
++    return ((64u + (h & 127u)) << 16) | ((64u + ((h >> 8) & 127u)) << 8) | (64u + ((h >> 16) & 127u));
++}
++
++// the chance of each group so that, tried in order with one piece per tile, group k lands on `density[k]` of the
++// tiles: p_k = d_k / (1 - sum of the earlier d)
++inline std::vector<double> sequentialChances(const std::vector<double> &density)
++{
++    std::vector<double> out;
++    double used = 0.0;
++    for (double d : density) {
++        const double room = 1.0 - used;
++        out.push_back(room <= 1e-9 ? 0.0 : std::clamp(d / room, 0.0, 1.0));
++        used = std::min(1.0, used + d);
++    }
++    return out;
++}
++
++} // namespace detail
++
++// adds the profile's concepts (after removing an earlier profile of the same word); returns the index of the
++// main concept, -1 when the profile has no ground
++inline int addToTable(cs::Table &table, const Profile &p)
++{
++    if (!p.ok() || p.grounds.empty() || p.word.empty()) return -1;
++    removeLearned(table, p.word);
++    // the main ground and the patch grounds (5% or more); a smaller ground joins the main one's ids
++    std::vector<const GroundShare *> patches;
++    cs::Concept main;
++    main.key = learnedKey(p.word);
++    main.words = {p.word};
++    main.role = "area";
++    main.grounds = p.grounds.front().ids;
++    main.colour = detail::colourOf(p.word);
++    for (size_t i = 1; i < p.grounds.size(); ++i) {
++        if (p.grounds[i].share >= kPatchShareMin) patches.push_back(&p.grounds[i]);
++        else
++            for (const cs::Weighted &w : p.grounds[i].ids) main.grounds.push_back(w);
++    }
++    // decoration by the ground it stood on; a ground folded into the main one gives its decoration to it
++    const auto decorFor = [&](const std::string &ground, bool isMain) {
++        std::vector<const DecorShare *> list;
++        for (const DecorShare &d : p.decor) {
++            bool mine = d.ground == ground;
++            if (!mine && isMain) {
++                bool patchGround = false;
++                for (const GroundShare *g : patches)
++                    if (g->brush == d.ground) patchGround = true;
++                mine = !patchGround;
++            }
++            if (mine) list.push_back(&d);
++        }
++        std::vector<double> density;
++        for (const DecorShare *d : list) density.push_back(d->density);
++        const std::vector<double> chance = detail::sequentialChances(density);
++        std::vector<cs::DecorGroup> out;
++        for (size_t i = 0; i < list.size(); ++i)
++            out.push_back({list[i]->group, list[i]->ids, chance[i], list[i]->block});
++        return out;
++    };
++    main.decor = decorFor(p.grounds.front().brush, true);
++    const int mainIndex = static_cast<int>(table.concepts.size());
++    table.concepts.push_back(std::move(main));
++    // the patches take, in order, share / (what the earlier ones left) of the base cells; the generator divides
++    // a patch share by the square root of the patch count, so it is multiplied back here
++    const double root = std::sqrt(static_cast<double>(std::max<size_t>(1, patches.size())));
++    double used = 0.0;
++    for (const GroundShare *g : patches) {
++        cs::Concept c;
++        c.key = learnedKey(p.word) + "/" + g->brush;
++        c.role = "area";
++        c.grounds = g->ids;
++        const double room = std::max(0.05, 1.0 - used);
++        c.share = std::clamp(g->share / room, 0.02, 0.6) * root;
++        used += g->share;
++        c.colour = detail::colourOf(c.key);
++        c.decor = decorFor(g->brush, false);
++        table.concepts.push_back(std::move(c));
++    }
++    return mainIndex;
++}
++
++// the prompt with the patch concepts of each learned main concept right after it ("myswamp with road" ->
++// learned:myswamp, learned:myswamp/mud, road)
++inline cs::Prompt expandLearned(const cs::Table &table, const cs::Prompt &prompt)
++{
++    cs::Prompt out = prompt;
++    out.concepts.clear();
++    for (int c : prompt.concepts) {
++        if (std::find(out.concepts.begin(), out.concepts.end(), c) == out.concepts.end()) out.concepts.push_back(c);
++        if (c < 0 || c >= static_cast<int>(table.concepts.size())) continue;
++        const std::string &key = table.concepts[static_cast<size_t>(c)].key;
++        if (key.compare(0, 8, "learned:") != 0 || key.find('/') != std::string::npos) continue;
++        const std::string prefix = key + "/";
++        for (size_t i = 0; i < table.concepts.size(); ++i)
++            if (table.concepts[i].key.compare(0, prefix.size(), prefix) == 0
++                && std::find(out.concepts.begin(), out.concepts.end(), static_cast<int>(i)) == out.concepts.end())
++                out.concepts.push_back(static_cast<int>(i));
++    }
++    return out;
++}
++
++// ------------------------------------------------------------------ JSON of a profile
++
++namespace detail {
++
++inline std::string jsonString(const std::string &s)
++{
++    std::string out = "\"";
++    for (char ch : s) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if (c == '"') out += "\\\"";
++        else if (c == '\\') out += "\\\\";
++        else if (c == '\n') out += "\\n";
++        else if (c == '\t') out += "\\t";
++        else if (c < 0x20) {
++            char buf[8];
++            std::snprintf(buf, sizeof buf, "\\u%04x", c);
++            out += buf;
++        } else out.push_back(ch);
++    }
++    return out + "\"";
++}
++
++inline std::string jsonNumber(double v)
++{
++    char buf[32];
++    std::snprintf(buf, sizeof buf, "%.4f", v);
++    std::string s = buf;
++    while (s.size() > 1 && s.back() == '0') s.pop_back();
++    if (!s.empty() && s.back() == '.') s.pop_back();
++    return s;
++}
++
++inline std::string jsonIds(const std::vector<cs::Weighted> &ids)
++{
++    std::string out = "[";
++    for (size_t i = 0; i < ids.size(); ++i)
++        out += (i ? "," : "") + std::string("[") + std::to_string(ids[i].id) + "," + std::to_string(ids[i].weight) + "]";
++    return out + "]";
++}
++
++} // namespace detail
++
++// {"v":1,"name":...,"word":...,"tiles":N,"groundTiles":N,"decorDensity":D,"grounds":[{"brush","tiles","share",
++// "ids":[[id,weight],...]}],"decor":[{"group","ground","tiles","density","block","ids"}],"walls":[{"brush","tiles",
++// "share"}]}: counts and shares only, no position
++inline std::string profileJson(const Profile &p)
++{
++    using namespace detail;
++    std::string out = "{\"v\":1,\"name\":" + jsonString(p.name) + ",\"word\":" + jsonString(p.word)
++                      + ",\"tiles\":" + std::to_string(p.tiles) + ",\"groundTiles\":" + std::to_string(p.groundTiles)
++                      + ",\"decorTiles\":" + std::to_string(p.decorTiles) + ",\"decorDensity\":" + jsonNumber(p.decorDensity)
++                      + ",\"grounds\":[";
++    for (size_t i = 0; i < p.grounds.size(); ++i) {
++        const GroundShare &g = p.grounds[i];
++        out += (i ? "," : "") + std::string("{\"brush\":") + jsonString(g.brush) + ",\"tiles\":" + std::to_string(g.tiles)
++               + ",\"share\":" + jsonNumber(g.share) + ",\"ids\":" + jsonIds(g.ids) + "}";
++    }
++    out += "],\"decor\":[";
++    for (size_t i = 0; i < p.decor.size(); ++i) {
++        const DecorShare &d = p.decor[i];
++        out += (i ? "," : "") + std::string("{\"group\":") + jsonString(d.group) + ",\"ground\":" + jsonString(d.ground)
++               + ",\"tiles\":" + std::to_string(d.tiles) + ",\"density\":" + jsonNumber(d.density)
++               + ",\"block\":" + (d.block ? "true" : "false") + ",\"ids\":" + jsonIds(d.ids) + "}";
++    }
++    out += "],\"walls\":[";
++    for (size_t i = 0; i < p.walls.size(); ++i) {
++        const WallShare &w = p.walls[i];
++        out += (i ? "," : "") + std::string("{\"brush\":") + jsonString(w.brush) + ",\"tiles\":" + std::to_string(w.tiles)
++               + ",\"share\":" + jsonNumber(w.share) + "}";
++    }
++    return out + "]}";
++}
++
++// the checks a profile read back (from the panel's settings) must pass before it goes into the table
++inline std::string validate(Profile &p)
++{
++    p.word = slug(p.word.empty() ? p.name : p.word);
++    if (p.word.empty()) return "no word";
++    if (p.grounds.empty()) return "no ground";
++    for (GroundShare &g : p.grounds) {
++        g.share = std::clamp(g.share, 0.0, 1.0);
++        g.ids.erase(std::remove_if(g.ids.begin(), g.ids.end(),
++                                   [](const cs::Weighted &w) { return w.id <= 0 || w.id > 65535 || w.weight <= 0; }),
++                    g.ids.end());
++        if (g.ids.empty()) return "a ground without an id";
++    }
++    for (DecorShare &d : p.decor) {
++        d.density = std::clamp(d.density, 0.0, 1.0);
++        d.ids.erase(std::remove_if(d.ids.begin(), d.ids.end(),
++                                   [](const cs::Weighted &w) { return w.id <= 0 || w.id > 65535 || w.weight <= 0; }),
++                    d.ids.end());
++    }
++    p.decor.erase(std::remove_if(p.decor.begin(), p.decor.end(), [](const DecorShare &d) { return d.ids.empty(); }),
++                  p.decor.end());
++    std::stable_sort(p.grounds.begin(), p.grounds.end(),
++                     [](const GroundShare &a, const GroundShare &b) { return a.share > b.share; });
++    std::stable_sort(p.decor.begin(), p.decor.end(),
++                     [](const DecorShare &a, const DecorShare &b) { return a.density > b.density; });
++    p.error.clear();
++    return {};
++}
++
++// true when some n x n window of `out` equals a window of `ref` (both grids of ground ids, 0 = nothing): the copy
++// guard of the tests, a learned area must never repeat a piece of its source
++inline bool copiesWindow(const std::vector<int> &ref, int rw, int rh, const std::vector<int> &out, int ow, int oh, int n = 8)
++{
++    if (rw < n || rh < n || ow < n || oh < n) return false;
++    for (int oy = 0; oy + n <= oh; ++oy)
++        for (int ox = 0; ox + n <= ow; ++ox) {
++            bool full = true;
++            for (int k = 0; k < n * n && full; ++k)
++                if (out[static_cast<size_t>(oy + k / n) * ow + ox + k % n] == 0) full = false;
++            if (!full) continue;
++            for (int ry = 0; ry + n <= rh; ++ry)
++                for (int rx = 0; rx + n <= rw; ++rx) {
++                    bool same = true;
++                    for (int k = 0; k < n * n && same; ++k)
++                        same = ref[static_cast<size_t>(ry + k / n) * rw + rx + k % n]
++                               == out[static_cast<size_t>(oy + k / n) * ow + ox + k % n];
++                    if (same) return true;
++                }
++        }
++    return false;
++}
++
++// ------------------------------------------------------------------ auto-complete
++
++struct Rect {
++    bool valid = false;
++    int x0 = 0, y0 = 0, x1 = -1, y1 = -1; // inclusive
++};
++
++struct FillPlan {
++    std::string brush;  // the dominant ground brush, else "id:N"
++    int groundId = 0;   // its most common ground id
++    std::vector<std::pair<int, int>> targets; // positions to fill, row by row
++    int fromSelected = 0;  // selected tiles with no ground
++    int fromHoles = 0;     // positions inside the area with no tile
++    int houseSkipped = 0;  // selected house tiles with no ground: left alone
++    bool usedRect = false; // the dragged rectangle gave the area
++    std::string error;
++    bool ok() const { return error.empty(); }
++};
++
++constexpr int kFillLimit = 100000;
++
++// the most common ground brush of the tiles (ties: the smaller key) and its most common id (ties: the smaller id)
++inline std::pair<std::string, int> dominantGround(const std::vector<Tile> &tiles)
++{
++    std::map<std::string, int> brushes;
++    std::map<std::string, std::map<int, int>> ids;
++    for (const Tile &t : tiles)
++        for (const StackItem &it : t.items)
++            if (it.kind == Kind::Ground || it.category == 0) {
++                const std::string k = detail::groundKey(it);
++                ++brushes[k];
++                ++ids[k][it.id];
++                break;
++            }
++    std::string best;
++    int n = 0;
++    for (const auto &kv : brushes)
++        if (kv.second > n) { n = kv.second; best = kv.first; }
++    if (best.empty()) return {std::string(), 0};
++    int id = 0, m = 0;
++    for (const auto &kv : ids[best])
++        if (kv.second > m) { m = kv.second; id = kv.first; }
++    return {best, id};
++}
++
++// the cells of a w x h grid not in `mask` that are not 4-connected to the grid's edge through cells not in the
++// mask: the holes the mask encloses
++inline std::vector<uint8_t> enclosedHoles(const std::vector<uint8_t> &mask, int w, int h)
++{
++    std::vector<uint8_t> outside(mask.size(), 0);
++    std::vector<int> stack;
++    const auto push = [&](int x, int y) {
++        if (x < 0 || y < 0 || x >= w || y >= h) return;
++        const size_t i = static_cast<size_t>(y) * w + x;
++        if (mask[i] || outside[i]) return;
++        outside[i] = 1;
++        stack.push_back(static_cast<int>(i));
++    };
++    for (int x = 0; x < w; ++x) { push(x, 0); push(x, h - 1); }
++    for (int y = 0; y < h; ++y) { push(0, y); push(w - 1, y); }
++    while (!stack.empty()) {
++        const int i = stack.back();
++        stack.pop_back();
++        const int x = i % w, y = i / w;
++        push(x - 1, y);
++        push(x + 1, y);
++        push(x, y - 1);
++        push(x, y + 1);
++    }
++    std::vector<uint8_t> holes(mask.size(), 0);
++    for (size_t i = 0; i < mask.size(); ++i) holes[i] = !mask[i] && !outside[i] ? 1 : 0;
++    return holes;
++}
++
++// what Auto-complete fills: the selected tiles with no ground (house tiles left alone) and the positions with no
++// tile inside the area: the dragged rectangle when it holds every selected tile, else the holes the selection
++// encloses. `rect` is the last rubber band; pass an invalid one when the selection did not come from a drag.
++inline FillPlan fillPlan(const std::vector<Tile> &selected, const Rect &rect)
++{
++    FillPlan plan;
++    if (selected.empty()) { plan.error = "select an area first"; return plan; }
++    const auto dom = dominantGround(selected);
++    if (dom.first.empty()) { plan.error = "the selection has no ground to copy"; return plan; }
++    plan.brush = dom.first;
++    plan.groundId = dom.second;
++    int minX = selected.front().x, maxX = minX, minY = selected.front().y, maxY = minY;
++    for (const Tile &t : selected) {
++        minX = std::min(minX, t.x);
++        maxX = std::max(maxX, t.x);
++        minY = std::min(minY, t.y);
++        maxY = std::max(maxY, t.y);
++    }
++    plan.usedRect = rect.valid && rect.x0 <= minX && rect.y0 <= minY && rect.x1 >= maxX && rect.y1 >= maxY
++                    && static_cast<long long>(rect.x1 - rect.x0 + 1) * (rect.y1 - rect.y0 + 1) <= 4LL * kFillLimit;
++    if (plan.usedRect) { minX = rect.x0; minY = rect.y0; maxX = rect.x1; maxY = rect.y1; }
++    const int w = maxX - minX + 1, h = maxY - minY + 1;
++    if (static_cast<long long>(w) * h > 4LL * kFillLimit) { plan.error = "the selection is too large"; return plan; }
++    std::vector<uint8_t> mask(static_cast<size_t>(w) * h, 0);
++    std::vector<uint8_t> want(mask.size(), 0);
++    for (const Tile &t : selected) {
++        const size_t i = static_cast<size_t>(t.y - minY) * w + (t.x - minX);
++        mask[i] = 1;
++        if (hasGround(t)) continue;
++        if (t.house) { ++plan.houseSkipped; continue; }
++        want[i] = 1;
++        ++plan.fromSelected;
++    }
++    if (plan.usedRect) {
++        for (size_t i = 0; i < mask.size(); ++i)
++            if (!mask[i]) { want[i] = 1; ++plan.fromHoles; }
++    } else {
++        const std::vector<uint8_t> holes = enclosedHoles(mask, w, h);
++        for (size_t i = 0; i < holes.size(); ++i)
++            if (holes[i]) { want[i] = 1; ++plan.fromHoles; }
++    }
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x)
++            if (want[static_cast<size_t>(y) * w + x]) plan.targets.push_back({minX + x, minY + y});
++    if (static_cast<int>(plan.targets.size()) > kFillLimit) {
++        plan.error = "more than " + std::to_string(kFillLimit) + " tiles to fill";
++        plan.targets.clear();
++    }
++    return plan;
++}
++
++// ------------------------------------------------------------------ auto-organize
++
++struct StackPlan {
++    std::vector<int> order;   // the indices of the kept items, bottom first
++    std::vector<int> removed; // the indices removed, highest first
++    int duplicates = 0;
++    int extraGrounds = 0;
++    bool changed = false;
++};
++
++// one ground at the bottom (a second ground without attributes goes, one with attributes stays right above it),
++// a later copy of an item (same id and count, neither with attributes) goes, then the bottom items by top order
++// and the other items in the order they had: the editor's placement rule (MapView::placeItemOnFloor)
++inline StackPlan organizeStack(const std::vector<StackItem> &items)
++{
++    StackPlan plan;
++    const int n = static_cast<int>(items.size());
++    std::vector<uint8_t> drop(static_cast<size_t>(n), 0);
++    int ground = -1;
++    std::vector<int> grounds, bottoms, others;
++    for (int i = 0; i < n; ++i) {
++        const StackItem &it = items[static_cast<size_t>(i)];
++        const bool isGround = it.category == 0 || it.kind == Kind::Ground;
++        if (isGround) {
++            if (ground < 0) { ground = i; continue; }
++            if (!it.extra) { drop[static_cast<size_t>(i)] = 1; ++plan.extraGrounds; continue; }
++            grounds.push_back(i);
++            continue;
++        }
++        bool dup = false;
++        if (!it.extra)
++            for (int j = 0; j < i && !dup; ++j) {
++                const StackItem &o = items[static_cast<size_t>(j)];
++                dup = !drop[static_cast<size_t>(j)] && !o.extra && o.id == it.id && o.count == it.count;
++            }
++        if (dup) { drop[static_cast<size_t>(i)] = 1; ++plan.duplicates; continue; }
++        (it.category == 1 ? bottoms : others).push_back(i);
++    }
++    std::stable_sort(bottoms.begin(), bottoms.end(), [&](int a, int b) {
++        return items[static_cast<size_t>(a)].topOrder < items[static_cast<size_t>(b)].topOrder;
++    });
++    if (ground >= 0) plan.order.push_back(ground);
++    plan.order.insert(plan.order.end(), grounds.begin(), grounds.end());
++    plan.order.insert(plan.order.end(), bottoms.begin(), bottoms.end());
++    plan.order.insert(plan.order.end(), others.begin(), others.end());
++    for (int i = n - 1; i >= 0; --i)
++        if (drop[static_cast<size_t>(i)]) plan.removed.push_back(i);
++    plan.changed = !plan.removed.empty();
++    for (size_t k = 0; k < plan.order.size() && !plan.changed; ++k)
++        if (plan.order[k] != static_cast<int>(k)) plan.changed = true;
++    return plan;
++}
++
++// the moves (from, to) that bring a stack from `current` (the original indices as they lie now, after the
++// removals) to `order`, for a move that takes the item out and puts it in at `to` (OtbmReader::moveItemAt)
++inline std::vector<std::pair<int, int>> moveSteps(std::vector<int> current, const std::vector<int> &order)
++{
++    std::vector<std::pair<int, int>> steps;
++    for (size_t to = 0; to < order.size() && to < current.size(); ++to) {
++        const auto it = std::find(current.begin() + static_cast<long>(to), current.end(), order[to]);
++        if (it == current.end()) continue;
++        const int from = static_cast<int>(it - current.begin());
++        if (from == static_cast<int>(to)) continue;
++        const int v = *it;
++        current.erase(it);
++        current.insert(current.begin() + static_cast<long>(to), v);
++        steps.push_back({from, static_cast<int>(to)});
++    }
++    return steps;
++}
++
++} // namespace cinders_select
++
++#endif
