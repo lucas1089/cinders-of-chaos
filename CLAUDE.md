@@ -22,7 +22,7 @@ Neither base tree is committed. The repo holds overlays, patches and install too
 
 ## Commands
 
-The Unity lines below (unity/, Unity manifest, Unity opcodes) are out of CI since O842 (owner 2026-12-02: Unity is not used). Run them by hand only.
+The Unity lines below (unity/, Unity manifest, Unity opcodes) are out of CI since O842, the Android game client lines (client/android: ApkFetcher, PlayIntegrityStatus) since O843 (owner 2026-12-02). Run them by hand only; android-client.yml stays manual. The admin app (android/) stays in CI.
 
 All checks CI runs (`.github/workflows/ci.yml`):
 

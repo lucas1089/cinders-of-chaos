@@ -83,18 +83,20 @@ RULES = [
     # server tests read pages and libraries of the site (legal, Discord, payments, guides)
     (('website/overlay/**', 'website/setup/**'), ('website', 'server-tests'), 'website pages, read by server tests'),
     (('website/**',), ('website',), 'website'),
-    (('unity/**',), ('art', 'checks'), 'Unity client'),
+    # out of CI (O842, O843, owner 2026-12-02): the Unity client and the Android game client, quick steps only
+    (('unity/**',), (), 'Unity client, out of CI'),
+    (('client/android/**',), (), 'Android game client, out of CI'),
     (('mapeditor/**',), ('checks',), 'map editor'),
     # what the native job reads in server/ and client/ (C++ headers, vectors, fuzz, key tools): everything
     (('server/src-patches/**', 'server/services/**', 'server/tools/*.cpp', 'server/tools/*.h', 'server/tools/fuzz/**',
       'server/tools/netfuzz*', 'server/tools/rsa_key*', 'server/tools/proxyprotocol*', 'server/tools/proxyprotocol*/**',
       'server/tools/*bench*', 'server/tools/packet_compress*'),
      (FULL,), 'engine patches and the native tests of server/tools'),
-    (('client/base-patches/**', 'client/android/**', 'client/overlay/src/**', 'client/tools/*.cpp', 'client/tools/*.h',
+    (('client/base-patches/**', 'client/overlay/src/**', 'client/tools/*.cpp', 'client/tools/*.h',
       'client/tools/chaos*', 'client/tools/*_patch_test.py', 'client/tools/set_rsa_key*', 'client/tools/ticket_vector*',
       'client/tools/gen_module_hashes*', 'client/tools/*bench*', 'client/tools/creaturehit*',
       'client/tools/sprites/drawn_wings/**', 'client/overlay/modules/game_chaosguard/**'),
-     (FULL,), 'client base patches, engine sources, the Android client and the native tests of client/tools'),
+     (FULL,), 'client base patches, engine sources and the native tests of client/tools'),
     # chaos-ctl.sh: check_desktop_commands.py holds the desktop app's table to it (a native step)
     (('server/deploy/chaos-ctl.sh',), GAME + ('desktop',), 'admin commands, also read by the desktop app check'),
     # the rest of server/ and client/: every job but native

@@ -4,7 +4,7 @@ name: CI
 # tools/ci/ci_scope.py maps them to the jobs and steps that read them; the other jobs need it. A push to main and a
 # manual run (workflow_dispatch) run every job and every step, as before. On a pull request:
 #   - a path no rule of ci_scope.py names, .github/**, tools/**, CLAUDE.md, docs/CREDITS.md, the engine patches and
-#     every file the native job reads (C++ tests, fuzz, key tools, patch guards, client/android, game_chaosguard):
+#     every file the native job reads (C++ tests, fuzz, key tools, patch guards, game_chaosguard):
 #     everything;
 #   - the rest of server/ (data, Lua, tests, tools, deploy) and of client/overlay and client/tools: every job but native;
 #   - android/, desktop/, launcher/, crates/, website/: only the steps whose `if:` names that area
@@ -1364,20 +1364,6 @@ jobs:
           # the Windows side of the setup (O552 phase C): type-checked only, it never runs on this machine
           rustup target add x86_64-pc-windows-gnu
           (cd launcher && cargo check --locked --target x86_64-pc-windows-gnu --all-targets)
-
-      - name: Android app update download (O313 step 8; ApkFetcher on a plain JVM against a local HTTP server)
-        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ')
-        run: |
-          mkdir "$RUNNER_TEMP/apkt"
-          javac -d "$RUNNER_TEMP/apkt" client/android/app/src/main/java/com/cindersofchaos/client/ApkFetcher.java client/android/tests/com/cindersofchaos/client/ApkFetcherTest.java
-          java -cp "$RUNNER_TEMP/apkt" com.cindersofchaos.client.ApkFetcherTest
-
-      - name: Android Play Integrity status line (O828; PlayIntegrityStatus on a plain JVM)
-        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ')
-        run: |
-          mkdir "$RUNNER_TEMP/pit"
-          javac -d "$RUNNER_TEMP/pit" client/android/app/src/main/java/com/cindersofchaos/client/PlayIntegrityStatus.java client/android/tests/com/cindersofchaos/client/PlayIntegrityStatusTest.java
-          java -cp "$RUNNER_TEMP/pit" com.cindersofchaos.client.PlayIntegrityStatusTest
 
   checks:
     needs: scope
