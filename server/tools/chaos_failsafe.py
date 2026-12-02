@@ -17,7 +17,7 @@ hung engine. This adds, each part switched by /etc/chaos/failsafe.conf (KEY=VALU
                is on, `chaos_update.sh --rollback --now` in its own transient unit (the database is never touched by it).
                Never twice in a row: a second automatic rollback needs a newer update. Otherwise one loud alert per loop
                with the admin app path. While the database is down a crash loop never rolls back.
-  autoRollback off by default.
+  autoRollback on by default (owner 2026-12-02); failsafe-set autoRollback off turns it off.
   boot         once per boot (or the first run): every enabled chaos-* unit (timers; services that are not oneshot) and
                the database unit that is not active is started, and the run says which.
   disk         free space under diskMinFreeMB (1024) on the server folder, the log folder or the backup folder: compress
@@ -44,7 +44,7 @@ import time
 import urllib.request
 
 DEFAULTS = {'db': 'on', 'companions': 'on', 'crashLoop': 'on', 'crashLoopCount': '5', 'crashLoopMinutes': '15',
-            'autoRollback': 'off', 'boot': 'on', 'disk': 'on', 'diskMinFreeMB': '1024'}
+            'autoRollback': 'on', 'boot': 'on', 'disk': 'on', 'diskMinFreeMB': '1024'}
 SWITCHES = ('db', 'companions', 'crashLoop', 'autoRollback', 'boot', 'disk')
 NUMBERS = {'crashLoopCount': (2, 50), 'crashLoopMinutes': (5, 240), 'diskMinFreeMB': (100, 1000000)}
 COMPANIONS = ('chaos-clientservices', 'chaos-wsbridge', 'chaos-cloudflared')

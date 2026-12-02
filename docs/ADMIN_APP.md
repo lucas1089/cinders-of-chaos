@@ -323,7 +323,7 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   um reinício da VPS o que estava ligado, compacta os logs com o disco cheio e avisa no Discord quando o jogo cai 5 vezes
   em 15 minutos. Estado mostra as chaves, o banco, os serviços, o disco e as últimas ações. Instalar copia o vigia e o
   reinício automático do banco e liga o timer (não reinicia nada; rode uma vez e de novo quando uma atualização mudar o
-  vigia). A volta automática de versão vem desligada; ligada, volta à versão anterior uma vez quando as quedas vêm logo
+  vigia). A volta automática de versão vem ligada (dono 2026-12-02); ligada, volta à versão anterior uma vez quando as quedas vêm logo
   depois de uma atualização (o banco não é mexido). Detalhes: server/README.md "Failsafe (O830)"; o que fazer fora da VPS:
   docs/LAUNCH.md "Running it". O cartão é novo: precisa do APK novo (Config > Atualização do app); os comandos funcionam
   pelo SSH sem isso.

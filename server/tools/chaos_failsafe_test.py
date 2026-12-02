@@ -152,7 +152,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # ---- settings
     c = F.load_conf(o['--conf'])
-    ok(c == F.DEFAULTS and c['autoRollback'] == 'off' and c['db'] == 'on', 'no file: the defaults, autoRollback off')
+    ok(c == F.DEFAULTS and c['autoRollback'] == 'on' and c['db'] == 'on', 'no file: the defaults, autoRollback on (owner 2026-12-02)')
     with open(o['--conf'], 'w') as f:
         f.write('# mine\nautoRollback=on\ndb=maybe\ncrashLoopCount=1\nrm -rf /=on\ndisk = off\n')
     c = F.load_conf(o['--conf'])
@@ -287,12 +287,12 @@ with tempfile.TemporaryDirectory() as tmp:
     m = machine()
     m.crashes = [NOW - 60 * i for i in range(5)]
     write_update(up, NOW - 3600)
-    st, _ = F.run(m, cfg(), {'boot_id': 'boot-1'}, o, NOW)
+    st, _ = F.run(m, cfg(autoRollback='off'), {'boot_id': 'boot-1'}, o, NOW)
     ok(not m.rollbacks and st['loop_alerted'] and any('volta automática desligada' in p and 'Voltar versão' in p
                                                       and 'chaos-ctl.sh rollback now' in p for p in m.posts),
        'loop after an update, autoRollback off: no rollback, one loud alert with the admin app path: %r' % m.posts)
     n = len(m.posts)
-    st, _ = F.run(m, cfg(), st, o, NOW + 60)
+    st, _ = F.run(m, cfg(autoRollback='off'), st, o, NOW + 60)
     ok(len(m.posts) == n, 'the alert is posted once per loop')
     m.crashes = []
     st, _ = F.run(m, cfg(), st, o, NOW + 120)
