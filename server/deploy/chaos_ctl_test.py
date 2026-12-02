@@ -508,7 +508,10 @@ def main():
                     '>> Loading config\nServer Online\n'
                     + ('Lua Script Error: [Event Interface]\ndata/events/scripts/player.lua:Player@onLook\n'
                        'attempt to index a nil value\nnormal line\n') * 3
-                    + '[2026-10-20 09:15:02] Exception: bad thing\n[2026-10-20 09:16:40] Exception: bad thing\n')
+                    + '[2026-10-20 09:15:02] Exception: bad thing\n[2026-10-20 09:16:40] Exception: bad thing\n'
+                    + ('Lua Script Error: [Main Interface]\nin a timer event called from:\n(Unknown scriptfile)\n'
+                       'data/scripts/chaos/x.lua:7: attempt to call a nil value\nstack traceback:\n'
+                       '\t[C]: in function \'f\'\n') * 2)
         awks = []
         for name in ('mawk', 'gawk', 'busybox'):
             path = subprocess.run(['bash', '-c', 'command -v ' + name], capture_output=True, text=True).stdout.strip()
@@ -532,6 +535,9 @@ def main():
             check('3x Lua Script Error: [Event Interface] | data/events/scripts/player.lua:Player@onLook | '
                   'attempt to index a nil value' in lines, '%s errors: a Lua error with its two lines, counted: %r' % (name, lines))
             check('2x Exception: bad thing [2026-10-20 09:16:40]' in lines, '%s errors: timestamps kept apart: %r' % (name, lines))
+            check('2x Lua Script Error: [Main Interface] | in a timer event called from: | (Unknown scriptfile) | '
+                  'data/scripts/chaos/x.lua:7: attempt to call a nil value' in lines,
+                  '%s errors: a timer error keeps its message, not the traceback: %r' % (name, lines))
             check(not any('MySQL' in l for l in lines), '%s errors: an older start is hidden by default' % name)
             check(lines[-1:] == ['@older 1'], '%s errors: says one older start had errors: %r' % (name, lines[-1:]))
             r = run('errors', 'all', extra=extra)
@@ -539,9 +545,9 @@ def main():
                   '%s errors all: the older start, counted: %r' % (name, r.stdout))
             check(r.stdout.index('2026-10-16') < r.stdout.index('2026-10-20 08'), '%s errors all: oldest first' % name)
             r = run('errors', '1', extra=extra)
-            check(r.stdout.count('x ') == 1 and 'Exception' in r.stdout, '%s errors 1: only the newest entry' % name)
+            check(r.stdout.count('x ') == 1 and 'timer event' in r.stdout, '%s errors 1: only the newest entry' % name)
             out = dict(l.split('=', 1) for l in run('status', extra=extra).stdout.splitlines() if '=' in l)
-            check(out.get('errors') == '5', '%s status: errors since the last start: %r' % (name, out.get('errors')))
+            check(out.get('errors') == '7', '%s status: errors since the last start: %r' % (name, out.get('errors')))
         check(run('errors', 'x').returncode != 0, 'errors: N must be a number')
 
         # ---- errors clear: a marker line, the list counts only what comes after it; the log keeps every line
