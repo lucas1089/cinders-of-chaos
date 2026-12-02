@@ -37209,6 +37209,19 @@ before a door or teleport for one. All five map tools read items.xml through one
 entry with a body only (a tag closed by `/>` is skipped), fromid / toid ranges whole (the last two tools skipped ranges
 before). `area_import.py` keeps its bytes (the hunt chunks held by sha256). Test: `tools/items_xml_test.py`.
 
+#### Donor map candidates kept for later (owner 2026-12-02)
+
+The four hunts and the room the survey recommended are the ones above. The owner keeps the others for later. Nothing of them is cut or committed. Boxes are on the donated map "servidor B" unless named. Import one with the steps above: a `.spec`, then `area_import.py extract`.
+
+| Candidate | Box | Floor | Walkable tiles | Note |
+|---|---|---|---|---|
+| Ice island | 246,1298 - 334,1396 | 6 | 2,484 | close to our Rimewind Isle |
+| Fire fort | 380,1317 - 478,1372 | 6 | 1,752 | hunt, 12 KB chunk |
+| Lava depot | 1100,1093 - 1150,1125 | 7 | 256 | room mode, for an outpost |
+| City temple | 982,985 - 1019,1017 | 6 | 946 | room mode, only with a whole new city |
+
+The surveyed hunts of "servidor A" stay out. They are flat paths, too dense, with that server's own monsters.
+
 ## Hunt survival by class (O367) (`tools/survival_model.py`, `tools/survival_numbers.lua`, `chaos/survival_balance_config.lua`; Ninja guard in `thief_combat.lua`)
 Owner 2026-11-02 (pt-BR): a level 757 Ascended Ninja cannot hunt level 750 monsters (Cursed Ape, Gallows Oak 750, Grove
 Keeper 700), it takes too much damage; is the Thief line's defence normal? Computed, not measured in game.
