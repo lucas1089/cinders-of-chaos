@@ -1,7 +1,7 @@
 -- survival_numbers.lua: the class numbers of the survival model (tools/survival_model.py, server/README.md "Hunt survival
 -- by class (O367)") from the real data files, as JSON. Run from server/: luajit tools/survival_numbers.lua LEVEL [LEVEL ...]
 -- Prints {"balance": {...}, "classes": {...}, "evasion": {...}, "monkEvasion": {...}, "fx": {...}, "effects": {...},
--- "pace": {...}, "boost": {...}, "potions": {...}, "auras": {...}, "guard": {...}, "guardAt": {vocation id: {level: reduction}},
+-- "pace": {...}, "defence", "onehit", "huntCap" (O831), "boost": {...}, "potions": {...}, "auras": {...}, "guard": {...}, "guardAt": {vocation id: {level: reduction}},
 -- "builds": {class: {level: [build, ...]}}}.
 -- A build row is one Auto build of passive_builds_data.lua cut to the tree points of the level (Chaos.passive: one point
 -- every levelsPerPoint levels from startLevel), with the sums of the stats the model uses and the flags it holds.
@@ -18,6 +18,10 @@ local start = dofile("data/scripts/chaos/start_stats.lua")
 local pace = dofile("data/scripts/chaos/pace_config.lua")
 local boost = dofile("data/scripts/chaos/monster_damage_config.lua")
 local potions = dofile("data/scripts/chaos/potions_config.lua")
+-- O831: the one-hit model (tools/onehit_model.py) reads the same dump
+local defence = dofile("data/scripts/chaos/defence_config.lua")
+local onehit = dofile("data/scripts/chaos/onehit_balance_config.lua")
+local huntCap = dofile("data/scripts/chaos/hunt_hitcap_config.lua")
 
 -- the numbers block of passivetree_effects.lua (the file itself needs the engine's constants)
 local function effectsConfig()
@@ -123,7 +127,8 @@ print(json({
 	fx = {fleetShadow = ChaosClassTree.fx.ctFleetShadow.evasion, creedScale = ChaosClassTree.fx.ksBlackbloodCreed.evasionScale,
 		scarred = ChaosClassTree.fx.ksScarredDiscipline.reduction, immovable = ChaosClassTree.fx.ksImmovable.reduction},
 	effects = effectsConfig(),
-	pace = {damage = pace.damage, enabled = pace.enabled},
+	pace = {damage = pace.damage, baseDamage = pace.base.damage, enabled = pace.enabled},
+	defence = defence, onehit = onehit, huntCap = huntCap,
 	boost = {points = boost.points, enabled = boost.enabled, elemental = boost.elemental},
 	potions = {everfull = potions.everfull, amount = potions.amount},
 	auras = ChaosTemplar.cfg.aura.byVocation,

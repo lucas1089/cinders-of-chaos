@@ -10,7 +10,7 @@
   "closed": 15,
   "opcode": 79,
   "out": 25,
-  "passive": 118,
+  "passive": 119,
   "place": 15,
   "staff": 22
  },
@@ -12769,6 +12769,15 @@
     "hunt"
    ],
    "talkactions": []
+  },
+  "hunt_hitcap": {
+   "files": [
+    "hunt_hitcap.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "hunt_teleports": {
    "files": [

@@ -37237,6 +37237,54 @@ Keeper 700), it takes too much damage; is the Thief line's defence normal? Compu
 
 Seen in a client (2026-11-27, V33): a level 757 Ninja with the helper's Auto setup lived 40 s among 5-6 level 750 monsters of a hunt (health 3,000-8,000 of 9,200, about 2,100 damage a second taken, hits after the guard x0.6). Without healing it died in about 10 s among ten, as the model says.
 
+## One hit of a hunt monster (O831) (`tools/onehit_model.py`, `chaos/onehit_balance_config.lua`; the cap: `hunt_hitcap.lua`, `hunt_hitcap_core.lua`, `hunt_hitcap_config.lua`)
+Tester round 3: a level 248 character with 1,407 health died to one hit of 1,509 from a Frost Larva (a stock monster of pool
+level 225, melee max 3,200 in `data/spells/guardian_hits.csv`; hunts "Frost Hydra, Frost Larva (level 220-440)" and "Frosted
+Dragon, Frost Larva (level 220-370)" in `data/chaos_poi.lua`). The survival model (O367) counts seconds to die in a pack,
+not the single hit, and the hit caps (rift guardian O478, Nemesis O483, pinnacle O690) cover none of the hunt monsters.
+Computed, not measured in game; not seen live yet.
+- **Model.** `python3 -I server/tools/onehit_model.py [--all] [--nocap] [--check]`. Every entry of the bounty pool's `hunt`
+  list (no boss) with a row in `guardian_hits.csv` (758). Its hunt level: the lowest start of the "Hunting: ... (level A-B)"
+  points that name it, else its pool level (marked `*`). Its biggest roll of each kind as it reaches the player: the largest
+  roll x the engine bonus once (a level-scaled monster) x pace damage (`pace_config.lua` `base.damage` by pool level for a
+  stock monster, `damage` by its level for a scaled one) x the late boost (melee and physical) x the magic rank (x1.30, the
+  strongest rank the cap covers). The player at that level is the survival model's class row (same health, gear armour,
+  tree absorbs, toughness, Ninja guard; `tools/survival_numbers.lua` dumps both), median build of each class: a physical hit
+  takes the armour by hit size of the player defence layer (O464: A / (A + 0.07 H), with the tree's physical absorb at most
+  90%), an element hit the tree's all-element absorb (the level penalty of the resistances is left out, as in the survival
+  model: gear resistances meet it). No dodge, block or suppression: the hit that lands. Pool = the maximum health: a mana
+  shield line without the shield up is the case that dies (the cap counts the mana only while the shield is up). Share =
+  the landed hit / pool; frailest = the class with the largest share (the Mystic line almost everywhere), median over 21.
+- **Before.** 105 of 758 monsters take more than 70% of the frailest class's health in one hit at the low end of their
+  hunt, 40 more than 100%; the median class is one-shot by 8 (30 over 60%). At the normal rank alone: 51 over 70%, 23 over
+  100%. The top: Butcher Ogre 656% (pool 226 in the "level 10-230" hunt), Phantom Shade 439%, Giant Hornet 437%,
+  Shadowgeist 325%, Wyrmblood Abomination 234%, Hellfire Fighter 192%; Frost Larva 126% (a hit of 2,003 on an
+  Elementalist's 1,584 health at level 220; the median class 47%). They spread over every band from level 1 to 960, so a
+  tuning of a few monster files does not fix it.
+- **Fix: a hunt source of the hit cap** (option a). `hunt_hitcap.lua` is one more source of `ChaosHitCap`
+  (`hitcap_core.lua`, the rule, pool and events of the rift guardian cap): one hit of a common hunt monster on a player
+  takes at most `share` 0.60 of the pool. Common = a monster the pack layer paces (`ChaosPace.isPaced`: natural spawns,
+  generated areas and dungeons, base dungeon monsters and their ambush copies), or a monster's summon judged by its master,
+  of rank normal or magic (`hunt_hitcap_core.lua` `K.share`). Never a boss, an elite rank (rare, legendary, nemesis), a
+  rift guardian or any monster of the instanced modes (rifts, Descent, tower, invasions, arena, battleground, raid, world
+  and guild bosses, Omens, pinnacle: none is paced), a player or a player's summon. The smallest share of all sources
+  wins. Since the cap events must be the last health and mana events of every character, not only inside a rift, the login
+  (`ChaosHuntHitCapLogin`) calls `ChaosRift.capLast` at once and again `relogMs` (1 s) later, after every login event that
+  registers a health event of its own. `hunt_hitcap_config.lua` `enabled = false` switches it off.
+- **Why 0.60.** The rule of `onehit_balance_config.lua` `limit` is 0.70 of the frailest class's full health. 0.60 is the
+  share of the rift guardian and of the Nemesis, so no common monster hits harder for its size than those two, and it
+  leaves 40% of the health for a potion before the next hit. The cap only cuts the top rolls: a hit is never raised.
+- **After.** 0 monsters over 70% (143 reach the cap for the frailest class). Frost Larva: 950 on 1,584 (60%); the tester's
+  1,509 on 1,407 lands as 844. The hunts of the survival model (670-1000) keep 100% of their average damage (`drift`, the
+  cap never bites there), so the survival, pack, PvP, Descent and the other balance models do not move: every model's
+  `--check` and `--today` stays green.
+- **Not in it.** The elite ranks stay uncapped (a legendary one takes over 100% of the frailest health for 88 monsters, a
+  rare one for 66): they glow and carry a label, the owner may want them in the cap later (`ranks`). Gear resistances and
+  life from gear are not counted, so the real share is lower for a geared character.
+- **Tests.** `python3 -I server/tools/onehit_model.py --check && python3 -I server/tools/onehit_model_test.py` (CI);
+  `tests/hunt_hitcap_test.lua` (the rule, the source next to rift and Nemesis, the login, the Frost Larva hit) runs in the
+  server loop. The tester's finding "death within one hit from full health" (`tester_core.py`) is unchanged.
+
 ## Ember Descent model (O664) (`tools/descent_model.py`, `tools/descent_numbers.lua`, `chaos/descent_balance_config.lua`; the factors in `descent_core.lua` `paceScale`, `descent.lua` `spawnOne`)
 Measured live in O663: room 1 of the Descent is 2 waves of 4 monsters at 0.60-0.85 of the party level. A level 592 Warrior took
 2,611 damage a second (29% of its health), healed 1,053 a second, and 7 of 10 bots fled at 20%. The Mystic Baguemage hits 1,300-2,000.
