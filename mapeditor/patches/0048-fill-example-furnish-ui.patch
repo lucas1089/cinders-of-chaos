@@ -1,0 +1,753 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 18:15:00 +0000
+Subject: [PATCH 2/5] Rule cores: fill by example and furnish room
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Fill by example (editor/core/cinderswfc.h, O837). Tools > "Learn
+sample from selection (Aprender amostra da seleção)" keeps, for the
+session, the tiles of the selected painted area (a ground and its
+items, border pieces left out for the editor to lay again) and the
+neighbour pairs seen in each direction. Tools > "Fill selection by
+example (Preencher seleção pelo exemplo)" fills the selected tiles
+that have nothing on them: the painted tiles of the selection and the
+ring round it that the sample knows are kept and the fill must agree
+with them. One undo step; the grounds are bordered again. The status
+line says how many tiles were laid and, when no full solution was
+found, how many neighbour pairs disagree with the sample.
+
+Furnish room (editor/core/cindersfurnish.h, O837). Tools > "Furnish
+room... (Mobiliar sala...)" opens a small dialog: the kit (the themes
+of data/1098/cinders/decor_kits.json, the area planner's kits), the
+density and the light (0-250 %) and a variation number. The selection
+and a ring of one tile become the room: wall brush pieces are walls,
+door items are doors, selected tiles with a ground are floor, a tile
+that already holds an item is left alone. The pieces go in one undo
+step; the status line counts them by role and the walkable tiles a
+door still reaches.
+
+MapView gains learnSampleFromSelection(), cindersSampleReady(),
+fillSelectionByExample(), furnishInfo() and furnishSelection()
+(editor/map/mapview_cindersfill.cpp). Three new hotkey commands.
+
+Result: nothing changes until one of the three tools is used.
+---
+ CMakeLists.txt                                |   1 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/hotkeysettings.cpp                |   3 +
+ editor/map/mapview.h                          |  10 +
+ editor/map/mapview_cindersfill.cpp            | 344 ++++++++++++++++++
+ editor/qml/EditorScene.qml                    |  17 +-
+ editor/qml/components/MainMenuBar.qml         |  30 ++
+ editor/qml/dialogs/CindersFurnishDialog.qml   | 167 +++++++++
+ editor/qml/tools/CindersFurnishDialogTool.qml |  10 +
+ 9 files changed, 583 insertions(+), 1 deletion(-)
+ create mode 100644 editor/map/mapview_cindersfill.cpp
+ create mode 100644 editor/qml/dialogs/CindersFurnishDialog.qml
+ create mode 100644 editor/qml/tools/CindersFurnishDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5b2ac97..ca31164 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -185,6 +185,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderspalettes.cpp
+     editor/map/mapview_cindersstamps.cpp
+     editor/map/mapview_cindersrules.cpp
++    editor/map/mapview_cindersfill.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 491dc3a..94c8f11 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -83,6 +83,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/GoToPositionDialog.qml
+     editor/qml/dialogs/GroundClusterGeneratorDialog.qml
+     editor/qml/dialogs/ScenarioDialog.qml
++    editor/qml/dialogs/CindersFurnishDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -182,6 +183,7 @@ set(DME_QML_FILES
+     editor/qml/tools/GoToPositionDialogTool.qml
+     editor/qml/tools/GroundClusterGeneratorDialogTool.qml
+     editor/qml/tools/ScenarioDialogTool.qml
++    editor/qml/tools/CindersFurnishDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index de28f89..e7e0765 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -70,6 +70,9 @@ const Command commands[] = {
+     {"auto_organize_selection", "Auto-organize Selection", "Tools", "", "editor"},
+     {"auto_rules_while_painting", "Auto Rules While Painting", "Tools", "", "editor"},
+     {"apply_auto_rules_selection", "Apply Auto Rules to Selection", "Tools", "", "editor"},
++    {"learn_sample_selection", "Learn Sample from Selection", "Tools", "", "editor"},
++    {"fill_selection_example", "Fill Selection by Example", "Tools", "", "editor"},
++    {"furnish_room", "Furnish Room", "Tools", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+     {"show_palette", "Show palette", "View", "Ctrl+B", "window"},
+     {"show_fps", "Show FPS", "View", "", "window"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 9f995e7..e5ed9c5 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -900,6 +900,15 @@ public:
+     void setAutoRulesWhilePainting(bool on);
+     QString cindersStatus() const { return m_cindersStatus; }
+     Q_INVOKABLE void setCindersStatus(const QString &text);
++    // Fill by Example and Furnish Room (O839, mapview_cindersfill.cpp, editor/core/cinderswfc.h and cindersfurnish.h):
++    // learnSampleFromSelection() keeps the neighbour model of the selected painted tiles; fillSelectionByExample()
++    // fills the selected tiles with no ground from it in one undo step; furnishInfo() lists the kits of
++    // data/1098/cinders/decor_kits.json, furnishSelection() dresses the selected room (theme, density, light, seed).
++    Q_INVOKABLE QVariantMap learnSampleFromSelection();
++    Q_INVOKABLE bool cindersSampleReady() const;
++    Q_INVOKABLE QVariantMap fillSelectionByExample(int seed = 1);
++    Q_INVOKABLE QVariantMap furnishInfo();
++    Q_INVOKABLE QVariantMap furnishSelection(const QVariantMap &options);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1328,6 +1337,7 @@ private:
+     void cindersBeginEdit(CindersEditSave &save);
+     void cindersEndEdit(const CindersEditSave &save, const QSet<quint64> &borderAt);
+     QVariantMap cindersRunRules(int x0, int y0, int x1, int y1, int z, bool selectionOnly, bool ownGroup);
++    bool cindersLoadKits(QString *error);
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_cindersfill.cpp b/editor/map/mapview_cindersfill.cpp
+new file mode 100644
+index 0000000..f179170
+--- /dev/null
++++ b/editor/map/mapview_cindersfill.cpp
+@@ -0,0 +1,344 @@
++// Cinders of Chaos (O839): Fill by Example and Furnish Room, two selection tools on the rule cores of O837.
++//  - "Learn sample from selection" keeps the neighbour model of the selected painted tiles for the session
++//    (editor/core/cinderswfc.h, border pieces left out: the editor lays them again); "Fill selection by example"
++//    fills the selected tiles with no ground so every neighbour pair is one the sample has (painted tiles of the
++//    selection and the ring round it are kept and constrain the fill), in one undo step; the status line says how
++//    many neighbour pairs disagree when no full solution was found.
++//  - "Furnish room..." dresses the selected room (walls, floor, doors read from the map) with a decoration kit of
++//    the area planner (data/1098/cinders/decor_kits.json, editor/core/cindersfurnish.h), in one undo step.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QSet>
++#include <algorithm>
++#include <functional>
++#include <vector>
++
++namespace ct = cinders_tile;
++namespace cw = cinders_wfc;
++namespace cf = cinders_furnish;
++
++namespace {
++
++constexpr int kSampleLimit = 512; // a sample of at most 512 x 512 tiles
++
++} // namespace
++
++QVariantMap MapView::learnSampleFromSelection()
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    int x0, y0, x1, y1;
++    if (!cindersSelectionBox(z, x0, y0, x1, y1)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Learn sample: select a painted area of this floor first."));
++        return result;
++    }
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kSampleLimit || h > kSampleLimit) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Learn sample: at most %1 x %1 tiles.").arg(kSampleLimit));
++        return result;
++    }
++    ct::Grid grid(w, h);
++    std::vector<uint8_t> mask(static_cast<size_t>(w) * h, 0);
++    const BrushStore *store = m_brushController.store();
++    const std::function<bool(int)> keep = [store](int id) { return !store || !store->isManagedBorderItem(id); };
++    cw::Model model;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        cindersReadGrid(x0, y0, z, grid);
++        for (quint64 key : m_selectionController.selected())
++            if (selZ(key) == z) mask[static_cast<size_t>(selY(key) - y0) * w + (selX(key) - x0)] = 1;
++        model = cw::learn(grid, &mask, keep);
++    }
++    if (!model.error.empty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Learn sample: %1.").arg(QString::fromStdString(model.error)));
++        return result;
++    }
++    int tiles = 0;
++    for (double v : model.weight) tiles += static_cast<int>(v);
++    CindersRuleState &st = cindersState();
++    st.sample = std::move(model);
++    st.sampleReady = true;
++    st.sampleTiles = tiles;
++    const QString log = QStringLiteral("Learn sample: %1 tiles, %2 different tiles and their neighbours kept for "
++                                       "\"Fill selection by example\".")
++                            .arg(tiles).arg(st.sample.size());
++    setCindersStatus(log);
++    emit cindersRulesChanged();
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("labels"), st.sample.size());
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++bool MapView::cindersSampleReady() const
++{
++    return m_cindersState && m_cindersState->sampleReady;
++}
++
++QVariantMap MapView::fillSelectionByExample(int seed)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    if (!cindersSampleReady()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Fill by example: learn a sample from a selection first."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    int sx0, sy0, sx1, sy1;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Fill by example: select the area to fill first."));
++        return result;
++    }
++    // the selection and a ring of one tile: painted tiles round the hole constrain the fill
++    const int x0 = std::max(0, sx0 - 1), y0 = std::max(0, sy0 - 1);
++    const int x1 = std::min(65535, sx1 + 1), y1 = std::min(65535, sy1 + 1);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (static_cast<qint64>(w) * h > cw::MAX_CELLS) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Fill by example: at most %1 tiles at a time.").arg(cw::MAX_CELLS));
++        return result;
++    }
++    const CindersRuleState &st = cindersState();
++    const BrushStore *store = m_brushController.store();
++    const std::function<bool(int)> keep = [store](int id) { return !store || !store->isManagedBorderItem(id); };
++    ct::Grid grid(w, h);
++    std::vector<int> kind(static_cast<size_t>(w) * h, cw::OUTSIDE);
++    std::vector<uint8_t> house(static_cast<size_t>(w) * h, 0);
++    int toFill = 0, fixedCells = 0;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        cindersReadGrid(x0, y0, z, grid);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const size_t i = static_cast<size_t>(y) * w + x;
++                const ct::Tile &t = grid.at(x, y);
++                const OtbmTile *tile = m_otbm->tileAt(x0 + x, y0 + y, z);
++                house[i] = tile && tile->is_house;
++                const bool selected = m_selectionController.selected().contains(selKey(x0 + x, y0 + y, z));
++                if (selected && t.ground == 0 && t.items.empty() && !house[i]) {
++                    kind[i] = cw::FILL;
++                    ++toFill;
++                } else if (t.ground != 0) {
++                    const int label = cw::labelOf(st.sample, t, keep);
++                    if (label >= 0) {
++                        kind[i] = label;
++                        ++fixedCells;
++                    }
++                }
++            }
++    }
++    if (toFill == 0) {
++        result.insert(QStringLiteral("error"),
++                      QStringLiteral("Fill by example: no empty tile in the selection (erase the tiles to fill first)."));
++        return result;
++    }
++    cw::Options opts;
++    opts.seed = static_cast<uint32_t>(std::max(1, seed));
++    const cw::Result solved = cw::solve(st.sample, w, h, kind, opts);
++    if (!solved.error.empty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Fill by example: %1.").arg(QString::fromStdString(solved.error)));
++        return result;
++    }
++    const ct::Grid out = cw::tiles(st.sample, solved);
++    int laid = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                if (kind[static_cast<size_t>(y) * w + x] != cw::FILL) continue;
++                const ct::Tile &t = out.at(x, y);
++                if (t.ground == 0) continue;
++                const int mx = x0 + x, my = y0 + y;
++                placeItemOnFloor(mx, my, z, t.ground);
++                for (int id : t.items) placeItemOnFloor(mx, my, z, id);
++                ++laid;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(mx + dx, my + dy));
++            }
++        cindersEndEdit(save, borderAt);
++    }
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++
++    QString log = QStringLiteral("Fill by example: %1 tiles laid from the sample (%2 kept tiles round them), ")
++                      .arg(laid).arg(fixedCells);
++    if (solved.solved)
++        log += QStringLiteral("every neighbour pair is one the sample has (%1 tries, %2 steps back).")
++                   .arg(solved.attempts).arg(solved.backtracks);
++    else
++        log += QStringLiteral("no full solution: %1 tiles laid by the best match, %2 neighbour pairs the sample never had.")
++                   .arg(solved.fallbackCells).arg(solved.disagreements);
++    log += QStringLiteral(" Ctrl+Z undoes.");
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), laid);
++    result.insert(QStringLiteral("solved"), solved.solved);
++    result.insert(QStringLiteral("disagreements"), solved.disagreements);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++bool MapView::cindersLoadKits(QString *error)
++{
++    CindersRuleState &st = cindersState();
++    if (st.kitsLoaded) return true;
++    const QString path = cindersDataFile(QStringLiteral("decor_kits.json"));
++    cinders_json::Value root;
++    QString why;
++    if (!cindersReadJson(path, root, &why)) {
++        if (error) *error = why;
++        return false;
++    }
++    std::string bad;
++    if (!st.kits.fromJson(root, &bad)) {
++        if (error) *error = QStringLiteral("%1: %2").arg(path, QString::fromStdString(bad));
++        return false;
++    }
++    st.kitsLoaded = true;
++    return true;
++}
++
++QVariantMap MapView::furnishInfo()
++{
++    QVariantMap result;
++    QString error;
++    const bool ok = cindersLoadKits(&error);
++    result.insert(QStringLiteral("success"), ok);
++    if (!ok) {
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    QVariantList themes;
++    for (const std::string &name : cindersState().kits.names())
++        themes.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(name)},
++                                  {QStringLiteral("label"), cindersBoth(cf::themeLabel(name))}});
++    result.insert(QStringLiteral("themes"), themes);
++    result.insert(QStringLiteral("title"), cindersBoth(cf::menuLabel()));
++    return result;
++}
++
++// options: theme (a kit of decor_kits.json), density and light (0..2.5), seed
++QVariantMap MapView::furnishSelection(const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    QString error;
++    if (!cindersLoadKits(&error)) {
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    int sx0, sy0, sx1, sy1;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Furnish room: select the room (its floor, walls and doors) first."));
++        return result;
++    }
++    // the selection and a ring of one tile, so walls just outside the selection still count as walls
++    const int x0 = std::max(0, sx0 - 1), y0 = std::max(0, sy0 - 1);
++    const int x1 = std::min(65535, sx1 + 1), y1 = std::min(65535, sy1 + 1);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (static_cast<qint64>(w) * h > 256LL * 256LL) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Furnish room: a room of at most 65,536 tiles."));
++        return result;
++    }
++    const BrushStore *store = m_brushController.store();
++    cf::Room room(w, h);
++    int floors = 0, walls = 0, doors = 0;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const int mx = x0 + x, my = y0 + y;
++                const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++                if (!tile || tile->items.empty()) continue;
++                const bool selected = m_selectionController.selected().contains(selKey(mx, my, z));
++                bool ground = false, wall = false, door = false, blocks = false, busy = false;
++                for (size_t i = 0; i < tile->items.size(); ++i) {
++                    const int id = tile->items[i].server_id;
++                    const bool isGround = i == 0 && itemCategory(static_cast<uint16_t>(id)) == 0;
++                    const QString key = store ? store->paletteBrushKey(id) : QString();
++                    const bool isDoor = (store && store->isDoorItem(id)) || key.startsWith(QLatin1String("door:"))
++                                        || (m_otb && m_otb->groupForServerId(id) == static_cast<int>(OtbItemGroup::Door));
++                    const bool isWall = !isDoor && ((store && store->isWallBrushItem(id)) || key.startsWith(QLatin1String("wall:")));
++                    const bool border = store && store->isManagedBorderItem(id);
++                    ground = ground || isGround;
++                    door = door || isDoor;
++                    wall = wall || isWall;
++                    if (!isGround && !border && !isDoor && !isWall) {
++                        busy = true;
++                        if (m_otb && m_otb->isUnpassableForServerId(id)) blocks = true;
++                    }
++                    if (isGround && m_otb && m_otb->isUnpassableForServerId(id)) blocks = true;
++                }
++                int cell = cf::Outside;
++                if (door) cell = cf::Door;
++                else if (wall || (selected && blocks && ground)) cell = cf::Wall; // a blocking piece is an obstacle like a wall
++                else if (selected && ground) cell = cf::Floor;
++                room.set(x, y, cell);
++                room.busy[static_cast<size_t>(y) * w + x] = busy;
++                floors += cell == cf::Floor;
++                walls += cell == cf::Wall;
++                doors += cell == cf::Door;
++            }
++    }
++    if (floors == 0) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Furnish room: no floor tile in the selection."));
++        return result;
++    }
++    cf::Options o;
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    o.density = std::clamp(options.value(QStringLiteral("density"), 1.0).toDouble(), 0.0, 2.5);
++    o.light = std::clamp(options.value(QStringLiteral("light"), 1.0).toDouble(), 0.0, 2.5);
++    const std::string theme = options.value(QStringLiteral("theme")).toString().toStdString();
++    const cf::Result r = cf::furnish(room, cindersState().kits, theme, o);
++    if (!r.error.empty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Furnish room: %1.").arg(QString::fromStdString(r.error)));
++        return result;
++    }
++    int laid = 0;
++    if (!r.placed.empty()) {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (const cf::Placement &p : r.placed) {
++            if (p.id <= 0) continue;
++            placeItemOnFloor(x0 + p.x, y0 + p.y, z, p.id);
++            ++laid;
++        }
++        cindersEndEdit(save, {});
++    }
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++
++    QStringList roles;
++    for (const auto &kv : r.counts)
++        if (kv.second > 0) roles << QStringLiteral("%1 %2").arg(kv.second).arg(cindersBoth(cf::roleLabel(kv.first)));
++    const QString log = QStringLiteral("Furnish room (%1): %2 pieces on %3 floor tiles, %4 walls, %5 doors (%6); "
++                                       "%7 of %8 walkable tiles reached from a door. Ctrl+Z undoes.")
++                            .arg(cindersBoth(cf::themeLabel(theme))).arg(laid).arg(floors).arg(walls).arg(doors)
++                            .arg(roles.join(QStringLiteral(", "))).arg(r.reachable).arg(r.walkable);
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), laid);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 3edcd94..c1426be 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -22,7 +22,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -400,6 +400,7 @@ DmeWindow {
+         dungeonGeneratorDialog: dungeonGeneratorDialog
+         groundClusterGeneratorDialog: groundClusterGeneratorDialog
+         scenarioDialog: scenarioDialog
++        cindersFurnishDialog: cindersFurnishDialog
+         themeDialog: themeDialog
+         borderizeConfirm: borderizeMapConfirm
+         randomizeConfirm: randomizeMapConfirm
+@@ -1120,6 +1121,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O839): Tools > Furnish room...
++    QtObject {
++        id: cindersFurnishDialog
++        function open() {
++            if (!cindersFurnishLoader.ensureLoaded()) return false;
++            cindersFurnishLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersFurnishLoader
++        toolSource: Qt.resolvedUrl("tools/CindersFurnishDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 347dcdd..6a5e20e 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -41,6 +41,7 @@ DmeMenuBar {
+     required property var dungeonGeneratorDialog
+     required property var groundClusterGeneratorDialog
+     required property var scenarioDialog
++    property var cindersFurnishDialog
+     required property var themeDialog
+     required property var borderizeConfirm
+     required property var randomizeConfirm
+@@ -719,6 +720,35 @@ DmeMenuBar {
+             }
+         }
+         MenuSeparator {}
++        Action {
++            id: hotkeyAction_learn_sample_selection
++            shortcut: menuBar.commandShortcut("learn_sample_selection")
++            text: menuBar.mapView.cindersRuleLabel("learnSample")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++            onTriggered: {
++                const r = menuBar.mapView.learnSampleFromSelection();
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
++        Action {
++            id: hotkeyAction_fill_selection_example
++            shortcut: menuBar.commandShortcut("fill_selection_example")
++            text: menuBar.mapView.cindersRuleLabel("fillExample")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++            onTriggered: {
++                const r = menuBar.mapView.fillSelectionByExample(1 + Math.floor(Math.random() * 999998));
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
++        Action {
++            id: hotkeyAction_furnish_room
++            shortcut: menuBar.commandShortcut("furnish_room")
++            text: menuBar.mapView.cindersRuleLabel("furnish")
++            enabled: Backend.otbmReader.loaded && menuBar.cindersFurnishDialog !== null
++                     && menuBar.cindersFurnishDialog !== undefined
++            onTriggered: menuBar.cindersFurnishDialog.open()
++        }
++        MenuSeparator {}
+ 
+ 
+         Action {
+diff --git a/editor/qml/dialogs/CindersFurnishDialog.qml b/editor/qml/dialogs/CindersFurnishDialog.qml
+new file mode 100644
+index 0000000..5ff9f5e
+--- /dev/null
++++ b/editor/qml/dialogs/CindersFurnishDialog.qml
+@@ -0,0 +1,167 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O839): Tools > Furnish room... The selected room (its floor, walls and doors as the map has them)
++// gets the pieces of a decoration kit of the area planner (data/1098/cinders/decor_kits.json): hung pieces, corners,
++// props against the walls, centre pieces, light, floor detail. The door path stays free. One undo step.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var themes: []
++    property string logText: ""
++
++    title: mapCtrl.cindersRuleLabel("furnish").replace("...", "")
++    width: 460
++    height: 420
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersFurnish"
++        property string theme: "crypt"
++        property int density: 100
++        property int light: 100
++        property int seed: 1
++    }
++
++    function load() {
++        const r = mapCtrl.furnishInfo();
++        if (!r.success) {
++            themes = [];
++            logText = "Error: " + r.error;
++            return;
++        }
++        themes = r.themes;
++        const at = themes.findIndex(t => t.key === saved.theme);
++        themeCombo.currentIndex = at >= 0 ? at : 0;
++    }
++    function furnish() {
++        if (themes.length === 0)
++            return;
++        const r = mapCtrl.furnishSelection({
++            theme: themes[themeCombo.currentIndex].key,
++            density: saved.density / 100,
++            light: saved.light / 100,
++            seed: saved.seed
++        });
++        logText = r.success ? r.log : "Error: " + r.error;
++    }
++
++    onOpened: load()
++
++    contentItem: Column {
++        spacing: 10
++        padding: 12
++
++        Row {
++            spacing: 8
++            Text {
++                text: "Kit"
++                color: "#c9d1d9"
++                width: 70
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeComboBox {
++                id: themeCombo
++                objectName: "cindersFurnishTheme"
++                width: 300
++                model: dialog.themes.map(t => t.label)
++                onActivated: index => saved.theme = dialog.themes[index].key
++            }
++        }
++        Row {
++            spacing: 8
++            Text {
++                text: "Density %"
++                color: "#c9d1d9"
++                width: 70
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeSpinBox {
++                width: 90
++                from: 0
++                to: 250
++                stepSize: 10
++                value: saved.density
++                onValueModified: saved.density = value
++            }
++            Text {
++                text: "Light %"
++                color: "#c9d1d9"
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeSpinBox {
++                width: 90
++                from: 0
++                to: 250
++                stepSize: 10
++                value: saved.light
++                onValueModified: saved.light = value
++            }
++        }
++        Row {
++            spacing: 8
++            Text {
++                text: "Variation #"
++                color: "#c9d1d9"
++                width: 70
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeSpinBox {
++                width: 110
++                from: 1
++                to: 999999
++                value: saved.seed
++                onValueModified: saved.seed = value
++            }
++            DmeButton {
++                text: "New variation"
++                onClicked: saved.seed = 1 + Math.floor(Math.random() * 999998)
++            }
++        }
++        Text {
++            width: 430
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: "Select the room: its floor, and the walls and doors round it. Tiles that already hold an item are "
++                  + "left alone. Ctrl+Z undoes the whole room."
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersFurnishApply"
++                text: "Furnish selection"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0 && dialog.themes.length > 0
++                onClicked: dialog.furnish()
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        TextArea {
++            width: 430
++            height: 120
++            readOnly: true
++            wrapMode: TextEdit.Wrap
++            text: dialog.logText
++            color: "#c9d1d9"
++            font.pixelSize: 11
++            background: Rectangle {
++                color: "#0d1117"
++                border.color: "#30363d"
++            }
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersFurnishDialogTool.qml b/editor/qml/tools/CindersFurnishDialogTool.qml
+new file mode 100644
+index 0000000..f552c59
+--- /dev/null
++++ b/editor/qml/tools/CindersFurnishDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersFurnishDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    onClosed: Qt.callLater(() => environment.cindersFurnishLoader.active = false)
++}

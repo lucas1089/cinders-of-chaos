@@ -44,7 +44,7 @@ class T(unittest.TestCase):
         write(self.frag, 'cinders_tilesets.json', OURS_T)
 
     def run_merge(self):
-        return m.main([self.data, '--fragments', self.frag])
+        return m.main([self.data, '--fragments', self.frag, '--kits', os.path.join(self.frag, 'decor_kits.json')])
 
     def read(self, name):
         with open(os.path.join(self.data, name), encoding='utf-8') as f:
@@ -115,6 +115,46 @@ class T(unittest.TestCase):
         self.assertEqual(m.main([self.data]), 0)  # idempotent
         with open(out, encoding='utf-8') as f:
             self.assertEqual(f.read(), want)
+        # the rule tools' files (O839): the auto rules, the sketch palette and the planner's decoration kits
+        for src, name in ((os.path.join(m.FRAGMENTS, 'cinders_autorules.json'), 'cinders_autorules.json'),
+                          (os.path.join(m.FRAGMENTS, 'cinders_sketch.json'), 'cinders_sketch.json'),
+                          (m.KITS, 'decor_kits.json')):
+            with open(src, encoding='utf-8') as f, open(os.path.join(self.data, 'cinders', name), encoding='utf-8') as g:
+                self.assertEqual(g.read(), f.read(), name)
+
+    def test_rule_files(self):
+        # none there: skipped, no cinders folder
+        self.assertEqual(self.run_merge(), 0)
+        self.assertFalse(os.path.exists(os.path.join(self.data, 'cinders')))
+        rules = {'schema': 'cinders-autorules/1', 'groups': [{'name': 'g', 'rules': []}]}
+        sketch = {'schema': 'cinders-sketch/1', 'colours': [{'colour': '#112233', 'brush': 'cinders moss'}]}
+        kits = {'kits': {'crypt': {'hung': [1]}}, 'groups': {}}
+        write(self.frag, 'cinders_autorules.json', rules)
+        write(self.frag, 'cinders_sketch.json', sketch)
+        write(self.frag, 'decor_kits.json', kits)
+        self.assertEqual(self.run_merge(), 0)
+        for name, want in (('cinders_autorules.json', rules), ('cinders_sketch.json', sketch),
+                           ('decor_kits.json', kits)):
+            with open(os.path.join(self.data, 'cinders', name), encoding='utf-8') as f:
+                text = f.read()
+            with open(os.path.join(self.frag, name), encoding='utf-8') as f:
+                self.assertEqual(text, f.read(), name)  # copied as it is
+            self.assertEqual(json.loads(text), want)
+        self.assertEqual(self.run_merge(), 0)  # idempotent
+        # a bad file stops the run before anything is written
+        before = self.read('brushes.json')
+        write(self.data, 'brushes.json', STOCK_BRUSHES)
+        for name, bad in (('cinders_autorules.json', {'schema': 'x', 'groups': []}),
+                          ('cinders_sketch.json', {'schema': 'cinders-sketch/1', 'colours': []}),
+                          ('decor_kits.json', {'kits': {}})):
+            good = json.load(open(os.path.join(self.frag, name), encoding='utf-8'))
+            write(self.frag, name, bad)
+            with self.assertRaises(SystemExit):
+                self.run_merge()
+            self.assertEqual(self.read('brushes.json'), STOCK_BRUSHES, name)
+            write(self.frag, name, good)
+        self.assertEqual(self.run_merge(), 0)
+        self.assertEqual(self.read('brushes.json'), before)
 
     def test_scenarios_optional_and_checked(self):
         self.assertEqual(self.run_merge(), 0)

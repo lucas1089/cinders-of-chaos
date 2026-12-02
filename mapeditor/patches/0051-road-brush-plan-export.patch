@@ -1,0 +1,1088 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 18:30:00 +0000
+Subject: [PATCH 5/5] Rule cores: road brush and area plan export
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Road brush (editor/core/cinderspath.h, O837): a switch "Road brush
+(Pincel de estrada)" under the brush size with the width (1-3) and the
+road ground (every ground brush of brushes.json, the road-like ones
+first). With it on, a left click on the map adds a road point and the
+route so far shows over the map. "Lay road" walks through the points
+by A* with a turn penalty (water, walls, doors, houses and blocking
+items are not walked, the road ground already there is cheaper),
+straightens the walk, widens it and lays the road ground, bordered by
+the editor, in one undo step. "Clear" drops the points. Width and
+ground are kept in the settings; the roads laid are kept for the
+session.
+
+Plan export: File > Export > "Export area plan... (Exportar plano de
+área...)" opens a dialog. The selection becomes the region (24-200
+tiles a side); later selections become zones (id, role, protection
+zone) or raised rectangles; the session's roads on the region's floor
+go in. Id, name, biome, levels and seed are kept in the settings.
+Preview shows the export's notes (what was moved or left out) and the
+JSON; Save writes {"region", "plan"} in chaos-area-plan/1 for
+server/tools/area_planner.py.
+
+MapView gains the cindersRoadBrush, cindersRoadWidth,
+cindersRoadGround, cindersRoadPointCount and cindersRoadStrokeCount
+properties, roadGrounds(), addRoadPoint(), clearRoadPoints(),
+layRoad(), cindersSelectionRect() and exportAreaPlan()
+(editor/map/mapview_cindersroad.cpp). One new hotkey command.
+
+Result: with the road brush off every brush paints as before.
+---
+ CMakeLists.txt                                |   1 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  30 ++
+ editor/map/mapview_cindersroad.cpp            | 362 ++++++++++++++++++
+ editor/map/mapview_input.cpp                  |  10 +
+ editor/qml/EditorScene.qml                    |  17 +-
+ editor/qml/components/MainMenuBar.qml         |  14 +
+ .../components/PaletteBrushSizeSelector.qml   |  78 ++++
+ .../qml/dialogs/CindersPlanExportDialog.qml   | 329 ++++++++++++++++
+ .../qml/tools/CindersPlanExportDialogTool.qml |  10 +
+ 11 files changed, 853 insertions(+), 1 deletion(-)
+ create mode 100644 editor/map/mapview_cindersroad.cpp
+ create mode 100644 editor/qml/dialogs/CindersPlanExportDialog.qml
+ create mode 100644 editor/qml/tools/CindersPlanExportDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b213123..dba1447 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -188,6 +188,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersfill.cpp
+     editor/map/mapview_cinderssketch.cpp
+     editor/map/mapview_cinderslint.cpp
++    editor/map/mapview_cindersroad.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index b613334..cbff2bb 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -85,6 +85,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/ScenarioDialog.qml
+     editor/qml/dialogs/CindersFurnishDialog.qml
+     editor/qml/dialogs/CindersSketchDialog.qml
++    editor/qml/dialogs/CindersPlanExportDialog.qml
+     editor/qml/components/CindersMapErrorsPanel.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+@@ -187,6 +188,7 @@ set(DME_QML_FILES
+     editor/qml/tools/ScenarioDialogTool.qml
+     editor/qml/tools/CindersFurnishDialogTool.qml
+     editor/qml/tools/CindersSketchDialogTool.qml
++    editor/qml/tools/CindersPlanExportDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index cbef34c..e4b6614 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -75,6 +75,7 @@ const Command commands[] = {
+     {"furnish_room", "Furnish Room", "Tools", "", "editor"},
+     {"map_errors", "Map Errors", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
++    {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+     {"show_palette", "Show palette", "View", "Ctrl+B", "window"},
+     {"show_fps", "Show FPS", "View", "", "window"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 3a174ff..9a0f4f9 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -47,6 +47,7 @@ namespace cinders_select { struct Tile; }
+ namespace cinders_usage { class UsageIndex; }
+ namespace cinders_tile { struct Grid; }
+ namespace cinders_sketch { struct Palette; }
++namespace cinders_path { struct CostGrid; struct Pt; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ 
+@@ -83,6 +84,11 @@ class MapView : public QQuickItem
+     Q_PROPERTY(QString activeStamp READ activeStamp NOTIFY brushChanged)
+     Q_PROPERTY(bool autoRulesWhilePainting READ autoRulesWhilePainting WRITE setAutoRulesWhilePainting NOTIFY cindersRulesChanged)
+     Q_PROPERTY(QString cindersStatus READ cindersStatus NOTIFY cindersStatusChanged)
++    Q_PROPERTY(bool cindersRoadBrush READ cindersRoadBrush WRITE setCindersRoadBrush NOTIFY cindersRoadChanged)
++    Q_PROPERTY(int cindersRoadWidth READ cindersRoadWidth WRITE setCindersRoadWidth NOTIFY cindersRoadChanged)
++    Q_PROPERTY(QString cindersRoadGround READ cindersRoadGround WRITE setCindersRoadGround NOTIFY cindersRoadChanged)
++    Q_PROPERTY(int cindersRoadPointCount READ cindersRoadPointCount NOTIFY cindersRoadChanged)
++    Q_PROPERTY(int cindersRoadStrokeCount READ cindersRoadStrokeCount NOTIFY cindersRoadChanged)
+     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
+     Q_PROPERTY(bool queryBusy READ queryBusy NOTIFY queryBusyChanged)
+     Q_PROPERTY(int queryProgress READ queryProgress NOTIFY queryProgressChanged)
+@@ -919,6 +925,23 @@ public:
+     // Map errors (O839, mapview_cinderslint.cpp, editor/core/cindersmaplint.h): the tile and house rules of the map
+     // audits over the selection ("selection") or the whole map ("map"); rows of code, label, x, y, z, detail, fix.
+     Q_INVOKABLE QVariantMap lintMap(const QString &scope);
++    // Road brush and area plan export (O839, mapview_cindersroad.cpp, editor/core/cinderspath.h): with the road brush
++    // on, a left click adds a road point; layRoad() routes, widens (1-3) and lays the road ground in one undo step and
++    // keeps the road for exportAreaPlan(), which writes the region, its zones and the roads as chaos-area-plan/1.
++    bool cindersRoadBrush() const { return m_cindersRoadBrush; }
++    void setCindersRoadBrush(bool on);
++    int cindersRoadWidth() const { return m_cindersRoadWidth; }
++    void setCindersRoadWidth(int width);
++    QString cindersRoadGround() const { return m_cindersRoadGround; }
++    void setCindersRoadGround(const QString &name);
++    int cindersRoadPointCount() const;
++    int cindersRoadStrokeCount() const;
++    Q_INVOKABLE QVariantList roadGrounds();
++    Q_INVOKABLE void addRoadPoint(int x, int y);
++    Q_INVOKABLE void clearRoadPoints();
++    Q_INVOKABLE QVariantMap layRoad();
++    Q_INVOKABLE QVariantMap cindersSelectionRect();
++    Q_INVOKABLE QVariantMap exportAreaPlan(const QVariantMap &options, const QString &path);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -961,6 +984,7 @@ signals:
+     void usageIndexChanged();
+     void cindersRulesChanged();
+     void cindersStatusChanged();
++    void cindersRoadChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+     void generationStrokeFinished();
+@@ -1351,6 +1375,12 @@ private:
+     bool cindersLoadGrounds(QString *error);
+     bool cindersSketchPalette(const QString &which, int tolerance, cinders_sketch::Palette &pal, QStringList &notes,
+                               QString *error);
++    bool m_cindersRoadBrush = false;
++    int m_cindersRoadWidth = 1;
++    QString m_cindersRoadGround = QStringLiteral("cinders flagstone floor");
++    bool cindersRoadGrid(int z, int &x0, int &y0, cinders_path::CostGrid &grid, QString *error);
++    std::vector<cinders_path::Pt> cindersRoadTiles(QString *error);
++    void cindersRoadPreview();
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_cindersroad.cpp b/editor/map/mapview_cindersroad.cpp
+new file mode 100644
+index 0000000..101ccd0
+--- /dev/null
++++ b/editor/map/mapview_cindersroad.cpp
+@@ -0,0 +1,362 @@
++// Cinders of Chaos (O839): the road brush and the area plan export (editor/core/cinderspath.h).
++//  - Road brush: with it on, each left click on the map adds a road point (the route so far is shown over the map);
++//    "Lay road" finds the walk through the points (A* with a turn penalty: water, walls and blocking items are not
++//    walked), straightens it, widens it to 1-3 tiles, lays the road ground and borders it, in one undo step. The
++//    roads laid this session are kept for the plan export.
++//  - Export area plan: the selection (or a typed box) is the region; zones marked in the dialog, the session's roads
++//    and raised rectangles become {"region", "plan"} in chaos-area-plan/1 for server/tools/area_planner.py.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QFile>
++#include <QSaveFile>
++#include <QSet>
++#include <algorithm>
++
++namespace ct = cinders_tile;
++namespace cp = cinders_path;
++
++namespace {
++
++constexpr int kRoadMargin = 24;   // the cost grid reaches this far round the points
++constexpr int kRoadLimit = 512;   // and is at most 512 x 512 tiles
++
++} // namespace
++
++void MapView::setCindersRoadBrush(bool on)
++{
++    if (m_cindersRoadBrush == on) return;
++    m_cindersRoadBrush = on;
++    if (!on) clearRoadPoints();
++    emit cindersRoadChanged();
++}
++
++void MapView::setCindersRoadWidth(int width)
++{
++    width = std::clamp(width, 1, 3);
++    if (m_cindersRoadWidth == width) return;
++    m_cindersRoadWidth = width;
++    emit cindersRoadChanged();
++    if (m_cindersState && !m_cindersState->roadPoints.empty()) cindersRoadPreview();
++}
++
++void MapView::setCindersRoadGround(const QString &name)
++{
++    if (m_cindersRoadGround == name) return;
++    m_cindersRoadGround = name;
++    emit cindersRoadChanged();
++    if (m_cindersState && !m_cindersState->roadPoints.empty()) cindersRoadPreview();
++}
++
++int MapView::cindersRoadPointCount() const
++{
++    return m_cindersState ? static_cast<int>(m_cindersState->roadPoints.size()) : 0;
++}
++
++// the grounds a road can take: every ground brush of brushes.json, ours and the road-like ones first
++QVariantList MapView::roadGrounds()
++{
++    QVariantList out;
++    QString error;
++    if (!cindersLoadGrounds(&error)) return out;
++    QStringList first, rest;
++    static const QStringList roadWords{QStringLiteral("road"), QStringLiteral("path"), QStringLiteral("flagstone"),
++                                       QStringLiteral("cobble"), QStringLiteral("gravel"), QStringLiteral("dirt"),
++                                       QStringLiteral("stone floor"), QStringLiteral("loam")};
++    for (const ct::GroundDef &g : cindersState().grounds.grounds) {
++        const QString name = QString::fromStdString(g.name);
++        bool roadLike = false;
++        for (const QString &w : roadWords) roadLike = roadLike || name.contains(w, Qt::CaseInsensitive);
++        (roadLike ? first : rest) << name;
++    }
++    std::sort(first.begin(), first.end(), [](const QString &a, const QString &b) {
++        const bool ca = a.startsWith(QLatin1String("cinders")), cb = b.startsWith(QLatin1String("cinders"));
++        return ca != cb ? ca : a < b;
++    });
++    std::sort(rest.begin(), rest.end());
++    for (const QString &n : first + rest) out.append(n);
++    return out;
++}
++
++// the cost grid of the box round the road points on floor z: a tile with no ground, a ground or an item that blocks
++// is not walked; a tile that already has the road ground is cheaper
++bool MapView::cindersRoadGrid(int z, int &x0, int &y0, cp::CostGrid &grid, QString *error)
++{
++    const CindersRuleState &st = cindersState();
++    int minX = 65535, minY = 65535, maxX = 0, maxY = 0;
++    for (const cp::Pt &p : st.roadPoints) {
++        minX = std::min(minX, p.x);
++        maxX = std::max(maxX, p.x);
++        minY = std::min(minY, p.y);
++        maxY = std::max(maxY, p.y);
++    }
++    x0 = std::max(0, minX - kRoadMargin);
++    y0 = std::max(0, minY - kRoadMargin);
++    const int x1 = std::min(65535, maxX + kRoadMargin), y1 = std::min(65535, maxY + kRoadMargin);
++    if (x1 - x0 + 1 > kRoadLimit || y1 - y0 + 1 > kRoadLimit) {
++        if (error) *error = QStringLiteral("Road brush: the points span more than %1 tiles; lay it in parts.").arg(kRoadLimit - 2 * kRoadMargin);
++        return false;
++    }
++    grid = cp::CostGrid(x1 - x0 + 1, y1 - y0 + 1, 0);
++    const ct::GroundTable &table = st.grounds;
++    const int road = table.find(m_cindersRoadGround.toStdString());
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++        if (tile.items.empty() || itemCategory(tile.items[0].server_id) != 0) return;
++        if (tile.is_house) return;
++        const BrushStore *store = m_brushController.store();
++        int cost = 3;
++        for (size_t i = 0; i < tile.items.size(); ++i) {
++            const int id = tile.items[i].server_id;
++            if (m_otb && m_otb->isUnpassableForServerId(id)) return; // water, a wall, a tree
++            if (store && (store->isWallBrushItem(id) || store->isDoorItem(id))) return;
++        }
++        if (road >= 0 && table.ofId(tile.items[0].server_id) == road) cost = 1;
++        grid.set(tile.x - x0, tile.y - y0, cost);
++    });
++    return true;
++}
++
++// the road tiles (map positions) through the points, widened; empty with a reason when no walk joins them
++std::vector<cp::Pt> MapView::cindersRoadTiles(QString *error)
++{
++    std::vector<cp::Pt> out;
++    const CindersRuleState &st = cindersState();
++    if (st.roadPoints.size() < 2) {
++        if (error) *error = QStringLiteral("Road brush: click at least two points on the map.");
++        return out;
++    }
++    int x0 = 0, y0 = 0;
++    cp::CostGrid grid;
++    if (!cindersRoadGrid(st.roadZ, x0, y0, grid, error)) return out;
++    std::vector<cp::Pt> local;
++    for (const cp::Pt &p : st.roadPoints) local.push_back(cp::Pt{p.x - x0, p.y - y0});
++    for (const cp::Pt &p : local)
++        if (grid.at(p.x, p.y) == 0) {
++            if (error)
++                *error = QStringLiteral("Road brush: the point %1, %2 is not walkable ground (water, a wall, a house or nothing).")
++                             .arg(p.x + x0).arg(p.y + y0);
++            return out;
++        }
++    const cp::Route r = cp::route(grid, local);
++    if (!r.ok) {
++        if (error)
++            *error = QStringLiteral("Road brush: no walk joins point %1 and point %2 (water, walls or blocking items between).")
++                         .arg(r.legFailed + 1).arg(r.legFailed + 2);
++        return out;
++    }
++    const std::vector<cp::Pt> wide = cp::widen(grid, cp::smooth(grid, r.tiles), m_cindersRoadWidth);
++    for (const cp::Pt &p : wide) out.push_back(cp::Pt{p.x + x0, p.y + y0});
++    return out;
++}
++
++void MapView::cindersRoadPreview()
++{
++    CindersRuleState &st = cindersState();
++    const ct::GroundTable &table = st.grounds;
++    const int road = table.find(m_cindersRoadGround.toStdString());
++    const int lookId = road >= 0 ? table.grounds[static_cast<size_t>(road)].lookId() : 0;
++    QVariantList tiles;
++    QString why;
++    std::vector<cp::Pt> shown = st.roadPoints.size() >= 2 ? cindersRoadTiles(&why) : std::vector<cp::Pt>{};
++    if (shown.empty()) shown = st.roadPoints;
++    for (const cp::Pt &p : shown) {
++        if (lookId <= 0) break;
++        tiles.append(QVariantMap{{QStringLiteral("x"), p.x},
++                                 {QStringLiteral("y"), p.y},
++                                 {QStringLiteral("z"), st.roadZ},
++                                 {QStringLiteral("items"), QVariantList{QVariantMap{{QStringLiteral("id"), lookId},
++                                                                                    {QStringLiteral("count"), 0}}}}});
++    }
++    if (tiles.isEmpty()) {
++        clearLuaPreview();
++    } else {
++        const cp::Pt o = st.roadPoints.front();
++        setLuaPreview(QVariantMap{{QStringLiteral("success"), true},
++                                  {QStringLiteral("originX"), o.x},
++                                  {QStringLiteral("originY"), o.y},
++                                  {QStringLiteral("originZ"), st.roadZ},
++                                  {QStringLiteral("tiles"), tiles}},
++                      o.x, o.y, st.roadZ);
++    }
++    setCindersStatus(why.isEmpty() ? QStringLiteral("Road brush: %1 points, %2 tiles. \"Lay road\" writes it.")
++                                         .arg(st.roadPoints.size()).arg(shown.size())
++                                   : why);
++}
++
++void MapView::addRoadPoint(int x, int y)
++{
++    if (x < 0 || y < 0) return;
++    QString error;
++    if (!cindersLoadGrounds(&error)) {
++        setCindersStatus(QStringLiteral("Road brush: %1").arg(error));
++        return;
++    }
++    CindersRuleState &st = cindersState();
++    const int z = m_navigationController.floor();
++    if (!st.roadPoints.empty() && st.roadZ != z) st.roadPoints.clear();
++    st.roadZ = z;
++    if (!st.roadPoints.empty() && st.roadPoints.back().x == x && st.roadPoints.back().y == y) return;
++    st.roadPoints.push_back(cp::Pt{x, y});
++    emit cindersRoadChanged();
++    cindersRoadPreview();
++}
++
++void MapView::clearRoadPoints()
++{
++    if (m_cindersState) m_cindersState->roadPoints.clear();
++    clearLuaPreview();
++    emit cindersRoadChanged();
++}
++
++QVariantMap MapView::layRoad()
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    QString error;
++    if (!cindersLoadGrounds(&error)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Road brush: %1").arg(error));
++        return result;
++    }
++    CindersRuleState &st = cindersState();
++    const int road = st.grounds.find(m_cindersRoadGround.toStdString());
++    if (road < 0) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Road brush: choose the road ground first."));
++        return result;
++    }
++    const std::vector<cp::Pt> tiles = cindersRoadTiles(&error);
++    if (tiles.empty()) {
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    const int z = st.roadZ;
++    clearLuaPreview();
++    int laid = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        const int savedFloor = m_navigationController.floor();
++        m_navigationController.floor() = z; // the border logic works on the current floor
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (const cp::Pt &p : tiles) {
++            const int id = st.grounds.pickId(road, 1, p.x, p.y);
++            if (id <= 0) continue;
++            placeItemOnFloor(p.x, p.y, z, id);
++            ++laid;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(p.x + dx, p.y + dy));
++        }
++        cindersEndEdit(save, borderAt);
++        m_navigationController.floor() = savedFloor;
++    }
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++    st.roads.push_back(CindersRuleState::Stroke{st.roadPoints, z, m_cindersRoadWidth});
++    const QString log = QStringLiteral("Road laid: %1 tiles of %2, %3 wide, through %4 points. Ctrl+Z undoes.")
++                            .arg(laid).arg(m_cindersRoadGround).arg(m_cindersRoadWidth).arg(st.roadPoints.size());
++    st.roadPoints.clear();
++    emit cindersRoadChanged();
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), laid);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the box of the selection: x, y, z, w, h
++QVariantMap MapView::cindersSelectionRect()
++{
++    const int z = m_navigationController.floor();
++    int x0, y0, x1, y1;
++    if (!cindersSelectionBox(z, x0, y0, x1, y1))
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("Select an area of this floor first.")}};
++    return {{QStringLiteral("success"), true}, {QStringLiteral("x"), x0}, {QStringLiteral("y"), y0}, {QStringLiteral("z"), z},
++            {QStringLiteral("w"), x1 - x0 + 1}, {QStringLiteral("h"), y1 - y0 + 1}};
++}
++
++int MapView::cindersRoadStrokeCount() const
++{
++    return m_cindersState ? static_cast<int>(m_cindersState->roads.size()) : 0;
++}
++
++// options: id, name, biome, levelLo, levelHi, seed, region {x, y, z, w, h} (map tiles), zones and raised
++// [{id, x, y, w, h, role, pz}] (map tiles), roads (true: the session's roads on the region's floor); path: the file
++// to write ("" gives the text only)
++QVariantMap MapView::exportAreaPlan(const QVariantMap &options, const QString &path)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    cp::ExportInput in;
++    in.id = options.value(QStringLiteral("id")).toString().toStdString();
++    in.name = options.value(QStringLiteral("name")).toString().toStdString();
++    in.biome = options.value(QStringLiteral("biome")).toString().toStdString();
++    in.levelLo = options.value(QStringLiteral("levelLo"), 1).toInt();
++    in.levelHi = options.value(QStringLiteral("levelHi"), 1).toInt();
++    in.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const QVariantMap region = options.value(QStringLiteral("region")).toMap();
++    in.region.x = region.value(QStringLiteral("x")).toInt();
++    in.region.y = region.value(QStringLiteral("y")).toInt();
++    in.region.z = region.value(QStringLiteral("z"), 7).toInt();
++    in.region.w = region.value(QStringLiteral("w")).toInt();
++    in.region.h = region.value(QStringLiteral("h")).toInt();
++    auto marks = [&](const QString &key) {
++        std::vector<cp::ZoneMark> out;
++        for (const QVariant &v : options.value(key).toList()) {
++            const QVariantMap m = v.toMap();
++            cp::ZoneMark z;
++            z.id = m.value(QStringLiteral("id")).toString().toStdString();
++            z.x = m.value(QStringLiteral("x")).toInt() - in.region.x;
++            z.y = m.value(QStringLiteral("y")).toInt() - in.region.y;
++            z.w = m.value(QStringLiteral("w")).toInt();
++            z.h = m.value(QStringLiteral("h")).toInt();
++            z.role = m.value(QStringLiteral("role"), QStringLiteral("hunt")).toString().toStdString();
++            z.pz = m.value(QStringLiteral("pz")).toBool();
++            out.push_back(z);
++        }
++        return out;
++    };
++    in.zones = marks(QStringLiteral("zones"));
++    in.raised = marks(QStringLiteral("raised"));
++    QStringList extra;
++    if (options.value(QStringLiteral("roads"), true).toBool() && m_cindersState) {
++        for (const CindersRuleState::Stroke &s : m_cindersState->roads) {
++            if (s.z != in.region.z) continue;
++            cp::Stroke st;
++            st.width = s.width;
++            for (const cp::Pt &p : s.points) {
++                const int lx = p.x - in.region.x, ly = p.y - in.region.y;
++                if (lx >= 0 && ly >= 0 && lx < in.region.w && ly < in.region.h) st.points.push_back(cp::Pt{lx, ly});
++            }
++            if (st.points.size() >= 2) in.roads.push_back(st);
++            else extra << QStringLiteral("a road of this session lies outside the region and was left out");
++        }
++    }
++    const cp::Export ex = cp::exportPlan(in);
++    if (!ex.error.empty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Export area plan: %1.").arg(QString::fromStdString(ex.error)));
++        return result;
++    }
++    QStringList notes = extra;
++    for (const std::string &n : ex.notes) notes << QString::fromStdString(n);
++    const QByteArray text = QByteArray::fromStdString(cinders_json::dump(ex.doc, 2)) + '\n';
++    if (!path.isEmpty()) {
++        QSaveFile file(path);
++        if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size() || !file.commit()) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Export area plan: cannot write %1.").arg(path));
++            return result;
++        }
++        setCindersStatus(QStringLiteral("Area plan written: %1 (%2 notes).").arg(path).arg(notes.size()));
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("text"), QString::fromUtf8(text));
++    result.insert(QStringLiteral("notes"), notes);
++    result.insert(QStringLiteral("roads"), static_cast<int>(in.roads.size()));
++    return result;
++}
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+index ef679c7..8a5715c 100644
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -353,6 +353,16 @@ void MapView::mousePressEvent(QMouseEvent *event)
+         return;
+     }
+ 
++    // Cinders of Chaos (O839): with the road brush on, a left click adds a road point (the palette bar lays the road)
++    if (m_cindersRoadBrush && event->button() == Qt::LeftButton) {
++        const QPoint tile = tileAtScreen(event->position());
++        m_hoverX = tile.x();
++        m_hoverY = tile.y();
++        addRoadPoint(tile.x(), tile.y());
++        event->accept();
++        return;
++    }
++
+     if (m_selectionController.pasting()) {
+         if (event->button() == Qt::LeftButton) {
+             const QPoint t = tileAtScreen(event->position());
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index aebb49e..74bb104 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -404,6 +404,7 @@ DmeWindow {
+         cindersFurnishDialog: cindersFurnishDialog
+         cindersSketchDialog: cindersSketchDialog
+         cindersMapErrorsPrefs: cindersMapErrorsPrefs
++        cindersPlanExportDialog: cindersPlanExportDialog
+         themeDialog: themeDialog
+         borderizeConfirm: borderizeMapConfirm
+         randomizeConfirm: randomizeMapConfirm
+@@ -1182,6 +1183,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O839): File > Export > Export area plan...
++    QtObject {
++        id: cindersPlanExportDialog
++        function open() {
++            if (!cindersPlanExportLoader.ensureLoaded()) return false;
++            cindersPlanExportLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersPlanExportLoader
++        toolSource: Qt.resolvedUrl("tools/CindersPlanExportDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index db59d1e..b39ad70 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -44,6 +44,7 @@ DmeMenuBar {
+     property var cindersFurnishDialog
+     property var cindersSketchDialog
+     property var cindersMapErrorsPrefs
++    property var cindersPlanExportDialog
+     required property var themeDialog
+     required property var borderizeConfirm
+     required property var randomizeConfirm
+@@ -151,6 +152,19 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded
+             onTriggered: menuBar.exportMinimapDialog.open()
+         }
++        // Cinders of Chaos (O839): File > Export > Export area plan...
++        DmeMenu {
++            id: cindersExportMenu
++            title: menuBar.mapView.cindersRuleLabel("export")
++            Action {
++                id: hotkeyAction_export_area_plan
++                shortcut: menuBar.commandShortcut("export_area_plan")
++                text: menuBar.mapView.cindersRuleLabel("exportPlan")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersPlanExportDialog !== null
++                         && menuBar.cindersPlanExportDialog !== undefined
++                onTriggered: menuBar.cindersPlanExportDialog.open()
++            }
++        }
+         MenuSeparator {}
+         Action {
+             id: hotkeyAction_save
+diff --git a/editor/qml/components/PaletteBrushSizeSelector.qml b/editor/qml/components/PaletteBrushSizeSelector.qml
+index 52e01b3..1708d6b 100644
+--- a/editor/qml/components/PaletteBrushSizeSelector.qml
++++ b/editor/qml/components/PaletteBrushSizeSelector.qml
+@@ -79,6 +79,17 @@ Item {
+         property real scatterDensity: 0.2
+         property int scatterSpacing: 2
+     }
++    // Cinders of Chaos (O839): the road brush. Clicks on the map add road points; "Lay road" routes round water, walls
++    // and blocking items, widens to 1-3 tiles and lays the road ground in one undo step. Width and ground are kept.
++    readonly property bool roadAvailable: !!mapCtrl && typeof mapCtrl.cindersRoadBrush === "boolean"
++    readonly property bool roadShown: roadAvailable && !compact && !framed
++    property var roadGroundNames: []
++    Settings {
++        id: roadSaved
++        category: "cindersRoad"
++        property int width: 1
++        property string ground: "cinders flagstone floor"
++    }
+     Component.onCompleted: {
+         if (organicAvailable && mapCtrl.organicBrush !== organicSaved.organic)
+             mapCtrl.organicBrush = organicSaved.organic;
+@@ -88,12 +99,17 @@ Item {
+             if (mapCtrl.scatterBrush !== scatterSaved.scatter)
+                 mapCtrl.scatterBrush = scatterSaved.scatter;
+         }
++        if (roadAvailable) {
++            mapCtrl.cindersRoadWidth = roadSaved.width;
++            mapCtrl.cindersRoadGround = roadSaved.ground;
++        }
+     }
+ 
+     implicitHeight: compact ? 30 : framed ? 40 : brushHeading.implicitHeight + brushContent.spacing + brushButtons.implicitHeight
+                     + (githubUi ? 1 + brushContent.spacing : 0) + (fluentUi ? 16 : 0)
+                     + (organicShown ? organicRow.implicitHeight + brushContent.spacing : 0)
+                     + (scatterShown ? scatterRow.implicitHeight + brushContent.spacing : 0)
++                    + (roadShown ? roadRow.implicitHeight + brushContent.spacing : 0)
+     Rectangle {
+         anchors.fill: parent
+         visible: root.fluentUi && !root.compact && !root.framed
+@@ -252,5 +268,67 @@ Item {
+             }
+         }
+     }
++
++    Flow {
++        id: roadRow
++        objectName: "brushRoad"
++        visible: root.roadShown
++        width: parent.width
++        height: visible ? implicitHeight : 0
++        spacing: 6
++        DmeCheckBox {
++            id: roadCheck
++            text: root.roadAvailable ? root.mapCtrl.cindersRuleLabel("roadBrush") : "Road brush"
++            checked: root.roadAvailable && root.mapCtrl.cindersRoadBrush
++            onClicked: {
++                root.mapCtrl.cindersRoadBrush = !root.mapCtrl.cindersRoadBrush;
++                if (root.mapCtrl.cindersRoadBrush)
++                    root.roadGroundNames = root.mapCtrl.roadGrounds();
++            }
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: "Click road points on the map, then Lay road: the road goes round water, walls and blocking items, 1-3 tiles wide, bordered, one undo step."
++        }
++        Text {
++            visible: roadCheck.checked
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Width"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: roadCheck.checked
++            width: 60
++            from: 1
++            to: 3
++            value: root.roadAvailable ? root.mapCtrl.cindersRoadWidth : 1
++            onValueModified: {
++                root.mapCtrl.cindersRoadWidth = value;
++                roadSaved.width = root.mapCtrl.cindersRoadWidth;
++            }
++        }
++        DmeComboBox {
++            visible: roadCheck.checked
++            width: Math.min(220, parent.width)
++            model: root.roadGroundNames
++            currentIndex: root.roadAvailable ? root.roadGroundNames.indexOf(root.mapCtrl.cindersRoadGround) : -1
++            onActivated: index => {
++                root.mapCtrl.cindersRoadGround = root.roadGroundNames[index];
++                roadSaved.ground = root.mapCtrl.cindersRoadGround;
++            }
++        }
++        DmeButton {
++            objectName: "brushRoadLay"
++            visible: roadCheck.checked
++            text: "Lay road (" + (root.roadAvailable ? root.mapCtrl.cindersRoadPointCount : 0) + ")"
++            enabled: root.roadAvailable && root.mapCtrl.cindersRoadPointCount >= 2
++            onClicked: root.mapCtrl.layRoad()
++        }
++        DmeButton {
++            visible: roadCheck.checked
++            text: "Clear"
++            enabled: root.roadAvailable && root.mapCtrl.cindersRoadPointCount > 0
++            onClicked: root.mapCtrl.clearRoadPoints()
++        }
++    }
+     }
+ }
+diff --git a/editor/qml/dialogs/CindersPlanExportDialog.qml b/editor/qml/dialogs/CindersPlanExportDialog.qml
+new file mode 100644
+index 0000000..6c35bd3
+--- /dev/null
++++ b/editor/qml/dialogs/CindersPlanExportDialog.qml
+@@ -0,0 +1,329 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O839): File > Export > Export area plan... The selection becomes the region; zones and raised
++// rectangles are marked from later selections; the roads of the road brush laid on the region's floor go in. The
++// notes of the export (what was moved or left out) show before the JSON is saved for server/tools/area_planner.py.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var region: null
++    property var zones: []
++    property var raised: []
++    property string logText: ""
++    property string planText: ""
++
++    title: mapCtrl.cindersRuleLabel("exportPlan").replace("...", "")
++    width: 600
++    height: Math.min(760, Math.max(440, Overlay.overlay ? Overlay.overlay.height - 40 : 760))
++    movable: true
++    modal: false
++    dim: false
++
++    readonly property var biomes: ["swamp", "marsh", "crypt", "lava", "forest", "ice", "cave", "waste", "vault", "catacomb",
++        "catacomb_earth", "hall", "abyss", "sanctum"]
++    readonly property var roles: ["hunt", "camp", "boss", "treasure", "passage"]
++
++    Settings {
++        id: saved
++        category: "cindersPlanExport"
++        property string planId: "new_area"
++        property string planName: "New Area"
++        property int biomeIndex: 6
++        property int levelLo: 100
++        property int levelHi: 150
++        property int seed: 1
++    }
++
++    function rect() {
++        const r = mapCtrl.cindersSelectionRect();
++        if (!r.success)
++            logText = "Error: " + r.error;
++        return r.success ? r : null;
++    }
++    function options() {
++        return {
++            id: idField.text.trim(),
++            name: nameField.text.trim(),
++            biome: biomes[saved.biomeIndex] || "cave",
++            levelLo: saved.levelLo,
++            levelHi: saved.levelHi,
++            seed: saved.seed,
++            region: region || ({}),
++            zones: zones,
++            raised: raised,
++            roads: roadsBox.checked
++        };
++    }
++    function preview() {
++        saved.planId = idField.text.trim();
++        saved.planName = nameField.text.trim();
++        if (!region) {
++            logText = "Use the selection as the region first.";
++            return false;
++        }
++        const r = mapCtrl.exportAreaPlan(options(), "");
++        planText = r.success ? r.text : "";
++        logText = r.success ? (r.notes.length ? "Notes:\n" + r.notes.join("\n") : "No notes.") + "\n" + r.roads + " roads."
++                            : "Error: " + r.error;
++        return r.success;
++    }
++
++    FileDialog {
++        id: savePicker
++        title: "Export area plan"
++        fileMode: FileDialog.SaveFile
++        nameFilters: ["Area plans (*.json)"]
++        defaultSuffix: "json"
++        onAccepted: {
++            const r = dialog.mapCtrl.exportAreaPlan(dialog.options(), Backend.fileTools.toLocalFile(selectedFile));
++            dialog.logText = r.success ? "Saved: " + Backend.fileTools.toLocalFile(selectedFile)
++                                         + (r.notes.length ? "\nNotes:\n" + r.notes.join("\n") : "")
++                                       : "Error: " + r.error;
++        }
++    }
++
++    contentItem: Flickable {
++        contentHeight: body.implicitHeight + 24
++        clip: true
++        Column {
++            id: body
++            x: 12
++            y: 12
++            width: dialog.width - 48
++            spacing: 8
++
++            Row {
++                spacing: 8
++                DmeButton {
++                    objectName: "cindersPlanRegion"
++                    text: "Use the selection as the region"
++                    enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                    onClicked: {
++                        const r = dialog.rect();
++                        if (r)
++                            dialog.region = r;
++                    }
++                }
++                Text {
++                    anchors.verticalCenter: parent.verticalCenter
++                    color: "#c9d1d9"
++                    text: dialog.region ? dialog.region.x + ", " + dialog.region.y + ", " + dialog.region.z + "  " + dialog.region.w + " x " + dialog.region.h
++                                          + " (24-200 a side)" : "No region"
++                }
++            }
++            Row {
++                spacing: 8
++                Text {
++                    text: "Id"
++                    color: "#c9d1d9"
++                    width: 50
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                DmeTextField {
++                    id: idField
++                    width: 170
++                    text: saved.planId
++                    placeholderText: "a-z, 0-9, _"
++                }
++                Text {
++                    text: "Name"
++                    color: "#c9d1d9"
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                DmeTextField {
++                    id: nameField
++                    width: 200
++                    text: saved.planName
++                }
++            }
++            Row {
++                spacing: 8
++                Text {
++                    text: "Biome"
++                    color: "#c9d1d9"
++                    width: 50
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                DmeComboBox {
++                    width: 150
++                    model: dialog.biomes
++                    currentIndex: saved.biomeIndex
++                    onActivated: index => saved.biomeIndex = index
++                }
++                Text {
++                    text: "Levels"
++                    color: "#c9d1d9"
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                DmeSpinBox {
++                    width: 90
++                    from: 1
++                    to: 2500
++                    value: saved.levelLo
++                    onValueModified: saved.levelLo = value
++                }
++                DmeSpinBox {
++                    width: 90
++                    from: 1
++                    to: 2500
++                    value: saved.levelHi
++                    onValueModified: saved.levelHi = value
++                }
++            }
++            Row {
++                spacing: 8
++                Text {
++                    text: "Seed"
++                    color: "#c9d1d9"
++                    width: 50
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                DmeSpinBox {
++                    width: 110
++                    from: 1
++                    to: 999999
++                    value: saved.seed
++                    onValueModified: saved.seed = value
++                }
++                DmeCheckBox {
++                    id: roadsBox
++                    text: "Roads of the road brush (" + dialog.mapCtrl.cindersRoadStrokeCount + ")"
++                    checked: true
++                }
++            }
++
++            Text {
++                text: "Zones: select a room or hunt inside the region, then add it."
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            Row {
++                spacing: 6
++                DmeTextField {
++                    id: zoneId
++                    width: 110
++                    placeholderText: "zone id"
++                }
++                DmeComboBox {
++                    id: zoneRole
++                    width: 110
++                    model: dialog.roles
++                }
++                DmeCheckBox {
++                    id: zonePz
++                    text: "Protection zone"
++                }
++                DmeButton {
++                    text: "Add zone"
++                    enabled: dialog.mapCtrl.selectionCount > 0 && zoneId.text.trim() !== ""
++                    onClicked: {
++                        const r = dialog.rect();
++                        if (!r)
++                            return;
++                        dialog.zones = dialog.zones.concat([{
++                            id: zoneId.text.trim(),
++                            x: r.x,
++                            y: r.y,
++                            w: r.w,
++                            h: r.h,
++                            role: dialog.roles[zoneRole.currentIndex],
++                            pz: zonePz.checked
++                        }]);
++                        zoneId.text = "";
++                    }
++                }
++                DmeButton {
++                    text: "Add raised"
++                    enabled: dialog.mapCtrl.selectionCount > 0
++                    onClicked: {
++                        const r = dialog.rect();
++                        if (r)
++                            dialog.raised = dialog.raised.concat([{
++                                id: "raised" + (dialog.raised.length + 1),
++                                x: r.x,
++                                y: r.y,
++                                w: r.w,
++                                h: r.h
++                            }]);
++                    }
++                }
++            }
++            Repeater {
++                model: dialog.zones.concat(dialog.raised.map(r => Object.assign({raised: true}, r)))
++                delegate: Row {
++                    required property var modelData
++                    required property int index
++                    spacing: 6
++                    Text {
++                        anchors.verticalCenter: parent.verticalCenter
++                        color: "#c9d1d9"
++                        font.pixelSize: 11
++                        text: (modelData.raised ? "raised " : modelData.role + " ") + modelData.id + ": " + modelData.x + ", " + modelData.y + "  "
++                              + modelData.w + " x " + modelData.h + (modelData.pz ? "  PZ" : "")
++                    }
++                    DmeButton {
++                        text: "Remove"
++                        onClicked: {
++                            if (modelData.raised)
++                                dialog.raised = dialog.raised.filter(r => r.id !== modelData.id);
++                            else
++                                dialog.zones = dialog.zones.filter(z => z.id !== modelData.id);
++                        }
++                    }
++                }
++            }
++
++            Row {
++                spacing: 6
++                DmeButton {
++                    text: "Preview"
++                    onClicked: dialog.preview()
++                }
++                DmeButton {
++                    objectName: "cindersPlanSave"
++                    text: "Save..."
++                    onClicked: {
++                        if (dialog.preview())
++                            savePicker.open();
++                    }
++                }
++                DmeButton {
++                    text: "Close"
++                    onClicked: dialog.close()
++                }
++            }
++            TextArea {
++                width: body.width
++                height: 90
++                readOnly: true
++                wrapMode: TextEdit.Wrap
++                text: dialog.logText
++                color: "#c9d1d9"
++                font.pixelSize: 11
++                background: Rectangle {
++                    color: "#0d1117"
++                    border.color: "#30363d"
++                }
++            }
++            TextArea {
++                width: body.width
++                height: 200
++                readOnly: true
++                wrapMode: TextEdit.NoWrap
++                text: dialog.planText
++                color: "#c9d1d9"
++                font.family: "Consolas"
++                font.pixelSize: 10
++                background: Rectangle {
++                    color: "#0d1117"
++                    border.color: "#30363d"
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersPlanExportDialogTool.qml b/editor/qml/tools/CindersPlanExportDialogTool.qml
+new file mode 100644
+index 0000000..41d80cc
+--- /dev/null
++++ b/editor/qml/tools/CindersPlanExportDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersPlanExportDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    onClosed: Qt.callLater(() => environment.cindersPlanExportLoader.active = false)
++}

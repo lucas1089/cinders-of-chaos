@@ -1,0 +1,831 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 18:20:00 +0000
+Subject: [PATCH 3/5] Rule cores: map from a colour sketch
+
+File > Import > "Colour sketch... (Desenho de cores...)" opens a
+dialog (editor/core/cinderssketch.h, O837). A PNG painted in flat
+colours is read through QImage into the core's ImageView. The palette
+is data/1098/cinders/cinders_sketch.json, or the colours of the
+scenario panel's concepts (cinders_scenarios.json); its brushes are
+the ground brushes of the editor's brushes.json, and a palette brush
+that is not there is named. Pixels per tile (1-64), smoothing (0-4),
+tolerance (0-200) and a variation number are kept in the settings.
+
+Preview draws the plan in the palette colours, counts the tiles of
+each colour and lists the unknown colours with their pixel count:
+they are left empty, never guessed. "Lay on map" puts the plan at the
+cursor or at the corner of the selection on the current floor: each
+tile is cleared and gets a variation of its ground, house tiles are
+left alone, then the editor borders the area. One undo step. At most
+1024 x 1024 tiles and 8192 pixels a side.
+
+MapView gains colourSketchPalette() and colourSketch()
+(editor/map/mapview_cinderssketch.cpp). One new hotkey command.
+
+Result: nothing changes until a sketch is laid.
+---
+ CMakeLists.txt                               |   1 +
+ cmake/QmlFiles.cmake                         |   2 +
+ editor/core/hotkeysettings.cpp               |   1 +
+ editor/map/mapview.h                         |  10 +
+ editor/map/mapview_cinderssketch.cpp         | 292 +++++++++++++++++
+ editor/qml/EditorScene.qml                   |  17 +-
+ editor/qml/components/MainMenuBar.qml        |  14 +
+ editor/qml/dialogs/CindersSketchDialog.qml   | 317 +++++++++++++++++++
+ editor/qml/tools/CindersSketchDialogTool.qml |  10 +
+ 9 files changed, 663 insertions(+), 1 deletion(-)
+ create mode 100644 editor/map/mapview_cinderssketch.cpp
+ create mode 100644 editor/qml/dialogs/CindersSketchDialog.qml
+ create mode 100644 editor/qml/tools/CindersSketchDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ca31164..2983399 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -186,6 +186,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersstamps.cpp
+     editor/map/mapview_cindersrules.cpp
+     editor/map/mapview_cindersfill.cpp
++    editor/map/mapview_cinderssketch.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 94c8f11..0bd2db5 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -84,6 +84,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/GroundClusterGeneratorDialog.qml
+     editor/qml/dialogs/ScenarioDialog.qml
+     editor/qml/dialogs/CindersFurnishDialog.qml
++    editor/qml/dialogs/CindersSketchDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -184,6 +185,7 @@ set(DME_QML_FILES
+     editor/qml/tools/GroundClusterGeneratorDialogTool.qml
+     editor/qml/tools/ScenarioDialogTool.qml
+     editor/qml/tools/CindersFurnishDialogTool.qml
++    editor/qml/tools/CindersSketchDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index e7e0765..ca69922 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -73,6 +73,7 @@ const Command commands[] = {
+     {"learn_sample_selection", "Learn Sample from Selection", "Tools", "", "editor"},
+     {"fill_selection_example", "Fill Selection by Example", "Tools", "", "editor"},
+     {"furnish_room", "Furnish Room", "Tools", "", "editor"},
++    {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+     {"show_palette", "Show palette", "View", "Ctrl+B", "window"},
+     {"show_fps", "Show FPS", "View", "", "window"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index e5ed9c5..2a9520d 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -46,6 +46,7 @@ namespace cinders_scenario { struct Table; struct Result; }
+ namespace cinders_select { struct Tile; }
+ namespace cinders_usage { class UsageIndex; }
+ namespace cinders_tile { struct Grid; }
++namespace cinders_sketch { struct Palette; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ 
+@@ -909,6 +910,12 @@ public:
+     Q_INVOKABLE QVariantMap fillSelectionByExample(int seed = 1);
+     Q_INVOKABLE QVariantMap furnishInfo();
+     Q_INVOKABLE QVariantMap furnishSelection(const QVariantMap &options);
++    // Colour sketch (O839, mapview_cinderssketch.cpp, editor/core/cinderssketch.h): colourSketchPalette() lists the
++    // colours of a palette ("sketch" = data/1098/cinders/cinders_sketch.json, "scenarios" = the scenario panel's
++    // concepts); colourSketch() reads a picture, gives the plan, its preview and the unknown colours, and with apply
++    // lays the grounds at the cursor or the selection corner in one undo step.
++    Q_INVOKABLE QVariantMap colourSketchPalette(const QString &which);
++    Q_INVOKABLE QVariantMap colourSketch(const QVariantMap &options, bool apply);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1338,6 +1345,9 @@ private:
+     void cindersEndEdit(const CindersEditSave &save, const QSet<quint64> &borderAt);
+     QVariantMap cindersRunRules(int x0, int y0, int x1, int y1, int z, bool selectionOnly, bool ownGroup);
+     bool cindersLoadKits(QString *error);
++    bool cindersLoadGrounds(QString *error);
++    bool cindersSketchPalette(const QString &which, int tolerance, cinders_sketch::Palette &pal, QStringList &notes,
++                              QString *error);
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_cinderssketch.cpp b/editor/map/mapview_cinderssketch.cpp
+new file mode 100644
+index 0000000..df832da
+--- /dev/null
++++ b/editor/map/mapview_cinderssketch.cpp
+@@ -0,0 +1,292 @@
++// Cinders of Chaos (O839): File > Import > Colour sketch... A picture painted in flat colours becomes ground brushes
++// (editor/core/cinderssketch.h): each block of N x N pixels takes the colour most of its pixels are near, the colour
++// names a ground brush through the palette (data/1098/cinders/cinders_sketch.json, or the colours of the scenario
++// panel's concepts), lone specks are smoothed, unknown colours are counted and never guessed. The grounds are laid at
++// the cursor or at the corner of the selection on the current floor in one undo step, and the editor borders them.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QBuffer>
++#include <QColor>
++#include <QImage>
++#include <QPainter>
++#include <QSet>
++#include <algorithm>
++
++namespace ct = cinders_tile;
++namespace csk = cinders_sketch;
++
++namespace {
++
++constexpr int kSketchTileLimit = 1024; // at most 1024 x 1024 tiles from one picture
++constexpr int kSketchPixelLimit = 8192; // and a picture of at most 8192 pixels a side
++
++class QImageSketch : public csk::ImageView {
++public:
++    explicit QImageSketch(const QImage &img) : m_img(img.convertToFormat(QImage::Format_ARGB32)) {}
++    int width() const override { return m_img.width(); }
++    int height() const override { return m_img.height(); }
++    uint32_t argb(int x, int y) const override { return static_cast<uint32_t>(m_img.pixel(x, y)); }
++
++private:
++    QImage m_img;
++};
++
++QString hexOf(uint32_t rgb)
++{
++    return QStringLiteral("#%1").arg(rgb & 0xffffffu, 6, 16, QLatin1Char('0'));
++}
++
++} // namespace
++
++// the ground brushes of the editor's brushes.json (ours merged into it by merge_brushes.py)
++bool MapView::cindersLoadGrounds(QString *error)
++{
++    CindersRuleState &st = cindersState();
++    if (st.groundsLoaded) return true;
++    const QString path = QDir(cindersVersionDir()).filePath(QStringLiteral("brushes.json"));
++    QString why;
++    if (!cindersReadJson(path, st.brushesRoot, &why)) {
++        if (error) *error = why;
++        return false;
++    }
++    std::string bad;
++    if (!st.grounds.fromBrushes(st.brushesRoot, &bad)) {
++        if (error) *error = QStringLiteral("%1: %2").arg(path, QString::fromStdString(bad));
++        return false;
++    }
++    st.groundsLoaded = true;
++    return true;
++}
++
++// palette "sketch" (cinders_sketch.json) or "scenarios" (the scenario panel's concept colours); tolerance < 0 keeps
++// the file's own
++bool MapView::cindersSketchPalette(const QString &which, int tolerance, csk::Palette &pal, QStringList &notes,
++                                   QString *error)
++{
++    if (!cindersLoadGrounds(error)) return false;
++    cinders_json::Value root;
++    const bool scenarios = which == QLatin1String("scenarios");
++    if (!cindersReadJson(cindersDataFile(scenarios ? QStringLiteral("cinders_scenarios.json")
++                                                   : QStringLiteral("cinders_sketch.json")),
++                         root, error))
++        return false;
++    if (scenarios) {
++        pal = csk::Palette::fromScenarios(root);
++    } else {
++        std::vector<std::string> errors;
++        pal.fromJson(root, errors);
++        for (const std::string &e : errors) notes << QStringLiteral("Palette: %1").arg(QString::fromStdString(e));
++    }
++    if (tolerance >= 0) pal.tolerance = std::clamp(tolerance, 0, 200);
++    for (const std::string &m : pal.bind(cindersState().grounds))
++        notes << QStringLiteral("Palette brush not in brushes.json (its colour lays nothing): %1")
++                     .arg(QString::fromStdString(m));
++    if (pal.rules.empty()) {
++        if (error) *error = QStringLiteral("The palette has no colour.");
++        return false;
++    }
++    return true;
++}
++
++QVariantMap MapView::colourSketchPalette(const QString &which)
++{
++    QVariantMap result;
++    csk::Palette pal;
++    QStringList notes;
++    QString error;
++    if (!cindersSketchPalette(which, -1, pal, notes, &error)) {
++        result.insert(QStringLiteral("success"), false);
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    QVariantList colours;
++    for (const csk::ColourRule &r : pal.rules) {
++        const ct::Label l{r.labelEn.c_str(), r.labelPt.c_str()};
++        colours.append(QVariantMap{{QStringLiteral("colour"), hexOf(r.rgb)},
++                                   {QStringLiteral("label"), cindersBoth(l)},
++                                   {QStringLiteral("brush"), QString::fromStdString(r.brush)},
++                                   {QStringLiteral("bound"), r.ground >= 0}});
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("colours"), colours);
++    result.insert(QStringLiteral("tolerance"), pal.tolerance);
++    result.insert(QStringLiteral("notes"), notes);
++    return result;
++}
++
++// options: path, palette ("sketch" | "scenarios"), pixelsPerTile, smooth, tolerance, seed, place ("cursor" |
++// "selection"); apply = false gives the plan and its preview only
++QVariantMap MapView::colourSketch(const QVariantMap &options, bool apply)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    const QString path = options.value(QStringLiteral("path")).toString();
++    QImage image;
++    if (path.isEmpty() || !image.load(path)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Colour sketch: cannot read the picture %1.").arg(path));
++        return result;
++    }
++    if (image.width() > kSketchPixelLimit || image.height() > kSketchPixelLimit) {
++        result.insert(QStringLiteral("error"),
++                      QStringLiteral("Colour sketch: at most %1 pixels a side.").arg(kSketchPixelLimit));
++        return result;
++    }
++    csk::Palette pal;
++    QStringList notes;
++    QString error;
++    if (!cindersSketchPalette(options.value(QStringLiteral("palette"), QStringLiteral("sketch")).toString(),
++                              options.value(QStringLiteral("tolerance"), -1).toInt(), pal, notes, &error)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Colour sketch: %1").arg(error));
++        return result;
++    }
++    csk::Options o;
++    o.pixelsPerTile = std::clamp(options.value(QStringLiteral("pixelsPerTile"), 1).toInt(), 1, 64);
++    o.smooth = std::clamp(options.value(QStringLiteral("smooth"), 1).toInt(), 0, 4);
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const QImageSketch view(image);
++    const csk::Plan plan = csk::plan(view, pal, o);
++    if (!plan.error.empty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Colour sketch: %1.").arg(QString::fromStdString(plan.error)));
++        return result;
++    }
++    if (plan.w > kSketchTileLimit || plan.h > kSketchTileLimit) {
++        result.insert(QStringLiteral("error"),
++                      QStringLiteral("Colour sketch: %1 x %2 tiles, at most %3 a side (raise the pixels per tile).")
++                          .arg(plan.w).arg(plan.h).arg(kSketchTileLimit));
++        return result;
++    }
++
++    // where: the cursor, or the corner of the selection of the current floor
++    const int z = m_navigationController.floor();
++    int x0 = m_hoverX, y0 = m_hoverY;
++    QString where = QStringLiteral("cursor");
++    if (options.value(QStringLiteral("place")).toString() == QLatin1String("selection")) {
++        int sx1, sy1;
++        if (!cindersSelectionBox(z, x0, y0, sx1, sy1)) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Colour sketch: select a tile of this floor first."));
++            return result;
++        }
++        where = QStringLiteral("selection corner");
++    }
++    if (x0 < 0 || y0 < 0) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Colour sketch: move the mouse over the map first."));
++        return result;
++    }
++
++    std::map<int, int> perRule;
++    int tiles = 0;
++    for (int r : plan.rule)
++        if (r >= 0) ++perRule[r];
++    for (int g : plan.ground) tiles += g >= 0;
++    QVariantList counts;
++    for (const auto &kv : perRule) {
++        const csk::ColourRule &r = pal.rules[static_cast<size_t>(kv.first)];
++        const ct::Label l{r.labelEn.c_str(), r.labelPt.c_str()};
++        counts.append(QVariantMap{{QStringLiteral("colour"), hexOf(r.rgb)},
++                                  {QStringLiteral("label"), cindersBoth(l)},
++                                  {QStringLiteral("tiles"), kv.second},
++                                  {QStringLiteral("bound"), r.ground >= 0}});
++    }
++    QVariantList unknown;
++    QStringList unknownText;
++    std::vector<std::pair<long, uint32_t>> byCount;
++    for (const auto &kv : plan.unknown) byCount.emplace_back(kv.second, kv.first);
++    std::sort(byCount.begin(), byCount.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
++    for (const auto &kv : byCount) {
++        unknown.append(QVariantMap{{QStringLiteral("colour"), hexOf(kv.second)}, {QStringLiteral("pixels"), static_cast<qint64>(kv.first)}});
++        if (unknownText.size() < 8) unknownText << QStringLiteral("%1 (%2 px)").arg(hexOf(kv.second)).arg(kv.first);
++    }
++
++    QStringList log;
++    log << QStringLiteral("Colour sketch %1 x %2 px -> %3 x %4 tiles at %5, %6, %7 (%8).")
++               .arg(image.width()).arg(image.height()).arg(plan.w).arg(plan.h).arg(x0).arg(y0).arg(z).arg(where);
++    log << QStringLiteral("%1 tiles get a ground, %2 smoothed.").arg(tiles).arg(plan.smoothed);
++    if (!byCount.empty())
++        log << QStringLiteral("Unknown colours (left empty, never guessed): %1%2")
++                   .arg(unknownText.join(QStringLiteral(", ")),
++                        byCount.size() > 8 ? QStringLiteral(" and %1 more").arg(byCount.size() - 8) : QString());
++    log << notes;
++
++    int laid = 0, skippedHouse = 0;
++    if (apply) {
++        if (!m_otbm || !m_otbm->isLoaded()) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++            return result;
++        }
++        if (x0 + plan.w > 65536 || y0 + plan.h > 65536) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Colour sketch: the picture runs off the map."));
++            return result;
++        }
++        const ct::GroundTable &table = cindersState().grounds;
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (int y = 0; y < plan.h; ++y)
++            for (int x = 0; x < plan.w; ++x) {
++                const int g = plan.ground[static_cast<size_t>(y) * plan.w + x];
++                if (g < 0) continue;
++                const int mx = x0 + x, my = y0 + y;
++                const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++                if (tile && tile->is_house) {
++                    ++skippedHouse;
++                    continue;
++                }
++                const int id = table.pickId(g, o.seed, mx, my);
++                if (id <= 0) continue;
++                bool removed = false;
++                while (m_otbm->removeTopItem(mx, my, z)) removed = true;
++                if (removed) onTileEdited(mx, my, z);
++                placeItemOnFloor(mx, my, z, id);
++                ++laid;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(mx + dx, my + dy));
++            }
++        cindersEndEdit(save, borderAt);
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++        log << QStringLiteral("%1 tiles laid%2. Ctrl+Z undoes.")
++                   .arg(laid)
++                   .arg(skippedHouse ? QStringLiteral(", %1 house tiles left alone").arg(skippedHouse) : QString());
++        setCindersStatus(log.first() + QLatin1Char(' ') + log.last()
++                         + (byCount.empty() ? QString() : QStringLiteral(" %1 unknown colours.").arg(byCount.size())));
++    }
++
++    // the preview: one pixel block per tile in its palette colour, unknown left dark
++    const int scale = std::max(1, std::min(256 / std::max(1, plan.w), 256 / std::max(1, plan.h)));
++    QImage preview(plan.w * scale, plan.h * scale, QImage::Format_ARGB32);
++    preview.fill(QColor(0x16, 0x1b, 0x22));
++    {
++        QPainter painter(&preview);
++        for (int y = 0; y < plan.h; ++y)
++            for (int x = 0; x < plan.w; ++x) {
++                const int r = plan.rule[static_cast<size_t>(y) * plan.w + x];
++                if (r < 0) continue;
++                const csk::ColourRule &rule = pal.rules[static_cast<size_t>(r)];
++                QColor colour(QRgb(0xff000000u | rule.rgb));
++                if (rule.ground < 0) colour = colour.darker(250);
++                painter.fillRect(x * scale, y * scale, scale, scale, colour);
++            }
++    }
++    QByteArray png;
++    QBuffer buffer(&png);
++    buffer.open(QIODevice::WriteOnly);
++    preview.save(&buffer, "PNG");
++
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log.join(QLatin1Char('\n')));
++    result.insert(QStringLiteral("width"), plan.w);
++    result.insert(QStringLiteral("height"), plan.h);
++    result.insert(QStringLiteral("x"), x0);
++    result.insert(QStringLiteral("y"), y0);
++    result.insert(QStringLiteral("z"), z);
++    result.insert(QStringLiteral("tiles"), tiles);
++    result.insert(QStringLiteral("laid"), laid);
++    result.insert(QStringLiteral("counts"), counts);
++    result.insert(QStringLiteral("unknown"), unknown);
++    result.insert(QStringLiteral("preview"), QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.toBase64()));
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index c1426be..0379a51 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -22,7 +22,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -401,6 +401,7 @@ DmeWindow {
+         groundClusterGeneratorDialog: groundClusterGeneratorDialog
+         scenarioDialog: scenarioDialog
+         cindersFurnishDialog: cindersFurnishDialog
++        cindersSketchDialog: cindersSketchDialog
+         themeDialog: themeDialog
+         borderizeConfirm: borderizeMapConfirm
+         randomizeConfirm: randomizeMapConfirm
+@@ -1135,6 +1136,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O839): File > Import > Colour sketch...
++    QtObject {
++        id: cindersSketchDialog
++        function open() {
++            if (!cindersSketchLoader.ensureLoaded()) return false;
++            cindersSketchLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersSketchLoader
++        toolSource: Qt.resolvedUrl("tools/CindersSketchDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 6a5e20e..db1916f 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -42,6 +42,7 @@ DmeMenuBar {
+     required property var groundClusterGeneratorDialog
+     required property var scenarioDialog
+     property var cindersFurnishDialog
++    property var cindersSketchDialog
+     required property var themeDialog
+     required property var borderizeConfirm
+     required property var randomizeConfirm
+@@ -129,6 +130,19 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded
+             onTriggered: menuBar.importMapDialog.open()
+         }
++        // Cinders of Chaos (O839): File > Import > Colour sketch...
++        DmeMenu {
++            id: cindersImportMenu
++            title: menuBar.mapView.cindersRuleLabel("import")
++            Action {
++                id: hotkeyAction_import_colour_sketch
++                shortcut: menuBar.commandShortcut("import_colour_sketch")
++                text: menuBar.mapView.cindersRuleLabel("colourSketch")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersSketchDialog !== null
++                         && menuBar.cindersSketchDialog !== undefined
++                onTriggered: menuBar.cindersSketchDialog.open()
++            }
++        }
+         Action {
+             id: hotkeyAction_export_minimap
+             shortcut: menuBar.commandShortcut("export_minimap")
+diff --git a/editor/qml/dialogs/CindersSketchDialog.qml b/editor/qml/dialogs/CindersSketchDialog.qml
+new file mode 100644
+index 0000000..63ba232
+--- /dev/null
++++ b/editor/qml/dialogs/CindersSketchDialog.qml
+@@ -0,0 +1,317 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O839): File > Import > Colour sketch... A PNG painted in flat colours becomes ground brushes. The
++// palette names the brush of each colour (cinders_sketch.json, or the colours of the scenario panel's concepts).
++// Unknown colours are listed and left empty. Preview first, then lay at the cursor or the selection corner (one undo).
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property string picture: ""
++    property var paletteColours: []
++    property var lastResult: ({})
++    property string previewSource: ""
++    property string logText: ""
++
++    title: mapCtrl.cindersRuleLabel("colourSketch").replace("...", "")
++    width: 600
++    height: Math.min(720, Math.max(420, Overlay.overlay ? Overlay.overlay.height - 40 : 720))
++    movable: true
++    modal: false
++    dim: false
++
++    readonly property var palettes: ["sketch", "scenarios"]
++
++    Settings {
++        id: saved
++        category: "cindersSketch"
++        property string picture: ""
++        property int paletteIndex: 0
++        property int pixelsPerTile: 1
++        property int smooth: 1
++        property int tolerance: 40
++        property int seed: 1
++        property bool atSelection: false
++    }
++
++    function options() {
++        return {
++            path: picture,
++            palette: palettes[saved.paletteIndex] || "sketch",
++            pixelsPerTile: saved.pixelsPerTile,
++            smooth: saved.smooth,
++            tolerance: saved.tolerance,
++            seed: saved.seed,
++            place: saved.atSelection ? "selection" : "cursor"
++        };
++    }
++    function loadPalette() {
++        const r = mapCtrl.colourSketchPalette(palettes[saved.paletteIndex] || "sketch");
++        paletteColours = r.success ? r.colours : [];
++        if (!r.success)
++            logText = "Error: " + r.error;
++        else if (r.notes.length > 0)
++            logText = r.notes.join("\n");
++    }
++    function run(apply) {
++        if (picture === "")
++            return;
++        const r = mapCtrl.colourSketch(options(), apply);
++        lastResult = r.success ? r : ({});
++        previewSource = r.success ? r.preview : "";
++        logText = r.success ? r.log : "Error: " + r.error;
++    }
++
++    onOpened: {
++        picture = saved.picture;
++        loadPalette();
++    }
++
++    FileDialog {
++        id: picker
++        title: "Colour sketch (PNG)"
++        nameFilters: ["PNG images (*.png)", "Images (*.png *.bmp *.gif)"]
++        onAccepted: {
++            dialog.picture = Backend.fileTools.toLocalFile(selectedFile);
++            saved.picture = dialog.picture;
++            dialog.run(false);
++        }
++    }
++
++    contentItem: Flickable {
++        contentHeight: body.implicitHeight + 24
++        clip: true
++        Column {
++            id: body
++            x: 12
++            y: 12
++            width: dialog.width - 48
++            spacing: 8
++
++            Row {
++                spacing: 8
++                DmeButton {
++                    objectName: "cindersSketchPick"
++                    text: "Choose picture..."
++                    onClicked: picker.open()
++                }
++                Text {
++                    width: body.width - 140
++                    anchors.verticalCenter: parent.verticalCenter
++                    elide: Text.ElideMiddle
++                    color: "#c9d1d9"
++                    text: dialog.picture === "" ? "No picture" : dialog.picture
++                }
++            }
++            Row {
++                spacing: 8
++                Text {
++                    text: "Palette"
++                    color: "#c9d1d9"
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                DmeComboBox {
++                    width: 260
++                    model: ["Sketch colours (cinders_sketch.json)", "Scenario panel colours"]
++                    currentIndex: saved.paletteIndex
++                    onActivated: index => {
++                        saved.paletteIndex = index;
++                        dialog.loadPalette();
++                        dialog.run(false);
++                    }
++                }
++            }
++            Flow {
++                width: body.width
++                spacing: 6
++                Repeater {
++                    model: dialog.paletteColours
++                    delegate: Row {
++                        required property var modelData
++                        spacing: 4
++                        Rectangle {
++                            width: 12
++                            height: 12
++                            color: modelData.colour
++                            border.color: "#000"
++                        }
++                        Text {
++                            text: modelData.label + (modelData.bound ? "" : " (no brush)")
++                            color: modelData.bound ? "#c9d1d9" : "#f85149"
++                            font.pixelSize: 10
++                        }
++                    }
++                }
++            }
++            Row {
++                spacing: 8
++                Text {
++                    text: "Pixels per tile"
++                    color: "#c9d1d9"
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                DmeSpinBox {
++                    width: 70
++                    from: 1
++                    to: 64
++                    value: saved.pixelsPerTile
++                    onValueModified: saved.pixelsPerTile = value
++                }
++                Text {
++                    text: "Smoothing"
++                    color: "#c9d1d9"
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                DmeSpinBox {
++                    width: 60
++                    from: 0
++                    to: 4
++                    value: saved.smooth
++                    onValueModified: saved.smooth = value
++                }
++                Text {
++                    text: "Tolerance"
++                    color: "#c9d1d9"
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                DmeSpinBox {
++                    width: 70
++                    from: 0
++                    to: 200
++                    value: saved.tolerance
++                    onValueModified: saved.tolerance = value
++                }
++            }
++            Row {
++                spacing: 8
++                Text {
++                    text: "Variation #"
++                    color: "#c9d1d9"
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                DmeSpinBox {
++                    width: 110
++                    from: 1
++                    to: 999999
++                    value: saved.seed
++                    onValueModified: saved.seed = value
++                }
++                DmeCheckBox {
++                    text: "Place at the selection corner (else at the cursor)"
++                    checked: saved.atSelection
++                    onClicked: saved.atSelection = !saved.atSelection
++                }
++            }
++            Row {
++                spacing: 6
++                DmeButton {
++                    text: "Preview"
++                    enabled: dialog.picture !== ""
++                    onClicked: dialog.run(false)
++                }
++                DmeButton {
++                    objectName: "cindersSketchApply"
++                    text: "Lay on map"
++                    enabled: Backend.otbmReader.loaded && dialog.picture !== ""
++                    onClicked: dialog.run(true)
++                }
++                DmeButton {
++                    text: "Undo"
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: dialog.mapCtrl.undo()
++                }
++                DmeButton {
++                    text: "Close"
++                    onClicked: dialog.close()
++                }
++            }
++            Row {
++                spacing: 10
++                width: body.width
++                Rectangle {
++                    width: 260
++                    height: 260
++                    color: "#161b22"
++                    border.color: "#484f58"
++                    Image {
++                        anchors.centerIn: parent
++                        width: 256
++                        height: 256
++                        fillMode: Image.PreserveAspectFit
++                        smooth: false
++                        source: dialog.previewSource
++                    }
++                    Text {
++                        anchors.centerIn: parent
++                        visible: dialog.previewSource === ""
++                        text: "Preview"
++                        color: "#6e7681"
++                    }
++                }
++                Column {
++                    spacing: 2
++                    width: body.width - 270
++                    Repeater {
++                        model: dialog.lastResult && dialog.lastResult.counts ? dialog.lastResult.counts : []
++                        delegate: Row {
++                            required property var modelData
++                            spacing: 6
++                            Rectangle {
++                                width: 12
++                                height: 12
++                                color: modelData.colour
++                                border.color: "#000"
++                            }
++                            Text {
++                                text: modelData.label + ": " + modelData.tiles
++                                color: "#c9d1d9"
++                                font.pixelSize: 11
++                            }
++                        }
++                    }
++                    Text {
++                        visible: dialog.lastResult && dialog.lastResult.unknown && dialog.lastResult.unknown.length > 0
++                        text: "Unknown colours (left empty):"
++                        color: "#f85149"
++                        font.pixelSize: 11
++                    }
++                    Repeater {
++                        model: dialog.lastResult && dialog.lastResult.unknown ? dialog.lastResult.unknown.slice(0, 12) : []
++                        delegate: Row {
++                            required property var modelData
++                            spacing: 6
++                            Rectangle {
++                                width: 12
++                                height: 12
++                                color: modelData.colour
++                                border.color: "#000"
++                            }
++                            Text {
++                                text: modelData.colour + ": " + modelData.pixels + " px"
++                                color: "#c9d1d9"
++                                font.pixelSize: 11
++                            }
++                        }
++                    }
++                }
++            }
++            TextArea {
++                width: body.width
++                height: 130
++                readOnly: true
++                wrapMode: TextEdit.Wrap
++                text: dialog.logText
++                color: "#c9d1d9"
++                font.pixelSize: 11
++                background: Rectangle {
++                    color: "#0d1117"
++                    border.color: "#30363d"
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersSketchDialogTool.qml b/editor/qml/tools/CindersSketchDialogTool.qml
+new file mode 100644
+index 0000000..0956819
+--- /dev/null
++++ b/editor/qml/tools/CindersSketchDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersSketchDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    onClosed: Qt.callLater(() => environment.cindersSketchLoader.active = false)
++}
