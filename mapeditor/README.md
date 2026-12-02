@@ -137,9 +137,13 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0019 palette-card-core | Rules of the palette groups and item cards, header-only core `editor/core/cinderspalettecard.h` (O825, below). | None (rules) | n/a |
 | 0020 palette-groups-cards-toolbar | Palette toolbar (sort, kind, tag, Group, Cards), grouped cells with badges and a member picker, the hover item card (O825, below). | None (feature) | n/a |
 | 0021 select-same-brush-group | Select Same > Same Brush Group in View / on Whole Floor (O825, below). | None (feature) | n/a |
+| 0022 selection-tools-core | Rules of Learn from Map, Auto-complete and Auto-organize Selection, header-only core `editor/core/cindersselection.h` (O824, below). | None (rules) | n/a |
+| 0023 scenario-learn-from-map | Learn from Map in the scenario panel, Tools menu and right-click menu: a profile of shares becomes a preset and a prompt word (O824, below). | None (feature) | n/a |
+| 0024 auto-complete-organize-selection | Auto-complete Selection and Auto-organize Selection on the right-click and Tools menus (O824, below). | None (feature) | n/a |
 
-All twenty-one apply on the pin (`check_patches.sh`). 0015-0021 compiled on Windows and passed the upstream `ctest`
-subset in `mapeditor-build.yml` run 46683079787 (main 6df4c53, O824, O825, below).
+All twenty-four apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
+2026-12-02). 0015-0021 compiled on Windows and passed the upstream `ctest` subset in `mapeditor-build.yml` run
+46683079787 (main 6df4c53, O824, O825, below). 0022-0024 still need a `mapeditor-build.yml` run.
 CI builds them on Windows. 0001-0014 were also built on Linux (Qt 6.10.3, gcc, O789) and passed
 the upstream CI `ctest` subset plus `ground_border_priority`, `map_item_locations`, `map_goto_render` and
 `advanced_brush_qml` (all QML tests) under Xvfb.
@@ -326,12 +330,13 @@ the description only; no code, text or art of another editor was looked up or us
 | Capture brush | Select X Brush / Select RAW entries per item | `MapWorkspace.qml`, `ContextBrushes.js` | One "Capture Brush" entry for the clicked tile, 0015 |
 | Select same | Not there | | 0015 |
 | Erase top layer, re-borderize around | Not there | | 0015 |
-| Area generators | Terrain Generator (learns a profile from the map), Ground Prefab Generator, Dungeon Generator, procedural brush, Lua preview layer | `mapterraingenerator.cpp`, `mapterrainprofile.cpp`, `mapgroundclustergenerator.cpp`, `mapview_lua.cpp` | Scenario panel from words, 0017 |
+| Area generators | Terrain Generator (learns a profile from the map), Ground Prefab Generator, Dungeon Generator, procedural brush, Lua preview layer | `mapterraingenerator.cpp`, `mapterrainprofile.cpp`, `mapgroundclustergenerator.cpp`, `mapview_lua.cpp` | Scenario panel from words, 0017; Learn from Map for the panel, 0023 |
+| Fill empty tiles, tidy stacks | Not there (Borderize Selection, Randomize only) | | Auto-complete and Auto-organize Selection, 0024 |
 | Placement sparkle | Had it (effect 3 on placed tiles) | `mapview_render.cpp` | Delayed start for the animated creation, 0017 |
 | Organic brush shape | Square or circle only | `mapbrushcontroller.h` | Organic shape, 0018 |
 
-Not done yet: "Learn from map" for the scenario panel (the Terrain Generator already learns a profile),
-"Auto-complete in selection" and "Auto-organize selection".
+All three parts the owner listed are written now: Learn from Map (0023), Auto-complete and Auto-organize Selection
+(0024), rules in 0022. They still need a Windows build run and a try on a map.
 
 **Select same, patch 0015.** Click a tile with the right button: Select Same > "Same Item in View" (or "in Selection") picks every tile of the
 current floor whose top item is the clicked item (or the item clicked in the tile's item list), "Same ground"
@@ -378,10 +383,51 @@ our script pack and the decoration kits; `merge_brushes.py` copies it into the p
 blob with a noisy edge instead of a square or a circle, borders it as usual and sparkles on the painted tiles.
 Each click draws a new blob; the outline on the map shows the next one. The switch stays in the settings.
 
+**Learn from Map, patches 0022 and 0023.** Select a painted area of the current floor (at least 25 tiles with a
+ground), type a name in the panel's "Preset name" and press "Learn from Map (Aprender do mapa)"; Tools > "Learn from
+Map (Aprender do mapa)..." and the same entry of the right-click menu open the panel and learn at once. The profile
+holds shares and statistics only, the same ideas as `server/tools/area_style_learn.py` (O743): the ground brushes and
+their ids by share, the decoration groups (the doodad brush, else the item) with their density on the ground they
+stood on and whether they block, the wall brushes by share. Border pieces are left out (the borders are laid again).
+No position or layout is kept, so a generated area never copies the selection (the test holds an 8 x 8 window copy
+guard like O743). The name's letters and digits run together become a prompt word ("Minha Caverna" ->
+"minhacaverna"); a word the table already has ("cave", "caves") is refused. In the table the dominant ground with its
+decoration is the main concept under that word, every other ground of 5% or more a patch concept the prompt pulls in
+right after it (its share corrected for the generator's order and its square-root rule), a smaller ground joins the
+main one's ids; the decoration chances are set so that, tried in order with one piece a tile, each group lands on its
+learned density (the generator still keeps decoration off edge tiles and blocking pieces apart, so a dense blocking
+group comes out thinner). Walls stay in the profile only: the generator lays no walls. The profile is kept as JSON in
+the panel's settings (`learnedJson`, beside `presetsJson`, category `cindersScenario`) with a preset of the same name
+whose prompt is the word; the panel puts the profiles back into the table each time it opens, and deleting the preset
+deletes the profile. "minhacaverna with road" works like any prompt.
+
+**Auto-complete Selection, patches 0022 and 0024.** "Auto-complete Selection (Auto-completar seleção)" on the
+right-click menu and the Tools menu fills the empty tiles of the selection on the current floor: a selected tile with no
+ground, and a position with no tile inside the area. The area is the last dragged rectangle when every tile in it is
+selected and it holds the whole selection, else the holes the selection encloses (cells not reachable from the
+outside through unselected cells). The ground is the dominant ground brush of the selection (most tiles, a variation
+per tile; its most common id when it has no brush). House tiles without a ground are left alone and counted. The
+filled tiles join the selection; they and their ring get borders by the editor's own rule. One undo step; at most
+100,000 tiles.
+
+**Auto-organize Selection, patches 0022 and 0024.** "Auto-organize Selection (Auto-organizar seleção)" tidies every
+selected tile of the floor: one ground at the bottom (a second ground without attributes goes; one with attributes stays
+right above it), a later copy of an item with the same id and count where neither has attributes goes, the bottom items
+(borders, walls) by their items.otb top order, the other items in the order they had: the rule of
+`MapView::placeItemOnFloor`. Then the borders of the selection are laid again. One undo step; the toast counts the
+tiles, duplicates, extra grounds and moves.
+
+Both have hotkey commands without a default key (`auto_complete_selection`, `auto_organize_selection`, Tools). The
+rules are `editor/core/cindersselection.h` (patch 0022), plain C++17 over the scenario core, tested by
+`mapeditor/tools/selection_core_test.cpp` (CI cuts both headers out of patches 0017 and 0022). The editor side is
+`editor/map/mapview_cinderstools.cpp`; `generateScenario` expands a learned word with its patch concepts.
+
 **What is checked here and what CI must prove.** The patches apply on the pin (`check_patches.sh`). The changed
 C++ files pass `g++ -fsyntax-only` against the Qt 6.4 headers of a Linux machine and the QML files parse with
-`qmlformat`. Windows CI built it and passed the upstream `ctest` (run 46683079787); the owner still tries the panel
-on a map.
+`qmlformat`. Windows CI built 0015-0021 and passed the upstream `ctest` (run 46683079787); the owner still tries the
+panel on a map. 0022-0024 were checked the same way on 2026-12-02 (`mapview_cinderstools.cpp`,
+`mapview_scenario.cpp`, `hotkeysettings.cpp` with `-Wall -Wextra`, four QML files with `qmlformat`, the whole series
+applied with `--fuzz=0` on an export of the pin); they need a `mapeditor-build.yml` run before a release.
 
 ## Palette groups and item cards (O825)
 

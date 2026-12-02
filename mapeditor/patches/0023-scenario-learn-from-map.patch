@@ -1,0 +1,490 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 10:20:00 +0000
+Subject: [PATCH 2/3] Scenario panel: Learn from Map
+
+"Learn from Map" (pt-BR "Aprender do mapa") turns the selected tiles of
+the current floor into a profile of shares and statistics through
+editor/core/cindersselection.h: the ground brushes and their ids by
+share, the decoration groups (doodad brush, else the item) with their
+density on the ground they stood on, the wall brushes by share; border
+pieces are left out. No position or layout is kept, so a generated area
+never copies the selection. The profile goes into the scenario table
+under the word of its name (the name's letters and digits run
+together); the dominant ground with its decoration is the main concept,
+every other ground of 5% or more a patch the prompt pulls in after it,
+so "minhacaverna with road" works. A word the table already has is
+refused. Walls stay in the profile only; the generator lays no walls.
+
+The panel gets a "Learn from Map (Aprender do mapa)" button under the
+presets: it takes the preset name field as the name, keeps the profile
+as JSON in the panel's settings (learnedJson, beside presetsJson), adds
+a preset of the same name whose prompt is the word, and puts the
+profiles back into the table each time the panel opens. Deleting such a
+preset deletes its profile. Tools > "Learn from Map (Aprender do
+mapa)..." and the same entry of the map's right-click menu open the
+panel and learn at once.
+
+Result: new menu entries and a panel button; nothing changes until one
+is used.
+---
+ CMakeLists.txt                         |   1 +
+ editor/map/mapview.h                   |  12 ++
+ editor/map/mapview_cinderstools.cpp    | 196 +++++++++++++++++++++++++
+ editor/map/mapview_scenario.cpp        |   4 +-
+ editor/qml/EditorScene.qml             |   7 +
+ editor/qml/components/MainMenuBar.qml  |   5 +
+ editor/qml/components/MapWorkspace.qml |   7 +
+ editor/qml/dialogs/ScenarioDialog.qml  |  71 +++++++++
+ 8 files changed, 302 insertions(+), 1 deletion(-)
+ create mode 100644 editor/map/mapview_cinderstools.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5177f6c..38049e1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -181,6 +181,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_selection.cpp
+     editor/map/mapview_selectsame.cpp
+     editor/map/mapview_scenario.cpp
++    editor/map/mapview_cinderstools.cpp
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+     editor/core/cindersselection.h
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 43c5a18..ea956d4 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -43,6 +43,7 @@
+ class QTimer;
+ 
+ namespace cinders_scenario { struct Table; struct Result; }
++namespace cinders_select { struct Tile; }
+ 
+ class MapView : public QQuickItem
+ {
+@@ -818,6 +819,15 @@ public:
+     Q_INVOKABLE QVariantMap previewScenarioOnMap();
+     Q_INVOKABLE QVariantMap applyScenario(bool animate);
+     Q_INVOKABLE void clearScenario();
++    // Cinders of Chaos (O824): Learn from Map. learnScenarioFromSelection() learns a profile of shares from the
++    // selected tiles of the current floor (editor/core/cindersselection.h: ground brushes, decoration groups and
++    // their density, wall brushes; no tile is copied), adds it to the scenario table under the word of `name` and
++    // returns the word, the profile as JSON (the panel keeps it beside its presets) and a log;
++    // setLearnedScenarios() puts the kept profiles (a JSON array) back into the table; cindersToolLabel() gives
++    // the English / pt-BR menu text of "learn", "autocomplete" or "autoorganize".
++    Q_INVOKABLE QVariantMap learnScenarioFromSelection(const QString &name);
++    Q_INVOKABLE QVariantMap setLearnedScenarios(const QString &json);
++    Q_INVOKABLE QString cindersToolLabel(const QString &action) const;
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+     Q_INVOKABLE QVariantMap replaceSameWithBrush();
+     // removes the top item (never the ground) of every selected tile, or of the right-clicked tile
+@@ -1200,6 +1210,8 @@ private:
+     // the scenario panel (O824): the concept table, the last generated result and where it goes, the reveal waves
+     bool loadScenarioTable();
+     void scenarioRevealStep();
++    // the selected tiles of floor z as the selection tools' core reads them (O824)
++    std::vector<cinders_select::Tile> cindersSelectedTiles(int z, bool withEmpty);
+     std::shared_ptr<cinders_scenario::Table> m_scenarioTable;
+     std::shared_ptr<cinders_scenario::Result> m_scenarioResult;
+     QString m_scenarioTableError;
+diff --git a/editor/map/mapview_cinderstools.cpp b/editor/map/mapview_cinderstools.cpp
+new file mode 100644
+index 0000000..4bd300b
+--- /dev/null
++++ b/editor/map/mapview_cinderstools.cpp
+@@ -0,0 +1,196 @@
++// Cinders of Chaos (O824): the selection tools. "Learn from Map" of the scenario panel turns the selection into a
++// profile of shares (editor/core/cindersselection.h) that the panel keeps beside its presets and the generator
++// uses as a concept of its own.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "cindersscenario.h"
++#include "cindersselection.h"
++
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <algorithm>
++#include <vector>
++
++namespace cs = cinders_scenario;
++namespace csel = cinders_select;
++
++namespace {
++
++std::vector<cs::Weighted> idList(const QJsonArray &array)
++{
++    std::vector<cs::Weighted> out;
++    for (const QJsonValue &v : array) {
++        const QJsonArray pair = v.toArray();
++        if (pair.size() < 2) continue;
++        out.push_back({pair.at(0).toInt(), pair.at(1).toInt()});
++    }
++    return out;
++}
++
++csel::Profile profileFromJson(const QJsonObject &o)
++{
++    csel::Profile p;
++    p.name = o.value(QStringLiteral("name")).toString().toStdString();
++    p.word = o.value(QStringLiteral("word")).toString().toStdString();
++    p.tiles = o.value(QStringLiteral("tiles")).toInt();
++    p.groundTiles = o.value(QStringLiteral("groundTiles")).toInt();
++    p.decorTiles = o.value(QStringLiteral("decorTiles")).toInt();
++    p.decorDensity = o.value(QStringLiteral("decorDensity")).toDouble();
++    for (const QJsonValue &v : o.value(QStringLiteral("grounds")).toArray()) {
++        const QJsonObject g = v.toObject();
++        csel::GroundShare s;
++        s.brush = g.value(QStringLiteral("brush")).toString().toStdString();
++        s.tiles = g.value(QStringLiteral("tiles")).toInt();
++        s.share = g.value(QStringLiteral("share")).toDouble();
++        s.ids = idList(g.value(QStringLiteral("ids")).toArray());
++        p.grounds.push_back(std::move(s));
++    }
++    for (const QJsonValue &v : o.value(QStringLiteral("decor")).toArray()) {
++        const QJsonObject g = v.toObject();
++        csel::DecorShare d;
++        d.group = g.value(QStringLiteral("group")).toString().toStdString();
++        d.ground = g.value(QStringLiteral("ground")).toString().toStdString();
++        d.tiles = g.value(QStringLiteral("tiles")).toInt();
++        d.density = g.value(QStringLiteral("density")).toDouble();
++        d.block = g.value(QStringLiteral("block")).toBool();
++        d.ids = idList(g.value(QStringLiteral("ids")).toArray());
++        p.decor.push_back(std::move(d));
++    }
++    for (const QJsonValue &v : o.value(QStringLiteral("walls")).toArray()) {
++        const QJsonObject g = v.toObject();
++        p.walls.push_back({g.value(QStringLiteral("brush")).toString().toStdString(), g.value(QStringLiteral("tiles")).toInt(),
++                           g.value(QStringLiteral("share")).toDouble()});
++    }
++    return p;
++}
++
++QStringList toQStringList(const std::vector<std::string> &lines)
++{
++    QStringList out;
++    for (const std::string &line : lines) out << QString::fromStdString(line);
++    return out;
++}
++
++} // namespace
++
++QString MapView::cindersToolLabel(const QString &action) const
++{
++    csel::Action a;
++    if (!csel::actionFromKey(action.toStdString(), a)) return action;
++    return QString::fromStdString(csel::menuLabel(a));
++}
++
++// the selected tiles of floor z as the core sees them (bottom first): ground, border, wall or decoration with
++// the brush or group of each item
++std::vector<csel::Tile> MapView::cindersSelectedTiles(int z, bool withEmpty)
++{
++    std::vector<csel::Tile> out;
++    if (!m_otbm) return out;
++    const BrushStore *store = m_brushController.store();
++    for (quint64 key : m_selectionController.selected()) {
++        if (selZ(key) != z) continue;
++        const OtbmTile *tile = m_otbm->tileAt(selX(key), selY(key), z);
++        if (!tile && !withEmpty) continue;
++        csel::Tile t;
++        t.x = selX(key);
++        t.y = selY(key);
++        t.house = tile && tile->is_house;
++        if (tile)
++            for (const OtbmMapItem &mi : tile->items) {
++                csel::StackItem it;
++                it.id = mi.server_id;
++                it.category = itemCategory(mi.server_id);
++                it.topOrder = m_otb ? m_otb->topOrderForServerId(mi.server_id) : 0;
++                it.block = m_otb && m_otb->isUnpassableForServerId(mi.server_id);
++                it.extra = mi.extra != nullptr;
++                it.count = mi.count;
++                if (it.category == 0) {
++                    it.kind = csel::Kind::Ground;
++                    if (store) it.brush = store->groundBrushForServerId(mi.server_id).toStdString();
++                } else if (store && store->isManagedBorderItem(mi.server_id)) {
++                    it.kind = csel::Kind::Border;
++                } else {
++                    const QString brushKey = store ? store->paletteBrushKey(mi.server_id) : QString();
++                    if (brushKey.startsWith(QLatin1String("wall:")) || brushKey.startsWith(QLatin1String("door:"))) {
++                        it.kind = csel::Kind::Wall;
++                        it.brush = brushKey.section(QLatin1Char(':'), 1).toStdString();
++                    } else {
++                        it.kind = csel::Kind::Decor;
++                        it.brush = brushKey.startsWith(QLatin1String("ground:")) ? std::string() : brushKey.toStdString();
++                    }
++                }
++                t.items.push_back(std::move(it));
++            }
++        out.push_back(std::move(t));
++    }
++    std::sort(out.begin(), out.end(), [](const csel::Tile &a, const csel::Tile &b) {
++        return a.y != b.y ? a.y < b.y : a.x < b.x;
++    });
++    return out;
++}
++
++QVariantMap MapView::learnScenarioFromSelection(const QString &name)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    if (!loadScenarioTable()) {
++        result.insert(QStringLiteral("error"), m_scenarioTableError);
++        return result;
++    }
++    std::vector<csel::Tile> tiles;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        tiles = cindersSelectedTiles(m_navigationController.floor(), false);
++    }
++    csel::Profile profile = csel::learn(tiles, name.trimmed().toStdString());
++    if (!profile.ok()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Learn from Map: %1.").arg(QString::fromStdString(profile.error)));
++        return result;
++    }
++    const std::string taken = csel::wordTaken(*m_scenarioTable, profile.word);
++    if (!taken.empty()) {
++        result.insert(QStringLiteral("error"),
++                      QStringLiteral("Learn from Map: \"%1\" is already a word of the concept %2; pick another name.")
++                          .arg(QString::fromStdString(profile.word), QString::fromStdString(taken)));
++        return result;
++    }
++    csel::addToTable(*m_scenarioTable, profile);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("word"), QString::fromStdString(profile.word));
++    result.insert(QStringLiteral("name"), QString::fromStdString(profile.name));
++    result.insert(QStringLiteral("profile"), QString::fromStdString(csel::profileJson(profile)));
++    result.insert(QStringLiteral("log"), toQStringList(csel::summary(profile)));
++    return result;
++}
++
++QVariantMap MapView::setLearnedScenarios(const QString &json)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!loadScenarioTable()) {
++        result.insert(QStringLiteral("error"), m_scenarioTableError);
++        return result;
++    }
++    csel::removeLearned(*m_scenarioTable);
++    const QJsonArray list = QJsonDocument::fromJson(json.toUtf8()).array();
++    QStringList words, skipped;
++    for (const QJsonValue &value : list) {
++        csel::Profile p = profileFromJson(value.toObject());
++        const std::string bad = csel::validate(p);
++        const std::string taken = bad.empty() ? csel::wordTaken(*m_scenarioTable, p.word) : std::string();
++        if (!bad.empty() || !taken.empty() || csel::addToTable(*m_scenarioTable, p) < 0) {
++            skipped << QString::fromStdString(p.name.empty() ? p.word : p.name);
++            continue;
++        }
++        words << QString::fromStdString(p.word);
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("words"), words);
++    result.insert(QStringLiteral("skipped"), skipped);
++    return result;
++}
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+index 48f8561..a2e9794 100644
+--- a/editor/map/mapview_scenario.cpp
++++ b/editor/map/mapview_scenario.cpp
+@@ -5,6 +5,7 @@
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "cindersscenario.h"
++#include "cindersselection.h"
+ #include "dmedatadir.h"
+ 
+ #include <QBuffer>
+@@ -170,7 +171,8 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+     }
+     const cs::Table &table = *m_scenarioTable;
+     const QString text = options.value(QStringLiteral("prompt")).toString();
+-    const cs::Prompt prompt = cs::parsePrompt(table, text.toStdString());
++    // a learned profile (O824, Learn from Map) brings its patch grounds after its own word
++    const cs::Prompt prompt = cinders_select::expandLearned(table, cs::parsePrompt(table, text.toStdString()));
+     QStringList unknown;
+     for (const std::string &w : prompt.unknown) unknown << QString::fromStdString(w);
+     result.insert(QStringLiteral("unknown"), unknown);
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 44d21e5..3edcd94 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -894,6 +894,7 @@ DmeWindow {
+         propertiesDialog: propsDialog
+         browseFieldDialog: browseFieldDialog
+         paletteNavigator: palette
++        onLearnFromMapRequested: scenarioDialog.openLearn()
+     }
+ 
+     DmeStatusBar {
+@@ -1106,6 +1107,12 @@ DmeWindow {
+             if (!scenarioLoader.ensureLoaded()) return false;
+             scenarioLoader.item["open"]();
+         }
++        // Cinders of Chaos (O824): Learn from Map, the panel opens and learns from the selection
++        function openLearn() {
++            if (!scenarioLoader.ensureLoaded()) return false;
++            scenarioLoader.item["learnOnOpen"] = true;
++            scenarioLoader.item["open"]();
++        }
+     }
+     LazyToolHost {
+         id: scenarioLoader
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 8dc0d44..d5a43ec 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -618,6 +618,11 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded
+             onTriggered: menuBar.scenarioDialog.open()
+         }
++        Action {
++            text: menuBar.mapView.cindersToolLabel("learn") + "..."
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++            onTriggered: menuBar.scenarioDialog.openLearn()
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 0e5dda4..9939f8c 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -16,6 +16,8 @@ Item {
+     required property var propertiesDialog
+     required property var browseFieldDialog
+     required property var paletteNavigator
++    // Cinders of Chaos (O824): the right-click menu's Learn from Map opens the scenario panel
++    signal learnFromMapRequested()
+     readonly property bool githubUi: Backend.uiTheme.style !== "classic"
+                                      && Backend.uiTheme.style !== "windows-classic"
+                                      && Backend.uiTheme.style !== "fluent-dark" && Backend.uiTheme.style !== "tibia-ui"
+@@ -360,6 +362,11 @@ Item {
+                     workspace.app.showToast("Borders laid again on " + n + " tiles.");
+                 }
+             }
++            Action {
++                text: mapView.cindersToolLabel("learn") + "..."
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.learnFromMapRequested()
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: "Select Same"
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+index 98abace..139300e 100644
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -16,6 +16,8 @@ DmeDialog {
+     property string previewSource: ""
+     property string logText: ""
+     property real progress: 0
++    // Cinders of Chaos (O824): Tools > Learn from Map... opens the panel and learns at once
++    property bool learnOnOpen: false
+ 
+     title: "Scenario Panel"
+     width: 560
+@@ -37,6 +39,43 @@ DmeDialog {
+         property bool animate: true
+         property bool organicEdge: true
+         property string presetsJson: "[]"
++        // the profiles Learn from Map made (shares only), kept beside the presets
++        property string learnedJson: "[]"
++    }
++
++    function learnedList() {
++        try {
++            const list = JSON.parse(saved.learnedJson);
++            return Array.isArray(list) ? list : [];
++        } catch (e) {
++            return [];
++        }
++    }
++    function syncLearned() {
++        const r = mapCtrl.setLearnedScenarios(saved.learnedJson);
++        if (!r.success)
++            log("Error: " + r.error);
++        else if (r.skipped.length > 0)
++            log("Learned profiles left out: " + r.skipped.join(", "));
++    }
++    function learnFromSelection() {
++        const name = presetName.text.trim() || ("learned " + (learnedList().length + 1));
++        const r = mapCtrl.learnScenarioFromSelection(name);
++        if (!r.success) {
++            log("Error: " + r.error);
++            return false;
++        }
++        const list = learnedList().filter(p => p.word !== r.word);
++        list.push(JSON.parse(r.profile));
++        saved.learnedJson = JSON.stringify(list);
++        const presetList = presets().filter(p => p.name !== r.name);
++        presetList.push({name: r.name, prompt: r.word, sizeIndex: saved.sizeIndex, seed: saved.seed,
++                         floors: saved.floors, learned: r.word});
++        saved.presetsJson = JSON.stringify(presetList);
++        promptField.text = r.word;
++        pending = false;
++        log(r.log);
++        return true;
+     }
+ 
+     function presets() {
+@@ -99,7 +138,13 @@ DmeDialog {
+         concepts = info.success ? info.concepts : [];
+         if (!info.success)
+             log("Error: " + info.error);
++        else
++            syncLearned();
+         promptField.text = saved.prompt;
++        if (learnOnOpen) {
++            learnOnOpen = false;
++            learnFromSelection();
++        }
+     }
+     onClosed: {
+         if (pending)
+@@ -178,12 +223,38 @@ DmeDialog {
+                     enabled: presetCombo.currentIndex > 0
+                     onClicked: {
+                         const name = dialog.presetNames()[presetCombo.currentIndex - 1];
++                        const gone = dialog.presets().find(p => p.name === name);
+                         saved.presetsJson = JSON.stringify(dialog.presets().filter(p => p.name !== name));
++                        if (gone && gone.learned) {
++                            saved.learnedJson = JSON.stringify(dialog.learnedList().filter(p => p.word !== gone.learned));
++                            dialog.syncLearned();
++                        }
+                         presetCombo.currentIndex = 0;
+                     }
+                 }
+             }
+ 
++            Row {
++                spacing: 6
++                width: parent.width
++                DmeButton {
++                    id: learnButton
++                    objectName: "scenarioLearn"
++                    text: dialog.mapCtrl.cindersToolLabel("learn")
++                    enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                    onClicked: dialog.learnFromSelection()
++                }
++                Text {
++                    width: parent.width - learnButton.width - 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    wrapMode: Text.WordWrap
++                    color: "#8b949e"
++                    font.pixelSize: 10
++                    text: "Select a painted area, type a preset name, then learn: its grounds, decoration and walls "
++                          + "become shares (no tile is copied) and a preset whose name is a word of the prompt."
++                }
++            }
++
+             Row {
+                 spacing: 8
+                 Text { text: "Size"; color: "#c9d1d9"; anchors.verticalCenter: parent.verticalCenter }

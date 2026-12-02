@@ -3,7 +3,7 @@
 Guia curto para o dono. Detalhes técnicos: mapeditor/README.md, seções "Scenario panel, quick palettes and select
 same (O824)" e "Palette groups and item cards (O825)".
 
-Estas funções chegam na próxima versão do editor que o CI do Windows compilar (patches 0015 a 0021).
+Estas funções chegam na próxima versão do editor que o CI do Windows compilar (patches 0015 a 0024).
 
 ## Painel de cenário
 
@@ -34,6 +34,35 @@ Outras opções do painel:
 - Organic edge: borda irregular quando não há seleção.
 - Presets: salve palavras, tamanho, variação e andares com um nome. Escolha depois no menu Presets.
 - O log mostra o que foi gravado, por exemplo "cave: 438 SQMs" e "Done, 2/2 concepts applied".
+
+## Aprender do mapa
+
+O painel aprende o estilo de uma área que você já pintou e usa como preset para áreas novas.
+
+1. Selecione no mapa uma área pintada, com pelo menos 25 tiles com chão.
+2. No painel de cenário, escreva um nome no campo "Preset name", por exemplo "Minha Caverna".
+3. Clique em "Learn from Map (Aprender do mapa)". Também está em Tools e no botão direito do mapa.
+4. O painel guarda só proporções: quanto de cada chão, quais decorações e com que densidade, quais paredes.
+   Nenhum tile é copiado. A área nova sai sempre diferente da original.
+5. Aparece um preset com o nome. A palavra do prompt é o nome sem espaços nem acentos ("minhacaverna").
+   Ela funciona como as outras palavras: "minhacaverna com estrada".
+6. O chão principal vira o chão base. Outro chão com 5% ou mais vira manchas. As paredes ficam só anotadas:
+   o gerador não põe paredes.
+7. Apagar o preset apaga o perfil aprendido. Um nome que já é palavra do painel ("caverna") é recusado.
+
+## Auto-completar e auto-organizar a seleção
+
+No botão direito do mapa e no menu Tools:
+
+- "Auto-complete Selection (Auto-completar seleção)": preenche os tiles vazios da seleção com o chão que mais
+  aparece nela, com variações e bordas. Vazio é um tile selecionado sem chão ou um buraco dentro da área. A área é o
+  retângulo que você arrastou, quando todos os tiles dele estão selecionados. Senão, são os buracos cercados pela
+  seleção. Tiles de casa ficam como estão.
+- "Auto-organize Selection (Auto-organizar seleção)": arruma cada tile da seleção. Fica um chão só, embaixo. Itens
+  repetidos iguais (mesmo id e quantidade, sem action id, texto ou outro atributo) saem. Bordas e paredes ficam na
+  ordem do editor, os outros itens na ordem que tinham. Depois as bordas são refeitas.
+
+Cada um é um só Ctrl+Z. O aviso embaixo diz quantos tiles mudaram.
 
 ## Pincel orgânico
 
@@ -124,7 +153,5 @@ O cartão só mostra o que o editor lê dos arquivos. Decaimento ("Decays to") n
 
 ## Ainda não feito
 
-- "Learn from map" no painel de cenário. O Terrain Generator do editor já aprende um perfil do mapa.
-- Auto-complete in selection e Auto-organize selection.
 - Cartão e marcas na grade própria da paleta Doodad.
 - Marcas criadas por você. O filtro de marca lê só as propriedades dos itens.
