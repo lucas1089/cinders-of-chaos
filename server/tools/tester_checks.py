@@ -35,6 +35,7 @@ import time
 
 PASS, FAIL, SKIP = 'pass', 'fail', 'skip'
 STATUSES = (FAIL, PASS, SKIP)
+NPC_CHANNEL = 12   # TALKTYPE_PRIVATE_PN: what a player says to the NPC it has greeted goes in the NPC channel (npchandler.lua ignores a plain say from a focused player)
 
 WATCH = 20.0        # seconds a summon is watched for a wrong target
 LOOK = 2.0          # seconds between two looks
@@ -1430,6 +1431,16 @@ ARENA_WAIT = 40.0   # seconds two queued testers wait for their match
 FEE_GOLD = 100      # the gold price of the market check's offer
 
 
+def guild_empty(guild):
+    """O840: a guild row with no name and no id (0): nothing to read a side from (the helper before v56 lost the name)"""
+    return isinstance(guild, dict) and not guild.get('name') and not guild.get('id')
+
+
+def guild_unread(guild):
+    """O840: a guild row the side cannot be judged by: no name (the side is read from the name's prefix)"""
+    return isinstance(guild, dict) and not guild.get('name')
+
+
 def closed_problems(c):
     """[text] for one `!tester closed` answer: whatever says a tester could meet a player, or the mode is not what the run needs"""
     if not isinstance(c, dict):
@@ -1452,7 +1463,7 @@ def closed_problems(c):
         if not g.get('together'):
             out.append('%s: testers are refused with the mode on' % system)
     guild = c.get('guild')
-    if isinstance(guild, dict) and guild.get('side') != 'tester':
+    if isinstance(guild, dict) and not guild_empty(guild) and guild.get('side') != 'tester':
         out.append('guild %s is not a tester guild (side %s)' % (guild.get('name'), guild.get('side')))
     return out
 
@@ -1462,9 +1473,15 @@ async def check_closed_guards(io, name, cls, level):
     c = await io.helper('closed', 'closed', ANSWER)
     if not c or c.get('err'):
         return Result('closed_guards', name, cls, SKIP, 'no answer to !tester closed (old helper file)')
+    guild = c.get('guild')
+    if guild_unread(guild):   # O840: an empty guild row: the guards are read, the guild side cannot be
+        c = dict(c, guild=None)
     problems = closed_problems(c)
     if problems:
         return Result('closed_guards', name, cls, FAIL, '; '.join(problems[:4]))
+    if guild_unread(guild):
+        return Result('closed_guards', name, cls, SKIP, 'every closed system refuses a tester against a player; the guild row is empty (id %s, no name):'
+                      ' its side is not read' % guild.get('id'))
     return Result('closed_guards', name, cls, PASS, 'every closed system refuses a tester against a player; guild %s' % (
         (c.get('guild') or {}).get('name') or 'none'))
 
@@ -2092,12 +2109,41 @@ async def hcmd(io, r, command, kind, wait=None):
     return await io.helper_of(r['name'], command, kind, wait)
 
 
+async def floor_change(io, r, via):
+    """O840: what a person does at the floor change of a path answer (`via`): steps onto a stair or a hole (`last`), uses a ladder or a grate,
+    uses the rope on a rope spot. -> True when something was sent"""
+    how = via.get('how')
+    if how == 'step':
+        steps = raid_path_steps([via.get('last')]) if via.get('last') is not None else []
+        for step in steps:
+            await raid_walk(io, r, step)
+            await io.sleep(RAID_STEP)
+        return bool(steps)
+    if not r['lead']:   # a squad member has no use packet of its own here
+        return False
+    pos = {'x': via.get('x'), 'y': via.get('y'), 'z': via.get('z')}
+    if how == 'use' and via.get('clientId'):
+        await io.use_at(pos, via['clientId'], via.get('stack') or 1)
+        return True
+    if how == 'rope' and via.get('tool') and via.get('clientId'):
+        await io.use_item_with(via['tool'], pos, via['clientId'], via.get('stack') or 0)
+        return True
+    return False
+
+
+FLOOR_CHANGES = 6       # O840: floor changes one walk takes at most (they do not count as rounds)
+FLOOR_MISSES = 2        # O840: a floor change that left the bot on its floor this often: the walk is blocked there
+
+
 async def walk_by_path(io, r, command, kind, near=1, rounds=PATH_ROUNDS):
     """walks the engine path of a helper command until the answer says the bot is there (`here`, or `dist` at most `near`).
+    O840: a goal on another floor: the answer names the floor change on the way (`via`: a stair or a hole stepped on, a ladder or a grate used,
+    a rope spot), the bot walks to it, takes it and asks again on the new floor.
     -> (how, got): how is 'foot' (arrived: got is the last answer, with pos and dest), 'err' (got['err'] says why: no path, another
     floor, no answer) or 'far' (still on the way after `rounds` asks, or blocked)"""
-    last, stalled = None, 0
-    for _ in range(rounds):
+    last, stalled, floors, misses, taken = None, 0, 0, 0, None
+    done, got = 0, None
+    while done < rounds:
         if not io.alive():
             return 'err', {'err': 'the bot is gone'}
         got = await hcmd(io, r, command, kind)
@@ -2105,6 +2151,31 @@ async def walk_by_path(io, r, command, kind, near=1, rounds=PATH_ROUNDS):
             return 'err', {'err': 'no answer to !tester %s' % command}
         if got.get('err'):
             return 'err', got
+        z = (got.get('pos') or {}).get('z')
+        if taken is not None:
+            if z == taken[0]:
+                misses += 1
+                if misses >= FLOOR_MISSES:
+                    return 'err', dict(got, err='the %s at %s did not take the bot to another floor' % (taken[1], taken[2]))
+            else:
+                misses = 0
+            taken = None
+        via = got.get('via')
+        if isinstance(via, dict) and via.get('how'):
+            floors += 1
+            if floors > FLOOR_CHANGES:
+                return 'far', got
+            for step in raid_path_steps(got.get('path')):
+                await raid_walk(io, r, step)
+                await io.sleep(RAID_STEP)
+            if not await floor_change(io, r, via):
+                return 'err', dict(got, err='no way to take the %s at %s,%s,%s' % (via.get('how'), via.get('x'), via.get('y'), via.get('z')))
+            taken = (z, {'step': 'stair', 'use': 'ladder or grate', 'rope': 'rope spot'}.get(via.get('how'), 'floor change'),
+                     '%s,%s,%s' % (via.get('x'), via.get('y'), via.get('z')))
+            last, stalled = None, 0
+            await io.sleep(RAID_STEP * 2)
+            continue
+        done += 1
         dist = got.get('dist')
         if got.get('here') or (dist is not None and dist <= near):
             return 'foot', got
@@ -4021,6 +4092,16 @@ def trial_stop(s, trace):
     return False
 
 
+def trial_left_text(t, where):
+    """O840: why a bot was out of a trial before a kill: its lives ran out (0 left), or it left with lives in hand (a flight, a teleport)"""
+    lives = t.get('lives')
+    if isinstance(lives, int) and lives > 0:
+        return 'the bot was out of %s with %d lives left (it left; no lethal hit took them)' % (where, lives)
+    if lives == 0:
+        return "the bot's lives ran out in %s" % where
+    return 'the bot was out of %s (lives unknown)' % where
+
+
 def trial_walk_verdict(t):
     """(status, text) from the trace of a walked trial: faults, killed (kills), boss_seen, hp (the guardian's lowest health percent), tier, family, puzzle,
     fought, stuck, died, came, steps, secs, level, fallbacks"""
@@ -4040,7 +4121,7 @@ def trial_walk_verdict(t):
     if t.get('stuck'):
         return SKIP, 'the walk was blocked at (%d, %d) for %d s (%s)' % (t['stuck'][0], t['stuck'][1], SOLO_STUCK, how)
     if t.get('died'):
-        return SKIP, 'the trial ended before a thrall died (%s lives left, level %s against %s)' % (t.get('lives', '?'), t.get('level', '?'), what)
+        return SKIP, '%s before a thrall died (level %s against %s)' % (trial_left_text(t, 'the trial'), t.get('level', '?'), what)
     return SKIP, 'no monster was killed in %d s (%s)' % (t.get('secs', 0), how)
 
 
@@ -4061,7 +4142,7 @@ async def check_trial_walk(io, name, cls, level):
     fallbacks = []
     trace = {'faults': [], 'steps': 0, 'killed': 0, 'fought': 0.0, 'stuck': None, 'died': False, 'secs': 0, 'came': 'foot', 'fallbacks': fallbacks,
              'level': a.get('level'), 'tier': a.get('tier'), 'family': a.get('family'), 'boss_seen': False, 'hp': None}
-    io.raid_mode([name], True, keep_flee=True)
+    io.raid_mode([name], True, keep_flee=False)   # O840: no flight to the temple: the trial takes a life for a lethal hit; a flight at 20 % health ended the run with every life left (the Ranger at Vael in O834)
     try:
         why = await solo_to_temple(io, r, trace, fallbacks, need_pz=True, system='trial')
         if why:
@@ -4691,7 +4772,7 @@ async def trial_tier_run(io, name, a, fallbacks):
     r = {'name': name, 'lead': True, 'walker': RaidWalker(), 'inside': False}
     trace = {'faults': [], 'steps': 0, 'killed': 0, 'fought': 0.0, 'stuck': None, 'died': False, 'secs': 0, 'came': 'foot', 'fallbacks': fallbacks,
              'level': a.get('level'), 'tier': a.get('tier'), 'family': a.get('family'), 'boss_seen': False, 'hp': None}
-    io.raid_mode([name], True, keep_flee=True)
+    io.raid_mode([name], True, keep_flee=False)   # O840: no flight to the temple: the trial takes a life for a lethal hit; a flight at 20 % health ended the run with every life left (the Ranger at Vael in O834)
     try:
         why = await solo_to_temple(io, r, trace, fallbacks, need_pz=True, system='trial')
         if why:
@@ -5942,11 +6023,12 @@ async def bounty_play(io, name, cls, level, key, kind):
 # place of a visit step, kills the named monsters of a kill step, and the quest must credit each step (the step number rises, or the kill counter).
 # A step the bots do not play (a spell, a window, a stat, a flag, the boss: Vael Ashmourn is the spell trial of the trials engine and no testers'
 # instance of it is built) ends the check, named. Rewards are the tester's own; nothing of the quest is on a public board.
-MQ_STEPS = 3              # steps played at most
+MQ_STEPS = 6              # steps played at most (O840: a kill step and the bring step after it fit)
 MQ_STEP_WAIT = 14.0       # seconds the quest has to credit a talk or a visit (its think sweep runs every few seconds)
 MQ_KILL_BUDGET = 300.0    # seconds a kill step is played at most
 MQ_KILL_LOOK = 2.0
-MQ_KILLS = 3              # kills the counter must show for a pass of a kill step that does not finish
+MQ_KILL_TOTAL = 1800.0    # O840: seconds a kill step is played at most in all (the count of the step is killed out; MQ_KILL_BUDGET is the stall)
+MQ_KILLS = 3              # kills that prove the counter when the state names no count (an old helper file)
 MQ_CAST_WAIT = 60.0       # seconds a spell step waits for the bot's own rotation to cast at a monster (O650)
 MQ_HUNT_BUDGET = 300.0    # seconds a tier-kill stat (a magic or a rare monster) is hunted at most (O650)
 
@@ -5986,6 +6068,17 @@ async def mq_wait_step(io, step, progress=None, limit=None, loot=False):
         await io.sleep(1.0)
         waited += 1.0
     return a
+
+
+def mq_kill_need(a):
+    """O840: the count a kill step needs, from the quest state (target, the plan's or the condition's), 0 when the state names none"""
+    for v in (a.get('target'), (a.get('plan') or {}).get('target'), (a.get('cond') or {}).get('target')):
+        try:
+            if v is not None and int(v) > 0:
+                return int(v)
+        except (TypeError, ValueError):
+            continue
+    return 0
 
 
 def mq_open(after, here, progress=None):
@@ -6032,7 +6125,7 @@ async def check_mainquest_walk(io, name, cls, level):
                 await io.sleep(SETTLE)
                 await io.say('hi')
                 await io.sleep(1.0)
-                await io.say('oath')
+                await io.say('oath', NPC_CHANNEL)   # O840: after hi the words go in the NPC channel (a plain say is ignored)
                 after = await mq_wait_step(io, here)
                 if mq_open(after, here):
                     if action == 'bring' and not trace.get('killed_step'):   # the drops were not collected in this run: the NPC may take none
@@ -6063,23 +6156,32 @@ async def check_mainquest_walk(io, name, cls, level):
                 if how != 'foot':
                     trace['why'] = 'no way on foot to the %s: %s' % (plan.get('label') or 'hunt', str((got or {}).get('err') or 'far')[:50])
                     break
-                base, waited = a.get('progress') or 0, 0.0
+                # O840: the step's own count (mainquest_config.lua conds[].target, read back in the state) is killed out: the step ends and the
+                # bring step after it finds the drops in the bag. A count that stands still for MQ_KILL_BUDGET s, or MQ_KILL_TOTAL s in all, ends it.
+                need = mq_kill_need(a)
+                base, waited, still, last = a.get('progress') or 0, 0.0, 0.0, a.get('progress') or 0
                 moved_step = False
-                while waited < MQ_KILL_BUDGET and io.alive():
+                while still < MQ_KILL_BUDGET and waited < MQ_KILL_TOTAL and io.alive():
                     await io.sleep(MQ_KILL_LOOK)
                     waited += MQ_KILL_LOOK
+                    still += MQ_KILL_LOOK
                     b = await mq_look(io)
                     if b is None or not b.get('active') or b.get('step') != here:
                         moved_step = True
                         break
-                    trace['counted'] = max(trace['counted'], (b.get('progress') or 0) - base)
-                    if trace['counted'] >= MQ_KILLS:
-                        break
+                    now = b.get('progress') or 0
+                    if now > last:
+                        last, still = now, 0.0
+                    trace['counted'] = max(trace['counted'], now - base)
+                    if not need and trace['counted'] >= MQ_KILLS:
+                        break   # no count in the state (an old helper file): the counter is proved
                     await io.loot()
                 if not moved_step:
                     if trace['counted'] < 1:
                         trace['why'] = 'no %s died at the place in %d s' % (plan.get('label') or 'monster', int(waited))
-                    break   # the step is not over: the check has proved the counter
+                    elif need:
+                        trace['why'] = 'step %s: the count stood at %s/%s after %d s' % (a.get('key'), last, need, int(waited))
+                    break   # the step is not over
                 trace['killed_step'] = True   # the drops of this step are in the bag: the bring step after it takes them
             elif action == 'go':   # O650: a window to see, an info page to read: the Go button of the tracker, the goals window's own request
                 await io.request('goals', 'mqGo', {'step': a.get('key')}, ['welcome', 'mq'], ANSWER)
@@ -6536,7 +6638,7 @@ def vael_walk_verdict(t):
     if t.get('stuck'):
         return SKIP, 'the walk was blocked at (%d, %d) for %d s (%s)' % (t['stuck'][0], t['stuck'][1], SOLO_STUCK, how)
     if t.get('died'):
-        return SKIP, "the bot's lives ran out before a thrall died (%s lives left, level %s) (%s)" % (t.get('lives', '?'), t.get('level'), how)
+        return SKIP, '%s before a thrall died (level %s) (%s)' % (trial_left_text(t, "Vael's chamber"), t.get('level'), how)
     return SKIP, 'nothing was killed in %d s (%s)' % (t.get('secs', 0), how)
 
 
@@ -6556,7 +6658,7 @@ async def check_vael_walk(io, name, cls, level):
     fallbacks = []
     trace = {'faults': [], 'steps': 0, 'killed': 0, 'fought': 0.0, 'stuck': None, 'died': False, 'secs': 0, 'came': 'foot', 'fallbacks': fallbacks,
              'level': a.get('level'), 'boss_seen': False, 'hp': None}
-    io.raid_mode([name], True, keep_flee=True)
+    io.raid_mode([name], True, keep_flee=False)   # O840: no flight to the temple: the trial takes a life for a lethal hit; a flight at 20 % health ended the run with every life left (the Ranger at Vael in O834)
     try:
         why = await solo_to_temple(io, r, trace, fallbacks, need_pz=True, system='vael')
         if why:
@@ -8527,7 +8629,6 @@ async def asc_look(io):
     return a if isinstance(a, dict) and not a.get('err') else None
 
 
-NPC_CHANNEL = 12   # TALKTYPE_PRIVATE_PN: what a player says to the NPC it has greeted goes in the NPC channel (npchandler.lua ignores a plain say from a focused player)
 NPC_TALK = {}   # O656: npc name -> the asyncio.Lock of the bot that is talking to it (one focus at a time in the base NPC library)
 
 
@@ -8554,7 +8655,7 @@ async def npc_talk_end(io, bye=True):
     if bye:
         try:
             if io.alive():
-                await io.say('bye')
+                await io.say('bye', NPC_CHANNEL)   # O840: a greeted NPC hears its words in the NPC channel only
                 await io.sleep(1.2)
         except Exception:   # noqa: BLE001 - the lock must go even when the bot is gone
             pass
@@ -9004,6 +9105,9 @@ async def check_gather_walk(io, name, cls, level):
             tool, why = gather_tool_pick(a)
             if tool is None:
                 return Result(key, name, cls, SKIP, why)
+            why = await room_for_weight(io, tool.get('w'), a.get('cap'))   # O840: the broker refused the pick for capacity in O834
+            if why:
+                return Result(key, name, cls, SKIP, why)
             why, notes = await chore_walk(io, name, 'Material Broker', 1)
             fallbacks.extend(notes)
             if why:
@@ -9046,6 +9150,7 @@ async def check_gather_walk(io, name, cls, level):
         status, text = gather_verdict(before, after, channel, texts)
         return Result(key, name, cls, status, text, fallbacks)
     finally:
+        await npc_talk_end(io)   # O840: a return between the greeting and the bye (no window, no tool listed) kept the broker locked for every bot after it
         io.raid_mode([name], False)
         await io.go('hunt')
 
@@ -9317,6 +9422,41 @@ async def check_mount_ride(io, name, cls, level):
 
 
 # ---- the knife on a fresh corpse and the rod on water
+CAP_ROUNDS = 6         # O840: loot dropped one piece a round (the heaviest) until a tool fits the free capacity
+CAP_DROP_KINDS = ('junk', 'sell', 'locked')   # what a person throws away for room: loot, never supplies, coins or a bag
+
+
+def oz(units):
+    """the engine's capacity unit (1/100 oz) as a person reads it"""
+    return '%.2f oz' % (int(units or 0) / 100.0)
+
+
+async def room_for_weight(io, weight, cap=None):
+    """O840: room in the capacity for a purchase of `weight` (the engine's unit): the heaviest loot in the backpack is dropped on the bot's tile
+    one piece a round until it fits, as a person clears a bag. None (room, or nothing known: the purchase is tried) or the reason it cannot fit"""
+    if not weight:
+        return None
+    weight = int(weight)
+    if cap is not None and int(cap) >= weight:
+        return None
+    dropped = 0
+    for _ in range(CAP_ROUNDS):
+        rep = await io.helper('bag', 'bag', HELPER_WAIT)
+        if not isinstance(rep, dict) or rep.get('free') is None:
+            return None
+        free = int(rep['free'])
+        if free >= weight:
+            return None
+        rows = [x for x in rep.get('rows') or [] if x.get('k') in CAP_DROP_KINDS and x.get('w') and x.get('cid') is not None and x.get('i') is not None]
+        if not rows:
+            return 'free capacity %s, the tool weighs %s and the backpack holds no loot to drop (%d dropped)' % (oz(free), oz(weight), dropped)
+        rows.sort(key=lambda x: (-int(x['w']), x['i']))
+        if not await io.drop(rows[0], rep):
+            return 'free capacity %s, the tool weighs %s and the bot could not drop its loot' % (oz(free), oz(weight))
+        dropped += 1
+    return 'free capacity still under the tool\'s %s after %d pieces of loot were dropped' % (oz(weight), dropped)
+
+
 def tool_row(a, tool_id):
     """the Material Broker's row of a tool in a `!tester gather` answer: {'id', 'clientId', 'price'} or None"""
     return next((t for t in (a or {}).get('buy') or [] if t.get('id') == tool_id and t.get('clientId')), None)
@@ -9330,6 +9470,9 @@ async def buy_tool(io, name, a, tool_id, fallbacks):
     bank = a.get('bank')
     if bank is not None and int(bank) < int(row.get('price') or 0):
         return None, 'the bot has %s gold in the bank, tool %s costs %s' % (bank, tool_id, row.get('price'))
+    why = await room_for_weight(io, row.get('w'), a.get('cap'))   # O840: "You do not have enough capacity." in O834
+    if why:
+        return None, why
     why, notes = await chore_walk(io, name, 'Material Broker')
     fallbacks.extend(notes)
     if why:
@@ -10883,6 +11026,9 @@ async def check_closed_spell_signature(io, name, cls, level):
 
 
 # ---- 4. the Seal sources
+SEAL_EARN_OFF = 'tester characters earn no Seals (spell_awakening_config.lua testersEarn = false)'
+
+
 def seal_expect(source, arg, ans):
     """the Seals (waystone, rift, pinnacle) one credit gives by the config: waystone tiers from 16, +1 for the first clear of the tier; a Greater Rift run that ends
     at the shown tier 16 or more, +1 when it is sealed; 2 for a pinnacle kill"""
@@ -10926,6 +11072,8 @@ async def check_closed_spell_seals(io, name, cls, level):
     ok, why = spellup_on(a)
     if not ok:
         return Result(key, name, cls, SKIP, why)
+    if isinstance(a, dict) and a.get('sealEarn') is False:   # O840: no Seal can rise, every delta would read as a fault of the sources
+        return Result(key, name, cls, SKIP, SEAL_EARN_OFF)
     fb = ['spellup source (TEST ONLY: the content\'s own credit function, the bot as the only player)']
     await su_cmd(io, None, 'spellup clear')
     plan = (('waystone tier 15', 'waystone', 15, 'spellup source waystone 15'),
@@ -10951,6 +11099,8 @@ async def check_closed_spell_seal_pinnacle(io, name, cls, level):
     ok, why = spellup_on(a)
     if not ok:
         return Result(key, name, cls, SKIP, why)
+    if isinstance(a, dict) and a.get('sealEarn') is False:   # O840: no Seal can rise, every delta would read as a fault of the sources
+        return Result(key, name, cls, SKIP, SEAL_EARN_OFF)
     pa = await io.helper('pinnacle state', 'pinnacle', ANSWER)
     refused = pinnacle_refusal(pa, level)
     if refused:

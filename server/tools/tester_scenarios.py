@@ -282,9 +282,11 @@ class Scenarios:
         return json.dumps({'action': action, 'data': data}, separators=(',', ':'))
 
     # ------------------------------------------------------------------ scenarios
-    def opcode_steps(self, num):
+    def opcode_steps(self, num, acts_only=None):
         name, e = self.opcodes[num]
         acts = e['actions']
+        if acts_only:   # O840: a guided row names the action that answers (tester_guided.py OPCODE_ACTS)
+            return [('op', num, a) for a in acts_only if a in acts]
         rest = [a for a in acts if a != 'open']
         pick = sorted(self.rand.sample(range(len(rest)), min(len(rest), self.rand.randint(1, 3)))) if rest else []
         chosen = (['open'] if 'open' in acts else []) + [rest[i] for i in pick]

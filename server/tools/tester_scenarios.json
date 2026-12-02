@@ -9177,6 +9177,10 @@
    ],
    "opcode": 169,
    "out": false,
+   "silent": {
+    "integrity": "a module digest chunk, written to the score rows only (botdet.lua)",
+    "tools": "the known-tool codes of the client, written to the score rows only (botdet.lua)"
+   },
    "skip": [],
    "skipWhy": {},
    "systems": [
@@ -9380,6 +9384,10 @@
    ],
    "opcode": 190,
    "out": false,
+   "silent": {
+    "hello": "the client guard counts the first hello of a login and says nothing (clientguard.lua G.hello); Play Integrity asks back only an Android client (playintegrity.lua P.shouldAsk)",
+    "integrity": "a Play Integrity token answer: nothing is sent back, the verdict goes to the log (playintegrity.lua)"
+   },
    "skip": [],
    "skipWhy": {},
    "systems": [
@@ -9822,6 +9830,9 @@
    ],
    "opcode": 164,
    "out": false,
+   "silent": {
+    "hello": "sets whether the effects of the player are marked for it (fxowner.lua); the server answers nothing"
+   },
    "skip": [],
    "skipWhy": {},
    "systems": []

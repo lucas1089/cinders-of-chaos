@@ -90,6 +90,13 @@ CLOSED_MODE = {
 # (the report's "no answer, no error" is for a request that should have been answered)
 SILENT = {
     'castbar': {'cancel': 'ends the running cast of the player; there is nothing to say when none runs'},
+    # O840: one-way reports of the client the guided run of O834 filed as "no answer"
+    'fxOwner': {'hello': 'sets whether the effects of the player are marked for it (fxowner.lua); the server answers nothing'},
+    'botdet': {'integrity': 'a module digest chunk, written to the score rows only (botdet.lua)',
+               'tools': 'the known-tool codes of the client, written to the score rows only (botdet.lua)'},
+    'clientGuardHello': {'hello': 'the client guard counts the first hello of a login and says nothing (clientguard.lua G.hello); Play Integrity asks back '
+                                  'only an Android client (playintegrity.lua P.shouldAsk)',
+                         'integrity': 'a Play Integrity token answer: nothing is sent back, the verdict goes to the log (playintegrity.lua)'},
 }
 # requests the server refuses when a bot sends them, by design: {opcode name: {action: why}}; the refusal is the right answer
 EXPECT_REFUSAL = {

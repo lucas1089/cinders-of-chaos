@@ -996,14 +996,11 @@ class CheckIO(KeyIO):
             return True
         return False
 
-    async def use_at(self, pos, client_id, stack=1):
-        """uses an item that lies on a map tile (a ladder of a rift, O651) by its position, client id and place in the tile's stack: the
-        packet a click on it sends, from the tile next to it"""
-        if self.alive() and client_id and isinstance(pos, (tuple, list)) and len(pos) == 3:
-            self.bot.conn.send(TC.use_packet((int(pos[0]), int(pos[1]), int(pos[2])), int(client_id), int(stack or 0)))
-            await self.bot.conn.w.drain()
-            return True
-        return False
+    async def drop(self, row, report):
+        """O840: a row of the `!tester bag` answer thrown on the bot's own tile (room in the capacity before a purchase)"""
+        if not self.alive():
+            return False
+        return await self.bot.drop(row, report)
 
     async def use_with(self, from_slot, from_sprite, to_slot, to_sprite):
         """use the backpack item in from_slot on the one in to_slot (a gem on a piece of gear)"""
@@ -1018,9 +1015,10 @@ class CheckIO(KeyIO):
             self.bot.conn.send(TC.move_packet((0xFFFF, 0x40, int(index)), int(client_id), int(index), (0xFFFF, int(slot), 0), 1))
             await self.bot.conn.w.drain()
 
-    async def say(self, text):
+    async def say(self, text, kind=1):
+        """kind 1 is a plain say; NPC_CHANNEL (12) is what a player says to the NPC it has greeted (O840)"""
         if self.alive():
-            self.bot.say(text)
+            self.bot.say(text, kind)
             await self.bot.conn.w.drain()
 
     # ---- O655: what a person sees and answers in a talk: the server's text lines, a modal window, a purchase
@@ -1143,11 +1141,16 @@ class CheckIO(KeyIO):
         return []
 
     async def use_at(self, pos, client_id, stackpos=0, wait=1.5):
-        """uses an item that lies on the map (a node, a lever: 0x82 with a map position); returns the server's text lines of the next `wait` seconds"""
-        if not self.alive():
+        """uses an item that lies on the map (a node, a lever, a ladder: 0x82 with a map position, {x, y, z} or (x, y, z); O840: one method,
+        the tuple form of the rift ladder too); returns the server's text lines of the next `wait` seconds"""
+        if not self.alive() or not client_id:
+            return []
+        if isinstance(pos, dict):
+            pos = (pos.get('x'), pos.get('y'), pos.get('z'))
+        if not (isinstance(pos, (tuple, list)) and len(pos) == 3) or any(v is None for v in pos):
             return []
         n0 = self.bot.recent_n
-        self.bot.conn.send(TC.use_packet((int(pos['x']), int(pos['y']), int(pos['z'])), int(client_id), int(stackpos)))
+        self.bot.conn.send(TC.use_packet((int(pos[0]), int(pos[1]), int(pos[2])), int(client_id), int(stackpos or 0)))
         await self.bot.conn.w.drain()
         await asyncio.sleep(wait)
         new = min(self.bot.recent_n - n0, len(self.bot.recent))
@@ -9870,7 +9873,7 @@ class GuidedIO(CheckIO):
         def use_hotkey(client_id):
             bot.conn.send(b'\x82' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HBB', client_id, 0, 0))
 
-        for step in runner.opcode_steps(num):
+        for step in runner.opcode_steps(num, row.get('acts')):
             if not self.alive():
                 break
             runner.run_step(bot, step, ONLINE, send_ext, bot.say, use_hotkey)
@@ -9886,6 +9889,8 @@ class GuidedIO(CheckIO):
         if c['refused'] > ref0:
             ans = (runner.answers.get(bot.name, {}).get(num) or [None])[-1]
             return TGD.SKIP, 'refused: %s' % (json.dumps(ans)[:100] if ans is not None else 'a refusal'), fb
+        if row.get('quiet'):   # O840: an answer only in a state the row does not make: the reason, not a fault
+            return TGD.SKIP, 'no answer to %s: %s' % (name, row['quiet']), fb
         return TGD.FAIL, 'no answer to %s in %d s' % (name, GUIDED_ANSWER_WAIT), fb
 
 

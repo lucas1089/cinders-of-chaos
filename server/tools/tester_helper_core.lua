@@ -1623,6 +1623,123 @@ function H.pathAnswer(from, dest, dirs, extra)
 	return out
 end
 
+-- ---------------------------------------------------------------- O840 the way to another floor
+-- a goal on another floor: the nearest floor change toward it the map has. A stair or a hole is stepped on (the engine moves the walker);
+-- a ladder is used (up), a sewer grate is used (down), a rope spot takes a rope used on it (up). The ids are the base server's own
+-- (actions.xml other/teleport.lua, actions lib ropeSpots); the helper reads the live ropeSpots table when there is one.
+H.FLOOR = {radius = 30, tries = 6, ropeTool = 2120,
+	ladder = {[1386] = true, [3678] = true, [5543] = true, [8599] = true, [10035] = true, [13010] = true, [22845] = true, [22846] = true},
+	grate = {[430] = true, [8580] = true},
+	rope = {[384] = true, [418] = true, [8278] = true, [8592] = true, [13189] = true, [14435] = true, [14436] = true, [15635] = true,
+		[19518] = true, [24621] = true, [24622] = true, [24623] = true, [24624] = true, [26019] = true}}
+
+-- "up" (a lower z), "down" or nil (the same floor)
+function H.floorWant(from, dest)
+	if type(from) ~= "table" or type(dest) ~= "table" or from.z == dest.z then
+		return nil
+	end
+	return dest.z < from.z and "up" or "down"
+end
+
+-- how a tile takes the walker the wanted way: "step" (a stair or a hole: info.change), "use" (a ladder up, a grate down), "rope" (a rope
+-- spot, up, with a rope in the bag) or nil. info = {change = "up" | "down", use = item id, ground = ground id}
+function H.floorWay(info, want, hasRope)
+	if type(info) ~= "table" or not want then
+		return nil
+	end
+	if info.change == want then
+		return "step"
+	end
+	if want == "up" and info.use and H.FLOOR.ladder[info.use] then
+		return "use"
+	end
+	if want == "down" and info.use and H.FLOOR.grate[info.use] then
+		return "use"
+	end
+	if want == "up" and hasRope and info.ground and H.FLOOR.rope[info.ground] then
+		return "rope"
+	end
+	return nil
+end
+
+-- the floor changes round `from` (radius tiles) that take the walker toward dest's floor, best first: the walk to it plus the way from it
+-- to the goal (x, y), the nearer to the walker on a tie. tileAt(x, y, z) -> info or nil
+function H.floorCandidates(tileAt, from, dest, radius, hasRope)
+	local want, out = H.floorWant(from, dest), {}
+	if not want then
+		return out
+	end
+	radius = radius or H.FLOOR.radius
+	for dx = -radius, radius do
+		for dy = -radius, radius do
+			local x, y = from.x + dx, from.y + dy
+			local info = tileAt(x, y, from.z)
+			local how = H.floorWay(info, want, hasRope)
+			if how then
+				local walk = math.max(math.abs(dx), math.abs(dy))
+				out[#out + 1] = {x = x, y = y, z = from.z, how = how, change = want, info = info, walk = walk,
+					score = walk + math.max(math.abs(dest.x - x), math.abs(dest.y - y))}
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.score ~= b.score then
+			return a.score < b.score
+		end
+		if a.walk ~= b.walk then
+			return a.walk < b.walk
+		end
+		if a.x ~= b.x then
+			return a.x < b.x
+		end
+		return a.y < b.y
+	end)
+	return out
+end
+
+-- the engine directions (0 N, 1 E, 2 S, 3 W, 4 SW, 5 SE, 6 NW, 7 NE) and their steps
+H.DIR_STEP = {[0] = {0, -1}, [1] = {1, 0}, [2] = {0, 1}, [3] = {-1, 0}, [4] = {-1, 1}, [5] = {1, 1}, [6] = {-1, -1}, [7] = {1, -1}}
+
+-- where a walk of `dirs` from `from` ends
+function H.pathEnd(from, dirs)
+	local x, y = from.x, from.y
+	for _, d in ipairs(dirs or {}) do
+		local s = H.DIR_STEP[d]
+		if s then
+			x, y = x + s[1], y + s[2]
+		end
+	end
+	return {x = x, y = y, z = from.z}
+end
+
+-- the one direction from a to the tile b next to it, nil when b is not next to a (or is a)
+function H.dirTo(a, b)
+	local dx, dy = b.x - a.x, b.y - a.y
+	if math.abs(dx) > 1 or math.abs(dy) > 1 or (dx == 0 and dy == 0) then
+		return nil
+	end
+	for d = 0, 7 do
+		local s = H.DIR_STEP[d]
+		if s[1] == dx and s[2] == dy then
+			return d
+		end
+	end
+	return nil
+end
+
+-- the `via` of a path answer: the floor change the walk ends at. A stair or a hole: the walk ends next to it and `last` is the step onto
+-- it (the engine's path search never ends on a floor change); a ladder, a grate, a rope spot: the walk ends next to it, the bot uses it
+function H.floorVia(c, walkEnd, extra)
+	local via = {x = c.x, y = c.y, z = c.z, how = c.how, change = c.change}
+	if c.how == "step" then
+		via.last = H.dirTo(walkEnd, c)
+	end
+	for k, v in pairs(extra or {}) do
+		via[k] = v
+	end
+	return via
+end
+
 -- the highest rift tier (1..maxTier) a character of `level` may open; tierMin(t) is the minLevel of tier t; nil: none
 function H.riftTierFor(level, maxTier, tierMin)
 	local best
@@ -2499,7 +2616,7 @@ function H.bagReport(rows, worn, size, refused)
 	local out = {}
 	for i, r in ipairs(rows) do
 		if #out < H.REPORT_MAX or i == better then
-			out[#out + 1] = {i = r.i, id = r.id, cid = r.clientId, n = r.count, k = r.kind, s = r.slot, sc = r.score}
+			out[#out + 1] = {i = r.i, id = r.id, cid = r.clientId, n = r.count, k = r.kind, s = r.slot, sc = r.score, w = r.weight}
 		end
 	end
 	local junk = {}
