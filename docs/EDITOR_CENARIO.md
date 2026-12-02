@@ -1,4 +1,4 @@
-# Editor de mapa: painel de cenário, paletas rápidas, grupos e cartões da paleta (O824, O825)
+# Editor de mapa: painel de cenário, paletas rápidas, grupos e cartões da paleta (O824, O825, O838)
 
 Guia curto para o dono. Detalhes técnicos: mapeditor/README.md, seções "Scenario panel, quick palettes and select
 same (O824)" e "Palette groups and item cards (O825)".
@@ -151,7 +151,37 @@ O cartão só mostra o que o editor lê dos arquivos. Decaimento ("Decays to") n
    o chão com as variações.
 4. Depois use Delete, Cut, Copy ou Replace Items. Replace Same não aceita um grupo, porque ele tem vários itens.
 
+## Grupos por aparência e sprites duplicados (O838)
+
+Roda no seu PC, com o par do cliente. Nada sai do PC: nenhuma imagem é gravada nem enviada.
+Não precisa de versão nova do editor. O resultado é uma paleta que o editor já lê.
+
+1. Precisa de Python 3 com numpy e Pillow (`pip install numpy pillow`) e de uma cópia do repositório.
+2. Feche o editor de mapa.
+3. Num terminal, na pasta do repositório, rode (troque os caminhos pelos seus):
+
+   ```
+   python -I mapeditor\tools\group_by_look.py C:\cliente\data\things\1098\Tibia.dat C:\cliente\data\things\1098\Tibia.spr C:\servidor\data\items\items.xml --otb C:\servidor\data\items\items.otb --out C:\grupos --editor-data C:\editor\data\1098 --lang pt
+   ```
+
+   - `Tibia.dat` e `Tibia.spr`: o par do cliente do jogo.
+   - `items.xml` e `items.otb`: os da pasta do servidor (dão o nome e o id de servidor de cada item).
+   - `--out`: uma pasta fora do repositório. O script recusa uma pasta dentro dele.
+   - `--editor-data`: a pasta `data\1098` do editor. Sem ela o script só grava os relatórios.
+   - Leva uns 3 minutos com o par inteiro.
+4. Abra o editor. Paleta RAW: "Grupos por aparência" mostra os itens parecidos lado a lado, grupo após grupo, o
+   maior primeiro. "Duplicados por aparência" mostra as cópias exatas e as quase iguais, em pares.
+5. Os relatórios ficam em `--out`:
+   - `look_groups.csv`: grupo, tamanho, id do cliente, id do servidor, nome.
+   - `look_duplicates.csv`: pares iguais (`exact`) e quase iguais (`near`).
+   - `look_duplicate_sprites.csv`: sprites com os mesmos pixels e os itens que as usam.
+6. A atualização automática do editor troca o `tilesets.json`. Depois dela, rode o passo 3 de novo.
+
+Ajustes, se os grupos ficarem largos ou estreitos demais: `--group-bits` (padrão 24; menor = grupos mais justos),
+`--group-hist` (padrão 0.30), `--near-bits` (padrão 6, no máximo 7) e `--near-hist` (padrão 0.15).
+
 ## Ainda não feito
 
 - Cartão e marcas na grade própria da paleta Doodad.
 - Marcas criadas por você. O filtro de marca lê só as propriedades dos itens.
+- "Itens parecidos" no cartão do item (O838). Hoje os parecidos ficam só na paleta e no relatório.

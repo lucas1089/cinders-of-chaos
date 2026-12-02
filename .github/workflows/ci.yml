@@ -512,6 +512,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/sheet_cut_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/walk_sheet_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/forge_prompts_test.py
+          # map editor look groups and duplicate sprites (O838): a synthetic pair, otb and items.xml; the real pair runs on the owner's PC only
+          /tmp/fxenv/bin/python -I mapeditor/tools/group_by_look_test.py
           # the owner's 24 idle loops in pair 92 (O787): recipes from idle_loop.py jsons, build / live on a synthetic pair, the committed recipes, table, sums and wire rows
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_idle_loops_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_idle_loops.py check

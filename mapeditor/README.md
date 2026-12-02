@@ -497,6 +497,32 @@ toolbar and the card on a palette.
 Left: the card and the badges on the Doodad palette's own grid (`DoodadPaletteGrid.qml`), a drag to reorder
 cells, user tags of their own (the tag filter reads item flags only), decay data (not read by the editor).
 
+## Look groups and duplicate sprites (O838)
+
+Owner 2026-12-02: build the editor features of the O835 research; item 10 of its top 10 is "group by look and find
+duplicates, local only". No editor patch: the result is palette data the editor already reads.
+
+- `tools/group_by_look.py DAT SPR [ITEMS_XML] --otb ITEMS_OTB --out DIR [--editor-data EDITOR/data/1098]` reads the
+  client's pair with `client/tools/sprites/datspr.py` and, per item, the first frame of its look: an exact picture
+  key, a 128-bit perceptual hash (`datspr.phash` at 8) and a 64-bin colour histogram.
+- Exact duplicate looks (same picture), near duplicates (hash within `--near-bits` 6, histogram within
+  `--near-hist` 0.15, same footprint, cropped size within 25%; candidates from 8 bands of 16 bits, so every pair
+  within 7 bits is found without an all-pairs loop) and exact duplicate sprites (same record bytes among the
+  sprites items use).
+- Look groups: a greedy leader pass in id order per footprint (`--group-bits` 24, `--group-hist` 0.30). Same input,
+  same groups, byte for byte.
+- Writes only into `--out`, and refuses a folder inside the repository: `look_groups.csv`, `look_duplicates.csv`,
+  `look_duplicate_sprites.csv` and `look_groups_tilesets.json` (schema of the editor's `tilesets.json`: `raw` >
+  "Look groups" and "Look duplicates", server ids from `--otb`; `--lang pt` names them "Grupos por aparência" and
+  "Duplicados por aparência"). No picture is written.
+- `--editor-data` merges those two palettes into the editor's `tilesets.json` with `merge_brushes.merge_tilesets`
+  (every other palette kept, idempotent). The self-updater replaces `tilesets.json`: run it again after an update.
+- The pair is not in git and never leaves the machine. Test: `tools/group_by_look_test.py` (synthetic pair, otb with
+  escaped bytes, items.xml; ci.yml art job, fx venv). Owner steps in pt-BR: `docs/EDITOR_CENARIO.md` "Grupos por
+  aparência e sprites duplicados (O838)".
+- Not done: "similar items" on the item card (needs an editor patch that reads the CSV); not tried in the running
+  editor yet.
+
 ## Findings without a patch yet
 
 Read from the code at the pin. Each needs a profile number before a patch.
