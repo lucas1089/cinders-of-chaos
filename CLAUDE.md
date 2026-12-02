@@ -22,6 +22,8 @@ Neither base tree is committed. The repo holds overlays, patches and install too
 
 ## Commands
 
+The Unity lines below (unity/, Unity manifest, Unity opcodes) are out of CI since O842 (owner 2026-12-02: Unity is not used). Run them by hand only.
+
 All checks CI runs (`.github/workflows/ci.yml`):
 
 ```
