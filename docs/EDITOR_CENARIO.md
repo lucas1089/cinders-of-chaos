@@ -253,3 +253,35 @@ Palettes, o botão direito do grupo tem a mesma opção. Chão, parede, tapete, 
 - "Itens parecidos" no cartão do item (O838). Hoje os parecidos ficam só na paleta e no relatório.
 - Prévia do carimbo sob o cursor antes do clique.
 - Carimbos de um computador em outro: eles ficam nas configurações de um editor só.
+
+## Regras e ferramentas novas (O837)
+
+Pedido do dono em 2026-12-02: construir as funções da pesquisa sobre outros editores. A lógica está pronta e testada
+(patches 0040 a 0046). Ainda não há menu nem botão no editor: um próximo passo liga cada parte na tela. Detalhes
+técnicos: mapeditor/README.md, seção "Rule cores (O837)".
+
+O que vem, com os nomes que vão aparecer no editor:
+
+- **Regras automáticas (Auto Rules).** Regras que você liga e desliga por grupo: borda de água com areia e
+  juncos, tochas nas paredes a cada tantos tiles, flores na campina, beira de estrada, neve, caverna. Rodam na
+  seleção ou depois de cada pincelada. As regras ficam num arquivo JSON (cinders_autorules.json) que você pode
+  editar. A mesma semente dá sempre o mesmo resultado.
+- **Preencher como a amostra (WFC).** Pinte uma área pequena do jeito que quer. Clique com o botão direito >
+  "Aprender vizinhos da seleção". Depois selecione uma área vazia > "Preencher como a amostra". O editor enche a
+  área seguindo quem fica ao lado de quem na amostra, sem copiar pedaços dela.
+- **Mapa a partir de desenho de cores.** Desenhe um mapa em qualquer programa de pintura, com cores chapadas:
+  verde para grama, amarelo para areia, cinza para estrada. File > Import > "Mapa a partir de desenho de cores".
+  Cada cor vira o chão dela, com bordas automáticas. Cor que não está na tabela não vira nada: o editor avisa
+  qual é. A tabela de cores é cinders_sketch.json.
+- **Verificar erros do mapa.** As mesmas regras das auditorias do servidor (tiles e casas): tile sem chão, item
+  repetido, borda solta, parede errada, porta, teleporte, telhado, casa sem porta. Cada erro vem com a correção
+  sugerida, em português. Clique no erro para ir até o tile.
+- **Mobiliar sala por tema.** Selecione uma sala com paredes e porta. Escolha o tema (cripta, câmara, caverna,
+  floresta, gelo, lava, pântano, abismo, prefeitura), a densidade e a luz. O editor põe tapeçarias e tochas nas
+  paredes, coisas nos cantos e junto às paredes e peças no meio com detalhes em volta. O caminho entre as portas
+  fica livre e nada bloqueia a passagem.
+- **Pincel de estrada.** Clique nos pontos por onde a estrada passa. O editor acha o caminho, contorna água e
+  paredes, deixa a estrada reta onde dá, com largura 1 a 3, e põe as bordas.
+- **Exportar plano de área.** Selecione uma região, marque as zonas (acampamento, caça, tesouro, chefe), as
+  estradas e os rios. File > Export > "Exportar plano de área" grava um plano que o gerador de áreas do servidor
+  aceita (server/tools/area_planner.py). O editor lista o que ajustou, por exemplo uma zona grande demais.

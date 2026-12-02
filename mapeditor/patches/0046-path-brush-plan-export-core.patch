@@ -1,0 +1,622 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 20:00:00 +0000
+Subject: [PATCH] Road brush and area plan export (core)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Road brush and plan export (O837) as a header-only core,
+editor/core/cinderspath.h: route() walks between the clicked points by
+A* with a turn penalty, smooth() pulls the walk straight where the tiles
+allow, widen() makes it 1-3 tiles wide and paintRoad() lays the road
+ground for the editor's border rule. exportPlan() writes a region of the
+map with its marked zones, roads, river strokes and raised rectangles as
+a plan of the area planner ("chaos-area-plan/1") in a {"region", "plan"}
+wrapper; the planner's validator accepts it
+(mapeditor/tools/plan_export_test.py). English and pt-BR names.
+---
+ editor/core/cinderspath.h | 594 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 594 insertions(+)
+ create mode 100644 editor/core/cinderspath.h
+
+diff --git a/editor/core/cinderspath.h b/editor/core/cinderspath.h
+new file mode 100644
+index 0000000..3e514d5
+--- /dev/null
++++ b/editor/core/cinderspath.h
+@@ -0,0 +1,594 @@
++#ifndef CINDERSPATH_H
++#define CINDERSPATH_H
++
++// Path / road brush and plan export for the map editor (Cinders of Chaos, O837).
++//
++// Road brush: the mapper clicks points; route() walks between them by A* over the walkable tiles (4 neighbours, a
++// cost per tile, a penalty for every turn so a road runs straight and bends where it must), smooth() pulls the walk
++// tight where a straight line stays on walkable tiles, widen() makes it 1-3 tiles wide, and paintRoad() lays the
++// road ground into a ground plan that cinders_tile::borderize() borders by the editor's rule. Same points, same road.
++//
++// Plan export: a selected region of the map, the zones the mapper marked in it, the roads and the river strokes
++// become a plan of the area planner (server/tools/areaplan/schema.json, "chaos-area-plan/1") in a wrapper
++// {"region": {x, y, z, w, h}, "plan": {...}}: zones with their place and size, a path between the zones each road
++// joins, a river per water stroke (its course by its main direction, its line in percent, its width), plateaus from
++// raised rectangles. The planner's validator accepts what this writes (mapeditor/tools/plan_export_test.py runs
++// server/tools/area_plan_core.validate on the committed vectors); notes lists what was clamped or left out.
++//
++// Header only, plain C++17 (cindersjson.h, cinderstilecore.h): no Qt. Tested by mapeditor/tools/path_core_test.cpp.
++
++#include "cindersjson.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdlib>
++#include <queue>
++#include <string>
++#include <tuple>
++#include <vector>
++
++namespace cinders_path {
++
++struct Pt {
++    int x = 0, y = 0;
++    bool operator==(const Pt &o) const { return x == o.x && y == o.y; }
++    bool operator!=(const Pt &o) const { return !(*this == o); }
++};
++
++// the cost of stepping onto each tile, 0 = not walkable (water, a wall, a tree the road must not cut)
++struct CostGrid {
++    int w = 0, h = 0;
++    std::vector<int> cost;
++    CostGrid() = default;
++    CostGrid(int width, int height, int fill = 1) : w(width), h(height), cost(size_t(std::max(0, width * height)), fill) {}
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    int at(int x, int y) const { return in(x, y) ? cost[size_t(y * w + x)] : 0; }
++    void set(int x, int y, int c) { cost[size_t(y * w + x)] = c; }
++};
++
++struct RouteOptions {
++    int turnPenalty = 3;      // added for every change of direction
++    long maxExpanded = 400000; // nodes A* may open for one leg
++};
++
++struct Route {
++    std::vector<Pt> tiles; // 4-connected, from the first point to the last
++    bool ok = false;
++    int legFailed = -1; // the leg (between point k and k+1) no walk joins
++    long cost = 0;
++};
++
++namespace detail {
++const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0}; // N E S W
++}
++
++// one leg by A* over (tile, heading); Manhattan distance times the cheapest step is the estimate
++inline bool leg(const CostGrid &g, Pt a, Pt b, const RouteOptions &o, std::vector<Pt> &out, long &total)
++{
++    if (!g.at(a.x, a.y) || !g.at(b.x, b.y)) return false;
++    if (a == b) {
++        out.push_back(a);
++        return true;
++    }
++    int minCost = 1 << 30;
++    for (int c : g.cost)
++        if (c > 0) minCost = std::min(minCost, c);
++    const size_t n = size_t(g.w * g.h) * 5; // heading 4 = the start (none)
++    std::vector<long> best(n, -1);
++    std::vector<int> from(n, -1);
++    using Node = std::tuple<long, long, int, int>; // f, g, tie (tile index * 5 + heading), node
++    std::priority_queue<Node, std::vector<Node>, std::greater<Node>> open;
++    const int start = (a.y * g.w + a.x) * 5 + 4;
++    best[size_t(start)] = 0;
++    auto hEst = [&](int x, int y) { return long(std::abs(x - b.x) + std::abs(y - b.y)) * minCost; };
++    open.emplace(hEst(a.x, a.y), 0, start, start);
++    long expanded = 0;
++    int goal = -1;
++    while (!open.empty()) {
++        const Node top = open.top();
++        open.pop();
++        const long gc = std::get<1>(top);
++        const int node = std::get<3>(top);
++        if (gc != best[size_t(node)]) continue;
++        const int tile = node / 5, head = node % 5, x = tile % g.w, y = tile / g.w;
++        if (x == b.x && y == b.y) {
++            goal = node;
++            break;
++        }
++        if (++expanded > o.maxExpanded) return false;
++        for (int k = 0; k < 4; ++k) {
++            const int nx = x + detail::DX[k], ny = y + detail::DY[k];
++            const int c = g.at(nx, ny);
++            if (c <= 0) continue;
++            const long ng = gc + c + (head != 4 && head != k ? o.turnPenalty : 0);
++            const int nn = (ny * g.w + nx) * 5 + k;
++            if (best[size_t(nn)] < 0 || ng < best[size_t(nn)]) {
++                best[size_t(nn)] = ng;
++                from[size_t(nn)] = node;
++                open.emplace(ng + hEst(nx, ny), ng, nn, nn);
++            }
++        }
++    }
++    if (goal < 0) return false;
++    std::vector<Pt> rev;
++    for (int v = goal; v >= 0; v = from[size_t(v)]) rev.push_back({(v / 5) % g.w, (v / 5) / g.w});
++    std::reverse(rev.begin(), rev.end());
++    total += best[size_t(goal)];
++    for (const Pt &p : rev)
++        if (out.empty() || out.back() != p) out.push_back(p);
++    return true;
++}
++
++inline Route route(const CostGrid &g, const std::vector<Pt> &points, const RouteOptions &o = {})
++{
++    Route r;
++    if (points.empty()) return r;
++    if (points.size() == 1) {
++        r.ok = g.at(points[0].x, points[0].y) > 0;
++        if (r.ok) r.tiles.push_back(points[0]);
++        else r.legFailed = 0;
++        return r;
++    }
++    for (size_t i = 0; i + 1 < points.size(); ++i)
++        if (!leg(g, points[i], points[i + 1], o, r.tiles, r.cost)) {
++            r.legFailed = int(i);
++            r.tiles.clear();
++            return r;
++        }
++    r.ok = true;
++    return r;
++}
++
++// the 4-connected tiles of a straight line from a to b (a step in x or y at a time, x first on a tie)
++inline std::vector<Pt> line4(Pt a, Pt b)
++{
++    std::vector<Pt> out{a};
++    const int dx = std::abs(b.x - a.x), dy = std::abs(b.y - a.y), sx = b.x > a.x ? 1 : -1, sy = b.y > a.y ? 1 : -1;
++    int x = a.x, y = a.y, ix = 0, iy = 0;
++    while (ix < dx || iy < dy) {
++        // compare (ix + 0.5) / dx with (iy + 0.5) / dy without division
++        if ((1 + 2 * ix) * long(dy) <= (1 + 2 * iy) * long(dx)) {
++            x += sx;
++            ++ix;
++        } else {
++            y += sy;
++            ++iy;
++        }
++        out.push_back({x, y});
++    }
++    return out;
++}
++
++// string pulling: from each kept tile jump to the farthest tile of the walk a straight 4-connected line reaches over
++// walkable tiles; the result is 4-connected again and never longer than the walk
++inline std::vector<Pt> smooth(const CostGrid &g, const std::vector<Pt> &walk)
++{
++    if (walk.size() < 3) return walk;
++    std::vector<Pt> out{walk[0]};
++    size_t i = 0;
++    while (i + 1 < walk.size()) {
++        size_t j = walk.size() - 1;
++        for (; j > i + 1; --j) {
++            bool clear = true;
++            const std::vector<Pt> l = line4(walk[i], walk[j]);
++            if (l.size() > j - i + 1) clear = false;
++            for (const Pt &p : l)
++                if (!g.at(p.x, p.y)) clear = false;
++            if (clear) break;
++        }
++        const std::vector<Pt> l = line4(walk[i], walk[j]);
++        out.insert(out.end(), l.begin() + 1, l.end());
++        i = j;
++    }
++    return out;
++}
++
++// a road of width 1-3 round the walk: width 2 adds the tile east and south of each, 3 the ring round it; only
++// walkable tiles; sorted by row, then column, no tile twice
++inline std::vector<Pt> widen(const CostGrid &g, const std::vector<Pt> &walk, int width)
++{
++    width = std::max(1, std::min(3, width));
++    std::vector<char> on(size_t(g.w * g.h), 0);
++    for (const Pt &p : walk) {
++        const int lo = width == 3 ? -1 : 0, hi = width >= 2 ? 1 : 0;
++        for (int dy = lo; dy <= hi; ++dy)
++            for (int dx = lo; dx <= hi; ++dx)
++                if (g.at(p.x + dx, p.y + dy) > 0) on[size_t((p.y + dy) * g.w + p.x + dx)] = 1;
++    }
++    std::vector<Pt> out;
++    for (int y = 0; y < g.h; ++y)
++        for (int x = 0; x < g.w; ++x)
++            if (on[size_t(y * g.w + x)]) out.push_back({x, y});
++    return out;
++}
++
++// the road ground into a ground plan (ground table indices, -1 = none); borderize() then lays the edges
++inline void paintRoad(std::vector<int> &grounds, int w, int h, const std::vector<Pt> &road, int roadGround)
++{
++    for (const Pt &p : road)
++        if (p.x >= 0 && p.y >= 0 && p.x < w && p.y < h) grounds[size_t(p.y * w + p.x)] = roadGround;
++}
++
++// ------------------------------------------------------------------ plan export
++
++struct Region {
++    int x = 0, y = 0, z = 7, w = 0, h = 0;
++};
++
++struct ZoneMark {
++    std::string id;
++    int x = 0, y = 0, w = 0, h = 0; // local tiles of the region
++    std::string role = "hunt";
++    bool pz = false;
++};
++
++struct Stroke {
++    std::vector<Pt> points; // local tiles
++    int width = 3;
++};
++
++struct ExportInput {
++    std::string id, name, biome;
++    int levelLo = 1, levelHi = 1;
++    uint32_t seed = 1;
++    Region region;
++    std::vector<ZoneMark> zones;
++    std::vector<Stroke> roads;
++    std::vector<Stroke> rivers;
++    std::vector<ZoneMark> raised; // plateaus: rectangles one floor up
++};
++
++struct Export {
++    cinders_json::Value doc; // {"region": ..., "plan": ...}
++    std::vector<std::string> notes;
++    std::string error;
++};
++
++// the planner's rim (area_plan_core.py MARGIN_LO, MARGIN_HI) and gap between zones (GAP)
++const int MARGIN_LO = 4, MARGIN_HI = 3, GAP = 3;
++
++namespace detail {
++
++inline bool idOk(const std::string &s, size_t lo, size_t hi)
++{
++    if (s.size() < lo || s.size() > hi || s[0] < 'a' || s[0] > 'z') return false;
++    for (char c : s)
++        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return false;
++    return true;
++}
++
++inline cinders_json::Value pairOf(int a, int b)
++{
++    cinders_json::Value v = cinders_json::Value::array();
++    v.push(cinders_json::Value::number(a));
++    v.push(cinders_json::Value::number(b));
++    return v;
++}
++
++inline const char *placeOf(double fx, double fy)
++{
++    const int cx = fx < 1.0 / 3 ? 0 : fx < 2.0 / 3 ? 1 : 2, cy = fy < 1.0 / 3 ? 0 : fy < 2.0 / 3 ? 1 : 2;
++    static const char *names[3][3] = {{"northwest", "north", "northeast"}, {"west", "center", "east"},
++                                      {"southwest", "south", "southeast"}};
++    return names[cy][cx];
++}
++
++} // namespace detail
++
++// the zone a point lies in, else the zone whose rectangle is nearest (ties: the first); -1 without zones
++inline int zoneAt(const std::vector<ZoneMark> &zones, Pt p)
++{
++    int best = -1;
++    long bestD = 0;
++    for (size_t i = 0; i < zones.size(); ++i) {
++        const ZoneMark &z = zones[i];
++        const long dx = p.x < z.x ? z.x - p.x : p.x >= z.x + z.w ? p.x - (z.x + z.w - 1) : 0;
++        const long dy = p.y < z.y ? z.y - p.y : p.y >= z.y + z.h ? p.y - (z.y + z.h - 1) : 0;
++        const long d = dx * dx + dy * dy;
++        if (best < 0 || d < bestD) {
++            best = int(i);
++            bestD = d;
++        }
++    }
++    return best;
++}
++
++inline Export exportPlan(const ExportInput &in)
++{
++    namespace J = cinders_json;
++    Export ex;
++    const Region &r = in.region;
++    if (!detail::idOk(in.id, 3, 40)) {
++        ex.error = "id: 3-40 of a-z, 0-9 and _, a letter first";
++        return ex;
++    }
++    if (in.name.size() < 3 || in.name.size() > 60) {
++        ex.error = "name: 3 to 60 characters";
++        return ex;
++    }
++    if (r.w < 24 || r.h < 24 || r.w > 200 || r.h > 200) {
++        ex.error = "the region must be 24 to 200 tiles a side";
++        return ex;
++    }
++    if (in.levelLo < 1 || in.levelHi > 2500 || in.levelLo > in.levelHi) {
++        ex.error = "level: 1 <= lowest <= highest <= 2500";
++        return ex;
++    }
++    // zones: the marked ones kept inside the usable area, else one each side of the first road (or one in the middle)
++    std::vector<ZoneMark> zones;
++    const int ux0 = MARGIN_LO - 1, uy0 = MARGIN_LO - 1, ux1 = r.w - MARGIN_HI, uy1 = r.h - MARGIN_HI; // [u0, u1)
++    for (ZoneMark z : in.zones) {
++        if (!detail::idOk(z.id, 1, 32)) {
++            ex.notes.push_back("zone \"" + z.id + "\" left out: ids are a-z, 0-9 and _, a letter first");
++            continue;
++        }
++        bool twice = false;
++        for (const ZoneMark &o : zones) twice = twice || o.id == z.id;
++        if (twice) {
++            ex.notes.push_back("zone \"" + z.id + "\" left out: the id is used twice");
++            continue;
++        }
++        const ZoneMark before = z;
++        z.w = std::max(5, std::min({40, z.w, ux1 - ux0}));
++        z.h = std::max(5, std::min({40, z.h, uy1 - uy0}));
++        z.x = std::max(ux0, std::min(z.x, ux1 - z.w));
++        z.y = std::max(uy0, std::min(z.y, uy1 - z.h));
++        if (z.x != before.x || z.y != before.y || z.w != before.w || z.h != before.h)
++            ex.notes.push_back("zone " + z.id + " moved or resized into the usable area (5-40 tiles, a rim of 3-4 tiles)");
++        if (z.role != "hunt" && z.role != "camp" && z.role != "boss" && z.role != "treasure" && z.role != "passage") {
++            ex.notes.push_back("zone " + z.id + ": role \"" + z.role + "\" is none of the planner's; hunt");
++            z.role = "hunt";
++        }
++        if (z.pz && z.role == "boss") {
++            ex.notes.push_back("zone " + z.id + ": a boss room cannot be a protection zone; pz dropped");
++            z.pz = false;
++        }
++        bool overlap = false;
++        for (const ZoneMark &o : zones)
++            if (z.x < o.x + o.w + GAP - 1 && o.x < z.x + z.w + GAP - 1 && z.y < o.y + o.h + GAP - 1 && o.y < z.y + z.h + GAP - 1)
++                overlap = true;
++        if (overlap) {
++            ex.notes.push_back("zone " + z.id + " left out: it overlaps another zone or is closer than 3 tiles");
++            continue;
++        }
++        if (zones.size() >= 24) {
++            ex.notes.push_back("zone " + z.id + " left out: at most 24 zones on a floor");
++            continue;
++        }
++        zones.push_back(z);
++    }
++    const bool placed = !zones.empty(); // marked zones carry "at"; made ones a "place"
++    std::vector<std::string> madePlace;
++    if (!placed) {
++        bool westEast = r.w >= r.h;
++        if (!in.roads.empty() && in.roads[0].points.size() >= 2) {
++            const Pt a = in.roads[0].points.front(), b = in.roads[0].points.back();
++            westEast = std::abs(b.x - a.x) >= std::abs(b.y - a.y);
++        }
++        ZoneMark a, b;
++        a.id = westEast ? "west" : "north";
++        b.id = westEast ? "east" : "south";
++        zones = {a, b};
++        madePlace = {a.id, b.id};
++        ex.notes.push_back("no zone marked: two zones, " + a.id + " and " + b.id + ", placed by the planner");
++    }
++    // the entry: the first camp, else the first zone
++    std::string entry = zones[0].id;
++    for (const ZoneMark &z : zones)
++        if (z.role == "camp") {
++            entry = z.id;
++            break;
++        }
++    if (entry == zones[0].id && zones[0].role == "boss" && zones.size() > 1) entry = zones[1].id;
++
++    J::Value plan = J::Value::object();
++    plan.set("schema", J::Value::string("chaos-area-plan/1"));
++    plan.set("id", J::Value::string(in.id));
++    plan.set("name", J::Value::string(in.name));
++    plan.set("biome", J::Value::string(in.biome));
++    plan.set("size", detail::pairOf(r.w, r.h));
++    plan.set("floors", J::Value::number(1));
++    plan.set("level", detail::pairOf(in.levelLo, in.levelHi));
++    plan.set("seed", J::Value::number(in.seed));
++    plan.set("repair_reach", J::Value::boolean(true));
++    if (r.x >= 14336 && r.x <= 17663 && r.y >= 14336 && r.y <= 16383 && r.z >= 0 && r.z <= 15) {
++        J::Value o = J::Value::object();
++        o.set("x", J::Value::number(r.x));
++        o.set("y", J::Value::number(r.y));
++        o.set("z", J::Value::number(r.z));
++        plan.set("origin", o);
++    } else
++        ex.notes.push_back("the region lies outside the planner's content blocks: no origin (the planner's default)");
++
++    J::Value jz = J::Value::array();
++    for (size_t i = 0; i < zones.size(); ++i) {
++        const ZoneMark &z = zones[i];
++        J::Value o = J::Value::object();
++        o.set("id", J::Value::string(z.id));
++        o.set("floor", J::Value::number(1));
++        if (placed) {
++            o.set("size", detail::pairOf(z.w, z.h));
++            o.set("at", detail::pairOf(z.x, z.y));
++            o.set("place", J::Value::string(detail::placeOf((z.x + z.w / 2.0) / r.w, (z.y + z.h / 2.0) / r.h)));
++        } else {
++            o.set("size", J::Value::string("large"));
++            o.set("place", J::Value::string(madePlace[i]));
++        }
++        if (z.role != "hunt") o.set("role", J::Value::string(z.role));
++        if (z.pz) o.set("pz", J::Value::boolean(true));
++        jz.push(o);
++    }
++    plan.set("zones", jz);
++
++    // paths: a road joins the zone of its first point to the zone of its last (and every zone it passes between)
++    J::Value paths = J::Value::array();
++    std::vector<std::pair<std::string, std::string>> seen;
++    auto addPath = [&](int a, int b, int width) {
++        if (a < 0 || b < 0 || a == b) return;
++        std::string fa = zones[size_t(a)].id, fb = zones[size_t(b)].id;
++        for (const auto &s : seen)
++            if ((s.first == fa && s.second == fb) || (s.first == fb && s.second == fa)) return;
++        seen.emplace_back(fa, fb);
++        J::Value p = J::Value::object();
++        p.set("from", J::Value::string(fa));
++        p.set("to", J::Value::string(fb));
++        p.set("width", J::Value::number(std::max(1, std::min(6, width))));
++        paths.push(p);
++    };
++    for (size_t k = 0; k < in.roads.size(); ++k) {
++        const Stroke &s = in.roads[k];
++        if (s.points.size() < 2) {
++            ex.notes.push_back("road " + std::to_string(k + 1) + " left out: fewer than two points");
++            continue;
++        }
++        if (s.width < 1 || s.width > 6) ex.notes.push_back("road " + std::to_string(k + 1) + ": width kept to 1-6");
++        if (!placed) {
++            addPath(0, 1, s.width);
++            continue;
++        }
++        int last = zoneAt(zones, s.points.front());
++        for (size_t i = 1; i < s.points.size(); ++i) {
++            const std::vector<Pt> l = line4(s.points[i - 1], s.points[i]);
++            for (const Pt &p : l) {
++                int inside = -1;
++                for (size_t zi = 0; zi < zones.size(); ++zi) {
++                    const ZoneMark &z = zones[zi];
++                    if (p.x >= z.x && p.y >= z.y && p.x < z.x + z.w && p.y < z.y + z.h) inside = int(zi);
++                }
++                if (inside >= 0 && inside != last) {
++                    addPath(last, inside, s.width);
++                    last = inside;
++                }
++            }
++        }
++        addPath(last, zoneAt(zones, s.points.back()), s.width);
++    }
++    // every zone the roads did not join gets a path from the nearest joined one, so the plan stays reachable
++    {
++        std::vector<char> joined(zones.size(), 0);
++        for (size_t i = 0; i < zones.size(); ++i)
++            if (zones[i].id == entry) joined[i] = 1;
++        bool grew = true;
++        while (grew) {
++            grew = false;
++            for (const auto &s : seen)
++                for (size_t i = 0; i < zones.size(); ++i)
++                    for (size_t j = 0; j < zones.size(); ++j)
++                        if (joined[i] && !joined[j] &&
++                            ((zones[i].id == s.first && zones[j].id == s.second) || (zones[i].id == s.second && zones[j].id == s.first))) {
++                            joined[j] = 1;
++                            grew = true;
++                        }
++        }
++        for (size_t j = 0; j < zones.size(); ++j) {
++            if (joined[j]) continue;
++            int bi = -1;
++            long bd = 0;
++            for (size_t i = 0; i < zones.size(); ++i) {
++                if (!joined[i]) continue;
++                const long dx = (zones[i].x + zones[i].w / 2) - (zones[j].x + zones[j].w / 2),
++                           dy = (zones[i].y + zones[i].h / 2) - (zones[j].y + zones[j].h / 2);
++                if (bi < 0 || dx * dx + dy * dy < bd) {
++                    bi = int(i);
++                    bd = dx * dx + dy * dy;
++                }
++            }
++            addPath(bi, int(j), 3);
++            joined[j] = 1;
++            ex.notes.push_back("zone " + zones[j].id + " had no road: a path from " + zones[size_t(bi)].id + " added");
++        }
++    }
++    if (paths.size()) plan.set("paths", paths);
++
++    // rivers: the stroke's main direction is its course, its mean line the "at" percent, its width 2-8
++    J::Value rivers = J::Value::array();
++    for (size_t k = 0; k < in.rivers.size() && rivers.size() < 3; ++k) {
++        const Stroke &s = in.rivers[k];
++        if (s.points.size() < 2) {
++            ex.notes.push_back("river " + std::to_string(k + 1) + " left out: fewer than two points");
++            continue;
++        }
++        int minX = s.points[0].x, maxX = minX, minY = s.points[0].y, maxY = minY;
++        long sx = 0, sy = 0;
++        for (const Pt &p : s.points) {
++            minX = std::min(minX, p.x);
++            maxX = std::max(maxX, p.x);
++            minY = std::min(minY, p.y);
++            maxY = std::max(maxY, p.y);
++            sx += p.x;
++            sy += p.y;
++        }
++        const bool we = maxX - minX >= maxY - minY;
++        const double mean = double(we ? sy : sx) / double(s.points.size());
++        int at = int(mean * 100.0 / (we ? r.h : r.w) + 0.5);
++        if (at < 10 || at > 90) ex.notes.push_back("river " + std::to_string(k + 1) + ": its line kept to 10-90%");
++        at = std::max(10, std::min(90, at));
++        const int wd = std::max(2, std::min(8, s.width));
++        J::Value q = J::Value::object();
++        q.set("course", J::Value::string(we ? "west-east" : "north-south"));
++        q.set("width", detail::pairOf(std::max(2, wd - 1), wd));
++        q.set("at", J::Value::number(at));
++        rivers.push(q);
++    }
++    if (in.rivers.size() > 3) ex.notes.push_back("at most 3 rivers: the rest left out");
++    if (rivers.size()) {
++        J::Value w = J::Value::object();
++        w.set("rivers", rivers);
++        w.set("fords", J::Value::number(1));
++        plan.set("water", w);
++    }
++
++    // plateaus: the raised rectangles, sizes 8-30, in the zones they lie in (hunt zones only)
++    if (!in.raised.empty()) {
++        int lo = 30, hi = 8;
++        std::vector<std::string> pz;
++        for (const ZoneMark &m : in.raised) {
++            const int s = std::max(8, std::min(30, std::max(m.w, m.h)));
++            lo = std::min(lo, s);
++            hi = std::max(hi, s);
++            const int zi = zoneAt(zones, {m.x + m.w / 2, m.y + m.h / 2});
++            if (zi >= 0 && zones[size_t(zi)].role == "hunt" && !zones[size_t(zi)].pz &&
++                std::find(pz.begin(), pz.end(), zones[size_t(zi)].id) == pz.end())
++                pz.push_back(zones[size_t(zi)].id);
++        }
++        if (pz.empty()) ex.notes.push_back("plateaus left out: none lies in a hunt zone");
++        else {
++            J::Value p = J::Value::object();
++            p.set("count", J::Value::number(std::min<int>(4, int(in.raised.size()))));
++            p.set("size", detail::pairOf(lo, std::max(lo, hi)));
++            p.set("height", detail::pairOf(1, 1));
++            J::Value zl = J::Value::array();
++            for (const std::string &z : pz) zl.push(J::Value::string(z));
++            p.set("zones", zl);
++            plan.set("plateaus", p);
++            if (in.raised.size() > 4) ex.notes.push_back("at most 4 plateaus: the rest left out");
++        }
++    }
++
++    J::Value e = J::Value::object();
++    e.set("zone", J::Value::string(entry));
++    plan.set("entry", e);
++    plan.set("exit", e);
++    plan.set("notes", J::Value::string("Exported from the map editor (O837): region " + std::to_string(r.x) + "," +
++                                       std::to_string(r.y) + "," + std::to_string(r.z) + ", " + std::to_string(r.w) + "x" +
++                                       std::to_string(r.h) + "."));
++
++    J::Value region = J::Value::object();
++    region.set("x", J::Value::number(r.x));
++    region.set("y", J::Value::number(r.y));
++    region.set("z", J::Value::number(r.z));
++    region.set("w", J::Value::number(r.w));
++    region.set("h", J::Value::number(r.h));
++    ex.doc = J::Value::object();
++    ex.doc.set("region", region);
++    ex.doc.set("plan", plan);
++    return ex;
++}
++
++inline cinders_tile::Label roadLabel() { return {"Road Brush", "Pincel de estrada"}; }
++inline cinders_tile::Label exportLabel() { return {"Export Area Plan...", "Exportar plano de área..."}; }
++
++} // namespace cinders_path
++
++#endif

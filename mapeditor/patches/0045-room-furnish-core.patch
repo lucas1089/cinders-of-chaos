@@ -1,0 +1,703 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 19:00:00 +0000
+Subject: [PATCH] Room furnished by theme (core)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Room furnished by theme (O837) as a header-only core,
+editor/core/cindersfurnish.h: a selected room (walls, floor, doors) is
+dressed with a decoration kit of the area planner
+(server/tools/areaplan/decor_kits.json: crypt, vault, cave ...) the way
+the planner dresses its rooms: hung pieces on the walls, corner pieces,
+props against the walls, centre pieces with details round them, light
+props and floor detail dense along the walls. The door path is reserved,
+nothing stands on a door or draws over it, a blocking piece only where
+the walkable tiles stay joined, density and light by the mapper. Same
+seed, same room. English and pt-BR names.
+---
+ editor/core/cindersfurnish.h | 674 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 674 insertions(+)
+ create mode 100644 editor/core/cindersfurnish.h
+
+diff --git a/editor/core/cindersfurnish.h b/editor/core/cindersfurnish.h
+new file mode 100644
+index 0000000..bf0e333
+--- /dev/null
++++ b/editor/core/cindersfurnish.h
+@@ -0,0 +1,674 @@
++#ifndef CINDERSFURNISH_H
++#define CINDERSFURNISH_H
++
++// Room furnished by theme for the map editor (Cinders of Chaos, O837): the editor hands in a selected room (its
++// walls, floor and doors), the mapper picks a theme (a decoration kit of the area planner: crypt, vault, cave ...)
++// and a density, and the core lays the kit's pieces the way the area planner dresses its rooms
++// (server/tools/area_plan_decor.py):
++//  - hung pieces on the walls: tapestries, banners, torches on a wall whose room side is south (wall_h) or east
++//    (wall_v), a few tiles apart, the light pieces as often as `light` asks
++//  - corner pieces in the room's inner corners (cobwebs only in the north-west one: the picture is drawn so)
++//  - blocking props against the walls (wall_side), clusters in the middle (a centre piece with 2-5 small `around`
++//    details), light props near the walls (light_floor), floor detail dense along the walls and sparse in the middle
++// Rules: nothing on a door; the door path is reserved (the shortest walks between the doors, or from a lone door to
++// the middle of the room) and gets no blocking piece; a blocking piece only where its walkable neighbours stay
++// joined, so every floor tile can still be reached from a door; a big sprite (kit size 2+) never draws over a door;
++// one decoration piece per tile. Same seed, same room: same result.
++//
++// Header only, plain C++17 (cindersjson.h, cinderstilecore.h): no Qt. Tested by mapeditor/tools/furnish_core_test.cpp
++// against server/tools/areaplan/decor_kits.json.
++
++#include "cindersjson.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <deque>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_furnish {
++
++enum Cell { Outside = 0, Wall = 1, Floor = 2, Door = 3 };
++
++struct Room {
++    int w = 0, h = 0;
++    std::vector<int> cell; // Cell per tile
++    std::vector<bool> busy; // a tile that already carries something (an item the mapper laid): left alone
++    Room() = default;
++    Room(int width, int height) : w(width), h(height), cell(size_t(std::max(0, width * height)), Outside), busy(cell.size(), false) {}
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    int at(int x, int y) const { return in(x, y) ? cell[size_t(y * w + x)] : Outside; }
++    void set(int x, int y, int c) { cell[size_t(y * w + x)] = c; }
++    bool walk(int x, int y) const { const int c = at(x, y); return c == Floor || c == Door; }
++    // a rectangle of floor with a wall ring round it
++    static Room box(int width, int height)
++    {
++        Room r(width, height);
++        for (int y = 0; y < height; ++y)
++            for (int x = 0; x < width; ++x)
++                r.set(x, y, x == 0 || y == 0 || x == width - 1 || y == height - 1 ? Wall : Floor);
++        return r;
++    }
++};
++
++struct Group {
++    std::string key, name;
++    bool block = false;
++    std::vector<int> ids;
++    int light = 0;
++    int size = 1; // 2+: the picture is larger than a tile and draws over its west and north neighbours
++};
++
++using Rows = std::vector<std::pair<std::string, int>>; // [group, weight]
++
++struct Kit {
++    std::string name;
++    std::map<std::string, Rows> roles;
++    std::map<std::string, double> rates;
++    const Rows &role(const std::string &r) const
++    {
++        static const Rows none;
++        auto it = roles.find(r);
++        return it == roles.end() ? none : it->second;
++    }
++};
++
++struct Kits {
++    std::map<std::string, Group> groups;
++    std::map<std::string, Kit> kits;
++
++    // server/tools/areaplan/decor_kits.json: {"groups": {key: {block, ids, light, name, size}}, "kits": {name: {role: [[group, weight]], "rates": {...}}}}
++    bool fromJson(const cinders_json::Value &root, std::string *error = nullptr)
++    {
++        groups.clear();
++        kits.clear();
++        const cinders_json::Value *gs = root.get("groups"), *ks = root.get("kits");
++        if (!gs || !gs->isObject() || !ks || !ks->isObject()) {
++            if (error) *error = "no \"groups\" or \"kits\" object";
++            return false;
++        }
++        for (const auto &kv : gs->obj) {
++            Group g;
++            g.key = kv.first;
++            g.name = kv.second.stringOr("name", kv.first);
++            g.block = kv.second.boolOr("block", false);
++            g.light = kv.second.intOr("light", 0);
++            g.size = kv.second.intOr("size", 1);
++            if (const cinders_json::Value *ids = kv.second.get("ids"))
++                for (const auto &i : ids->arr) g.ids.push_back(i.asInt());
++            if (!g.ids.empty()) groups[g.key] = g;
++        }
++        for (const auto &kv : ks->obj) {
++            Kit k;
++            k.name = kv.first;
++            for (const auto &role : kv.second.obj) {
++                if (role.first == "rates") {
++                    for (const auto &r : role.second.obj) k.rates[r.first] = r.second.isNumber() ? r.second.num : 1.0;
++                    continue;
++                }
++                if (!role.second.isArray()) continue; // "hall" set pieces: the planner's dungeon halls only
++                Rows rows;
++                for (const auto &r : role.second.arr)
++                    if (r.isArray() && r.arr.size() >= 2 && groups.count(r.arr[0].str)) rows.emplace_back(r.arr[0].str, r.arr[1].asInt());
++                k.roles[role.first] = rows;
++            }
++            kits[k.name] = k;
++        }
++        return true;
++    }
++    std::vector<std::string> names() const
++    {
++        std::vector<std::string> out;
++        for (const auto &kv : kits) out.push_back(kv.first);
++        return out;
++    }
++};
++
++struct Options {
++    uint32_t seed = 1;
++    double density = 1.0; // 0.25 .. 2.5: every rate times this
++    double light = 1.0;   // 0 .. 2.5: the light pieces times this
++};
++
++struct Placement {
++    int x = 0, y = 0;
++    int id = 0;
++    std::string group, role;
++    bool block = false;
++};
++
++struct Result {
++    std::vector<Placement> placed;
++    std::vector<bool> reserved; // the door path
++    std::map<std::string, int> counts; // per role
++    int walkable = 0, reachable = 0; // walkable tiles after furnishing, and those a door reaches
++    std::string error;
++};
++
++// the area planner's rates at "normal" density (area_plan_decor.py RATE)
++struct Rates {
++    double floorWall = 0.14, floorNear = 0.08, floorMid = 0.03, wallSide = 0.07, corner = 0.55, clustersPer100 = 1.9,
++           lightFloorPer100 = 1.1, lightSmall = 0.012;
++    int wallSpacing = 4;
++};
++
++namespace detail {
++
++struct Rng {
++    uint64_t s;
++    explicit Rng(uint32_t seed) : s(0x9e3779b97f4a7c15ull ^ (uint64_t(seed) * 0xbf58476d1ce4e5b9ull)) {}
++    uint64_t next()
++    {
++        uint64_t z = (s += 0x9e3779b97f4a7c15ull);
++        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
++        z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
++        return z ^ (z >> 31);
++    }
++    double unit() { return double(next() >> 11) / double(1ull << 53); }
++    int below(int n) { return n <= 0 ? 0 : int(next() % uint64_t(n)); }
++    template <class T> void shuffle(std::vector<T> &v)
++    {
++        for (size_t i = v.size(); i > 1; --i) std::swap(v[i - 1], v[size_t(below(int(i)))]);
++    }
++};
++
++class Furnisher {
++public:
++    Furnisher(const Room &room, const Kits &kits, const Kit &kit, const Options &o)
++        : r_(room), kits_(kits), kit_(kit), o_(o), rng_(o.seed), walk_(size_t(room.w * room.h)), taken_(walk_.size()),
++          blocked_(walk_.size()), dist_(walk_.size(), 99)
++    {
++        dm_ = std::max(0.0, o.density);
++        lm_ = std::max(0.0, o.light);
++        for (int y = 0; y < r_.h; ++y)
++            for (int x = 0; x < r_.w; ++x) {
++                walk_[idx(x, y)] = r_.walk(x, y);
++                taken_[idx(x, y)] = r_.busy[idx(x, y)];
++            }
++    }
++
++    Result run()
++    {
++        reserve();
++        distances();
++        wallDecor();
++        corners();
++        wallSide();
++        lightProps();
++        clusters();
++        floorDetail();
++        res_.reserved = reserved_;
++        for (int y = 0; y < r_.h; ++y)
++            for (int x = 0; x < r_.w; ++x)
++                if (walk_[idx(x, y)]) ++res_.walkable;
++        res_.reachable = reach();
++        return res_;
++    }
++
++private:
++    const Room &r_;
++    const Kits &kits_;
++    const Kit &kit_;
++    Options o_;
++    Rng rng_;
++    Rates rate_;
++    double dm_ = 1, lm_ = 1;
++    std::vector<bool> walk_, taken_, blocked_, reserved_;
++    std::vector<int> dist_;
++    Result res_;
++
++    size_t idx(int x, int y) const { return size_t(y * r_.w + x); }
++    bool walkAt(int x, int y) const { return r_.in(x, y) && walk_[idx(x, y)]; }
++    bool doorNear(int x, int y, int reach) const
++    {
++        for (int dy = -reach; dy <= reach; ++dy)
++            for (int dx = -reach; dx <= reach; ++dx)
++                if (r_.at(x + dx, y + dy) == Door) return true;
++        return false;
++    }
++    double rate(const char *key, double base) const
++    {
++        auto it = kit_.rates.find(key);
++        return base * (it == kit_.rates.end() ? 1.0 : it->second);
++    }
++
++    // breadth first from one tile over the walkable tiles; -1 where it does not reach
++    std::vector<int> bfs(int sx, int sy) const
++    {
++        std::vector<int> d(walk_.size(), -1);
++        std::deque<int> q;
++        d[idx(sx, sy)] = 0;
++        q.push_back(int(idx(sx, sy)));
++        static const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
++        while (!q.empty()) {
++            const int c = q.front();
++            q.pop_front();
++            const int x = c % r_.w, y = c / r_.w;
++            for (int k = 0; k < 4; ++k) {
++                const int nx = x + DX[k], ny = y + DY[k];
++                if (walkAt(nx, ny) && d[idx(nx, ny)] < 0) {
++                    d[idx(nx, ny)] = d[size_t(c)] + 1;
++                    q.push_back(int(idx(nx, ny)));
++                }
++            }
++        }
++        return d;
++    }
++
++    // the shortest walk from (tx, ty) back to the start of d, ties broken in the order N E S W
++    void markPath(const std::vector<int> &d, int tx, int ty)
++    {
++        static const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
++        int x = tx, y = ty;
++        if (d[idx(x, y)] < 0) return;
++        while (true) {
++            reserved_[idx(x, y)] = true;
++            if (d[idx(x, y)] == 0) break;
++            for (int k = 0; k < 4; ++k) {
++                const int nx = x + DX[k], ny = y + DY[k];
++                if (r_.in(nx, ny) && d[idx(nx, ny)] == d[idx(x, y)] - 1) {
++                    x = nx;
++                    y = ny;
++                    break;
++                }
++            }
++        }
++    }
++
++    void reserve()
++    {
++        reserved_.assign(walk_.size(), false);
++        std::vector<std::pair<int, int>> doors;
++        long sx = 0, sy = 0, n = 0;
++        for (int y = 0; y < r_.h; ++y)
++            for (int x = 0; x < r_.w; ++x) {
++                if (r_.at(x, y) == Door) doors.emplace_back(x, y);
++                if (r_.at(x, y) == Floor) {
++                    sx += x;
++                    sy += y;
++                    ++n;
++                }
++            }
++        for (const auto &d : doors) { // the door and the tiles round it stay clear
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx)
++                    if (walkAt(d.first + dx, d.second + dy)) reserved_[idx(d.first + dx, d.second + dy)] = true;
++        }
++        if (doors.size() >= 2) {
++            for (size_t i = 0; i + 1 < doors.size(); ++i) {
++                const std::vector<int> d = bfs(doors[i].first, doors[i].second);
++                for (size_t j = i + 1; j < doors.size(); ++j) markPath(d, doors[j].first, doors[j].second);
++            }
++        } else if (doors.size() == 1 && n > 0) {
++            // a lone door: its walk to the floor tile nearest the room's middle
++            const double mx = double(sx) / n, my = double(sy) / n;
++            int bx = -1, by = -1;
++            double best = 1e18;
++            for (int y = 0; y < r_.h; ++y)
++                for (int x = 0; x < r_.w; ++x)
++                    if (r_.at(x, y) == Floor) {
++                        const double dd = (x - mx) * (x - mx) + (y - my) * (y - my);
++                        if (dd < best) {
++                            best = dd;
++                            bx = x;
++                            by = y;
++                        }
++                    }
++            markPath(bfs(doors[0].first, doors[0].second), bx, by);
++        }
++    }
++
++    // steps to the nearest tile that is not walkable (a wall or outside), 8 neighbours, capped at 6
++    void distances()
++    {
++        std::deque<int> q;
++        for (int y = 0; y < r_.h; ++y)
++            for (int x = 0; x < r_.w; ++x) {
++                if (!walk_[idx(x, y)]) continue;
++                bool edge = false;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx)
++                        if ((dx || dy) && !walkAt(x + dx, y + dy)) edge = true;
++                if (edge) {
++                    dist_[idx(x, y)] = 1;
++                    q.push_back(int(idx(x, y)));
++                }
++            }
++        while (!q.empty()) {
++            const int c = q.front();
++            q.pop_front();
++            const int x = c % r_.w, y = c / r_.w;
++            if (dist_[size_t(c)] >= 6) continue;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx)
++                    if (walkAt(x + dx, y + dy) && dist_[idx(x + dx, y + dy)] > dist_[size_t(c)] + 1) {
++                        dist_[idx(x + dx, y + dy)] = dist_[size_t(c)] + 1;
++                        q.push_back(int(idx(x + dx, y + dy)));
++                    }
++        }
++    }
++
++    const Group *pick(const Rows &rows, bool onlyFlat = false)
++    {
++        int total = 0;
++        for (const auto &r : rows)
++            if (!onlyFlat || !kits_.groups.at(r.first).block) total += std::max(0, r.second);
++        if (total <= 0) return nullptr;
++        int v = rng_.below(total);
++        for (const auto &r : rows) {
++            if (onlyFlat && kits_.groups.at(r.first).block) continue;
++            v -= std::max(0, r.second);
++            if (v < 0) return &kits_.groups.at(r.first);
++        }
++        return nullptr;
++    }
++
++    bool free(int x, int y) const { return walkAt(x, y) && !taken_[idx(x, y)] && r_.at(x, y) != Door; }
++
++    // a big picture draws over its west and north neighbours: never over a door
++    bool coversDoor(int x, int y, const Group &g) const
++    {
++        if (g.size < 2) return false;
++        return r_.at(x - 1, y) == Door || r_.at(x, y - 1) == Door || r_.at(x - 1, y - 1) == Door;
++    }
++
++    // removing (x, y) keeps its walkable neighbours one group (area_plan_decor.py _simple)
++    bool simple(int x, int y) const
++    {
++        static const int D8[8][2] = {{-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}};
++        bool ring[8];
++        for (int k = 0; k < 8; ++k) ring[k] = walkAt(x + D8[k][0], y + D8[k][1]);
++        bool seen[8] = {false, false, false, false, false, false, false, false};
++        int groups = 0;
++        for (int k = 0; k < 8; ++k) {
++            if (!ring[k] || seen[k]) continue;
++            ++groups;
++            int stack[8], top = 0;
++            stack[top++] = k;
++            seen[k] = true;
++            while (top) {
++                const int a = stack[--top];
++                for (int b = 0; b < 8; ++b)
++                    if (ring[b] && !seen[b] && std::abs(D8[a][0] - D8[b][0]) <= 1 && std::abs(D8[a][1] - D8[b][1]) <= 1) {
++                        seen[b] = true;
++                        stack[top++] = b;
++                    }
++            }
++        }
++        return groups <= 1;
++    }
++
++    bool canBlock(int x, int y, int spacing) const
++    {
++        if (!free(x, y) || reserved_[idx(x, y)] || doorNear(x, y, 1)) return false;
++        for (int dy = -spacing; dy <= spacing; ++dy)
++            for (int dx = -spacing; dx <= spacing; ++dx)
++                if ((dx || dy) && r_.in(x + dx, y + dy) && blocked_[idx(x + dx, y + dy)]) return false;
++        return simple(x, y);
++    }
++
++    void put(int x, int y, const Group &g, const char *role)
++    {
++        Placement p;
++        p.x = x;
++        p.y = y;
++        p.id = g.ids[size_t(cinders_tile::hash4(o_.seed, x, y, 0x1d5) % g.ids.size())];
++        p.group = g.key;
++        p.role = role;
++        p.block = g.block;
++        res_.placed.push_back(p);
++        ++res_.counts[role];
++        taken_[idx(x, y)] = true;
++        if (g.block) {
++            walk_[idx(x, y)] = false;
++            blocked_[idx(x, y)] = true;
++        }
++    }
++
++    bool tryBlock(int x, int y, const Rows &rows, const char *role, int spacing)
++    {
++        if (!canBlock(x, y, spacing)) return false;
++        const Group *g = pick(rows);
++        if (!g || coversDoor(x, y, *g)) return false;
++        put(x, y, *g, role);
++        return true;
++    }
++
++    bool tryFlat(int x, int y, const Rows &rows, const char *role)
++    {
++        if (!free(x, y)) return false;
++        const Group *g = pick(rows, true);
++        if (!g || coversDoor(x, y, *g)) return false;
++        put(x, y, *g, role);
++        return true;
++    }
++
++    bool chance(double p) { return rng_.unit() < p; }
++
++    void wallDecor()
++    {
++        const Rows &hRows = kit_.role("wall_h"), &vRows = kit_.role("wall_v");
++        if (hRows.empty() && vRows.empty()) return;
++        const int spacing = std::max(2, int(rate_.wallSpacing / std::max(0.5, dm_) + 0.5));
++        // a horizontal wall with the room south of it, rows top to bottom; a vertical one with the room east of it
++        for (int d = 0; d < 2; ++d) {
++            const Rows &rows = d == 0 ? hRows : vRows;
++            const Rows &lights = kit_.role(d == 0 ? "light_wall_h" : "light_wall_v");
++            if (rows.empty() && lights.empty()) continue;
++            const int lines = d == 0 ? r_.h : r_.w, along = d == 0 ? r_.w : r_.h;
++            for (int line = 0; line < lines; ++line) {
++                int last = -1000;
++                for (int pos = 0; pos < along; ++pos) {
++                    const int x = d == 0 ? pos : line, y = d == 0 ? line : pos;
++                    const int rx = d == 0 ? x : x + 1, ry = d == 0 ? y + 1 : y;
++                    if (r_.at(x, y) != Wall || r_.busy[idx(x, y)] || taken_[idx(x, y)] || r_.at(rx, ry) != Floor) continue;
++                    // a straight run: the wall goes on along the line (no hung piece on a corner)
++                    const bool straight = d == 0 ? (r_.at(x - 1, y) == Wall || r_.at(x + 1, y) == Wall)
++                                                 : (r_.at(x, y - 1) == Wall || r_.at(x, y + 1) == Wall);
++                    if (!straight || pos - last < spacing) continue;
++                    last = pos;
++                    const Group *g = nullptr;
++                    const char *role = "wall decor";
++                    if (!lights.empty() && chance(std::min(0.9, 0.5 * lm_))) {
++                        g = pick(lights);
++                        role = "wall lights";
++                    } else g = pick(rows);
++                    if (g && !coversDoor(x, y, *g)) {
++                        put(x, y, *g, role);
++                        walk_[idx(x, y)] = false; // a wall stays a wall
++                        blocked_[idx(x, y)] = false;
++                    }
++                }
++            }
++        }
++    }
++
++    void corners()
++    {
++        const Rows &rows = kit_.role("corner");
++        if (rows.empty()) return;
++        for (int y = 0; y < r_.h; ++y)
++            for (int x = 0; x < r_.w; ++x) {
++                if (r_.at(x, y) != Floor) continue;
++                const bool n = !walkAt(x, y - 1), s = !walkAt(x, y + 1), w = !walkAt(x - 1, y), e = !walkAt(x + 1, y);
++                const char *c = n && w ? "nw" : n && e ? "ne" : s && w ? "sw" : s && e ? "se" : nullptr;
++                if (!c || !chance(std::min(1.0, rate("corner", rate_.corner) * dm_))) continue;
++                Rows use;
++                for (const auto &r : rows)
++                    if (r.first != "cobweb_corner" || std::string(c) == "nw") use.push_back(r);
++                const Group *g = pick(use);
++                if (!g) continue;
++                if (g->block) {
++                    if (canBlock(x, y, 1) && !coversDoor(x, y, *g)) put(x, y, *g, "corners");
++                } else if (free(x, y) && !coversDoor(x, y, *g))
++                    put(x, y, *g, "corners");
++            }
++    }
++
++    void wallSide()
++    {
++        const Rows &rows = kit_.role("wall_side");
++        if (rows.empty()) return;
++        for (int y = 0; y < r_.h; ++y)
++            for (int x = 0; x < r_.w; ++x)
++                if (r_.at(x, y) == Floor && dist_[idx(x, y)] == 1 && chance(rate("wall_side", rate_.wallSide) * dm_))
++                    tryBlock(x, y, rows, "wall props", 1);
++    }
++
++    std::vector<std::pair<int, int>> cellsAt(int lo, int hi)
++    {
++        std::vector<std::pair<int, int>> c;
++        for (int y = 0; y < r_.h; ++y)
++            for (int x = 0; x < r_.w; ++x)
++                if (r_.at(x, y) == Floor && dist_[idx(x, y)] >= lo && dist_[idx(x, y)] <= hi) c.emplace_back(x, y);
++        rng_.shuffle(c);
++        return c;
++    }
++
++    int floorCount() const
++    {
++        int n = 0;
++        for (int c : r_.cell) n += c == Floor;
++        return n;
++    }
++
++    bool nearPlaced(int x, int y, const std::string &role, int reach) const
++    {
++        for (const Placement &p : res_.placed)
++            if (p.role == role && std::max(std::abs(p.x - x), std::abs(p.y - y)) < reach) return true;
++        return false;
++    }
++
++    void lightProps()
++    {
++        const Rows &rows = kit_.role("light_floor");
++        if (rows.empty()) return;
++        const int want = int(floorCount() / 100.0 * rate("light_floor_per100", rate_.lightFloorPer100) * lm_ + 0.5);
++        int made = 0;
++        for (const auto &c : cellsAt(1, 2)) {
++            if (made >= want) break;
++            if (nearPlaced(c.first, c.second, "light props", 5)) continue;
++            if (tryBlock(c.first, c.second, rows, "light props", 1)) ++made;
++        }
++    }
++
++    void clusters()
++    {
++        const Rows &anchors = kit_.role("centre"), &around = kit_.role("around");
++        if (anchors.empty()) return;
++        const int want = int(floorCount() / 100.0 * rate("clusters_per100", rate_.clustersPer100) * dm_ + 0.5);
++        int made = 0;
++        for (const auto &c : cellsAt(2, 3)) {
++            if (made >= want) break;
++            if (nearPlaced(c.first, c.second, "clusters", 5)) continue;
++            if (!tryBlock(c.first, c.second, anchors, "clusters", 1)) continue;
++            int k = 2 + rng_.below(4);
++            std::vector<std::pair<int, int>> ring;
++            for (int dy = -2; dy <= 2; ++dy)
++                for (int dx = -2; dx <= 2; ++dx)
++                    if (dx || dy) ring.emplace_back(c.first + dx, c.second + dy);
++            rng_.shuffle(ring);
++            for (const auto &n : ring) {
++                if (k <= 0) break;
++                if (r_.at(n.first, n.second) == Floor && tryFlat(n.first, n.second, around, "cluster detail")) --k;
++            }
++            ++made;
++        }
++    }
++
++    void floorDetail()
++    {
++        const Rows &rows = kit_.role("floor"), &small = kit_.role("light_small");
++        for (int y = 0; y < r_.h; ++y)
++            for (int x = 0; x < r_.w; ++x) {
++                if (r_.at(x, y) != Floor) continue;
++                const int d = dist_[idx(x, y)];
++                const double p = d == 1   ? rate("floor_wall", rate_.floorWall)
++                                 : d == 2 ? rate("floor_near", rate_.floorNear)
++                                          : rate("floor_mid", rate_.floorMid);
++                if (!small.empty() && d <= 2 && chance(rate_.lightSmall * lm_)) tryFlat(x, y, small, "small lights");
++                else if (!rows.empty() && chance(p * dm_)) tryFlat(x, y, rows, "floor detail");
++            }
++    }
++
++    // walkable tiles a door reaches (every walkable tile when the room has no door: from the first one)
++    int reach() const
++    {
++        int sx = -1, sy = -1;
++        for (int y = 0; y < r_.h && sx < 0; ++y)
++            for (int x = 0; x < r_.w; ++x)
++                if (r_.at(x, y) == Door) {
++                    sx = x;
++                    sy = y;
++                    break;
++                }
++        for (int y = 0; y < r_.h && sx < 0; ++y)
++            for (int x = 0; x < r_.w; ++x)
++                if (walk_[idx(x, y)]) {
++                    sx = x;
++                    sy = y;
++                    break;
++                }
++        if (sx < 0) return 0;
++        int n = 0;
++        for (int v : bfs(sx, sy)) n += v >= 0;
++        return n;
++    }
++};
++
++} // namespace detail
++
++inline Result furnish(const Room &room, const Kits &kits, const std::string &theme, const Options &o)
++{
++    Result bad;
++    auto it = kits.kits.find(theme);
++    if (it == kits.kits.end()) {
++        bad.error = "no theme \"" + theme + "\"";
++        return bad;
++    }
++    if (room.w <= 0 || room.h <= 0 || long(room.w) * room.h > 256L * 256L || room.cell.size() != size_t(room.w * room.h) ||
++        room.busy.size() != room.cell.size()) {
++        bad.error = "a room of 1 to 65,536 tiles";
++        return bad;
++    }
++    if (o.density < 0 || o.density > 2.5 || o.light < 0 || o.light > 2.5) {
++        bad.error = "density and light 0 .. 2.5";
++        return bad;
++    }
++    return detail::Furnisher(room, kits, it->second, o).run();
++}
++
++// the panel's words: English and pt-BR
++inline cinders_tile::Label menuLabel() { return {"Furnish Room by Theme...", "Mobiliar sala por tema..."}; }
++inline cinders_tile::Label roleLabel(const std::string &role)
++{
++    if (role == "wall decor") return {"Wall decoration", "Decoração de parede"};
++    if (role == "wall lights") return {"Wall lights", "Luzes de parede"};
++    if (role == "corners") return {"Corners", "Cantos"};
++    if (role == "wall props") return {"Against the walls", "Junto às paredes"};
++    if (role == "light props") return {"Light props", "Peças de luz"};
++    if (role == "clusters") return {"Centre pieces", "Peças centrais"};
++    if (role == "cluster detail") return {"Details round them", "Detalhes em volta"};
++    if (role == "small lights") return {"Small lights", "Luzes pequenas"};
++    if (role == "floor detail") return {"Floor detail", "Detalhes do chão"};
++    return {"Other", "Outros"};
++}
++inline cinders_tile::Label themeLabel(const std::string &kit)
++{
++    if (kit == "abyss") return {"Abyss", "Abismo"};
++    if (kit == "cave") return {"Cave", "Caverna"};
++    if (kit == "crypt") return {"Crypt", "Cripta"};
++    if (kit == "forest") return {"Forest", "Floresta"};
++    if (kit == "ice") return {"Ice", "Gelo"};
++    if (kit == "lava") return {"Lava", "Lava"};
++    if (kit == "swamp") return {"Swamp", "Pântano"};
++    if (kit == "townhall") return {"Town hall", "Prefeitura"};
++    if (kit == "vault") return {"Vault", "Câmara"};
++    return {"Theme", "Tema"};
++}
++
++} // namespace cinders_furnish
++
++#endif

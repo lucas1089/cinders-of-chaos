@@ -1,0 +1,161 @@
+{
+  "schema": "cinders-autorules/1",
+  "about": "Example auto rules for our grounds (O837; editor/core/cindersautorules.h, mapeditor/README.md \"Rule cores (O837)\"). Ids: our grounds of cinders_brushes.json (lush grass 36300, dense grass 36313, meadow grass 36339, flagstone floor 36378, fresh snow 36443), deep water 36456 of cinders_scenarios.json, cave floor 351-354 and earth 101, the ruin wall brush of areagen_config.lua (horizontal 3362, vertical 3361, pole 3363, corner 3365), decoration groups of server/tools/areaplan/decor_kits.json.",
+  "groups": [
+    {
+      "name": "water_edge",
+      "label": {"en": "Water edge", "pt": "Beira da água"},
+      "enabled": true,
+      "rules": [
+        {
+          "name": "reeds_by_water",
+          "label": {"en": "Reeds on a fifth of the grass next to water", "pt": "Junco em 20% da grama junto da água"},
+          "match": [
+            {"at": [0, 0], "ground": [36300, 36313], "hasNot": [2774, 2775, 2777, 2780]},
+            {"at": [0, -1], "ground": [36456]}
+          ],
+          "rotate": true,
+          "action": "place",
+          "items": [[2774, 2], [2775, 2], [2777, 1], [2780, 1]],
+          "chance": 0.2,
+          "stop": true
+        },
+        {
+          "name": "tufts_by_water",
+          "label": {"en": "Grass tufts on the other water edge tiles", "pt": "Tufos de grama no resto da beira"},
+          "match": [
+            {"at": [0, 0], "ground": [36300, 36313]},
+            {"at": [0, -1], "ground": [36456]}
+          ],
+          "rotate": true,
+          "action": "place",
+          "items": [[6216, 1], [6217, 1], [6218, 1], [6219, 1]],
+          "chance": 0.35
+        }
+      ]
+    },
+    {
+      "name": "walls",
+      "label": {"en": "Walls", "pt": "Paredes"},
+      "enabled": true,
+      "rules": [
+        {
+          "name": "torch_north_wall",
+          "label": {"en": "A torch every 6 tiles of a north wall", "pt": "Tocha a cada 6 tiles de parede norte"},
+          "match": [
+            {"at": [0, 0], "has": [3362]},
+            {"at": [0, 1], "empty": false, "hasNot": [3361, 3362, 3363, 3365]}
+          ],
+          "action": "place",
+          "items": [[2059, 1]],
+          "every": {"x": 6, "y": 0}
+        },
+        {
+          "name": "torch_west_wall",
+          "label": {"en": "A torch every 6 tiles of a west wall", "pt": "Tocha a cada 6 tiles de parede oeste"},
+          "match": [
+            {"at": [0, 0], "has": [3361]},
+            {"at": [1, 0], "empty": false, "hasNot": [3361, 3362, 3363, 3365]}
+          ],
+          "action": "place",
+          "items": [[2061, 1]],
+          "every": {"x": 0, "y": 6}
+        }
+      ]
+    },
+    {
+      "name": "meadow",
+      "label": {"en": "Meadow", "pt": "Prado"},
+      "enabled": true,
+      "rules": [
+        {
+          "name": "flower_patches",
+          "label": {"en": "Flowers in patches of the meadow", "pt": "Flores em manchas do prado"},
+          "match": [{"at": [0, 0], "ground": [36339], "hasNot": [6226, 6227, 6228]}],
+          "action": "place",
+          "items": [[6226, 1], [6227, 1], [6228, 1]],
+          "noise": {"scale": 7, "min": 0.6, "max": 1},
+          "chance": 0.4,
+          "stop": true
+        },
+        {
+          "name": "meadow_tufts",
+          "label": {"en": "A few grass tufts elsewhere", "pt": "Alguns tufos no resto"},
+          "match": [{"at": [0, 0], "ground": [36339, 36300]}],
+          "action": "place",
+          "items": [[6216, 1], [6217, 1], [6218, 1], [6219, 1]],
+          "chance": 0.05
+        }
+      ]
+    },
+    {
+      "name": "road",
+      "label": {"en": "Road", "pt": "Estrada"},
+      "enabled": true,
+      "rules": [
+        {
+          "name": "clear_road",
+          "label": {"en": "No grass or flowers on the road", "pt": "Sem grama ou flores na estrada"},
+          "match": [{"at": [0, 0], "ground": [36378]}],
+          "action": "remove",
+          "from": [6216, 6217, 6218, 6219, 6226, 6227, 6228]
+        },
+        {
+          "name": "road_edge_stones",
+          "label": {"en": "Stones along the road's edge", "pt": "Pedras na beira da estrada"},
+          "match": [
+            {"at": [0, 0], "ground": [36378]},
+            {"at": [0, -1], "empty": false, "groundNot": [36378]}
+          ],
+          "rotate": true,
+          "action": "place",
+          "items": [[3610, 2], [3611, 2], [3613, 1]],
+          "chance": 0.12
+        }
+      ]
+    },
+    {
+      "name": "snow",
+      "label": {"en": "Snow", "pt": "Neve"},
+      "enabled": true,
+      "rules": [
+        {
+          "name": "snow_bits",
+          "label": {"en": "Ice bits on the snow", "pt": "Pedaços de gelo na neve"},
+          "match": [{"at": [0, 0], "ground": [36443]}],
+          "action": "place",
+          "items": [[6715, 1], [6716, 1], [6717, 1], [6718, 1]],
+          "chance": 0.04
+        }
+      ]
+    },
+    {
+      "name": "cave",
+      "label": {"en": "Cave", "pt": "Caverna"},
+      "enabled": false,
+      "rules": [
+        {
+          "name": "pebbles_by_rock",
+          "label": {"en": "Pebbles on cave floor next to the rock", "pt": "Pedrinhas no chão da caverna junto da rocha"},
+          "match": [
+            {"at": [0, 0], "ground": [351, 352, 353, 354]},
+            {"at": [0, -1], "ground": [101]}
+          ],
+          "rotate": true,
+          "action": "place",
+          "items": [[3610, 1], [3611, 1], [3613, 1]],
+          "chance": 0.15
+        },
+        {
+          "name": "vary_cave_floor",
+          "label": {"en": "Plain cave floor gets its variants", "pt": "Chão de caverna liso ganha variações"},
+          "match": [{"at": [0, 0], "ground": [351]}],
+          "action": "replace",
+          "from": [351],
+          "items": [[352, 1], [353, 1], [354, 1]],
+          "chance": 0.1
+        }
+      ]
+    }
+  ]
+}

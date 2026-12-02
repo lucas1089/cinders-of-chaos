@@ -1514,6 +1514,34 @@ jobs:
           "$d/stamps_core_test"
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/stamps_core_test.cpp -o "$d/stamps_core_asan"
           "$d/stamps_core_asan"
+      - name: Map editor rule cores (O837; auto rules, fill by example, colour sketch, map lint, room furnishing, road brush and plan export, the cores cut from mapeditor patches 0040-0046)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/editor\/core\/cindersjson\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0040-rule-cores-json-tiles.patch > "$d/cindersjson.h"
+          awk '/^\+\+\+ b\/editor\/core\/cinderstilecore\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0040-rule-cores-json-tiles.patch > "$d/cinderstilecore.h"
+          awk '/^\+\+\+ b\/editor\/core\/cindersautorules\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0041-auto-rules-core.patch > "$d/cindersautorules.h"
+          awk '/^\+\+\+ b\/editor\/core\/cinderswfc\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0042-wfc-core.patch > "$d/cinderswfc.h"
+          awk '/^\+\+\+ b\/editor\/core\/cinderssketch\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0043-colour-sketch-core.patch > "$d/cinderssketch.h"
+          awk '/^\+\+\+ b\/editor\/core\/cindersmaplint\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0044-map-lint-core.patch > "$d/cindersmaplint.h"
+          awk '/^\+\+\+ b\/editor\/core\/cindersfurnish\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0045-room-furnish-core.patch > "$d/cindersfurnish.h"
+          awk '/^\+\+\+ b\/editor\/core\/cinderspath\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0046-path-brush-plan-export-core.patch > "$d/cinderspath.h"
+          for t in json_tile autorules wfc sketch maplint furnish path; do
+            g++ -std=c++17 -O1 -Wall -Wextra -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/${t}_test"
+            "$d/${t}_test"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/${t}_asan"
+            "$d/${t}_asan"
+          done
+          python3 -I mapeditor/tools/map_lint_vectors_test.py
+          python3 -I mapeditor/tools/plan_export_test.py
 
       - name: Map editor brushes of our grounds (O514; brush from a painted sample O741; generated files up to date, the 12 piece mapping against the editor's rule and ChaosAreaGenCore.borderPieces, no dead id)
         if: env.CI_ALL == 'true'
