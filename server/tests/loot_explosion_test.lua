@@ -628,8 +628,9 @@ function Tile(a, b, c)
 end
 
 local queue
+-- clock.lag: ms the dispatcher adds to every event it runs (O832: a busy server runs an event late)
 function addEvent(fn, delay)
-	queue[#queue + 1] = {at = clock.ms + (delay or 0), fn = fn}
+	queue[#queue + 1] = {at = clock.ms + (delay or 0) + (clock.lag or 0), fn = fn}
 	return #queue
 end
 local function runEvents(untilMs)
@@ -1524,6 +1525,9 @@ do
 	X.setAnim(mate, true)
 	X.setAnim(far, true)
 	X.setAnim(other, false)
+	-- O832: every event runs 40 ms late. The landing is timed from the explode moment, so it carries one lag, not the lag of
+	-- the launch event and its own on top
+	clock.lag = 40
 	local bag2 = kill(contents)
 	eq(#log.sent, 2, "the killer and the party member get the message (the far one does not see the tile, the other did not ask)")
 	local to = {}
@@ -1555,16 +1559,17 @@ do
 	eq(data.f[1].id, 2148 + 1000, "the gold leaves first, as the client id of the coin")
 	eq(data.f[1].c, 100, "with its count")
 	eq(data.f[#data.f].g, "unique", "the unique leaves last")
-	-- the real items land exactly at delay + flight of the message: the last one is still in the bag a millisecond before
+	-- the real items land at delay + flight of the message (plus one dispatcher lag): the last one is still in the bag a millisecond before
 	local last = 0
 	for _, f in ipairs(data.f) do
 		last = math.max(last, f.d + f.fl)
 	end
 	local t0 = clock.ms
-	runEvents(t0 + last - 1)
+	runEvents(t0 + last + (clock.lag or 0) - 1)
 	ok(bag2:getSize() >= 1, "the last item is still in the bag before its flight ends")
-	runEvents(t0 + last + 1)
-	eq(bag2:getSize(), 0, "and out of it when it ends")
+	runEvents(t0 + last + (clock.lag or 0) + 1)
+	eq(bag2:getSize(), 0, "and out of it when it ends, one lag late, not two (O832)")
+	clock.lag = 0
 	runEvents(t0 + last + 3000)
 	-- the stock effects: not for the two, kept for the others who see the tile (the one at 98,100); the far one is out of sight
 	local reached = {}

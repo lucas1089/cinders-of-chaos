@@ -274,6 +274,9 @@ eq(SOC.pkt_say('oi'), b'\x96\x01\x02\x00oi', 'say')
 eq(SOC.pkt_channel(1, 'oi'), b'\x96\x07\x01\x00\x02\x00oi', 'a channel line')
 eq(SOC.pkt_pm('Tester Bbb', 'oi'), b'\x96\x05\x0a\x00Tester Bbb\x02\x00oi', 'a private message')
 eq(SOC.pkt_open(1), b'\x98\x01\x00', 'open a channel')
+eq(SOC.pkt_open_asked(1), b'\x97\x98\x01\x00', 'O832: the party channel: the channel list first (the engine makes the channel there)')
+eq(SOC.pkt_open_asked(0), b'\x97\x98\x00\x00', 'O832: the guild channel too')
+eq(SOC.pkt_open_asked(5), b'\x98\x05\x00', 'O832: a public channel: 0x98 alone')
 chans = b'\xab\x03' + struct.pack('<H', 6) + s('Trade') + struct.pack('<H', 7) + s('Help') + struct.pack('<H', 21) + s('Drops')
 eq(SOC.parse_channels(chans), {6: 'Trade', 7: 'Help', 21: 'Drops'}, 'the channel list')
 eq(SOC.trade_channel(SOC.parse_channels(chans)), 6, 'the trade channel')
@@ -375,6 +378,8 @@ try:
     ok(asyncio.run(A.party_life({'stop': False})), 'A looks for a party and invites B')
     inv = [p for p in A.conn.out if p[:1] == b'\xa3']
     eq(inv, [b'\xa3' + struct.pack('<I', B.cid)], 'the invite packet names B')
+    _i = A.conn.out.index(inv[0])
+    eq(A.conn.out[_i - 1], b'\xa5' + struct.pack('<I', B.cid), 'O832: a revoke of an engine invite that may still stand goes right before it')
     P = A.hub().parties
     eq(P.invited('Tester Aaa'), ['Tester Bbb'], 'the bots note the invite')
     # the invite reaches B (its text), B joins and the helper lists it
@@ -390,7 +395,7 @@ try:
     eq([p for p in B.conn.out if p[:1] == b'\xa4'], [b'\xa4' + struct.pack('<I', A.cid)], 'the join packet names the leader')
     eq((P.group_of('Tester Bbb').leader, res.d['social']['parties']['formed']), ('Tester Aaa', 1), 'a party formed')
     ok('Tester Aaa' in B.talker_of().friends and 'Tester Bbb' in A.talker_of().friends, 'they are friends now')
-    ok(SOC.pkt_open(1) in B.conn.out and SOC.pkt_open(1) in A.conn.out, 'both open the party channel')
+    ok(SOC.pkt_open_asked(1) in B.conn.out and SOC.pkt_open_asked(1) in A.conn.out, 'O832: each asks the channel list right before the party channel')
     # the server confirms the channel; a party line is heard by the other
     for bot in (A, B):
         bot.read(b'\xac\x01\x00\x05\x00Party\x00\x00')

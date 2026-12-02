@@ -458,6 +458,21 @@ registry.ChaosBossSpawnsExtended.onExtendedOpcode(player, ChaosOpcodes.bossSpawn
 eq(#sent, before, "unknown action ignored")
 registry.ChaosBossSpawnsExtended.onExtendedOpcode(player, ChaosOpcodes.bossSpawns, "refresh")
 eq(#sent, before + 1, "refresh answered")
+-- O832: a tester bot that kills a real boss counts the kill, its name never reaches the public board (nor through its summon)
+do
+	local fer3 = mkMonster("Vhalkareth", nil, {x = 32124, y = 32687, z = 4})
+	spawnCb(fer3, fer3.pos, false, true)
+	place(fer3)
+	runEvents()
+	local bot = {isPlayer = function() return true end, getName = function() return "Tester Abc" end,
+		getStorageValue = function(_, k) return k == Chaos.storage.tester and 1 or -1 end}
+	local wolf = {isPlayer = function() return false end, getMaster = function() return bot end}
+	local countBefore = S.state.kills.raid_vhalkareth.count
+	registry.ChaosBossSpawnsDeath.onDeath(fer3, nil, wolf, bot)
+	creatures[fer3.id] = nil
+	eq(S.state.kills.raid_vhalkareth.count, countBefore + 1, "a tester's kill counts")
+	eq(S.state.kills.raid_vhalkareth.killer, nil, "a tester's name is not stored on the board")
+end
 print = print_
 
 -- opcode: unique among the Chaos opcodes

@@ -3,8 +3,8 @@
  * Downloads: the client builds and how to connect. The links come from $config['downloads'] (written from
  * CHAOS_CLIENT_WINDOWS_URL / CHAOS_CLIENT_LINUX_URL by the installer; "#download-coming-soon" until they are set)
  * and can also be edited in Admin Panel > Downloads.
- * The Unity client is on hold (ROADMAP O833): an entry `unity_client` (CHAOS_CLIENT_UNITY_URL) is skipped, the page names no
- * second client.
+ * The Android and Unity clients are on hold (ROADMAP O833): an entry `unity_client` (CHAOS_CLIENT_UNITY_URL) is skipped and
+ * both show a "Soon" card with no link (owner 2026-12-02).
  * The Windows card links to the launcher setup by itself (ROADMAP O552): when download/Cinders-of-Chaos-Setup.exe exists in the
  * site folder and its .sha256 (both written by server/deploy/publish_client_update.sh) holds a valid sum for that name, the
  * button is that file, with its size and SHA-256, and it wins over the configured windows_client link.
@@ -95,6 +95,14 @@ if (is_file($setupDir . '/' . $setupName) && is_file($setupDir . '/' . $setupNam
 					<?php endif; ?>
 					<a class="chaos-btn" href="<?= $h($url) ?>" rel="noopener">Download</a>
 				<?php endif; ?>
+			</div>
+		<?php endforeach; ?>
+		<?php foreach (array(array('fa-android', 'Android client', 'The game on your phone, with the same account.'), array('fa-cube', 'Unity client', 'A second client of the same game, made with Unity.')) as $soon): ?>
+			<div class="chaos-dl__card chaos-dl__card--soon">
+				<i class="fa <?= $h($soon[0]) ?>"></i>
+				<h3><?= $h(chaos_t($soon[1])) ?></h3>
+				<p><?= $h(chaos_t($soon[2])) ?></p>
+				<span class="chaos-btn chaos-btn--ghost" aria-disabled="true"><?= $h(chaos_t('Soon')) ?></span>
 			</div>
 		<?php endforeach; ?>
 	</div>

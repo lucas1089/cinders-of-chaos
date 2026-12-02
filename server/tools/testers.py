@@ -985,7 +985,7 @@ class CheckIO(KeyIO):
     async def open_bag(self, client_id):
         """the own backpack as container 0 (a position inside it is (0xFFFF, 0x40, slot)); nothing without the client id"""
         if self.alive() and client_id:
-            self.bot.conn.send(TC.use_packet((0xFFFF, 3, 0), int(client_id)))
+            self.bot.conn.send(TC.open_bag_packets(int(client_id)))
             await self.bot.conn.w.drain()
 
     async def use_item(self, client_id):
@@ -1352,7 +1352,7 @@ class CheckIO(KeyIO):
         """O671: the backpack of another bot opened as container 0 (the target of its drag)"""
         b = self._bot(name)
         if b is not None and client_id:
-            b.conn.send(TC.use_packet((0xFFFF, 3, 0), int(client_id)))
+            b.conn.send(TC.open_bag_packets(int(client_id)))
             await b.conn.w.drain()
 
     async def drag_of(self, name, src, client_id, stackpos, dst=(0xFFFF, 0x40, 0), count=1, wait=1.5, until_text=None):
@@ -2978,7 +2978,7 @@ class TesterBot(LT.Bot):
         """the own backpack as container 0, so a slot has a position the move packet can name"""
         cid = report.get('bagClientId')
         if cid:
-            self.conn.send(TC.use_packet((0xFFFF, 3, 0), int(cid)))
+            self.conn.send(TC.open_bag_packets(int(cid)))
             await asyncio.sleep(1.0)
 
     async def sell_trip(self, report=None):
@@ -3599,7 +3599,7 @@ class TesterBot(LT.Bot):
         if cid is None or cid in self.chan_open or cid in self.chan_asked or cid in self.chan_failed or not self.conn:
             return
         self.chan_asked[cid] = time.monotonic()
-        self.conn.send(SOC.pkt_open(cid))
+        self.conn.send(SOC.pkt_open_asked(cid))
 
     def talk(self, kind, channel='say', to=None, **kw):
         """one line of `kind` in `channel` ('say', 'party', 'pm', 'trade') when the bot may say one (tester_social.Talker: its pace, a fight, the
@@ -3717,6 +3717,10 @@ class TesterBot(LT.Bot):
             self.talk('invite_ask', 'say', name=name)
         else:
             self.talk('invite_ask', 'pm', to=name, name=name)
+        # O832: an engine invite never runs out (Party::invitePlayer keeps it until a join, a revoke or the end of the party) and a second
+        # invite of one still standing is dropped without a word: the bots' own invite ran out after 15 s or was declined, so the old one
+        # is revoked (0xA5) and the invite sent again; a revoke of none changes nothing
+        self.conn.send(b'\xA5' + struct.pack('<I', b.cid))
         self.conn.send(b'\xA3' + struct.pack('<I', b.cid))
         self.hub().parties.invite(self.name, name, time.monotonic())
         self.results.log(self, 'party', 'invites %s (L%s)' % (name, b.level))

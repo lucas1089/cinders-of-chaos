@@ -451,7 +451,7 @@ class BestiaryWatch:
         nxt = data.get('next')
         if stage == 0 and isinstance(nxt, int) and 0 < nxt <= kills:
             out.append(('a Bestiary entry not discovered at its stage', '%s: %d kills, the first stage at %d, still undiscovered' % (name, kills, nxt)))
-        if stage >= 1 and sbefore == 0:
+        if stage >= 1 and sbefore == 0 and i in self.stage:   # O832: an entry the list showed undiscovered; a push before the list says nothing of before
             self.discovered += 1
         self.kills[i], self.stage[i] = max(kills, before or 0), max(stage, sbefore)
         waiting = [p for p in self.pending if p[2] == i and kills > p[3]]
@@ -624,6 +624,8 @@ def read_problems(book, rows, defs, now, level, lang_pt=False, pt_map=None):
         for stat in ('deaths', 'goblin_kills', 'bestiary_known'):
             if stat not in srv or stat not in book.base['server']:
                 continue
+            if srv[stat] >= stat_top(defs, stat):   # O832: the server shows a counter up to the largest target only (progressOf caps it): a lower bound
+                continue
             mine = book.own[stat] - book.base['own'].get(stat, 0)
             theirs = srv[stat] - book.base['server'][stat]
             if mine > theirs:
@@ -633,6 +635,12 @@ def read_problems(book, rows, defs, now, level, lang_pt=False, pt_map=None):
     book.rows = rows
     book.reads += 1
     return out
+
+
+def stat_top(defs, stat):
+    """the largest target of the achievements that count `stat`: a row shows its counter capped at its target (achievements_core.lua
+    progressOf), so a server value at it says only "at least" (O832)"""
+    return max([(d.get('target') or 1) for d in (defs or {}).values() if d.get('stat') == stat] or [float('inf')])
 
 
 def server_stats(rows, defs):

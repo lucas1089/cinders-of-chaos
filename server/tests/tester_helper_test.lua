@@ -3725,6 +3725,13 @@ do
 	talks["!tester"].onSay(m, "!tester", "mount state #432")
 	l = lastOf(m)
 	check(l:find('"mounted":true', 1, true) and l:find('"speed":240', 1, true), "mount state: mounted, the speed is higher: " .. l)
+	check(l:find('"inFight":false', 1, true), "O832: mount state: the fight state read with the speed: " .. l)
+	m.isPzLocked = function() return false end
+	m.hasCondition = function(_, c) return c == CONDITION_INFIGHT end
+	talks["!tester"].onSay(m, "!tester", "mount state #4321")
+	check(lastOf(m):find('"inFight":true', 1, true), "O832: mount state: in a fight: " .. lastOf(m))
+	m.hasCondition = nil
+	check(HELPER_VERSION >= 55, "the helper is version 55 or later (O832: the fight state in the mount answer)")
 	mounted = false -- the bot dismounts with the mount button's packet (0xD4), as a person does; Lua cannot
 	talks["!tester"].onSay(m, "!tester", "mount clear #433")
 	l = lastOf(m)

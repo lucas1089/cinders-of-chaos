@@ -422,6 +422,12 @@ return array(
 	'Top-down hunt and loot with the depth of an action RPG' => 'Caça e loot com visão de cima e a profundidade de um RPG de ação',
 	'Cinders of Chaos is a dark fantasy online RPG with its own client: classes with ascensions, a huge passive tree, items with rarities and modifiers, crafting orbs, and an endgame built for weeks of play.' => 'Cinders of Chaos é um RPG online de fantasia sombria com cliente próprio: classes com ascensões, uma enorme árvore passiva, itens com raridades e modificadores, orbes de criação e um endgame feito para semanas de jogo.',
 	'Download the client' => 'Baixar o cliente',
+	// the downloads page: the Android and Unity clients on hold, a "Soon" card each (layouts/chaos/views/downloads.php, O833)
+	'Android client' => 'Cliente Android',
+	'The game on your phone, with the same account.' => 'O jogo no seu celular, com a mesma conta.',
+	'Unity client' => 'Cliente Unity',
+	'A second client of the same game, made with Unity.' => 'Um segundo cliente do mesmo jogo, feito com Unity.',
+	'Soon' => 'Em breve',
 	// the downloads page: the launcher setup of the Windows card and its "How to start" step
 	'The installer and launcher for Windows 10 and 11 (64-bit). It installs the game into your own folder, needs no administrator rights and keeps the game up to date.' => 'O instalador e launcher para Windows 10 e 11 (64 bits). Instala o jogo na sua própria pasta, não pede direitos de administrador e mantém o jogo atualizado.',
 	'Cinders-of-Chaos-Setup.exe · %s MB' => 'Cinders-of-Chaos-Setup.exe · %s MB',

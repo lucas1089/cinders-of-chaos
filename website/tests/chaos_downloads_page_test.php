@@ -51,9 +51,10 @@ check(substr_count($out, 'chaos-dl__meta') === 1, 'linux: a bad checksum shows n
 check(strpos($out, 'Coming soon') !== false && strpos($out, 'M&lt;b&gt;') !== false, 'coming soon, escaped label');
 check(substr_count($out, '>Download</a>') === 2, 'two download links');
 
-// the Unity client is on hold (ROADMAP O833): no card, and an entry unity_client is not drawn
-check(stripos($out, 'Unity') === false && strpos($out, 'chaos-dl__card--unity') === false, 'unity: no card');
-check(substr_count($out, 'chaos-dl__card') === 3, 'windows, linux and macos cards only');
+// the Android and Unity clients are on hold (ROADMAP O833): a "Soon" card each, no link; an entry unity_client is not drawn
+check(substr_count($out, 'chaos-dl__card--soon') === 2 && strpos($out, 'Android client') !== false && strpos($out, 'Unity client') !== false, 'android and unity: a soon card each');
+check(substr_count($out, '>Soon</span>') === 2 && strpos($out, 'chaos-dl__card--unity') === false, 'soon cards carry no link');
+check(substr_count($out, 'class="chaos-dl__card') === 5, 'windows, linux, macos and the two soon cards');
 $ENTRIES[] = array('key' => 'unity_client', 'label' => 'U', 'description' => '', 'url' => 'https://example.org/dl/Unity.zip');
 $out2 = render();
 check(strpos($out2, 'Unity.zip') === false && substr_count($out2, '>Download</a>') === 2, 'unity: an entry with an address is skipped');
@@ -62,12 +63,15 @@ array_pop($ENTRIES);
 $view = (string)file_get_contents(__DIR__ . '/../overlay/layouts/chaos/views/downloads.php');
 $table = require __DIR__ . '/../overlay/plugins/chaos/i18n/pt-BR.php';
 preg_match_all("/chaos_t\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $view, $m);
-check(count($m[1]) === 9, 'setup and how to start: nine chaos_t texts without an argument in the view (' . count($m[1]) . ')');
+check(count($m[1]) === 10, 'setup, how to start and Soon: ten chaos_t texts without an argument in the view (' . count($m[1]) . ')');
 preg_match_all("/chaos_t\\('((?:[^'\\\\]|\\\\.)*)', /", $view, $m2);
 check(count($m2[1]) === 3, 'setup, server and Discord: three chaos_t texts with an argument');
 foreach (array_merge($m[1], $m2[1]) as $en) {
 	$en = str_replace("\\'", "'", $en);
 	check(isset($table[$en]) && $table[$en] !== '' && (in_array($en, array('Download', 'Cinders-of-Chaos-Setup.exe · %s MB'), true) || $table[$en] !== $en), 'pt-BR text for: ' . substr($en, 0, 40));
+}
+foreach (array('Android client', 'The game on your phone, with the same account.', 'Unity client', 'A second client of the same game, made with Unity.') as $en) {
+	check(isset($table[$en]) && $table[$en] !== '' && $table[$en] !== $en, 'pt-BR text of a soon card: ' . $en);
 }
 
 // ---------------------------------------------------------------- the launcher setup (ROADMAP O552)

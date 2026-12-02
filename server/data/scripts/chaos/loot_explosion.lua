@@ -568,19 +568,13 @@ local function land(origin, target, seq, group, skip)
 	end
 end
 
-local function launch(origin, target, seq, group, flight, skip)
+local function launch(origin, target, seq, group, skip)
 	local from = Position(origin.x, origin.y, origin.z)
 	local to = Position(target.x, target.y, target.z)
 	local ani = constant(cfg.missiles[group])
 	if ani then
 		sendDistance(from, to, ani, skip)
 	end
-	addEvent(function()
-		local ok, err = pcall(land, origin, target, seq, group, skip)
-		if not ok then
-			print("[Chaos loot explosion] landing: " .. tostring(err))
-		end
-	end, flight)
 end
 
 local function explode(monster, corpse)
@@ -699,15 +693,23 @@ local function explode(monster, corpse)
 	end
 	for _, s in ipairs(schedule) do
 		if s.delay <= 0 then
-			launch(o, s.target, s.seq, s.group, s.flight, skip)
+			launch(o, s.target, s.seq, s.group, skip)
 		else
 			addEvent(function()
-				local ok, err = pcall(launch, o, s.target, s.seq, s.group, s.flight, skip)
+				local ok, err = pcall(launch, o, s.target, s.seq, s.group, skip)
 				if not ok then
 					print("[Chaos loot explosion] launch: " .. tostring(err))
 				end
 			end, s.delay)
 		end
+		-- the landing is timed from the explode moment, not from the launch event: a landing scheduled inside the launch event
+		-- carried the dispatcher lag of both events, so the item came later than the row's start + flight (O832)
+		addEvent(function()
+			local ok, err = pcall(land, o, s.target, s.seq, s.group, skip)
+			if not ok then
+				print("[Chaos loot explosion] landing: " .. tostring(err))
+			end
+		end, math.max(0, s.delay) + s.flight)
 	end
 end
 X.explode = explode

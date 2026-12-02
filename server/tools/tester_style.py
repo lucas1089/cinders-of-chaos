@@ -282,6 +282,10 @@ def mount_findings(before, after, toggled, texts=(), expect_pz_off=False):
     if after.get('pz') and after.get('mounted'):
         out.append(('mount kept where it is not allowed', 'mounted on a protection zone tile (look mount %s)' % after.get('lookMount')))
         return out
+    # O832: the speed tells the mount's part only when nothing else moved it between the two reads: the same fight state (the charms'
+    # out-of-combat speed goes at the first hit and comes back after it) and the same base speed (a level up)
+    speed_same = bool(b.get('inFight')) == bool(after.get('inFight')) and not after.get('inFight') \
+        and (b.get('baseSpeed') is None or after.get('baseSpeed') is None or int(b['baseSpeed']) == int(after['baseSpeed']))
     if toggled == 'on':
         if not after.get('mounted'):
             if re.search(r'exhausted|protection zone|transformed|cannot|not possible', said, re.I) or after.get('pz') or b.get('pz'):
@@ -290,12 +294,12 @@ def mount_findings(before, after, toggled, texts=(), expect_pz_off=False):
                 return out   # no current mount: the engine opens the outfit window instead (the bot sets one first)
             out.append(('mount refused where it is allowed', 'toggled on outside a protection zone with mount %s set, not mounted%s' % (
                 b.get('current'), (': ' + said[:60]) if said else ', and no word came')))
-        elif int(after.get('speed') or 0) <= int(b.get('speed') or 0) and b.get('speed') is not None and not b.get('mounted'):
+        elif speed_same and int(after.get('speed') or 0) <= int(b.get('speed') or 0) and b.get('speed') is not None and not b.get('mounted'):
             out.append(('mount speed not applied', 'speed %s on foot, %s mounted' % (b.get('speed'), after.get('speed'))))
     elif toggled == 'off':
         if after.get('mounted') and not re.search(r'exhausted', said, re.I):
             out.append(('dismount refused', 'toggled off and still mounted (look mount %s)%s' % (after.get('lookMount'), (': ' + said[:60]) if said else '')))
-        elif b.get('mounted') and b.get('speed') is not None and int(after.get('speed') or 0) >= int(b.get('speed') or 0) \
+        elif speed_same and b.get('mounted') and b.get('speed') is not None and int(after.get('speed') or 0) >= int(b.get('speed') or 0) \
                 and after.get('baseSpeed') is not None and int(after.get('speed') or 0) > int(after.get('baseSpeed') or 0) + 2:
             out.append(('dismount left the mount speed', 'speed %s mounted, %s after the dismount (base %s)' % (
                 b.get('speed'), after.get('speed'), after.get('baseSpeed'))))
