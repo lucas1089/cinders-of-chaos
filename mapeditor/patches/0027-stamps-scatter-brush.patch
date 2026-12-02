@@ -1,0 +1,1189 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 15:40:00 +0000
+Subject: [PATCH 3/3] Brushes: stamps with weighted variants and the scatter
+ brush
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Stamps (Stamps / Carimbos): the palette bar (QuickPaletteBar) gets a
+Stamps row. "+ Selection" turns the selected tiles of the floor into a
+stamp (Keep the ground / Guardar o chão keeps the ground items, border
+pieces are always left for the editor to lay again); a right click on
+a stamp adds the selection as one more variant (up to 16), sets the
+weights of the variants, switches the random turn and the random
+mirror, renames or deletes it. The stamps live in the editor settings
+(category cindersStamps, a JSON list), never in the map.
+
+A click on a stamp makes it the brush (MapView.useStamp); a click on
+the map places one variant picked by weight, centred on the tile,
+turned a quarter, a half or three quarters and mirrored when the stamp
+asks and every item of the variant allows it: an item of a closed
+rotateTo cycle of 2 or 4 turns along it, an item with no direction
+stays, and a variant with a wall, door, border, carpet or table piece
+or an open rotateTo chain keeps the way it was drawn. A stroke places
+one stamp, one undo step; ground cells border again. Any other brush
+ends the stamp.
+
+Scatter brush (Scatter brush / Pincel de espalhar): a switch with the
+density (1-100 %) and the spacing (0-8 tiles) under the brush size,
+kept in the settings like the organic shape. With a raw item or
+decoration brush a drag spreads the items over the footprint: each
+free tile (a ground and nothing but border pieces) of the stroke takes
+an item with the density, never two closer than the spacing (in a
+straight line), counting the set's items already on the map round the
+brush and the ones of the stroke; a tile is never filled twice. The
+set is the item of the brush (a decoration brush picks a composite
+each time), or the scatter set: "Scatter these items" on the cells
+selected in the palette grid or on a group of My Palettes (a repeat
+weighs more). One stroke is one undo step.
+
+MapView gains stampFromSelection(), stampInfo(), useStamp(),
+stopStamp(), stampLabel(), the scatterBrush, scatterDensity,
+scatterSpacing, scatterItems and activeStamp properties
+(editor/map/mapview_cindersstamps.cpp over editor/core/cindersstamps.h).
+
+Result: with no stamp and the scatter switch off every brush paints as
+before.
+---
+ CMakeLists.txt                                |   1 +
+ editor/map/mapbrushcontroller.h               |  61 +++
+ editor/map/mapview.cpp                        |   1 +
+ editor/map/mapview.h                          |  41 ++
+ editor/map/mapview_brush_core.cpp             |  12 +
+ editor/map/mapview_cindersstamps.cpp          | 384 ++++++++++++++++++
+ editor/qml/PalettePanel.qml                   |  15 +
+ .../components/PaletteBrushSizeSelector.qml   |  75 ++++
+ editor/qml/components/QuickPaletteBar.qml     | 325 ++++++++++++++-
+ 9 files changed, 914 insertions(+), 1 deletion(-)
+ create mode 100644 editor/map/mapview_cindersstamps.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2cd4665..59f9c37 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -183,6 +183,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_scenario.cpp
+     editor/map/mapview_cinderstools.cpp
+     editor/map/mapview_cinderspalettes.cpp
++    editor/map/mapview_cindersstamps.cpp
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+     editor/core/cindersselection.h
+diff --git a/editor/map/mapbrushcontroller.h b/editor/map/mapbrushcontroller.h
+index dc89a3e..ee8cf55 100644
+--- a/editor/map/mapbrushcontroller.h
++++ b/editor/map/mapbrushcontroller.h
+@@ -6,8 +6,11 @@
+ #include <QtGlobal>
+ #include <algorithm>
+ #include <cstdint>
++#include <memory>
++#include <vector>
+ 
+ #include "cindersscenario.h"
++#include "cindersstamps.h"
+ 
+ class BrushStore;
+ 
+@@ -47,6 +50,51 @@ public:
+     }
+     uint32_t organicSeed() const { return m_organicSeed; }
+ 
++    // Cinders of Chaos (O836): the stamp brush. While a stamp is set a click places one of its variants (by weight,
++    // turned and mirrored where the stamp and its items allow) centred on the tile; a stroke places one stamp.
++    const std::shared_ptr<cinders_stamps::Stamp> &stamp() const { return m_stamp; }
++    bool stampActive() const { return m_stamp != nullptr; }
++    void setStamp(std::shared_ptr<cinders_stamps::Stamp> stamp) { m_stamp = std::move(stamp); m_stampPlaced = false; }
++    bool clearStamp()
++    {
++        if (!m_stamp) return false;
++        m_stamp.reset();
++        return true;
++    }
++    bool stampPlaced() const { return m_stampPlaced; }
++    void setStampPlaced(bool placed) { m_stampPlaced = placed; }
++    uint32_t nextStampSeed() { m_stampSeed = cinders_stamps::mix32(m_stampSeed + 0x9e3779b9u); return m_stampSeed; }
++
++    // Cinders of Chaos (O836): the scatter brush. With it on, a raw item or doodad brush spreads its items (or the
++    // scatter set) over the footprint at the density, no two closer than the spacing; the stroke is one undo step.
++    bool scatter() const { return m_scatter; }
++    bool setScatter(bool on)
++    {
++        if (m_scatter == on) return false;
++        m_scatter = on;
++        return true;
++    }
++    double scatterDensity() const { return m_scatterDensity; }
++    bool setScatterDensity(double d)
++    {
++        d = cinders_stamps::clampDensity(d);
++        if (d == m_scatterDensity) return false;
++        m_scatterDensity = d;
++        return true;
++    }
++    int scatterSpacing() const { return m_scatterSpacing; }
++    bool setScatterSpacing(int s)
++    {
++        s = cinders_stamps::clampSpacing(s);
++        if (s == m_scatterSpacing) return false;
++        m_scatterSpacing = s;
++        return true;
++    }
++    std::vector<cinders_stamps::ScatterItem> &scatterItems() { return m_scatterItems; }
++    const std::vector<cinders_stamps::ScatterItem> &scatterItems() const { return m_scatterItems; }
++    std::vector<cinders_stamps::Pos> &scatterStroke() { return m_scatterStroke; }
++    uint32_t nextScatterSeed() { m_scatterSeed = cinders_stamps::mix32(m_scatterSeed + 0x7f4a7c15u); return m_scatterSeed; }
++
+     bool covers(int dx, int dy) const
+     {
+         if (m_organic && m_size > 0)
+@@ -60,6 +108,8 @@ public:
+     {
+         m_painting = true;
+         m_eraseStroke = erase;
++        m_stampPlaced = false;
++        m_scatterStroke.clear();
+         m_lastX = InvalidCoordinate;
+         m_lastY = InvalidCoordinate;
+         m_placed.clear();
+@@ -71,6 +121,8 @@ public:
+     void finishStroke()
+     {
+         if (m_organic) m_organicSeed = cinders_scenario::mix32(m_organicSeed + 0x9e3779b9u);
++        m_stampPlaced = false;
++        m_scatterStroke.clear();
+         m_painting = false;
+         m_eraseStroke = false;
+         m_lastX = InvalidCoordinate;
+@@ -170,6 +222,15 @@ private:
+     QString m_shape = QStringLiteral("square");
+     bool m_organic = false;
+     uint32_t m_organicSeed = 0x4f524731u;
++    std::shared_ptr<cinders_stamps::Stamp> m_stamp;
++    bool m_stampPlaced = false;
++    uint32_t m_stampSeed = 0x53544d31u;
++    bool m_scatter = false;
++    double m_scatterDensity = 0.2;
++    int m_scatterSpacing = 2;
++    uint32_t m_scatterSeed = 0x53435431u;
++    std::vector<cinders_stamps::ScatterItem> m_scatterItems;
++    std::vector<cinders_stamps::Pos> m_scatterStroke;
+     QSet<quint64> m_placed;
+     QSet<quint64> m_borderTiles;
+     bool m_bulkEdit = false;
+diff --git a/editor/map/mapview.cpp b/editor/map/mapview.cpp
+index 7cabac8..33f47ed 100644
+--- a/editor/map/mapview.cpp
++++ b/editor/map/mapview.cpp
+@@ -823,6 +823,7 @@ void MapView::setBrushStore(BrushStore *store)
+ void MapView::applyBrushServerId(int serverId, bool asBrush)
+ {
+     if (serverId < 0) serverId = 0;
++    if (m_brushController.clearStamp()) emit brushChanged(); // Cinders (O836): any other brush ends the stamp
+     if (serverId > 0 && m_groundClusterStampActive) cancelGroundClusterStamp();
+     if (serverId > 0 && m_pathBuilder.active()) cancelPathBuilder();
+ 
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index dfac367..93a4596 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -72,6 +72,11 @@ class MapView : public QQuickItem
+     Q_PROPERTY(QString brushShape READ brushShape WRITE setBrushShape NOTIFY brushParamsChanged)
+     Q_PROPERTY(bool organicBrush READ organicBrush WRITE setOrganicBrush NOTIFY brushParamsChanged)
+     Q_PROPERTY(int usageRevision READ usageRevision NOTIFY usageIndexChanged)
++    Q_PROPERTY(bool scatterBrush READ scatterBrush WRITE setScatterBrush NOTIFY brushParamsChanged)
++    Q_PROPERTY(double scatterDensity READ scatterDensity WRITE setScatterDensity NOTIFY brushParamsChanged)
++    Q_PROPERTY(int scatterSpacing READ scatterSpacing WRITE setScatterSpacing NOTIFY brushParamsChanged)
++    Q_PROPERTY(QVariantList scatterItems READ scatterItems WRITE setScatterItems NOTIFY brushParamsChanged)
++    Q_PROPERTY(QString activeStamp READ activeStamp NOTIFY brushChanged)
+     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
+     Q_PROPERTY(bool queryBusy READ queryBusy NOTIFY queryBusyChanged)
+     Q_PROPERTY(int queryProgress READ queryProgress NOTIFY queryProgressChanged)
+@@ -493,6 +498,27 @@ public:
+         }
+     }
+ 
++    // Cinders of Chaos (O836): the scatter brush (mapview_cindersstamps.cpp, editor/core/cindersstamps.h): with it on,
++    // a raw item or doodad brush spreads the scatter set (else its own item) over the footprint at the density, never
++    // two items closer than the spacing; scatterItems is the set (server ids, a repeat weighs more).
++    bool scatterBrush() const { return m_brushController.scatter(); }
++    void setScatterBrush(bool on) {
++        if (m_brushController.setScatter(on)) { emit brushParamsChanged(); emit contentUpdated(); update(); }
++    }
++    double scatterDensity() const { return m_brushController.scatterDensity(); }
++    void setScatterDensity(double d) {
++        if (m_brushController.setScatterDensity(d)) emit brushParamsChanged();
++    }
++    int scatterSpacing() const { return m_brushController.scatterSpacing(); }
++    void setScatterSpacing(int s) {
++        if (m_brushController.setScatterSpacing(s)) emit brushParamsChanged();
++    }
++    QVariantList scatterItems() const;
++    void setScatterItems(const QVariantList &ids);
++    QString activeStamp() const {
++        return m_brushController.stamp() ? QString::fromStdString(m_brushController.stamp()->name) : QString();
++    }
++
+     bool brushCovers(int dx, int dy) const {
+         return m_brushController.covers(dx, dy);
+     }
+@@ -846,6 +872,16 @@ public:
+     Q_INVOKABLE QVariantMap readUsage(bool wholeMap);
+     Q_INVOKABLE QVariantList usedTogether(int serverId, int limit);
+     Q_INVOKABLE QString usageLabel(const QString &what) const;
++    // Cinders of Chaos (O836): stamps with weighted variants (editor/core/cindersstamps.h). stampFromSelection()
++    // turns the selected tiles of the current floor into one variant (borders left out, the ground only with
++    // keepGround) and returns it as a stamp JSON with that one variant; stampInfo() checks a stamp JSON and describes
++    // it; useStamp() makes it the brush (a click places one variant by weight, turned or mirrored when the stamp asks
++    // and its items allow, in one undo step); stopStamp() ends it; stampLabel() gives the English / pt-BR texts.
++    Q_INVOKABLE QVariantMap stampFromSelection(bool keepGround);
++    Q_INVOKABLE QVariantMap stampInfo(const QString &stampJson);
++    Q_INVOKABLE QVariantMap useStamp(const QString &stampJson);
++    Q_INVOKABLE void stopStamp();
++    Q_INVOKABLE QString stampLabel(const QString &what) const;
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1250,6 +1286,11 @@ private:
+     std::shared_ptr<cinders_usage::UsageIndex> m_usageIndex;
+     QString m_usageScope;
+     int m_usageRevision = 0;
++    // the stamp and scatter brushes (O836)
++    void paintStampAt(int cx, int cy);
++    bool scatterApplies() const;
++    void paintScatterAt(int cx, int cy);
++    cinders_stamps::Facts stampFacts(const std::vector<int> &ids) const;
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_brush_core.cpp b/editor/map/mapview_brush_core.cpp
+index 0a89a32..d603154 100644
+--- a/editor/map/mapview_brush_core.cpp
++++ b/editor/map/mapview_brush_core.cpp
+@@ -153,6 +153,11 @@ void MapView::paintFootprint(int x, int y)
+         return;
+     }
+ 
++    if (m_brushController.stampActive()) { // Cinders (O836): a stamp places one variant a stroke
++        paintStampAt(x, y);
++        return;
++    }
++
+     if (m_brushController.spawnBrush()) {
+         placeSpawnAt(x, y);
+         return;
+@@ -172,6 +177,11 @@ void MapView::paintFootprint(int x, int y)
+         return;
+     }
+ 
++    if (scatterApplies()) { // Cinders (O836): the scatter brush spreads the items at a density and a spacing
++        paintScatterAt(x, y);
++        return;
++    }
++
+     if (!m_brushController.doodadBrush().isEmpty() && m_brushController.store() && m_brushController.store()->hasDoodadData()) {
+         paintDoodadBrushAt(x, y);
+         return;
+@@ -513,6 +523,8 @@ bool MapView::brushCanDrag() const
+     if (!m_brushController.creatureBrush().isEmpty() || m_brushController.spawnBrush()) return false;
+ 
+     if (m_brushController.houseBrush() > 0) return !m_brushController.houseExitMode();
++    if (m_brushController.stampActive()) return false; // Cinders (O836): one stamp a click
++    if (scatterApplies()) return true;                   // the scatter brush is dragged over the area
+     if (!m_brushController.doodadBrush().isEmpty() || m_brushController.doorBrushId() > 0) return false;
+     if (m_editController.activeZone() != 0 || m_editController.eraseMode()
+         || m_brushController.optionalBorderBrush()) return true;
+diff --git a/editor/map/mapview_cindersstamps.cpp b/editor/map/mapview_cindersstamps.cpp
+new file mode 100644
+index 0000000..84278d0
+--- /dev/null
++++ b/editor/map/mapview_cindersstamps.cpp
+@@ -0,0 +1,384 @@
++// Cinders of Chaos (O836): the stamp and scatter brushes. A stamp is a saved multi-tile selection with weighted
++// variants (kept as JSON by the palette bar in the editor settings); with a stamp as the brush a click places one
++// variant by weight, turned and mirrored when the stamp asks and its items allow. The scatter brush spreads the
++// scatter set (else the raw item or doodad brush) over the brush footprint at a density, never two items closer than
++// the spacing. Both write inside the stroke's undo group: one undo step a stroke (editor/core/cindersstamps.h).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "cindersstamps.h"
++
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QSet>
++#include <algorithm>
++#include <string>
++#include <vector>
++
++namespace cst = cinders_stamps;
++
++namespace {
++
++bool stampFromJson(const QString &json, cst::Stamp &out, QString &error)
++{
++    QJsonParseError perr;
++    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8(), &perr);
++    if (perr.error != QJsonParseError::NoError || !doc.isObject()) {
++        error = QStringLiteral("not a stamp");
++        return false;
++    }
++    const QJsonObject o = doc.object();
++    out = cst::Stamp();
++    out.name = o.value(QStringLiteral("name")).toString().trimmed().toStdString();
++    out.randomTurn = o.value(QStringLiteral("randomTurn")).toBool();
++    out.randomMirror = o.value(QStringLiteral("randomMirror")).toBool();
++    for (const QJsonValue &vv : o.value(QStringLiteral("variants")).toArray()) {
++        const QJsonObject vo = vv.toObject();
++        cst::Variant v;
++        v.weight = vo.value(QStringLiteral("weight")).toInt(1);
++        for (const QJsonValue &cv : vo.value(QStringLiteral("cells")).toArray()) {
++            const QJsonArray c = cv.toArray();
++            if (c.size() < 3) continue;
++            cst::Cell cell;
++            cell.dx = c.at(0).toInt(-1);
++            cell.dy = c.at(1).toInt(-1);
++            for (const QJsonValue &id : c.at(2).toArray()) cell.items.push_back(id.toInt());
++            v.cells.push_back(std::move(cell));
++        }
++        out.variants.push_back(std::move(v));
++    }
++    const std::string bad = cst::validate(out);
++    if (!bad.empty()) {
++        error = QString::fromStdString(bad);
++        return false;
++    }
++    return true;
++}
++
++std::vector<int> stampIds(const cst::Stamp &s)
++{
++    std::vector<int> ids;
++    for (const cst::Variant &v : s.variants)
++        for (const cst::Cell &c : v.cells) ids.insert(ids.end(), c.items.begin(), c.items.end());
++    std::sort(ids.begin(), ids.end());
++    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
++    return ids;
++}
++
++} // namespace
++
++// how each item turns: a border, wall, door, carpet or table piece is fixed; an item in a closed rotateTo cycle turns
++// along it; an open rotateTo chain is fixed; anything else has no direction
++cst::Facts MapView::stampFacts(const std::vector<int> &ids) const
++{
++    cst::Facts facts;
++    const BrushStore *store = m_brushController.store();
++    for (int id : ids) {
++        cst::ItemFacts f;
++        const QString brush = store ? store->paletteBrushKey(id) : QString();
++        if ((store && store->isManagedBorderItem(id)) || brush.startsWith(QLatin1String("wall:"))
++            || brush.startsWith(QLatin1String("door:")) || brush.startsWith(QLatin1String("carpet:"))
++            || brush.startsWith(QLatin1String("table:"))) {
++            f.turn = cst::Turn::Fixed;
++        } else if (m_otb && m_otb->rotateToForServerId(id) > 0) {
++            std::vector<int> chain{id};
++            int next = m_otb->rotateToForServerId(id);
++            while (next > 0 && next != id && chain.size() < 16
++                   && std::find(chain.begin(), chain.end(), next) == chain.end()) {
++                chain.push_back(next);
++                next = m_otb->rotateToForServerId(next);
++            }
++            if (next == id && chain.size() >= 2) {
++                f.turn = cst::Turn::Cycle;
++                f.cycle = chain;
++            } else {
++                f.turn = cst::Turn::Fixed;
++            }
++        }
++        facts.items[id] = f;
++    }
++    return facts;
++}
++
++QVariantMap MapView::stampFromSelection(bool keepGround)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    std::vector<cst::SourceTile> tiles;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const BrushStore *store = m_brushController.store();
++        for (quint64 key : m_selectionController.selected()) {
++            if (selZ(key) != z) continue;
++            const OtbmTile *tile = m_otbm->tileAt(selX(key), selY(key), z);
++            if (!tile) continue;
++            cst::SourceTile t;
++            t.x = selX(key);
++            t.y = selY(key);
++            for (const OtbmMapItem &mi : tile->items) {
++                cst::SourceItem it;
++                it.id = mi.server_id;
++                it.ground = itemCategory(mi.server_id) == 0;
++                it.border = store && store->isManagedBorderItem(mi.server_id);
++                t.items.push_back(it);
++            }
++            tiles.push_back(std::move(t));
++            if (tiles.size() > 4096) break;
++        }
++    }
++    if (tiles.empty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Select the tiles of the stamp on this floor first."));
++        return result;
++    }
++    std::string error;
++    cst::Variant v = cst::variantFromTiles(tiles, keepGround, error);
++    if (!error.empty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Stamp: %1.").arg(QString::fromStdString(error)));
++        return result;
++    }
++    cst::Stamp s;
++    s.name = "selection";
++    s.variants.push_back(v);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("stamp"), QString::fromStdString(cst::stampJson(s)));
++    result.insert(QStringLiteral("width"), cst::width(v));
++    result.insert(QStringLiteral("height"), cst::height(v));
++    result.insert(QStringLiteral("items"), cst::itemCount(v));
++    return result;
++}
++
++QVariantMap MapView::stampInfo(const QString &stampJson)
++{
++    QVariantMap result;
++    cst::Stamp s;
++    QString error;
++    const bool ok = stampFromJson(stampJson, s, error);
++    result.insert(QStringLiteral("success"), ok);
++    if (!ok) {
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    const cst::Facts facts = stampFacts(stampIds(s));
++    QVariantList variants;
++    for (const cst::Variant &v : s.variants) {
++        QVariantMap row;
++        row.insert(QStringLiteral("width"), cst::width(v));
++        row.insert(QStringLiteral("height"), cst::height(v));
++        row.insert(QStringLiteral("items"), cst::itemCount(v));
++        row.insert(QStringLiteral("weight"), v.weight);
++        row.insert(QStringLiteral("turns"), cst::canTurn(v, facts, 1) || cst::canTurn(v, facts, 2));
++        row.insert(QStringLiteral("mirrors"), cst::canMirror(v, facts));
++        variants.append(row);
++    }
++    result.insert(QStringLiteral("text"), QString::fromStdString(cst::describe(s, facts)));
++    result.insert(QStringLiteral("variants"), variants);
++    return result;
++}
++
++QVariantMap MapView::useStamp(const QString &stampJson)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto stamp = std::make_shared<cst::Stamp>();
++    QString error;
++    if (!stampFromJson(stampJson, *stamp, error)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Stamp: %1.").arg(error));
++        return result;
++    }
++    const std::vector<int> ids = stampIds(*stamp);
++    applyBrushServerId(ids.front(), false); // a raw brush: the cross cursor, nothing else of a brush (clears a stamp)
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (int id : ids) ensureItemSprites(id);
++    }
++    m_brushController.setStamp(stamp);
++    emit brushChanged();
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), QStringLiteral("Stamp brush: %1. A click places one variant; Ctrl+Z undoes it.")
++                                             .arg(QString::fromStdString(cst::describe(*stamp, stampFacts(ids)))));
++    return result;
++}
++
++void MapView::stopStamp()
++{
++    if (!m_brushController.clearStamp()) return;
++    applyBrushServerId(0, false);
++}
++
++QString MapView::stampLabel(const QString &what) const
++{
++    static const std::pair<const char *, cst::Label> names[] = {
++        {"stamps", cst::Label::Stamps},         {"save", cst::Label::SaveStamp},
++        {"variant", cst::Label::AddVariant},    {"use", cst::Label::UseStamp},
++        {"turn", cst::Label::RandomTurn},       {"mirror", cst::Label::RandomMirror},
++        {"ground", cst::Label::KeepGround},     {"weight", cst::Label::Weight},
++        {"scatter", cst::Label::ScatterBrush},  {"scatteritems", cst::Label::ScatterItems},
++        {"density", cst::Label::Density},       {"spacing", cst::Label::Spacing}};
++    const std::string w = what.toLower().toStdString();
++    for (const auto &n : names)
++        if (w == n.first) return QString::fromStdString(cst::menuLabel(n.second));
++    return what;
++}
++
++void MapView::paintStampAt(int cx, int cy)
++{
++    const std::shared_ptr<cst::Stamp> stamp = m_brushController.stamp();
++    if (!stamp || m_brushController.stampPlaced() || !m_otbm) return; // one stamp a stroke
++    std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++    const cst::Facts facts = stampFacts(stampIds(*stamp));
++    const cst::Placement p = cst::place(*stamp, facts, m_brushController.nextStampSeed(), cx, cy);
++    if (!p.ok()) return;
++    m_brushController.setStampPlaced(true);
++    const int z = m_navigationController.floor();
++    beginEditBatch();
++    const bool savedFx = m_placeEffect;
++    const bool savedBulk = m_brushController.bulkEdit();
++    m_brushController.bulkEdit() = true;
++    for (const cst::Cell &c : p.cells) {
++        if (c.dx < 0 || c.dy < 0 || c.dx > 65535 || c.dy > 65535) continue;
++        bool ground = false;
++        for (int id : c.items) {
++            ensureItemSprites(id);
++            m_placeEffect = savedFx && c.dx == cx && c.dy == cy;
++            placeItemOnFloor(c.dx, c.dy, z, id);
++            ground = ground || itemCategory(static_cast<uint16_t>(id)) == 0;
++        }
++        if (ground)
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) m_brushController.borderTiles().insert(posKey(c.dx + dx, c.dy + dy));
++    }
++    m_placeEffect = savedFx;
++    m_brushController.bulkEdit() = savedBulk;
++    endEditBatch();
++}
++
++QVariantList MapView::scatterItems() const
++{
++    QVariantList out;
++    for (const cst::ScatterItem &i : m_brushController.scatterItems())
++        for (int n = 0; n < i.weight; ++n) out.append(i.id);
++    return out;
++}
++
++void MapView::setScatterItems(const QVariantList &ids)
++{
++    std::vector<cst::ScatterItem> items;
++    for (const QVariant &v : ids) {
++        const int id = v.toInt();
++        if (id <= 0 || id > 65535) continue;
++        auto it = std::find_if(items.begin(), items.end(), [id](const cst::ScatterItem &s) { return s.id == id; });
++        if (it != items.end()) it->weight = std::min(it->weight + 1, cst::kMaxWeight);
++        else if (items.size() < static_cast<size_t>(cst::kMaxScatterItems)) items.push_back({id, 1});
++    }
++    m_brushController.scatterItems() = std::move(items);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (const cst::ScatterItem &i : m_brushController.scatterItems()) ensureItemSprites(i.id);
++    }
++    emit brushParamsChanged();
++}
++
++// the scatter brush takes over a raw item or a doodad brush; a ground, wall, carpet, table or door brush paints as
++// before
++bool MapView::scatterApplies() const
++{
++    if (!m_brushController.scatter() || m_brushController.stampActive()) return false;
++    if (!m_brushController.groundBrush().isEmpty() || !m_brushController.wallBrush().isEmpty()
++        || !m_brushController.carpetBrush().isEmpty() || !m_brushController.tableBrush().isEmpty()
++        || m_brushController.doorBrushId() > 0)
++        return false;
++    return !m_brushController.scatterItems().empty() || m_brushController.serverId() > 0
++           || !m_brushController.doodadBrush().isEmpty();
++}
++
++void MapView::paintScatterAt(int cx, int cy)
++{
++    if (!m_otbm) return;
++    std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++    const int z = m_navigationController.floor();
++    const int size = m_brushController.size();
++    const int spacing = m_brushController.scatterSpacing();
++    const bool doodad = m_brushController.scatterItems().empty() && !m_brushController.doodadBrush().isEmpty()
++                        && m_brushController.store() && m_brushController.store()->hasDoodadData();
++    std::vector<cst::ScatterItem> items = m_brushController.scatterItems();
++    if (items.empty() && m_brushController.serverId() > 0) items.push_back({m_brushController.serverId(), 1});
++    if (items.empty()) return;
++    QSet<int> setIds;
++    for (const cst::ScatterItem &i : items) setIds.insert(i.id);
++    if (doodad && m_brushController.store())
++        for (int id : m_brushController.store()->doodadItemIds(m_brushController.doodadBrush())) setIds.insert(id);
++
++    // the footprint tiles not yet painted in this stroke; a tile takes an item when it has a ground and nothing but
++    // borders on it
++    std::vector<cst::Pos> area, blocked, occupied;
++    for (int dy = -size; dy <= size; ++dy)
++        for (int dx = -size; dx <= size; ++dx) {
++            if (!brushCovers(dx, dy)) continue;
++            const int x = cx + dx, y = cy + dy;
++            if (x < 0 || y < 0 || x > 65535 || y > 65535) continue;
++            const quint64 pk = posKey(x, y);
++            if (m_brushController.placed().contains(pk)) continue;
++            m_brushController.placed().insert(pk);
++            area.push_back({x, y});
++            const OtbmTile *tile = m_otbm->tileAt(x, y, z);
++            bool free = tile && !tile->items.empty() && itemCategory(tile->items[0].server_id) == 0;
++            if (free)
++                for (std::size_t i = 1; i < tile->items.size(); ++i) {
++                    const int id = tile->items[i].server_id;
++                    if (!(m_brushController.store() && m_brushController.store()->isManagedBorderItem(id))) { free = false; break; }
++                }
++            if (!free) blocked.push_back({x, y});
++        }
++    if (area.empty()) return;
++    // the set's items already on the map round the footprint keep the spacing, and the ones of this stroke
++    const int reach = size + std::max(1, spacing);
++    for (int dy = -reach; dy <= reach; ++dy)
++        for (int dx = -reach; dx <= reach; ++dx) {
++            const OtbmTile *tile = m_otbm->tileAt(cx + dx, cy + dy, z);
++            if (!tile) continue;
++            for (std::size_t i = 0; i < tile->items.size(); ++i)
++                if (setIds.contains(tile->items[i].server_id)) {
++                    occupied.push_back({cx + dx, cy + dy});
++                    break;
++                }
++        }
++    const std::vector<cst::Pos> &stroke = m_brushController.scatterStroke();
++    occupied.insert(occupied.end(), stroke.begin(), stroke.end());
++
++    cst::ScatterOptions opts;
++    opts.density = m_brushController.scatterDensity();
++    opts.spacing = spacing;
++    opts.seed = m_brushController.nextScatterSeed();
++    const cst::ScatterPlan plan = cst::scatter(area, items, blocked, occupied, opts);
++    if (!plan.ok() || plan.placed.empty()) return;
++
++    beginEditBatch();
++    const bool savedFx = m_placeEffect;
++    const bool savedBulk = m_brushController.bulkEdit();
++    m_brushController.bulkEdit() = true;
++    for (const auto &placed : plan.placed) {
++        const int x = placed.first.x, y = placed.first.y;
++        m_placeEffect = savedFx;
++        if (doodad) {
++            QVector<BrushStore::DoodadTile> tiles = m_brushController.store()->pickDoodad(m_brushController.doodadBrush());
++            tiles = rotatedDoodadTiles(std::move(tiles), m_brushController.doodadRotation());
++            for (const BrushStore::DoodadTile &t : tiles) {
++                const int tz = z + t.dz;
++                if (tz < 0 || tz > 15) continue;
++                for (int id : t.items) placeItemOnFloor(x + t.dx, y + t.dy, tz, id);
++            }
++        } else {
++            ensureItemSprites(placed.second);
++            placeItemOnFloor(x, y, z, placed.second);
++        }
++        m_brushController.scatterStroke().push_back(placed.first);
++    }
++    m_placeEffect = savedFx;
++    m_brushController.bulkEdit() = savedBulk;
++    endEditBatch();
++}
+diff --git a/editor/qml/PalettePanel.qml b/editor/qml/PalettePanel.qml
+index 94edca2..ee6d926 100644
+--- a/editor/qml/PalettePanel.qml
++++ b/editor/qml/PalettePanel.qml
+@@ -1287,6 +1287,21 @@ Rectangle {
+             height: visible ? implicitHeight : 0
+             onTriggered: Backend.fileTools.setClipboard(members.join(", "))
+         }
++        // Cinders of Chaos (O836): the selected cells (or this cell's group) as the scatter set of the scatter brush
++        DmeMenuItem {
++            objectName: "paletteScatterItems"
++            readonly property var members: palItemMenu.serverIds.length > 1 ? palItemMenu.serverIds
++                                            : (paletteCol.groupMembers[palItemMenu.sid] || [palItemMenu.sid])
++            text: (typeof paletteRoot.mapCtrl.stampLabel === "function" ? paletteRoot.mapCtrl.stampLabel("scatteritems") : "Scatter these items")
++                  + " (" + members.length + ")"
++            visible: typeof paletteRoot.mapCtrl.scatterBrush === "boolean" && palItemMenu.sid > 0
++            height: visible ? implicitHeight : 0
++            onTriggered: {
++                paletteRoot.mapCtrl.scatterItems = members.filter(id => id > 0);
++                paletteRoot.mapCtrl.scatterBrush = true;
++                paletteRoot.mapCtrl.brushServerId = members[0]; // a raw brush: the scatter set paints
++            }
++        }
+         DmeMenuItem {
+             text: "Export sprite..."
+             enabled: palItemMenu.sid > 0
+diff --git a/editor/qml/components/PaletteBrushSizeSelector.qml b/editor/qml/components/PaletteBrushSizeSelector.qml
+index 1d30a78..52e01b3 100644
+--- a/editor/qml/components/PaletteBrushSizeSelector.qml
++++ b/editor/qml/components/PaletteBrushSizeSelector.qml
+@@ -66,14 +66,34 @@ Item {
+         category: "cindersBrush"
+         property bool organic: false
+     }
++    // Cinders of Chaos (O836): the scatter brush, its density and spacing, kept in the settings like the organic shape
++    readonly property bool scatterAvailable: !!mapCtrl && typeof mapCtrl.scatterBrush === "boolean"
++    readonly property bool scatterShown: scatterAvailable && !compact && !framed
++    function scatterText(what) {
++        return scatterAvailable ? mapCtrl.stampLabel(what) : what;
++    }
++    Settings {
++        id: scatterSaved
++        category: "cindersBrush"
++        property bool scatter: false
++        property real scatterDensity: 0.2
++        property int scatterSpacing: 2
++    }
+     Component.onCompleted: {
+         if (organicAvailable && mapCtrl.organicBrush !== organicSaved.organic)
+             mapCtrl.organicBrush = organicSaved.organic;
++        if (scatterAvailable) {
++            mapCtrl.scatterDensity = scatterSaved.scatterDensity;
++            mapCtrl.scatterSpacing = scatterSaved.scatterSpacing;
++            if (mapCtrl.scatterBrush !== scatterSaved.scatter)
++                mapCtrl.scatterBrush = scatterSaved.scatter;
++        }
+     }
+ 
+     implicitHeight: compact ? 30 : framed ? 40 : brushHeading.implicitHeight + brushContent.spacing + brushButtons.implicitHeight
+                     + (githubUi ? 1 + brushContent.spacing : 0) + (fluentUi ? 16 : 0)
+                     + (organicShown ? organicRow.implicitHeight + brushContent.spacing : 0)
++                    + (scatterShown ? scatterRow.implicitHeight + brushContent.spacing : 0)
+     Rectangle {
+         anchors.fill: parent
+         visible: root.fluentUi && !root.compact && !root.framed
+@@ -177,5 +197,60 @@ Item {
+         ToolTip.delay: 450
+         ToolTip.text: "A click paints a blob with a noisy edge of the brush size, then borders it. Each click draws a new blob."
+     }
++
++    Flow {
++        id: scatterRow
++        objectName: "brushScatter"
++        visible: root.scatterShown
++        width: parent.width
++        height: visible ? implicitHeight : 0
++        spacing: 6
++        DmeCheckBox {
++            id: scatterCheck
++            text: root.scatterText("scatter")
++            checked: root.scatterAvailable && root.mapCtrl.scatterBrush
++            onClicked: {
++                root.mapCtrl.scatterBrush = !root.mapCtrl.scatterBrush;
++                scatterSaved.scatter = root.mapCtrl.scatterBrush;
++            }
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: "With an item or decoration brush: a drag spreads the items over the brush area at the density, never two closer than the spacing. One undo step a stroke."
++        }
++        Text {
++            visible: scatterCheck.checked
++            anchors.verticalCenter: parent.verticalCenter
++            text: root.scatterText("density") + " %"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: scatterCheck.checked
++            width: 70
++            from: 1
++            to: 100
++            value: root.scatterAvailable ? Math.round(root.mapCtrl.scatterDensity * 100) : 20
++            onValueModified: {
++                root.mapCtrl.scatterDensity = value / 100;
++                scatterSaved.scatterDensity = root.mapCtrl.scatterDensity;
++            }
++        }
++        Text {
++            visible: scatterCheck.checked
++            anchors.verticalCenter: parent.verticalCenter
++            text: root.scatterText("spacing")
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: scatterCheck.checked
++            width: 70
++            from: 0
++            to: 8
++            value: root.scatterAvailable ? root.mapCtrl.scatterSpacing : 2
++            onValueModified: {
++                root.mapCtrl.scatterSpacing = value;
++                scatterSaved.scatterSpacing = root.mapCtrl.scatterSpacing;
++            }
++        }
++    }
+     }
+ }
+diff --git a/editor/qml/components/QuickPaletteBar.qml b/editor/qml/components/QuickPaletteBar.qml
+index 745c89a..c41a86a 100644
+--- a/editor/qml/components/QuickPaletteBar.qml
++++ b/editor/qml/components/QuickPaletteBar.qml
+@@ -1,5 +1,6 @@
+ import QtQuick
+ import QtQuick.Controls
++import QtCore
+ import Tibia 1.0
+ import "../style"
+ import "../themes/fluent/Colors.js" as Colors
+@@ -12,6 +13,10 @@ import "../themes/fluent/Colors.js" as Colors
+ // Cinders of Chaos (O836): the Usage row makes a My Palette of the brushes and items the selection or the whole map
+ // uses, by how often (MapView.usagePalette); the "Used with" strip shows the brushes most often on or next to the
+ // tiles of the current brush (MapView.usedTogether), from the last read of the selection or the map.
++// Cinders of Chaos (O836): the Stamps row keeps stamps (a selection with weighted variants) in the editor settings;
++// a click makes one the brush (MapView.useStamp: a click on the map places one variant by weight, turned or mirrored
++// when asked and the items allow, one undo step), a right click adds the selection as a variant, sets the weights,
++// the random turn and mirror, renames or deletes it. A group's menu sets the scatter set of the scatter brush.
+ Column {
+     id: root
+     required property var app
+@@ -27,6 +32,91 @@ Column {
+     readonly property var usedWith: usageAvailable && mapCtrl.usageRevision >= 0 && mapCtrl.brushServerId > 0
+                                     ? mapCtrl.usedTogether(mapCtrl.brushServerId, 12) : []
+     property string usageStatus: ""
++    readonly property bool stampsAvailable: !!mapCtrl && typeof mapCtrl.useStamp === "function"
++    property var stamps: []
++    property string stampStatus: ""
++    Settings {
++        id: stampStore
++        category: "cindersStamps"
++        property string stampsJson: "[]"
++    }
++    Component.onCompleted: loadStamps()
++    function loadStamps() {
++        try {
++            const list = JSON.parse(stampStore.stampsJson);
++            root.stamps = Array.isArray(list) ? list : [];
++        } catch (e) {
++            root.stamps = [];
++        }
++    }
++    function saveStamps(list) {
++        root.stamps = list.slice(0, 200);
++        stampStore.stampsJson = JSON.stringify(root.stamps);
++    }
++    function stampIndex(name) {
++        for (let i = 0; i < root.stamps.length; ++i)
++            if (root.stamps[i].name === name)
++                return i;
++        return -1;
++    }
++    function stampText(what) {
++        return root.stampsAvailable ? root.mapCtrl.stampLabel(what) : what;
++    }
++    function newStampFromSelection() {
++        const r = root.mapCtrl.stampFromSelection(stampGround.checked);
++        if (!r.success) {
++            root.stampStatus = r.error || "";
++            return;
++        }
++        const stamp = JSON.parse(r.stamp);
++        let n = 1;
++        while (root.stampIndex("Stamp " + n) >= 0)
++            ++n;
++        stamp.name = "Stamp " + n;
++        const list = root.stamps.slice();
++        list.push(stamp);
++        root.saveStamps(list);
++        root.stampStatus = stamp.name + ": " + r.width + "x" + r.height + ", " + r.items + " items.";
++    }
++    function addVariant(name) {
++        const i = root.stampIndex(name);
++        if (i < 0)
++            return;
++        if (root.stamps[i].variants.length >= 16) {
++            root.stampStatus = "At most 16 variants a stamp.";
++            return;
++        }
++        const r = root.mapCtrl.stampFromSelection(stampGround.checked);
++        if (!r.success) {
++            root.stampStatus = r.error || "";
++            return;
++        }
++        const list = root.stamps.slice();
++        const stamp = JSON.parse(JSON.stringify(list[i]));
++        stamp.variants.push(JSON.parse(r.stamp).variants[0]);
++        list[i] = stamp;
++        root.saveStamps(list);
++        root.stampStatus = name + ": " + stamp.variants.length + " variants.";
++    }
++    function changeStamp(name, change) {
++        const i = root.stampIndex(name);
++        if (i < 0)
++            return;
++        const list = root.stamps.slice();
++        const stamp = JSON.parse(JSON.stringify(list[i]));
++        change(stamp);
++        list[i] = stamp;
++        root.saveStamps(list);
++        if (root.mapCtrl.activeStamp === name)
++            root.useStamp(stamp.name);
++    }
++    function useStamp(name) {
++        const i = root.stampIndex(name);
++        if (i < 0)
++            return;
++        const r = root.mapCtrl.useStamp(JSON.stringify(root.stamps[i]));
++        root.stampStatus = r.success ? r.log : (r.error || "");
++    }
+ 
+     function makeUsagePalette(wholeMap) {
+         const r = root.mapCtrl.usagePalette(wholeMap, root.app.customPaletteNames);
+@@ -44,7 +134,7 @@ Column {
+     }
+ 
+     spacing: 3
+-    visible: recentIds.length > 0 || app.customPaletteNames.length > 0 || usageAvailable
++    visible: recentIds.length > 0 || app.customPaletteNames.length > 0 || usageAvailable || stampsAvailable
+ 
+     Row {
+         width: root.width
+@@ -178,6 +268,71 @@ Column {
+         }
+     }
+ 
++    Flow {
++        objectName: "quickStampRow"
++        width: root.width
++        spacing: 3
++        visible: root.stampsAvailable
++        Text {
++            text: "Stamps"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++            font.pixelSize: 11
++            font.bold: true
++            height: 20
++            verticalAlignment: Text.AlignVCenter
++        }
++        DmeButton {
++            objectName: "quickStampSave"
++            text: "+ Selection"
++            height: 20
++            enabled: root.mapCtrl.selectionCount > 0
++            onClicked: root.newStampFromSelection()
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: root.stampText("save") + ": the selected tiles of this floor become a new stamp."
++        }
++        DmeCheckBox {
++            id: stampGround
++            objectName: "quickStampGround"
++            text: root.stampText("ground")
++            height: 20
++            checked: false
++        }
++        Repeater {
++            model: root.stamps
++            delegate: DmeButton {
++                required property var modelData
++                readonly property bool active: root.mapCtrl.activeStamp === modelData.name
++                text: (active ? "* " : "") + modelData.name + " (" + modelData.variants.length + ")"
++                height: 20
++                onClicked: active ? root.mapCtrl.stopStamp() : root.useStamp(modelData.name)
++                MouseArea {
++                    anchors.fill: parent
++                    acceptedButtons: Qt.RightButton
++                    onClicked: {
++                        stampMenu.name = parent.modelData.name;
++                        stampMenu.turn = !!parent.modelData.randomTurn;
++                        stampMenu.mirror = !!parent.modelData.randomMirror;
++                        stampMenu.popup();
++                    }
++                }
++                ToolTip.visible: hovered
++                ToolTip.delay: 450
++                ToolTip.text: root.stampsAvailable ? (root.mapCtrl.stampInfo(JSON.stringify(modelData)).text || "") : ""
++            }
++        }
++    }
++
++    Text {
++        objectName: "quickStampStatus"
++        width: root.width
++        visible: root.stampsAvailable && root.stampStatus !== ""
++        text: root.stampStatus
++        color: root.fluentUi ? Colors.c("text") : "#bbb"
++        font.pixelSize: 10
++        wrapMode: Text.WordWrap
++    }
++
+     Text {
+         objectName: "quickUsageStatus"
+         width: root.width
+@@ -268,12 +423,180 @@ Column {
+             enabled: root.recentIds.length > 0
+             onTriggered: root.app.addItemsToPalette(groupMenu.name, root.recentIds)
+         }
++        DmeMenuItem {
++            text: root.stampText("scatteritems") + " (" + (root.app.customPalettes[groupMenu.name] || []).length + ")"
++            visible: root.stampsAvailable
++            onTriggered: {
++                root.mapCtrl.scatterItems = (root.app.customPalettes[groupMenu.name] || []).slice();
++                root.mapCtrl.scatterBrush = true;
++                root.stampStatus = "Scatter brush: " + root.mapCtrl.scatterItems.length + " items of \"" + groupMenu.name
++                                   + "\". Pick an item brush and drag.";
++            }
++        }
+         DmeMenuItem {
+             text: "Delete \"" + groupMenu.name + "\""
+             onTriggered: root.app.deleteCustomPalette(groupMenu.name)
+         }
+     }
+ 
++    DmeMenu {
++        id: stampMenu
++        property string name: ""
++        property bool turn: false
++        property bool mirror: false
++        DmeMenuItem {
++            text: root.stampText("variant") + " (\"" + stampMenu.name + "\")"
++            enabled: root.mapCtrl.selectionCount > 0
++            onTriggered: root.addVariant(stampMenu.name)
++        }
++        DmeMenuItem {
++            text: root.stampText("weight") + "..."
++            onTriggered: weightDialog.openFor(stampMenu.name)
++        }
++        DmeMenuItem {
++            text: (stampMenu.turn ? "[x] " : "[ ] ") + root.stampText("turn")
++            onTriggered: root.changeStamp(stampMenu.name, s => s.randomTurn = !s.randomTurn)
++        }
++        DmeMenuItem {
++            text: (stampMenu.mirror ? "[x] " : "[ ] ") + root.stampText("mirror")
++            onTriggered: root.changeStamp(stampMenu.name, s => s.randomMirror = !s.randomMirror)
++        }
++        DmeMenuItem {
++            text: "Rename \"" + stampMenu.name + "\"..."
++            onTriggered: stampRenameDialog.openFor(stampMenu.name)
++        }
++        DmeMenuItem {
++            text: "Delete \"" + stampMenu.name + "\""
++            onTriggered: {
++                if (root.mapCtrl.activeStamp === stampMenu.name)
++                    root.mapCtrl.stopStamp();
++                const i = root.stampIndex(stampMenu.name);
++                if (i < 0)
++                    return;
++                const list = root.stamps.slice();
++                list.splice(i, 1);
++                root.saveStamps(list);
++            }
++        }
++    }
++
++    DmeDialog {
++        id: weightDialog
++        objectName: "quickStampWeights"
++        property string name: ""
++        property var weights: []
++        title: "Variant weights"
++        function openFor(n) {
++            const i = root.stampIndex(n);
++            if (i < 0)
++                return;
++            name = n;
++            weights = root.stamps[i].variants.map(v => v.weight || 1);
++            open();
++        }
++        contentItem: Column {
++            spacing: 6
++            Text {
++                text: "A variant with weight 3 is placed three times as often as one with weight 1."
++                color: root.fluentUi ? Colors.c("text") : "#bbb"
++                font.pixelSize: 11
++            }
++            Repeater {
++                model: weightDialog.weights.length
++                delegate: Row {
++                    id: weightRow
++                    required property int index
++                    spacing: 6
++                    Text {
++                        text: "Variant " + (weightRow.index + 1)
++                        width: 80
++                        anchors.verticalCenter: parent.verticalCenter
++                        color: root.fluentUi ? Colors.c("text") : "#ddd"
++                    }
++                    DmeSpinBox {
++                        width: 80
++                        from: 1
++                        to: 100
++                        value: weightDialog.weights[weightRow.index]
++                        onValueModified: {
++                            const w = weightDialog.weights.slice();
++                            w[weightRow.index] = value;
++                            weightDialog.weights = w;
++                        }
++                    }
++                }
++            }
++            Row {
++                spacing: 6
++                anchors.horizontalCenter: parent.horizontalCenter
++                DmeButton {
++                    text: "OK"
++                    width: 90
++                    onClicked: {
++                        const w = weightDialog.weights;
++                        root.changeStamp(weightDialog.name, s => s.variants.forEach((v, i) => v.weight = w[i] || 1));
++                        weightDialog.close();
++                    }
++                }
++                DmeButton { text: "Cancel"; width: 90; onClicked: weightDialog.close() }
++            }
++        }
++    }
++
++    DmeDialog {
++        id: stampRenameDialog
++        objectName: "quickStampRename"
++        property string oldName: ""
++        property string error: ""
++        title: "Rename stamp"
++        function openFor(n) {
++            oldName = n;
++            error = "";
++            open();
++        }
++        function commit() {
++            const n = stampRenameField.text.trim();
++            if (n === "" || n === oldName) {
++                close();
++                return;
++            }
++            if (root.stampIndex(n) >= 0) {
++                error = "A stamp named \"" + n + "\" already exists.";
++                return;
++            }
++            if (root.mapCtrl.activeStamp === oldName)
++                root.mapCtrl.stopStamp();
++            root.changeStamp(oldName, s => s.name = n);
++            close();
++        }
++        onOpened: {
++            stampRenameField.text = oldName;
++            stampRenameField.selectAll();
++            stampRenameField.forceActiveFocus();
++        }
++        contentItem: Column {
++            spacing: 8
++            DmeTextField {
++                id: stampRenameField
++                width: 220
++                placeholderText: "Stamp name"
++                onAccepted: stampRenameDialog.commit()
++            }
++            Text {
++                visible: stampRenameDialog.error !== ""
++                text: stampRenameDialog.error
++                color: "#e08070"
++                font.pixelSize: 11
++            }
++            Row {
++                spacing: 6
++                anchors.horizontalCenter: parent.horizontalCenter
++                DmeButton { text: "OK"; width: 90; onClicked: stampRenameDialog.commit() }
++                DmeButton { text: "Cancel"; width: 90; onClicked: stampRenameDialog.close() }
++            }
++        }
++    }
++
+     DmeDialog {
+         id: renameDialog
+         objectName: "quickGroupRename"

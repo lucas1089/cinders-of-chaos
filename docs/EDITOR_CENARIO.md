@@ -1,9 +1,10 @@
-# Editor de mapa: painel de cenário, paletas rápidas, grupos e cartões da paleta (O824, O825, O838)
+# Editor de mapa: painel de cenário, paletas rápidas, grupos e cartões da paleta, carimbos (O824, O825, O836, O838)
 
 Guia curto para o dono. Detalhes técnicos: mapeditor/README.md, seções "Scenario panel, quick palettes and select
-same (O824)" e "Palette groups and item cards (O825)".
+same (O824)", "Palette groups and item cards (O825)" e "Usage palettes, theme palettes, stamps and scatter
+(O836)".
 
-Estas funções chegam na próxima versão do editor que o CI do Windows compilar (patches 0015 a 0024).
+Estas funções chegam na próxima versão do editor que o CI do Windows compilar (patches 0015 a 0027).
 
 ## Painel de cenário
 
@@ -180,8 +181,75 @@ Não precisa de versão nova do editor. O resultado é uma paleta que o editor j
 Ajustes, se os grupos ficarem largos ou estreitos demais: `--group-bits` (padrão 24; menor = grupos mais justos),
 `--group-hist` (padrão 0.30), `--near-bits` (padrão 6, no máximo 7) e `--near-hist` (padrão 0.15).
 
+## Paleta do que o mapa usa (O836)
+
+Na barra de paletas rápidas, linha Usage:
+
+1. From selection (Paleta da seleção): selecione uma área e clique. O editor conta os pincéis e itens da área.
+2. From map (Paleta do mapa): o mesmo para o mapa inteiro. Um mapa com mais de 3.000.000 tiles é lido em saltos;
+   a linha embaixo avisa.
+3. Nasce um grupo novo em My Palettes, "Usage: selection" ou "Usage: map". Uma célula por pincel, o mais usado
+   primeiro, até 64. As bordas que o editor põe sozinho ficam de fora.
+
+## Usado junto com (O836)
+
+Logo abaixo, a faixa "Used with" (Usado junto com) mostra até 12 pincéis que mais aparecem no mesmo tile ou ao
+lado do pincel atual. O chão que está em todo lugar não ganha a frente: conta o quanto aparece acima do acaso.
+
+- Clique numa miniatura para usar o pincel.
+- Pare o mouse em cima para ver a parte dos tiles e quantas vezes acima do acaso.
+- "Read map" lê o mapa sem criar grupo. Use de novo depois de editar muito.
+
+## Paletas por tema (O836)
+
+Na paleta Collections aparecem 22 paletas "Cinders theme":
+
+- "area NOME": um tema do gerador de áreas (emberdeep, ossuary, vault e os outros). Primeiro os chãos, depois a
+  decoração, obstáculos, luzes e móveis, o mais usado primeiro.
+- "kit NOME": um kit de decoração do planejador (cave, crypt, forest, ice, lava, swamp e os outros).
+- "area grounds": um chão de cada família do gerador.
+
+Clique numa célula: o editor usa o pincel daquele item. As paletas vêm das tabelas do servidor e são atualizadas
+a cada versão do editor.
+
+## Carimbos (O836)
+
+Um carimbo é um pedaço do mapa salvo, com variações. Linha Stamps (Carimbos) da barra de paletas rápidas:
+
+1. Selecione os tiles no andar atual (até 32 x 32).
+2. Marque "Keep the ground" (Guardar o chão) se o chão vai junto. As bordas sempre ficam de fora; o editor
+   põe de novo.
+3. Clique em "+ Selection". Nasce "Stamp 1".
+4. Para outra variação: selecione outro pedaço, botão direito no carimbo, "Add Selection as Variant"
+   (Adicionar seleção como variação). Até 16.
+5. Botão direito > Weight: o peso de cada variação. Peso 3 sai três vezes mais que peso 1.
+6. Botão direito > Random turn (Girar ao acaso) e Random mirror (Espelhar ao acaso).
+7. Clique no carimbo para usar. Cada clique no mapa põe uma variação, sorteada pelo peso, centrada no tile.
+   Ctrl+Z desfaz o carimbo inteiro.
+8. Clique de novo no carimbo, ou escolha outro pincel, para parar.
+
+O giro e o espelho só acontecem quando todos os itens da variação deixam. Um item com ciclo de giro de 2 ou 4
+gira junto. Parede, porta, borda, tapete e mesa não giram: a variação fica como foi desenhada. Os carimbos ficam
+nas configurações do editor, nunca no mapa.
+
+## Pincel de espalhar (O836)
+
+Embaixo do tamanho do pincel: "Scatter brush" (Pincel de espalhar), Density (Densidade) e Spacing (Espaçamento).
+
+1. Ligue o Scatter brush.
+2. Escolha um item ou uma decoração na paleta.
+3. Arraste no mapa. Cada tile livre da área do pincel ganha um item com a chance da densidade. Nunca ficam dois
+   mais perto que o espaçamento.
+4. Ctrl+Z desfaz o traço inteiro.
+
+Tile livre: tem chão e só bordas em cima. Um tile nunca recebe dois itens. Para espalhar vários itens juntos:
+selecione as células na grade, botão direito, "Scatter these items" (Espalhar estes itens). Num grupo de My
+Palettes, o botão direito do grupo tem a mesma opção. Chão, parede, tapete, mesa e porta pintam como antes.
+
 ## Ainda não feito
 
 - Cartão e marcas na grade própria da paleta Doodad.
 - Marcas criadas por você. O filtro de marca lê só as propriedades dos itens.
 - "Itens parecidos" no cartão do item (O838). Hoje os parecidos ficam só na paleta e no relatório.
+- Prévia do carimbo sob o cursor antes do clique.
+- Carimbos de um computador em outro: eles ficam nas configurações de um editor só.

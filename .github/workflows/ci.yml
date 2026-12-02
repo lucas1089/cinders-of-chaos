@@ -1498,6 +1498,23 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/selection_core_test.cpp -o "$d/selection_core_asan"
           "$d/selection_core_asan"
 
+      - name: Map editor usage palettes, stamps and scatter (O836; Palette from Selection / Map, Used together with, stamps with weighted variants, scatter brush, the rules cores cut from mapeditor patch 0025; the theme palettes of cinders_themes.json are held by the scenario step)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/editor\/core\/cindersusage\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0025-palette-stamps-scatter-core.patch > "$d/cindersusage.h"
+          awk '/^\+\+\+ b\/editor\/core\/cindersstamps\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0025-palette-stamps-scatter-core.patch > "$d/cindersstamps.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -I "$d" mapeditor/tools/usage_core_test.cpp -o "$d/usage_core_test"
+          "$d/usage_core_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/usage_core_test.cpp -o "$d/usage_core_asan"
+          "$d/usage_core_asan"
+          g++ -std=c++17 -O1 -Wall -Wextra -I "$d" mapeditor/tools/stamps_core_test.cpp -o "$d/stamps_core_test"
+          "$d/stamps_core_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/stamps_core_test.cpp -o "$d/stamps_core_asan"
+          "$d/stamps_core_asan"
+
       - name: Map editor brushes of our grounds (O514; brush from a painted sample O741; generated files up to date, the 12 piece mapping against the editor's rule and ChaosAreaGenCore.borderPieces, no dead id)
         if: env.CI_ALL == 'true'
         run: |

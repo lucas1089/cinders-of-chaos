@@ -140,10 +140,13 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0022 selection-tools-core | Rules of Learn from Map, Auto-complete and Auto-organize Selection, header-only core `editor/core/cindersselection.h` (O824, below). | None (rules) | n/a |
 | 0023 scenario-learn-from-map | Learn from Map in the scenario panel, Tools menu and right-click menu: a profile of shares becomes a preset and a prompt word (O824, below). | None (feature) | n/a |
 | 0024 auto-complete-organize-selection | Auto-complete Selection and Auto-organize Selection on the right-click and Tools menus (O824, below). | None (feature) | n/a |
+| 0025 palette-stamps-scatter-core | Rules of the usage palettes, Used together with, stamps and the scatter brush, header-only cores `editor/core/cindersusage.h` and `editor/core/cindersstamps.h` (O836, below). | None (rules) | n/a |
+| 0026 usage-palettes-used-together | Palette from Selection / from Map as a My Palette, the Used with strip of the current brush (O836, below). | None (feature) | n/a |
+| 0027 stamps-scatter-brush | Stamps with weighted variants, random turn and mirror; the scatter brush with density and spacing (O836, below). | None (feature) | n/a |
 
-All twenty-four apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
+All twenty-seven apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0015-0021 compiled on Windows and passed the upstream `ctest` subset in `mapeditor-build.yml` run
-46683079787 (main 6df4c53, O824, O825, below). 0022-0024 still need a `mapeditor-build.yml` run.
+46683079787 (main 6df4c53, O824, O825, below). 0022-0027 still need a `mapeditor-build.yml` run.
 CI builds them on Windows. 0001-0014 were also built on Linux (Qt 6.10.3, gcc, O789) and passed
 the upstream CI `ctest` subset plus `ground_border_priority`, `map_item_locations`, `map_goto_render` and
 `advanced_brush_qml` (all QML tests) under Xvfb.
@@ -522,6 +525,75 @@ duplicates, local only". No editor patch: the result is palette data the editor 
   aparência e sprites duplicados (O838)".
 - Not done: "similar items" on the item card (needs an editor patch that reads the CSV); not tried in the running
   editor yet.
+
+## Usage palettes, theme palettes, stamps and scatter (O836)
+
+The owner asked on 2026-12-02 for three items of the editor research: palettes from what a map uses with "used
+together with" suggestions, theme palettes made from our decoration kits and area generator families, and stamps
+with weighted variants plus a scatter brush. Written from the ideas only; no code, text or art of another editor
+was used.
+
+| Feature | Before | Added |
+|---|---|---|
+| A palette of what an area or a map uses | My Palettes by hand, Recent strip (0016) | Palette from Selection / from Map, 0026 |
+| Brushes that go with the current one | Not there | Used with strip, 0026 |
+| Theme palettes | Our ground palettes only (O514) | 22 "Cinders theme" palettes in Collections, data only |
+| Multi-tile pieces placed again | Copy and paste, prefabs, doodad composites | Stamps with weighted variants, 0027 |
+| Spread small items over an area | Randomize, doodad brush one click at a time | Scatter brush, 0027 |
+
+**Palette from Selection / from Map, patch 0026.** The palette bar gets a Usage row: "From selection" (Palette from
+Selection / Paleta da seleção) reads the selected tiles, "From map" (Palette from Map / Paleta do mapa) every tile
+of the map. Every brush (or plain item with no brush) counts once per tile it stands on; border pieces the editor
+lays itself are left out. The new My Palette ("Usage: selection", "Usage: map", numbered when the name is taken)
+holds one cell per brush, its most used item, most used first, at most 64. A map over 3,000,000 tiles is read with
+a stride and the line under the row says so.
+
+**Used with, patch 0026.** The same read feeds the "Used with" strip (Used together with / Usado junto com): for
+the current brush, up to 12 brushes most often on or next to (8 neighbours) its tiles. The score is the share of
+the brush's tiles that have the other one near times the lift (that share over the other's share of all tiles), so
+a ground found everywhere does not crowd out a piece that really goes with the brush; at least 3 tiles together.
+A click picks one; the tooltip gives the share and the lift. "Read map" reads without making a group. Nothing is
+kept in the map.
+
+**Theme palettes (data only).** `server/tools/gen_editor_scenarios.py` also writes
+`mapeditor/data/1098/cinders/cinders_themes.json` (`--check` holds it, CI): "Cinders theme: area THEME" for each
+of the 12 themes of `areagen_config.lua` (the top ground of each family it names, then its decoration, obstacle,
+light and prop ids by weight; the `dark` variant left out, it names art of later pairs by key), "Cinders theme: kit
+KIT" for each of the 9 kits of `server/tools/areaplan/decor_kits.json` (its groups by slot weight), and "Cinders
+theme: area grounds". `merge_brushes.py` puts them in the editor's Collections palette (category `collection`,
+empty at the pin) and drops every older "Cinders theme" palette first. A click on a cell uses that item's brush.
+
+**Stamps, patch 0027.** The palette bar gets a Stamps row. "+ Selection" makes a stamp of the selected tiles of the
+floor (at most 32 x 32 and 1024 cells; "Keep the ground / Guardar o chão" keeps the ground items, border pieces are
+always left out and laid again). A right click on a stamp: add the selection as one more variant (at most 16), set
+the weights (1-100), Random turn / Girar ao acaso, Random mirror / Espelhar ao acaso, rename, delete. Stamps live
+in the editor settings (`cindersStamps/stampsJson`). A click on a stamp makes it the brush; a click on the map
+places one variant by weight, centred on the tile, in one undo step. A turn or a mirror is only used when every
+item of the variant allows it: an item of a closed `rotateTo` cycle of 2 or 4 turns along it, an item with no
+direction stays, and a wall, door, border, carpet or table piece or an open `rotateTo` chain keeps the variant as
+drawn. Ground cells are bordered again. A click on the active stamp or any other brush ends it.
+
+**Scatter brush, patch 0027.** Under the brush size: "Scatter brush / Pincel de espalhar" with Density (1-100 %)
+and Spacing (0-8 tiles), kept in the settings. With a raw item or decoration brush, a drag spreads items over the
+footprint: each free tile (a ground and nothing but border pieces) takes an item with the density, never two
+closer than the spacing (straight-line distance), counting the set's items already round the brush and the ones of the
+stroke; a tile is never filled twice. The items are the brush's own (a decoration brush picks a composite each
+time) or the scatter set: "Scatter these items / Espalhar estes itens" on the cells selected in the palette grid or
+on a group of My Palettes. One stroke is one undo step. A ground, wall, carpet, table or door brush paints as
+before.
+
+**Code.** The rules are `editor/core/cindersusage.h` and `editor/core/cindersstamps.h` (patch 0025), plain C++17
+with no Qt, tested by `mapeditor/tools/usage_core_test.cpp` and `stamps_core_test.cpp` (CI cuts both headers out
+of patch 0025, `-Wall -Wextra` and address / undefined sanitizers). The editor side is
+`editor/map/mapview_cinderspalettes.cpp` (0026), `editor/map/mapview_cindersstamps.cpp` and the dispatch in
+`mapview_brush_core.cpp` (0027), `QuickPaletteBar.qml`, `PaletteBrushSizeSelector.qml`, `PalettePanel.qml`.
+
+**Checked here.** The whole series applies on the pin (`check_patches.sh` and `patch -p1 --fuzz=0`). The changed
+C++ files pass `g++ -fsyntax-only -Wall -Wextra` against the Qt 6 headers of a Linux machine; the QML files parse
+with `qmlformat`. Not built yet: 0025-0027 need a `mapeditor-build.yml` run and a try on a map before a release.
+
+Left: a stamp preview under the cursor before the click, stamps shared between machines (they live in one
+editor's settings), suggestions learned across maps (each read is one map or one selection).
 
 ## Findings without a patch yet
 

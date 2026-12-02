@@ -21,7 +21,18 @@ The ids come from our tables, never from a hand list of ids:
 What this script decides (CONCEPTS below): which ground and groups each concept takes and the densities. Every id is
 a server id (the editor places server ids). Grounds of a stock brush (cave, earth, lava, mountain) and our 12 brushes
 are bordered by the editor's border logic; mud, flagstone and the deep water have no editor brush, so the panel lays
-no border on them (the water gets our shore pieces from the core instead)."""
+no border on them (the water gets our shore pieces from the core instead).
+
+Theme palettes (O836): it also writes mapeditor/data/1098/cinders/cinders_themes.json in the editor's tilesets format,
+{"collection": {"Cinders theme: NAME": [server ids]}}, which merge_brushes.py merges into the editor's tilesets.json
+(the Collections palette of the editor):
+  "area THEME"   one per theme of areagen_config.lua `themes` (its `dark` variant left out): the top ground of each
+                 family it names (floor, rock, room and boss floors, patches, pools), then its decoration, obstacle,
+                 light and prop items by weight, most first
+  "kit KIT"      one per decoration kit of decor_kits.json: its groups by the weight of their slots, a group's ids
+                 together in its order
+  "area grounds" the top ground of every family of the area planner
+At most 64 ids a palette, no repeat. --check covers both files."""
 import argparse
 import csv
 import json
@@ -37,6 +48,10 @@ KITS = os.path.join(ROOT, 'server', 'tools', 'areaplan', 'decor_kits.json')
 ART_ITEMS = os.path.join(ROOT, 'server', 'data', 'items', 'art_items.csv')
 EDITOR_LUA = os.path.join(ROOT, 'server', 'tools', 'editor_scripts', 'cinders_editor.lua')
 OUT = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders', 'cinders_scenarios.json')
+THEMES_OUT = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders', 'cinders_themes.json')
+THEME_CATEGORY = 'collection'
+THEME_PREFIX = 'Cinders theme: '
+THEME_LIMIT = 64
 
 # ground sources: ('brush', NAME of cinders_brushes.json) or ('family', NAME of areagen_config.lua families) or
 # ('water', NAME of areagen_config.lua water.families)
@@ -181,6 +196,126 @@ def read_trees(path=ART_ITEMS):
     return out
 
 
+def top_tables(block):
+    """[(name, body)] of the tables `name = { ... }` at the top level of a Lua table body"""
+    out, depth, i = [], 0, 0
+    pat = re.compile(r'\b(\w+)\s*=\s*\{')
+    while i < len(block):
+        ch = block[i]
+        if ch == '-' and block.startswith('--', i):
+            j = block.find('\n', i)
+            i = len(block) if j < 0 else j
+            continue
+        if ch == '{':
+            depth += 1
+        elif ch == '}':
+            depth -= 1
+        elif depth == 0:
+            m = pat.match(block, i)
+            if m and (i == 0 or not (block[i - 1].isalnum() or block[i - 1] == '_')):
+                body, end = lua_block(block, m.group(1), i)
+                out.append((m.group(1), body))
+                i = end + len(body) + 1
+                continue
+        i += 1
+    return out
+
+
+def read_area_themes(path=AREAGEN):
+    """{theme: {'families': [names in order], 'items': {id: weight}}} of areagen_config.lua `themes`, the `dark`
+    variant left out (it names art of later pairs by key, not by id)"""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    block, _ = lua_block(text, 'themes')
+    out = {}
+    for name, body in top_tables(block):
+        if 'dark' in dict(top_tables(body)):
+            inner, pos = lua_block(body, 'dark')
+            start = body.rfind('dark', 0, pos)
+            body = body[:start] + body[pos + len(inner) + 1:]
+        fams = []
+        for key in ('floor', 'rock', 'bossFloor'):
+            m = re.search(r'\b%s\s*=\s*"(\w+)"' % key, body)
+            if m:
+                fams.append(m.group(1))
+        m = re.search(r'\broomFloors\s*=\s*\{([^}]*)\}', body)
+        if m:
+            fams += re.findall(r'"(\w+)"', m.group(1))
+        fams += re.findall(r'\bfamily\s*=\s*"(\w+)"', body)
+        items = {}
+        for key in ('scatter', 'items'):
+            for m in re.finditer(r'\b%s\s*=\s*\{' % key, body):
+                inner, _ = lua_block(body, key, m.start())
+                for i, w in re.findall(r'\{\s*(\d+)\s*,\s*(\d+)\s*\}', inner):
+                    items[int(i)] = items.get(int(i), 0) + int(w)
+        out[name] = {'families': list(dict.fromkeys(fams)), 'items': items}
+    if not out:
+        raise ValueError('no area themes')
+    return out
+
+
+def read_kit_table(path=KITS):
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    return data['kits'], data['groups']
+
+
+def theme_ids(grounds, weighted):
+    """grounds first (in order), then the items by weight, most first (ties by id); no repeat, at most THEME_LIMIT"""
+    ids = list(dict.fromkeys(grounds))
+    for i, _ in sorted(weighted.items(), key=lambda kv: (-kv[1], kv[0])):
+        if i not in ids:
+            ids.append(i)
+    return ids[:THEME_LIMIT]
+
+
+def build_themes(areagen=None, area_themes=None, kits=None):
+    """{"collection": {"Cinders theme: ...": [server ids]}}: the theme palettes of the editor (O836) in the editor's
+    tilesets format. One palette a theme of the area generator (the top ground of each of its families, then its
+    decoration, obstacles, lights and props by weight), one a decoration kit of the area planner (its groups by the
+    weight of their slots), and one of every family's top ground."""
+    areagen = read_areagen() if areagen is None else areagen
+    area_themes = read_area_themes() if area_themes is None else area_themes
+    kits, groups = read_kit_table() if kits is None else kits
+    fams = areagen['families']
+
+    def top(name, where):
+        if name not in fams:
+            raise ValueError('%s: no ground family %s' % (where, name))
+        return max(fams[name], key=lambda p: (p[1], -p[0]))[0]
+
+    palettes = {}
+    for name, t in sorted(area_themes.items()):
+        grounds = [top(f, 'area theme ' + name) for f in t['families']]
+        ids = theme_ids(grounds, t['items'])
+        if len(ids) < 2:
+            raise ValueError('area theme %s: fewer than 2 ids' % name)
+        palettes[THEME_PREFIX + 'area ' + name] = ids
+    for name, slots in sorted(kits.items()):
+        weight = {}
+        for slot, rows in slots.items():
+            if isinstance(rows, dict):  # a hall's named pieces
+                rows = [[g, 1] for gs in rows.values() if isinstance(gs, list) for g in gs if isinstance(g, str)]
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if not isinstance(row, list) or not row or not isinstance(row[0], str):
+                    continue
+                g, w = row[0], (row[1] if len(row) > 1 and isinstance(row[1], (int, float)) else 1)
+                if g not in groups:
+                    raise ValueError('kit %s: no decor group %s' % (name, g))
+                weight[g] = weight.get(g, 0) + w
+        ordered = []  # the groups by weight, most first (ties by name), a group's ids together in its order
+        for g, _ in sorted(weight.items(), key=lambda kv: (-kv[1], kv[0])):
+            ordered += [int(i) for i in groups[g]['ids']]
+        ids = list(dict.fromkeys(ordered))[:THEME_LIMIT]
+        if len(ids) < 2:
+            raise ValueError('kit %s: fewer than 2 ids' % name)
+        palettes[THEME_PREFIX + 'kit ' + name] = ids
+    palettes[THEME_PREFIX + 'area grounds'] = [top(f, 'families') for f in sorted(fams)]
+    return {THEME_CATEGORY: palettes}
+
+
 def build(brushes=None, areagen=None, presets=None, kits=None, trees=None):
     brushes = read_brush_grounds() if brushes is None else brushes
     areagen = read_areagen() if areagen is None else areagen
@@ -244,27 +379,33 @@ def render(data):
     return json.dumps(data, indent=1, ensure_ascii=False, sort_keys=False) + '\n'
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--out', default=OUT)
-    ap.add_argument('--check', action='store_true', help='fail when the committed file is not current')
-    args = ap.parse_args(argv)
-    text = render(build())
-    if args.check:
+def write_or_check(path, text, check, label):
+    if check:
         try:
-            with open(args.out, encoding='utf-8') as f:
+            with open(path, encoding='utf-8') as f:
                 old = f.read()
         except OSError:
             old = None
         if old != text:
-            print('%s is not current: run python3 -I server/tools/gen_editor_scenarios.py' % args.out)
+            print('%s is not current: run python3 -I server/tools/gen_editor_scenarios.py' % path)
             return 1
-        print('cinders_scenarios.json is current')
+        print('%s is current' % label)
         return 0
-    with open(args.out, 'w', encoding='utf-8', newline='\n') as f:
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write(text)
-    print('wrote %s' % args.out)
+    print('wrote %s' % path)
     return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--out', default=OUT)
+    ap.add_argument('--themes-out', default=THEMES_OUT)
+    ap.add_argument('--check', action='store_true', help='fail when a committed file is not current')
+    args = ap.parse_args(argv)
+    rc = write_or_check(args.out, render(build()), args.check, 'cinders_scenarios.json')
+    rc |= write_or_check(args.themes_out, render(build_themes()), args.check, 'cinders_themes.json')
+    return rc
 
 
 if __name__ == '__main__':
