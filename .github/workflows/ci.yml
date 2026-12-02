@@ -2381,6 +2381,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/deploy/chaos_units_test.py
 
+      - name: Staging copy sync (chaos_stage_sync.py; conflicts, the game's own status files)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/deploy/chaos_stage_sync_test.py
+
       - name: Live server update script (chaos_update.sh on a throwaway repo with stubs; update, refusals, rollback)
         if: env.CI_ALL == 'true'
         run: |

@@ -1005,7 +1005,8 @@ voc_case() {
 }
 
 # the error report of "errors": runs split at a server start (the Linux kit's "Starting the game server (DATE)" line,
-# else the engine's "Loading config" line), Lua errors joined with their next two lines, identical entries counted
+# else the engine's "Loading config" line), Lua errors joined with their next two lines (three when the second ends in
+# "called from:", a timer event's error; never past "stack traceback:"), identical entries counted
 # the line "errors clear" appends to the log; the error list counts only what comes after it (no word the error
 # filters match)
 CLEAR_MARK="[chaos-ctl] list cleared by the owner"
@@ -1040,8 +1041,13 @@ error_report() {  # MODE (current|all) MAX SINCE (the unit's start time, the dat
       if (line ~ /Loading config/) { flush(); if (pend > 0) pend = 0; else newrun("?"); next }
       if (pend > 0) pend--
       if (join > 0) {
-        if (line ~ /^[[:space:]]*$/ || iserr(line)) flush()
-        else { cur = cur " | " line; join--; if (join == 0) flush(); next }
+        if (line ~ /^[[:space:]]*$/ || line ~ /^[[:space:]]*stack traceback:/ || iserr(line)) flush()
+        else {
+          # a timer or callback error names its caller first ("in a timer event called from:", "(Unknown
+          # scriptfile)"): one more line, so the message itself is kept
+          if (line ~ /called from:[[:space:]]*$/) join++
+          cur = cur " | " line; join--; if (join == 0) flush(); next
+        }
       }
       if (line ~ /Lua Script Error/) { cur = line; join = 2; next }
       if (iserr(line)) add(line)
