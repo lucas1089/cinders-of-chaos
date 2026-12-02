@@ -17,7 +17,8 @@ Format, read by `client/tools/gen_credits.py`:
 - `## English heading {pt-BR: Título em português}`: one section. The client shows the heading through `tr()`,
   so `client_chaos_locale/pt_br.lua` holds the same pair. `check_credits.py` checks it.
 - `- **Name**`: one entry. Its indented lines are `Author:`, `Licence:`, `Credit:` (a line the licence asks us to
-  show, shown word for word), `Used for:` and `Source:`. Each is optional.
+  show, shown word for word), `Used for:` and `Source:`. Each is optional. An `On hold:` line keeps the entry here
+  but out of the game and the website (its client is on hold: the Unity and Android clients, O833).
 - A plain paragraph under a heading is shown as the section's note.
 
 Licence notes below are copied from the repository's own records: client/MANIFEST.md, client/BASE.md,
@@ -156,7 +157,7 @@ ask for credit (appreciated, not required). Listed here as thanks.
   - Author: MutterPixel Studio
   - Licence: purchased; use in games incl. commercial, modified or recoloured; no resale or sharing of the raw files (they ship only inside the compiled game); never AI or NFT training data or a style reference
   - Credit: Art by MutterPixel Studio
-  - Used for: monsters, tiles, buildings, decoration, portals, magic effects, the one-tile Reward Chest look, the monsters of the Unity front-art scene
+  - Used for: monsters, tiles, buildings, decoration, portals, magic effects, the one-tile Reward Chest look
   - Source: Frozen Ruins, Classic Horror Monsters, Trick-or-Treaters, Autumn Graveyard Builder, RPG Magic Shops, Big RPG Portal Gates, Survivor Base, Zombie City, Gothic Buildings, Animated Cult NPCs, Lava Islands, Animated Goblins, Wasteland City Buildings, Castle Throne Room, Dwarven Mountain, Fantasy Wall Decorations, Roman Battle Arenas, Medieval Castle Builder Kit, Ruined Medieval Buildings, Animated Volcano Pack, Pirate Ships Pack, Fantasy Portal Gates, Pixel Icebergs, Cozy Halloween Market, RPG Castle Buildings, Haunted Ghosts, Ghost Town Builder, Zombie Outbreak Response, Desert Campsite, Haunted Manor Builder Kit, Dark Worship Interior, Animated War Beasts 1, Goblin Camp, Wasteland Town Buildings, Mushroom Buildings, Wizard Buildings, Roman Vineyards & Wineries, Orchard Trees Pack, Medieval War Machines, Colossal Ruined Towers, Ancient Pyramid Pack, Desert World Builder Kit, Magic Forest Ancient Ruins & Mystic Flora, Demon Creatures, Magic Effects, Summoning Circles, Haunted Graveyard Builder Kit, Castle Dungeon, Mineshaft Builder Kit, Ruined Village Builder Kit, Ancient & Mysterious Landmarks, Animated Skeleton NPC Pack, Vermin Pro Expansion, Giant Squid Boss, Animated Trees, Medieval War Camp, RPG Guard Buildings, Desert Village Buildings, Roman Temples & Shrines, RPG Weapons, Castle Royal Bedroom, Survivor Characters, Zombie Civilians, Dinosaur Fossil Dig Site, Roman City Builder
 - **Pocket Cozy Pixels packs**
   - Author: BloomPixle / Pocket Cozy Pixels
@@ -271,26 +272,31 @@ Free effect, icon, font and sprite packs. Their files name no author, except the
   - Licence: Creative Commons Zero 1.0 (CC0); the licence text is in unity/Client/Assets/Chaos/Resources/Ruins3d/License.txt
   - Used for: the 3D architecture test of the Unity prototype (floors, walls, pillars, torches and props, restyled in code), not in the main game client
   - Source: https://quaternius.com/packs/ultimatemodularruins.html
+  - On hold: the Unity client is on hold (O833); not shown in the game or on the website
 - **Ultimate Nature Pack**
   - Author: Quaternius
   - Licence: Creative Commons Zero 1.0 (CC0); the licence text is in unity/Client/Assets/Chaos/Resources/Nature3d/License.txt
   - Used for: the 3D world of the Unity prototype (trees, bushes, rocks, grass and plants on the maps, restyled in code; 28 of the pack's models, the autumn, snow, cactus and palm variants not used), not in the main game client
   - Source: https://quaternius.com/packs/ultimatenature.html
+  - On hold: the Unity client is on hold (O833); not shown in the game or on the website
 - **RPG Character Pack**
   - Author: Quaternius
   - Licence: Creative Commons Zero 1.0 (CC0); the licence text is in unity/Client/Assets/Chaos/Resources/Chars3d/License.txt
   - Used for: the fallback 3D characters of the Unity prototype (Warrior, Cleric and Wizard, rigged, idle pose, tinted darker in code; used when the KayKit characters are not in the build), not in the main game client
   - Source: https://quaternius.com/packs/rpgcharacters.html
+  - On hold: the Unity client is on hold (O833); not shown in the game or on the website
 - **KayKit Character Pack: Adventurers (1.0)**
   - Author: Kay Lousberg (KayKit)
   - Licence: Creative Commons Zero 1.0 (CC0); the licence text is fetched with the files as unity/Client/Assets/Chaos/Resources/KayKit/LICENSE_Adventurers.txt
   - Used for: the 3D characters of the Unity prototype: the Knight, Barbarian, Mage, Rogue and hooded Rogue models with their weapons and shields stand for the 21 classes and the human monsters, rigged, idle pose, tinted in code. Not stored in the repository: unity/tools/fetch_3d_assets.py downloads it at a pinned commit and checks every file; it ships in the Unity build. Not in the main game client
   - Source: https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
+  - On hold: the Unity client is on hold (O833); not shown in the game or on the website
 - **KayKit Character Pack: Skeletons (1.0)**
   - Author: Kay Lousberg (KayKit)
   - Licence: Creative Commons Zero 1.0 (CC0); the licence text is fetched with the files as unity/Client/Assets/Chaos/Resources/KayKit/LICENSE_Skeletons.txt
   - Used for: the dark monsters of the Unity prototype: the skeleton warrior, mage, rogue and minion (with the blade, axe, staff, crossbow and shields) stand for the undead and the other monsters, and for the Lich and the Bone Lord classes; glowing eyes, tinted in code. Not stored in the repository: unity/tools/fetch_3d_assets.py downloads it at a pinned commit and checks every file; it ships in the Unity build. Not in the main game client
   - Source: https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0
+  - On hold: the Unity client is on hold (O833); not shown in the game or on the website
 - **AI Sprite Studio**
   - Author: AI Sprite Studio, AI-generated free sample pack (the art is AI-generated and is not claimed to be hand-drawn)
   - Licence: personal and commercial use allowed, no exclusivity; terms at https://aispritestudio.com/terms/
@@ -368,6 +374,7 @@ Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mo
   - Licence: Unity Software Additional Terms (Personal or Pro licence of the builder)
   - Used for: the engine of the Unity prototype client (unity/), built only on request, not shipped to players
   - Source: https://unity.com
+  - On hold: the Unity client is on hold (O833); not shown in the game or on the website
 - **xBRZ 1.8**
   - Author: Zenju
   - Licence: GPL-3.0
@@ -438,15 +445,18 @@ Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mo
   - Licence: Boost Software Licence 1.0 (Boost, headers only); Apache-2.0 (OpenSSL 3); MIT (LuaJIT); zlib licence (PhysicsFS, zlib); BSD-3-Clause (libzip, libogg, libvorbis); LGPL-2.0-or-later (OpenAL Soft); bzip2 licence (BSD style)
   - Used for: the engine library of the Android client, built from source with the Android NDK (client/android/vcpkg/vcpkg.json pins the versions)
   - Source: https://github.com/microsoft/vcpkg
+  - On hold: the Android client is on hold (O833); not shown in the game or on the website
 - **Android NDK and LLVM libc++**
   - Author: Google and the LLVM Project
   - Licence: Apache-2.0 with LLVM exceptions
   - Used for: compiling the Android client; the C++ runtime is linked into its engine library
   - Source: https://developer.android.com/ndk
+  - On hold: the Android client is on hold (O833); not shown in the game or on the website
 - **Luminati engine**
   - Author: the Luminati engine authors
   - Licence: MIT (Copyright (c) 2026 Luminati)
   - Used for: the recipe of the Unity front-art test scene (blocky diorama with 16 texels per unit, front-facing sprites, sun-facing shadow proxies, bent-normal sprite light, tilt-shift depth of field): the ideas only, ported to C# with our own code and textures
+  - On hold: the Unity client is on hold (O833); not shown in the game or on the website
 - **pixelfx**
   - Author: Patch, Hugo Duprez (parts adapt Sprite Fusion's open-source fire effects, MIT, Hugo Duprez, and the act code of rehan-remade's hollow-crown, MIT)
   - Licence: MIT (Copyright (c) 2026 Patch, Copyright (c) 2026 Hugo Duprez); its gallery fonts are not MIT and are not used
@@ -526,7 +536,7 @@ Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mo
 
 - **PixelLab**
   - Licence: paid subscription
-  - Used for: painting the themed item sets, the three looks of the Cursed Chest and its one-tile look, the twelve Everfull potion flasks, the Ember pickup portal, the health and mana globe pickups, the thirteen Monk fist weapon looks (six claws, four uniques, three new weapons), the 34 weapons above level 800 (bows, crossbows, wands, rods and three two-handed melee weapons), the 65 pieces of the five relic sets (a helmet, chest armour, legs, boots, shield, spellbook, sword, axe, hammer, bow, wand or rod, ring and amulet each), nine ring and amulet looks of the jewelry loot bases, the Reward Chest, the hundred support rune stones (also the support icons) and the icons of the 21 line quest spells (also their seven buff bar icons), the 72 repainted class spell icons (the Necromancer line, the other lines' kits, the snares, Town Portal and the four vigils) and the redrawn icons of the Loot Bag, Orbs Pouch and Everfull Ration, the 35 socket gem looks (seven gems in five qualities), the 18 crafting bench orb looks, the four front-facing test characters of the Unity front-art scene and their normal maps, the three HD monster pictures of the HD sprite overlay (Ghoul, Skeleton and Troll, 4 directions and a walk cycle each, from text prompts of our own), the twelve fun costumes of pair 72 (characters and objects, 4 directions each, from text prompts of our own; the hops and breaths of the objects are moved by script, O578), ten wings looks painted from text prompts of our own and our own code-drawn pictures (cleaned, fitted and moved by script, O594), the side views of those ten wings (one wing a row from text prompts of our own, placed, turned and flapped by script, O724), the 24 original monsters of pair 74 (characters and objects, 4 directions, an idle and a walk each, from text prompts of our own; placed and cut by script, O640), the nine man-shaped hunt monsters of pair 81 (standing pictures of 4 directions with adult proportions, from text prompts of our own; placed by script, O726), the ten hunt monsters above level 2000 of pair 84 (4 directions, a walk each, from text prompts of our own; placed by script, O763)
+  - Used for: painting the themed item sets, the three looks of the Cursed Chest and its one-tile look, the twelve Everfull potion flasks, the Ember pickup portal, the health and mana globe pickups, the thirteen Monk fist weapon looks (six claws, four uniques, three new weapons), the 34 weapons above level 800 (bows, crossbows, wands, rods and three two-handed melee weapons), the 65 pieces of the five relic sets (a helmet, chest armour, legs, boots, shield, spellbook, sword, axe, hammer, bow, wand or rod, ring and amulet each), nine ring and amulet looks of the jewelry loot bases, the Reward Chest, the hundred support rune stones (also the support icons) and the icons of the 21 line quest spells (also their seven buff bar icons), the 72 repainted class spell icons (the Necromancer line, the other lines' kits, the snares, Town Portal and the four vigils) and the redrawn icons of the Loot Bag, Orbs Pouch and Everfull Ration, the 35 socket gem looks (seven gems in five qualities), the 18 crafting bench orb looks, the three HD monster pictures of the HD sprite overlay (Ghoul, Skeleton and Troll, 4 directions and a walk cycle each, from text prompts of our own), the twelve fun costumes of pair 72 (characters and objects, 4 directions each, from text prompts of our own; the hops and breaths of the objects are moved by script, O578), ten wings looks painted from text prompts of our own and our own code-drawn pictures (cleaned, fitted and moved by script, O594), the side views of those ten wings (one wing a row from text prompts of our own, placed, turned and flapped by script, O724), the 24 original monsters of pair 74 (characters and objects, 4 directions, an idle and a walk each, from text prompts of our own; placed and cut by script, O640), the nine man-shaped hunt monsters of pair 81 (standing pictures of 4 directions with adult proportions, from text prompts of our own; placed by script, O726), the ten hunt monsters above level 2000 of pair 84 (4 directions, a walk each, from text prompts of our own; placed by script, O763)
 - **AutoSprite**
   - Licence: paid account
   - Used for: drawing and animating the boss Vharzul the Verdant Eye and the Ashbound Thrall and Slagback Hound of the Embergut Rift
