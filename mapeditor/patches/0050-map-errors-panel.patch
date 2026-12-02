@@ -1,0 +1,619 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 18:25:00 +0000
+Subject: [PATCH 4/5] Rule cores: the Map errors panel
+
+Tools > "Map errors (Erros do mapa)" shows a panel
+(editor/core/cindersmaplint.h, O837): the tile rules of the map tile
+audit and the house rules of the house audit over the selection or
+the whole map. Refresh runs them; a list per code filters the rows;
+each row gives the English (pt-BR) text of its code, the position,
+the ids and the fix; a double-click goes to the tile (a house finding
+goes to the house entry). The panel docks left or right of the map,
+next to the in-game preview dock, or floats over it; the side and the
+width are kept in the settings.
+
+The item facts come from items.otb and the editor's brushes: known,
+ground, blocking, door, teleport, a roof by its name, and the ids that
+must not be on a tile twice (border, wall, door, floor change, top
+order and teleport items that do not stack). The border sets and the
+wall brushes the rules judge come from the editor's brushes.json: a
+border set borders the grounds whose outer border it is; a wall brush
+made of horizontal, vertical, corner and pole pieces only. A house is
+judged whole; with the selection, the houses it touches are listed.
+At most 5,000 rows are listed; the count says how many there were.
+
+MapView gains lintMap() (editor/map/mapview_cinderslint.cpp). One new
+hotkey command.
+
+Result: the panel is hidden until it is switched on and reads the map
+only when Refresh is pressed.
+---
+ CMakeLists.txt                                |   1 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   3 +
+ editor/map/mapview_cinderslint.cpp            | 274 ++++++++++++++++++
+ editor/qml/EditorScene.qml                    |  32 ++
+ .../qml/components/CindersMapErrorsPanel.qml  | 153 ++++++++++
+ editor/qml/components/MainMenuBar.qml         |  10 +
+ 8 files changed, 475 insertions(+)
+ create mode 100644 editor/map/mapview_cinderslint.cpp
+ create mode 100644 editor/qml/components/CindersMapErrorsPanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2983399..b213123 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -187,6 +187,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersrules.cpp
+     editor/map/mapview_cindersfill.cpp
+     editor/map/mapview_cinderssketch.cpp
++    editor/map/mapview_cinderslint.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 0bd2db5..b613334 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -85,6 +85,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/ScenarioDialog.qml
+     editor/qml/dialogs/CindersFurnishDialog.qml
+     editor/qml/dialogs/CindersSketchDialog.qml
++    editor/qml/components/CindersMapErrorsPanel.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index ca69922..cbef34c 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -73,6 +73,7 @@ const Command commands[] = {
+     {"learn_sample_selection", "Learn Sample from Selection", "Tools", "", "editor"},
+     {"fill_selection_example", "Fill Selection by Example", "Tools", "", "editor"},
+     {"furnish_room", "Furnish Room", "Tools", "", "editor"},
++    {"map_errors", "Map Errors", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+     {"show_palette", "Show palette", "View", "Ctrl+B", "window"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 2a9520d..3a174ff 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -916,6 +916,9 @@ public:
+     // lays the grounds at the cursor or the selection corner in one undo step.
+     Q_INVOKABLE QVariantMap colourSketchPalette(const QString &which);
+     Q_INVOKABLE QVariantMap colourSketch(const QVariantMap &options, bool apply);
++    // Map errors (O839, mapview_cinderslint.cpp, editor/core/cindersmaplint.h): the tile and house rules of the map
++    // audits over the selection ("selection") or the whole map ("map"); rows of code, label, x, y, z, detail, fix.
++    Q_INVOKABLE QVariantMap lintMap(const QString &scope);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+diff --git a/editor/map/mapview_cinderslint.cpp b/editor/map/mapview_cinderslint.cpp
+new file mode 100644
+index 0000000..f2f4a8a
+--- /dev/null
++++ b/editor/map/mapview_cinderslint.cpp
+@@ -0,0 +1,274 @@
++// Cinders of Chaos (O839): the "Map errors" panel. The tile rules of the map tile audit (O511) and the house rules of
++// the house audit (O513), as editor/core/cindersmaplint.h has them, run over the open map: the whole map or the
++// selection. The item facts come from items.otb and the editor's brushes (border pieces, walls, doors); the border
++// sets and wall brushes of the rules come from the editor's brushes.json. A row gives the code, its English and pt-BR
++// text, the position and the fix; the panel goes to the tile on a double-click.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QElapsedTimer>
++#include <QRegularExpression>
++#include <QSet>
++#include <algorithm>
++#include <array>
++#include <unordered_map>
++
++namespace ct = cinders_tile;
++namespace cl = cinders_maplint;
++
++namespace {
++
++constexpr int kRowLimit = 5000; // the panel lists at most 5,000 rows; the count says how many there were
++
++// the open map as the linter's tile view: a tile is read when asked for, into a small ring of slots (the rules hold
++// at most a few tiles at a time)
++class MapTiles : public cl::TileView {
++public:
++    MapTiles(const OtbmReader *map, int x0, int y0, int x1, int y1, int z0, int z1)
++        : m_map(map), m_x0(x0), m_y0(y0), m_x1(x1), m_y1(y1), m_z0(z0), m_z1(z1)
++    {
++    }
++    const cl::LintTile *at(int x, int y, int z) const override
++    {
++        if (x < 0 || y < 0 || z < 0 || x > 65535 || y > 65535 || z > 15) return nullptr;
++        const OtbmTile *tile = m_map->tileAt(x, y, z);
++        if (!tile) return nullptr;
++        cl::LintTile &slot = m_ring[m_next++ % m_ring.size()];
++        fill(*tile, slot);
++        return &slot;
++    }
++    void forEach(const std::function<void(int, int, int, const cl::LintTile &)> &fn) const override
++    {
++        cl::LintTile t;
++        for (int z = m_z0; z <= m_z1; ++z)
++            m_map->forEachTileInRegion(m_x0, m_y0, m_x1, m_y1, z, [&](const OtbmTile &tile) {
++                fill(tile, t);
++                fn(tile.x, tile.y, tile.z, t);
++            });
++    }
++
++private:
++    static void fill(const OtbmTile &tile, cl::LintTile &t)
++    {
++        t.items.clear();
++        t.teleports.clear();
++        t.house = tile.is_house ? static_cast<int>(tile.house_id) : 0;
++        t.flags = tile.flags;
++        for (size_t i = 0; i < tile.items.size(); ++i) {
++            const OtbmMapItem &item = tile.items[i];
++            t.items.push_back(item.server_id);
++            if (item.extra && item.extra->has_teleport)
++                t.teleports.emplace_back(static_cast<int>(i), item.extra->tele_x, item.extra->tele_y, item.extra->tele_z);
++        }
++    }
++    const OtbmReader *m_map;
++    int m_x0, m_y0, m_x1, m_y1, m_z0, m_z1;
++    mutable std::array<cl::LintTile, 16> m_ring;
++    mutable size_t m_next = 0;
++};
++
++// what the rules need to know of an item id, from items.otb and the editor's brushes; looked up once per id
++class MapItems : public cl::ItemView {
++public:
++    MapItems(const OtbReader *otb, const BrushStore *store) : m_otb(otb), m_store(store) {}
++    cl::ItemFacts facts(int id) const override
++    {
++        auto it = m_cache.find(id);
++        if (it != m_cache.end()) return it->second;
++        cl::ItemFacts f;
++        if (m_otb && id > 0) {
++            static const QRegularExpression roof(QStringLiteral("\\broofs?\\b"), QRegularExpression::CaseInsensitiveOption);
++            const int group = m_otb->groupForServerId(id);
++            f.known = m_otb->clientIdForServerId(id) > 0;
++            f.ground = group == static_cast<int>(OtbItemGroup::Ground);
++            f.solid = m_otb->isUnpassableForServerId(id);
++            f.door = group == static_cast<int>(OtbItemGroup::Door) || (m_store && m_store->isDoorItem(id));
++            f.teleport = m_otb->isTeleportItem(id);
++            f.roof = roof.match(m_otb->nameForServerId(id)).hasMatch();
++            const bool stackable = (m_otb->rawFlagsForServerId(id) & (1u << 7)) != 0;
++            const bool special = (m_store && (m_store->isManagedBorderItem(id) || m_store->isWallBrushItem(id))) || f.door
++                                 || f.teleport || m_otb->floorChangeFlagsForServerId(id) != 0
++                                 || m_otb->topOrderForServerId(id) > 0;
++            f.dup = special && !stackable && !f.ground;
++        }
++        m_cache.emplace(id, f);
++        return f;
++    }
++
++private:
++    const OtbReader *m_otb;
++    const BrushStore *m_store;
++    mutable std::unordered_map<int, cl::ItemFacts> m_cache;
++};
++
++// the border sets and wall brushes of the rules, from brushes.json: a border set's pieces border the grounds whose
++// outer border it is; a wall brush's horizontal (6), vertical (9), corner (3) and pole (0) pieces (a brush with other
++// pieces, ends or crossings, is left out: the four kinds of the rules cannot judge it)
++cl::Tables tablesOf(const cinders_json::Value &root)
++{
++    cl::Tables t;
++    std::map<std::string, std::set<int>> overOf;
++    if (const cinders_json::Value *gs = root.get("grounds"))
++        for (const auto &kv : gs->obj) {
++            std::string border;
++            if (const cinders_json::Value *bl = kv.second.get("borders"))
++                for (const auto &b : bl->arr)
++                    if (b.stringOr("align", "outer") == "outer" && border.empty()) border = b.stringOr("border", "");
++            if (border.empty()) continue;
++            if (const cinders_json::Value *items = kv.second.get("items"))
++                for (const auto &it : items->arr)
++                    if (it.isArray() && !it.arr.empty()) overOf[border].insert(it.arr[0].asInt());
++        }
++    if (const cinders_json::Value *bs = root.get("borders"))
++        for (const auto &kv : bs->obj) {
++            auto over = overOf.find(kv.first);
++            if (over == overOf.end()) continue;
++            const auto &names = ct::slotNames();
++            for (size_t i = 1; i < 13 && i < kv.second.arr.size(); ++i) {
++                const cinders_json::Value &s = kv.second.arr[i];
++                int id = 0;
++                if (s.isNumber()) id = s.asInt();
++                else if (const cinders_json::Value *v = s.get("variants"))
++                    if (!v->arr.empty() && v->arr[0].isArray() && !v->arr[0].arr.empty()) id = v->arr[0].arr[0].asInt();
++                if (id <= 0) continue;
++                cl::Tables::Piece p;
++                p.name = names[i];
++                p.overGrounds = over->second;
++                t.borders[id].push_back(p);
++            }
++        }
++    static const std::map<std::string, std::string> kinds = {{"6", "horizontal"}, {"9", "vertical"}, {"3", "corner"},
++                                                             {"0", "pole"}};
++    if (const cinders_json::Value *ws = root.get("walls"))
++        for (const auto &kv : ws->obj) {
++            const cinders_json::Value *items = kv.second.get("items");
++            if (!items || !items->isObject()) continue;
++            bool plain = true;
++            for (const auto &k : items->obj)
++                if (!kinds.count(k.first)) plain = false;
++            if (!plain) continue;
++            for (const auto &k : items->obj)
++                for (const auto &row : k.second.arr)
++                    if (row.isArray() && !row.arr.empty() && row.arr[0].asInt() > 0)
++                        t.walls[row.arr[0].asInt()] = {kv.first, kinds.at(k.first)};
++        }
++    return t;
++}
++
++} // namespace
++
++// scope "selection" (the selected tiles) or "map" (every floor of the whole map)
++QVariantMap MapView::lintMap(const QString &scope)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    QString error;
++    if (!cindersLoadGrounds(&error)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Map errors: %1").arg(error));
++        return result;
++    }
++    const bool selection = scope == QLatin1String("selection");
++    QSet<quint64> selected;
++    int x0 = 0, y0 = 0, x1 = 65535, y1 = 65535, z0 = 0, z1 = 15;
++    if (selection) {
++        selected = m_selectionController.selected();
++        if (selected.isEmpty()) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Map errors: select an area first, or check the whole map."));
++            return result;
++        }
++        x0 = y0 = z0 = 65535;
++        x1 = y1 = z1 = 0;
++        for (quint64 key : selected) {
++            x0 = std::min(x0, selX(key));
++            x1 = std::max(x1, selX(key));
++            y0 = std::min(y0, selY(key));
++            y1 = std::max(y1, selY(key));
++            z0 = std::min(z0, selZ(key));
++            z1 = std::max(z1, selZ(key));
++        }
++    }
++    QElapsedTimer timer;
++    timer.start();
++    std::vector<cl::Finding> found;
++    std::vector<cl::HouseFinding> houseFound;
++    std::vector<cl::HouseRow> rows;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const cl::Tables tables = tablesOf(cindersState().brushesRoot);
++        const MapItems items(m_otb, m_brushController.store());
++        const MapTiles scoped(m_otbm, x0, y0, x1, y1, z0, z1);
++        const std::function<bool(int, int, int)> inBox = [&](int x, int y, int z) {
++            return !selection || selected.contains(selKey(x, y, z));
++        };
++        found = cl::Linter(scoped, items, tables).lintTiles(inBox);
++        // houses: always over the whole map (a house is judged whole), kept when the selection touches it
++        for (const OtbmHouse &h : m_otbm->houses())
++            rows.push_back(cl::HouseRow{static_cast<int>(h.id), h.name.toStdString(), h.entryX, h.entryY, h.entryZ});
++        const MapTiles whole(m_otbm, 0, 0, 65535, 65535, 0, 15);
++        houseFound = cl::Linter(whole, items, tables).lintHouses(rows);
++        if (selection) {
++            QSet<int> touched;
++            for (quint64 key : selected)
++                if (const OtbmTile *t = m_otbm->tileAt(selX(key), selY(key), selZ(key)))
++                    if (t->is_house) touched.insert(static_cast<int>(t->house_id));
++            houseFound.erase(std::remove_if(houseFound.begin(), houseFound.end(),
++                                            [&](const cl::HouseFinding &f) { return !touched.contains(f.house); }),
++                             houseFound.end());
++        }
++    }
++
++    QVariantList list;
++    std::map<std::string, int> perCode;
++    for (const cl::Finding &f : found) {
++        ++perCode[f.code];
++        if (list.size() >= kRowLimit) continue;
++        list.append(QVariantMap{{QStringLiteral("code"), QString::fromStdString(f.code)},
++                                {QStringLiteral("label"), cindersBoth(cl::labelOf(f.code))},
++                                {QStringLiteral("x"), f.x},
++                                {QStringLiteral("y"), f.y},
++                                {QStringLiteral("z"), f.z},
++                                {QStringLiteral("detail"), QString::fromStdString(cl::idsText(f))},
++                                {QStringLiteral("fix"), QString::fromStdString(f.fix)}});
++    }
++    std::map<int, const cl::HouseRow *> byId;
++    for (const cl::HouseRow &r : rows) byId[r.id] = &r;
++    for (const cl::HouseFinding &f : houseFound) {
++        ++perCode[f.code];
++        if (list.size() >= kRowLimit) continue;
++        const auto it = byId.find(f.house);
++        const cl::HouseRow *r = it == byId.end() ? nullptr : it->second;
++        list.append(QVariantMap{{QStringLiteral("code"), QString::fromStdString(f.code)},
++                                {QStringLiteral("label"), cindersBoth(cl::labelOf(f.code))},
++                                {QStringLiteral("x"), r ? r->ex : -1},
++                                {QStringLiteral("y"), r ? r->ey : -1},
++                                {QStringLiteral("z"), r ? r->ez : -1},
++                                {QStringLiteral("detail"),
++                                 QStringLiteral("house %1%2: %3")
++                                     .arg(f.house)
++                                     .arg(r && !r->name.empty() ? QStringLiteral(" ") + QString::fromStdString(r->name) : QString())
++                                     .arg(QString::fromStdString(f.detail))},
++                                {QStringLiteral("fix"), QString()}});
++    }
++    QVariantList codes;
++    for (const auto &kv : perCode)
++        codes.append(QVariantMap{{QStringLiteral("code"), QString::fromStdString(kv.first)},
++                                 {QStringLiteral("label"), cindersBoth(cl::labelOf(kv.first))},
++                                 {QStringLiteral("count"), kv.second}});
++    const int total = static_cast<int>(found.size() + houseFound.size());
++    const QString log = QStringLiteral("Map errors (%1): %2 findings, %3 tiles and %4 houses, in %5 ms%6.")
++                            .arg(selection ? QStringLiteral("selection") : QStringLiteral("whole map"))
++                            .arg(total).arg(found.size()).arg(houseFound.size()).arg(timer.elapsed())
++                            .arg(total > kRowLimit ? QStringLiteral(", the first %1 listed").arg(kRowLimit) : QString());
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("rows"), list);
++    result.insert(QStringLiteral("codes"), codes);
++    result.insert(QStringLiteral("total"), total);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 0379a51..aebb49e 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -5,6 +5,7 @@ import "themes/tibia" as TibiaSkin
+ import QtQuick.Controls
+ import QtQuick.Window
+ import QtQuick.Dialogs
++import QtCore
+ import Tibia 1.0
+ import "dialogs"
+ import "style"
+@@ -402,6 +403,7 @@ DmeWindow {
+         scenarioDialog: scenarioDialog
+         cindersFurnishDialog: cindersFurnishDialog
+         cindersSketchDialog: cindersSketchDialog
++        cindersMapErrorsPrefs: cindersMapErrorsPrefs
+         themeDialog: themeDialog
+         borderizeConfirm: borderizeMapConfirm
+         randomizeConfirm: randomizeMapConfirm
+@@ -521,8 +523,38 @@ DmeWindow {
+     }
+     readonly property bool previewDocked: prefs.showIngamePreviewWindow && (prefs.ingamePreviewDockSide==="left" || prefs.ingamePreviewDockSide==="right")
+     readonly property real previewDockWidth: Math.min(Math.max(320,prefs.ingamePreviewDockWidth),Math.max(320,root.width-baseMapLeft-baseMapRight-240))
++    // Cinders of Chaos (O839): the Map errors panel, docked left or right of the map (after the preview dock) or floating
++    Settings {
++        id: cindersMapErrorsPrefs
++        category: "cindersMapErrors"
++        property bool shown: false
++        property string side: "right"
++        property int width: 340
++        property int floatX: 80
++        property int floatY: 120
++    }
++    readonly property bool cindersMapErrorsDocked: cindersMapErrorsPrefs.shown && app.started && cindersMapErrorsPrefs.side !== "float"
++    readonly property real cindersMapErrorsWidth: Math.min(Math.max(260, cindersMapErrorsPrefs.width), Math.max(260, root.width / 3))
+     readonly property real mapLeft: baseMapLeft+(previewDocked && prefs.ingamePreviewDockSide==="left" ? previewDockWidth+6 : 0)
++                                    +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="left" ? cindersMapErrorsWidth+6 : 0)
+     readonly property real mapRight: baseMapRight+(previewDocked && prefs.ingamePreviewDockSide==="right" ? previewDockWidth+6 : 0)
++                                     +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="right" ? cindersMapErrorsWidth+6 : 0)
++    CindersMapErrorsPanel {
++        id: cindersMapErrorsPanel
++        objectName: "cindersMapErrorsPanel"
++        mapCtrl: workspace.mapView
++        prefs: cindersMapErrorsPrefs
++        visible: cindersMapErrorsPrefs.shown && app.started
++        z: floating ? 20 : 3
++        width: floating ? 360 : root.cindersMapErrorsWidth
++        height: floating ? Math.min(520, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersMapErrorsPrefs.floatX, root.width - 120)
++                    : cindersMapErrorsPrefs.side === "left"
++                      ? root.baseMapLeft + (root.previewDocked && prefs.ingamePreviewDockSide === "left" ? root.previewDockWidth + 6 : 0)
++                      : root.width - root.baseMapRight - (root.previewDocked && prefs.ingamePreviewDockSide === "right" ? root.previewDockWidth + 6 : 0) - width
++        y: floating ? Math.min(cindersMapErrorsPrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+diff --git a/editor/qml/components/CindersMapErrorsPanel.qml b/editor/qml/components/CindersMapErrorsPanel.qml
+new file mode 100644
+index 0000000..9e3c077
+--- /dev/null
++++ b/editor/qml/components/CindersMapErrorsPanel.qml
+@@ -0,0 +1,153 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O839): the "Map errors" panel. It lists the findings of the map audits' rules
++// (editor/core/cindersmaplint.h) for the selection or the whole map. Refresh runs them again; a double-click on a
++// row goes to its tile. Docked left or right of the map, or floating over it (the side is kept in the settings).
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var rows: []
++    property var codes: []
++    property string codeFilter: ""
++    property string logText: ""
++    readonly property bool floating: prefs.side === "float"
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function refresh() {
++        const r = mapCtrl.lintMap(scopeCombo.currentIndex === 0 ? "selection" : "map");
++        rows = r.success ? r.rows : [];
++        codes = r.success ? r.codes : [];
++        logText = r.success ? r.log : "Error: " + r.error;
++    }
++    function shownRows() {
++        return codeFilter === "" ? rows : rows.filter(row => row.code === codeFilter);
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                text: panel.mapCtrl.cindersRuleLabel("mapErrors")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "x"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        Row {
++            spacing: 6
++            DmeComboBox {
++                id: scopeCombo
++                width: 150
++                model: ["Selection", "Whole map"]
++                currentIndex: panel.mapCtrl.selectionCount > 0 ? 0 : 1
++            }
++            DmeButton {
++                objectName: "cindersMapErrorsRefresh"
++                text: "Refresh"
++                enabled: Backend.otbmReader.loaded
++                onClicked: panel.refresh()
++            }
++        }
++        DmeComboBox {
++            width: parent.width
++            model: ["Every finding (" + panel.rows.length + ")"].concat(panel.codes.map(c => c.label + " (" + c.count + ")"))
++            onActivated: index => panel.codeFilter = index === 0 ? "" : panel.codes[index - 1].code
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: panel.logText === "" ? "Refresh lists the findings. Double-click a row to go to its tile." : panel.logText
++        }
++        ListView {
++            id: list
++            width: parent.width
++            height: parent.height - y
++            clip: true
++            model: panel.shownRows()
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: rowItem
++                required property var modelData
++                required property int index
++                width: list.width
++                height: rowText.implicitHeight + 8
++                color: list.currentIndex === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                Column {
++                    id: rowText
++                    x: 4
++                    y: 4
++                    width: parent.width - 8
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: rowItem.modelData.label
++                        color: "#e6edf3"
++                        font.pixelSize: 11
++                    }
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: (rowItem.modelData.x >= 0 ? rowItem.modelData.x + ", " + rowItem.modelData.y + ", " + rowItem.modelData.z + "  " : "")
++                              + rowItem.modelData.detail + (rowItem.modelData.fix ? "  [" + rowItem.modelData.fix + "]" : "")
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: list.currentIndex = rowItem.index
++                    onDoubleClicked: {
++                        list.currentIndex = rowItem.index;
++                        if (rowItem.modelData.x >= 0)
++                            panel.mapCtrl.centerOnPosition(rowItem.modelData.x, rowItem.modelData.y, rowItem.modelData.z);
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index db1916f..db59d1e 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -43,6 +43,7 @@ DmeMenuBar {
+     required property var scenarioDialog
+     property var cindersFurnishDialog
+     property var cindersSketchDialog
++    property var cindersMapErrorsPrefs
+     required property var themeDialog
+     required property var borderizeConfirm
+     required property var randomizeConfirm
+@@ -762,6 +763,15 @@ DmeMenuBar {
+                      && menuBar.cindersFurnishDialog !== undefined
+             onTriggered: menuBar.cindersFurnishDialog.open()
+         }
++        Action {
++            id: hotkeyAction_map_errors
++            shortcut: menuBar.commandShortcut("map_errors")
++            text: menuBar.mapView.cindersRuleLabel("mapErrors")
++            checkable: true
++            checked: menuBar.cindersMapErrorsPrefs ? menuBar.cindersMapErrorsPrefs.shown : false
++            enabled: menuBar.cindersMapErrorsPrefs !== null && menuBar.cindersMapErrorsPrefs !== undefined
++            onTriggered: menuBar.cindersMapErrorsPrefs.shown = !menuBar.cindersMapErrorsPrefs.shown
++        }
+         MenuSeparator {}
+ 
+ 

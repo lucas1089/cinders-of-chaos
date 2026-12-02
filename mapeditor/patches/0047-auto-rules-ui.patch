@@ -1,0 +1,808 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 18:10:00 +0000
+Subject: [PATCH 1/5] Rule cores: auto rules while painting and on the
+ selection
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The auto rules of data/1098/cinders/cinders_autorules.json
+(editor/core/cindersautorules.h, O837) come to the editor. Tools gets
+"Auto rules while painting (Regras automáticas ao pintar)", a switch
+kept in the settings: each brush stroke runs the rules on the box of
+its tiles grown by the rules' reach, inside the stroke's own undo
+step, so one Ctrl+Z takes back the stroke and what the rules laid. An
+erase stroke runs nothing. "Apply auto rules to selection (Aplicar
+regras automáticas na seleção)" runs them on the selected tiles of
+the floor in one undo step. "Auto rule groups (Grupos de regras
+automáticas)" lists the groups of the file with their rule count as
+check items (a group switched off is kept in the settings) and
+reloads the file.
+
+A rule places, replaces or removes items; a replaced ground is
+bordered again by the editor's own border logic. The status bar shows
+the line of the last rule tool (cindersStatus). Bad rules of the file
+are named and left out.
+
+MapView gains autoRulesWhilePainting, cindersStatus, cindersRuleLabel(),
+autoRulesInfo(), reloadAutoRules(), setAutoRuleGroupEnabled() and
+applyAutoRulesToSelection() (editor/map/mapview_cindersrules.cpp and
+the shared editor/map/mapview_cinders_p.h, which sets Qt's slots macro
+aside while the plain C++ cores are read). Two new hotkey commands.
+
+Result: with the switch off and no rule tool used every brush paints
+as before.
+---
+ CMakeLists.txt                         |  10 +
+ editor/core/hotkeysettings.cpp         |   2 +
+ editor/map/mapview.h                   |  37 +++
+ editor/map/mapview_brush_core.cpp      |   2 +
+ editor/map/mapview_cinders_p.h         | 111 ++++++++
+ editor/map/mapview_cindersrules.cpp    | 360 +++++++++++++++++++++++++
+ editor/map/mapview_input.cpp           |   2 +
+ editor/qml/components/DmeStatusBar.qml |  10 +
+ editor/qml/components/MainMenuBar.qml  |  75 ++++++
+ 9 files changed, 609 insertions(+)
+ create mode 100644 editor/map/mapview_cinders_p.h
+ create mode 100644 editor/map/mapview_cindersrules.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 59f9c37..5b2ac97 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -184,11 +184,21 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderstools.cpp
+     editor/map/mapview_cinderspalettes.cpp
+     editor/map/mapview_cindersstamps.cpp
++    editor/map/mapview_cindersrules.cpp
++    editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+     editor/core/cindersselection.h
+     editor/core/cindersusage.h
+     editor/core/cindersstamps.h
++    editor/core/cindersjson.h
++    editor/core/cinderstilecore.h
++    editor/core/cindersautorules.h
++    editor/core/cinderswfc.h
++    editor/core/cinderssketch.h
++    editor/core/cindersmaplint.h
++    editor/core/cindersfurnish.h
++    editor/core/cinderspath.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 09745fb..de28f89 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -68,6 +68,8 @@ const Command commands[] = {
+     {"scenario_panel", "Scenario Panel", "Tools", "Ctrl+Shift+E", "editor"},
+     {"auto_complete_selection", "Auto-complete Selection", "Tools", "", "editor"},
+     {"auto_organize_selection", "Auto-organize Selection", "Tools", "", "editor"},
++    {"auto_rules_while_painting", "Auto Rules While Painting", "Tools", "", "editor"},
++    {"apply_auto_rules_selection", "Apply Auto Rules to Selection", "Tools", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+     {"show_palette", "Show palette", "View", "Ctrl+B", "window"},
+     {"show_fps", "Show FPS", "View", "", "window"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 93a4596..9f995e7 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -45,6 +45,9 @@ class QTimer;
+ namespace cinders_scenario { struct Table; struct Result; }
+ namespace cinders_select { struct Tile; }
+ namespace cinders_usage { class UsageIndex; }
++namespace cinders_tile { struct Grid; }
++struct CindersRuleState;
++struct CindersEditSave;
+ 
+ class MapView : public QQuickItem
+ {
+@@ -77,6 +80,8 @@ class MapView : public QQuickItem
+     Q_PROPERTY(int scatterSpacing READ scatterSpacing WRITE setScatterSpacing NOTIFY brushParamsChanged)
+     Q_PROPERTY(QVariantList scatterItems READ scatterItems WRITE setScatterItems NOTIFY brushParamsChanged)
+     Q_PROPERTY(QString activeStamp READ activeStamp NOTIFY brushChanged)
++    Q_PROPERTY(bool autoRulesWhilePainting READ autoRulesWhilePainting WRITE setAutoRulesWhilePainting NOTIFY cindersRulesChanged)
++    Q_PROPERTY(QString cindersStatus READ cindersStatus NOTIFY cindersStatusChanged)
+     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
+     Q_PROPERTY(bool queryBusy READ queryBusy NOTIFY queryBusyChanged)
+     Q_PROPERTY(int queryProgress READ queryProgress NOTIFY queryProgressChanged)
+@@ -882,6 +887,19 @@ public:
+     Q_INVOKABLE QVariantMap useStamp(const QString &stampJson);
+     Q_INVOKABLE void stopStamp();
+     Q_INVOKABLE QString stampLabel(const QString &what) const;
++    // Cinders of Chaos (O839): the rule cores of O837 in the editor (mapview_cindersrules.cpp). The auto rules of
++    // data/1098/cinders/cinders_autorules.json (editor/core/cindersautorules.h) run on the selection, or, with
++    // autoRulesWhilePainting on, on the box of each brush stroke inside the stroke's undo step. cindersRuleLabel()
++    // gives the English (pt-BR) menu text of a key; cindersStatus is the line the status bar shows after a rule tool.
++    Q_INVOKABLE QString cindersRuleLabel(const QString &key) const;
++    Q_INVOKABLE QVariantMap autoRulesInfo();
++    Q_INVOKABLE QVariantMap reloadAutoRules();
++    Q_INVOKABLE void setAutoRuleGroupEnabled(const QString &group, bool enabled);
++    Q_INVOKABLE QVariantMap applyAutoRulesToSelection();
++    bool autoRulesWhilePainting() const { return m_autoRulesWhilePainting; }
++    void setAutoRulesWhilePainting(bool on);
++    QString cindersStatus() const { return m_cindersStatus; }
++    Q_INVOKABLE void setCindersStatus(const QString &text);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -922,6 +940,8 @@ public:
+ 
+ signals:
+     void usageIndexChanged();
++    void cindersRulesChanged();
++    void cindersStatusChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+     void generationStrokeFinished();
+@@ -1291,6 +1311,23 @@ private:
+     bool scatterApplies() const;
+     void paintScatterAt(int cx, int cy);
+     cinders_stamps::Facts stampFacts(const std::vector<int> &ids) const;
++    // the rule cores (O839, mapview_cinders*.cpp): their state, the box of the running stroke for the auto rules, the
++    // grid of a box of the map as the cores see it, and one undo step round a rule edit
++    CindersRuleState &cindersState();
++    std::shared_ptr<CindersRuleState> m_cindersState;
++    bool m_autoRulesWhilePainting = false;
++    QString m_cindersStatus;
++    bool m_cindersStrokeBox = false;
++    int m_cindersStrokeX0 = 0, m_cindersStrokeY0 = 0, m_cindersStrokeX1 = 0, m_cindersStrokeY1 = 0;
++    void cindersNoteStroke(int x, int y);
++    void cindersResetStroke() { m_cindersStrokeBox = false; }
++    void cindersRulesAfterStroke();
++    bool cindersLoadRules(QString *error);
++    void cindersReadGrid(int x0, int y0, int z, cinders_tile::Grid &grid) const;
++    bool cindersSelectionBox(int z, int &x0, int &y0, int &x1, int &y1) const;
++    void cindersBeginEdit(CindersEditSave &save);
++    void cindersEndEdit(const CindersEditSave &save, const QSet<quint64> &borderAt);
++    QVariantMap cindersRunRules(int x0, int y0, int x1, int y1, int z, bool selectionOnly, bool ownGroup);
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_brush_core.cpp b/editor/map/mapview_brush_core.cpp
+index d603154..ebadc73 100644
+--- a/editor/map/mapview_brush_core.cpp
++++ b/editor/map/mapview_brush_core.cpp
+@@ -129,6 +129,7 @@ void MapView::eraseAt(int cx, int cy)
+ 
+ void MapView::paintFootprint(int x, int y)
+ {
++    cindersNoteStroke(x, y); // Cinders (O839): the box the auto rules run on after the stroke
+ 
+     if (!m_brushController.eraseStroke() && m_brushController.serverId() > 0)
+         emit brushUsed(m_brushController.serverId());
+@@ -597,6 +598,7 @@ void MapView::drawDragRect(int x0, int y0, int x1, int y1)
+         m_brushController.borderTiles().clear();
+     }
+ 
++    cindersRulesAfterStroke(); // Cinders (O839): auto rules while painting, in this undo step
+     m_otbm->endUndoGroup();
+     m_brushController.size() = savedSize;
+     m_placeEffect = savedFx;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+new file mode 100644
+index 0000000..25603e7
+--- /dev/null
++++ b/editor/map/mapview_cinders_p.h
+@@ -0,0 +1,111 @@
++#ifndef MAPVIEW_CINDERS_P_H
++#define MAPVIEW_CINDERS_P_H
++
++// Cinders of Chaos (O839): what the editor keeps for the rule cores of O837 (editor/core/cinders*.h) between calls:
++// the auto rules, the learned sample of Fill by Example, the ground table and the decoration kits, the road brush's
++// points and strokes. Shared by mapview_cindersrules.cpp, mapview_cinderssketch.cpp, mapview_cinderslint.cpp and
++// mapview_cindersroad.cpp; only those files include it.
++
++// Qt defines `slots` as a macro; the plain C++ cores name a member so (cinders_tile::GroundDef::slots). The macro is
++// set aside while they are read and comes back after.
++#ifdef slots
++#pragma push_macro("slots")
++#undef slots
++#define CINDERS_QT_SLOTS_PUSHED
++#endif
++#include "cindersjson.h"
++#include "cinderstilecore.h"
++#include "cindersautorules.h"
++#include "cinderswfc.h"
++#include "cindersfurnish.h"
++#include "cinderspath.h"
++#include "cinderssketch.h"
++#include "cindersmaplint.h"
++#ifdef CINDERS_QT_SLOTS_PUSHED
++#pragma pop_macro("slots")
++#undef CINDERS_QT_SLOTS_PUSHED
++#endif
++#include "dmedatadir.h"
++
++#include <QDir>
++#include <QFile>
++#include <QString>
++#include <QStringList>
++#include <string>
++#include <vector>
++
++struct CindersRuleState {
++    // auto rules (data/1098/cinders/cinders_autorules.json)
++    bool rulesLoaded = false;
++    QString rulesPath;
++    QStringList rulesErrors;
++    cinders_autorules::RuleSet rules;
++    // Fill by Example: the sample learned from a selection
++    bool sampleReady = false;
++    cinders_wfc::Model sample;
++    int sampleTiles = 0;
++    // the ground brushes of the editor's brushes.json (colour sketch, road brush)
++    bool groundsLoaded = false;
++    QString groundsError;
++    cinders_tile::GroundTable grounds;
++    cinders_json::Value brushesRoot;
++    // the decoration kits (data/1098/cinders/decor_kits.json)
++    bool kitsLoaded = false;
++    QString kitsError;
++    cinders_furnish::Kits kits;
++    // the road brush: the points clicked (map tiles) and the roads laid this session (for the plan export)
++    struct Stroke {
++        std::vector<cinders_path::Pt> points;
++        int z = 7;
++        int width = 1;
++    };
++    std::vector<cinders_path::Pt> roadPoints;
++    int roadZ = 7;
++    std::vector<Stroke> roads;
++};
++
++// the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
++struct CindersEditSave {
++    bool bulk = false, automagic = false, fx = false, ownGroup = true;
++};
++
++// "English (pt-BR)", the way the menu labels of the earlier patches read (cindersToolLabel, O824)
++inline QString cindersBoth(const cinders_tile::Label &l)
++{
++    const QString en = QString::fromUtf8(l.en), pt = QString::fromUtf8(l.pt);
++    return pt.isEmpty() || pt == en ? en : en + QStringLiteral(" (") + pt + QStringLiteral(")");
++}
++
++// the client version folder that holds our cinders/ folder (data/1098 first, else the first that has one)
++inline QString cindersVersionDir()
++{
++    const QDir data(dmeDataDir());
++    QStringList candidates{data.filePath(QStringLiteral("1098"))};
++    for (const QString &dir : data.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
++        candidates << data.filePath(dir);
++    for (const QString &dir : candidates)
++        if (QDir(dir).exists(QStringLiteral("cinders"))) return dir;
++    return candidates.first();
++}
++
++inline QString cindersDataFile(const QString &name)
++{
++    return QDir(cindersVersionDir()).filePath(QStringLiteral("cinders/") + name);
++}
++
++inline bool cindersReadJson(const QString &path, cinders_json::Value &out, QString *error)
++{
++    QFile file(path);
++    if (!file.open(QIODevice::ReadOnly)) {
++        if (error) *error = QStringLiteral("Cannot read %1").arg(path);
++        return false;
++    }
++    std::string why;
++    if (!cinders_json::parse(file.readAll().toStdString(), out, &why)) {
++        if (error) *error = QStringLiteral("%1: %2").arg(path, QString::fromStdString(why));
++        return false;
++    }
++    return true;
++}
++
++#endif
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+new file mode 100644
+index 0000000..6da7dce
+--- /dev/null
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -0,0 +1,360 @@
++// Cinders of Chaos (O839): the rule cores of O837 wired into the editor. This file holds what the tools share (the
++// state, the labels, a box of the map read as a cinders_tile::Grid, one undo step round a rule edit) and the auto
++// rules: data/1098/cinders/cinders_autorules.json (editor/core/cindersautorules.h) run on the selection (Tools >
++// "Apply auto rules to selection") or, with "Auto rules while painting" on, on the box of each brush stroke before
++// the stroke's undo step closes, so one Ctrl+Z takes the stroke and what the rules laid.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QSet>
++#include <QSettings>
++#include <algorithm>
++#include <map>
++#include <vector>
++
++namespace car = cinders_autorules;
++namespace ct = cinders_tile;
++
++namespace {
++
++// the menu words of the rule tools: English and pt-BR, shown "English (pt-BR)"
++ct::Label ruleLabel(const QString &key)
++{
++    if (key == QLatin1String("autoRules")) return car::panelTitle();
++    if (key == QLatin1String("whilePainting")) return {"Auto rules while painting", "Regras automáticas ao pintar"};
++    if (key == QLatin1String("applySelection"))
++        return {"Apply auto rules to selection", "Aplicar regras automáticas na seleção"};
++    if (key == QLatin1String("ruleGroups")) return {"Auto rule groups", "Grupos de regras automáticas"};
++    if (key == QLatin1String("reloadRules")) return {"Reload auto rules", "Recarregar regras automáticas"};
++    if (key == QLatin1String("learnSample")) return {"Learn sample from selection", "Aprender amostra da seleção"};
++    if (key == QLatin1String("fillExample")) return {"Fill selection by example", "Preencher seleção pelo exemplo"};
++    if (key == QLatin1String("import")) return {"Import", "Importar"};
++    if (key == QLatin1String("export")) return {"Export", "Exportar"};
++    if (key == QLatin1String("colourSketch")) return {"Colour sketch...", "Desenho de cores..."};
++    if (key == QLatin1String("mapErrors")) return {"Map errors", "Erros do mapa"};
++    if (key == QLatin1String("furnish")) return {"Furnish room...", "Mobiliar sala..."};
++    if (key == QLatin1String("roadBrush")) return {"Road brush", "Pincel de estrada"};
++    if (key == QLatin1String("exportPlan")) return {"Export area plan...", "Exportar plano de área..."};
++    return {"", ""};
++}
++
++} // namespace
++
++CindersRuleState &MapView::cindersState()
++{
++    if (!m_cindersState) m_cindersState = std::make_shared<CindersRuleState>();
++    return *m_cindersState;
++}
++
++QString MapView::cindersRuleLabel(const QString &key) const
++{
++    const ct::Label l = ruleLabel(key);
++    return l.en[0] ? cindersBoth(l) : key;
++}
++
++void MapView::setCindersStatus(const QString &text)
++{
++    if (m_cindersStatus == text) return;
++    m_cindersStatus = text;
++    emit cindersStatusChanged();
++}
++
++void MapView::setAutoRulesWhilePainting(bool on)
++{
++    if (m_autoRulesWhilePainting == on) return;
++    m_autoRulesWhilePainting = on;
++    emit cindersRulesChanged();
++}
++
++// the tiles of floor z in the box x0..x0+w-1, y0..y0+h-1: the first item is the ground when it is one, the others
++// bottom first (border pieces too: a rule may look for them)
++void MapView::cindersReadGrid(int x0, int y0, int z, ct::Grid &grid) const
++{
++    if (!m_otbm) return;
++    m_otbm->forEachTileInRegion(x0, y0, x0 + grid.w - 1, y0 + grid.h - 1, z, [&](const OtbmTile &tile) {
++        const int gx = tile.x - x0, gy = tile.y - y0;
++        if (!grid.in(gx, gy)) return;
++        ct::Tile &t = grid.at(gx, gy);
++        t = ct::Tile{};
++        bool first = true;
++        for (const OtbmMapItem &mi : tile.items) {
++            if (first && itemCategory(mi.server_id) == 0) t.ground = mi.server_id;
++            else t.items.push_back(mi.server_id);
++            first = false;
++        }
++    });
++}
++
++// the box of the selected tiles of floor z; false when none is selected there
++bool MapView::cindersSelectionBox(int z, int &x0, int &y0, int &x1, int &y1) const
++{
++    bool any = false;
++    x0 = y0 = 65535;
++    x1 = y1 = 0;
++    for (quint64 key : m_selectionController.selected()) {
++        if (selZ(key) != z) continue;
++        any = true;
++        x0 = std::min(x0, selX(key));
++        x1 = std::max(x1, selX(key));
++        y0 = std::min(y0, selY(key));
++        y1 = std::max(y1, selY(key));
++    }
++    return any;
++}
++
++void MapView::cindersBeginEdit(CindersEditSave &save)
++{
++    beginEditBatch();
++    save.bulk = m_brushController.bulkEdit();
++    save.automagic = m_brushController.automagic();
++    save.fx = m_placeEffect;
++    m_brushController.setBulkEdit(true);
++    m_brushController.automagic() = false;
++    m_placeEffect = false;
++    if (save.ownGroup) m_otbm->beginUndoGroup();
++}
++
++// borders laid again on the given tiles (map position keys of the current floor), then the undo step closes
++void MapView::cindersEndEdit(const CindersEditSave &save, const QSet<quint64> &borderAt)
++{
++    if (!borderAt.isEmpty() && m_brushController.store() && m_brushController.store()->hasData()) {
++        m_brushController.automagic() = true;
++        m_groundNameCache.clear();
++        for (const quint64 pk : borderAt) {
++            const int bx = static_cast<int>(pk >> 32), by = static_cast<int>(pk & 0xffffffffu);
++            if (bx < 0 || by < 0 || bx > 65535 || by > 65535) continue;
++            recomputeBordersAt(bx, by);
++        }
++        m_groundNameCache.clear();
++    }
++    if (save.ownGroup) m_otbm->endUndoGroup();
++    m_placeEffect = save.fx;
++    m_brushController.automagic() = save.automagic;
++    m_brushController.setBulkEdit(save.bulk);
++    endEditBatch();
++}
++
++bool MapView::cindersLoadRules(QString *error)
++{
++    CindersRuleState &st = cindersState();
++    if (st.rulesLoaded) return true;
++    st.rulesPath = cindersDataFile(QStringLiteral("cinders_autorules.json"));
++    cinders_json::Value root;
++    QString why;
++    if (!cindersReadJson(st.rulesPath, root, &why)) {
++        if (error) *error = why;
++        return false;
++    }
++    std::vector<std::string> errors;
++    st.rules = car::fromJson(root, errors);
++    st.rulesErrors.clear();
++    for (const std::string &e : errors) st.rulesErrors << QString::fromStdString(e);
++    // the groups the mapper switched off stay off across sessions
++    const QStringList off = QSettings().value(QStringLiteral("cindersRules/groupsOff")).toStringList();
++    for (car::Group &g : st.rules.groups)
++        if (off.contains(QString::fromStdString(g.name))) g.enabled = false;
++    st.rulesLoaded = true;
++    return true;
++}
++
++QVariantMap MapView::autoRulesInfo()
++{
++    QVariantMap result;
++    QString error;
++    result.insert(QStringLiteral("success"), cindersLoadRules(&error));
++    if (!error.isEmpty()) {
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    const CindersRuleState &st = cindersState();
++    QVariantList groups;
++    for (const car::Group &g : st.rules.groups)
++        groups.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(g.name)},
++                                  {QStringLiteral("label"), cindersBoth({g.labelEn.empty() ? g.name.c_str() : g.labelEn.c_str(),
++                                                                         g.labelPt.c_str()})},
++                                  {QStringLiteral("rules"), static_cast<int>(g.rules.size())},
++                                  {QStringLiteral("enabled"), g.enabled}});
++    result.insert(QStringLiteral("groups"), groups);
++    result.insert(QStringLiteral("path"), st.rulesPath);
++    result.insert(QStringLiteral("errors"), st.rulesErrors);
++    return result;
++}
++
++QVariantMap MapView::reloadAutoRules()
++{
++    cindersState().rulesLoaded = false;
++    QVariantMap info = autoRulesInfo();
++    if (info.value(QStringLiteral("success")).toBool())
++        info.insert(QStringLiteral("log"), QStringLiteral("Auto rules: %1 groups read from %2%3.")
++                                               .arg(info.value(QStringLiteral("groups")).toList().size())
++                                               .arg(cindersState().rulesPath)
++                                               .arg(cindersState().rulesErrors.isEmpty()
++                                                        ? QString()
++                                                        : QStringLiteral("; left out: ") + cindersState().rulesErrors.join(QStringLiteral("; "))));
++    emit cindersRulesChanged();
++    return info;
++}
++
++void MapView::setAutoRuleGroupEnabled(const QString &group, bool enabled)
++{
++    if (!cindersLoadRules(nullptr)) return;
++    QStringList off;
++    for (car::Group &g : cindersState().rules.groups) {
++        if (QString::fromStdString(g.name) == group) g.enabled = enabled;
++        if (!g.enabled) off << QString::fromStdString(g.name);
++    }
++    QSettings().setValue(QStringLiteral("cindersRules/groupsOff"), off);
++    emit cindersRulesChanged();
++}
++
++// the box x0..x1, y0..y1 of floor z (only its selected tiles when selectionOnly) grown by the rules' reach is read,
++// the rules run on it with the changes held to the box, and the changes are laid in order; ownGroup false: the
++// caller's undo step (a stroke) is open and takes them
++QVariantMap MapView::cindersRunRules(int x0, int y0, int x1, int y1, int z, bool selectionOnly, bool ownGroup)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    QString error;
++    if (!cindersLoadRules(&error)) {
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    const CindersRuleState &st = cindersState();
++    const int reach = car::reach(st.rules);
++    const int gx0 = std::max(0, x0 - reach), gy0 = std::max(0, y0 - reach);
++    const int gx1 = std::min(65535, x1 + reach), gy1 = std::min(65535, y1 + reach);
++    const int w = gx1 - gx0 + 1, h = gy1 - gy0 + 1;
++    if (w <= 0 || h <= 0 || static_cast<qint64>(w) * h > 1024LL * 1024LL) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Auto rules: at most 1024 x 1024 tiles at a time."));
++        return result;
++    }
++    ct::Grid grid(w, h);
++    std::vector<uint8_t> mask(static_cast<size_t>(w) * h, 0);
++    car::RunOptions opts;
++    opts.seed = static_cast<uint32_t>(std::max(1, QSettings().value(QStringLiteral("cindersRules/seed"), 1).toInt()));
++    opts.originX = gx0;
++    opts.originY = gy0;
++    opts.mask = &mask;
++    std::vector<car::Change> changes;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        cindersReadGrid(gx0, gy0, z, grid);
++        for (int y = y0; y <= y1; ++y)
++            for (int x = x0; x <= x1; ++x)
++                if (!selectionOnly || m_selectionController.selected().contains(selKey(x, y, z)))
++                    mask[static_cast<size_t>(y - gy0) * w + (x - gx0)] = 1;
++        changes = car::run(st.rules, grid, opts);
++    }
++    int placed = 0, replaced = 0, removed = 0;
++    std::map<std::string, int> perRule;
++    if (!changes.empty()) {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        save.ownGroup = ownGroup;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (const car::Change &c : changes) {
++            const int mx = gx0 + c.x, my = gy0 + c.y;
++            const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++            int index = -1;
++            if (c.kind != car::Action::Place && tile)
++                for (int i = 0; i < static_cast<int>(tile->items.size()); ++i)
++                    if (tile->items[static_cast<size_t>(i)].server_id == c.oldId) {
++                        index = i;
++                        break;
++                    }
++            if (c.kind == car::Action::Place) {
++                placeItemOnFloor(mx, my, z, c.newId);
++                ++placed;
++            } else if (index < 0) {
++                continue;
++            } else if (c.kind == car::Action::Replace) {
++                if (!m_otbm->setItemServerIdAt(mx, my, z, index, static_cast<uint16_t>(c.newId))) continue;
++                onTileEdited(mx, my, z);
++                if (index == 0 && itemCategory(static_cast<uint16_t>(c.newId)) == 0)
++                    for (int dy = -1; dy <= 1; ++dy)
++                        for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(mx + dx, my + dy));
++                ++replaced;
++            } else {
++                if (!m_otbm->removeItemAt(mx, my, z, index)) continue;
++                onTileEdited(mx, my, z);
++                ++removed;
++            }
++            ++perRule[c.rule];
++        }
++        cindersEndEdit(save, borderAt);
++        refreshAfterEdit(0);
++        if (ownGroup) {
++            emit contentUpdated();
++            update();
++        }
++    }
++    QStringList top;
++    std::vector<std::pair<int, std::string>> byCount;
++    for (const auto &kv : perRule) byCount.emplace_back(-kv.second, kv.first);
++    std::sort(byCount.begin(), byCount.end());
++    for (size_t i = 0; i < byCount.size() && i < 4; ++i)
++        top << QStringLiteral("%1 x%2").arg(QString::fromStdString(byCount[i].second)).arg(-byCount[i].first);
++    const int total = placed + replaced + removed;
++    const QString log = total == 0
++        ? QStringLiteral("Auto rules: nothing to lay here.")
++        : QStringLiteral("Auto rules: %1 placed, %2 replaced, %3 removed (%4).%5")
++              .arg(placed).arg(replaced).arg(removed).arg(top.join(QStringLiteral(", ")))
++              .arg(ownGroup ? QStringLiteral(" Ctrl+Z undoes.") : QString());
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), total);
++    result.insert(QStringLiteral("log"), log);
++    setCindersStatus(log);
++    return result;
++}
++
++QVariantMap MapView::applyAutoRulesToSelection()
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    int x0, y0, x1, y1;
++    if (!cindersSelectionBox(z, x0, y0, x1, y1)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Auto rules: select an area of this floor first."));
++        return result;
++    }
++    return cindersRunRules(x0, y0, x1, y1, z, true, true);
++}
++
++// every footprint of a stroke grows the box by the brush size
++void MapView::cindersNoteStroke(int x, int y)
++{
++    if (!m_autoRulesWhilePainting) return;
++    const int r = std::max(0, m_brushController.size());
++    if (!m_cindersStrokeBox) {
++        m_cindersStrokeX0 = x - r;
++        m_cindersStrokeY0 = y - r;
++        m_cindersStrokeX1 = x + r;
++        m_cindersStrokeY1 = y + r;
++        m_cindersStrokeBox = true;
++        return;
++    }
++    m_cindersStrokeX0 = std::min(m_cindersStrokeX0, x - r);
++    m_cindersStrokeY0 = std::min(m_cindersStrokeY0, y - r);
++    m_cindersStrokeX1 = std::max(m_cindersStrokeX1, x + r);
++    m_cindersStrokeY1 = std::max(m_cindersStrokeY1, y + r);
++}
++
++// called while the stroke's undo group is still open: the rules' changes join the stroke's undo step. An erase
++// stroke runs no rule (it would lay again what was just taken away).
++void MapView::cindersRulesAfterStroke()
++{
++    const bool run = m_autoRulesWhilePainting && m_cindersStrokeBox && m_otbm && !m_brushController.eraseStroke();
++    const int x0 = std::max(0, m_cindersStrokeX0), y0 = std::max(0, m_cindersStrokeY0);
++    const int x1 = std::min(65535, m_cindersStrokeX1), y1 = std::min(65535, m_cindersStrokeY1);
++    m_cindersStrokeBox = false;
++    if (!run || x1 < x0 || y1 < y0) return;
++    const QVariantMap r = cindersRunRules(x0, y0, x1, y1, m_navigationController.floor(), false, false);
++    if (!r.value(QStringLiteral("success")).toBool())
++        setCindersStatus(r.value(QStringLiteral("error")).toString());
++}
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+index 3056fde..ef679c7 100644
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -398,6 +398,7 @@ void MapView::mousePressEvent(QMouseEvent *event)
+ 
+         m_brushController.beginStroke(
+             m_editController.eraseMode() || (event->modifiers() & Qt::ControlModifier) != 0);
++        cindersResetStroke(); // Cinders (O839)
+         const QPoint t = tileAtScreen(event->position());
+ 
+         m_dragDraw = (event->modifiers() & Qt::ShiftModifier) != 0 && brushCanDrag();
+@@ -769,6 +770,7 @@ void MapView::mouseReleaseEvent(QMouseEvent *event)
+             m_dragDraw = false;
+             emit contentUpdated(); update();
+         } else if (m_otbm) {
++            cindersRulesAfterStroke(); // Cinders (O839): auto rules while painting, in this undo step
+             m_otbm->endUndoGroup();
+             emit contentUpdated();
+             update();
+diff --git a/editor/qml/components/DmeStatusBar.qml b/editor/qml/components/DmeStatusBar.qml
+index 51c1ffa..84c2441 100644
+--- a/editor/qml/components/DmeStatusBar.qml
++++ b/editor/qml/components/DmeStatusBar.qml
+@@ -127,6 +127,16 @@ Rectangle {
+                     text: bar.tibiaUi && bar.itemServerId>0 ? "Item #"+bar.itemServerId : bar.itemText || (bar.compact ? "" : "No item"); elide: Text.ElideRight
+                     color: bar.itemText ? Colors.c("text") : Colors.c("placeholder"); font.family: Colors.family(); font.pixelSize: Colors.size(13); font.bold: Colors.bold()
+                 }
++                // Cinders of Chaos (O839): the last line of a rule tool (auto rules, fill by example, sketch, furnish)
++                Text {
++                    objectName: "statusCindersRules"
++                    visible: bar.mapView.cindersStatus !== ""
++                    Layout.fillWidth: true
++                    Layout.maximumWidth: parent.width * 0.6
++                    text: bar.mapView.cindersStatus
++                    elide: Text.ElideRight
++                    color: Colors.c("accent"); font.family: Colors.family(); font.pixelSize: Colors.size(12); font.bold: Colors.bold()
++                }
+             }
+             MouseArea { id: itemHover; anchors.fill: parent; acceptedButtons: Qt.NoButton; hoverEnabled: true }
+             ToolTip.visible: itemHover.containsMouse && bar.itemText !== ""
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 2e88455..347dcdd 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
+ import QtQuick
+ import QtQuick.Controls
+ import QtQml.Models
++import QtCore
+ import Tibia 1.0
+ import "../style"
+ 
+@@ -44,6 +45,24 @@ DmeMenuBar {
+     required property var borderizeConfirm
+     required property var randomizeConfirm
+     required property var aboutDialog
++
++    // Cinders of Chaos (O839): "Auto rules while painting" is kept across sessions
++    Settings {
++        id: cindersRuleSettings
++        category: "cindersRules"
++        property bool whilePainting: false
++    }
++    Binding {
++        target: menuBar.mapView
++        property: "autoRulesWhilePainting"
++        value: cindersRuleSettings.whilePainting
++    }
++    property var cindersRuleGroups: []
++    function refreshCindersRuleGroups() {
++        const info = menuBar.mapView.autoRulesInfo();
++        menuBar.cindersRuleGroups = info.success ? info.groups : [];
++        return info;
++    }
+     signal activityRequested()
+     property int menuLeftInset: 4
+     property int menuVerticalOffset: -4
+@@ -644,6 +663,62 @@ DmeMenuBar {
+             }
+         }
+         MenuSeparator {}
++        // Cinders of Chaos (O839): the auto rules of data/1098/cinders/cinders_autorules.json
++        Action {
++            id: hotkeyAction_auto_rules_while_painting
++            shortcut: menuBar.commandShortcut("auto_rules_while_painting")
++            text: menuBar.mapView.cindersRuleLabel("whilePainting")
++            checkable: true
++            checked: cindersRuleSettings.whilePainting
++            onTriggered: {
++                cindersRuleSettings.whilePainting = !cindersRuleSettings.whilePainting;
++                if (cindersRuleSettings.whilePainting) {
++                    const info = menuBar.refreshCindersRuleGroups();
++                    if (!info.success)
++                        menuBar.appController.showToast(info.error);
++                }
++            }
++        }
++        Action {
++            id: hotkeyAction_apply_auto_rules_selection
++            shortcut: menuBar.commandShortcut("apply_auto_rules_selection")
++            text: menuBar.mapView.cindersRuleLabel("applySelection")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++            onTriggered: {
++                const r = menuBar.mapView.applyAutoRulesToSelection();
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
++        DmeMenu {
++            id: cindersRuleGroupMenu
++            title: menuBar.mapView.cindersRuleLabel("ruleGroups")
++            onAboutToShow: menuBar.refreshCindersRuleGroups()
++            Instantiator {
++                model: menuBar.cindersRuleGroups
++                delegate: DmeMenuItem {
++                    required property var modelData
++                    text: modelData.label + " (" + modelData.rules + ")"
++                    checkable: true
++                    checked: modelData.enabled
++                    onTriggered: {
++                        menuBar.mapView.setAutoRuleGroupEnabled(modelData.name, !modelData.enabled);
++                        menuBar.refreshCindersRuleGroups();
++                    }
++                }
++                onObjectAdded: (index, object) => cindersRuleGroupMenu.insertItem(index, object)
++                onObjectRemoved: (index, object) => cindersRuleGroupMenu.removeItem(object)
++            }
++            MenuSeparator {}
++            Action {
++                text: menuBar.mapView.cindersRuleLabel("reloadRules")
++                onTriggered: {
++                    const r = menuBar.mapView.reloadAutoRules();
++                    menuBar.refreshCindersRuleGroups();
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
++        }
++        MenuSeparator {}
+ 
+ 
+         Action {

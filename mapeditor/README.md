@@ -150,11 +150,16 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0044 map-lint-core | Map error rules of the tile and house audits (O511, O513) in C++, `editor/core/cindersmaplint.h` (O837, below). New file only. | None (rules) | n/a |
 | 0045 room-furnish-core | Room furnished by a theme kit of the area planner, `editor/core/cindersfurnish.h` (O837, below). New file only. | None (rules) | n/a |
 | 0046 path-brush-plan-export-core | Road brush (A*, smoothing, width 1-3, road ground) and the area plan export, `editor/core/cinderspath.h` (O837, below). New file only. | None (rules) | n/a |
+| 0047 auto-rules-ui | Tools > Auto rules while painting (in the stroke's undo step), Apply auto rules to selection, Auto rule groups; the status line of the rule tools (O839, below). | None (feature) | n/a |
+| 0048 fill-example-furnish-ui | Tools > Learn sample from selection, Fill selection by example, Furnish room... (O839, below). | None (feature) | n/a |
+| 0049 colour-sketch-import | File > Import > Colour sketch...: a PNG becomes grounds at the cursor or the selection corner (O839, below). | None (feature) | n/a |
+| 0050 map-errors-panel | Tools > Map errors: a docked or floating panel of the map audit findings for the selection or the whole map (O839, below). | None (feature) | n/a |
+| 0051 road-brush-plan-export | Road brush under the brush size (width 1-3, road ground); File > Export > Export area plan... (O839, below). | None (feature) | n/a |
 
-All thirty-four apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
-2026-12-02). 0040-0046 (O837) add new header files only and change no editor file, so they need no build until
-the UI step wires them in. 0015-0021 compiled on Windows and passed the upstream `ctest` subset in `mapeditor-build.yml` run
-46683079787 (main 6df4c53, O824, O825, below). 0022-0027 still need a `mapeditor-build.yml` run.
+All thirty-nine apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
+2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
+the menus and the palette bar, so they come after 0046 in the order. 0015-0021 compiled on Windows and passed the upstream `ctest` subset in `mapeditor-build.yml` run
+46683079787 (main 6df4c53, O824, O825, below). 0022-0027 and 0047-0051 still need a `mapeditor-build.yml` run.
 CI builds them on Windows. 0001-0014 were also built on Linux (Qt 6.10.3, gcc, O789) and passed
 the upstream CI `ctest` subset plus `ground_border_priority`, `map_item_locations`, `map_goto_render` and
 `advanced_brush_qml` (all QML tests) under Xvfb.
@@ -609,7 +614,8 @@ only. No code was copied from another editor; GPL tools were read for ideas, nev
 plain C++17 header under `editor/core/` with no Qt, deterministic by seed. Each has a g++ test in `mapeditor/tools/`,
 run with `-Wall -Wextra` and under the address and undefined behaviour sanitizers. The CI step "Map editor rule cores
 (O837)" cuts the headers out of the patches with awk. The patches add new files only: no editor file and no
-`CMakeLists.txt` changes. A later step wires them into the UI; the plan per core is below.
+`CMakeLists.txt` changes. Patches 0047-0051 wire them into the UI (O839, "Rule tools in the editor" below); the plan
+per core that they followed is below.
 
 | Core | Patch | Test | What it does |
 |---|---|---|---|
@@ -621,7 +627,7 @@ run with `-Wall -Wextra` and under the address and undefined behaviour sanitizer
 | `cindersfurnish.h` | 0045 | `furnish_core_test.cpp` | Room furnished by theme with a kit of `server/tools/areaplan/decor_kits.json` (crypt, vault, cave, ...), by the rules of `area_plan_decor.py`. Hung pieces on walls with the room south or east of them, corners (cobwebs only north-west), props against the walls, centre pieces with 2-5 details, light props, floor detail dense at the walls. The door path is reserved. Nothing stands on a door or is drawn over it. A blocking piece goes only where the walkable tiles stay joined. Density and light 0-2.5. |
 | `cinderspath.h` | 0046 | `path_core_test.cpp`, `plan_export_test.py` | Road brush: A* through the clicked points with a turn penalty and tile costs, string pulling, width 1-3, the road ground painted into a plan for `borderize()`. Plan export: a region with its marked zones, roads, river strokes and raised rectangles becomes `{"region", "plan"}`, the plan in `chaos-area-plan/1`. Zones get `at` and `place`, a road gives paths between the zones it joins, a zone no road joins gets a path from the nearest one, rivers take their main direction, raised rectangles become plateaus. `notes` lists what was clamped or left out. `path_core_test --write` writes `plan_export_vectors.json` and the test holds it; `plan_export_test.py` runs `area_plan_core.validate` (no ERROR) and `layout` on each plan. |
 
-**Wiring plan (the UI step).** Each core is called from a new `mapview_cinders*.cpp` beside the
+**Wiring plan (the UI step, wired by O839).** Each core is called from a new `mapview_cinders*.cpp` beside the
 `mapview_cinderstools.cpp` of 0024, inside one undo step (the editor's action queue). Its English and pt-BR words
 come from the core's labels.
 
@@ -646,14 +652,46 @@ come from the core's labels.
   and `borderize()` on the touched box. File > Export > "Export Area Plan..." (`exportLabel()`): the selection is the
   region, the mapper marks zone rectangles in a small dialog, the session's road and water strokes go in. The JSON is
   saved for `server/tools/area_planner.py`, the notes shown first.
-- Data: `merge_brushes.py` copies `cinders_scenarios.json` today. At wiring time it must also copy
-  `cinders_autorules.json`, `cinders_sketch.json` and `decor_kits.json` into `data/1098/cinders/`, with a case in
-  `merge_brushes_test.py`.
+- Data: `merge_brushes.py` copies `cinders_scenarios.json`, and since O839 also `cinders_autorules.json`,
+  `cinders_sketch.json` and `decor_kits.json` into `data/1098/cinders/` (case `test_rule_files` in
+  `merge_brushes_test.py`).
 
 **Checked here.** The series 0001-0024 plus 0040-0046 applies with `check_patches.sh` and with `patch -p1 --fuzz=0`
 on an export of the pin. Each header passes `g++ -std=c++17 -fsyntax-only -Wall -Wextra` on its own. No file of
 0040-0046 includes Qt, so there is nothing to check against the Qt headers. All seven tests pass with `-Wall -Wextra
--Werror` and under the sanitizers. Not built on Windows: nothing calls them yet.
+-Werror` and under the sanitizers. Not built on Windows yet: 0047-0051 call them.
+
+## Rule tools in the editor (O839)
+
+Patches 0047-0051 call the O837 cores from five new files beside `mapview_cinderstools.cpp`:
+`editor/map/mapview_cindersrules.cpp`, `mapview_cindersfill.cpp`, `mapview_cinderssketch.cpp`,
+`mapview_cinderslint.cpp` and `mapview_cindersroad.cpp`. They share `editor/map/mapview_cinders_p.h`, which keeps the
+state of a session and includes the cores. Qt defines `slots` as a macro and the tile core has a member of that name,
+so the header sets the macro aside while it reads the cores. Menu words are English with the pt-BR in brackets, the
+way 0024 shows them (`cindersRuleLabel()`). Each tool that changes the map is one undo step, and the grounds it lays
+are bordered by the editor's own border logic. The line of the last tool shows in the fluent status bar and as a
+toast. The data files come from `data/1098/cinders/`, copied there by `merge_brushes.py`. The ground brushes come
+from the editor's `data/1098/brushes.json`, where `merge_brushes.py` puts ours.
+
+| Patch | Where | What it does |
+|---|---|---|
+| 0047 | Tools > Auto rules while painting / Apply auto rules to selection / Auto rule groups | Reads `cinders_autorules.json`. With the switch on, each brush stroke runs the rules on the stroke's box grown by the rules' reach, inside the stroke's undo step; an erase stroke runs nothing. A group switched off is kept in the settings. |
+| 0048 | Tools > Learn sample from selection / Fill selection by example / Furnish room... | The sample is kept for the session, border pieces left out. The fill takes the selected tiles with nothing on them; painted tiles of the selection and its ring are kept. The status line gives the disagreements when no full solution was found. Furnish room: kit, density and light 0-250 %, variation; wall brush pieces are walls, door items are doors, a tile that holds an item is left alone. |
+| 0049 | File > Import > Colour sketch... | PNG through QImage. Palette `cinders_sketch.json` or the scenario panel's colours; a palette brush not in `brushes.json` is named. Pixels per tile, smoothing, tolerance, variation. Preview with counts and the unknown colours. Lays at the cursor or the selection corner; house tiles left alone. At most 1024 x 1024 tiles. |
+| 0050 | Tools > Map errors | Panel docked left or right of the map, or floating. Scope selection or whole map; Refresh; a filter per code; double-click goes to the tile or the house entry. Border sets and wall brushes from `brushes.json`: a wall brush made of horizontal, vertical, corner and pole pieces only. Houses judged whole. At most 5,000 rows listed. |
+| 0051 | Brush size box > Road brush; File > Export > Export area plan... | Clicks add road points; Lay road routes round water, walls, doors, houses and blocking items, widens to 1-3 and lays the road ground in one undo step. Export: the selection is the region, zones and raised rectangles from later selections, the session's roads on the region's floor; notes first, then the JSON for `server/tools/area_planner.py`. |
+
+Eight new hotkey commands, unbound by default. New QML: `dialogs/CindersFurnishDialog.qml`,
+`dialogs/CindersSketchDialog.qml`, `dialogs/CindersPlanExportDialog.qml`, their `tools/*DialogTool.qml` wrappers and
+`components/CindersMapErrorsPanel.qml`.
+
+**Checked here.** The series applies with `check_patches.sh` and with `patch -p1 --fuzz=0` on an export of the pin;
+the result equals the work tree. Every changed `.cpp` passes `g++ -std=c++20 -fsyntax-only -Wall -Wextra` against the
+Qt 6 headers of a Linux machine. Every changed QML file parses with `qmlformat`. The O837 core tests pass. Not built
+or run yet: it needs a `mapeditor-build.yml` run and a try on a map.
+
+Left: river strokes for the export (only roads are drawn today), a fix button in the Map errors panel, a road preview
+of the route under the cursor before the click, the right-click entries of the wiring plan.
 
 ## Findings without a patch yet
 

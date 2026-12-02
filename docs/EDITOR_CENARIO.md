@@ -1,4 +1,4 @@
-# Editor de mapa: painel de cenário, paletas rápidas, grupos e cartões da paleta, carimbos (O824, O825, O836, O838)
+# Editor de mapa: painel de cenário, paletas rápidas, grupos e cartões da paleta, carimbos, ferramentas de regras (O824, O825, O836, O838, O839)
 
 Guia curto para o dono. Detalhes técnicos: mapeditor/README.md, seções "Scenario panel, quick palettes and select
 same (O824)", "Palette groups and item cards (O825)" e "Usage palettes, theme palettes, stamps and scatter
@@ -257,10 +257,11 @@ Palettes, o botão direito do grupo tem a mesma opção. Chão, parede, tapete, 
 ## Regras e ferramentas novas (O837)
 
 Pedido do dono em 2026-12-02: construir as funções da pesquisa sobre outros editores. A lógica está pronta e testada
-(patches 0040 a 0046). Ainda não há menu nem botão no editor: um próximo passo liga cada parte na tela. Detalhes
-técnicos: mapeditor/README.md, seção "Rule cores (O837)".
+(patches 0040 a 0046). Desde a O839 cada parte tem menu ou botão no editor (patches 0047 a 0051). O passo a
+passo está em "Ferramentas de regras no editor (O839)", abaixo. Detalhes técnicos: mapeditor/README.md, seção
+"Rule cores (O837)".
 
-O que vem, com os nomes que vão aparecer no editor:
+O que cada parte faz:
 
 - **Regras automáticas (Auto Rules).** Regras que você liga e desliga por grupo: borda de água com areia e
   juncos, tochas nas paredes a cada tantos tiles, flores na campina, beira de estrada, neve, caverna. Rodam na
@@ -285,3 +286,79 @@ O que vem, com os nomes que vão aparecer no editor:
 - **Exportar plano de área.** Selecione uma região, marque as zonas (acampamento, caça, tesouro, chefe), as
   estradas e os rios. File > Export > "Exportar plano de área" grava um plano que o gerador de áreas do servidor
   aceita (server/tools/area_planner.py). O editor lista o que ajustou, por exemplo uma zona grande demais.
+
+## Ferramentas de regras no editor (O839)
+
+Chegam na próxima versão do editor que o CI do Windows compilar (patches 0047 a 0051). Os menus aparecem em inglês
+com o português entre parênteses. Cada ferramenta que muda o mapa é um Ctrl+Z só. A linha da última ferramenta
+aparece na barra de status, embaixo.
+
+**Regras automáticas.**
+
+1. Tools > "Auto rules while painting" (Regras automáticas ao pintar): liga e desliga. O editor lembra.
+2. Com ela ligada, pinte normalmente. Ao soltar o mouse, as regras rodam na área do traço. Um Ctrl+Z desfaz o traço
+   e o que as regras puseram. A borracha não roda regras.
+3. Para rodar numa área pronta: selecione e use Tools > "Apply auto rules to selection" (Aplicar regras automáticas
+   na seleção).
+4. Tools > "Auto rule groups" (Grupos de regras automáticas): marque ou desmarque cada grupo. "Reload auto rules"
+   lê de novo o arquivo cinders_autorules.json depois que você editar.
+
+**Preencher pelo exemplo.**
+
+1. Pinte uma área pequena do jeito que quer, com chão e decoração.
+2. Selecione essa área. Tools > "Learn sample from selection" (Aprender amostra da seleção). As bordas ficam de
+   fora; o editor põe de novo.
+3. Apague os tiles que quer preencher. Só tiles vazios são preenchidos.
+4. Selecione a área vazia, de preferência com um pouco do que está pintado em volta. Tools > "Fill selection by
+   example" (Preencher seleção pelo exemplo).
+5. A barra de status diz quantos tiles foram postos. Se não achou solução perfeita, diz quantos pares de vizinhos
+   ficaram diferentes da amostra. Ctrl+Z e tente de novo: cada vez sai outra variação.
+
+**Mobiliar sala.**
+
+1. Selecione a sala: o chão e, se quiser, as paredes e portas em volta.
+2. Tools > "Furnish room..." (Mobiliar sala...).
+3. Escolha o kit (cripta, câmara, caverna e os outros do gerador de áreas), a densidade e a luz, de 0 a 250 %.
+4. "Furnish selection". Tile que já tem item fica como está. O caminho das portas fica livre.
+5. Não gostou: Undo, "New variation" e de novo.
+
+**Mapa a partir de desenho de cores.**
+
+1. Desenhe um PNG com cores chapadas. As cores estão em cinders_sketch.json, ou use as cores do painel de cenário.
+2. File > Import > "Colour sketch..." (Desenho de cores...). "Choose picture..." e escolha o PNG.
+3. Escolha a paleta, os pixels por tile (1 = um pixel por tile), a suavização e a tolerância de cor.
+4. "Preview" mostra o resultado e lista as cores que não estão na paleta. Elas ficam vazias; o editor não chuta.
+5. Ponha o mouse no mapa onde quer o canto de cima à esquerda, ou marque "Place at the selection corner" e selecione
+   o canto. "Lay on map". Tiles de casa ficam como estão. As bordas saem sozinhas.
+
+**Erros do mapa.**
+
+1. Tools > "Map errors" (Erros do mapa) abre o painel. No topo: Left, Right ou Float, para encaixar do lado do mapa
+   ou deixar solto.
+2. Escolha "Selection" ou "Whole map" e clique em "Refresh".
+3. Cada linha traz o erro em inglês e português, a posição e a correção sugerida. A lista de cima filtra por tipo.
+4. Dois cliques numa linha levam até o tile. Erro de casa leva até a entrada da casa.
+5. Corrija e clique em "Refresh" de novo. Mapa grande demora alguns segundos.
+
+**Pincel de estrada.**
+
+1. Embaixo do tamanho do pincel, marque "Road brush" (Pincel de estrada).
+2. Escolha a largura, de 1 a 3, e o chão da estrada.
+3. Clique no mapa nos pontos por onde a estrada passa. O caminho aparece por cima do mapa.
+4. "Lay road" põe a estrada, contornando água, paredes, portas, casas e itens que bloqueiam. "Clear" apaga os
+   pontos.
+5. Desmarque "Road brush" para voltar a pintar.
+
+**Exportar plano de área.**
+
+1. Selecione a região, de 24 a 200 tiles de cada lado. File > Export > "Export area plan..." (Exportar plano de
+   área...). "Use the selection as the region".
+2. Preencha id, nome, bioma, níveis e semente.
+3. Para cada zona: selecione dentro da região, dê um id, escolha o papel (caça, acampamento, chefe, tesouro,
+   passagem) e clique em "Add zone". "Add raised" marca um platô.
+4. As estradas feitas com o pincel de estrada nesse andar entram sozinhas.
+5. "Preview" mostra as notas, o que foi ajustado ou deixado de fora, e o JSON. "Save..." grava o arquivo para o
+   gerador de áreas do servidor (server/tools/area_planner.py).
+
+Ainda não feito: rios no plano exportado (só estradas hoje), botão de corrigir no painel de erros, entradas no
+botão direito do mapa.
