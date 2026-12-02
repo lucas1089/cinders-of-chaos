@@ -97,6 +97,36 @@ do
 	C.storage = saved
 end
 
+-- a creature id above 2^31 (a monster id 2147483949 was seen in a test run): the storage holds a signed 32 bit number,
+-- so the engine refused the raw id and the flag stayed down; the folded key fits and still tells creatures apart
+do
+	local me = player(1)
+	local raw = me.setStorageValue
+	function me:setStorageValue(k, v)
+		if type(v) ~= "number" or v > 2147483647 or v < -2147483648 then
+			error("getNumber out-of-range", 0)
+		end
+		raw(self, k, v)
+	end
+	local big, big2, small = monster(2147483949), monster(2147483950), monster(1073741900)
+	local seen = {}
+	D.run(me, big, function()
+		seen.big = D.isTick(ORIGIN_SPELL, me, big)
+		seen.big2 = D.isTick(ORIGIN_SPELL, me, big2)
+		seen.small = D.isTick(ORIGIN_SPELL, me, small)
+	end)
+	eq(seen.big, true, "a hit on a creature id above 2^31 is a tick inside run")
+	eq(seen.big2, false, "its neighbour id is not")
+	eq(seen.small, false, "nor a low id")
+	eq(D.isTick(ORIGIN_SPELL, me, big), false, "down after run")
+	for _, id in ipairs({1, 500, 2147483646, 2147483647, 2147483648, 4294967295}) do
+		local k = D.flagKey(id)
+		eq(k >= 1 and k <= 2147483646, true, "key of " .. id .. " in range")
+	end
+	eq(D.flagKey(500), 500, "a small id is its own key")
+	eq(D.flagKey(nil), nil, "no id, no key")
+end
+
 -- --------------------------------------------------------------------------------------------------------- sizes
 do
 	-- a side dot: share x the average of the hit over the ticks

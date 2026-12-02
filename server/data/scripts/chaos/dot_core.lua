@@ -24,6 +24,19 @@ end
 D.cfg = cfg
 
 -- ------------------------------------------------------------------------------------------------ the predicate
+-- the stored form of a creature id: a storage value is a signed 32 bit number and a monster or NPC id can be above 2^31
+-- (2147483949 was seen), so the id is folded into 1 .. 2^31 - 1; both sides of the flag use this
+function D.flagKey(id)
+	if type(id) ~= "number" then
+		return nil
+	end
+	local k = id % 2147483647
+	if k <= 0 then
+		k = k + 2147483646
+	end
+	return k
+end
+
 -- true while a scripted tick is dealt to `creature` by the player `attacker` (ChaosDot.run raised the flag)
 function D.flagged(attacker, creature)
 	if not attacker or not creature or not attacker.isPlayer or not attacker:isPlayer() then
@@ -38,7 +51,7 @@ function D.flagged(attacker, creature)
 		return false
 	end
 	local okId, id = pcall(creature.getId, creature)
-	return okId and id == v
+	return okId and D.flagKey(id) == v
 end
 
 -- an engine condition tick, or a scripted tick of a player on `creature`
@@ -56,7 +69,7 @@ function D.run(caster, target, fn, ...)
 	if key and caster and target and caster.setStorageValue and caster.isPlayer and caster:isPlayer() then
 		raised = pcall(function()
 			prev = caster:getStorageValue(key)
-			caster:setStorageValue(key, target:getId())
+			caster:setStorageValue(key, D.flagKey(target:getId()))
 		end)
 	end
 	local res = {pcall(fn, ...)}
