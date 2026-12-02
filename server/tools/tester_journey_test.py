@@ -170,7 +170,7 @@ class World:
             self.flee_at = None
             self.pos, self.hunt, self.mon = TEMPLE, None, None
 
-    async def say(self, text):
+    async def say(self, text, kind=1):
         self.said.append(text)
         if text == J.TOWN_WORDS and self.zone() == 'other' and self.opts['portal']:
             self.portal = (self.pos[0] + 1, self.pos[1], self.pos[2])

@@ -1016,7 +1016,8 @@ do
 	end
 	ChaosItemPrices = {basePrice = function(id) return (types[id] or {}).price or 0 end, saleBlock = function() return nil end}
 	local function it(id, n)
-		return {getId = function() return id end, getCount = function() return n or 1 end, isContainer = function() return false end}
+		return {getId = function() return id end, getCount = function() return n or 1 end, isContainer = function() return false end,
+			getWeight = function() return 1000 * (n or 1) end}
 	end
 	local items = {[0] = it(7618, 90), [1] = it(3002), [2] = it(3001), [3] = it(3003)}
 	local kb = creature(268435480, "Tester Kbg", {store = {[ST] = 1}})
@@ -1027,8 +1028,10 @@ do
 		addItem = function() end}}
 	function kb:getItemCount(id) return id == 7618 and 90 or 0 end
 	function kb:getMoney() return 321 end
+	function kb:getFreeCapacity() return 4250 end
 	check(talks["!tester"].onSay(kb, "!tester", "bag #4") == false, "bag report: consumed")
 	local line = kb.log.msgs[#kb.log.msgs]
+	check(line:find('"free":4250', 1, true) and line:find('"w":1000', 1, true), "O840: bag report: the free capacity and each row's weight: " .. line)
 	check(line:find("[tester-helper] bag ", 1, true) ~= nil, "bag report: the answer line")
 	check(line:find('"seq":4', 1, true) ~= nil, "bag report: numbered")
 	check(line:find('"used":4', 1, true) ~= nil and line:find('"size":20', 1, true) ~= nil, "bag report: slots used of the size")
@@ -1890,6 +1893,18 @@ end
 -- closed test mode (O582): the helper reports the deployed rules
 do
 	check(H.COMMANDS.closed and H.parseCommand("closed") == "closed", "closed is a registered command (O582)")
+	-- O840: the guild's id and name both reach the answer (an `and` in front of the call kept the id only)
+	local tg = creature(268435990, "Tester Agd", {store = {[ST] = 1}})
+	function tg:getGuildLevel() return 2 end
+	local keepG, keepX = ChaosGuild, ChaosTesters
+	ChaosGuild = {guildOf = function() return 7, "Testers Ember", 2 end}
+	ChaosTesters = {guildSide = function(gid, name) return gid == 7 and name == "Testers Ember" and "tester" or nil end}
+	talks["!tester"].onSay(tg, "!tester", "closed #990")
+	check(last(tg):find('"name":"Testers Ember"', 1, true) and last(tg):find('"side":"tester"', 1, true), "O840: closed: the guild's name and side: " .. last(tg))
+	ChaosGuild = {guildOf = function() return nil end}
+	talks["!tester"].onSay(tg, "!tester", "closed #991")
+	check(not last(tg):find('"guild"', 1, true), "O840: closed: no guild, no guild row")
+	ChaosGuild, ChaosTesters = keepG, keepX
 	dofile("data/scripts/chaos/testers_core.lua")
 	local g = H.closedGuards(ChaosTestersCore)
 	local n = 0
@@ -2049,6 +2064,66 @@ do
 	t6.pos = {x = 40, y = 51, z = 8}
 	talks["!tester"].onSay(t6, "!tester", "path dungeon #64")
 	check(last(t6):find('"err":"another floor"', 1, true), "path: another floor, the reason")
+	-- O840: a goal on another floor: the walk to the nearest floor change toward it (a stair stepped on, a ladder or a grate used, a rope
+	-- spot with a rope), the core rules first
+	eq(H.floorWant({x = 1, y = 1, z = 8}, {x = 1, y = 1, z = 7}), "up", "O840: a lower z is up")
+	eq(H.floorWant({x = 1, y = 1, z = 7}, {x = 1, y = 1, z = 9}), "down", "O840: a higher z is down")
+	check(H.floorWant({x = 1, y = 1, z = 7}, {x = 5, y = 1, z = 7}) == nil, "O840: the same floor wants no change")
+	eq(H.floorWay({change = "up"}, "up", false), "step", "O840: a stair up is stepped on")
+	check(H.floorWay({change = "down"}, "up", false) == nil, "O840: a hole is no way up")
+	eq(H.floorWay({use = 1386}, "up", false), "use", "O840: a ladder is used to go up")
+	check(H.floorWay({use = 1386}, "down", false) == nil, "O840: a ladder is no way down")
+	eq(H.floorWay({use = 430}, "down", false), "use", "O840: a sewer grate is used to go down")
+	eq(H.floorWay({ground = 384}, "up", true), "rope", "O840: a rope spot with a rope in the bag")
+	check(H.floorWay({ground = 384}, "up", false) == nil, "O840: a rope spot without a rope is no way")
+	local fmap = {["10,5"] = {change = "up"}, ["3,5"] = {change = "up"}, ["4,4"] = {use = 1386}, ["2,9"] = {change = "down"}}
+	local fat = function(x, y, z) return z == 8 and fmap[x .. "," .. y] or nil end
+	local cands = H.floorCandidates(fat, {x = 5, y = 5, z = 8}, {x = 12, y = 5, z = 7}, 8, false)
+	eq(#cands, 3, "O840: the ways up round the walker, the hole left out")
+	check(cands[1].x == 10 and cands[1].how == "step", "O840: the stair toward the goal first (walk 5 + 2 to the goal)")
+	check(cands[2].x == 4 and cands[2].how == "use", "O840: then the ladder")
+	eq(#H.floorCandidates(fat, {x = 5, y = 5, z = 8}, {x = 12, y = 5, z = 7}, 1, false), 1, "O840: only the radius is read")
+	local fend = H.pathEnd({x = 5, y = 5, z = 8}, {1, 1, 1, 1})
+	check(fend.x == 9 and fend.y == 5, "O840: the end of a walk")
+	eq(H.dirTo(fend, {x = 10, y = 5}), 1, "O840: the step east onto the stair")
+	eq(H.dirTo({x = 5, y = 5}, {x = 4, y = 6}), 4, "O840: south-west")
+	check(H.dirTo({x = 5, y = 5}, {x = 7, y = 5}) == nil and H.dirTo({x = 5, y = 5}, {x = 5, y = 5}) == nil, "O840: no step to a far tile or the same one")
+	local fvia = H.floorVia(cands[1], fend, {clientId = 7})
+	check(fvia.how == "step" and fvia.last == 1 and fvia.change == "up" and fvia.clientId == 7, "O840: the via of a stair names the last step")
+	check(H.floorVia(cands[2], {x = 5, y = 5, z = 8}).last == nil, "O840: a ladder has no last step, it is used")
+
+	-- the command on a mocked map: the bot on floor 8, the mark on floor 7, a stair at 44,51 and a ladder at 38,51
+	local floorTile = Tile
+	TesterHelper.floorCache = {}
+	Tile = function(p)
+		if p.z ~= 8 then return nil end
+		local stair = p.x == 44 and p.y == 51
+		local ladder = p.x == 38 and p.y == 51
+		local item = {getId = function() return 1386 end}
+		return {hasFlag = function(_, f) return stair and f == TILESTATE_FLOORCHANGE end,
+			getGround = function() return {getId = function() return 100 end} end,
+			getItems = function() return ladder and {item} or {} end,
+			getThingIndex = function() return 1 end}
+	end
+	t6.pos = {x = 40, y = 51, z = 8}
+	t6.getPathTo = function(self, pos, minD, maxD)
+		t6.pathAsked = {pos = pos, minD = minD, maxD = maxD}
+		return {1, 1, 1}
+	end
+	talks["!tester"].onSay(t6, "!tester", "path dungeon #70")
+	check(last(t6):find('"via":{', 1, true) and last(t6):find('"how":"step"', 1, true) and last(t6):find('"last":1', 1, true)
+		and last(t6):find('"path":[1,1,1]', 1, true), "O840: path: another floor: the walk to the stair and the step onto it: " .. last(t6))
+	check(t6.pathAsked.pos.x == 44 and t6.pathAsked.maxD == 1, "O840: path: the walk ends next to the stair")
+	t6.getPathTo = function(self, pos) return pos.x == 38 and {3} or false end
+	talks["!tester"].onSay(t6, "!tester", "path dungeon #71")
+	check(last(t6):find('"how":"use"', 1, true) and last(t6):find('"clientId":11386', 1, true) and last(t6):find('"x":38', 1, true),
+		"O840: path: no way to the stair: the ladder, used by its client id: " .. last(t6))
+	t6.getPathTo = function() return false end
+	talks["!tester"].onSay(t6, "!tester", "path dungeon #72")
+	check(last(t6):find('"err":"another floor"', 1, true), "O840: path: no way to any floor change: another floor")
+	Tile = floorTile
+	TesterHelper.floorCache = {}
+	t6.pos = {x = 40, y = 51, z = 8}
 	t6.pos = {x = 40, y = 51, z = 7}
 	talks["!tester"].onSay(t6, "!tester", "path bank #65")
 	check(last(t6):find('"err":"no such place"', 1, true), "path: a kind with no mark on the map")
@@ -3578,8 +3653,13 @@ do
 			node = {prof = "delving", tier = 2, id = 100, clientId = 4000, pos = {x = 70, y = 71, z = 7}, stackpos = 1, d = 12},
 			guide = {mode = "walk", goal = {x = 70, y = 71, z = 7}, reach = {1, 1}, area = "mine", why = "to the nearest delving node"}}
 	end}
+	local keepIT, keepCap = ItemType, t.getFreeCapacity
+	ItemType = function(id) local b = keepIT(id); b.getWeight = function() return id == 2553 and 2500 or 0 end; return b end
+	t.getFreeCapacity = function() return 900 end
 	talks["!tester"].onSay(t, "!tester", "gather #310")
 	l = lastOf(t)
+	check(l:find('"cap":900', 1, true) and l:find('"w":2500', 1, true), "O840: gather state: the free capacity and the tool's weight: " .. l)
+	ItemType, t.getFreeCapacity = keepIT, keepCap
 	check(l:find('"clientId":4000', 1, true) and l:find('"stackpos":1', 1, true) and l:find('"delving":true', 1, true) and l:find('"held":2', 1, true) and l:find('"seq":310', 1, true),
 		"gather state: the tools, the node's client id and stack position: " .. l)
 	talks["!tester"].onSay(t, "!tester", "gather path #311")
@@ -4485,6 +4565,12 @@ do
 	check(out:find('"on":true', 1, true) and out:find('"earn":true', 1, true) and out:find('"hf":1.0500', 1, true) and out:find('"seq":901', 1, true), "spellup state: the switches, H, the number")
 	check(out:find('"sp":1.5000', 1, true) and out:find("[200,3,1.5000]", 1, true), "spellup state: the SP and the rank of the spell")
 	check(out:find('"exp":123456', 1, true) and out:find('"ref":39130589', 1, true), "spellup state: the experience and the model's experience an hour, for the pace")
+	check(not out:find('"sealEarn"', 1, true) or ChaosSpellAwakeningConfig ~= nil, "O840: spellup state: no awakening config, no sealEarn")
+	local keepAw = ChaosSpellAwakeningConfig
+	ChaosSpellAwakeningConfig = {testersEarn = false}
+	say2("spellup #902")
+	check(last(sup):find('"sealEarn":false', 1, true), "O840: spellup state: tester characters earn no Seals, said")
+	ChaosSpellAwakeningConfig = keepAw
 	ChaosSpellForms.entry = function(sid)
 		if sid == 200 then return {[1] = {{kind = "ECHO"}, {kind = "BURST"}}, [2] = {{kind = "AREA"}}} end
 	end

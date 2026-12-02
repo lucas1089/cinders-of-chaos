@@ -37,8 +37,9 @@ class FakeIO:
     async def sleep(self, seconds):
         self.t += seconds
 
-    async def say(self, text):
+    async def say(self, text, kind=1):
         self.said.append(text)
+        self.kinds = getattr(self, 'kinds', []) + [kind]
 
     async def go(self, place):
         self.moves.append(place)
@@ -1542,6 +1543,19 @@ class ClosedMode(unittest.TestCase):
         self.assertEqual(r.status, TX.FAIL)
         self.assertIn('BUG closed_guards', r.bug_line())
         self.assertEqual(self.one(TX.check_closed_guards, ClosedIO()).status, TX.SKIP)
+
+    def test_guards_with_an_empty_guild_row(self):   # O840: "guild None is not a tester guild (side None)" on every bot of O834
+        for guild in ({'id': 4, 'name': None, 'side': None}, {'id': 0, 'name': None, 'side': None}):
+            r = self.one(TX.check_closed_guards, ClosedIO(answers={'closed': closed_answer(guild=guild)}))
+            self.assertEqual(r.status, TX.SKIP, r.detail)
+            self.assertIn('guild row is empty', r.detail)
+            self.assertEqual(TX.closed_problems(closed_answer(guild=guild)), [] if not guild['id'] else
+                             ['guild None is not a tester guild (side None)'])
+        r = self.one(TX.check_closed_guards, ClosedIO(answers={'closed': closed_answer(on=False, guild={'id': 4, 'name': None})}))
+        self.assertEqual(r.status, TX.FAIL, 'a guard fault is still a fault with an empty guild row')
+        r = self.one(TX.check_closed_guards, ClosedIO(answers={'closed': closed_answer(guild={'id': 4, 'name': 'Testers Ember', 'side': 'tester'})}))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('Testers Ember', r.detail)
 
     def arena_io(self, answer):
         both = {'closed': closed_answer(arena=answer)}
@@ -4138,7 +4152,7 @@ class SoloWalk(unittest.TestCase):
         r, io = self.trial(never_open=True)
         self.assertEqual((r.status, 'did not open' in r.detail), (TX.SKIP, True))
         r, _ = self.trial(die_after=3)
-        self.assertEqual((r.status, 'ended before a thrall died' in r.detail), (TX.SKIP, True))
+        self.assertEqual((r.status, 'before a thrall died' in r.detail), (TX.SKIP, True))
 
     def test_the_trial_bugs(self):
         TX.SOLO_FIGHT_MIN = 8.0
@@ -4771,22 +4785,25 @@ class MainQuestWorld:
     NPC, VISIT, TROLLS = 92, 120, 150
 
     def __init__(self, err=None, enabled=True, staff=False, state=1, level=100, stuck_talk=False, stuck_visit=False, never_count=False, no_path=False,
-                 start=1, kinds=None, blocked=()):
+                 start=1, kinds=None, blocked=(), count_cap=None, target=12):
+        self.count_cap, self.target = count_cap, target
         self.err, self.enabled, self.staff, self.state, self.level = err, enabled, staff, state, level
         self.stuck_talk, self.stuck_visit, self.never_count, self.no_path, self.blocked = stuck_talk, stuck_visit, never_count, no_path, set(blocked)
         self.kinds = kinds or ['talk', 'visit', 'kill', 'spell']
         self.step, self.progress, self.pos = start, 0, (60, 5)
         self.said, self.stayed, self.teleports, self.looks = [], 0, 0, 0
-        self.armed = False
+        self.armed, self.channels = False, []
 
     def plan(self):
         kind = self.kinds[self.step - 1]
         if kind == 'talk':
             return {'action': 'talk', 'label': 'Warden Ysolde'}
+        if kind == 'bring':   # O840: the drops of the kill step before it, handed to Ysolde
+            return {'action': 'bring', 'label': 'Warden Ysolde', 'flag': 'tusks'}
         if kind == 'visit':
             return {'action': 'visit', 'label': 'the place', 'radius': 6}
         if kind == 'kill':
-            return {'action': 'kill', 'label': 'Troll', 'monsters': ['Troll'], 'target': 12}
+            return {'action': 'kill', 'label': 'Troll', 'monsters': ['Troll'], 'target': self.target}
         if kind == 'helper':   # O761: the first step, the Helper's Auto setup
             return {'action': 'helper', 'flag': 'helper'}
         if kind == 'late':   # O750: a Chapter 8 step, played by the check of its system
@@ -4801,7 +4818,7 @@ class MainQuestWorld:
                'step': self.step, 'steps': len(self.kinds), 'pos': {'x': self.pos[0], 'y': 5, 'z': 7}}
         if active:
             kind = self.kinds[self.step - 1]
-            out.update(key='step%d' % self.step, stepLevel=8, running=True, progress=self.progress, target=12, plan=self.plan())
+            out.update(key='step%d' % self.step, stepLevel=8, running=True, progress=self.progress, target=self.target, plan=self.plan())
             if kind == 'visit':
                 out['cond'] = {'kind': 'visit', 'label': 'the place', 'radius': 6, 'pos': {'x': self.VISIT, 'y': 5, 'z': 7}}
             if kind == 'kill':
@@ -4813,7 +4830,7 @@ class MainQuestWorld:
         if self.step > len(self.kinds):
             return
         kind = self.kinds[self.step - 1]
-        if kind == 'talk' and self.armed and not self.stuck_talk:
+        if (kind == 'talk' or (kind == 'bring' and getattr(self, 'bring_ok', True))) and self.armed and not self.stuck_talk:
             self.step, self.armed = self.step + 1, False
         elif kind == 'visit':
             if abs(self.pos[0] - self.VISIT) <= 6:
@@ -4821,7 +4838,10 @@ class MainQuestWorld:
                 if self.stayed >= 2 and not self.stuck_visit:
                     self.step, self.stayed = self.step + 1, 0
         elif kind == 'kill' and abs(self.pos[0] - self.TROLLS) <= 6 and not self.never_count:
-            self.progress += 1
+            if self.count_cap is None or self.progress < self.count_cap:
+                self.progress += 1
+            if self.progress >= self.target:   # O840: the step ends at its own count
+                self.step, self.progress = self.step + 1, 0
 
     def path_to(self, goal, reach):
         x, _ = self.pos
@@ -4870,9 +4890,10 @@ class MainQuestIO(FakeIO):
         self.moves.append(place)
         return True
 
-    async def say(self, text):
+    async def say(self, text, kind=1):
         self.w.said.append(text)
-        if text == 'oath' and abs(self.w.pos[0] - self.w.NPC) <= 4:
+        self.w.channels.append(kind)
+        if text == 'oath' and kind == TX.NPC_CHANNEL and abs(self.w.pos[0] - self.w.NPC) <= 4:   # O840: a plain say after hi is ignored
             self.w.armed = True
 
     async def request(self, opname, action, data, expect, timeout):
@@ -4923,6 +4944,7 @@ class MainQuestWalk(unittest.TestCase):
         r, io = self.play()
         self.assertEqual(r.status, TX.PASS, r.detail)
         self.assertEqual(io.w.said, ['hi', 'oath'])
+        self.assertEqual(io.w.channels, [1, TX.NPC_CHANNEL], 'O840: oath in the NPC channel after a plain hi')
         self.assertEqual(io.w.teleports, 0, 'the bot walked')
         self.assertGreaterEqual(io.w.step, 3)
         self.assertEqual(io.moves[-1], 'hunt')
@@ -4941,13 +4963,28 @@ class MainQuestWalk(unittest.TestCase):
         self.assertEqual(r.status, TX.FAIL, r.detail)
         self.assertIn('Auto setup was reported', r.detail)
 
-    def test_a_kill_step_proves_the_counter(self):
+    def test_a_kill_step_is_killed_out(self):   # O840: the step's own count (12 Trolls), not 3 kills, then the step after it
         r, io = self.play(start=3)
         self.assertEqual(r.status, TX.PASS, r.detail)
-        self.assertIn('kill counter moved 3', r.detail)
+        self.assertIn('steps 3 to 4', r.detail)
         self.assertGreater(io.looted, 0)
+        r, io = self.play(start=3, kinds=['talk', 'visit', 'kill', 'bring', 'spell'])
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(io.w.step, 5, 'the kill step ended and the bring step after it passed')
+        self.assertEqual(io.w.said, ['hi', 'oath'])
+        self.assertEqual(TX.mq_kill_need({'target': 6}), 6)
+        self.assertEqual(TX.mq_kill_need({'plan': {'target': '20'}}), 20)
+        self.assertEqual(TX.mq_kill_need({'cond': {'target': 4}}), 4)
+        self.assertEqual(TX.mq_kill_need({}), 0)
         r, _ = self.play(start=4)
         self.assertEqual((r.status, "'spell'" in r.detail), (TX.SKIP, True))
+
+    def test_a_kill_count_that_stands_still_is_named(self):   # O840
+        TX.MQ_KILL_BUDGET = 6.0
+        r, _ = self.play(start=3, count_cap=5)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('kill counter moved 5', r.detail)
+        self.assertIn('the count stood at 5/12', r.detail)
 
     def test_a_chapter_8_step_names_its_check(self):
         r, _ = self.play(kinds=['late'])
@@ -4997,6 +5034,100 @@ class MainQuestWalk(unittest.TestCase):
         r, _ = self.play(start=2, stuck_visit=True)
         self.assertEqual(r.status, TX.FAIL)
         self.assertIn('stands at the place', r.detail)
+
+
+class FloorWorld:
+    """O840: two floors on one lane (y = 5): the bot at x 60 on floor 8, the goal at x 120 on floor 7; a stair up at x 70 (stepped on) or a
+    ladder at x 66 (used); `broken`: the floor change takes nobody. `path pos X Y Z` answers as the helper does: the walk to the floor change
+    and its `via` while the bot is on another floor"""
+    STAIR, LADDER = 70, 66
+
+    def __init__(self, how='step', broken=False, no_way=False):
+        self.how, self.broken, self.no_way = how, broken, no_way
+        self.pos, self.used = (60, 5, 8), []
+
+    def answer(self, command):
+        parts = command.split()
+        gx, gy, gz = int(parts[2]), int(parts[3]), int(parts[4])
+        x, y, z = self.pos
+        base = {'pos': {'x': x, 'y': y, 'z': z}, 'dest': {'x': gx, 'y': gy, 'z': gz}}
+        if z != gz:
+            if self.no_way:
+                return dict(base, err='another floor', floor=gz - z)
+            at = self.STAIR if self.how == 'step' else self.LADDER
+            path = [1] * max(0, at - 1 - x)
+            via = {'x': at, 'y': 5, 'z': z, 'how': self.how, 'change': 'up'}
+            if self.how == 'step':
+                via['last'] = 1
+            else:
+                via.update(clientId=1386, stack=1)
+            return dict(base, path=path, via=via, floor=gz - z)
+        dist = abs(gx - x)
+        if dist <= 1:
+            return dict(base, dist=dist, here=True, path=[])
+        return dict(base, dist=dist, path=[1] * (gx - 1 - x))
+
+    def step(self, dx, dy):
+        x, y, z = self.pos
+        x, y = x + dx, y + dy
+        if self.how == 'step' and x == self.STAIR and z == 8 and not self.broken:
+            x, y, z = x, y + 1, 7
+        self.pos = (x, y, z)
+
+    def use(self, pos, cid):
+        self.used.append((pos['x'], cid))
+        x, y, z = self.pos
+        if pos['x'] == self.LADDER and abs(x - self.LADDER) <= 1 and not self.broken:
+            self.pos = (self.LADDER, 6, 7)
+
+
+class FloorIO(FakeIO):
+    def __init__(self, world, **kw):
+        super().__init__(**kw)
+        self.w = world
+
+    async def helper(self, command, kind, wait=4.0):
+        return self.w.answer(command)
+
+    async def step(self, dx, dy):
+        self.w.step(dx, dy)
+
+    async def use_at(self, pos, client_id, stackpos=0, wait=1.5):
+        self.w.use(pos, client_id)
+        return []
+
+
+class WalkAcrossFloors(unittest.TestCase):   # O840: the visit and kill steps on another floor are reached on foot
+    def walk(self, **kw):
+        w = FloorWorld(**kw)
+        io = FloorIO(w)
+        r = {'name': 'Tester Aaa', 'lead': True, 'walker': TX.RaidWalker(), 'inside': False}
+        return run(TX.walk_by_path(io, r, 'path pos 120 5 7', 'path', 1)), w
+
+    def test_a_stair_is_stepped_on(self):
+        (how, got), w = self.walk(how='step')
+        self.assertEqual(how, 'foot', got)
+        self.assertEqual(w.pos[2], 7)
+        self.assertLessEqual(abs(w.pos[0] - 120), 1)
+
+    def test_a_ladder_is_used(self):
+        (how, got), w = self.walk(how='use')
+        self.assertEqual(how, 'foot', got)
+        self.assertEqual(w.used, [(66, 1386)])
+        self.assertEqual(w.pos[2], 7)
+
+    def test_a_floor_change_that_takes_nobody_is_named(self):
+        (how, got), _ = self.walk(how='step', broken=True)
+        self.assertEqual(how, 'err')
+        self.assertIn('the stair at 70,5,8 did not take the bot to another floor', got['err'])
+        (how, got), w = self.walk(how='use', broken=True)
+        self.assertEqual(how, 'err')
+        self.assertIn('ladder or grate', got['err'])
+        self.assertEqual(len(w.used), TX.FLOOR_MISSES)
+
+    def test_no_floor_change_is_the_old_reason(self):
+        (how, got), _ = self.walk(no_way=True)
+        self.assertEqual((how, got['err']), ('err', 'another floor'))
 
 
 # ================================================================================================ O650: elite and boss contracts, the daily, the Chronicle,
@@ -5587,6 +5718,10 @@ class VaelWalk(unittest.TestCase):
         self.assertEqual(TX.vael_walk_verdict(dict(base, puzzle='seals'))[0], TX.SKIP)
         self.assertEqual(TX.vael_walk_verdict(dict(base, stuck=(1, 2)))[0], TX.SKIP)
         self.assertEqual(TX.vael_walk_verdict(dict(base, died=True, lives=0))[0], TX.SKIP)
+        # O840: the Ranger of O834 was out of the chamber with all 3 lives: it fled, no lethal hit took a life
+        self.assertIn('with 3 lives left (it left', TX.vael_walk_verdict(dict(base, died=True, lives=3))[1])
+        self.assertIn("lives ran out in Vael's chamber", TX.vael_walk_verdict(dict(base, died=True, lives=0))[1])
+        self.assertIn('with 2 lives left', TX.trial_walk_verdict(dict(base, died=True, lives=2))[1])
         self.assertEqual(TX.vael_walk_verdict(base)[0], TX.SKIP)
         self.assertIn('vael_walk', TX.KEYS)
         self.assertNotIn('vael_walk', TX.CLOSED_KEYS)
@@ -5595,6 +5730,7 @@ class VaelWalk(unittest.TestCase):
         r, io = self.play()
         self.assertEqual(r.status, TX.PASS, r.detail)
         self.assertIn('Vael hurt to', r.detail)
+        self.assertEqual(io.modes[0], (['Tester Aaa'], True, False), 'O840: no flight out of the chamber: the trial takes a life for a lethal hit')
         self.assertEqual(io.w.teleports, 0, 'the bot walked to the temple')
         self.assertLess(io.cmds.index('path temple'), io.cmds.index('vael enter'))
         self.assertLess(io.cmds.index('vael enter'), io.cmds.index('vael path'))
@@ -5622,7 +5758,7 @@ class VaelWalk(unittest.TestCase):
         r, io = self.play(enter_err="Vael's door opens from level 500")
         self.assertEqual((r.status, 'door stayed shut' in r.detail, 'opens from level 500' in r.detail), (TX.SKIP, True, True))
         r, _ = self.play(die_after=1)
-        self.assertEqual((r.status, 'lives ran out' in r.detail), (TX.SKIP, True))
+        self.assertEqual((r.status, 'before a thrall died' in r.detail), (TX.SKIP, True))
 
     def test_the_bugs(self):
         TX.SOLO_FIGHT_MIN = 8.0
@@ -7991,12 +8127,22 @@ class GatherIO(ChoreIO):
         self.probes, self.used, self.bought, self.shop_items = list(probes), [], [], shop
         self.answers['path npc Material Broker'] = {'here': True}
 
+    bag = None   # O840: the `!tester bag` answer (free capacity, rows with weights); drop() takes a row out and frees its weight
+
     async def helper(self, command, kind, wait=4.0):
         if command == 'gather state':
             return self.probes.pop(0) if len(self.probes) > 1 else self.probes[0]
         if command == 'gather path':
             return {'here': True, 'dist': 0}
+        if command == 'bag' and self.bag is not None:
+            return copy.deepcopy(self.bag)
         return self.answers.get(command)
+
+    async def drop(self, row, report):
+        self.dropped = getattr(self, 'dropped', []) + [row['i']]
+        self.bag['rows'] = [x for x in self.bag['rows'] if x['i'] != row['i']]
+        self.bag['free'] += row['w']
+        return True
 
     async def shop_window(self, npc, wait=5.0):
         return self.shop_items
@@ -8053,6 +8199,27 @@ class GatherWalk(unittest.TestCase):
         self.assertEqual((r.status, 'no window' in r.detail), (TX.SKIP, True))
         r = self.go(GatherIO([gprobe(0, tools=False, node=False, bank=5)], shop=[]))
         self.assertEqual((r.status, 'gold in the bank' in r.detail), (TX.SKIP, True))
+
+    def test_room_in_the_capacity_before_the_tool(self):   # O840: "You do not have enough capacity." at the broker in O834
+        buy = [{'id': 2405, 'clientId': 2405, 'price': 20, 'w': 2000}]
+        shop = [{'id': 2405, 'name': 'sickle', 'buy': 20}]
+        io = GatherIO([gprobe(0, tools=False, node=False, cap=500, buy=buy), gprobe(0), gprobe(0), gprobe(0), gprobe(2)], shop=shop)
+        io.bag = {'free': 500, 'pos': {'x': 1, 'y': 1, 'z': 7}, 'rows': [{'i': 0, 'cid': 10, 'k': 'sell', 'w': 400}, {'i': 1, 'cid': 11, 'k': 'junk', 'w': 2600},
+                                                                         {'i': 2, 'cid': 12, 'k': 'supply', 'w': 9000}]}
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(io.dropped, [1], 'the heaviest loot, never the potions')
+        self.assertEqual(io.bought, [2405])
+        io = GatherIO([gprobe(0, tools=False, node=False, cap=500, buy=buy)], shop=shop)
+        io.bag = {'free': 500, 'pos': {'x': 1, 'y': 1, 'z': 7}, 'rows': [{'i': 2, 'cid': 12, 'k': 'supply', 'w': 9000}]}
+        r = self.go(io)
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertIn('free capacity 5.00 oz, the tool weighs 20.00 oz and the backpack holds no loot to drop', r.detail)
+        self.assertEqual(io.bought, [], 'no purchase the broker would refuse')
+        io = GatherIO([gprobe(0, tools=False, node=False, cap=5000, buy=buy), gprobe(0), gprobe(0), gprobe(0), gprobe(2)], shop=shop)
+        r = self.go(io)
+        self.assertEqual((r.status, io.bought), (TX.PASS, [2405]), 'room already: no bag look, nothing dropped')
+        self.assertIsNone(getattr(io, 'dropped', None))
 
     def test_the_verdicts(self):
         a, b = gprobe(0), gprobe(0)
@@ -8497,6 +8664,16 @@ class FlayAndAngle(unittest.TestCase):
         self.assertEqual(TX.flay_verdict(a, fstate(corpse=False), False, [])[0], TX.SKIP, 'the corpse decayed')
         self.assertEqual(TX.flay_verdict(a, fstate(), False, [])[0], TX.FAIL, 'a fresh corpse, the knife, no word and no channel')
         self.assertEqual(TX.flay_verdict(a, None, False, [])[0], TX.SKIP)
+
+    def test_the_rod_waits_for_room_in_the_capacity(self):   # O840: "bought the fishing rod ... and the backpack holds none" in O834
+        buy = [{'id': 2580, 'clientId': 2580, 'price': 150, 'w': 900}]
+        io = ToolIO(helper={'gather state': fstate(tools=False, water=True, cap=100, buy=buy),
+                            'bag': {'free': 100, 'pos': {'x': 1, 'y': 1, 'z': 7}, 'rows': [{'i': 0, 'cid': 3, 'k': 'currency', 'w': 50}]}})
+        io.shop_items = [{'id': 2580, 'name': 'fishing rod', 'buy': 150}]
+        r = self.angle(io)
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertIn('the tool weighs 9.00 oz', r.detail)
+        self.assertEqual(io.bought, [])
 
     def test_the_flay_skips(self):
         self.assertEqual(self.flay(ToolIO()).status, TX.SKIP)
@@ -9129,7 +9306,7 @@ class HomeIO(RetreatIO):
             return 'potion'
         return None
 
-    async def say(self, text):
+    async def say(self, text, kind=1):
         self.said.append(text)
         self.cast = text == TX.HOME_WORDS and self.portal
 
@@ -14083,6 +14260,17 @@ class SpellUpgradesLive8b(unittest.TestCase):
                    TX.check_closed_spell_seal_pinnacle, TX.check_closed_spell_formgain, TX.check_closed_spell_wire):
             io = FakeIO(answers={'spellup state': {'on': False}})
             self.assertEqual(run(fn(io, 'a', 'Mystic', 1000)).status, TX.SKIP, fn.__name__)
+
+    def test_the_seal_checks_skip_when_testers_earn_no_seals(self):   # O840: spell_awakening_config.lua testersEarn = false
+        for fn in (TX.check_closed_spell_seals, TX.check_closed_spell_seal_pinnacle):
+            io = FakeIO(answers={'spellup state': {'on': True, 'sealEarn': False}})
+            r = run(fn(io, 'a', 'Mystic', 1000))
+            self.assertEqual((r.status, r.detail), (TX.SKIP, TX.SEAL_EARN_OFF), fn.__name__)
+        self.assertIn('testersEarn = false', TX.SEAL_EARN_OFF)
+        cfg = open(os.path.join(os.path.dirname(os.path.abspath(TX.__file__)), '..', 'data', 'scripts', 'chaos', 'spell_awakening_config.lua'),
+                   encoding='utf-8')
+        with cfg:
+            self.assertRegex(cfg.read(), r'testersEarn\s*=\s*(true|false)')
 
     def test_the_seals_check_reads_every_source(self):
         io = FakeIO(answers={'spellup state': {'on': True}})

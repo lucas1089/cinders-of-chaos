@@ -165,6 +165,25 @@ class ChecklistData(unittest.TestCase):
         self.assertEqual(next(r for r in rows if r['key'] == 'op_bank').get('place'), 'bank')
         self.assertEqual(G.opcode_rows({}), [])
 
+    def test_the_quiet_opcodes_of_o834(self):   # O840: no answer by design is no FAIL
+        rows = {r['via'][1]: r for r in checklist() if r['via'][0] == 'opcode'}
+        for name in ('rift', 'npcTravel', 'trainerMeter'):
+            self.assertIn(name, rows)
+            self.assertTrue(rows[name].get('quiet'), name)
+        self.assertEqual(rows['cardDeck'].get('acts'), ('sync',), 'the action that always answers')
+        for name, acts in (('fxOwner', ('hello',)), ('botdet', ('integrity', 'tools')), ('clientGuardHello', ('hello', 'integrity'))):
+            silent = TABLE['opcodes'][name].get('silent') or {}
+            for a in acts:
+                self.assertIn(a, silent, '%s %s is one-way' % (name, a))
+                self.assertTrue(silent[a])
+        for name in G.OPCODE_STATE:
+            self.assertIn(name, TABLE['opcodes'], 'OPCODE_STATE names an opcode of the table')
+        import tester_scenarios as TS
+        runner = TS.Scenarios.__new__(TS.Scenarios)
+        runner.opcodes = {173: ('cardDeck', TABLE['opcodes']['cardDeck'])}
+        self.assertEqual(runner.opcode_steps(173, ('sync',)), [('op', 173, 'sync')])
+        self.assertEqual(runner.opcode_steps(173, ('nope',)), [])
+
     def test_no_test_yet_rows(self):
         rows = checklist()
         nt = {r['key'][3:] for r in rows if r['via'][0] == 'none'}

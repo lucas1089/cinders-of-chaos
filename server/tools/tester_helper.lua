@@ -140,7 +140,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 55
+HELPER_VERSION = 56
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -859,9 +859,10 @@ local function bagRows(player, bag)
 			local it = ItemType(item:getId())
 			local price, blocked = priceInfo(item)
 			local slot = bagSlotOf(it)
+			local okW, weight = pcall(function() return item:getWeight() end)
 			rows[#rows + 1] = {i = i, id = item:getId(), clientId = it:getClientId(), count = item:getCount(),
 				price = price, blocked = blocked, container = item:isContainer(), slot = slot,
-				score = slot and pieceScore(item, it) or 0}
+				score = slot and pieceScore(item, it) or 0, weight = okW and tonumber(weight) or nil}
 		end
 	end
 	local ctx = {want = WANT_SUPPLY, currency = COINS}
@@ -912,6 +913,8 @@ function commands.bag(player, arg)
 	report.pos = posOf(player:getPosition())
 	report.bagClientId = ItemType(bag:getId()):getClientId()
 	report.gold = player:getMoney()
+	local okC, free = pcall(function() return player:getFreeCapacity() end)
+	report.free = okC and tonumber(free) or nil -- O840: the free capacity (the engine's unit, 1/100 oz): a purchase over it is refused
 	local okP, hp, mp = pcall(function() return player:getItemCount(7618), player:getItemCount(7620) end)
 	report.potions = okP and {health = hp, mana = mp} or nil -- O658: the gear-up buys what it is short of
 	tell(player, "bag", report)
@@ -1026,8 +1029,13 @@ end
 function commands.closed(player)
 	local K = ChaosTestersCore
 	local data = {loaded = K ~= nil, on = K and K.closedOn() or false, guards = H.closedGuards(K), realm = K and K.REALM or 0}
-	local okG, gid, gname = pcall(function() return ChaosGuild and ChaosGuild.guildOf(player) end)
-	if okG and gid then
+	-- O840: every value of guildOf (id, name): `ChaosGuild and ChaosGuild.guildOf(player)` kept the id only, the name came as nil and
+	-- the side with it (a tester guild read as "guild None ... side None")
+	local okG, gid, gname = false, nil, nil
+	if ChaosGuild and ChaosGuild.guildOf then
+		okG, gid, gname = pcall(ChaosGuild.guildOf, player)
+	end
+	if okG and gid and gid ~= 0 then
 		data.guild = {id = gid, name = gname, level = player:getGuildLevel(), side = ChaosTesters and ChaosTesters.guildSide and ChaosTesters.guildSide(gid, gname) or nil}
 	end
 	if ChaosBazaar and ChaosBazaar.lockOf then
@@ -1063,6 +1071,104 @@ local function pathTo(player, pos, minD, maxD)
 		return nil, "no path"
 	end
 	return dirs
+end
+
+-- ---------------------------------------------------------------- O840 the way to another floor
+-- the facts of one tile for H.floorCandidates: a stair or a hole (the floor change flag), a ladder or a grate on it (with its client id and
+-- place in the stack: the use packet), the ground (a rope spot). Read once per 32 x 32 block and kept: the map does not change.
+T.floorCache = T.floorCache or {}
+local FLOOR_BLOCK = 32
+
+local function floorFacts(x, y, z)
+	if x < 1 or y < 1 or z < 0 or z > 15 then
+		return nil
+	end
+	local tile = Tile(Position(x, y, z))
+	if not tile then
+		return nil
+	end
+	local info
+	local okF, change = pcall(function() return tile:hasFlag(TILESTATE_FLOORCHANGE) end)
+	if okF and change then
+		local okD, down = pcall(function() return TILESTATE_FLOORCHANGE_DOWN and tile:hasFlag(TILESTATE_FLOORCHANGE_DOWN) end)
+		info = {change = (okD and down) and "down" or "up"}
+	end
+	local okG, ground = pcall(function() return tile:getGround() end)
+	if okG and (type(ground) == "userdata" or type(ground) == "table") then
+		local okI, gid = pcall(function() return ground:getId() end)
+		if okI and gid and H.FLOOR.rope[gid] then
+			local it = ItemType(gid)
+			info = info or {}
+			info.ground, info.cid, info.stack = gid, it and it:getClientId() or 0, 0
+		end
+	end
+	local okL, items = pcall(function() return tile:getItems() end)
+	for _, item in ipairs(okL and items or {}) do
+		local okI, id = pcall(function() return item:getId() end)
+		if okI and id and (H.FLOOR.ladder[id] or H.FLOOR.grate[id]) then
+			local it = ItemType(id)
+			local okS, index = pcall(function() return tile:getThingIndex(item) end)
+			info = info or {}
+			info.use, info.cid, info.stack = id, it and it:getClientId() or 0, okS and index or 1
+			break
+		end
+	end
+	return info
+end
+
+local function floorBlock(bx, by, z)
+	local key = bx .. ":" .. by .. ":" .. z
+	local block = T.floorCache[key]
+	if block == nil then
+		block = {}
+		for x = bx * FLOOR_BLOCK, bx * FLOOR_BLOCK + FLOOR_BLOCK - 1 do
+			for y = by * FLOOR_BLOCK, by * FLOOR_BLOCK + FLOOR_BLOCK - 1 do
+				local f = floorFacts(x, y, z)
+				if f then
+					block[x .. "," .. y] = f
+				end
+			end
+		end
+		T.floorCache[key] = block
+	end
+	return block
+end
+
+local function floorTileAt(x, y, z)
+	return floorBlock(math.floor(x / FLOOR_BLOCK), math.floor(y / FLOOR_BLOCK), z)[x .. "," .. y]
+end
+
+-- the walk to the nearest floor change toward dest, with the engine's path to it: dirs, via (H.floorVia) or nil
+local function floorWay(player, here, dest)
+	if type(ropeSpots) == "table" then
+		for _, id in ipairs(ropeSpots) do
+			H.FLOOR.rope[id] = true
+		end
+	end
+	local okR, ropes = pcall(function() return player:getItemCount(H.FLOOR.ropeTool) end)
+	local hasRope = okR and (ropes or 0) > 0
+	local list = H.floorCandidates(floorTileAt, here, dest, H.FLOOR.radius, hasRope)
+	for i, c in ipairs(list) do
+		if i > H.FLOOR.tries then
+			break
+		end
+		local dirs = {}
+		if math.max(math.abs(c.x - here.x), math.abs(c.y - here.y)) > 1 then
+			dirs = pathTo(player, Position(c.x, c.y, c.z), 0, 1)
+		end
+		if dirs then
+			local walkEnd = H.pathEnd(here, dirs)
+			if math.max(math.abs(c.x - walkEnd.x), math.abs(c.y - walkEnd.y)) <= 1 and not (c.how == "step" and not H.dirTo(walkEnd, c)) then
+				local extra = {clientId = c.info.cid, stack = c.info.stack}
+				if c.how == "rope" then
+					local it = ItemType(H.FLOOR.ropeTool)
+					extra.tool = it and it:getClientId() or 0
+				end
+				return dirs, H.floorVia(c, walkEnd, extra)
+			end
+		end
+	end
+	return nil
 end
 
 -- "!tester path <kind> [N] | npc <name> | pos X Y Z": the mark (the n-th of its kind, as `enter` takes it), the NPC or the position;
@@ -1149,6 +1255,14 @@ function commands.path(player, arg)
 	if here.z == dest.z and math.max(math.abs(here.x - dest.x), math.abs(here.y - dest.y)) <= 1 then
 		tell(player, "path", H.pathAnswer(here, dest, {}, {here = true, name = name}))
 		return
+	end
+	if here.z ~= dest.z then
+		-- O840: a goal on another floor: the walk to the nearest stair, hole, ladder, grate or rope spot toward it (via: what the bot does there)
+		local fdirs, via = floorWay(player, here, dest)
+		if via then
+			tell(player, "path", H.pathAnswer(here, dest, fdirs, {name = name, via = via}))
+			return
+		end
 	end
 	local dirs, why = pathTo(player, dest, 0, 1)
 	if not dirs and place.kind == "npc" and why == "no path" then
@@ -3422,6 +3536,13 @@ function commands.gather(player, arg)
 		return
 	end
 	local probe = P.probe(player)
+	-- O840: the free capacity and each tool's weight (1/100 oz): a tool over the free capacity is refused by the broker
+	local okC, free = pcall(function() return player:getFreeCapacity() end)
+	probe.cap = okC and tonumber(free) or nil
+	for _, b in ipairs(type(probe.buy) == "table" and probe.buy or {}) do
+		local okW, w = pcall(function() return ItemType(b.id):getWeight() end)
+		b.w = okW and tonumber(w) or nil
+	end
 	if what == "corpse" or what == "water" then
 		-- O657: the way on foot to the nearest fresh corpse (the knife) or the nearest fishable water (the rod): the guide of that tool answers
 		probe.guide = what == "corpse" and probe.flayGuide or probe.angleGuide
@@ -6083,6 +6204,10 @@ local function suStatus(player)
 	local level = player:getLevel()
 	local data = {level = level, on = cfg and cfg.enabled == true, track = cfg and cfg.track == true, earn = cfg and cfg.testersEarn == true,
 		hf = Chaos.healthFactor(level), loaded = st ~= nil, exp = player:getExperience()}
+	local acfg = rawget(_G, "ChaosSpellAwakeningConfig")
+	if type(acfg) == "table" then
+		data.sealEarn = acfg.testersEarn == true -- O840: tester characters earn Seals only when the awakening config says so
+	end
 	local Pc = rawget(_G, "ChaosSpellRanksCore")
 	data.ref = Pc and cfg and Pc.refXp and math.floor(Pc.refXp(level, cfg)) or nil -- the experience an hour the ranks' kill value is measured against
 	local list, total = {}, 0

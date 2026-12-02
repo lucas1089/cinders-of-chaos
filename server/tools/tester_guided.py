@@ -261,6 +261,17 @@ ROWS = [
     row('helper_info', A_UI, 'asks the TEST ONLY helper for its state', 'the answer holds its level and position', ('probe', 'info', 'info')),
 ]
 
+# O840: windows that answer only in a state the opcode row does not make (a running rift, a dummy session) or answer on another channel
+# (a text line): no answer is the reason, not a FAIL. {opcode name: reason}
+OPCODE_STATE = {
+    'rift': 'answers query only inside a running rift (rift.lua sendHud); the row runs no rift (rift_walk does)',
+    'npcTravel': 'answers travel with a text line or a cancel message, never on the opcode (npc_travel.lua)',
+    'trainerMeter': 'watch and reset answer only while the bot trains on a dummy (trainer_meter.lua session); dummy_train does that',
+}
+# O840: the actions a row sends in place of a random pick: the one that always answers (cards.lua answers sync with the cards; seen, toggle
+# and open push only when the deck changed)
+OPCODE_ACTS = {'cardDeck': ('sync',)}
+
 # the tester_scenarios.json opcodes the static rows already cover by their own step (not a second opcode row for the same window)
 OPCODE_SKIP = ()
 
@@ -284,6 +295,10 @@ def opcode_rows(table):
                        'the server answers an action (the coverage ok count of %s moves)' % ((e.get('systems') or [name])[0]),
                        ('opcode', name), systems=tuple(e.get('systems') or (name,))))
         out[-1]['place'] = scenario_place(table, name)
+        if name in OPCODE_ACTS:
+            out[-1]['acts'] = tuple(a for a in OPCODE_ACTS[name] if a in e['actions'])
+        if name in OPCODE_STATE:
+            out[-1]['quiet'] = OPCODE_STATE[name]
     return out
 
 

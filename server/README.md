@@ -11433,6 +11433,41 @@ counts over a relog (their own sections). Bot fixes, so the report shows real fa
 Tests: `tests/bestiary_test.lua`, `tests/achievements_test.lua`, `tests/tester_helper_test.lua`, `tools/tester_codex_test.py`,
 `tools/tester_explore_test.py`, `tools/tester_social_test.py`, `tools/tester_quests_test.py`, `tools/testers_test.py`.
 
+### Bot fixes of the guided run (O840)
+
+The guided run of O834 filed findings on the bots' side. Each is fixed here with a test; no balance number moved.
+- **NPC words in the NPC channel.** The NPC library ignores a plain say from a player it already talks to. `mainquest_walk`
+  says `oath` and every check says `bye` in channel 12 (`NPC_CHANNEL`, `CheckIO.say(text, kind)`).
+- **Kill steps killed out.** `mainquest_walk` kills until the step's own count (`target` of the step state, `mq_kill_need`), so
+  the bring steps after it can pass. `MQ_KILL_BUDGET` is now the time with no new kill; `MQ_KILL_TOTAL` (1800 s) caps the step.
+  A count that stands still is named: "step N: the count stood at A/B after S s". `MQ_STEPS` is 6.
+- **Floors on foot (helper v56).** `!tester path npc | pos` to another floor answers a `via`: the stair, ladder, grate, hole or
+  rope spot nearest the goal within 30 tiles, the path to it and how to take it (`step`, `use` or `rope`; a rope spot only when
+  the bot carries a rope, 2120). `walk_by_path` walks it, takes the change and asks again, up to 6 changes; two changes that
+  leave the bot on its floor end the walk with "the stair at X did not take the bot to another floor". The `toward` kind
+  (a hunt mark) still stops at "another floor". Core: `tester_helper_core.lua` `H.FLOOR`, `H.floorCandidates`, `H.floorVia`.
+- **Seals.** `closed_spell_seals` and `closed_spell_seal_pinnacle` SKIP when the helper's `sealEarn` is false
+  (`spell_awakening_config.lua testersEarn = false`): testers earn no Seals on purpose.
+- **Opcode rows.** One-way reports are rows of `SILENT` in `gen_tester_scenarios.py` with the reason: `fxOwner hello`,
+  `botdet integrity | tools`, `clientGuardHello hello | integrity` (Play Integrity asks back on Android only). Rows that answer
+  only in a state the row does not make SKIP with the reason (`tester_guided.py OPCODE_STATE`): `rift` (inside a running rift),
+  `npcTravel` (a text line), `trainerMeter` (a dummy session). `cardDeck` sends `sync`, the action that always answers
+  (`OPCODE_ACTS`); `seen`, `toggle` and `open` push only on a change.
+- **closed_guards on an empty guild.** The helper lost the guild name (`A and f()` in Lua keeps one return value). It now reads
+  `ChaosGuild.guildOf` in a pcall and names the id and the name. A guild row with no name SKIPs the guild side, named; a refused
+  guard still FAILs.
+- **Capacity before a tool.** `gather_walk` and `angle_walk` read `free` capacity and the item weights (`!tester bag`, `w`)
+  and drop the heaviest loot rows (junk, sell, locked) until the tool fits, at most 6 drops. Else SKIP: "free capacity A oz, the
+  tool weighs B oz and the backpack holds no loot to drop". `gather_walk` always ends its NPC talk (a lock was left held).
+- **Vael and the trials.** The Ranger did not die at Vael: it fled to the temple at 20 % health with 3 lives left
+  (`keep_flee`). The trial takes a life for a lethal hit, so `trial_walk`, the tier runs and `vael_walk` keep no flight now
+  (`raid_mode(..., keep_flee=False)`). The SKIP text says what happened: "the bot was out of Vael's chamber with N lives left"
+  or "the bot's lives ran out". The model holds the fight: `mainquest_boss_model.py` has the Ranger kill Vael in 150 s at
+  level 500, 42 % of the clock.
+
+Tests: `tools/tester_checks_test.py` (`MainQuestWalk`, `MainQuestLater`, `WalkAcrossFloors`, the Seal, guard, gather and angle cases),
+`tools/tester_guided_test.py` (`test_the_quiet_opcodes_of_o834`), `tests/tester_helper_test.lua` (section O840).
+
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
 Owner log 2026-10-28: every autosave printed `[Error - Game::saveIncremental] Could not save player Tester Ach.` (summary
@@ -11982,7 +12017,8 @@ the donation, the rate limits of the stone.
 A person walks; the helper's `!tester enter <place>` is a teleport. Helper v14 (and v15) has the generic walk: `!tester path <kind> [N] | npc <name> |
 pos X Y Z` answers the engine's own pathfinding (`Creature:getPathTo`, the call a player's auto walk uses) to the tile of a map mark (the
 n-th of its kind, as `enter` takes it), an NPC or a position, as directions 0-7 (at most 80), the distance left (`dist`), `here` when the bot
-stands next to it, or an `err` (`no path`, `another floor`, `no such place`, `no such NPC`). It moves nobody (tests:
+stands next to it, or an `err` (`no path`, `another floor`, `no such place`, `no such NPC`; O840, helper v56: an NPC or a position on
+another floor answers a `via`, the floor change to take, see "Bot fixes of the guided run (O840)"). It moves nobody (tests:
 `tester_helper_test.lua`). A rift key is no place: `path rift` is refused.
 - The scenarios of the coverage layer (`tester_scenarios.py`): a place or an NPC is now the step `walk` (`TesterBot.walk_to_place`): the bot asks
   for a path, takes its steps (0.3 s each, the walk packets) and asks again, up to 8 rounds and 150 s; a walk that stops getting nearer is
@@ -12169,8 +12205,8 @@ How the bots play them (helper v17; the window's own requests are the bot's, the
    kills of the contract are not played). FAIL: the accepted contract left the list, 150 s in reach of a monster of it with the counter not moving (kills,
    credit or the target). SKIP: no candidate (no hunt mark lists a contract monster of the band), the accept was refused, the walk blocked, no monster in
    sight at the hunt for 120 s, a death. The contract is abandoned after (`abandon {key}`) when the check accepted it.
-3. `mainquest_walk`: up to 3 steps of "The Ember Oath": talk to Warden Ysolde (`path npc`, `hi`, `oath`), walk to a place (`path pos`), kill the named monsters
-   (the kill counter must move). The step must be credited within 14 s of a talk or a visit (FAIL when it is not). PASS: the step number rose or a kill
+3. `mainquest_walk`: up to 6 steps of "The Ember Oath": talk to Warden Ysolde (`path npc`, `hi`, `oath` in the NPC channel, O840), walk to a place (`path pos`), kill the named monsters
+   up to the step's own count (O840; the kill counter must move). The step must be credited within 14 s of a talk or a visit (FAIL when it is not). PASS: the step number rose or a kill
    counter moved. SKIP: a step the bots do not play ends the check, named ("the step asks for 'spell' ...", "the boss is a spell trial ..." for Vael),
    a walk with no way, a level under the step's, the quest not running, staff.
 
