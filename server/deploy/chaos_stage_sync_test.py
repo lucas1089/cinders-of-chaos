@@ -118,6 +118,30 @@ def main():
         rc, out = run('sync', live, stage, man, '--ignore', 'config.lua')
         check(rc == 0 and 'synced 0 file(s)' in out, 'sync: a second run is harmless', out)
         check(run('sync', live)[0] != 0 and run('bogus')[0] != 0, 'usage errors')
+
+        # the game's own status files: rewritten between the manifest and the copy and again before the swap, the
+        # live copy wins and the swap goes on (the client services file refused an update, 2026-12-01)
+        live2, stage2, man2 = (os.path.join(tmp, n) for n in ('live2', 'stage2', 'manifest2.json'))
+        write(live2 + '/data/chaos_clientservices.json', '{"t": 0}\n')
+        write(live2 + '/data/chaos_botlive/bot-a.json', '{"t": 0}\n')
+        write(live2 + '/data/other.json', 'v0\n')
+        run('manifest', live2, man2)
+        write(live2 + '/data/chaos_clientservices.json', '{"t": 300}\n')  # written before the copy
+        write(live2 + '/data/chaos_botlive/bot-a.json', '{"t": 3}\n')
+        copy_tree(live2, stage2)
+        write(stage2 + '/data/other.json', 'install\n')
+        time.sleep(0.01)
+        write(live2 + '/data/chaos_clientservices.json', '{"t": 600}\n')  # written at the stop
+        write(live2 + '/data/chaos_botlive/bot-a.json', '{"t": 6}\n')
+        write(live2 + '/data/other.json', 'game\n')
+        rc, out = run('sync', live2, stage2, man2)
+        check(rc == 3 and 'conflict data/other.json' in out and 'conflict data/chaos_' not in out,
+              'sync: the game\'s status files are no conflict, another file still is', out)
+        write(live2 + '/data/other.json', 'install\n')
+        rc, out = run('sync', live2, stage2, man2)
+        check(rc == 0 and read(stage2 + '/data/chaos_clientservices.json') == '{"t": 600}\n'
+              and read(stage2 + '/data/chaos_botlive/bot-a.json') == '{"t": 6}\n',
+              'sync: the live status files are taken', out)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print('chaos_stage_sync_test: %d failures' % len(FAILS))
