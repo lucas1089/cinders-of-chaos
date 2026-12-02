@@ -40,7 +40,8 @@ O que o repositório não prova (estado do VPS, chaves) fica aberto até você c
 - [ ] Domínio, hospedagem com proteção DDoS, SMTP, reCAPTCHA, Mercado Pago e PayPal ao vivo, chaves do updater e do client. Lista completa em [docs/OWNER_TODO.md](docs/OWNER_TODO.md).
 - [ ] Lugar no hub para assinantes: precisa de tiles novos no mapa.
 
-### APK (depois do lançamento)
+### APK (em espera desde 02/12/2026, O833)
+O cliente Android e o cliente Unity estão em espera: o site e os textos dos jogadores não falam deles.
 - [ ] Conta de desenvolvedor do Google com verificação (regra de apps fora da loja no Brasil desde 09/2026).
 - [ ] Guardar o backup offline da keystore de release do APK.
 
@@ -49,7 +50,7 @@ O que o repositório não prova (estado do VPS, chaves) fica aberto até você c
 | Item | Estado |
 |---|---|
 | O312 App de gestão no PC | Fase 1 pronta. Falta: ao vivo, cards de status e métricas, reload por arquivo, updates assinados |
-| O313 APK do jogo | Fase 2: build Android. Plano em [docs/ANDROID_CLIENT.md](docs/ANDROID_CLIENT.md). Uns 3 a 4 meses até jogável |
+| O313 APK do jogo | Em espera (O833, 02/12/2026). Plano em [docs/ANDROID_CLIENT.md](docs/ANDROID_CLIENT.md) |
 | O314 Launcher | Pronto no código, com abas de notícias e changelog. Falta testar no Windows |
 | O320 Criadores | Kit de streamer sendo feito (overlays, banners, guia) |
 | O323 Hunts | Avisos de caveira nas passagens para áreas mais fortes |

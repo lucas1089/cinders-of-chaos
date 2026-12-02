@@ -59,6 +59,8 @@ def make_config(manifest, public_key, baseline, game='Chaos.exe', feed=None, lin
     if feed != '' and not FEED_URL.fullmatch(feed):
         sys.exit('--feed: an https:// URL without spaces')
     cfg['feed'] = feed
+    # the Unity client is on hold (ROADMAP O833): an empty unity_manifest hides the launcher's "Unity client (beta)" choice
+    cfg['unity_manifest'] = ''
     # the link buttons of the window: a key left out derives from the site; '' hides the button (O552)
     for k, v in sorted((links or {}).items()):
         if k not in LINK_KEYS or (v != '' and not FEED_URL.fullmatch(v)):

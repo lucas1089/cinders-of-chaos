@@ -59,7 +59,7 @@ def test_captions():
         for key in ('world', 'classes', 'build', 'loot', 'rift', 'raid', 'pvp', 'free', 'choose', 'hunts', 'bosses'):
             expect(key in t and t[key], 'text %s/%s' % (lang, key))
         expect('—' not in ''.join(t.values()) and ' - ' not in ''.join(t.values()), 'no dashes in %s texts' % lang)
-    expect(g.TEXT['pt-BR']['free'] == 'Grátis. PC e Android.' and g.TEXT['en']['free'] == 'Free. PC and Android.', 'end line')
+    expect(g.TEXT['pt-BR']['free'] == 'Grátis. Para PC.' and g.TEXT['en']['free'] == 'Free. On PC.', 'end line')
     img = g.caption_image(g.TEXT['pt-BR']['world'], 96, 1700)
     expect(img.ndim == 3 and img.shape[2] == 4 and img[..., 3].max() == 255, 'caption image is RGBA with opaque letters')
     expect(img.shape[1] <= 1700 + 140, 'caption fits its width (%d)' % img.shape[1])

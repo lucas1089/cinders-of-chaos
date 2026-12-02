@@ -81,7 +81,7 @@ fight from about 9 s). `--check` says when a segment runs past its clip. Picture
 | 32-40 | A Rift run, then the Infinity Tower floor counter climbing | "Rifts. Torre Infinita." / "Rifts. Infinity Tower." |
 | 40-48 | A raid boss fight with a full party | "Raids e chefes de mundo." / "Raids and world bosses." |
 | 48-54 | Arena 3v3 and a battleground clash | "PvP quando quiser." / "PvP when you want it." |
-| 54-60 | Logo, "BETA ABERTO", site, PC and Android | "Grátis. PC e Android." / "Free. PC and Android." |
+| 54-60 | Logo, "BETA ABERTO", site, PC | "Grátis. Para PC." / "Free. On PC." |
 
 Cut on the beat of the boss track. Captions in the game's display font (the poster font). Export 16:9 and a 9:16 cut.
 
@@ -97,7 +97,7 @@ One a day from 9 days before the beta. Hook in the first second, caption on scre
 6. The passive tree: from empty to a full build in 15 s (fast forward).
 7. "Morri para isso": a world boss wipe and the comeback.
 8. The Infinity Tower: floors 1 to 30 sped up.
-9. "Roda no celular": the same hunt on a phone, side by side with the PC.
+9. A guild war or battleground clash, best moment.
 10. Arena 1v1 best moment.
 
 Captions: pt-BR first. Hashtags: `#mmorpg #rpg #fantasiasombria #jogosonline #gamerbr #indiegame #pixelart`
@@ -108,7 +108,7 @@ Captions: pt-BR first. Hashtags: `#mmorpg #rpg #fantasiasombria #jogosonline #ga
 Capture at 1920x1080, cinema mode on. Each one needs a clear subject.
 1-7: one per class, mid-spell, in its best-looking area. 8: the first town. 9: the passive tree window.
 10: a world boss with a party. 11: a Rift. 12: the Infinity Tower. 13: the arena. 14: a legendary drop with the item
-tooltip. 15: the phone client in landscape.
+tooltip. 15: the crafting bench with a rolled item.
 Put them in the media kit: ask Claude to add a `screenshots/` folder to `gen_media_kit.py`.
 
 ## 6. Where to post
@@ -130,7 +130,7 @@ Put them in the media kit: ask Claude to add a `screenshots/` folder to `gen_med
 ### Discord announcement (pt-BR)
 
 > **Cinders of Chaos: BETA ABERTO**
-> RPG online de fantasia sombria. Grátis, sem chave, sem convite. PC e Android.
+> RPG online de fantasia sombria. Grátis, sem chave, sem convite. Para PC.
 > 7 classes e 14 ascensões, árvore passiva por classe, Rifts, Torre Infinita, raids, arena e battleground.
 > Quem jogar o beta ganha o título **Beta Tester** no lançamento.
 > Achou bug? Poste no canal de bugs: o bot registra e responde.
@@ -139,7 +139,7 @@ Put them in the media kit: ask Claude to add a `screenshots/` folder to `gen_med
 ### Discord announcement (en)
 
 > **Cinders of Chaos: OPEN BETA**
-> A dark fantasy online RPG. Free, no key, no invite. PC and Android.
+> A dark fantasy online RPG. Free, no key, no invite. On PC.
 > 7 classes and 14 ascensions, a passive tree per class, Rifts, the Infinity Tower, raids, arena and battleground.
 > Everyone who plays the beta gets the **Beta Tester** title at launch.
 > Found a bug? Post it in the bugs channel: the bot logs it and answers.
@@ -147,17 +147,17 @@ Put them in the media kit: ask Claude to add a `screenshots/` folder to `gen_med
 
 ### Forum thread (pt-BR and en, same layout)
 
-Title: `[10.98] Cinders of Chaos | Beta aberto | Classes, árvore passiva, Rifts | PC e Android`
+Title: `[10.98] Cinders of Chaos | Beta aberto | Classes, árvore passiva, Rifts | PC`
 1. Forum banner (`forum/banner-728x90`).
 2. Two lines on the game (tag + beta_sub of promo_source.json).
-3. Feature list: classes and ascensions, passive tree, loot rarity, Rifts, Infinity Tower, raids, PvP modes, phone client,
+3. Feature list: classes and ascensions, passive tree, loot rarity, Rifts, Infinity Tower, raids, PvP modes,
    no pay to win (link the "what the store never sells" page).
 4. The 7 class cards.
 5. Rates and dates, links (site, Discord, download), the trailer.
 
 ### Short video caption (pt-BR)
 
-> 7 classes, 14 ascensões e uma árvore de passivas só sua. Beta aberto, grátis, no PC e no celular. Link na bio.
+> 7 classes, 14 ascensões e uma árvore de passivas só sua. Beta aberto, grátis, no PC. Link na bio.
 
 ## 8. Calendar (D = first beta day)
 

@@ -188,10 +188,10 @@ if ($mailOn) {
 }
 $winUrl = env('CHAOS_CLIENT_WINDOWS_URL', '#download-coming-soon');
 $linuxUrl = env('CHAOS_CLIENT_LINUX_URL', '#download-coming-soon');
-// The Unity client (beta) is installed by the launcher of the Windows client (README "Downloads"): a direct link is optional
+// The Unity client is on hold (ROADMAP O833): the entry is kept switched off and the downloads page skips it
 $unityUrl = env('CHAOS_CLIENT_UNITY_URL', '');
 $unityEntries = $unityUrl !== '' ? array(
-	array('key' => 'unity_client', 'label' => 'Unity client (beta)', 'section' => 'client', 'enabled' => true, 'url' => $unityUrl, 'image' => '', 'description' => 'The Unity client of Cinders of Chaos (beta) for Windows 10 and 11 (64-bit).'),
+	array('key' => 'unity_client', 'label' => 'Unity client (beta)', 'section' => 'client', 'enabled' => false, 'url' => $unityUrl, 'image' => '', 'description' => 'The Unity client of Cinders of Chaos (beta) for Windows 10 and 11 (64-bit).'),
 ) : array();
 
 $out = "<?php\n"
