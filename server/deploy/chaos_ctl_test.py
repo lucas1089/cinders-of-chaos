@@ -5461,14 +5461,14 @@ def test_failsafe():
 
         r = run('failsafe-status')
         k = kv(r)
-        check(r.returncode == 0 and k.get('autoRollback') == 'off' and k.get('db') == 'on' and k.get('crashes_window') == '3'
+        check(r.returncode == 0 and k.get('autoRollback') == 'on' and k.get('db') == 'on' and k.get('crashes_window') == '3'
               and k.get('update_recent') == 'yes' and k.get('held_for_db') == 'yes' and k.get('actions') == '1'
               and 'chaos-wsbridge' in k.get('action_1', '') and k.get('last_run') == '2026-12-01 12:00:00',
               'failsafe-status: the lines: %r %s' % (k, r.stderr))
         check(run('failsafe-status', 'x').returncode != 0, 'failsafe-status takes no arguments')
-        r = run('failsafe-set', 'autoRollback', 'on')
-        check(r.returncode == 0 and 'autoRollback=on' in open(conf).read(), 'failsafe-set autoRollback on: ' + r.stdout + r.stderr)
-        check(kv(run('failsafe-status')).get('autoRollback') == 'on', 'failsafe-status reads the setting back')
+        r = run('failsafe-set', 'autoRollback', 'off')
+        check(r.returncode == 0 and 'autoRollback=off' in open(conf).read(), 'failsafe-set autoRollback off: ' + r.stdout + r.stderr)
+        check(kv(run('failsafe-status')).get('autoRollback') == 'off', 'failsafe-status reads the setting back')
         before = open(conf).read()
         for bad in (('autoRollback', 'yes'), ('autoRollback',), ('rm', 'on'), ('autoRollback', 'on;id'),
                     ('crashLoopCount', '1'), ('autoRollback', 'on', 'x'), ('$(id)', 'on')):
