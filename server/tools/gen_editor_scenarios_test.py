@@ -134,14 +134,99 @@ class Table(unittest.TestCase):
     def test_check_mode(self):
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, 's.json')
-            self.assertEqual(G.main(['--out', out, '--check']), 1)
-            self.assertEqual(G.main(['--out', out]), 0)
-            self.assertEqual(G.main(['--out', out, '--check']), 0)
+            th = os.path.join(d, 't.json')
+            self.assertEqual(G.main(['--out', out, '--themes-out', th, '--check']), 1)
+            self.assertEqual(G.main(['--out', out, '--themes-out', th]), 0)
+            self.assertEqual(G.main(['--out', out, '--themes-out', th, '--check']), 0)
+            with open(th, 'a', encoding='utf-8') as f:
+                f.write(' ')
+            self.assertEqual(G.main(['--out', out, '--themes-out', th, '--check']), 1)
+            self.assertEqual(G.main(['--out', out, '--themes-out', th]), 0)
             with open(out, 'a', encoding='utf-8') as f:
                 f.write(' ')
-            self.assertEqual(G.main(['--out', out, '--check']), 1)
+            self.assertEqual(G.main(['--out', out, '--themes-out', th, '--check']), 1)
             with open(out, encoding='utf-8') as f:
                 json.loads(f.read())
+
+
+class Themes(unittest.TestCase):
+    """the theme palettes (O836): cinders_themes.json in the editor's tilesets format"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = G.build_themes()
+        cls.palettes = cls.data[G.THEME_CATEGORY]
+
+    def test_committed_file_is_current(self):
+        with open(G.THEMES_OUT, encoding='utf-8') as f:
+            self.assertEqual(f.read(), G.render(self.data))
+
+    def test_one_palette_per_area_theme_and_kit(self):
+        themes = G.read_area_themes()
+        kits, _ = G.read_kit_table()
+        names = set(self.palettes)
+        self.assertEqual(list(self.data), [G.THEME_CATEGORY])
+        for t in themes:
+            self.assertIn(G.THEME_PREFIX + 'area ' + t, names)
+        for k in kits:
+            self.assertIn(G.THEME_PREFIX + 'kit ' + k, names)
+        self.assertIn(G.THEME_PREFIX + 'area grounds', names)
+        self.assertEqual(len(names), len(themes) + len(kits) + 1)
+        for name, ids in self.palettes.items():
+            self.assertTrue(name.startswith(G.THEME_PREFIX), name)
+            self.assertGreaterEqual(len(ids), 2, name)
+            self.assertLessEqual(len(ids), G.THEME_LIMIT, name)
+            self.assertEqual(len(ids), len(set(ids)), name + ': an id twice')
+            self.assertTrue(all(isinstance(i, int) and 0 < i < 65536 for i in ids), name)
+
+    def test_ids_come_from_the_tables(self):
+        areagen = G.read_areagen()
+        kits, groups = G.read_kit_table()
+        family_ids = {i for g in areagen['families'].values() for i, _ in g}
+        for name, t in G.read_area_themes().items():
+            ids = self.palettes[G.THEME_PREFIX + 'area ' + name]
+            n = len(t['families'])
+            # the grounds first, each the top ground of its family, then the theme's items
+            self.assertTrue(set(ids[:n]) <= family_ids, name)
+            self.assertTrue(set(ids[n:]) <= set(t['items']), name)
+        for name in kits:
+            ids = self.palettes[G.THEME_PREFIX + 'kit ' + name]
+            known = {int(i) for g in groups.values() for i in g['ids']}
+            self.assertTrue(set(ids) <= known, name)
+
+    def test_dark_variant_left_out(self):
+        text = ('local C = {\n themes = {\n  -- a test theme\n  t1 = {\n   floor = "a", rock = "b",\n'
+                '   patches = {{family = "c", share = 0.1, radius = {2, 3}}},\n'
+                '   decor = {share = 0.1, scatter = {{11, 4}, {12, 1}},\n'
+                '    clusters = {{per1000 = 5, size = {3, 6}, radius = 2, items = {{13, 2}, {11, 1}}}}},\n'
+                '   lights = {per100 = 2, spacing = 6, items = {{14, 3}}},\n'
+                '   dark = {patches = {{family = "z", share = 0.1}}, decor = {scatter = {{99, 9}, {"named", 1}}}}\n'
+                '  },\n  t2 = {floor = "a", decor = {scatter = {{15, 1}}}}\n }\n}\n')
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, 'c.lua')
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write(text)
+            out = G.read_area_themes(p)
+        self.assertEqual(sorted(out), ['t1', 't2'])
+        self.assertEqual(out['t1']['families'], ['a', 'b', 'c'])
+        # sizes and radii are not items; the dark block's ids are not read
+        self.assertEqual(out['t1']['items'], {11: 5, 12: 1, 13: 2, 14: 3})
+        areagen = {'families': {'a': [[1, 1], [2, 5]], 'b': [[3, 1]], 'c': [[4, 1]]}}
+        pal = G.build_themes(areagen=areagen, area_themes=out, kits=({}, {}))[G.THEME_CATEGORY]
+        self.assertEqual(pal[G.THEME_PREFIX + 'area t1'], [2, 3, 4, 11, 14, 13, 12])
+        self.assertEqual(pal[G.THEME_PREFIX + 'area t2'], [2, 15])
+
+    def test_kit_order_and_refusals(self):
+        kits = {'k': {'floor': [['g1', 1], ['g2', 3]], 'hall': {'pillar': ['g3']}, 'rates': {'floor': 0.2}}}
+        groups = {'g1': {'ids': [7, 8]}, 'g2': {'ids': [5, 6]}, 'g3': {'ids': [9, 5]}}
+        areagen = {'families': {'a': [[1, 1]]}}
+        pal = G.build_themes(areagen=areagen, area_themes={}, kits=(kits, groups))[G.THEME_CATEGORY]
+        self.assertEqual(pal[G.THEME_PREFIX + 'kit k'], [5, 6, 7, 8, 9])  # g2 (3), then g1 and g3 (1) by name
+        with self.assertRaises(ValueError):
+            G.build_themes(areagen=areagen, area_themes={}, kits=({'k': {'floor': [['nope', 1]]}}, groups))
+        with self.assertRaises(ValueError):
+            G.build_themes(areagen=areagen, area_themes={'t': {'families': ['missing'], 'items': {1: 1}}},
+                           kits=({}, {}))
 
 
 if __name__ == '__main__':

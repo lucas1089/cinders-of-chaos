@@ -1,0 +1,487 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 15:20:00 +0000
+Subject: [PATCH 2/3] Palette: palettes from usage and "Used together with"
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The palette bar (QuickPaletteBar) gets a Usage row: "From selection"
+(Palette from Selection / Paleta da seleção) and "From map" (Palette
+from Map / Paleta do mapa) read the selected tiles or every tile of
+the map and make a new group of My Palettes ("Usage: selection",
+"Usage: map", numbered when taken) of the brushes and plain items in
+use, most used first: one cell per brush, its most used item id (the
+brush picks its variants when painting), border pieces left out, at
+most 64. A map over 3,000,000 tiles is read with a stride, and the
+line under the row says so.
+
+The same read feeds the "Used with" strip (Used together with / Usado
+junto com): for the current brush, up to 12 brushes most often on or
+next to its tiles, scored by how often times how much more than
+chance, so a ground that is everywhere does not crowd out a piece that
+goes with the brush; a click picks one, the tooltip gives the share
+and the lift. "Read map" reads the map without making a group.
+
+MapView gains usagePalette(), readUsage(), usedTogether(),
+usageLabel() and the usageRevision property (editor/map/
+mapview_cinderspalettes.cpp over editor/core/cindersusage.h). Nothing
+is kept in the map; the groups live in the editor settings as before.
+
+Result: the palette bar shows two more rows; the rest is identical.
+---
+ CMakeLists.txt                            |   1 +
+ editor/map/mapview.h                      |  19 ++
+ editor/map/mapview_cinderspalettes.cpp    | 207 ++++++++++++++++++++++
+ editor/qml/components/QuickPaletteBar.qml | 138 ++++++++++++++-
+ 4 files changed, 364 insertions(+), 1 deletion(-)
+ create mode 100644 editor/map/mapview_cinderspalettes.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c900501..2cd4665 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -182,6 +182,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_selectsame.cpp
+     editor/map/mapview_scenario.cpp
+     editor/map/mapview_cinderstools.cpp
++    editor/map/mapview_cinderspalettes.cpp
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+     editor/core/cindersselection.h
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 9a7a759..dfac367 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -44,6 +44,7 @@ class QTimer;
+ 
+ namespace cinders_scenario { struct Table; struct Result; }
+ namespace cinders_select { struct Tile; }
++namespace cinders_usage { class UsageIndex; }
+ 
+ class MapView : public QQuickItem
+ {
+@@ -70,6 +71,7 @@ class MapView : public QQuickItem
+ 
+     Q_PROPERTY(QString brushShape READ brushShape WRITE setBrushShape NOTIFY brushParamsChanged)
+     Q_PROPERTY(bool organicBrush READ organicBrush WRITE setOrganicBrush NOTIFY brushParamsChanged)
++    Q_PROPERTY(int usageRevision READ usageRevision NOTIFY usageIndexChanged)
+     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
+     Q_PROPERTY(bool queryBusy READ queryBusy NOTIFY queryBusyChanged)
+     Q_PROPERTY(int queryProgress READ queryProgress NOTIFY queryProgressChanged)
+@@ -835,6 +837,17 @@ public:
+     // selection again. One undo step each; both return success, count and a log line.
+     Q_INVOKABLE QVariantMap autoCompleteSelection();
+     Q_INVOKABLE QVariantMap autoOrganizeSelection();
++    // Cinders of Chaos (O836): palettes from what the map uses (editor/core/cindersusage.h). usagePalette() reads the
++    // selected tiles (wholeMap false) or every tile of the map (a stride over 3,000,000 tiles) and returns the most
++    // used id of each brush or plain item, by how often it is used (borders left out), with a My Palette name not in
++    // takenNames; readUsage() only reads. Both keep the read for usedTogether(): the brushes most often on or next to
++    // the tiles of the brush of serverId, best first (id, key, label, near, share, lift). usageRevision counts reads.
++    Q_INVOKABLE QVariantMap usagePalette(bool wholeMap, const QStringList &takenNames);
++    Q_INVOKABLE QVariantMap readUsage(bool wholeMap);
++    Q_INVOKABLE QVariantList usedTogether(int serverId, int limit);
++    Q_INVOKABLE QString usageLabel(const QString &what) const;
++    int usageRevision() const { return m_usageRevision; }
++    QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+     Q_INVOKABLE QVariantMap replaceSameWithBrush();
+     // removes the top item (never the ground) of every selected tile, or of the right-clicked tile
+@@ -872,6 +885,7 @@ public:
+     void refreshUndoRedoTilesLocked();
+ 
+ signals:
++    void usageIndexChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+     void generationStrokeFinished();
+@@ -1231,6 +1245,11 @@ private:
+     int m_selectSameMode = 0;
+     int m_selectSameId = 0;
+     QString m_selectSameBrush;
++    // the last usage read (O836): the index of "Used together with", what it read
++    bool buildUsageIndex(bool wholeMap, cinders_usage::UsageIndex &index, int &stride, QString &error);
++    std::shared_ptr<cinders_usage::UsageIndex> m_usageIndex;
++    QString m_usageScope;
++    int m_usageRevision = 0;
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_cinderspalettes.cpp b/editor/map/mapview_cinderspalettes.cpp
+new file mode 100644
+index 0000000..73a83d7
+--- /dev/null
++++ b/editor/map/mapview_cinderspalettes.cpp
+@@ -0,0 +1,207 @@
++// Cinders of Chaos (O836): palettes from what the map uses. "Palette from Selection" and "Palette from Map" read the
++// tiles, count every brush (or plain item) once per tile it stands on and give the palette bar the most used id of
++// each, by how often it is used, for a new My Palette; the same read keeps the index of "Used together with": the
++// brushes most often on or next to the tiles of the current brush (editor/core/cindersusage.h).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "cindersusage.h"
++
++#include <QHash>
++#include <algorithm>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cu = cinders_usage;
++
++namespace {
++
++struct UsageKey {
++    std::string key;
++    bool border = false;
++};
++
++} // namespace
++
++// the brush key the usage core counts an item under: the palette brush of BrushStore::paletteBrushKey ("ground:",
++// "doodad:", "wall:" ...), else "item:ID"; a border piece the editor lays itself is marked
++static UsageKey usageKeyOf(const BrushStore *store, int serverId)
++{
++    UsageKey k;
++    if (store && store->isManagedBorderItem(serverId)) {
++        k.border = true;
++        return k;
++    }
++    const QString brush = store ? store->paletteBrushKey(serverId) : QString();
++    k.key = brush.isEmpty() ? "item:" + std::to_string(serverId) : brush.toStdString();
++    return k;
++}
++
++bool MapView::buildUsageIndex(bool wholeMap, cu::UsageIndex &index, int &stride, QString &error)
++{
++    stride = 1;
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        error = QStringLiteral("Load a map first.");
++        return false;
++    }
++    const BrushStore *store = m_brushController.store();
++    QHash<int, UsageKey> cache;
++    const auto itemsOf = [&](const OtbmTile *tile) {
++        std::vector<cu::Item> out;
++        if (!tile) return out;
++        out.reserve(tile->items.size());
++        for (const OtbmMapItem &mi : tile->items) {
++            auto it = cache.constFind(mi.server_id);
++            if (it == cache.constEnd()) it = cache.insert(mi.server_id, usageKeyOf(store, mi.server_id));
++            cu::Item item;
++            item.id = mi.server_id;
++            item.key = it->key;
++            item.border = it->border;
++            out.push_back(std::move(item));
++        }
++        return out;
++    };
++
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    if (wholeMap) {
++        const std::deque<OtbmTile> &tiles = m_otbm->tiles();
++        stride = cu::strideFor(static_cast<long long>(tiles.size()));
++        for (std::size_t i = 0; i < tiles.size(); i += static_cast<std::size_t>(stride)) {
++            const OtbmTile &t = tiles[i];
++            std::vector<std::vector<cu::Item>> around;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) {
++                    if (!dx && !dy) continue;
++                    const OtbmTile *n = m_otbm->tileAt(t.x + dx, t.y + dy, t.z);
++                    if (n && !n->items.empty()) around.push_back(itemsOf(n));
++                }
++            index.addTile(itemsOf(&t), around);
++        }
++    } else {
++        const QSet<quint64> &selected = m_selectionController.selected();
++        if (selected.isEmpty()) {
++            error = QStringLiteral("Select an area of the map first.");
++            return false;
++        }
++        if (selected.size() > cu::kMapTileLimit) {
++            error = QStringLiteral("At most %1 selected tiles; use Palette from Map.").arg(cu::kMapTileLimit);
++            return false;
++        }
++        for (quint64 key : selected) {
++            const int x = selX(key), y = selY(key), z = selZ(key);
++            const OtbmTile *tile = m_otbm->tileAt(x, y, z);
++            if (!tile) continue;
++            std::vector<std::vector<cu::Item>> around;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) {
++                    if (!dx && !dy) continue;
++                    if (!selected.contains(selKey(x + dx, y + dy, z))) continue; // the selection's own tiles only
++                    const OtbmTile *n = m_otbm->tileAt(x + dx, y + dy, z);
++                    if (n && !n->items.empty()) around.push_back(itemsOf(n));
++                }
++            index.addTile(itemsOf(tile), around);
++        }
++    }
++    if (index.tilesRead() == 0) {
++        error = QStringLiteral("No tile to read.");
++        return false;
++    }
++    return true;
++}
++
++QVariantMap MapView::usagePalette(bool wholeMap, const QStringList &takenNames)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto index = std::make_shared<cu::UsageIndex>(true);
++    int stride = 1;
++    QString error;
++    if (!buildUsageIndex(wholeMap, *index, stride, error)) {
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    cu::Options opts;
++    opts.limit = 64;
++    const cu::Ranking ranking = index->ranking(opts);
++    if (!ranking.ok()) {
++        result.insert(QStringLiteral("error"), QString::fromStdString(ranking.error));
++        return result;
++    }
++    std::vector<std::string> taken;
++    for (const QString &n : takenNames) taken.push_back(n.toStdString());
++    const std::string name = cu::uniqueName(cu::label(wholeMap ? cu::Label::UsageMap : cu::Label::UsageSelection), taken);
++    QVariantList ids;
++    for (int id : cu::paletteIds(ranking)) ids.append(id);
++    QStringList log;
++    for (const std::string &line : cu::summary(ranking, name, stride)) log << QString::fromStdString(line);
++
++    // the same read feeds "Used together with"
++    m_usageIndex = index;
++    m_usageScope = wholeMap ? QStringLiteral("map") : QStringLiteral("selection");
++    ++m_usageRevision;
++    emit usageIndexChanged();
++
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("name"), QString::fromStdString(name));
++    result.insert(QStringLiteral("ids"), ids);
++    result.insert(QStringLiteral("tiles"), ranking.tilesRead);
++    result.insert(QStringLiteral("stride"), stride);
++    result.insert(QStringLiteral("log"), log.join(QLatin1Char('\n')));
++    return result;
++}
++
++QVariantMap MapView::readUsage(bool wholeMap)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto index = std::make_shared<cu::UsageIndex>(true);
++    int stride = 1;
++    QString error;
++    if (!buildUsageIndex(wholeMap, *index, stride, error)) {
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    m_usageIndex = index;
++    m_usageScope = wholeMap ? QStringLiteral("map") : QStringLiteral("selection");
++    ++m_usageRevision;
++    emit usageIndexChanged();
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("tiles"), index->tilesRead());
++    result.insert(QStringLiteral("stride"), stride);
++    result.insert(QStringLiteral("log"),
++                  QStringLiteral("Used together: read %1 tiles of the %2%3.")
++                      .arg(index->tilesRead())
++                      .arg(m_usageScope)
++                      .arg(stride > 1 ? QStringLiteral(" (every %1th tile)").arg(stride) : QString()));
++    return result;
++}
++
++QVariantList MapView::usedTogether(int serverId, int limit)
++{
++    QVariantList out;
++    if (!m_usageIndex || serverId <= 0) return out;
++    const UsageKey key = usageKeyOf(m_brushController.store(), serverId);
++    if (key.border) return out;
++    for (const cu::Suggestion &s : m_usageIndex->usedWith(key.key, std::clamp(limit, 1, 48))) {
++        if (s.id <= 0 || s.id == serverId) continue;
++        QVariantMap row;
++        row.insert(QStringLiteral("id"), s.id);
++        row.insert(QStringLiteral("key"), QString::fromStdString(s.key));
++        row.insert(QStringLiteral("label"), QString::fromStdString(cu::keyLabel(s.key)));
++        row.insert(QStringLiteral("near"), s.near);
++        row.insert(QStringLiteral("share"), s.conf);
++        row.insert(QStringLiteral("lift"), s.lift);
++        out.append(row);
++    }
++    return out;
++}
++
++QString MapView::usageLabel(const QString &what) const
++{
++    const QString w = what.toLower();
++    cu::Label l = cu::Label::UsedTogether;
++    if (w == QLatin1String("selection")) l = cu::Label::PaletteFromSelection;
++    else if (w == QLatin1String("map")) l = cu::Label::PaletteFromMap;
++    else if (w == QLatin1String("themes")) l = cu::Label::ThemePalettes;
++    return QString::fromStdString(cu::menuLabel(l));
++}
+diff --git a/editor/qml/components/QuickPaletteBar.qml b/editor/qml/components/QuickPaletteBar.qml
+index 044be10..745c89a 100644
+--- a/editor/qml/components/QuickPaletteBar.qml
++++ b/editor/qml/components/QuickPaletteBar.qml
+@@ -9,6 +9,9 @@ import "../themes/fluent/Colors.js" as Colors
+ // the named palettes of "My Palettes" (a click opens one, a right click renames or deletes it, "+ Recent" saves
+ // the strip as a new group). A multi-selection of the grid is saved as a group with its context menu
+ // (My Palettes > New palette...). Everything lives in the editor settings, never in the map.
++// Cinders of Chaos (O836): the Usage row makes a My Palette of the brushes and items the selection or the whole map
++// uses, by how often (MapView.usagePalette); the "Used with" strip shows the brushes most often on or next to the
++// tiles of the current brush (MapView.usedTogether), from the last read of the selection or the map.
+ Column {
+     id: root
+     required property var app
+@@ -19,9 +22,29 @@ Column {
+     readonly property int cell: 26
+     signal groupClicked(string name)
+     signal saveRecentRequested(var serverIds)
++    readonly property bool usageAvailable: !!mapCtrl && typeof mapCtrl.usagePalette === "function"
++    readonly property bool usageRead: usageAvailable && mapCtrl.usageRevision > 0
++    readonly property var usedWith: usageAvailable && mapCtrl.usageRevision >= 0 && mapCtrl.brushServerId > 0
++                                    ? mapCtrl.usedTogether(mapCtrl.brushServerId, 12) : []
++    property string usageStatus: ""
++
++    function makeUsagePalette(wholeMap) {
++        const r = root.mapCtrl.usagePalette(wholeMap, root.app.customPaletteNames);
++        if (!r.success) {
++            root.usageStatus = r.error || "";
++            return;
++        }
++        if (!root.app.addCustomPalette(r.name)) {
++            root.usageStatus = "A group named \"" + r.name + "\" already exists.";
++            return;
++        }
++        root.app.addItemsToPalette(r.name, r.ids);
++        root.usageStatus = r.log;
++        root.groupClicked(r.name);
++    }
+ 
+     spacing: 3
+-    visible: recentIds.length > 0 || app.customPaletteNames.length > 0
++    visible: recentIds.length > 0 || app.customPaletteNames.length > 0 || usageAvailable
+ 
+     Row {
+         width: root.width
+@@ -120,6 +143,119 @@ Column {
+         }
+     }
+ 
++    Row {
++        objectName: "quickUsageRow"
++        width: root.width
++        spacing: 4
++        visible: root.usageAvailable
++        Text {
++            text: "Usage"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++            font.pixelSize: 11
++            font.bold: true
++            anchors.verticalCenter: parent.verticalCenter
++        }
++        DmeButton {
++            objectName: "quickUsageSelection"
++            text: "From selection"
++            height: 20
++            enabled: root.mapCtrl.selectionCount > 0
++            onClicked: root.makeUsagePalette(false)
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: root.mapCtrl.usageLabel("selection")
++                          + ": a new group of the brushes and items of the selection, most used first."
++        }
++        DmeButton {
++            objectName: "quickUsageMap"
++            text: "From map"
++            height: 20
++            onClicked: root.makeUsagePalette(true)
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: root.mapCtrl.usageLabel("map")
++                          + ": a new group of the brushes and items of the whole map, most used first."
++        }
++    }
++
++    Text {
++        objectName: "quickUsageStatus"
++        width: root.width
++        visible: root.usageAvailable && root.usageStatus !== ""
++        text: root.usageStatus
++        color: root.fluentUi ? Colors.c("text") : "#bbb"
++        font.pixelSize: 10
++        wrapMode: Text.WordWrap
++    }
++
++    Row {
++        width: root.width
++        spacing: 4
++        visible: root.usageAvailable && root.mapCtrl.brushServerId > 0
++        Text {
++            text: root.usageRead ? (root.usedWith.length > 0 ? "Used with this brush" : "Used with: nothing near it yet")
++                                 : "Used with"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++            font.pixelSize: 11
++            font.bold: true
++            anchors.verticalCenter: parent.verticalCenter
++            ToolTip.visible: usedHeadMouse.containsMouse
++            ToolTip.delay: 450
++            ToolTip.text: root.mapCtrl.usageLabel("together")
++                          + ": the brushes most often on or next to the tiles of the current brush, from the last read of the "
++                          + (root.mapCtrl.usageScope || "map") + "."
++            MouseArea { id: usedHeadMouse; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
++        }
++        DmeButton {
++            objectName: "quickUsedRead"
++            text: root.usageRead ? "Read again" : "Read map"
++            height: 20
++            onClicked: {
++                const r = root.mapCtrl.readUsage(true);
++                root.usageStatus = r.success ? r.log : (r.error || "");
++            }
++        }
++    }
++
++    Flow {
++        objectName: "quickUsedStrip"
++        width: root.width
++        spacing: 2
++        visible: root.usedWith.length > 0
++        Repeater {
++            model: root.usedWith
++            delegate: Rectangle {
++                required property var modelData
++                readonly property int serverId: modelData.id
++                readonly property int clientId: Backend.otbReader.clientIdForServerId(serverId)
++                width: root.cell
++                height: root.cell
++                radius: 3
++                color: "#20000000"
++                border.width: 1
++                border.color: "#4080c0ff"
++                Image {
++                    anchors.fill: parent
++                    anchors.margins: 1
++                    fillMode: Image.PreserveAspectFit
++                    smooth: false
++                    source: parent.clientId > 0
++                            ? "image://paletteitem/" + parent.clientId + "/" + Backend.sprReader.itemImagesRevision : ""
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    hoverEnabled: true
++                    onClicked: root.mapCtrl.useGroundBrush(parent.serverId)
++                    ToolTip.visible: containsMouse
++                    ToolTip.delay: 450
++                    ToolTip.text: parent.modelData.label + "  (" + parent.serverId + ")\n"
++                                  + Math.round(parent.modelData.share * 100) + "% of the brush's tiles, "
++                                  + parent.modelData.lift.toFixed(1) + "x chance"
++                }
++            }
++        }
++    }
++
+     DmeMenu {
+         id: groupMenu
+         property string name: ""

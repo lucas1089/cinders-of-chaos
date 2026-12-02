@@ -1,0 +1,15 @@
+{
+  "schema": "cinders-sketch/1",
+  "tolerance": 40,
+  "colours": [
+    {"colour": "#4f8a3a", "brush": "cinders thick lush grass", "label": {"en": "Lush grass", "pt": "Grama viçosa"}},
+    {"colour": "#2f6a2a", "brush": "cinders dense grass", "label": {"en": "Dense grass", "pt": "Grama densa"}},
+    {"colour": "#b5a04a", "brush": "cinders dry prairie grass", "label": {"en": "Dry prairie", "pt": "Pradaria seca"}},
+    {"colour": "#7fb04a", "brush": "cinders meadow grass", "label": {"en": "Meadow", "pt": "Campina"}},
+    {"colour": "#5a4030", "brush": "cinders loam", "label": {"en": "Loam", "pt": "Terra"}},
+    {"colour": "#9c8e74", "brush": "cinders flagstone floor", "label": {"en": "Road", "pt": "Estrada"}},
+    {"colour": "#a0402a", "brush": "cinders red clay", "label": {"en": "Red clay", "pt": "Argila vermelha"}},
+    {"colour": "#e6d394", "brush": "cinders fine sand", "label": {"en": "Sand", "pt": "Areia"}},
+    {"colour": "#e8eef4", "brush": "cinders fresh snow", "label": {"en": "Snow", "pt": "Neve"}}
+  ]
+}

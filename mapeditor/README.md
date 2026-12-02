@@ -140,10 +140,21 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0022 selection-tools-core | Rules of Learn from Map, Auto-complete and Auto-organize Selection, header-only core `editor/core/cindersselection.h` (O824, below). | None (rules) | n/a |
 | 0023 scenario-learn-from-map | Learn from Map in the scenario panel, Tools menu and right-click menu: a profile of shares becomes a preset and a prompt word (O824, below). | None (feature) | n/a |
 | 0024 auto-complete-organize-selection | Auto-complete Selection and Auto-organize Selection on the right-click and Tools menus (O824, below). | None (feature) | n/a |
+| 0025 palette-stamps-scatter-core | Rules of the usage palettes, Used together with, stamps and the scatter brush, header-only cores `editor/core/cindersusage.h` and `editor/core/cindersstamps.h` (O836, below). | None (rules) | n/a |
+| 0026 usage-palettes-used-together | Palette from Selection / from Map as a My Palette, the Used with strip of the current brush (O836, below). | None (feature) | n/a |
+| 0027 stamps-scatter-brush | Stamps with weighted variants, random turn and mirror; the scatter brush with density and spacing (O836, below). | None (feature) | n/a |
+| 0040 rule-cores-json-tiles | JSON reader / writer and the shared tile core of the rule cores: seeded noise, border and wall piece rules, ground brushes, borderize (O837, below). New files only. | None (rules) | n/a |
+| 0041 auto-rules-core | Auto rules engine, `editor/core/cindersautorules.h`, JSON rule format `cinders-autorules/1` (O837, below). New file only. | None (rules) | n/a |
+| 0042 wfc-core | Fill by example: wave function collapse trained on a painted area, `editor/core/cinderswfc.h` (O837, below). New file only. | None (rules) | n/a |
+| 0043 colour-sketch-core | Colour sketch to map, `editor/core/cinderssketch.h` (O837, below). New file only. | None (rules) | n/a |
+| 0044 map-lint-core | Map error rules of the tile and house audits (O511, O513) in C++, `editor/core/cindersmaplint.h` (O837, below). New file only. | None (rules) | n/a |
+| 0045 room-furnish-core | Room furnished by a theme kit of the area planner, `editor/core/cindersfurnish.h` (O837, below). New file only. | None (rules) | n/a |
+| 0046 path-brush-plan-export-core | Road brush (A*, smoothing, width 1-3, road ground) and the area plan export, `editor/core/cinderspath.h` (O837, below). New file only. | None (rules) | n/a |
 
-All twenty-four apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
-2026-12-02). 0015-0021 compiled on Windows and passed the upstream `ctest` subset in `mapeditor-build.yml` run
-46683079787 (main 6df4c53, O824, O825, below). 0022-0024 still need a `mapeditor-build.yml` run.
+All thirty-four apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
+2026-12-02). 0040-0046 (O837) add new header files only and change no editor file, so they need no build until
+the UI step wires them in. 0015-0021 compiled on Windows and passed the upstream `ctest` subset in `mapeditor-build.yml` run
+46683079787 (main 6df4c53, O824, O825, below). 0022-0027 still need a `mapeditor-build.yml` run.
 CI builds them on Windows. 0001-0014 were also built on Linux (Qt 6.10.3, gcc, O789) and passed
 the upstream CI `ctest` subset plus `ground_border_priority`, `map_item_locations`, `map_goto_render` and
 `advanced_brush_qml` (all QML tests) under Xvfb.
@@ -496,6 +507,153 @@ toolbar and the card on a palette.
 
 Left: the card and the badges on the Doodad palette's own grid (`DoodadPaletteGrid.qml`), a drag to reorder
 cells, user tags of their own (the tag filter reads item flags only), decay data (not read by the editor).
+
+## Look groups and duplicate sprites (O838)
+
+Owner 2026-12-02: build the editor features of the O835 research; item 10 of its top 10 is "group by look and find
+duplicates, local only". No editor patch: the result is palette data the editor already reads.
+
+- `tools/group_by_look.py DAT SPR [ITEMS_XML] --otb ITEMS_OTB --out DIR [--editor-data EDITOR/data/1098]` reads the
+  client's pair with `client/tools/sprites/datspr.py` and, per item, the first frame of its look: an exact picture
+  key, a 128-bit perceptual hash (`datspr.phash` at 8) and a 64-bin colour histogram.
+- Exact duplicate looks (same picture), near duplicates (hash within `--near-bits` 6, histogram within
+  `--near-hist` 0.15, same footprint, cropped size within 25%; candidates from 8 bands of 16 bits, so every pair
+  within 7 bits is found without an all-pairs loop) and exact duplicate sprites (same record bytes among the
+  sprites items use).
+- Look groups: a greedy leader pass in id order per footprint (`--group-bits` 24, `--group-hist` 0.30). Same input,
+  same groups, byte for byte.
+- Writes only into `--out`, and refuses a folder inside the repository: `look_groups.csv`, `look_duplicates.csv`,
+  `look_duplicate_sprites.csv` and `look_groups_tilesets.json` (schema of the editor's `tilesets.json`: `raw` >
+  "Look groups" and "Look duplicates", server ids from `--otb`; `--lang pt` names them "Grupos por aparência" and
+  "Duplicados por aparência"). No picture is written.
+- `--editor-data` merges those two palettes into the editor's `tilesets.json` with `merge_brushes.merge_tilesets`
+  (every other palette kept, idempotent). The self-updater replaces `tilesets.json`: run it again after an update.
+- The pair is not in git and never leaves the machine. Test: `tools/group_by_look_test.py` (synthetic pair, otb with
+  escaped bytes, items.xml; ci.yml art job, fx venv). Owner steps in pt-BR: `docs/EDITOR_CENARIO.md` "Grupos por
+  aparência e sprites duplicados (O838)".
+- Not done: "similar items" on the item card (needs an editor patch that reads the CSV); not tried in the running
+  editor yet.
+
+## Usage palettes, theme palettes, stamps and scatter (O836)
+
+The owner asked on 2026-12-02 for three items of the editor research: palettes from what a map uses with "used
+together with" suggestions, theme palettes made from our decoration kits and area generator families, and stamps
+with weighted variants plus a scatter brush. Written from the ideas only; no code, text or art of another editor
+was used.
+
+| Feature | Before | Added |
+|---|---|---|
+| A palette of what an area or a map uses | My Palettes by hand, Recent strip (0016) | Palette from Selection / from Map, 0026 |
+| Brushes that go with the current one | Not there | Used with strip, 0026 |
+| Theme palettes | Our ground palettes only (O514) | 22 "Cinders theme" palettes in Collections, data only |
+| Multi-tile pieces placed again | Copy and paste, prefabs, doodad composites | Stamps with weighted variants, 0027 |
+| Spread small items over an area | Randomize, doodad brush one click at a time | Scatter brush, 0027 |
+
+**Palette from Selection / from Map, patch 0026.** The palette bar gets a Usage row: "From selection" (Palette from
+Selection / Paleta da seleção) reads the selected tiles, "From map" (Palette from Map / Paleta do mapa) every tile
+of the map. Every brush (or plain item with no brush) counts once per tile it stands on; border pieces the editor
+lays itself are left out. The new My Palette ("Usage: selection", "Usage: map", numbered when the name is taken)
+holds one cell per brush, its most used item, most used first, at most 64. A map over 3,000,000 tiles is read with
+a stride and the line under the row says so.
+
+**Used with, patch 0026.** The same read feeds the "Used with" strip (Used together with / Usado junto com): for
+the current brush, up to 12 brushes most often on or next to (8 neighbours) its tiles. The score is the share of
+the brush's tiles that have the other one near times the lift (that share over the other's share of all tiles), so
+a ground found everywhere does not crowd out a piece that really goes with the brush; at least 3 tiles together.
+A click picks one; the tooltip gives the share and the lift. "Read map" reads without making a group. Nothing is
+kept in the map.
+
+**Theme palettes (data only).** `server/tools/gen_editor_scenarios.py` also writes
+`mapeditor/data/1098/cinders/cinders_themes.json` (`--check` holds it, CI): "Cinders theme: area THEME" for each
+of the 12 themes of `areagen_config.lua` (the top ground of each family it names, then its decoration, obstacle,
+light and prop ids by weight; the `dark` variant left out, it names art of later pairs by key), "Cinders theme: kit
+KIT" for each of the 9 kits of `server/tools/areaplan/decor_kits.json` (its groups by slot weight), and "Cinders
+theme: area grounds". `merge_brushes.py` puts them in the editor's Collections palette (category `collection`,
+empty at the pin) and drops every older "Cinders theme" palette first. A click on a cell uses that item's brush.
+
+**Stamps, patch 0027.** The palette bar gets a Stamps row. "+ Selection" makes a stamp of the selected tiles of the
+floor (at most 32 x 32 and 1024 cells; "Keep the ground / Guardar o chão" keeps the ground items, border pieces are
+always left out and laid again). A right click on a stamp: add the selection as one more variant (at most 16), set
+the weights (1-100), Random turn / Girar ao acaso, Random mirror / Espelhar ao acaso, rename, delete. Stamps live
+in the editor settings (`cindersStamps/stampsJson`). A click on a stamp makes it the brush; a click on the map
+places one variant by weight, centred on the tile, in one undo step. A turn or a mirror is only used when every
+item of the variant allows it: an item of a closed `rotateTo` cycle of 2 or 4 turns along it, an item with no
+direction stays, and a wall, door, border, carpet or table piece or an open `rotateTo` chain keeps the variant as
+drawn. Ground cells are bordered again. A click on the active stamp or any other brush ends it.
+
+**Scatter brush, patch 0027.** Under the brush size: "Scatter brush / Pincel de espalhar" with Density (1-100 %)
+and Spacing (0-8 tiles), kept in the settings. With a raw item or decoration brush, a drag spreads items over the
+footprint: each free tile (a ground and nothing but border pieces) takes an item with the density, never two
+closer than the spacing (straight-line distance), counting the set's items already round the brush and the ones of the
+stroke; a tile is never filled twice. The items are the brush's own (a decoration brush picks a composite each
+time) or the scatter set: "Scatter these items / Espalhar estes itens" on the cells selected in the palette grid or
+on a group of My Palettes. One stroke is one undo step. A ground, wall, carpet, table or door brush paints as
+before.
+
+**Code.** The rules are `editor/core/cindersusage.h` and `editor/core/cindersstamps.h` (patch 0025), plain C++17
+with no Qt, tested by `mapeditor/tools/usage_core_test.cpp` and `stamps_core_test.cpp` (CI cuts both headers out
+of patch 0025, `-Wall -Wextra` and address / undefined sanitizers). The editor side is
+`editor/map/mapview_cinderspalettes.cpp` (0026), `editor/map/mapview_cindersstamps.cpp` and the dispatch in
+`mapview_brush_core.cpp` (0027), `QuickPaletteBar.qml`, `PaletteBrushSizeSelector.qml`, `PalettePanel.qml`.
+
+**Checked here.** The whole series applies on the pin (`check_patches.sh` and `patch -p1 --fuzz=0`). The changed
+C++ files pass `g++ -fsyntax-only -Wall -Wextra` against the Qt 6 headers of a Linux machine; the QML files parse
+with `qmlformat`. Not built yet: 0025-0027 need a `mapeditor-build.yml` run and a try on a map before a release.
+
+Left: a stamp preview under the cursor before the click, stamps shared between machines (they live in one
+editor's settings), suggestions learned across maps (each read is one map or one selection).
+## Rule cores (O837)
+
+Owner 2026-12-02 (pt-BR): build the editor features of the research on other map editors. Written from the ideas
+only. No code was copied from another editor; GPL tools were read for ideas, never for code. Six features, each a
+plain C++17 header under `editor/core/` with no Qt, deterministic by seed. Each has a g++ test in `mapeditor/tools/`,
+run with `-Wall -Wextra` and under the address and undefined behaviour sanitizers. The CI step "Map editor rule cores
+(O837)" cuts the headers out of the patches with awk. The patches add new files only: no editor file and no
+`CMakeLists.txt` changes. A later step wires them into the UI; the plan per core is below.
+
+| Core | Patch | Test | What it does |
+|---|---|---|---|
+| `cindersjson.h`, `cinderstilecore.h` | 0040 | `json_tile_core_test.cpp` | JSON for the rule, sketch, kit and plan files. Seeded hash and noise. The 13 border slots, the border piece and wall piece rules of our area generator (the 256 + 16 patterns held to `server/tools/map_tile_rules.py` through `map_lint_vectors.json`). The ground brushes of `cinders_brushes.json`. `borderize()` lays the pieces of every higher ground. |
+| `cindersautorules.h` | 0041 | `autorules_core_test.cpp` | Auto rules. A rule file (`cinders-autorules/1`; example `mapeditor/data/1098/cinders/cinders_autorules.json`: shores, wall torches, meadow flowers, road edges, snow, cave) holds groups of rules. A rule matches neighbour conditions (`ground`, `groundNot`, `has`, `hasNot`, `empty` at a dx, dy) and places, replaces or removes items. Options: `chance`, `noise` (scale, min, max), `every` x / y, `flipX`, `flipY`, `rotate`, `stop`. Every random choice reads map coordinates and the seed, so a stroke gives the same tiles as the whole map. Bad rules are named and left out. |
+| `cinderswfc.h` | 0042 | `wfc_core_test.cpp` | Fill by example. `learn()` turns a painted sample into labels (ground plus kept items) and the neighbour pairs seen in each direction, with weights. `solve()` fills a region: fixed cells kept, lowest entropy first, weighted pick, propagation, backtracking (limit 2,000), 4 seeded restarts. Then a fallback lays the best agreeing label and counts the disagreements. Tested: valid fills, fixed borders, a contradiction, a three colour map, domino rooms that need backtracking, no 8 x 8 window copied from the sample. |
+| `cinderssketch.h` | 0043 | `sketch_core_test.cpp` | Colour sketch to map. A picture through `ImageView` (a QImage in the editor, `parsePpm()` for tools). A palette of colour to ground brush (`cinders_sketch.json`, or the colours of the scenario panel's concepts). Majority per block of N x N pixels within a tolerance; unknown colours counted, never guessed; lone specks smoothed; then `borderize()`. |
+| `cindersmaplint.h` | 0044 | `maplint_core_test.cpp`, `map_lint_vectors_test.py` | Map error rules: the tile audit of `audit_map_tiles.py` (O511) and the house audit of `audit_houses.py` (O513) over an abstract tile view. Each finding has an English and pt-BR label and its fix. The Python test builds synthetic maps with `audit_map_synth`, runs the Python audits and holds their findings in `map_lint_vectors.json` (`--write` rebuilds it). The C++ test must give the same 33 findings on the same 4 cases. |
+| `cindersfurnish.h` | 0045 | `furnish_core_test.cpp` | Room furnished by theme with a kit of `server/tools/areaplan/decor_kits.json` (crypt, vault, cave, ...), by the rules of `area_plan_decor.py`. Hung pieces on walls with the room south or east of them, corners (cobwebs only north-west), props against the walls, centre pieces with 2-5 details, light props, floor detail dense at the walls. The door path is reserved. Nothing stands on a door or is drawn over it. A blocking piece goes only where the walkable tiles stay joined. Density and light 0-2.5. |
+| `cinderspath.h` | 0046 | `path_core_test.cpp`, `plan_export_test.py` | Road brush: A* through the clicked points with a turn penalty and tile costs, string pulling, width 1-3, the road ground painted into a plan for `borderize()`. Plan export: a region with its marked zones, roads, river strokes and raised rectangles becomes `{"region", "plan"}`, the plan in `chaos-area-plan/1`. Zones get `at` and `place`, a road gives paths between the zones it joins, a zone no road joins gets a path from the nearest one, rivers take their main direction, raised rectangles become plateaus. `notes` lists what was clamped or left out. `path_core_test --write` writes `plan_export_vectors.json` and the test holds it; `plan_export_test.py` runs `area_plan_core.validate` (no ERROR) and `layout` on each plan. |
+
+**Wiring plan (the UI step).** Each core is called from a new `mapview_cinders*.cpp` beside the
+`mapview_cinderstools.cpp` of 0024, inside one undo step (the editor's action queue). Its English and pt-BR words
+come from the core's labels.
+
+- Auto rules: Tools > "Auto Rules..." (`panelTitle()`). A dock lists the groups of `cinders_autorules.json` as check
+  boxes, with a seed. "Run on Selection" builds a `cinders_tile::Grid` of the selection plus a 3 tile ring, calls
+  `cinders_autorules::run(set, grid, opts)` with `opts.mask` set to the selection and the origin to its corner, and
+  lays the changes. A check box "After each stroke" runs it on the stroke's box from the brush release handler.
+- Fill by example: right-click > "Learn Neighbours from Selection" (`learnLabel()`) keeps `learn(grid)` for the
+  session. "Fill Like Sample (WFC)" (`menuLabel()`) on a selection calls `solve()`: selected empty tiles `FILL`,
+  selected painted tiles fixed, the rest `OUTSIDE`. It lays `tiles()` and shows `fallbackCells` in the status bar.
+- Colour sketch: File > Import > "Map from Colour Sketch..." (`menuLabel()`). A QImage wrapped in an `ImageView`. A
+  dialog asks pixels per tile, tolerance, smoothing and the palette file (default `cinders_sketch.json`, or the
+  scenario table). A preview of `plan()` lists the unknown colours. OK lays `tiles()` at the clicked position.
+- Map lint: Tools > "Check Map for Errors...". A `TileView` over the floor or the selection, the item facts from
+  items.otb / items.xml, then `lintTiles()` and `lintHouses()` in a list. A row click selects the tile. The label
+  follows the editor language.
+- Furnish: right-click on a selection > "Furnish Room by Theme..." (`menuLabel()`). A `Room` from the selection
+  (walls by the wall brushes, doors by the door items), the themes of `decor_kits.json` (`themeLabel()`), density,
+  light and seed. Preview, then the placements as items.
+- Road brush and export: "Road Brush" (`roadLabel()`) in the brush box. Clicks collect points; a `CostGrid` of the
+  floor (water, walls and blocking items 0); `route()`, `smooth()`, `widen()` with the brush size 1-3, `paintRoad()`
+  and `borderize()` on the touched box. File > Export > "Export Area Plan..." (`exportLabel()`): the selection is the
+  region, the mapper marks zone rectangles in a small dialog, the session's road and water strokes go in. The JSON is
+  saved for `server/tools/area_planner.py`, the notes shown first.
+- Data: `merge_brushes.py` copies `cinders_scenarios.json` today. At wiring time it must also copy
+  `cinders_autorules.json`, `cinders_sketch.json` and `decor_kits.json` into `data/1098/cinders/`, with a case in
+  `merge_brushes_test.py`.
+
+**Checked here.** The series 0001-0024 plus 0040-0046 applies with `check_patches.sh` and with `patch -p1 --fuzz=0`
+on an export of the pin. Each header passes `g++ -std=c++17 -fsyntax-only -Wall -Wextra` on its own. No file of
+0040-0046 includes Qt, so there is nothing to check against the Qt headers. All seven tests pass with `-Wall -Wextra
+-Werror` and under the sanitizers. Not built on Windows: nothing calls them yet.
 
 ## Findings without a patch yet
 

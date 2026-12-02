@@ -1,0 +1,497 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 18:00:00 +0000
+Subject: [PATCH] Map error rules: tile and house lint (core)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Map error rules (O837) as a header-only core,
+editor/core/cindersmaplint.h: the rules of our whole-map tile audit
+(server/tools/audit_map_tiles.py, O511: no ground, duplicates, unknown
+ids, orphan borders, wall pieces, doors, teleports, roofs, piles) and
+house audit (server/tools/audit_houses.py, O513: floors, door, entry,
+flags, size, roof share) over an abstract tile view, so the editor can
+list and select the faults of a map or a selection. The findings are
+held to the Python audits by the shared vectors of
+mapeditor/tools/map_lint_vectors.json
+(mapeditor/tools/map_lint_vectors_test.py). English and pt-BR labels and
+the fix of each finding.
+---
+ editor/core/cindersmaplint.h | 467 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 467 insertions(+)
+ create mode 100644 editor/core/cindersmaplint.h
+
+diff --git a/editor/core/cindersmaplint.h b/editor/core/cindersmaplint.h
+new file mode 100644
+index 0000000..9935dd9
+--- /dev/null
++++ b/editor/core/cindersmaplint.h
+@@ -0,0 +1,467 @@
++#ifndef CINDERSMAPLINT_H
++#define CINDERSMAPLINT_H
++
++// Map error rules of the map editor's error panel (Cinders of Chaos, O837): the tile lint of
++// server/tools/audit_map_tiles.py (O511) and the house rules of server/tools/audit_houses.py (O513), ported to an
++// abstract tile view so the editor can show the same findings before the map is saved.
++//
++// Header only, plain C++17 (cinderstilecore.h for the border and wall piece rules): no Qt, tested by
++// cinders mapeditor/tools/maplint_core_test.cpp (cut from the patch) on the vectors of
++// mapeditor/tools/map_lint_vectors.json, which map_lint_vectors_test.py runs through the Python audits too, so both
++// sides give the same findings.
++//
++// Tile codes (one finding per tile and code; `a` and `b` as the Python report shows them, see idsText()):
++//  NO_GROUND, GROUND_NOT_FIRST, DUP_ITEM, UNKNOWN_ID, ORPHAN_BORDER, WALL_MISMATCH, BLOCKED_DOOR, BLOCKED_ON_SPECIAL,
++//  BLOCKED_TELEPORT, ROOF_NO_SUPPORT, TOO_MANY_ITEMS
++// House codes (per house id): MULTI_FLOOR, NO_DOOR, DOOR_UNREACHABLE, ENTRY_BLOCKED, HOUSE_FLAGS, SIZE, ROOF_SHARE
++// Findings are sorted by floor, then y, then x (houses by id), the order of the Python report.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <set>
++#include <string>
++#include <tuple>
++#include <utility>
++#include <vector>
++
++namespace cinders_maplint {
++
++// ------------------------------------------------------------------ limits (audit_map_tiles.py / audit_houses.py)
++constexpr int MAX_ITEMS = 12;
++constexpr int ROOF_MAX_Z = 7;
++constexpr int HOUSE_MIN_TILES = 13;
++constexpr int HOUSE_MAX_TILES = 180;
++constexpr double ROOF_MIN_SHARE = 0.97;
++constexpr int MAX_FLOORS = 2;
++constexpr uint32_t TF_PZ = 1, TF_PVP = 16;
++
++// ------------------------------------------------------------------ the abstract view
++
++struct LintTile {
++    std::vector<int> items; // the whole stack, the ground slot first
++    int house = 0;
++    uint32_t flags = 0;
++    // teleport destinations of the items of this tile: (item index, x, y, z)
++    std::vector<std::tuple<int, int, int, int>> teleports;
++};
++
++// what the rules need to know of an item id (items.otb, items.xml and the itemdb classes)
++struct ItemFacts {
++    bool known = false;
++    bool ground = false;
++    bool solid = false;  // block solid
++    bool door = false;
++    bool teleport = false;
++    bool roof = false;
++    bool dup = false;    // its id twice on one tile is never normal (border, wall, door, floor change, top, teleport;
++                         // not stackable, not a ground)
++};
++
++class ItemView {
++public:
++    virtual ~ItemView() = default;
++    virtual ItemFacts facts(int id) const = 0;
++};
++
++class TileView {
++public:
++    virtual ~TileView() = default;
++    virtual const LintTile *at(int x, int y, int z) const = 0; // nullptr: no tile there
++    virtual void forEach(const std::function<void(int, int, int, const LintTile &)> &fn) const = 0;
++};
++
++// a view over tiles held in memory (tests, and the editor's selection copied out)
++class MemoryTiles : public TileView {
++public:
++    std::map<std::tuple<int, int, int>, LintTile> tiles; // key (z, y, x): forEach walks the report order
++    LintTile &put(int x, int y, int z) { return tiles[std::make_tuple(z, y, x)]; }
++    const LintTile *at(int x, int y, int z) const override
++    {
++        auto it = tiles.find(std::make_tuple(z, y, x));
++        return it == tiles.end() ? nullptr : &it->second;
++    }
++    void forEach(const std::function<void(int, int, int, const LintTile &)> &fn) const override
++    {
++        for (const auto &kv : tiles) fn(std::get<2>(kv.first), std::get<1>(kv.first), std::get<0>(kv.first), kv.second);
++    }
++};
++
++class MemoryItems : public ItemView {
++public:
++    std::map<int, ItemFacts> facts_;
++    ItemFacts facts(int id) const override
++    {
++        auto it = facts_.find(id);
++        return it == facts_.end() ? ItemFacts{} : it->second;
++    }
++};
++
++// our border pieces and wall brushes (areagen_config.lua `pieces`, `borders`, `walls`) as ids
++struct Tables {
++    struct Piece {
++        std::string name;        // n, e, ..., dsw
++        std::set<int> overGrounds; // the ground ids of the higher families it borders
++    };
++    std::map<int, std::vector<Piece>> borders;               // piece id -> its sets
++    std::map<int, std::pair<std::string, std::string>> walls; // piece id -> (brush, kind)
++};
++
++// ------------------------------------------------------------------ findings
++
++struct Finding {
++    std::string code;
++    int x = 0, y = 0, z = 0;
++    long long a = 0, b = 0;
++    std::string fix;
++};
++
++struct HouseFinding {
++    int house = 0;
++    std::string code;
++    std::string detail;
++};
++
++struct HouseRow {
++    int id = 0;
++    std::string name;
++    int ex = 0, ey = 0, ez = 0;
++};
++
++inline const std::vector<std::string> &tileCodes()
++{
++    static const std::vector<std::string> c = {"NO_GROUND",       "GROUND_NOT_FIRST", "DUP_ITEM",          "UNKNOWN_ID",
++                                               "ORPHAN_BORDER",   "WALL_MISMATCH",    "BLOCKED_DOOR",      "BLOCKED_ON_SPECIAL",
++                                               "BLOCKED_TELEPORT", "ROOF_NO_SUPPORT", "TOO_MANY_ITEMS"};
++    return c;
++}
++
++inline const std::vector<std::string> &houseCodes()
++{
++    static const std::vector<std::string> c = {"MULTI_FLOOR", "NO_DOOR", "DOOR_UNREACHABLE", "ENTRY_BLOCKED",
++                                               "HOUSE_FLAGS", "SIZE",    "ROOF_SHARE"};
++    return c;
++}
++
++inline std::string fixOf(const std::string &code)
++{
++    static const std::map<std::string, std::string> f = {
++        {"NO_GROUND", "add-ground"},       {"GROUND_NOT_FIRST", "reorder"},   {"DUP_ITEM", "remove-dup"},
++        {"UNKNOWN_ID", "replace-id"},      {"ORPHAN_BORDER", "fix-border"},   {"WALL_MISMATCH", "fix-wall"},
++        {"BLOCKED_DOOR", "open-door"},     {"BLOCKED_ON_SPECIAL", "clear-tile"}, {"BLOCKED_TELEPORT", "retarget"},
++        {"ROOF_NO_SUPPORT", "support-or-remove-roof"}, {"TOO_MANY_ITEMS", "thin"}};
++    auto it = f.find(code);
++    return it == f.end() ? "" : it->second;
++}
++
++// the panel's text of a code, English and pt-BR
++inline cinders_tile::Label labelOf(const std::string &code)
++{
++    static const std::map<std::string, cinders_tile::Label> l = {
++        {"NO_GROUND", {"Items on a tile with no ground", "Itens num tile sem chão"}},
++        {"GROUND_NOT_FIRST", {"A ground is not the first item", "Um chão não é o primeiro item"}},
++        {"DUP_ITEM", {"The same id twice on one tile", "O mesmo id duas vezes no tile"}},
++        {"UNKNOWN_ID", {"Id not in items.otb", "Id fora do items.otb"}},
++        {"ORPHAN_BORDER", {"Border with no higher ground beside it", "Borda sem o chão mais alto ao lado"}},
++        {"WALL_MISMATCH", {"Wall piece differs from its neighbours", "Peça de parede não bate com as vizinhas"}},
++        {"BLOCKED_DOOR", {"No walkable tile beside the door", "Porta sem tile andável ao lado"}},
++        {"BLOCKED_ON_SPECIAL", {"Blocking item on a door or teleport", "Item que bloqueia em porta ou teleporte"}},
++        {"BLOCKED_TELEPORT", {"Teleport goes nowhere walkable", "Teleporte leva a lugar não andável"}},
++        {"ROOF_NO_SUPPORT", {"Roof with nothing under it", "Telhado sem nada embaixo"}},
++        {"TOO_MANY_ITEMS", {"Too many items on one tile", "Itens demais num tile"}},
++        {"MULTI_FLOOR", {"House on too many floors", "Casa em andares demais"}},
++        {"NO_DOOR", {"House with no door on its edge", "Casa sem porta na borda"}},
++        {"DOOR_UNREACHABLE", {"No door reachable from outside", "Nenhuma porta alcançável de fora"}},
++        {"ENTRY_BLOCKED", {"House entry missing or blocked", "Entrada da casa ausente ou bloqueada"}},
++        {"HOUSE_FLAGS", {"House tiles disagree on the zone flags", "Tiles da casa com flags de zona diferentes"}},
++        {"SIZE", {"House size out of the band", "Tamanho da casa fora da faixa"}},
++        {"ROOF_SHARE", {"Too few house tiles have a roof", "Poucos tiles da casa têm telhado"}}};
++    auto it = l.find(code);
++    return it == l.end() ? cinders_tile::Label{"", ""} : it->second;
++}
++
++inline const char *wallKindName(long long k)
++{
++    static const char *n[] = {"horizontal", "vertical", "corner", "pole"};
++    return k >= 0 && k < 4 ? n[k] : "?";
++}
++
++inline int wallKindIndex(const std::string &k)
++{
++    if (k == "horizontal") return 0;
++    if (k == "vertical") return 1;
++    if (k == "corner") return 2;
++    if (k == "pole") return 3;
++    return -1;
++}
++
++// the ids column of the Python report (Findings.ids_text)
++inline std::string idsText(const Finding &f)
++{
++    const std::string a = std::to_string(f.a), b = std::to_string(f.b);
++    if (f.code == "GROUND_NOT_FIRST" || f.code == "BLOCKED_ON_SPECIAL") return f.b ? a + "," + b : a;
++    if (f.code == "BLOCKED_TELEPORT")
++        return a + ">" + std::to_string(f.b & 0xFFFF) + "," + std::to_string((f.b >> 16) & 0xFFFF) + "," +
++               std::to_string(f.b >> 32);
++    if (f.code == "WALL_MISMATCH") return a + "," + wallKindName(f.b);
++    if (f.code == "TOO_MANY_ITEMS") return "count=" + a;
++    return a;
++}
++
++// "CODE x,y,z ids", one line of the report
++inline std::string line(const Finding &f)
++{
++    return f.code + " " + std::to_string(f.x) + "," + std::to_string(f.y) + "," + std::to_string(f.z) + " " + idsText(f);
++}
++
++// ------------------------------------------------------------------ the rules
++
++struct Linter {
++    const TileView &tiles;
++    const ItemView &items;
++    const Tables &tables;
++    int maxItems = MAX_ITEMS;
++
++    Linter(const TileView &t, const ItemView &i, const Tables &tb) : tiles(t), items(i), tables(tb) {}
++
++    // a stack anybody can stand on: a ground first that is not solid, no other solid item but a door
++    bool walkableStack(const std::vector<int> &ids) const
++    {
++        if (ids.empty()) return false;
++        const ItemFacts g = items.facts(ids[0]);
++        if (!g.ground || g.solid) return false;
++        for (size_t i = 1; i < ids.size(); ++i) {
++            const ItemFacts f = items.facts(ids[i]);
++            if (f.solid && !f.door) return false;
++        }
++        return true;
++    }
++    bool walkAt(int x, int y, int z) const
++    {
++        const LintTile *t = tiles.at(x, y, z);
++        return t && walkableStack(t->items);
++    }
++    // the ground of a neighbour: its first item when that is a ground, else 0
++    int groundAt(int x, int y, int z) const
++    {
++        const LintTile *t = tiles.at(x, y, z);
++        if (!t || t->items.empty()) return 0;
++        return items.facts(t->items[0]).ground ? t->items[0] : 0;
++    }
++
++    // every tile finding, in report order (code order inside one position does not matter to the report)
++    std::vector<Finding> lintTiles(const std::function<bool(int, int, int)> &inBox = nullptr) const
++    {
++        std::vector<Finding> out;
++        auto add = [&](const std::string &code, int x, int y, int z, long long a, long long b) {
++            if (inBox && !inBox(x, y, z)) return;
++            out.push_back(Finding{code, x, y, z, a, b, fixOf(code)});
++        };
++        // wall brushes: index per brush name, and which tiles hold a piece of each brush (per tile on demand)
++        auto brushOn = [&](const LintTile *t, const std::string &brush) {
++            if (!t) return false;
++            for (int id : t->items) {
++                auto w = tables.walls.find(id);
++                if (w != tables.walls.end() && w->second.first == brush) return true;
++            }
++            return false;
++        };
++        tiles.forEach([&](int x, int y, int z, const LintTile &t) {
++            const std::vector<int> &ids = t.items;
++            if (ids.empty()) return;
++            // NO_GROUND, GROUND_NOT_FIRST
++            int nground = 0, second = 0;
++            for (size_t i = 0; i < ids.size(); ++i)
++                if (items.facts(ids[i]).ground) {
++                    ++nground;
++                    if (i > 0 && !second) second = ids[i];
++                }
++            const bool firstGround = items.facts(ids[0]).ground;
++            if (nground == 0) add("NO_GROUND", x, y, z, ids[0], 0);
++            else if (!firstGround || nground > 1) add("GROUND_NOT_FIRST", x, y, z, ids[0], second);
++            // DUP_ITEM: the smallest id that stands twice
++            {
++                std::map<int, int> count;
++                for (int id : ids)
++                    if (items.facts(id).dup) ++count[id];
++                for (const auto &kv : count)
++                    if (kv.second > 1) {
++                        add("DUP_ITEM", x, y, z, kv.first, 0);
++                        break;
++                    }
++            }
++            // UNKNOWN_ID: the first unknown id of the stack
++            for (int id : ids)
++                if (!items.facts(id).known) {
++                    add("UNKNOWN_ID", x, y, z, id, 0);
++                    break;
++                }
++            // TOO_MANY_ITEMS
++            if (static_cast<int>(ids.size()) > maxItems) add("TOO_MANY_ITEMS", x, y, z, static_cast<long long>(ids.size()), 0);
++            // ORPHAN_BORDER: the smallest piece id of the tile none of whose sets finds its higher ground
++            {
++                std::set<int> pieces;
++                for (int id : ids)
++                    if (tables.borders.count(id)) pieces.insert(id);
++                for (int pid : pieces) {
++                    bool found = false;
++                    for (const auto &p : tables.borders.at(pid)) {
++                        for (const auto &d : cinders_tile::pieceSides(p.name))
++                            if (p.overGrounds.count(groundAt(x + d.first, y + d.second, z))) found = true;
++                    }
++                    if (!found) {
++                        add("ORPHAN_BORDER", x, y, z, pid, 0);
++                        break;
++                    }
++                }
++            }
++            // WALL_MISMATCH: the first wall piece of the tile decides
++            for (int id : ids) {
++                auto w = tables.walls.find(id);
++                if (w == tables.walls.end()) continue;
++                const std::string &brush = w->second.first;
++                const std::string want = cinders_tile::wallPiece(
++                    brushOn(tiles.at(x, y - 1, z), brush), brushOn(tiles.at(x + 1, y, z), brush),
++                    brushOn(tiles.at(x, y + 1, z), brush), brushOn(tiles.at(x - 1, y, z), brush));
++                if (want != w->second.second) add("WALL_MISMATCH", x, y, z, id, wallKindIndex(want));
++                break;
++            }
++            // BLOCKED_DOOR: the first door of the tile, no walkable 4-neighbour
++            for (int id : ids) {
++                if (!items.facts(id).door) continue;
++                if (!walkAt(x, y - 1, z) && !walkAt(x + 1, y, z) && !walkAt(x, y + 1, z) && !walkAt(x - 1, y, z))
++                    add("BLOCKED_DOOR", x, y, z, id, 0);
++                break;
++            }
++            // BLOCKED_ON_SPECIAL: a door or teleport and another solid item (map_tile_rules.blocking_on_special)
++            {
++                int mark = 0, blocker = 0;
++                for (int id : ids) {
++                    const ItemFacts f = items.facts(id);
++                    if (f.door || f.teleport) {
++                        if (!mark) mark = id;
++                    } else if (f.solid && !blocker) blocker = id;
++                }
++                if (mark && blocker) add("BLOCKED_ON_SPECIAL", x, y, z, mark, blocker);
++            }
++            // BLOCKED_TELEPORT
++            for (const auto &tp : t.teleports) {
++                const int idx = std::get<0>(tp);
++                if (idx < 0 || idx >= static_cast<int>(ids.size())) continue;
++                const int dx = std::get<1>(tp), dy = std::get<2>(tp), dz = std::get<3>(tp);
++                if (!walkAt(dx, dy, dz))
++                    add("BLOCKED_TELEPORT", x, y, z, ids[static_cast<size_t>(idx)],
++                        (static_cast<long long>(dz) << 32) | (static_cast<long long>(dy) << 16) | dx);
++            }
++            // ROOF_NO_SUPPORT: the first roof of a tile on floor 7 or above
++            if (z <= ROOF_MAX_Z)
++                for (int id : ids) {
++                    if (!items.facts(id).roof) continue;
++                    const LintTile *below = tiles.at(x, y, z + 1);
++                    bool supported = false;
++                    if (below && !below->items.empty()) {
++                        const ItemFacts f = items.facts(below->items[0]);
++                        supported = (f.ground && !f.solid) || below->items.size() > 1 || !f.ground;
++                    }
++                    if (!supported) add("ROOF_NO_SUPPORT", x, y, z, id, 0);
++                    break;
++                }
++        });
++        std::stable_sort(out.begin(), out.end(), [](const Finding &p, const Finding &q) {
++            return std::make_tuple(p.z, p.y, p.x) < std::make_tuple(q.z, q.y, q.x);
++        });
++        return out;
++    }
++
++    // every house finding: the houses of the map and of the house list, by id
++    std::vector<HouseFinding> lintHouses(const std::vector<HouseRow> &rows, int maxFloors = MAX_FLOORS) const
++    {
++        std::map<int, std::vector<std::tuple<int, int, int>>> tilesOf;
++        tiles.forEach([&](int x, int y, int z, const LintTile &t) {
++            if (t.house > 0) tilesOf[t.house].emplace_back(x, y, z);
++        });
++        std::map<int, const HouseRow *> byId;
++        for (const HouseRow &r : rows) byId[r.id] = &r;
++        std::set<int> all;
++        for (const auto &kv : tilesOf) all.insert(kv.first);
++        for (const auto &kv : byId) all.insert(kv.first);
++        std::vector<HouseFinding> out;
++        auto houseAt = [&](int x, int y, int z) {
++            const LintTile *t = tiles.at(x, y, z);
++            return t ? t->house : -1;
++        };
++        const int dirs[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
++        for (int h : all) {
++            static const std::vector<std::tuple<int, int, int>> none;
++            auto it = tilesOf.find(h);
++            const auto &tl = it == tilesOf.end() ? none : it->second;
++            auto add = [&](const std::string &code, const std::string &detail) { out.push_back({h, code, detail}); };
++            const int n = static_cast<int>(tl.size());
++            if (n < HOUSE_MIN_TILES || n > HOUSE_MAX_TILES)
++                add("SIZE", std::to_string(n) + " tiles (band " + std::to_string(HOUSE_MIN_TILES) + "-" +
++                                std::to_string(HOUSE_MAX_TILES) + ")");
++            if (n) {
++                std::set<int> floors;
++                for (const auto &p : tl) floors.insert(std::get<2>(p));
++                if (static_cast<int>(floors.size()) > maxFloors) {
++                    std::string f;
++                    for (int z : floors) f += (f.empty() ? "" : ",") + std::to_string(z);
++                    add("MULTI_FLOOR", "floors " + f);
++                }
++                int edges = 0, doors = 0;
++                bool reach = false;
++                int pz = 0, pvp = 0, sky = 0, roofed = 0;
++                for (const auto &p : tl) {
++                    const int x = std::get<0>(p), y = std::get<1>(p), z = std::get<2>(p);
++                    const LintTile *t = tiles.at(x, y, z);
++                    bool edge = false;
++                    for (const auto &d : dirs)
++                        if (houseAt(x + d[0], y + d[1], z) != h) edge = true;
++                    bool door = false;
++                    for (int id : t->items)
++                        if (items.facts(id).door) door = true;
++                    if (edge) ++edges;
++                    if (edge && door) {
++                        ++doors;
++                        for (const auto &d : dirs) {
++                            const LintTile *o = tiles.at(x + d[0], y + d[1], z);
++                            if (o && o->house == 0 && walkableStack(o->items)) reach = true;
++                        }
++                    }
++                    if (t->flags & TF_PZ) ++pz;
++                    if (t->flags & TF_PVP) ++pvp;
++                    if (z >= 1 && z <= 7) {
++                        ++sky;
++                        const LintTile *up = tiles.at(x, y, z - 1);
++                        if (up && !up->items.empty()) ++roofed;
++                    }
++                }
++                if (!doors) add("NO_DOOR", "no door on the " + std::to_string(edges) + " edge tiles");
++                else if (!reach)
++                    add("DOOR_UNREACHABLE", std::to_string(doors) + " door(s), none with a walkable tile outside the house");
++                if (pz && pz != n) add("HOUSE_FLAGS", "protection zone on " + std::to_string(pz) + " of " + std::to_string(n) + " tiles");
++                if (pvp) add("HOUSE_FLAGS", "PvP zone flag on " + std::to_string(pvp) + " tile(s)");
++                if (sky) {
++                    const double share = static_cast<double>(roofed) / sky;
++                    if (share < ROOF_MIN_SHARE)
++                        add("ROOF_SHARE", std::to_string(static_cast<int>(std::lround(100 * share))) + "% of " +
++                                              std::to_string(sky) + " tiles have a roof (band 97%)");
++                }
++            }
++            auto r = byId.find(h);
++            if (r == byId.end()) add("ENTRY_BLOCKED", "no row in houses.xml");
++            else if (!walkAt(r->second->ex, r->second->ey, r->second->ez))
++                add("ENTRY_BLOCKED", "entry " + std::to_string(r->second->ex) + "," + std::to_string(r->second->ey) + "," +
++                                         std::to_string(r->second->ez) + " is " +
++                                         (tiles.at(r->second->ex, r->second->ey, r->second->ez) ? "blocked" : "not a tile"));
++        }
++        return out;
++    }
++};
++
++} // namespace cinders_maplint
++
++#endif

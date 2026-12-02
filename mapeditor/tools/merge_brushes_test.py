@@ -123,6 +123,37 @@ class T(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.run_merge()
 
+    def test_theme_palettes(self):
+        # no themes file: no theme palette, nothing else changes
+        self.assertEqual(self.run_merge(), 0)
+        self.assertNotIn('collection', self.read('tilesets.json'))
+        write(self.frag, 'cinders_themes.json', {'collection': {'Cinders theme: area a': [1, 2],
+                                                                 'Cinders theme: kit b': [3]}})
+        self.assertEqual(self.run_merge(), 0)
+        t = self.read('tilesets.json')
+        self.assertEqual(t['collection'], {'Cinders theme: area a': [1, 2], 'Cinders theme: kit b': [3]})
+        self.assertEqual(t['terrain']['Nature'], [4526])
+        # a theme gone from the table leaves no stale palette; a stock collection stays
+        t['collection']['Stock set'] = [7]
+        write(self.data, 'tilesets.json', t)
+        write(self.frag, 'cinders_themes.json', {'collection': {'Cinders theme: area a': [1]}})
+        self.assertEqual(self.run_merge(), 0)
+        self.assertEqual(self.read('tilesets.json')['collection'], {'Stock set': [7], 'Cinders theme: area a': [1]})
+        # refusals: a name without the prefix, ids that are not server ids
+        for bad in ({'collection': {'Mine': [1]}}, {'collection': {'Cinders theme: x': ['a']}}, {'collection': [1]}):
+            write(self.frag, 'cinders_themes.json', bad)
+            with self.assertRaises(SystemExit):
+                self.run_merge()
+
+    def test_real_theme_palettes(self):
+        self.assertEqual(m.main([self.data]), 0)
+        with open(os.path.join(m.FRAGMENTS, 'cinders_themes.json'), encoding='utf-8') as f:
+            want = json.load(f)
+        t = self.read('tilesets.json')
+        for cat, palettes in want.items():
+            for name, ids in palettes.items():
+                self.assertEqual(t[cat][name], ids)
+
 
 if __name__ == '__main__':
     unittest.main()

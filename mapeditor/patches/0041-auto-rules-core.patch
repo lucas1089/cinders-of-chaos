@@ -1,0 +1,454 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 15:00:00 +0000
+Subject: [PATCH] Auto rules: a rule engine for automatic map rules (core)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Automatic rules (O837) as a header-only core,
+editor/core/cindersautorules.h: a rule file ("cinders-autorules/1", our
+example mapeditor/data/1098/cinders/cinders_autorules.json) holds groups
+of rules; a rule matches a pattern of neighbour conditions (ground is /
+is not, item present / absent, empty) and places, replaces or removes
+items, with a chance, a noise mask, a grid step (every N tiles),
+mirrored and turned variants and "stop" (the first rule of a group that
+fires on a tile ends the group there). Every random choice reads map
+coordinates and the seed, so a stroke gives the same tiles as the whole
+map. run() returns the changes and apply() lays them; English and pt-BR
+names ("Auto Rules" / "Regras automáticas").
+---
+ editor/core/cindersautorules.h | 424 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 424 insertions(+)
+ create mode 100644 editor/core/cindersautorules.h
+
+diff --git a/editor/core/cindersautorules.h b/editor/core/cindersautorules.h
+new file mode 100644
+index 0000000..5b63fdf
+--- /dev/null
++++ b/editor/core/cindersautorules.h
+@@ -0,0 +1,424 @@
++#ifndef CINDERSAUTORULES_H
++#define CINDERSAUTORULES_H
++
++// Auto rules of the map editor (Cinders of Chaos, O837): rules that run while painting or on a selection and lay
++// details the same way everywhere ("a torch every 6 tiles of a north wall", "reeds on 20% of the grass next to
++// water"). Written from the idea of rule-based automapping; no other editor's code.
++//
++// Header only, plain C++17 (cindersjson.h, cinderstilecore.h): no Qt, tested by
++// cinders mapeditor/tools/autorules_core_test.cpp (cut from the patch), which also reads our example rules
++// mapeditor/data/1098/cinders/cinders_autorules.json.
++//
++// A rule file (schema "cinders-autorules/1") holds groups of rules; groups run in file order, the rules of a group
++// in order. A rule:
++//   "match":   conditions on the anchor tile and its neighbours, each {"at": [dx, dy], "ground": [ids],
++//              "groundNot": [ids], "has": [ids], "hasNot": [ids], "empty": bool}; a neighbour outside the grid is an
++//              empty tile. All conditions must hold.
++//   "action":  "place" (put a picked item on the target tile; it must have a ground and not hold that id already),
++//              "replace" (the first ground or item of "from" on the target becomes a picked id), "remove" (every item
++//              of "from" leaves the target; a ground never does)
++//   "items":   [[id, weight], ...] to pick from (place, replace), "from": [ids] (replace, remove)
++//   "at":      [dx, dy] the target tile from the anchor (default [0, 0])
++//   "chance":  0..1, "noise": {"scale": tiles, "min": 0..1, "max": 0..1} (a value-noise field: only where it falls in
++//              [min, max)), "every": {"x": N, "y": M, "offset": [ox, oy]} (only anchors whose map position minus the
++//              offset is a multiple of N across and M down; 0 or absent = every tile)
++//   "flipX", "flipY", "rotate": also try the pattern mirrored and turned by 90, 180 and 270 degrees (with the target
++//              turned the same way); the first variant that matches is used
++//   "stop":    a tile one of its variants matched is left alone by the later rules of its group (break on match)
++//   "label":   {"en": "...", "pt": "..."} for the panel; a group has "name", "label" and "enabled"
++// Every random number is a function of the seed, the map position and the rule's group/name, so the same rules on the
++// same tiles give the same result wherever the grid was cut from: a stroke run on a window of the map (the stroke
++// grown by reach()) lays what a run on the whole map lays on those tiles, as long as no earlier rule changed a tile
++// outside the stroke that a later rule reads. A rule sees the tiles as the rules before it left them; its own
++// changes land after its pass.
++
++#include "cindersjson.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdlib>
++#include <set>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_autorules {
++
++struct Cond {
++    int dx = 0, dy = 0;
++    std::vector<int> ground, groundNot, has, hasNot;
++    int empty = -1; // -1 any, 0 must hold something, 1 must be empty
++};
++
++enum class Action { Place, Replace, Remove };
++
++struct Rule {
++    std::string name;
++    std::string labelEn, labelPt;
++    std::vector<Cond> match;
++    Action action = Action::Place;
++    std::vector<std::pair<int, int>> items;
++    std::vector<int> from;
++    int ax = 0, ay = 0;
++    double chance = 1.0;
++    bool noise = false;
++    double noiseScale = 8.0, noiseMin = 0.0, noiseMax = 1.0;
++    int everyX = 0, everyY = 0, offsetX = 0, offsetY = 0;
++    bool flipX = false, flipY = false, rotate = false;
++    bool stop = false;
++    uint32_t salt = 0;
++};
++
++struct Group {
++    std::string name;
++    std::string labelEn, labelPt;
++    bool enabled = true;
++    std::vector<Rule> rules;
++};
++
++struct RuleSet {
++    std::vector<Group> groups;
++};
++
++struct Change {
++    int x = 0, y = 0;   // grid cell of the target
++    Action kind = Action::Place;
++    int oldId = 0;      // replaced or removed id
++    int newId = 0;      // placed or new id
++    std::string rule;   // "group/rule"
++};
++
++struct RunOptions {
++    uint32_t seed = 1;
++    int originX = 0, originY = 0;            // map position of grid cell (0, 0)
++    const std::vector<uint8_t> *mask = nullptr; // cells a change may touch (a stroke and its ring, a selection); null = all
++    std::vector<std::string> onlyGroups;     // empty = every enabled group
++};
++
++// ------------------------------------------------------------------ reading
++
++namespace detail {
++
++inline std::vector<int> ids(const cinders_json::Value *v)
++{
++    std::vector<int> out;
++    if (v && v->isArray())
++        for (const auto &x : v->arr)
++            if (x.isNumber()) out.push_back(x.asInt());
++    return out;
++}
++
++inline void label(const cinders_json::Value &v, std::string &en, std::string &pt)
++{
++    if (const cinders_json::Value *l = v.get("label")) {
++        en = l->stringOr("en", "");
++        pt = l->stringOr("pt", "");
++    }
++}
++
++inline bool contains(const std::vector<int> &v, int id) { return std::find(v.begin(), v.end(), id) != v.end(); }
++
++} // namespace detail
++
++// a rule file -> rules; every problem found is added to `errors` ("group/rule: what"); a rule with an error is left
++// out, the others are kept, so one bad rule does not stop the rest
++inline RuleSet fromJson(const cinders_json::Value &root, std::vector<std::string> &errors)
++{
++    RuleSet set;
++    if (root.stringOr("schema", "") != "cinders-autorules/1") errors.push_back("schema: expected \"cinders-autorules/1\"");
++    const cinders_json::Value *groups = root.get("groups");
++    if (!groups || !groups->isArray()) {
++        errors.push_back("groups: missing");
++        return set;
++    }
++    std::set<std::string> groupNames;
++    for (const auto &gv : groups->arr) {
++        Group g;
++        g.name = gv.stringOr("name", "");
++        g.enabled = gv.boolOr("enabled", true);
++        detail::label(gv, g.labelEn, g.labelPt);
++        if (g.name.empty()) {
++            errors.push_back("group: no name");
++            continue;
++        }
++        if (!groupNames.insert(g.name).second) errors.push_back(g.name + ": group name used twice");
++        if (g.labelEn.empty() || g.labelPt.empty()) errors.push_back(g.name + ": label needs \"en\" and \"pt\"");
++        std::set<std::string> ruleNames;
++        const cinders_json::Value *rules = gv.get("rules");
++        if (!rules || !rules->isArray() || rules->arr.empty()) errors.push_back(g.name + ": no rules");
++        if (rules)
++            for (const auto &rv : rules->arr) {
++                Rule r;
++                r.name = rv.stringOr("name", "");
++                const std::string where = g.name + "/" + (r.name.empty() ? "?" : r.name);
++                const size_t before = errors.size();
++                if (r.name.empty()) errors.push_back(where + ": no name");
++                else if (!ruleNames.insert(r.name).second) errors.push_back(where + ": rule name used twice in the group");
++                detail::label(rv, r.labelEn, r.labelPt);
++                if (r.labelEn.empty() || r.labelPt.empty()) errors.push_back(where + ": label needs \"en\" and \"pt\"");
++                const std::string action = rv.stringOr("action", "");
++                if (action == "place") r.action = Action::Place;
++                else if (action == "replace") r.action = Action::Replace;
++                else if (action == "remove") r.action = Action::Remove;
++                else errors.push_back(where + ": action must be place, replace or remove");
++                if (const cinders_json::Value *m = rv.get("match"))
++                    for (const auto &cv : m->arr) {
++                        Cond c;
++                        if (const cinders_json::Value *at = cv.get("at"))
++                            if (at->arr.size() == 2) {
++                                c.dx = at->arr[0].asInt();
++                                c.dy = at->arr[1].asInt();
++                            }
++                        c.ground = detail::ids(cv.get("ground"));
++                        c.groundNot = detail::ids(cv.get("groundNot"));
++                        c.has = detail::ids(cv.get("has"));
++                        c.hasNot = detail::ids(cv.get("hasNot"));
++                        if (const cinders_json::Value *e = cv.get("empty"))
++                            if (e->isBool()) c.empty = e->b ? 1 : 0;
++                        if (std::abs(c.dx) > 8 || std::abs(c.dy) > 8) errors.push_back(where + ": a condition reaches past 8 tiles");
++                        r.match.push_back(c);
++                    }
++                if (r.match.empty()) errors.push_back(where + ": no match conditions");
++                if (const cinders_json::Value *it = rv.get("items")) {
++                    for (const auto &p : it->arr) {
++                        if (p.isArray() && p.arr.size() == 2 && p.arr[0].asInt() > 0 && p.arr[1].asInt() > 0)
++                            r.items.emplace_back(p.arr[0].asInt(), p.arr[1].asInt());
++                        else errors.push_back(where + ": an item is not [id, weight > 0]");
++                    }
++                }
++                r.from = detail::ids(rv.get("from"));
++                if (r.action != Action::Remove && r.items.empty()) errors.push_back(where + ": no items to pick from");
++                if (r.action != Action::Place && r.from.empty()) errors.push_back(where + ": no \"from\" ids");
++                if (const cinders_json::Value *at = rv.get("at"))
++                    if (at->arr.size() == 2) {
++                        r.ax = at->arr[0].asInt();
++                        r.ay = at->arr[1].asInt();
++                    }
++                r.chance = rv.numberOr("chance", 1.0);
++                if (r.chance < 0 || r.chance > 1) errors.push_back(where + ": chance must be 0..1");
++                if (const cinders_json::Value *n = rv.get("noise")) {
++                    r.noise = true;
++                    r.noiseScale = n->numberOr("scale", 8.0);
++                    r.noiseMin = n->numberOr("min", 0.0);
++                    r.noiseMax = n->numberOr("max", 1.0);
++                    if (r.noiseScale < 1 || r.noiseMin < 0 || r.noiseMax > 1 || r.noiseMin >= r.noiseMax)
++                        errors.push_back(where + ": noise needs scale >= 1 and 0 <= min < max <= 1");
++                }
++                if (const cinders_json::Value *e = rv.get("every")) {
++                    r.everyX = e->intOr("x", 0);
++                    r.everyY = e->intOr("y", 0);
++                    if (const cinders_json::Value *o = e->get("offset"))
++                        if (o->arr.size() == 2) {
++                            r.offsetX = o->arr[0].asInt();
++                            r.offsetY = o->arr[1].asInt();
++                        }
++                    if (r.everyX < 0 || r.everyY < 0) errors.push_back(where + ": every must be 0 or more");
++                }
++                r.flipX = rv.boolOr("flipX", false);
++                r.flipY = rv.boolOr("flipY", false);
++                r.rotate = rv.boolOr("rotate", false);
++                r.stop = rv.boolOr("stop", false);
++                r.salt = cinders_tile::saltOf(g.name + "/" + r.name);
++                if (errors.size() == before) g.rules.push_back(r);
++            }
++        set.groups.push_back(g);
++    }
++    return set;
++}
++
++// ------------------------------------------------------------------ running
++
++// the variants of a pattern: a 2x2 matrix [a b; c d] mapping (dx, dy) -> (a dx + b dy, c dx + d dy)
++struct Transform {
++    int a = 1, b = 0, c = 0, d = 1;
++    std::pair<int, int> apply(int x, int y) const { return {a * x + b * y, c * x + d * y}; }
++    bool operator==(const Transform &o) const { return a == o.a && b == o.b && c == o.c && d == o.d; }
++};
++
++inline std::vector<Transform> variants(const Rule &r)
++{
++    std::vector<Transform> out{Transform{}};
++    auto addAll = [&](const Transform &m) {
++        const size_t n = out.size();
++        for (size_t i = 0; i < n; ++i) {
++            const Transform &t = out[i];
++            const Transform u{m.a * t.a + m.b * t.c, m.a * t.b + m.b * t.d, m.c * t.a + m.d * t.c, m.c * t.b + m.d * t.d};
++            if (std::find(out.begin(), out.end(), u) == out.end()) out.push_back(u);
++        }
++    };
++    if (r.flipX) addAll(Transform{-1, 0, 0, 1});
++    if (r.flipY) addAll(Transform{1, 0, 0, -1});
++    if (r.rotate) {
++        addAll(Transform{0, -1, 1, 0});
++        addAll(Transform{0, -1, 1, 0});
++        addAll(Transform{0, -1, 1, 0});
++    }
++    return out;
++}
++
++inline bool condHolds(const cinders_tile::Grid &g, int x, int y, const Cond &c)
++{
++    static const cinders_tile::Tile emptyTile;
++    const cinders_tile::Tile &t = g.in(x, y) ? g.at(x, y) : emptyTile;
++    const bool isEmpty = t.ground == 0 && t.items.empty();
++    if (c.empty == 1 && !isEmpty) return false;
++    if (c.empty == 0 && isEmpty) return false;
++    if (!c.ground.empty() && !detail::contains(c.ground, t.ground)) return false;
++    if (!c.groundNot.empty() && detail::contains(c.groundNot, t.ground)) return false;
++    if (!c.has.empty()) {
++        bool any = false;
++        for (int id : t.items)
++            if (detail::contains(c.has, id)) any = true;
++        if (!any) return false;
++    }
++    for (int id : t.items)
++        if (detail::contains(c.hasNot, id)) return false;
++    return true;
++}
++
++inline int mod(int a, int n) { return ((a % n) + n) % n; }
++
++// one rule over the grid: the changes it makes (not applied yet). `stopped` marks anchors a stop rule of the group
++// already matched; a matched anchor of a stop rule is added to it
++inline std::vector<Change> runRule(const Group &g, const Rule &r, const cinders_tile::Grid &grid, const RunOptions &o,
++                                   std::vector<uint8_t> &stopped)
++{
++    std::vector<Change> out;
++    const std::vector<Transform> vs = variants(r);
++    std::set<std::pair<int, int>> touched; // one change per target per rule
++    for (int y = 0; y < grid.h; ++y)
++        for (int x = 0; x < grid.w; ++x) {
++            if (stopped[static_cast<size_t>(y * grid.w + x)]) continue;
++            const int wx = o.originX + x, wy = o.originY + y;
++            if (r.everyX > 0 && mod(wx - r.offsetX, r.everyX) != 0) continue;
++            if (r.everyY > 0 && mod(wy - r.offsetY, r.everyY) != 0) continue;
++            const Transform *hit = nullptr;
++            for (const Transform &t : vs) {
++                bool ok = true;
++                for (const Cond &c : r.match) {
++                    const auto d = t.apply(c.dx, c.dy);
++                    if (!condHolds(grid, x + d.first, y + d.second, c)) {
++                        ok = false;
++                        break;
++                    }
++                }
++                if (ok) {
++                    hit = &t;
++                    break;
++                }
++            }
++            if (!hit) continue;
++            if (r.chance < 1.0 && cinders_tile::unit(o.seed, wx, wy, r.salt) >= r.chance) continue;
++            if (r.noise) {
++                const double n = cinders_tile::fractal(o.seed, r.salt ^ 0x51ed27u, wx, wy, r.noiseScale);
++                if (n < r.noiseMin || n >= r.noiseMax) continue;
++            }
++            if (r.stop) stopped[static_cast<size_t>(y * grid.w + x)] = 1;
++            const auto d = hit->apply(r.ax, r.ay);
++            const int tx = x + d.first, ty = y + d.second;
++            if (!grid.in(tx, ty)) continue;
++            if (o.mask && !(*o.mask)[static_cast<size_t>(ty * grid.w + tx)]) continue;
++            if (touched.count({tx, ty})) continue;
++            const cinders_tile::Tile &t = grid.at(tx, ty);
++            const std::string who = g.name + "/" + r.name;
++            int pick = 0;
++            if (!r.items.empty()) {
++                std::vector<int> w;
++                for (const auto &p : r.items) w.push_back(p.second);
++                const int k = cinders_tile::pickWeighted(w, cinders_tile::unit(o.seed, wx, wy, r.salt + 1));
++                pick = r.items[static_cast<size_t>(k < 0 ? 0 : k)].first;
++            }
++            if (r.action == Action::Place) {
++                if (t.ground == 0 || grid.has(tx, ty, pick)) continue;
++                out.push_back({tx, ty, Action::Place, 0, pick, who});
++                touched.insert({tx, ty});
++            } else if (r.action == Action::Replace) {
++                int old = 0;
++                if (detail::contains(r.from, t.ground)) old = t.ground;
++                else
++                    for (int id : t.items)
++                        if (detail::contains(r.from, id)) {
++                            old = id;
++                            break;
++                        }
++                if (!old || old == pick) continue;
++                out.push_back({tx, ty, Action::Replace, old, pick, who});
++                touched.insert({tx, ty});
++            } else {
++                bool any = false;
++                for (int id : t.items)
++                    if (detail::contains(r.from, id)) {
++                        out.push_back({tx, ty, Action::Remove, id, 0, who});
++                        any = true;
++                    }
++                if (any) touched.insert({tx, ty});
++            }
++        }
++    return out;
++}
++
++inline void apply(cinders_tile::Grid &grid, const Change &c)
++{
++    cinders_tile::Tile &t = grid.at(c.x, c.y);
++    if (c.kind == Action::Place) t.items.push_back(c.newId);
++    else if (c.kind == Action::Replace) {
++        if (t.ground == c.oldId) t.ground = c.newId;
++        else
++            for (int &id : t.items)
++                if (id == c.oldId) {
++                    id = c.newId;
++                    break;
++                }
++    } else {
++        auto it = std::find(t.items.begin(), t.items.end(), c.oldId);
++        if (it != t.items.end()) t.items.erase(it);
++    }
++}
++
++// every enabled group (or the groups of onlyGroups) in order over the grid; the grid is changed in place and the
++// changes are returned in the order they were made (the editor turns them into one undo step)
++inline std::vector<Change> run(const RuleSet &set, cinders_tile::Grid &grid, const RunOptions &o)
++{
++    std::vector<Change> all;
++    for (const Group &g : set.groups) {
++        if (o.onlyGroups.empty() ? !g.enabled
++                                 : std::find(o.onlyGroups.begin(), o.onlyGroups.end(), g.name) == o.onlyGroups.end())
++            continue;
++        std::vector<uint8_t> stopped(static_cast<size_t>(grid.w * grid.h), 0);
++        for (const Rule &r : g.rules) {
++            const std::vector<Change> cs = runRule(g, r, grid, o, stopped);
++            for (const Change &c : cs) apply(grid, c);
++            all.insert(all.end(), cs.begin(), cs.end());
++        }
++    }
++    return all;
++}
++
++// the cells a stroke's rules look at: the painted cells grown by the reach of the rules' conditions and targets, so
++// the editor copies that much of the map around a stroke into the grid it runs the rules on
++inline int reach(const RuleSet &set)
++{
++    int r = 0;
++    for (const Group &g : set.groups)
++        for (const Rule &u : g.rules) {
++            r = std::max({r, std::abs(u.ax), std::abs(u.ay)});
++            for (const Cond &c : u.match) r = std::max({r, std::abs(c.dx), std::abs(c.dy)});
++        }
++    return r;
++}
++
++inline cinders_tile::Label actionLabel(Action a)
++{
++    switch (a) {
++    case Action::Place: return {"Place", "Colocar"};
++    case Action::Replace: return {"Replace", "Trocar"};
++    default: return {"Remove", "Remover"};
++    }
++}
++
++inline cinders_tile::Label panelTitle() { return {"Auto Rules", "Regras automáticas"}; }
++
++} // namespace cinders_autorules
++
++#endif

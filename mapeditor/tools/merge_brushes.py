@@ -17,6 +17,9 @@ a key of ours is a stock key we did not write (no "cinders" prefix), or when a f
 The scenario panel's concept table (cinders_scenarios.json of the fragments folder, O824, written by
 server/tools/gen_editor_scenarios.py) is copied as it is to DATA_DIR/cinders/cinders_scenarios.json, where the patched
 editor reads it; it must be a JSON object with a "concepts" list. A fragments folder without it copies nothing.
+The theme palettes (cinders_themes.json of the fragments folder, O836, also written by gen_editor_scenarios.py) go
+into tilesets.json by category and name; every palette named "Cinders theme: ..." is dropped first, so a theme
+removed from the table leaves nothing behind. A fragments folder without the file merges no theme.
 Idempotent: a second run changes nothing. The build workflow runs it on the release folder (so the self-updater's zip
 carries it) and the Windows package runs it again on whatever editor it unpacks. Test: merge_brushes_test.py."""
 import argparse
@@ -83,6 +86,31 @@ def merge_tilesets(stock, ours):
     return out
 
 
+THEME_PREFIX = 'Cinders theme: '
+
+
+def merge_themes(tilesets, themes):
+    """tilesets with the theme palettes of cinders_themes.json (O836): every palette of ours named "Cinders theme: ..."
+    is dropped first (a theme gone from the table leaves no stale palette), then the table's are set"""
+    out = {cat: dict(v) if isinstance(v, dict) else v for cat, v in tilesets.items()}
+    for cat, palettes in themes.items():
+        if not isinstance(palettes, dict):
+            raise SystemExit('cinders_themes.json: category %r is not an object' % cat)
+        for name, ids in palettes.items():
+            if not name.startswith(THEME_PREFIX):
+                raise SystemExit('cinders_themes.json: palette %r is not named %r...' % (name, THEME_PREFIX))
+            if not isinstance(ids, list) or not all(isinstance(i, int) and i > 0 for i in ids):
+                raise SystemExit('cinders_themes.json: palette %r is not a list of server ids' % name)
+    for cat, v in out.items():
+        if isinstance(v, dict):
+            out[cat] = {n: ids for n, ids in v.items() if not n.startswith(THEME_PREFIX)}
+    for cat, palettes in themes.items():
+        if not isinstance(out.get(cat), dict):
+            out[cat] = {}
+        out[cat].update(palettes)
+    return out
+
+
 def dump(obj):
     return json.dumps(obj, separators=(',', ':'), ensure_ascii=True)
 
@@ -109,6 +137,9 @@ def main(argv):
     sb, st = os.path.join(a.data_dir, 'brushes.json'), os.path.join(a.data_dir, 'tilesets.json')
     brushes = merge_brushes(load(sb), load(os.path.join(a.fragments, 'cinders_brushes.json')))
     tilesets = merge_tilesets(load(st), load(os.path.join(a.fragments, 'cinders_tilesets.json')))
+    themes_path = os.path.join(a.fragments, 'cinders_themes.json')
+    themes = load(themes_path) if os.path.exists(themes_path) else {}
+    tilesets = merge_themes(tilesets, themes)
     ch = [write_if_changed(sb, dump(brushes)), write_if_changed(st, dump(tilesets))]
     scen = os.path.join(a.fragments, 'cinders_scenarios.json')
     if os.path.exists(scen):
@@ -121,9 +152,10 @@ def main(argv):
         changed = write_if_changed(os.path.join(a.data_dir, 'cinders', 'cinders_scenarios.json'), text)
         print('cinders/cinders_scenarios.json %s (%d concepts)' % ('changed' if changed else 'unchanged',
                                                                  len(data['concepts'])))
-    print('brushes.json %s, tilesets.json %s (%d of our grounds)' % (
+    print('brushes.json %s, tilesets.json %s (%d of our grounds, %d theme palettes)' % (
         'changed' if ch[0] else 'unchanged', 'changed' if ch[1] else 'unchanged',
-        sum(1 for n in brushes['grounds'] if n.startswith(PREFIXES[0]))))
+        sum(1 for n in brushes['grounds'] if n.startswith(PREFIXES[0])),
+        sum(len(v) for v in themes.values())))
     return 0
 
 

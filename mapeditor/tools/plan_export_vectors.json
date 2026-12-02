@@ -1,0 +1,310 @@
+{
+  "note": "written by path_core_test.cpp --write (O837); plan_export_test.py validates each plan",
+  "cases": [
+    {
+      "name": "crossing",
+      "export": {
+        "region": {
+          "x": 14800,
+          "y": 14800,
+          "z": 7,
+          "w": 84,
+          "h": 60
+        },
+        "plan": {
+          "schema": "chaos-area-plan/1",
+          "id": "editor_crossing",
+          "name": "Editor Crossing",
+          "biome": "forest",
+          "size": [
+            84,
+            60
+          ],
+          "floors": 1,
+          "level": [
+            50,
+            140
+          ],
+          "seed": 4242,
+          "repair_reach": true,
+          "origin": {
+            "x": 14800,
+            "y": 14800,
+            "z": 7
+          },
+          "zones": [
+            {
+              "id": "camp",
+              "floor": 1,
+              "size": [
+                9,
+                9
+              ],
+              "at": [
+                5,
+                5
+              ],
+              "place": "northwest",
+              "role": "camp",
+              "pz": true
+            },
+            {
+              "id": "glade",
+              "floor": 1,
+              "size": [
+                16,
+                14
+              ],
+              "at": [
+                24,
+                6
+              ],
+              "place": "north"
+            },
+            {
+              "id": "mere",
+              "floor": 1,
+              "size": [
+                16,
+                14
+              ],
+              "at": [
+                60,
+                36
+              ],
+              "place": "southeast",
+              "role": "treasure"
+            },
+            {
+              "id": "hollow",
+              "floor": 1,
+              "size": [
+                12,
+                10
+              ],
+              "at": [
+                8,
+                40
+              ],
+              "place": "southwest"
+            }
+          ],
+          "paths": [
+            {
+              "from": "camp",
+              "to": "glade",
+              "width": 3
+            },
+            {
+              "from": "glade",
+              "to": "mere",
+              "width": 3
+            },
+            {
+              "from": "camp",
+              "to": "hollow",
+              "width": 3
+            }
+          ],
+          "water": {
+            "rivers": [
+              {
+                "course": "north-south",
+                "width": [
+                  3,
+                  4
+                ],
+                "at": 60
+              }
+            ],
+            "fords": 1
+          },
+          "entry": {
+            "zone": "camp"
+          },
+          "exit": {
+            "zone": "camp"
+          },
+          "notes": "Exported from the map editor (O837): region 14800,14800,7, 84x60."
+        }
+      },
+      "notes": [
+        "zone hollow had no road: a path from camp added"
+      ]
+    },
+    {
+      "name": "highland",
+      "export": {
+        "region": {
+          "x": 1000,
+          "y": 1000,
+          "z": 7,
+          "w": 64,
+          "h": 48
+        },
+        "plan": {
+          "schema": "chaos-area-plan/1",
+          "id": "editor_highland",
+          "name": "Editor Highland",
+          "biome": "waste",
+          "size": [
+            64,
+            48
+          ],
+          "floors": 1,
+          "level": [
+            50,
+            140
+          ],
+          "seed": 9,
+          "repair_reach": true,
+          "zones": [
+            {
+              "id": "camp",
+              "floor": 1,
+              "size": [
+                9,
+                9
+              ],
+              "at": [
+                50,
+                6
+              ],
+              "place": "northeast",
+              "role": "camp",
+              "pz": true
+            },
+            {
+              "id": "ridge",
+              "floor": 1,
+              "size": [
+                30,
+                30
+              ],
+              "at": [
+                6,
+                6
+              ],
+              "place": "west"
+            }
+          ],
+          "paths": [
+            {
+              "from": "camp",
+              "to": "ridge",
+              "width": 6
+            }
+          ],
+          "plateaus": {
+            "count": 2,
+            "size": [
+              10,
+              14
+            ],
+            "height": [
+              1,
+              1
+            ],
+            "zones": [
+              "ridge"
+            ]
+          },
+          "entry": {
+            "zone": "camp"
+          },
+          "exit": {
+            "zone": "camp"
+          },
+          "notes": "Exported from the map editor (O837): region 1000,1000,7, 64x48."
+        }
+      },
+      "notes": [
+        "zone \"bad id\" left out: ids are a-z, 0-9 and _, a letter first",
+        "zone wide moved or resized into the usable area (5-40 tiles, a rim of 3-4 tiles)",
+        "zone wide: role \"lair\" is none of the planner's; hunt",
+        "zone wide left out: it overlaps another zone or is closer than 3 tiles",
+        "the region lies outside the planner's content blocks: no origin (the planner's default)",
+        "road 1: width kept to 1-6"
+      ]
+    },
+    {
+      "name": "auto_zones",
+      "export": {
+        "region": {
+          "x": 15700,
+          "y": 15500,
+          "z": 8,
+          "w": 60,
+          "h": 40
+        },
+        "plan": {
+          "schema": "chaos-area-plan/1",
+          "id": "editor_road",
+          "name": "Editor Road",
+          "biome": "cave",
+          "size": [
+            60,
+            40
+          ],
+          "floors": 1,
+          "level": [
+            50,
+            140
+          ],
+          "seed": 1,
+          "repair_reach": true,
+          "origin": {
+            "x": 15700,
+            "y": 15500,
+            "z": 8
+          },
+          "zones": [
+            {
+              "id": "west",
+              "floor": 1,
+              "size": "large",
+              "place": "west"
+            },
+            {
+              "id": "east",
+              "floor": 1,
+              "size": "large",
+              "place": "east"
+            }
+          ],
+          "paths": [
+            {
+              "from": "west",
+              "to": "east",
+              "width": 2
+            }
+          ],
+          "water": {
+            "rivers": [
+              {
+                "course": "west-east",
+                "width": [
+                  7,
+                  8
+                ],
+                "at": 10
+              }
+            ],
+            "fords": 1
+          },
+          "entry": {
+            "zone": "west"
+          },
+          "exit": {
+            "zone": "west"
+          },
+          "notes": "Exported from the map editor (O837): region 15700,15500,8, 60x40."
+        }
+      },
+      "notes": [
+        "no zone marked: two zones, west and east, placed by the planner",
+        "river 1: its line kept to 10-90%"
+      ]
+    }
+  ]
+}

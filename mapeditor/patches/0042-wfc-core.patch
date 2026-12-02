@@ -1,0 +1,425 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 16:00:00 +0000
+Subject: [PATCH] Fill by example: wave function collapse trained on a painted area (core)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Fill by example (O837) as a header-only core, editor/core/cinderswfc.h:
+learn() reads a painted sample (the ground and the kept items of each
+tile become a label) and the pairs of labels it saw side by side in each
+direction with their frequencies; solve() fills a region (fixed cells
+kept, cells outside left alone) by the lowest entropy cell first, a
+weighted pick, propagation, backtracking with a limit and seeded
+restarts; when no fill agrees, the fallback lays the best agreeing label
+and counts the disagreements, never an excluded label. Same seed, same
+fill. English and pt-BR names ("Fill Like Sample (WFC)" / "Preencher
+como a amostra (WFC)").
+---
+ editor/core/cinderswfc.h | 396 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 396 insertions(+)
+ create mode 100644 editor/core/cinderswfc.h
+
+diff --git a/editor/core/cinderswfc.h b/editor/core/cinderswfc.h
+new file mode 100644
+index 0000000..18341b5
+--- /dev/null
++++ b/editor/core/cinderswfc.h
+@@ -0,0 +1,396 @@
++#ifndef CINDERSWFC_H
++#define CINDERSWFC_H
++
++// Fill by example for the map editor (Cinders of Chaos, O837): learn which tile stands next to which in an area we
++// painted, and how often each appears, then fill a region so that every pair of neighbours is a pair the sample has
++// (the tiled model of wave function collapse, written from the published description; no other code).
++//
++// Header only, plain C++17 (cinderstilecore.h): no Qt, tested by cinders mapeditor/tools/wfc_core_test.cpp (cut
++// from the patch).
++//
++//  - learn(): the tiles of a sample (a selection) become labels (the ground and the kept items of a tile; the caller
++//    leaves border pieces out, the editor lays them again), a count per label and the allowed neighbour of each label
++//    in each of the four directions
++//  - solve(): a w x h region whose cells are "fill", "fixed" (a label the result keeps and its neighbours must agree
++//    with: the tiles round a hole, the border of a selection) or "outside" (no constraint). The cell with the fewest
++//    choices (weighted entropy, a seeded tie-break) takes a label by the sample's frequencies, the choice spreads to
++//    the neighbours; a cell left with no choice undoes the last choices (backtracking, at most maxBacktracks), then
++//    the whole fill starts again with the next seed (at most `restarts` times); if that still fails the fallback lays
++//    each cell the label that agrees with most of its laid neighbours, and the result says how many cells disagree
++//  - the same model, region and seed give the same labels
++// The output copies the sample's neighbourhoods, not its layout: wfc_core_test.cpp holds an 8 x 8 copy guard on a
++// varied sample, the rule the scenario panel's Learn from Map keeps (O824).
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_wfc {
++
++constexpr int MAX_CELLS = 65536;  // a fill of more cells is refused (the editor asks for a smaller selection)
++constexpr int MAX_LABELS = 512;   // a sample with more labels is refused (too varied to learn neighbours from)
++
++enum Dir { N = 0, E = 1, S = 2, W = 3 };
++inline int dx(int d) { return d == E ? 1 : d == W ? -1 : 0; }
++inline int dy(int d) { return d == S ? 1 : d == N ? -1 : 0; }
++inline int opposite(int d) { return (d + 2) % 4; }
++
++struct Model {
++    std::vector<std::string> keys;         // one per label
++    std::vector<cinders_tile::Tile> tiles; // the tile content of each label
++    std::vector<double> weight;            // how many sample cells carry it
++    std::vector<uint8_t> allow[4];         // allow[d][a * L + b]: b may stand in direction d of a
++    std::string error;                     // why learn() refused, empty when it did not
++    int size() const { return static_cast<int>(keys.size()); }
++    bool allowed(int d, int a, int b) const
++    {
++        return allow[d][static_cast<size_t>(a) * keys.size() + static_cast<size_t>(b)] != 0;
++    }
++    int find(const std::string &key) const
++    {
++        for (size_t i = 0; i < keys.size(); ++i)
++            if (keys[i] == key) return static_cast<int>(i);
++        return -1;
++    }
++};
++
++// the key of a tile: its ground and the items kept (keepItem(id) true; null keeps all), in stack order
++inline std::string keyOf(const cinders_tile::Tile &t, const std::function<bool(int)> &keepItem = nullptr)
++{
++    std::string k = "g" + std::to_string(t.ground);
++    for (int id : t.items)
++        if (!keepItem || keepItem(id)) k += "," + std::to_string(id);
++    return k;
++}
++
++inline cinders_tile::Tile keptTile(const cinders_tile::Tile &t, const std::function<bool(int)> &keepItem)
++{
++    cinders_tile::Tile out;
++    out.ground = t.ground;
++    for (int id : t.items)
++        if (!keepItem || keepItem(id)) out.items.push_back(id);
++    return out;
++}
++
++// learn from the cells of a sample grid with a ground (mask: the cells of the selection; null = every cell)
++inline Model learn(const cinders_tile::Grid &sample, const std::vector<uint8_t> *mask = nullptr,
++                   const std::function<bool(int)> &keepItem = nullptr)
++{
++    Model m;
++    std::vector<int> lab(static_cast<size_t>(sample.w * sample.h), -1);
++    std::map<std::string, int> index;
++    for (int y = 0; y < sample.h; ++y)
++        for (int x = 0; x < sample.w; ++x) {
++            const size_t i = static_cast<size_t>(y * sample.w + x);
++            if ((mask && !(*mask)[i]) || sample.at(x, y).ground == 0) continue;
++            const std::string k = keyOf(sample.at(x, y), keepItem);
++            auto it = index.find(k);
++            int l;
++            if (it == index.end()) {
++                l = static_cast<int>(m.keys.size());
++                index[k] = l;
++                m.keys.push_back(k);
++                m.tiles.push_back(keptTile(sample.at(x, y), keepItem));
++                m.weight.push_back(0);
++            } else l = it->second;
++            m.weight[static_cast<size_t>(l)] += 1;
++            lab[i] = l;
++        }
++    const int L = m.size();
++    if (L > MAX_LABELS) {
++        m.error = "the sample has " + std::to_string(L) + " different tiles, at most " + std::to_string(MAX_LABELS);
++        return m;
++    }
++    for (auto &a : m.allow) a.assign(static_cast<size_t>(L * L), 0);
++    for (int y = 0; y < sample.h; ++y)
++        for (int x = 0; x < sample.w; ++x) {
++            const int a = lab[static_cast<size_t>(y * sample.w + x)];
++            if (a < 0) continue;
++            for (int d = 0; d < 4; ++d) {
++                const int nx = x + dx(d), ny = y + dy(d);
++                if (!sample.in(nx, ny)) continue;
++                const int b = lab[static_cast<size_t>(ny * sample.w + nx)];
++                if (b < 0) continue;
++                m.allow[d][static_cast<size_t>(a * L + b)] = 1;
++                m.allow[opposite(d)][static_cast<size_t>(b * L + a)] = 1;
++            }
++        }
++    if (L == 0) m.error = "the sample has no tile with a ground";
++    return m;
++}
++
++// the label of a tile, -1 when the sample never had it
++inline int labelOf(const Model &m, const cinders_tile::Tile &t, const std::function<bool(int)> &keepItem = nullptr)
++{
++    return m.find(keyOf(t, keepItem));
++}
++
++constexpr int FILL = -1;
++constexpr int OUTSIDE = -2;
++
++struct Options {
++    uint32_t seed = 1;
++    int maxBacktracks = 2000;
++    int restarts = 4;
++    std::vector<int> exclude; // labels a fill cell never takes (a wall, a door: tiles the fill must not invent)
++};
++
++struct Result {
++    int w = 0, h = 0;
++    std::vector<int> label;  // per cell: the label laid or kept, -1 outside
++    bool solved = false;     // every neighbour pair agrees with the sample
++    int backtracks = 0;      // over all attempts
++    int attempts = 0;        // 1 + restarts used
++    int fallbackCells = 0;   // cells the fallback laid
++    int disagreements = 0;   // neighbour pairs of the result the sample never had (0 when solved)
++    std::string error;
++};
++
++namespace detail {
++
++struct State {
++    const Model &m;
++    int w, h, L;
++    std::vector<uint8_t> can; // can[cell * L + label]
++    std::vector<int> count;
++    std::vector<std::pair<int, int>> trail; // (cell, label) removed
++
++    State(const Model &model, int width, int height)
++        : m(model), w(width), h(height), L(model.size()), can(static_cast<size_t>(width * height * model.size()), 1),
++          count(static_cast<size_t>(width * height), model.size())
++    {
++    }
++    bool has(int c, int l) const { return can[static_cast<size_t>(c) * static_cast<size_t>(L) + static_cast<size_t>(l)] != 0; }
++    void remove(int c, int l)
++    {
++        can[static_cast<size_t>(c) * static_cast<size_t>(L) + static_cast<size_t>(l)] = 0;
++        --count[static_cast<size_t>(c)];
++        trail.emplace_back(c, l);
++    }
++    void undo(size_t mark)
++    {
++        while (trail.size() > mark) {
++            const auto p = trail.back();
++            trail.pop_back();
++            can[static_cast<size_t>(p.first) * static_cast<size_t>(L) + static_cast<size_t>(p.second)] = 1;
++            ++count[static_cast<size_t>(p.first)];
++        }
++    }
++    // spread the removals from the cells of `queue`; false on a cell with no label left
++    bool propagate(std::vector<int> queue, const std::vector<int> &kind)
++    {
++        while (!queue.empty()) {
++            const int c = queue.back();
++            queue.pop_back();
++            const int x = c % w, y = c / w;
++            for (int d = 0; d < 4; ++d) {
++                const int nx = x + dx(d), ny = y + dy(d);
++                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
++                const int n = ny * w + nx;
++                if (kind[static_cast<size_t>(n)] == OUTSIDE) continue;
++                bool changed = false;
++                for (int b = 0; b < L; ++b) {
++                    if (!has(n, b)) continue;
++                    bool ok = false;
++                    for (int a = 0; a < L && !ok; ++a)
++                        if (has(c, a) && m.allowed(d, a, b)) ok = true;
++                    if (!ok) {
++                        remove(n, b);
++                        changed = true;
++                    }
++                }
++                if (count[static_cast<size_t>(n)] == 0) return false;
++                if (changed) queue.push_back(n);
++            }
++        }
++        return true;
++    }
++};
++
++} // namespace detail
++
++// kind: per cell FILL, OUTSIDE or a fixed label (0..L-1)
++inline Result solve(const Model &m, int w, int h, const std::vector<int> &kind, const Options &opt = Options())
++{
++    Result r;
++    r.w = w;
++    r.h = h;
++    r.label.assign(static_cast<size_t>(std::max(0, w * h)), -1);
++    const int L = m.size();
++    if (!m.error.empty() || L == 0) {
++        r.error = m.error.empty() ? "empty model" : m.error;
++        return r;
++    }
++    if (w <= 0 || h <= 0 || w * h > MAX_CELLS || static_cast<int>(kind.size()) != w * h) {
++        r.error = "the region must have 1 to " + std::to_string(MAX_CELLS) + " cells";
++        return r;
++    }
++    for (int k : kind)
++        if (k >= L || k < OUTSIDE) {
++            r.error = "a fixed cell names a label the model does not have";
++            return r;
++        }
++    std::vector<int> fill;
++    for (int c = 0; c < w * h; ++c)
++        if (kind[static_cast<size_t>(c)] == FILL) fill.push_back(c);
++
++    double totalWeight = 0;
++    for (double x : m.weight) totalWeight += x;
++    std::vector<double> logw(static_cast<size_t>(L));
++    for (int l = 0; l < L; ++l) logw[static_cast<size_t>(l)] = std::log(m.weight[static_cast<size_t>(l)]);
++
++    for (int attempt = 0; attempt <= opt.restarts; ++attempt) {
++        ++r.attempts;
++        const uint32_t seed = opt.seed + static_cast<uint32_t>(attempt) * 0x9e3779b9u;
++        detail::State st(m, w, h);
++        std::vector<int> start;
++        bool dead = false;
++        for (int c = 0; c < w * h; ++c) {
++            const int k = kind[static_cast<size_t>(c)];
++            if (k >= 0) {
++                for (int l = 0; l < L; ++l)
++                    if (l != k) st.remove(c, l);
++                start.push_back(c);
++            } else if (k == FILL && !opt.exclude.empty()) {
++                for (int l : opt.exclude)
++                    if (l >= 0 && l < L && st.has(c, l)) st.remove(c, l);
++                if (st.count[static_cast<size_t>(c)] == 0) dead = true;
++                start.push_back(c);
++            }
++        }
++        bool ok = !dead && st.propagate(start, kind);
++        if (!ok) break; // the fixed cells alone leave a cell with no label: no restart helps
++        struct Decision {
++            size_t mark;
++            int cell, label;
++        };
++        std::vector<Decision> stack;
++        int step = 0, backtracks = 0;
++        bool failed = false;
++        while (true) {
++            // the fill cell with the lowest weighted entropy that still has a choice
++            int best = -1;
++            double bestH = 1e300;
++            for (int c : fill) {
++                const int n = st.count[static_cast<size_t>(c)];
++                if (n <= 1) continue;
++                double sw = 0, swl = 0;
++                for (int l = 0; l < L; ++l)
++                    if (st.has(c, l)) {
++                        sw += m.weight[static_cast<size_t>(l)];
++                        swl += m.weight[static_cast<size_t>(l)] * logw[static_cast<size_t>(l)];
++                    }
++                const double ent = std::log(sw) - swl / sw + 1e-6 * cinders_tile::unit(seed, c % w, c / w, 0x3e17u);
++                if (ent < bestH) {
++                    bestH = ent;
++                    best = c;
++                }
++            }
++            if (best < 0) break; // every fill cell has one label
++            std::vector<int> ws;
++            std::vector<int> ls;
++            for (int l = 0; l < L; ++l)
++                if (st.has(best, l)) {
++                    ls.push_back(l);
++                    ws.push_back(std::max(1, static_cast<int>(std::lround(m.weight[static_cast<size_t>(l)] * 16))));
++                }
++            const int k = cinders_tile::pickWeighted(
++                ws, cinders_tile::unit(seed, best % w, best / w, 0x51u + static_cast<uint32_t>(step++)));
++            const int pick = ls[static_cast<size_t>(k)];
++            stack.push_back({st.trail.size(), best, pick});
++            for (int l = 0; l < L; ++l)
++                if (l != pick && st.has(best, l)) st.remove(best, l);
++            ok = st.propagate({best}, kind);
++            while (!ok) {
++                // undo the last choice and forbid it; an empty stack means the fill cannot be done this way
++                if (stack.empty() || ++backtracks > opt.maxBacktracks) {
++                    failed = true;
++                    break;
++                }
++                const Decision d = stack.back();
++                stack.pop_back();
++                st.undo(d.mark);
++                st.remove(d.cell, d.label);
++                ok = st.count[static_cast<size_t>(d.cell)] > 0 && st.propagate({d.cell}, kind);
++            }
++            if (failed) break;
++        }
++        r.backtracks += backtracks;
++        if (!failed) {
++            for (int c = 0; c < w * h; ++c) {
++                if (kind[static_cast<size_t>(c)] == OUTSIDE) continue;
++                for (int l = 0; l < L; ++l)
++                    if (st.has(c, l)) {
++                        r.label[static_cast<size_t>(c)] = l;
++                        break;
++                    }
++            }
++            r.solved = true;
++            return r;
++        }
++    }
++
++    // fallback: fixed cells first, then each fill cell in reading order takes the label that agrees with most of its
++    // laid neighbours (ties: the more frequent label)
++    for (int c = 0; c < w * h; ++c)
++        if (kind[static_cast<size_t>(c)] >= 0) r.label[static_cast<size_t>(c)] = kind[static_cast<size_t>(c)];
++    for (int c : fill) {
++        int best = 0, bestScore = -1;
++        double bestW = -1;
++        for (int l = 0; l < L; ++l) {
++            if (std::find(opt.exclude.begin(), opt.exclude.end(), l) != opt.exclude.end() &&
++                static_cast<int>(opt.exclude.size()) < L)
++                continue;
++            int score = 0;
++            for (int d = 0; d < 4; ++d) {
++                const int nx = c % w + dx(d), ny = c / w + dy(d);
++                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
++                const int b = r.label[static_cast<size_t>(ny * w + nx)];
++                if (b >= 0 && m.allowed(d, l, b)) ++score;
++            }
++            if (score > bestScore || (score == bestScore && m.weight[static_cast<size_t>(l)] > bestW)) {
++                best = l;
++                bestScore = score;
++                bestW = m.weight[static_cast<size_t>(l)];
++            }
++        }
++        r.label[static_cast<size_t>(c)] = best;
++        ++r.fallbackCells;
++    }
++    for (int c = 0; c < w * h; ++c) {
++        const int a = r.label[static_cast<size_t>(c)];
++        if (a < 0) continue;
++        for (int d : {E, S}) {
++            const int nx = c % w + dx(d), ny = c / w + dy(d);
++            if (nx >= w || ny >= h) continue;
++            const int b = r.label[static_cast<size_t>(ny * w + nx)];
++            if (b >= 0 && !m.allowed(d, a, b)) ++r.disagreements;
++        }
++    }
++    return r;
++}
++
++// the tiles of a result: a fill or fixed cell gets its label's tile, an outside cell stays empty
++inline cinders_tile::Grid tiles(const Model &m, const Result &r)
++{
++    cinders_tile::Grid g(r.w, r.h);
++    for (int c = 0; c < r.w * r.h; ++c) {
++        const int l = r.label[static_cast<size_t>(c)];
++        if (l >= 0) g.t[static_cast<size_t>(c)] = m.tiles[static_cast<size_t>(l)];
++    }
++    return g;
++}
++
++inline cinders_tile::Label menuLabel() { return {"Fill Like Sample (WFC)", "Preencher como a amostra (WFC)"}; }
++inline cinders_tile::Label learnLabel() { return {"Learn Neighbours from Selection", "Aprender vizinhos da seleção"}; }
++
++} // namespace cinders_wfc
++
++#endif

@@ -1,0 +1,973 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 15:00:00 +0000
+Subject: [PATCH 1/3] Palettes, stamps and scatter: rules (core)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The rules of three palette and brush tools (O836) as two header-only
+cores, plain C++17 with no Qt, so they are tested on their own.
+
+editor/core/cindersusage.h: the English and pt-BR names ("Palette from
+Selection" / "Paleta da seleção", "Palette from Map" / "Paleta do
+mapa", "Used together with" / "Usado junto com"); UsageIndex counts
+each brush key (or item id) once per tile it stands on, border pieces
+left out, and for each key every other key on the same tile or on one
+of the 8 tiles round it; ranking() orders the keys by tiles, each with
+its most used item id, for a My Palette (paletteIds()); usedWith()
+scores the keys near a key by how often (share of its tiles) times how
+much more than chance (lift), so a ground that is everywhere does not
+crowd out a piece that goes with it; uniqueName() and strideFor() (a
+map over 3,000,000 tiles is read with a stride).
+
+editor/core/cindersstamps.h: stamps with weighted variants
+(variantFromTiles(): the selection relative to its top-left kept cell,
+border pieces out, the ground only when asked; at most 16 variants of
+32 x 32 tiles), place(): a variant by weight from a seed, a random
+quarter turn and mirror only where the items allow (an item without a
+direction turns freely, one in a closed rotateTo cycle of 2 or 4 turns
+along it, a wall, door, border or other fixed piece keeps the stamp as
+drawn), centred on the anchor; stampsJson() for the settings; and the
+scatter brush: scatter() spreads about density x the free tiles with
+items picked by weight, never two closer than the spacing (also to the
+set's items already on the map), the same seed giving the same spread.
+
+Result: identical; nothing calls it yet.
+---
+ CMakeLists.txt              |   2 +
+ editor/core/cindersstamps.h | 567 ++++++++++++++++++++++++++++++++++++
+ editor/core/cindersusage.h  | 337 +++++++++++++++++++++
+ 3 files changed, 906 insertions(+)
+ create mode 100644 editor/core/cindersstamps.h
+ create mode 100644 editor/core/cindersusage.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 38049e1..c900501 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -185,6 +185,8 @@ add_executable(DewralMapEditor
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+     editor/core/cindersselection.h
++    editor/core/cindersusage.h
++    editor/core/cindersstamps.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersstamps.h b/editor/core/cindersstamps.h
+new file mode 100644
+index 0000000..7f8572e
+--- /dev/null
++++ b/editor/core/cindersstamps.h
+@@ -0,0 +1,567 @@
++#ifndef CINDERSSTAMPS_H
++#define CINDERSSTAMPS_H
++
++// Stamps with weighted variations and the scatter brush of the map editor (Cinders of Chaos, O836).
++//
++// Header only, plain C++17 and the standard library: no Qt, so the logic is tested on its own
++// (cinders mapeditor/tools/stamps_core_test.cpp, cut from the patch). The editor side
++// (editor/map/mapview_cindersstamps.cpp) turns the selection into SourceTile values, keeps the stamps as JSON in the
++// editor settings, runs place() / scatter() and writes the result into the map in one undo step.
++//
++// What it does:
++//  - variantFromTiles(): a multi-tile selection becomes a Variant: its cells relative to the top-left kept cell,
++//    border pieces left out (the editor lays them again), the ground kept only when asked. A Stamp holds up to
++//    kMaxVariants variants, each with a weight.
++//  - place(): picks a variant by weight from a seed, then, when the stamp allows it, a quarter turn and a mirror
++//    the items allow (canTurn / canMirror): an item without a direction turns freely, an item in a closed
++//    rotateTo cycle of 2 or 4 turns along the cycle, and an item with a direction the editor cannot turn (a wall,
++//    door, border, carpet or table piece, an open rotateTo chain) keeps the stamp as it was drawn. The cells come
++//    back on the map round the anchor (the footprint's centre cell).
++//  - scatter(): a random spread over the brush footprint: about density x the free tiles get one item, picked
++//    by weight, never two closer than the spacing (also to the items of the set already on the map), the same
++//    seed giving the same spread.
++//  - stampsJson(): the stamps as one JSON array for the editor settings.
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <map>
++#include <set>
++#include <string>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++namespace cinders_stamps {
++
++// ------------------------------------------------------------------ labels
++
++enum class Label {
++    Stamps,
++    SaveStamp,
++    AddVariant,
++    UseStamp,
++    PlaceStamp,
++    RandomTurn,
++    RandomMirror,
++    KeepGround,
++    Weight,
++    ScatterBrush,
++    ScatterItems,
++    Density,
++    Spacing
++};
++
++// "en" (default) or "pt" (pt-BR)
++inline std::string label(Label what, const std::string &lang = "en")
++{
++    const bool pt = lang == "pt" || lang == "pt-BR" || lang == "pt_BR";
++    switch (what) {
++    case Label::Stamps: return pt ? "Carimbos" : "Stamps";
++    case Label::SaveStamp: return pt ? "Salvar sele\xC3\xA7\xC3\xA3o como carimbo" : "Save Selection as Stamp";
++    case Label::AddVariant: return pt ? "Adicionar sele\xC3\xA7\xC3\xA3o como varia\xC3\xA7\xC3\xA3o" : "Add Selection as Variant";
++    case Label::UseStamp: return pt ? "Usar como pincel" : "Use as Brush";
++    case Label::PlaceStamp: return pt ? "Carimbar no cursor" : "Place Stamp at Cursor";
++    case Label::RandomTurn: return pt ? "Girar ao acaso" : "Random turn";
++    case Label::RandomMirror: return pt ? "Espelhar ao acaso" : "Random mirror";
++    case Label::KeepGround: return pt ? "Guardar o ch\xC3\xA3o" : "Keep the ground";
++    case Label::Weight: return pt ? "Peso" : "Weight";
++    case Label::ScatterBrush: return pt ? "Pincel de espalhar" : "Scatter brush";
++    case Label::ScatterItems: return pt ? "Espalhar estes itens" : "Scatter these items";
++    case Label::Density: return pt ? "Densidade" : "Density";
++    case Label::Spacing: return pt ? "Espa\xC3\xA7" "amento" : "Spacing";
++    }
++    return {};
++}
++
++// the menu text: "Stamps (Carimbos)"
++inline std::string menuLabel(Label what) { return label(what) + " (" + label(what, "pt") + ")"; }
++
++// ------------------------------------------------------------------ random numbers
++
++inline uint32_t mix32(uint32_t x)
++{
++    x ^= x >> 16;
++    x *= 0x7feb352du;
++    x ^= x >> 15;
++    x *= 0x846ca68bu;
++    x ^= x >> 16;
++    return x;
++}
++
++inline uint32_t hash3(uint32_t seed, int x, int y)
++{
++    return mix32(seed ^ mix32(static_cast<uint32_t>(x) * 0x9e3779b1u ^ mix32(static_cast<uint32_t>(y) + 0x85ebca6bu)));
++}
++
++// [0, 1)
++inline double unit(uint32_t h) { return (h >> 8) * (1.0 / 16777216.0); }
++
++// ------------------------------------------------------------------ item facts
++
++// how an item turns: Free (no direction), Cycle (a closed rotateTo cycle), Fixed (a direction the editor cannot turn)
++enum class Turn { Free, Cycle, Fixed };
++
++struct ItemFacts {
++    Turn turn = Turn::Free;
++    std::vector<int> cycle; // Cycle: the ids of the closed rotateTo cycle in its order, this item among them
++};
++
++// unknown ids are Free
++struct Facts {
++    std::map<int, ItemFacts> items;
++    ItemFacts of(int id) const
++    {
++        const auto it = items.find(id);
++        return it == items.end() ? ItemFacts() : it->second;
++    }
++};
++
++// an item's id after `quarter` quarter turns (clockwise, the rotateTo order); the id itself when it does not turn
++inline int turnedId(int id, const Facts &facts, int quarter)
++{
++    const ItemFacts f = facts.of(id);
++    if (f.turn != Turn::Cycle || f.cycle.empty()) return id;
++    const auto pos = std::find(f.cycle.begin(), f.cycle.end(), id);
++    if (pos == f.cycle.end()) return id;
++    const int n = static_cast<int>(f.cycle.size());
++    const int i = static_cast<int>(pos - f.cycle.begin());
++    return f.cycle[static_cast<size_t>(((i + quarter) % n + n) % n)];
++}
++
++// ------------------------------------------------------------------ stamps
++
++struct Cell {
++    int dx = 0;
++    int dy = 0;
++    std::vector<int> items; // bottom first
++};
++
++struct Variant {
++    std::vector<Cell> cells;
++    int weight = 1;
++};
++
++struct Stamp {
++    std::string name;
++    std::vector<Variant> variants;
++    bool randomTurn = false;
++    bool randomMirror = false;
++};
++
++constexpr int kMaxSide = 32;
++constexpr int kMaxCells = 1024;
++constexpr int kMaxVariants = 16;
++constexpr int kMaxWeight = 100;
++constexpr int kMaxStamps = 200;
++
++struct SourceItem {
++    int id = 0;
++    bool ground = false;
++    bool border = false;
++};
++
++struct SourceTile {
++    int x = 0;
++    int y = 0;
++    std::vector<SourceItem> items; // bottom first
++};
++
++inline int width(const Variant &v)
++{
++    int w = 0;
++    for (const Cell &c : v.cells) w = std::max(w, c.dx + 1);
++    return w;
++}
++
++inline int height(const Variant &v)
++{
++    int h = 0;
++    for (const Cell &c : v.cells) h = std::max(h, c.dy + 1);
++    return h;
++}
++
++inline int itemCount(const Variant &v)
++{
++    int n = 0;
++    for (const Cell &c : v.cells) n += static_cast<int>(c.items.size());
++    return n;
++}
++
++// the selection as a variant: border pieces out, the ground only with keepGround, empty cells out, the top-left
++// kept cell at 0, 0; error is set (and the variant empty) when nothing is left or it is too big
++inline Variant variantFromTiles(const std::vector<SourceTile> &tiles, bool keepGround, std::string &error)
++{
++    error.clear();
++    Variant v;
++    std::map<std::pair<int, int>, std::vector<int>> kept; // (y, x) -> items: row order
++    for (const SourceTile &t : tiles) {
++        std::vector<int> items;
++        for (const SourceItem &it : t.items) {
++            if (it.id <= 0 || it.border) continue;
++            if (it.ground && !keepGround) continue;
++            items.push_back(it.id);
++        }
++        if (items.empty()) continue;
++        std::vector<int> &slot = kept[{t.y, t.x}];
++        slot.insert(slot.end(), items.begin(), items.end());
++    }
++    if (kept.empty()) {
++        error = keepGround ? "the selection has no item" : "the selection has no item above the ground";
++        return v;
++    }
++    int x0 = 1 << 30, y0 = 1 << 30, x1 = -(1 << 30), y1 = -(1 << 30);
++    for (const auto &kv : kept) {
++        x0 = std::min(x0, kv.first.second);
++        x1 = std::max(x1, kv.first.second);
++        y0 = std::min(y0, kv.first.first);
++        y1 = std::max(y1, kv.first.first);
++    }
++    if (x1 - x0 + 1 > kMaxSide || y1 - y0 + 1 > kMaxSide) {
++        error = "at most " + std::to_string(kMaxSide) + " x " + std::to_string(kMaxSide) + " tiles";
++        return v;
++    }
++    if (kept.size() > static_cast<size_t>(kMaxCells)) {
++        error = "at most " + std::to_string(kMaxCells) + " tiles with items";
++        return v;
++    }
++    for (const auto &kv : kept) v.cells.push_back({kv.first.second - x0, kv.first.first - y0, kv.second});
++    return v;
++}
++
++// empty when the stamp can be kept, else why not
++inline std::string validate(const Stamp &s)
++{
++    if (s.name.empty()) return "the stamp needs a name";
++    if (s.variants.empty()) return "the stamp has no variant";
++    if (s.variants.size() > static_cast<size_t>(kMaxVariants)) return "at most " + std::to_string(kMaxVariants) + " variants";
++    for (size_t i = 0; i < s.variants.size(); ++i) {
++        const Variant &v = s.variants[i];
++        const std::string which = "variant " + std::to_string(i + 1);
++        if (v.weight < 1 || v.weight > kMaxWeight) return which + ": the weight is 1 to " + std::to_string(kMaxWeight);
++        if (v.cells.empty()) return which + " is empty";
++        if (v.cells.size() > static_cast<size_t>(kMaxCells)) return which + ": too many tiles";
++        std::set<std::pair<int, int>> seen;
++        for (const Cell &c : v.cells) {
++            if (c.dx < 0 || c.dy < 0 || c.dx >= kMaxSide || c.dy >= kMaxSide) return which + ": a tile outside the stamp";
++            if (c.items.empty()) return which + ": a tile without items";
++            for (int id : c.items)
++                if (id <= 0 || id > 65535) return which + ": a bad item id";
++            if (!seen.insert({c.dx, c.dy}).second) return which + ": a tile twice";
++        }
++    }
++    return {};
++}
++
++// the variant can take `quarter` quarter turns: every item turns freely or along a closed cycle of 2 or 4
++// (a quarter turn needs a cycle of 2 or 4, a half turn a cycle of 2 or 4 too, nothing else)
++inline bool canTurn(const Variant &v, const Facts &facts, int quarter)
++{
++    quarter = ((quarter % 4) + 4) % 4;
++    if (quarter == 0) return true;
++    for (const Cell &c : v.cells)
++        for (int id : c.items) {
++            const ItemFacts f = facts.of(id);
++            if (f.turn == Turn::Free) continue;
++            if (f.turn == Turn::Fixed) return false;
++            const size_t n = f.cycle.size();
++            if (n != 2 && n != 4) return false;
++        }
++    return true;
++}
++
++// the variant can be mirrored: no item with a direction except one of a cycle of 2 (a horizontal or vertical piece
++// stays itself in a mirror); the cycle order of 4 does not say which piece faces east
++inline bool canMirror(const Variant &v, const Facts &facts)
++{
++    for (const Cell &c : v.cells)
++        for (int id : c.items) {
++            const ItemFacts f = facts.of(id);
++            if (f.turn == Turn::Free) continue;
++            if (f.turn == Turn::Cycle && f.cycle.size() == 2) continue;
++            return false;
++        }
++    return true;
++}
++
++// mirror first (left and right swap), then `quarter` quarter turns clockwise; the cells sorted by row, the top-left
++// at 0, 0. The caller checks canTurn / canMirror first.
++inline Variant transformed(const Variant &v, const Facts &facts, int quarter, bool mirror)
++{
++    quarter = ((quarter % 4) + 4) % 4;
++    Variant out;
++    out.weight = v.weight;
++    const int w = width(v), h = height(v);
++    for (const Cell &c : v.cells) {
++        int x = mirror ? w - 1 - c.dx : c.dx, y = c.dy;
++        int cw = w, ch = h;
++        for (int q = 0; q < quarter; ++q) {
++            const int nx = ch - 1 - y, ny = x; // clockwise
++            x = nx;
++            y = ny;
++            std::swap(cw, ch);
++        }
++        Cell n;
++        n.dx = x;
++        n.dy = y;
++        for (int id : c.items) n.items.push_back(turnedId(id, facts, quarter));
++        out.cells.push_back(std::move(n));
++    }
++    std::sort(out.cells.begin(), out.cells.end(), [](const Cell &a, const Cell &b) {
++        return a.dy != b.dy ? a.dy < b.dy : a.dx < b.dx;
++    });
++    return out;
++}
++
++struct Placement {
++    int variant = -1;
++    int quarter = 0;
++    bool mirror = false;
++    int x0 = 0; // the map position of the transformed variant's 0, 0
++    int y0 = 0;
++    std::vector<Cell> cells; // dx, dy are map positions here
++    std::string error;
++    bool ok() const { return error.empty(); }
++};
++
++// the variant index for a draw r in [0, 1) by weight
++inline int pickVariant(const Stamp &s, double r)
++{
++    int total = 0;
++    for (const Variant &v : s.variants) total += std::max(0, v.weight);
++    if (total <= 0) return s.variants.empty() ? -1 : 0;
++    double t = r * total;
++    for (size_t i = 0; i < s.variants.size(); ++i) {
++        t -= std::max(0, s.variants[i].weight);
++        if (t < 0) return static_cast<int>(i);
++    }
++    return static_cast<int>(s.variants.size()) - 1;
++}
++
++// one stamp at the anchor (the centre cell of the footprint lands on it)
++inline Placement place(const Stamp &s, const Facts &facts, uint32_t seed, int anchorX, int anchorY)
++{
++    Placement p;
++    const std::string bad = validate(s);
++    if (!bad.empty()) { p.error = bad; return p; }
++    uint32_t h = mix32(seed ^ 0x53544d50u);
++    p.variant = pickVariant(s, unit(h));
++    const Variant &v = s.variants[static_cast<size_t>(p.variant)];
++    if (s.randomTurn) {
++        std::vector<int> turns;
++        for (int q = 0; q < 4; ++q)
++            if (canTurn(v, facts, q)) turns.push_back(q);
++        h = mix32(h + 0x9e3779b9u);
++        p.quarter = turns[static_cast<size_t>(h % turns.size())];
++    }
++    if (s.randomMirror && canMirror(v, facts)) {
++        h = mix32(h + 0x7f4a7c15u);
++        p.mirror = (h & 1u) != 0;
++    }
++    const Variant t = transformed(v, facts, p.quarter, p.mirror);
++    p.x0 = anchorX - width(t) / 2;
++    p.y0 = anchorY - height(t) / 2;
++    for (const Cell &c : t.cells) p.cells.push_back({p.x0 + c.dx, p.y0 + c.dy, c.items});
++    return p;
++}
++
++// ------------------------------------------------------------------ JSON of the stamps
++
++namespace detail {
++
++inline std::string jsonString(const std::string &s)
++{
++    std::string out = "\"";
++    for (char ch : s) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if (c == '"') out += "\\\"";
++        else if (c == '\\') out += "\\\\";
++        else if (c == '\n') out += "\\n";
++        else if (c == '\t') out += "\\t";
++        else if (c < 0x20) {
++            char buf[8];
++            std::snprintf(buf, sizeof buf, "\\u%04x", c);
++            out += buf;
++        } else out.push_back(ch);
++    }
++    return out + "\"";
++}
++
++} // namespace detail
++
++// [{"v":1,"name":...,"randomTurn":b,"randomMirror":b,"variants":[{"weight":N,"cells":[[dx,dy,[id,...]],...]}]}]
++inline std::string stampJson(const Stamp &s)
++{
++    std::string out = "{\"v\":1,\"name\":" + detail::jsonString(s.name) + ",\"randomTurn\":" + (s.randomTurn ? "true" : "false")
++                      + ",\"randomMirror\":" + (s.randomMirror ? "true" : "false") + ",\"variants\":[";
++    for (size_t i = 0; i < s.variants.size(); ++i) {
++        const Variant &v = s.variants[i];
++        out += (i ? "," : "") + std::string("{\"weight\":") + std::to_string(v.weight) + ",\"cells\":[";
++        for (size_t j = 0; j < v.cells.size(); ++j) {
++            const Cell &c = v.cells[j];
++            out += (j ? "," : "") + std::string("[") + std::to_string(c.dx) + "," + std::to_string(c.dy) + ",[";
++            for (size_t k = 0; k < c.items.size(); ++k) out += (k ? "," : "") + std::to_string(c.items[k]);
++            out += "]]";
++        }
++        out += "]}";
++    }
++    return out + "]}";
++}
++
++inline std::string stampsJson(const std::vector<Stamp> &stamps)
++{
++    std::string out = "[";
++    for (size_t i = 0; i < stamps.size(); ++i) out += (i ? "," : "") + stampJson(stamps[i]);
++    return out + "]";
++}
++
++// one line for the list: "Camp (3 variants, 4 x 3, turns)"
++inline std::string describe(const Stamp &s, const Facts &facts)
++{
++    std::string out = s.name + " (" + std::to_string(s.variants.size()) + (s.variants.size() == 1 ? " variant" : " variants");
++    if (!s.variants.empty()) {
++        const Variant &v = s.variants.front();
++        out += ", " + std::to_string(width(v)) + " x " + std::to_string(height(v));
++    }
++    bool turns = s.randomTurn, mirrors = s.randomMirror;
++    for (const Variant &v : s.variants) {
++        if (turns && !canTurn(v, facts, 1) && !canTurn(v, facts, 2)) turns = false;
++        if (mirrors && !canMirror(v, facts)) mirrors = false;
++    }
++    if (turns) out += ", turns";
++    if (mirrors) out += ", mirrors";
++    return out + ")";
++}
++
++// ------------------------------------------------------------------ scatter brush
++
++struct Pos {
++    int x = 0;
++    int y = 0;
++    bool operator<(const Pos &o) const { return y != o.y ? y < o.y : x < o.x; }
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y; }
++};
++
++struct ScatterItem {
++    int id = 0;
++    int weight = 1;
++};
++
++struct ScatterOptions {
++    double density = 0.2; // share of the free tiles that get an item, 0.01 to 1
++    int spacing = 2;      // no two items closer than this many tiles (straight line), 0 to kMaxSpacing
++    uint32_t seed = 1;
++};
++
++constexpr int kMaxSpacing = 8;
++constexpr int kMaxScatterItems = 64;
++
++struct ScatterPlan {
++    std::vector<std::pair<Pos, int>> placed; // position, item id
++    int eligible = 0;   // free tiles of the area
++    int target = 0;     // items asked: density x eligible, the fraction by chance
++    int blocked = 0;    // area tiles that cannot take an item
++    int tooClose = 0;   // candidates refused by the spacing
++    std::string error;
++    bool ok() const { return error.empty(); }
++};
++
++// the item for a draw r in [0, 1) by weight (0 when none)
++inline int pickItem(const std::vector<ScatterItem> &items, double r)
++{
++    int total = 0;
++    for (const ScatterItem &i : items) total += std::max(0, i.weight);
++    if (total <= 0) return 0;
++    double t = r * total;
++    for (const ScatterItem &i : items) {
++        if (i.weight <= 0) continue;
++        t -= i.weight;
++        if (t < 0) return i.id;
++    }
++    for (auto it = items.rbegin(); it != items.rend(); ++it)
++        if (it->weight > 0) return it->id;
++    return 0;
++}
++
++inline double clampDensity(double d) { return d != d ? 0.2 : std::max(0.01, std::min(1.0, d)); }
++inline int clampSpacing(int s) { return std::max(0, std::min(kMaxSpacing, s)); }
++
++// a random spread over `area`: blocked tiles take nothing, occupied ones (items of the set already there, or placed
++// earlier in the stroke) keep the spacing like the new ones
++inline ScatterPlan scatter(const std::vector<Pos> &area, const std::vector<ScatterItem> &items, const std::vector<Pos> &blocked,
++                           const std::vector<Pos> &occupied, const ScatterOptions &opts)
++{
++    ScatterPlan plan;
++    std::vector<ScatterItem> pool;
++    for (const ScatterItem &i : items)
++        if (i.id > 0 && i.weight > 0) pool.push_back(i);
++    if (pool.empty()) { plan.error = "no item to scatter"; return plan; }
++    if (pool.size() > static_cast<size_t>(kMaxScatterItems)) pool.resize(static_cast<size_t>(kMaxScatterItems));
++    const double density = clampDensity(opts.density);
++    const int spacing = clampSpacing(opts.spacing);
++
++    std::set<Pos> blockedSet(blocked.begin(), blocked.end());
++    std::vector<Pos> cells(area.begin(), area.end());
++    std::sort(cells.begin(), cells.end());
++    cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
++    std::vector<Pos> free;
++    for (const Pos &p : cells) {
++        if (blockedSet.count(p)) ++plan.blocked;
++        else free.push_back(p);
++    }
++    plan.eligible = static_cast<int>(free.size());
++    if (free.empty()) return plan;
++
++    const double want = density * plan.eligible;
++    plan.target = static_cast<int>(std::floor(want));
++    if (unit(mix32(opts.seed ^ 0x53434154u)) < want - plan.target) ++plan.target;
++    if (plan.target <= 0) return plan;
++
++    // the candidates in an order of the seed
++    std::sort(free.begin(), free.end(), [&](const Pos &a, const Pos &b) {
++        const uint32_t ha = hash3(opts.seed, a.x, a.y), hb = hash3(opts.seed, b.x, b.y);
++        return ha != hb ? ha < hb : a < b;
++    });
++
++    // the spacing, through a grid of buckets of `spacing` tiles
++    const int bucket = std::max(1, spacing);
++    std::unordered_map<uint64_t, std::vector<Pos>> grid;
++    const auto keyOf = [&](int bx, int by) {
++        return (static_cast<uint64_t>(static_cast<uint32_t>(bx)) << 32) | static_cast<uint32_t>(by);
++    };
++    const auto floorDiv = [](int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); };
++    const auto add = [&](const Pos &p) { grid[keyOf(floorDiv(p.x, bucket), floorDiv(p.y, bucket))].push_back(p); };
++    const auto tooClose = [&](const Pos &p) {
++        const int bx = floorDiv(p.x, bucket), by = floorDiv(p.y, bucket);
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) {
++                const auto it = grid.find(keyOf(bx + dx, by + dy));
++                if (it == grid.end()) continue;
++                for (const Pos &q : it->second) {
++                    const int ex = q.x - p.x, ey = q.y - p.y;
++                    if (ex == 0 && ey == 0) return true;
++                    if (ex * ex + ey * ey < spacing * spacing) return true;
++                }
++            }
++        return false;
++    };
++    for (const Pos &p : occupied) add(p);
++
++    for (const Pos &p : free) {
++        if (static_cast<int>(plan.placed.size()) >= plan.target) break;
++        if (tooClose(p)) { ++plan.tooClose; continue; }
++        const int id = pickItem(pool, unit(hash3(opts.seed ^ 0x4954454du, p.x, p.y)));
++        if (id <= 0) continue;
++        plan.placed.push_back({p, id});
++        add(p);
++    }
++    std::sort(plan.placed.begin(), plan.placed.end(), [](const std::pair<Pos, int> &a, const std::pair<Pos, int> &b) {
++        return a.first < b.first;
++    });
++    return plan;
++}
++
++} // namespace cinders_stamps
++
++#endif
+diff --git a/editor/core/cindersusage.h b/editor/core/cindersusage.h
+new file mode 100644
+index 0000000..32f128d
+--- /dev/null
++++ b/editor/core/cindersusage.h
+@@ -0,0 +1,337 @@
++#ifndef CINDERSUSAGE_H
++#define CINDERSUSAGE_H
++
++// Palettes from what the map uses (Cinders of Chaos, O836): "Palette from Selection" / "Palette from Map" and
++// "Used together with".
++//
++// Header only, plain C++17 and the standard library: no Qt, so the logic is tested on its own
++// (cinders mapeditor/tools/usage_core_test.cpp, cut from the patch). The editor side
++// (editor/map/mapview_cinderspalettes.cpp) reads the tiles of the selection or of the map, gives each item its brush
++// key (BrushStore::paletteBrushKey: "ground:NAME", "doodad:NAME", "wall:NAME" ..., else "item:ID") and runs the
++// index here.
++//
++// What it does:
++//  - UsageIndex::addTile(): counts each key once per tile it stands on (border pieces are left out by default:
++//    the editor lays them again), every item id under its key, and for every key of the tile each other key on
++//    the same tile or on one of the 8 tiles round it (the "near" count, once per tile).
++//  - ranking(): the keys by the tiles they stand on, largest first, each with its most used item id (the one the
++//    palette shows; the brush picks its own variants when painting). paletteIds() is that list for a My Palette.
++//  - usedWith(): for one key a, the keys b most often on or next to its tiles: conf = share of a's tiles with b
++//    near, base = share of all tiles with b near, score = conf x conf / base (how often, times how much more than
++//    chance), so a ground that is everywhere (lift 1) does not crowd out a piece that really goes with the key.
++//  - uniqueName(): "Usage: selection", "Usage: selection 2" ... for the new My Palette.
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <map>
++#include <string>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++namespace cinders_usage {
++
++// ------------------------------------------------------------------ labels
++
++enum class Label { PaletteFromSelection, PaletteFromMap, UsedTogether, ThemePalettes, UsageSelection, UsageMap };
++
++// "en" (default) or "pt" (pt-BR)
++inline std::string label(Label what, const std::string &lang = "en")
++{
++    const bool pt = lang == "pt" || lang == "pt-BR" || lang == "pt_BR";
++    switch (what) {
++    case Label::PaletteFromSelection: return pt ? "Paleta da sele\xC3\xA7\xC3\xA3o" : "Palette from Selection";
++    case Label::PaletteFromMap: return pt ? "Paleta do mapa" : "Palette from Map";
++    case Label::UsedTogether: return pt ? "Usado junto com" : "Used together with";
++    case Label::ThemePalettes: return pt ? "Paletas por tema" : "Theme palettes";
++    case Label::UsageSelection: return pt ? "Uso: sele\xC3\xA7\xC3\xA3o" : "Usage: selection";
++    case Label::UsageMap: return pt ? "Uso: mapa" : "Usage: map";
++    }
++    return {};
++}
++
++// the menu text: "Palette from Selection (Paleta da seleção)"
++inline std::string menuLabel(Label what) { return label(what) + " (" + label(what, "pt") + ")"; }
++
++// ------------------------------------------------------------------ tiles
++
++struct Item {
++    int id = 0;
++    std::string key;     // the brush key ("ground:grass", "doodad:Trees"); empty: "item:ID"
++    bool border = false; // a border piece the editor lays itself
++};
++
++inline std::string keyOf(const Item &it) { return it.key.empty() ? "item:" + std::to_string(it.id) : it.key; }
++
++// "ground:cinders fine sand" -> "cinders fine sand"; "item:2700" -> "item 2700"
++inline std::string keyLabel(const std::string &key)
++{
++    const size_t colon = key.find(':');
++    if (colon == std::string::npos) return key;
++    const std::string kind = key.substr(0, colon), rest = key.substr(colon + 1);
++    if (kind == "item" || kind == "id") return "item " + rest;
++    return rest;
++}
++
++constexpr int kDefaultMinNear = 3;     // fewer meetings are chance
++constexpr int kMapTileLimit = 3000000; // more tiles of a map are read with a stride (the editor says so)
++
++struct Entry {
++    std::string key;
++    int id = 0;     // the most used item id of the key (the smallest on a tie)
++    int tiles = 0;  // tiles the key stands on
++    int items = 0;  // items counted under the key
++    double share = 0.0; // tiles / tiles read
++    std::vector<std::pair<int, int>> ids; // id, items; most used first
++};
++
++struct Options {
++    int limit = 64;   // entries kept, 0: all
++    int minTiles = 1; // a key on fewer tiles is left out
++};
++
++struct Ranking {
++    std::vector<Entry> entries;
++    int tilesRead = 0;
++    int bordersSkipped = 0;
++    std::string error;
++    bool ok() const { return error.empty(); }
++};
++
++struct Suggestion {
++    std::string key;
++    int id = 0;          // the most used item id of the key
++    int near = 0;        // tiles of the asked key with this key on them or next to them
++    double conf = 0.0;   // near / tiles of the asked key
++    double lift = 0.0;   // conf / share of all tiles with this key on or next to them
++    double score = 0.0;  // conf x lift
++};
++
++class UsageIndex
++{
++public:
++    explicit UsageIndex(bool skipBorders = true) : m_skipBorders(skipBorders) {}
++
++    int intern(const std::string &key)
++    {
++        const auto it = m_index.find(key);
++        if (it != m_index.end()) return it->second;
++        const int k = static_cast<int>(m_keys.size());
++        m_index.emplace(key, k);
++        m_keys.push_back(key);
++        m_tiles.push_back(0);
++        m_nearTiles.push_back(0);
++        m_ids.emplace_back();
++        return k;
++    }
++    int find(const std::string &key) const
++    {
++        const auto it = m_index.find(key);
++        return it == m_index.end() ? -1 : it->second;
++    }
++    const std::string &keyName(int k) const { return m_keys[static_cast<size_t>(k)]; }
++    int keyCount() const { return static_cast<int>(m_keys.size()); }
++    int tilesRead() const { return m_tilesRead; }
++    int bordersSkipped() const { return m_bordersSkipped; }
++    int keyTiles(int k) const { return k < 0 || k >= keyCount() ? 0 : m_tiles[static_cast<size_t>(k)]; }
++
++    // tiles with the key on them or on one of the 8 tiles round them
++    int keyNearTiles(int k) const { return k < 0 || k >= keyCount() ? 0 : m_nearTiles[static_cast<size_t>(k)]; }
++
++    // the distinct keys of a stack (sorted), without counting anything
++    std::vector<int> keysOf(const std::vector<Item> &items)
++    {
++        std::vector<int> out;
++        for (const Item &it : items) {
++            if (it.id <= 0 || (m_skipBorders && it.border)) continue;
++            out.push_back(intern(keyOf(it)));
++        }
++        std::sort(out.begin(), out.end());
++        out.erase(std::unique(out.begin(), out.end()), out.end());
++        return out;
++    }
++
++    // counts one tile: each key once, each item under its key, and the near counts with the keys of the tile and of
++    // the stacks round it (the editor passes the 8 neighbours that exist); returns the tile's distinct keys
++    std::vector<int> addTile(const std::vector<Item> &items, const std::vector<std::vector<Item>> &around = {})
++    {
++        ++m_tilesRead;
++        std::vector<int> keys;
++        for (const Item &it : items) {
++            if (it.id <= 0) continue;
++            if (m_skipBorders && it.border) { ++m_bordersSkipped; continue; }
++            const int k = intern(keyOf(it));
++            ++m_ids[static_cast<size_t>(k)][it.id];
++            keys.push_back(k);
++        }
++        std::sort(keys.begin(), keys.end());
++        keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
++        std::vector<int> near = keys;
++        for (const std::vector<Item> &stack : around) {
++            const std::vector<int> k = keysOf(stack);
++            near.insert(near.end(), k.begin(), k.end());
++        }
++        std::sort(near.begin(), near.end());
++        near.erase(std::unique(near.begin(), near.end()), near.end());
++        for (int k : keys) ++m_tiles[static_cast<size_t>(k)];
++        for (int k : near) ++m_nearTiles[static_cast<size_t>(k)];
++        for (int a : keys)
++            for (int b : near)
++                if (a != b) {
++                    uint32_t &v = m_near[pairKey(a, b)];
++                    if (v < 0xffffffffu) ++v;
++                }
++        return keys;
++    }
++
++    // tiles of a with b on them or next to them (0 for a == b or an unknown key)
++    int nearCount(int a, int b) const
++    {
++        if (a < 0 || b < 0 || a == b) return 0;
++        const auto it = m_near.find(pairKey(a, b));
++        return it == m_near.end() ? 0 : static_cast<int>(it->second);
++    }
++    int nearCount(const std::string &a, const std::string &b) const { return nearCount(find(a), find(b)); }
++
++    // the most used item id of a key (the smallest on a tie), 0 when unknown
++    int representative(int k) const
++    {
++        if (k < 0 || k >= keyCount()) return 0;
++        int best = 0, bestCount = -1;
++        for (const auto &kv : m_ids[static_cast<size_t>(k)])
++            if (kv.second > bestCount) { best = kv.first; bestCount = kv.second; }
++        return best;
++    }
++
++    Ranking ranking(const Options &opts = Options()) const
++    {
++        Ranking r;
++        r.tilesRead = m_tilesRead;
++        r.bordersSkipped = m_bordersSkipped;
++        if (m_tilesRead == 0) { r.error = "no tile to read"; return r; }
++        for (int k = 0; k < keyCount(); ++k) {
++            const int tiles = m_tiles[static_cast<size_t>(k)];
++            if (tiles < std::max(1, opts.minTiles)) continue;
++            Entry e;
++            e.key = m_keys[static_cast<size_t>(k)];
++            e.tiles = tiles;
++            e.share = static_cast<double>(tiles) / m_tilesRead;
++            for (const auto &kv : m_ids[static_cast<size_t>(k)]) {
++                e.ids.push_back(kv);
++                e.items += kv.second;
++            }
++            std::stable_sort(e.ids.begin(), e.ids.end(), [](const std::pair<int, int> &a, const std::pair<int, int> &b) {
++                return a.second > b.second;
++            });
++            e.id = e.ids.empty() ? 0 : e.ids.front().first;
++            r.entries.push_back(std::move(e));
++        }
++        std::sort(r.entries.begin(), r.entries.end(), [](const Entry &a, const Entry &b) {
++            if (a.tiles != b.tiles) return a.tiles > b.tiles;
++            if (a.items != b.items) return a.items > b.items;
++            return a.key < b.key;
++        });
++        if (opts.limit > 0 && r.entries.size() > static_cast<size_t>(opts.limit)) r.entries.resize(static_cast<size_t>(opts.limit));
++        if (r.entries.empty()) r.error = "no item with a brush or an id in the tiles read";
++        return r;
++    }
++
++    // the keys that go with `key`, best first; a key the index does not know gives nothing
++    std::vector<Suggestion> usedWith(const std::string &key, int limit = 12, int minNear = kDefaultMinNear) const
++    {
++        std::vector<Suggestion> out;
++        const int a = find(key);
++        if (a < 0 || m_tilesRead == 0) return out;
++        const double ta = std::max(1, m_tiles[static_cast<size_t>(a)]);
++        for (const auto &kv : m_near) {
++            if (static_cast<int>(kv.first >> 32) != a) continue;
++            const int b = static_cast<int>(kv.first & 0xffffffffu);
++            const int n = static_cast<int>(kv.second);
++            if (n < std::max(1, minNear)) continue;
++            Suggestion s;
++            s.key = m_keys[static_cast<size_t>(b)];
++            s.id = representative(b);
++            s.near = n;
++            s.conf = n / ta;
++            const double base = static_cast<double>(std::max(1, m_nearTiles[static_cast<size_t>(b)])) / m_tilesRead;
++            s.lift = s.conf / base;
++            s.score = s.conf * s.lift;
++            out.push_back(std::move(s));
++        }
++        std::sort(out.begin(), out.end(), [](const Suggestion &p, const Suggestion &q) {
++            if (p.score != q.score) return p.score > q.score;
++            if (p.near != q.near) return p.near > q.near;
++            return p.key < q.key;
++        });
++        if (limit > 0 && out.size() > static_cast<size_t>(limit)) out.resize(static_cast<size_t>(limit));
++        return out;
++    }
++
++private:
++    // directed: a's tiles with b near
++    static uint64_t pairKey(int a, int b) { return (static_cast<uint64_t>(static_cast<uint32_t>(a)) << 32) | static_cast<uint32_t>(b); }
++
++    bool m_skipBorders = true;
++    int m_tilesRead = 0;
++    int m_bordersSkipped = 0;
++    std::unordered_map<std::string, int> m_index;
++    std::vector<std::string> m_keys;
++    std::vector<int> m_tiles;
++    std::vector<int> m_nearTiles;
++    std::vector<std::map<int, int>> m_ids;
++    std::unordered_map<uint64_t, uint32_t> m_near;
++};
++
++// the item ids of a ranking for a My Palette, in rank order, each id once
++inline std::vector<int> paletteIds(const Ranking &r)
++{
++    std::vector<int> out;
++    for (const Entry &e : r.entries)
++        if (e.id > 0 && std::find(out.begin(), out.end(), e.id) == out.end()) out.push_back(e.id);
++    return out;
++}
++
++// base, then "base 2", "base 3" ... the first name not taken
++inline std::string uniqueName(const std::string &base, const std::vector<std::string> &taken)
++{
++    const auto isTaken = [&](const std::string &n) { return std::find(taken.begin(), taken.end(), n) != taken.end(); };
++    if (!isTaken(base)) return base;
++    for (int i = 2; i < 10000; ++i) {
++        const std::string n = base + " " + std::to_string(i);
++        if (!isTaken(n)) return n;
++    }
++    return base + " +";
++}
++
++// the stride that keeps a read of `tiles` tiles under kMapTileLimit (1: every tile)
++inline int strideFor(long long tiles)
++{
++    if (tiles <= kMapTileLimit) return 1;
++    return static_cast<int>((tiles + kMapTileLimit - 1) / kMapTileLimit);
++}
++
++// a few lines for the toast and the log
++inline std::vector<std::string> summary(const Ranking &r, const std::string &paletteName, int stride = 1)
++{
++    std::vector<std::string> out;
++    if (!r.ok()) { out.push_back(r.error); return out; }
++    char buf[64];
++    std::string head = "\"" + paletteName + "\": " + std::to_string(r.entries.size()) + " brushes and items from "
++                       + std::to_string(r.tilesRead) + " tiles";
++    if (stride > 1) head += " (every " + std::to_string(stride) + "th tile)";
++    if (r.bordersSkipped > 0) head += ", " + std::to_string(r.bordersSkipped) + " border pieces left out";
++    out.push_back(head);
++    std::string top = "Most used:";
++    for (size_t i = 0; i < r.entries.size() && i < 5; ++i) {
++        std::snprintf(buf, sizeof buf, " %.0f%%", r.entries[i].share * 100.0);
++        top += (i ? ", " : " ") + keyLabel(r.entries[i].key) + buf;
++    }
++    out.push_back(top);
++    return out;
++}
++
++} // namespace cinders_usage
++
++#endif

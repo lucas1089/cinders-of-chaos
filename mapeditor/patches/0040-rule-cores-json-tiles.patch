@@ -1,0 +1,837 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 14:00:00 +0000
+Subject: [PATCH] Rule cores: JSON reader and shared tile core
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The base of the map editor's rule cores (O837), header only, plain C++17
+with no Qt, so each core is tested on its own:
+editor/core/cindersjson.h, a small JSON reader and writer (objects keep
+their key order, a depth limit, \u escapes, whole numbers written
+plainly) for the rule, sketch, kit and plan files;
+editor/core/cinderstilecore.h, what the cores share: a seeded hash and
+value noise (the same seed and tile give the same pick on every
+machine), the 13 border slots of a brush and the border piece and wall
+piece rules of our area generator (held to
+server/tools/map_tile_rules.py by the shared vectors of
+mapeditor/tools/map_lint_vectors.json), a tile grid, the ground brushes
+of a brushes file and borderize(), which lays the border pieces of every
+higher ground round a plan of grounds. New files only: nothing of the
+editor is changed; the UI step wires them in.
+---
+ editor/core/cindersjson.h     | 425 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/core/cinderstilecore.h | 371 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 796 insertions(+)
+ create mode 100644 editor/core/cindersjson.h
+ create mode 100644 editor/core/cinderstilecore.h
+
+diff --git a/editor/core/cindersjson.h b/editor/core/cindersjson.h
+new file mode 100644
+index 0000000..178d243
+--- /dev/null
++++ b/editor/core/cindersjson.h
+@@ -0,0 +1,425 @@
++#ifndef CINDERSJSON_H
++#define CINDERSJSON_H
++
++// A small JSON reader and writer for the rule cores of the map editor (Cinders of Chaos, O837).
++//
++// Header only, plain C++17: no Qt, so the cores that read rule files (auto rules, colour sketch table, theme kits)
++// and write plan files (plan export of the path brush) are tested on their own (cinders
++// mapeditor/tools/json_tile_core_test.cpp, cut from the patch). The editor side may read the same files with
++// QJsonDocument; this reader exists so the cores and their tests do not need Qt.
++//
++//  - parse(): RFC 8259 text -> Value; objects keep their key order; \uXXXX escapes (surrogate pairs too) become
++//    UTF-8; a duplicate key keeps the last value; depth is limited to 200 so a hostile file cannot overflow the stack
++//  - dump(): Value -> text, keys in the order they were set, numbers that are whole and below 2^53 written without a
++//    fraction, others with up to 17 significant digits; indent 0 writes one line, indent N pretty prints
++// The same Value written twice gives the same bytes.
++
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_json {
++
++struct Value {
++    enum Type { Null, Bool, Number, String, Array, Object };
++    Type type = Null;
++    bool b = false;
++    double num = 0.0;
++    std::string str;
++    std::vector<Value> arr;
++    std::vector<std::pair<std::string, Value>> obj;
++
++    Value() = default;
++    static Value boolean(bool v) { Value x; x.type = Bool; x.b = v; return x; }
++    static Value number(double v) { Value x; x.type = Number; x.num = v; return x; }
++    static Value string(const std::string &v) { Value x; x.type = String; x.str = v; return x; }
++    static Value array() { Value x; x.type = Array; return x; }
++    static Value object() { Value x; x.type = Object; return x; }
++
++    bool isNull() const { return type == Null; }
++    bool isBool() const { return type == Bool; }
++    bool isNumber() const { return type == Number; }
++    bool isString() const { return type == String; }
++    bool isArray() const { return type == Array; }
++    bool isObject() const { return type == Object; }
++
++    // the value of a key of an object, nullptr when this is no object or the key is missing
++    const Value *get(const std::string &key) const
++    {
++        if (type != Object) return nullptr;
++        for (const auto &kv : obj)
++            if (kv.first == key) return &kv.second;
++        return nullptr;
++    }
++    bool has(const std::string &key) const { return get(key) != nullptr; }
++
++    // typed reads with a default
++    double numberOr(const std::string &key, double def) const
++    {
++        const Value *v = get(key);
++        return v && v->isNumber() ? v->num : def;
++    }
++    int intOr(const std::string &key, int def) const
++    {
++        const Value *v = get(key);
++        return v && v->isNumber() ? static_cast<int>(std::lround(v->num)) : def;
++    }
++    std::string stringOr(const std::string &key, const std::string &def) const
++    {
++        const Value *v = get(key);
++        return v && v->isString() ? v->str : def;
++    }
++    bool boolOr(const std::string &key, bool def) const
++    {
++        const Value *v = get(key);
++        return v && v->isBool() ? v->b : def;
++    }
++    int asInt() const { return type == Number ? static_cast<int>(std::lround(num)) : 0; }
++
++    // building: set() replaces a key in place (its position stays), push() appends to an array
++    Value &set(const std::string &key, const Value &v)
++    {
++        type = Object;
++        for (auto &kv : obj)
++            if (kv.first == key) {
++                kv.second = v;
++                return kv.second;
++            }
++        obj.emplace_back(key, v);
++        return obj.back().second;
++    }
++    Value &push(const Value &v)
++    {
++        type = Array;
++        arr.push_back(v);
++        return arr.back();
++    }
++    size_t size() const { return type == Array ? arr.size() : type == Object ? obj.size() : 0; }
++};
++
++namespace detail {
++
++struct Reader {
++    const std::string &s;
++    size_t p = 0;
++    std::string error;
++    explicit Reader(const std::string &text) : s(text) {}
++
++    void ws()
++    {
++        while (p < s.size() && (s[p] == ' ' || s[p] == '\t' || s[p] == '\n' || s[p] == '\r')) ++p;
++    }
++    bool fail(const std::string &what)
++    {
++        if (error.empty()) error = what + " at byte " + std::to_string(p);
++        return false;
++    }
++    static void utf8(std::string &out, uint32_t cp)
++    {
++        if (cp < 0x80) out += static_cast<char>(cp);
++        else if (cp < 0x800) {
++            out += static_cast<char>(0xC0 | (cp >> 6));
++            out += static_cast<char>(0x80 | (cp & 0x3F));
++        } else if (cp < 0x10000) {
++            out += static_cast<char>(0xE0 | (cp >> 12));
++            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
++            out += static_cast<char>(0x80 | (cp & 0x3F));
++        } else {
++            out += static_cast<char>(0xF0 | (cp >> 18));
++            out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
++            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
++            out += static_cast<char>(0x80 | (cp & 0x3F));
++        }
++    }
++    bool hex4(uint32_t &out)
++    {
++        if (p + 4 > s.size()) return fail("short \\u escape");
++        out = 0;
++        for (int i = 0; i < 4; ++i) {
++            const char c = s[p++];
++            out <<= 4;
++            if (c >= '0' && c <= '9') out |= static_cast<uint32_t>(c - '0');
++            else if (c >= 'a' && c <= 'f') out |= static_cast<uint32_t>(c - 'a' + 10);
++            else if (c >= 'A' && c <= 'F') out |= static_cast<uint32_t>(c - 'A' + 10);
++            else return fail("bad \\u escape");
++        }
++        return true;
++    }
++    bool str(std::string &out)
++    {
++        if (p >= s.size() || s[p] != '"') return fail("expected a string");
++        ++p;
++        while (true) {
++            if (p >= s.size()) return fail("unterminated string");
++            const unsigned char c = static_cast<unsigned char>(s[p++]);
++            if (c == '"') return true;
++            if (c < 0x20) return fail("control character in a string");
++            if (c != '\\') {
++                out += static_cast<char>(c);
++                continue;
++            }
++            if (p >= s.size()) return fail("unterminated escape");
++            const char e = s[p++];
++            switch (e) {
++            case '"': out += '"'; break;
++            case '\\': out += '\\'; break;
++            case '/': out += '/'; break;
++            case 'b': out += '\b'; break;
++            case 'f': out += '\f'; break;
++            case 'n': out += '\n'; break;
++            case 'r': out += '\r'; break;
++            case 't': out += '\t'; break;
++            case 'u': {
++                uint32_t cp = 0;
++                if (!hex4(cp)) return false;
++                if (cp >= 0xD800 && cp <= 0xDBFF) {
++                    uint32_t lo = 0;
++                    if (p + 2 > s.size() || s[p] != '\\' || s[p + 1] != 'u') return fail("lone high surrogate");
++                    p += 2;
++                    if (!hex4(lo)) return false;
++                    if (lo < 0xDC00 || lo > 0xDFFF) return fail("bad low surrogate");
++                    cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
++                } else if (cp >= 0xDC00 && cp <= 0xDFFF) return fail("lone low surrogate");
++                utf8(out, cp);
++                break;
++            }
++            default: return fail("bad escape");
++            }
++        }
++    }
++    bool number(double &out)
++    {
++        const size_t start = p;
++        if (p < s.size() && s[p] == '-') ++p;
++        if (p >= s.size()) return fail("bad number");
++        if (s[p] == '0') ++p;
++        else if (s[p] >= '1' && s[p] <= '9') while (p < s.size() && s[p] >= '0' && s[p] <= '9') ++p;
++        else return fail("bad number");
++        if (p < s.size() && s[p] == '.') {
++            ++p;
++            if (p >= s.size() || s[p] < '0' || s[p] > '9') return fail("bad fraction");
++            while (p < s.size() && s[p] >= '0' && s[p] <= '9') ++p;
++        }
++        if (p < s.size() && (s[p] == 'e' || s[p] == 'E')) {
++            ++p;
++            if (p < s.size() && (s[p] == '+' || s[p] == '-')) ++p;
++            if (p >= s.size() || s[p] < '0' || s[p] > '9') return fail("bad exponent");
++            while (p < s.size() && s[p] >= '0' && s[p] <= '9') ++p;
++        }
++        out = std::strtod(s.substr(start, p - start).c_str(), nullptr);
++        return true;
++    }
++    bool lit(const char *word, size_t n)
++    {
++        if (s.compare(p, n, word) != 0) return fail("unexpected word");
++        p += n;
++        return true;
++    }
++    bool value(Value &v, int depth)
++    {
++        if (depth > 200) return fail("nested too deep");
++        ws();
++        if (p >= s.size()) return fail("unexpected end");
++        const char c = s[p];
++        if (c == '{') {
++            ++p;
++            v = Value::object();
++            ws();
++            if (p < s.size() && s[p] == '}') {
++                ++p;
++                return true;
++            }
++            while (true) {
++                ws();
++                std::string key;
++                if (!str(key)) return false;
++                ws();
++                if (p >= s.size() || s[p] != ':') return fail("expected ':'");
++                ++p;
++                Value x;
++                if (!value(x, depth + 1)) return false;
++                v.set(key, x);
++                ws();
++                if (p < s.size() && s[p] == ',') {
++                    ++p;
++                    continue;
++                }
++                if (p < s.size() && s[p] == '}') {
++                    ++p;
++                    return true;
++                }
++                return fail("expected ',' or '}'");
++            }
++        }
++        if (c == '[') {
++            ++p;
++            v = Value::array();
++            ws();
++            if (p < s.size() && s[p] == ']') {
++                ++p;
++                return true;
++            }
++            while (true) {
++                Value x;
++                if (!value(x, depth + 1)) return false;
++                v.arr.push_back(x);
++                ws();
++                if (p < s.size() && s[p] == ',') {
++                    ++p;
++                    continue;
++                }
++                if (p < s.size() && s[p] == ']') {
++                    ++p;
++                    return true;
++                }
++                return fail("expected ',' or ']'");
++            }
++        }
++        if (c == '"') {
++            v = Value::string("");
++            return str(v.str);
++        }
++        if (c == 't') {
++            v = Value::boolean(true);
++            return lit("true", 4);
++        }
++        if (c == 'f') {
++            v = Value::boolean(false);
++            return lit("false", 5);
++        }
++        if (c == 'n') {
++            v = Value();
++            return lit("null", 4);
++        }
++        v = Value::number(0);
++        return number(v.num);
++    }
++};
++
++inline void escape(std::string &out, const std::string &s)
++{
++    out += '"';
++    for (unsigned char c : s) {
++        switch (c) {
++        case '"': out += "\\\""; break;
++        case '\\': out += "\\\\"; break;
++        case '\n': out += "\\n"; break;
++        case '\r': out += "\\r"; break;
++        case '\t': out += "\\t"; break;
++        case '\b': out += "\\b"; break;
++        case '\f': out += "\\f"; break;
++        default:
++            if (c < 0x20) {
++                char buf[8];
++                std::snprintf(buf, sizeof buf, "\\u%04x", c);
++                out += buf;
++            } else out += static_cast<char>(c);
++        }
++    }
++    out += '"';
++}
++
++inline void numberText(std::string &out, double v)
++{
++    if (!std::isfinite(v)) {
++        out += "null";
++        return;
++    }
++    char buf[40];
++    if (v == std::floor(v) && std::fabs(v) < 9007199254740992.0) std::snprintf(buf, sizeof buf, "%.0f", v);
++    else std::snprintf(buf, sizeof buf, "%.17g", v);
++    // a short form that reads back to the same double is nicer (0.3 instead of 0.29999999999999999)
++    for (int prec = 1; prec < 17 && v != std::floor(v); ++prec) {
++        char t[40];
++        std::snprintf(t, sizeof t, "%.*g", prec, v);
++        if (std::strtod(t, nullptr) == v) {
++            std::snprintf(buf, sizeof buf, "%s", t);
++            break;
++        }
++    }
++    out += buf;
++}
++
++inline void write(std::string &out, const Value &v, int indent, int level)
++{
++    const std::string pad = indent > 0 ? "\n" + std::string(static_cast<size_t>(indent * (level + 1)), ' ') : "";
++    const std::string end = indent > 0 ? "\n" + std::string(static_cast<size_t>(indent * level), ' ') : "";
++    switch (v.type) {
++    case Value::Null: out += "null"; break;
++    case Value::Bool: out += v.b ? "true" : "false"; break;
++    case Value::Number: numberText(out, v.num); break;
++    case Value::String: escape(out, v.str); break;
++    case Value::Array:
++        if (v.arr.empty()) {
++            out += "[]";
++            break;
++        }
++        out += '[';
++        for (size_t i = 0; i < v.arr.size(); ++i) {
++            if (i) out += indent > 0 ? "," : ", ";
++            out += pad;
++            write(out, v.arr[i], indent, level + 1);
++        }
++        out += end + "]";
++        break;
++    case Value::Object:
++        if (v.obj.empty()) {
++            out += "{}";
++            break;
++        }
++        out += '{';
++        for (size_t i = 0; i < v.obj.size(); ++i) {
++            if (i) out += indent > 0 ? "," : ", ";
++            out += pad;
++            escape(out, v.obj[i].first);
++            out += ": ";
++            write(out, v.obj[i].second, indent, level + 1);
++        }
++        out += end + "}";
++        break;
++    }
++}
++
++} // namespace detail
++
++// text -> value; false and a message with the byte offset on an error (trailing text after the value is an error)
++inline bool parse(const std::string &text, Value &out, std::string *error = nullptr)
++{
++    detail::Reader r(text);
++    Value v;
++    bool ok = r.value(v, 0);
++    if (ok) {
++        r.ws();
++        if (r.p != text.size()) ok = r.fail("trailing text");
++    }
++    if (!ok) {
++        if (error) *error = r.error;
++        return false;
++    }
++    out = v;
++    return true;
++}
++
++inline std::string dump(const Value &v, int indent = 0)
++{
++    std::string out;
++    detail::write(out, v, indent, 0);
++    return out;
++}
++
++// [a, b] as a JSON array of numbers
++inline Value pair(double a, double b)
++{
++    Value v = Value::array();
++    v.push(Value::number(a));
++    v.push(Value::number(b));
++    return v;
++}
++
++} // namespace cinders_json
++
++#endif
+diff --git a/editor/core/cinderstilecore.h b/editor/core/cinderstilecore.h
+new file mode 100644
+index 0000000..1956e4c
+--- /dev/null
++++ b/editor/core/cinderstilecore.h
+@@ -0,0 +1,371 @@
++#ifndef CINDERSTILECORE_H
++#define CINDERSTILECORE_H
++
++// Shared pieces of the map editor's rule cores (Cinders of Chaos, O837): seeded hashing and noise, the border and
++// wall piece rules, a plain tile grid and the ground brushes of cinders_brushes.json with their borders.
++//
++// Header only, plain C++17 (and cindersjson.h): no Qt, tested on its own by
++// cinders mapeditor/tools/json_tile_core_test.cpp (cut from the patch). Used by the auto rules, WFC, colour sketch,
++// map lint, room furnishing and path brush cores.
++//
++//  - hash4() / unit() / fractal(): the same seed, position and salt give the same number on every machine
++//  - borderPieces(): which of the 8 neighbours are the higher ground -> the names of the border pieces of the tile,
++//    the rule of the area generator (ChaosAreaGenCore.borderPieces) and of the map tile audit; the editor's 13 border
++//    slots are [unused, n, e, s, w, cnw, cne, csw, cse, dnw, dne, dse, dsw]
++//  - wallPiece(): which of the 4 neighbours are walls -> horizontal, vertical, corner or pole
++//  - GroundTable::fromBrushes(): the "grounds" and "borders" objects of cinders_brushes.json (z order, ids with their
++//    chances, the outer border set of each ground)
++//  - borderize(): a grid of grounds -> the ground id of each cell (a variation by chance) and the border pieces the
++//    higher neighbours lay on it, lowest z order first, the way the editor borders a stroke
++
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_tile {
++
++// ------------------------------------------------------------------ hashing and noise
++
++inline uint32_t mix32(uint32_t h)
++{
++    h ^= h >> 16;
++    h *= 0x7feb352dU;
++    h ^= h >> 15;
++    h *= 0x846ca68bU;
++    h ^= h >> 16;
++    return h;
++}
++
++inline uint32_t hash4(uint32_t seed, int32_t x, int32_t y, uint32_t salt)
++{
++    uint32_t h = mix32(seed ^ 0x9e3779b9U);
++    h = mix32(h ^ static_cast<uint32_t>(x) * 0x85ebca6bU);
++    h = mix32(h ^ static_cast<uint32_t>(y) * 0xc2b2ae35U);
++    h = mix32(h ^ salt * 0x27d4eb2fU);
++    return h;
++}
++
++// 0 <= v < 1
++inline double unit(uint32_t seed, int32_t x, int32_t y, uint32_t salt)
++{
++    return static_cast<double>(hash4(seed, x, y, salt)) / 4294967296.0;
++}
++
++// a salt from a name, so a rule keeps its random numbers when other rules are added before it
++inline uint32_t saltOf(const std::string &name)
++{
++    uint32_t h = 2166136261u;
++    for (unsigned char c : name) {
++        h ^= c;
++        h *= 16777619u;
++    }
++    return mix32(h);
++}
++
++inline double smoothStep(double t) { return t * t * (3.0 - 2.0 * t); }
++
++inline double valueNoise(uint32_t seed, uint32_t salt, double x, double y)
++{
++    const double fx0 = std::floor(x), fy0 = std::floor(y);
++    const int32_t ix = static_cast<int32_t>(fx0), iy = static_cast<int32_t>(fy0);
++    const double fx = smoothStep(x - fx0), fy = smoothStep(y - fy0);
++    const double a = unit(seed, ix, iy, salt), b = unit(seed, ix + 1, iy, salt);
++    const double c = unit(seed, ix, iy + 1, salt), d = unit(seed, ix + 1, iy + 1, salt);
++    const double top = a + (b - a) * fx;
++    const double bottom = c + (d - c) * fx;
++    return top + (bottom - top) * fy;
++}
++
++// three octaves of value noise, smooth over about `scale` tiles: 0 <= v < 1
++inline double fractal(uint32_t seed, uint32_t salt, double x, double y, double scale)
++{
++    if (scale < 1.0) scale = 1.0;
++    double sum = 0.0, amp = 1.0, total = 0.0, freq = 1.0 / scale;
++    for (uint32_t o = 0; o < 3; ++o) {
++        sum += amp * valueNoise(seed, salt * 31u + o, x * freq + o * 17.31, y * freq + o * 9.73);
++        total += amp;
++        amp *= 0.5;
++        freq *= 2.0;
++    }
++    const double v = sum / total;
++    return v >= 1.0 ? 0.999999 : v;
++}
++
++// a weighted pick: u in [0, 1) -> index into weights (all weights <= 0: -1)
++inline int pickWeighted(const std::vector<int> &weights, double u)
++{
++    long total = 0;
++    for (int w : weights) total += w > 0 ? w : 0;
++    if (total <= 0) return -1;
++    long r = static_cast<long>(u * static_cast<double>(total));
++    if (r >= total) r = total - 1;
++    for (size_t i = 0; i < weights.size(); ++i) {
++        if (weights[i] <= 0) continue;
++        if (r < weights[i]) return static_cast<int>(i);
++        r -= weights[i];
++    }
++    return static_cast<int>(weights.size()) - 1;
++}
++
++// ------------------------------------------------------------------ border and wall pieces
++
++// the editor's border slots: index 1..12 of a border set
++inline const std::array<const char *, 13> &slotNames()
++{
++    static const std::array<const char *, 13> names = {
++        {"", "n", "e", "s", "w", "cnw", "cne", "csw", "cse", "dnw", "dne", "dse", "dsw"}};
++    return names;
++}
++
++inline int borderSlot(const std::string &piece)
++{
++    const auto &n = slotNames();
++    for (int i = 1; i < 13; ++i)
++        if (piece == n[static_cast<size_t>(i)]) return i;
++    return 0;
++}
++
++// the neighbours a border piece names: the piece lies on the lower ground, the higher ground in these directions
++inline std::vector<std::pair<int, int>> pieceSides(const std::string &piece)
++{
++    if (piece == "n") return {{0, -1}};
++    if (piece == "e") return {{1, 0}};
++    if (piece == "s") return {{0, 1}};
++    if (piece == "w") return {{-1, 0}};
++    if (piece == "cnw") return {{-1, -1}};
++    if (piece == "cne") return {{1, -1}};
++    if (piece == "csw") return {{-1, 1}};
++    if (piece == "cse") return {{1, 1}};
++    if (piece == "dnw") return {{0, -1}, {-1, 0}, {-1, -1}};
++    if (piece == "dne") return {{0, -1}, {1, 0}, {1, -1}};
++    if (piece == "dsw") return {{0, 1}, {-1, 0}, {-1, 1}};
++    if (piece == "dse") return {{0, 1}, {1, 0}, {1, 1}};
++    return {};
++}
++
++// which of the 8 neighbours belong to the higher ground -> piece names (ChaosAreaGenCore.borderPieces)
++inline std::vector<std::string> borderPieces(bool n, bool e, bool s, bool w, bool ne, bool nw, bool se, bool sw)
++{
++    std::vector<std::string> out;
++    bool un = false, ue = false, us = false, uw = false;
++    if (n && w) {
++        out.push_back("dnw");
++        un = uw = true;
++    }
++    if (n && e && !un) {
++        out.push_back("dne");
++        un = ue = true;
++    }
++    if (s && e && !ue) {
++        out.push_back("dse");
++        us = ue = true;
++    }
++    if (s && w && !us && !uw) {
++        out.push_back("dsw");
++        us = uw = true;
++    }
++    if (n && !un) {
++        out.push_back("n");
++        un = true;
++    }
++    if (e && !ue) {
++        out.push_back("e");
++        ue = true;
++    }
++    if (s && !us) {
++        out.push_back("s");
++        us = true;
++    }
++    if (w && !uw) {
++        out.push_back("w");
++        uw = true;
++    }
++    if (nw && !un && !uw) out.push_back("cnw");
++    if (ne && !un && !ue) out.push_back("cne");
++    if (sw && !us && !uw) out.push_back("csw");
++    if (se && !us && !ue) out.push_back("cse");
++    return out;
++}
++
++// which of the 4 neighbours are walls -> "horizontal", "vertical", "corner" or "pole" (ChaosAreaGenCore.wallPiece)
++inline std::string wallPiece(bool n, bool e, bool s, bool w)
++{
++    const bool h = e || w, v = n || s;
++    if (!h && !v) return "pole";
++    if (n && w) return "corner";
++    if (h && v) {
++        if (e && s && !n && !w) return "pole";
++        if (n && e && !w) return "vertical";
++        if (s && w && !n) return "horizontal";
++        return "corner";
++    }
++    return h ? "horizontal" : "vertical";
++}
++
++// ------------------------------------------------------------------ grid
++
++struct Tile {
++    int ground = 0;         // ground id, 0 = none
++    std::vector<int> items; // the items above the ground, bottom first
++};
++
++struct Grid {
++    int w = 0, h = 0;
++    std::vector<Tile> t;
++    Grid() = default;
++    Grid(int width, int height) : w(width), h(height), t(static_cast<size_t>(std::max(0, width * height))) {}
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    Tile &at(int x, int y) { return t[static_cast<size_t>(y * w + x)]; }
++    const Tile &at(int x, int y) const { return t[static_cast<size_t>(y * w + x)]; }
++    bool has(int x, int y, int id) const
++    {
++        if (!in(x, y)) return false;
++        const Tile &c = at(x, y);
++        return c.ground == id || std::find(c.items.begin(), c.items.end(), id) != c.items.end();
++    }
++};
++
++// ------------------------------------------------------------------ ground brushes
++
++struct GroundDef {
++    std::string name;                    // the brush name ("cinders thick lush grass")
++    int zorder = 0;
++    std::vector<std::pair<int, int>> ids; // [id, chance]
++    std::string border;                  // the key of its outer border set ("" = none)
++    std::array<int, 13> slots{};         // the border set's piece ids, slot 0 unused, 0 = no piece
++    int lookId() const { return ids.empty() ? 0 : ids.front().first; }
++};
++
++struct GroundTable {
++    std::vector<GroundDef> grounds;
++
++    int find(const std::string &name) const
++    {
++        for (size_t i = 0; i < grounds.size(); ++i)
++            if (grounds[i].name == name) return static_cast<int>(i);
++        return -1;
++    }
++    // the ground whose ids hold this id, -1 if none
++    int ofId(int id) const
++    {
++        for (size_t i = 0; i < grounds.size(); ++i)
++            for (const auto &p : grounds[i].ids)
++                if (p.first == id) return static_cast<int>(i);
++        return -1;
++    }
++    // one id of a ground for the cell (x, y): its variation by chance, the same for the same seed
++    int pickId(int g, uint32_t seed, int x, int y) const
++    {
++        if (g < 0 || g >= static_cast<int>(grounds.size()) || grounds[static_cast<size_t>(g)].ids.empty()) return 0;
++        std::vector<int> w;
++        for (const auto &p : grounds[static_cast<size_t>(g)].ids) w.push_back(p.second);
++        const int k = pickWeighted(w, unit(seed, x, y, 0x6b0d));
++        return grounds[static_cast<size_t>(g)].ids[static_cast<size_t>(k < 0 ? 0 : k)].first;
++    }
++
++    // the "grounds" and "borders" objects of a brushes file (cinders_brushes.json or the editor's brushes.json);
++    // a slot given as {"variants": [[id, chance], ...]} takes its first id
++    bool fromBrushes(const cinders_json::Value &root, std::string *error = nullptr)
++    {
++        grounds.clear();
++        const cinders_json::Value *gs = root.get("grounds");
++        if (!gs || !gs->isObject()) {
++            if (error) *error = "no \"grounds\" object";
++            return false;
++        }
++        const cinders_json::Value *bs = root.get("borders");
++        for (const auto &kv : gs->obj) {
++            GroundDef g;
++            g.name = kv.first;
++            g.zorder = kv.second.intOr("zorder", 0);
++            if (const cinders_json::Value *items = kv.second.get("items"))
++                for (const auto &it : items->arr)
++                    if (it.isArray() && it.arr.size() >= 2) g.ids.emplace_back(it.arr[0].asInt(), it.arr[1].asInt());
++            if (const cinders_json::Value *bl = kv.second.get("borders"))
++                for (const auto &b : bl->arr)
++                    if (b.stringOr("align", "outer") == "outer" && g.border.empty()) g.border = b.stringOr("border", "");
++            if (!g.border.empty() && bs) {
++                if (const cinders_json::Value *set = bs->get(g.border)) {
++                    for (size_t i = 1; i < 13 && i < set->arr.size(); ++i) {
++                        const cinders_json::Value &s = set->arr[i];
++                        if (s.isNumber()) g.slots[i] = s.asInt();
++                        else if (const cinders_json::Value *v = s.get("variants"))
++                            if (!v->arr.empty() && v->arr[0].isArray() && !v->arr[0].arr.empty())
++                                g.slots[i] = v->arr[0].arr[0].asInt();
++                    }
++                }
++            }
++            grounds.push_back(g);
++        }
++        return true;
++    }
++};
++
++struct Borderized {
++    int w = 0, h = 0;
++    std::vector<int> ground;               // ground id per cell, 0 = none
++    std::vector<std::vector<int>> borders; // border piece ids per cell, lowest z order first
++};
++
++// cells: the ground index of each cell of a w x h grid (-1 = no ground). Every cell gets an id of its ground; a cell
++// gets the pieces of each neighbour ground with a higher z order that has a border set (a neighbour outside the
++// grid is not looked at; the editor borders the ring outside a stroke itself)
++inline Borderized borderize(const GroundTable &table, const std::vector<int> &cells, int w, int h, uint32_t seed)
++{
++    Borderized out;
++    out.w = w;
++    out.h = h;
++    out.ground.assign(static_cast<size_t>(w * h), 0);
++    out.borders.assign(static_cast<size_t>(w * h), {});
++    const int n = static_cast<int>(table.grounds.size());
++    auto at = [&](int x, int y) -> int {
++        if (x < 0 || y < 0 || x >= w || y >= h) return -1;
++        const int g = cells[static_cast<size_t>(y * w + x)];
++        return g >= 0 && g < n ? g : -1;
++    };
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const int g = at(x, y);
++            out.ground[static_cast<size_t>(y * w + x)] = g >= 0 ? table.pickId(g, seed, x, y) : 0;
++            const int z = g >= 0 ? table.grounds[static_cast<size_t>(g)].zorder : -2147483647;
++            std::vector<int> higher;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) {
++                    const int o = at(x + dx, y + dy);
++                    if ((dx || dy) && o >= 0 && o != g && table.grounds[static_cast<size_t>(o)].zorder > z &&
++                        !table.grounds[static_cast<size_t>(o)].border.empty() &&
++                        std::find(higher.begin(), higher.end(), o) == higher.end())
++                        higher.push_back(o);
++                }
++            std::sort(higher.begin(), higher.end(), [&](int a, int b) {
++                const int za = table.grounds[static_cast<size_t>(a)].zorder, zb = table.grounds[static_cast<size_t>(b)].zorder;
++                return za != zb ? za < zb : a < b;
++            });
++            for (int o : higher) {
++                auto is = [&](int dx, int dy) { return at(x + dx, y + dy) == o; };
++                for (const std::string &piece :
++                     borderPieces(is(0, -1), is(1, 0), is(0, 1), is(-1, 0), is(1, -1), is(-1, -1), is(1, 1), is(-1, 1))) {
++                    const int id = table.grounds[static_cast<size_t>(o)].slots[static_cast<size_t>(borderSlot(piece))];
++                    if (id > 0) out.borders[static_cast<size_t>(y * w + x)].push_back(id);
++                }
++            }
++        }
++    return out;
++}
++
++// an English label and its pt-BR text, for the panel
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++} // namespace cinders_tile
++
++#endif

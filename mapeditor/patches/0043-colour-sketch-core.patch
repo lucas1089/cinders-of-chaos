@@ -1,0 +1,349 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 2 Dec 2026 17:00:00 +0000
+Subject: [PATCH] Colour sketch to map (core)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Map from a colour sketch (O837) as a header-only core,
+editor/core/cinderssketch.h: a picture comes in through ImageView (the
+editor fills it from a QImage; parsePpm() reads a plain PPM for tools);
+a palette maps colours to ground brushes (a sketch table, our example
+mapeditor/data/1098/cinders/cinders_sketch.json, or the colours of the
+scenario panel's concepts); each tile takes the colour most of its
+pixels have within a tolerance, colours no rule takes are counted and
+never guessed, lone specks are smoothed, and tiles() borders the plan by
+the editor's border rule. English and pt-BR names.
+---
+ editor/core/cinderssketch.h | 321 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 321 insertions(+)
+ create mode 100644 editor/core/cinderssketch.h
+
+diff --git a/editor/core/cinderssketch.h b/editor/core/cinderssketch.h
+new file mode 100644
+index 0000000..f2b8a4d
+--- /dev/null
++++ b/editor/core/cinderssketch.h
+@@ -0,0 +1,321 @@
++#ifndef CINDERSSKETCH_H
++#define CINDERSSKETCH_H
++
++// Colour sketch to map for the map editor (Cinders of Chaos, O837): a picture painted in flat colours (one colour
++// per ground: green grass, sand yellow, grey road ...) becomes a plan of ground brushes, then tiles with borders by
++// the editor's rule. The owner sketches a continent in any paint program and the editor fills it.
++//
++// Header only, plain C++17 (cindersjson.h, cinderstilecore.h): no image library and no Qt. The picture comes in
++// through ImageView, a tiny interface the editor fills from a QImage and the test from RgbGrid; parsePpm() reads a
++// plain PPM (P3 / P6) for tools. Tested by mapeditor/tools/sketch_core_test.cpp (cut from the patch).
++//
++//  - Palette: colour -> ground brush. fromJson() reads a sketch table ({"schema": "cinders-sketch/1", "tolerance": N,
++//    "colours": [{"colour": "#rrggbb", "brush": NAME, "label": {"en", "pt"}}]}); fromScenarios() takes the colour of
++//    each concept of the scenario panel's table (cinders_scenarios.json) whose source is a ground brush, so the
++//    panel's preview colours are the sketch colours too
++//  - plan(): each tile is a block of pixelsPerTile x pixelsPerTile pixels; each pixel takes the nearest palette
++//    colour within the tolerance (RGB distance), a transparent pixel (alpha < 128) none; the block takes the colour
++//    most of its pixels have (ties: the first in the palette); colours no rule takes are counted and reported, never
++//    guessed; then `smooth` passes turn a lone tile into the ground at least 5 of its 8 neighbours share (a sketch's
++//    stray pixels make no one-tile specks)
++//  - tiles(): the plan through cinders_tile::borderize(), a variation per tile by the seed
++
++#include "cindersjson.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_sketch {
++
++class ImageView {
++public:
++    virtual ~ImageView() = default;
++    virtual int width() const = 0;
++    virtual int height() const = 0;
++    virtual uint32_t argb(int x, int y) const = 0; // 0xAARRGGBB
++};
++
++class RgbGrid : public ImageView {
++public:
++    int w = 0, h = 0;
++    std::vector<uint32_t> px;
++    RgbGrid() = default;
++    RgbGrid(int width, int height, uint32_t fill = 0xFF000000u)
++        : w(width), h(height), px(static_cast<size_t>(std::max(0, width * height)), fill)
++    {
++    }
++    int width() const override { return w; }
++    int height() const override { return h; }
++    uint32_t argb(int x, int y) const override { return px[static_cast<size_t>(y * w + x)]; }
++    void set(int x, int y, uint32_t c) { px[static_cast<size_t>(y * w + x)] = c; }
++    void rect(int x0, int y0, int x1, int y1, uint32_t c)
++    {
++        for (int y = std::max(0, y0); y < std::min(h, y1); ++y)
++            for (int x = std::max(0, x0); x < std::min(w, x1); ++x) set(x, y, c);
++    }
++};
++
++// a PPM picture (P3 text or P6 binary, maxval 1..255) -> RgbGrid; false and a reason otherwise
++inline bool parsePpm(const std::string &data, RgbGrid &out, std::string *error = nullptr)
++{
++    size_t p = 0;
++    auto fail = [&](const char *why) {
++        if (error) *error = why;
++        return false;
++    };
++    auto skip = [&]() {
++        while (p < data.size()) {
++            if (data[p] == '#') {
++                while (p < data.size() && data[p] != '\n') ++p;
++            } else if (data[p] == ' ' || data[p] == '\t' || data[p] == '\n' || data[p] == '\r') ++p;
++            else break;
++        }
++    };
++    auto num = [&](long &v) {
++        skip();
++        if (p >= data.size() || data[p] < '0' || data[p] > '9') return false;
++        v = 0;
++        while (p < data.size() && data[p] >= '0' && data[p] <= '9') {
++            v = v * 10 + (data[p++] - '0');
++            if (v > 100000) return false;
++        }
++        return true;
++    };
++    if (data.size() < 2 || data[0] != 'P' || (data[1] != '3' && data[1] != '6')) return fail("not a P3 or P6 picture");
++    const bool binary = data[1] == '6';
++    p = 2;
++    long w = 0, h = 0, maxv = 0;
++    if (!num(w) || !num(h) || !num(maxv)) return fail("bad header");
++    if (w <= 0 || h <= 0 || w * h > 16 * 1024 * 1024) return fail("size out of range");
++    if (maxv <= 0 || maxv > 255) return fail("only maxval 1..255");
++    out = RgbGrid(static_cast<int>(w), static_cast<int>(h));
++    if (binary) {
++        ++p; // the one whitespace byte after maxval
++        if (data.size() < p + static_cast<size_t>(w * h * 3)) return fail("short pixel data");
++    }
++    for (long i = 0; i < w * h; ++i) {
++        long c[3];
++        for (long &v : c) {
++            if (binary) v = static_cast<unsigned char>(data[p++]);
++            else if (!num(v)) return fail("short pixel data");
++            v = v * 255 / maxv;
++            if (v > 255) v = 255;
++        }
++        out.px[static_cast<size_t>(i)] = 0xFF000000u | (static_cast<uint32_t>(c[0]) << 16) | (static_cast<uint32_t>(c[1]) << 8) |
++                                         static_cast<uint32_t>(c[2]);
++    }
++    return true;
++}
++
++// "#rrggbb" -> 0xRRGGBB; -1 when it is not one
++inline long colourOf(const std::string &s)
++{
++    if (s.size() != 7 || s[0] != '#') return -1;
++    long v = 0;
++    for (size_t i = 1; i < 7; ++i) {
++        const char c = s[i];
++        v <<= 4;
++        if (c >= '0' && c <= '9') v |= c - '0';
++        else if (c >= 'a' && c <= 'f') v |= c - 'a' + 10;
++        else if (c >= 'A' && c <= 'F') v |= c - 'A' + 10;
++        else return -1;
++    }
++    return v;
++}
++
++struct ColourRule {
++    uint32_t rgb = 0;
++    std::string brush;
++    std::string labelEn, labelPt;
++    int ground = -1; // index into the ground table, set by bind()
++};
++
++struct Palette {
++    std::vector<ColourRule> rules;
++    int tolerance = 40; // the largest RGB distance a pixel may be from its colour
++
++    // the ground of each rule; the names that no ground of the table has are returned (and left unbound)
++    std::vector<std::string> bind(const cinders_tile::GroundTable &table)
++    {
++        std::vector<std::string> missing;
++        for (ColourRule &r : rules) {
++            r.ground = table.find(r.brush);
++            if (r.ground < 0) missing.push_back(r.brush);
++        }
++        return missing;
++    }
++
++    bool fromJson(const cinders_json::Value &root, std::vector<std::string> &errors)
++    {
++        rules.clear();
++        if (root.stringOr("schema", "") != "cinders-sketch/1") errors.push_back("schema: expected \"cinders-sketch/1\"");
++        tolerance = root.intOr("tolerance", 40);
++        if (tolerance < 0 || tolerance > 200) errors.push_back("tolerance: 0..200");
++        const cinders_json::Value *cs = root.get("colours");
++        if (!cs || !cs->isArray()) {
++            errors.push_back("colours: missing");
++            return false;
++        }
++        for (const auto &c : cs->arr) {
++            ColourRule r;
++            const long rgb = colourOf(c.stringOr("colour", ""));
++            r.brush = c.stringOr("brush", "");
++            if (const cinders_json::Value *l = c.get("label")) {
++                r.labelEn = l->stringOr("en", "");
++                r.labelPt = l->stringOr("pt", "");
++            }
++            if (rgb < 0) errors.push_back(r.brush + ": colour must be #rrggbb");
++            else if (r.brush.empty()) errors.push_back(c.stringOr("colour", "") + ": no brush");
++            else {
++                r.rgb = static_cast<uint32_t>(rgb);
++                for (const ColourRule &o : rules)
++                    if (o.rgb == r.rgb) errors.push_back(c.stringOr("colour", "") + ": colour used twice");
++                rules.push_back(r);
++            }
++        }
++        return errors.empty();
++    }
++
++    // the concepts of the scenario table whose source is "brush:NAME", by their colour (a colour seen before is
++    // skipped: the first concept keeps it)
++    static Palette fromScenarios(const cinders_json::Value &scenarios)
++    {
++        Palette p;
++        if (const cinders_json::Value *cs = scenarios.get("concepts"))
++            for (const auto &c : cs->arr) {
++                const std::string src = c.stringOr("source", "");
++                const long rgb = colourOf(c.stringOr("colour", ""));
++                if (src.rfind("brush:", 0) != 0 || rgb < 0) continue;
++                bool seen = false;
++                for (const ColourRule &o : p.rules)
++                    if (o.rgb == static_cast<uint32_t>(rgb)) seen = true;
++                if (seen) continue;
++                ColourRule r;
++                r.rgb = static_cast<uint32_t>(rgb);
++                r.brush = src.substr(6);
++                r.labelEn = r.labelPt = c.stringOr("key", "");
++                p.rules.push_back(r);
++            }
++        return p;
++    }
++};
++
++struct Options {
++    int pixelsPerTile = 1;
++    int smooth = 1;
++    uint32_t seed = 1;
++};
++
++struct Plan {
++    int w = 0, h = 0;
++    std::vector<int> rule;   // palette rule per tile, -1 = nothing
++    std::vector<int> ground; // ground table index per tile, -1 = nothing
++    std::map<uint32_t, long> unknown; // colours no rule takes (0xRRGGBB) and their pixel count
++    int smoothed = 0;        // tiles the smoothing changed
++    std::string error;
++};
++
++// the palette rule of one colour, -1 when none is within the tolerance
++inline int nearest(const Palette &pal, uint32_t argb)
++{
++    if ((argb >> 24) < 128) return -1;
++    const int r = static_cast<int>((argb >> 16) & 0xFF), g = static_cast<int>((argb >> 8) & 0xFF),
++              b = static_cast<int>(argb & 0xFF);
++    int best = -1;
++    long bestD = static_cast<long>(pal.tolerance) * pal.tolerance;
++    for (size_t i = 0; i < pal.rules.size(); ++i) {
++        const uint32_t c = pal.rules[i].rgb;
++        const long dr = r - static_cast<int>((c >> 16) & 0xFF), dg = g - static_cast<int>((c >> 8) & 0xFF),
++                   db = b - static_cast<int>(c & 0xFF);
++        const long d = dr * dr + dg * dg + db * db;
++        if (d < bestD || (d == bestD && best < 0)) {
++            bestD = d;
++            best = static_cast<int>(i);
++        }
++    }
++    return best;
++}
++
++inline Plan plan(const ImageView &img, const Palette &pal, const Options &o)
++{
++    Plan out;
++    const int ppt = std::max(1, o.pixelsPerTile);
++    out.w = img.width() / ppt;
++    out.h = img.height() / ppt;
++    if (out.w <= 0 || out.h <= 0) {
++        out.error = "the picture is smaller than one tile";
++        return out;
++    }
++    if (static_cast<long>(out.w) * out.h > 4L * 1024 * 1024) {
++        out.error = "more than 4,194,304 tiles";
++        return out;
++    }
++    const size_t n = static_cast<size_t>(out.w * out.h);
++    out.rule.assign(n, -1);
++    std::vector<int> votes(pal.rules.size());
++    for (int ty = 0; ty < out.h; ++ty)
++        for (int tx = 0; tx < out.w; ++tx) {
++            std::fill(votes.begin(), votes.end(), 0);
++            int none = 0;
++            for (int py = 0; py < ppt; ++py)
++                for (int px = 0; px < ppt; ++px) {
++                    const uint32_t c = img.argb(tx * ppt + px, ty * ppt + py);
++                    const int k = nearest(pal, c);
++                    if (k >= 0) ++votes[static_cast<size_t>(k)];
++                    else {
++                        ++none;
++                        if ((c >> 24) >= 128) ++out.unknown[c & 0xFFFFFFu];
++                    }
++                }
++            int best = -1, bestV = 0;
++            for (size_t i = 0; i < votes.size(); ++i)
++                if (votes[i] > bestV) {
++                    bestV = votes[i];
++                    best = static_cast<int>(i);
++                }
++            out.rule[static_cast<size_t>(ty * out.w + tx)] = bestV >= none || bestV * 2 > ppt * ppt ? best : -1;
++        }
++    for (int pass = 0; pass < o.smooth; ++pass) {
++        std::vector<int> next = out.rule;
++        for (int y = 0; y < out.h; ++y)
++            for (int x = 0; x < out.w; ++x) {
++                const int self = out.rule[static_cast<size_t>(y * out.w + x)];
++                if (self < 0) continue;
++                std::map<int, int> count;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) {
++                        if (!dx && !dy) continue;
++                        const int nx = x + dx, ny = y + dy;
++                        if (nx < 0 || ny < 0 || nx >= out.w || ny >= out.h) continue;
++                        const int v = out.rule[static_cast<size_t>(ny * out.w + nx)];
++                        if (v >= 0) ++count[v];
++                    }
++                if (count[self] > 0) continue; // a tile with a neighbour of its own ground stays
++                for (const auto &kv : count)
++                    if (kv.second >= 5) {
++                        next[static_cast<size_t>(y * out.w + x)] = kv.first;
++                        ++out.smoothed;
++                    }
++            }
++        out.rule.swap(next);
++    }
++    out.ground.assign(n, -1);
++    for (size_t i = 0; i < n; ++i)
++        if (out.rule[i] >= 0) out.ground[i] = pal.rules[static_cast<size_t>(out.rule[i])].ground;
++    return out;
++}
++
++inline cinders_tile::Borderized tiles(const Plan &p, const cinders_tile::GroundTable &table, uint32_t seed)
++{
++    return cinders_tile::borderize(table, p.ground, p.w, p.h, seed);
++}
++
++inline cinders_tile::Label menuLabel() { return {"Map from Colour Sketch...", "Mapa a partir de desenho de cores..."}; }
++
++} // namespace cinders_sketch
++
++#endif
