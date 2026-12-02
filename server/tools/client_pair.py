@@ -140,8 +140,11 @@ PAIR_XMAS = 93   # pair 92 plus the 658 Christmas decor items of a purchased dec
                     # cidade com itens em tema de natal"; client/tools/sprites/gen_xmas_decor.py build): client ids 44606-45263,
                     # server ids 48606-49263 (install_xmas_decor.py, step `xmasdecor`); the seasonal city layer
                     # (data/scripts/chaos/xmas_decor.lua) places them only at chaosClientPair 93 or more.
-PAIR_ASSETS = 93
-PAIR_ASSETS_DAT_MD5 = 'a705c576f06f0440acd22550175a4e50'
+PAIR_GHOUL = 94   # pair 93 plus the owner's own Ghoul Shaman, outfit 3747 (O841, owner 2026-12-02 "Arte nossa", a walk of 8 frames;
+                    # client/tools/sprites/gen_owner_monsters.py build): the monster spawns in Hushbone Barrows and wears the outfit only
+                    # from this pair (data/monster/monster_owner_looks.csv, owner_hunt_swaps.csv, install_owner_monsters.py, step `ownermonsters`).
+PAIR_ASSETS = 94
+PAIR_ASSETS_DAT_MD5 = 'ab3455ba02c8c68584a1229b52626271'
 
 
 def parse(text):

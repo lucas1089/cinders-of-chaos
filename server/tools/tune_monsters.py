@@ -234,6 +234,18 @@ for _f, _L, _dspeed in APEX_BAND:
     _row['level'] = (_L - 20, _L + 20)
 
 
+# O841 (owner 2026-12-02 "Arte nossa"): the Ghoul Shaman, the owner's own drawing, a caster of the barrows at level 1450, between the
+# Rimeshroud Revenant (1400) and the 1500 set of Hushbone Barrows (server/README.md "Ghoul Shaman (O841)"). The same late-game curves as
+# HIGH_BAND; its look is outfit 3747 of client pair 94 (client/tools/sprites/gen_owner_monsters.py); it spawns only through the install
+# step `ownermonsters` (pair 94).
+OWNER_BAND = [('ghoul_shaman', 1450, -2)]
+for _f, _L, _dspeed in OWNER_BAND:
+    _row = TUNING.setdefault(_f + '.xml', {})
+    _row.update(late_targets(_L))
+    _row['speed'] += _dspeed
+    _row['level'] = (_L - 20, _L + 20)
+
+
 def pack30_targets(L):
     """a hunting monster under level 650 on the pack 30 template: the Cunning Hyaena (650: health 12,600, experience 4,300,
     strongest hit 820) scaled by L / 650 (health and hit x L/650, experience x (L/650)^2), as the ten pack 30 monsters above"""

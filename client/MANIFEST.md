@@ -9049,6 +9049,50 @@ pair. The repository keeps the table and the sums only.
   (`chaos-ctl.sh client-pair set 93`), then the next install update (Painel > Atualizar servidor > Aplicar e reiniciar) runs
   the steps `xmasdecor` and `xmascheck`. The decor appears on 1 December by itself (Brasilia time).
 
+## Owner monsters (O841, `tools/sprites/gen_owner_monsters.py`, `art_import/owner_monsters.csv`; pair 94; owner 2026-12-02)
+Owner (pt-BR) 2026-12-02: the ghoul shaman, "Arte nossa", a new hunt monster with a walk of "8 quadros".
+- **Art.** The owner's own drawing: no third-party picture, no credit line. The owner gave two frames a direction; the walk of 8
+  was made from them by code and committed as one sheet, `art_import/owner_monsters/ghoulshaman/sheet.png` (4 rows north, east,
+  south, west x 8 frames of 96 px, hard alpha; sha256 7ab5174a... in `owner_monsters_sources.csv` with the owner's words and date).
+  `sheet-import SHEET KEY` writes the layout of `drive_redraw` from it: standing pictures (walk frame 0), walk 8 a direction and an
+  idle of 4 made by code from the standing picture (`fun_costume_motion.breath_cycle`: 2 differing pictures, O533). `check` holds
+  the frames to the sheet.
+- **Outfit 3747** ghoulshaman: 3x3, scale 1.00, idle 4 x 300 ms, walk 8 x 100 ms, the O585 / O640 standing point, hard alpha.
+  **The angle**: never sheared (lean 0.00). It is in the O728 band as drawn: standing pictures north / east / south / west
+  18.7 / 10.7 / 15.4 / 18.3 px (the rule: 9-26 in south or east). A later owner drawing outside the band would go into `AS_DRAWN`
+  with the owner's word.
+- **Build** `gen_owner_monsters.py build P93/Tibia.dat P93/Tibia.spr OUT`: pair 93 only (3,746 outfits, dat md5 a705c576...), the
+  append of `gen_wst_outfits.build` (old things byte identical, every slot read back). `live DAT SPR` holds the outfit at its id by
+  `owner_monsters.sums`; on a pair without outfit 3747 it is pending while `PAIR_ASSETS` is under 94.
+- **Server**: server/README.md "Ghoul Shaman (O841)".
+- **Preview** (never committed): `preview OUT.mp4 --dat D --spr S`, 28 s, 1280 x 720, on our lush grass 33300 (the flagstone floor
+  33378 has no sprite in the pair): standing and walking in place in four directions, then a walk round a square, at 1x and 2x.
+- **Quality**: `sprite_quality.py check --kind creature` is not held for this art (O625), as for the O726 / O763 / O768 looks.
+
+## Pair 94 (O841; 2026-12-02, on windows-assets 0560925e, `PAIR_ASSETS` 94)
+- **What it holds**: pair 93 (windows-assets 8bc75a60, dat a705c576... / spr 457564e7...) + the O841 outfit 3747 (the Ghoul Shaman;
+  "Owner monsters (O841)" above). Nothing of pair 93 changed.
+- **Pair 93** was built again from pair 92 for this (`gen_xmas_decor.py build P92/Tibia.dat P92/Tibia.spr P93 --src DIR`, the pack
+  unzipped into a new empty folder, its pictures never viewed or sent) and matched both md5s of "Pair 93".
+- **Build**: `gen_owner_monsters.py build P93/Tibia.dat P93/Tibia.spr P94`: outfits 3,746 -> 3,747; 432 sprite slots and 48 frames
+  read back; 182 sprite records appended (1,717,452 -> 1,717,634). `check_pair.py P94 --old P93 --new-only`: append-only, 57,479
+  old things and 1,717,452 old sprites compared, 0 errors, 0 warnings.
+- **Pair 94**: dat md5 ab3455ba02c8c68584a1229b52626271 (15,276,899 bytes), spr md5 7f5f70687c28daea1f50a15f2259de78 (1,896,924,421 bytes).
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-02 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T2`, `split -b 99614720 -d -a 2`: sha256 e3f668e96cbd5348b476a2d7c25cb039f6a51cf80a3a95e95b33b08f7c631bd2. Parts `things-1098.tar.xz.part00` 99,614,720 bytes efad09270eb895e0d5fb03e0b2850f706727e4875f1d2ace06acb619259c7148, `part01` 99,614,720 bytes 6939fe18f4ac4085f41f7f301888f0f5c16cf5749956d7002e0ad96d86be206f, `part02` 21,437,336 bytes 386dbe81e6eeb49adaecd621e692fc1665e58b1aec04843ea8967af994365aa3. The parts unpack to the md5s above.
+- **Held**: every step of the CI job "Live sprite pair" run on it with `PAIR_ASSETS` 93 (44 steps, the new owner monsters step
+  included): 40 pass; the four table steps (`gen_outfit_anchors.py`, `gen_info_lift.py`, `gen_wing_centres.py` with
+  `head_centres.lua`, `gen_foot_marks.py`) fail only because their tables name pair 93. Regenerated from pair 94, each changes its md5
+  line and gains a row for 3747; nothing else moves. `check_item_wire.py --table-check` passes; `audit_idle_looks.py --write-idle`
+  on pair 94 adds only the row 3747 (committed).
+- **windows-assets**: the three parts and their `SHA256SUMS.parts` lines are on windows-assets 0560925e (parent 8bc75a60). Nothing else changed.
+- **Switch on (done)**: `PAIR_ASSETS` 94 and its dat md5 in `server/tools/client_pair.py`,
+  `check_content.py` `PAIR_NAME` 'pair 94' and `PAIR_OUTFITS` 3747, and the tables regenerated from pair 94 (the md5 line and a
+  row for 3747): `gen_outfit_anchors.py`, `gen_info_lift.py` (`info_lifts.lua`; `InfoLiftData.cs` by `unity/tools/gen_info_data.lua`),
+  `gen_wing_centres.py` (`wing_centres.lua` and `head_centres.lua`), `gen_foot_marks.py`.
+- **Owner steps**: a client package with pair 94, then admin app Comandos > "Par do cliente" > Gravar 94
+  (`chaos-ctl.sh client-pair set 94`), then the next install update (Painel > Atualizar servidor > Aplicar e reiniciar) runs the
+  step `ownermonsters`: the Ghoul Shaman takes its look and the Rimeshroud Revenant packs of Hushbone Barrows. Below 94 nothing changes.
+
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos
 os nossos efeitos em HD, depois a gente corrige os que estiverem pior."

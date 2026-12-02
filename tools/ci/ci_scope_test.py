@@ -109,7 +109,7 @@ class Cases(unittest.TestCase):
         self.assertEqual(whole(run(['client/tools/gen_aura_art.py'])), {'server-tests', 'art', 'checks', 'models', 'live-pair'})
         self.assertFull(run(['client/base-patches/0219-head-cape-shift.patch']))
         self.assertFull(run(['client/overlay/src/framework/rml/rmlinputlogic.cpp']))
-        self.assertFull(run(['client/android/app/build.gradle']))
+        self.assertEqual(whole(run(['client/android/app/build.gradle'])), set())
 
     def test_ci_yml_runs_everything(self):
         self.assertFull(run(['.github/workflows/ci.yml']))
@@ -139,7 +139,7 @@ class Cases(unittest.TestCase):
         self.assertEqual((w['areas'], whole(w), ran(w)), (['website'], set(), {'checks', 'art'}))
         self.assertEqual(whole(run(['website/overlay/plugins/chaos/legal_lib.php'])), {'server-tests'})
         self.assertEqual(whole(run(['website/tools/gen_sprite_images.py'])), {'art', 'live-pair'})
-        self.assertEqual(whole(run(['unity/Client/Assets/Chaos/Core/Protocol.cs'])), {'art', 'checks', 'models'})
+        self.assertEqual(whole(run(['unity/Client/Assets/Chaos/Core/Protocol.cs'])), set())
         self.assertEqual(whole(run(['mapeditor/tools/upstream.py'])), {'checks', 'models'})
 
     def test_mixed_takes_the_union(self):

@@ -393,7 +393,7 @@ def _opt(flag):
 # 75 sheet looks 2237-2311 and the 73 strip looks 2312-2384, art_import/pack30_looks.csv and pack30_strips.csv, no
 # blank padding; pair 29 added the Archmage 2235 / 2236); the blank ones have no sprite at all (stock gaps, 1562-1999 and 2082-2099 reserved, 2143-2160
 # and 2194-2199 padding). --pair recounts both.
-PAIR_NAME, PAIR_OUTFITS = 'pair 93', 3746
+PAIR_NAME, PAIR_OUTFITS = 'pair 94', 3747
 PAIR_BLANK = ('135 161-191 411 415 424 439-440 468-469 474-485 501 518-520 524-525 536 543 549 581-582 597 616 623 '
               '625 638-643 645-646 652-663 678 700-711 713 715 718-719 722-723 737 741-744 748 751-758 764-841 861 '
               '864-867 871-872 880 891-898 1146-1147 1193 1281 1285 1290 1292-1293 1295 1297 1369 1440 1442-1443 '
@@ -1017,6 +1017,23 @@ for _nl, _ns in sorted(_ocount.items()):
         fail(f'server/data/monster/monster_relook_looks.csv: look {_nl} is on {len(_ns)} monsters ({", ".join(_ns)}): one hunt monster each (O529)')
 for msg in relook.problems() + relook.words_problems() + relook.monster_problems() + relook.write_map(check=True):
     fail(f'server/data/monster/monster_relook_looks.csv: {msg}')
+# the O841 map (server/data/monster/monster_owner_looks.csv, client pair 94): the Ghoul Shaman, a monster file of ours that spawns
+# nowhere below pair 94, on the owner's own art 3747 (client/tools/sprites/gen_owner_monsters.py). Its stand-in look is the one of its
+# file; the new look is no player look, worn by no other monster and moves while it stands (look_idle.csv)
+import gen_owner_monsters as owner
+_wmap = owner.map_rows()
+_widle = {int(_r['look']): _r['idle'] for _r in csv.DictReader(open(_ail.IDLE, newline='', encoding='utf-8'))}
+for _n, _o, _nl in _wmap:
+    if _nl in _splayer:
+        fail(f'server/data/monster/monster_owner_looks.csv: {_n}: look {_nl} is a look a player can wear (player_looks.csv)')
+    if _sworn.get(_nl, set()) - {_n}:
+        fail(f'server/data/monster/monster_owner_looks.csv: {_n}: look {_nl} is worn by {sorted(_sworn[_nl] - {_n})} already')
+    if _widle.get(_nl) != 'yes':
+        fail(f'server/data/monster/monster_owner_looks.csv: {_n}: look {_nl} has no idle row in look_idle.csv (audit_idle_looks.py --write-idle on pair 94)')
+if sorted(_nl for _n, _o, _nl in _wmap) != list(range(owner.FIRST_NEW, owner.FIRST_NEW + len(owner.MONSTERS))):
+    fail('server/data/monster/monster_owner_looks.csv: the new outfits must be %d..%d, every one worn' % (owner.FIRST_NEW, owner.FIRST_NEW + len(owner.MONSTERS) - 1))
+for msg in owner.problems() + owner.sources_problems() + owner.monster_problems() + owner.write_map(check=True):
+    fail(f'server/data/monster/monster_owner_looks.csv: {msg}')
 # a hunt monster moves while it stands (O533): the bounty pool hunt list, each look read in server/data/monster/look_idle.csv (written
 # from the live dat by tools/audit_idle_looks.py --write-idle): an idle frame group with 2 or more phases, or animateAlways. A look
 # without one needs a row of server/data/monster/no_idle_allow.csv with its reason; the list may only shrink.

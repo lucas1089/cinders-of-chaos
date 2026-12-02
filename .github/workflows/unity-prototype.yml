@@ -17,11 +17,7 @@
 name: Unity prototype
 
 on:
-  push:
-    branches: [main]
-    paths: ["unity/**", ".github/workflows/unity-prototype.yml", "tools/ci/check_unity_opcodes*.py", "tools/ci/unity_opcodes_allowlist.txt", "server/data/scripts/chaos/chaos_constants.lua", "docs/CREDITS.md", "client/overlay/modules/**/*.lua", "client/tools/make_unity_manifest*.py"]
-  pull_request:
-    paths: ["unity/**", ".github/workflows/unity-prototype.yml", "tools/ci/check_unity_opcodes*.py", "tools/ci/unity_opcodes_allowlist.txt", "server/data/scripts/chaos/chaos_constants.lua", "docs/CREDITS.md", "client/overlay/modules/**/*.lua", "client/tools/make_unity_manifest*.py"]
+  # Owner 2026-12-02: the Unity client is not used any more; this workflow runs by hand only.
   workflow_dispatch:
     inputs:
       target:

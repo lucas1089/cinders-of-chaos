@@ -4,7 +4,7 @@ namespace Chaos.Core
 {
     public static partial class InfoLiftData
     {
-        public const string Dat = "a705c576f06f0440acd22550175a4e50";
+        public const string Dat = "ab3455ba02c8c68584a1229b52626271";
         public static readonly int[] Table =
         {
             3, 22, 4, 21, 11, 8, 12, 26, 16, 14, 17, 13, 20, 13, 22, 24,
@@ -293,7 +293,7 @@ namespace Chaos.Core
             3722, 36, 3723, 22, 3724, 25, 3725, 24, 3726, 25, 3727, 24, 3728, 23, 3729, 29,
             3730, 22, 3731, 23, 3732, 23, 3733, 29, 3734, 7, 3735, 6, 3736, 6, 3737, 6,
             3738, 9, 3739, 8, 3740, 9, 3741, 8, 3742, 8, 3743, 8, 3744, 42, 3745, 38,
-            3746, 37,
+            3746, 37, 3747, 37,
         };
     }
 }

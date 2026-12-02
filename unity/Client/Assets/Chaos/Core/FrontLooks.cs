@@ -141,6 +141,7 @@ namespace Chaos.Core
             if (Has(lower, w, Winged) && !ghostly && !caster) return Pack("winged_demon", "", "flyer");
             if (Has(lower, w, Headless)) return Pack("headless", "skeleton", "headless");
             if (Has(lower, w, Vampire)) return Pack("vampire", "skeleton", "vampire");
+            if (caster && Has(lower, w, new[] { "ghoul" })) return Hero("ghoul", "ghoul", true);   // a ghoul caster is a ghoul (Ghoul Shaman, O841)
             if (caster && !(ghostly && Has(lower, w, Crowned)))
             {
                 bool red = Has(lower, w, Red);

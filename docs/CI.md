@@ -25,7 +25,7 @@ The first rule that matches a path wins. A path no rule names runs everything.
 | Paths | What runs |
 |---|---|
 | `.github/**`, `tools/**`, `CLAUDE.md`, `docs/CREDITS.md` | everything |
-| engine patches, `server/services/**`, the native tests of `server/tools` and `client/tools` (C++, fuzz, key tools, patch guards), `client/base-patches/**`, `client/android/**`, `client/overlay/src/**`, `game_chaosguard` | everything |
+| engine patches, `server/services/**`, the native tests of `server/tools` and `client/tools` (C++, fuzz, key tools, patch guards), `client/base-patches/**`, `client/overlay/src/**`, `game_chaosguard` | everything |
 | other `server/**` (data, Lua, tests, sql, tools, deploy, README), other `client/overlay/**` and `client/tools/**`, `client/MANIFEST.md`, `client/BASE.md` | every job but `native` |
 | `server/deploy/chaos-ctl.sh` | every job but `native`, plus the desktop app step |
 | `android/**` | the admin app Java tests, the locale check, the desktop app check |
@@ -33,7 +33,7 @@ The first rule that matches a path wins. A path no rule names runs everything.
 | `launcher/**` | the launcher steps (cargo, ticket vector, manifests, art); `launcher/assets/**` also all of `checks` |
 | `crates/**` | the desktop and launcher steps |
 | `website/**` | the website steps; `website/overlay/**` and `website/setup/**` also `server-tests`; `website/tools/**` also `art` and `live-pair` |
-| `unity/**` | `art`, `checks`, `models` |
+| `unity/**`, `client/android/**` (out of CI, O842 / O843) | the quick steps only |
 | `mapeditor/**` | `checks`, `models` |
 | docs a check reads: `docs/CLASSES.md`, `BETA.md`, `HUNT_*.md`, `SPELL_UPGRADES.md`, `ROTEIRO_QUEST_PRINCIPAL.md` | `server-tests`, `checks`, `models` |
 | `docs/SPRITE_STYLE.md` | `art` |

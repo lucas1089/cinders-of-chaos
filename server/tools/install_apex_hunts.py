@@ -37,6 +37,7 @@ SWAPS = os.path.join(REPO, 'server', 'data', 'monster', 'apex_hunt_swaps.csv')
 MAP = os.path.join(REPO, 'server', 'data', 'monster', 'monster_apex_looks.csv')
 POOL = os.path.join('scripts', 'chaos', 'bounty_pool.lua')
 MONSTER_DIR = os.path.join('monster', 'monsters', 'chaos')
+MARKS = ('chaosapex', 'chaosowner')   # the marks of the swap steps (this one, install_owner_monsters.py O841)
 BLOCK = re.compile(r'\t<spawn\b[^>]*>.*?</spawn>\n', re.S)
 MON = re.compile(r'(<monster\s+name=")([^"]+)(")')
 POOL_ROW = re.compile(r'^\t\t\{name = "([^"]+)", level = (\d+), exp = (\d+), health = (\d+), spawns = (\d+), look = (\d+)(.*)\},\r?$', re.M)
@@ -57,8 +58,9 @@ def chosen(i, share):
     return int((i + 1) * share + 1e-9) > int(i * share + 1e-9)
 
 
-def swap_text(text, swaps):
-    """(the spawn file with the swaps applied, {(plan, old, new): (blocks moved now, blocks of the new monster in all)}, [problems])"""
+def swap_text(text, swaps, attr='chaosapex'):
+    """(the spawn file with the swaps applied, {(plan, old, new): (blocks moved now, blocks of the new monster in all)}, [problems]);
+    `attr` the mark of a moved block (chaosapex here, chaosowner for install_owner_monsters.py, O841)"""
     counts, bad = {}, []
     for plan, old, new, share in swaps:
         tag = 'chaoscontent="%s"' % plan
@@ -71,7 +73,9 @@ def swap_text(text, swaps):
             b = m.group(0)
             head = b.split('>', 1)[0]
             names = set(n for _a, n, _c in MON.findall(b))
-            src = re.search(r'\schaosapex="([^"]*)"', head)
+            if any(' %s=' % o in head for o in MARKS if o != attr):
+                continue        # a block another swap step moved stays its
+            src = re.search(r'\s%s="([^"]*)"' % attr, head)
             if (src and src.group(1) == old and names == {new}) or (not src and names == {old}):
                 mine.append(m)
         moved, total, pieces, last = 0, 0, [], 0
@@ -80,9 +84,9 @@ def swap_text(text, swaps):
             if not chosen(i, share):
                 continue
             total += 1
-            if 'chaosapex=' in b.split('>', 1)[0]:
+            if attr + '=' in b.split('>', 1)[0]:
                 continue
-            nb = re.sub(r'^(\t<spawn\b[^>]*?)>', r'\1 chaosapex="%s">' % old, b, count=1)
+            nb = re.sub(r'^(\t<spawn\b[^>]*?)>', r'\1 %s="%s">' % (attr, old), b, count=1)
             nb = MON.sub(lambda x: x.group(1) + new + x.group(3), nb)
             pieces.append(text[last:m.start()] + nb)
             last = m.end()

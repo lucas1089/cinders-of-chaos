@@ -430,6 +430,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                lower monsters of the six O759 hall hunts by data/monster/apex_hunt_swaps.csv (the plans' spawn blocks, names only) and
                get their rows and spawn counts in the installed bounty pool; waits for config.lua chaosClientPair >= 84, README
                "Client pair guard" and "Hunt monsters above level 2000 (O763)"; right after contentareas
+  ownermonsters tools/install_owner_monsters.py   the owner's own hunt monsters (O841: the Ghoul Shaman, client pair 94, outfit 3747) take
+               the packs of data/monster/owner_hunt_swaps.csv (the Rimeshroud Revenant's in Hushbone Barrows; the plans' spawn blocks,
+               names only), wear their outfit and get their rows and spawn counts in the installed bounty pool; waits for config.lua
+               chaosClientPair >= 94, README "Client pair guard" and "Ghoul Shaman (O841)"; right after apexhunts
   importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
                room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
@@ -1789,6 +1793,7 @@ def step_apexhunts(server, data, ctx):
 STEPS.insert(STEPS.index('contentareas') + 1, 'apexhunts')  # right after contentareas wrote the plans' spawn blocks (O763, pair 84)
 
 
+
 def step_importrooms(server, data, ctx):
     if ctx['dry']:
         # the dry copy has no map: read the real one (or a patched copy), write nothing
@@ -1801,6 +1806,18 @@ def step_importrooms(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('apexhunts') + 1, 'importrooms')  # the imported rooms (O791), after the content areas, before mapfixes
+
+
+def step_ownermonsters(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 94) is in the tool; its warning reaches the report. The dry copy has no
+    # spawn file: read the real one, write nothing
+    if ctx['dry']:
+        real = os.path.join(ctx['server'], 'data')
+        return tool_result_warn(run_tool([tool('install_owner_monsters.py'), real, '--dry-run'], 'install_owner_monsters.py'))
+    return tool_result_warn(run_tool([tool('install_owner_monsters.py'), data], 'install_owner_monsters.py'))
+
+
+STEPS.insert(STEPS.index('apexhunts') + 1, 'ownermonsters')  # the owner's monsters (O841, pair 94), after the apex swaps, before importrooms
 
 
 def step_questshowcase(server, data, ctx):
