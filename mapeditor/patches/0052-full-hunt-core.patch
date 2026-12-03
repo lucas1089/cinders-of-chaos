@@ -1,0 +1,951 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 3 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/2] Full hunt core: mountain, tunnels, stairs and spawns
+
+Header-only generator of a full hunt for the scenario panel
+(editor/core/cindershunt.h, O845). A prompt with a hunt word and a
+theme ('full hunt of dragon mountain with cave, level 300') becomes a
+mountain over the floors above with a lip of rock, a second tier when
+the floors allow, 3-SQM tunnels to an inner cave or across, a crater
+on request, stairs by the area planner's rule (stone stairs up north
+on a south edge, up west on an east edge, the stairs ground above, a
+notch of three) and spawns of the theme's monsters by level band.
+Every word of the prompt is reported with what it became; reformulate()
+rewrites a prompt in the panel's own words without any service.
+---
+ CMakeLists.txt            |   1 +
+ editor/core/cindershunt.h | 912 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 913 insertions(+)
+ create mode 100644 editor/core/cindershunt.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index dba1447..032b0e0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -203,6 +203,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersmaplint.h
+     editor/core/cindersfurnish.h
+     editor/core/cinderspath.h
++    editor/core/cindershunt.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
+new file mode 100644
+index 0000000..a7ba6fe
+--- /dev/null
++++ b/editor/core/cindershunt.h
+@@ -0,0 +1,912 @@
++#ifndef CINDERSHUNT_H
++#define CINDERSHUNT_H
++
++// Full hunt generator of the scenario panel (Cinders of Chaos, O845).
++//
++// Header only, plain C++17 on top of cindersscenario.h: no Qt, so the logic is tested on its own
++// (mapeditor/tools/hunt_core_test.cpp, cut from the patch). The editor side (editor/map/mapview_scenario.cpp)
++// reads the "hunts" section of data/1098/cinders/cinders_scenarios.json (server/tools/gen_editor_scenarios.py)
++// and writes the result like a scenario, then the spawns and creatures.
++//
++// A hunt prompt holds a hunt word ("hunt", "caça", "caçada"), a theme ("dragon mountain", "montanha de gelo"),
++// recipe words ("ridge", "jagged", "flat", "twin", "crater", "ramps", "stairs", "cave", "dense", "lake", "boss")
++// and maybe a level ("level 300", "nível 300"). What it makes, in order (each step a phase of the animation):
++//  - ground: the theme's base concepts through cinders_scenario::generate(), plus the theme's own decoration
++//  - mountain: one footprint (two for "twin", long for "ridge", noisy for "jagged", soft for "flat") of the rock
++//    concept on the floor of the area; the top one floor up with a lip of rock (none on a flat plateau); a second,
++//    smaller tier two floors up when the floors allow it ("jagged" asks for it, "flat" never has it)
++//  - tunnels: 3-SQM wide tunnels of the tunnel concept through the rock from outside to the cave inside (an inner
++//    chamber), or across the mountain; "crater" opens a bowl in the middle of the top with a pool of the liquid
++//  - stairs: our stair rule (the area planner's): stone stairs up north on a south edge, up west on an east edge,
++//    the stairs ground above, a notch three tiles wide in the cliff and the lip, the landing kept clear
++//  - spawns: spawn points over walkable cells, spaced, with monsters of the theme by level band (outside the
++//    weakest, the tunnels middle, the top the strongest, unless a level names the band), "boss" puts the strongest
++//    alone in the cave
++// Everything is a function of the seed.
++
++#include "cindersscenario.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_hunt {
++
++namespace cs = cinders_scenario;
++
++struct Monster {
++    std::string name;
++    int level = 0;
++};
++
++struct Theme {
++    std::string key;
++    std::string phrase;                   // the canonical words of the theme ("dragon mountain")
++    std::vector<std::string> words;
++    std::vector<std::string> base;        // concept keys: the base, then patches or paths
++    std::string top = "earth";            // concept of the plateau top
++    std::string tunnel = "cave";          // concept of the tunnels and the cave
++    std::string liquid = "water";         // concept of a lake and of the crater pool
++    std::vector<cs::DecorGroup> decor;    // the theme kit on the ground floor
++    std::vector<cs::DecorGroup> caveDecor;
++    std::vector<cs::DecorGroup> topDecor;
++    std::vector<Monster> monsters;        // level order
++};
++
++struct Recipe {
++    std::string key;
++    std::vector<std::string> words;
++};
++
++struct HuntTable {
++    std::vector<std::string> words;       // hunt words
++    std::vector<std::string> levelWords;  // "level", "nivel", "lvl"
++    std::vector<Recipe> recipes;
++    std::vector<Theme> themes;
++    std::vector<Monster> menu;            // every hunt monster we have, for the panel's monster menu
++    std::string rock = "mountain";
++    std::vector<std::string> hazards{"lava"}; // concepts no spawn, landing or tunnel mouth stands on
++    int stairsNorth = 3687;
++    int stairsWest = 3688;
++    int stairsTop = 411;
++    int spawnTime = 60;
++
++    int findTheme(const std::string &key) const
++    {
++        for (size_t i = 0; i < themes.size(); ++i)
++            if (themes[i].key == key) return static_cast<int>(i);
++        return -1;
++    }
++};
++
++enum Flag : unsigned {
++    Ridge = 1u << 0, Jagged = 1u << 1, Flat = 1u << 2, Twin = 1u << 3, Crater = 1u << 4, Ramps = 1u << 5,
++    Stairs = 1u << 6, Cave = 1u << 7, Dense = 1u << 8, Lake = 1u << 9, Boss = 1u << 10
++};
++
++inline unsigned flagOf(const std::string &key)
++{
++    static const std::pair<const char *, unsigned> names[] = {
++        {"ridge", Ridge}, {"jagged", Jagged}, {"flat", Flat}, {"twin", Twin}, {"crater", Crater}, {"ramps", Ramps},
++        {"stairs", Stairs}, {"cave", Cave}, {"dense", Dense}, {"lake", Lake}, {"boss", Boss}};
++    for (const auto &n : names)
++        if (key == n.first) return n.second;
++    return 0;
++}
++
++// one word of the prompt and what it became (the panel colours unknown ones red)
++struct WordUse {
++    std::string word;
++    std::string kind;   // hunt | theme | recipe | concept | level | joiner | unknown
++    std::string target; // the theme, recipe or concept key, the level number
++};
++
++struct HuntPrompt {
++    bool hunt = false;         // a hunt word was found
++    int theme = -1;            // index into HuntTable::themes
++    unsigned flags = 0;
++    int level = 0;             // 0: the theme's whole band
++    std::vector<int> concepts; // extra concepts of the table (patches, paths)
++    std::vector<WordUse> words;
++    std::string error;
++};
++
++namespace detail {
++
++inline bool listed(const std::vector<std::string> &list, const std::string &word)
++{
++    for (const std::string &w : list)
++        if (cs::normalise(w) == word) return true;
++    return false;
++}
++
++inline std::vector<std::string> forms(const std::string &word)
++{
++    std::vector<std::string> out{word};
++    if (word.size() > 3 && word.back() == 's') out.push_back(word.substr(0, word.size() - 1));
++    if (word.size() > 4 && word.compare(word.size() - 2, 2, "es") == 0) out.push_back(word.substr(0, word.size() - 2));
++    return out;
++}
++
++inline bool allDigits(const std::string &s)
++{
++    if (s.empty() || s.size() > 5) return false;
++    for (char c : s)
++        if (c < '0' || c > '9') return false;
++    return true;
++}
++
++} // namespace detail
++
++// a hunt prompt: hunt words, a theme, recipes, a level, scenario concepts; every word reported
++inline HuntPrompt parseHunt(const cs::Table &table, const HuntTable &ht, const std::string &text)
++{
++    HuntPrompt p;
++    const std::vector<std::string> toks = cs::tokens(text);
++    bool levelNext = false;
++    for (size_t t = 0; t < toks.size(); ++t) {
++        const std::string &tok = toks[t];
++        WordUse use{tok, "unknown", ""};
++        if (tok == "," || tok == "+" || tok == "&" || tok == ";") continue;
++        if (detail::allDigits(tok)) {
++            if (levelNext || p.level == 0) {
++                p.level = std::clamp(std::stoi(tok), 1, 5000);
++                use.kind = "level";
++                use.target = std::to_string(p.level);
++            }
++            levelNext = false;
++            p.words.push_back(use);
++            continue;
++        }
++        levelNext = false;
++        bool done = false;
++        for (const std::string &f : detail::forms(tok)) {
++            if (detail::listed(ht.words, f)) { p.hunt = true; use.kind = "hunt"; done = true; break; }
++            if (detail::listed(ht.levelWords, f)) { use.kind = "level"; levelNext = true; done = true; break; }
++            for (size_t i = 0; i < ht.themes.size() && !done; ++i)
++                if (detail::listed(ht.themes[i].words, f)) {
++                    if (p.theme < 0) p.theme = static_cast<int>(i);
++                    use.kind = "theme";
++                    use.target = ht.themes[i].key;
++                    done = true;
++                }
++            for (size_t i = 0; i < ht.recipes.size() && !done; ++i)
++                if (detail::listed(ht.recipes[i].words, f)) {
++                    p.flags |= flagOf(ht.recipes[i].key);
++                    use.kind = "recipe";
++                    use.target = ht.recipes[i].key;
++                    done = true;
++                }
++            if (done) break;
++        }
++        if (!done) {
++            if (detail::listed(table.joiners, tok) || detail::listed(table.stopwords, tok)) {
++                use.kind = "joiner";
++            } else {
++                const int c = cs::conceptForWord(table, tok);
++                if (c >= 0) {
++                    use.kind = "concept";
++                    use.target = table.concepts[static_cast<size_t>(c)].key;
++                    if (table.concepts[static_cast<size_t>(c)].key == ht.rock) {
++                        use.kind = "theme";   // "mountain" is the hunt's own shape
++                    } else if (std::find(p.concepts.begin(), p.concepts.end(), c) == p.concepts.end()) {
++                        p.concepts.push_back(c);
++                    }
++                }
++            }
++        }
++        p.words.push_back(use);
++    }
++    // no theme word: the theme whose base starts with the first concept, else the first theme
++    if (p.theme < 0 && !ht.themes.empty()) {
++        for (size_t i = 0; i < ht.themes.size() && p.theme < 0; ++i)
++            for (int c : p.concepts)
++                if (!ht.themes[i].base.empty() && table.concepts[static_cast<size_t>(c)].key == ht.themes[i].base.front()) {
++                    p.theme = static_cast<int>(i);
++                    break;
++                }
++        if (p.theme < 0) p.theme = 0;
++    }
++    if (ht.themes.empty()) p.error = "the table has no hunt themes";
++    return p;
++}
++
++inline bool isHuntPrompt(const cs::Table &table, const HuntTable &ht, const std::string &text)
++{
++    return !ht.themes.empty() && parseHunt(table, ht, text).hunt;
++}
++
++// the panel's monster menu: the theme's monsters become the chosen names of the menu (unknown names skipped);
++// returns how many were taken, the theme unchanged when none
++inline int useMonsters(HuntTable &ht, int theme, const std::vector<std::string> &names)
++{
++    if (theme < 0 || theme >= static_cast<int>(ht.themes.size())) return 0;
++    std::vector<Monster> chosen;
++    for (const std::string &name : names)
++        for (const Monster &m : ht.menu)
++            if (m.name == name) {
++                bool twice = false;
++                for (const Monster &c : chosen) twice = twice || c.name == name;
++                if (!twice) chosen.push_back(m);
++                break;
++            }
++    if (chosen.empty()) return 0;
++    std::sort(chosen.begin(), chosen.end(), [](const Monster &a, const Monster &b) { return a.level < b.level; });
++    ht.themes[static_cast<size_t>(theme)].monsters = chosen;
++    return static_cast<int>(chosen.size());
++}
++
++// the offline rewrite of a prompt in the panel's own words: "full hunt: dragon mountain, ridge, cave, level 300"
++inline std::string reformulate(const cs::Table &table, const HuntTable &ht, const std::string &text)
++{
++    const HuntPrompt p = parseHunt(table, ht, text);
++    if (p.theme < 0) return text;
++    const Theme &th = ht.themes[static_cast<size_t>(p.theme)];
++    std::string out = "full hunt: " + th.phrase;
++    for (int c : p.concepts) out += ", " + table.concepts[static_cast<size_t>(c)].key;
++    for (const Recipe &r : ht.recipes)
++        if (p.flags & flagOf(r.key)) out += ", " + r.key;
++    if (p.level > 0) out += ", level " + std::to_string(p.level);
++    return out;
++}
++
++struct Creature {
++    std::string name;
++    int x = 0, y = 0;
++};
++
++struct Spawn {
++    int x = 0, y = 0, dz = 0, radius = 3;
++    std::string zone; // outside | tunnels | top | boss
++    std::vector<Creature> creatures;
++};
++
++enum Stage : uint8_t { StageGround = 0, StageMountain = 1, StageTunnels = 2, StageStairs = 3, StageCount = 4 };
++
++inline const char *stageText(int stage)
++{
++    switch (stage) {
++    case StageGround: return "Laying the ground...";
++    case StageMountain: return "Raising the mountain...";
++    case StageTunnels: return "Carving tunnels...";
++    case StageStairs: return "Cutting the stairs...";
++    default: return "Placing spawns...";
++    }
++}
++
++struct HuntResult {
++    cs::Result scene;                         // floors: [0] the floor of the area, then dz -1, -2 (floors above)
++    std::vector<std::vector<uint8_t>> stage;  // per floor, per cell: the Stage it appears in
++    std::vector<Spawn> spawns;
++    std::map<std::string, int> monsterCount;  // creatures by name
++    int creatures = 0;
++    int stairs = 0;
++    int tiers = 0;
++};
++
++namespace detail {
++
++inline bool inBox(int x, int y, int w, int h) { return x >= 0 && y >= 0 && x < w && y < h; }
++
++// chamfer distance of each cell of `on` to the nearest cell off it (or outside the box)
++inline std::vector<int> insideDistance(const std::vector<uint8_t> &on, int w, int h)
++{
++    const int big = 1 << 20;
++    std::vector<int> d(on.size(), 0);
++    for (size_t i = 0; i < on.size(); ++i) d[i] = on[i] ? big : 0;
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            int &v = d[static_cast<size_t>(y) * w + x];
++            if (!v) continue;
++            const int a = x > 0 ? d[static_cast<size_t>(y) * w + x - 1] : 0;
++            const int b = y > 0 ? d[static_cast<size_t>(y - 1) * w + x] : 0;
++            v = std::min(v, std::min(a, b) + 1);
++        }
++    for (int y = h - 1; y >= 0; --y)
++        for (int x = w - 1; x >= 0; --x) {
++            int &v = d[static_cast<size_t>(y) * w + x];
++            if (!v) continue;
++            const int a = x + 1 < w ? d[static_cast<size_t>(y) * w + x + 1] : 0;
++            const int b = y + 1 < h ? d[static_cast<size_t>(y + 1) * w + x] : 0;
++            v = std::min(v, std::min(a, b) + 1);
++        }
++    return d;
++}
++
++inline void scatter(const std::vector<cs::DecorGroup> &groups, uint32_t seed, double density, cs::Cell &cell, int x,
++                    int y, uint32_t salt, std::vector<uint8_t> &blocked, int w, int h, int &decorations)
++{
++    if (!cell.items.empty()) return;
++    for (size_t g = 0; g < groups.size(); ++g) {
++        const cs::DecorGroup &group = groups[g];
++        if (group.items.empty()) continue;
++        const double p = std::clamp(group.density * density, 0.0, 1.0);
++        if (cs::unit(seed, x, y, salt + 401u + static_cast<uint32_t>(g)) >= p) continue;
++        if (group.block) {
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx)
++                    if (inBox(x + dx, y + dy, w, h) && blocked[static_cast<size_t>(y + dy) * w + x + dx]) return;
++            blocked[static_cast<size_t>(y) * w + x] = 1;
++        }
++        const int id = cs::detail::pickWeighted(group.items, cs::unit(seed, x, y, salt + 503u + static_cast<uint32_t>(g)));
++        if (id > 0) {
++            cell.items.push_back(static_cast<uint16_t>(id));
++            ++decorations;
++        }
++        return;
++    }
++}
++
++} // namespace detail
++
++// opts.floors: the floors of the mountain counted with the ground (2 or 3); the floors above lie at dz -1 and -2
++inline HuntResult generateHunt(const cs::Table &table, const HuntTable &ht, const HuntPrompt &hp, const cs::Options &opts)
++{
++    HuntResult out;
++    cs::Result &r = out.scene;
++    if (hp.theme < 0 || hp.theme >= static_cast<int>(ht.themes.size())) { r.error = "no hunt theme"; return out; }
++    const Theme &th = ht.themes[static_cast<size_t>(hp.theme)];
++    const int w = opts.width, h = opts.height;
++    if (w < 24 || h < 24) { r.error = "a hunt needs at least 24 x 24 tiles"; return out; }
++    const unsigned fl = hp.flags;
++    int tiers = std::clamp(opts.floors - 1, 1, 2);
++    if (fl & Jagged) tiers = std::max(tiers, std::min(2, std::max(1, opts.floors - 1)));
++    if (fl & Flat) tiers = 1;
++    if (static_cast<long long>(w) * h * (tiers + 1) > 100000) { r.error = "at most 100000 tiles (width x height x floors)"; return out; }
++
++    const int rock = table.find(ht.rock), tunnel = table.find(th.tunnel), top = table.find(th.top), liquid = table.find(th.liquid);
++    if (rock < 0 || tunnel < 0 || top < 0 || liquid < 0) {
++        r.error = "the theme " + th.key + " names a concept the table does not have";
++        return out;
++    }
++    for (int c : {rock, tunnel, top, liquid})
++        if (table.concepts[static_cast<size_t>(c)].grounds.empty()) { r.error = "a hunt concept has no ground"; return out; }
++
++    // ---- ground: the theme's base through the scenario generator
++    cs::Prompt base;
++    for (const std::string &k : th.base) {
++        const int c = table.find(k);
++        if (c >= 0 && std::find(base.concepts.begin(), base.concepts.end(), c) == base.concepts.end()) base.concepts.push_back(c);
++    }
++    for (int c : hp.concepts)
++        if (std::find(base.concepts.begin(), base.concepts.end(), c) == base.concepts.end()) base.concepts.push_back(c);
++    if ((fl & Lake) && std::find(base.concepts.begin(), base.concepts.end(), liquid) == base.concepts.end())
++        base.concepts.push_back(liquid);
++    if (base.concepts.empty()) { r.error = "the theme " + th.key + " has no base concept in the table"; return out; }
++    cs::Options o = opts;
++    o.floors = 1;
++    if (fl & Dense) o.density = std::min(3.0, o.density * 1.5);
++    r = cs::generate(table, base, o);
++    if (!r.ok) return out;
++    r.ok = false;
++    r.log.erase(std::remove_if(r.log.begin(), r.log.end(), [](const std::string &l) { return l.rfind("decoration:", 0) == 0; }),
++                r.log.end());
++    const uint32_t seed = o.seed;
++    const size_t n = static_cast<size_t>(w) * h;
++    cs::Floor &f0 = r.floors.front();
++    std::vector<uint8_t> area(n, 0);
++    for (size_t i = 0; i < n; ++i) area[i] = f0.cells[i].kind >= 0 ? 1 : 0;
++    std::vector<uint8_t> blocked(n, 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            cs::Cell &cell = f0.cells[static_cast<size_t>(y) * w + x];
++            if (cell.kind < 0 || cell.path || cs::detail::isWater(table.concepts[static_cast<size_t>(cell.kind)])) continue;
++            detail::scatter(th.decor, seed, o.density, cell, x, y, 7000u, blocked, w, h, r.decorations);
++        }
++    std::vector<uint8_t> stage0(n, StageGround);
++
++    // ---- mountain footprint: inside the area, 3 tiles off its edge
++    const std::vector<int> edge = detail::insideDistance(area, w, h);
++    struct Peak { double cx, cy, rx, ry; };
++    std::vector<Peak> peaks;
++    const bool wide = w >= h;
++    const double span = std::min(w, h);
++    if (fl & Twin) {
++        const double r0 = span * 0.24;
++        if (wide) { peaks.push_back({w * 0.30, h * 0.5, r0, r0}); peaks.push_back({w * 0.70, h * 0.5, r0, r0}); }
++        else { peaks.push_back({w * 0.5, h * 0.30, r0, r0}); peaks.push_back({w * 0.5, h * 0.70, r0, r0}); }
++    } else {
++        const double r0 = span * 0.33;
++        peaks.push_back({w * 0.5, h * 0.5, r0, r0});
++    }
++    if (fl & Ridge)
++        for (Peak &pk : peaks) {
++            if (wide) { pk.rx = std::min(w * 0.42, pk.rx * 1.7); pk.ry *= 0.62; }
++            else { pk.ry = std::min(h * 0.42, pk.ry * 1.7); pk.rx *= 0.62; }
++        }
++    const double amp = (fl & Jagged) ? 0.42 : (fl & Flat) ? 0.10 : 0.24;
++    const double nscale = (fl & Jagged) ? 3.5 : 6.0;
++    std::vector<uint8_t> foot(n, 0);
++    std::vector<int> peakOf(n, -1);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = static_cast<size_t>(y) * w + x;
++            if (edge[i] < 4) continue;
++            for (size_t k = 0; k < peaks.size(); ++k) {
++                const Peak &pk = peaks[k];
++                const double dx = (x + 0.5 - pk.cx) / pk.rx, dy = (y + 0.5 - pk.cy) / pk.ry;
++                const double d = std::sqrt(dx * dx + dy * dy) + (cs::fractal(seed, 8100u + static_cast<uint32_t>(k), x, y, nscale) - 0.5) * 2.0 * amp;
++                if (d < 1.0) { foot[i] = 1; peakOf[i] = static_cast<int>(k); break; }
++            }
++        }
++    cs::detail::smoothGrid(foot, area, w, h, 2, false);
++    for (size_t i = 0; i < n; ++i)
++        if (edge[i] < 4) foot[i] = 0;
++    int footCells = 0;
++    for (size_t i = 0; i < n; ++i) footCells += foot[i];
++    if (footCells < 60) { r.error = "the area is too small or too thin for a mountain"; return out; }
++    std::vector<int> fd = detail::insideDistance(foot, w, h); // depth inside the mountain
++
++    // the crater bowl and the cave chamber (open cells at the floor of the area inside the rock)
++    std::vector<uint8_t> crater(n, 0), chamber(n, 0), tunnelCell(n, 0);
++    for (size_t k = 0; k < peaks.size(); ++k) {
++        const Peak &pk = peaks[k];
++        if (fl & Crater) {
++            const double cr = std::max(3.0, std::min(pk.rx, pk.ry) * 0.38);
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x) {
++                    const size_t i = static_cast<size_t>(y) * w + x;
++                    if (!foot[i] || fd[i] < 3) continue;
++                    const double dx = x + 0.5 - pk.cx, dy = y + 0.5 - pk.cy;
++                    const double d = std::sqrt(dx * dx + dy * dy) / cr + (cs::fractal(seed, 8300u + static_cast<uint32_t>(k), x, y, 4.0) - 0.5) * 0.4;
++                    if (d < 1.0) crater[i] = 1;
++                }
++        } else if (fl & (Cave | Boss)) {
++            const double cr = std::max(3.0, std::min(pk.rx, pk.ry) * 0.42);
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x) {
++                    const size_t i = static_cast<size_t>(y) * w + x;
++                    if (!foot[i] || fd[i] < 3) continue;
++                    const double dx = x + 0.5 - pk.cx, dy = y + 0.5 - pk.cy;
++                    const double d = std::sqrt(dx * dx + dy * dy) / cr + (cs::fractal(seed, 8400u + static_cast<uint32_t>(k), x, y, 4.0) - 0.5) * 0.5;
++                    if (d < 1.0) chamber[i] = 1;
++                }
++        }
++    }
++
++    // tunnels, 3 wide: from a point outside the rock to the chamber or crater, or right across the mountain
++    auto carveLine = [&](double x0, double y0, double x1, double y1, uint32_t salt) {
++        const int steps = static_cast<int>(std::ceil(std::max(std::fabs(x1 - x0), std::fabs(y1 - y0)))) + 1;
++        double wob = 0.0;
++        for (int s = 0; s <= steps; ++s) {
++            const double t = static_cast<double>(s) / steps;
++            wob += (cs::unit(seed, s, static_cast<int>(salt), 8500u) - 0.5) * 0.8;
++            wob = std::clamp(wob, -2.0, 2.0);
++            const double px = x0 + (x1 - x0) * t - (y1 - y0) / std::max(1, steps) * wob;
++            const double py = y0 + (y1 - y0) * t + (x1 - x0) / std::max(1, steps) * wob;
++            const int cx = static_cast<int>(std::floor(px)), cy = static_cast<int>(std::floor(py));
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) {
++                    const int ax = cx + dx, ay = cy + dy;
++                    if (!detail::inBox(ax, ay, w, h)) continue;
++                    const size_t i = static_cast<size_t>(ay) * w + ax;
++                    if (foot[i]) tunnelCell[i] = 1;
++                }
++        }
++    };
++    int tunnels = 0;
++    for (size_t k = 0; k < peaks.size(); ++k) {
++        const Peak &pk = peaks[k];
++        const bool inner = (fl & (Crater | Cave | Boss)) != 0;
++        const int count = inner ? 2 + ((fl & Ridge) ? 1 : 0) : 1;
++        const double a0 = cs::unit(seed, static_cast<int>(k), 0, 8600u) * 6.2831853;
++        for (int t = 0; t < count; ++t) {
++            const double a = inner ? a0 + 6.2831853 * t / count : a0;
++            double ex = pk.cx, ey = pk.cy;
++            const double dxa = std::cos(a), dya = std::sin(a);
++            for (int s = 0; s < w + h; ++s) {
++                const int ix = static_cast<int>(std::floor(pk.cx + dxa * s)), iy = static_cast<int>(std::floor(pk.cy + dya * s));
++                if (!detail::inBox(ix, iy, w, h)) break;
++                ex = pk.cx + dxa * (s + 2);
++                ey = pk.cy + dya * (s + 2);
++                if (!foot[static_cast<size_t>(iy) * w + ix] && s > 2) break;
++            }
++            if (inner) {
++                carveLine(ex, ey, pk.cx, pk.cy, static_cast<uint32_t>(k * 16 + t));
++            } else {
++                double fx = pk.cx - (ex - pk.cx), fy = pk.cy - (ey - pk.cy);
++                carveLine(ex, ey, fx, fy, static_cast<uint32_t>(k * 16 + t));
++            }
++            ++tunnels;
++        }
++    }
++    for (size_t i = 0; i < n; ++i)
++        if (crater[i] || chamber[i]) tunnelCell[i] = 1;
++    // opening by 3 x 3: a tunnel cell stays only inside a fully open 3 x 3 window (no 1-wide crack or sliver)
++    {
++        auto open = [&](int x, int y) {
++            if (!detail::inBox(x, y, w, h)) return false;
++            const size_t i = static_cast<size_t>(y) * w + x;
++            return !foot[i] || tunnelCell[i];
++        };
++        std::vector<uint8_t> keep(n, 0);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                bool all = true;
++                for (int dy = -1; dy <= 1 && all; ++dy)
++                    for (int dx = -1; dx <= 1 && all; ++dx) all = open(x + dx, y + dy);
++                if (!all) continue;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) keep[static_cast<size_t>(y + dy) * w + x + dx] = 1;
++            }
++        for (size_t i = 0; i < n; ++i)
++            if (tunnelCell[i] && !keep[i]) { tunnelCell[i] = 0; crater[i] = 0; chamber[i] = 0; }
++    }
++
++    // the floors above: tier 1 over the footprint (not the crater), tier 2 deeper inside
++    std::vector<uint8_t> tier1(n, 0), tier2(n, 0);
++    for (size_t i = 0; i < n; ++i) tier1[i] = foot[i] && !crater[i] ? 1 : 0;
++    int tier2Cells = 0;
++    if (tiers >= 2) {
++        const std::vector<int> d1 = detail::insideDistance(tier1, w, h);
++        for (size_t i = 0; i < n; ++i)
++            if (d1[i] >= 6) { tier2[i] = 1; ++tier2Cells; }
++        if (tier2Cells < 30) { std::fill(tier2.begin(), tier2.end(), 0); tier2Cells = 0; tiers = 1; }
++    }
++    out.tiers = tiers;
++    const bool lip = !(fl & Flat);
++    auto onEdgeOf = [&](const std::vector<uint8_t> &m, int x, int y) {
++        const int nx[4] = {x - 1, x + 1, x, x}, ny[4] = {y, y, y - 1, y + 1};
++        for (int k = 0; k < 4; ++k)
++            if (!detail::inBox(nx[k], ny[k], w, h) || !m[static_cast<size_t>(ny[k]) * w + nx[k]]) return true;
++        return false;
++    };
++
++    // ---- write the floor of the area: rock, tunnels, crater pool
++    const cs::Concept &rockC = table.concepts[static_cast<size_t>(rock)];
++    const cs::Concept &tunC = table.concepts[static_cast<size_t>(tunnel)];
++    const cs::Concept &liqC = table.concepts[static_cast<size_t>(liquid)];
++    const cs::Concept &topC = table.concepts[static_cast<size_t>(top)];
++    auto ground = [&](const cs::Concept &c, int x, int y, uint32_t salt) {
++        return static_cast<uint16_t>(cs::detail::pickWeighted(c.grounds, cs::unit(seed, x, y, salt)));
++    };
++    // where a creature, a landing or a tunnel mouth may stand: no rock, water, liquid or hazard
++    auto safeKind = [&](int k) {
++        if (k < 0 || k == rock || k == liquid) return false;
++        const cs::Concept &c = table.concepts[static_cast<size_t>(k)];
++        if (cs::detail::isWater(c)) return false;
++        return std::find(ht.hazards.begin(), ht.hazards.end(), c.key) == ht.hazards.end();
++    };
++    int safeBase = -1;
++    for (int c : base.concepts)
++        if (safeKind(c)) { safeBase = c; break; }
++    if (safeBase < 0) safeBase = top;
++    std::vector<uint8_t> walk0(n, 0);
++    std::vector<int> zoneOf(n, 0); // 0 outside, 1 tunnels
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = static_cast<size_t>(y) * w + x;
++            cs::Cell &cell = f0.cells[i];
++            if (!foot[i]) {
++                if (safeKind(cell.kind)) walk0[i] = cell.items.empty() ? 1 : 0;
++                continue;
++            }
++            cell.items.clear();
++            cell.path = false;
++            if (tunnelCell[i]) {
++                const bool pool = crater[i] && fd[i] >= 5;
++                cell.kind = static_cast<int16_t>(pool ? liquid : tunnel);
++                cell.ground = pool ? ground(liqC, x, y, 8700u) : ground(tunC, x, y, 8700u);
++                stage0[i] = StageTunnels;
++                if (!pool) {
++                    detail::scatter(th.caveDecor, seed, o.density, cell, x, y, 7100u, blocked, w, h, r.decorations);
++                    walk0[i] = cell.items.empty() ? 1 : 0;
++                    zoneOf[i] = 1;
++                }
++            } else {
++                cell.kind = static_cast<int16_t>(rock);
++                cell.ground = ground(rockC, x, y, 8800u);
++                stage0[i] = StageMountain;
++            }
++        }
++    // tunnel mouths: the 3x3 round where a tunnel leaves the rock stays clear of decoration
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = static_cast<size_t>(y) * w + x;
++            if (!tunnelCell[i]) continue;
++            for (int dy = -2; dy <= 2; ++dy)
++                for (int dx = -2; dx <= 2; ++dx) {
++                    const int ax = x + dx, ay = y + dy;
++                    if (!detail::inBox(ax, ay, w, h)) continue;
++                    const size_t j = static_cast<size_t>(ay) * w + ax;
++                    if (foot[j] || f0.cells[j].kind < 0) continue;
++                    if (!safeKind(f0.cells[j].kind)) {
++                        f0.cells[j].kind = static_cast<int16_t>(safeBase);
++                        f0.cells[j].ground = ground(table.concepts[static_cast<size_t>(safeBase)], ax, ay, 17u);
++                    }
++                    f0.cells[j].items.clear();
++                    walk0[j] = 1;
++                }
++        }
++
++    // ---- floors above
++    cs::Floor fu1, fu2;
++    fu1.dz = -1;
++    fu1.cells.resize(n);
++    fu2.dz = -2;
++    fu2.cells.resize(n);
++    std::vector<uint8_t> st1(n, StageMountain), st2(n, StageMountain);
++    std::vector<uint8_t> walk1(n, 0), walk2(n, 0);
++    std::vector<uint8_t> blocked1(n, 0), blocked2(n, 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = static_cast<size_t>(y) * w + x;
++            if (!tier1[i]) continue;
++            cs::Cell &c1 = fu1.cells[i];
++            const bool rim = lip && onEdgeOf(tier1, x, y);
++            if (rim || tier2[i]) {
++                c1.kind = static_cast<int16_t>(rock);
++                c1.ground = ground(rockC, x, y, 8900u);
++            } else {
++                c1.kind = static_cast<int16_t>(top);
++                c1.ground = ground(topC, x, y, 8901u);
++                detail::scatter(th.topDecor, seed, o.density * 0.8, c1, x, y, 7200u, blocked1, w, h, r.decorations);
++                walk1[i] = c1.items.empty() ? 1 : 0;
++            }
++            if (!tier2[i]) continue;
++            cs::Cell &c2 = fu2.cells[i];
++            if (lip && onEdgeOf(tier2, x, y)) {
++                c2.kind = static_cast<int16_t>(rock);
++                c2.ground = ground(rockC, x, y, 8902u);
++            } else {
++                c2.kind = static_cast<int16_t>(top);
++                c2.ground = ground(topC, x, y, 8903u);
++                detail::scatter(th.topDecor, seed, o.density * 0.6, c2, x, y, 7300u, blocked2, w, h, r.decorations);
++                walk2[i] = c2.items.empty() ? 1 : 0;
++            }
++        }
++
++    // ---- stairs: up north on a south edge, up west on an east edge
++    // lower / upper: the floor of the stairs and the floor they lead to; mask: the tier above
++    struct Stair { int x, y; bool west; };
++    std::vector<uint8_t> reserved(n, 0);
++    auto placeStairs = [&](cs::Floor &lower, std::vector<uint8_t> &lowerWalk, std::vector<uint8_t> &lowerStage,
++                           cs::Floor &upper, std::vector<uint8_t> &upperWalk, std::vector<uint8_t> &upperStage,
++                           const std::vector<uint8_t> &mask, const std::vector<uint8_t> &upperBlock, int wantNorth,
++                           int wantWest, uint32_t salt) {
++        int placed = 0;
++        std::vector<Stair> done;
++        for (int pass = 0; pass < 2; ++pass) {
++            const bool west = pass == 1;
++            const int want = west ? wantWest : wantNorth;
++            if (want <= 0) continue;
++            std::vector<std::pair<double, Stair>> cands;
++            for (int y = 1; y < h - 1; ++y)
++                for (int x = 1; x < w - 1; ++x) {
++                    const size_t i = static_cast<size_t>(y) * w + x;
++                    if (!mask[i]) continue;
++                    // landing one step out (below), the arrival one step in (above), a notch of three
++                    const int lx = west ? x + 1 : x, ly = west ? y : y + 1;
++                    const int ax = west ? x - 1 : x, ay = west ? y : y - 1;
++                    if (!detail::inBox(lx, ly, w, h) || !detail::inBox(ax, ay, w, h)) continue;
++                    const size_t li = static_cast<size_t>(ly) * w + lx, ai = static_cast<size_t>(ay) * w + ax;
++                    if (mask[li] || !mask[ai] || upperBlock[ai]) continue;
++                    if (!safeKind(lower.cells[li].kind)) continue;
++                    if (tunnelCell[i] && lower.dz == 0) continue;
++                    bool notch = true;
++                    for (int s = -1; s <= 1 && notch; s += 2) {
++                        const int nx = west ? x : x + s, ny = west ? y + s : y;
++                        if (!detail::inBox(nx, ny, w, h) || !mask[static_cast<size_t>(ny) * w + nx]) notch = false;
++                        else if (lower.dz == 0 && tunnelCell[static_cast<size_t>(ny) * w + nx]) notch = false;
++                    }
++                    if (!notch) continue;
++                    // the arrival needs walkable top round it (not the lip)
++                    if (upper.cells[ai].kind != top) continue;
++                    const double score = cs::unit(seed, x, y, salt + (west ? 1u : 0u));
++                    cands.push_back({score, {x, y, west}});
++                }
++            std::sort(cands.begin(), cands.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
++            int got = 0;
++            for (const auto &cand : cands) {
++                if (got >= want) break;
++                const Stair s = cand.second;
++                bool far = true;
++                for (const Stair &d : done)
++                    if (std::abs(d.x - s.x) + std::abs(d.y - s.y) < 8) far = false;
++                if (!far) continue;
++                done.push_back(s);
++                ++got;
++                ++placed;
++                const size_t i = static_cast<size_t>(s.y) * w + s.x;
++                const int lx = s.west ? s.x + 1 : s.x, ly = s.west ? s.y : s.y + 1;
++                const int ax = s.west ? s.x - 1 : s.x, ay = s.west ? s.y : s.y - 1;
++                // below: stairs on the ground of the landing, the notch opened to the same ground
++                const size_t li = static_cast<size_t>(ly) * w + lx;
++                const int16_t lk = lower.cells[li].kind;
++                const cs::Concept &lc = table.concepts[static_cast<size_t>(lk)];
++                for (int t = -1; t <= 1; ++t) {
++                    const int nx = s.west ? s.x : s.x + t, ny = s.west ? s.y + t : s.y;
++                    const size_t j = static_cast<size_t>(ny) * w + nx;
++                    lower.cells[j].kind = lk;
++                    lower.cells[j].ground = ground(lc, nx, ny, 9000u);
++                    lower.cells[j].items.clear();
++                    lowerStage[j] = StageStairs;
++                    reserved[j] = 1;
++                    // above the notch: nothing but the stairs ground in the middle
++                    if (t != 0) { upper.cells[j].kind = -1; upper.cells[j].ground = 0; upper.cells[j].items.clear(); }
++                    upperWalk[j] = 0;
++                }
++                lower.cells[i].items.push_back(static_cast<uint16_t>(s.west ? ht.stairsWest : ht.stairsNorth));
++                lowerWalk[i] = 0;
++                lower.cells[li].items.clear();
++                lowerWalk[li] = 1;
++                reserved[li] = 1;
++                upper.cells[i].kind = static_cast<int16_t>(top);
++                upper.cells[i].ground = static_cast<uint16_t>(ht.stairsTop);
++                upper.cells[i].items.clear();
++                upperStage[i] = StageStairs;
++                const size_t ai = static_cast<size_t>(ay) * w + ax;
++                upper.cells[ai].items.clear();
++                upperWalk[ai] = 1;
++                reserved[ai] = 1;
++            }
++        }
++        return placed;
++    };
++    const int wantNorth1 = static_cast<int>(peaks.size()) * ((fl & Ramps) ? 2 : 1);
++    const int wantWest1 = (fl & Stairs) ? static_cast<int>(peaks.size()) : 0;
++    std::vector<uint8_t> noBlock(n, 0);
++    out.stairs += placeStairs(f0, walk0, stage0, fu1, walk1, st1, tier1, tier2, wantNorth1, wantWest1, 9100u);
++    if (out.stairs == 0) r.log.push_back("warning: no room for stairs up the mountain; the top is out of reach");
++    if (tiers >= 2) {
++        const int s2 = placeStairs(fu1, walk1, st1, fu2, walk2, st2, tier2, noBlock, (fl & Ramps) ? 2 : 1,
++                                   (fl & Stairs) ? 1 : 0, 9200u);
++        if (s2 == 0) r.log.push_back("warning: no room for stairs to the second tier");
++        out.stairs += s2;
++    }
++
++    // ---- spawns: spaced centres over walkable cells, monsters by zone and level band
++    std::vector<Monster> pool = th.monsters;
++    std::sort(pool.begin(), pool.end(), [](const Monster &a, const Monster &b) { return a.level < b.level; });
++    if (hp.level > 0 && !pool.empty()) {
++        std::vector<Monster> band;
++        for (const Monster &m : pool)
++            if (m.level >= hp.level * 0.7 && m.level <= hp.level * 1.3) band.push_back(m);
++        if (band.size() < 3) {
++            std::vector<Monster> near = pool;
++            std::stable_sort(near.begin(), near.end(), [&](const Monster &a, const Monster &b) {
++                return std::abs(a.level - hp.level) < std::abs(b.level - hp.level);
++            });
++            near.resize(std::min<size_t>(3, near.size()));
++            std::sort(near.begin(), near.end(), [](const Monster &a, const Monster &b) { return a.level < b.level; });
++            band = near;
++        }
++        pool = band;
++    }
++    auto zoneList = [&](int zone) {
++        // outside the weakest third, tunnels the middle, the top the strongest (overlapping when few)
++        std::vector<Monster> l;
++        const size_t m = pool.size();
++        if (m <= 2) return pool;
++        const size_t a = zone == 0 ? 0 : zone == 1 ? m / 3 : (2 * m) / 3;
++        const size_t b = zone == 0 ? std::max<size_t>(2, (m + 2) / 3) : zone == 1 ? std::max(a + 2, (2 * m + 2) / 3) : m;
++        for (size_t k = a; k < std::min(b, m); ++k) l.push_back(pool[k]);
++        if (l.empty()) l = pool;
++        return l;
++    };
++    const bool dense = (fl & Dense) != 0;
++    const int spacing = dense ? 6 : 8;
++    const int radius = dense ? 4 : 3;
++    int salt = 0;
++    std::vector<cs::Floor *> floors{&f0, &fu1, &fu2};
++    std::vector<std::vector<uint8_t> *> walks{&walk0, &walk1, &walk2};
++    auto addSpawn = [&](int fi, int cx, int cy, int zone, const std::vector<Monster> &list, int count, int rad) {
++        std::vector<uint8_t> &wk = *walks[static_cast<size_t>(fi)];
++        Spawn sp;
++        sp.x = cx;
++        sp.y = cy;
++        sp.dz = -fi;
++        sp.radius = rad;
++        sp.zone = zone == 0 ? "outside" : zone == 1 ? "tunnels" : zone == 2 ? "top" : "boss";
++        std::vector<std::pair<double, std::pair<int, int>>> spots;
++        for (int dy = -rad; dy <= rad; ++dy)
++            for (int dx = -rad; dx <= rad; ++dx) {
++                const int ax = cx + dx, ay = cy + dy;
++                if (!detail::inBox(ax, ay, w, h)) continue;
++                const size_t j = static_cast<size_t>(ay) * w + ax;
++                if (!wk[j] || reserved[j]) continue;
++                spots.push_back({cs::unit(seed, ax, ay, 9300u + static_cast<uint32_t>(fi)), {ax, ay}});
++            }
++        std::sort(spots.begin(), spots.end());
++        const std::string first = list[static_cast<size_t>(cs::unit(seed, cx, cy, 9400u) * list.size()) % list.size()].name;
++        const std::string second = list[static_cast<size_t>(cs::unit(seed, cx, cy, 9401u) * list.size()) % list.size()].name;
++        for (int c = 0; c < count && c < static_cast<int>(spots.size()); ++c) {
++            const std::string &name = (c % 3 == 2) ? second : first;
++            sp.creatures.push_back({name, spots[static_cast<size_t>(c)].second.first, spots[static_cast<size_t>(c)].second.second});
++            ++out.monsterCount[name];
++            ++out.creatures;
++            const size_t j = static_cast<size_t>(spots[static_cast<size_t>(c)].second.second) * w + spots[static_cast<size_t>(c)].second.first;
++            wk[j] = 0;
++        }
++        if (!sp.creatures.empty()) out.spawns.push_back(std::move(sp));
++    };
++    if (!pool.empty()) {
++        // the boss alone in the middle of the cave
++        if ((fl & Boss) && !(fl & Crater)) {
++            for (const Peak &pk : peaks) {
++                const int cx = static_cast<int>(pk.cx), cy = static_cast<int>(pk.cy);
++                if (detail::inBox(cx, cy, w, h) && walk0[static_cast<size_t>(cy) * w + cx]) {
++                    addSpawn(0, cx, cy, 3, std::vector<Monster>{pool.back()}, 1, 1);
++                    for (int dy = -3; dy <= 3; ++dy)
++                        for (int dx = -3; dx <= 3; ++dx)
++                            if (detail::inBox(cx + dx, cy + dy, w, h)) reserved[static_cast<size_t>(cy + dy) * w + cx + dx] = 1;
++                }
++                if (!(fl & Twin)) break;
++            }
++        }
++        for (int fi = 0; fi <= tiers; ++fi) {
++            std::vector<uint8_t> &wk = *walks[static_cast<size_t>(fi)];
++            std::vector<std::pair<double, int>> order;
++            for (size_t i = 0; i < n; ++i)
++                if (wk[i] && !reserved[i]) order.push_back({cs::unit(seed, static_cast<int>(i % w), static_cast<int>(i / w), 9500u + static_cast<uint32_t>(fi)), static_cast<int>(i)});
++            std::sort(order.begin(), order.end());
++            std::vector<std::pair<int, int>> centres;
++            for (const Spawn &s : out.spawns)
++                if (s.dz == -fi) centres.push_back({s.x, s.y});
++            int walkable = static_cast<int>(order.size());
++            const int target = std::clamp(walkable / (dense ? 55 : 85), walkable >= 25 ? 1 : 0, 60);
++            int made = 0;
++            for (const auto &oc : order) {
++                if (made >= target) break;
++                const int x = oc.second % w, y = oc.second / w;
++                if (!wk[static_cast<size_t>(oc.second)]) continue;
++                bool far = true;
++                for (const auto &c : centres)
++                    if (std::max(std::abs(c.first - x), std::abs(c.second - y)) < spacing) { far = false; break; }
++                if (!far) continue;
++                int room = 0;
++                for (int dy = -2; dy <= 2; ++dy)
++                    for (int dx = -2; dx <= 2; ++dx)
++                        if (detail::inBox(x + dx, y + dy, w, h) && wk[static_cast<size_t>(y + dy) * w + x + dx]) ++room;
++                if (room < 9) continue;
++                const int zone = fi > 0 ? 2 : zoneOf[static_cast<size_t>(oc.second)];
++                const int count = (dense ? 3 : 2) + static_cast<int>(cs::unit(seed, x, y, 9600u + static_cast<uint32_t>(salt++)) * (dense ? 3 : 2));
++                const size_t before = out.spawns.size();
++                addSpawn(fi, x, y, zone, zoneList(zone), count, radius);
++                if (out.spawns.size() > before) {
++                    centres.push_back({x, y});
++                    ++made;
++                }
++            }
++        }
++    } else {
++        r.log.push_back("warning: the theme " + th.key + " has no monsters; no spawn placed");
++    }
++
++    // ---- result: the floor of the area first, then the floors above
++    cs::Floor ground0 = std::move(f0);
++    r.floors.clear();
++    r.floors.push_back(std::move(ground0));
++    out.stage.push_back(std::move(stage0));
++    r.floors.push_back(std::move(fu1));
++    out.stage.push_back(std::move(st1));
++    if (tiers >= 2) {
++        r.floors.push_back(std::move(fu2));
++        out.stage.push_back(std::move(st2));
++    }
++    std::map<int, int> count;
++    for (const cs::Cell &cell : r.floors.front().cells)
++        if (cell.kind >= 0) ++count[cell.kind];
++    r.counts.clear();
++    for (const auto &kv : count) r.counts.push_back({kv.first, kv.second});
++    std::stable_sort(r.counts.begin(), r.counts.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
++    r.tiles = 0;
++    for (const cs::Floor &f : r.floors)
++        for (const cs::Cell &cell : f.cells)
++            if (cell.kind >= 0) ++r.tiles;
++    r.log.push_back("hunt " + th.key + ": mountain " + std::to_string(footCells) + " SQMs, " + std::to_string(tiers)
++                    + (tiers == 1 ? " floor up, " : " floors up, ") + std::to_string(tunnels) + " tunnels, "
++                    + std::to_string(out.stairs) + " stairs");
++    r.log.push_back("decoration: " + std::to_string(r.decorations) + " pieces in all");
++    r.log.push_back("spawns: " + std::to_string(out.spawns.size()) + ", creatures: " + std::to_string(out.creatures));
++    r.ok = true;
++    return out;
++}
++
++} // namespace cinders_hunt
++
++#endif

@@ -1453,6 +1453,19 @@ jobs:
           python3 -I server/tools/gen_editor_scenarios.py --check
           python3 -I server/tools/gen_editor_scenarios_test.py
 
+      - name: Map editor full hunts (O845; the hunt core cut from mapeditor patch 0052 with the scenario core of 0017)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/editor\/core\/cindersscenario\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0017-scenario-panel.patch > "$d/cindersscenario.h"
+          awk '/^\+\+\+ b\/editor\/core\/cindershunt\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0052-full-hunt-core.patch > "$d/cindershunt.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -I "$d" mapeditor/tools/hunt_core_test.cpp -o "$d/hunt_core_test"
+          "$d/hunt_core_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/hunt_core_test.cpp -o "$d/hunt_core_asan"
+          "$d/hunt_core_asan"
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

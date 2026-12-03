@@ -111,9 +111,105 @@ CONCEPTS = [
 JOINERS = ['with', 'com', 'and', 'e', 'plus', 'mais', 'of', 'de', 'do', 'da', 'in', 'em', 'no', 'na', 'over',
            'sobre', 'cheio', 'full', 'some', 'algumas', 'alguns']
 STOPWORDS = ['a', 'an', 'the', 'o', 'os', 'as', 'um', 'uma', 'small', 'big', 'little', 'pequeno', 'pequena',
-             'grande', 'area', 'zone', 'zona']
+             'grande', 'area', 'zone', 'zona', 'complete', 'completa', 'completo', 'generate', 'gerar', 'gere',
+             'create', 'criar', 'crie', 'make', 'faca']
 BELOW = {'open': 'cave', 'solid': 'earth', 'openShare': 0.55}
 PATH_BASE = 'grass'
+
+# Full hunts of the scenario panel (O845, editor/core/cindershunt.h). A hunt prompt holds a hunt word; in a hunt
+# prompt a theme or recipe word wins over a concept word of the same spelling ("cave" is the inner cave, "lake" the
+# theme's liquid). Monsters: every monster of the bounty pool (bounty_pool.lua `hunt`, generated from the installed
+# map's spawns) whose name holds one of the theme's words, with its estimated hunting level; at most HUNT_MONSTERS a
+# theme, spread over the levels.
+POOL = os.path.join(ROOT, 'server', 'data', 'scripts', 'chaos', 'bounty_pool.lua')
+HUNT_MONSTERS = 40
+HUNT_WORDS = ['hunt', 'hunts', 'hunting', 'caca', 'cacas', 'cacada', 'cacadas']
+LEVEL_WORDS = ['level', 'nivel', 'lvl', 'lv', 'nv']
+HUNT_ROCK = 'mountain'
+HUNT_HAZARDS = ['lava']
+HUNT_STAIRS = {'north': 3687, 'west': 3688, 'top': 411}   # the area planner's stair brush (area_plan_core.py)
+HUNT_SPAWN_TIME = 60
+RECIPES = [
+    {'key': 'ridge', 'words': ['ridge', 'crista', 'cordilheira', 'espinhaco'], 'chip': '+ridge'},
+    {'key': 'jagged', 'words': ['jagged', 'rugged', 'sharp', 'pontiaguda', 'pontiagudo', 'escarpada', 'escarpado'],
+     'chip': '+jagged'},
+    {'key': 'flat', 'words': ['flat', 'plateau', 'plana', 'plano', 'planalto', 'mesa'], 'chip': '+flat plateau'},
+    {'key': 'twin', 'words': ['twin', 'twins', 'double', 'gemea', 'gemeas', 'dupla', 'duplo'], 'chip': '+twin'},
+    {'key': 'crater', 'words': ['crater', 'cratera'], 'chip': '+crater'},
+    {'key': 'ramps', 'words': ['ramps', 'ramp', 'rampa', 'rampas'], 'chip': '+with ramps'},
+    {'key': 'stairs', 'words': ['stairs', 'stair', 'escada', 'escadas'], 'chip': '+with stairs'},
+    {'key': 'cave', 'words': ['cave', 'caves', 'caverna', 'gruta', 'interior', 'inside', 'dentro'], 'chip': '+with cave'},
+    {'key': 'dense', 'words': ['dense', 'packed', 'denso', 'densa', 'lotado', 'lotada'], 'chip': '+dense'},
+    {'key': 'lake', 'words': ['lake', 'lago', 'pool', 'poca'], 'chip': '+with lake'},
+    {'key': 'boss', 'words': ['boss', 'chefe', 'chefao'], 'chip': '+boss'},
+]
+# key, phrase, words, base concepts, top, tunnel, liquid, monster name words, decor (ground, cave, top) by kit group
+HUNT_THEMES = [
+    {'key': 'dragon', 'phrase': 'dragon mountain',
+     'words': ['dragon', 'dragons', 'dragao', 'dragoes', 'drake', 'drakes', 'wyrm', 'wyrms'],
+     'base': ['earth', 'lava'], 'top': 'earth', 'tunnel': 'cave', 'liquid': 'lava',
+     'monsters': ['Dragon', 'Drake', 'Wyrm'],
+     'decor': [('bone_heap', 0.006), ('rib_bones', 0.01), ('small_bones', 0.02), ('ruddy_rocks', 0.01),
+               ('ashes', 0.015)],
+     'caveDecor': [('stalagmites', 0.03), ('pebbles', 0.04), ('small_bones', 0.015)],
+     'topDecor': [('jagged_stone', 0.012), ('rock_spikes', 0.01), ('pebbles', 0.03)]},
+    {'key': 'volcano', 'phrase': 'volcano',
+     'words': ['volcano', 'volcanic', 'vulcao', 'vulcanica', 'vulcanico', 'fire', 'fogo', 'inferno'],
+     'base': ['earth', 'lava'], 'top': 'earth', 'tunnel': 'cave', 'liquid': 'lava',
+     'monsters': ['Fire', 'Lava', 'Magma', 'Ember', 'Flame', 'Blaze', 'Hellhound', 'Hellfire', 'Inferno'],
+     'decor': [('lava_holes', 0.008), ('sulphur_stones', 0.012), ('sulphur_small', 0.02), ('ashes', 0.02),
+               ('debris_red', 0.02), ('red_stalagmites', 0.008)],
+     'caveDecor': [('red_crystals', 0.01), ('red_stalagmites', 0.02), ('ashes', 0.02)],
+     'topDecor': [('sulphur_small', 0.02), ('lava_holes', 0.006), ('ruddy_rocks', 0.01)]},
+    {'key': 'ice', 'phrase': 'ice mountain',
+     'words': ['ice', 'gelo', 'frost', 'frozen', 'congelada', 'congelado', 'glacier', 'geleira', 'winter', 'inverno'],
+     'base': ['snow', 'water'], 'top': 'snow', 'tunnel': 'cave', 'liquid': 'water',
+     'monsters': ['Frost', 'Ice', 'Winter', 'Polar', 'Yeti', 'Glacier', 'Snow', 'Penguin'],
+     'decor': [('ice_stones', 0.015), ('ice_blocks', 0.006), ('icicles', 0.008), ('snow_bits', 0.03),
+               ('snowy_stones', 0.01)],
+     'caveDecor': [('ice_pillar', 0.01), ('icicles', 0.02), ('ice_light', 0.004)],
+     'topDecor': [('snow_bits', 0.03), ('ice_stones', 0.01)]},
+    {'key': 'desert', 'phrase': 'desert mountain',
+     'words': ['desert', 'deserto', 'saara', 'sahara', 'scarab', 'escaravelho'],
+     'base': ['desert'], 'top': 'desert', 'tunnel': 'cave', 'liquid': 'water',
+     'monsters': ['Sand', 'Scarab', 'Scorpion', 'Mummy', 'Nomad', 'Desert', 'Dune', 'Pharaoh', 'Djinn'],
+     'decor': [('dry_grass', 0.02), ('ruddy_rocks', 0.01), ('orange_rubble', 0.01), ('small_bones', 0.01),
+               ('cracks', 0.01)],
+     'caveDecor': [('sarcophagi', 0.004), ('stone_coffins', 0.004), ('pebbles', 0.03)],
+     'topDecor': [('ruddy_rocks', 0.01), ('dry_grass', 0.02)]},
+    {'key': 'forest', 'phrase': 'forest hill',
+     'words': ['forest', 'floresta', 'woods', 'mata', 'bosque', 'jungle', 'selva', 'wild', 'selvagem'],
+     'base': ['grass', 'forest', 'river'], 'top': 'grass', 'tunnel': 'cave', 'liquid': 'water',
+     'monsters': ['Wolf', 'Bear', 'Boar', 'Elf', 'Deer', 'Druid', 'Dryad', 'Treant', 'Wasp', 'Lion', 'Tiger'],
+     'decor': [('flowers', 0.02), ('ferns', 0.02), ('mushroom_stalks', 0.005), ('big_mushrooms', 0.004)],
+     'caveDecor': [('glow_mushrooms_big', 0.004), ('small_mushrooms', 0.02), ('pebbles', 0.03)],
+     'topDecor': [('grass_tufts', 0.04), ('bushes', 0.01), ('flowers', 0.015)]},
+    {'key': 'undead', 'phrase': 'crypt hill',
+     'words': ['undead', 'mortos', 'crypt', 'cripta', 'tomb', 'tumba', 'graveyard', 'cemetery', 'cemiterio',
+               'necropolis', 'necropole'],
+     'base': ['earth', 'ruins'], 'top': 'earth', 'tunnel': 'cave', 'liquid': 'water',
+     'monsters': ['Skeleton', 'Ghoul', 'Undead', 'Zombie', 'Vampire', 'Lich', 'Mummy', 'Ghost', 'Banshee',
+                  'Revenant', 'Bone', 'Grave', 'Crypt', 'Wraith', 'Specter', 'Spectre'],
+     'decor': [('grave_stones', 0.01), ('grave', 0.006), ('skull_pillar', 0.004), ('small_bones', 0.02),
+               ('dead_trees', 0.006)],
+     'caveDecor': [('stone_coffins', 0.006), ('sarcophagi', 0.004), ('bone_heap', 0.006)],
+     'topDecor': [('grave_stones', 0.01), ('small_bones', 0.02)]},
+    {'key': 'swamp', 'phrase': 'swamp hill',
+     'words': ['swamp', 'pantano', 'bog', 'toxic', 'toxico', 'venenoso'],
+     'base': ['swamp', 'water'], 'top': 'grass', 'tunnel': 'cave', 'liquid': 'water',
+     'monsters': ['Swamp', 'Bog', 'Slime', 'Frog', 'Toad', 'Crocodile', 'Hydra', 'Lizard', 'Serpent', 'Mud'],
+     'decor': [('swamp_gnarls', 0.008), ('swamp_claw', 0.006), ('rotten_plants', 0.01), ('mud_stone', 0.01),
+               ('mud_debris', 0.015)],
+     'caveDecor': [('glow_mushrooms_big', 0.004), ('swamp_lichen', 0.03)],
+     'topDecor': [('high_grass', 0.02), ('swamp_reeds', 0.015)]},
+    {'key': 'orc', 'phrase': 'orc mountain',
+     'words': ['orc', 'orcs', 'orcish', 'goblin', 'goblins', 'troll', 'trolls'],
+     'base': ['earth', 'grass'], 'top': 'earth', 'tunnel': 'cave', 'liquid': 'water',
+     'monsters': ['Orc', 'Goblin', 'Troll', 'Cyclops', 'Minotaur', 'Ogre'],
+     'decor': [('crates', 0.004), ('barrels', 0.004), ('debris_grey', 0.02), ('stone_pile_small', 0.01)],
+     'caveDecor': [('pebbles', 0.03), ('stalagmites', 0.02), ('crates', 0.003)],
+     'topDecor': [('stone_pile_small', 0.01), ('pebbles', 0.03)]},
+]
 
 
 def read_brush_grounds(path=BRUSHES):
@@ -316,12 +412,83 @@ def build_themes(areagen=None, area_themes=None, kits=None):
     return {THEME_CATEGORY: palettes}
 
 
-def build(brushes=None, areagen=None, presets=None, kits=None, trees=None):
+def read_pool(path=POOL):
+    """[(name, level)] of the bounty pool's `hunt` list (bounty_pool.lua, generated by gen_bounty_pool.py)"""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    start = text.find('hunt = {')
+    if start < 0:
+        raise ValueError('%s: no hunt list' % path)
+    block, _end = lua_block(text, 'hunt', start)
+    return [(m.group(1), int(m.group(2)))
+            for m in re.finditer(r'\{name = "([^"]+)", level = (\d+)', block)]
+
+
+def theme_monsters(words, pool, limit=HUNT_MONSTERS):
+    """the pool monsters whose name holds one of `words` as a word, level order, at most `limit` spread evenly"""
+    pat = re.compile(r'\b(%s)' % '|'.join(re.escape(w) for w in words), re.I)
+    found = sorted({(lvl, name) for name, lvl in pool if pat.search(name)})
+    if len(found) > limit:
+        step = (len(found) - 1) / (limit - 1)
+        found = [found[round(i * step)] for i in range(limit)]
+    return [{'name': name, 'level': lvl} for lvl, name in found]
+
+
+def build_hunts(kits, pool, concept_keys):
+    def groups(owner, pairs):
+        out = []
+        for group, density in pairs:
+            if group not in kits:
+                raise ValueError('hunt %s: no decor group %s' % (owner, group))
+            g = kits[group]
+            out.append({'name': group, 'items': [[int(i), 1] for i in g['ids']], 'density': density,
+                        'block': bool(g['block'])})
+        return out
+    if HUNT_ROCK not in concept_keys:
+        raise ValueError('hunts: no concept %s' % HUNT_ROCK)
+    themes = []
+    seen = {}
+    for t in HUNT_THEMES:
+        for k in t['base'] + [t['top'], t['tunnel'], t['liquid']]:
+            if k not in concept_keys:
+                raise ValueError('hunt %s: no concept %s' % (t['key'], k))
+        monsters = theme_monsters(t['monsters'], pool)
+        if len(monsters) < 2:
+            raise ValueError('hunt %s: fewer than 2 monsters of the pool match %s' % (t['key'], t['monsters']))
+        for w in t['words']:
+            if w in seen:
+                raise ValueError('hunt word %r in %s and %s' % (w, seen[w], t['key']))
+            seen[w] = t['key']
+        themes.append({'key': t['key'], 'phrase': t['phrase'], 'words': t['words'], 'base': t['base'],
+                       'top': t['top'], 'tunnel': t['tunnel'], 'liquid': t['liquid'],
+                       'decor': groups(t['key'], t['decor']), 'caveDecor': groups(t['key'], t['caveDecor']),
+                       'topDecor': groups(t['key'], t['topDecor']), 'monsters': monsters})
+    for r in RECIPES:
+        for w in r['words']:
+            if w in seen:
+                raise ValueError('hunt word %r in %s and %s' % (w, seen[w], r['key']))
+            seen[w] = r['key']
+    for w in HUNT_WORDS + LEVEL_WORDS:
+        if w in seen:
+            raise ValueError('hunt word %r in %s and the hunt / level words' % (w, seen[w]))
+    for w in list(seen) + HUNT_WORDS + LEVEL_WORDS:
+        if w in JOINERS or w in STOPWORDS:
+            raise ValueError('hunt word %r is a joiner or stopword' % w)
+    return {'words': HUNT_WORDS, 'levelWords': LEVEL_WORDS, 'rock': HUNT_ROCK, 'hazards': HUNT_HAZARDS,
+            'stairs': HUNT_STAIRS, 'spawnTime': HUNT_SPAWN_TIME,
+            'recipes': [{'key': r['key'], 'words': r['words'], 'chip': r['chip']} for r in RECIPES],
+            'themes': themes,
+            # every hunt monster of the pool, level order: the panel's monster menu (O845)
+            'monsters': [{'name': n, 'level': l} for l, n in sorted({(l, n) for n, l in pool})]}
+
+
+def build(brushes=None, areagen=None, presets=None, kits=None, trees=None, pool=None):
     brushes = read_brush_grounds() if brushes is None else brushes
     areagen = read_areagen() if areagen is None else areagen
     presets = read_noise_presets() if presets is None else presets
     kits = read_kits() if kits is None else kits
     trees = read_trees() if trees is None else trees
+    pool = read_pool() if pool is None else pool
     concepts = []
     for c in CONCEPTS:
         src, name = c['ground']
@@ -372,6 +539,7 @@ def build(brushes=None, areagen=None, presets=None, kits=None, trees=None):
                   'scale': cave[0], 'smooth': cave[1]},
         'shore': dict(sorted(areagen['shore'].items())),
         'concepts': concepts,
+        'hunts': build_hunts(kits, pool, keys),
     }
 
 

@@ -155,8 +155,10 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0049 colour-sketch-import | File > Import > Colour sketch...: a PNG becomes grounds at the cursor or the selection corner (O839, below). | None (feature) | n/a |
 | 0050 map-errors-panel | Tools > Map errors: a docked or floating panel of the map audit findings for the selection or the whole map (O839, below). | None (feature) | n/a |
 | 0051 road-brush-plan-export | Road brush under the brush size (width 1-3, road ground); File > Export > Export area plan... (O839, below). | None (feature) | n/a |
+| 0052 full-hunt-core | Full hunt generator, `editor/core/cindershunt.h` (O845, below). New file only, on top of the scenario core of 0017. | None (rules) | n/a |
+| 0053 full-hunt-panel | Scenario panel: full hunts with spawns, the word map, recipe chips, Reformulate prompt, Save to Template, monster counts, the staged animation (O845, below). | None (feature) | n/a |
 
-All thirty-nine apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
+All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
 the menus and the palette bar, so they come after 0046 in the order. 0015-0021 compiled on Windows and passed the upstream `ctest` subset in `mapeditor-build.yml` run
 46683079787 (main 6df4c53, O824, O825, below). 0022-0027 and 0047-0051 still need a `mapeditor-build.yml` run.
@@ -692,6 +694,52 @@ or run yet: it needs a `mapeditor-build.yml` run and a try on a map.
 
 Left: river strokes for the export (only roads are drawn today), a fix button in the Map errors panel, a road preview
 of the route under the cursor before the click, the right-click entries of the wiring plan.
+
+## Full hunts in the scenario panel (O845)
+
+Owner 2026-12-03: "Pode fazer tudo. Depois eu compilo e testo", after videos of another editor that makes a whole hunt
+from a sentence. Written from the description only (the O824 rule): no code, text or art of another editor.
+
+A prompt with a hunt word (`hunt`, `caça`, `caçada`) makes a full hunt instead of a flat area. Patch 0052 adds the
+core `editor/core/cindershunt.h` (pure C++17, test `mapeditor/tools/hunt_core_test.cpp` cut from the patch in CI).
+Patch 0053 wires it into `editor/map/mapview_scenario.cpp` and `editor/qml/dialogs/ScenarioDialog.qml`.
+
+- Theme: one of the `hunts.themes` of `cinders_scenarios.json` (dragon, volcano, ice, desert, forest, undead, swamp,
+  orc), by a word ("dragão", "gelo", "cripta"); else the theme whose base is the first concept named; else dragon.
+- Ground: the theme's base concepts through the scenario generator, then the theme's own decoration kit.
+- Mountain: the rock concept (`mountain`, ground 919, bordered by the editor) on the floor of the area; the top one
+  floor up (a lower z) with a lip of rock, none on a flat plateau; a second tier two floors up when Floors is 3.
+  The panel's Floors box counts the mountain's floors with the ground in hunt mode (2-3); the work floor must have a
+  floor above it.
+- Tunnels: 3 SQMs wide (an opening by a 3 x 3 window removes any narrower crack), to an inner cave (`+with cave`,
+  `+boss`) or across the mountain; `+crater` opens a bowl with a pool of the theme's liquid.
+- Stairs: the area planner's rule (O740, O745): stone stairs 3687 up north on a south edge, 3688 up west on an east
+  edge, the stairs ground 411 above, a notch three tiles wide, the landing and the arrival kept clear. One a peak by
+  default, two with `+with ramps`, a west one more with `+with stairs`.
+- Spawns: spaced centres (8 tiles, 6 dense) over empty walkable cells, never on rock, water, the liquid or lava, nor
+  by the stairs; 2-3 creatures a spawn (3-5 dense), radius 3 (4 dense), spawn time 60 s. The monsters are those of
+  the bounty pool (`bounty_pool.lua`) whose names hold the theme's words, with their hunting level: outside the
+  weakest third, the tunnels the middle, the top the strongest; "level N" keeps the monsters of 0.7-1.3 x N (the 3
+  nearest when fewer). `+boss` puts the strongest alone in the cave. A creature the editor's creature list lacks is
+  left out and named in the log.
+- Monster menu (owner 2026-12-03: "Coloque um menu com os nomes e lvls de todos os monstros que temos"): every
+  hunt monster of the bounty pool with its level (`hunts.monsters`, 829 today), a search box and a level range, a
+  tick per monster. The ticked ones replace the theme's monsters (any theme); none ticked, the theme picks by level.
+  The choice is kept in the settings and in a template.
+- Panel: each word and what it became (unknown red), recipe chips (+ridge, +jagged, +flat plateau, +twin, +crater,
+  +with ramps, +with stairs, +with cave, +dense, +with lake, +boss) that add or remove their word, Reformulate prompt
+  (offline, by the table: "full hunt: dragon mountain, cave, level 300"), Save to Template (the old presets list),
+  the spawn and monster counts, the preview with stairs yellow and creatures red. Animate creation plays the stages
+  in order with their text: Laying the ground, Raising the mountain, Carving tunnels, Cutting the stairs, Placing
+  spawns. Everything is one undo step.
+- The "hunts" section of the table is written by `server/tools/gen_editor_scenarios.py` (themes, recipe words and
+  chips, decoration kits by group of `decor_kits.json`, monsters from the bounty pool); an older table without it
+  keeps the plain scenario panel.
+
+**Checked here.** Both patches apply with `check_patches.sh`. The core test passes, also under the address and
+undefined sanitizers. `mapview_scenario.cpp` passes `g++ -std=c++17 -fsyntax-only -Wall -Wextra` against the Qt 6
+headers of a Linux machine; the QML parses with `qmlformat`. Not built or run yet: it needs a `mapeditor-build.yml`
+run and a try on a map. Not done: roofs (no building in a hunt), a floor below the mountain.
 
 ## Findings without a patch yet
 

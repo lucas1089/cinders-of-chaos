@@ -1,0 +1,976 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 3 Dec 2026 12:00:00 +0000
+Subject: [PATCH 2/2] Scenario panel: full hunts, word map, recipe chips,
+ templates
+
+The scenario panel generates a full hunt when the prompt holds a hunt
+word (O845): the mountain, its floors above, tunnels, cave, stairs and
+the spawns with their creatures, all in one undo step. Creatures the
+editor's creature list lacks are left out and named in the log.
+
+The panel shows each word of the prompt and what it became (unknown
+words red), recipe chips (+ridge, +jagged, +flat plateau, +twin,
++crater, +with ramps, +with stairs, +with cave, +dense, +with lake,
++boss) that add or remove their word, an offline Reformulate prompt
+button, Save to Template, the monster count by name and, when the
+creation is animated, its phases: Laying the ground, Raising the
+mountain, Carving tunnels, Cutting the stairs, Placing spawns.
+---
+ editor/map/mapview.h                  |  17 ++
+ editor/map/mapview_scenario.cpp       | 377 +++++++++++++++++++++++++-
+ editor/qml/dialogs/ScenarioDialog.qml | 251 ++++++++++++++++-
+ 3 files changed, 624 insertions(+), 21 deletions(-)
+
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 9a0f4f9..41ee5e0 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -43,6 +43,7 @@
+ class QTimer;
+ 
+ namespace cinders_scenario { struct Table; struct Result; }
++namespace cinders_hunt { struct HuntTable; struct Spawn; }
+ namespace cinders_select { struct Tile; }
+ namespace cinders_usage { class UsageIndex; }
+ namespace cinders_tile { struct Grid; }
+@@ -859,6 +860,13 @@ public:
+     Q_INVOKABLE QVariantMap previewScenarioOnMap();
+     Q_INVOKABLE QVariantMap applyScenario(bool animate);
+     Q_INVOKABLE void clearScenario();
++    // Cinders of Chaos (O845): full hunts in the scenario panel. A prompt with a hunt word ("full hunt of dragon
++    // mountain", "caça de gelo com gruta, nível 200") becomes a mountain over several floors with 3-SQM tunnels, a
++    // cave, stairs and spawns of our monsters (editor/core/cindershunt.h, the "hunts" section of the table).
++    // scenarioPromptWords() reports each word and what it became (unknown ones for the panel to show red), whether
++    // it is a hunt and its recipe keys; reformulateScenarioPrompt() rewrites a prompt offline in the panel's words.
++    Q_INVOKABLE QVariantMap scenarioPromptWords(const QString &prompt);
++    Q_INVOKABLE QString reformulateScenarioPrompt(const QString &prompt);
+     // Cinders of Chaos (O824): Learn from Map. learnScenarioFromSelection() learns a profile of shares from the
+     // selected tiles of the current floor (editor/core/cindersselection.h: ground brushes, decoration groups and
+     // their density, wall brushes; no tile is copied), adds it to the scenario table under the word of `name` and
+@@ -1038,6 +1046,8 @@ signals:
+     void operationWarning(const QString &message);
+ 
+     void contentUpdated();
++    // Cinders of Chaos (O845): the phase of an animated hunt creation ("Raising the mountain...")
++    void scenarioPhase(const QString &text, int step, int total);
+     void contextMenuRequested(qreal x, qreal y);
+     void propertiesRequested();
+ 
+@@ -1340,6 +1350,13 @@ private:
+     quint32 m_scenarioSeed = 1;
+     std::vector<QVariantList> m_scenarioReveal;
+     int m_scenarioRevealIndex = 0;
++    // Cinders of Chaos (O845): the hunt part of the table, the spawns of the last hunt, its stage per cell and the
++    // phase texts of its reveal waves
++    std::shared_ptr<cinders_hunt::HuntTable> m_huntTable;
++    std::shared_ptr<std::vector<cinders_hunt::Spawn>> m_huntSpawns;
++    std::vector<std::vector<uint8_t>> m_huntStages;
++    QStringList m_huntPhases;
++    int m_scenarioRevealStepMs = 100;
+     // the last Select Same (O824): 1 item, 2 ground; the item id or the ground brush
+     int m_selectSameMode = 0;
+     int m_selectSameId = 0;
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+index a2e9794..0921b19 100644
+--- a/editor/map/mapview_scenario.cpp
++++ b/editor/map/mapview_scenario.cpp
+@@ -5,6 +5,7 @@
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "cindersscenario.h"
++#include "cindershunt.h"
+ #include "cindersselection.h"
+ #include "dmedatadir.h"
+ 
+@@ -24,6 +25,7 @@
+ #include <vector>
+ 
+ namespace cs = cinders_scenario;
++namespace ch = cinders_hunt;
+ 
+ namespace {
+ 
+@@ -31,6 +33,29 @@ constexpr int kRevealWaves = 8;
+ constexpr int kRevealStepMs = 100;    // 8 waves in about 0.8 s
+ constexpr int kRevealTileLimit = 20000;
+ constexpr int kSparkleLimit = 4000;
++constexpr int kHuntSubWaves = 2;       // reveal waves per hunt stage
++constexpr int kHuntRevealStepMs = 280; // 4 stages x 2 waves, then the spawns: about 2.5 s
++
++std::vector<cs::DecorGroup> decorGroups(const QJsonArray &array)
++{
++    std::vector<cs::DecorGroup> out;
++    for (const QJsonValue &g : array) {
++        const QJsonObject go = g.toObject();
++        cs::DecorGroup group;
++        group.name = go.value(QStringLiteral("name")).toString().toStdString();
++        group.items = std::vector<cs::Weighted>();
++        for (const QJsonValue &v : go.value(QStringLiteral("items")).toArray()) {
++            const QJsonArray pair = v.toArray();
++            if (pair.isEmpty()) continue;
++            const int id = pair.at(0).toInt();
++            if (id > 0 && id <= 65535) group.items.push_back({id, pair.size() > 1 ? std::max(0, pair.at(1).toInt(1)) : 1});
++        }
++        group.density = go.value(QStringLiteral("density")).toDouble(0.0);
++        group.block = go.value(QStringLiteral("block")).toBool(false);
++        out.push_back(std::move(group));
++    }
++    return out;
++}
+ 
+ std::vector<cs::Weighted> weightedList(const QJsonArray &array)
+ {
+@@ -128,6 +153,49 @@ bool MapView::loadScenarioTable()
+         m_scenarioTableError = QStringLiteral("%1 has no concepts").arg(path);
+         return false;
+     }
++    // the full hunts (O845): absent in an older table, then a hunt prompt is an ordinary prompt
++    auto hunts = std::make_shared<ch::HuntTable>();
++    const QJsonObject hj = root.value(QStringLiteral("hunts")).toObject();
++    hunts->words = stringList(hj.value(QStringLiteral("words")).toArray());
++    hunts->levelWords = stringList(hj.value(QStringLiteral("levelWords")).toArray());
++    hunts->rock = hj.value(QStringLiteral("rock")).toString(QStringLiteral("mountain")).toStdString();
++    if (hj.contains(QStringLiteral("hazards"))) hunts->hazards = stringList(hj.value(QStringLiteral("hazards")).toArray());
++    const QJsonObject stairs = hj.value(QStringLiteral("stairs")).toObject();
++    hunts->stairsNorth = stairs.value(QStringLiteral("north")).toInt(3687);
++    hunts->stairsWest = stairs.value(QStringLiteral("west")).toInt(3688);
++    hunts->stairsTop = stairs.value(QStringLiteral("top")).toInt(411);
++    hunts->spawnTime = std::clamp(hj.value(QStringLiteral("spawnTime")).toInt(60), 1, 86400);
++    for (const QJsonValue &value : hj.value(QStringLiteral("recipes")).toArray()) {
++        const QJsonObject o = value.toObject();
++        hunts->recipes.push_back({o.value(QStringLiteral("key")).toString().toStdString(),
++                                  stringList(o.value(QStringLiteral("words")).toArray())});
++    }
++    for (const QJsonValue &value : hj.value(QStringLiteral("themes")).toArray()) {
++        const QJsonObject o = value.toObject();
++        ch::Theme t;
++        t.key = o.value(QStringLiteral("key")).toString().toStdString();
++        t.phrase = o.value(QStringLiteral("phrase")).toString().toStdString();
++        t.words = stringList(o.value(QStringLiteral("words")).toArray());
++        t.base = stringList(o.value(QStringLiteral("base")).toArray());
++        t.top = o.value(QStringLiteral("top")).toString(QStringLiteral("earth")).toStdString();
++        t.tunnel = o.value(QStringLiteral("tunnel")).toString(QStringLiteral("cave")).toStdString();
++        t.liquid = o.value(QStringLiteral("liquid")).toString(QStringLiteral("water")).toStdString();
++        t.decor = decorGroups(o.value(QStringLiteral("decor")).toArray());
++        t.caveDecor = decorGroups(o.value(QStringLiteral("caveDecor")).toArray());
++        t.topDecor = decorGroups(o.value(QStringLiteral("topDecor")).toArray());
++        for (const QJsonValue &m : o.value(QStringLiteral("monsters")).toArray()) {
++            const QJsonObject mo = m.toObject();
++            const QString name = mo.value(QStringLiteral("name")).toString();
++            if (!name.isEmpty()) t.monsters.push_back({name.toStdString(), mo.value(QStringLiteral("level")).toInt()});
++        }
++        if (!t.key.empty()) hunts->themes.push_back(std::move(t));
++    }
++    for (const QJsonValue &m : hj.value(QStringLiteral("monsters")).toArray()) {
++        const QJsonObject mo = m.toObject();
++        const QString name = mo.value(QStringLiteral("name")).toString();
++        if (!name.isEmpty()) hunts->menu.push_back({name.toStdString(), mo.value(QStringLiteral("level")).toInt()});
++    }
++    m_huntTable = hunts;
+     m_scenarioPath = path;
+     m_scenarioTable = table;
+     m_scenarioTableError.clear();
+@@ -154,9 +222,109 @@ QVariantMap MapView::scenarioInfo()
+     }
+     result.insert(QStringLiteral("concepts"), concepts);
+     result.insert(QStringLiteral("path"), m_scenarioPath);
++    QVariantList recipes, themes;
++    QJsonObject chips;
++    {
++        // the chip labels come from the table file itself
++        QFile file(m_scenarioPath);
++        if (file.open(QIODevice::ReadOnly)) {
++            const QJsonObject hj = QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("hunts")).toObject();
++            for (const QJsonValue &v : hj.value(QStringLiteral("recipes")).toArray())
++                chips.insert(v.toObject().value(QStringLiteral("key")).toString(), v.toObject().value(QStringLiteral("chip")));
++        }
++    }
++    if (m_huntTable) {
++        for (const ch::Recipe &r : m_huntTable->recipes) {
++            const QString key = QString::fromStdString(r.key);
++            recipes.append(QVariantMap{{QStringLiteral("key"), key},
++                                       {QStringLiteral("chip"), chips.value(key).toString(QStringLiteral("+") + key)},
++                                       {QStringLiteral("word"), r.words.empty() ? key : QString::fromStdString(r.words.front())}});
++        }
++        for (const ch::Theme &t : m_huntTable->themes)
++            themes.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(t.key)},
++                                      {QStringLiteral("phrase"), QString::fromStdString(t.phrase)},
++                                      {QStringLiteral("monsters"), static_cast<int>(t.monsters.size())}});
++    }
++    QVariantList menu;
++    if (m_huntTable)
++        for (const ch::Monster &m : m_huntTable->menu)
++            menu.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(m.name)},
++                                    {QStringLiteral("level"), m.level}});
++    result.insert(QStringLiteral("recipes"), recipes);
++    result.insert(QStringLiteral("themes"), themes);
++    result.insert(QStringLiteral("monsters"), menu);
+     return result;
+ }
+ 
++QVariantMap MapView::scenarioPromptWords(const QString &prompt)
++{
++    QVariantMap result;
++    if (!loadScenarioTable()) {
++        result.insert(QStringLiteral("success"), false);
++        result.insert(QStringLiteral("error"), m_scenarioTableError);
++        return result;
++    }
++    const cs::Table &table = *m_scenarioTable;
++    QVariantList words;
++    QStringList recipeKeys;
++    bool hunt = false;
++    if (m_huntTable && !m_huntTable->themes.empty()) {
++        const ch::HuntPrompt hp = ch::parseHunt(table, *m_huntTable, prompt.toStdString());
++        hunt = hp.hunt;
++        if (hunt) {
++            for (const ch::WordUse &u : hp.words)
++                words.append(QVariantMap{{QStringLiteral("word"), QString::fromStdString(u.word)},
++                                         {QStringLiteral("kind"), QString::fromStdString(u.kind)},
++                                         {QStringLiteral("target"), QString::fromStdString(u.target)}});
++            for (const ch::Recipe &r : m_huntTable->recipes)
++                if (hp.flags & ch::flagOf(r.key)) recipeKeys << QString::fromStdString(r.key);
++            result.insert(QStringLiteral("theme"), hp.theme >= 0 ? QString::fromStdString(m_huntTable->themes[static_cast<size_t>(hp.theme)].phrase) : QString());
++            result.insert(QStringLiteral("level"), hp.level);
++        }
++    }
++    if (!hunt) {
++        // a plain prompt: the scenario parser's view of every word
++        for (const std::string &tok : cs::tokens(prompt.toStdString())) {
++            if (tok == "," || tok == "+" || tok == "&" || tok == ";") continue;
++            QString kind = QStringLiteral("unknown"), target;
++            if (std::find(table.joiners.begin(), table.joiners.end(), tok) != table.joiners.end()
++                || std::find(table.stopwords.begin(), table.stopwords.end(), tok) != table.stopwords.end()) {
++                kind = QStringLiteral("joiner");
++            } else {
++                const int c = cs::conceptForWord(table, tok);
++                if (c >= 0) {
++                    kind = QStringLiteral("concept");
++                    target = QString::fromStdString(table.concepts[static_cast<size_t>(c)].key);
++                }
++            }
++            words.append(QVariantMap{{QStringLiteral("word"), QString::fromStdString(tok)},
++                                     {QStringLiteral("kind"), kind},
++                                     {QStringLiteral("target"), target}});
++        }
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("hunt"), hunt);
++    result.insert(QStringLiteral("words"), words);
++    result.insert(QStringLiteral("recipes"), recipeKeys);
++    return result;
++}
++
++QString MapView::reformulateScenarioPrompt(const QString &prompt)
++{
++    if (!loadScenarioTable() || !m_huntTable || m_huntTable->themes.empty()) return prompt;
++    const cs::Table &table = *m_scenarioTable;
++    const ch::HuntPrompt hp = ch::parseHunt(table, *m_huntTable, prompt.toStdString());
++    if (hp.hunt) return QString::fromStdString(ch::reformulate(table, *m_huntTable, prompt.toStdString()));
++    // a plain prompt: its known concepts, the base first, joined the panel's way
++    const cs::Prompt p = cs::parsePrompt(table, prompt.toStdString());
++    if (p.concepts.empty()) return prompt;
++    QStringList keys;
++    for (int c : p.concepts) keys << QString::fromStdString(table.concepts[static_cast<size_t>(c)].key);
++    QString out = keys.takeFirst();
++    if (!keys.isEmpty()) out += QStringLiteral(" with ") + keys.join(QStringLiteral(", "));
++    return out;
++}
++
+ QVariantMap MapView::generateScenario(const QVariantMap &options)
+ {
+     QVariantMap result;
+@@ -171,12 +339,26 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+     }
+     const cs::Table &table = *m_scenarioTable;
+     const QString text = options.value(QStringLiteral("prompt")).toString();
++    // a full hunt (O845): a prompt with a hunt word
++    const bool huntMode = m_huntTable && ch::isHuntPrompt(table, *m_huntTable, text.toStdString());
++    ch::HuntPrompt huntPrompt;
++    if (huntMode) huntPrompt = ch::parseHunt(table, *m_huntTable, text.toStdString());
+     // a learned profile (O824, Learn from Map) brings its patch grounds after its own word
+     const cs::Prompt prompt = cinders_select::expandLearned(table, cs::parsePrompt(table, text.toStdString()));
+     QStringList unknown;
+-    for (const std::string &w : prompt.unknown) unknown << QString::fromStdString(w);
++    if (huntMode) {
++        for (const ch::WordUse &u : huntPrompt.words)
++            if (u.kind == "unknown") unknown << QString::fromStdString(u.word);
++    } else {
++        for (const std::string &w : prompt.unknown) unknown << QString::fromStdString(w);
++    }
+     result.insert(QStringLiteral("unknown"), unknown);
+-    if (prompt.concepts.empty()) {
++    result.insert(QStringLiteral("hunt"), huntMode);
++    if (huntMode && !huntPrompt.error.empty()) {
++        result.insert(QStringLiteral("error"), QString::fromStdString(huntPrompt.error));
++        return result;
++    }
++    if (!huntMode && prompt.concepts.empty()) {
+         QStringList keys;
+         for (const cs::Concept &c : table.concepts) keys << QString::fromStdString(c.key);
+         result.insert(QStringLiteral("error"), QStringLiteral("No known word in \"%1\". Try: %2.").arg(text, keys.join(QStringLiteral(", "))));
+@@ -231,14 +413,47 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+         originY = std::clamp(cy - o.height / 2, 0, 65535 - o.height);
+         where = QStringLiteral("%1 x %2 at %3, %4").arg(o.width).arg(o.height).arg(originX).arg(originY);
+     }
+-    if (z + o.floors - 1 > 15) o.floors = 16 - z;
+-
+-    auto generated = std::make_shared<cs::Result>(cs::generate(table, prompt, o));
+-    if (!generated->ok) {
+-        result.insert(QStringLiteral("error"), QString::fromStdString(generated->error));
+-        return result;
++    std::shared_ptr<cs::Result> generated;
++    std::shared_ptr<std::vector<ch::Spawn>> spawns;
++    std::vector<std::vector<uint8_t>> stages;
++    std::map<std::string, int> monsterCount;
++    int creatures = 0, stairs = 0;
++    if (huntMode) {
++        // the mountain goes up: its floors lie above the current one (a lower z)
++        o.floors = std::clamp(o.floors, 2, 3);
++        if (z - (o.floors - 1) < 0) o.floors = z + 1;
++        if (o.floors < 2) {
++            result.insert(QStringLiteral("error"), QStringLiteral("A hunt mountain needs a floor above: work on floor 1 or deeper."));
++            return result;
++        }
++        // the monster menu: the chosen monsters replace the theme's own
++        ch::HuntTable hunts = *m_huntTable;
++        std::vector<std::string> chosen;
++        for (const QString &name : options.value(QStringLiteral("monsters")).toStringList()) chosen.push_back(name.toStdString());
++        const int taken = chosen.empty() ? 0 : ch::useMonsters(hunts, huntPrompt.theme, chosen);
++        ch::HuntResult hr = ch::generateHunt(table, hunts, huntPrompt, o);
++        if (taken > 0) hr.scene.log.insert(hr.scene.log.begin(), QStringLiteral("Monsters from the menu: %1").arg(taken).toStdString());
++        if (!hr.scene.ok) {
++            result.insert(QStringLiteral("error"), QString::fromStdString(hr.scene.error));
++            return result;
++        }
++        generated = std::make_shared<cs::Result>(std::move(hr.scene));
++        spawns = std::make_shared<std::vector<ch::Spawn>>(std::move(hr.spawns));
++        stages = std::move(hr.stage);
++        monsterCount = std::move(hr.monsterCount);
++        creatures = hr.creatures;
++        stairs = hr.stairs;
++    } else {
++        if (z + o.floors - 1 > 15) o.floors = 16 - z;
++        generated = std::make_shared<cs::Result>(cs::generate(table, prompt, o));
++        if (!generated->ok) {
++            result.insert(QStringLiteral("error"), QString::fromStdString(generated->error));
++            return result;
++        }
+     }
+     m_scenarioResult = generated;
++    m_huntSpawns = spawns;
++    m_huntStages = std::move(stages);
+     m_scenarioX = originX;
+     m_scenarioY = originY;
+     m_scenarioZ = z;
+@@ -261,6 +476,28 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+                 if (!cell.items.empty()) colour = colour.darker(165);
+                 painter.fillRect(x * scale, y * scale, scale, scale, colour);
+             }
++        if (spawns) {
++            // a hunt: the plateau tops lighter, the stairs yellow, the creatures red
++            for (size_t fi = 1; fi < generated->floors.size(); ++fi) {
++                const cs::Floor &up = generated->floors[fi];
++                for (int y = 0; y < h; ++y)
++                    for (int x = 0; x < w; ++x) {
++                        const cs::Cell &cell = up.cells[static_cast<size_t>(y) * w + x];
++                        if (cell.kind < 0 || cell.kind == table.find(m_huntTable->rock)) continue;
++                        painter.fillRect(x * scale, y * scale, scale, scale, QColor(255, 255, 255, 40));
++                    }
++            }
++            for (const cs::Floor &fl : generated->floors)
++                for (int y = 0; y < h; ++y)
++                    for (int x = 0; x < w; ++x)
++                        for (uint16_t id : fl.cells[static_cast<size_t>(y) * w + x].items)
++                            if (id == m_huntTable->stairsNorth || id == m_huntTable->stairsWest)
++                                painter.fillRect(x * scale, y * scale, scale, scale, QColor(0xe3, 0xb3, 0x41));
++            for (const ch::Spawn &sp : *spawns)
++                for (const ch::Creature &c : sp.creatures)
++                    painter.fillRect(c.x * scale, c.y * scale, std::max(1, scale), std::max(1, scale),
++                                     sp.zone == "boss" ? QColor(0xff, 0x40, 0xff) : QColor(0xf8, 0x51, 0x49));
++        }
+     }
+     QByteArray png;
+     QBuffer buffer(&png);
+@@ -271,7 +508,10 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+     QStringList applied;
+     for (const auto &count : generated->counts)
+         applied << QString::fromStdString(table.concepts[static_cast<size_t>(count.first)].key);
+-    log << QStringLiteral("Prompt: %1 (%2)").arg(applied.join(QStringLiteral(" + ")), where);
++    if (huntMode)
++        log << QStringLiteral("Hunt: %1 (%2)").arg(QString::fromStdString(ch::reformulate(table, *m_huntTable, text.toStdString())), where);
++    else
++        log << QStringLiteral("Prompt: %1 (%2)").arg(applied.join(QStringLiteral(" + ")), where);
+     if (!unknown.isEmpty()) log << QStringLiteral("Unknown words skipped: %1").arg(unknown.join(QStringLiteral(", ")));
+     for (const std::string &line : generated->log) log << QString::fromStdString(line);
+     log << QStringLiteral("Variation #%1, %2 tiles. Apply writes it; Ctrl+Z undoes.").arg(o.seed).arg(generated->tiles);
+@@ -283,6 +523,17 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+                                   {QStringLiteral("tiles"), count.second},
+                                   {QStringLiteral("colour"), QStringLiteral("#%1").arg(c.colour, 6, 16, QLatin1Char('0'))}});
+     }
++    QVariantList monsters;
++    for (const auto &kv : monsterCount)
++        monsters.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(kv.first)},
++                                    {QStringLiteral("count"), kv.second}});
++    std::sort(monsters.begin(), monsters.end(), [](const QVariant &a, const QVariant &b) {
++        return a.toMap().value(QStringLiteral("count")).toInt() > b.toMap().value(QStringLiteral("count")).toInt();
++    });
++    result.insert(QStringLiteral("monsters"), monsters);
++    result.insert(QStringLiteral("spawns"), spawns ? static_cast<int>(spawns->size()) : 0);
++    result.insert(QStringLiteral("creatures"), creatures);
++    result.insert(QStringLiteral("stairs"), stairs);
+     result.insert(QStringLiteral("success"), true);
+     result.insert(QStringLiteral("log"), log);
+     result.insert(QStringLiteral("counts"), counts);
+@@ -331,6 +582,9 @@ void MapView::clearScenario()
+     m_scenarioReveal.clear();
+     m_scenarioRevealIndex = 0;
+     m_scenarioResult.reset();
++    m_huntSpawns.reset();
++    m_huntStages.clear();
++    m_huntPhases.clear();
+     clearLuaPreview();
+ }
+ 
+@@ -355,7 +609,41 @@ QVariantMap MapView::applyScenario(bool animate)
+     // the old look of the floor of the area, wave by wave, for the reveal
+     std::vector<QVariantList> reveal;
+     const bool reveal_on = animate && r.tiles <= kRevealTileLimit;
+-    if (reveal_on) {
++    const std::shared_ptr<std::vector<ch::Spawn>> huntSpawns = m_huntSpawns;
++    const bool staged = huntSpawns && m_huntStages.size() == r.floors.size();
++    m_huntPhases.clear();
++    m_scenarioRevealStepMs = staged ? kHuntRevealStepMs : kRevealStepMs;
++    // a hunt (O845): the waves follow its stages over every floor (ground, mountain, tunnels, stairs)
++    auto huntWave = [&](size_t fi, int x, int y) {
++        const int stage = m_huntStages[fi][static_cast<size_t>(y) * w + x];
++        return stage * kHuntSubWaves + cs::waveOf(x, y, w, h, kHuntSubWaves, m_scenarioSeed);
++    };
++    if (reveal_on && staged) {
++        const int waves = ch::StageCount * kHuntSubWaves;
++        reveal.assign(static_cast<size_t>(waves), QVariantList());
++        for (int k = 0; k < waves; ++k) m_huntPhases << QString::fromLatin1(ch::stageText(k / kHuntSubWaves));
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (size_t fi = 0; fi < r.floors.size(); ++fi) {
++            const cs::Floor &f = r.floors[fi];
++            const int z = m_scenarioZ + f.dz;
++            if (z < 0 || z > 15) continue;
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x) {
++                    if (f.cells[static_cast<size_t>(y) * w + x].kind < 0) continue;
++                    const int wave = std::clamp(huntWave(fi, x, y), 0, waves - 1);
++                    if (wave == 0) continue;
++                    QVariantList items;
++                    if (const OtbmTile *tile = m_otbm->tileAt(m_scenarioX + x, m_scenarioY + y, z))
++                        for (const OtbmMapItem &item : tile->items)
++                            items.append(QVariantMap{{QStringLiteral("id"), static_cast<int>(item.server_id)},
++                                                     {QStringLiteral("count"), std::min<int>(255, item.count)}});
++                    reveal[static_cast<size_t>(wave)].append(QVariantMap{{QStringLiteral("x"), m_scenarioX + x},
++                                                                         {QStringLiteral("y"), m_scenarioY + y},
++                                                                         {QStringLiteral("z"), z},
++                                                                         {QStringLiteral("items"), items}});
++                }
++        }
++    } else if (reveal_on) {
+         reveal.assign(kRevealWaves, QVariantList());
+         std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
+         const cs::Floor &f = r.floors.front();
+@@ -377,6 +665,8 @@ QVariantMap MapView::applyScenario(bool animate)
+     }
+ 
+     int written = 0, skippedHouse = 0, bordered = 0;
++    int spawnsWritten = 0, creaturesWritten = 0;
++    QSet<QString> missingCreatures;
+     {
+         std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
+         beginEditBatch();
+@@ -425,6 +715,32 @@ QVariantMap MapView::applyScenario(bool animate)
+                 ++bordered;
+             }
+         }
++        // the hunt's spawns and creatures (O845): a creature the editor's creature list lacks is left out
++        if (huntSpawns) {
++            for (const ch::Spawn &sp : *huntSpawns) {
++                const int z = m_scenarioZ + sp.dz;
++                const int sx = m_scenarioX + sp.x, sy = m_scenarioY + sp.y;
++                if (z < 0 || z > 15) continue;
++                const OtbmTile *tile = m_otbm->tileAt(sx, sy, z);
++                if (tile && tile->is_house) continue;
++                if (!m_otbm->setSpawnAt(sx, sy, z, sp.radius)) continue;
++                ++spawnsWritten;
++                onTileEdited(sx, sy, z);
++                for (const ch::Creature &c : sp.creatures) {
++                    const QString name = QString::fromStdString(c.name);
++                    const CreatureStore::CreatureType *ct = m_creatureStore ? m_creatureStore->byNameAndType(name, false) : nullptr;
++                    if (!ct) {
++                        missingCreatures.insert(name);
++                        continue;
++                    }
++                    const int cx = m_scenarioX + c.x, cy = m_scenarioY + c.y;
++                    if (m_otbm->setCreatureAt(cx, cy, z, ct->name, m_huntTable ? m_huntTable->spawnTime : 60, false)) {
++                        ++creaturesWritten;
++                        onTileEdited(cx, cy, z);
++                    }
++                }
++            }
++        }
+         m_otbm->endUndoGroup();
+         m_navigationController.floor() = savedFloor;
+         m_groundNameCache.clear();
+@@ -433,10 +749,24 @@ QVariantMap MapView::applyScenario(bool animate)
+         m_brushController.setBulkEdit(savedBulk);
+         endEditBatch();
+     }
++    if (huntSpawns) invalidateSpawnIndex();
+     refreshAfterEdit(0);
+ 
+     // the sparkle over the changed tiles of the floor of the area, wave by wave
+-    if (animate) {
++    if (animate && staged) {
++        const qint64 now = m_effectClock.elapsed();
++        const double keep = std::min(1.0, static_cast<double>(kSparkleLimit) / std::max(1, r.tiles));
++        for (size_t fi = 0; fi < r.floors.size(); ++fi) {
++            const cs::Floor &f = r.floors[fi];
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x) {
++                    if (f.cells[static_cast<size_t>(y) * w + x].kind < 0) continue;
++                    if (keep < 1.0 && cs::unit(m_scenarioSeed, x, y, 4242u + static_cast<uint32_t>(fi)) >= keep) continue;
++                    m_activeEffects.push_back({m_scenarioX + x, m_scenarioY + y, m_scenarioZ + f.dz,
++                                               now + static_cast<qint64>(huntWave(fi, x, y)) * m_scenarioRevealStepMs});
++                }
++        }
++    } else if (animate) {
+         const qint64 now = m_effectClock.elapsed();
+         const cs::Floor &f = r.floors.front();
+         const int total = std::max(1, r.tiles);
+@@ -453,7 +783,10 @@ QVariantMap MapView::applyScenario(bool animate)
+     if (reveal_on) {
+         m_scenarioReveal = std::move(reveal);
+         m_scenarioRevealIndex = 0;
++        if (!m_huntPhases.isEmpty()) emit scenarioPhase(m_huntPhases.front(), 0, m_huntPhases.size() + 1);
+         scenarioRevealStep();
++    } else if (staged) {
++        emit scenarioPhase(QString::fromLatin1(ch::stageText(ch::StageCount)), 1, 1);
+     }
+     emit contentUpdated();
+     update();
+@@ -464,12 +797,24 @@ QVariantMap MapView::applyScenario(bool animate)
+         log << QStringLiteral("%1: %2 SQMs").arg(QString::fromStdString(table.concepts[static_cast<size_t>(count.first)].key))
+                    .arg(count.second);
+     log << QStringLiteral("Auto-border: %1 tiles checked").arg(bordered);
++    if (huntSpawns) {
++        log << QStringLiteral("Spawns: %1, creatures: %2").arg(spawnsWritten).arg(creaturesWritten);
++        if (!missingCreatures.isEmpty()) {
++            QStringList names = missingCreatures.values();
++            names.sort();
++            log << QStringLiteral("Not in the editor's creature list (left out): %1").arg(names.join(QStringLiteral(", ")));
++        }
++    }
+     if (skippedHouse) log << QStringLiteral("%1 house tiles left as they were").arg(skippedHouse);
+     log << QStringLiteral("Done, %1/%1 concepts applied, %2 tiles written. Ctrl+Z undoes.").arg(r.counts.size()).arg(written);
+     m_scenarioResult.reset();
++    m_huntSpawns.reset();
++    m_huntStages.clear();
+     result.insert(QStringLiteral("success"), true);
+     result.insert(QStringLiteral("log"), log);
+     result.insert(QStringLiteral("tiles"), written);
++    result.insert(QStringLiteral("spawns"), spawnsWritten);
++    result.insert(QStringLiteral("creatures"), creaturesWritten);
+     return result;
+ }
+ 
+@@ -477,12 +822,20 @@ void MapView::scenarioRevealStep()
+ {
+     // wave k shows: the new tiles of waves 0..k, the old tiles of the rest (a Lua preview over the map)
+     ++m_scenarioRevealIndex;
++    const int total = m_huntPhases.size() + 1;
++    if (!m_huntPhases.isEmpty() && m_scenarioRevealIndex < m_huntPhases.size()
++        && m_huntPhases.at(m_scenarioRevealIndex) != m_huntPhases.at(m_scenarioRevealIndex - 1))
++        emit scenarioPhase(m_huntPhases.at(m_scenarioRevealIndex), m_scenarioRevealIndex, total);
+     QVariantList hidden;
+     for (size_t k = static_cast<size_t>(m_scenarioRevealIndex); k < m_scenarioReveal.size(); ++k)
+         hidden.append(m_scenarioReveal[k]);
+     if (hidden.isEmpty()) {
+         m_scenarioReveal.clear();
+         clearLuaPreview();
++        if (!m_huntPhases.isEmpty()) {
++            emit scenarioPhase(QString::fromLatin1(ch::stageText(ch::StageCount)), total, total);
++            m_huntPhases.clear();
++        }
+         return;
+     }
+     const QVariantMap patch{{QStringLiteral("success"), true},
+@@ -491,7 +844,7 @@ void MapView::scenarioRevealStep()
+                             {QStringLiteral("originZ"), m_scenarioZ},
+                             {QStringLiteral("tiles"), hidden}};
+     setLuaPreview(patch, m_scenarioX, m_scenarioY, m_scenarioZ);
+-    QTimer::singleShot(kRevealStepMs, this, [this]() {
++    QTimer::singleShot(m_scenarioRevealStepMs, this, [this]() {
+         if (!m_scenarioReveal.empty()) scenarioRevealStep();
+     });
+ }
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+index 139300e..ae90791 100644
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -18,6 +18,18 @@ DmeDialog {
+     property real progress: 0
+     // Cinders of Chaos (O824): Tools > Learn from Map... opens the panel and learns at once
+     property bool learnOnOpen: false
++    // Cinders of Chaos (O845): full hunts. The words of the prompt and what each became, the recipe chips, the
++    // phase of an animated creation
++    property var wordUses: []
++    property bool huntPrompt: false
++    property var recipes: []
++    property var activeRecipes: []
++    property string phaseText: ""
++    // the monster menu: every hunt monster we have (name and level); the chosen ones replace the theme's own
++    property var monsterMenu: []
++    property var chosenMonsters: []
++    readonly property var wordColours: ({hunt: "#a371f7", theme: "#e3b341", recipe: "#3fb950", concept: "#58a6ff",
++                                         level: "#d2a8ff", joiner: "#6e7681", unknown: "#f85149"})
+ 
+     title: "Scenario Panel"
+     width: 560
+@@ -41,6 +53,22 @@ DmeDialog {
+         property string presetsJson: "[]"
+         // the profiles Learn from Map made (shares only), kept beside the presets
+         property string learnedJson: "[]"
++        property string monstersJson: "[]"
++    }
++
++    function filteredMonsters() {
++        const q = monsterFilter.text.trim().toLowerCase();
++        const lo = minLevel.value, hi = maxLevel.value;
++        return monsterMenu.filter(m => m.level >= lo && m.level <= hi && (!q || m.name.toLowerCase().indexOf(q) >= 0));
++    }
++    function toggleMonster(name) {
++        const list = chosenMonsters.slice();
++        const at = list.indexOf(name);
++        if (at >= 0) list.splice(at, 1);
++        else list.push(name);
++        chosenMonsters = list;
++        saved.monstersJson = JSON.stringify(list);
++        pending = false;
+     }
+ 
+     function learnedList() {
+@@ -78,6 +106,35 @@ DmeDialog {
+         return true;
+     }
+ 
++    function updateWords() {
++        const r = mapCtrl.scenarioPromptWords(promptField.text);
++        wordUses = r.success ? r.words : [];
++        huntPrompt = !!(r.success && r.hunt);
++        activeRecipes = r.success && r.recipes ? r.recipes : [];
++    }
++    function toggleRecipe(rec) {
++        let text = promptField.text.trim();
++        if (activeRecipes.indexOf(rec.key) >= 0) {
++            // drop every word of the prompt that turned into this recipe, and a "with" right before it
++            const drop = wordUses.filter(u => u.kind === "recipe" && u.target === rec.key).map(u => u.word);
++            const parts = text.split(/\s+/);
++            const kept = [];
++            for (let i = 0; i < parts.length; ++i) {
++                const bare = parts[i].toLowerCase().replace(/[,;+&]/g, "");
++                if (drop.indexOf(bare) >= 0) {
++                    if (kept.length > 0 && ["with", "com"].indexOf(kept[kept.length - 1].toLowerCase()) >= 0) kept.pop();
++                    continue;
++                }
++                kept.push(parts[i]);
++            }
++            text = kept.join(" ");
++        } else {
++            if (!huntPrompt) text = "full hunt " + text;
++            text = text + (text.length ? " " : "") + rec.word;
++        }
++        promptField.text = text.trim();
++    }
++
+     function presets() {
+         try {
+             const list = JSON.parse(saved.presetsJson);
+@@ -101,11 +158,13 @@ DmeDialog {
+             floors: saved.floors,
+             density: saved.density / 100.0,
+             organicEdge: saved.organicEdge,
+-            useSelection: useSelectionBox.checked
++            useSelection: useSelectionBox.checked,
++            monsters: chosenMonsters
+         };
+     }
+     function generate() {
+         saved.prompt = promptField.text;
++        phaseText = "";
+         progress = 0.3;
+         const r = mapCtrl.generateScenario(options());
+         lastResult = r;
+@@ -123,9 +182,12 @@ DmeDialog {
+     function apply() {
+         if (!pending && !generate())
+             return;
++        const hunt = !!lastResult.hunt;
+         const r = mapCtrl.applyScenario(saved.animate);
+         pending = false;
+-        progress = r.success ? 1 : 0;
++        // an animated hunt moves the bar by its phases (onScenarioPhase)
++        if (!r.success) progress = 0;
++        else if (!(hunt && saved.animate)) progress = 1;
+         log(r.success ? r.log : "Error: " + r.error);
+     }
+     function newVariation() {
+@@ -136,11 +198,21 @@ DmeDialog {
+     onOpened: {
+         const info = mapCtrl.scenarioInfo();
+         concepts = info.success ? info.concepts : [];
++        recipes = info.success && info.recipes ? info.recipes : [];
++        monsterMenu = info.success && info.monsters ? info.monsters : [];
++        try {
++            const kept = JSON.parse(saved.monstersJson);
++            const known = monsterMenu.map(m => m.name);
++            chosenMonsters = Array.isArray(kept) ? kept.filter(n => known.indexOf(n) >= 0) : [];
++        } catch (e) {
++            chosenMonsters = [];
++        }
+         if (!info.success)
+             log("Error: " + info.error);
+         else
+             syncLearned();
+         promptField.text = saved.prompt;
++        updateWords();
+         if (learnOnOpen) {
+             learnOnOpen = false;
+             learnFromSelection();
+@@ -172,7 +244,9 @@ DmeDialog {
+                       + "mountain, beach (or in Portuguese: caverna, floresta, deserto, pântano, neve, grama, estrada, rio, "
+                       + "água, ruínas, montanha, praia). Join them with \"with\", \"com\", \"and\", \"e\" or a comma: the "
+                       + "first is the base, the others become patches or paths. Select an area on the map first, or the "
+-                      + "panel uses the size below round the cursor."
++                      + "panel uses the size below round the cursor.\nFull hunt: add \"hunt\" (or \"caça\") and a theme "
++                      + "(dragon, volcano, ice, desert, forest, undead, swamp, orc), e.g. \"full hunt of dragon mountain with "
++                      + "cave, level 300\". It raises a mountain over the floors above, with 3-SQM tunnels, stairs and spawns."
+             }
+ 
+             DmeTextField {
+@@ -181,7 +255,123 @@ DmeDialog {
+                 width: parent.width
+                 placeholderText: "cave with forest"
+                 onAccepted: dialog.apply()
+-                onTextChanged: dialog.pending = false
++                onTextChanged: {
++                    dialog.pending = false;
++                    dialog.updateWords();
++                }
++            }
++
++            // each word and what it became; red: not known
++            Flow {
++                width: parent.width
++                spacing: 4
++                visible: dialog.wordUses.length > 0
++                Repeater {
++                    model: dialog.wordUses
++                    delegate: Rectangle {
++                        required property var modelData
++                        height: 18
++                        width: wordText.implicitWidth + 10
++                        radius: 3
++                        color: "#161b22"
++                        border.color: dialog.wordColours[modelData.kind] || "#6e7681"
++                        Text {
++                            id: wordText
++                            anchors.centerIn: parent
++                            font.pixelSize: 10
++                            color: dialog.wordColours[modelData.kind] || "#c9d1d9"
++                            text: modelData.word + (modelData.target && modelData.target !== modelData.word
++                                                    ? " \u2192 " + modelData.target : "")
++                                  + (modelData.kind === "unknown" ? " ?" : "")
++                        }
++                    }
++                }
++            }
++
++            // recipe chips of a full hunt: a click adds or removes the recipe's word
++            Flow {
++                width: parent.width
++                spacing: 4
++                visible: dialog.recipes.length > 0
++                Repeater {
++                    model: dialog.recipes
++                    delegate: DmeButton {
++                        required property var modelData
++                        text: modelData.chip
++                        checkable: true
++                        checked: dialog.activeRecipes.indexOf(modelData.key) >= 0
++                        onClicked: dialog.toggleRecipe(modelData)
++                    }
++                }
++                DmeButton {
++                    objectName: "scenarioReformulate"
++                    text: "Reformulate prompt"
++                    onClicked: {
++                        const before = promptField.text;
++                        promptField.text = dialog.mapCtrl.reformulateScenarioPrompt(before);
++                        dialog.log(promptField.text === before ? "The prompt is already in the panel's words."
++                                                               : "Reformulated: " + promptField.text);
++                    }
++                }
++            }
++
++            // the monster menu of a full hunt: every monster we have, with its level
++            Column {
++                width: parent.width
++                spacing: 4
++                visible: dialog.monsterMenu.length > 0
++                Text {
++                    width: parent.width
++                    wrapMode: Text.WordWrap
++                    color: "#c9d1d9"
++                    font.pixelSize: 11
++                    text: "Hunt monsters: " + (dialog.chosenMonsters.length > 0
++                          ? dialog.chosenMonsters.length + " chosen (they replace the theme's own)"
++                          : "none chosen, the theme picks by level") + ". " + dialog.monsterMenu.length + " monsters in all."
++                }
++                Row {
++                    spacing: 6
++                    DmeTextField {
++                        id: monsterFilter
++                        width: 170
++                        placeholderText: "Search a monster"
++                    }
++                    Text { text: "Level"; color: "#c9d1d9"; anchors.verticalCenter: parent.verticalCenter }
++                    DmeSpinBox { id: minLevel; width: 90; from: 0; to: 5000; stepSize: 10; value: 0 }
++                    Text { text: "to"; color: "#c9d1d9"; anchors.verticalCenter: parent.verticalCenter }
++                    DmeSpinBox { id: maxLevel; width: 90; from: 0; to: 5000; stepSize: 10; value: 5000 }
++                    DmeButton {
++                        text: "Clear"
++                        enabled: dialog.chosenMonsters.length > 0
++                        onClicked: {
++                            dialog.chosenMonsters = [];
++                            saved.monstersJson = "[]";
++                            dialog.pending = false;
++                        }
++                    }
++                }
++                Rectangle {
++                    width: parent.width
++                    height: 170
++                    color: "#0d1117"
++                    border.color: "#30363d"
++                    ListView {
++                        id: monsterList
++                        objectName: "scenarioMonsterMenu"
++                        anchors.fill: parent
++                        anchors.margins: 2
++                        clip: true
++                        model: (monsterFilter.text, minLevel.value, maxLevel.value, dialog.monsterMenu, dialog.filteredMonsters())
++                        ScrollBar.vertical: ScrollBar {}
++                        delegate: DmeCheckBox {
++                            required property var modelData
++                            width: monsterList.width - 12
++                            text: modelData.name + "  (level " + modelData.level + ")"
++                            checked: dialog.chosenMonsters.indexOf(modelData.name) >= 0
++                            onClicked: dialog.toggleMonster(modelData.name)
++                        }
++                    }
++                }
+             }
+ 
+             Row {
+@@ -189,7 +379,7 @@ DmeDialog {
+                 DmeComboBox {
+                     id: presetCombo
+                     width: 170
+-                    model: ["Presets..."].concat(dialog.presetNames())
++                    model: ["Templates..."].concat(dialog.presetNames())
+                     currentIndex: 0
+                     onActivated: index => {
+                         if (index <= 0) return;
+@@ -198,24 +388,29 @@ DmeDialog {
+                         saved.sizeIndex = p.sizeIndex;
+                         saved.seed = p.seed;
+                         saved.floors = p.floors || 1;
++                        if (Array.isArray(p.monsters)) {
++                            dialog.chosenMonsters = p.monsters;
++                            saved.monstersJson = JSON.stringify(p.monsters);
++                        }
+                         dialog.pending = false;
+                     }
+                 }
+                 DmeTextField {
+                     id: presetName
+                     width: 130
+-                    placeholderText: "Preset name"
++                    placeholderText: "Template name"
+                 }
+                 DmeButton {
+-                    text: "Save preset"
++                    text: "Save to Template"
+                     onClicked: {
+                         const name = presetName.text.trim() || promptField.text.trim();
+                         if (!name) return;
+                         const list = dialog.presets().filter(p => p.name !== name);
+                         list.push({name: name, prompt: promptField.text, sizeIndex: saved.sizeIndex,
+-                                   seed: saved.seed, floors: saved.floors});
++                                   seed: saved.seed, floors: saved.floors, hunt: dialog.huntPrompt,
++                                   monsters: dialog.chosenMonsters});
+                         saved.presetsJson = JSON.stringify(list);
+-                        dialog.log("Preset saved: " + name);
++                        dialog.log("Template saved: " + name);
+                     }
+                 }
+                 DmeButton {
+@@ -376,6 +571,23 @@ DmeDialog {
+                 value: dialog.progress
+             }
+ 
++            Text {
++                objectName: "scenarioPhase"
++                visible: dialog.phaseText !== ""
++                text: dialog.phaseText
++                color: "#e3b341"
++                font.bold: true
++                font.pixelSize: 12
++            }
++
++            Connections {
++                target: dialog.mapCtrl
++                function onScenarioPhase(text, step, total) {
++                    dialog.phaseText = text;
++                    dialog.progress = total > 0 ? 0.6 + 0.4 * step / total : 1;
++                }
++            }
++
+             Row {
+                 spacing: 10
+                 width: parent.width
+@@ -409,6 +621,27 @@ DmeDialog {
+                             Text { text: modelData.key + ": " + modelData.tiles + " SQMs"; color: "#c9d1d9"; font.pixelSize: 11 }
+                         }
+                     }
++                    // a full hunt: spawns and the monster count by name
++                    Text {
++                        visible: !!(dialog.lastResult && dialog.lastResult.hunt)
++                        topPadding: 6
++                        text: dialog.lastResult && dialog.lastResult.hunt
++                              ? "Spawns: " + dialog.lastResult.spawns + ", monsters: " + dialog.lastResult.creatures
++                                + ", stairs: " + dialog.lastResult.stairs
++                              : ""
++                        color: "#e3b341"
++                        font.pixelSize: 11
++                        font.bold: true
++                    }
++                    Repeater {
++                        model: dialog.lastResult && dialog.lastResult.monsters ? dialog.lastResult.monsters : []
++                        delegate: Text {
++                            required property var modelData
++                            text: modelData.name + " \u00d7 " + modelData.count
++                            color: "#f0883e"
++                            font.pixelSize: 11
++                        }
++                    }
+                 }
+             }
+ 
