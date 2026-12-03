@@ -1,4 +1,4 @@
-# Editor de mapa: painel de cenário, paletas rápidas, grupos e cartões da paleta, carimbos, ferramentas de regras (O824, O825, O836, O838, O839)
+# Editor de mapa: painel de cenário, caça completa, paletas rápidas, grupos e cartões da paleta, carimbos, ferramentas de regras (O824, O825, O836, O838, O839, O845)
 
 Guia curto para o dono. Detalhes técnicos: mapeditor/README.md, seções "Scenario panel, quick palettes and select
 same (O824)", "Palette groups and item cards (O825)" e "Usage palettes, theme palettes, stamps and scatter
@@ -33,8 +33,28 @@ Outras opções do painel:
 - Animate creation: a área surge em ondas a partir do centro, com brilho nos tiles. Desligado, o resultado é o
   mesmo, sem animação.
 - Organic edge: borda irregular quando não há seleção.
-- Presets: salve palavras, tamanho, variação e andares com um nome. Escolha depois no menu Presets.
+- Templates: salve palavras, tamanho, variação e andares com um nome (Save to Template). Escolha depois no menu Templates.
 - O log mostra o que foi gravado, por exemplo "cave: 438 SQMs" e "Done, 2/2 concepts applied".
+
+## Caça completa (O845)
+
+Chega na próxima versão do editor que o CI compilar (patches 0052 e 0053).
+
+1. Fique num andar com andar acima livre (o 7, por exemplo). Selecione a área ou use o tamanho em volta do cursor.
+   Use 40 x 40 ou mais.
+2. Escreva uma frase com "caça" (ou "hunt") e um tema. Exemplos:
+   - "caça completa de montanha de dragão com gruta, nível 300"
+   - "full hunt of ice mountain, twin, with ramps"
+   - "caça de vulcão com cratera"
+3. Temas: dragão, vulcão, gelo, deserto, floresta, cripta (mortos-vivos), pântano, orc.
+4. Embaixo da frase, cada palavra mostra o que virou. Palavra em vermelho o painel não conhece.
+5. Botões de receita: +ridge, +jagged, +flat plateau, +twin, +crater, +with ramps, +with stairs, +with cave, +dense,
+   +with lake, +boss. Um clique põe ou tira a palavra.
+6. Reformulate prompt reescreve a frase nas palavras do painel, sem internet.
+7. Floors: 2 ou 3 andares de montanha. Generate in area cria tudo: montanha, topo, túneis de 3 SQM, escadas e
+   spawns com nossos monstros. A animação mostra as fases: chão, montanha, túneis, escadas, spawns.
+8. A lista ao lado mostra os spawns e quantos monstros de cada. Ctrl+Z desfaz tudo de uma vez.
+9. Save to Template guarda a frase, o tamanho, a variação e os andares.
 
 ## Aprender do mapa
 

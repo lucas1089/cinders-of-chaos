@@ -3,6 +3,7 @@
 
     python3 -I server/tools/gen_editor_scenarios_test.py"""
 import json
+import re
 import os
 import sys
 import tempfile
@@ -147,6 +148,84 @@ class Table(unittest.TestCase):
             self.assertEqual(G.main(['--out', out, '--themes-out', th, '--check']), 1)
             with open(out, encoding='utf-8') as f:
                 json.loads(f.read())
+
+
+class Hunts(unittest.TestCase):
+    """the full hunt section (O845): themes, recipes, monsters of the bounty pool"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = G.build()
+        cls.hunts = cls.data['hunts']
+
+    def test_themes_and_recipes(self):
+        keys = {c['key'] for c in self.data['concepts']}
+        self.assertEqual({t['key'] for t in self.hunts['themes']},
+                         {'dragon', 'volcano', 'ice', 'desert', 'forest', 'undead', 'swamp', 'orc'})
+        self.assertEqual([r['key'] for r in self.hunts['recipes']],
+                         ['ridge', 'jagged', 'flat', 'twin', 'crater', 'ramps', 'stairs', 'cave', 'dense', 'lake',
+                          'boss'])
+        self.assertIn('caca', self.hunts['words'])
+        self.assertIn('nivel', self.hunts['levelWords'])
+        self.assertEqual(self.hunts['stairs'], {'north': 3687, 'west': 3688, 'top': 411})
+        self.assertEqual(self.hunts['rock'], 'mountain')
+        for t in self.hunts['themes']:
+            for k in t['base'] + [t['top'], t['tunnel'], t['liquid']]:
+                self.assertIn(k, keys, t['key'])
+            self.assertTrue(t['decor'] and t['caveDecor'] and t['topDecor'], t['key'])
+
+    def test_monsters_come_from_the_pool(self):
+        pool = dict(G.read_pool())
+        for t in self.hunts['themes']:
+            self.assertGreaterEqual(len(t['monsters']), 2, t['key'])
+            self.assertLessEqual(len(t['monsters']), G.HUNT_MONSTERS, t['key'])
+            levels = [m['level'] for m in t['monsters']]
+            self.assertEqual(levels, sorted(levels), t['key'])
+            for m in t['monsters']:
+                self.assertEqual(pool.get(m['name']), m['level'], m['name'])
+        dragon = next(t for t in self.hunts['themes'] if t['key'] == 'dragon')
+        self.assertTrue(all(re.search(r'\b(Dragon|Drake|Wyrm)', m['name']) for m in dragon['monsters']))
+
+    def test_decor_comes_from_the_kits(self):
+        kits = G.read_kits()
+        for t in self.hunts['themes']:
+            for part in ('decor', 'caveDecor', 'topDecor'):
+                for g in t[part]:
+                    self.assertEqual([i for i, _w in g['items']], [int(i) for i in kits[g['name']]['ids']])
+                    self.assertEqual(g['block'], bool(kits[g['name']]['block']))
+
+    def test_theme_monsters_spread(self):
+        pool = [('M%d Dragon' % i, i) for i in range(1, 101)] + [('Rat', 4)]
+        got = G.theme_monsters(['Dragon'], pool, limit=5)
+        self.assertEqual([m['level'] for m in got], [1, 26, 51, 75, 100])
+        self.assertEqual(G.theme_monsters(['Rat'], pool), [{'name': 'Rat', 'level': 4}])
+
+    def test_refusals(self):
+        kits = G.read_kits()
+        keys = {c['key'] for c in self.data['concepts']}
+        with self.assertRaises(ValueError):
+            G.build_hunts(kits, [('Rat', 4)], keys)          # a theme without monsters
+        pool = G.read_pool()
+        with self.assertRaises(ValueError):
+            G.build_hunts({}, pool, keys)                    # a decor group missing
+        with self.assertRaises(ValueError):
+            G.build_hunts(kits, pool, keys - {'lava'})        # a concept missing
+        old = G.RECIPES
+        try:
+            G.RECIPES = old + [{'key': 'x', 'words': ['dragon'], 'chip': '+x'}]
+            with self.assertRaises(ValueError):
+                G.build_hunts(kits, pool, keys)              # a word twice
+        finally:
+            G.RECIPES = old
+
+    def test_pool_reader(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, 'pool.lua')
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write('return {\n\thunt = {\n\t\t{name = "Rat", level = 4, exp = 5},\n'
+                        '\t\t{name = "Old Dragon", level = 300, exp = 9},\n\t},\n'
+                        '\tbosses = {\n\t\t{name = "Big", level = 900},\n\t},\n}\n')
+            self.assertEqual(G.read_pool(p), [('Rat', 4), ('Old Dragon', 300)])
 
 
 class Themes(unittest.TestCase):

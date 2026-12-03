@@ -41,7 +41,18 @@
   "grande",
   "area",
   "zone",
-  "zona"
+  "zona",
+  "complete",
+  "completa",
+  "completo",
+  "generate",
+  "gerar",
+  "gere",
+  "create",
+  "criar",
+  "crie",
+  "make",
+  "faca"
  ],
  "pathBase": "grass",
  "below": {
@@ -1411,5 +1422,2741 @@
    "width": 3,
    "colour": "#2d5f8c"
   }
- ]
+ ],
+ "hunts": {
+  "words": [
+   "hunt",
+   "hunts",
+   "hunting",
+   "caca",
+   "cacas",
+   "cacada",
+   "cacadas"
+  ],
+  "levelWords": [
+   "level",
+   "nivel",
+   "lvl",
+   "lv",
+   "nv"
+  ],
+  "rock": "mountain",
+  "hazards": [
+   "lava"
+  ],
+  "stairs": {
+   "north": 3687,
+   "west": 3688,
+   "top": 411
+  },
+  "spawnTime": 60,
+  "recipes": [
+   {
+    "key": "ridge",
+    "words": [
+     "ridge",
+     "crista",
+     "cordilheira",
+     "espinhaco"
+    ],
+    "chip": "+ridge"
+   },
+   {
+    "key": "jagged",
+    "words": [
+     "jagged",
+     "rugged",
+     "sharp",
+     "pontiaguda",
+     "pontiagudo",
+     "escarpada",
+     "escarpado"
+    ],
+    "chip": "+jagged"
+   },
+   {
+    "key": "flat",
+    "words": [
+     "flat",
+     "plateau",
+     "plana",
+     "plano",
+     "planalto",
+     "mesa"
+    ],
+    "chip": "+flat plateau"
+   },
+   {
+    "key": "twin",
+    "words": [
+     "twin",
+     "twins",
+     "double",
+     "gemea",
+     "gemeas",
+     "dupla",
+     "duplo"
+    ],
+    "chip": "+twin"
+   },
+   {
+    "key": "crater",
+    "words": [
+     "crater",
+     "cratera"
+    ],
+    "chip": "+crater"
+   },
+   {
+    "key": "ramps",
+    "words": [
+     "ramps",
+     "ramp",
+     "rampa",
+     "rampas"
+    ],
+    "chip": "+with ramps"
+   },
+   {
+    "key": "stairs",
+    "words": [
+     "stairs",
+     "stair",
+     "escada",
+     "escadas"
+    ],
+    "chip": "+with stairs"
+   },
+   {
+    "key": "cave",
+    "words": [
+     "cave",
+     "caves",
+     "caverna",
+     "gruta",
+     "interior",
+     "inside",
+     "dentro"
+    ],
+    "chip": "+with cave"
+   },
+   {
+    "key": "dense",
+    "words": [
+     "dense",
+     "packed",
+     "denso",
+     "densa",
+     "lotado",
+     "lotada"
+    ],
+    "chip": "+dense"
+   },
+   {
+    "key": "lake",
+    "words": [
+     "lake",
+     "lago",
+     "pool",
+     "poca"
+    ],
+    "chip": "+with lake"
+   },
+   {
+    "key": "boss",
+    "words": [
+     "boss",
+     "chefe",
+     "chefao"
+    ],
+    "chip": "+boss"
+   }
+  ],
+  "themes": [
+   {
+    "key": "dragon",
+    "phrase": "dragon mountain",
+    "words": [
+     "dragon",
+     "dragons",
+     "dragao",
+     "dragoes",
+     "drake",
+     "drakes",
+     "wyrm",
+     "wyrms"
+    ],
+    "base": [
+     "earth",
+     "lava"
+    ],
+    "top": "earth",
+    "tunnel": "cave",
+    "liquid": "lava",
+    "decor": [
+     {
+      "name": "bone_heap",
+      "items": [
+       [
+        11253,
+        1
+       ],
+       [
+        11351,
+        1
+       ]
+      ],
+      "density": 0.006,
+      "block": true
+     },
+     {
+      "name": "rib_bones",
+      "items": [
+       [
+        6395,
+        1
+       ],
+       [
+        6396,
+        1
+       ],
+       [
+        6398,
+        1
+       ],
+       [
+        6400,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "small_bones",
+      "items": [
+       [
+        3124,
+        1
+       ],
+       [
+        3125,
+        1
+       ],
+       [
+        3126,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     },
+     {
+      "name": "ruddy_rocks",
+      "items": [
+       [
+        24939,
+        1
+       ],
+       [
+        24940,
+        1
+       ],
+       [
+        24941,
+        1
+       ],
+       [
+        24942,
+        1
+       ],
+       [
+        24943,
+        1
+       ],
+       [
+        24944,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "ashes",
+      "items": [
+       [
+        2249,
+        1
+       ],
+       [
+        7349,
+        1
+       ]
+      ],
+      "density": 0.015,
+      "block": false
+     }
+    ],
+    "caveDecor": [
+     {
+      "name": "stalagmites",
+      "items": [
+       [
+        386,
+        1
+       ],
+       [
+        387,
+        1
+       ],
+       [
+        390,
+        1
+       ],
+       [
+        391,
+        1
+       ],
+       [
+        17765,
+        1
+       ]
+      ],
+      "density": 0.03,
+      "block": true
+     },
+     {
+      "name": "pebbles",
+      "items": [
+       [
+        3610,
+        1
+       ],
+       [
+        3611,
+        1
+       ],
+       [
+        3613,
+        1
+       ]
+      ],
+      "density": 0.04,
+      "block": false
+     },
+     {
+      "name": "small_bones",
+      "items": [
+       [
+        3124,
+        1
+       ],
+       [
+        3125,
+        1
+       ],
+       [
+        3126,
+        1
+       ]
+      ],
+      "density": 0.015,
+      "block": false
+     }
+    ],
+    "topDecor": [
+     {
+      "name": "jagged_stone",
+      "items": [
+       [
+        8220,
+        1
+       ]
+      ],
+      "density": 0.012,
+      "block": false
+     },
+     {
+      "name": "rock_spikes",
+      "items": [
+       [
+        22110,
+        1
+       ],
+       [
+        22111,
+        1
+       ],
+       [
+        22112,
+        1
+       ],
+       [
+        22113,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "pebbles",
+      "items": [
+       [
+        3610,
+        1
+       ],
+       [
+        3611,
+        1
+       ],
+       [
+        3613,
+        1
+       ]
+      ],
+      "density": 0.03,
+      "block": false
+     }
+    ],
+    "monsters": [
+     {
+      "name": "Dragon Hatchling",
+      "level": 22
+     },
+     {
+      "name": "Dragon Lord Hatchling",
+      "level": 41
+     },
+     {
+      "name": "Dragon",
+      "level": 42
+     },
+     {
+      "name": "Frost Dragon Hatchling",
+      "level": 44
+     },
+     {
+      "name": "Lizard Dragon Priest",
+      "level": 58
+     },
+     {
+      "name": "Wyrm",
+      "level": 63
+     },
+     {
+      "name": "Dragon Lord",
+      "level": 73
+     },
+     {
+      "name": "Frost Dragon",
+      "level": 73
+     },
+     {
+      "name": "Dragonling",
+      "level": 75
+     },
+     {
+      "name": "Wyrmblood Warmaster",
+      "level": 78
+     },
+     {
+      "name": "Elder Wyrm",
+      "level": 80
+     },
+     {
+      "name": "Wyrmblood Spellweaver",
+      "level": 89
+     },
+     {
+      "name": "Wyrmblood Abomination",
+      "level": 104
+     },
+     {
+      "name": "Wyrmblood Elite",
+      "level": 104
+     },
+     {
+      "name": "Ghastly Dragon",
+      "level": 130
+     },
+     {
+      "name": "Death Dragon",
+      "level": 139
+     },
+     {
+      "name": "Undead Dragon",
+      "level": 139
+     },
+     {
+      "name": "Black Dragon",
+      "level": 163
+     },
+     {
+      "name": "Mega Dragon",
+      "level": 167
+     },
+     {
+      "name": "Netheria Dragon",
+      "level": 175
+     },
+     {
+      "name": "Frosted Dragon",
+      "level": 363
+     },
+     {
+      "name": "Mossfang Drake",
+      "level": 474
+     },
+     {
+      "name": "Duskhorn Drake",
+      "level": 480
+     },
+     {
+      "name": "Flarevein Wyrm",
+      "level": 612
+     },
+     {
+      "name": "Azure Dragon",
+      "level": 880
+     },
+     {
+      "name": "Elite Ice Dragon",
+      "level": 960
+     },
+     {
+      "name": "Ice Dragon",
+      "level": 960
+     },
+     {
+      "name": "Celestial Wyrm",
+      "level": 1080
+     },
+     {
+      "name": "Golden Dragon",
+      "level": 1160
+     },
+     {
+      "name": "Carrion Drake",
+      "level": 1200
+     },
+     {
+      "name": "Mirecoil Wyrm",
+      "level": 1900
+     }
+    ]
+   },
+   {
+    "key": "volcano",
+    "phrase": "volcano",
+    "words": [
+     "volcano",
+     "volcanic",
+     "vulcao",
+     "vulcanica",
+     "vulcanico",
+     "fire",
+     "fogo",
+     "inferno"
+    ],
+    "base": [
+     "earth",
+     "lava"
+    ],
+    "top": "earth",
+    "tunnel": "cave",
+    "liquid": "lava",
+    "decor": [
+     {
+      "name": "lava_holes",
+      "items": [
+       [
+        389,
+        1
+       ],
+       [
+        8575,
+        1
+       ],
+       [
+        22571,
+        1
+       ]
+      ],
+      "density": 0.008,
+      "block": true
+     },
+     {
+      "name": "sulphur_stones",
+      "items": [
+       [
+        11534,
+        1
+       ],
+       [
+        11535,
+        1
+       ],
+       [
+        11536,
+        1
+       ],
+       [
+        11537,
+        1
+       ]
+      ],
+      "density": 0.012,
+      "block": true
+     },
+     {
+      "name": "sulphur_small",
+      "items": [
+       [
+        11538,
+        1
+       ],
+       [
+        11539,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     },
+     {
+      "name": "ashes",
+      "items": [
+       [
+        2249,
+        1
+       ],
+       [
+        7349,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     },
+     {
+      "name": "debris_red",
+      "items": [
+       [
+        1320,
+        1
+       ],
+       [
+        1325,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     },
+     {
+      "name": "red_stalagmites",
+      "items": [
+       [
+        13478,
+        1
+       ]
+      ],
+      "density": 0.008,
+      "block": true
+     }
+    ],
+    "caveDecor": [
+     {
+      "name": "red_crystals",
+      "items": [
+       [
+        8635,
+        1
+       ],
+       [
+        17588,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "red_stalagmites",
+      "items": [
+       [
+        13478,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": true
+     },
+     {
+      "name": "ashes",
+      "items": [
+       [
+        2249,
+        1
+       ],
+       [
+        7349,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     }
+    ],
+    "topDecor": [
+     {
+      "name": "sulphur_small",
+      "items": [
+       [
+        11538,
+        1
+       ],
+       [
+        11539,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     },
+     {
+      "name": "lava_holes",
+      "items": [
+       [
+        389,
+        1
+       ],
+       [
+        8575,
+        1
+       ],
+       [
+        22571,
+        1
+       ]
+      ],
+      "density": 0.006,
+      "block": true
+     },
+     {
+      "name": "ruddy_rocks",
+      "items": [
+       [
+        24939,
+        1
+       ],
+       [
+        24940,
+        1
+       ],
+       [
+        24941,
+        1
+       ],
+       [
+        24942,
+        1
+       ],
+       [
+        24943,
+        1
+       ],
+       [
+        24944,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     }
+    ],
+    "monsters": [
+     {
+      "name": "Firestarter",
+      "level": 14
+     },
+     {
+      "name": "Lesser Fire Devil",
+      "level": 17
+     },
+     {
+      "name": "Fire Devil",
+      "level": 19
+     },
+     {
+      "name": "Fire Elemental",
+      "level": 24
+     },
+     {
+      "name": "Blazing Fire Elemental",
+      "level": 34
+     },
+     {
+      "name": "Blistering Fire Elemental",
+      "level": 58
+     },
+     {
+      "name": "Massive Fire Elemental",
+      "level": 60
+     },
+     {
+      "name": "Magma Crawler",
+      "level": 83
+     },
+     {
+      "name": "Hellfire Fighter",
+      "level": 100
+     },
+     {
+      "name": "Hellhound",
+      "level": 132
+     },
+     {
+      "name": "Lava Golem",
+      "level": 150
+     },
+     {
+      "name": "Fire Man",
+      "level": 419
+     },
+     {
+      "name": "Blazefang",
+      "level": 474
+     },
+     {
+      "name": "Embermaw Archon",
+      "level": 598
+     },
+     {
+      "name": "Inferno Juggernaut",
+      "level": 612
+     },
+     {
+      "name": "Blazebringer",
+      "level": 720
+     }
+    ]
+   },
+   {
+    "key": "ice",
+    "phrase": "ice mountain",
+    "words": [
+     "ice",
+     "gelo",
+     "frost",
+     "frozen",
+     "congelada",
+     "congelado",
+     "glacier",
+     "geleira",
+     "winter",
+     "inverno"
+    ],
+    "base": [
+     "snow",
+     "water"
+    ],
+    "top": "snow",
+    "tunnel": "cave",
+    "liquid": "water",
+    "decor": [
+     {
+      "name": "ice_stones",
+      "items": [
+       [
+        28895,
+        1
+       ],
+       [
+        28896,
+        1
+       ]
+      ],
+      "density": 0.015,
+      "block": true
+     },
+     {
+      "name": "ice_blocks",
+      "items": [
+       [
+        6708,
+        1
+       ],
+       [
+        6709,
+        1
+       ],
+       [
+        6710,
+        1
+       ]
+      ],
+      "density": 0.006,
+      "block": true
+     },
+     {
+      "name": "icicles",
+      "items": [
+       [
+        6966,
+        1
+       ]
+      ],
+      "density": 0.008,
+      "block": true
+     },
+     {
+      "name": "snow_bits",
+      "items": [
+       [
+        6715,
+        1
+       ],
+       [
+        6716,
+        1
+       ],
+       [
+        6717,
+        1
+       ],
+       [
+        6718,
+        1
+       ]
+      ],
+      "density": 0.03,
+      "block": false
+     },
+     {
+      "name": "snowy_stones",
+      "items": [
+       [
+        6999,
+        1
+       ],
+       [
+        7000,
+        1
+       ],
+       [
+        7002,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     }
+    ],
+    "caveDecor": [
+     {
+      "name": "ice_pillar",
+      "items": [
+       [
+        6741,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "icicles",
+      "items": [
+       [
+        6966,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": true
+     },
+     {
+      "name": "ice_light",
+      "items": [
+       [
+        6730,
+        1
+       ],
+       [
+        8574,
+        1
+       ]
+      ],
+      "density": 0.004,
+      "block": true
+     }
+    ],
+    "topDecor": [
+     {
+      "name": "snow_bits",
+      "items": [
+       [
+        6715,
+        1
+       ],
+       [
+        6716,
+        1
+       ],
+       [
+        6717,
+        1
+       ],
+       [
+        6718,
+        1
+       ]
+      ],
+      "density": 0.03,
+      "block": false
+     },
+     {
+      "name": "ice_stones",
+      "items": [
+       [
+        28895,
+        1
+       ],
+       [
+        28896,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     }
+    ],
+    "monsters": [
+     {
+      "name": "Penguin",
+      "level": 2
+     },
+     {
+      "name": "Winter Wolf",
+      "level": 7
+     },
+     {
+      "name": "Frost Troll",
+      "level": 8
+     },
+     {
+      "name": "Polar Bear",
+      "level": 8
+     },
+     {
+      "name": "Frost Giant",
+      "level": 20
+     },
+     {
+      "name": "Frost Giantess",
+      "level": 20
+     },
+     {
+      "name": "Ice Golem",
+      "level": 27
+     },
+     {
+      "name": "Ice Witch",
+      "level": 39
+     },
+     {
+      "name": "Frost Dragon Hatchling",
+      "level": 44
+     },
+     {
+      "name": "Frost Dragon",
+      "level": 73
+     },
+     {
+      "name": "Colossal Ice Monkey",
+      "level": 197
+     },
+     {
+      "name": "Frost Larva",
+      "level": 225
+     },
+     {
+      "name": "Icecold Book",
+      "level": 271
+     },
+     {
+      "name": "Frost Behemoth",
+      "level": 300
+     },
+     {
+      "name": "Icebound Abomination",
+      "level": 320
+     },
+     {
+      "name": "Frostfang Aberration",
+      "level": 325
+     },
+     {
+      "name": "Frosted Dragon",
+      "level": 363
+     },
+     {
+      "name": "Frostbite Behemoth",
+      "level": 368
+     },
+     {
+      "name": "Frost Hydra",
+      "level": 436
+     },
+     {
+      "name": "Frost Maiden",
+      "level": 820
+     },
+     {
+      "name": "Elite Ice Dragon",
+      "level": 960
+     },
+     {
+      "name": "Elite Ice Witch",
+      "level": 960
+     },
+     {
+      "name": "Elite Yeti",
+      "level": 960
+     },
+     {
+      "name": "Ice Dragon",
+      "level": 960
+     },
+     {
+      "name": "Ice Lich",
+      "level": 1000
+     },
+     {
+      "name": "Winterstride",
+      "level": 1220
+     }
+    ]
+   },
+   {
+    "key": "desert",
+    "phrase": "desert mountain",
+    "words": [
+     "desert",
+     "deserto",
+     "saara",
+     "sahara",
+     "scarab",
+     "escaravelho"
+    ],
+    "base": [
+     "desert"
+    ],
+    "top": "desert",
+    "tunnel": "cave",
+    "liquid": "water",
+    "decor": [
+     {
+      "name": "dry_grass",
+      "items": [
+       [
+        10738,
+        1
+       ],
+       [
+        10739,
+        1
+       ],
+       [
+        10740,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     },
+     {
+      "name": "ruddy_rocks",
+      "items": [
+       [
+        24939,
+        1
+       ],
+       [
+        24940,
+        1
+       ],
+       [
+        24941,
+        1
+       ],
+       [
+        24942,
+        1
+       ],
+       [
+        24943,
+        1
+       ],
+       [
+        24944,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "orange_rubble",
+      "items": [
+       [
+        21934,
+        1
+       ],
+       [
+        21935,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "small_bones",
+      "items": [
+       [
+        3124,
+        1
+       ],
+       [
+        3125,
+        1
+       ],
+       [
+        3126,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": false
+     },
+     {
+      "name": "cracks",
+      "items": [
+       [
+        22509,
+        1
+       ],
+       [
+        25834,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": false
+     }
+    ],
+    "caveDecor": [
+     {
+      "name": "sarcophagi",
+      "items": [
+       [
+        7361,
+        1
+       ],
+       [
+        7362,
+        1
+       ]
+      ],
+      "density": 0.004,
+      "block": true
+     },
+     {
+      "name": "stone_coffins",
+      "items": [
+       [
+        1410,
+        1
+       ],
+       [
+        1411,
+        1
+       ],
+       [
+        1412,
+        1
+       ],
+       [
+        1413,
+        1
+       ],
+       [
+        1414,
+        1
+       ]
+      ],
+      "density": 0.004,
+      "block": true
+     },
+     {
+      "name": "pebbles",
+      "items": [
+       [
+        3610,
+        1
+       ],
+       [
+        3611,
+        1
+       ],
+       [
+        3613,
+        1
+       ]
+      ],
+      "density": 0.03,
+      "block": false
+     }
+    ],
+    "topDecor": [
+     {
+      "name": "ruddy_rocks",
+      "items": [
+       [
+        24939,
+        1
+       ],
+       [
+        24940,
+        1
+       ],
+       [
+        24941,
+        1
+       ],
+       [
+        24942,
+        1
+       ],
+       [
+        24943,
+        1
+       ],
+       [
+        24944,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "dry_grass",
+      "items": [
+       [
+        10738,
+        1
+       ],
+       [
+        10739,
+        1
+       ],
+       [
+        10740,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     }
+    ],
+    "monsters": [
+     {
+      "name": "Sandcrawler",
+      "level": 7
+     },
+     {
+      "name": "Dawn Scorpion",
+      "level": 11
+     },
+     {
+      "name": "Scorpion",
+      "level": 11
+     },
+     {
+      "name": "Nomad",
+      "level": 12
+     },
+     {
+      "name": "Scarab",
+      "level": 18
+     },
+     {
+      "name": "Mummy",
+      "level": 20
+     },
+     {
+      "name": "Blue Djinn",
+      "level": 23
+     },
+     {
+      "name": "Green Djinn",
+      "level": 23
+     },
+     {
+      "name": "Elder Mummy",
+      "level": 38
+     },
+     {
+      "name": "Sandstone Scorpion",
+      "level": 42
+     },
+     {
+      "name": "Ancient Scarab",
+      "level": 43
+     }
+    ]
+   },
+   {
+    "key": "forest",
+    "phrase": "forest hill",
+    "words": [
+     "forest",
+     "floresta",
+     "woods",
+     "mata",
+     "bosque",
+     "jungle",
+     "selva",
+     "wild",
+     "selvagem"
+    ],
+    "base": [
+     "grass",
+     "forest",
+     "river"
+    ],
+    "top": "grass",
+    "tunnel": "cave",
+    "liquid": "water",
+    "decor": [
+     {
+      "name": "flowers",
+      "items": [
+       [
+        6226,
+        1
+       ],
+       [
+        6227,
+        1
+       ],
+       [
+        6228,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     },
+     {
+      "name": "ferns",
+      "items": [
+       [
+        4015,
+        1
+       ],
+       [
+        4018,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": true
+     },
+     {
+      "name": "mushroom_stalks",
+      "items": [
+       [
+        17747,
+        1
+       ],
+       [
+        17760,
+        1
+       ]
+      ],
+      "density": 0.005,
+      "block": true
+     },
+     {
+      "name": "big_mushrooms",
+      "items": [
+       [
+        4172,
+        1
+       ],
+       [
+        4173,
+        1
+       ],
+       [
+        17753,
+        1
+       ]
+      ],
+      "density": 0.004,
+      "block": true
+     }
+    ],
+    "caveDecor": [
+     {
+      "name": "glow_mushrooms_big",
+      "items": [
+       [
+        17750,
+        1
+       ],
+       [
+        17751,
+        1
+       ]
+      ],
+      "density": 0.004,
+      "block": true
+     },
+     {
+      "name": "small_mushrooms",
+      "items": [
+       [
+        4181,
+        1
+       ],
+       [
+        4182,
+        1
+       ],
+       [
+        4183,
+        1
+       ],
+       [
+        17744,
+        1
+       ],
+       [
+        17745,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     },
+     {
+      "name": "pebbles",
+      "items": [
+       [
+        3610,
+        1
+       ],
+       [
+        3611,
+        1
+       ],
+       [
+        3613,
+        1
+       ]
+      ],
+      "density": 0.03,
+      "block": false
+     }
+    ],
+    "topDecor": [
+     {
+      "name": "grass_tufts",
+      "items": [
+       [
+        6216,
+        1
+       ],
+       [
+        6217,
+        1
+       ],
+       [
+        6218,
+        1
+       ],
+       [
+        6219,
+        1
+       ]
+      ],
+      "density": 0.04,
+      "block": false
+     },
+     {
+      "name": "bushes",
+      "items": [
+       [
+        2767,
+        1
+       ],
+       [
+        2785,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "flowers",
+      "items": [
+       [
+        6226,
+        1
+       ],
+       [
+        6227,
+        1
+       ],
+       [
+        6228,
+        1
+       ]
+      ],
+      "density": 0.015,
+      "block": false
+     }
+    ],
+    "monsters": [
+     {
+      "name": "Winter Wolf",
+      "level": 7
+     },
+     {
+      "name": "Wolf",
+      "level": 7
+     },
+     {
+      "name": "Bear",
+      "level": 8
+     },
+     {
+      "name": "Polar Bear",
+      "level": 8
+     },
+     {
+      "name": "Wasp",
+      "level": 8
+     },
+     {
+      "name": "Lion",
+      "level": 9
+     },
+     {
+      "name": "Elf",
+      "level": 10
+     },
+     {
+      "name": "Tiger",
+      "level": 10
+     },
+     {
+      "name": "Boar",
+      "level": 12
+     },
+     {
+      "name": "War Wolf",
+      "level": 12
+     },
+     {
+      "name": "Elf Scout",
+      "level": 14
+     },
+     {
+      "name": "Elf Arcanist",
+      "level": 21
+     },
+     {
+      "name": "Doom Deer",
+      "level": 23
+     },
+     {
+      "name": "Noble Lion",
+      "level": 32
+     },
+     {
+      "name": "Mutated Tiger",
+      "level": 44
+     },
+     {
+      "name": "Roaring Lion",
+      "level": 45
+     },
+     {
+      "name": "Waspoid",
+      "level": 46
+     },
+     {
+      "name": "White Lion",
+      "level": 77
+     },
+     {
+      "name": "Druid's Apparition",
+      "level": 406
+     }
+    ]
+   },
+   {
+    "key": "undead",
+    "phrase": "crypt hill",
+    "words": [
+     "undead",
+     "mortos",
+     "crypt",
+     "cripta",
+     "tomb",
+     "tumba",
+     "graveyard",
+     "cemetery",
+     "cemiterio",
+     "necropolis",
+     "necropole"
+    ],
+    "base": [
+     "earth",
+     "ruins"
+    ],
+    "top": "earth",
+    "tunnel": "cave",
+    "liquid": "water",
+    "decor": [
+     {
+      "name": "grave_stones",
+      "items": [
+       [
+        1407,
+        1
+       ],
+       [
+        1408,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "grave",
+      "items": [
+       [
+        1406,
+        1
+       ]
+      ],
+      "density": 0.006,
+      "block": false
+     },
+     {
+      "name": "skull_pillar",
+      "items": [
+       [
+        7058,
+        1
+       ]
+      ],
+      "density": 0.004,
+      "block": true
+     },
+     {
+      "name": "small_bones",
+      "items": [
+       [
+        3124,
+        1
+       ],
+       [
+        3125,
+        1
+       ],
+       [
+        3126,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     },
+     {
+      "name": "dead_trees",
+      "items": [
+       [
+        2709,
+        1
+       ],
+       [
+        2710,
+        1
+       ],
+       [
+        2717,
+        1
+       ],
+       [
+        2718,
+        1
+       ],
+       [
+        26673,
+        1
+       ]
+      ],
+      "density": 0.006,
+      "block": true
+     }
+    ],
+    "caveDecor": [
+     {
+      "name": "stone_coffins",
+      "items": [
+       [
+        1410,
+        1
+       ],
+       [
+        1411,
+        1
+       ],
+       [
+        1412,
+        1
+       ],
+       [
+        1413,
+        1
+       ],
+       [
+        1414,
+        1
+       ]
+      ],
+      "density": 0.006,
+      "block": true
+     },
+     {
+      "name": "sarcophagi",
+      "items": [
+       [
+        7361,
+        1
+       ],
+       [
+        7362,
+        1
+       ]
+      ],
+      "density": 0.004,
+      "block": true
+     },
+     {
+      "name": "bone_heap",
+      "items": [
+       [
+        11253,
+        1
+       ],
+       [
+        11351,
+        1
+       ]
+      ],
+      "density": 0.006,
+      "block": true
+     }
+    ],
+    "topDecor": [
+     {
+      "name": "grave_stones",
+      "items": [
+       [
+        1407,
+        1
+       ],
+       [
+        1408,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "small_bones",
+      "items": [
+       [
+        3124,
+        1
+       ],
+       [
+        3125,
+        1
+       ],
+       [
+        3126,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     }
+    ],
+    "monsters": [
+     {
+      "name": "Brittle Skeleton",
+      "level": 9
+     },
+     {
+      "name": "Skeleton",
+      "level": 9
+     },
+     {
+      "name": "Ghoul",
+      "level": 15
+     },
+     {
+      "name": "Pirate Skeleton",
+      "level": 15
+     },
+     {
+      "name": "Mummy",
+      "level": 20
+     },
+     {
+      "name": "Bonelord",
+      "level": 21
+     },
+     {
+      "name": "Crypt Shambler",
+      "level": 22
+     },
+     {
+      "name": "Ghoulish Hyaena",
+      "level": 22
+     },
+     {
+      "name": "Pirate Ghost",
+      "level": 25
+     },
+     {
+      "name": "Elder Bonelord",
+      "level": 27
+     },
+     {
+      "name": "Vampire",
+      "level": 28
+     },
+     {
+      "name": "Grave Guard",
+      "level": 35
+     },
+     {
+      "name": "Bonebeast",
+      "level": 39
+     },
+     {
+      "name": "Undead Gladiator",
+      "level": 45
+     },
+     {
+      "name": "Vampire Viscount",
+      "level": 45
+     },
+     {
+      "name": "Lich",
+      "level": 48
+     },
+     {
+      "name": "Gravedigger",
+      "level": 49
+     },
+     {
+      "name": "Spectre",
+      "level": 73
+     },
+     {
+      "name": "Betrayed Wraith",
+      "level": 95
+     },
+     {
+      "name": "Gazer Spectre",
+      "level": 104
+     },
+     {
+      "name": "Bone Archer",
+      "level": 114
+     },
+     {
+      "name": "Bone Scarvenger",
+      "level": 120
+     },
+     {
+      "name": "Bone Berserker",
+      "level": 122
+     },
+     {
+      "name": "Burster Spectre",
+      "level": 124
+     },
+     {
+      "name": "Bone Warrior",
+      "level": 125
+     },
+     {
+      "name": "Bone Knight",
+      "level": 129
+     },
+     {
+      "name": "Skeleton Elite Warrior",
+      "level": 130
+     },
+     {
+      "name": "Bone Master",
+      "level": 131
+     },
+     {
+      "name": "Undead Dragon",
+      "level": 139
+     },
+     {
+      "name": "Crypt Warden",
+      "level": 147
+     },
+     {
+      "name": "Bonelich",
+      "level": 300
+     },
+     {
+      "name": "Wraith Archer",
+      "level": 300
+     },
+     {
+      "name": "Bonecrusher",
+      "level": 350
+     },
+     {
+      "name": "Ashmaw Bonecaller",
+      "level": 570
+     },
+     {
+      "name": "Crypt Crab",
+      "level": 930
+     },
+     {
+      "name": "Ice Lich",
+      "level": 1000
+     },
+     {
+      "name": "Gildguard Revenant",
+      "level": 1160
+     },
+     {
+      "name": "Grave Lantern",
+      "level": 1180
+     },
+     {
+      "name": "Bonepicker",
+      "level": 1500
+     },
+     {
+      "name": "Wraithbone Stalker",
+      "level": 1800
+     }
+    ]
+   },
+   {
+    "key": "swamp",
+    "phrase": "swamp hill",
+    "words": [
+     "swamp",
+     "pantano",
+     "bog",
+     "toxic",
+     "toxico",
+     "venenoso"
+    ],
+    "base": [
+     "swamp",
+     "water"
+    ],
+    "top": "grass",
+    "tunnel": "cave",
+    "liquid": "water",
+    "decor": [
+     {
+      "name": "swamp_gnarls",
+      "items": [
+       [
+        18659,
+        1
+       ],
+       [
+        18661,
+        1
+       ]
+      ],
+      "density": 0.008,
+      "block": true
+     },
+     {
+      "name": "swamp_claw",
+      "items": [
+       [
+        18665,
+        1
+       ]
+      ],
+      "density": 0.006,
+      "block": false
+     },
+     {
+      "name": "rotten_plants",
+      "items": [
+       [
+        10802,
+        1
+       ],
+       [
+        10803,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": true
+     },
+     {
+      "name": "mud_stone",
+      "items": [
+       [
+        18689,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": false
+     },
+     {
+      "name": "mud_debris",
+      "items": [
+       [
+        18684,
+        1
+       ],
+       [
+        18685,
+        1
+       ],
+       [
+        18686,
+        1
+       ]
+      ],
+      "density": 0.015,
+      "block": true
+     }
+    ],
+    "caveDecor": [
+     {
+      "name": "glow_mushrooms_big",
+      "items": [
+       [
+        17750,
+        1
+       ],
+       [
+        17751,
+        1
+       ]
+      ],
+      "density": 0.004,
+      "block": true
+     },
+     {
+      "name": "swamp_lichen",
+      "items": [
+       [
+        18865,
+        1
+       ],
+       [
+        18866,
+        1
+       ],
+       [
+        18867,
+        1
+       ],
+       [
+        18896,
+        1
+       ],
+       [
+        18897,
+        1
+       ]
+      ],
+      "density": 0.03,
+      "block": false
+     }
+    ],
+    "topDecor": [
+     {
+      "name": "high_grass",
+      "items": [
+       [
+        10914,
+        1
+       ],
+       [
+        10915,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": true
+     },
+     {
+      "name": "swamp_reeds",
+      "items": [
+       [
+        2774,
+        1
+       ],
+       [
+        2775,
+        1
+       ],
+       [
+        2777,
+        1
+       ],
+       [
+        2780,
+        1
+       ]
+      ],
+      "density": 0.015,
+      "block": true
+     }
+    ],
+    "monsters": [
+     {
+      "name": "Azure Frog",
+      "level": 7
+     },
+     {
+      "name": "Coral Frog",
+      "level": 7
+     },
+     {
+      "name": "Crimson Frog",
+      "level": 7
+     },
+     {
+      "name": "Orchid Frog",
+      "level": 7
+     },
+     {
+      "name": "Mudgut Clan Footman",
+      "level": 8
+     },
+     {
+      "name": "Swamp Troll",
+      "level": 8
+     },
+     {
+      "name": "Crocodile",
+      "level": 10
+     },
+     {
+      "name": "Mudgut Clan Scavenger",
+      "level": 10
+     },
+     {
+      "name": "Mudgut Clan Assassin",
+      "level": 11
+     },
+     {
+      "name": "Swampling",
+      "level": 11
+     },
+     {
+      "name": "Toad",
+      "level": 12
+     },
+     {
+      "name": "Lizard Sentinel",
+      "level": 17
+     },
+     {
+      "name": "Lizard Templar",
+      "level": 20
+     },
+     {
+      "name": "Slime",
+      "level": 20
+     },
+     {
+      "name": "Lizard Snakecharmer",
+      "level": 23
+     },
+     {
+      "name": "Muddy Earth Elemental",
+      "level": 34
+     },
+     {
+      "name": "Bog Raider",
+      "level": 45
+     },
+     {
+      "name": "Young Sea Serpent",
+      "level": 51
+     },
+     {
+      "name": "Lizard Legionnaire",
+      "level": 53
+     },
+     {
+      "name": "Lizard Dragon Priest",
+      "level": 58
+     },
+     {
+      "name": "Lizard High Guard",
+      "level": 61
+     },
+     {
+      "name": "Lizard Warbound",
+      "level": 66
+     },
+     {
+      "name": "Hydra",
+      "level": 73
+     },
+     {
+      "name": "Lizard Chosen",
+      "level": 75
+     },
+     {
+      "name": "Sea Serpent",
+      "level": 77
+     },
+     {
+      "name": "Tidecrest Serpent",
+      "level": 82
+     },
+     {
+      "name": "Serpent Spawn",
+      "level": 88
+     },
+     {
+      "name": "Lizard Magistrate",
+      "level": 107
+     },
+     {
+      "name": "Lizard Noble",
+      "level": 107
+     },
+     {
+      "name": "Bogspike Lancer",
+      "level": 416
+     },
+     {
+      "name": "Swamp Monster",
+      "level": 423
+     },
+     {
+      "name": "Frost Hydra",
+      "level": 436
+     },
+     {
+      "name": "Swamp Snapper",
+      "level": 780
+     },
+     {
+      "name": "Acid Hydra",
+      "level": 930
+     },
+     {
+      "name": "Elite Tidecrest Serpent",
+      "level": 970
+     }
+    ]
+   },
+   {
+    "key": "orc",
+    "phrase": "orc mountain",
+    "words": [
+     "orc",
+     "orcs",
+     "orcish",
+     "goblin",
+     "goblins",
+     "troll",
+     "trolls"
+    ],
+    "base": [
+     "earth",
+     "grass"
+    ],
+    "top": "earth",
+    "tunnel": "cave",
+    "liquid": "water",
+    "decor": [
+     {
+      "name": "crates",
+      "items": [
+       [
+        7481,
+        1
+       ],
+       [
+        9686,
+        1
+       ],
+       [
+        10088,
+        1
+       ],
+       [
+        21396,
+        1
+       ]
+      ],
+      "density": 0.004,
+      "block": true
+     },
+     {
+      "name": "barrels",
+      "items": [
+       [
+        9466,
+        1
+       ],
+       [
+        9467,
+        1
+       ]
+      ],
+      "density": 0.004,
+      "block": true
+     },
+     {
+      "name": "debris_grey",
+      "items": [
+       [
+        1308,
+        1
+       ],
+       [
+        1311,
+        1
+       ],
+       [
+        1313,
+        1
+       ],
+       [
+        1315,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": false
+     },
+     {
+      "name": "stone_pile_small",
+      "items": [
+       [
+        1336,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": false
+     }
+    ],
+    "caveDecor": [
+     {
+      "name": "pebbles",
+      "items": [
+       [
+        3610,
+        1
+       ],
+       [
+        3611,
+        1
+       ],
+       [
+        3613,
+        1
+       ]
+      ],
+      "density": 0.03,
+      "block": false
+     },
+     {
+      "name": "stalagmites",
+      "items": [
+       [
+        386,
+        1
+       ],
+       [
+        387,
+        1
+       ],
+       [
+        390,
+        1
+       ],
+       [
+        391,
+        1
+       ],
+       [
+        17765,
+        1
+       ]
+      ],
+      "density": 0.02,
+      "block": true
+     },
+     {
+      "name": "crates",
+      "items": [
+       [
+        7481,
+        1
+       ],
+       [
+        9686,
+        1
+       ],
+       [
+        10088,
+        1
+       ],
+       [
+        21396,
+        1
+       ]
+      ],
+      "density": 0.003,
+      "block": true
+     }
+    ],
+    "topDecor": [
+     {
+      "name": "stone_pile_small",
+      "items": [
+       [
+        1336,
+        1
+       ]
+      ],
+      "density": 0.01,
+      "block": false
+     },
+     {
+      "name": "pebbles",
+      "items": [
+       [
+        3610,
+        1
+       ],
+       [
+        3611,
+        1
+       ],
+       [
+        3613,
+        1
+       ]
+      ],
+      "density": 0.03,
+      "block": false
+     }
+    ],
+    "monsters": [
+     {
+      "name": "Mountain Troll",
+      "level": 6
+     },
+     {
+      "name": "Young Troll",
+      "level": 6
+     },
+     {
+      "name": "Orchid Frog",
+      "level": 7
+     },
+     {
+      "name": "Troll",
+      "level": 7
+     },
+     {
+      "name": "Goblin",
+      "level": 8
+     },
+     {
+      "name": "Orc",
+      "level": 8
+     },
+     {
+      "name": "Swamp Troll",
+      "level": 8
+     },
+     {
+      "name": "Goblin Scavenger",
+      "level": 10
+     },
+     {
+      "name": "Orc Spearman",
+      "level": 10
+     },
+     {
+      "name": "Troll Champion",
+      "level": 10
+     },
+     {
+      "name": "Minotaur Bruiser",
+      "level": 11
+     },
+     {
+      "name": "Orc Warrior",
+      "level": 11
+     },
+     {
+      "name": "Minotaur Poacher",
+      "level": 12
+     },
+     {
+      "name": "Minotaur Archer",
+      "level": 13
+     },
+     {
+      "name": "Minotaur Occultist",
+      "level": 16
+     },
+     {
+      "name": "Orc Shaman",
+      "level": 17
+     },
+     {
+      "name": "Juvenile Cyclops",
+      "level": 18
+     },
+     {
+      "name": "Cyclops",
+      "level": 20
+     },
+     {
+      "name": "Minotaur Guard",
+      "level": 20
+     },
+     {
+      "name": "Minotaur Mage",
+      "level": 20
+     },
+     {
+      "name": "Orc Berserker",
+      "level": 22
+     },
+     {
+      "name": "Cyclops Drone",
+      "level": 23
+     },
+     {
+      "name": "Orc Marauder",
+      "level": 23
+     },
+     {
+      "name": "Orc Leader",
+      "level": 26
+     },
+     {
+      "name": "Ogre Savage",
+      "level": 40
+     },
+     {
+      "name": "Orc Warlord",
+      "level": 41
+     },
+     {
+      "name": "Ogre Brute",
+      "level": 45
+     },
+     {
+      "name": "Minotaur Hunter",
+      "level": 66
+     },
+     {
+      "name": "Ogre Rowdy",
+      "level": 104
+     },
+     {
+      "name": "Ogre Ruffian",
+      "level": 113
+     },
+     {
+      "name": "Orcaruz",
+      "level": 200
+     },
+     {
+      "name": "Butcher Ogre",
+      "level": 226
+     },
+     {
+      "name": "Mounted Mage Goblin",
+      "level": 383
+     },
+     {
+      "name": "Mounted Archer Goblin",
+      "level": 409
+     },
+     {
+      "name": "Mechanic Goblin",
+      "level": 436
+     },
+     {
+      "name": "Mountain Goblin",
+      "level": 436
+     },
+     {
+      "name": "Enforced Mountain Goblin",
+      "level": 449
+     },
+     {
+      "name": "Charged Mechanic Goblin",
+      "level": 563
+     },
+     {
+      "name": "Ironbound Troll",
+      "level": 750
+     },
+     {
+      "name": "Tundra Troll",
+      "level": 830
+     }
+    ]
+   }
+  ]
+ }
 }
