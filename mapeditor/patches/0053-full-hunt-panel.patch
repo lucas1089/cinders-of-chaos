@@ -18,9 +18,9 @@ creation is animated, its phases: Laying the ground, Raising the
 mountain, Carving tunnels, Cutting the stairs, Placing spawns.
 ---
  editor/map/mapview.h                  |  17 ++
- editor/map/mapview_scenario.cpp       | 360 +++++++++++++++++++++++++-
- editor/qml/dialogs/ScenarioDialog.qml | 157 ++++++++++-
- 3 files changed, 514 insertions(+), 20 deletions(-)
+ editor/map/mapview_scenario.cpp       | 377 +++++++++++++++++++++++++-
+ editor/qml/dialogs/ScenarioDialog.qml | 251 ++++++++++++++++-
+ 3 files changed, 624 insertions(+), 21 deletions(-)
 
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
 index 9a0f4f9..41ee5e0 100644
@@ -72,7 +72,7 @@ index 9a0f4f9..41ee5e0 100644
      int m_selectSameMode = 0;
      int m_selectSameId = 0;
 diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
-index a2e9794..71d7ef4 100644
+index a2e9794..0921b19 100644
 --- a/editor/map/mapview_scenario.cpp
 +++ b/editor/map/mapview_scenario.cpp
 @@ -5,6 +5,7 @@
@@ -121,7 +121,7 @@ index a2e9794..71d7ef4 100644
  
  std::vector<cs::Weighted> weightedList(const QJsonArray &array)
  {
-@@ -128,6 +153,44 @@ bool MapView::loadScenarioTable()
+@@ -128,6 +153,49 @@ bool MapView::loadScenarioTable()
          m_scenarioTableError = QStringLiteral("%1 has no concepts").arg(path);
          return false;
      }
@@ -162,11 +162,16 @@ index a2e9794..71d7ef4 100644
 +        }
 +        if (!t.key.empty()) hunts->themes.push_back(std::move(t));
 +    }
++    for (const QJsonValue &m : hj.value(QStringLiteral("monsters")).toArray()) {
++        const QJsonObject mo = m.toObject();
++        const QString name = mo.value(QStringLiteral("name")).toString();
++        if (!name.isEmpty()) hunts->menu.push_back({name.toStdString(), mo.value(QStringLiteral("level")).toInt()});
++    }
 +    m_huntTable = hunts;
      m_scenarioPath = path;
      m_scenarioTable = table;
      m_scenarioTableError.clear();
-@@ -154,9 +217,103 @@ QVariantMap MapView::scenarioInfo()
+@@ -154,9 +222,109 @@ QVariantMap MapView::scenarioInfo()
      }
      result.insert(QStringLiteral("concepts"), concepts);
      result.insert(QStringLiteral("path"), m_scenarioPath);
@@ -193,8 +198,14 @@ index a2e9794..71d7ef4 100644
 +                                      {QStringLiteral("phrase"), QString::fromStdString(t.phrase)},
 +                                      {QStringLiteral("monsters"), static_cast<int>(t.monsters.size())}});
 +    }
++    QVariantList menu;
++    if (m_huntTable)
++        for (const ch::Monster &m : m_huntTable->menu)
++            menu.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(m.name)},
++                                    {QStringLiteral("level"), m.level}});
 +    result.insert(QStringLiteral("recipes"), recipes);
 +    result.insert(QStringLiteral("themes"), themes);
++    result.insert(QStringLiteral("monsters"), menu);
      return result;
  }
  
@@ -270,7 +281,7 @@ index a2e9794..71d7ef4 100644
  QVariantMap MapView::generateScenario(const QVariantMap &options)
  {
      QVariantMap result;
-@@ -171,12 +328,26 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+@@ -171,12 +339,26 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
      }
      const cs::Table &table = *m_scenarioTable;
      const QString text = options.value(QStringLiteral("prompt")).toString();
@@ -299,7 +310,7 @@ index a2e9794..71d7ef4 100644
          QStringList keys;
          for (const cs::Concept &c : table.concepts) keys << QString::fromStdString(c.key);
          result.insert(QStringLiteral("error"), QStringLiteral("No known word in \"%1\". Try: %2.").arg(text, keys.join(QStringLiteral(", "))));
-@@ -231,14 +402,41 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+@@ -231,14 +413,47 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
          originY = std::clamp(cy - o.height / 2, 0, 65535 - o.height);
          where = QStringLiteral("%1 x %2 at %3, %4").arg(o.width).arg(o.height).arg(originX).arg(originY);
      }
@@ -322,7 +333,13 @@ index a2e9794..71d7ef4 100644
 +            result.insert(QStringLiteral("error"), QStringLiteral("A hunt mountain needs a floor above: work on floor 1 or deeper."));
 +            return result;
 +        }
-+        ch::HuntResult hr = ch::generateHunt(table, *m_huntTable, huntPrompt, o);
++        // the monster menu: the chosen monsters replace the theme's own
++        ch::HuntTable hunts = *m_huntTable;
++        std::vector<std::string> chosen;
++        for (const QString &name : options.value(QStringLiteral("monsters")).toStringList()) chosen.push_back(name.toStdString());
++        const int taken = chosen.empty() ? 0 : ch::useMonsters(hunts, huntPrompt.theme, chosen);
++        ch::HuntResult hr = ch::generateHunt(table, hunts, huntPrompt, o);
++        if (taken > 0) hr.scene.log.insert(hr.scene.log.begin(), QStringLiteral("Monsters from the menu: %1").arg(taken).toStdString());
 +        if (!hr.scene.ok) {
 +            result.insert(QStringLiteral("error"), QString::fromStdString(hr.scene.error));
 +            return result;
@@ -347,7 +364,7 @@ index a2e9794..71d7ef4 100644
      m_scenarioX = originX;
      m_scenarioY = originY;
      m_scenarioZ = z;
-@@ -261,6 +459,28 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+@@ -261,6 +476,28 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
                  if (!cell.items.empty()) colour = colour.darker(165);
                  painter.fillRect(x * scale, y * scale, scale, scale, colour);
              }
@@ -376,7 +393,7 @@ index a2e9794..71d7ef4 100644
      }
      QByteArray png;
      QBuffer buffer(&png);
-@@ -271,7 +491,10 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+@@ -271,7 +508,10 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
      QStringList applied;
      for (const auto &count : generated->counts)
          applied << QString::fromStdString(table.concepts[static_cast<size_t>(count.first)].key);
@@ -388,7 +405,7 @@ index a2e9794..71d7ef4 100644
      if (!unknown.isEmpty()) log << QStringLiteral("Unknown words skipped: %1").arg(unknown.join(QStringLiteral(", ")));
      for (const std::string &line : generated->log) log << QString::fromStdString(line);
      log << QStringLiteral("Variation #%1, %2 tiles. Apply writes it; Ctrl+Z undoes.").arg(o.seed).arg(generated->tiles);
-@@ -283,6 +506,17 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+@@ -283,6 +523,17 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
                                    {QStringLiteral("tiles"), count.second},
                                    {QStringLiteral("colour"), QStringLiteral("#%1").arg(c.colour, 6, 16, QLatin1Char('0'))}});
      }
@@ -406,7 +423,7 @@ index a2e9794..71d7ef4 100644
      result.insert(QStringLiteral("success"), true);
      result.insert(QStringLiteral("log"), log);
      result.insert(QStringLiteral("counts"), counts);
-@@ -331,6 +565,9 @@ void MapView::clearScenario()
+@@ -331,6 +582,9 @@ void MapView::clearScenario()
      m_scenarioReveal.clear();
      m_scenarioRevealIndex = 0;
      m_scenarioResult.reset();
@@ -416,7 +433,7 @@ index a2e9794..71d7ef4 100644
      clearLuaPreview();
  }
  
-@@ -355,7 +592,41 @@ QVariantMap MapView::applyScenario(bool animate)
+@@ -355,7 +609,41 @@ QVariantMap MapView::applyScenario(bool animate)
      // the old look of the floor of the area, wave by wave, for the reveal
      std::vector<QVariantList> reveal;
      const bool reveal_on = animate && r.tiles <= kRevealTileLimit;
@@ -459,7 +476,7 @@ index a2e9794..71d7ef4 100644
          reveal.assign(kRevealWaves, QVariantList());
          std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
          const cs::Floor &f = r.floors.front();
-@@ -377,6 +648,8 @@ QVariantMap MapView::applyScenario(bool animate)
+@@ -377,6 +665,8 @@ QVariantMap MapView::applyScenario(bool animate)
      }
  
      int written = 0, skippedHouse = 0, bordered = 0;
@@ -468,7 +485,7 @@ index a2e9794..71d7ef4 100644
      {
          std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
          beginEditBatch();
-@@ -425,6 +698,32 @@ QVariantMap MapView::applyScenario(bool animate)
+@@ -425,6 +715,32 @@ QVariantMap MapView::applyScenario(bool animate)
                  ++bordered;
              }
          }
@@ -501,7 +518,7 @@ index a2e9794..71d7ef4 100644
          m_otbm->endUndoGroup();
          m_navigationController.floor() = savedFloor;
          m_groundNameCache.clear();
-@@ -433,10 +732,24 @@ QVariantMap MapView::applyScenario(bool animate)
+@@ -433,10 +749,24 @@ QVariantMap MapView::applyScenario(bool animate)
          m_brushController.setBulkEdit(savedBulk);
          endEditBatch();
      }
@@ -527,7 +544,7 @@ index a2e9794..71d7ef4 100644
          const qint64 now = m_effectClock.elapsed();
          const cs::Floor &f = r.floors.front();
          const int total = std::max(1, r.tiles);
-@@ -453,7 +766,10 @@ QVariantMap MapView::applyScenario(bool animate)
+@@ -453,7 +783,10 @@ QVariantMap MapView::applyScenario(bool animate)
      if (reveal_on) {
          m_scenarioReveal = std::move(reveal);
          m_scenarioRevealIndex = 0;
@@ -538,7 +555,7 @@ index a2e9794..71d7ef4 100644
      }
      emit contentUpdated();
      update();
-@@ -464,12 +780,24 @@ QVariantMap MapView::applyScenario(bool animate)
+@@ -464,12 +797,24 @@ QVariantMap MapView::applyScenario(bool animate)
          log << QStringLiteral("%1: %2 SQMs").arg(QString::fromStdString(table.concepts[static_cast<size_t>(count.first)].key))
                     .arg(count.second);
      log << QStringLiteral("Auto-border: %1 tiles checked").arg(bordered);
@@ -563,7 +580,7 @@ index a2e9794..71d7ef4 100644
      return result;
  }
  
-@@ -477,12 +805,20 @@ void MapView::scenarioRevealStep()
+@@ -477,12 +822,20 @@ void MapView::scenarioRevealStep()
  {
      // wave k shows: the new tiles of waves 0..k, the old tiles of the rest (a Lua preview over the map)
      ++m_scenarioRevealIndex;
@@ -584,7 +601,7 @@ index a2e9794..71d7ef4 100644
          return;
      }
      const QVariantMap patch{{QStringLiteral("success"), true},
-@@ -491,7 +827,7 @@ void MapView::scenarioRevealStep()
+@@ -491,7 +844,7 @@ void MapView::scenarioRevealStep()
                              {QStringLiteral("originZ"), m_scenarioZ},
                              {QStringLiteral("tiles"), hidden}};
      setLuaPreview(patch, m_scenarioX, m_scenarioY, m_scenarioZ);
@@ -594,10 +611,10 @@ index a2e9794..71d7ef4 100644
      });
  }
 diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
-index 139300e..d560197 100644
+index 139300e..ae90791 100644
 --- a/editor/qml/dialogs/ScenarioDialog.qml
 +++ b/editor/qml/dialogs/ScenarioDialog.qml
-@@ -18,6 +18,15 @@ DmeDialog {
+@@ -18,6 +18,18 @@ DmeDialog {
      property real progress: 0
      // Cinders of Chaos (O824): Tools > Learn from Map... opens the panel and learns at once
      property bool learnOnOpen: false
@@ -608,12 +625,38 @@ index 139300e..d560197 100644
 +    property var recipes: []
 +    property var activeRecipes: []
 +    property string phaseText: ""
++    // the monster menu: every hunt monster we have (name and level); the chosen ones replace the theme's own
++    property var monsterMenu: []
++    property var chosenMonsters: []
 +    readonly property var wordColours: ({hunt: "#a371f7", theme: "#e3b341", recipe: "#3fb950", concept: "#58a6ff",
 +                                         level: "#d2a8ff", joiner: "#6e7681", unknown: "#f85149"})
  
      title: "Scenario Panel"
      width: 560
-@@ -78,6 +87,35 @@ DmeDialog {
+@@ -41,6 +53,22 @@ DmeDialog {
+         property string presetsJson: "[]"
+         // the profiles Learn from Map made (shares only), kept beside the presets
+         property string learnedJson: "[]"
++        property string monstersJson: "[]"
++    }
++
++    function filteredMonsters() {
++        const q = monsterFilter.text.trim().toLowerCase();
++        const lo = minLevel.value, hi = maxLevel.value;
++        return monsterMenu.filter(m => m.level >= lo && m.level <= hi && (!q || m.name.toLowerCase().indexOf(q) >= 0));
++    }
++    function toggleMonster(name) {
++        const list = chosenMonsters.slice();
++        const at = list.indexOf(name);
++        if (at >= 0) list.splice(at, 1);
++        else list.push(name);
++        chosenMonsters = list;
++        saved.monstersJson = JSON.stringify(list);
++        pending = false;
+     }
+ 
+     function learnedList() {
+@@ -78,6 +106,35 @@ DmeDialog {
          return true;
      }
  
@@ -649,7 +692,14 @@ index 139300e..d560197 100644
      function presets() {
          try {
              const list = JSON.parse(saved.presetsJson);
-@@ -106,6 +144,7 @@ DmeDialog {
+@@ -101,11 +158,13 @@ DmeDialog {
+             floors: saved.floors,
+             density: saved.density / 100.0,
+             organicEdge: saved.organicEdge,
+-            useSelection: useSelectionBox.checked
++            useSelection: useSelectionBox.checked,
++            monsters: chosenMonsters
+         };
      }
      function generate() {
          saved.prompt = promptField.text;
@@ -657,7 +707,7 @@ index 139300e..d560197 100644
          progress = 0.3;
          const r = mapCtrl.generateScenario(options());
          lastResult = r;
-@@ -123,9 +162,12 @@ DmeDialog {
+@@ -123,9 +182,12 @@ DmeDialog {
      function apply() {
          if (!pending && !generate())
              return;
@@ -671,11 +721,19 @@ index 139300e..d560197 100644
          log(r.success ? r.log : "Error: " + r.error);
      }
      function newVariation() {
-@@ -136,11 +178,13 @@ DmeDialog {
+@@ -136,11 +198,21 @@ DmeDialog {
      onOpened: {
          const info = mapCtrl.scenarioInfo();
          concepts = info.success ? info.concepts : [];
 +        recipes = info.success && info.recipes ? info.recipes : [];
++        monsterMenu = info.success && info.monsters ? info.monsters : [];
++        try {
++            const kept = JSON.parse(saved.monstersJson);
++            const known = monsterMenu.map(m => m.name);
++            chosenMonsters = Array.isArray(kept) ? kept.filter(n => known.indexOf(n) >= 0) : [];
++        } catch (e) {
++            chosenMonsters = [];
++        }
          if (!info.success)
              log("Error: " + info.error);
          else
@@ -685,7 +743,7 @@ index 139300e..d560197 100644
          if (learnOnOpen) {
              learnOnOpen = false;
              learnFromSelection();
-@@ -172,7 +216,9 @@ DmeDialog {
+@@ -172,7 +244,9 @@ DmeDialog {
                        + "mountain, beach (or in Portuguese: caverna, floresta, deserto, pântano, neve, grama, estrada, rio, "
                        + "água, ruínas, montanha, praia). Join them with \"with\", \"com\", \"and\", \"e\" or a comma: the "
                        + "first is the base, the others become patches or paths. Select an area on the map first, or the "
@@ -696,7 +754,7 @@ index 139300e..d560197 100644
              }
  
              DmeTextField {
-@@ -181,7 +227,64 @@ DmeDialog {
+@@ -181,7 +255,123 @@ DmeDialog {
                  width: parent.width
                  placeholderText: "cave with forest"
                  onAccepted: dialog.apply()
@@ -759,10 +817,69 @@ index 139300e..d560197 100644
 +                                                               : "Reformulated: " + promptField.text);
 +                    }
 +                }
++            }
++
++            // the monster menu of a full hunt: every monster we have, with its level
++            Column {
++                width: parent.width
++                spacing: 4
++                visible: dialog.monsterMenu.length > 0
++                Text {
++                    width: parent.width
++                    wrapMode: Text.WordWrap
++                    color: "#c9d1d9"
++                    font.pixelSize: 11
++                    text: "Hunt monsters: " + (dialog.chosenMonsters.length > 0
++                          ? dialog.chosenMonsters.length + " chosen (they replace the theme's own)"
++                          : "none chosen, the theme picks by level") + ". " + dialog.monsterMenu.length + " monsters in all."
++                }
++                Row {
++                    spacing: 6
++                    DmeTextField {
++                        id: monsterFilter
++                        width: 170
++                        placeholderText: "Search a monster"
++                    }
++                    Text { text: "Level"; color: "#c9d1d9"; anchors.verticalCenter: parent.verticalCenter }
++                    DmeSpinBox { id: minLevel; width: 90; from: 0; to: 5000; stepSize: 10; value: 0 }
++                    Text { text: "to"; color: "#c9d1d9"; anchors.verticalCenter: parent.verticalCenter }
++                    DmeSpinBox { id: maxLevel; width: 90; from: 0; to: 5000; stepSize: 10; value: 5000 }
++                    DmeButton {
++                        text: "Clear"
++                        enabled: dialog.chosenMonsters.length > 0
++                        onClicked: {
++                            dialog.chosenMonsters = [];
++                            saved.monstersJson = "[]";
++                            dialog.pending = false;
++                        }
++                    }
++                }
++                Rectangle {
++                    width: parent.width
++                    height: 170
++                    color: "#0d1117"
++                    border.color: "#30363d"
++                    ListView {
++                        id: monsterList
++                        objectName: "scenarioMonsterMenu"
++                        anchors.fill: parent
++                        anchors.margins: 2
++                        clip: true
++                        model: (monsterFilter.text, minLevel.value, maxLevel.value, dialog.monsterMenu, dialog.filteredMonsters())
++                        ScrollBar.vertical: ScrollBar {}
++                        delegate: DmeCheckBox {
++                            required property var modelData
++                            width: monsterList.width - 12
++                            text: modelData.name + "  (level " + modelData.level + ")"
++                            checked: dialog.chosenMonsters.indexOf(modelData.name) >= 0
++                            onClicked: dialog.toggleMonster(modelData.name)
++                        }
++                    }
++                }
              }
  
              Row {
-@@ -189,7 +292,7 @@ DmeDialog {
+@@ -189,7 +379,7 @@ DmeDialog {
                  DmeComboBox {
                      id: presetCombo
                      width: 170
@@ -771,7 +888,17 @@ index 139300e..d560197 100644
                      currentIndex: 0
                      onActivated: index => {
                          if (index <= 0) return;
-@@ -204,18 +307,18 @@ DmeDialog {
+@@ -198,24 +388,29 @@ DmeDialog {
+                         saved.sizeIndex = p.sizeIndex;
+                         saved.seed = p.seed;
+                         saved.floors = p.floors || 1;
++                        if (Array.isArray(p.monsters)) {
++                            dialog.chosenMonsters = p.monsters;
++                            saved.monstersJson = JSON.stringify(p.monsters);
++                        }
+                         dialog.pending = false;
+                     }
+                 }
                  DmeTextField {
                      id: presetName
                      width: 130
@@ -787,14 +914,15 @@ index 139300e..d560197 100644
                          const list = dialog.presets().filter(p => p.name !== name);
                          list.push({name: name, prompt: promptField.text, sizeIndex: saved.sizeIndex,
 -                                   seed: saved.seed, floors: saved.floors});
-+                                   seed: saved.seed, floors: saved.floors, hunt: dialog.huntPrompt});
++                                   seed: saved.seed, floors: saved.floors, hunt: dialog.huntPrompt,
++                                   monsters: dialog.chosenMonsters});
                          saved.presetsJson = JSON.stringify(list);
 -                        dialog.log("Preset saved: " + name);
 +                        dialog.log("Template saved: " + name);
                      }
                  }
                  DmeButton {
-@@ -376,6 +479,23 @@ DmeDialog {
+@@ -376,6 +571,23 @@ DmeDialog {
                  value: dialog.progress
              }
  
@@ -818,7 +946,7 @@ index 139300e..d560197 100644
              Row {
                  spacing: 10
                  width: parent.width
-@@ -409,6 +529,27 @@ DmeDialog {
+@@ -409,6 +621,27 @@ DmeDialog {
                              Text { text: modelData.key + ": " + modelData.tiles + " SQMs"; color: "#c9d1d9"; font.pixelSize: 11 }
                          }
                      }

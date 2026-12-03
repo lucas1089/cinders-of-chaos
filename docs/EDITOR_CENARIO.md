@@ -53,8 +53,10 @@ Chega na próxima versão do editor que o CI compilar (patches 0052 e 0053).
 6. Reformulate prompt reescreve a frase nas palavras do painel, sem internet.
 7. Floors: 2 ou 3 andares de montanha. Generate in area cria tudo: montanha, topo, túneis de 3 SQM, escadas e
    spawns com nossos monstros. A animação mostra as fases: chão, montanha, túneis, escadas, spawns.
-8. A lista ao lado mostra os spawns e quantos monstros de cada. Ctrl+Z desfaz tudo de uma vez.
-9. Save to Template guarda a frase, o tamanho, a variação e os andares.
+8. Menu de monstros: todos os nossos monstros com o nível. Busque pelo nome ou filtre por nível e marque os que
+   quer. Os marcados entram na caça de qualquer tema. Sem nenhum marcado, o tema escolhe pelo nível.
+9. A lista ao lado mostra os spawns e quantos monstros de cada. Ctrl+Z desfaz tudo de uma vez.
+10. Save to Template guarda a frase, o tamanho, a variação, os andares e os monstros marcados.
 
 ## Aprender do mapa
 

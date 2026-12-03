@@ -477,7 +477,9 @@ def build_hunts(kits, pool, concept_keys):
     return {'words': HUNT_WORDS, 'levelWords': LEVEL_WORDS, 'rock': HUNT_ROCK, 'hazards': HUNT_HAZARDS,
             'stairs': HUNT_STAIRS, 'spawnTime': HUNT_SPAWN_TIME,
             'recipes': [{'key': r['key'], 'words': r['words'], 'chip': r['chip']} for r in RECIPES],
-            'themes': themes}
+            'themes': themes,
+            # every hunt monster of the pool, level order: the panel's monster menu (O845)
+            'monsters': [{'name': n, 'level': l} for l, n in sorted({(l, n) for n, l in pool})]}
 
 
 def build(brushes=None, areagen=None, presets=None, kits=None, trees=None, pool=None):

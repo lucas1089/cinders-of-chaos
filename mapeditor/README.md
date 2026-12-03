@@ -722,6 +722,10 @@ Patch 0053 wires it into `editor/map/mapview_scenario.cpp` and `editor/qml/dialo
   weakest third, the tunnels the middle, the top the strongest; "level N" keeps the monsters of 0.7-1.3 x N (the 3
   nearest when fewer). `+boss` puts the strongest alone in the cave. A creature the editor's creature list lacks is
   left out and named in the log.
+- Monster menu (owner 2026-12-03: "Coloque um menu com os nomes e lvls de todos os monstros que temos"): every
+  hunt monster of the bounty pool with its level (`hunts.monsters`, 829 today), a search box and a level range, a
+  tick per monster. The ticked ones replace the theme's monsters (any theme); none ticked, the theme picks by level.
+  The choice is kept in the settings and in a template.
 - Panel: each word and what it became (unknown red), recipe chips (+ridge, +jagged, +flat plateau, +twin, +crater,
   +with ramps, +with stairs, +with cave, +dense, +with lake, +boss) that add or remove their word, Reformulate prompt
   (offline, by the table: "full hunt: dragon mountain, cave, level 300"), Save to Template (the old presets list),

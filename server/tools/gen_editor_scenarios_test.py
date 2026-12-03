@@ -186,6 +186,13 @@ class Hunts(unittest.TestCase):
         dragon = next(t for t in self.hunts['themes'] if t['key'] == 'dragon')
         self.assertTrue(all(re.search(r'\b(Dragon|Drake|Wyrm)', m['name']) for m in dragon['monsters']))
 
+    def test_monster_menu_is_the_whole_pool(self):
+        pool = G.read_pool()
+        menu = self.hunts['monsters']
+        self.assertEqual(len(menu), len(set(pool)))
+        self.assertEqual({(m['name'], m['level']) for m in menu}, set(pool))
+        self.assertEqual([m['level'] for m in menu], sorted(m['level'] for m in menu))
+
     def test_decor_comes_from_the_kits(self):
         kits = G.read_kits()
         for t in self.hunts['themes']:

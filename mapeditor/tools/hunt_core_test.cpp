@@ -264,6 +264,21 @@ int main()
         }
     }
 
+    // ---- the monster menu: chosen monsters replace the theme's own
+    {
+        ch::HuntTable menu = ht;
+        menu.menu = {{"Rat", 4}, {"Cave Rat", 5}, {"Ice Golem", 90}, {"Dragon", 120}};
+        CHECK(ch::useMonsters(menu, 0, {"Unknown Thing"}) == 0);
+        CHECK(menu.themes[0].monsters.size() == ht.themes[0].monsters.size());
+        CHECK(ch::useMonsters(menu, 0, {"Dragon", "Rat", "Rat", "Nope"}) == 2);
+        CHECK(menu.themes[0].monsters.size() == 2 && menu.themes[0].monsters[0].name == "Rat");
+        CHECK(ch::useMonsters(menu, 7, {"Rat"}) == 0);
+        const ch::HuntPrompt p = ch::parseHunt(t, menu, "dragon hunt cave");
+        const ch::HuntResult a = ch::generateHunt(t, menu, p, box(60, 50, 3, 2));
+        CHECK(a.scene.ok && a.creatures > 0);
+        for (const auto &kv : a.monsterCount) CHECK(kv.first == "Rat" || kv.first == "Dragon");
+    }
+
     // ---- a different seed gives a different hunt; refusals
     {
         const ch::HuntPrompt p = ch::parseHunt(t, ht, "dragon hunt cave");

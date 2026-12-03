@@ -15,8 +15,8 @@ Every word of the prompt is reported with what it became; reformulate()
 rewrites a prompt in the panel's own words without any service.
 ---
  CMakeLists.txt            |   1 +
- editor/core/cindershunt.h | 891 ++++++++++++++++++++++++++++++++++++++
- 2 files changed, 892 insertions(+)
+ editor/core/cindershunt.h | 912 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 913 insertions(+)
  create mode 100644 editor/core/cindershunt.h
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
@@ -33,10 +33,10 @@ index dba1447..032b0e0 100644
      editor/map/mapview_render.cpp
 diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
 new file mode 100644
-index 0000000..1da0f69
+index 0000000..a7ba6fe
 --- /dev/null
 +++ b/editor/core/cindershunt.h
-@@ -0,0 +1,891 @@
+@@ -0,0 +1,912 @@
 +#ifndef CINDERSHUNT_H
 +#define CINDERSHUNT_H
 +
@@ -106,6 +106,7 @@ index 0000000..1da0f69
 +    std::vector<std::string> levelWords;  // "level", "nivel", "lvl"
 +    std::vector<Recipe> recipes;
 +    std::vector<Theme> themes;
++    std::vector<Monster> menu;            // every hunt monster we have, for the panel's monster menu
 +    std::string rock = "mountain";
 +    std::vector<std::string> hazards{"lava"}; // concepts no spawn, landing or tunnel mouth stands on
 +    int stairsNorth = 3687;
@@ -256,6 +257,26 @@ index 0000000..1da0f69
 +inline bool isHuntPrompt(const cs::Table &table, const HuntTable &ht, const std::string &text)
 +{
 +    return !ht.themes.empty() && parseHunt(table, ht, text).hunt;
++}
++
++// the panel's monster menu: the theme's monsters become the chosen names of the menu (unknown names skipped);
++// returns how many were taken, the theme unchanged when none
++inline int useMonsters(HuntTable &ht, int theme, const std::vector<std::string> &names)
++{
++    if (theme < 0 || theme >= static_cast<int>(ht.themes.size())) return 0;
++    std::vector<Monster> chosen;
++    for (const std::string &name : names)
++        for (const Monster &m : ht.menu)
++            if (m.name == name) {
++                bool twice = false;
++                for (const Monster &c : chosen) twice = twice || c.name == name;
++                if (!twice) chosen.push_back(m);
++                break;
++            }
++    if (chosen.empty()) return 0;
++    std::sort(chosen.begin(), chosen.end(), [](const Monster &a, const Monster &b) { return a.level < b.level; });
++    ht.themes[static_cast<size_t>(theme)].monsters = chosen;
++    return static_cast<int>(chosen.size());
 +}
 +
 +// the offline rewrite of a prompt in the panel's own words: "full hunt: dragon mountain, ridge, cave, level 300"
