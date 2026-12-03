@@ -421,7 +421,9 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
   - alpha 0, 144 or 255 only;
   - a fight phase by turning the accent hue.
 - **Motion.** Template `walking-8-frames` and `breathing-idle` on the standard character. The idle must move (O533).
-  - The templates drop held weapons and staffs in some frames. An armed monster animates in mode `v3`, the weapon named in the action ("gripping the staff upright in every frame"). Check every frame for the weapon.
+  - Above about 92 px the templates run in batches, and each batch redraws held weapons and wings its own way: they vanish or change size mid-loop.
+    A monster with a weapon, staff or wings animates in mode `v3`, the part named in the action ("gripping the staff upright in every frame").
+    Check every frame of every direction for it before showing.
 - **Sources.** Our words only. Ideas from other studios are written in words, never their pictures.
   Purchased or third-party art never goes to any AI or web service. Check `get_balance` before spending.
 - **Previews** are MP4: before / after, four directions, and one scene on a pair floor.
