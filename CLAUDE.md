@@ -401,3 +401,31 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
   - A new `chaos-ctl.sh` command gets its button in the same change and a row in docs/ADMIN_APP.md "Onde fica cada comando (O765)".
   - A raw `server/tools` script the owner must run on the VPS gets a `chaos-ctl.sh` command first (test in chaos_ctl_test.py).
   - A button added after the owner's installed APK needs a new release: say so (Config > Atualização do app updates it, O765).
+
+## Monster art (owner 2026-12-03)
+
+- **Angle first.** Every new monster stands at the game's oblique angle. Check it before anything else.
+  - Man-shaped figures: PixelLab `create_character`, mode `standard`, view `oblique`, 4 directions.
+  - Never draw them front-on (v3 "low top-down") and shear afterwards. Never use mode `pro` for the final look: it straightens the figure.
+  - Beasts and things may keep their art and be sheared by `oblique_lean.py` (k 0.25).
+  - Hold the O728 band: south or east standing picture leans 9-26 px (`oblique_lean.lean`). Docs: docs/SPRITE_STYLE.md "Lean of generated art (O728)".
+- **Size.** Compare side by side with game outfits on a real floor of the pair before showing.
+  - Hunt monster: 3x3, PixelLab size 72-96, figure about 30-73 px tall.
+  - Boss: 4x4, PixelLab size 112.
+- **Look.** Dark low-key body (charcoal, navy, plum). One saturated accent hue per monster.
+  - The accent sits on edges: spikes, wing bones, horns, eyes, runes, weapon tips.
+  - Hue-shifted shading, selective outline. A short palette reads better at 1x than a smooth one.
+- **Effects are code layers**, not drawn into the body:
+  - accent pulse on the accent pixels over the loop;
+  - particles by theme: ember rises, frost falls, plague drips, void sways up;
+  - alpha 0, 144 or 255 only;
+  - a fight phase by turning the accent hue.
+- **Base first.** Before any animation, the four standing pictures must show the weapon in the hand, wings and other parts the same in every direction.
+  Animation copies the base: a part the base hides or draws loose stays wrong. Redraw the base, or fix it by code and pass it as the start frame.
+- **Motion.** Template `walking-8-frames` and `breathing-idle` on the standard character. The idle must move (O533).
+  - Above about 92 px the templates run in batches, and each batch redraws held weapons and wings its own way: they vanish or change size mid-loop.
+    A monster with a weapon, staff or wings animates in mode `v3`, the part named in the action ("gripping the staff upright in every frame").
+    Check every frame of every direction for it before showing, and that the hand touches the weapon (seen from behind it often floats beside the body: name the gripping hand in that direction's action).
+- **Sources.** Our words only. Ideas from other studios are written in words, never their pictures.
+  Purchased or third-party art never goes to any AI or web service. Check `get_balance` before spending.
+- **Previews** are MP4: before / after, four directions, and one scene on a pair floor.
