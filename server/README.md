@@ -41845,6 +41845,25 @@ than one phase. Nothing is added to the map, no item, no name, no light changes.
   (shell: `chaos-ctl.sh client-pair set 92`), then the install update runs the step. Until then the step keeps the nodes as
   they are and prints a warning.
 
+## Animated runes and potions (pair 95) (step `runepotionwire`, `data/items/item_wire_runes.csv`, O846)
+
+Owner 2026-12-03 ("Podemos usar essas runas e pots"): a free 32 px pack of animated items (docs/CREDITS.md). Pair 95 gives
+36 runes (every rune the vendors sell, `data/lib/chaos_rune_supply.lua` R.runes) and the 12 Everfull potions
+(`potions_config.lua`) the pack's animated looks in place (client/MANIFEST.md "Animated runes and potions (O846)"): the same
+client ids and server items, the flags byte for byte (stack, light, use), more than one phase. No name, price, light or rule
+changes. The unscribed rune, the 100 support runes and the stock potions keep their looks.
+
+- **Wire bytes.** The 48 server nodes are in `data/items/item_wire_runes.csv` (server, client, animation 1). The step
+  `runepotionwire` (right after `idleloops`; the same tool, `install_idle_loops.py --table item_wire_runes.csv --gate
+  PAIR_RUNE_POTION`) gives them FLAG_ANIMATION when `config.lua chaosClientPair` is 95 or more and takes it off below. A run
+  of `--only potions` alone rewrites the 12 Everfull nodes without it: run `runepotionwire` after.
+- **Checks.** `check_item_wire.py --table-check DAT` reads this table too (`--runes CSV`): on pair 95 every row says
+  animation 1 (48 rows, 0 stale); on pair 94 the rows are pending only while `PAIR_ASSETS` is below 95. `--write-table`
+  leaves these server ids out of `item_wire.csv`.
+- **Owner steps.** A client package with pair 95, then admin app Comandos > "Par do cliente" > Gravar 95 (shell:
+  `chaos-ctl.sh client-pair set 95`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step. Until then the
+  nodes stay as they are and the step prints a warning.
+
 ## Christmas decor (O792) (`install_xmas_decor.py` step `xmasdecor`, `check_xmas_decor.py` step `xmascheck`, `xmas_decor.lua`, client pair 93)
 
 Owner 2026-11-28: "De uma redecorada na cidade com itens em tema de natal. Pode usar tudo do pacote." Cinderhold (temple
