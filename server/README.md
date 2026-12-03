@@ -34207,6 +34207,8 @@ The pt-BR script the owner reads is `docs/ROTEIRO_QUEST_PRINCIPAL.md`, generated
   pass silently (no reward); a character that played before passes silently every step `silentGap` (40) levels below its own, and the kill, drop, visit, talk and spell steps up to its
   level; the rest stay open and pay. A character on the welcome path starts after the steps it did and its old path rests (state 2). Skip: a step's window is not skippable, "Skip chapter"
   (window), "Skip main quest" (tracker, two clicks; Ysolde offers it again with "oath"); the boss door stays.
+  Owner decision 2026-12-03 ("pode manter a quest a partir do passo 102"): this rule stays. A character that played before starts where its level puts it
+  (a level 500 character on step 102 in the O834 run); the passed steps pay nothing.
 - **Protocol** (goals channel 178, no new opcode): `welcome {title, step, count, chapter, chapterName, rows[{key, title, progress, target, state, hint, where, detail}]}` for the tracker;
   client to server `mqOpen`, `mqSkip {scope}`, `mqGo {step}`; server to client `mq {state, step, count, chapters, steps, epilogue}` chunked (`Chaos.sendChunked`). Client: `game_goals/mainquest.lua`,
   `mainquest.otui`, Adventure > Main Quest, "Chapters and steps" under the tracker rows; pt-BR in `client_chaos_locale/pt_br.lua`. The mark over Ysolde's head: `ChaosPoi.markSources.mainquest`.
