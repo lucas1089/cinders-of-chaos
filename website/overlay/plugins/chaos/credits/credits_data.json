@@ -240,6 +240,12 @@
      "use": "the Christmas decor of Cinderhold (O792, owner 2026-11-28): since pair 93 all 658 pieces of its 500 designs (presents, trees, garlands, string lights that twinkle, wreaths, snowmen, market stalls, arches) as decor items, placed in the city every December by the seasonal layer; the art is not in the repository, only in the sprite pair"
     },
     {
+     "name": "32x32 RPG Animated Free Pack v2",
+     "author": "Torpil Studio (named by the owner; the pack itself names no author)",
+     "licence": "free; use and edits in our game allowed, commercial or not; no resale, redistribution or sharing of the sprites, edited or not; no claim of authorship; never machine-learning training data",
+     "use": "since pair 95 (O846, owner 2026-12-03) the animated looks of 36 runes and the 12 Everfull potions, four runes recoloured; the art is not in the repository, only in the sprite pair"
+    },
+    {
      "name": "BANE - HD Status Effect VFX",
      "licence": "purchased; commercial use, modified, recoloured and retimed; no credit needed; no redistribution of the image files, no asset store, never AI training data; every frame comes from a procedural generator program whose code was written with AI help (no image-generation model, no stock art)",
      "use": "the status layer of pair 73 (O597): start, loop and end of 14 statuses drawn on a creature (burn, freeze, shock, poison, curse, root, soak, stun, confusion, haste, blessing, regeneration, shield, fury), scaled to game size; the art is only in the sprite pair, not in the repository"

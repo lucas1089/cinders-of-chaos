@@ -9093,6 +9093,44 @@ Owner (pt-BR) 2026-12-02: the ghoul shaman, "Arte nossa", a new hunt monster wit
   (`chaos-ctl.sh client-pair set 94`), then the next install update (Painel > Atualizar servidor > Aplicar e reiniciar) runs the
   step `ownermonsters`: the Ghoul Shaman takes its look and the Rimeshroud Revenant packs of Hushbone Barrows. Below 94 nothing changes.
 
+## Animated runes and potions (O846, `tools/sprites/gen_rune_potion_art.py`, `art_import/rune_potion_art.csv`; pair 95)
+Owner 2026-12-03 (pt-BR): "Podemos usar essas runas e pots", with a free pack of 81 animated 32 x 32 items (docs/CREDITS.md).
+- **Licence.** Use and edits in our game allowed; no redistribution of the files, edited or not; no machine-learning use. The
+  repository is public, so no picture of the pack is committed or sent to a service: the table names each source by `src`
+  (the first 12 hex of the sha256 of its GIF file, no file or pack name) and `rune_potion_art.sums` holds the digest of the
+  pair 94 still and of the frames that replace it. The pack is read by the local script only.
+- **Picks.** 36 runes, by the element of the name (fields, bombs, walls and missiles of one element in one colour family), and
+  the 12 Everfull potions (health red, mana blue, spirit purple, the four tiers in rising size). The pack has 32 runes, so
+  four are recolours (column `recolor` LO-HI:+D, the hue window of the glow turned, grey stone untouched): Pyrewall,
+  Blightwall and Stormwall from the Bastion stone, Blight Seed from the fire bomb. The unscribed rune, the support runes and
+  the stock potions keep theirs. Pack runes, potions, capes and swords not used here stay out.
+- **In place.** The same client ids, flags byte for byte; the entry gets the GIF's phases (the pack's GIF merges held frames)
+  and an animator that runs on its own (async, loop, start 0) with the GIF's durations. The art is hard alpha already.
+- **Commands.** `make DAT SPR --src DIR [--write]` (pair 94, the sums), `build DAT SPR OUT --src DIR` (pair 94 -> 95), `live
+  DAT SPR` (pending while `PAIR_ASSETS` < 95; job live-pair), `preview OUT.mp4 --dat D --spr S` (never committed), `check`
+  (CI: table, sums, wire rows and the server's lists). Test `gen_rune_potion_art_test.py` (synthetic GIFs and pair).
+- **Server.** `server/data/items/item_wire_runes.csv`, step `runepotionwire` behind `client_pair.PAIR_RUNE_POTION` = 95
+  (server/README.md "Animated runes and potions (pair 95)").
+
+## Pair 95 (O846; 2026-12-03, on windows-assets d4d0d897, `PAIR_ASSETS` 95)
+- **What it holds**: pair 94 (windows-assets 0560925e, dat ab3455ba... / spr 7f5f7068...) with the 48 items of "Animated runes
+  and potions (O846)" animated in place. Nothing else changed.
+- **Build**: `gen_rune_potion_art.py build P94/Tibia.dat P94/Tibia.spr P95 --src DIR` (the pack unzipped into a new empty
+  folder): 48 items, 512 sprite records appended (1,717,634 -> 1,718,146), 57,432 entries byte-identical. `check_pair.py P95
+  --old P94 --new-only --allow-changed item:<the 48 ids>`: 57,480 old things and 1,717,634 old sprites compared, 48 allowed
+  changes, 0 errors, 0 warnings.
+- **Pair 95**: dat md5 970cf16805fb93251831a763cc1369c8 (15,284,099 bytes), spr md5 ad23da57fcd1758853dce3c918d1c824 (1,897,873,569 bytes).
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-03 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T2`, `split -b 99614720 -d -a 2`: sha256 031b703482a5ad1ad0ffbdb4a3a28225f299972f74b4e9e8020468cab333d780. Parts `things-1098.tar.xz.part00` 99,614,720 bytes 09ec01a4f770718bd07910abc6cd71f9360538d3185e427c7ed5614ba3a749d0, `part01` 99,614,720 bytes 9e2d6852d6261790ddc4964a50e2354a40e1c8a7a5d52ef700efa6b67db5cf41, `part02` 21,509,308 bytes 9293b5ae739cf23033a6ac6440995e05196c98cfe63ac7cf53ce3b4acc3c4506. The parts unpack to the md5s above.
+- **Held**: every step of the CI job "Live sprite pair" run on it with `PAIR_ASSETS` 95: all pass once the tables are regenerated
+  (`gen_outfit_anchors.py`, `gen_info_lift.py`, `gen_wing_centres.py` with `head_centres.lua`, `gen_foot_marks.py`: the md5 line
+  only; `gen_minimap_swatches.py build`: the 48 swatches and the md5 line). `check_item_wire.py --table-check` passes (48 gated
+  rows of `item_wire_runes.csv`, 0 stale).
+- **windows-assets**: the three parts and their `SHA256SUMS.parts` lines are on windows-assets d4d0d897 (parent 0560925e). Nothing else changed.
+- **Switch on (done)**: `PAIR_ASSETS` 95 and its dat md5 in `server/tools/client_pair.py`, `check_content.py` `PAIR_NAME` 'pair 95'.
+- **Owner steps**: a client package with pair 95, then admin app Comandos > "Par do cliente" > Gravar 95
+  (`chaos-ctl.sh client-pair set 95`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `runepotionwire`.
+  Below 95 nothing changes.
+
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos
 os nossos efeitos em HD, depois a gente corrige os que estiverem pior."

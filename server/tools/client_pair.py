@@ -143,8 +143,12 @@ PAIR_XMAS = 93   # pair 92 plus the 658 Christmas decor items of a purchased dec
 PAIR_GHOUL = 94   # pair 93 plus the owner's own Ghoul Shaman, outfit 3747 (O841, owner 2026-12-02 "Arte nossa", a walk of 8 frames;
                     # client/tools/sprites/gen_owner_monsters.py build): the monster spawns in Hushbone Barrows and wears the outfit only
                     # from this pair (data/monster/monster_owner_looks.csv, owner_hunt_swaps.csv, install_owner_monsters.py, step `ownermonsters`).
-PAIR_ASSETS = 94
-PAIR_ASSETS_DAT_MD5 = 'ab3455ba02c8c68584a1229b52626271'
+PAIR_RUNE_POTION = 95   # pair 94 with 36 runes and the 12 Everfull potions animated in place from a free 32 px item pack (O846, owner
+                    # 2026-12-03 "Podemos usar essas runas e pots"; client/tools/sprites/gen_rune_potion_art.py build): same client ids,
+                    # more than one phase, so their server nodes need FLAG_ANIMATION from this pair only
+                    # (data/items/item_wire_runes.csv, install_idle_loops.py --table, step `runepotionwire`).
+PAIR_ASSETS = 95
+PAIR_ASSETS_DAT_MD5 = '970cf16805fb93251831a763cc1369c8'
 
 
 def parse(text):

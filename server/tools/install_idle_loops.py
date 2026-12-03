@@ -2,7 +2,11 @@
 """The items.otb nodes of the 24 idle loops write the phase byte once the client has pair 92 (O787; install_all step
 `idleloops`; server/README.md "Idle loops (pair 92)").
 
-usage: python3 -I install_idle_loops.py DATA_DIR [--dry-run] [--table CSV]
+usage: python3 -I install_idle_loops.py DATA_DIR [--dry-run] [--table CSV] [--gate NAME]
+
+The same step serves every gated table of in-place animations: --table names its CSV and --gate the client_pair.py
+constant that opens it (default PAIR_IDLE_LOOPS); install_all step `runepotionwire` runs it with
+data/items/item_wire_runes.csv and PAIR_RUNE_POTION (O846, pair 95: 36 runes and the 12 Everfull potions).
 
 Pair 92 animates 24 stock and orb items in place (client/tools/sprites/gen_idle_loops.py): the same client ids, more
 than one phase. The client reads a phase byte after such an item, so its server nodes need FLAG_ANIMATION, and a client
@@ -39,6 +43,14 @@ def main(argv=None):
         i = args.index('--table')
         path = args[i + 1]
         del args[i:i + 2]
+    gate = 'PAIR_IDLE_LOOPS'
+    if '--gate' in args:
+        i = args.index('--gate')
+        gate = args[i + 1]
+        del args[i:i + 2]
+    if not gate.startswith('PAIR_') or not isinstance(getattr(client_pair, gate, None), int):
+        print('--gate %s: not a pair constant of client_pair.py' % gate)
+        return 1
     args = [a for a in args if not a.startswith('--')]
     if len(args) != 1:
         print(__doc__)
@@ -48,7 +60,8 @@ def main(argv=None):
     if not table:
         print('no idle loop table (%s): nothing to do' % path)
         return 0
-    on, msg = client_pair.allows(data, client_pair.PAIR_IDLE_LOOPS, 'idle loops (FLAG_ANIMATION on %d nodes)' % len(table))
+    on, msg = client_pair.allows(data, getattr(client_pair, gate), '%s (FLAG_ANIMATION on %d nodes)' % (
+        'idle loops' if gate == 'PAIR_IDLE_LOOPS' else os.path.basename(path), len(table)))
     print(msg if on else msg + ' The listed nodes keep or get back no FLAG_ANIMATION (the still look).')
     otb = os.path.join(data, 'items', 'items.otb')
     if not os.path.exists(otb):

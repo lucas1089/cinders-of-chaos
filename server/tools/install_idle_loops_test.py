@@ -89,6 +89,17 @@ try:
     os.remove(cfg)
     rc, out = run(data, '--table', table)
     check(rc == 0 and 'missing' in out and open(otb_path, 'rb').read() == before, 'no record: the still form')
+
+    # --gate: the rune and Everfull potion table of pair 95 (O846, step runepotionwire) follows its own gate
+    open(cfg, 'w').write('chaosClientPair = %d\n' % (client_pair.PAIR_RUNE_POTION - 1))
+    rc, out = run(data, '--table', table, '--gate', 'PAIR_RUNE_POTION')
+    check(rc == 0 and open(otb_path, 'rb').read() == before, 'below the pair 95 gate: the still nodes stay (%s)' % out)
+    open(cfg, 'w').write('chaosClientPair = %d\n' % client_pair.PAIR_RUNE_POTION)
+    rc, out = run(data, '--table', table, '--gate', 'PAIR_RUNE_POTION')
+    f = flags_of(otb_path)
+    check(rc == 0 and f[2047] == 0x60 | A, 'at the pair 95 gate: FLAG_ANIMATION on: %s' % out)
+    rc, out = run(data, '--table', table, '--gate', 'NOT_A_PAIR')
+    check(rc == 1 and 'not a pair constant' in out, 'a gate that is not a pair constant is refused')
 finally:
     shutil.rmtree(d, ignore_errors=True)
 
@@ -103,6 +114,18 @@ check({int(r['client']) for r in rows} == cids and len(cids) == 24, 'item_wire_i
 main = {int(r['server']) for r in csv.DictReader(open(os.path.join(os.path.dirname(I.TABLE), 'item_wire.csv'), newline=''))}
 check(not (main & set(sids)), 'no idle loop node is in item_wire.csv too')
 check(client_pair.PAIR_IDLE_LOOPS == 92, 'the gate is pair 92')
+
+# the rune and Everfull potion table (O846): the client ids of gen_rune_potion_art.py, in no other wire table
+runes = list(csv.DictReader(open(os.path.join(os.path.dirname(I.TABLE), 'item_wire_runes.csv'), newline='')))
+rsids = [int(r['server']) for r in runes]
+check(len(rsids) == len(set(rsids)) == 48, 'item_wire_runes.csv: 48 nodes, no server id twice')
+check(all(r['animation'] == '1' and r['group'] == '' for r in runes), 'item_wire_runes.csv: animation 1, no group')
+art = os.path.join(HERE, '..', '..', 'client', 'tools', 'sprites', 'art_import', 'rune_potion_art.csv')
+check({(int(r['server']), int(r['client'])) for r in runes}
+      == {(int(r['server_id']), int(r['client_id'])) for r in csv.DictReader(open(art, newline=''))},
+      'item_wire_runes.csv names the rows of rune_potion_art.csv')
+check(not (main & set(rsids)) and not (set(sids) & set(rsids)), 'no rune or potion node is in another wire table')
+check(client_pair.PAIR_RUNE_POTION == 95, 'the rune and potion gate is pair 95')
 
 print('install_idle_loops_test: %s' % ('OK' if not failed else '%d FAILED' % failed))
 sys.exit(1 if failed else 0)
