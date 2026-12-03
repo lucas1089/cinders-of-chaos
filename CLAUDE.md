@@ -420,6 +420,8 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
   - particles by theme: ember rises, frost falls, plague drips, void sways up;
   - alpha 0, 144 or 255 only;
   - a fight phase by turning the accent hue.
+- **Base first.** Before any animation, the four standing pictures must show the weapon in the hand, wings and other parts the same in every direction.
+  Animation copies the base: a part the base hides or draws loose stays wrong. Redraw the base, or fix it by code and pass it as the start frame.
 - **Motion.** Template `walking-8-frames` and `breathing-idle` on the standard character. The idle must move (O533).
   - Above about 92 px the templates run in batches, and each batch redraws held weapons and wings its own way: they vanish or change size mid-loop.
     A monster with a weapon, staff or wings animates in mode `v3`, the part named in the action ("gripping the staff upright in every frame").
