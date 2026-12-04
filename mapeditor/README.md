@@ -178,6 +178,12 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0072 map-stats | Map statistics: grounds, items, monsters, density and houses, CSV export (O850, below). | None (feature) | n/a |
 | 0073 hunt-zones | Hunt zones dock: named zones by box or polygon, overlaps, counts, <map>.zones.json (O850, below). | None (feature) | n/a |
 | 0074 presave-check | File > Check before saving: the map checks in one list with a verdict (O850, below). | None (feature) | n/a |
+| 0075 safe-spots | Find safe spots and stuck spawns: tiles no monster of a spawn reaches, pillars, stuck spawns, camping (O850, below). | None (feature) | n/a |
+| 0076 id-registry | Action and unique IDs dock: map and script uses, duplicates, unhandled ids, reserved ranges, free ids (O850, below). | None (feature) | n/a |
+| 0077 map-compare | Compare with another map file: added, removed, changed and moved tiles by region (O850, below). | None (feature) | n/a |
+| 0078 portal-graph | Teleports and stairs graph: broken links, one-way traps, orphan areas, hops from a temple (O850, below). | None (feature) | n/a |
+| 0079 hunt-route | Plan hunt route: a loop over the spawns, minutes a loop and exp an hour (O850, below). | None (feature) | n/a |
+| 0080 town-check | Check towns: temple, depot, NPCs, houses, travels and a hunt exit, a score per town (O850, below). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -869,15 +875,22 @@ undo step; nothing changes until a tool is used.
 | 0072 | `cindersmapstats.h`, `mapstats_core_test.cpp` | Tools "Map statistics...": map, selection or floor; tabs Summary, Grounds, Items, Monsters, Density (per floor and per hunt zone) and Houses; Copy and Export CSV. |
 | 0073 | `cindershuntzone.h`, `huntzone_core_test.cpp` | "Hunt zones" dock: zones from a selection box or a polygon by clicks, floors, level band, theme, overlaps with double-click to go, monster and density counts, outlines and names on the map; kept in `<map>.zones.json` beside the map, loaded with it and saved with it. |
 | 0074 | `cinderspresave.h`, `presave_core_test.cpp` | File "Check before saving...": map lint, reach pockets, zone densities, house problems, unnamed items and item tiles without ground in one list with a verdict (Ready to save / Save with warnings / Fix errors first) and a button to the tool that fixes each row; optionally on every Save (off by default). |
+| 0075 | `cinderssafespot.h`, `safespot_core_test.cpp` | Tools "Find safe spots and stuck spawns...": player tiles in a spawn's area its monsters cannot reach (melee, 8 ways, diagonals need free sides), pillar spots with one approach, spawns that reach too few tiles, spawns close to a protection zone or a floor change; a list dock with filters and marks (red, amber, purple, yellow). Read only. |
+| 0076 | `cindersidregistry.h`, `idregistry_core_test.cpp` | Tools "Action and unique IDs" dock: the action and unique ids of the map (containers too) against a server data folder's Lua and XML (`actionid` / `uniqueid`, from / to ranges, `:aid(...)` / `:uid(...)`, a `for` range), duplicate unique ids, ids no script handles, unused script ids, reserved ranges, kind clashes; Suggest free ids; Copy CSV. |
+| 0077 | `cindersmapdiff.h`, `mapdiff_core_test.cpp` | Tools "Compare with another map file...": another .otbm read on its own (or the open map's saved file again), both streamed by floor, row and column; added, removed, ground, item, house / flag changes and moved items, counts per floor and the changed regions with double-click to go; marks green, red, amber and blue. Runs on the UI thread. |
+| 0078 | `cindersportalgraph.h`, `portalgraph_core_test.cpp` | Tools "Teleports and stairs graph...": teleports, stairs, holes, ladders and ropes as links between a box round each temple and the hunt zones; broken links, teleport loops and chains, one-way traps, orphan areas; a tree of areas with hops from the nearest temple; Copy DOT. |
+| 0079 | `cindershuntroute.h`, `huntroute_core_test.cpp` | Tools "Plan hunt route...": a hunt zone or the selection, the entrance by right-click "Set hunt route entrance here" or the first link into it; a loop over the spawns (nearest neighbour and 2-opt over walking distance), minutes a loop, monsters and exp a loop, exp an hour and the walking share, unreachable spawns named; the path drawn on the map. Monster exp and health typed in the dialog. |
+| 0080 | `cinderstowncheck.h`, `towncheck_core_test.cpp` | Tools "Check towns...": per town of the map the temple walkable and outside a house, a depot near it, NPCs and house entries reached, NPC walk boxes without doors or floor changes, travel lines (typed in the dialog) to towns that exist, a way to a hunt zone; a score and a grade per town, findings with their fix. |
 
-**Checked here.** The series 0001-0074 applies with `check_patches.sh`. The changed C++ files pass `g++ -std=c++20
+**Checked here.** The series 0001-0080 applies with `check_patches.sh`. The changed C++ files pass `g++ -std=c++20
 -fsyntax-only -Wall -Wextra` against the Qt 6.4 headers; `maprhiview.cpp` is untouched. The QML parses with
 `qmlformat`. Not built or run yet.
 
 Left: cliff face pieces on a raised plateau; creatures in a mirrored paste; bridge ids picked by name; the stairs search
 reach (24 tiles) fixed; Esc does not cancel the teleport B pick (right-click does); hole and ladder ids not checked
 against items.otb; the house record of Make house is made before the undo step; a changed ground of Replace is
-re-bordered on the floor shown only.
+re-bordered on the floor shown only; the safe spot check is not a pre-save row yet; the map compare
+blocks the editor while the other map loads.
 
 ## Findings without a patch yet
 

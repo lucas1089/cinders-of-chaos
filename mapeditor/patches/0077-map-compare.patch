@@ -1,0 +1,1120 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 12:02:00 +0000
+Subject: [PATCH 3/6] Map compare: the open map against another map file,
+ read-only
+
+Tools > "Compare with another map file (Comparar com outro mapa)"
+shows a panel, docked left or right of the map like Check reach, or
+floating (components/CindersMapDiffPanel.qml). "Map file..." picks
+another .otbm, kept in the settings; with none picked the open map's
+own file on disk (its last save) is read again, so the panel shows
+what the unsaved edits changed.
+
+The other map is read read-only into its own OtbmReader, the way the
+terrain learner reads a source map, and freed when the compare ends;
+the open map is never swapped. Both maps are streamed to the core
+sorted by (z, y, x): floor by floor, in bands of 128 rows, each band
+sorted by row and column, so one band of each map is held at a time.
+A tile record is the ground, the items above it by server id, the
+house id and the tile flags.
+
+The panel shows the counts per floor and kind (added, removed, ground
+changed, items changed, house or flags, items moved) in English and
+pt-BR, and the regions of changed tiles; a double-click goes to a
+region. Copy puts the report on the clipboard. The overlay of 0061
+marks added tiles green, removed red, changed amber and moved items
+blue, one layer per floor; a floor whose changes span more than
+4096 x 4096 tiles is marked round the view only, named in the notes.
+
+The streaming merge, the move pairs, the per floor counts and the
+regions are a plain C++17 header without Qt:
+editor/core/cindersmapdiff.h.
+
+MapView gains cindersMapCompare() and cindersClearMapCompare()
+(editor/map/mapview_cindersmapdiff.cpp). One new hotkey command,
+unbound.
+
+Result: nothing on the map changes; the other file is only read.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/cindersmapdiff.h                  | 376 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   3 +
+ editor/map/mapview_cinders_p.h                |   3 +
+ editor/map/mapview_cindersmapdiff.cpp         | 232 +++++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  47 +++
+ editor/qml/components/CindersMapDiffPanel.qml | 233 +++++++++++
+ editor/qml/components/MainMenuBar.qml         |  11 +
+ 11 files changed, 910 insertions(+)
+ create mode 100644 editor/core/cindersmapdiff.h
+ create mode 100644 editor/map/mapview_cindersmapdiff.cpp
+ create mode 100644 editor/qml/components/CindersMapDiffPanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fbcc396..64e729e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -209,6 +209,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderspresave.cpp
+     editor/map/mapview_cinderssafespot.cpp
+     editor/map/mapview_cindersidregistry.cpp
++    editor/map/mapview_cindersmapdiff.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -246,6 +247,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderspresave.h
+     editor/core/cinderssafespot.h
+     editor/core/cindersidregistry.h
++    editor/core/cindersmapdiff.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 5f3e63a..4ee05ba 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -94,6 +94,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersHuntZonePanel.qml
+     editor/qml/components/CindersSafeSpotPanel.qml
+     editor/qml/components/CindersIdRegistryPanel.qml
++    editor/qml/components/CindersMapDiffPanel.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cindersmapdiff.h b/editor/core/cindersmapdiff.h
+new file mode 100644
+index 0000000..3a64274
+--- /dev/null
++++ b/editor/core/cindersmapdiff.h
+@@ -0,0 +1,376 @@
++#ifndef CINDERSMAPDIFF_H
++#define CINDERSMAPDIFF_H
++
++// Map compare for the map editor (Cinders of Chaos): two versions of a map, what changed and where.
++//
++// The editor reads both maps as tile streams: (x, y, z, ground id, the items above the ground bottom first, house
++// id, tile flags). compare() walks the two streams side by side and keeps only the changed tiles:
++//  - Added: a tile only in the new map; Removed: a tile only in the old map
++//  - Ground: the ground id changed; Items: the item list changed (also a new order); HouseFlags: house id or flags
++//  - Moved: a tile lost a set of items (and gained nothing) and a tile within `moveRange` tiles on the same floor
++//    gained exactly that set (and lost nothing): one move, both tiles marked, the partner's position kept; the
++//    Items mark is taken off both (an Added or Removed tile keeps that mark)
++// It counts the changed tiles per floor and per kind, and gives region boxes: changed tiles of one floor joined when
++// at most `regionGap` unchanged tiles lie between them (Chebyshev), each box with its tile count.
++//
++// The streams MUST be sorted by (z, y, x), each position at most once, the order the editor's map walk gives when
++// it goes floor by floor and row by row. Then the walk holds one tile of each stream at a time and the memory grows
++// with the changed tiles only. compare() checks the order: a tile out of order or twice stops the compare, sets
++// orderOk = false and names the place in `notes` (what came before stays counted). A stream is a callable
++// `bool next(TileRec &)` (false at the end); compareVectors() takes two vectors.
++//
++// Moves are found by looking up the (2 moveRange + 1)^2 positions round each losing tile, so the cost stays linear
++// in the changed tiles. Results are sorted (z, y, x); the same streams give the same result.
++//
++// Header only, plain C++17 (cinderstilecore.h for the Label type): no Qt, no I/O. Tested by
++// mapeditor/tools/mapdiff_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdlib>
++#include <iterator>
++#include <map>
++#include <numeric>
++#include <string>
++#include <tuple>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++namespace cinders_mapdiff {
++
++struct TileRec {
++    int x = 0, y = 0, z = 0;
++    int ground = 0;
++    std::vector<int> items; // bottom first, the ground not included
++    int house = 0;
++    uint32_t flags = 0;
++};
++
++enum Bit : uint8_t { Added = 1, Removed = 2, Ground = 4, Items = 8, HouseFlags = 16, Moved = 32 };
++const int KindCount = 6;
++
++inline int bitIndex(Bit b)
++{
++    switch (b) {
++    case Added: return 0;
++    case Removed: return 1;
++    case Ground: return 2;
++    case Items: return 3;
++    case HouseFlags: return 4;
++    case Moved: return 5;
++    }
++    return 0;
++}
++
++inline cinders_tile::Label kindLabel(int k)
++{
++    static const cinders_tile::Label l[KindCount] = {{"added", "adicionados"},          {"removed", "removidos"},
++                                                     {"ground changed", "chão mudado"},   {"items changed", "itens mudados"},
++                                                     {"house or flags", "casa ou flags"}, {"items moved", "itens movidos"}};
++    return k >= 0 && k < KindCount ? l[k] : cinders_tile::Label{"", ""};
++}
++
++inline cinders_tile::Label panelTitle() { return {"Compare maps...", "Comparar mapas..."}; }
++
++struct Change {
++    int x = 0, y = 0, z = 0;
++    uint8_t bits = 0;
++    int partnerX = -1, partnerY = -1; // the other tile of a move
++    std::vector<int> lost, gained;    // items that left / came (sorted; a reorder leaves both empty)
++    bool has(Bit b) const { return (bits & b) != 0; }
++};
++
++struct FloorCount {
++    int z = 0;
++    int tiles = 0; // changed tiles on the floor
++    int kinds[KindCount] = {0, 0, 0, 0, 0, 0};
++};
++
++struct Box {
++    int z = 0, x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++    int tiles = 0;
++};
++
++struct Options {
++    int moveRange = 3; // tiles (Chebyshev) a moved item set may travel
++    int regionGap = 2; // unchanged tiles allowed between two changed tiles of one region
++};
++
++struct Result {
++    std::vector<Change> changes; // (z, y, x) order
++    std::vector<FloorCount> floors;
++    int kinds[KindCount] = {0, 0, 0, 0, 0, 0}; // tiles per kind
++    int moves = 0;                             // move pairs
++    long oldTiles = 0, newTiles = 0, unchanged = 0;
++    std::vector<Box> regions; // (z, y0, x0) order
++    bool orderOk = true;
++    std::vector<std::string> notes;
++
++    int changed() const { return int(changes.size()); }
++
++    // "14 tiles changed: 2 added, 1 removed, 3 ground changed, 5 items changed, 1 house or flags, 4 items moved (2 moves); 3 regions"
++    std::string summary(bool pt = false) const
++    {
++        std::string s = std::to_string(changed()) + (pt ? (changed() == 1 ? " piso mudou: " : " pisos mudaram: ")
++                                                         : (changed() == 1 ? " tile changed: " : " tiles changed: "));
++        for (int k = 0; k < KindCount; ++k) {
++            if (k) s += ", ";
++            s += std::to_string(kinds[k]) + " " + (pt ? kindLabel(k).pt : kindLabel(k).en);
++        }
++        s += " (" + std::to_string(moves) + (pt ? (moves == 1 ? " movimento" : " movimentos") : (moves == 1 ? " move" : " moves")) + "); ";
++        s += std::to_string(regions.size()) + (pt ? (regions.size() == 1 ? " região" : " regiões") : (regions.size() == 1 ? " region" : " regions"));
++        if (!orderOk) s += pt ? " (incompleto: ordem errada)" : " (partial: out of order)";
++        return s;
++    }
++
++    // the summary, a line per floor, a line per region
++    std::string text(bool pt = false) const
++    {
++        std::string out = summary(pt) + "\n";
++        for (const FloorCount &f : floors) {
++            out += (pt ? "andar " : "floor ") + std::to_string(f.z) + ": " + std::to_string(f.tiles);
++            for (int k = 0; k < KindCount; ++k)
++                if (f.kinds[k]) out += ", " + std::to_string(f.kinds[k]) + " " + (pt ? kindLabel(k).pt : kindLabel(k).en);
++            out += "\n";
++        }
++        for (const Box &b : regions)
++            out += (pt ? "região " : "region ") + std::to_string(b.x0) + "," + std::to_string(b.y0) + " - " + std::to_string(b.x1) + ","
++                   + std::to_string(b.y1) + " " + (pt ? "andar " : "floor ") + std::to_string(b.z) + ": " + std::to_string(b.tiles)
++                   + (pt ? " pisos" : " tiles") + "\n";
++        for (const std::string &n : notes) out += (pt ? "nota: " : "note: ") + n + "\n";
++        return out;
++    }
++};
++
++namespace detail {
++inline bool before(const TileRec &a, const TileRec &b) { return std::tie(a.z, a.y, a.x) < std::tie(b.z, b.y, b.x); }
++inline std::string pos(const TileRec &t) { return std::to_string(t.x) + "," + std::to_string(t.y) + "," + std::to_string(t.z); }
++inline uint64_t key(int x, int y, int z)
++{
++    return (uint64_t(uint32_t(z) & 0xffffu) << 48) ^ (uint64_t(uint32_t(y) & 0xffffffu) << 24) ^ uint64_t(uint32_t(x) & 0xffffffu);
++}
++
++// multiset difference of two item lists: a - b, sorted
++inline std::vector<int> minus(std::vector<int> a, std::vector<int> b)
++{
++    std::sort(a.begin(), a.end());
++    std::sort(b.begin(), b.end());
++    std::vector<int> out;
++    std::set_difference(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(out));
++    return out;
++}
++
++// a stream reader that checks the (z, y, x) order
++template <class Next> struct Reader {
++    Next &next;
++    const char *name;
++    TileRec cur, prev;
++    bool have = false, started = false, bad = false;
++    long count = 0;
++    Reader(Next &n, const char *nm) : next(n), name(nm) {}
++    void advance(std::vector<std::string> &notes)
++    {
++        have = false;
++        if (bad) return;
++        TileRec t;
++        if (!next(t)) return;
++        if (started && !before(prev, t)) {
++            bad = true;
++            notes.push_back(std::string("the ") + name + " stream is not sorted by (z, y, x): " + pos(t) + " came after " + pos(prev)
++                            + "; compare stopped there");
++            return;
++        }
++        started = true;
++        prev = t;
++        cur = std::move(t);
++        have = true;
++        ++count;
++    }
++};
++} // namespace detail
++
++template <class OldNext, class NewNext> Result compare(OldNext nextOld, NewNext nextNew, const Options &opt = {})
++{
++    Result r;
++    Options o = opt;
++    if (o.moveRange < 0) o.moveRange = 0;
++    if (o.moveRange > 16) {
++        r.notes.push_back("move range " + std::to_string(o.moveRange) + " clamped to 16");
++        o.moveRange = 16;
++    }
++    if (o.regionGap < 0) o.regionGap = 0;
++    if (o.regionGap > 64) {
++        r.notes.push_back("region gap " + std::to_string(o.regionGap) + " clamped to 64");
++        o.regionGap = 64;
++    }
++    detail::Reader<OldNext> a(nextOld, "old");
++    detail::Reader<NewNext> b(nextNew, "new");
++    a.advance(r.notes);
++    b.advance(r.notes);
++    while ((a.have || b.have) && !a.bad && !b.bad) {
++        Change c;
++        if (a.have && (!b.have || detail::before(a.cur, b.cur))) {
++            c.x = a.cur.x, c.y = a.cur.y, c.z = a.cur.z;
++            c.bits = Removed;
++            c.lost = a.cur.items;
++            std::sort(c.lost.begin(), c.lost.end());
++            r.changes.push_back(std::move(c));
++            a.advance(r.notes);
++            continue;
++        }
++        if (b.have && (!a.have || detail::before(b.cur, a.cur))) {
++            c.x = b.cur.x, c.y = b.cur.y, c.z = b.cur.z;
++            c.bits = Added;
++            c.gained = b.cur.items;
++            std::sort(c.gained.begin(), c.gained.end());
++            r.changes.push_back(std::move(c));
++            b.advance(r.notes);
++            continue;
++        }
++        const TileRec &p = a.cur, &q = b.cur;
++        c.x = p.x, c.y = p.y, c.z = p.z;
++        if (p.ground != q.ground) c.bits |= Ground;
++        if (p.items != q.items) {
++            c.bits |= Items;
++            c.lost = detail::minus(p.items, q.items);
++            c.gained = detail::minus(q.items, p.items);
++        }
++        if (p.house != q.house || p.flags != q.flags) c.bits |= HouseFlags;
++        if (c.bits) r.changes.push_back(std::move(c));
++        else ++r.unchanged;
++        a.advance(r.notes);
++        b.advance(r.notes);
++    }
++    r.orderOk = !a.bad && !b.bad;
++    r.oldTiles = a.count;
++    r.newTiles = b.count;
++
++    // ---- moves: a pure loser and a pure gainer of the same item set within moveRange on the same floor
++    std::unordered_map<uint64_t, size_t> at;
++    at.reserve(r.changes.size() * 2 + 1);
++    for (size_t i = 0; i < r.changes.size(); ++i) at[detail::key(r.changes[i].x, r.changes[i].y, r.changes[i].z)] = i;
++    std::vector<uint8_t> matched(r.changes.size(), 0);
++    const int R = o.moveRange;
++    for (size_t i = 0; i < r.changes.size(); ++i) {
++        Change &l = r.changes[i];
++        if (l.lost.empty() || !l.gained.empty()) continue;
++        size_t best = size_t(-1);
++        int bestD = R + 1;
++        for (int dy = -R; dy <= R; ++dy)
++            for (int dx = -R; dx <= R; ++dx) {
++                if (!dx && !dy) continue;
++                const auto it = at.find(detail::key(l.x + dx, l.y + dy, l.z));
++                if (it == at.end()) continue;
++                const size_t j = it->second;
++                const Change &g = r.changes[j];
++                if (matched[j] || g.x != l.x + dx || g.y != l.y + dy || g.z != l.z) continue;
++                if (!g.lost.empty() || g.gained != l.lost) continue;
++                const int d = std::max(std::abs(dx), std::abs(dy));
++                if (d < bestD || (d == bestD && j < best)) {
++                    bestD = d;
++                    best = j;
++                }
++            }
++        if (best == size_t(-1)) continue;
++        Change &g = r.changes[best];
++        matched[best] = matched[i] = 1;
++        l.bits = uint8_t((l.bits & ~Items) | Moved);
++        g.bits = uint8_t((g.bits & ~Items) | Moved);
++        l.partnerX = g.x;
++        l.partnerY = g.y;
++        g.partnerX = l.x;
++        g.partnerY = l.y;
++        ++r.moves;
++    }
++
++    // ---- counts per floor and kind
++    std::map<int, FloorCount> fl;
++    for (const Change &c : r.changes) {
++        FloorCount &f = fl[c.z];
++        f.z = c.z;
++        ++f.tiles;
++        for (int k = 0; k < KindCount; ++k)
++            if (c.bits & (1u << k)) {
++                ++f.kinds[k];
++                ++r.kinds[k];
++            }
++    }
++    for (const auto &kv : fl) r.floors.push_back(kv.second);
++
++    // ---- regions: union of changed tiles of one floor within regionGap + 1 (Chebyshev), by buckets of that size
++    const size_t n = r.changes.size();
++    std::vector<size_t> parent(n);
++    std::iota(parent.begin(), parent.end(), size_t(0));
++    auto findRoot = [&](size_t v) {
++        while (parent[v] != v) {
++            parent[v] = parent[parent[v]];
++            v = parent[v];
++        }
++        return v;
++    };
++    const int cell = o.regionGap + 1;
++    auto bucketOf = [&](int v) { return v >= 0 ? v / cell : -((-v + cell - 1) / cell); };
++    std::unordered_map<uint64_t, std::vector<size_t>> buckets;
++    buckets.reserve(n + 1);
++    for (size_t i = 0; i < n; ++i)
++        buckets[detail::key(bucketOf(r.changes[i].x), bucketOf(r.changes[i].y), r.changes[i].z)].push_back(i);
++    for (size_t i = 0; i < n; ++i) {
++        const Change &c = r.changes[i];
++        const int bx = bucketOf(c.x), by = bucketOf(c.y);
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) {
++                const auto it = buckets.find(detail::key(bx + dx, by + dy, c.z));
++                if (it == buckets.end()) continue;
++                for (size_t j : it->second) {
++                    if (j <= i) continue;
++                    const Change &d = r.changes[j];
++                    if (d.z != c.z || std::max(std::abs(d.x - c.x), std::abs(d.y - c.y)) > cell) continue;
++                    const size_t ra = findRoot(i), rb = findRoot(j);
++                    if (ra != rb) parent[std::max(ra, rb)] = std::min(ra, rb);
++                }
++            }
++    }
++    std::map<size_t, Box> boxes;
++    for (size_t i = 0; i < n; ++i) {
++        const Change &c = r.changes[i];
++        const size_t root = findRoot(i);
++        auto it = boxes.find(root);
++        if (it == boxes.end()) {
++            boxes[root] = Box{c.z, c.x, c.y, c.x, c.y, 1};
++        } else {
++            Box &b = it->second;
++            b.x0 = std::min(b.x0, c.x);
++            b.y0 = std::min(b.y0, c.y);
++            b.x1 = std::max(b.x1, c.x);
++            b.y1 = std::max(b.y1, c.y);
++            ++b.tiles;
++        }
++    }
++    for (const auto &kv : boxes) r.regions.push_back(kv.second);
++    std::sort(r.regions.begin(), r.regions.end(),
++              [](const Box &p, const Box &q) { return std::tie(p.z, p.y0, p.x0, p.y1, p.x1) < std::tie(q.z, q.y0, q.x0, q.y1, q.x1); });
++    return r;
++}
++
++inline Result compareVectors(const std::vector<TileRec> &oldTiles, const std::vector<TileRec> &newTiles, const Options &o = {})
++{
++    size_t i = 0, j = 0;
++    auto na = [&](TileRec &t) {
++        if (i >= oldTiles.size()) return false;
++        t = oldTiles[i++];
++        return true;
++    };
++    auto nb = [&](TileRec &t) {
++        if (j >= newTiles.size()) return false;
++        t = newTiles[j++];
++        return true;
++    };
++    return compare(na, nb, o);
++}
++
++} // namespace cinders_mapdiff
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index bae16a3..48f131f 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -91,6 +91,7 @@ const Command commands[] = {
+     {"hunt_zones", "Hunt Zones", "Tools", "", "editor"},
+     {"safe_spots", "Find Safe Spots and Stuck Spawns", "Tools", "", "editor"},
+     {"action_unique_ids", "Action and Unique IDs", "Tools", "", "editor"},
++    {"compare_map_file", "Compare with Another Map File", "Tools", "", "editor"},
+     {"check_before_saving", "Check Before Saving", "File", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 5e66264..06578f7 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1143,6 +1143,9 @@ public:
+     // ("label, action|unique, from-to" a line); findings, the CSV, and the lowest free ids of a reserved range.
+     Q_INVOKABLE QVariantMap cindersIdScan(const QVariantMap &options);
+     Q_INVOKABLE QVariantMap cindersIdSuggest(const QString &kind, const QString &label, int count, const QString &reserved);
++    // Tools > "Compare with another map file": the other .otbm (or the open map's saved file) against the open map
++    Q_INVOKABLE QVariantMap cindersMapCompare(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearMapCompare();
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 29f87c3..bc66b53 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -39,6 +39,7 @@
+ #include "cinderspresave.h"
+ #include "cinderssafespot.h"
+ #include "cindersidregistry.h"
++#include "cindersmapdiff.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -122,6 +123,8 @@ struct CindersRuleState {
+     cinders_idregistry::Registry idRegistry;
+     bool idScanned = false;
+     QString idCsv;
++    // the marks layers of the last map compare, one a floor
++    std::vector<std::string> mapDiffLayers;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersmapdiff.cpp b/editor/map/mapview_cindersmapdiff.cpp
+new file mode 100644
+index 0000000..cd53195
+--- /dev/null
++++ b/editor/map/mapview_cindersmapdiff.cpp
+@@ -0,0 +1,232 @@
++// Cinders of Chaos: Tools > "Compare with another map file" (editor/core/cindersmapdiff.h). The other .otbm is read
++// read-only into its own OtbmReader (the way the terrain learner reads a source map), never into the open map, and
++// freed when the compare ends; with no file named, the open map's own file on disk (its last save) is read again.
++// Both maps are streamed to the core sorted by (z, y, x): floor by floor, in bands of 128 rows, each band sorted by
++// row and column, so only one band of each map is held at a time. The old map is the other file, the new map the
++// open one: a tile only in the open map is "added". A tile record is the ground (the first item when it is a ground),
++// the items above it by server id, the house id and the tile flags.
++// The panel shows the counts per floor and kind and the regions of changed tiles (a double-click goes to one); the
++// overlay of 0061 marks added tiles green, removed red, changed amber and moved items blue, one layer per floor (a
++// floor whose changes span more than 4096 x 4096 tiles is marked round the view only, named in the notes). Nothing
++// on the map changes. While the other map is read and compared the editor waits; both maps are in memory then.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QElapsedTimer>
++#include <algorithm>
++#include <array>
++#include <functional>
++#include <map>
++#include <tuple>
++
++namespace cmd = cinders_mapdiff;
++
++namespace {
++
++constexpr int kDiffBand = 128;             // rows a band
++constexpr int kDiffMarkSide = 4096;        // a floor's marks cover at most 4096 x 4096 tiles
++constexpr uint32_t kAdded = 0x9040c060u;   // green
++constexpr uint32_t kRemoved = 0x90f85149u; // red
++constexpr uint32_t kChanged = 0x90f0a020u; // amber
++constexpr uint32_t kMoved = 0xa0388bfdu;   // blue
++
++// the floors of a map with tiles and the rows they span
++std::map<int, std::pair<int, int>> floorRows(const OtbmReader &map)
++{
++    std::map<int, std::pair<int, int>> out;
++    for (const OtbmTile &tile : map.tiles()) {
++        auto it = out.find(tile.z);
++        if (it == out.end()) out.emplace(tile.z, std::make_pair(int(tile.y), int(tile.y)));
++        else {
++            it->second.first = std::min(it->second.first, int(tile.y));
++            it->second.second = std::max(it->second.second, int(tile.y));
++        }
++    }
++    return out;
++}
++
++// one map as a stream sorted by (z, y, x), a band of 128 rows at a time
++template <class Ground> struct BandStream {
++    const OtbmReader &map;
++    Ground isGround;
++    std::vector<std::tuple<int, int, int>> plan; // z, first row, last row of each floor
++    size_t floor = 0;
++    int band = 0;
++    bool bandRead = false;
++    std::vector<cmd::TileRec> buf;
++    size_t at = 0;
++
++    BandStream(const OtbmReader &m, Ground g, const std::map<int, std::pair<int, int>> &rows) : map(m), isGround(g)
++    {
++        for (const auto &kv : rows) plan.emplace_back(kv.first, kv.second.first, kv.second.second);
++        if (!plan.empty()) band = std::get<1>(plan.front());
++    }
++    bool fill()
++    {
++        while (floor < plan.size()) {
++            const int z = std::get<0>(plan[floor]), last = std::get<2>(plan[floor]);
++            if (band > last) {
++                ++floor;
++                if (floor < plan.size()) band = std::get<1>(plan[floor]);
++                continue;
++            }
++            const int y0 = band, y1 = std::min(last, band + kDiffBand - 1);
++            band = y1 + 1;
++            buf.clear();
++            at = 0;
++            map.forEachTileInRegion(0, y0, 65535, y1, z, [&](const OtbmTile &tile) {
++                cmd::TileRec r;
++                r.x = tile.x;
++                r.y = tile.y;
++                r.z = tile.z;
++                bool first = true;
++                for (const OtbmMapItem &mi : tile.items) {
++                    if (first && isGround(mi.server_id)) r.ground = mi.server_id;
++                    else r.items.push_back(mi.server_id);
++                    first = false;
++                }
++                r.house = tile.is_house ? static_cast<int>(tile.house_id) : 0;
++                r.flags = tile.flags;
++                buf.push_back(std::move(r));
++            });
++            std::sort(buf.begin(), buf.end(), [](const cmd::TileRec &a, const cmd::TileRec &b) { return std::tie(a.y, a.x) < std::tie(b.y, b.x); });
++            if (!buf.empty()) return true;
++        }
++        return false;
++    }
++    bool operator()(cmd::TileRec &out)
++    {
++        if (at >= buf.size() && !fill()) return false;
++        out = std::move(buf[at++]);
++        return true;
++    }
++};
++
++} // namespace
++
++// options: path (another .otbm; empty: the open map's own file on disk), moveRange (3), regionGap (2)
++QVariantMap MapView::cindersMapCompare(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    QString path = options.value(QStringLiteral("path")).toString().trimmed();
++    const bool savedFile = path.isEmpty();
++    if (savedFile) path = m_otbm->filePath();
++    if (path.isEmpty() || !QFileInfo::exists(path)) {
++        result.insert(QStringLiteral("error"), savedFile ? QStringLiteral("Compare: the open map has no file on disk yet; save it or pick another map.")
++                                                         : QStringLiteral("Compare: %1 does not exist.").arg(path));
++        return result;
++    }
++    QElapsedTimer timer;
++    timer.start();
++    cmd::Options o;
++    o.moveRange = options.value(QStringLiteral("moveRange"), 3).toInt();
++    o.regionGap = options.value(QStringLiteral("regionGap"), 2).toInt();
++
++    // the other map, read-only into its own reader
++    OtbmReader other;
++    if (m_otb) other.setItemTypes(m_otb->otbmItemTypes());
++    if (!other.loadFileDetached(path, {}, {})) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Compare: cannot read %1: %2").arg(path, other.errorString()));
++        return result;
++    }
++    const qint64 loadMs = timer.elapsed();
++    QStringList notes;
++    if (m_otbm->isDirty() && savedFile) notes << QStringLiteral("the open map has unsaved edits: they are what differs");
++    cmd::Result r;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        auto isGround = [this](int id) { return itemCategory(static_cast<uint16_t>(id)) == 0; };
++        BandStream<decltype(isGround)> oldStream(other, isGround, floorRows(other));
++        BandStream<decltype(isGround)> newStream(*m_otbm, isGround, floorRows(*m_otbm));
++        r = cmd::compare(std::ref(oldStream), std::ref(newStream), o);
++    }
++    for (const std::string &n : r.notes) notes << QString::fromStdString(n);
++
++    // the marks: one layer per floor over the box of its changes
++    CindersRuleState &st = cindersState();
++    for (const std::string &name : st.mapDiffLayers) cindersDropMarks(name);
++    st.mapDiffLayers.clear();
++    std::map<int, std::array<int, 4>> boxes;
++    for (const cmd::Change &c : r.changes) {
++        auto it = boxes.find(c.z);
++        if (it == boxes.end()) boxes.emplace(c.z, std::array<int, 4>{c.x, c.y, c.x, c.y});
++        else {
++            std::array<int, 4> &b = it->second;
++            b[0] = std::min(b[0], c.x);
++            b[1] = std::min(b[1], c.y);
++            b[2] = std::max(b[2], c.x);
++            b[3] = std::max(b[3], c.y);
++        }
++    }
++    const qreal ts = std::max(1, m_navigationController.tileSize());
++    const int vx = static_cast<int>(m_navigationController.originX() + width() / ts / 2);
++    const int vy = static_cast<int>(m_navigationController.originY() + height() / ts / 2);
++    for (auto &kv : boxes) {
++        std::array<int, 4> &b = kv.second;
++        if (b[2] - b[0] + 1 > kDiffMarkSide || b[3] - b[1] + 1 > kDiffMarkSide) {
++            const int nx0 = std::clamp(vx - kDiffMarkSide / 2, b[0], std::max(b[0], b[2] - kDiffMarkSide + 1));
++            const int ny0 = std::clamp(vy - kDiffMarkSide / 2, b[1], std::max(b[1], b[3] - kDiffMarkSide + 1));
++            b = {nx0, ny0, std::min(b[2], nx0 + kDiffMarkSide - 1), std::min(b[3], ny0 + kDiffMarkSide - 1)};
++            notes << QStringLiteral("floor %1: changes marked on %2 x %2 tiles round the view only").arg(kv.first).arg(kDiffMarkSide);
++        }
++        const int w = b[2] - b[0] + 1, h = b[3] - b[1] + 1;
++        std::vector<uint32_t> argb(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++        for (const cmd::Change &c : r.changes) {
++            if (c.z != kv.first || c.x < b[0] || c.y < b[1] || c.x > b[2] || c.y > b[3]) continue;
++            const uint32_t colour = c.has(cmd::Moved) ? kMoved : c.has(cmd::Added) ? kAdded : c.has(cmd::Removed) ? kRemoved : kChanged;
++            argb[static_cast<size_t>(c.y - b[1]) * static_cast<size_t>(w) + static_cast<size_t>(c.x - b[0])] = colour;
++        }
++        const std::string name = "mapdiff" + std::to_string(kv.first);
++        st.mapDiffLayers.push_back(name);
++        cindersSetMarks(name, b[0], b[1], kv.first, w, h, std::move(argb));
++    }
++
++    QVariantList floors;
++    for (const cmd::FloorCount &f : r.floors) {
++        QStringList parts;
++        for (int k = 0; k < cmd::KindCount; ++k)
++            if (f.kinds[k]) parts << QStringLiteral("%1 %2").arg(f.kinds[k]).arg(cindersBoth(cmd::kindLabel(k)));
++        floors.append(QVariantMap{{QStringLiteral("z"), f.z}, {QStringLiteral("tiles"), f.tiles}, {QStringLiteral("text"), parts.join(QStringLiteral(", "))}});
++    }
++    QVariantList regions;
++    for (const cmd::Box &b : r.regions)
++        regions.append(QVariantMap{{QStringLiteral("z"), b.z}, {QStringLiteral("x0"), b.x0}, {QStringLiteral("y0"), b.y0},
++                                   {QStringLiteral("x1"), b.x1}, {QStringLiteral("y1"), b.y1}, {QStringLiteral("tiles"), b.tiles},
++                                   {QStringLiteral("x"), (b.x0 + b.x1) / 2}, {QStringLiteral("y"), (b.y0 + b.y1) / 2}});
++    QVariantList kinds;
++    for (int k = 0; k < cmd::KindCount; ++k) kinds << r.kinds[k];
++    const QString log = QStringLiteral("Compare with %1: %2 (%3); old %4 tiles, new %5 tiles, %6 unchanged; read in %7 ms, compared in %8 ms.%9")
++                            .arg(savedFile ? QStringLiteral("the saved file") : QFileInfo(path).fileName(),
++                                 QString::fromStdString(r.summary(false)), QString::fromStdString(r.summary(true)))
++                            .arg(r.oldTiles).arg(r.newTiles).arg(r.unchanged).arg(loadMs).arg(timer.elapsed() - loadMs)
++                            .arg(notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("path"), path);
++    result.insert(QStringLiteral("changed"), r.changed());
++    result.insert(QStringLiteral("moves"), r.moves);
++    result.insert(QStringLiteral("kinds"), kinds);
++    result.insert(QStringLiteral("floors"), floors);
++    result.insert(QStringLiteral("regions"), regions);
++    result.insert(QStringLiteral("orderOk"), r.orderOk);
++    result.insert(QStringLiteral("text"), QString::fromStdString(r.text(false)));
++    result.insert(QStringLiteral("textPt"), QString::fromStdString(r.text(true)));
++    result.insert(QStringLiteral("summary"), QString::fromStdString(r.summary(false)));
++    result.insert(QStringLiteral("summaryPt"), QString::fromStdString(r.summary(true)));
++    result.insert(QStringLiteral("notes"), notes);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearMapCompare()
++{
++    if (!m_cindersState) return;
++    const std::vector<std::string> layers = m_cindersState->mapDiffLayers;
++    m_cindersState->mapDiffLayers.clear();
++    for (const std::string &name : layers) cindersDropMarks(name);
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 59758af..6730638 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -75,6 +75,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("presave")) return {"Check before saving...", "Verificar antes de salvar..."};
+     if (key == QLatin1String("safeSpots")) return {"Find safe spots and stuck spawns", "Achar safe spots e spawns presos"};
+     if (key == QLatin1String("idRegistry")) return {"Action and unique IDs", "IDs de ação e únicos"};
++    if (key == QLatin1String("mapCompare")) return {"Compare with another map file", "Comparar com outro mapa"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 87d27fc..1148f9f 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -410,6 +410,7 @@ DmeWindow {
+         cindersHuntZonePrefs: cindersHuntZonePrefs
+         cindersSafeSpotPrefs: cindersSafeSpotPrefs
+         cindersIdRegistryPrefs: cindersIdRegistryPrefs
++        cindersMapDiffPrefs: cindersMapDiffPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -632,6 +633,19 @@ DmeWindow {
+     }
+     readonly property bool cindersIdRegistryDocked: cindersIdRegistryPrefs.shown && app.started && cindersIdRegistryPrefs.side !== "float"
+     readonly property real cindersIdRegistryWidth: Math.min(Math.max(320, cindersIdRegistryPrefs.width), Math.max(320, root.width / 3))
++    // Cinders of Chaos: the Compare with another map file panel
++    Settings {
++        id: cindersMapDiffPrefs
++        category: "cindersMapDiff"
++        property bool shown: false
++        property string side: "right"
++        property int width: 380
++        property int floatX: 140
++        property int floatY: 140
++        property string otherPath: ""
++    }
++    readonly property bool cindersMapDiffDocked: cindersMapDiffPrefs.shown && app.started && cindersMapDiffPrefs.side !== "float"
++    readonly property real cindersMapDiffWidth: Math.min(Math.max(320, cindersMapDiffPrefs.width), Math.max(320, root.width / 3))
+     // the zones of a map are read when it loads (<map>.zones.json) and written when it is saved by hand and they changed
+     Connections {
+         target: Backend.otbmReader
+@@ -650,6 +664,7 @@ DmeWindow {
+                                     +(cindersHuntZoneDocked && cindersHuntZonePrefs.side==="left" ? cindersHuntZoneWidth+6 : 0)
+                                     +(cindersSafeSpotDocked && cindersSafeSpotPrefs.side==="left" ? cindersSafeSpotWidth+6 : 0)
+                                     +(cindersIdRegistryDocked && cindersIdRegistryPrefs.side==="left" ? cindersIdRegistryWidth+6 : 0)
++                                    +(cindersMapDiffDocked && cindersMapDiffPrefs.side==="left" ? cindersMapDiffWidth+6 : 0)
+     readonly property real mapRight: baseMapRight+(previewDocked && prefs.ingamePreviewDockSide==="right" ? previewDockWidth+6 : 0)
+                                      +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="right" ? cindersMapErrorsWidth+6 : 0)
+                                      +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="right" ? cindersAutoBrushWidth+6 : 0)
+@@ -658,6 +673,7 @@ DmeWindow {
+                                      +(cindersHuntZoneDocked && cindersHuntZonePrefs.side==="right" ? cindersHuntZoneWidth+6 : 0)
+                                      +(cindersSafeSpotDocked && cindersSafeSpotPrefs.side==="right" ? cindersSafeSpotWidth+6 : 0)
+                                      +(cindersIdRegistryDocked && cindersIdRegistryPrefs.side==="right" ? cindersIdRegistryWidth+6 : 0)
++                                     +(cindersMapDiffDocked && cindersMapDiffPrefs.side==="right" ? cindersMapDiffWidth+6 : 0)
+     CindersMapErrorsPanel {
+         id: cindersMapErrorsPanel
+         objectName: "cindersMapErrorsPanel"
+@@ -818,6 +834,37 @@ DmeWindow {
+                         - (root.cindersSafeSpotDocked && cindersSafeSpotPrefs.side === "right" ? root.cindersSafeSpotWidth + 6 : 0) - width
+         y: floating ? Math.min(cindersIdRegistryPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersMapDiffPanel {
++        id: cindersMapDiffPanel
++        objectName: "cindersMapDiffPanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersMapDiffPrefs
++        visible: cindersMapDiffPrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 400 : root.cindersMapDiffWidth
++        height: floating ? Math.min(520, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersMapDiffPrefs.floatX, root.width - 120)
++                    : cindersMapDiffPrefs.side === "left"
++                      ? root.baseMapLeft + (root.previewDocked && prefs.ingamePreviewDockSide === "left" ? root.previewDockWidth + 6 : 0)
++                        + (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "left" ? root.cindersMapErrorsWidth + 6 : 0)
++                        + (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "left" ? root.cindersAutoBrushWidth + 6 : 0)
++                        + (root.cindersReachDocked && cindersReachPrefs.side === "left" ? root.cindersReachWidth + 6 : 0)
++                        + (root.cindersReplaceDocked && cindersReplacePrefs.side === "left" ? root.cindersReplaceWidth + 6 : 0)
++                        + (root.cindersHuntZoneDocked && cindersHuntZonePrefs.side === "left" ? root.cindersHuntZoneWidth + 6 : 0)
++                        + (root.cindersSafeSpotDocked && cindersSafeSpotPrefs.side === "left" ? root.cindersSafeSpotWidth + 6 : 0)
++                        + (root.cindersIdRegistryDocked && cindersIdRegistryPrefs.side === "left" ? root.cindersIdRegistryWidth + 6 : 0)
++                      : root.width - root.baseMapRight - (root.previewDocked && prefs.ingamePreviewDockSide === "right" ? root.previewDockWidth + 6 : 0)
++                        - (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "right" ? root.cindersMapErrorsWidth + 6 : 0)
++                        - (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "right" ? root.cindersAutoBrushWidth + 6 : 0)
++                        - (root.cindersReachDocked && cindersReachPrefs.side === "right" ? root.cindersReachWidth + 6 : 0)
++                        - (root.cindersReplaceDocked && cindersReplacePrefs.side === "right" ? root.cindersReplaceWidth + 6 : 0)
++                        - (root.cindersHuntZoneDocked && cindersHuntZonePrefs.side === "right" ? root.cindersHuntZoneWidth + 6 : 0)
++                        - (root.cindersSafeSpotDocked && cindersSafeSpotPrefs.side === "right" ? root.cindersSafeSpotWidth + 6 : 0)
++                        - (root.cindersIdRegistryDocked && cindersIdRegistryPrefs.side === "right" ? root.cindersIdRegistryWidth + 6 : 0) - width
++        y: floating ? Math.min(cindersMapDiffPrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+diff --git a/editor/qml/components/CindersMapDiffPanel.qml b/editor/qml/components/CindersMapDiffPanel.qml
+new file mode 100644
+index 0000000..317afee
+--- /dev/null
++++ b/editor/qml/components/CindersMapDiffPanel.qml
+@@ -0,0 +1,233 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the "Compare with another map file" panel (editor/core/cindersmapdiff.h). Pick another .otbm (kept
++// in the settings) or leave it empty to compare with the open map's own file on disk (its last save). The other map is
++// read read-only into its own reader; the open map is never swapped. The panel shows the counts per floor and kind and
++// the regions of changed tiles; a double-click goes to a region. The overlay marks added tiles green, removed red,
++// changed amber and moved items blue. Docked left or right of the map, or floating over it.
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var floors: []
++    property var regions: []
++    property string reportText: ""
++    property string logText: ""
++    readonly property bool floating: prefs.side === "float"
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function run() {
++        const r = mapCtrl.cindersMapCompare({
++            path: prefs.otherPath,
++            moveRange: moveSpin.value,
++            regionGap: gapSpin.value
++        });
++        floors = r.success ? r.floors : [];
++        regions = r.success ? r.regions : [];
++        reportText = r.success ? r.text + "\n" + r.textPt : "";
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && !r.success)
++            appCtrl.showToast(logText);
++    }
++
++    FileDialog {
++        id: fileDialog
++        title: "Other map file (Outro mapa)"
++        fileMode: FileDialog.OpenFile
++        nameFilters: ["Map files (*.otbm)", "All files (*)"]
++        onAccepted: panel.prefs.otherPath = Backend.fileTools.toLocalFile(selectedFile)
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                width: parent.width - 130
++                elide: Text.ElideRight
++                text: panel.mapCtrl.cindersRuleLabel("mapCompare")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "x"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                text: "Map file..."
++                onClicked: fileDialog.open()
++            }
++            DmeButton {
++                text: "Saved file"
++                enabled: panel.prefs.otherPath !== ""
++                onClicked: panel.prefs.otherPath = ""
++            }
++        }
++        Text {
++            width: parent.width
++            elide: Text.ElideMiddle
++            text: panel.prefs.otherPath === "" ? "the open map's saved file (o arquivo salvo do mapa aberto)" : panel.prefs.otherPath
++            color: "#8b949e"
++            font.pixelSize: 10
++        }
++        Grid {
++            columns: 4
++            columnSpacing: 6
++            rowSpacing: 4
++            Text {
++                text: "Move range"
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            DmeSpinBox {
++                id: moveSpin
++                width: 70
++                from: 0
++                to: 16
++                value: 3
++            }
++            Text {
++                text: "Region gap"
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            DmeSpinBox {
++                id: gapSpin
++                width: 70
++                from: 0
++                to: 64
++                value: 2
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersMapCompare"
++                text: "Compare (Comparar)"
++                enabled: Backend.otbmReader.loaded
++                onClicked: panel.run()
++            }
++            DmeButton {
++                text: "Copy"
++                enabled: panel.reportText !== ""
++                onClicked: {
++                    Backend.fileTools.setClipboard(panel.logText + "\n" + panel.reportText);
++                    panel.logText = "Report copied.";
++                }
++            }
++            DmeButton {
++                text: "Clear marks"
++                onClicked: {
++                    panel.mapCtrl.cindersClearMapCompare();
++                    panel.floors = [];
++                    panel.regions = [];
++                    panel.reportText = "";
++                    panel.logText = "";
++                }
++            }
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: panel.logText === ""
++                  ? "Compare marks added tiles green, removed red, changed amber and moved items blue. Double-click a region to go there."
++                  : panel.logText
++        }
++        Repeater {
++            model: panel.floors
++            delegate: Text {
++                required property var modelData
++                width: panel.width - 16
++                wrapMode: Text.WordWrap
++                text: "Floor " + modelData.z + ": " + modelData.tiles + " tiles; " + modelData.text
++                color: "#e6edf3"
++                font.pixelSize: 10
++            }
++        }
++        Text {
++            text: "Regions (Regiões): " + panel.regions.length
++            color: "#8b949e"
++            font.pixelSize: 10
++        }
++        ListView {
++            id: list
++            width: parent.width
++            height: Math.max(40, parent.height - y)
++            clip: true
++            model: panel.regions
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: rowItem
++                required property var modelData
++                required property int index
++                width: list.width
++                height: rowText.implicitHeight + 8
++                color: list.currentIndex === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                Text {
++                    id: rowText
++                    x: 8
++                    y: 4
++                    width: parent.width - 12
++                    wrapMode: Text.WordWrap
++                    text: rowItem.modelData.x0 + "," + rowItem.modelData.y0 + " - " + rowItem.modelData.x1 + "," + rowItem.modelData.y1 + ", floor "
++                          + rowItem.modelData.z + ": " + rowItem.modelData.tiles + " tiles"
++                    color: "#e6edf3"
++                    font.pixelSize: 11
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: list.currentIndex = rowItem.index
++                    onDoubleClicked: {
++                        list.currentIndex = rowItem.index;
++                        panel.mapCtrl.centerOnPosition(rowItem.modelData.x, rowItem.modelData.y, rowItem.modelData.z);
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 516330d..9430ee4 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -55,6 +55,7 @@ DmeMenuBar {
+     property var cindersHuntZonePrefs
+     property var cindersSafeSpotPrefs
+     property var cindersIdRegistryPrefs
++    property var cindersMapDiffPrefs
+     property var cindersPresaveDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+@@ -1026,6 +1027,16 @@ DmeMenuBar {
+             enabled: menuBar.cindersIdRegistryPrefs !== null && menuBar.cindersIdRegistryPrefs !== undefined
+             onTriggered: menuBar.cindersIdRegistryPrefs.shown = !menuBar.cindersIdRegistryPrefs.shown
+         }
++        // Cinders of Chaos: the open map against another map file, read-only, with the changes marked on the map
++        Action {
++            id: hotkeyAction_compare_map_file
++            shortcut: menuBar.commandShortcut("compare_map_file")
++            text: menuBar.mapView.cindersRuleLabel("mapCompare")
++            checkable: true
++            checked: menuBar.cindersMapDiffPrefs ? menuBar.cindersMapDiffPrefs.shown : false
++            enabled: menuBar.cindersMapDiffPrefs !== null && menuBar.cindersMapDiffPrefs !== undefined
++            onTriggered: menuBar.cindersMapDiffPrefs.shown = !menuBar.cindersMapDiffPrefs.shown
++        }
+         MenuSeparator {}
+ 
+ 

@@ -1,0 +1,1168 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 12:05:00 +0000
+Subject: [PATCH 6/6] Check towns: temple, depots, NPCs, houses and exits with
+ a score
+
+Tools > "Check towns (Verificar cidades)" opens a dialog
+(dialogs/CindersTownCheckDialog.qml). Check reads every town of the
+map:
+
+- the temple: the town's temple position;
+- the depots: items whose items.xml type is "depot" or whose name
+  holds "depot" or "locker", inside the search box (the temple plus
+  and minus the radius of the settings, two floors up and down);
+- the NPCs: creatures flagged NPC on the map inside the box, their
+  walk radius from the spawn that holds them, else 2;
+- the travels: optional, typed in the dialog one a line, "town,
+  destination, boat|carpet|other" and optionally the dock's
+  "x, y, z", kept in the settings;
+- the houses: the map's houses of the town with their entry;
+- the signs: items inside the box with a text, or whose name holds
+  "sign";
+- the hunt areas: the hunt zones of 0073 by their bounding box and
+  floors.
+
+The core walks from each temple through callbacks that read the map:
+walkable by the walk rule of Check reach (0061), the house id of a
+house tile, a door (items.xml type "door"), a floor change and where
+it leads (the floor change rule of 0078, or a teleport's
+destination).
+
+Each town gets a score out of 100 and a grade (Ready, Needs work, Not
+ready, with the pt-BR), its counts and the steps to its nearest depot;
+a click shows only its findings, a double-click goes to its temple.
+The findings (temple not walkable or in a house, no depot or one out
+of reach or far, an NPC out of reach, blocked or able to wander
+through a door or floor change, a house entry out of reach or inside
+the house, an unknown or unreachable travel, no hunt exit, an empty or
+unreachable sign) carry their fix in English and pt-BR; a double-click
+goes there. Copy puts the report on the clipboard.
+
+The walk, the checks and the scores are a plain C++17 header without
+Qt: editor/core/cinderstowncheck.h.
+
+MapView gains cindersTownCheck()
+(editor/map/mapview_cinderstowncheck.cpp). One new hotkey command,
+unbound.
+
+Result: nothing on the map changes.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cinderstowncheck.h                | 432 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   2 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/map/mapview_cinderstowncheck.cpp       | 246 ++++++++++
+ editor/qml/EditorScene.qml                    |  24 +-
+ editor/qml/components/MainMenuBar.qml         |   9 +
+ editor/qml/dialogs/CindersTownCheckDialog.qml | 221 +++++++++
+ .../qml/tools/CindersTownCheckDialogTool.qml  |  12 +
+ 12 files changed, 952 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cinderstowncheck.h
+ create mode 100644 editor/map/mapview_cinderstowncheck.cpp
+ create mode 100644 editor/qml/dialogs/CindersTownCheckDialog.qml
+ create mode 100644 editor/qml/tools/CindersTownCheckDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 20c3fa5..b59e297 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -212,6 +212,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersmapdiff.cpp
+     editor/map/mapview_cindersportalgraph.cpp
+     editor/map/mapview_cindershuntroute.cpp
++    editor/map/mapview_cinderstowncheck.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -252,6 +253,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersmapdiff.h
+     editor/core/cindersportalgraph.h
+     editor/core/cindershuntroute.h
++    editor/core/cinderstowncheck.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 5d5b754..bc4e525 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -106,6 +106,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersPresaveDialog.qml
+     editor/qml/dialogs/CindersPortalGraphDialog.qml
+     editor/qml/dialogs/CindersHuntRouteDialog.qml
++    editor/qml/dialogs/CindersTownCheckDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -220,6 +221,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersPresaveDialogTool.qml
+     editor/qml/tools/CindersPortalGraphDialogTool.qml
+     editor/qml/tools/CindersHuntRouteDialogTool.qml
++    editor/qml/tools/CindersTownCheckDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cinderstowncheck.h b/editor/core/cinderstowncheck.h
+new file mode 100644
+index 0000000..7c5cfa0
+--- /dev/null
++++ b/editor/core/cinderstowncheck.h
+@@ -0,0 +1,432 @@
++#ifndef CINDERSTOWNCHECK_H
++#define CINDERSTOWNCHECK_H
++
++// Town readiness check of the map editor (Cinders of Chaos): is a town ready for players?
++//
++// Each town gives its temple position, depot positions (the tile a player stands on to open the depot, or the
++// locker beside it), NPCs (name, position, walk radius), travel routes (boats, carpets: the destination town and
++// optionally the position of the travel NPC or dock), houses (their entry tile) and signs (position and text). The
++// map is read through a MapView of callbacks: walkable, house id of a tile, door, floor change, and where a floor
++// change leads. check() walks from each temple (8 directions, house tiles closed, floor changes followed through
++// floorLink) and reports:
++//  - TEMPLE_NOT_WALKABLE / TEMPLE_IN_HOUSE (errors)
++//  - NO_DEPOT (warning), DEPOT_UNREACHABLE (warning per depot), DEPOT_NONE_REACHABLE (error), DEPOT_FAR (warning:
++//    the nearest depot more than `depotSteps` steps from the temple)
++//  - NPC_UNREACHABLE (error: no reached tile within talking range), NPC_BLOCKED (warning: the NPC stands on a tile
++//    that is not walkable), NPC_WANDER (warning: a door or floor change inside the NPC's walk radius)
++//  - HOUSE_ENTRY_UNREACHABLE (warning), HOUSE_ENTRY_INSIDE (error: the entry is a house tile)
++//  - TRAVEL_UNKNOWN (error: no town of that name), TRAVEL_SELF (warning), TRAVEL_UNREACHABLE (warning)
++//  - NO_HUNT_EXIT (warning: the walk reaches no tile of any hunt area box)
++//  - SIGN_EMPTY / SIGN_UNREACHABLE (info)
++// and a score per town: 100 less 25 an error, 8 a warning, 2 an info (not below 0), with a grade.
++// The walk stops at `searchSteps` steps and `maxTiles` tiles (named in the notes when it stops early), so a big
++// open map stays bounded. Findings are sorted (town, severity, code, position); the same input gives the same
++// report. Bad input (no walkable callback, two towns of one name, a radius below 0) is named in `notes`, never a
++// crash.
++//
++// Header only, plain C++17 (cinderstilecore.h for the Label type): no Qt, no I/O. Tested by
++// mapeditor/tools/towncheck_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <functional>
++#include <string>
++#include <tuple>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++namespace cinders_towncheck {
++
++enum class Severity { Error = 0, Warning = 1, Info = 2 };
++
++struct Pos {
++    int x = 0, y = 0, z = 0;
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y && z == o.z; }
++};
++
++struct Npc {
++    std::string name;
++    Pos pos;
++    int radius = 2;
++};
++
++enum class TravelKind { Boat = 0, Carpet = 1, Other = 2 };
++
++// "boat" / "o barco"
++inline cinders_tile::Label travelWord(TravelKind k)
++{
++    if (k == TravelKind::Boat) return {"boat", "o barco"};
++    if (k == TravelKind::Carpet) return {"carpet", "o tapete"};
++    return {"route", "a rota"};
++}
++
++struct Travel {
++    std::string destination; // a town name
++    TravelKind kind = TravelKind::Boat;
++    bool hasPos = false;
++    Pos pos; // the travel NPC or dock
++};
++
++struct House {
++    std::string name;
++    Pos entry;
++};
++
++struct Sign {
++    Pos pos;
++    std::string text;
++};
++
++struct Town {
++    std::string name;
++    Pos temple;
++    std::vector<Pos> depots;
++    std::vector<Npc> npcs;
++    std::vector<Travel> travels;
++    std::vector<House> houses;
++    std::vector<Sign> signs;
++};
++
++struct Area {
++    std::string name;
++    Pos min, max;
++};
++
++struct MapView {
++    std::function<bool(int x, int y, int z)> walkable;          // required
++    std::function<int(int x, int y, int z)> house;              // house id, 0 = none
++    std::function<bool(int x, int y, int z)> door;
++    std::function<bool(int x, int y, int z)> floorChange;
++    std::function<bool(int x, int y, int z, Pos &to)> floorLink; // where a floor change leads (false: nowhere)
++};
++
++struct Options {
++    int depotSteps = 30;
++    int searchSteps = 400;
++    long maxTiles = 2000000;
++    int talkRange = 3; // an NPC or travel point is reached when a reached tile is this close (Chebyshev, same floor)
++    int signRange = 2;
++    int maxRadius = 20; // NPC walk radius checked at most
++};
++
++struct Finding {
++    int town = 0;
++    Severity severity = Severity::Info;
++    std::string code;
++    Pos at;
++    std::string en, pt, fixEn, fixPt;
++};
++
++struct TownScore {
++    std::string name;
++    int score = 100;
++    int errors = 0, warnings = 0, infos = 0;
++    long reachedTiles = 0;
++    int nearestDepot = -1; // steps, -1 none reached
++    bool huntExit = false;
++    cinders_tile::Label grade{"", ""};
++};
++
++inline cinders_tile::Label panelTitle() { return {"Town readiness...", "Prontidão da cidade..."}; }
++
++inline cinders_tile::Label gradeOf(int score)
++{
++    if (score >= 90) return {"Ready", "Pronta"};
++    if (score >= 60) return {"Needs work", "Precisa de ajustes"};
++    return {"Not ready", "Não está pronta"};
++}
++
++struct Report {
++    std::vector<Finding> findings;
++    std::vector<TownScore> towns;
++    std::vector<std::string> notes;
++
++    int count(const std::string &code) const
++    {
++        int n = 0;
++        for (const Finding &f : findings) n += f.code == code;
++        return n;
++    }
++    const Finding *first(const std::string &code, int town = -1) const
++    {
++        for (const Finding &f : findings)
++            if (f.code == code && (town < 0 || f.town == town)) return &f;
++        return nullptr;
++    }
++
++    // a line per town, then its findings
++    std::string text(bool pt = false) const
++    {
++        std::string out;
++        for (size_t t = 0; t < towns.size(); ++t) {
++            const TownScore &s = towns[t];
++            out += s.name + ": " + std::to_string(s.score) + " (" + (pt ? s.grade.pt : s.grade.en) + "), " + std::to_string(s.errors)
++                   + (pt ? (s.errors == 1 ? " erro, " : " erros, ") : (s.errors == 1 ? " error, " : " errors, ")) + std::to_string(s.warnings)
++                   + (pt ? (s.warnings == 1 ? " aviso" : " avisos") : (s.warnings == 1 ? " warning" : " warnings")) + "\n";
++            for (const Finding &f : findings)
++                if (f.town == int(t)) out += "  " + std::string(pt ? f.pt : f.en) + "\n";
++        }
++        for (const std::string &n : notes) out += (pt ? "nota: " : "note: ") + n + "\n";
++        return out;
++    }
++};
++
++namespace detail {
++inline uint64_t key(int x, int y, int z)
++{
++    return (uint64_t(uint32_t(z) & 0xffu) << 48) | (uint64_t(uint32_t(y) & 0xffffffu) << 24) | uint64_t(uint32_t(x) & 0xffffffu);
++}
++inline std::string pos(const Pos &p) { return std::to_string(p.x) + "," + std::to_string(p.y) + "," + std::to_string(p.z); }
++} // namespace detail
++
++inline Report check(const std::vector<Town> &towns, const std::vector<Area> &hunts, const MapView &map, const Options &opt = {})
++{
++    Report r;
++    if (!map.walkable) {
++        r.notes.push_back("no walkable callback: nothing checked");
++        for (const Town &t : towns) {
++            TownScore s;
++            s.name = t.name;
++            s.score = 0;
++            s.grade = gradeOf(0);
++            r.towns.push_back(s);
++        }
++        return r;
++    }
++    Options o = opt;
++    if (o.searchSteps < 0) o.searchSteps = 0;
++    if (o.maxTiles < 1) o.maxTiles = 1;
++    if (o.talkRange < 0) o.talkRange = 0;
++    if (o.signRange < 0) o.signRange = 0;
++    if (hunts.empty() && !towns.empty()) r.notes.push_back("no hunt areas given: the hunt exit is not checked");
++    auto houseAt = [&](int x, int y, int z) { return map.house ? map.house(x, y, z) : 0; };
++    auto doorAt = [&](int x, int y, int z) { return map.door ? map.door(x, y, z) : false; };
++    auto fcAt = [&](int x, int y, int z) { return map.floorChange ? map.floorChange(x, y, z) : false; };
++    auto open = [&](int x, int y, int z) { return map.walkable(x, y, z) && houseAt(x, y, z) == 0; };
++
++    std::vector<std::string> names;
++    for (size_t t = 0; t < towns.size(); ++t) {
++        std::string n = towns[t].name.empty() ? "town " + std::to_string(t) : towns[t].name;
++        if (towns[t].name.empty()) r.notes.push_back("a town with no name is called \"" + n + "\"");
++        if (std::find(names.begin(), names.end(), n) != names.end()) r.notes.push_back("two towns are called \"" + n + "\"");
++        names.push_back(n);
++    }
++
++    std::vector<Finding> fs;
++    for (size_t ti = 0; ti < towns.size(); ++ti) {
++        const Town &tw = towns[ti];
++        const std::string &tn = names[ti];
++        const int T = int(ti);
++        auto add = [&](Severity s, const char *code, const Pos &at, std::string en, std::string pt, const cinders_tile::Label &fix) {
++            Finding f;
++            f.town = T;
++            f.severity = s;
++            f.code = code;
++            f.at = at;
++            f.en = tn + ": " + en;
++            f.pt = tn + ": " + pt;
++            f.fixEn = fix.en;
++            f.fixPt = fix.pt;
++            fs.push_back(std::move(f));
++        };
++        const Pos tp = tw.temple;
++        const std::string tps = detail::pos(tp);
++
++        // ---- temple
++        if (!map.walkable(tp.x, tp.y, tp.z))
++            add(Severity::Error, "TEMPLE_NOT_WALKABLE", tp, "the temple " + tps + " is not walkable", "o templo " + tps + " não é andável",
++                {"Clear the temple tile", "Libere o piso do templo"});
++        if (houseAt(tp.x, tp.y, tp.z) != 0)
++            add(Severity::Error, "TEMPLE_IN_HOUSE", tp, "the temple " + tps + " is inside a house", "o templo " + tps + " está dentro de uma casa",
++                {"Move the temple out of the house", "Tire o templo da casa"});
++
++        // ---- the walk from the temple
++        std::unordered_map<uint64_t, int> dist;
++        dist.reserve(4096);
++        std::vector<Pos> queue{tp};
++        dist[detail::key(tp.x, tp.y, tp.z)] = 0;
++        bool cut = false;
++        for (size_t k = 0; k < queue.size(); ++k) {
++            const Pos p = queue[k];
++            const int d = dist[detail::key(p.x, p.y, p.z)];
++            if (d >= o.searchSteps) continue;
++            auto visit = [&](const Pos &q) {
++                if (long(queue.size()) >= o.maxTiles) {
++                    cut = true;
++                    return;
++                }
++                const uint64_t kq = detail::key(q.x, q.y, q.z);
++                if (dist.count(kq) || !open(q.x, q.y, q.z)) return;
++                dist[kq] = d + 1;
++                queue.push_back(q);
++            };
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx)
++                    if (dx || dy) visit(Pos{p.x + dx, p.y + dy, p.z});
++            Pos to;
++            if (map.floorLink && fcAt(p.x, p.y, p.z) && map.floorLink(p.x, p.y, p.z, to)) visit(to);
++        }
++        if (cut) r.notes.push_back(tn + ": the walk stopped at " + std::to_string(o.maxTiles) + " tiles");
++        auto distAt = [&](const Pos &p) {
++            auto it = dist.find(detail::key(p.x, p.y, p.z));
++            return it == dist.end() ? -1 : it->second;
++        };
++        // the nearest reached tile within range of p on its floor: steps, -1 none
++        auto nearReached = [&](const Pos &p, int range) {
++            int best = -1;
++            for (int dy = -range; dy <= range; ++dy)
++                for (int dx = -range; dx <= range; ++dx) {
++                    const int d = distAt(Pos{p.x + dx, p.y + dy, p.z});
++                    if (d >= 0 && (best < 0 || d < best)) best = d;
++                }
++            return best;
++        };
++
++        TownScore score;
++        score.name = tn;
++        score.reachedTiles = long(queue.size());
++
++        // ---- depots
++        if (tw.depots.empty())
++            add(Severity::Warning, "NO_DEPOT", tp, "no depot", "nenhum depot", {"Place a depot near the temple", "Coloque um depot perto do templo"});
++        int nearest = -1;
++        Pos nearestAt;
++        for (const Pos &dp : tw.depots) {
++            const int d = nearReached(dp, 1);
++            if (d < 0) {
++                add(Severity::Warning, "DEPOT_UNREACHABLE", dp, "the depot at " + detail::pos(dp) + " cannot be reached from the temple",
++                    "o depot em " + detail::pos(dp) + " não é alcançável do templo", {"Open a way to the depot", "Abra um caminho até o depot"});
++                continue;
++            }
++            const int own = distAt(dp);
++            const int steps = own >= 0 ? own : d + 1; // a locker on a wall: one step more to stand beside it
++            if (nearest < 0 || steps < nearest) {
++                nearest = steps;
++                nearestAt = dp;
++            }
++        }
++        score.nearestDepot = nearest;
++        if (!tw.depots.empty() && nearest < 0)
++            add(Severity::Error, "DEPOT_NONE_REACHABLE", tp, "no depot can be reached from the temple", "nenhum depot é alcançável do templo",
++                {"Open a way to a depot", "Abra um caminho até um depot"});
++        else if (nearest > o.depotSteps)
++            add(Severity::Warning, "DEPOT_FAR", nearestAt,
++                "the nearest depot is " + std::to_string(nearest) + " steps from the temple (more than " + std::to_string(o.depotSteps) + ")",
++                "o depot mais perto fica a " + std::to_string(nearest) + " passos do templo (mais de " + std::to_string(o.depotSteps) + ")",
++                {"Move a depot closer to the temple", "Aproxime um depot do templo"});
++
++        // ---- NPCs
++        for (const Npc &np : tw.npcs) {
++            const std::string at = detail::pos(np.pos), nm = np.name.empty() ? std::string("an NPC") : np.name;
++            const std::string nmPt = np.name.empty() ? std::string("um NPC") : np.name;
++            if (!map.walkable(np.pos.x, np.pos.y, np.pos.z))
++                add(Severity::Warning, "NPC_BLOCKED", np.pos, nm + " stands on " + at + ", which is not walkable",
++                    nmPt + " está em " + at + ", que não é andável", {"Move the NPC onto a free tile", "Mova o NPC para um piso livre"});
++            if (nearReached(np.pos, o.talkRange) < 0)
++                add(Severity::Error, "NPC_UNREACHABLE", np.pos, nm + " at " + at + " cannot be reached from the temple",
++                    nmPt + " em " + at + " não é alcançável do templo", {"Open a way to the NPC", "Abra um caminho até o NPC"});
++            int rad = np.radius;
++            if (rad < 0) {
++                r.notes.push_back(tn + ": " + nm + " has radius " + std::to_string(rad) + ": taken as 0");
++                rad = 0;
++            }
++            rad = std::min(rad, o.maxRadius);
++            bool found = false;
++            for (int dy = -rad; dy <= rad && !found; ++dy)
++                for (int dx = -rad; dx <= rad && !found; ++dx) {
++                    const int x = np.pos.x + dx, y = np.pos.y + dy;
++                    const bool isDoor = doorAt(x, y, np.pos.z), isFc = fcAt(x, y, np.pos.z);
++                    if (!isDoor && !isFc) continue;
++                    found = true;
++                    const Pos w{x, y, np.pos.z};
++                    add(Severity::Warning, "NPC_WANDER", w,
++                        nm + " can walk onto the " + (isDoor ? "door" : "floor change") + " at " + detail::pos(w) + " (radius " + std::to_string(rad) + ")",
++                        nmPt + " pode andar até " + (isDoor ? "a porta" : "a troca de andar") + " em " + detail::pos(w) + " (raio " + std::to_string(rad) + ")",
++                        {"Shrink the NPC's radius or move it", "Diminua o raio do NPC ou mova-o"});
++                }
++        }
++
++        // ---- houses
++        for (const House &h : tw.houses) {
++            const std::string at = detail::pos(h.entry), nm = h.name.empty() ? std::string("a house") : h.name;
++            const std::string nmPt = h.name.empty() ? std::string("uma casa") : h.name;
++            if (houseAt(h.entry.x, h.entry.y, h.entry.z) != 0)
++                add(Severity::Error, "HOUSE_ENTRY_INSIDE", h.entry, "the entry of " + nm + " at " + at + " is a house tile",
++                    "a entrada de " + nmPt + " em " + at + " é um piso de casa", {"Set the entry outside the door", "Ponha a entrada fora da porta"});
++            else if (distAt(h.entry) < 0)
++                add(Severity::Warning, "HOUSE_ENTRY_UNREACHABLE", h.entry, "the entry of " + nm + " at " + at + " cannot be reached",
++                    "a entrada de " + nmPt + " em " + at + " não é alcançável", {"Open a way to the entry", "Abra um caminho até a entrada"});
++        }
++
++        // ---- travel
++        for (const Travel &tr : tw.travels) {
++            const std::string kEn = travelWord(tr.kind).en, kPt = travelWord(tr.kind).pt;
++            const auto it = std::find(names.begin(), names.end(), tr.destination);
++            const Pos at = tr.hasPos ? tr.pos : tp;
++            if (it == names.end())
++                add(Severity::Error, "TRAVEL_UNKNOWN", at, "the " + kEn + " goes to \"" + tr.destination + "\", a town that does not exist",
++                    kPt + " vai para \"" + tr.destination + "\", uma cidade que não existe",
++                    {"Fix the destination name", "Corrija o nome do destino"});
++            else if (size_t(it - names.begin()) == ti)
++                add(Severity::Warning, "TRAVEL_SELF", at, "the " + kEn + " goes to the town itself", kPt + " vai para a própria cidade",
++                    {"Point it at another town", "Aponte para outra cidade"});
++            if (tr.hasPos && nearReached(tr.pos, o.talkRange) < 0)
++                add(Severity::Warning, "TRAVEL_UNREACHABLE", tr.pos, "the " + kEn + " to \"" + tr.destination + "\" at " + detail::pos(tr.pos) + " cannot be reached",
++                    kPt + " para \"" + tr.destination + "\" em " + detail::pos(tr.pos) + " não é alcançável",
++                    {"Open a way to the dock", "Abra um caminho até o cais"});
++        }
++
++        // ---- hunt exit
++        if (!hunts.empty()) {
++            for (const Pos &p : queue) {
++                for (const Area &a : hunts)
++                    if (p.x >= std::min(a.min.x, a.max.x) && p.x <= std::max(a.min.x, a.max.x) && p.y >= std::min(a.min.y, a.max.y) &&
++                        p.y <= std::max(a.min.y, a.max.y) && p.z >= std::min(a.min.z, a.max.z) && p.z <= std::max(a.min.z, a.max.z)) {
++                        score.huntExit = true;
++                        break;
++                    }
++                if (score.huntExit) break;
++            }
++            if (!score.huntExit)
++                add(Severity::Warning, "NO_HUNT_EXIT", tp, "no hunt area can be reached on foot", "nenhuma área de caça é alcançável a pé",
++                    {"Open a way out of town to a hunt", "Abra uma saída da cidade para uma hunt"});
++        }
++
++        // ---- signs
++        for (const Sign &sg : tw.signs) {
++            const std::string at = detail::pos(sg.pos);
++            bool blank = true;
++            for (char c : sg.text)
++                if (c != ' ' && c != '\t' && c != '\n' && c != '\r') blank = false;
++            if (blank)
++                add(Severity::Info, "SIGN_EMPTY", sg.pos, "the sign at " + at + " has no text", "a placa em " + at + " não tem texto",
++                    {"Write the sign's text", "Escreva o texto da placa"});
++            if (nearReached(sg.pos, o.signRange) < 0)
++                add(Severity::Info, "SIGN_UNREACHABLE", sg.pos, "the sign at " + at + " cannot be read from a reached tile",
++                    "a placa em " + at + " não pode ser lida de um piso alcançável", {"Move the sign next to a path", "Coloque a placa junto a um caminho"});
++        }
++
++        for (const Finding &f : fs)
++            if (f.town == T) {
++                if (f.severity == Severity::Error) ++score.errors;
++                else if (f.severity == Severity::Warning) ++score.warnings;
++                else ++score.infos;
++            }
++        score.score = std::max(0, 100 - 25 * score.errors - 8 * score.warnings - 2 * score.infos);
++        score.grade = gradeOf(score.score);
++        r.towns.push_back(score);
++    }
++    std::stable_sort(fs.begin(), fs.end(), [](const Finding &a, const Finding &b) {
++        return std::make_tuple(a.town, int(a.severity), a.code, a.at.z, a.at.y, a.at.x) <
++               std::make_tuple(b.town, int(b.severity), b.code, b.at.z, b.at.y, b.at.x);
++    });
++    r.findings = std::move(fs);
++    return r;
++}
++
++} // namespace cinders_towncheck
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 0d3e283..5844696 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -94,6 +94,7 @@ const Command commands[] = {
+     {"compare_map_file", "Compare with Another Map File", "Tools", "", "editor"},
+     {"portal_graph", "Teleports and Stairs Graph", "Tools", "", "editor"},
+     {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
++    {"check_towns", "Check Towns", "Tools", "", "editor"},
+     {"check_before_saving", "Check Before Saving", "File", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 30e1c54..804a142 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1151,6 +1151,8 @@ public:
+     // Tools > "Plan hunt route": a loop over the spawns of a hunt zone or the selection and its experience an hour
+     Q_INVOKABLE QVariantMap cindersHuntRoute(const QVariantMap &options);
+     Q_INVOKABLE void cindersClearHuntRoute();
++    // Tools > "Check towns": temple, depots, NPCs, travels, houses, signs and hunt exits of every town with a score
++    Q_INVOKABLE QVariantMap cindersTownCheck(const QVariantMap &options);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index b686eb7..028696a 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -42,6 +42,7 @@
+ #include "cindersmapdiff.h"
+ #include "cindersportalgraph.h"
+ #include "cindershuntroute.h"
++#include "cinderstowncheck.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index e090aa7..adfe951 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -79,6 +79,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("portalGraph")) return {"Teleports and stairs graph", "Grafo de teleports e escadas"};
+     if (key == QLatin1String("huntRoute")) return {"Plan hunt route", "Planejar rota da hunt"};
+     if (key == QLatin1String("routeEntranceHere")) return {"Set hunt route entrance here", "Definir entrada da rota aqui"};
++    if (key == QLatin1String("townCheck")) return {"Check towns", "Verificar cidades"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_cinderstowncheck.cpp b/editor/map/mapview_cinderstowncheck.cpp
+new file mode 100644
+index 0000000..8fde467
+--- /dev/null
++++ b/editor/map/mapview_cinderstowncheck.cpp
+@@ -0,0 +1,246 @@
++// Cinders of Chaos: Tools > "Check towns" (editor/core/cinderstowncheck.h). Every town of the map is read:
++//  - the temple: the town's temple position;
++//  - the depots: items whose items.xml type is "depot" or whose name holds "depot" or "locker", inside the search
++//    box (the temple plus and minus the radius of the settings, two floors up and down);
++//  - the NPCs: creatures flagged NPC on the map inside the box, their walk radius from the spawn that holds them
++//    (else 2);
++//  - the travels: optional, typed in the dialog one a line ("town, destination, boat|carpet|other[, x, y, z]") and
++//    kept in the settings;
++//  - the houses: the map's houses of the town with their entry;
++//  - the signs: items inside the box with a text, or whose name holds "sign";
++//  - the hunt areas: the hunt zones of 0073 by their bounding box and floors.
++// The map is read through callbacks: walkable by the walk rule of Check reach (0061), the house id of a house tile,
++// a door (items.xml type "door"), a floor change and where it leads (the floor change rule of 0078, or a teleport's
++// destination). The dialog shows each town's score and grade, the findings with their fix (a double-click goes
++// there) and Copy. Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QElapsedTimer>
++#include <algorithm>
++#include <map>
++
++namespace ctc = cinders_towncheck;
++namespace chz = cinders_huntzone;
++
++namespace {
++
++QString severityText(ctc::Severity s)
++{
++    switch (s) {
++    case ctc::Severity::Error: return QStringLiteral("Error (Erro)");
++    case ctc::Severity::Warning: return QStringLiteral("Warning (Aviso)");
++    case ctc::Severity::Info: return QStringLiteral("Info (Informação)");
++    }
++    return QString();
++}
++
++QString both(const std::string &en, const std::string &pt)
++{
++    return pt.empty() || pt == en ? QString::fromStdString(en) : QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QLatin1Char(')');
++}
++
++} // namespace
++
++// options: radius (60), depotSteps (30), searchSteps (400), travels (text, one a line)
++QVariantMap MapView::cindersTownCheck(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    if (m_otbm->towns().empty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Check towns: the map has no town (Map > Towns)."));
++        return result;
++    }
++    QElapsedTimer timer;
++    timer.start();
++    const int radius = std::clamp(options.value(QStringLiteral("radius"), 60).toInt(), 1, 512);
++    ctc::Options o;
++    o.depotSteps = std::clamp(options.value(QStringLiteral("depotSteps"), 30).toInt(), 1, 10000);
++    o.searchSteps = std::clamp(options.value(QStringLiteral("searchSteps"), 400).toInt(), 1, 100000);
++    QStringList notes;
++
++    // the travels typed in the dialog: "town, destination, boat|carpet|other[, x, y, z]"
++    std::multimap<QString, ctc::Travel> travels;
++    int lineNo = 0;
++    for (const QString &raw : options.value(QStringLiteral("travels")).toString().split(QLatin1Char('\n'))) {
++        ++lineNo;
++        const QString line = raw.trimmed();
++        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) continue;
++        const QStringList parts = line.split(QLatin1Char(','));
++        if (parts.size() < 2) {
++            notes << QStringLiteral("travel line %1 skipped: write \"town, destination, boat|carpet|other[, x, y, z]\"").arg(lineNo);
++            continue;
++        }
++        ctc::Travel t;
++        t.destination = parts.value(1).trimmed().toStdString();
++        const QString kind = parts.value(2).trimmed().toLower();
++        t.kind = kind.startsWith(QLatin1String("carpet")) || kind.startsWith(QLatin1String("tapete")) ? ctc::TravelKind::Carpet
++                 : kind.isEmpty() || kind.startsWith(QLatin1String("boat")) || kind.startsWith(QLatin1String("barco")) ? ctc::TravelKind::Boat
++                                                                                                                       : ctc::TravelKind::Other;
++        if (parts.size() >= 6) {
++            bool okx = false, oky = false, okz = false;
++            t.pos = ctc::Pos{parts[3].trimmed().toInt(&okx), parts[4].trimmed().toInt(&oky), parts[5].trimmed().toInt(&okz)};
++            t.hasPos = okx && oky && okz;
++            if (!t.hasPos) notes << QStringLiteral("travel line %1: the position is not three numbers, left out").arg(lineNo);
++        }
++        travels.emplace(parts[0].trimmed().toLower(), t);
++    }
++
++    std::vector<ctc::Town> towns;
++    std::vector<ctc::Area> hunts;
++    ctc::Report r;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        auto isDoor = [this](int id) { return m_otb && m_otb->typeForServerId(id) == QLatin1String("door"); };
++        for (const OtbmTown &tw : m_otbm->towns()) {
++            ctc::Town t;
++            t.name = tw.name.toStdString();
++            t.temple = ctc::Pos{tw.temple_x, tw.temple_y, tw.temple_z};
++            const int bx0 = std::max(0, tw.temple_x - radius), by0 = std::max(0, tw.temple_y - radius);
++            const int bx1 = tw.temple_x + radius, by1 = tw.temple_y + radius;
++            struct SpawnAt { int x, y, r; };
++            std::vector<SpawnAt> spawnsHere;
++            std::vector<std::pair<std::string, ctc::Pos>> npcs;
++            for (int z = std::max(0, tw.temple_z - 2); z <= std::min(15, tw.temple_z + 2); ++z) {
++                m_otbm->forEachTileInRegion(bx0, by0, bx1, by1, z, [&](const OtbmTile &tile) {
++                    const ctc::Pos p{tile.x, tile.y, tile.z};
++                    if (tile.spawn_radius > 0) spawnsHere.push_back({tile.x, tile.y, tile.spawn_radius});
++                    if (!tile.creature_name.isEmpty() && tile.creature_is_npc) npcs.emplace_back(QString(tile.creature_name).toStdString(), p);
++                    bool depot = false;
++                    for (const OtbmMapItem &mi : tile.items) {
++                        if (!m_otb) break;
++                        const QString name = m_otb->nameForServerId(mi.server_id);
++                        if (m_otb->typeForServerId(mi.server_id) == QLatin1String("depot") || name.contains(QLatin1String("depot"), Qt::CaseInsensitive)
++                            || name.contains(QLatin1String("locker"), Qt::CaseInsensitive))
++                            depot = true;
++                        const QString text = mi.extra ? mi.extra->text : QString();
++                        if (!text.trimmed().isEmpty() || name.contains(QLatin1String("sign"), Qt::CaseInsensitive))
++                            t.signs.push_back(ctc::Sign{p, text.toStdString()});
++                    }
++                    if (depot) t.depots.push_back(p);
++                });
++            }
++            for (const auto &n : npcs) {
++                int rad = 2, bestD = 1 << 30;
++                for (const SpawnAt &s : spawnsHere) {
++                    const int d = std::max(std::abs(n.second.x - s.x), std::abs(n.second.y - s.y));
++                    if (d <= s.r && d < bestD) rad = s.r, bestD = d;
++                }
++                t.npcs.push_back(ctc::Npc{n.first, n.second, rad});
++            }
++            for (const OtbmHouse &h : m_otbm->houses())
++                if (h.townId == static_cast<int>(tw.id))
++                    t.houses.push_back(ctc::House{h.name.isEmpty() ? QStringLiteral("house %1").arg(h.id).toStdString() : h.name.toStdString(),
++                                                  ctc::Pos{h.entryX, h.entryY, h.entryZ}});
++            const auto range = travels.equal_range(tw.name.trimmed().toLower());
++            for (auto it = range.first; it != range.second; ++it) t.travels.push_back(it->second);
++            towns.push_back(std::move(t));
++        }
++        for (const auto &kv : travels) {
++            bool found = false;
++            for (const OtbmTown &tw : m_otbm->towns()) found |= tw.name.trimmed().toLower() == kv.first;
++            if (!found) notes << QStringLiteral("travel from \"%1\": no town of that name, left out").arg(kv.first);
++        }
++        if (m_cindersState)
++            for (const chz::Zone &zn : m_cindersState->zones) {
++                int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
++                if (!chz::validate(zn).empty() || zn.floors.empty() || !chz::bounds(zn, x1, y1, x2, y2)) continue;
++                const auto mm = std::minmax_element(zn.floors.begin(), zn.floors.end());
++                hunts.push_back(ctc::Area{zn.name, ctc::Pos{x1, y1, *mm.first}, ctc::Pos{x2, y2, *mm.second}});
++            }
++        if (hunts.empty()) notes << QStringLiteral("no hunt zone (Hunt zones panel): every town reads as having no hunt exit");
++
++        ctc::MapView view;
++        auto tileOf = [this](int x, int y, int z) -> const OtbmTile * {
++            if (x < 0 || y < 0 || z < 0 || z > 15) return nullptr;
++            return m_otbm->tileAt(x, y, z);
++        };
++        view.walkable = [this, tileOf](int x, int y, int z) {
++            const OtbmTile *t = tileOf(x, y, z);
++            return t && cindersWalkKind(t) != 0;
++        };
++        view.house = [tileOf](int x, int y, int z) {
++            const OtbmTile *t = tileOf(x, y, z);
++            return t && t->is_house ? static_cast<int>(t->house_id) : 0;
++        };
++        view.door = [tileOf, isDoor](int x, int y, int z) {
++            const OtbmTile *t = tileOf(x, y, z);
++            if (!t) return false;
++            for (const OtbmMapItem &mi : t->items)
++                if (isDoor(mi.server_id)) return true;
++            return false;
++        };
++        auto leads = [this, tileOf](int x, int y, int z, ctc::Pos &to) {
++            const OtbmTile *t = tileOf(x, y, z);
++            if (!t) return false;
++            for (const OtbmMapItem &mi : t->items)
++                if (mi.extra && mi.extra->has_teleport && (mi.extra->tele_x || mi.extra->tele_y || mi.extra->tele_z)) {
++                    to = ctc::Pos{mi.extra->tele_x, mi.extra->tele_y, mi.extra->tele_z};
++                    return true;
++                }
++            int tx = 0, ty = 0, tz = 0;
++            QString name;
++            if (cindersFloorLink(*t, tx, ty, tz, name) == 0) return false;
++            to = ctc::Pos{tx, ty, tz};
++            return true;
++        };
++        view.floorChange = [leads](int x, int y, int z) {
++            ctc::Pos to;
++            return leads(x, y, z, to);
++        };
++        view.floorLink = leads;
++        r = ctc::check(towns, hunts, view, o);
++    }
++    for (const std::string &n : r.notes) notes << QString::fromStdString(n);
++
++    QVariantList townRows;
++    for (size_t i = 0; i < r.towns.size(); ++i) {
++        const ctc::TownScore &s = r.towns[i];
++        const ctc::Pos temple = i < towns.size() ? towns[i].temple : ctc::Pos{};
++        townRows.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(s.name)},
++                                    {QStringLiteral("score"), s.score},
++                                    {QStringLiteral("grade"), cindersBoth(s.grade)},
++                                    {QStringLiteral("errors"), s.errors},
++                                    {QStringLiteral("warnings"), s.warnings},
++                                    {QStringLiteral("infos"), s.infos},
++                                    {QStringLiteral("reached"), static_cast<qint64>(s.reachedTiles)},
++                                    {QStringLiteral("nearestDepot"), s.nearestDepot},
++                                    {QStringLiteral("huntExit"), s.huntExit},
++                                    {QStringLiteral("depots"), i < towns.size() ? int(towns[i].depots.size()) : 0},
++                                    {QStringLiteral("npcs"), i < towns.size() ? int(towns[i].npcs.size()) : 0},
++                                    {QStringLiteral("houses"), i < towns.size() ? int(towns[i].houses.size()) : 0},
++                                    {QStringLiteral("signs"), i < towns.size() ? int(towns[i].signs.size()) : 0},
++                                    {QStringLiteral("x"), temple.x},
++                                    {QStringLiteral("y"), temple.y},
++                                    {QStringLiteral("z"), temple.z}});
++    }
++    QVariantList findings;
++    for (const ctc::Finding &f : r.findings)
++        findings.append(QVariantMap{{QStringLiteral("town"), f.town >= 0 && f.town < int(towns.size()) ? QString::fromStdString(towns[size_t(f.town)].name) : QString()},
++                                    {QStringLiteral("severity"), static_cast<int>(f.severity)},
++                                    {QStringLiteral("severityText"), severityText(f.severity)},
++                                    {QStringLiteral("code"), QString::fromStdString(f.code)},
++                                    {QStringLiteral("text"), both(f.en, f.pt)},
++                                    {QStringLiteral("fix"), both(f.fixEn, f.fixPt)},
++                                    {QStringLiteral("x"), f.at.x},
++                                    {QStringLiteral("y"), f.at.y},
++                                    {QStringLiteral("z"), f.at.z}});
++    QStringList scores;
++    for (const ctc::TownScore &s : r.towns) scores << QStringLiteral("%1 %2").arg(QString::fromStdString(s.name)).arg(s.score);
++    const QString log = QStringLiteral("Check towns: %1 town(s), %2 finding(s): %3; %4 ms.%5")
++                            .arg(r.towns.size()).arg(r.findings.size()).arg(scores.join(QStringLiteral(", "))).arg(timer.elapsed())
++                            .arg(notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("towns"), townRows);
++    result.insert(QStringLiteral("findings"), findings);
++    result.insert(QStringLiteral("text"), QString::fromStdString(r.text(false)));
++    result.insert(QStringLiteral("textPt"), QString::fromStdString(r.text(true)));
++    result.insert(QStringLiteral("notes"), notes);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 99ec023..ac84a99 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -413,6 +413,7 @@ DmeWindow {
+         cindersMapDiffPrefs: cindersMapDiffPrefs
+         cindersPortalGraphDialog: cindersPortalGraphDialog
+         cindersHuntRouteDialog: cindersHuntRouteDialog
++        cindersTownCheckDialog: cindersTownCheckDialog
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -1751,6 +1752,27 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: the readiness of every town of the map with a score
++    Settings {
++        id: cindersTownCheckPrefs
++        category: "cindersTownCheck"
++        property int radius: 60
++        property int depotSteps: 30
++        property string travels: ""
++    }
++    QtObject {
++        id: cindersTownCheckDialog
++        function open() {
++            if (!cindersTownCheckLoader.ensureLoaded()) return false;
++            cindersTownCheckLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersTownCheckLoader
++        toolSource: Qt.resolvedUrl("tools/CindersTownCheckDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 6cdbffb..39dd453 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -58,6 +58,7 @@ DmeMenuBar {
+     property var cindersMapDiffPrefs
+     property var cindersPortalGraphDialog
+     property var cindersHuntRouteDialog
++    property var cindersTownCheckDialog
+     property var cindersPresaveDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+@@ -1055,6 +1056,14 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded && menuBar.cindersHuntRouteDialog !== null && menuBar.cindersHuntRouteDialog !== undefined
+             onTriggered: menuBar.cindersHuntRouteDialog.open()
+         }
++        // Cinders of Chaos: the readiness of every town of the map with a score
++        Action {
++            id: hotkeyAction_check_towns
++            shortcut: menuBar.commandShortcut("check_towns")
++            text: menuBar.mapView.cindersRuleLabel("townCheck")
++            enabled: Backend.otbmReader.loaded && menuBar.cindersTownCheckDialog !== null && menuBar.cindersTownCheckDialog !== undefined
++            onTriggered: menuBar.cindersTownCheckDialog.open()
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/dialogs/CindersTownCheckDialog.qml b/editor/qml/dialogs/CindersTownCheckDialog.qml
+new file mode 100644
+index 0000000..a0a6f08
+--- /dev/null
++++ b/editor/qml/dialogs/CindersTownCheckDialog.qml
+@@ -0,0 +1,221 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: Tools > "Check towns" (editor/core/cinderstowncheck.h). Check reads every town of the map: its
++// temple, the depots, NPCs and signs inside the search box round the temple, its houses with their entry, the hunt
++// zones of the Hunt zones panel and the travels typed below (one a line, "town, destination, boat|carpet|other" and
++// optionally the dock's "x, y, z"; kept in the settings). Each town gets a score out of 100 and a grade; the findings
++// carry their fix, and a double-click goes there. Copy puts the report on the clipboard. Nothing on the map changes.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var towns: []
++    property var findings: []
++    property string reportText: ""
++    property string logText: ""
++    property string townFilter: ""
++
++    title: mapCtrl.cindersRuleLabel("townCheck")
++    width: 660
++    height: 660
++    movable: true
++    modal: false
++    dim: false
++
++    function run() {
++        prefs.radius = radiusSpin.value;
++        prefs.depotSteps = depotSpin.value;
++        prefs.travels = travelArea.text;
++        const r = mapCtrl.cindersTownCheck({
++            radius: radiusSpin.value,
++            depotSteps: depotSpin.value,
++            searchSteps: 400,
++            travels: travelArea.text
++        });
++        towns = r.success ? r.towns : [];
++        findings = r.success ? r.findings : [];
++        reportText = r.success ? r.text + "\n" + r.textPt : "";
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && !r.success)
++            appCtrl.showToast(logText);
++    }
++    function shownFindings() {
++        return townFilter === "" ? findings : findings.filter(f => f.town === townFilter);
++    }
++    function scoreColour(score) {
++        return score >= 90 ? "#7ee787" : score >= 60 ? "#f0a020" : "#f85149";
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 6
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Search radius (Raio)"
++                color: "#c9d1d9"
++            }
++            DmeSpinBox {
++                id: radiusSpin
++                width: 80
++                from: 1
++                to: 512
++                value: dialog.prefs.radius
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Depot within steps (Depot a passos)"
++                color: "#c9d1d9"
++            }
++            DmeSpinBox {
++                id: depotSpin
++                width: 80
++                from: 1
++                to: 1000
++                value: dialog.prefs.depotSteps
++            }
++        }
++        Text {
++            text: "Travels (Viagens): town, destination, boat|carpet|other[, x, y, z]"
++            color: "#8b949e"
++            font.pixelSize: 10
++        }
++        ScrollView {
++            width: dialog.width - 48
++            height: 60
++            clip: true
++            TextArea {
++                id: travelArea
++                text: dialog.prefs.travels
++                placeholderText: "Cinderhold, Ashport, boat, 1020, 990, 6"
++                color: "#c9d1d9"
++                font.family: "monospace"
++                font.pixelSize: 11
++                onEditingFinished: dialog.prefs.travels = text
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersTownCheckRun"
++                text: "Check (Verificar)"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.run()
++            }
++            DmeButton {
++                text: "Copy"
++                enabled: dialog.reportText !== ""
++                onClicked: {
++                    Backend.fileTools.setClipboard(dialog.reportText);
++                    dialog.logText = "Report copied.";
++                }
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        ListView {
++            id: townList
++            width: dialog.width - 48
++            height: Math.min(150, Math.max(30, dialog.towns.length * 24))
++            clip: true
++            model: dialog.towns
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: townItem
++                required property var modelData
++                required property int index
++                width: townList.width
++                height: 22
++                color: dialog.townFilter === modelData.name ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                Text {
++                    x: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    width: parent.width - 12
++                    elide: Text.ElideRight
++                    text: townItem.modelData.name + "  " + townItem.modelData.score + " " + townItem.modelData.grade + "  (" + townItem.modelData.errors
++                          + " errors, " + townItem.modelData.warnings + " warnings; " + townItem.modelData.depots + " depots, " + townItem.modelData.npcs
++                          + " NPCs, " + townItem.modelData.houses + " houses, nearest depot "
++                          + (townItem.modelData.nearestDepot >= 0 ? townItem.modelData.nearestDepot + " steps" : "none") + ")"
++                    color: dialog.scoreColour(townItem.modelData.score)
++                    font.pixelSize: 11
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: dialog.townFilter = dialog.townFilter === townItem.modelData.name ? "" : townItem.modelData.name
++                    onDoubleClicked: dialog.mapCtrl.centerOnPosition(townItem.modelData.x, townItem.modelData.y, townItem.modelData.z)
++                }
++            }
++        }
++        Text {
++            text: dialog.townFilter === "" ? "Findings of every town (click a town to show only its own)" : "Findings of " + dialog.townFilter
++            color: "#8b949e"
++            font.pixelSize: 10
++        }
++        ListView {
++            id: list
++            width: dialog.width - 48
++            height: Math.max(60, dialog.height - 420 - townList.height)
++            clip: true
++            model: dialog.shownFindings()
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: rowItem
++                required property var modelData
++                required property int index
++                width: list.width
++                height: rowText.implicitHeight + 8
++                color: list.currentIndex === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                Rectangle {
++                    x: 2
++                    y: 6
++                    width: 6
++                    height: 6
++                    radius: 3
++                    color: rowItem.modelData.severity === 0 ? "#f85149" : rowItem.modelData.severity === 1 ? "#f0a020" : "#58a6ff"
++                }
++                Column {
++                    id: rowText
++                    x: 12
++                    y: 4
++                    width: parent.width - 16
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: rowItem.modelData.town + ": " + rowItem.modelData.severityText + ": " + rowItem.modelData.text
++                        color: "#e6edf3"
++                        font.pixelSize: 11
++                    }
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: rowItem.modelData.x + ", " + rowItem.modelData.y + ", " + rowItem.modelData.z + "  Fix: " + rowItem.modelData.fix
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: list.currentIndex = rowItem.index
++                    onDoubleClicked: {
++                        list.currentIndex = rowItem.index;
++                        dialog.mapCtrl.centerOnPosition(rowItem.modelData.x, rowItem.modelData.y, rowItem.modelData.z);
++                    }
++                }
++            }
++        }
++        Text {
++            width: dialog.width - 48
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            text: dialog.logText === "" ? "Check gives every town a score and a grade with its findings. Double-click a row to go there." : dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersTownCheckDialogTool.qml b/editor/qml/tools/CindersTownCheckDialogTool.qml
+new file mode 100644
+index 0000000..d4298da
+--- /dev/null
++++ b/editor/qml/tools/CindersTownCheckDialogTool.qml
+@@ -0,0 +1,12 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersTownCheckDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    prefs: environment.cindersTownCheckPrefs
++    onClosed: Qt.callLater(() => environment.cindersTownCheckLoader.active = false)
++}

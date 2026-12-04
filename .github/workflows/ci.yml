@@ -1499,15 +1499,15 @@ jobs:
             "$d/$n.asan"
           done
 
-      - name: Map editor rule tools for map building (O850; the cores cut from mapeditor patches 0061-0074)
+      - name: Map editor rule tools for map building (O850; the cores cut from mapeditor patches 0061-0080)
         if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
-          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0045-room-furnish-core:cindersfurnish.h 0061-reach-overlay:cindersreach.h 0062-spawn-fill:cindersspawnfill.h 0063-river-lake-brush:cindersriver.h 0064-plateau-raise:cindersplateau.h 0065-mirror-paint:cindersmirror.h 0066-smooth-edges:cinderssmooth.h 0067-light-fill:cinderslightfill.h 0068-thin-density:cindersthin.h 0069-floor-links:cinderslink.h 0044-map-lint-core:cindersmaplint.h 0070-house-maker:cindershousemake.h 0071-replace-rules:cindersreplace.h 0072-map-stats:cindersmapstats.h 0073-hunt-zones:cindershuntzone.h 0074-presave-check:cinderspresave.h; do
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0045-room-furnish-core:cindersfurnish.h 0061-reach-overlay:cindersreach.h 0062-spawn-fill:cindersspawnfill.h 0063-river-lake-brush:cindersriver.h 0064-plateau-raise:cindersplateau.h 0065-mirror-paint:cindersmirror.h 0066-smooth-edges:cinderssmooth.h 0067-light-fill:cinderslightfill.h 0068-thin-density:cindersthin.h 0069-floor-links:cinderslink.h 0044-map-lint-core:cindersmaplint.h 0070-house-maker:cindershousemake.h 0071-replace-rules:cindersreplace.h 0072-map-stats:cindersmapstats.h 0073-hunt-zones:cindershuntzone.h 0074-presave-check:cinderspresave.h 0075-safe-spots:cinderssafespot.h 0076-id-registry:cindersidregistry.h 0077-map-compare:cindersmapdiff.h 0078-portal-graph:cindersportalgraph.h 0079-hunt-route:cindershuntroute.h 0080-town-check:cinderstowncheck.h; do
             awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
               "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
           done
-          for t in reach spawnfill river plateau mirror smooth lightfill thin link housemake replace mapstats huntzone presave; do
+          for t in reach spawnfill river plateau mirror smooth lightfill thin link housemake replace mapstats huntzone presave safespot idregistry mapdiff portalgraph huntroute towncheck; do
             g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/$t"
             "$d/$t"
             g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/$t.asan"
