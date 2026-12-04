@@ -42033,7 +42033,7 @@ void faces over the void: a floor north gives the south face, west the east face
 corner), the wall brush `sky` and the theme `sky_ruin` (the world generator's biome of the same name: marble over the void,
 patches of blood, rot, ash and cloud, feathers and blood on the floor, pillars, spears, the bell and the angel in the way, the
 halo and the altar as lights, the banner, the reliquary, the fallen angel, the archway and the throne as props). The marble has
-six variants (O858: 49370-49372, a stone gone and the struck stone rarer). `areagen_core.lua` adds them to cfg only when a def asks for a theme of
+six variants (O858: 49370-49372; O859 weights a 10, b 1, c 1, d 6, e 1, f 6: the stone gone, the struck stone and the dragged blood rare, the near clean ones common). `areagen_core.lua` adds them to cfg only when a def asks for a theme of
 `sky.themes`, and refuses that def unless `opts.clientPair` is 97 or more; every other def, area and held plan keeps its bytes.
 Nothing in the catalogue uses the theme yet. Test: `tests/areagen_sky_test.lua` (server loop), `install_ruined_heaven_test.py`.
 Left: the Python area planner and the editor brushes do not know the sky families.
