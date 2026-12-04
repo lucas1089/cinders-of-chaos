@@ -1,0 +1,1215 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 10:01:00 +0000
+Subject: [PATCH 2/9] Fill with spawns: monsters by level and density on a
+ selection
+
+The map's right-click menu and Tools > "Fill with Spawns...
+(Preencher com spawns...)" open a dialog
+(dialogs/CindersSpawnFillDialog.qml) that places spawns and monsters on
+the selected hunt area of the floor shown. Its options: the level, the
+density (creatures per 100 walkable tiles), the spacing of the spawn
+centres, the spawn radius, the creatures per spawn (min and max), the
+respawn time and the seed (New picks one). The monster list is the
+monster menu of the full hunts ("hunts.monsters" of
+cinders_scenarios.json, as the scenario panel reads it), with a search
+and ticks; with none ticked the level picks them (0.7-1.3 x the level,
+else the three nearest).
+
+A selected tile with a ground and no blocking item takes spawns. Stairs,
+ladders, holes and teleports with the eight tiles round them (their
+landings), water, house tiles and tiles that already hold a creature
+stay free. Preview marks the spawn centres orange and the creatures
+violet on the overlay of 0061 and gives the counts; Fill writes the
+spawns (OtbmReader setSpawnAt) and the monsters (setCreatureAt) in one
+undo step, and the status line gives "12 spawns, 40 creatures (4.0 per
+100 tiles, target 40)" in English and pt-BR with the monsters used.
+
+View > "Spawn Density Map (Mapa de densidade de spawns)" paints every
+walkable tile in view by the monsters within four tiles of it per 100
+walkable tiles: low blue, ok green, high red. The two thresholds are in
+View > "Spawn density thresholds" (low below 1-4, high above 5-12;
+2 and 8 by default). It reads the map live and changes nothing.
+
+The rule (the monster pool by level, the centres by spacing with room
+round them, the packs, the target and the last spawn, the density
+windows by prefix sums and their bands) is a plain C++17 header without
+Qt: editor/core/cindersspawnfill.h.
+
+MapView gains cindersSpawnFill(), cindersClearSpawnFill() and the
+cindersLiveLayers property (the View overlays that read the map live,
+drawn through cindersOverlayMarks()), with cindersSpawnRegion() and
+cindersHeatMarks() inside (editor/map/mapview_cindersspawnfill.cpp).
+One new hotkey command, unbound.
+
+Result: nothing changes until Fill is pressed or the density map is
+turned on; the map changes only on Fill.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cindersspawnfill.h                | 337 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  12 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersreach.cpp           |   3 +-
+ editor/map/mapview_cindersrules.cpp           |   2 +
+ editor/map/mapview_cindersspawnfill.cpp       | 231 ++++++++++++
+ editor/qml/EditorScene.qml                    |  18 +-
+ editor/qml/components/MainMenuBar.qml         |  84 +++++
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ editor/qml/dialogs/CindersSpawnFillDialog.qml | 212 +++++++++++
+ .../qml/tools/CindersSpawnFillDialogTool.qml  |  11 +
+ 14 files changed, 921 insertions(+), 2 deletions(-)
+ create mode 100644 editor/core/cindersspawnfill.h
+ create mode 100644 editor/map/mapview_cindersspawnfill.cpp
+ create mode 100644 editor/qml/dialogs/CindersSpawnFillDialog.qml
+ create mode 100644 editor/qml/tools/CindersSpawnFillDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c4d038d..5b8a10b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -194,6 +194,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersfloors.cpp
+     editor/map/mapview_cinderscreatures.cpp
+     editor/map/mapview_cindersreach.cpp
++    editor/map/mapview_cindersspawnfill.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -216,6 +217,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersdecay.h
+     editor/core/cinderscreatureanim.h
+     editor/core/cindersreach.h
++    editor/core/cindersspawnfill.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index e3ef028..c43cb21 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -90,6 +90,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersMapErrorsPanel.qml
+     editor/qml/components/CindersAutoBrushPanel.qml
+     editor/qml/components/CindersReachPanel.qml
++    editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -193,6 +194,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSketchDialogTool.qml
+     editor/qml/tools/CindersPlanExportDialogTool.qml
+     editor/qml/tools/CindersSpawnEditDialogTool.qml
++    editor/qml/tools/CindersSpawnFillDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cindersspawnfill.h b/editor/core/cindersspawnfill.h
+new file mode 100644
+index 0000000..4d4a4f8
+--- /dev/null
++++ b/editor/core/cindersspawnfill.h
+@@ -0,0 +1,337 @@
++#ifndef CINDERSSPAWNFILL_H
++#define CINDERSSPAWNFILL_H
++
++// Spawn fill of a selected region and its density heatmap, for the map editor (Cinders of Chaos).
++//
++// The mapper selects a hunt area, picks monsters (the monster menu of the full hunts, or by hand) and a level, and
++// asks for spawns at a density. fill() places them by the rules of the full hunt generator (cindershunt.h):
++//  - the monsters: those whose level lies in 0.7-1.3 x the target level; when fewer than 3 do, the 3 nearest by
++//    level; no target level takes them all. A monster with no name, a negative level or a weight under 1 is named in
++//    the notes and left out
++//  - spawn centres in a seeded order over walkable tiles that are free for spawns (not on the blocked mask: stairs
++//    landings, water, roads...), at least `spacing` tiles apart (Chebyshev), each with room round it (9 free tiles in
++//    its 5 x 5 square)
++//  - per spawn min-max creatures (a seeded count), on free walkable tiles inside the radius, one a tile; a pack is of
++//    one monster with every third creature of a second one, both picked by weight
++//  - the target: density creatures per 100 walkable tiles of the region; the last spawn takes what is left, and when
++//    the spacing leaves too few centres the spawns grow to their max, else the shortfall is named
++//  - respawn seconds per spawn (60 by default)
++// heat(): per walkable tile, the creatures within a square window round it per 100 walkable tiles of that window
++// (prefix sums, linear), and a band per tile: low / ok / high against two thresholds.
++// Everything is a function of the seed; positions of creatures are offsets from their spawn centre.
++//
++// Header only, plain C++17 (cinderstilecore.h: hashing, weighted picks, labels): no Qt. Tested by
++// mapeditor/tools/spawnfill_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_spawnfill {
++
++struct Monster {
++    std::string name;
++    int level = 0;
++    int weight = 1;
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<uint8_t> walkable; // 1 = a player can stand here (the region's floor)
++    std::vector<uint8_t> blocked;  // 1 = no spawn and no creature here (empty = none)
++    std::vector<Monster> monsters;
++};
++
++struct Options {
++    int targetLevel = 0;   // 0: every monster
++    double windowLow = 0.7, windowHigh = 1.3;
++    int nearest = 3;       // when fewer monsters lie in the window, this many nearest by level
++    double density = 2.5;  // creatures per 100 walkable tiles (spacing 8 and 2-3 a spawn reach about 2.8)
++    int spacing = 8;       // tiles between spawn centres (Chebyshev)
++    int radius = 3;        // spawn radius
++    int perSpawnMin = 2, perSpawnMax = 3;
++    int respawn = 60;      // seconds
++    uint32_t seed = 1;
++    // heatmap
++    int heatRadius = 4;     // the window is (2r + 1) square
++    double lowBelow = 2.0;  // creatures per 100 tiles under this: low
++    double highAbove = 8.0; // over this: high
++};
++
++struct Creature {
++    std::string name;
++    int dx = 0, dy = 0; // from the spawn centre, inside the radius
++};
++
++struct Spawn {
++    int x = 0, y = 0, radius = 3, respawn = 60;
++    std::vector<Creature> creatures;
++};
++
++enum Band : uint8_t { BandNone = 0, BandLow = 1, BandOk = 2, BandHigh = 3 };
++
++struct Result {
++    int w = 0, h = 0;
++    std::vector<Spawn> spawns;
++    std::vector<Monster> pool; // the monsters used, level order
++    int walkable = 0, freeTiles = 0, target = 0, creatures = 0;
++    std::vector<std::string> notes;
++
++    double density() const { return walkable > 0 ? creatures * 100.0 / walkable : 0.0; }
++
++    // "12 spawns, 40 creatures (4.0 per 100 tiles, target 40)"
++    std::string summary(bool pt = false) const
++    {
++        char d[32];
++        std::snprintf(d, sizeof d, "%.1f", density());
++        std::string ds = d;
++        if (pt) {
++            std::replace(ds.begin(), ds.end(), '.', ',');
++            return std::to_string(spawns.size()) + (spawns.size() == 1 ? " spawn, " : " spawns, ") + std::to_string(creatures)
++                   + (creatures == 1 ? " criatura (" : " criaturas (") + ds + " por 100 pisos, alvo " + std::to_string(target) + ")";
++        }
++        return std::to_string(spawns.size()) + (spawns.size() == 1 ? " spawn, " : " spawns, ") + std::to_string(creatures)
++               + (creatures == 1 ? " creature (" : " creatures (") + ds + " per 100 tiles, target " + std::to_string(target) + ")";
++    }
++};
++
++struct Heat {
++    int w = 0, h = 0;
++    std::vector<float> value; // creatures per 100 walkable tiles of the window, -1 on a tile that is not walkable
++    std::vector<uint8_t> band;
++    int low = 0, ok = 0, high = 0;
++};
++
++// the monsters for a level: 0.7-1.3 x, else the nearest; level order. Bad rows go to notes
++inline std::vector<Monster> pickPool(const std::vector<Monster> &all, const Options &o, std::vector<std::string> *notes = nullptr)
++{
++    std::vector<Monster> good;
++    for (const Monster &m : all) {
++        if (m.name.empty() || m.level < 0 || m.weight < 1) {
++            if (notes)
++                notes->push_back("monster \"" + m.name + "\" left out: " +
++                                 (m.name.empty() ? std::string("no name") : m.level < 0 ? std::string("negative level") : std::string("weight under 1")));
++            continue;
++        }
++        good.push_back(m);
++    }
++    std::stable_sort(good.begin(), good.end(), [](const Monster &a, const Monster &b) { return a.level < b.level; });
++    if (o.targetLevel <= 0 || good.empty()) return good;
++    const double lo = o.targetLevel * o.windowLow, hi = o.targetLevel * o.windowHigh;
++    std::vector<Monster> band;
++    for (const Monster &m : good)
++        if (m.level >= lo && m.level <= hi) band.push_back(m);
++    const size_t want = size_t(std::max(1, o.nearest));
++    if (band.size() >= want) return band;
++    std::vector<Monster> near = good;
++    std::stable_sort(near.begin(), near.end(), [&](const Monster &a, const Monster &b) {
++        return std::abs(a.level - o.targetLevel) < std::abs(b.level - o.targetLevel);
++    });
++    near.resize(std::min(want, near.size()));
++    std::stable_sort(near.begin(), near.end(), [](const Monster &a, const Monster &b) { return a.level < b.level; });
++    if (notes)
++        notes->push_back(std::to_string(band.size()) + " monsters in " + std::to_string(int(lo)) + "-" + std::to_string(int(hi))
++                         + ": the " + std::to_string(near.size()) + " nearest by level taken");
++    return near;
++}
++
++inline Result fill(const Input &in, const Options &opt)
++{
++    Result r;
++    r.w = std::max(0, in.w);
++    r.h = std::max(0, in.h);
++    const size_t n = size_t(r.w) * size_t(r.h);
++    if (in.walkable.size() != n || (!in.blocked.empty() && in.blocked.size() != n)) {
++        r.notes.push_back("the masks do not match the region of " + std::to_string(r.w) + " x " + std::to_string(r.h));
++        return r;
++    }
++    Options o = opt;
++    auto clampNote = [&](int &v, int lo, int hi, const char *what) {
++        const int c = std::clamp(v, lo, hi);
++        if (c != v) r.notes.push_back(std::string(what) + " " + std::to_string(v) + " clamped to " + std::to_string(c));
++        v = c;
++    };
++    clampNote(o.radius, 1, 8, "radius");
++    clampNote(o.spacing, 1, 64, "spacing");
++    clampNote(o.perSpawnMin, 1, 12, "creatures per spawn min");
++    clampNote(o.perSpawnMax, o.perSpawnMin, 12, "creatures per spawn max");
++    clampNote(o.respawn, 1, 86400, "respawn");
++    if (!(o.density >= 0.0)) o.density = 0.0;
++    if (o.density > 50.0) {
++        r.notes.push_back("density clamped to 50 per 100 tiles");
++        o.density = 50.0;
++    }
++
++    std::vector<uint8_t> freeT(n, 0);
++    for (size_t i = 0; i < n; ++i) {
++        if (!in.walkable[i]) continue;
++        ++r.walkable;
++        if (in.blocked.empty() || !in.blocked[i]) {
++            freeT[i] = 1;
++            ++r.freeTiles;
++        }
++    }
++    r.pool = pickPool(in.monsters, o, &r.notes);
++    if (r.walkable == 0) {
++        r.notes.push_back("no walkable tile in the region");
++        return r;
++    }
++    if (r.pool.empty()) {
++        r.notes.push_back("no monster to place");
++        return r;
++    }
++    r.target = int(std::lround(r.walkable * o.density / 100.0));
++    if (r.target == 0) return r;
++
++    const uint32_t seed = o.seed;
++    const int w = r.w, h = r.h;
++    auto idx = [&](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
++    std::vector<int> weights;
++    for (const Monster &m : r.pool) weights.push_back(m.weight);
++    auto pick = [&](int x, int y, uint32_t salt) {
++        const int k = cinders_tile::pickWeighted(weights, cinders_tile::unit(seed, x, y, salt));
++        return r.pool[size_t(std::max(0, k))].name;
++    };
++
++    // the centres in a seeded order
++    std::vector<std::pair<uint32_t, size_t>> order;
++    for (size_t i = 0; i < n; ++i)
++        if (freeT[i]) order.push_back({cinders_tile::hash4(seed, int(i % size_t(w)), int(i / size_t(w)), 0x5a01u), i});
++    std::sort(order.begin(), order.end());
++    std::vector<uint8_t> taken(n, 0);
++    auto spotsOf = [&](const Spawn &sp) {
++        std::vector<std::pair<uint32_t, std::pair<int, int>>> spots;
++        for (int dy = -sp.radius; dy <= sp.radius; ++dy)
++            for (int dx = -sp.radius; dx <= sp.radius; ++dx) {
++                const int ax = sp.x + dx, ay = sp.y + dy;
++                if (ax < 0 || ay < 0 || ax >= w || ay >= h) continue;
++                if (!freeT[idx(ax, ay)] || taken[idx(ax, ay)]) continue;
++                spots.push_back({cinders_tile::hash4(seed, ax, ay, 0x5a02u), {dx, dy}});
++            }
++        std::sort(spots.begin(), spots.end());
++        return spots;
++    };
++    auto addTo = [&](Spawn &sp, int count, const std::string &first, const std::string &second) {
++        const auto spots = spotsOf(sp);
++        int added = 0;
++        for (size_t c = 0; c < spots.size() && added < count; ++c) {
++            const size_t k = sp.creatures.size();
++            const std::string &name = (k % 3 == 2) ? second : first;
++            sp.creatures.push_back({name, spots[c].second.first, spots[c].second.second});
++            taken[idx(sp.x + spots[c].second.first, sp.y + spots[c].second.second)] = 1;
++            ++added;
++        }
++        r.creatures += added;
++        return added;
++    };
++    std::vector<std::string> firsts, seconds;
++    for (const auto &oc : order) {
++        if (r.creatures >= r.target) break;
++        const int x = int(oc.second % size_t(w)), y = int(oc.second / size_t(w));
++        if (taken[oc.second]) continue;
++        bool far = true;
++        for (const Spawn &s : r.spawns)
++            if (std::max(std::abs(s.x - x), std::abs(s.y - y)) < o.spacing) { far = false; break; }
++        if (!far) continue;
++        int room = 0;
++        for (int dy = -2; dy <= 2; ++dy)
++            for (int dx = -2; dx <= 2; ++dx)
++                if (x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h && freeT[idx(x + dx, y + dy)] && !taken[idx(x + dx, y + dy)]) ++room;
++        if (room < 9) continue;
++        Spawn sp;
++        sp.x = x;
++        sp.y = y;
++        sp.radius = o.radius;
++        sp.respawn = o.respawn;
++        const int span = o.perSpawnMax - o.perSpawnMin + 1;
++        int count = o.perSpawnMin + std::min(span - 1, int(cinders_tile::unit(seed, x, y, 0x5a03u) * span));
++        count = std::min(count, r.target - r.creatures);
++        const std::string first = pick(x, y, 0x5a04u), second = pick(x, y, 0x5a05u);
++        if (addTo(sp, count, first, second) > 0) {
++            r.spawns.push_back(std::move(sp));
++            firsts.push_back(first);
++            seconds.push_back(second);
++        }
++    }
++    // too few centres for the spacing: grow the spawns to their max
++    for (size_t s = 0; s < r.spawns.size() && r.creatures < r.target; ++s) {
++        Spawn &sp = r.spawns[s];
++        const int more = std::min(o.perSpawnMax - int(sp.creatures.size()), r.target - r.creatures);
++        if (more > 0) addTo(sp, more, firsts[s], seconds[s]);
++    }
++    if (r.creatures < r.target)
++        r.notes.push_back("room for " + std::to_string(r.creatures) + " of " + std::to_string(r.target)
++                          + " creatures: lower the spacing or raise the creatures per spawn");
++    return r;
++}
++
++// creatures per 100 walkable tiles in the (2r + 1) square round each walkable tile
++inline Heat heat(const Input &in, const Result &res, const Options &o)
++{
++    Heat ht;
++    ht.w = std::max(0, in.w);
++    ht.h = std::max(0, in.h);
++    const int w = ht.w, h = ht.h;
++    const size_t n = size_t(w) * size_t(h);
++    ht.value.assign(n, -1.0f);
++    ht.band.assign(n, BandNone);
++    if (in.walkable.size() != n || n == 0) return ht;
++    const int rad = std::clamp(o.heatRadius, 1, 32);
++    std::vector<int> cre(n, 0);
++    for (const Spawn &s : res.spawns)
++        for (const Creature &c : s.creatures) {
++            const int x = s.x + c.dx, y = s.y + c.dy;
++            if (x >= 0 && y >= 0 && x < w && y < h) ++cre[size_t(y) * size_t(w) + size_t(x)];
++        }
++    // prefix sums of creatures and walkable tiles, (w + 1) x (h + 1)
++    const size_t W = size_t(w) + 1;
++    std::vector<long> pc(W * (size_t(h) + 1), 0), pw(W * (size_t(h) + 1), 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = size_t(y) * size_t(w) + size_t(x);
++            const size_t a = (size_t(y) + 1) * W + size_t(x) + 1;
++            pc[a] = cre[i] + pc[a - 1] + pc[a - W] - pc[a - W - 1];
++            pw[a] = (in.walkable[i] ? 1 : 0) + pw[a - 1] + pw[a - W] - pw[a - W - 1];
++        }
++    auto box = [&](const std::vector<long> &p, int x0, int y0, int x1, int y1) {
++        return p[size_t(y1 + 1) * W + size_t(x1 + 1)] - p[size_t(y0) * W + size_t(x1 + 1)] - p[size_t(y1 + 1) * W + size_t(x0)]
++               + p[size_t(y0) * W + size_t(x0)];
++    };
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = size_t(y) * size_t(w) + size_t(x);
++            if (!in.walkable[i]) continue;
++            const int x0 = std::max(0, x - rad), y0 = std::max(0, y - rad);
++            const int x1 = std::min(w - 1, x + rad), y1 = std::min(h - 1, y + rad);
++            const long tiles = box(pw, x0, y0, x1, y1);
++            const double v = tiles > 0 ? box(pc, x0, y0, x1, y1) * 100.0 / double(tiles) : 0.0;
++            ht.value[i] = float(v);
++            if (v < o.lowBelow) { ht.band[i] = BandLow; ++ht.low; }
++            else if (v > o.highAbove) { ht.band[i] = BandHigh; ++ht.high; }
++            else { ht.band[i] = BandOk; ++ht.ok; }
++        }
++    return ht;
++}
++
++// menu words
++inline cinders_tile::Label panelTitle() { return {"Fill with Spawns...", "Preencher com spawns..."}; }
++inline cinders_tile::Label heatLabel() { return {"Spawn Density Map", "Mapa de densidade de spawns"}; }
++inline cinders_tile::Label bandLabel(int band)
++{
++    switch (band) {
++    case BandLow: return {"low", "baixa"};
++    case BandOk: return {"ok", "ok"};
++    case BandHigh: return {"high", "alta"};
++    default: return {"not walkable", "não andável"};
++    }
++}
++
++} // namespace cinders_spawnfill
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 41462d3..af58db1 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -77,6 +77,7 @@ const Command commands[] = {
+     {"auto_brushes", "Auto Brushes", "Tools", "", "editor"},
+     {"edit_spawns_selection", "Edit Spawns in Selection", "Tools", "", "editor"},
+     {"check_reach", "Check Reach", "Tools", "", "editor"},
++    {"fill_spawns", "Fill With Spawns", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index b0e7115..a4ea473 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -100,6 +100,7 @@ class MapView : public QQuickItem
+     Q_PROPERTY(int cindersRoadPointCount READ cindersRoadPointCount NOTIFY cindersRoadChanged)
+     Q_PROPERTY(int cindersRoadStrokeCount READ cindersRoadStrokeCount NOTIFY cindersRoadChanged)
+     Q_PROPERTY(bool cindersMarksShown READ cindersMarksShown NOTIFY cindersMarksChanged)
++    Q_PROPERTY(QVariantMap cindersLiveLayers READ cindersLiveLayers WRITE setCindersLiveLayers NOTIFY cindersMarksChanged)
+     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
+     Q_PROPERTY(bool queryBusy READ queryBusy NOTIFY queryBusyChanged)
+     Q_PROPERTY(int queryProgress READ queryProgress NOTIFY queryProgressChanged)
+@@ -1016,6 +1017,13 @@ public:
+     Q_INVOKABLE void cindersClearReach();
+     Q_INVOKABLE QVariantList cindersOverlayMarks(int x0, int y0, int x1, int y1);
+     bool cindersMarksShown() const;
++    // Fill with spawns (mapview_cindersspawnfill.cpp, editor/core/cindersspawnfill.h): cindersSpawnFill() places
++    // spawns and monsters on the selection by level and density (preview marks them, else one undo step).
++    // cindersLiveLayers (View menu) turns on overlays the map is read for live: "heat" with "heatLow" / "heatHigh".
++    Q_INVOKABLE QVariantMap cindersSpawnFill(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearSpawnFill();
++    QVariantMap cindersLiveLayers() const;
++    void setCindersLiveLayers(const QVariantMap &layers);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1487,6 +1495,10 @@ private:
+     int cindersWalkKind(const OtbmTile *tile) const;
+     void cindersSetMarks(const std::string &name, int x0, int y0, int z, int w, int h, std::vector<uint32_t> argb);
+     void cindersDropMarks(const std::string &name);
++    void cindersSpawnRegion(int z, int x0, int y0, int w, int h, bool selectedOnly, std::vector<uint8_t> &walkable,
++                            std::vector<uint8_t> &blocked, std::vector<std::pair<int, int>> *creatures) const;
++    void cindersHeatMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
++    QVariantMap m_cindersLive;
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index d677e53..d6f73a3 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -24,6 +24,7 @@
+ #include "cindersmaplint.h"
+ #include "cindersautodoodad.h"
+ #include "cindersreach.h"
++#include "cindersspawnfill.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersreach.cpp b/editor/map/mapview_cindersreach.cpp
+index f26e9d5..88c9c97 100644
+--- a/editor/map/mapview_cindersreach.cpp
++++ b/editor/map/mapview_cindersreach.cpp
+@@ -64,7 +64,7 @@ void MapView::cindersDropMarks(const std::string &name)
+ 
+ bool MapView::cindersMarksShown() const
+ {
+-    return m_cindersState && !m_cindersState->marks.empty();
++    return (m_cindersState && !m_cindersState->marks.empty()) || m_cindersLive.value(QStringLiteral("heat")).toBool();
+ }
+ 
+ // the marks of the floor shown inside x0..x1, y0..y1, flat: x, y, argb, x, y, argb, ...
+@@ -90,6 +90,7 @@ QVariantList MapView::cindersOverlayMarks(int x0, int y0, int x1, int y1)
+                     out << x << y << static_cast<qint64>(c);
+                 }
+         }
++    cindersHeatMarks(x0, y0, x1, y1, z, out);
+     return out;
+ }
+ 
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 6a47200..14d4fd1 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -39,6 +39,8 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("exportPlan")) return {"Export area plan...", "Exportar plano de área..."};
+     if (key == QLatin1String("checkReach")) return cinders_reach::panelTitle();
+     if (key == QLatin1String("reachFromHere")) return {"Check reach from here", "Verificar alcance daqui"};
++    if (key == QLatin1String("spawnFill")) return cinders_spawnfill::panelTitle();
++    if (key == QLatin1String("spawnHeat")) return cinders_spawnfill::heatLabel();
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_cindersspawnfill.cpp b/editor/map/mapview_cindersspawnfill.cpp
+new file mode 100644
+index 0000000..4a4990f
+--- /dev/null
++++ b/editor/map/mapview_cindersspawnfill.cpp
+@@ -0,0 +1,231 @@
++// Cinders of Chaos: "Fill with spawns..." on the map's right-click menu and View > "Spawn density map"
++// (editor/core/cindersspawnfill.h). The selection of the floor shown is read as walkable tiles and tiles where no spawn
++// may go: stairs, ladders, holes and teleports with the eight tiles round them (their landings), water, house tiles
++// and tiles that already hold a creature. The core picks the monsters by level (the ticked ones, or the monster menu
++// of the full hunts in cinders_scenarios.json), places spawn centres by spacing and the creatures round them up to the
++// density asked. Preview marks the centres orange and the creatures violet; Fill writes them in one undo step.
++// The density map paints every walkable tile in view by the creatures round it per 100 walkable tiles: low blue,
++// ok green, high red, against the two thresholds of the View menu. It reads the map live; it changes nothing.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindershunt.h"
++
++#include <algorithm>
++
++namespace csf = cinders_spawnfill;
++
++namespace {
++
++constexpr int kFillSide = 512;           // a selection of at most 512 x 512 tiles
++constexpr uint32_t kCentre = 0xd0ff8c1au;   // orange: a spawn centre of the preview
++constexpr uint32_t kCreature = 0xa0b05cffu; // violet: a creature of the preview
++constexpr uint32_t kLow = 0x603a7bffu;      // blue
++constexpr uint32_t kOk = 0x5040c057u;       // green
++constexpr uint32_t kHigh = 0x70f04848u;     // red
++
++QString both(const cinders_tile::Label &l) { return cindersBoth(l); }
++
++} // namespace
++
++// walkable and blocked masks of x0..x0+w-1, y0..y0+h-1 on floor z; selectedOnly keeps the selected tiles only.
++// creatures (when asked) gets the offsets of the tiles that hold a monster.
++void MapView::cindersSpawnRegion(int z, int x0, int y0, int w, int h, bool selectedOnly, std::vector<uint8_t> &walkable,
++                                 std::vector<uint8_t> &blocked, std::vector<std::pair<int, int>> *creatures) const
++{
++    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
++    walkable.assign(n, 0);
++    blocked.assign(n, 0);
++    auto block = [&](int x, int y) {
++        if (x >= 0 && y >= 0 && x < w && y < h) blocked[static_cast<size_t>(y) * w + x] = 1;
++    };
++    m_otbm->forEachTileInRegion(x0, y0, x0 + w - 1, y0 + h - 1, z, [&](const OtbmTile &tile) {
++        const int x = tile.x - x0, y = tile.y - y0;
++        if (!tile.creature_name.isEmpty()) {
++            if (creatures && !tile.creature_is_npc) creatures->push_back({x, y});
++            block(x, y);
++        }
++        if (selectedOnly && !m_selectionController.selected().contains(selKey(tile.x, tile.y, z))) return;
++        const int kind = cindersWalkKind(&tile);
++        if (kind == cinders_reach::Blocked) return;
++        walkable[static_cast<size_t>(y) * w + x] = 1;
++        if (kind == cinders_reach::Link)
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) block(x + dx, y + dy);
++        if (tile.is_house) block(x, y);
++        if (m_otb && m_otb->nameForServerId(tile.items[0].server_id).contains(QLatin1String("water"), Qt::CaseInsensitive))
++            block(x, y);
++    });
++}
++
++// options: preview (bool), monsters [{name, level}] (none: the monster menu), level, density, spacing, radius,
++// perSpawnMin, perSpawnMax, respawn, seed
++QVariantMap MapView::cindersSpawnFill(const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    int x0, y0, x1, y1;
++    if (!cindersSelectionBox(z, x0, y0, x1, y1)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Fill with spawns: select the hunt area of this floor first."));
++        return result;
++    }
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kFillSide || h > kFillSide) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Fill with spawns: a selection of at most %1 x %1 tiles.").arg(kFillSide));
++        return result;
++    }
++    csf::Input in;
++    in.w = w;
++    in.h = h;
++    for (const QVariant &v : options.value(QStringLiteral("monsters")).toList()) {
++        const QVariantMap m = v.toMap();
++        const QString name = m.value(QStringLiteral("name")).toString().trimmed();
++        if (!name.isEmpty()) in.monsters.push_back({name.toStdString(), m.value(QStringLiteral("level")).toInt(), 1});
++    }
++    const bool byMenu = in.monsters.empty();
++    if (byMenu) {
++        if (!loadScenarioTable() || !m_huntTable || m_huntTable->menu.empty()) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Fill with spawns: tick monsters; the monster menu of cinders_scenarios.json is not there."));
++            return result;
++        }
++        for (const auto &m : m_huntTable->menu) in.monsters.push_back({m.name, m.level, 1});
++    }
++    csf::Options o;
++    o.targetLevel = std::clamp(options.value(QStringLiteral("level"), 0).toInt(), 0, 5000);
++    o.density = std::clamp(options.value(QStringLiteral("density"), 2.5).toDouble(), 0.1, 30.0);
++    o.spacing = std::clamp(options.value(QStringLiteral("spacing"), 8).toInt(), 1, 40);
++    o.radius = std::clamp(options.value(QStringLiteral("radius"), 3).toInt(), 1, 10);
++    o.perSpawnMin = std::clamp(options.value(QStringLiteral("perSpawnMin"), 2).toInt(), 1, 20);
++    o.perSpawnMax = std::clamp(options.value(QStringLiteral("perSpawnMax"), 3).toInt(), o.perSpawnMin, 20);
++    o.respawn = std::clamp(options.value(QStringLiteral("respawn"), 60).toInt(), 1, 3600);
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++
++    csf::Result r;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        cindersSpawnRegion(z, x0, y0, w, h, true, in.walkable, in.blocked, nullptr);
++        r = csf::fill(in, o);
++    }
++    QStringList notes;
++    for (const std::string &n : r.notes) notes << QString::fromStdString(n);
++    QStringList pool;
++    for (const csf::Monster &m : r.pool) pool << QStringLiteral("%1 (%2)").arg(QString::fromStdString(m.name)).arg(m.level);
++
++    int spawns = 0, creatures = 0;
++    if (preview) {
++        std::vector<uint32_t> argb(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++        for (const csf::Spawn &s : r.spawns) {
++            for (const csf::Creature &c : s.creatures) {
++                const int x = s.x + c.dx, y = s.y + c.dy;
++                if (x >= 0 && y >= 0 && x < w && y < h) argb[static_cast<size_t>(y) * w + x] = kCreature;
++            }
++            argb[static_cast<size_t>(s.y) * w + s.x] = kCentre;
++        }
++        cindersSetMarks("spawnfill", x0, y0, z, w, h, std::move(argb));
++        spawns = static_cast<int>(r.spawns.size());
++        creatures = r.creatures;
++    } else {
++        cindersDropMarks("spawnfill");
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        if (!r.spawns.empty()) {
++            m_otbm->beginUndoGroup();
++            for (const csf::Spawn &s : r.spawns) {
++                const int sx = x0 + s.x, sy = y0 + s.y;
++                if (m_otbm->setSpawnAt(sx, sy, z, s.radius)) {
++                    ++spawns;
++                    onTileEdited(sx, sy, z);
++                }
++                for (const csf::Creature &c : s.creatures) {
++                    const int cx = sx + c.dx, cy = sy + c.dy;
++                    if (m_otbm->setCreatureAt(cx, cy, z, QString::fromStdString(c.name), s.respawn, false)) {
++                        ++creatures;
++                        onTileEdited(cx, cy, z);
++                    }
++                }
++            }
++            m_otbm->endUndoGroup();
++            invalidateSpawnIndex();
++            flushEditedChunksLocked();
++        }
++    }
++    if (!preview && spawns > 0) {
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    const QString log = QStringLiteral("%1 %2: %3 (%4). Monsters: %5.%6%7")
++                            .arg(both(csf::panelTitle()).remove(QStringLiteral("...")),
++                                 preview ? QStringLiteral("preview") : QStringLiteral("laid"),
++                                 QString::fromStdString(r.summary(false)), QString::fromStdString(r.summary(true)),
++                                 pool.isEmpty() ? QStringLiteral("none") : pool.join(QStringLiteral(", ")),
++                                 notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'),
++                                 preview || spawns == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("spawns"), spawns);
++    result.insert(QStringLiteral("creatures"), creatures);
++    result.insert(QStringLiteral("walkable"), r.walkable);
++    result.insert(QStringLiteral("target"), r.target);
++    result.insert(QStringLiteral("byMenu"), byMenu);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearSpawnFill()
++{
++    cindersDropMarks("spawnfill");
++}
++
++QVariantMap MapView::cindersLiveLayers() const
++{
++    return m_cindersLive;
++}
++
++void MapView::setCindersLiveLayers(const QVariantMap &layers)
++{
++    if (m_cindersLive == layers) return;
++    m_cindersLive = layers;
++    emit cindersMarksChanged();
++}
++
++// the density map of the cells x0..x1, y0..y1 of floor z (View > Spawn density map), appended to out
++void MapView::cindersHeatMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out)
++{
++    if (!m_cindersLive.value(QStringLiteral("heat")).toBool() || !m_otbm || !m_otbm->isLoaded()) return;
++    csf::Options o;
++    o.lowBelow = std::max(0.0, m_cindersLive.value(QStringLiteral("heatLow"), 2.0).toDouble());
++    o.highAbove = std::max(o.lowBelow, m_cindersLive.value(QStringLiteral("heatHigh"), 8.0).toDouble());
++    // the window reaches past the view so the edge tiles count what is round them
++    const int m = o.heatRadius;
++    const int ax = std::max(0, x0 - m), ay = std::max(0, y0 - m);
++    const int bx = std::min(65535, x1 + m), by = std::min(65535, y1 + m);
++    csf::Input in;
++    in.w = bx - ax + 1;
++    in.h = by - ay + 1;
++    std::vector<std::pair<int, int>> found;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        cindersSpawnRegion(z, ax, ay, in.w, in.h, false, in.walkable, in.blocked, &found);
++    }
++    csf::Result placed;
++    placed.w = in.w;
++    placed.h = in.h;
++    csf::Spawn all; // one spawn at 0, 0 that holds every creature of the window
++    all.x = 0;
++    all.y = 0;
++    for (const auto &p : found) all.creatures.push_back({std::string(), p.first, p.second});
++    placed.spawns.push_back(std::move(all));
++    const csf::Heat ht = csf::heat(in, placed, o);
++    for (int y = y0; y <= y1; ++y)
++        for (int x = x0; x <= x1; ++x) {
++            const uint8_t band = ht.band[static_cast<size_t>(y - ay) * in.w + (x - ax)];
++            if (band == csf::BandNone) continue;
++            out << x << y << static_cast<qint64>(band == csf::BandLow ? kLow : band == csf::BandOk ? kOk : kHigh);
++        }
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 759ae62..9bd4629 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -406,6 +406,7 @@ DmeWindow {
+         cindersMapErrorsPrefs: cindersMapErrorsPrefs
+         cindersAutoBrushPrefs: cindersAutoBrushPrefs
+         cindersReachPrefs: cindersReachPrefs
++        cindersSpawnFillDialog: cindersSpawnFillDialog
+         cindersPlanExportDialog: cindersPlanExportDialog
+         cindersSpawnEditDialog: cindersSpawnEditDialog
+         themeDialog: themeDialog
+@@ -1005,6 +1006,7 @@ DmeWindow {
+         paletteNavigator: palette
+         onLearnFromMapRequested: scenarioDialog.openLearn()
+         onCindersSpawnEditRequested: cindersSpawnEditDialog.open()
++        onCindersSpawnFillRequested: cindersSpawnFillDialog.open()
+         onCindersReachFromRequested: (x, y) => {
+             cindersReachPrefs.shown = true;
+             cindersReachPanel.runFrom(x, y);
+@@ -1290,6 +1292,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: spawns and monsters on the selection by level and density
++    QtObject {
++        id: cindersSpawnFillDialog
++        function open() {
++            if (!cindersSpawnFillLoader.ensureLoaded()) return false;
++            cindersSpawnFillLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersSpawnFillLoader
++        toolSource: Qt.resolvedUrl("tools/CindersSpawnFillDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 6e6b5f8..21bca54 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -48,6 +48,7 @@ DmeMenuBar {
+     property var cindersPlanExportDialog
+     property var cindersSpawnEditDialog
+     property var cindersReachPrefs
++    property var cindersSpawnFillDialog
+     required property var themeDialog
+     required property var borderizeConfirm
+     required property var randomizeConfirm
+@@ -73,6 +74,9 @@ DmeMenuBar {
+         property bool lightStrength: false
+         property bool animateCreatures: false
+         property bool creatureNames: false
++        property bool spawnHeat: false
++        property real spawnHeatLow: 2
++        property real spawnHeatHigh: 8
+         property int lightStrengthStyle: 0
+     }
+     Binding {
+@@ -105,6 +109,12 @@ DmeMenuBar {
+         property: "cindersShadeAbovePercent"
+         value: cindersViewSettings.shadeAbovePercent
+     }
++    // the overlays of 0062 and after that read the map live (MapView.cindersLiveLayers)
++    Binding {
++        target: menuBar.mapView
++        property: "cindersLiveLayers"
++        value: ({heat: cindersViewSettings.spawnHeat, heatLow: cindersViewSettings.spawnHeatLow, heatHigh: cindersViewSettings.spawnHeatHigh})
++    }
+     property var cindersRuleGroups: []
+     function refreshCindersRuleGroups() {
+         const info = menuBar.mapView.autoRulesInfo();
+@@ -858,6 +868,15 @@ DmeMenuBar {
+             enabled: menuBar.cindersReachPrefs !== null && menuBar.cindersReachPrefs !== undefined
+             onTriggered: menuBar.cindersReachPrefs.shown = !menuBar.cindersReachPrefs.shown
+         }
++        // Cinders of Chaos: spawns and monsters on the selection by level and density
++        Action {
++            id: hotkeyAction_fill_spawns
++            shortcut: menuBar.commandShortcut("fill_spawns")
++            text: menuBar.mapView.cindersRuleLabel("spawnFill")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                     && menuBar.cindersSpawnFillDialog !== null && menuBar.cindersSpawnFillDialog !== undefined
++            onTriggered: menuBar.cindersSpawnFillDialog.open()
++        }
+         MenuSeparator {}
+ 
+ 
+@@ -986,6 +1005,71 @@ DmeMenuBar {
+                 onTriggered: cindersViewSettings.lightStrengthStyle = 2
+             }
+         }
++        // Cinders of Chaos: creatures round each walkable tile per 100 walkable tiles (low blue, ok green, high red)
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("spawnHeat")
++            checkable: true
++            checked: cindersViewSettings.spawnHeat
++            onTriggered: cindersViewSettings.spawnHeat = !cindersViewSettings.spawnHeat
++        }
++        DmeMenu {
++            title: "Spawn density thresholds (Limites de densidade)"
++            DmeMenuItem {
++                text: "Low below 1 per 100 tiles"
++                checkable: true
++                checked: cindersViewSettings.spawnHeatLow === 1
++                onTriggered: cindersViewSettings.spawnHeatLow = 1
++            }
++            DmeMenuItem {
++                text: "Low below 2 per 100 tiles"
++                checkable: true
++                checked: cindersViewSettings.spawnHeatLow === 2
++                onTriggered: cindersViewSettings.spawnHeatLow = 2
++            }
++            DmeMenuItem {
++                text: "Low below 3 per 100 tiles"
++                checkable: true
++                checked: cindersViewSettings.spawnHeatLow === 3
++                onTriggered: cindersViewSettings.spawnHeatLow = 3
++            }
++            DmeMenuItem {
++                text: "Low below 4 per 100 tiles"
++                checkable: true
++                checked: cindersViewSettings.spawnHeatLow === 4
++                onTriggered: cindersViewSettings.spawnHeatLow = 4
++            }
++            MenuSeparator {}
++            DmeMenuItem {
++                text: "High above 5 per 100 tiles"
++                checkable: true
++                checked: cindersViewSettings.spawnHeatHigh === 5
++                onTriggered: cindersViewSettings.spawnHeatHigh = 5
++            }
++            DmeMenuItem {
++                text: "High above 6 per 100 tiles"
++                checkable: true
++                checked: cindersViewSettings.spawnHeatHigh === 6
++                onTriggered: cindersViewSettings.spawnHeatHigh = 6
++            }
++            DmeMenuItem {
++                text: "High above 8 per 100 tiles"
++                checkable: true
++                checked: cindersViewSettings.spawnHeatHigh === 8
++                onTriggered: cindersViewSettings.spawnHeatHigh = 8
++            }
++            DmeMenuItem {
++                text: "High above 10 per 100 tiles"
++                checkable: true
++                checked: cindersViewSettings.spawnHeatHigh === 10
++                onTriggered: cindersViewSettings.spawnHeatHigh = 10
++            }
++            DmeMenuItem {
++                text: "High above 12 per 100 tiles"
++                checkable: true
++                checked: cindersViewSettings.spawnHeatHigh === 12
++                onTriggered: cindersViewSettings.spawnHeatHigh = 12
++            }
++        }
+         Action {
+             id: hotkeyAction_show_minimap
+             text: "Show minimap"
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index a192966..0b476d0 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -20,6 +20,7 @@ Item {
+     signal learnFromMapRequested()
+     signal cindersSpawnEditRequested()
+     signal cindersReachFromRequested(int x, int y)
++    signal cindersSpawnFillRequested()
+     readonly property bool githubUi: Backend.uiTheme.style !== "classic"
+                                      && Backend.uiTheme.style !== "windows-classic"
+                                      && Backend.uiTheme.style !== "fluent-dark" && Backend.uiTheme.style !== "tibia-ui"
+@@ -397,6 +398,12 @@ Item {
+                 enabled: Backend.otbmReader.loaded
+                 onTriggered: workspace.cindersReachFromRequested(mapArea.ctx.x, mapArea.ctx.y)
+             }
++            // Cinders of Chaos: spawns and monsters on the selection by level and density
++            Action {
++                text: mapView.cindersRuleLabel("spawnFill")
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersSpawnFillRequested()
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: "Select Same"
+diff --git a/editor/qml/dialogs/CindersSpawnFillDialog.qml b/editor/qml/dialogs/CindersSpawnFillDialog.qml
+new file mode 100644
+index 0000000..152a426
+--- /dev/null
++++ b/editor/qml/dialogs/CindersSpawnFillDialog.qml
+@@ -0,0 +1,212 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the map's right-click "Fill with spawns..." on a selection (editor/core/cindersspawnfill.h).
++// Spawns and monsters by level and density on the selected hunt area: Preview marks the centres orange and the
++// creatures violet, Fill lays them in one undo step. Stairs, teleports and their landings, water, house tiles and
++// tiles that hold a creature stay free. The monsters are the ticked ones of the monster menu of the full hunts; with
++// none ticked the level picks them (0.7-1.3 x the level, else the three nearest).
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var monsters: []
++    property var ticked: ({})
++    property int tickedCount: 0
++    property string search: ""
++    property string logText: ""
++
++    title: mapCtrl.cindersRuleLabel("spawnFill")
++    width: 470
++    height: 640
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersSpawnFill"
++        property int level: 100
++        property real density: 2.5
++        property int spacing: 8
++        property int radius: 3
++        property int perSpawnMin: 2
++        property int perSpawnMax: 3
++        property int respawn: 60
++        property int seed: 1
++    }
++
++    function load() {
++        const info = mapCtrl.scenarioInfo();
++        monsters = info.success && info.monsters ? info.monsters : [];
++        logText = info.success ? "" : "Error: " + info.error;
++    }
++    function shownMonsters() {
++        const s = search.trim().toLowerCase();
++        return s === "" ? monsters : monsters.filter(m => m.name.toLowerCase().indexOf(s) >= 0);
++    }
++    function setTick(name, on) {
++        const t = Object.assign({}, ticked);
++        if (on)
++            t[name] = true;
++        else
++            delete t[name];
++        ticked = t;
++        tickedCount = Object.keys(t).length;
++    }
++    function options(preview) {
++        return {
++            preview: preview,
++            monsters: monsters.filter(m => ticked[m.name] === true),
++            level: saved.level,
++            density: saved.density,
++            spacing: saved.spacing,
++            radius: saved.radius,
++            perSpawnMin: saved.perSpawnMin,
++            perSpawnMax: Math.max(saved.perSpawnMin, saved.perSpawnMax),
++            respawn: saved.respawn,
++            seed: saved.seed
++        };
++    }
++    function run(preview) {
++        const r = mapCtrl.cindersSpawnFill(options(preview));
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && (!r.success || !preview))
++            appCtrl.showToast(r.success ? r.spawns + " spawns, " + r.creatures + " creatures" : logText);
++    }
++
++    onOpened: load()
++    onClosed: mapCtrl.cindersClearSpawnFill()
++
++    component Field: Row {
++        id: field
++        property string label: ""
++        property alias from: spin.from
++        property alias to: spin.to
++        property alias value: spin.value
++        property alias stepSize: spin.stepSize
++        signal edited(int value)
++        spacing: 6
++        Text {
++            width: 120
++            anchors.verticalCenter: parent.verticalCenter
++            text: field.label
++            color: "#c9d1d9"
++        }
++        DmeSpinBox {
++            id: spin
++            width: 90
++            onValueModified: field.edited(value)
++        }
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Grid {
++            columns: 2
++            columnSpacing: 12
++            rowSpacing: 4
++            Field { label: "Level"; from: 0; to: 5000; stepSize: 10; value: saved.level; onEdited: v => saved.level = v }
++            Field { label: "Per 100 tiles x10"; from: 1; to: 300; value: Math.round(saved.density * 10); onEdited: v => saved.density = v / 10 }
++            Field { label: "Spacing"; from: 1; to: 40; value: saved.spacing; onEdited: v => saved.spacing = v }
++            Field { label: "Spawn radius"; from: 1; to: 10; value: saved.radius; onEdited: v => saved.radius = v }
++            Field { label: "Creatures, min"; from: 1; to: 20; value: saved.perSpawnMin; onEdited: v => saved.perSpawnMin = v }
++            Field { label: "Creatures, max"; from: 1; to: 20; value: saved.perSpawnMax; onEdited: v => saved.perSpawnMax = v }
++            Field { label: "Respawn (s)"; from: 1; to: 3600; stepSize: 10; value: saved.respawn; onEdited: v => saved.respawn = v }
++            Row {
++                spacing: 6
++                Field { label: "Seed"; from: 1; to: 999999; value: saved.seed; onEdited: v => saved.seed = v }
++                DmeButton {
++                    text: "New"
++                    width: 44
++                    onClicked: saved.seed = 1 + Math.floor(Math.random() * 999998)
++                }
++            }
++        }
++        Row {
++            spacing: 6
++            DmeTextField {
++                width: 260
++                placeholderText: "Search monsters"
++                onTextChanged: dialog.search = text
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                color: "#8b949e"
++                font.pixelSize: 10
++                text: dialog.tickedCount === 0 ? "none ticked: by level" : dialog.tickedCount + " ticked"
++            }
++            DmeButton {
++                text: "Untick all"
++                enabled: dialog.tickedCount > 0
++                onClicked: {
++                    dialog.ticked = {};
++                    dialog.tickedCount = 0;
++                }
++            }
++        }
++        ListView {
++            id: list
++            width: 440
++            height: 220
++            clip: true
++            model: dialog.shownMonsters()
++            ScrollBar.vertical: ScrollBar {}
++            delegate: DmeCheckBox {
++                required property var modelData
++                width: list.width
++                text: modelData.name + "  (" + modelData.level + ")"
++                checked: dialog.ticked[modelData.name] === true
++                onClicked: dialog.setTick(modelData.name, checked)
++            }
++        }
++        Text {
++            width: 440
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: "Spawns go on walkable selected tiles of this floor; stairs, teleports and the tiles round them, water, "
++                  + "houses and tiles with a creature stay free. Preview marks the centres orange and the creatures "
++                  + "violet. Fill lays them in one undo step."
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersSpawnFillPreview"
++                text: "Preview"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                objectName: "cindersSpawnFillApply"
++                text: "Fill"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(false)
++            }
++            DmeButton {
++                text: "Clear preview"
++                onClicked: dialog.mapCtrl.cindersClearSpawnFill()
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 440
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersSpawnFillDialogTool.qml b/editor/qml/tools/CindersSpawnFillDialogTool.qml
+new file mode 100644
+index 0000000..4c445c4
+--- /dev/null
++++ b/editor/qml/tools/CindersSpawnFillDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersSpawnFillDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersSpawnFillLoader.active = false)
++}

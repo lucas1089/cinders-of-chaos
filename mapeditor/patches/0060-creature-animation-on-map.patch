@@ -1,0 +1,678 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 08:04:00 +0000
+Subject: [PATCH 5/5] Animate creatures on the map and show their names and
+ spawn times
+
+View > "Animate creatures (Criaturas animadas)" makes every creature
+placed on the map play its idle animation. An outfit of the dat with
+frame groups plays its idle group (type 0) when that group has more
+than one frame; an outfit of the old format (frame 0 stands, the
+other frames walk) and a one-frame idle stand still, as before. A
+creature that looks like an item plays the item's frames. The phase
+follows the dat's frame durations (the middle of each frame's minimum
+and maximum), or 500 ms a frame when it gives none, on the clock
+"Show animations" uses for items; it runs with that option off too.
+
+Upstream draws a placed creature with frame 0 of its look and
+animates items only ("Show animations": animTick() rebuilds the
+chunks whose animated items changed phase). This extends the same
+path: appendItemQuads() takes the sprite of the idle frame,
+storeChunkQuads() records the creature looks of each built chunk, and
+animTick() rebuilds only the built chunks (the view and its margin)
+whose looks changed phase; every creature of one look is in step. The
+renderer's animation timer also runs while the option is on.
+
+View > "Show creature names (Nomes das criaturas)" draws the name
+small above each creature (blue for an NPC) and its spawn time
+("60 s") below the tile, from a zoom of 40 % up, in place of the
+in-game name and health bar upstream shows above its own zoom cutoff.
+previewMonsterLabels() gains the spawn time; IngameMonsterOverlay.qml
+gains the compact labels.
+
+The rules (the idle group, the phase, the sprite index of a frame in
+the dat's order, the look key, the label, the zoom) are a plain
+C++17 header without Qt: editor/core/cinderscreatureanim.h.
+
+MapView gains cindersAnimateCreatures and cindersCreatureNames and,
+in editor/map/mapview_cinderscreatures.cpp, cindersCreatureLook(),
+cindersCreatureSprite(), cindersTrackCreatureChunk() and
+cindersCreatureAnimTick(). Two new hotkey commands, unbound.
+
+Result: nothing changes until either option is switched on.
+---
+ CMakeLists.txt                                |   2 +
+ editor/core/cinderscreatureanim.h             |  91 ++++++++
+ editor/core/hotkeysettings.cpp                |   2 +
+ editor/map/maprhiview.cpp                     |   2 +-
+ editor/map/mapview.cpp                        |  13 +-
+ editor/map/mapview.h                          |  18 ++
+ editor/map/mapview_chunks.cpp                 |  12 +-
+ editor/map/mapview_cinderscreatures.cpp       | 198 ++++++++++++++++++
+ editor/map/mapview_query.cpp                  |   4 +-
+ .../qml/components/IngameMonsterOverlay.qml   |  44 +++-
+ editor/qml/components/MainMenuBar.qml         |  28 +++
+ editor/qml/components/MapOverlay.qml          |   8 +-
+ 12 files changed, 411 insertions(+), 11 deletions(-)
+ create mode 100644 editor/core/cinderscreatureanim.h
+ create mode 100644 editor/map/mapview_cinderscreatures.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index e11d749..876f3d8 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -192,6 +192,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersroad.cpp
+     editor/map/mapview_cindersspawns.cpp
+     editor/map/mapview_cindersfloors.cpp
++    editor/map/mapview_cinderscreatures.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -212,6 +213,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersfloorshade.h
+     editor/core/cinderslightring.h
+     editor/core/cindersdecay.h
++    editor/core/cinderscreatureanim.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cinderscreatureanim.h b/editor/core/cinderscreatureanim.h
+new file mode 100644
+index 0000000..3bf29cf
+--- /dev/null
++++ b/editor/core/cinderscreatureanim.h
+@@ -0,0 +1,91 @@
++#ifndef CINDERSCREATUREANIM_H
++#define CINDERSCREATUREANIM_H
++
++// Cinders of Chaos: the rules of View > "Animate creatures" and View > "Show creature names". Plain C++17, no Qt;
++// MapView (editor/map/mapview_cinderscreatures.cpp, mapview_chunks.cpp) asks these functions.
++//
++// Animate creatures: a creature placed on the map plays its idle animation. An outfit look of the dat with frame
++// groups plays its idle group (type 0) when that group has more than one frame; an outfit of the old format (no
++// groups: frame 0 stands, the other frames walk) and a one-frame idle stand still. A creature that looks like an
++// item plays the item's own frames. The phase follows the frame durations of the dat (the middle of each frame's
++// minimum and maximum), or 500 ms a frame when it gives none, on the clock "Show animations" uses for items; every
++// creature of one look is in step, so a phase change rebuilds only the chunks that hold that look.
++//
++// The sprite of a frame: index = (((((frame * patternZ + z) * patternY + y) * patternX + direction) * layers + layer)
++// * height + h) * width + w, the dat's order; the map draws pattern y and z 0.
++//
++// Show creature names: the name small above the creature and its spawn time ("60 s") below the tile, from a zoom of
++// kNamesMinZoom % up (below it the labels would cover the map).
++
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace cinders_creatureanim {
++
++constexpr int kDefaultFrameMs = 500;
++constexpr int kNamesMinZoom = 40; // percent
++
++struct Group {
++    int type = 0;   // 0 idle, 1 moving
++    int frames = 1;
++};
++
++// the index of the group to play while standing, or -1 when the look stands still
++inline int idleGroup(const std::vector<Group> &groups)
++{
++    for (size_t i = 0; i < groups.size(); ++i)
++        if (groups[i].type == 0) return groups[i].frames > 1 ? static_cast<int>(i) : -1;
++    return -1;
++}
++
++// the frame shown at elapsedMs; durations (ms, one per frame) are used when there is one per frame
++inline int phaseAt(const std::vector<int> &durations, int frames, uint64_t elapsedMs)
++{
++    if (frames <= 1) return 0;
++    if (durations.size() != static_cast<size_t>(frames))
++        return static_cast<int>((elapsedMs / kDefaultFrameMs) % static_cast<uint64_t>(frames));
++    uint64_t cycle = 0;
++    for (int d : durations) cycle += static_cast<uint64_t>(d > 0 ? d : 1);
++    uint64_t t = elapsedMs % cycle;
++    for (int i = 0; i < frames; ++i) {
++        const uint64_t d = static_cast<uint64_t>(durations[static_cast<size_t>(i)] > 0 ? durations[static_cast<size_t>(i)] : 1);
++        if (t < d) return i;
++        t -= d;
++    }
++    return 0;
++}
++
++// the middle of a frame's minimum and maximum
++inline int frameMs(uint32_t minimum, uint32_t maximum)
++{
++    const uint64_t lo = minimum, hi = maximum < minimum ? minimum : maximum;
++    return static_cast<int>((lo + hi) / 2);
++}
++
++struct Shape {
++    int width = 1, height = 1, layers = 1, patternX = 1, patternY = 1, patternZ = 1, frames = 1;
++};
++
++// the sprite index of a cell, or -1 when out of the shape
++inline int spriteIndex(const Shape &s, int frame, int direction, int layer, int h, int w)
++{
++    if (frame < 0 || frame >= s.frames || direction < 0 || direction >= s.patternX || layer < 0 || layer >= s.layers
++        || h < 0 || h >= s.height || w < 0 || w >= s.width)
++        return -1;
++    const int y = 0, z = 0;
++    return (((((frame * s.patternZ + z) * s.patternY + y) * s.patternX + direction) * s.layers + layer) * s.height + h)
++               * s.width
++           + w;
++}
++
++// the key of a look in the phase table: an outfit by its look type, an item look by minus its client id
++inline int lookKey(int lookType, int itemClientId) { return lookType > 0 ? lookType : (itemClientId > 0 ? -itemClientId : 0); }
++
++inline std::string spawnTimeLabel(int seconds) { return seconds > 0 ? std::to_string(seconds) + " s" : std::string(); }
++
++inline bool namesVisible(bool on, double zoomPercent) { return on && zoomPercent >= kNamesMinZoom; }
++
++} // namespace cinders_creatureanim
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 2e38533..4f10ea1 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -94,6 +94,8 @@ const Command commands[] = {
+     {"show_lower_floors", "Show lower floors", "View", "Ctrl+W", "editor"},
+     {"shade_floors_above", "Shade floors above", "View", "", "editor"},
+     {"show_light_strength", "Show light strength", "View", "", "editor"},
++    {"animate_creatures", "Animate creatures", "View", "", "editor"},
++    {"show_creature_names", "Show creature names", "View", "", "editor"},
+     {"placement_effect", "Placement effect", "View", "", "editor"},
+     {"show_grid", "Show grid", "View", "Shift+G", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+diff --git a/editor/map/maprhiview.cpp b/editor/map/maprhiview.cpp
+index e2c18ea..8863ce0 100644
+--- a/editor/map/maprhiview.cpp
++++ b/editor/map/maprhiview.cpp
+@@ -1026,7 +1026,7 @@ MapRhiView::MapRhiView(QQuickItem *parent)
+     m_animTimer.setInterval(16);
+     m_animTimer.setTimerType(Qt::PreciseTimer);
+     connect(&m_animTimer, &QTimer::timeout, this, [this] {
+-        if (m_source && m_source->showAnimations() && isVisible())
++        if (m_source && (m_source->showAnimations() || m_source->cindersAnimateCreatures()) && isVisible())
+             m_source->animTick();
+     });
+     m_animTimer.start();
+diff --git a/editor/map/mapview.cpp b/editor/map/mapview.cpp
+index 33f47ed..10f3bf8 100644
+--- a/editor/map/mapview.cpp
++++ b/editor/map/mapview.cpp
+@@ -137,7 +137,13 @@ void MapView::animTick()
+     const int frame = static_cast<int>(m_effectClock.elapsed() / 16);
+     if (frame == m_animFrame) return;
+     m_animFrame = frame;
+-    if (!m_showAnimations || !m_dat) return;
++    // Cinders of Chaos: "Animate creatures" rebuilds the built chunks whose creature looks changed phase
++    // (mapview_cinderscreatures.cpp); it runs with "Show animations" off too.
++    const bool creaturesMoved = cindersCreatureAnimTick(frame);
++    if (!m_showAnimations || !m_dat) {
++        if (creaturesMoved) { ++m_dataVersion; ++m_animationDataBumps; emit contentUpdated(); update(); }
++        return;
++    }
+ 
+     QSet<quint16> used = m_luaPreviewAnimationItems;
+     {
+@@ -153,7 +159,10 @@ void MapView::animTick()
+         if (m_animationPhases.value(id, -1) != phase) changed.insert(id);
+         m_animationPhases[id] = phase;
+     }
+-    if (changed.isEmpty()) return;
++    if (changed.isEmpty()) {
++        if (creaturesMoved) { ++m_dataVersion; ++m_animationDataBumps; emit contentUpdated(); update(); }
++        return;
++    }
+ 
+     bool invalidated = false;
+     {
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 8be27af..7bba532 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -89,6 +89,8 @@ class MapView : public QQuickItem
+     Q_PROPERTY(int cindersShadeAbovePercent READ cindersShadeAbovePercent WRITE setCindersShadeAbovePercent NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersLightStrength READ cindersLightStrength WRITE setCindersLightStrength NOTIFY cindersViewChanged)
+     Q_PROPERTY(int cindersLightStrengthStyle READ cindersLightStrengthStyle WRITE setCindersLightStrengthStyle NOTIFY cindersViewChanged)
++    Q_PROPERTY(bool cindersAnimateCreatures READ cindersAnimateCreatures WRITE setCindersAnimateCreatures NOTIFY cindersViewChanged)
++    Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersDrawBelow READ cindersDrawBelow WRITE setCindersDrawBelow NOTIFY brushParamsChanged)
+     Q_PROPERTY(int cindersDrawBelowOffsetX READ cindersDrawBelowOffsetX WRITE setCindersDrawBelowOffsetX NOTIFY brushParamsChanged)
+     Q_PROPERTY(int cindersDrawBelowOffsetY READ cindersDrawBelowOffsetY WRITE setCindersDrawBelowOffsetY NOTIFY brushParamsChanged)
+@@ -517,6 +519,13 @@ public:
+     }
+     int cindersLightStrengthStyle() const { return m_cindersLightStrengthStyle; }
+     void setCindersLightStrengthStyle(int style); // mapview_query.cpp
++    // Cinders of Chaos: View > "Animate creatures" and "Show creature names" (mapview_cinderscreatures.cpp,
++    // editor/core/cinderscreatureanim.h). With the first on, placed creatures play their idle animation; the second
++    // draws the name small above a creature and its spawn time below it.
++    bool cindersAnimateCreatures() const { return m_cindersAnimateCreatures; }
++    void setCindersAnimateCreatures(bool on);
++    bool cindersCreatureNames() const { return m_cindersCreatureNames; }
++    void setCindersCreatureNames(bool on);
+     bool placeEffect() const { return m_placeEffect; }
+     void setPlaceEffect(bool on) { if (m_placeEffect != on) { m_placeEffect = on; emit placeEffectChanged(); } }
+     int brushSize() const { return m_brushController.size(); }
+@@ -1445,6 +1454,15 @@ private:
+     int m_cindersShadeAbovePercent = 50;
+     bool m_cindersLightStrength = false;
+     int m_cindersLightStrengthStyle = 0;
++    bool m_cindersAnimateCreatures = false;
++    bool m_cindersCreatureNames = false;
++    QHash<int, QHash<quint64, QSet<int>>> m_cindersCreatureChunks; // floor -> built chunk -> look keys (m_dataMutex)
++    QHash<int, int> m_cindersCreaturePhases;                       // look key -> idle phase of the last tick
++    const ClientItem *cindersCreatureLook(const OtbmTile *tile, bool &isOutfit, int &key) const;
++    bool cindersCreatureSprite(const ClientItem *look, bool isOutfit, int direction, int layer, int h, int w,
++                               uint32_t &spriteId) const;
++    void cindersTrackCreatureChunk(int z, quint64 key);
++    bool cindersCreatureAnimTick(int frame);
+     bool m_cindersDrawBelow = false;
+     int m_cindersDrawBelowOffsetX = 0, m_cindersDrawBelowOffsetY = 0;
+     bool m_cindersPaintingBelow = false;
+diff --git a/editor/map/mapview_chunks.cpp b/editor/map/mapview_chunks.cpp
+index 805d2ab..81b841f 100644
+--- a/editor/map/mapview_chunks.cpp
++++ b/editor/map/mapview_chunks.cpp
+@@ -167,9 +167,14 @@ void MapView::appendItemQuads(const OtbmTile *tile, std::vector<QuadRef> &out,
+             for (int layer = 0; layer < renderedLayers; ++layer)
+                 for (int hh = 0; hh < h; ++hh)
+                     for (int ww = 0; ww < w; ++ww) {
+-                        const int idx = ((direction * layers + layer) * h + hh) * w + ww;
+-                        if (idx < 0 || idx >= static_cast<int>(of->sprite_ids.size())) continue;
+-                        const uint32_t sid = of->sprite_ids[static_cast<size_t>(idx)];
++                        uint32_t sid = 0;
++                        // Cinders of Chaos: "Animate creatures" gives the sprite of the idle frame
++                        // (mapview_cinderscreatures.cpp)
++                        if (!cindersCreatureSprite(of, isOutfit, direction, layer, hh, ww, sid)) {
++                            const int idx = ((direction * layers + layer) * h + hh) * w + ww;
++                            if (idx < 0 || idx >= static_cast<int>(of->sprite_ids.size())) continue;
++                            sid = of->sprite_ids[static_cast<size_t>(idx)];
++                        }
+                         if (sid == 0) continue;
+                         const int as = atlasSlotForSprite(sid);
+                         if (as < 0) continue;
+@@ -275,6 +280,7 @@ void MapView::requestChunkQuads(int z, quint64 key)
+ void MapView::storeChunkQuads(int z, quint64 key, std::vector<QuadRef> &&q, bool animated)
+ {
+     std::lock_guard<std::recursive_mutex> dataLock(m_dataMutex);
++    cindersTrackCreatureChunk(z, key); // Cinders of Chaos: "Animate creatures" (mapview_cinderscreatures.cpp)
+     QSet<quint16> animationItems;
+     if (animated && m_dat && m_otb) {
+         const auto floor = m_chunkStore.tiles().constFind(z);
+diff --git a/editor/map/mapview_cinderscreatures.cpp b/editor/map/mapview_cinderscreatures.cpp
+new file mode 100644
+index 0000000..25d3df4
+--- /dev/null
++++ b/editor/map/mapview_cinderscreatures.cpp
+@@ -0,0 +1,198 @@
++// Cinders of Chaos: View > "Animate creatures" and View > "Show creature names" (editor/core/cinderscreatureanim.h).
++//  - Animate creatures: appendItemQuads() (mapview_chunks.cpp) asks cindersCreatureSprite() for the sprite of a
++//    placed creature's cell; with the option on and a look that has an idle animation it gives the sprite of the
++//    current idle frame. storeChunkQuads() records, per built chunk, the looks of the creatures it holds
++//    (cindersTrackCreatureChunk()); animTick() calls cindersCreatureAnimTick(), which rebuilds only the built
++//    chunks whose looks changed phase. Chunks are built for the view and its margin only, so the cost follows the
++//    creatures on screen.
++//  - Show creature names: previewMonsterLabels() carries the spawn time; IngameMonsterOverlay.qml draws the name
++//    small above the creature and the time below it.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "cinderscreatureanim.h"
++
++namespace cca = cinders_creatureanim;
++
++namespace {
++
++struct IdleLook {
++    const std::vector<uint32_t> *sprites = nullptr;
++    cca::Shape shape;
++    std::vector<int> durations;
++};
++
++cca::Shape shapeOf(int width, int height, int layers, int patternX, int patternY, int patternZ, int frames)
++{
++    cca::Shape s;
++    s.width = std::max(1, width);
++    s.height = std::max(1, height);
++    s.layers = std::max(1, layers);
++    s.patternX = std::max(1, patternX);
++    s.patternY = std::max(1, patternY);
++    s.patternZ = std::max(1, patternZ);
++    s.frames = std::max(1, frames);
++    return s;
++}
++
++std::vector<int> durationsOf(const ClientAnimation &animation, const std::vector<uint32_t> &frameDurations)
++{
++    std::vector<int> out;
++    if (!animation.durations.empty()) {
++        for (const auto &d : animation.durations) out.push_back(cca::frameMs(d.minimum, d.maximum));
++    } else {
++        for (uint32_t d : frameDurations) out.push_back(static_cast<int>(std::min<uint32_t>(d, 60000)));
++    }
++    return out;
++}
++
++// the idle animation of a look, false when it stands still
++bool idleOf(const ClientItem *look, bool isOutfit, IdleLook &out)
++{
++    if (!look) return false;
++    if (isOutfit) {
++        std::vector<cca::Group> groups;
++        for (const ClientSpriteGroup &g : look->sprite_groups) groups.push_back({g.type, g.frames});
++        const int index = cca::idleGroup(groups);
++        if (index < 0) return false;
++        const ClientSpriteGroup &g = look->sprite_groups[static_cast<size_t>(index)];
++        out.sprites = &g.sprite_ids;
++        out.shape = shapeOf(g.width, g.height, g.layers, g.pattern_x, g.pattern_y, g.pattern_z, g.frames);
++        out.durations = durationsOf(g.animation, g.frame_durations);
++        return true;
++    }
++    if (look->frames <= 1) return false;
++    out.sprites = &look->sprite_ids;
++    out.shape = shapeOf(look->width, look->height, look->layers, look->pattern_x, look->pattern_y, look->pattern_z,
++                        look->frames);
++    out.durations = durationsOf(look->animation, look->frame_durations);
++    return true;
++}
++
++} // namespace
++
++void MapView::setCindersAnimateCreatures(bool on)
++{
++    if (m_cindersAnimateCreatures == on) return;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_cindersAnimateCreatures = on;
++        m_cindersCreatureChunks.clear();
++        m_cindersCreaturePhases.clear();
++    }
++    clearChunkQuadCache();
++    ++m_dataVersion;
++    emit cindersViewChanged();
++    emit contentUpdated(); update();
++}
++
++void MapView::setCindersCreatureNames(bool on)
++{
++    if (m_cindersCreatureNames == on) return;
++    m_cindersCreatureNames = on;
++    emit cindersViewChanged();
++}
++
++const ClientItem *MapView::cindersCreatureLook(const OtbmTile *tile, bool &isOutfit, int &key) const
++{
++    isOutfit = false;
++    key = 0;
++    if (!tile || tile->creature_name.isEmpty() || !m_creatureStore || !m_dat) return nullptr;
++    const CreatureStore::CreatureType *ct = m_creatureStore->byName(tile->creature_name);
++    if (!ct) return nullptr;
++    if (ct->lookType > 0) {
++        isOutfit = true;
++        key = cca::lookKey(ct->lookType, 0);
++        return m_dat->outfitByLookType(static_cast<uint16_t>(ct->lookType));
++    }
++    if (ct->lookItem > 0 && m_otb) {
++        const int clientId = m_otb->clientIdForServerId(ct->lookItem);
++        key = cca::lookKey(0, clientId);
++        return clientId > 0 ? m_dat->itemByClientId(static_cast<uint16_t>(clientId)) : nullptr;
++    }
++    return nullptr;
++}
++
++bool MapView::cindersCreatureSprite(const ClientItem *look, bool isOutfit, int direction, int layer, int h, int w,
++                                    uint32_t &spriteId) const
++{
++    if (!m_cindersAnimateCreatures) return false;
++    IdleLook idle;
++    if (!idleOf(look, isOutfit, idle)) return false;
++    const int frame = cca::phaseAt(idle.durations, idle.shape.frames, static_cast<uint64_t>(m_animFrame) * 16);
++    const int index = cca::spriteIndex(idle.shape, frame, direction, layer, h, w);
++    spriteId = index >= 0 && index < static_cast<int>(idle.sprites->size()) ? (*idle.sprites)[static_cast<size_t>(index)]
++                                                                             : 0;
++    return true;
++}
++
++void MapView::cindersTrackCreatureChunk(int z, quint64 key)
++{
++    if (!m_cindersAnimateCreatures) return;
++    QSet<int> looks;
++    const auto floor = m_chunkStore.tiles().constFind(z);
++    if (floor != m_chunkStore.tiles().cend()) {
++        for (const OtbmTile *tile : floor->value(key)) {
++            if (!tile || tile->creature_name.isEmpty()) continue;
++            bool isOutfit = false;
++            int look = 0;
++            IdleLook idle;
++            if (idleOf(cindersCreatureLook(tile, isOutfit, look), isOutfit, idle) && look != 0) looks.insert(look);
++        }
++    }
++    if (looks.isEmpty()) {
++        auto it = m_cindersCreatureChunks.find(z);
++        if (it != m_cindersCreatureChunks.end()) {
++            it->remove(key);
++            if (it->isEmpty()) m_cindersCreatureChunks.erase(it);
++        }
++        return;
++    }
++    m_cindersCreatureChunks[z][key] = std::move(looks);
++}
++
++bool MapView::cindersCreatureAnimTick(int frame)
++{
++    if (!m_cindersAnimateCreatures || !m_dat || m_cindersCreatureChunks.isEmpty()) return false;
++    QSet<int> changed;
++    QHash<int, int> phases;
++    for (const auto &floor : std::as_const(m_cindersCreatureChunks))
++        for (const auto &looks : floor)
++            for (int look : looks) {
++                if (phases.contains(look)) continue;
++                const ClientItem *item = look > 0 ? m_dat->outfitByLookType(static_cast<uint16_t>(look))
++                                                  : m_dat->itemByClientId(static_cast<uint16_t>(-look));
++                IdleLook idle;
++                const int phase = idleOf(item, look > 0, idle)
++                    ? cca::phaseAt(idle.durations, idle.shape.frames, static_cast<uint64_t>(frame) * 16) : 0;
++                phases.insert(look, phase);
++                if (m_cindersCreaturePhases.value(look, -1) != phase) changed.insert(look);
++            }
++    m_cindersCreaturePhases = phases;
++    if (changed.isEmpty()) return false;
++
++    bool invalidated = false;
++    std::lock_guard<std::mutex> lock(m_chunkStore.cacheMutex());
++    for (auto floor = m_cindersCreatureChunks.begin(); floor != m_cindersCreatureChunks.end();) {
++        const int z = floor.key();
++        const auto cached = m_chunkStore.quadCache().constFind(z);
++        for (auto chunk = floor->begin(); chunk != floor->end();) {
++            const bool built = cached != m_chunkStore.quadCache().cend() && cached->contains(chunk.key());
++            if (!built) { // dropped from the cache: rebuilt (and tracked again) when it is in view
++                chunk = floor->erase(chunk);
++                continue;
++            }
++            if (!chunk.value().intersects(changed)) { ++chunk; continue; }
++            const quint64 key = chunk.key();
++            if (m_chunkStore.removeChunkLocked(z, key)) {
++                m_chunkStore.versions()[z].remove(key);
++                m_chunkStore.dirtyChunks().insert({z, key});
++                invalidated = true;
++            }
++            chunk = floor->erase(chunk);
++        }
++        if (floor->isEmpty()) floor = m_cindersCreatureChunks.erase(floor);
++        else ++floor;
++    }
++    if (invalidated) m_chunkStore.cacheVersion().fetch_add(1, std::memory_order_relaxed);
++    return invalidated;
++}
+diff --git a/editor/map/mapview_query.cpp b/editor/map/mapview_query.cpp
+index 6dd7cf8..c4e3650 100644
+--- a/editor/map/mapview_query.cpp
++++ b/editor/map/mapview_query.cpp
+@@ -1038,7 +1038,9 @@ QVariantList MapView::previewMonsterLabels(int centerX, int centerY, int z, int
+                     {QStringLiteral("nameWidth"), bitmap.value("nameWidth")},
+                     {QStringLiteral("x"), tile->x}, {QStringLiteral("y"), tile->y},
+                     {QStringLiteral("elevation"), elevation},
+-                    {QStringLiteral("npc"), tile->creature_is_npc}});
++                    {QStringLiteral("npc"), tile->creature_is_npc},
++                    // Cinders of Chaos: "Show creature names" writes the spawn time under the name
++                    {QStringLiteral("spawntime"), tile->creature_spawntime}});
+             }
+         }
+     return result;
+diff --git a/editor/qml/components/IngameMonsterOverlay.qml b/editor/qml/components/IngameMonsterOverlay.qml
+index 0109c30..c140608 100644
+--- a/editor/qml/components/IngameMonsterOverlay.qml
++++ b/editor/qml/components/IngameMonsterOverlay.qml
+@@ -6,6 +6,9 @@ Item {
+     required property var controller
+     property real viewScale: 1
+     property bool alignToMapPixels: false
++    // Cinders of Chaos: View > "Show creature names" (MapView.cindersCreatureNames): the name small above the
++    // creature and its spawn time below the tile, in place of the in-game name and bar
++    property bool compact: false
+     // QRhi rounds the viewport origin in screen pixels, not individual labels.
+     readonly property real renderedCenterX: alignToMapPixels
+         ? Math.round((controller.visualX + 0.5 - width / 64) * 32 * viewScale)
+@@ -43,7 +46,8 @@ Item {
+         for (const entry of next) {
+             const row = {labelName: entry.name, tileX: entry.x, tileY: entry.y,
+                          elevation: entry.elevation, isNpc: !!entry.npc,
+-                         bitmapSource: entry.nameSource || "", bitmapWidth: entry.nameWidth || 0};
++                         bitmapSource: entry.nameSource || "", bitmapWidth: entry.nameWidth || 0,
++                         spawnTime: entry.spawntime || 0};
+             const index = indexes[entry.x + ":" + entry.y];
+             if (index === undefined) labels.append(row);
+             else {
+@@ -126,10 +130,46 @@ Item {
+             viewportHeight: root.height
+             viewScale: root.viewScale
+             npc: isNpc
+-            visible: anchorX >= 0 && anchorX <= viewportWidth
++            visible: !root.compact && anchorX >= 0 && anchorX <= viewportWidth
+                 && anchorY >= 0 && anchorY <= viewportHeight
+             nameSource: bitmapSource
+             nameWidth: bitmapWidth
+         }
+     }
++    Repeater {
++        model: root.compact ? labels : null
++        delegate: Item {
++            objectName: "cindersCreatureLabel"
++            required property string labelName
++            required property int tileX
++            required property int tileY
++            required property int elevation
++            required property bool isNpc
++            required property int spawnTime
++            readonly property real centreX: (tileX - root.renderedCenterX) * 32 + root.width / 2 - elevation
++            readonly property real tileTop: (tileY - root.renderedCenterY) * 32 + root.height / 2 - elevation - 16
++            readonly property real textSize: Math.max(4, 9 / Math.max(0.01, root.viewScale))
++            visible: centreX >= -32 && centreX <= root.width + 32 && tileTop >= -32 && tileTop <= root.height + 32
++            Text {
++                text: parent.labelName
++                x: parent.centreX - width / 2
++                y: parent.tileTop - height
++                font.pixelSize: parent.textSize
++                font.bold: true
++                color: parent.isNpc ? "#66ccff" : "#f0f0f0"
++                style: Text.Outline
++                styleColor: "#101010"
++            }
++            Text {
++                visible: text !== ""
++                text: parent.spawnTime > 0 ? parent.spawnTime + " s" : ""
++                x: parent.centreX - width / 2
++                y: parent.tileTop + 32
++                font.pixelSize: parent.textSize
++                color: "#e3b341"
++                style: Text.Outline
++                styleColor: "#101010"
++            }
++        }
++    }
+ }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 023b116..54f9e77 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -70,8 +70,20 @@ DmeMenuBar {
+         property bool shadeAbove: false
+         property int shadeAbovePercent: 50
+         property bool lightStrength: false
++        property bool animateCreatures: false
++        property bool creatureNames: false
+         property int lightStrengthStyle: 0
+     }
++    Binding {
++        target: menuBar.mapView
++        property: "cindersAnimateCreatures"
++        value: cindersViewSettings.animateCreatures
++    }
++    Binding {
++        target: menuBar.mapView
++        property: "cindersCreatureNames"
++        value: cindersViewSettings.creatureNames
++    }
+     Binding {
+         target: menuBar.mapView
+         property: "cindersLightStrength"
+@@ -1094,6 +1106,22 @@ DmeMenuBar {
+             checked: menuBar.mapView.showCreatures
+             onTriggered: menuBar.mapView.showCreatures = !menuBar.mapView.showCreatures
+         }
++        Action {
++            id: hotkeyAction_animate_creatures
++            shortcut: menuBar.commandShortcut("animate_creatures")
++            text: "Animate creatures (Criaturas animadas)"
++            checkable: true
++            checked: cindersViewSettings.animateCreatures
++            onTriggered: cindersViewSettings.animateCreatures = !cindersViewSettings.animateCreatures
++        }
++        Action {
++            id: hotkeyAction_show_creature_names
++            shortcut: menuBar.commandShortcut("show_creature_names")
++            text: "Show creature names (Nomes das criaturas)"
++            checkable: true
++            checked: cindersViewSettings.creatureNames
++            onTriggered: cindersViewSettings.creatureNames = !cindersViewSettings.creatureNames
++        }
+         Action {
+             id: hotkeyAction_show_spawns
+             shortcut: menuBar.commandShortcut("show_spawns")
+diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index e4711ff..7372d55 100644
+--- a/editor/qml/components/MapOverlay.qml
++++ b/editor/qml/components/MapOverlay.qml
+@@ -32,6 +32,9 @@ Item {
+     readonly property bool creaturesVisible: !!mapCtrl && mapCtrl.showCreatures === true
+         && currentTileSize / 32 * 100 >= creatureNamesMinimumZoom
+     readonly property real canvasMargin: 64
++    // Cinders of Chaos: View > "Show creature names" (editor/core/cinderscreatureanim.h kNamesMinZoom 40 %)
++    readonly property bool cindersNamesVisible: !!mapCtrl && mapCtrl.showCreatures === true
++        && mapCtrl.cindersCreatureNames === true && currentTileSize / 32 * 100 >= 40
+     // Cinders of Chaos: View > "Show light strength" (MapView.cindersLightStrength, editor/core/cinderslightring.h)
+     readonly property bool lightStrengthVisible: !!mapCtrl && mapCtrl.cindersLightStrength === true
+     readonly property int lightStrengthStyle: mapCtrl && typeof mapCtrl.cindersLightStrengthStyle === "number"
+@@ -42,7 +45,7 @@ Item {
+ 
+     clip: true
+     visible: settings.showClientBox || settings.showTooltips || settings.showWaypoints
+-             || settings.showHouses || lightsWanted || creaturesVisible
++             || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible
+ 
+     function refreshData(force) {
+         if (!mapCtrl)
+@@ -506,7 +509,8 @@ Item {
+         height: overlay.height / viewScale
+         scale: viewScale
+         transformOrigin: Item.TopLeft
+-        visible: overlay.creaturesVisible
++        visible: overlay.creaturesVisible || overlay.cindersNamesVisible
++        compact: overlay.cindersNamesVisible
+         source: overlay.mapCtrl
+         controller: monsterCamera
+         viewScale: overlay.currentTileSize / 32

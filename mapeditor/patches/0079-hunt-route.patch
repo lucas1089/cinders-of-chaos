@@ -1,0 +1,1250 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 12:04:00 +0000
+Subject: [PATCH 5/6] Hunt route: a loop over the spawns and its experience an
+ hour
+
+Tools > "Plan hunt route (Planejar rota da hunt)" opens a dialog
+(dialogs/CindersHuntRouteDialog.qml). The scope is a hunt zone of the
+Hunt zones panel of 0073, picked in the dialog, or the selection, on
+one floor (a zone: the entrance's floor when the zone holds it, else
+the floor shown when it holds it, else its first floor; at most
+1024 x 1024 tiles). A tile is walkable by the walk rule of Check
+reach (0061).
+
+- The spawns are the spawn centres inside the scope with their
+  radius; their monsters are the creatures on the map, not NPCs,
+  inside a spawn's radius, each counted once by the nearest spawn.
+- The entrance is the tile set by the map's right-click "Set hunt
+  route entrance here (Definir entrada da rota aqui)", kept in the
+  settings with Clear entrance in the dialog; with none set, the
+  first stairs, hole, ladder or teleport that lands inside the scope
+  from outside it (by row, then column), by the floor change rule of
+  0078.
+- The experience and health of each monster: the fields of the
+  dialog, one row per monster found, kept in the settings; else the
+  scenario table's hunts.monsters when a row carries "exp" and
+  "health". The table names only the name and the level of a monster
+  today, so the fields are the source; a monster with neither counts
+  as 0 and is named in the notes.
+- The options: speed in tiles a second, kill seconds per health
+  point, respawn seconds, diagonal steps.
+
+Plan draws the loop through the overlay of 0061 (path cyan, stops
+magenta, entrance green) and shows its numbers: tiles, minutes a loop
+with the walking, killing and waiting seconds, monsters and
+experience a loop, experience an hour and the walking share, with the
+summary in pt-BR. The stops are listed in order; a double-click goes
+to one. Copy puts the numbers and the stops on the clipboard.
+
+The stops, the loop (nearest neighbour then 2-opt over walking
+distances) and the numbers are a plain C++17 header without Qt:
+editor/core/cindershuntroute.h.
+
+MapView gains cindersHuntRoute() and cindersClearHuntRoute()
+(editor/map/mapview_cindershuntroute.cpp). One new hotkey command,
+unbound.
+
+Result: nothing on the map changes; only the route marks are drawn.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cindershuntroute.h                | 355 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   3 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindershuntroute.cpp       | 277 ++++++++++++++
+ editor/map/mapview_cindersrules.cpp           |   2 +
+ editor/qml/EditorScene.qml                    |  36 +-
+ editor/qml/components/MainMenuBar.qml         |   9 +
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ editor/qml/dialogs/CindersHuntRouteDialog.qml | 303 +++++++++++++++
+ .../qml/tools/CindersHuntRouteDialogTool.qml  |  12 +
+ 13 files changed, 1009 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindershuntroute.h
+ create mode 100644 editor/map/mapview_cindershuntroute.cpp
+ create mode 100644 editor/qml/dialogs/CindersHuntRouteDialog.qml
+ create mode 100644 editor/qml/tools/CindersHuntRouteDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 327f0f7..20c3fa5 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -211,6 +211,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersidregistry.cpp
+     editor/map/mapview_cindersmapdiff.cpp
+     editor/map/mapview_cindersportalgraph.cpp
++    editor/map/mapview_cindershuntroute.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -250,6 +251,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersidregistry.h
+     editor/core/cindersmapdiff.h
+     editor/core/cindersportalgraph.h
++    editor/core/cindershuntroute.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index e777138..5d5b754 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -105,6 +105,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersMapStatsDialog.qml
+     editor/qml/dialogs/CindersPresaveDialog.qml
+     editor/qml/dialogs/CindersPortalGraphDialog.qml
++    editor/qml/dialogs/CindersHuntRouteDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -218,6 +219,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersMapStatsDialogTool.qml
+     editor/qml/tools/CindersPresaveDialogTool.qml
+     editor/qml/tools/CindersPortalGraphDialogTool.qml
++    editor/qml/tools/CindersHuntRouteDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cindershuntroute.h b/editor/core/cindershuntroute.h
+new file mode 100644
+index 0000000..00e5f88
+--- /dev/null
++++ b/editor/core/cindershuntroute.h
+@@ -0,0 +1,355 @@
++#ifndef CINDERSHUNTROUTE_H
++#define CINDERSHUNTROUTE_H
++
++// Hunt route and experience estimate of the map editor (Cinders of Chaos).
++//
++// Input: the floor as a cinders_tile::Grid with a walkable callback (empty: a tile with a ground is walkable), the
++// spawns (centre, radius, monsters with experience, health and count), the entrance tile, the player's speed in
++// tiles a second and the kill time in seconds per health point. plan() gives:
++//  - a stop per spawn: the walkable tile inside the spawn's box (Chebyshev radius) nearest to its centre that the
++//    entrance reaches (ties: fewer steps from the entrance, then row order). A spawn with no such tile is skipped
++//    as unreachable; a centre off the grid or a spawn with no monster is named in the notes and skipped
++//  - a loop from the entrance over every stop and back: nearest neighbour, then 2-opt over the walking distances
++//    (breadth first search, 4 directions by default, 8 with `diagonal` where a diagonal step needs both side tiles)
++//  - the numbers: route length in tiles, walking seconds, kill seconds, minutes per loop, monsters and experience
++//    per loop, experience an hour, and the idle walking share (walking time over the loop time). A loop shorter
++//    than the respawn time waits for the respawn: the wait counts as idle time
++//  - the route as a polyline of tiles (each step one tile) for the overlay, and corners() for a short form
++// The same input gives the same route: the stop order starts from the entrance and every tie goes by index.
++// Cost: one search per stop for the distances (each stopping once the later stops are found), one short search
++// per leg for the path, and 2-opt over the stops; a 512 x 512
++// floor with 60 spawns runs in well under a second. Bad input (a grid whose cells do not match its size, an
++// entrance off the grid or not walkable, a speed of 0) is named in `notes`, never a crash.
++//
++// Header only, plain C++17 (cinderstilecore.h: Grid, Tile, Label): no Qt, no I/O. Tested by
++// mapeditor/tools/huntroute_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <functional>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_huntroute {
++
++struct Pt {
++    int x = 0, y = 0;
++    bool operator==(const Pt &o) const { return x == o.x && y == o.y; }
++};
++
++struct Monster {
++    std::string name;
++    double exp = 0;    // experience a kill
++    double health = 0; // health points
++    int count = 1;     // how many of it the spawn holds
++};
++
++struct Spawn {
++    Pt centre;
++    int radius = 3;
++    std::vector<Monster> monsters;
++};
++
++using WalkFn = std::function<bool(const cinders_tile::Grid &, int x, int y)>;
++
++struct Options {
++    double speed = 3.0;               // tiles a second
++    double killSecondsPerHp = 0.002;  // seconds of fighting per health point
++    double respawnSeconds = 60.0;     // a spawn comes back after this; a faster loop waits
++    bool diagonal = false;
++    int twoOptRounds = 50;            // passes of 2-opt at most
++};
++
++struct Skipped {
++    int spawn = 0;
++    std::string en, pt;
++};
++
++struct Route {
++    std::vector<int> order;    // spawn indices in visiting order
++    std::vector<Pt> stops;     // the stop tile of each visited spawn, in order
++    std::vector<Pt> polyline;  // entrance, every tile walked, back to the entrance
++    std::vector<Skipped> skipped;
++    int length = 0;            // tiles walked in one loop
++    double walkSeconds = 0, killSeconds = 0, waitSeconds = 0, loopSeconds = 0;
++    int monstersPerLoop = 0;
++    double expPerLoop = 0, expPerHour = 0;
++    double idleShare = 0; // (walk + wait) / loop, 0..1
++    std::vector<std::string> notes;
++
++    double minutesPerLoop() const { return loopSeconds / 60.0; }
++
++    // the polyline's corners: the first and last tile and every tile where the direction changes
++    std::vector<Pt> corners() const
++    {
++        std::vector<Pt> c;
++        for (size_t i = 0; i < polyline.size(); ++i) {
++            if (i == 0 || i + 1 == polyline.size()) {
++                c.push_back(polyline[i]);
++                continue;
++            }
++            const int dx1 = polyline[i].x - polyline[i - 1].x, dy1 = polyline[i].y - polyline[i - 1].y;
++            const int dx2 = polyline[i + 1].x - polyline[i].x, dy2 = polyline[i + 1].y - polyline[i].y;
++            if (dx1 != dx2 || dy1 != dy2) c.push_back(polyline[i]);
++        }
++        return c;
++    }
++
++    // "4 spawns, 120 tiles, 3.2 min a loop, 26 monsters, 4100 exp a loop, 76900 exp an hour, 42% walking, 1 skipped"
++    std::string summary(bool pt = false) const
++    {
++        char a[48], b[48], c[48];
++        std::snprintf(a, sizeof a, "%.1f", minutesPerLoop());
++        std::snprintf(b, sizeof b, "%.0f", expPerLoop);
++        std::snprintf(c, sizeof c, "%.0f", expPerHour);
++        std::string m = a;
++        if (pt) std::replace(m.begin(), m.end(), '.', ',');
++        const int idle = int(std::lround(idleShare * 100.0));
++        const size_t n = order.size();
++        if (pt)
++            return std::to_string(n) + (n == 1 ? " spawn, " : " spawns, ") + std::to_string(length) + " pisos, " + m + " min por volta, "
++                   + std::to_string(monstersPerLoop) + " monstros, " + b + " exp por volta, " + c + " exp por hora, " + std::to_string(idle)
++                   + "% andando, " + std::to_string(skipped.size()) + (skipped.size() == 1 ? " pulado" : " pulados");
++        return std::to_string(n) + (n == 1 ? " spawn, " : " spawns, ") + std::to_string(length) + " tiles, " + m + " min a loop, "
++               + std::to_string(monstersPerLoop) + " monsters, " + b + " exp a loop, " + c + " exp an hour, " + std::to_string(idle)
++               + "% walking, " + std::to_string(skipped.size()) + " skipped";
++    }
++};
++
++inline cinders_tile::Label panelTitle() { return {"Hunt route and experience...", "Rota da hunt e experiência..."}; }
++
++namespace detail {
++const int DX[8] = {0, 1, 0, -1, 1, 1, -1, -1}, DY[8] = {-1, 0, 1, 0, -1, 1, 1, -1};
++
++// breadth first search over a padded field (a border of blocked cells round the grid, row width W) from one cell:
++// distances (-1 unreachable) and the parent cell of each reached cell. With `targets` it stops once `want` marked
++// cells are reached; the rest stays -1
++inline void bfs(size_t W, const std::vector<uint8_t> &pass, size_t start, bool diag, std::vector<int> &dist, std::vector<int> *parent,
++                std::vector<uint32_t> &q, const std::vector<uint8_t> *targets = nullptr, size_t want = 0)
++{
++    const size_t n = pass.size();
++    dist.assign(n, -1);
++    if (parent) parent->assign(n, -1);
++    q.clear();
++    q.push_back(uint32_t(start));
++    dist[start] = 0;
++    size_t found = (targets && (*targets)[start]) ? 1 : 0;
++    if (targets && found >= want) return;
++    const long sw = long(W);
++    const long off[8] = {-sw, 1, sw, -1, -sw + 1, sw + 1, sw - 1, -sw - 1};
++    // the two side cells of each diagonal step, as offsets from the cell stepped from
++    const long sideA[8] = {0, 0, 0, 0, 1, 1, -1, -1}, sideB[8] = {0, 0, 0, 0, -sw, sw, sw, -sw};
++    const int dirs = diag ? 8 : 4;
++    for (size_t k = 0; k < q.size(); ++k) {
++        const size_t i = q[k];
++        const int di = dist[i] + 1;
++        for (int d = 0; d < dirs; ++d) {
++            const size_t j = size_t(long(i) + off[d]);
++            if (!pass[j] || dist[j] >= 0) continue;
++            if (d >= 4 && (!pass[size_t(long(i) + sideA[d])] || !pass[size_t(long(i) + sideB[d])])) continue;
++            dist[j] = di;
++            if (parent) (*parent)[j] = int(i);
++            q.push_back(uint32_t(j));
++            if (targets && (*targets)[j] && ++found >= want) return;
++        }
++    }
++}
++} // namespace detail
++
++inline Route plan(const cinders_tile::Grid &grid, const WalkFn &walkable, const std::vector<Spawn> &spawns, Pt entrance, const Options &opt = {})
++{
++    Route r;
++    const int w = std::max(0, grid.w), h = std::max(0, grid.h);
++    const size_t n = size_t(w) * size_t(h);
++    if (grid.t.size() != n || n >= 0x3fffffffu) {
++        r.notes.push_back("the grid holds " + std::to_string(grid.t.size()) + " tiles, not " + std::to_string(n));
++        return r;
++    }
++    Options o = opt;
++    if (!(o.speed > 0.0)) {
++        r.notes.push_back("speed must be above 0: taken as 3 tiles a second");
++        o.speed = 3.0;
++    }
++    if (!(o.killSecondsPerHp >= 0.0)) {
++        r.notes.push_back("kill seconds per health point below 0: taken as 0");
++        o.killSecondsPerHp = 0.0;
++    }
++    if (!(o.respawnSeconds >= 0.0)) o.respawnSeconds = 0.0;
++    // a padded field: a blocked border round the grid, so the searches need no bounds checks
++    const size_t W = size_t(w) + 2;
++    std::vector<uint8_t> pass(W * (size_t(h) + 2), 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x)
++            pass[size_t(y + 1) * W + size_t(x + 1)] = walkable ? (walkable(grid, x, y) ? 1 : 0) : (grid.at(x, y).ground != 0 ? 1 : 0);
++    auto idx = [&](int x, int y) { return size_t(y + 1) * W + size_t(x + 1); };
++    auto ptOf = [&](size_t c) { return Pt{int(c % W) - 1, int(c / W) - 1}; };
++    if (!grid.in(entrance.x, entrance.y)) {
++        r.notes.push_back("the entrance " + std::to_string(entrance.x) + "," + std::to_string(entrance.y) + " is off the grid");
++        return r;
++    }
++    if (!pass[idx(entrance.x, entrance.y)]) {
++        r.notes.push_back("the entrance " + std::to_string(entrance.x) + "," + std::to_string(entrance.y) + " is not walkable");
++        return r;
++    }
++    std::vector<int> dist0;
++    std::vector<uint32_t> queue;
++    queue.reserve(pass.size());
++    detail::bfs(W, pass, idx(entrance.x, entrance.y), o.diagonal, dist0, nullptr, queue);
++
++    // ---- stops
++    std::vector<size_t> stopCell;
++    for (size_t s = 0; s < spawns.size(); ++s) {
++        const Spawn &sp = spawns[s];
++        const std::string sid = std::to_string(s);
++        const std::string at = std::to_string(sp.centre.x) + "," + std::to_string(sp.centre.y);
++        int monsters = 0;
++        for (const Monster &m : sp.monsters) monsters += std::max(0, m.count);
++        if (!grid.in(sp.centre.x, sp.centre.y)) {
++            r.notes.push_back("spawn " + sid + " at " + at + " is off the grid: skipped");
++            r.skipped.push_back({int(s), "spawn " + sid + " at " + at + " is off the grid", "spawn " + sid + " em " + at + " está fora da grade"});
++            continue;
++        }
++        if (monsters == 0) {
++            r.notes.push_back("spawn " + sid + " at " + at + " has no monster: skipped");
++            r.skipped.push_back({int(s), "spawn " + sid + " at " + at + " has no monster", "spawn " + sid + " em " + at + " não tem monstro"});
++            continue;
++        }
++        const int rad = std::clamp(sp.radius, 0, 64);
++        int best = -1, bestC = 1 << 30, bestD = 1 << 30;
++        for (int y = std::max(0, sp.centre.y - rad); y <= std::min(h - 1, sp.centre.y + rad); ++y)
++            for (int x = std::max(0, sp.centre.x - rad); x <= std::min(w - 1, sp.centre.x + rad); ++x) {
++                const int d = dist0[idx(x, y)];
++                if (d < 0) continue;
++                const int c = std::max(std::abs(x - sp.centre.x), std::abs(y - sp.centre.y));
++                if (c < bestC || (c == bestC && d < bestD)) {
++                    best = int(idx(x, y));
++                    bestC = c;
++                    bestD = d;
++                }
++            }
++        if (best < 0) {
++            r.skipped.push_back({int(s), "spawn " + sid + " at " + at + " cannot be reached from the entrance",
++                                 "spawn " + sid + " em " + at + " não é alcançável da entrada"});
++            continue;
++        }
++        r.order.push_back(int(s));
++        stopCell.push_back(size_t(best));
++    }
++
++    // ---- distances between the entrance (node 0) and the stops (1..k)
++    const size_t k = stopCell.size();
++    std::vector<size_t> cells{idx(entrance.x, entrance.y)};
++    cells.insert(cells.end(), stopCell.begin(), stopCell.end());
++    const size_t m = cells.size();
++    std::vector<int> D(m * m, 0);
++    {
++        // the walk is symmetric (a diagonal needs both sides either way), so the search from stop a only looks for
++        // the stops after it and fills both halves of the table
++        std::vector<int> dist;
++        std::vector<uint8_t> isStop(pass.size(), 0);
++        for (size_t a = 0; a < m; ++a) {
++            size_t want = 0;
++            for (size_t b = a + 1; b < m; ++b)
++                if (!isStop[cells[b]]) {
++                    isStop[cells[b]] = 1;
++                    ++want;
++                }
++            if (a == 0) dist = dist0;
++            else if (want > 0) detail::bfs(W, pass, cells[a], o.diagonal, dist, nullptr, queue, &isStop, want);
++            for (size_t b = a + 1; b < m; ++b) {
++                D[a * m + b] = D[b * m + a] = dist[cells[b]];
++                isStop[cells[b]] = 0;
++            }
++        }
++    }
++    auto dd = [&](size_t a, size_t b) { return D[a * m + b]; };
++
++    // ---- nearest neighbour from the entrance, then 2-opt on the closed loop (node 0 fixed first)
++    std::vector<size_t> tour{0};
++    {
++        std::vector<uint8_t> used(m, 0);
++        used[0] = 1;
++        size_t cur = 0;
++        for (size_t step = 0; step < k; ++step) {
++            size_t best = 0;
++            int bd = 1 << 30;
++            for (size_t c = 1; c < m; ++c)
++                if (!used[c] && dd(cur, c) < bd) {
++                    bd = dd(cur, c);
++                    best = c;
++                }
++            used[best] = 1;
++            tour.push_back(best);
++            cur = best;
++        }
++    }
++    if (k >= 3) {
++        for (int round = 0; round < std::max(0, o.twoOptRounds); ++round) {
++            bool better = false;
++            // tour positions 0..k, the loop closes k -> 0; reverse tour[i..j] for 1 <= i < j <= k
++            for (size_t i = 1; i < k; ++i)
++                for (size_t j = i + 1; j <= k; ++j) {
++                    const size_t a = tour[i - 1], b = tour[i], c = tour[j], d = tour[j == k ? 0 : j + 1];
++                    const int delta = dd(a, c) + dd(b, d) - dd(a, b) - dd(c, d);
++                    if (delta < 0) {
++                        std::reverse(tour.begin() + long(i), tour.begin() + long(j) + 1);
++                        better = true;
++                    }
++                }
++            if (!better) break;
++        }
++    }
++    std::vector<int> order;
++    std::vector<Pt> stops;
++    for (size_t i = 1; i < tour.size(); ++i) {
++        order.push_back(r.order[tour[i] - 1]);
++        stops.push_back(ptOf(cells[tour[i]]));
++    }
++    r.order = order;
++    r.stops = stops;
++
++    // ---- the polyline: the path of each leg, by a search from the leg's start
++    r.polyline.push_back(entrance);
++    {
++        std::vector<int> dist, parent;
++        std::vector<uint8_t> goal(pass.size(), 0);
++        for (size_t i = 0; i + 1 <= tour.size() && k > 0; ++i) {
++            const size_t from = cells[tour[i]], to = cells[tour[i + 1 == tour.size() ? 0 : i + 1]];
++            r.length += dd(tour[i], tour[i + 1 == tour.size() ? 0 : i + 1]);
++            if (from == to) continue;
++            goal[to] = 1;
++            detail::bfs(W, pass, from, o.diagonal, dist, &parent, queue, &goal, 1);
++            goal[to] = 0;
++            std::vector<Pt> leg;
++            for (int c = int(to); c >= 0 && size_t(c) != from; c = parent[size_t(c)])
++                leg.push_back(ptOf(size_t(c)));
++            std::reverse(leg.begin(), leg.end());
++            r.polyline.insert(r.polyline.end(), leg.begin(), leg.end());
++        }
++    }
++
++    // ---- numbers
++    for (int s : r.order)
++        for (const Monster &mo : spawns[size_t(s)].monsters) {
++            const int c = std::max(0, mo.count);
++            r.monstersPerLoop += c;
++            r.expPerLoop += c * std::max(0.0, mo.exp);
++            r.killSeconds += c * std::max(0.0, mo.health) * o.killSecondsPerHp;
++        }
++    r.walkSeconds = r.length / o.speed;
++    const double busy = r.walkSeconds + r.killSeconds;
++    r.waitSeconds = (!r.order.empty() && busy < o.respawnSeconds) ? o.respawnSeconds - busy : 0.0;
++    r.loopSeconds = busy + r.waitSeconds;
++    r.expPerHour = r.loopSeconds > 0 ? r.expPerLoop * 3600.0 / r.loopSeconds : 0.0;
++    r.idleShare = r.loopSeconds > 0 ? (r.walkSeconds + r.waitSeconds) / r.loopSeconds : 0.0;
++    return r;
++}
++
++} // namespace cinders_huntroute
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index b132850..0d3e283 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -93,6 +93,7 @@ const Command commands[] = {
+     {"action_unique_ids", "Action and Unique IDs", "Tools", "", "editor"},
+     {"compare_map_file", "Compare with Another Map File", "Tools", "", "editor"},
+     {"portal_graph", "Teleports and Stairs Graph", "Tools", "", "editor"},
++    {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
+     {"check_before_saving", "Check Before Saving", "File", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index e76c625..30e1c54 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1148,6 +1148,9 @@ public:
+     Q_INVOKABLE void cindersClearMapCompare();
+     // Tools > "Teleports and stairs graph": the areas, temples and links of the map and their findings
+     Q_INVOKABLE QVariantMap cindersPortalGraph(const QVariantMap &options);
++    // Tools > "Plan hunt route": a loop over the spawns of a hunt zone or the selection and its experience an hour
++    Q_INVOKABLE QVariantMap cindersHuntRoute(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearHuntRoute();
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 1fecea4..b686eb7 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -41,6 +41,7 @@
+ #include "cindersidregistry.h"
+ #include "cindersmapdiff.h"
+ #include "cindersportalgraph.h"
++#include "cindershuntroute.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindershuntroute.cpp b/editor/map/mapview_cindershuntroute.cpp
+new file mode 100644
+index 0000000..024b796
+--- /dev/null
++++ b/editor/map/mapview_cindershuntroute.cpp
+@@ -0,0 +1,277 @@
++// Cinders of Chaos: Tools > "Plan hunt route" (editor/core/cindershuntroute.h). The scope is a hunt zone of 0073 or
++// the selection, on one floor:
++//  - a zone: the floor of the entrance when the zone holds it, else the floor shown when the zone holds it, else the
++//    zone's first floor; its tiles are those the zone's boxes or polygon hold, read at most 1024 x 1024 tiles;
++//  - the selection: its selected tiles on the floor shown.
++// A tile is walkable by the walk rule of Check reach (0061). The spawns are the spawn centres inside the scope with
++// their radius; the monsters of a spawn are the creatures (not NPCs) on the map inside its radius, each counted once
++// by the nearest spawn. The entrance is the tile set by the map's right-click "Set hunt route entrance here", else
++// the first floor change or teleport that lands inside the scope from outside it (by row, then column).
++// A monster's experience and health come from the dialog's fields (kept in the settings), else from the scenario
++// table's hunts.monsters when it carries "exp" and "health" (it names only name and level today); a monster with
++// neither counts as 0 and is named in the notes. The dialog's options are the speed in tiles a second, the kill time
++// in seconds per health point and the respawn time. The route is drawn through the overlay of 0061: the path cyan,
++// the stops magenta, the entrance green. Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QFile>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <algorithm>
++#include <map>
++
++namespace chr = cinders_huntroute;
++namespace chz = cinders_huntzone;
++
++namespace {
++
++constexpr int kRouteSide = 1024;
++constexpr uint32_t kPath = 0xb000e5ffu;     // cyan
++constexpr uint32_t kStop = 0xe0ff40ffu;     // magenta
++constexpr uint32_t kEntrance = 0xf040c060u; // green
++
++QString both(const std::string &en, const std::string &pt)
++{
++    return pt.empty() || pt == en ? QString::fromStdString(en) : QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QLatin1Char(')');
++}
++
++} // namespace
++
++// options: scope "zone" or "selection", zone (index), entrance {x, y, z} (none: found), speed (3), killSecondsPerHp
++// (0.002), respawnSeconds (60), diagonal (false), stats {name: {exp, health}}
++QVariantMap MapView::cindersHuntRoute(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const bool selection = options.value(QStringLiteral("scope")).toString() == QLatin1String("selection");
++    const QVariantMap entranceIn = options.value(QStringLiteral("entrance")).toMap();
++    const bool hasEntrance = entranceIn.contains(QStringLiteral("x")) && entranceIn.value(QStringLiteral("x")).toInt() >= 0;
++    int ex = entranceIn.value(QStringLiteral("x"), -1).toInt(), ey = entranceIn.value(QStringLiteral("y"), -1).toInt();
++    const int ez = entranceIn.value(QStringLiteral("z"), -1).toInt();
++    chr::Options o;
++    o.speed = options.value(QStringLiteral("speed"), 3.0).toDouble();
++    o.killSecondsPerHp = options.value(QStringLiteral("killSecondsPerHp"), 0.002).toDouble();
++    o.respawnSeconds = options.value(QStringLiteral("respawnSeconds"), 60.0).toDouble();
++    o.diagonal = options.value(QStringLiteral("diagonal"), false).toBool();
++    QStringList notes;
++
++    // the monsters' experience and health: the dialog first, then the scenario table when it carries them
++    std::map<std::string, std::pair<double, double>> table;
++    if (loadScenarioTable() && !m_scenarioPath.isEmpty()) {
++        QFile file(m_scenarioPath);
++        if (file.open(QIODevice::ReadOnly)) {
++            const QJsonArray mons = QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("hunts")).toObject().value(QStringLiteral("monsters")).toArray();
++            for (const QJsonValue &v : mons) {
++                const QJsonObject m = v.toObject();
++                if (m.contains(QStringLiteral("exp")) && m.contains(QStringLiteral("health")))
++                    table[m.value(QStringLiteral("name")).toString().toLower().toStdString()] = {m.value(QStringLiteral("exp")).toDouble(),
++                                                                                                 m.value(QStringLiteral("health")).toDouble()};
++            }
++        }
++    }
++    const QVariantMap stats = options.value(QStringLiteral("stats")).toMap();
++
++    int z = m_navigationController.floor();
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++    const chz::Zone *zone = nullptr;
++    CindersRuleState &st = cindersState();
++    if (selection) {
++        if (!cindersSelectionBox(z, x0, y0, x1, y1)) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Plan hunt route: select an area of floor %1 first, or pick a hunt zone.").arg(z));
++            return result;
++        }
++    } else {
++        const int zi = options.value(QStringLiteral("zone"), -1).toInt();
++        if (zi < 0 || zi >= int(st.zones.size())) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Plan hunt route: pick a hunt zone (Hunt zones panel) or use the selection."));
++            return result;
++        }
++        zone = &st.zones[size_t(zi)];
++        if (!chz::validate(*zone).empty() || zone->floors.empty() || !chz::bounds(*zone, x0, y0, x1, y1)) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Plan hunt route: the zone \"%1\" is not valid; fix it in the Hunt zones panel.").arg(QString::fromStdString(zone->name)));
++            return result;
++        }
++        if (hasEntrance && chz::onFloor(*zone, ez)) z = ez;
++        else if (!chz::onFloor(*zone, z)) z = zone->floors.front();
++    }
++    if (x1 - x0 + 1 > kRouteSide || y1 - y0 + 1 > kRouteSide) {
++        const int cx = hasEntrance ? ex : (x0 + x1) / 2, cy = hasEntrance ? ey : (y0 + y1) / 2;
++        const int nx0 = std::clamp(cx - kRouteSide / 2, x0, std::max(x0, x1 - kRouteSide + 1));
++        const int ny0 = std::clamp(cy - kRouteSide / 2, y0, std::max(y0, y1 - kRouteSide + 1));
++        x0 = nx0, y0 = ny0;
++        x1 = std::min(x1, x0 + kRouteSide - 1);
++        y1 = std::min(y1, y0 + kRouteSide - 1);
++        notes << QStringLiteral("only %1 x %1 tiles round %2 were read").arg(kRouteSide).arg(hasEntrance ? QStringLiteral("the entrance") : QStringLiteral("the middle"));
++    }
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    cinders_tile::Grid grid(w, h);
++    std::vector<chr::Spawn> spawns;
++    std::vector<std::pair<int, int>> spawnAt; // map position of each spawn
++    std::map<std::string, int> monsterCount;
++    int loose = 0, entranceSource = hasEntrance ? 1 : 0;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const QSet<quint64> &selected = m_selectionController.selected();
++        auto inScope = [&](int x, int y, int tz) {
++            if (tz != z || x < x0 || y < y0 || x > x1 || y > y1) return false;
++            if (selection) return selected.contains(selKey(x, y, tz));
++            return chz::contains(*zone, x, y, tz);
++        };
++        struct Creature { int x, y; std::string name; };
++        std::vector<Creature> creatures;
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            if (!inScope(tile.x, tile.y, tile.z)) return;
++            if (cindersWalkKind(&tile) != 0) grid.at(tile.x - x0, tile.y - y0).ground = 1;
++            if (tile.spawn_radius > 0) {
++                chr::Spawn sp;
++                sp.centre = chr::Pt{tile.x - x0, tile.y - y0};
++                sp.radius = tile.spawn_radius;
++                spawns.push_back(std::move(sp));
++                spawnAt.emplace_back(tile.x, tile.y);
++            }
++            if (!tile.creature_name.isEmpty() && !tile.creature_is_npc) creatures.push_back({tile.x, tile.y, QString(tile.creature_name).toStdString()});
++        });
++        // each creature to the nearest spawn that holds it
++        std::vector<std::map<std::string, int>> perSpawn(spawns.size());
++        for (const Creature &c : creatures) {
++            int best = -1, bestD = 1 << 30;
++            for (size_t s = 0; s < spawns.size(); ++s) {
++                const int d = std::max(std::abs(c.x - spawnAt[s].first), std::abs(c.y - spawnAt[s].second));
++                if (d <= spawns[s].radius && d < bestD) best = int(s), bestD = d;
++            }
++            if (best < 0) {
++                ++loose;
++                continue;
++            }
++            ++perSpawn[size_t(best)][c.name];
++        }
++        for (size_t s = 0; s < spawns.size(); ++s)
++            for (const auto &kv : perSpawn[s]) {
++                chr::Monster m;
++                m.name = kv.first;
++                m.count = kv.second;
++                spawns[s].monsters.push_back(m);
++                monsterCount[kv.first] += kv.second;
++            }
++        // the entrance: the first link that lands inside the scope from outside it
++        if (!hasEntrance) {
++            for (const OtbmTile &tile : m_otbm->tiles()) {
++                auto consider = [&](int lx, int ly, int lz) {
++                    if (!inScope(lx, ly, lz) || inScope(tile.x, tile.y, tile.z)) return;
++                    if (ex < 0 || std::tie(ly, lx) < std::tie(ey, ex)) ex = lx, ey = ly;
++                };
++                for (const OtbmMapItem &mi : tile.items)
++                    if (mi.extra && mi.extra->has_teleport) consider(mi.extra->tele_x, mi.extra->tele_y, mi.extra->tele_z);
++                int tx = 0, ty = 0, tz = 0;
++                QString name;
++                if (cindersFloorLink(tile, tx, ty, tz, name) != 0) consider(tx, ty, tz);
++            }
++            if (ex >= 0) entranceSource = 2;
++        }
++    }
++    if (ex < 0) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Plan hunt route: no stairs or teleport lead into the %1 on floor %2; right-click a tile and choose \"Set hunt route entrance here\".")
++                                                   .arg(selection ? QStringLiteral("selection") : QStringLiteral("zone"))
++                                                   .arg(z));
++        return result;
++    }
++    if (hasEntrance && ez != z) notes << QStringLiteral("the entrance is on floor %1, the route on floor %2").arg(ez).arg(z);
++
++    // the experience and health of each monster
++    QVariantList monsters;
++    QStringList unknown;
++    std::map<std::string, std::pair<double, double>> known;
++    for (const auto &kv : monsterCount) {
++        const QString name = QString::fromStdString(kv.first);
++        double exp = 0, health = 0;
++        QString source = QStringLiteral("none");
++        const QVariantMap given = stats.value(name).toMap();
++        if (given.value(QStringLiteral("exp")).toDouble() > 0 || given.value(QStringLiteral("health")).toDouble() > 0) {
++            exp = given.value(QStringLiteral("exp")).toDouble();
++            health = given.value(QStringLiteral("health")).toDouble();
++            source = QStringLiteral("dialog");
++        } else if (auto it = table.find(name.toLower().toStdString()); it != table.end()) {
++            exp = it->second.first;
++            health = it->second.second;
++            source = QStringLiteral("table");
++        } else
++            unknown << name;
++        known[kv.first] = {exp, health};
++        monsters.append(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("count"), kv.second}, {QStringLiteral("exp"), exp},
++                                    {QStringLiteral("health"), health}, {QStringLiteral("source"), source}});
++    }
++    for (chr::Spawn &sp : spawns)
++        for (chr::Monster &m : sp.monsters) {
++            m.exp = known[m.name].first;
++            m.health = known[m.name].second;
++        }
++    if (!unknown.isEmpty()) notes << QStringLiteral("no experience or health for %1: counted as 0, fill them in below").arg(unknown.join(QStringLiteral(", ")));
++    if (loose > 0) notes << QStringLiteral("%1 creature(s) stand in no spawn's radius: not counted").arg(loose);
++
++    const chr::Route r = chr::plan(grid, {}, spawns, chr::Pt{ex - x0, ey - y0}, o);
++    for (const std::string &n : r.notes) notes << QString::fromStdString(n);
++
++    std::vector<uint32_t> argb(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++    auto put = [&](const chr::Pt &p, uint32_t c) {
++        if (grid.in(p.x, p.y)) argb[static_cast<size_t>(p.y) * static_cast<size_t>(w) + static_cast<size_t>(p.x)] = c;
++    };
++    for (const chr::Pt &p : r.polyline) put(p, kPath);
++    for (const chr::Pt &p : r.stops) put(p, kStop);
++    put(chr::Pt{ex - x0, ey - y0}, kEntrance);
++    cindersSetMarks("huntroute", x0, y0, z, w, h, std::move(argb));
++
++    QVariantList stops;
++    for (size_t i = 0; i < r.order.size() && i < r.stops.size(); ++i) {
++        const chr::Spawn &sp = spawns[size_t(r.order[i])];
++        QStringList mons;
++        for (const chr::Monster &m : sp.monsters) mons << QStringLiteral("%1 x%2").arg(QString::fromStdString(m.name)).arg(m.count);
++        stops.append(QVariantMap{{QStringLiteral("index"), int(i) + 1}, {QStringLiteral("x"), x0 + r.stops[i].x}, {QStringLiteral("y"), y0 + r.stops[i].y},
++                                 {QStringLiteral("z"), z}, {QStringLiteral("monsters"), mons.join(QStringLiteral(", "))}});
++    }
++    QVariantList skipped;
++    for (const chr::Skipped &s : r.skipped) {
++        const size_t si = size_t(s.spawn);
++        skipped.append(QVariantMap{{QStringLiteral("text"), both(s.en, s.pt)},
++                                   {QStringLiteral("x"), si < spawnAt.size() ? spawnAt[si].first : -1},
++                                   {QStringLiteral("y"), si < spawnAt.size() ? spawnAt[si].second : -1},
++                                   {QStringLiteral("z"), z}});
++    }
++    const QString scopeText = selection ? QStringLiteral("selection, floor %1").arg(z) : QStringLiteral("zone \"%1\", floor %2").arg(QString::fromStdString(zone->name)).arg(z);
++    const QString log = QStringLiteral("Hunt route (%1, %2 spawns, entrance %3,%4 %5): %6 (%7).%8")
++                            .arg(scopeText).arg(spawns.size()).arg(ex).arg(ey)
++                            .arg(entranceSource == 1 ? QStringLiteral("set by hand") : QStringLiteral("first way in"))
++                            .arg(QString::fromStdString(r.summary(false)), QString::fromStdString(r.summary(true)))
++                            .arg(notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("entrance"), QVariantMap{{QStringLiteral("x"), ex}, {QStringLiteral("y"), ey}, {QStringLiteral("z"), z}});
++    result.insert(QStringLiteral("entranceSource"), entranceSource == 1 ? QStringLiteral("hand") : QStringLiteral("found"));
++    result.insert(QStringLiteral("monsters"), monsters);
++    result.insert(QStringLiteral("stops"), stops);
++    result.insert(QStringLiteral("skipped"), skipped);
++    result.insert(QStringLiteral("length"), r.length);
++    result.insert(QStringLiteral("walkSeconds"), r.walkSeconds);
++    result.insert(QStringLiteral("killSeconds"), r.killSeconds);
++    result.insert(QStringLiteral("waitSeconds"), r.waitSeconds);
++    result.insert(QStringLiteral("minutesPerLoop"), r.minutesPerLoop());
++    result.insert(QStringLiteral("monstersPerLoop"), r.monstersPerLoop);
++    result.insert(QStringLiteral("expPerLoop"), r.expPerLoop);
++    result.insert(QStringLiteral("expPerHour"), r.expPerHour);
++    result.insert(QStringLiteral("idleShare"), r.idleShare);
++    result.insert(QStringLiteral("summary"), QString::fromStdString(r.summary(false)));
++    result.insert(QStringLiteral("summaryPt"), QString::fromStdString(r.summary(true)));
++    result.insert(QStringLiteral("notes"), notes);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearHuntRoute()
++{
++    cindersDropMarks("huntroute");
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index ef2bec3..e090aa7 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -77,6 +77,8 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("idRegistry")) return {"Action and unique IDs", "IDs de ação e únicos"};
+     if (key == QLatin1String("mapCompare")) return {"Compare with another map file", "Comparar com outro mapa"};
+     if (key == QLatin1String("portalGraph")) return {"Teleports and stairs graph", "Grafo de teleports e escadas"};
++    if (key == QLatin1String("huntRoute")) return {"Plan hunt route", "Planejar rota da hunt"};
++    if (key == QLatin1String("routeEntranceHere")) return {"Set hunt route entrance here", "Definir entrada da rota aqui"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 399f803..99ec023 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -412,6 +412,7 @@ DmeWindow {
+         cindersIdRegistryPrefs: cindersIdRegistryPrefs
+         cindersMapDiffPrefs: cindersMapDiffPrefs
+         cindersPortalGraphDialog: cindersPortalGraphDialog
++        cindersHuntRouteDialog: cindersHuntRouteDialog
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -1254,6 +1255,12 @@ DmeWindow {
+             cindersReachPrefs.shown = true;
+             cindersReachPanel.runFrom(x, y);
+         }
++        onCindersRouteEntranceRequested: (x, y) => {
++            cindersHuntRoutePrefs.entranceX = x;
++            cindersHuntRoutePrefs.entranceY = y;
++            cindersHuntRoutePrefs.entranceZ = workspace.mapView.floor;
++            cindersHuntRouteDialog.open();
++        }
+     }
+ 
+     DmeStatusBar {
+@@ -1717,6 +1724,33 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: a hunt route over the spawns of a hunt zone or the selection
++    Settings {
++        id: cindersHuntRoutePrefs
++        category: "cindersHuntRoute"
++        property string zoneName: ""
++        property int entranceX: -1
++        property int entranceY: -1
++        property int entranceZ: 7
++        property string speed: "3"
++        property string killSeconds: "0.002"
++        property int respawn: 60
++        property bool diagonal: false
++        property string stats: "{}"
++    }
++    QtObject {
++        id: cindersHuntRouteDialog
++        function open() {
++            if (!cindersHuntRouteLoader.ensureLoaded()) return false;
++            cindersHuntRouteLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersHuntRouteLoader
++        toolSource: Qt.resolvedUrl("tools/CindersHuntRouteDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 541437c..6cdbffb 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -57,6 +57,7 @@ DmeMenuBar {
+     property var cindersIdRegistryPrefs
+     property var cindersMapDiffPrefs
+     property var cindersPortalGraphDialog
++    property var cindersHuntRouteDialog
+     property var cindersPresaveDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+@@ -1046,6 +1047,14 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded && menuBar.cindersPortalGraphDialog !== null && menuBar.cindersPortalGraphDialog !== undefined
+             onTriggered: menuBar.cindersPortalGraphDialog.open()
+         }
++        // Cinders of Chaos: a hunt route over the spawns of a hunt zone or the selection
++        Action {
++            id: hotkeyAction_plan_hunt_route
++            shortcut: menuBar.commandShortcut("plan_hunt_route")
++            text: menuBar.mapView.cindersRuleLabel("huntRoute")
++            enabled: Backend.otbmReader.loaded && menuBar.cindersHuntRouteDialog !== null && menuBar.cindersHuntRouteDialog !== undefined
++            onTriggered: menuBar.cindersHuntRouteDialog.open()
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 160f832..6420fb9 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -29,6 +29,7 @@ Item {
+     signal cindersSmoothRequested()
+     signal cindersPlateauRequested()
+     signal cindersSpawnFillRequested()
++    signal cindersRouteEntranceRequested(int x, int y)
+     readonly property bool githubUi: Backend.uiTheme.style !== "classic"
+                                      && Backend.uiTheme.style !== "windows-classic"
+                                      && Backend.uiTheme.style !== "fluent-dark" && Backend.uiTheme.style !== "tibia-ui"
+@@ -408,6 +409,12 @@ Item {
+                 enabled: Backend.otbmReader.loaded
+                 onTriggered: workspace.cindersReachFromRequested(mapArea.ctx.x, mapArea.ctx.y)
+             }
++            // Cinders of Chaos: the entrance of Plan hunt route
++            Action {
++                text: mapView.cindersRuleLabel("routeEntranceHere")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: workspace.cindersRouteEntranceRequested(mapArea.ctx.x, mapArea.ctx.y)
++            }
+             // Cinders of Chaos: spawns and monsters on the selection by level and density
+             Action {
+                 text: mapView.cindersRuleLabel("spawnFill")
+diff --git a/editor/qml/dialogs/CindersHuntRouteDialog.qml b/editor/qml/dialogs/CindersHuntRouteDialog.qml
+new file mode 100644
+index 0000000..31402f8
+--- /dev/null
++++ b/editor/qml/dialogs/CindersHuntRouteDialog.qml
+@@ -0,0 +1,303 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: Tools > "Plan hunt route" (editor/core/cindershuntroute.h). The scope is a hunt zone of the Hunt
++// zones panel or the selection. The entrance is the tile set by the map's right-click "Set hunt route entrance here",
++// else the first stairs or teleport into the scope. Plan finds a loop from the entrance over every spawn and back and
++// draws it on the map (path cyan, stops magenta, entrance green) with its numbers: tiles, minutes a loop, monsters
++// and experience a loop, experience an hour and the walking share. The experience and health of each monster are
++// typed in below (kept in the settings; the scenario table names only the name and the level of a monster). A
++// double-click on a stop goes there. Nothing on the map changes.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var zones: []
++    property var info: ({})
++    property var monsters: []
++    property var stops: []
++    property string logText: ""
++
++    title: mapCtrl.cindersRuleLabel("huntRoute")
++    width: 640
++    height: 660
++    movable: true
++    modal: false
++    dim: false
++
++    onAboutToShow: refreshZones()
++
++    function refreshZones() {
++        const r = mapCtrl.cindersZones();
++        zones = r.rows || [];
++        const at = zones.findIndex(z => z.name === prefs.zoneName);
++        scopeCombo.currentIndex = at >= 0 ? at + 1 : (mapCtrl.selectionCount > 0 || zones.length === 0 ? 0 : 1);
++    }
++    function statsMap() {
++        try {
++            return JSON.parse(prefs.stats || "{}");
++        } catch (e) {
++            return {};
++        }
++    }
++    function setStat(name, key, text) {
++        const s = statsMap();
++        const v = Number(String(text).replace(",", "."));
++        if (!s[name])
++            s[name] = {
++                exp: 0,
++                health: 0
++            };
++        s[name][key] = isNaN(v) ? 0 : v;
++        prefs.stats = JSON.stringify(s);
++    }
++    function num(text, fallback) {
++        const v = Number(String(text).replace(",", "."));
++        return isNaN(v) ? fallback : v;
++    }
++    function run() {
++        const zoneIndex = scopeCombo.currentIndex - 1;
++        prefs.zoneName = zoneIndex >= 0 && zoneIndex < zones.length ? zones[zoneIndex].name : "";
++        prefs.speed = speedField.text;
++        prefs.killSeconds = killField.text;
++        prefs.respawn = respawnSpin.value;
++        prefs.diagonal = diagonalCheck.checked;
++        const options = {
++            scope: zoneIndex >= 0 ? "zone" : "selection",
++            zone: zoneIndex >= 0 ? zones[zoneIndex].index : -1,
++            speed: num(speedField.text, 3),
++            killSecondsPerHp: num(killField.text, 0.002),
++            respawnSeconds: respawnSpin.value,
++            diagonal: diagonalCheck.checked,
++            stats: statsMap()
++        };
++        if (prefs.entranceX >= 0)
++            options.entrance = {
++                x: prefs.entranceX,
++                y: prefs.entranceY,
++                z: prefs.entranceZ
++            };
++        const r = mapCtrl.cindersHuntRoute(options);
++        info = r.success ? r : {};
++        monsters = r.success ? r.monsters : [];
++        stops = r.success ? r.stops : [];
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && !r.success)
++            appCtrl.showToast(logText);
++    }
++    function numbers() {
++        if (info.summary === undefined)
++            return "";
++        return "Route " + info.length + " tiles, " + info.minutesPerLoop.toFixed(1) + " min a loop (walk " + Math.round(info.walkSeconds) + " s, kill "
++                + Math.round(info.killSeconds) + " s, wait " + Math.round(info.waitSeconds) + " s)\n" + info.monstersPerLoop + " monsters and "
++                + Math.round(info.expPerLoop) + " exp a loop, " + Math.round(info.expPerHour) + " exp an hour, " + Math.round(info.idleShare * 100)
++                + "% walking or waiting\n" + info.summaryPt;
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 6
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Scope (Área)"
++                color: "#c9d1d9"
++            }
++            DmeComboBox {
++                id: scopeCombo
++                width: 300
++                model: ["Selection (Seleção)"].concat(dialog.zones.map(z => "Zone: " + z.name + " (" + z.floors + ")"))
++            }
++        }
++        Row {
++            spacing: 6
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                width: 420
++                elide: Text.ElideRight
++                text: dialog.prefs.entranceX >= 0 ? "Entrance (Entrada): " + dialog.prefs.entranceX + ", " + dialog.prefs.entranceY + ", " + dialog.prefs.entranceZ
++                                                    + " (set by hand)" : "Entrance: the first stairs or teleport into the scope (right-click a tile to set one)"
++                color: "#8b949e"
++                font.pixelSize: 11
++            }
++            DmeButton {
++                text: "Clear entrance"
++                enabled: dialog.prefs.entranceX >= 0
++                onClicked: dialog.prefs.entranceX = -1
++            }
++        }
++        Grid {
++            columns: 7
++            columnSpacing: 6
++            rowSpacing: 4
++            Text {
++                text: "Speed (tiles/s)"
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            DmeTextField {
++                id: speedField
++                width: 56
++                text: dialog.prefs.speed
++            }
++            Text {
++                text: "Kill s / HP"
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            DmeTextField {
++                id: killField
++                width: 70
++                text: dialog.prefs.killSeconds
++            }
++            Text {
++                text: "Respawn s"
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            DmeSpinBox {
++                id: respawnSpin
++                width: 80
++                from: 0
++                to: 3600
++                value: dialog.prefs.respawn
++            }
++            DmeCheckBox {
++                id: diagonalCheck
++                text: "Diagonal"
++                checked: dialog.prefs.diagonal
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersHuntRouteRun"
++                text: "Plan (Planejar)"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.run()
++            }
++            DmeButton {
++                text: "Copy"
++                enabled: dialog.info.summary !== undefined
++                onClicked: {
++                    Backend.fileTools.setClipboard(dialog.logText + "\n" + dialog.numbers() + "\n" + dialog.stops.map(s => s.index + ". " + s.x + "," + s.y + ","
++                                                                                                                          + s.z + "  " + s.monsters).join("\n"));
++                    dialog.logText = "Route copied.";
++                }
++            }
++            DmeButton {
++                text: "Clear route"
++                onClicked: {
++                    dialog.mapCtrl.cindersClearHuntRoute();
++                    dialog.info = {};
++                    dialog.stops = [];
++                }
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: dialog.width - 48
++            wrapMode: Text.WordWrap
++            color: "#e6edf3"
++            font.pixelSize: 11
++            text: dialog.numbers()
++        }
++        Text {
++            text: "Monsters (Monstros): experience and health a kill"
++            color: "#8b949e"
++            font.pixelSize: 10
++        }
++        ListView {
++            id: monsterList
++            width: dialog.width - 48
++            height: 130
++            clip: true
++            model: dialog.monsters
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Row {
++                id: monsterRow
++                required property var modelData
++                spacing: 6
++                Text {
++                    anchors.verticalCenter: parent.verticalCenter
++                    width: 220
++                    elide: Text.ElideRight
++                    text: monsterRow.modelData.name + " x" + monsterRow.modelData.count + (monsterRow.modelData.source === "table" ? " (table)" : "")
++                    color: monsterRow.modelData.source === "none" ? "#f0a020" : "#c9d1d9"
++                    font.pixelSize: 11
++                }
++                Text {
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: "exp"
++                    color: "#8b949e"
++                    font.pixelSize: 10
++                }
++                DmeTextField {
++                    width: 80
++                    text: String(monsterRow.modelData.exp)
++                    onEditingFinished: dialog.setStat(monsterRow.modelData.name, "exp", text)
++                }
++                Text {
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: "health"
++                    color: "#8b949e"
++                    font.pixelSize: 10
++                }
++                DmeTextField {
++                    width: 80
++                    text: String(monsterRow.modelData.health)
++                    onEditingFinished: dialog.setStat(monsterRow.modelData.name, "health", text)
++                }
++            }
++        }
++        ListView {
++            id: stopList
++            width: dialog.width - 48
++            height: Math.max(60, dialog.height - 470)
++            clip: true
++            model: dialog.stops
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: stopItem
++                required property var modelData
++                required property int index
++                width: stopList.width
++                height: stopText.implicitHeight + 6
++                color: stopList.currentIndex === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                Text {
++                    id: stopText
++                    x: 6
++                    y: 3
++                    width: parent.width - 12
++                    wrapMode: Text.WordWrap
++                    text: stopItem.modelData.index + ". " + stopItem.modelData.x + ", " + stopItem.modelData.y + ", " + stopItem.modelData.z + "  "
++                          + stopItem.modelData.monsters
++                    color: "#c9d1d9"
++                    font.pixelSize: 11
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: stopList.currentIndex = stopItem.index
++                    onDoubleClicked: {
++                        stopList.currentIndex = stopItem.index;
++                        dialog.mapCtrl.centerOnPosition(stopItem.modelData.x, stopItem.modelData.y, stopItem.modelData.z);
++                    }
++                }
++            }
++        }
++        Text {
++            width: dialog.width - 48
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            text: dialog.logText === "" ? "Plan draws the loop on the map: path cyan, stops magenta, entrance green." : dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersHuntRouteDialogTool.qml b/editor/qml/tools/CindersHuntRouteDialogTool.qml
+new file mode 100644
+index 0000000..5a2e7b3
+--- /dev/null
++++ b/editor/qml/tools/CindersHuntRouteDialogTool.qml
+@@ -0,0 +1,12 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersHuntRouteDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    prefs: environment.cindersHuntRoutePrefs
++    onClosed: Qt.callLater(() => environment.cindersHuntRouteLoader.active = false)
++}

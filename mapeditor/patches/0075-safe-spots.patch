@@ -1,0 +1,1230 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/6] Safe spots: safe spots, pillar spots and stuck spawns of
+ a hunt
+
+Tools > "Find safe spots and stuck spawns (Achar safe spots e spawns
+presos)" shows a panel, docked left or right of the map like Check
+reach, or floating (components/CindersSafeSpotPanel.qml). Find reads
+the selection or the floor shown (at most 1024 x 1024 tiles round the
+view's centre, named in the notes) with the spawns of that floor:
+
+- walkable: a ground and no blocking item (items.otb), the walk rule
+  of Check reach (0061);
+- blocks a monster: an items.xml magic field (type "magicfield"), an
+  item whose name ends in "field", or an item whose items.otb flags
+  block path finding (the flag monsters walk by: parcels, boxes);
+- protection zone: the tile's flag;
+- floor change: an item with a floor change (items.xml, else
+  items.otb) or a ladder.
+
+The panel lists the findings with their severity, the text and the
+fix in English and pt-BR: safe spots (no monster of the spawn can
+stand next to the tile), pillar spots (one monster at a time), spawns
+on a blocked tile, stuck spawns (their monsters reach fewer tiles than
+"Stuck below"), and a protection zone or floor change within "Camping
+steps" of a spawn centre. Options: leash (-1: monsters chase over the
+floor), diagonal steps, pillars. A filter shows one kind; a
+double-click goes to the tile; Copy puts the list on the clipboard.
+
+The overlay of 0061 marks safe spots red, pillar spots amber, blocked
+and stuck spawn centres purple and the camping tiles yellow; Clear
+marks drops them.
+
+The rule (monster and player labelling, the spawn reach with the
+leash, the groups, the camping search) is a plain C++17 header without
+Qt: editor/core/cinderssafespot.h.
+
+MapView gains cindersSafeSpots(), cindersClearSafeSpots() and, for the
+later tools, cindersRegionBox() (editor/map/mapview_cinderssafespot.cpp).
+One new hotkey command, unbound. The check before saving (0074) is not
+changed.
+
+Result: nothing on the map changes; the marks and the list come from
+one read of the region.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/cinderssafespot.h                 | 469 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  10 +
+ editor/map/mapview_cinders_p.h                |   3 +
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/map/mapview_cinderssafespot.cpp        | 198 ++++++++
+ editor/qml/EditorScene.qml                    |  42 ++
+ .../qml/components/CindersSafeSpotPanel.qml   | 269 ++++++++++
+ editor/qml/components/MainMenuBar.qml         |  11 +
+ 11 files changed, 1007 insertions(+)
+ create mode 100644 editor/core/cinderssafespot.h
+ create mode 100644 editor/map/mapview_cinderssafespot.cpp
+ create mode 100644 editor/qml/components/CindersSafeSpotPanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b064dc1..972c764 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -207,6 +207,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersmapstats.cpp
+     editor/map/mapview_cindershuntzone.cpp
+     editor/map/mapview_cinderspresave.cpp
++    editor/map/mapview_cinderssafespot.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -242,6 +243,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersmapstats.h
+     editor/core/cindershuntzone.h
+     editor/core/cinderspresave.h
++    editor/core/cinderssafespot.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 1f23055..5a1e2f0 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -92,6 +92,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersReachPanel.qml
+     editor/qml/components/CindersReplacePanel.qml
+     editor/qml/components/CindersHuntZonePanel.qml
++    editor/qml/components/CindersSafeSpotPanel.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cinderssafespot.h b/editor/core/cinderssafespot.h
+new file mode 100644
+index 0000000..44137ee
+--- /dev/null
++++ b/editor/core/cinderssafespot.h
+@@ -0,0 +1,469 @@
++#ifndef CINDERSSAFESPOT_H
++#define CINDERSSAFESPOT_H
++
++// Hunt exploit finder of one floor for the map editor (Cinders of Chaos).
++//
++// The mapper selects a hunt and asks where a player could hunt without risk. The editor builds an Input: per cell
++// walkable (a player can stand there), blocksMonster (a monster cannot enter: a field, a pile of parcels), pz (a
++// protection zone tile: no monster enters it either) and floorChange (stairs, a hole, a ladder: the player leaves
++// the floor), plus the spawn centres with their radius. analyze() gives findings:
++//  - SafeSpot: player tiles inside a spawn's area (Chebyshev radius) where no monster of that spawn can stand on the
++//    tile or on any of its 8 neighbours, so nothing hits the player in melee. Only tiles the player can walk to from
++//    the spawn centre count (a sealed room is not an exploit). One finding per 8-joined group, its first tile in row
++//    order and its size
++//  - Pillar: player tiles of a spawn's area (the monsters may stand on them or not) where exactly one tile round
++//    them (of the 8) holds a monster of that spawn: a single 1-wide approach such as a corridor tip or a nook behind
++//    a field, one monster at a time, easy kiting abuse. Grouped the same way
++//  - SpawnBlocked: a spawn centre on a tile no monster can stand on (an error)
++//  - SpawnStuck: a spawn whose monsters reach fewer than `stuckBelow` tiles (an enclosed spawn)
++//  - CampPz / CampFloorChange: a protection zone tile or a floor change within `campSteps` player steps of a spawn
++//    centre (respawn camping: the player waits safe beside the spawn)
++// Monsters walk in 8 directions by default; a diagonal step needs both side tiles free (each an option). A `leash`
++// of 0 or more keeps a spawn's monsters within radius + leash of the centre, -1 lets them chase over the floor.
++// Melee reach is the 8 neighbours whatever the walk rule.
++//
++// Cost: one labelling of the floor for monsters and one for players (linear), then each spawn's own box; a 512 x
++// 512 floor with hundreds of spawns runs in well under a second. Findings are sorted (severity, kind, spawn, row
++// order), so the same input gives the same list. Bad input (masks of the wrong size, a centre off the floor, a
++// negative radius) is named in `notes`, never a crash.
++//
++// Header only, plain C++17 (cinderstilecore.h for the Label type): no Qt, no I/O. Tested by
++// mapeditor/tools/safespot_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <string>
++#include <tuple>
++#include <vector>
++
++namespace cinders_safespot {
++
++enum class Severity { Error = 0, Warning = 1, Info = 2 };
++enum class Kind { SpawnBlocked = 0, SafeSpot = 1, Pillar = 2, SpawnStuck = 3, CampPz = 4, CampFloorChange = 5 };
++
++struct Cell {
++    uint8_t walkable = 0;      // a player can stand here
++    uint8_t blocksMonster = 0; // a monster cannot enter (field, parcels, a monster-only block)
++    uint8_t pz = 0;            // protection zone
++    uint8_t floorChange = 0;   // stairs, hole, ladder, rope spot
++};
++
++struct Spawn {
++    int x = 0, y = 0, radius = 3;
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<Cell> cells; // row order
++    std::vector<Spawn> spawns;
++};
++
++struct Options {
++    bool diagonal = true;           // monsters and players step diagonally
++    bool diagonalNeedsSides = true; // a diagonal step needs both side tiles free
++    int leash = -1;                 // -1: monsters chase over the floor; else at most radius + leash from the centre
++    int stuckBelow = 12;            // a spawn reaching fewer tiles than this is stuck
++    int campSteps = 4;              // a pz tile or floor change this close (player steps) is a camping spot
++    bool pillars = true;
++    size_t maxListed = 5000; // findings listed at most per kind (counts stay whole)
++};
++
++struct Finding {
++    Kind kind = Kind::SafeSpot;
++    Severity severity = Severity::Warning;
++    int x = 0, y = 0;   // the first tile of the group, the spawn centre, or the pz / floor change tile
++    int spawn = -1;     // index into Input::spawns
++    int tiles = 1;      // tiles in the group (SafeSpot, Pillar) or tiles reached (SpawnStuck)
++    int distance = -1;  // player steps (CampPz, CampFloorChange)
++    std::string en, pt, fixEn, fixPt;
++};
++
++struct Report {
++    int w = 0, h = 0;
++    std::vector<uint8_t> safe;   // 1 on a safe spot tile (overlay)
++    std::vector<uint8_t> pillar; // 1 on a pillar tile
++    std::vector<int> spawnReach; // tiles the monsters of each spawn reach (0 when blocked or off the floor)
++    int safeTiles = 0, pillarTiles = 0;
++    int counts[6] = {0, 0, 0, 0, 0, 0}; // findings per Kind (whole, also past maxListed)
++    int errors = 0, warnings = 0, infos = 0;
++    std::vector<Finding> findings;
++    std::vector<std::string> notes;
++
++    int count(Kind k) const { return counts[int(k)]; }
++
++    // "3 safe spots (7 tiles), 1 pillar, 0 stuck spawns, 2 camping spots"
++    std::string summary(bool pt = false) const
++    {
++        auto n = [](int v) { return std::to_string(v); };
++        auto pl = [](int v, const char *one, const char *many) { return std::string(v == 1 ? one : many); };
++        const int safeN = count(Kind::SafeSpot), pil = count(Kind::Pillar);
++        const int stuck = count(Kind::SpawnStuck) + count(Kind::SpawnBlocked);
++        const int camp = count(Kind::CampPz) + count(Kind::CampFloorChange);
++        if (pt)
++            return n(safeN) + pl(safeN, " ponto seguro", " pontos seguros") + " (" + n(safeTiles) + pl(safeTiles, " piso", " pisos")
++                   + "), " + n(pil) + pl(pil, " pilar", " pilares") + ", " + n(stuck) + pl(stuck, " spawn preso", " spawns presos")
++                   + ", " + n(camp) + pl(camp, " ponto de acampar", " pontos de acampar");
++        return n(safeN) + pl(safeN, " safe spot", " safe spots") + " (" + n(safeTiles) + pl(safeTiles, " tile", " tiles") + "), "
++               + n(pil) + pl(pil, " pillar", " pillars") + ", " + n(stuck) + pl(stuck, " stuck spawn", " stuck spawns") + ", "
++               + n(camp) + pl(camp, " camping spot", " camping spots");
++    }
++};
++
++inline cinders_tile::Label panelTitle() { return {"Find hunt exploits...", "Procurar abusos na hunt..."}; }
++
++inline cinders_tile::Label kindLabel(Kind k)
++{
++    switch (k) {
++    case Kind::SpawnBlocked: return {"Spawn on a blocked tile", "Spawn em piso bloqueado"};
++    case Kind::SafeSpot: return {"Safe spot", "Ponto seguro"};
++    case Kind::Pillar: return {"Pillar spot", "Ponto de pilar"};
++    case Kind::SpawnStuck: return {"Stuck spawn", "Spawn preso"};
++    case Kind::CampPz: return {"Protection zone beside a spawn", "Zona protegida junto ao spawn"};
++    case Kind::CampFloorChange: return {"Floor change beside a spawn", "Troca de andar junto ao spawn"};
++    }
++    return {"", ""};
++}
++
++inline cinders_tile::Label severityLabel(Severity s)
++{
++    if (s == Severity::Error) return {"error", "erro"};
++    if (s == Severity::Warning) return {"warning", "aviso"};
++    return {"info", "info"};
++}
++
++namespace detail {
++const int DX[8] = {0, 1, 0, -1, 1, 1, -1, -1}, DY[8] = {-1, 0, 1, 0, -1, 1, 1, -1}; // N E S W NE SE SW NW
++
++// flood labels over cells where pass[i] != 0 with the step rule; returns sizes per label
++inline std::vector<int> label(int w, int h, const std::vector<uint8_t> &pass, const Options &o, std::vector<int> &lab)
++{
++    const size_t n = size_t(w) * size_t(h);
++    lab.assign(n, -1);
++    std::vector<int> sizes;
++    std::vector<size_t> q;
++    const int dirs = o.diagonal ? 8 : 4;
++    for (size_t s = 0; s < n; ++s) {
++        if (!pass[s] || lab[s] >= 0) continue;
++        const int c = int(sizes.size());
++        q.clear();
++        q.push_back(s);
++        lab[s] = c;
++        for (size_t k = 0; k < q.size(); ++k) {
++            const int x = int(q[k] % size_t(w)), y = int(q[k] / size_t(w));
++            for (int d = 0; d < dirs; ++d) {
++                const int nx = x + DX[d], ny = y + DY[d];
++                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
++                const size_t j = size_t(ny) * size_t(w) + size_t(nx);
++                if (!pass[j] || lab[j] >= 0) continue;
++                if (d >= 4 && o.diagonalNeedsSides &&
++                    (!pass[size_t(y) * size_t(w) + size_t(nx)] || !pass[size_t(ny) * size_t(w) + size_t(x)]))
++                    continue;
++                lab[j] = c;
++                q.push_back(j);
++            }
++        }
++        sizes.push_back(int(q.size()));
++    }
++    return sizes;
++}
++} // namespace detail
++
++inline Report analyze(const Input &in, const Options &opt = {})
++{
++    Report r;
++    r.w = std::max(0, in.w);
++    r.h = std::max(0, in.h);
++    const size_t n = size_t(r.w) * size_t(r.h);
++    r.spawnReach.assign(in.spawns.size(), 0);
++    if (in.cells.size() != n) {
++        r.notes.push_back("the grid holds " + std::to_string(in.cells.size()) + " cells, not " + std::to_string(n) + " ("
++                          + std::to_string(r.w) + " x " + std::to_string(r.h) + ")");
++        return r;
++    }
++    r.safe.assign(n, 0);
++    r.pillar.assign(n, 0);
++    Options o = opt;
++    if (o.campSteps < 0) o.campSteps = 0;
++    if (o.campSteps > 64) {
++        r.notes.push_back("camping steps " + std::to_string(o.campSteps) + " clamped to 64");
++        o.campSteps = 64;
++    }
++    if (o.stuckBelow < 0) o.stuckBelow = 0;
++    const int w = r.w, h = r.h;
++    auto idx = [&](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
++    auto in_ = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h; };
++
++    std::vector<uint8_t> mpass(n, 0), ppass(n, 0);
++    for (size_t i = 0; i < n; ++i) {
++        const Cell &c = in.cells[i];
++        ppass[i] = c.walkable ? 1 : 0;
++        mpass[i] = (c.walkable && !c.blocksMonster && !c.pz) ? 1 : 0;
++    }
++    std::vector<int> mlab, plab;
++    const std::vector<int> msize = detail::label(w, h, mpass, o, mlab);
++    detail::label(w, h, ppass, o, plab);
++    const int dirs = o.diagonal ? 8 : 4;
++
++    std::vector<Finding> all;
++    auto add = [&](Finding f, const cinders_tile::Label &what, const cinders_tile::Label &fix) {
++        f.en = what.en;
++        f.pt = what.pt;
++        f.fixEn = fix.en;
++        f.fixPt = fix.pt;
++        all.push_back(std::move(f));
++    };
++    auto xy = [](int x, int y) { return std::to_string(x) + "," + std::to_string(y); };
++
++    // per-spawn reach in its own box (leash) or by the floor labels
++    std::vector<int> local;    // reach mark per box cell, stamped by spawn index + 1
++    std::vector<size_t> queue; // BFS
++
++    for (size_t si = 0; si < in.spawns.size(); ++si) {
++        const Spawn &sp = in.spawns[si];
++        const int s = int(si);
++        if (!in_(sp.x, sp.y)) {
++            r.notes.push_back("spawn " + std::to_string(s) + " at " + xy(sp.x, sp.y) + " is off the floor: skipped");
++            continue;
++        }
++        int radius = sp.radius;
++        if (radius < 0) {
++            r.notes.push_back("spawn " + std::to_string(s) + " has radius " + std::to_string(radius) + ": taken as 0");
++            radius = 0;
++        }
++        if (radius > 64) {
++            r.notes.push_back("spawn " + std::to_string(s) + " radius " + std::to_string(radius) + " clamped to 64");
++            radius = 64;
++        }
++        const size_t ci = idx(sp.x, sp.y);
++        const bool centreOk = mpass[ci] != 0;
++
++        // ---- monster reach of this spawn
++        int bx0 = 0, by0 = 0, bx1 = w - 1, by1 = h - 1, bw = w;
++        if (o.leash >= 0) {
++            const int lim = radius + o.leash;
++            bx0 = std::max(0, sp.x - lim);
++            by0 = std::max(0, sp.y - lim);
++            bx1 = std::min(w - 1, sp.x + lim);
++            by1 = std::min(h - 1, sp.y + lim);
++            bw = bx1 - bx0 + 1;
++            local.assign(size_t(bw) * size_t(by1 - by0 + 1), 0);
++        }
++        int reach = 0;
++        if (centreOk) {
++            if (o.leash < 0) {
++                reach = msize[size_t(mlab[ci])];
++            } else {
++                auto li = [&](int x, int y) { return size_t(y - by0) * size_t(bw) + size_t(x - bx0); };
++                queue.clear();
++                queue.push_back(ci);
++                local[li(sp.x, sp.y)] = 1;
++                for (size_t k = 0; k < queue.size(); ++k) {
++                    const int x = int(queue[k] % size_t(w)), y = int(queue[k] / size_t(w));
++                    for (int d = 0; d < dirs; ++d) {
++                        const int nx = x + detail::DX[d], ny = y + detail::DY[d];
++                        if (nx < bx0 || ny < by0 || nx > bx1 || ny > by1) continue;
++                        if (!mpass[idx(nx, ny)] || local[li(nx, ny)]) continue;
++                        if (d >= 4 && o.diagonalNeedsSides && (!mpass[idx(nx, y)] || !mpass[idx(x, ny)])) continue;
++                        local[li(nx, ny)] = 1;
++                        queue.push_back(idx(nx, ny));
++                    }
++                }
++                reach = int(queue.size());
++            }
++        }
++        r.spawnReach[si] = reach;
++        auto reached = [&](int x, int y) -> bool {
++            if (!centreOk || !in_(x, y)) return false;
++            if (o.leash < 0) return mlab[idx(x, y)] == mlab[ci];
++            if (x < bx0 || y < by0 || x > bx1 || y > by1) return false;
++            return local[size_t(y - by0) * size_t(bw) + size_t(x - bx0)] != 0;
++        };
++
++        if (!centreOk) {
++            Finding f;
++            f.kind = Kind::SpawnBlocked;
++            f.severity = Severity::Error;
++            f.x = sp.x;
++            f.y = sp.y;
++            f.spawn = s;
++            f.tiles = 0;
++            const char *why = !in.cells[ci].walkable ? "not walkable" : in.cells[ci].pz ? "a protection zone" : "blocked for monsters";
++            const char *whyPt = !in.cells[ci].walkable ? "não andável" : in.cells[ci].pz ? "zona protegida" : "bloqueado para monstros";
++            add(f, {"", ""}, {"Move the spawn centre onto a free floor tile", "Mova o centro do spawn para um piso livre"});
++            all.back().en = "Spawn " + std::to_string(s) + " at " + xy(sp.x, sp.y) + " sits on a tile " + why;
++            all.back().pt = "Spawn " + std::to_string(s) + " em " + xy(sp.x, sp.y) + " está num piso " + whyPt;
++        } else if (reach < o.stuckBelow) {
++            Finding f;
++            f.kind = Kind::SpawnStuck;
++            f.severity = Severity::Warning;
++            f.x = sp.x;
++            f.y = sp.y;
++            f.spawn = s;
++            f.tiles = reach;
++            add(f, {"", ""}, {"Open the spawn to the hunt or remove it", "Abra o spawn para a hunt ou remova-o"});
++            all.back().en = "Spawn " + std::to_string(s) + " at " + xy(sp.x, sp.y) + ": its monsters reach only " + std::to_string(reach)
++                            + (reach == 1 ? " tile" : " tiles");
++            all.back().pt = "Spawn " + std::to_string(s) + " em " + xy(sp.x, sp.y) + ": os monstros alcançam só " + std::to_string(reach)
++                            + (reach == 1 ? " piso" : " pisos");
++        }
++
++        // ---- safe spots and pillars inside the area
++        if (centreOk && ppass[ci]) {
++            const int ax0 = std::max(0, sp.x - radius), ay0 = std::max(0, sp.y - radius);
++            const int ax1 = std::min(w - 1, sp.x + radius), ay1 = std::min(h - 1, sp.y + radius);
++            const int pcomp = plab[ci];
++            auto kindAt = [&](int x, int y) -> int {
++                const size_t i = idx(x, y);
++                if (!ppass[i] || in.cells[i].pz || plab[i] != pcomp) return 0;
++                const bool self = reached(x, y);
++                int adj = 0;
++                for (int d = 0; d < 8; ++d)
++                    if (reached(x + detail::DX[d], y + detail::DY[d])) ++adj;
++                if (!self && adj == 0) return 1;
++                if (adj == 1 && o.pillars) return 2;
++                return 0;
++            };
++            std::vector<int> kinds(size_t(ax1 - ax0 + 1) * size_t(ay1 - ay0 + 1), 0);
++            auto ki = [&](int x, int y) { return size_t(y - ay0) * size_t(ax1 - ax0 + 1) + size_t(x - ax0); };
++            for (int y = ay0; y <= ay1; ++y)
++                for (int x = ax0; x <= ax1; ++x) {
++                    int k = kindAt(x, y);
++                    const size_t i = idx(x, y);
++                    if (k == 1 && r.safe[i]) k = 0; // already listed under an earlier spawn
++                    if (k == 2 && r.pillar[i]) k = 0;
++                    kinds[ki(x, y)] = k;
++                }
++            for (int y = ay0; y <= ay1; ++y)
++                for (int x = ax0; x <= ax1; ++x) {
++                    const int k = kinds[ki(x, y)];
++                    if (k == 0) continue;
++                    // group of the same kind, 8-joined inside the area
++                    queue.clear();
++                    queue.push_back(idx(x, y));
++                    kinds[ki(x, y)] = 0;
++                    for (size_t q = 0; q < queue.size(); ++q) {
++                        const int qx = int(queue[q] % size_t(w)), qy = int(queue[q] / size_t(w));
++                        if (k == 1) r.safe[queue[q]] = 1;
++                        else r.pillar[queue[q]] = 1;
++                        for (int d = 0; d < 8; ++d) {
++                            const int nx = qx + detail::DX[d], ny = qy + detail::DY[d];
++                            if (nx < ax0 || ny < ay0 || nx > ax1 || ny > ay1 || kinds[ki(nx, ny)] != k) continue;
++                            kinds[ki(nx, ny)] = 0;
++                            queue.push_back(idx(nx, ny));
++                        }
++                    }
++                    const int tiles = int(queue.size());
++                    Finding f;
++                    f.kind = k == 1 ? Kind::SafeSpot : Kind::Pillar;
++                    f.severity = k == 1 ? Severity::Error : Severity::Warning;
++                    f.x = x;
++                    f.y = y;
++                    f.spawn = s;
++                    f.tiles = tiles;
++                    const std::string t = std::to_string(tiles);
++                    if (k == 1) {
++                        r.safeTiles += tiles;
++                        add(f, {"", ""}, {"Clear the fields or blocks so monsters can come close", "Tire os campos ou bloqueios para os monstros chegarem perto"});
++                        all.back().en = "Safe spot of " + t + (tiles == 1 ? " tile" : " tiles") + " at " + xy(x, y) + " in spawn "
++                                        + std::to_string(s) + ": no monster can stand next to it";
++                        all.back().pt = "Ponto seguro de " + t + (tiles == 1 ? " piso" : " pisos") + " em " + xy(x, y) + " no spawn "
++                                        + std::to_string(s) + ": nenhum monstro chega ao lado";
++                    } else {
++                        r.pillarTiles += tiles;
++                        add(f, {"", ""}, {"Widen the approach to two tiles or close the nook", "Alargue a passagem para dois pisos ou feche o canto"});
++                        all.back().en = "Pillar spot of " + t + (tiles == 1 ? " tile" : " tiles") + " at " + xy(x, y) + " in spawn "
++                                        + std::to_string(s) + ": one monster at a time can reach it";
++                        all.back().pt = "Ponto de pilar de " + t + (tiles == 1 ? " piso" : " pisos") + " em " + xy(x, y) + " no spawn "
++                                        + std::to_string(s) + ": só um monstro por vez chega";
++                    }
++                }
++        }
++
++        // ---- respawn camping: the nearest pz tile and floor change within campSteps player steps
++        if (ppass[ci] || in.cells[ci].pz) {
++            const int lim = o.campSteps;
++            const int cx0 = std::max(0, sp.x - lim), cy0 = std::max(0, sp.y - lim);
++            const int cx1 = std::min(w - 1, sp.x + lim), cy1 = std::min(h - 1, sp.y + lim);
++            const int cw = cx1 - cx0 + 1;
++            std::vector<int> dist(size_t(cw) * size_t(cy1 - cy0 + 1), -1);
++            auto di = [&](int x, int y) { return size_t(y - cy0) * size_t(cw) + size_t(x - cx0); };
++            queue.clear();
++            queue.push_back(ci);
++            dist[di(sp.x, sp.y)] = 0;
++            int pzD = -1, fcD = -1;
++            int pzX = 0, pzY = 0, fcX = 0, fcY = 0;
++            for (size_t q = 0; q < queue.size(); ++q) {
++                const int x = int(queue[q] % size_t(w)), y = int(queue[q] / size_t(w));
++                const int dd = dist[di(x, y)];
++                const Cell &c = in.cells[queue[q]];
++                if (c.pz && pzD < 0) {
++                    pzD = dd;
++                    pzX = x;
++                    pzY = y;
++                }
++                if (c.floorChange && fcD < 0) {
++                    fcD = dd;
++                    fcX = x;
++                    fcY = y;
++                }
++                if (dd >= lim) continue;
++                for (int d = 0; d < dirs; ++d) {
++                    const int nx = x + detail::DX[d], ny = y + detail::DY[d];
++                    if (nx < cx0 || ny < cy0 || nx > cx1 || ny > cy1) continue;
++                    if (!ppass[idx(nx, ny)] || dist[di(nx, ny)] >= 0) continue;
++                    if (d >= 4 && o.diagonalNeedsSides && (!ppass[idx(nx, y)] || !ppass[idx(x, ny)])) continue;
++                    dist[di(nx, ny)] = dd + 1;
++                    queue.push_back(idx(nx, ny));
++                }
++            }
++            if (pzD >= 0) {
++                Finding f;
++                f.kind = Kind::CampPz;
++                f.severity = Severity::Warning;
++                f.x = pzX;
++                f.y = pzY;
++                f.spawn = s;
++                f.distance = pzD;
++                add(f, {"", ""}, {"Move the spawn away from the protection zone", "Afaste o spawn da zona protegida"});
++                all.back().en = "Protection zone at " + xy(pzX, pzY) + " is " + std::to_string(pzD) + " steps from spawn "
++                                + std::to_string(s) + " (respawn camping)";
++                all.back().pt = "Zona protegida em " + xy(pzX, pzY) + " a " + std::to_string(pzD) + " passos do spawn "
++                                + std::to_string(s) + " (acampar no respawn)";
++            }
++            if (fcD >= 0) {
++                Finding f;
++                f.kind = Kind::CampFloorChange;
++                f.severity = Severity::Warning;
++                f.x = fcX;
++                f.y = fcY;
++                f.spawn = s;
++                f.distance = fcD;
++                add(f, {"", ""}, {"Move the spawn away from the floor change", "Afaste o spawn da troca de andar"});
++                all.back().en = "Floor change at " + xy(fcX, fcY) + " is " + std::to_string(fcD) + " steps from spawn "
++                                + std::to_string(s) + " (respawn camping)";
++                all.back().pt = "Troca de andar em " + xy(fcX, fcY) + " a " + std::to_string(fcD) + " passos do spawn "
++                                + std::to_string(s) + " (acampar no respawn)";
++            }
++        }
++    }
++
++    std::stable_sort(all.begin(), all.end(), [](const Finding &a, const Finding &b) {
++        return std::make_tuple(int(a.severity), int(a.kind), a.spawn, a.y, a.x) <
++               std::make_tuple(int(b.severity), int(b.kind), b.spawn, b.y, b.x);
++    });
++    size_t listed[6] = {0, 0, 0, 0, 0, 0};
++    for (Finding &f : all) {
++        ++r.counts[int(f.kind)];
++        if (f.severity == Severity::Error) ++r.errors;
++        else if (f.severity == Severity::Warning) ++r.warnings;
++        else ++r.infos;
++        if (listed[int(f.kind)]++ < o.maxListed) r.findings.push_back(std::move(f));
++    }
++    return r;
++}
++
++} // namespace cinders_safespot
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index dec272e..aaae268 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -89,6 +89,7 @@ const Command commands[] = {
+     {"replace_swap_items", "Replace and Swap Items", "Tools", "", "editor"},
+     {"map_statistics", "Map Statistics", "Tools", "", "editor"},
+     {"hunt_zones", "Hunt Zones", "Tools", "", "editor"},
++    {"safe_spots", "Find Safe Spots and Stuck Spawns", "Tools", "", "editor"},
+     {"check_before_saving", "Check Before Saving", "File", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 34cd381..f49da9d 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1132,6 +1132,12 @@ public:
+     // with items but no ground in one list with a fix and the tool that fixes each row, and the verdict (0 ready to
+     // save, 1 save with warnings, 2 fix errors first). Nothing on the map changes.
+     Q_INVOKABLE QVariantMap cindersPresaveCheck();
++    // Cinders of Chaos: Tools > "Find safe spots and stuck spawns" (editor/core/cinderssafespot.h): the selection or the
++    // floor shown read as walkable, monster-blocking, protection zone and floor change cells with the floor's spawns;
++    // the safe spots, pillar spots, blocked and stuck spawns and respawn camping tiles listed and marked on the
++    // overlay. Nothing on the map changes.
++    Q_INVOKABLE QVariantMap cindersSafeSpots(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearSafeSpots();
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1633,6 +1639,10 @@ private:
+     bool cindersZoneKey(QKeyEvent *event);
+     void cindersZonesChanged(bool dirty);
+     void cindersZoneMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
++    // Cinders of Chaos: the box of the selection on floor z, or of the floor's tiles cut to side x side round a centre
++    // (or the view's centre), for the map checks of 0075 and after (mapview_cinderssafespot.cpp)
++    bool cindersRegionBox(int z, bool selection, bool hasCentre, int cx, int cy, int side, int &x0, int &y0, int &x1, int &y1,
++                          QStringList &notes, QString &error) const;
+     QVector3D m_cindersLinkA, m_cindersLinkB;
+     bool m_cindersLinkHasB = false, m_cindersLinkPicking = false;
+     QElapsedTimer m_effectClock;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 74c06b8..ffc40f3 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -37,6 +37,7 @@
+ #include "cindersmapstats.h"
+ #include "cindershuntzone.h"
+ #include "cinderspresave.h"
++#include "cinderssafespot.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -114,6 +115,8 @@ struct CindersRuleState {
+     std::vector<cinders_huntzone::Pt> zoneDraw;
+     int zoneDrawZ = 7;
+     QVariantMap zoneDrawFields;
++    // the rows of the last Find safe spots (the panel's list)
++    QVariantList safeRows;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index b7bc841..7927d66 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -73,6 +73,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("mapStats")) return {"Map statistics...", "Estatísticas do mapa..."};
+     if (key == QLatin1String("huntZones")) return {"Hunt zones", "Zonas de hunt"};
+     if (key == QLatin1String("presave")) return {"Check before saving...", "Verificar antes de salvar..."};
++    if (key == QLatin1String("safeSpots")) return {"Find safe spots and stuck spawns", "Achar safe spots e spawns presos"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_cinderssafespot.cpp b/editor/map/mapview_cinderssafespot.cpp
+new file mode 100644
+index 0000000..38afc91
+--- /dev/null
++++ b/editor/map/mapview_cinderssafespot.cpp
+@@ -0,0 +1,198 @@
++// Cinders of Chaos: Tools > "Find safe spots and stuck spawns" (editor/core/cinderssafespot.h). The selection, or the
++// floor shown (at most 1024 x 1024 tiles round the view's centre), is read into the core's cells:
++//  - walkable: a ground and no blocking item (items.otb), the walk rule of Check reach (0061);
++//  - blocksMonster: an item a monster does not step on: an items.xml magic field (type "magicfield"), an item whose
++//    name ends in "field" (fire field, poison field, energy field), or an item whose items.otb flags block path
++//    finding (the flag the server's monsters walk by: parcels, boxes and other blockers a player can stack);
++//  - pz: the tile's protection zone flag;
++//  - floorChange: an item with a floor change (items.xml floorchange, else the items.otb flags) or a ladder.
++// The spawns are the spawn centres of the floor inside the region (their radius from the spawn file). The panel lists
++// the findings (safe spots, pillar spots, blocked and stuck spawns, respawn camping) with the fix of each; the overlay
++// marks safe spots red, pillar spots amber, stuck and blocked spawn centres purple and the camping tiles yellow. A
++// double-click on a row goes to its tile. Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <algorithm>
++
++namespace css = cinders_safespot;
++
++namespace {
++
++constexpr int kSafeSide = 1024;            // a floor is read at most 1024 x 1024 tiles, as Check reach reads it
++constexpr uint32_t kSafe = 0xa0f85149u;    // red
++constexpr uint32_t kPillar = 0xa0f0a020u;  // amber
++constexpr uint32_t kStuck = 0xc0a371f7u;   // purple
++constexpr uint32_t kCamp = 0xb0ffe14du;    // yellow
++
++QString kindKey(css::Kind k)
++{
++    switch (k) {
++    case css::Kind::SpawnBlocked: return QStringLiteral("spawnBlocked");
++    case css::Kind::SafeSpot: return QStringLiteral("safeSpot");
++    case css::Kind::Pillar: return QStringLiteral("pillar");
++    case css::Kind::SpawnStuck: return QStringLiteral("spawnStuck");
++    case css::Kind::CampPz: return QStringLiteral("campPz");
++    case css::Kind::CampFloorChange: return QStringLiteral("campFloorChange");
++    }
++    return QString();
++}
++
++QString both(const std::string &en, const std::string &pt)
++{
++    return pt.empty() || pt == en ? QString::fromStdString(en) : QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QLatin1Char(')');
++}
++
++} // namespace
++
++// the box of the selection on floor z, or of the floor's tiles cut to side x side round the centre given (or the
++// view's centre); false with the error when there is nothing to read
++bool MapView::cindersRegionBox(int z, bool selection, bool hasCentre, int cx, int cy, int side, int &x0, int &y0, int &x1, int &y1,
++                               QStringList &notes, QString &error) const
++{
++    x0 = y0 = x1 = y1 = 0;
++    if (selection) {
++        if (!cindersSelectionBox(z, x0, y0, x1, y1)) {
++            error = QStringLiteral("select an area of floor %1 first, or read the floor shown").arg(z);
++            return false;
++        }
++    } else {
++        bool any = false;
++        x0 = y0 = 65535;
++        m_otbm->forEachTileInRegion(0, 0, 65535, 65535, z, [&](const OtbmTile &tile) {
++            any = true;
++            x0 = std::min(x0, int(tile.x));
++            y0 = std::min(y0, int(tile.y));
++            x1 = std::max(x1, int(tile.x));
++            y1 = std::max(y1, int(tile.y));
++        });
++        if (!any) {
++            error = QStringLiteral("floor %1 holds no tile").arg(z);
++            return false;
++        }
++    }
++    if (x1 - x0 + 1 > side || y1 - y0 + 1 > side) {
++        const qreal ts = std::max(1, m_navigationController.tileSize());
++        const int mx = hasCentre ? cx : static_cast<int>(m_navigationController.originX() + width() / ts / 2);
++        const int my = hasCentre ? cy : static_cast<int>(m_navigationController.originY() + height() / ts / 2);
++        const int nx0 = std::clamp(mx - side / 2, x0, std::max(x0, x1 - side + 1));
++        const int ny0 = std::clamp(my - side / 2, y0, std::max(y0, y1 - side + 1));
++        x0 = nx0;
++        y0 = ny0;
++        x1 = std::min(x1, x0 + side - 1);
++        y1 = std::min(y1, y0 + side - 1);
++        notes << QStringLiteral("only %1 x %1 tiles round %2 were read").arg(side).arg(hasCentre ? QStringLiteral("the start") : QStringLiteral("the view"));
++    }
++    return true;
++}
++
++// options: scope "selection" or "floor", leash (-1: monsters chase over the floor), stuckBelow (12), campSteps (4),
++// diagonal (true), pillars (true)
++QVariantMap MapView::cindersSafeSpots(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    const bool selection = options.value(QStringLiteral("scope")).toString() == QLatin1String("selection");
++    css::Options o;
++    o.leash = std::clamp(options.value(QStringLiteral("leash"), -1).toInt(), -1, 64);
++    o.stuckBelow = std::clamp(options.value(QStringLiteral("stuckBelow"), 12).toInt(), 0, 100000);
++    o.campSteps = std::clamp(options.value(QStringLiteral("campSteps"), 4).toInt(), 0, 64);
++    o.diagonal = options.value(QStringLiteral("diagonal"), true).toBool();
++    o.pillars = options.value(QStringLiteral("pillars"), true).toBool();
++
++    QStringList notes;
++    QString error;
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++    css::Input in;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        if (!cindersRegionBox(z, selection, false, 0, 0, kSafeSide, x0, y0, x1, y1, notes, error)) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Find safe spots: %1.").arg(error));
++            return result;
++        }
++        in.w = x1 - x0 + 1;
++        in.h = y1 - y0 + 1;
++        in.cells.assign(static_cast<size_t>(in.w) * static_cast<size_t>(in.h), css::Cell{});
++        const QSet<quint64> &selected = m_selectionController.selected();
++        auto blocksMonster = [this](const OtbmMapItem &mi) {
++            if (!m_otb) return false;
++            const int id = mi.server_id;
++            if (m_otb->typeForServerId(id) == QLatin1String("magicfield")) return true;
++            if (m_otb->nameForServerId(id).trimmed().endsWith(QLatin1String("field"), Qt::CaseInsensitive)) return true;
++            return m_otb->blocksPathForServerId(id);
++        };
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            if (selection && !selected.contains(selKey(tile.x, tile.y, z))) return;
++            css::Cell &c = in.cells[static_cast<size_t>(tile.y - y0) * static_cast<size_t>(in.w) + static_cast<size_t>(tile.x - x0)];
++            c.walkable = cindersWalkKind(&tile) != 0 ? 1 : 0;
++            c.pz = (tile.flags & TileProtection) ? 1 : 0;
++            for (const OtbmMapItem &mi : tile.items) {
++                if (blocksMonster(mi)) c.blocksMonster = 1;
++                if (m_otb && (m_otb->floorChangeFlagsForServerId(mi.server_id) != 0
++                              || m_otb->nameForServerId(mi.server_id).contains(QLatin1String("ladder"), Qt::CaseInsensitive)))
++                    c.floorChange = 1;
++            }
++            if (tile.spawn_radius > 0) in.spawns.push_back(css::Spawn{tile.x - x0, tile.y - y0, tile.spawn_radius});
++        });
++    }
++    const css::Report r = css::analyze(in, o);
++    for (const std::string &n : r.notes) notes << QString::fromStdString(n);
++
++    std::vector<uint32_t> argb(static_cast<size_t>(in.w) * static_cast<size_t>(in.h), 0);
++    if (r.safe.size() == argb.size())
++        for (size_t i = 0; i < argb.size(); ++i) {
++            if (r.pillar[i]) argb[i] = kPillar;
++            if (r.safe[i]) argb[i] = kSafe;
++        }
++    QVariantList rows;
++    for (const css::Finding &f : r.findings) {
++        const size_t at = static_cast<size_t>(f.y) * static_cast<size_t>(in.w) + static_cast<size_t>(f.x);
++        if (f.x >= 0 && f.y >= 0 && f.x < in.w && f.y < in.h) {
++            if (f.kind == css::Kind::CampPz || f.kind == css::Kind::CampFloorChange) argb[at] = kCamp;
++            else if (f.kind == css::Kind::SpawnBlocked || f.kind == css::Kind::SpawnStuck) argb[at] = kStuck;
++        }
++        rows.append(QVariantMap{{QStringLiteral("kind"), kindKey(f.kind)},
++                                {QStringLiteral("label"), cindersBoth(css::kindLabel(f.kind))},
++                                {QStringLiteral("severity"), static_cast<int>(f.severity)},
++                                {QStringLiteral("severityText"), cindersBoth(css::severityLabel(f.severity))},
++                                {QStringLiteral("text"), both(f.en, f.pt)},
++                                {QStringLiteral("fix"), both(f.fixEn, f.fixPt)},
++                                {QStringLiteral("spawn"), f.spawn},
++                                {QStringLiteral("tiles"), f.tiles},
++                                {QStringLiteral("x"), x0 + f.x},
++                                {QStringLiteral("y"), y0 + f.y},
++                                {QStringLiteral("z"), z}});
++    }
++    CindersRuleState &st = cindersState();
++    st.safeRows = rows;
++    cindersSetMarks("safespot", x0, y0, z, in.w, in.h, std::move(argb));
++    const QString log = QStringLiteral("Find safe spots (%1, %2 spawns): %3 (%4).%5")
++                            .arg(selection ? QStringLiteral("selection") : QStringLiteral("floor %1").arg(z))
++                            .arg(in.spawns.size())
++                            .arg(QString::fromStdString(r.summary(false)), QString::fromStdString(r.summary(true)))
++                            .arg(notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("rows"), rows);
++    result.insert(QStringLiteral("spawns"), static_cast<int>(in.spawns.size()));
++    result.insert(QStringLiteral("safeTiles"), r.safeTiles);
++    result.insert(QStringLiteral("pillarTiles"), r.pillarTiles);
++    result.insert(QStringLiteral("errors"), r.errors);
++    result.insert(QStringLiteral("warnings"), r.warnings);
++    result.insert(QStringLiteral("summary"), QString::fromStdString(r.summary(false)));
++    result.insert(QStringLiteral("summaryPt"), QString::fromStdString(r.summary(true)));
++    result.insert(QStringLiteral("notes"), notes);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearSafeSpots()
++{
++    if (m_cindersState) m_cindersState->safeRows.clear();
++    cindersDropMarks("safespot");
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 2120b49..d089f3c 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -408,6 +408,7 @@ DmeWindow {
+         cindersReachPrefs: cindersReachPrefs
+         cindersReplacePrefs: cindersReplacePrefs
+         cindersHuntZonePrefs: cindersHuntZonePrefs
++        cindersSafeSpotPrefs: cindersSafeSpotPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -604,6 +605,18 @@ DmeWindow {
+     }
+     readonly property bool cindersHuntZoneDocked: cindersHuntZonePrefs.shown && app.started && cindersHuntZonePrefs.side !== "float"
+     readonly property real cindersHuntZoneWidth: Math.min(Math.max(300, cindersHuntZonePrefs.width), Math.max(300, root.width / 3))
++    // Cinders of Chaos: the Find safe spots panel, docked left or right of the map (after Hunt zones) or floating
++    Settings {
++        id: cindersSafeSpotPrefs
++        category: "cindersSafeSpots"
++        property bool shown: false
++        property string side: "right"
++        property int width: 340
++        property int floatX: 200
++        property int floatY: 140
++    }
++    readonly property bool cindersSafeSpotDocked: cindersSafeSpotPrefs.shown && app.started && cindersSafeSpotPrefs.side !== "float"
++    readonly property real cindersSafeSpotWidth: Math.min(Math.max(300, cindersSafeSpotPrefs.width), Math.max(300, root.width / 3))
+     // the zones of a map are read when it loads (<map>.zones.json) and written when it is saved by hand and they changed
+     Connections {
+         target: Backend.otbmReader
+@@ -620,12 +633,14 @@ DmeWindow {
+                                     +(cindersReachDocked && cindersReachPrefs.side==="left" ? cindersReachWidth+6 : 0)
+                                     +(cindersReplaceDocked && cindersReplacePrefs.side==="left" ? cindersReplaceWidth+6 : 0)
+                                     +(cindersHuntZoneDocked && cindersHuntZonePrefs.side==="left" ? cindersHuntZoneWidth+6 : 0)
++                                    +(cindersSafeSpotDocked && cindersSafeSpotPrefs.side==="left" ? cindersSafeSpotWidth+6 : 0)
+     readonly property real mapRight: baseMapRight+(previewDocked && prefs.ingamePreviewDockSide==="right" ? previewDockWidth+6 : 0)
+                                      +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="right" ? cindersMapErrorsWidth+6 : 0)
+                                      +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="right" ? cindersAutoBrushWidth+6 : 0)
+                                      +(cindersReachDocked && cindersReachPrefs.side==="right" ? cindersReachWidth+6 : 0)
+                                      +(cindersReplaceDocked && cindersReplacePrefs.side==="right" ? cindersReplaceWidth+6 : 0)
+                                      +(cindersHuntZoneDocked && cindersHuntZonePrefs.side==="right" ? cindersHuntZoneWidth+6 : 0)
++                                     +(cindersSafeSpotDocked && cindersSafeSpotPrefs.side==="right" ? cindersSafeSpotWidth+6 : 0)
+     CindersMapErrorsPanel {
+         id: cindersMapErrorsPanel
+         objectName: "cindersMapErrorsPanel"
+@@ -730,6 +745,33 @@ DmeWindow {
+                         - (root.cindersReplaceDocked && cindersReplacePrefs.side === "right" ? root.cindersReplaceWidth + 6 : 0) - width
+         y: floating ? Math.min(cindersHuntZonePrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersSafeSpotPanel {
++        id: cindersSafeSpotPanel
++        objectName: "cindersSafeSpotPanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersSafeSpotPrefs
++        visible: cindersSafeSpotPrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 360 : root.cindersSafeSpotWidth
++        height: floating ? Math.min(640, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersSafeSpotPrefs.floatX, root.width - 120)
++                    : cindersSafeSpotPrefs.side === "left"
++                      ? root.baseMapLeft + (root.previewDocked && prefs.ingamePreviewDockSide === "left" ? root.previewDockWidth + 6 : 0)
++                        + (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "left" ? root.cindersMapErrorsWidth + 6 : 0)
++                        + (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "left" ? root.cindersAutoBrushWidth + 6 : 0)
++                        + (root.cindersReachDocked && cindersReachPrefs.side === "left" ? root.cindersReachWidth + 6 : 0)
++                        + (root.cindersReplaceDocked && cindersReplacePrefs.side === "left" ? root.cindersReplaceWidth + 6 : 0)
++                        + (root.cindersHuntZoneDocked && cindersHuntZonePrefs.side === "left" ? root.cindersHuntZoneWidth + 6 : 0)
++                      : root.width - root.baseMapRight - (root.previewDocked && prefs.ingamePreviewDockSide === "right" ? root.previewDockWidth + 6 : 0)
++                        - (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "right" ? root.cindersMapErrorsWidth + 6 : 0)
++                        - (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "right" ? root.cindersAutoBrushWidth + 6 : 0)
++                        - (root.cindersReachDocked && cindersReachPrefs.side === "right" ? root.cindersReachWidth + 6 : 0)
++                        - (root.cindersReplaceDocked && cindersReplacePrefs.side === "right" ? root.cindersReplaceWidth + 6 : 0)
++                        - (root.cindersHuntZoneDocked && cindersHuntZonePrefs.side === "right" ? root.cindersHuntZoneWidth + 6 : 0) - width
++        y: floating ? Math.min(cindersSafeSpotPrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+diff --git a/editor/qml/components/CindersSafeSpotPanel.qml b/editor/qml/components/CindersSafeSpotPanel.qml
+new file mode 100644
+index 0000000..1c19f48
+--- /dev/null
++++ b/editor/qml/components/CindersSafeSpotPanel.qml
+@@ -0,0 +1,269 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the "Find safe spots and stuck spawns" panel (editor/core/cinderssafespot.h). Find reads the
++// selection or the floor shown with its spawns: safe spots (no monster can stand next to them) red, pillar spots (one
++// monster at a time) amber, blocked and stuck spawns purple, a protection zone or floor change beside a spawn
++// (respawn camping) yellow. Each row has its severity, what it is and its fix; a double-click goes to its tile.
++// Docked left or right of the map, or floating over it (the side is kept in the settings).
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var rows: []
++    property string kindFilter: ""
++    property string logText: ""
++    readonly property bool floating: prefs.side === "float"
++    // filter keys: a row matches when its kind is in the list
++    readonly property var filters: [[], ["safeSpot"], ["pillar"], ["spawnBlocked", "spawnStuck"], ["campPz", "campFloorChange"]]
++    property int filterIndex: 0
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function run() {
++        const r = mapCtrl.cindersSafeSpots({
++            scope: scopeCombo.currentIndex === 0 ? "selection" : "floor",
++            leash: leashSpin.value,
++            stuckBelow: stuckSpin.value,
++            campSteps: campSpin.value,
++            diagonal: diagonalCheck.checked,
++            pillars: pillarCheck.checked
++        });
++        rows = r.success ? r.rows : [];
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && !r.success)
++            appCtrl.showToast(logText);
++    }
++    function shownRows() {
++        const keys = filters[filterIndex];
++        return keys.length === 0 ? rows : rows.filter(row => keys.indexOf(row.kind) >= 0);
++    }
++    function countOf(index) {
++        const keys = filters[index];
++        return keys.length === 0 ? rows.length : rows.filter(row => keys.indexOf(row.kind) >= 0).length;
++    }
++    function colourOf(kind) {
++        if (kind === "safeSpot")
++            return "#f85149";
++        if (kind === "pillar")
++            return "#f0a020";
++        if (kind === "spawnBlocked" || kind === "spawnStuck")
++            return "#a371f7";
++        return "#ffe14d";
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                width: parent.width - 130
++                elide: Text.ElideRight
++                text: panel.mapCtrl.cindersRuleLabel("safeSpots")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "x"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        Row {
++            spacing: 6
++            DmeComboBox {
++                id: scopeCombo
++                width: 200
++                model: ["Selection (Seleção)", "Floor shown (Andar visível)"]
++                currentIndex: panel.mapCtrl.selectionCount > 0 ? 0 : 1
++            }
++        }
++        Grid {
++            columns: 4
++            columnSpacing: 6
++            rowSpacing: 4
++            Text {
++                text: "Leash (-1 any)"
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            DmeSpinBox {
++                id: leashSpin
++                width: 70
++                from: -1
++                to: 64
++                value: -1
++            }
++            Text {
++                text: "Stuck below"
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            DmeSpinBox {
++                id: stuckSpin
++                width: 70
++                from: 0
++                to: 1000
++                value: 12
++            }
++            Text {
++                text: "Camping steps"
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            DmeSpinBox {
++                id: campSpin
++                width: 70
++                from: 0
++                to: 64
++                value: 4
++            }
++            DmeCheckBox {
++                id: diagonalCheck
++                text: "Diagonal"
++                checked: true
++            }
++            DmeCheckBox {
++                id: pillarCheck
++                text: "Pillars"
++                checked: true
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersSafeSpotFind"
++                text: "Find (Achar)"
++                enabled: Backend.otbmReader.loaded
++                onClicked: panel.run()
++            }
++            DmeButton {
++                text: "Copy"
++                enabled: panel.rows.length > 0
++                onClicked: {
++                    Backend.fileTools.setClipboard(panel.logText + "\n" + panel.rows.map(row => row.severityText + "  " + row.x + "," + row.y + "," + row.z
++                                                                                         + "  " + row.text + "  -> " + row.fix).join("\n"));
++                    panel.logText = "List copied.";
++                }
++            }
++            DmeButton {
++                text: "Clear marks"
++                onClicked: {
++                    panel.mapCtrl.cindersClearSafeSpots();
++                    panel.rows = [];
++                    panel.logText = "";
++                }
++            }
++        }
++        DmeComboBox {
++            width: parent.width
++            model: ["Everything (" + panel.countOf(0) + ")", "Safe spots (" + panel.countOf(1) + ")", "Pillar spots (" + panel.countOf(2) + ")",
++                "Blocked and stuck spawns (" + panel.countOf(3) + ")", "Respawn camping (" + panel.countOf(4) + ")"]
++            onActivated: index => panel.filterIndex = index
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: panel.logText === ""
++                  ? "Find marks safe spots (red), pillar spots (amber), stuck spawns (purple) and camping tiles (yellow). Double-click a row to go to its tile."
++                  : panel.logText
++        }
++        ListView {
++            id: list
++            width: parent.width
++            height: parent.height - y
++            clip: true
++            model: panel.shownRows()
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: rowItem
++                required property var modelData
++                required property int index
++                width: list.width
++                height: rowText.implicitHeight + 8
++                color: list.currentIndex === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                Rectangle {
++                    x: 2
++                    y: 6
++                    width: 6
++                    height: 6
++                    radius: 3
++                    color: panel.colourOf(rowItem.modelData.kind)
++                }
++                Column {
++                    id: rowText
++                    x: 12
++                    y: 4
++                    width: parent.width - 16
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: rowItem.modelData.severityText + ": " + rowItem.modelData.label
++                        color: "#e6edf3"
++                        font.pixelSize: 11
++                    }
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: rowItem.modelData.x + ", " + rowItem.modelData.y + ", " + rowItem.modelData.z + "  " + rowItem.modelData.text
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: "Fix: " + rowItem.modelData.fix
++                        color: "#7ee787"
++                        font.pixelSize: 10
++                    }
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: list.currentIndex = rowItem.index
++                    onDoubleClicked: {
++                        list.currentIndex = rowItem.index;
++                        panel.mapCtrl.centerOnPosition(rowItem.modelData.x, rowItem.modelData.y, rowItem.modelData.z);
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 43aa89d..61e20d1 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -53,6 +53,7 @@ DmeMenuBar {
+     property var cindersHouseMakeDialog
+     property var cindersMapStatsDialog
+     property var cindersHuntZonePrefs
++    property var cindersSafeSpotPrefs
+     property var cindersPresaveDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+@@ -1004,6 +1005,16 @@ DmeMenuBar {
+             enabled: menuBar.cindersHuntZonePrefs !== null && menuBar.cindersHuntZonePrefs !== undefined
+             onTriggered: menuBar.cindersHuntZonePrefs.shown = !menuBar.cindersHuntZonePrefs.shown
+         }
++        // Cinders of Chaos: safe spots, pillar spots, stuck spawns and respawn camping of the selection or the floor shown
++        Action {
++            id: hotkeyAction_safe_spots
++            shortcut: menuBar.commandShortcut("safe_spots")
++            text: menuBar.mapView.cindersRuleLabel("safeSpots")
++            checkable: true
++            checked: menuBar.cindersSafeSpotPrefs ? menuBar.cindersSafeSpotPrefs.shown : false
++            enabled: menuBar.cindersSafeSpotPrefs !== null && menuBar.cindersSafeSpotPrefs !== undefined
++            onTriggered: menuBar.cindersSafeSpotPrefs.shown = !menuBar.cindersSafeSpotPrefs.shown
++        }
+         MenuSeparator {}
+ 
+ 

@@ -1,0 +1,1351 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 12:03:00 +0000
+Subject: [PATCH 4/6] Teleports and stairs graph: what a player reaches from
+ the temples
+
+Tools > "Teleports and stairs graph (Grafo de teleports e escadas)"
+opens a dialog (dialogs/CindersPortalGraphDialog.qml). Build reads the
+whole map:
+
+- the links: every teleport with a destination (the item's teleport
+  attribute; 0,0,0 is none), and the stairs, holes, ladders and rope
+  spots by the editor's floor change rule, the arithmetic of the walk
+  preview without its walkable check (the core makes that check and
+  reports it): items.xml floorchange or the items.otb flags, a ladder
+  or a rope spot one floor up and one tile south. A link and its way
+  back (the stairs up beside where the stairs down land, within 2
+  tiles at each end) are one two-way link;
+- the temples: the map's towns;
+- the areas: a box round each temple (radius and floors up and down
+  kept in the settings), then the hunt zones of 0073 by their bounding
+  box and floors;
+- the tile check: the walk rule of Check reach (0061).
+
+Findings lists a link onto no tile or a blocked tile (also the way
+back of a two-way link), a link onto itself, teleport loops and
+chains, one-way traps, areas no temple reaches and one-way circles,
+each with its severity and fix in English and pt-BR. Areas shows each
+area under the one before it on its way from the nearest temple, with
+its hops and the path in words. A double-click goes to the link, the
+temple or the middle of the area. Copy DOT puts the graph on the
+clipboard for a graph viewer; Copy list the two lists.
+
+The graph, the checks, the shortest paths and the DOT text are a
+plain C++17 header without Qt: editor/core/cindersportalgraph.h.
+
+MapView gains cindersPortalGraph() and the private cindersFloorLink()
+(editor/map/mapview_cindersportalgraph.cpp). One new hotkey command,
+unbound.
+
+Result: nothing on the map changes.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cindersportalgraph.h              | 598 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   3 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersportalgraph.cpp     | 278 ++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  23 +-
+ editor/qml/components/MainMenuBar.qml         |   9 +
+ .../qml/dialogs/CindersPortalGraphDialog.qml  | 207 ++++++
+ .../tools/CindersPortalGraphDialogTool.qml    |  12 +
+ 12 files changed, 1136 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersportalgraph.h
+ create mode 100644 editor/map/mapview_cindersportalgraph.cpp
+ create mode 100644 editor/qml/dialogs/CindersPortalGraphDialog.qml
+ create mode 100644 editor/qml/tools/CindersPortalGraphDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 64e729e..327f0f7 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -210,6 +210,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderssafespot.cpp
+     editor/map/mapview_cindersidregistry.cpp
+     editor/map/mapview_cindersmapdiff.cpp
++    editor/map/mapview_cindersportalgraph.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -248,6 +249,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderssafespot.h
+     editor/core/cindersidregistry.h
+     editor/core/cindersmapdiff.h
++    editor/core/cindersportalgraph.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 4ee05ba..e777138 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -104,6 +104,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersHouseMakeDialog.qml
+     editor/qml/dialogs/CindersMapStatsDialog.qml
+     editor/qml/dialogs/CindersPresaveDialog.qml
++    editor/qml/dialogs/CindersPortalGraphDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -216,6 +217,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersHouseMakeDialogTool.qml
+     editor/qml/tools/CindersMapStatsDialogTool.qml
+     editor/qml/tools/CindersPresaveDialogTool.qml
++    editor/qml/tools/CindersPortalGraphDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cindersportalgraph.h b/editor/core/cindersportalgraph.h
+new file mode 100644
+index 0000000..0556531
+--- /dev/null
++++ b/editor/core/cindersportalgraph.h
+@@ -0,0 +1,598 @@
++#ifndef CINDERSPORTALGRAPH_H
++#define CINDERSPORTALGRAPH_H
++
++// Teleport and stairs graph of the map editor (Cinders of Chaos): which named areas join which, and what a player
++// who starts at a temple can reach and leave.
++//
++// Input: the links (from and to positions, kind teleport / stairs / hole / ladder / rope, a two-way flag), the town
++// temples and the named areas (boxes over one or more floors). build() makes a graph:
++//  - nodes: every area; a temple inside an area marks that area, a temple outside every area gets its own node; a
++//    link end in no area goes to an "outside floor Z" node of its floor. A position belongs to the first area of
++//    the input list whose box holds it
++//  - edges: each usable link (both ways when two-way) and foot edges: areas whose boxes overlap or touch on a shared
++//    floor (joinTouching, on by default) and the pairs named in footJoins
++// and reports:
++//  - LINK_NO_TILE / LINK_BLOCKED (errors): the destination has no tile or is not walkable, by the `tile` callback
++//    (also the way back of a two-way link); such a link is no edge. No callback: the check is skipped with a note
++//  - LINK_SELF (error): a link onto its own tile; TELEPORT_LOOP (error): teleports that land on each other in a
++//    circle; TELEPORT_CHAIN (info): a teleport that lands on another teleport
++//  - ONE_WAY_TRAP (error): a node a temple reaches but from which no temple can be reached again
++//  - ORPHAN (warning): a node no temple reaches
++//  - ONE_WAY_LOOP (info): nodes joined in a circle by one-way links only
++//  - the shortest hop path from the nearest temple to every node (hops, the nodes and links on the way)
++// dot() gives a DOT-like text for a viewer, json() the nodes and edges for the editor's drawer.
++// The same input gives the same graph: nodes in input order, ties broken by node and edge order. Bad input (a box
++// with min above max, a foot join naming an unknown area) is fixed or skipped and named in `notes`, never a crash.
++//
++// Header only, plain C++17 (cinderstilecore.h for the Label type): no Qt, no I/O. Tested by
++// mapeditor/tools/portalgraph_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdio>
++#include <functional>
++#include <map>
++#include <string>
++#include <tuple>
++#include <utility>
++#include <vector>
++
++namespace cinders_portalgraph {
++
++enum class Severity { Error = 0, Warning = 1, Info = 2 };
++enum class LinkKind { Teleport = 0, Stairs = 1, Hole = 2, Ladder = 3, Rope = 4 };
++enum class NodeKind { Area = 0, Temple = 1, Outside = 2 };
++enum TileState { NoTile = 0, Blocked = 1, Walkable = 2 };
++
++struct Pos {
++    int x = 0, y = 0, z = 0;
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y && z == o.z; }
++    bool operator<(const Pos &o) const { return std::tie(z, y, x) < std::tie(o.z, o.y, o.x); }
++};
++
++struct Link {
++    Pos from, to;
++    LinkKind kind = LinkKind::Teleport;
++    bool twoWay = false;
++    std::string name; // optional, for the texts
++};
++
++struct Temple {
++    std::string town;
++    Pos pos;
++};
++
++struct Area {
++    std::string name;
++    Pos min, max; // inclusive box
++};
++
++struct Input {
++    std::vector<Link> links;
++    std::vector<Temple> temples;
++    std::vector<Area> areas;
++    std::vector<std::pair<std::string, std::string>> footJoins; // area names joined on foot, both ways
++};
++
++using TileFn = std::function<TileState(int x, int y, int z)>;
++
++struct Options {
++    bool joinTouching = true; // boxes that overlap or touch on a shared floor are joined on foot
++    int maxChain = 64;        // teleport hops followed at most
++};
++
++struct Node {
++    std::string name;
++    NodeKind kind = NodeKind::Area;
++    Pos min, max;
++    std::vector<std::string> towns; // temples in this node
++    int hops = -1;                  // link hops from the nearest temple (foot edges count 0), -1 unreachable
++    bool reachable = false, canReturn = false;
++    std::vector<int> pathNodes; // temple node first, this node last
++    std::vector<int> pathEdges; // edge index per step
++};
++
++struct Edge {
++    int from = 0, to = 0;
++    int link = -1;  // index into Input::links, -1 for a foot edge
++    bool foot = false, twoWay = false;
++    LinkKind kind = LinkKind::Teleport;
++};
++
++struct Finding {
++    Severity severity = Severity::Info;
++    std::string code;
++    int node = -1, link = -1;
++    std::string en, pt, fixEn, fixPt;
++};
++
++inline const char *kindWord(LinkKind k)
++{
++    static const char *w[5] = {"teleport", "stairs", "hole", "ladder", "rope"};
++    return w[int(k)];
++}
++inline const char *kindWordPt(LinkKind k)
++{
++    static const char *w[5] = {"teleporte", "escada", "buraco", "escada de mão", "corda"};
++    return w[int(k)];
++}
++
++inline cinders_tile::Label panelTitle() { return {"Teleport and stairs graph...", "Grafo de teleportes e escadas..."}; }
++
++struct Graph {
++    std::vector<Node> nodes;
++    std::vector<Edge> edges;
++    std::vector<int> linkEdge; // per input link: its edge, -1 when broken or skipped
++    std::vector<Finding> findings;
++    int errors = 0, warnings = 0, infos = 0;
++    std::vector<std::string> notes;
++
++    int nodeByName(const std::string &n) const
++    {
++        for (size_t i = 0; i < nodes.size(); ++i)
++            if (nodes[i].name == n) return int(i);
++        return -1;
++    }
++    int count(const std::string &code) const
++    {
++        int c = 0;
++        for (const Finding &f : findings) c += f.code == code;
++        return c;
++    }
++
++    // "Cinderhold temple -> Old Mine (stairs) -> Deep Mine (teleport)"
++    std::string pathText(int node, bool pt = false) const
++    {
++        if (node < 0 || node >= int(nodes.size())) return "";
++        const Node &n = nodes[size_t(node)];
++        if (!n.reachable) return pt ? "inalcançável" : "unreachable";
++        std::string s = nodes[size_t(n.pathNodes.front())].name;
++        for (size_t i = 1; i < n.pathNodes.size(); ++i) {
++            const Edge &e = edges[size_t(n.pathEdges[i - 1])];
++            s += " -> " + nodes[size_t(n.pathNodes[i])].name + " (" + (e.foot ? (pt ? "a pé" : "on foot") : (pt ? kindWordPt(e.kind) : kindWord(e.kind))) + ")";
++        }
++        return s;
++    }
++
++    std::string summary(bool pt = false) const
++    {
++        auto n = [](size_t v) { return std::to_string(v); };
++        if (pt)
++            return n(nodes.size()) + " nós, " + n(edges.size()) + " ligações, " + n(size_t(errors)) + " erros, " + n(size_t(warnings))
++                   + " avisos, " + n(size_t(infos)) + " informações";
++        return n(nodes.size()) + " nodes, " + n(edges.size()) + " edges, " + n(size_t(errors)) + " errors, " + n(size_t(warnings))
++               + " warnings, " + n(size_t(infos)) + " notes";
++    }
++
++    static std::string esc(const std::string &s)
++    {
++        std::string o;
++        for (char c : s) {
++            if (c == '"' || c == '\\') {
++                o += '\\';
++                o += c;
++            } else if (c == '\n') o += "\\n";
++            else if (static_cast<unsigned char>(c) < 0x20) {
++                char b[8];
++                std::snprintf(b, sizeof b, "\\u%04x", unsigned(c));
++                o += b;
++            } else o += c;
++        }
++        return o;
++    }
++
++    // DOT-like text: temples bold boxes, traps red, orphans dashed, two-way links dir=both, foot edges dotted
++    std::string dot() const
++    {
++        std::string s = "digraph portals {\n";
++        for (size_t i = 0; i < nodes.size(); ++i) {
++            const Node &n = nodes[i];
++            std::string attr = "label=\"" + esc(n.name) + "\"";
++            if (!n.towns.empty()) attr += " shape=box style=bold";
++            else if (n.kind == NodeKind::Outside) attr += " shape=ellipse style=dashed";
++            if (n.reachable && !n.canReturn) attr += " color=red";
++            else if (!n.reachable) attr += " color=gray";
++            s += "  n" + std::to_string(i) + " [" + attr + "];\n";
++        }
++        for (const Edge &e : edges) {
++            s += "  n" + std::to_string(e.from) + " -> n" + std::to_string(e.to) + " [label=\"" + (e.foot ? "foot" : kindWord(e.kind)) + "\"";
++            if (e.twoWay) s += " dir=both";
++            if (e.foot) s += " style=dotted";
++            s += "];\n";
++        }
++        return s + "}\n";
++    }
++
++    // {"nodes":[{"id":0,"name":"..","kind":"area","towns":[..],"box":[x0,y0,z0,x1,y1,z1],"hops":0,"reachable":true,
++    //  "canReturn":true,"path":[..]}],"edges":[{"from":0,"to":1,"kind":"stairs","link":3,"twoWay":true,"foot":false}],
++    //  "findings":[{"severity":"error","code":"..","node":..,"link":..,"en":"..","pt":".."}]}
++    std::string json() const
++    {
++        static const char *nk[3] = {"area", "temple", "outside"};
++        static const char *sv[3] = {"error", "warning", "info"};
++        auto b = [](bool v) { return v ? "true" : "false"; };
++        std::string s = "{\"nodes\":[";
++        for (size_t i = 0; i < nodes.size(); ++i) {
++            const Node &n = nodes[i];
++            if (i) s += ",";
++            s += "{\"id\":" + std::to_string(i) + ",\"name\":\"" + esc(n.name) + "\",\"kind\":\"" + nk[int(n.kind)] + "\",\"towns\":[";
++            for (size_t t = 0; t < n.towns.size(); ++t) s += (t ? ",\"" : "\"") + esc(n.towns[t]) + "\"";
++            s += "],\"box\":[" + std::to_string(n.min.x) + "," + std::to_string(n.min.y) + "," + std::to_string(n.min.z) + ","
++                 + std::to_string(n.max.x) + "," + std::to_string(n.max.y) + "," + std::to_string(n.max.z) + "],\"hops\":"
++                 + std::to_string(n.hops) + ",\"reachable\":" + b(n.reachable) + ",\"canReturn\":" + b(n.canReturn) + ",\"path\":[";
++            for (size_t p = 0; p < n.pathNodes.size(); ++p) s += (p ? "," : "") + std::to_string(n.pathNodes[p]);
++            s += "]}";
++        }
++        s += "],\"edges\":[";
++        for (size_t i = 0; i < edges.size(); ++i) {
++            const Edge &e = edges[i];
++            if (i) s += ",";
++            s += "{\"from\":" + std::to_string(e.from) + ",\"to\":" + std::to_string(e.to) + ",\"kind\":\"" + (e.foot ? "foot" : kindWord(e.kind))
++                 + "\",\"link\":" + std::to_string(e.link) + ",\"twoWay\":" + b(e.twoWay) + ",\"foot\":" + b(e.foot) + "}";
++        }
++        s += "],\"findings\":[";
++        for (size_t i = 0; i < findings.size(); ++i) {
++            const Finding &f = findings[i];
++            if (i) s += ",";
++            s += "{\"severity\":\"" + std::string(sv[int(f.severity)]) + "\",\"code\":\"" + f.code + "\",\"node\":" + std::to_string(f.node)
++                 + ",\"link\":" + std::to_string(f.link) + ",\"en\":\"" + esc(f.en) + "\",\"pt\":\"" + esc(f.pt) + "\"}";
++        }
++        return s + "]}";
++    }
++};
++
++namespace detail {
++inline std::string pos(const Pos &p) { return std::to_string(p.x) + "," + std::to_string(p.y) + "," + std::to_string(p.z); }
++inline bool inBox(const Pos &p, const Pos &a, const Pos &b)
++{
++    return p.x >= a.x && p.x <= b.x && p.y >= a.y && p.y <= b.y && p.z >= a.z && p.z <= b.z;
++}
++} // namespace detail
++
++inline Graph build(const Input &in, const TileFn &tile = {}, const Options &opt = {})
++{
++    Graph g;
++    // ---- nodes: areas, then temples outside every area, then outside nodes on demand
++    for (const Area &a : in.areas) {
++        Node n;
++        n.name = a.name;
++        n.kind = NodeKind::Area;
++        n.min = a.min;
++        n.max = a.max;
++        if (n.min.x > n.max.x || n.min.y > n.max.y || n.min.z > n.max.z) {
++            g.notes.push_back("area \"" + a.name + "\" had min above max: corners swapped");
++            if (n.min.x > n.max.x) std::swap(n.min.x, n.max.x);
++            if (n.min.y > n.max.y) std::swap(n.min.y, n.max.y);
++            if (n.min.z > n.max.z) std::swap(n.min.z, n.max.z);
++        }
++        if (n.name.empty()) {
++            n.name = "area " + std::to_string(g.nodes.size());
++            g.notes.push_back("an area with no name is called \"" + n.name + "\"");
++        }
++        for (const Node &o : g.nodes)
++            if (o.name == n.name) g.notes.push_back("two areas are called \"" + n.name + "\": the foot joins take the first");
++        g.nodes.push_back(n);
++    }
++    const int areaCount = int(g.nodes.size());
++    auto areaOf = [&](const Pos &p) {
++        for (int i = 0; i < areaCount; ++i)
++            if (detail::inBox(p, g.nodes[size_t(i)].min, g.nodes[size_t(i)].max)) return i;
++        return -1;
++    };
++    for (const Temple &t : in.temples) {
++        int a = areaOf(t.pos);
++        if (a < 0) {
++            Node n;
++            n.name = (t.town.empty() ? std::string("town") : t.town) + " temple";
++            n.kind = NodeKind::Temple;
++            n.min = n.max = t.pos;
++            a = int(g.nodes.size());
++            g.nodes.push_back(n);
++        }
++        g.nodes[size_t(a)].towns.push_back(t.town);
++    }
++    std::map<int, int> outside;
++    auto nodeOf = [&](const Pos &p) {
++        const int a = areaOf(p);
++        if (a >= 0) return a;
++        for (size_t i = size_t(areaCount); i < g.nodes.size(); ++i)
++            if (g.nodes[i].kind == NodeKind::Temple && g.nodes[i].min == p) return int(i);
++        auto it = outside.find(p.z);
++        if (it != outside.end()) return it->second;
++        Node n;
++        n.name = "outside floor " + std::to_string(p.z);
++        n.kind = NodeKind::Outside;
++        n.min = n.max = Pos{0, 0, p.z};
++        const int id = int(g.nodes.size());
++        g.nodes.push_back(n);
++        outside[p.z] = id;
++        return id;
++    };
++
++    std::vector<Finding> fs;
++    auto add = [&](Severity s, const std::string &code, int node, int link, std::string en, std::string pt, const cinders_tile::Label &fix) {
++        Finding f;
++        f.severity = s;
++        f.code = code;
++        f.node = node;
++        f.link = link;
++        f.en = std::move(en);
++        f.pt = std::move(pt);
++        f.fixEn = fix.en;
++        f.fixPt = fix.pt;
++        fs.push_back(std::move(f));
++    };
++    auto linkName = [&](size_t i, bool pt) {
++        const Link &l = in.links[i];
++        std::string s = pt ? kindWordPt(l.kind) : kindWord(l.kind);
++        if (!l.name.empty()) s += " \"" + l.name + "\"";
++        return s + (pt ? " em " : " at ") + detail::pos(l.from);
++    };
++
++    // ---- link edges
++    if (!tile && !in.links.empty()) g.notes.push_back("no tile callback: destinations not checked");
++    g.linkEdge.assign(in.links.size(), -1);
++    for (size_t i = 0; i < in.links.size(); ++i) {
++        const Link &l = in.links[i];
++        if (int(l.kind) < 0 || int(l.kind) > 4) {
++            g.notes.push_back("link " + std::to_string(i) + " has an unknown kind: skipped");
++            continue;
++        }
++        if (l.from == l.to) {
++            add(Severity::Error, "LINK_SELF", -1, int(i), linkName(i, false) + " leads onto its own tile",
++                linkName(i, true) + " leva para o próprio piso", {"Set a destination", "Defina um destino"});
++            continue;
++        }
++        bool forward = true, back = l.twoWay;
++        auto checkDest = [&](const Pos &d, bool way) {
++            if (!tile) return true;
++            const TileState st = tile(d.x, d.y, d.z);
++            if (st == Walkable) return true;
++            const std::string what = way ? " (way back)" : "", whatPt = way ? " (volta)" : "";
++            if (st == NoTile)
++                add(Severity::Error, "LINK_NO_TILE", -1, int(i), linkName(i, false) + what + " leads to " + detail::pos(d) + ": there is no tile",
++                    linkName(i, true) + whatPt + " leva para " + detail::pos(d) + ": não há piso", {"Paint a floor there or move the destination", "Pinte um piso ali ou mude o destino"});
++            else
++                add(Severity::Error, "LINK_BLOCKED", -1, int(i), linkName(i, false) + what + " leads to " + detail::pos(d) + ": the tile is not walkable",
++                    linkName(i, true) + whatPt + " leva para " + detail::pos(d) + ": o piso não é andável", {"Clear the tile or move the destination", "Libere o piso ou mude o destino"});
++            return false;
++        };
++        forward = checkDest(l.to, false);
++        if (back) back = checkDest(l.from, true);
++        if (forward || back) {
++            const int a = nodeOf(l.from), b = nodeOf(l.to);
++            Edge e;
++            e.from = forward ? a : b;
++            e.to = forward ? b : a;
++            e.link = int(i);
++            e.kind = l.kind;
++            e.twoWay = forward && back;
++            g.linkEdge[i] = int(g.edges.size());
++            g.edges.push_back(e);
++        }
++    }
++
++    // ---- foot edges
++    std::vector<std::pair<int, int>> footPairs;
++    if (opt.joinTouching)
++        for (int i = 0; i < areaCount; ++i)
++            for (int j = i + 1; j < areaCount; ++j) {
++                const Node &p = g.nodes[size_t(i)], &q = g.nodes[size_t(j)];
++                if (std::max(p.min.z, q.min.z) > std::min(p.max.z, q.max.z)) continue;
++                if (std::max(p.min.x, q.min.x) > std::min(p.max.x, q.max.x) + 1) continue;
++                if (std::max(p.min.y, q.min.y) > std::min(p.max.y, q.max.y) + 1) continue;
++                footPairs.push_back({i, j});
++            }
++    for (const auto &fj : in.footJoins) {
++        const int a = g.nodeByName(fj.first), b = g.nodeByName(fj.second);
++        if (a < 0 || b < 0 || a == b) {
++            g.notes.push_back("foot join \"" + fj.first + "\" - \"" + fj.second + "\" skipped: " + (a == b && a >= 0 ? "the same area" : "unknown name"));
++            continue;
++        }
++        const std::pair<int, int> p{std::min(a, b), std::max(a, b)};
++        if (std::find(footPairs.begin(), footPairs.end(), p) == footPairs.end()) footPairs.push_back(p);
++    }
++    for (const auto &p : footPairs) {
++        Edge e;
++        e.from = p.first;
++        e.to = p.second;
++        e.foot = true;
++        e.twoWay = true;
++        g.edges.push_back(e);
++    }
++
++    // ---- teleport chains and loops
++    {
++        std::map<Pos, size_t> tpAt;
++        for (size_t i = 0; i < in.links.size(); ++i)
++            if (in.links[i].kind == LinkKind::Teleport && !(in.links[i].from == in.links[i].to) && !tpAt.count(in.links[i].from))
++                tpAt[in.links[i].from] = i;
++        std::vector<uint8_t> loopListed(in.links.size(), 0);
++        for (size_t i = 0; i < in.links.size(); ++i) {
++            if (in.links[i].kind != LinkKind::Teleport || in.links[i].from == in.links[i].to) continue;
++            auto it = tpAt.find(in.links[i].to);
++            if (it == tpAt.end()) continue;
++            // follow the chain
++            std::vector<size_t> seen{i};
++            size_t cur = it->second;
++            bool loop = false;
++            for (int step = 0; step < std::max(1, opt.maxChain); ++step) {
++                if (std::find(seen.begin(), seen.end(), cur) != seen.end()) {
++                    loop = true;
++                    break;
++                }
++                seen.push_back(cur);
++                auto nx = tpAt.find(in.links[cur].to);
++                if (nx == tpAt.end()) break;
++                cur = nx->second;
++            }
++            if (loop) {
++                // the cycle is seen[k..] where seen[k] == cur
++                const size_t k = size_t(std::find(seen.begin(), seen.end(), cur) - seen.begin());
++                size_t first = cur;
++                for (size_t t = k; t < seen.size(); ++t) first = std::min(first, seen[t]);
++                if (!loopListed[first]) {
++                    for (size_t t = k; t < seen.size(); ++t) loopListed[seen[t]] = 1;
++                    const size_t len = seen.size() - k;
++                    add(Severity::Error, "TELEPORT_LOOP", -1, int(first),
++                        linkName(first, false) + " is in a circle of " + std::to_string(len) + " teleports that land on each other",
++                        linkName(first, true) + " está num círculo de " + std::to_string(len) + " teleportes que caem um no outro",
++                        {"Move one destination off the next teleport", "Tire um destino de cima do próximo teleporte"});
++                }
++            }
++            add(Severity::Info, "TELEPORT_CHAIN", -1, int(i),
++                linkName(i, false) + " lands on " + linkName(it->second, false),
++                linkName(i, true) + " cai em " + linkName(it->second, true), {"Check the chain is wanted", "Confira se a corrente é desejada"});
++        }
++    }
++
++    // ---- adjacency, reach from temples, return to temples
++    const size_t N = g.nodes.size();
++    std::vector<std::vector<std::pair<int, int>>> fwd(N), rev(N); // (node, edge)
++    for (size_t ei = 0; ei < g.edges.size(); ++ei) {
++        const Edge &e = g.edges[ei];
++        fwd[size_t(e.from)].push_back({e.to, int(ei)});
++        rev[size_t(e.to)].push_back({e.from, int(ei)});
++        if (e.twoWay) {
++            fwd[size_t(e.to)].push_back({e.from, int(ei)});
++            rev[size_t(e.from)].push_back({e.to, int(ei)});
++        }
++    }
++    std::vector<int> sources;
++    for (size_t i = 0; i < N; ++i)
++        if (!g.nodes[i].towns.empty()) sources.push_back(int(i));
++    if (sources.empty() && N > 0) g.notes.push_back("no temple: reach not checked");
++    // 0-1 BFS: a foot edge costs 0 hops, a link 1
++    std::vector<int> dist(N, -1), par(N, -1), parEdge(N, -1);
++    {
++        std::vector<int> dq(2 * (N + 2 * g.edges.size()) + 2);
++        size_t head = N + 2 * g.edges.size() + 1, tail = head;
++        std::vector<uint8_t> done(N, 0);
++        for (int s : sources) {
++            dist[size_t(s)] = 0;
++            dq[tail++] = s;
++        }
++        while (head < tail) {
++            const int v = dq[head++];
++            if (done[size_t(v)]) continue;
++            done[size_t(v)] = 1;
++            for (const auto &ne : fwd[size_t(v)]) {
++                const int w = g.edges[size_t(ne.second)].foot ? 0 : 1;
++                const int nd = dist[size_t(v)] + w;
++                if (dist[size_t(ne.first)] >= 0 && dist[size_t(ne.first)] <= nd) continue;
++                dist[size_t(ne.first)] = nd;
++                par[size_t(ne.first)] = v;
++                parEdge[size_t(ne.first)] = ne.second;
++                if (w == 0) dq[--head] = ne.first;
++                else dq[tail++] = ne.first;
++            }
++        }
++    }
++    std::vector<uint8_t> back(N, 0);
++    {
++        std::vector<int> q(sources.begin(), sources.end());
++        for (int s : sources) back[size_t(s)] = 1;
++        for (size_t k = 0; k < q.size(); ++k)
++            for (const auto &ne : rev[size_t(q[k])])
++                if (!back[size_t(ne.first)]) {
++                    back[size_t(ne.first)] = 1;
++                    q.push_back(ne.first);
++                }
++    }
++    for (size_t i = 0; i < N; ++i) {
++        Node &n = g.nodes[i];
++        n.hops = dist[i];
++        n.reachable = dist[i] >= 0;
++        n.canReturn = back[i] != 0;
++        if (n.reachable) {
++            for (int v = int(i); v >= 0; v = par[size_t(v)]) {
++                n.pathNodes.push_back(v);
++                if (par[size_t(v)] >= 0) n.pathEdges.push_back(parEdge[size_t(v)]);
++            }
++            std::reverse(n.pathNodes.begin(), n.pathNodes.end());
++            std::reverse(n.pathEdges.begin(), n.pathEdges.end());
++        }
++        if (sources.empty()) continue;
++        if (n.reachable && !n.canReturn)
++            add(Severity::Error, "ONE_WAY_TRAP", int(i), -1, "\"" + n.name + "\" can be entered but no way leads back to a temple",
++                "\"" + n.name + "\" tem entrada mas nenhum caminho volta a um templo",
++                {"Add a way out (a teleport or stairs back)", "Adicione uma saída (teleporte ou escada de volta)"});
++        else if (!n.reachable)
++            add(Severity::Warning, "ORPHAN", int(i), -1, "\"" + n.name + "\" cannot be reached from any temple",
++                "\"" + n.name + "\" não é alcançável de nenhum templo", {"Link it to the world or remove it", "Ligue ao mundo ou remova"});
++    }
++
++    // ---- one-way loops: strongly connected parts of the one-way link edges (iterative Tarjan)
++    {
++        std::vector<std::vector<int>> adj(N);
++        for (const Edge &e : g.edges)
++            if (!e.foot && !e.twoWay && e.from != e.to) adj[size_t(e.from)].push_back(e.to);
++        std::vector<int> index(N, -1), low(N, 0), stack;
++        std::vector<uint8_t> onStack(N, 0);
++        std::vector<size_t> it(N, 0);
++        int counter = 0;
++        std::vector<std::vector<int>> comps;
++        for (size_t s = 0; s < N; ++s) {
++            if (index[s] >= 0) continue;
++            std::vector<int> call{int(s)};
++            index[s] = low[s] = counter++;
++            stack.push_back(int(s));
++            onStack[s] = 1;
++            while (!call.empty()) {
++                const int v = call.back();
++                if (it[size_t(v)] < adj[size_t(v)].size()) {
++                    const int w = adj[size_t(v)][it[size_t(v)]++];
++                    if (index[size_t(w)] < 0) {
++                        index[size_t(w)] = low[size_t(w)] = counter++;
++                        stack.push_back(w);
++                        onStack[size_t(w)] = 1;
++                        call.push_back(w);
++                    } else if (onStack[size_t(w)]) {
++                        low[size_t(v)] = std::min(low[size_t(v)], index[size_t(w)]);
++                    }
++                    continue;
++                }
++                call.pop_back();
++                if (!call.empty()) low[size_t(call.back())] = std::min(low[size_t(call.back())], low[size_t(v)]);
++                if (low[size_t(v)] == index[size_t(v)]) {
++                    std::vector<int> comp;
++                    int w;
++                    do {
++                        w = stack.back();
++                        stack.pop_back();
++                        onStack[size_t(w)] = 0;
++                        comp.push_back(w);
++                    } while (w != v);
++                    if (comp.size() > 1) {
++                        std::sort(comp.begin(), comp.end());
++                        comps.push_back(comp);
++                    }
++                }
++            }
++        }
++        std::sort(comps.begin(), comps.end());
++        for (const auto &c : comps) {
++            std::string names;
++            for (size_t k = 0; k < c.size(); ++k) names += (k ? ", \"" : "\"") + g.nodes[size_t(c[k])].name + "\"";
++            add(Severity::Info, "ONE_WAY_LOOP", c.front(), -1, "one-way links make a circle: " + names,
++                "ligações de mão única formam um círculo: " + names, {"Check the circle is wanted", "Confira se o círculo é desejado"});
++        }
++    }
++
++    std::stable_sort(fs.begin(), fs.end(), [](const Finding &a, const Finding &b) {
++        return std::make_tuple(int(a.severity), a.code, a.node, a.link) < std::make_tuple(int(b.severity), b.code, b.node, b.link);
++    });
++    for (const Finding &f : fs) {
++        if (f.severity == Severity::Error) ++g.errors;
++        else if (f.severity == Severity::Warning) ++g.warnings;
++        else ++g.infos;
++    }
++    g.findings = std::move(fs);
++    return g;
++}
++
++} // namespace cinders_portalgraph
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 48f131f..b132850 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -92,6 +92,7 @@ const Command commands[] = {
+     {"safe_spots", "Find Safe Spots and Stuck Spawns", "Tools", "", "editor"},
+     {"action_unique_ids", "Action and Unique IDs", "Tools", "", "editor"},
+     {"compare_map_file", "Compare with Another Map File", "Tools", "", "editor"},
++    {"portal_graph", "Teleports and Stairs Graph", "Tools", "", "editor"},
+     {"check_before_saving", "Check Before Saving", "File", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 06578f7..e76c625 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1146,6 +1146,8 @@ public:
+     // Tools > "Compare with another map file": the other .otbm (or the open map's saved file) against the open map
+     Q_INVOKABLE QVariantMap cindersMapCompare(const QVariantMap &options);
+     Q_INVOKABLE void cindersClearMapCompare();
++    // Tools > "Teleports and stairs graph": the areas, temples and links of the map and their findings
++    Q_INVOKABLE QVariantMap cindersPortalGraph(const QVariantMap &options);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1649,6 +1651,7 @@ private:
+     void cindersZoneMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     // Cinders of Chaos: the box of the selection on floor z, or of the floor's tiles cut to side x side round a centre
+     // (or the view's centre), for the map checks of 0075 and after (mapview_cinderssafespot.cpp)
++    int cindersFloorLink(const OtbmTile &tile, int &tx, int &ty, int &tz, QString &name) const;
+     bool cindersRegionBox(int z, bool selection, bool hasCentre, int cx, int cy, int side, int &x0, int &y0, int &x1, int &y1,
+                           QStringList &notes, QString &error) const;
+     QVector3D m_cindersLinkA, m_cindersLinkB;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index bc66b53..1fecea4 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -40,6 +40,7 @@
+ #include "cinderssafespot.h"
+ #include "cindersidregistry.h"
+ #include "cindersmapdiff.h"
++#include "cindersportalgraph.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersportalgraph.cpp b/editor/map/mapview_cindersportalgraph.cpp
+new file mode 100644
+index 0000000..c5992a6
+--- /dev/null
++++ b/editor/map/mapview_cindersportalgraph.cpp
+@@ -0,0 +1,278 @@
++// Cinders of Chaos: Tools > "Teleports and stairs graph" (editor/core/cindersportalgraph.h). The whole map is read
++// for its links:
++//  - a teleport with a destination (the item's teleport attribute; 0,0,0 is no destination);
++//  - stairs, holes, ladders and rope spots by the editor's floor change rule (the arithmetic of the walk preview's
++//    previewTransitionAt, without its walkable check, which the core makes itself and reports): items.xml
++//    floorchange or the items.otb flags, a ladder or a rope spot one floor up and one tile south. A link and its
++//    way back (the stairs up beside where the stairs down land, within 2 tiles each end) are one two-way link.
++// The temples are the map's towns. The areas are a box round each temple (radius and floors in the settings), then
++// the hunt zones of 0073 (their bounding box and floors). The tile callback reads the map with the walk rule of
++// Check reach (0061). The dialog lists the findings (a link onto nothing or a blocked tile, teleport loops, one-way
++// traps, areas no temple reaches) with a double-click that goes there, the areas as a tree from the nearest temple
++// with their hops, and Copy DOT puts the graph on the clipboard. Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QElapsedTimer>
++#include <algorithm>
++#include <unordered_map>
++
++namespace cpg = cinders_portalgraph;
++namespace chz = cinders_huntzone;
++
++namespace {
++
++constexpr uint32_t kFcDown = 1u << 8, kFcNorth = 1u << 9, kFcEast = 1u << 10, kFcSouth = 1u << 11, kFcWest = 1u << 12,
++                   kFcSouthAlt = 1u << 13, kFcEastAlt = 1u << 14;
++constexpr uint32_t kFcAny = kFcDown | kFcNorth | kFcEast | kFcSouth | kFcWest | kFcSouthAlt | kFcEastAlt;
++
++uint64_t linkKey(int x, int y, int z)
++{
++    return (uint64_t(uint32_t(z) & 0xffu) << 40) | (uint64_t(uint32_t(y) & 0xfffffu) << 20) | uint64_t(uint32_t(x) & 0xfffffu);
++}
++
++QString severityText(cpg::Severity s)
++{
++    switch (s) {
++    case cpg::Severity::Error: return QStringLiteral("Error (Erro)");
++    case cpg::Severity::Warning: return QStringLiteral("Warning (Aviso)");
++    case cpg::Severity::Info: return QStringLiteral("Info (Informação)");
++    }
++    return QString();
++}
++
++QString both(const std::string &en, const std::string &pt)
++{
++    return pt.empty() || pt == en ? QString::fromStdString(en) : QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QLatin1Char(')');
++}
++
++} // namespace
++
++// the floor change of a tile by the editor's rule (previewTransitionAt), without the walkable check of the landing:
++// the kind (cinders_portalgraph::LinkKind: 1 stairs, 2 hole, 3 ladder, 4 rope) and where it lands; 0 when the tile
++// has no floor change
++int MapView::cindersFloorLink(const OtbmTile &tile, int &tx, int &ty, int &tz, QString &name) const
++{
++    if (!m_otbm || !m_otb) return 0;
++    const int x = tile.x, y = tile.y, z = tile.z;
++    auto flagsAt = [&](int px, int py, int pz) {
++        uint32_t f = 0;
++        if (const OtbmTile *t = m_otbm->tileAt(px, py, pz))
++            for (const OtbmMapItem &mi : t->items) f |= m_otb->floorChangeFlagsForServerId(mi.server_id);
++        return f;
++    };
++    uint32_t flags = 0;
++    bool ladder = false, rope = false;
++    for (const OtbmMapItem &mi : tile.items) {
++        const uint32_t f = m_otb->floorChangeFlagsForServerId(mi.server_id);
++        const QString n = m_otb->nameForServerId(mi.server_id);
++        if (f && name.isEmpty()) name = n;
++        flags |= f;
++        if (n.contains(QLatin1String("ladder"), Qt::CaseInsensitive)) {
++            ladder = true;
++            if (name.isEmpty()) name = n;
++        }
++        if (n.contains(QLatin1String("rope spot"), Qt::CaseInsensitive)) {
++            rope = true;
++            if (name.isEmpty()) name = n;
++        }
++    }
++    if (!(flags & kFcAny) && !ladder && !rope) return 0;
++    tz = z + ((flags & kFcDown) ? 1 : -1);
++    if (tz < 0 || tz > 15) return 0;
++    const uint32_t directions = (flags & kFcDown) ? flagsAt(x, y, tz) : flags;
++    const int sign = (flags & kFcDown) ? -1 : 1;
++    tx = x + sign * ((directions & kFcEast ? 1 : 0) - (directions & kFcWest ? 1 : 0));
++    ty = y + sign * ((directions & kFcSouth ? 1 : 0) - (directions & kFcNorth ? 1 : 0));
++    if (directions & kFcSouthAlt) ty += sign * 2;
++    if (directions & kFcEastAlt) tx += sign * 2;
++    if (flags & kFcDown) {
++        if (flagsAt(x, y - 1, tz) & kFcSouthAlt) ty = y - 2;
++        else if (flagsAt(x - 1, y, tz) & kFcEastAlt) tx = x - 2;
++    }
++    // a ladder or a rope spot is used: one floor up, one tile south (the editor's ladder rule)
++    if (!(flags & kFcAny)) {
++        ++ty;
++        return rope && !ladder ? int(cpg::LinkKind::Rope) : int(cpg::LinkKind::Ladder);
++    }
++    if (flags & kFcDown) return name.contains(QLatin1String("stair"), Qt::CaseInsensitive) ? int(cpg::LinkKind::Stairs) : int(cpg::LinkKind::Hole);
++    return int(cpg::LinkKind::Stairs);
++}
++
++// options: townRadius (30), townFloors (2: the temple floor and 2 up and down), joinTouching (true)
++QVariantMap MapView::cindersPortalGraph(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    QElapsedTimer timer;
++    timer.start();
++    const int radius = std::clamp(options.value(QStringLiteral("townRadius"), 30).toInt(), 0, 512);
++    const int townFloors = std::clamp(options.value(QStringLiteral("townFloors"), 2).toInt(), 0, 15);
++    cpg::Options o;
++    o.joinTouching = options.value(QStringLiteral("joinTouching"), true).toBool();
++    QStringList notes;
++    cpg::Input in;
++    cpg::Graph g;
++    int teleports = 0, floorLinks = 0, paired = 0;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        // the temples and a box round each
++        for (const OtbmTown &t : m_otbm->towns()) {
++            const std::string town = t.name.toStdString();
++            in.temples.push_back(cpg::Temple{town, cpg::Pos{t.temple_x, t.temple_y, t.temple_z}});
++            in.areas.push_back(cpg::Area{town + " (town)", cpg::Pos{t.temple_x - radius, t.temple_y - radius, std::max(0, t.temple_z - townFloors)},
++                                         cpg::Pos{t.temple_x + radius, t.temple_y + radius, std::min(15, t.temple_z + townFloors)}});
++        }
++        if (in.temples.empty()) notes << QStringLiteral("the map has no town: no temple to start from");
++        // the hunt zones of 0073
++        if (m_cindersState)
++            for (const chz::Zone &zn : m_cindersState->zones) {
++                int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
++                if (!chz::validate(zn).empty() || zn.floors.empty() || !chz::bounds(zn, x1, y1, x2, y2)) {
++                    notes << QStringLiteral("hunt zone \"%1\" skipped: not valid").arg(QString::fromStdString(zn.name));
++                    continue;
++                }
++                const auto mm = std::minmax_element(zn.floors.begin(), zn.floors.end());
++                in.areas.push_back(cpg::Area{zn.name, cpg::Pos{x1, y1, *mm.first}, cpg::Pos{x2, y2, *mm.second}});
++            }
++        // the links
++        std::vector<cpg::Link> stairs;
++        for (const OtbmTile &tile : m_otbm->tiles()) {
++            for (const OtbmMapItem &mi : tile.items) {
++                if (!mi.extra || !mi.extra->has_teleport) continue;
++                if (mi.extra->tele_x == 0 && mi.extra->tele_y == 0 && mi.extra->tele_z == 0) continue;
++                cpg::Link l;
++                l.from = cpg::Pos{tile.x, tile.y, tile.z};
++                l.to = cpg::Pos{mi.extra->tele_x, mi.extra->tele_y, mi.extra->tele_z};
++                l.kind = cpg::LinkKind::Teleport;
++                if (m_otb) l.name = m_otb->nameForServerId(mi.server_id).toStdString();
++                in.links.push_back(std::move(l));
++                ++teleports;
++            }
++            int tx = 0, ty = 0, tz = 0;
++            QString name;
++            const int kind = cindersFloorLink(tile, tx, ty, tz, name);
++            if (kind == 0) continue;
++            cpg::Link l;
++            l.from = cpg::Pos{tile.x, tile.y, tile.z};
++            l.to = cpg::Pos{tx, ty, tz};
++            l.kind = static_cast<cpg::LinkKind>(kind);
++            l.name = name.toStdString();
++            stairs.push_back(std::move(l));
++        }
++        // a link and its way back (from beside where it lands to beside where it starts) become one two-way link
++        std::unordered_map<uint64_t, size_t> byFrom;
++        byFrom.reserve(stairs.size() * 2 + 1);
++        for (size_t i = 0; i < stairs.size(); ++i) byFrom.emplace(linkKey(stairs[i].from.x, stairs[i].from.y, stairs[i].from.z), i);
++        std::vector<uint8_t> used(stairs.size(), 0);
++        for (size_t i = 0; i < stairs.size(); ++i) {
++            if (used[i]) continue;
++            cpg::Link l = stairs[i];
++            used[i] = 1;
++            for (int dy = -2; dy <= 2 && !l.twoWay; ++dy)
++                for (int dx = -2; dx <= 2 && !l.twoWay; ++dx) {
++                    auto it = byFrom.find(linkKey(l.to.x + dx, l.to.y + dy, l.to.z));
++                    if (it == byFrom.end() || used[it->second]) continue;
++                    const cpg::Link &back = stairs[it->second];
++                    if (back.to.z != l.from.z || std::abs(back.to.x - l.from.x) > 2 || std::abs(back.to.y - l.from.y) > 2) continue;
++                    used[it->second] = 1;
++                    l.twoWay = true;
++                    ++paired;
++                }
++            in.links.push_back(std::move(l));
++            ++floorLinks;
++        }
++        auto tileFn = [this](int x, int y, int z) {
++            if (x < 0 || y < 0 || z < 0 || z > 15) return cpg::NoTile;
++            const OtbmTile *t = m_otbm->tileAt(x, y, z);
++            if (!t) return cpg::NoTile;
++            return cindersWalkKind(t) != 0 ? cpg::Walkable : cpg::Blocked;
++        };
++        g = cpg::build(in, tileFn, o);
++    }
++    for (const std::string &n : g.notes) notes << QString::fromStdString(n);
++
++    auto nodeCentre = [&](int i, int &x, int &y, int &z) {
++        const cpg::Node &n = g.nodes[size_t(i)];
++        // a temple node or an area holding a temple: the temple; else the middle of the box
++        for (const cpg::Temple &t : in.temples)
++            if (t.pos.x >= n.min.x && t.pos.x <= n.max.x && t.pos.y >= n.min.y && t.pos.y <= n.max.y && t.pos.z >= n.min.z && t.pos.z <= n.max.z) {
++                x = t.pos.x, y = t.pos.y, z = t.pos.z;
++                return;
++            }
++        x = (n.min.x + n.max.x) / 2;
++        y = (n.min.y + n.max.y) / 2;
++        z = n.kind == cpg::NodeKind::Outside ? n.min.z : std::clamp(m_navigationController.floor(), n.min.z, n.max.z);
++    };
++    QVariantList findings;
++    for (const cpg::Finding &f : g.findings) {
++        int x = -1, y = -1, z = -1;
++        if (f.link >= 0 && f.link < int(in.links.size())) {
++            const cpg::Link &l = in.links[size_t(f.link)];
++            x = l.from.x, y = l.from.y, z = l.from.z;
++        } else if (f.node >= 0 && f.node < int(g.nodes.size()))
++            nodeCentre(f.node, x, y, z);
++        findings.append(QVariantMap{{QStringLiteral("severity"), static_cast<int>(f.severity)},
++                                    {QStringLiteral("severityText"), severityText(f.severity)},
++                                    {QStringLiteral("code"), QString::fromStdString(f.code)},
++                                    {QStringLiteral("text"), both(f.en, f.pt)},
++                                    {QStringLiteral("fix"), both(f.fixEn, f.fixPt)},
++                                    {QStringLiteral("x"), x},
++                                    {QStringLiteral("y"), y},
++                                    {QStringLiteral("z"), z}});
++    }
++    // the tree: each reached node under the node before it on its path from the nearest temple, depth first; the
++    // nodes no temple reaches last
++    std::vector<std::vector<int>> children(g.nodes.size());
++    std::vector<int> roots, lost;
++    for (size_t i = 0; i < g.nodes.size(); ++i) {
++        const cpg::Node &n = g.nodes[i];
++        if (!n.reachable) lost.push_back(int(i));
++        else if (n.pathNodes.size() < 2) roots.push_back(int(i));
++        else children[size_t(n.pathNodes[n.pathNodes.size() - 2])].push_back(int(i));
++    }
++    QVariantList tree;
++    std::function<void(int, int)> walk = [&](int i, int depth) {
++        const cpg::Node &n = g.nodes[size_t(i)];
++        int x = 0, y = 0, z = 0;
++        nodeCentre(i, x, y, z);
++        QStringList towns;
++        for (const std::string &t : n.towns) towns << QString::fromStdString(t);
++        tree.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(n.name)},
++                                {QStringLiteral("depth"), depth},
++                                {QStringLiteral("hops"), n.hops},
++                                {QStringLiteral("reachable"), n.reachable},
++                                {QStringLiteral("canReturn"), n.canReturn},
++                                {QStringLiteral("towns"), towns.join(QStringLiteral(", "))},
++                                {QStringLiteral("path"), both(g.pathText(i, false), g.pathText(i, true))},
++                                {QStringLiteral("x"), x},
++                                {QStringLiteral("y"), y},
++                                {QStringLiteral("z"), z}});
++        if (depth < 64)
++            for (int c : children[size_t(i)]) walk(c, depth + 1);
++    };
++    for (int r : roots) walk(r, 0);
++    for (int i : lost) walk(i, 0);
++
++    const QString log = QStringLiteral("Teleports and stairs graph: %1 teleports, %2 floor links (%3 two-way), %4 temples, %5 areas: %6 (%7), %8 ms.%9")
++                            .arg(teleports).arg(floorLinks).arg(paired).arg(in.temples.size()).arg(in.areas.size())
++                            .arg(QString::fromStdString(g.summary(false)), QString::fromStdString(g.summary(true)))
++                            .arg(timer.elapsed())
++                            .arg(notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("findings"), findings);
++    result.insert(QStringLiteral("tree"), tree);
++    result.insert(QStringLiteral("dot"), QString::fromStdString(g.dot()));
++    result.insert(QStringLiteral("errors"), g.errors);
++    result.insert(QStringLiteral("warnings"), g.warnings);
++    result.insert(QStringLiteral("summary"), QString::fromStdString(g.summary(false)));
++    result.insert(QStringLiteral("summaryPt"), QString::fromStdString(g.summary(true)));
++    result.insert(QStringLiteral("notes"), notes);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 6730638..ef2bec3 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -76,6 +76,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("safeSpots")) return {"Find safe spots and stuck spawns", "Achar safe spots e spawns presos"};
+     if (key == QLatin1String("idRegistry")) return {"Action and unique IDs", "IDs de ação e únicos"};
+     if (key == QLatin1String("mapCompare")) return {"Compare with another map file", "Comparar com outro mapa"};
++    if (key == QLatin1String("portalGraph")) return {"Teleports and stairs graph", "Grafo de teleports e escadas"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 1148f9f..399f803 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -411,6 +411,7 @@ DmeWindow {
+         cindersSafeSpotPrefs: cindersSafeSpotPrefs
+         cindersIdRegistryPrefs: cindersIdRegistryPrefs
+         cindersMapDiffPrefs: cindersMapDiffPrefs
++        cindersPortalGraphDialog: cindersPortalGraphDialog
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -1696,6 +1697,26 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: the teleports and stairs graph of the map from the temples
++    Settings {
++        id: cindersPortalGraphPrefs
++        category: "cindersPortalGraph"
++        property int townRadius: 30
++        property int townFloors: 2
++    }
++    QtObject {
++        id: cindersPortalGraphDialog
++        function open() {
++            if (!cindersPortalGraphLoader.ensureLoaded()) return false;
++            cindersPortalGraphLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersPortalGraphLoader
++        toolSource: Qt.resolvedUrl("tools/CindersPortalGraphDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 9430ee4..541437c 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -56,6 +56,7 @@ DmeMenuBar {
+     property var cindersSafeSpotPrefs
+     property var cindersIdRegistryPrefs
+     property var cindersMapDiffPrefs
++    property var cindersPortalGraphDialog
+     property var cindersPresaveDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+@@ -1037,6 +1038,14 @@ DmeMenuBar {
+             enabled: menuBar.cindersMapDiffPrefs !== null && menuBar.cindersMapDiffPrefs !== undefined
+             onTriggered: menuBar.cindersMapDiffPrefs.shown = !menuBar.cindersMapDiffPrefs.shown
+         }
++        // Cinders of Chaos: the teleports and stairs graph of the map from the temples
++        Action {
++            id: hotkeyAction_portal_graph
++            shortcut: menuBar.commandShortcut("portal_graph")
++            text: menuBar.mapView.cindersRuleLabel("portalGraph")
++            enabled: Backend.otbmReader.loaded && menuBar.cindersPortalGraphDialog !== null && menuBar.cindersPortalGraphDialog !== undefined
++            onTriggered: menuBar.cindersPortalGraphDialog.open()
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/dialogs/CindersPortalGraphDialog.qml b/editor/qml/dialogs/CindersPortalGraphDialog.qml
+new file mode 100644
+index 0000000..52d4df4
+--- /dev/null
++++ b/editor/qml/dialogs/CindersPortalGraphDialog.qml
+@@ -0,0 +1,207 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: Tools > "Teleports and stairs graph" (editor/core/cindersportalgraph.h). Build reads the whole
++// map: the teleports with a destination, the stairs, holes, ladders and rope spots by the editor's floor change rule,
++// the temples of the towns, a box round each temple (radius and floors kept in the settings) and the hunt zones of the
++// Hunt zones panel. Findings lists the broken links, teleport loops, one-way traps and areas no temple reaches; Areas
++// shows each area under the one before it on its way from the nearest temple, with its hops. A double-click goes to the
++// row's place. Copy DOT puts the graph on the clipboard for a graph viewer. Nothing on the map changes.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var findings: []
++    property var tree: []
++    property string dot: ""
++    property string logText: ""
++    property int tab: 0
++
++    title: mapCtrl.cindersRuleLabel("portalGraph")
++    width: 640
++    height: 620
++    movable: true
++    modal: false
++    dim: false
++
++    function run() {
++        prefs.townRadius = radiusSpin.value;
++        prefs.townFloors = floorsSpin.value;
++        const r = mapCtrl.cindersPortalGraph({
++            townRadius: radiusSpin.value,
++            townFloors: floorsSpin.value,
++            joinTouching: touchCheck.checked
++        });
++        findings = r.success ? r.findings : [];
++        tree = r.success ? r.tree : [];
++        dot = r.success ? r.dot : "";
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && !r.success)
++            appCtrl.showToast(logText);
++    }
++    function rows() {
++        return tab === 0 ? findings : tree;
++    }
++    function rowColour(row) {
++        if (tab === 0)
++            return row.severity === 0 ? "#f85149" : row.severity === 1 ? "#f0a020" : "#58a6ff";
++        if (!row.reachable)
++            return "#8b949e";
++        return row.canReturn ? "#7ee787" : "#f85149";
++    }
++    function rowTitle(row) {
++        if (tab === 0)
++            return row.severityText + ": " + row.text;
++        return "    ".repeat(row.depth) + row.name + (row.towns !== "" ? "  [" + row.towns + "]" : "") + "  "
++                + (row.reachable ? row.hops + " hop(s)" + (row.canReturn ? "" : ", no way back (sem volta)") : "unreachable (inalcançável)");
++    }
++    function rowDetail(row) {
++        if (tab === 0)
++            return (row.x >= 0 ? row.x + ", " + row.y + ", " + row.z + "  " : "") + "Fix: " + row.fix;
++        return row.path;
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 6
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Town radius (Raio da cidade)"
++                color: "#c9d1d9"
++            }
++            DmeSpinBox {
++                id: radiusSpin
++                width: 80
++                from: 0
++                to: 512
++                value: dialog.prefs.townRadius
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Floors up/down (Andares)"
++                color: "#c9d1d9"
++            }
++            DmeSpinBox {
++                id: floorsSpin
++                width: 64
++                from: 0
++                to: 15
++                value: dialog.prefs.townFloors
++            }
++            DmeCheckBox {
++                id: touchCheck
++                text: "Join touching areas"
++                checked: true
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersPortalGraphRun"
++                text: "Build (Montar)"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.run()
++            }
++            DmeButton {
++                text: "Copy DOT"
++                enabled: dialog.dot !== ""
++                onClicked: {
++                    Backend.fileTools.setClipboard(dialog.dot);
++                    dialog.logText = "DOT copied.";
++                }
++            }
++            DmeButton {
++                text: "Copy list"
++                enabled: dialog.findings.length + dialog.tree.length > 0
++                onClicked: {
++                    Backend.fileTools.setClipboard(dialog.logText + "\n" + dialog.findings.map(f => f.severityText + "  " + f.x + "," + f.y + "," + f.z
++                                                                                                + "  " + f.text + "  -> " + f.fix).join("\n") + "\n"
++                                                   + dialog.tree.map(t => "  ".repeat(t.depth) + t.name + "  " + t.hops + "  " + t.path).join("\n"));
++                    dialog.logText = "List copied.";
++                }
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Row {
++            spacing: 4
++            DmeButton {
++                text: "Findings (" + dialog.findings.length + ")"
++                checked: dialog.tab === 0
++                onClicked: dialog.tab = 0
++            }
++            DmeButton {
++                text: "Areas (" + dialog.tree.length + ")"
++                checked: dialog.tab === 1
++                onClicked: dialog.tab = 1
++            }
++        }
++        ListView {
++            id: list
++            width: dialog.width - 48
++            height: dialog.height - 260
++            clip: true
++            model: dialog.rows()
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: rowItem
++                required property var modelData
++                required property int index
++                width: list.width
++                height: rowText.implicitHeight + 8
++                color: list.currentIndex === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                Rectangle {
++                    x: 2
++                    y: 6
++                    width: 6
++                    height: 6
++                    radius: 3
++                    color: dialog.rowColour(rowItem.modelData)
++                }
++                Column {
++                    id: rowText
++                    x: 12
++                    y: 4
++                    width: parent.width - 16
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: dialog.rowTitle(rowItem.modelData)
++                        color: "#e6edf3"
++                        font.pixelSize: 11
++                    }
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: dialog.rowDetail(rowItem.modelData)
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: list.currentIndex = rowItem.index
++                    onDoubleClicked: {
++                        list.currentIndex = rowItem.index;
++                        if (rowItem.modelData.x >= 0)
++                            dialog.mapCtrl.centerOnPosition(rowItem.modelData.x, rowItem.modelData.y, rowItem.modelData.z);
++                    }
++                }
++            }
++        }
++        Text {
++            width: dialog.width - 48
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            text: dialog.logText === "" ? "Build reads every teleport, stair, hole, ladder and rope spot of the map. Double-click a row to go there." : dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersPortalGraphDialogTool.qml b/editor/qml/tools/CindersPortalGraphDialogTool.qml
+new file mode 100644
+index 0000000..8f1d14b
+--- /dev/null
++++ b/editor/qml/tools/CindersPortalGraphDialogTool.qml
+@@ -0,0 +1,12 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersPortalGraphDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    prefs: environment.cindersPortalGraphPrefs
++    onClosed: Qt.callLater(() => environment.cindersPortalGraphLoader.active = false)
++}

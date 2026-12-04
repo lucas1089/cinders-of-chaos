@@ -1,0 +1,795 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 10:05:00 +0000
+Subject: [PATCH 6/9] Smooth ground edges: even or roughen the grounds of a
+ selection
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The map's right-click menu and Tools > "Smooth Ground Edges...
+(Suavizar bordas do chão...)" open a dialog
+(dialogs/CindersSmoothDialog.qml) for the selected tiles of the floor
+shown. Each tile is labelled by its ground brush (the grounds of
+brushes.json; a tile whose ground no brush names keeps it), with a
+ring of one tile round the selection read as context only. Then a
+majority filter takes, for the rounds asked (0-8), the brush most of
+each 3 x 3 window holds; patches of one brush under the size asked
+take the brush round them; and "Roughen edges (Deixar bordas
+irregulares)" (0-2 tiles) moves the edges by seeded noise instead.
+House tiles and tiles with a door never change.
+
+Preview marks the tiles that would change on the overlay of 0061.
+Smooth lays a ground of the new brush on each changed tile (its
+variants by position and seed) and borders them and their neighbours
+again with the editor's own border logic, in one undo step; the status
+line gives the tiles changed and the patches removed.
+
+The rule (the majority rounds, the island and hole pass, the jitter by
+two noise fields, fixed and masked cells) is a plain C++17 header
+without Qt: editor/core/cinderssmooth.h.
+
+MapView gains cindersSmoothEdges() and cindersClearSmooth()
+(editor/map/mapview_cinderssmooth.cpp). One new hotkey command,
+unbound.
+
+Result: nothing changes until Smooth is pressed.
+---
+ CMakeLists.txt                               |   2 +
+ cmake/QmlFiles.cmake                         |   2 +
+ editor/core/cinderssmooth.h                  | 260 +++++++++++++++++++
+ editor/core/hotkeysettings.cpp               |   1 +
+ editor/map/mapview.h                         |   4 +
+ editor/map/mapview_cinders_p.h               |   1 +
+ editor/map/mapview_cindersrules.cpp          |   4 +
+ editor/map/mapview_cinderssmooth.cpp         | 122 +++++++++
+ editor/qml/EditorScene.qml                   |  18 +-
+ editor/qml/components/MainMenuBar.qml        |  10 +
+ editor/qml/components/MapWorkspace.qml       |   7 +
+ editor/qml/dialogs/CindersSmoothDialog.qml   | 125 +++++++++
+ editor/qml/tools/CindersSmoothDialogTool.qml |  11 +
+ 13 files changed, 566 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cinderssmooth.h
+ create mode 100644 editor/map/mapview_cinderssmooth.cpp
+ create mode 100644 editor/qml/dialogs/CindersSmoothDialog.qml
+ create mode 100644 editor/qml/tools/CindersSmoothDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a24e785..7ca00bd 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -198,6 +198,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersriver.cpp
+     editor/map/mapview_cindersplateau.cpp
+     editor/map/mapview_cindersmirror.cpp
++    editor/map/mapview_cinderssmooth.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -224,6 +225,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersriver.h
+     editor/core/cindersplateau.h
+     editor/core/cindersmirror.h
++    editor/core/cinderssmooth.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 72651b6..6c622f5 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -92,6 +92,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersReachPanel.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
++    editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -197,6 +198,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSpawnEditDialogTool.qml
+     editor/qml/tools/CindersSpawnFillDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
++    editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cinderssmooth.h b/editor/core/cinderssmooth.h
+new file mode 100644
+index 0000000..b1e17ac
+--- /dev/null
++++ b/editor/core/cinderssmooth.h
+@@ -0,0 +1,260 @@
++#ifndef CINDERSSMOOTH_H
++#define CINDERSSMOOTH_H
++
++// Ground edge smoothing for the map editor (Cinders of Chaos): a painted patch of grounds made neat, or made rough,
++// before the editor borders it.
++//
++// The editor hands in a label grid (a ground family index per cell, -1 for no ground), a mask (the cells that may
++// change: the selection) and the fixed cells (the mapper's locked tiles, houses, doors). Then, in this order:
++//  1. majority filter: each cell takes the label most cells of its 3 x 3 window hold, for `iterations` rounds, all
++//     cells of a round at once; a tie keeps the cell's label
++//  2. islands and holes: a 4-joined patch of one label smaller than `minIsland` cells takes the label that touches it
++//     most (ties: the lower label); a patch that reaches outside the mask or holds a fixed cell is never small
++//  3. jitter (amplitude 0-2): each cell takes the label of a cell up to `jitter` tiles away, the offset read from two
++//     seeded noise fields, so a straight edge turns ragged while the area stays about the same; then step 2 again
++// Fixed cells never change, cells outside the mask never change. The result: the new labels and how many cells
++// changed. The editor borders afterwards (cinders_tile::borderize or its own border logic).
++//
++// Header only, plain C++17 on cinderstilecore.h: no Qt. The same seed and grid give the same labels.
++// Tested by mapeditor/tools/smooth_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_smooth {
++
++struct Options {
++    int iterations = 2;    // 0 .. 8 majority rounds
++    int minIsland = 3;     // patches under this many cells go (0: none)
++    double jitter = 0.0;   // 0 .. 2 tiles
++    double jitterScale = 4.0; // tiles over which the jitter noise turns (1 .. 64)
++    uint32_t seed = 1;
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<int> labels;     // w * h, -1 = no ground
++    std::vector<uint8_t> mask;   // empty: every cell may change
++    std::vector<uint8_t> fixed;  // empty: none fixed
++};
++
++struct Result {
++    std::vector<int> labels;
++    int changed = 0;       // cells whose label differs from the input
++    int islandsRemoved = 0; // patches removed by step 2 (both runs)
++    std::string error;     // the input is refused: labels are the input
++};
++
++namespace detail {
++
++struct View {
++    int w, h;
++    const std::vector<uint8_t> &mask, &fixed;
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    bool free(size_t i) const { return (mask.empty() || mask[i]) && (fixed.empty() || !fixed[i]); }
++};
++
++inline int majorityRound(const View &v, std::vector<int> &lab)
++{
++    std::vector<int> next = lab;
++    int changed = 0;
++    for (int y = 0; y < v.h; ++y)
++        for (int x = 0; x < v.w; ++x) {
++            const size_t i = static_cast<size_t>(y) * v.w + x;
++            if (!v.free(i)) continue;
++            std::map<int, int> count;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx)
++                    if (v.in(x + dx, y + dy)) ++count[lab[static_cast<size_t>(y + dy) * v.w + (x + dx)]];
++            const int own = count[lab[i]];
++            int best = lab[i], bestN = own;
++            bool tie = false;
++            for (const auto &kv : count) {
++                if (kv.first == lab[i]) continue;
++                if (kv.second > bestN) {
++                    best = kv.first;
++                    bestN = kv.second;
++                    tie = false;
++                } else if (kv.second == bestN) {
++                    tie = true;
++                }
++            }
++            if (best != lab[i] && !tie && bestN > own) {
++                next[i] = best;
++                ++changed;
++            }
++        }
++    lab.swap(next);
++    return changed;
++}
++
++// one pass of island removal; returns the patches removed
++inline int islandPass(const View &v, std::vector<int> &lab, int minIsland)
++{
++    if (minIsland <= 1) return 0;
++    const size_t n = static_cast<size_t>(v.w) * v.h;
++    std::vector<int> comp(n, -1);
++    int removed = 0;
++    std::vector<size_t> stack, cells;
++    int id = 0;
++    std::vector<int> next = lab;
++    for (size_t s = 0; s < n; ++s) {
++        if (comp[s] >= 0) continue;
++        const int L = lab[s];
++        cells.clear();
++        stack.assign(1, s);
++        comp[s] = id;
++        bool small = true;
++        while (!stack.empty()) {
++            const size_t c = stack.back();
++            stack.pop_back();
++            cells.push_back(c);
++            if (!v.free(c)) small = false;
++            const int cx = static_cast<int>(c % v.w), cy = static_cast<int>(c / v.w);
++            const int d[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
++            for (const auto &dd : d) {
++                const int nx = cx + dd[0], ny = cy + dd[1];
++                if (!v.in(nx, ny)) continue;
++                const size_t j = static_cast<size_t>(ny) * v.w + nx;
++                if (comp[j] < 0 && lab[j] == L) {
++                    comp[j] = id;
++                    stack.push_back(j);
++                }
++            }
++        }
++        ++id;
++        if (!small || static_cast<int>(cells.size()) >= minIsland) continue;
++        std::map<int, int> touch;
++        for (size_t c : cells) {
++            const int cx = static_cast<int>(c % v.w), cy = static_cast<int>(c / v.w);
++            const int d[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
++            for (const auto &dd : d) {
++                const int nx = cx + dd[0], ny = cy + dd[1];
++                if (!v.in(nx, ny)) continue;
++                const int o = lab[static_cast<size_t>(ny) * v.w + nx];
++                if (o != L) ++touch[o];
++            }
++        }
++        if (touch.empty()) continue; // the whole grid is one patch
++        int best = 0, bestN = -1;
++        for (const auto &kv : touch)
++            if (kv.second > bestN) {
++                best = kv.first;
++                bestN = kv.second;
++            }
++        for (size_t c : cells) next[c] = best;
++        ++removed;
++    }
++    lab.swap(next);
++    return removed;
++}
++
++inline int islands(const View &v, std::vector<int> &lab, int minIsland)
++{
++    int total = 0;
++    for (int pass = 0; pass < 4; ++pass) {
++        const int r = islandPass(v, lab, minIsland);
++        total += r;
++        if (r == 0) break;
++    }
++    return total;
++}
++
++inline int offset(double noise, double amp)
++{
++    const int a = static_cast<int>(std::floor(amp + 1e-9));
++    int d = static_cast<int>(std::lround((noise - 0.5) * 4.0 * amp));
++    return std::max(-a, std::min(a, d));
++}
++
++} // namespace detail
++
++inline Result smooth(const Input &in, const Options &o)
++{
++    Result r;
++    r.labels = in.labels;
++    const size_t n = static_cast<size_t>(std::max(0, in.w)) * static_cast<size_t>(std::max(0, in.h));
++    if (in.w <= 0 || in.h <= 0 || in.labels.size() != n) {
++        r.error = "the label grid must hold w x h cells";
++        return r;
++    }
++    if (in.w > 4096 || in.h > 4096) {
++        r.error = "at most 4096 x 4096 cells";
++        return r;
++    }
++    if ((!in.mask.empty() && in.mask.size() != n) || (!in.fixed.empty() && in.fixed.size() != n)) {
++        r.error = "the mask and the fixed cells must hold w x h cells";
++        return r;
++    }
++    if (o.iterations < 0 || o.iterations > 8) {
++        r.error = "iterations 0 .. 8";
++        return r;
++    }
++    if (o.jitter < 0.0 || o.jitter > 2.0) {
++        r.error = "jitter 0 .. 2";
++        return r;
++    }
++    if (o.minIsland < 0 || o.jitterScale < 1.0 || o.jitterScale > 64.0) {
++        r.error = "minimum island 0 or more, jitter scale 1 .. 64";
++        return r;
++    }
++    const detail::View v{in.w, in.h, in.mask, in.fixed};
++    std::vector<int> lab = in.labels;
++    for (int k = 0; k < o.iterations; ++k)
++        if (detail::majorityRound(v, lab) == 0) break;
++    r.islandsRemoved += detail::islands(v, lab, o.minIsland);
++    if (o.jitter > 0.0) {
++        std::vector<int> next = lab;
++        for (int y = 0; y < in.h; ++y)
++            for (int x = 0; x < in.w; ++x) {
++                const size_t i = static_cast<size_t>(y) * in.w + x;
++                if (!v.free(i)) continue;
++                const int dx = detail::offset(cinders_tile::fractal(o.seed, 0x6a17u, x, y, o.jitterScale), o.jitter);
++                const int dy = detail::offset(cinders_tile::fractal(o.seed, 0x6a18u, x, y, o.jitterScale), o.jitter);
++                const int sx = std::max(0, std::min(in.w - 1, x + dx)), sy = std::max(0, std::min(in.h - 1, y + dy));
++                next[i] = lab[static_cast<size_t>(sy) * in.w + sx];
++            }
++        lab.swap(next);
++        r.islandsRemoved += detail::islands(v, lab, o.minIsland);
++    }
++    r.labels = lab;
++    for (size_t i = 0; i < n; ++i)
++        if (r.labels[i] != in.labels[i]) ++r.changed;
++    return r;
++}
++
++// cells with a 4-neighbour of another label (inside the grid): a measure of how ragged the edges are
++inline int edgeCells(const std::vector<int> &labels, int w, int h)
++{
++    int count = 0;
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const int L = labels[static_cast<size_t>(y) * w + x];
++            const int d[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
++            for (const auto &dd : d) {
++                const int nx = x + dd[0], ny = y + dd[1];
++                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
++                if (labels[static_cast<size_t>(ny) * w + nx] != L) {
++                    ++count;
++                    break;
++                }
++            }
++        }
++    return count;
++}
++
++inline cinders_tile::Label menuLabel() { return {"Smooth Ground Edges...", "Suavizar bordas do chão..."}; }
++inline cinders_tile::Label iterationsLabel() { return {"Rounds", "Rodadas"}; }
++inline cinders_tile::Label islandLabel() { return {"Remove patches under (tiles)", "Remover manchas menores que (pisos)"}; }
++inline cinders_tile::Label jitterLabel() { return {"Roughen edges", "Deixar bordas irregulares"}; }
++inline cinders_tile::Label changedLabel() { return {"Tiles changed", "Pisos alterados"}; }
++
++} // namespace cinders_smooth
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 4a33238..dda9a75 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -81,6 +81,7 @@ const Command commands[] = {
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
++    {"smooth_ground_edges", "Smooth Ground Edges", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index c93b54a..9bb67fe 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1055,6 +1055,10 @@ public:
+     void setCindersMirrorMode(int mode);
+     QVariantMap cindersMirrorGuide() const;
+     Q_INVOKABLE void setCindersMirrorCentreAt(qreal sx, qreal sy);
++    // Smooth ground edges (mapview_cinderssmooth.cpp, editor/core/cinderssmooth.h): the selected grounds evened (or
++    // roughened) by brush and bordered again in one undo step, or marked with "preview".
++    Q_INVOKABLE QVariantMap cindersSmoothEdges(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearSmooth();
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index a905363..191a48f 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -28,6 +28,7 @@
+ #include "cindersriver.h"
+ #include "cindersplateau.h"
+ #include "cindersmirror.h"
++#include "cinderssmooth.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index c883162..b8932e8 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -53,6 +53,10 @@ ct::Label ruleLabel(const QString &key)
+         const int m = std::clamp(key.mid(10).toInt(), 0, 4);
+         return cinders_mirror::modeLabel(modes[m]);
+     }
++    if (key == QLatin1String("smoothEdges")) return cinders_smooth::menuLabel();
++    if (key == QLatin1String("smoothRounds")) return cinders_smooth::iterationsLabel();
++    if (key == QLatin1String("smoothIsland")) return cinders_smooth::islandLabel();
++    if (key == QLatin1String("smoothJitter")) return cinders_smooth::jitterLabel();
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_cinderssmooth.cpp b/editor/map/mapview_cinderssmooth.cpp
+new file mode 100644
+index 0000000..84edc64
+--- /dev/null
++++ b/editor/map/mapview_cinderssmooth.cpp
+@@ -0,0 +1,122 @@
++// Cinders of Chaos: the map's right-click "Smooth ground edges..." (editor/core/cinderssmooth.h). The selected tiles
++// of the floor shown are read as ground brush labels (the ground brushes of brushes.json; a ground no brush names
++// keeps its tile), with a ring of one tile round them as context. The core runs a majority filter, removes patches
++// under the size asked and, with jitter, roughens the edges by seeded noise. House tiles and tiles with a door stay.
++// The changed tiles take a ground of their new brush and are bordered again by the editor's own border logic, in one
++// undo step; Preview marks them first.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QSet>
++#include <algorithm>
++
++namespace csm = cinders_smooth;
++
++namespace {
++
++constexpr int kSmoothSide = 512;
++constexpr uint32_t kChanged = 0x90ff8c1au;
++
++} // namespace
++
++// options: preview, iterations (0-8), minIsland (0-500), jitter (0-2 tiles), seed
++QVariantMap MapView::cindersSmoothEdges(const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    QString error;
++    if (!cindersLoadGrounds(&error)) return fail(QStringLiteral("Smooth ground edges: %1").arg(error));
++    const int z = m_navigationController.floor();
++    int sx0, sy0, sx1, sy1;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1)) return fail(QStringLiteral("Smooth ground edges: select the grounds of this floor first."));
++    const int x0 = std::max(0, sx0 - 1), y0 = std::max(0, sy0 - 1);
++    const int x1 = std::min(65535, sx1 + 1), y1 = std::min(65535, sy1 + 1);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kSmoothSide || h > kSmoothSide) return fail(QStringLiteral("Smooth ground edges: at most %1 x %1 tiles.").arg(kSmoothSide - 2));
++    CindersRuleState &st = cindersState();
++    const BrushStore *store = m_brushController.store();
++    csm::Input in;
++    in.w = w;
++    in.h = h;
++    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
++    in.labels.assign(n, -1);
++    in.mask.assign(n, 0);
++    in.fixed.assign(n, 0);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            const size_t i = static_cast<size_t>(tile.y - y0) * w + (tile.x - x0);
++            if (!tile.items.empty() && itemCategory(tile.items[0].server_id) == 0) in.labels[i] = st.grounds.ofId(tile.items[0].server_id);
++            in.mask[i] = m_selectionController.selected().contains(selKey(tile.x, tile.y, z)) ? 1 : 0;
++            bool fixed = tile.is_house || in.labels[i] < 0;
++            for (const OtbmMapItem &item : tile.items)
++                if ((store && store->isDoorItem(item.server_id))
++                    || (m_otb && m_otb->groupForServerId(item.server_id) == static_cast<int>(OtbItemGroup::Door)))
++                    fixed = true;
++            in.fixed[i] = fixed ? 1 : 0;
++        });
++    }
++    csm::Options o;
++    o.iterations = std::clamp(options.value(QStringLiteral("iterations"), 2).toInt(), 0, 8);
++    o.minIsland = std::clamp(options.value(QStringLiteral("minIsland"), 3).toInt(), 0, 500);
++    o.jitter = std::clamp(options.value(QStringLiteral("jitter"), 0.0).toDouble(), 0.0, 2.0);
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++    const csm::Result r = csm::smooth(in, o);
++    if (!r.error.empty()) return fail(QStringLiteral("Smooth ground edges: %1.").arg(QString::fromStdString(r.error)));
++
++    int laid = 0;
++    if (preview) {
++        std::vector<uint32_t> argb(n, 0);
++        for (size_t i = 0; i < n; ++i)
++            if (r.labels[i] != in.labels[i] && r.labels[i] >= 0) argb[i] = kChanged;
++        cindersSetMarks("smooth", x0, y0, z, w, h, std::move(argb));
++    } else {
++        cindersDropMarks("smooth");
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const size_t i = static_cast<size_t>(y) * w + x;
++                if (r.labels[i] == in.labels[i] || r.labels[i] < 0) continue;
++                const int id = st.grounds.pickId(r.labels[i], o.seed, x0 + x, y0 + y);
++                if (id <= 0) continue;
++                placeItemOnFloor(x0 + x, y0 + y, z, id);
++                ++laid;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(x0 + x + dx, y0 + y + dy));
++            }
++        cindersEndEdit(save, borderAt);
++    }
++    if (!preview && laid > 0) {
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    const QString log = QStringLiteral("Smooth ground edges %1: %2 %3, %4 patches removed%5.")
++                            .arg(preview ? QStringLiteral("preview") : QStringLiteral("laid"),
++                                 cindersBoth(csm::changedLabel()))
++                            .arg(preview ? r.changed : laid)
++                            .arg(r.islandsRemoved)
++                            .arg(preview || laid == 0 ? QString() : QStringLiteral(". Ctrl+Z undoes"));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("changed"), preview ? r.changed : laid);
++    result.insert(QStringLiteral("islands"), r.islandsRemoved);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearSmooth()
++{
++    cindersDropMarks("smooth");
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index a18c092..2d382e4 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -406,6 +406,7 @@ DmeWindow {
+         cindersMapErrorsPrefs: cindersMapErrorsPrefs
+         cindersAutoBrushPrefs: cindersAutoBrushPrefs
+         cindersReachPrefs: cindersReachPrefs
++        cindersSmoothDialog: cindersSmoothDialog
+         cindersPlateauDialog: cindersPlateauDialog
+         cindersSpawnFillDialog: cindersSpawnFillDialog
+         cindersPlanExportDialog: cindersPlanExportDialog
+@@ -1009,6 +1010,7 @@ DmeWindow {
+         onCindersSpawnEditRequested: cindersSpawnEditDialog.open()
+         onCindersSpawnFillRequested: cindersSpawnFillDialog.open()
+         onCindersPlateauRequested: cindersPlateauDialog.open()
++        onCindersSmoothRequested: cindersSmoothDialog.open()
+         onCindersReachFromRequested: (x, y) => {
+             cindersReachPrefs.shown = true;
+             cindersReachPanel.runFrom(x, y);
+@@ -1322,6 +1324,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: the selected grounds evened or roughened by brush, bordered again
++    QtObject {
++        id: cindersSmoothDialog
++        function open() {
++            if (!cindersSmoothLoader.ensureLoaded()) return false;
++            cindersSmoothLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersSmoothLoader
++        toolSource: Qt.resolvedUrl("tools/CindersSmoothDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 4b62acf..77dacc4 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -48,6 +48,7 @@ DmeMenuBar {
+     property var cindersPlanExportDialog
+     property var cindersSpawnEditDialog
+     property var cindersReachPrefs
++    property var cindersSmoothDialog
+     property var cindersPlateauDialog
+     property var cindersSpawnFillDialog
+     required property var themeDialog
+@@ -906,6 +907,15 @@ DmeMenuBar {
+             checked: menuBar.mapView.cindersMirror
+             onTriggered: menuBar.mapView.cindersMirror = !menuBar.mapView.cindersMirror
+         }
++        // Cinders of Chaos: the selected grounds evened or roughened by brush, bordered again
++        Action {
++            id: hotkeyAction_smooth_ground_edges
++            shortcut: menuBar.commandShortcut("smooth_ground_edges")
++            text: menuBar.mapView.cindersRuleLabel("smoothEdges")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                     && menuBar.cindersSmoothDialog !== null && menuBar.cindersSmoothDialog !== undefined
++            onTriggered: menuBar.cindersSmoothDialog.open()
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 3ff990c..223b72c 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -20,6 +20,7 @@ Item {
+     signal learnFromMapRequested()
+     signal cindersSpawnEditRequested()
+     signal cindersReachFromRequested(int x, int y)
++    signal cindersSmoothRequested()
+     signal cindersPlateauRequested()
+     signal cindersSpawnFillRequested()
+     readonly property bool githubUi: Backend.uiTheme.style !== "classic"
+@@ -422,6 +423,12 @@ Item {
+                     mapView.cindersMirror = true;
+                 }
+             }
++            // Cinders of Chaos: the selected grounds evened or roughened by brush, bordered again
++            Action {
++                text: mapView.cindersRuleLabel("smoothEdges")
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersSmoothRequested()
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: "Select Same"
+diff --git a/editor/qml/dialogs/CindersSmoothDialog.qml b/editor/qml/dialogs/CindersSmoothDialog.qml
+new file mode 100644
+index 0000000..f255fd3
+--- /dev/null
++++ b/editor/qml/dialogs/CindersSmoothDialog.qml
+@@ -0,0 +1,125 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the map's right-click "Smooth ground edges..." on a selection (editor/core/cinderssmooth.h). The
++// selected grounds are read by their ground brush; a majority filter evens the edges, small patches go, and jitter
++// roughens the edges instead. Preview marks the tiles that change; Smooth lays them and their borders in one undo step.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string logText: ""
++
++    title: mapCtrl.cindersRuleLabel("smoothEdges")
++    width: 440
++    height: 360
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersSmooth"
++        property int iterations: 2
++        property int minIsland: 3
++        property int jitter: 0
++        property int seed: 1
++    }
++
++    function run(preview) {
++        const r = mapCtrl.cindersSmoothEdges({
++            preview: preview,
++            iterations: saved.iterations,
++            minIsland: saved.minIsland,
++            jitter: saved.jitter / 10,
++            seed: saved.seed
++        });
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && (!r.success || !preview))
++            appCtrl.showToast(r.success ? r.changed + " tiles changed" : logText);
++    }
++
++    onClosed: mapCtrl.cindersClearSmooth()
++
++    component Field: Row {
++        id: field
++        property string label: ""
++        property alias from: spin.from
++        property alias to: spin.to
++        property alias value: spin.value
++        signal edited(int value)
++        spacing: 6
++        Text {
++            width: 230
++            anchors.verticalCenter: parent.verticalCenter
++            text: field.label
++            color: "#c9d1d9"
++        }
++        DmeSpinBox {
++            id: spin
++            width: 100
++            onValueModified: field.edited(value)
++        }
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Field { label: dialog.mapCtrl.cindersRuleLabel("smoothRounds"); from: 0; to: 8; value: saved.iterations; onEdited: v => saved.iterations = v }
++        Field { label: dialog.mapCtrl.cindersRuleLabel("smoothIsland"); from: 0; to: 500; value: saved.minIsland; onEdited: v => saved.minIsland = v }
++        Field { label: dialog.mapCtrl.cindersRuleLabel("smoothJitter") + " (x10)"; from: 0; to: 20; value: saved.jitter; onEdited: v => saved.jitter = v }
++        Row {
++            spacing: 6
++            Field { label: "Seed"; from: 1; to: 999999; value: saved.seed; onEdited: v => saved.seed = v }
++            DmeButton {
++                text: "New"
++                width: 44
++                onClicked: saved.seed = 1 + Math.floor(Math.random() * 999998)
++            }
++        }
++        Text {
++            width: 410
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: "Only grounds of a ground brush change; house tiles and tiles with a door stay. The changed tiles are bordered again."
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                text: "Preview"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                objectName: "cindersSmoothApply"
++                text: "Smooth"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(false)
++            }
++            DmeButton {
++                text: "Clear preview"
++                onClicked: dialog.mapCtrl.cindersClearSmooth()
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 410
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersSmoothDialogTool.qml b/editor/qml/tools/CindersSmoothDialogTool.qml
+new file mode 100644
+index 0000000..676d479
+--- /dev/null
++++ b/editor/qml/tools/CindersSmoothDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersSmoothDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersSmoothLoader.active = false)
++}

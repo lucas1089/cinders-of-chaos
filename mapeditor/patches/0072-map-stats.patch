@@ -1,0 +1,1030 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 11:02:00 +0000
+Subject: [PATCH 3/5] Map statistics: grounds, items, monsters, density and
+ houses of a map
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Tools > "Map statistics... (Estatísticas do mapa...)" opens a dialog
+(dialogs/CindersMapStatsDialog.qml). Run reads the whole map, the
+selection or the floor shown and streams every tile to the collector:
+
+- the ground and the items, named from items.xml (then items.otb); the
+  top grounds and items, the distinct ids, the items with no name;
+- the creatures, NPCs left out, each with the spawn centre whose
+  radius holds it (else its own tile); the monsters by name with their
+  level from the monster menu of the full hunts ("hunts.monsters" of
+  cinders_scenarios.json), 0 shown as "level ?";
+- creature density per 100 walkable tiles per floor and per hunt
+  zone, banded sparse under 3.0 and packed over 6.0 as the hunt audit
+  bands it; the zones come from <map>.zones.json next to the map when
+  it is there, a row per box;
+- the houses (count, SQM, mean size, the house list), the spawn
+  centres and the zone flags of the tiles.
+
+The dialog shows the report in English and in pt-BR and tabs: Summary,
+Grounds, Items, Monsters, Density, Houses. Copy puts the report on the
+clipboard; Export CSV writes the rows of the last run
+(section,key,floor,count,value) to a file chosen in a file dialog.
+
+The collector (totals, top lists, density bands, the report and the
+CSV) is a plain C++17 header without Qt: editor/core/cindersmapstats.h.
+
+MapView gains cindersMapStats() and cindersMapStatsCsv()
+(editor/map/mapview_cindersmapstats.cpp). One new hotkey command,
+unbound.
+
+Result: nothing on the map changes; the numbers come from one read of
+the tiles.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cindersmapstats.h                 | 344 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   6 +
+ editor/map/mapview_cinders_p.h                |  12 +
+ editor/map/mapview_cindersmapstats.cpp        | 241 ++++++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  17 +-
+ editor/qml/components/MainMenuBar.qml         |   9 +
+ editor/qml/dialogs/CindersMapStatsDialog.qml  | 157 ++++++++
+ .../qml/tools/CindersMapStatsDialogTool.qml   |  11 +
+ 12 files changed, 802 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersmapstats.h
+ create mode 100644 editor/map/mapview_cindersmapstats.cpp
+ create mode 100644 editor/qml/dialogs/CindersMapStatsDialog.qml
+ create mode 100644 editor/qml/tools/CindersMapStatsDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f868464..c0187ec 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -204,6 +204,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderslink.cpp
+     editor/map/mapview_cindershouse.cpp
+     editor/map/mapview_cindersreplace.cpp
++    editor/map/mapview_cindersmapstats.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -236,6 +237,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderslink.h
+     editor/core/cindershousemake.h
+     editor/core/cindersreplace.h
++    editor/core/cindersmapstats.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 4b25a35..432bbe9 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -98,6 +98,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersThinDialog.qml
+     editor/qml/dialogs/CindersLinkDialog.qml
+     editor/qml/dialogs/CindersHouseMakeDialog.qml
++    editor/qml/dialogs/CindersMapStatsDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -208,6 +209,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersThinDialogTool.qml
+     editor/qml/tools/CindersLinkDialogTool.qml
+     editor/qml/tools/CindersHouseMakeDialogTool.qml
++    editor/qml/tools/CindersMapStatsDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cindersmapstats.h b/editor/core/cindersmapstats.h
+new file mode 100644
+index 0000000..7d66dd6
+--- /dev/null
++++ b/editor/core/cindersmapstats.h
+@@ -0,0 +1,344 @@
++#ifndef CINDERSMAPSTATS_H
++#define CINDERSMAPSTATS_H
++
++// Map statistics for the map editor (Cinders of Chaos): tiles streamed one by one -> totals per floor, the top
++// grounds and items, monsters by name (with their level from a table), creature density per 100 walkable tiles per
++// floor and per named zone, houses, spawns, items with no name, a short report in English or pt-BR and a CSV text.
++//
++// Header only, plain C++17 (cinderstilecore.h for the Label type): no Qt, tested by
++// cinders mapeditor/tools/mapstats_core_test.cpp.
++//
++//  - Collector::add(TileRecord) once per tile, in any order; finish() gives Stats. Memory grows with the number of
++//    distinct ids, names, floors, houses, spawn centres and zones, never with the number of tiles.
++//  - Density: creatures per 100 walkable tiles, the unit of the hunt audit (server/tools/audit_hunts.py, O337): under
++//    3.0 is sparse, over 6.0 packed (Options::sparse / packed; the band of each floor and zone is in the rows).
++//  - A creature counts on the floor and in the zones of its own tile. A spawn is a distinct spawn centre.
++//  - Zones are named boxes (z -1 = every floor); a tile may lie in several.
++//  - Lists are sorted by count (highest first), then by id or name, so the output never depends on the stream order.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdio>
++#include <map>
++#include <set>
++#include <string>
++#include <tuple>
++#include <utility>
++#include <vector>
++
++namespace cinders_mapstats {
++
++struct Creature {
++    std::string name;
++    int cx = 0, cy = 0, cz = 0; // its spawn centre
++};
++
++struct TileRecord {
++    int x = 0, y = 0, z = 7;
++    int ground = 0;
++    std::vector<int> items;
++    std::vector<Creature> creatures;
++    int house = 0;
++    uint32_t zoneFlags = 0; // the map's tile flags (protection zone 1, no PvP 4, no logout 8, PvP 16)
++    bool walkable = false;
++};
++
++struct Zone {
++    std::string name;
++    int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
++    int z = -1; // -1: every floor
++};
++
++struct Options {
++    int top = 10;                          // length of the top lists
++    std::map<int, std::string> names;      // item names
++    std::map<std::string, int> levels;     // monster levels
++    std::vector<Zone> zones;
++    double sparse = 3.0, packed = 6.0;     // per 100 walkable tiles (audit_hunts.py)
++};
++
++struct Count {
++    int id = 0;
++    std::string name;
++    long count = 0;
++    int level = 0; // monsters: from the level table, 0 = unknown
++};
++
++struct Density {
++    std::string key; // "floor 7" or the zone name
++    int z = -1;      // the floor, -1 for a zone
++    long tiles = 0, walkable = 0, creatures = 0;
++    double perHundred = 0.0;
++    std::string band; // "none", "sparse", "ok", "packed"
++};
++
++struct Stats {
++    long tiles = 0, walkable = 0, withGround = 0, itemsTotal = 0, creatures = 0;
++    std::vector<std::tuple<int, long, long>> floors; // z, tiles, walkable
++    std::vector<Count> grounds, items, monsters;    // top lists (monsters: all of them)
++    long distinctGrounds = 0, distinctItems = 0;
++    std::vector<Density> floorDensity, zoneDensity;
++    long houses = 0, houseSqm = 0;
++    double houseMean = 0.0;
++    long spawns = 0;
++    std::vector<Count> unnamed; // items with no name: id and how many
++    long unnamedTotal = 0;
++    std::vector<std::pair<uint32_t, long>> flags; // flag bit -> tiles
++    std::vector<std::string> notes;               // bad input, named
++};
++
++inline cinders_tile::Label panelTitle() { return {"Map statistics", "Estatísticas do mapa"}; }
++
++inline std::string bandOf(double perHundred, long walkable, const Options &o)
++{
++    if (walkable <= 0) return "none";
++    if (perHundred < o.sparse) return "sparse";
++    if (perHundred > o.packed) return "packed";
++    return "ok";
++}
++
++class Collector {
++public:
++    explicit Collector(Options o = Options()) : opt(std::move(o))
++    {
++        for (const auto &z : opt.zones) {
++            if (z.name.empty()) notes.push_back("a zone with no name left out");
++            else if (z.x2 < z.x1 || z.y2 < z.y1) notes.push_back("zone " + z.name + ": box runs backwards, left out");
++        }
++        if (opt.top < 1) {
++            notes.push_back("top " + std::to_string(opt.top) + " taken as 10");
++            opt.top = 10;
++        }
++    }
++
++    void add(const TileRecord &t)
++    {
++        if (t.z < 0 || t.z > 15) {
++            if (badFloor++ == 0) notes.push_back("tile at floor " + std::to_string(t.z) + " outside 0-15 left out");
++            return;
++        }
++        ++tiles;
++        Floor &f = floors[t.z];
++        ++f.tiles;
++        if (t.walkable) {
++            ++walkable;
++            ++f.walkable;
++        }
++        if (t.ground > 0) {
++            ++withGround;
++            ++grounds[t.ground];
++        }
++        for (int id : t.items) {
++            if (id <= 0) continue;
++            ++items[id];
++            ++itemsTotal;
++        }
++        if (t.house > 0) ++houses[t.house];
++        for (uint32_t b = 1; b != 0 && b <= t.zoneFlags; b <<= 1)
++            if (t.zoneFlags & b) ++flags[b];
++        const long nc = static_cast<long>(t.creatures.size());
++        creatures += nc;
++        f.creatures += nc;
++        for (const auto &c : t.creatures) {
++            ++monsters[c.name.empty() ? "?" : c.name];
++            spawns.insert(std::make_tuple(c.cz, c.cy, c.cx));
++        }
++        for (size_t i = 0; i < opt.zones.size(); ++i) {
++            const Zone &z = opt.zones[i];
++            if (z.name.empty() || z.x2 < z.x1 || z.y2 < z.y1) continue;
++            if ((z.z >= 0 && z.z != t.z) || t.x < z.x1 || t.x > z.x2 || t.y < z.y1 || t.y > z.y2) continue;
++            ZoneAcc &a = zoneAcc[i];
++            ++a.tiles;
++            if (t.walkable) ++a.walkable;
++            a.creatures += nc;
++        }
++    }
++
++    Stats finish() const
++    {
++        Stats s;
++        s.tiles = tiles;
++        s.walkable = walkable;
++        s.withGround = withGround;
++        s.itemsTotal = itemsTotal;
++        s.creatures = creatures;
++        s.notes = notes;
++        for (const auto &kv : floors) s.floors.emplace_back(kv.first, kv.second.tiles, kv.second.walkable);
++        auto byCount = [](const Count &a, const Count &b) {
++            if (a.count != b.count) return a.count > b.count;
++            if (a.id != b.id) return a.id < b.id;
++            return a.name < b.name;
++        };
++        auto topOf = [&](const std::map<int, long> &m) {
++            std::vector<Count> v;
++            for (const auto &kv : m) v.push_back({kv.first, nameOf(kv.first), kv.second, 0});
++            std::sort(v.begin(), v.end(), byCount);
++            if (static_cast<int>(v.size()) > opt.top) v.resize(static_cast<size_t>(opt.top));
++            return v;
++        };
++        s.grounds = topOf(grounds);
++        s.items = topOf(items);
++        s.distinctGrounds = static_cast<long>(grounds.size());
++        s.distinctItems = static_cast<long>(items.size());
++        for (const auto &kv : monsters) {
++            auto l = opt.levels.find(kv.first);
++            s.monsters.push_back({0, kv.first, kv.second, l == opt.levels.end() ? 0 : l->second});
++        }
++        std::sort(s.monsters.begin(), s.monsters.end(), byCount);
++        for (const auto &kv : floors) {
++            Density d;
++            d.key = "floor " + std::to_string(kv.first);
++            d.z = kv.first;
++            d.tiles = kv.second.tiles;
++            d.walkable = kv.second.walkable;
++            d.creatures = kv.second.creatures;
++            d.perHundred = d.walkable ? 100.0 * static_cast<double>(d.creatures) / static_cast<double>(d.walkable) : 0.0;
++            d.band = bandOf(d.perHundred, d.walkable, opt);
++            s.floorDensity.push_back(d);
++        }
++        for (size_t i = 0; i < opt.zones.size(); ++i) {
++            const Zone &z = opt.zones[i];
++            if (z.name.empty() || z.x2 < z.x1 || z.y2 < z.y1) continue;
++            Density d;
++            d.key = z.name;
++            auto it = zoneAcc.find(i);
++            if (it != zoneAcc.end()) {
++                d.tiles = it->second.tiles;
++                d.walkable = it->second.walkable;
++                d.creatures = it->second.creatures;
++            }
++            d.perHundred = d.walkable ? 100.0 * static_cast<double>(d.creatures) / static_cast<double>(d.walkable) : 0.0;
++            d.band = bandOf(d.perHundred, d.walkable, opt);
++            s.zoneDensity.push_back(d);
++        }
++        s.houses = static_cast<long>(houses.size());
++        for (const auto &kv : houses) s.houseSqm += kv.second;
++        s.houseMean = s.houses ? static_cast<double>(s.houseSqm) / static_cast<double>(s.houses) : 0.0;
++        s.spawns = static_cast<long>(spawns.size());
++        std::map<int, long> unnamedIds;
++        for (const auto &kv : grounds)
++            if (nameOf(kv.first).empty()) unnamedIds[kv.first] += kv.second;
++        for (const auto &kv : items)
++            if (nameOf(kv.first).empty()) unnamedIds[kv.first] += kv.second;
++        for (const auto &kv : unnamedIds) {
++            s.unnamed.push_back({kv.first, "", kv.second, 0});
++            s.unnamedTotal += kv.second;
++        }
++        std::sort(s.unnamed.begin(), s.unnamed.end(), byCount);
++        for (const auto &kv : flags) s.flags.emplace_back(kv.first, kv.second);
++        return s;
++    }
++
++private:
++    struct Floor {
++        long tiles = 0, walkable = 0, creatures = 0;
++    };
++    struct ZoneAcc {
++        long tiles = 0, walkable = 0, creatures = 0;
++    };
++    std::string nameOf(int id) const
++    {
++        auto it = opt.names.find(id);
++        return it == opt.names.end() ? std::string() : it->second;
++    }
++
++    Options opt;
++    long tiles = 0, walkable = 0, withGround = 0, itemsTotal = 0, creatures = 0;
++    long badFloor = 0;
++    std::map<int, Floor> floors;
++    std::map<int, long> grounds, items, houses;
++    std::map<std::string, long> monsters;
++    std::set<std::tuple<int, int, int>> spawns;
++    std::map<uint32_t, long> flags;
++    std::map<size_t, ZoneAcc> zoneAcc;
++    std::vector<std::string> notes;
++};
++
++// ------------------------------------------------------------------ text
++
++inline std::string fixed1(double v)
++{
++    char b[32];
++    std::snprintf(b, sizeof b, "%.1f", v);
++    return b;
++}
++
++inline std::string bandText(const std::string &band, bool pt)
++{
++    if (!pt) return band;
++    if (band == "sparse") return "rala";
++    if (band == "packed") return "cheia";
++    if (band == "none") return "sem chão";
++    return "ok";
++}
++
++// a short report for the panel
++inline std::string report(const Stats &s, bool pt)
++{
++    std::string o;
++    auto line = [&](const std::string &en, const std::string &ptText) { o += (pt ? ptText : en) + "\n"; };
++    line("Tiles " + std::to_string(s.tiles) + ", walkable " + std::to_string(s.walkable) + ", creatures " +
++             std::to_string(s.creatures) + ", spawns " + std::to_string(s.spawns),
++         "Tiles " + std::to_string(s.tiles) + ", andáveis " + std::to_string(s.walkable) + ", criaturas " +
++             std::to_string(s.creatures) + ", spawns " + std::to_string(s.spawns));
++    for (const auto &d : s.floorDensity)
++        line("Floor " + std::to_string(d.z) + ": " + std::to_string(d.walkable) + " walkable, " + fixed1(d.perHundred) +
++                 " per 100 (" + bandText(d.band, false) + ")",
++             "Andar " + std::to_string(d.z) + ": " + std::to_string(d.walkable) + " andáveis, " + fixed1(d.perHundred) +
++                 " por 100 (" + bandText(d.band, true) + ")");
++    for (const auto &d : s.zoneDensity)
++        line("Zone " + d.key + ": " + fixed1(d.perHundred) + " per 100 (" + bandText(d.band, false) + ")",
++             "Zona " + d.key + ": " + fixed1(d.perHundred) + " por 100 (" + bandText(d.band, true) + ")");
++    if (!s.monsters.empty()) {
++        std::string m;
++        for (size_t i = 0; i < s.monsters.size() && i < 5; ++i)
++            m += (i ? ", " : "") + s.monsters[i].name + " " + std::to_string(s.monsters[i].count);
++        line("Monsters: " + m, "Monstros: " + m);
++    }
++    line("Houses " + std::to_string(s.houses) + ", " + std::to_string(s.houseSqm) + " SQM, mean " + fixed1(s.houseMean),
++         "Casas " + std::to_string(s.houses) + ", " + std::to_string(s.houseSqm) + " SQM, média " + fixed1(s.houseMean));
++    line("Items with no name: " + std::to_string(s.unnamed.size()) + " id(s) on " + std::to_string(s.unnamedTotal) + " place(s)",
++         "Itens sem nome: " + std::to_string(s.unnamed.size()) + " id(s) em " + std::to_string(s.unnamedTotal) + " lugar(es)");
++    for (const auto &n : s.notes) line("Note: " + n, "Nota: " + n);
++    return o;
++}
++
++inline std::string csvField(const std::string &s)
++{
++    if (s.find_first_of(",\"\n") == std::string::npos) return s;
++    std::string o = "\"";
++    for (char c : s) {
++        if (c == '"') o += '"';
++        o += c;
++    }
++    return o + "\"";
++}
++
++// section,key,floor,count,value: one row per number
++inline std::string csv(const Stats &s)
++{
++    std::string o = "section,key,floor,count,value\n";
++    auto row = [&](const std::string &sec, const std::string &key, const std::string &z, long count, const std::string &value) {
++        o += sec + "," + csvField(key) + "," + z + "," + std::to_string(count) + "," + csvField(value) + "\n";
++    };
++    row("total", "tiles", "", s.tiles, "");
++    row("total", "walkable", "", s.walkable, "");
++    row("total", "creatures", "", s.creatures, "");
++    row("total", "spawns", "", s.spawns, "");
++    for (const auto &f : s.floors) row("floor", "tiles", std::to_string(std::get<0>(f)), std::get<1>(f), std::to_string(std::get<2>(f)));
++    for (const auto &g : s.grounds) row("ground", std::to_string(g.id), "", g.count, g.name);
++    for (const auto &g : s.items) row("item", std::to_string(g.id), "", g.count, g.name);
++    for (const auto &m : s.monsters) row("monster", m.name, "", m.count, m.level ? std::to_string(m.level) : "");
++    for (const auto &d : s.floorDensity) row("density", d.key, std::to_string(d.z), d.creatures, fixed1(d.perHundred));
++    for (const auto &d : s.zoneDensity) row("zone", d.key, "", d.creatures, fixed1(d.perHundred));
++    row("houses", "count", "", s.houses, "");
++    row("houses", "sqm", "", s.houseSqm, fixed1(s.houseMean));
++    for (const auto &u : s.unnamed) row("unnamed", std::to_string(u.id), "", u.count, "");
++    return o;
++}
++
++} // namespace cinders_mapstats
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index eebb2bc..93fac83 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -87,6 +87,7 @@ const Command commands[] = {
+     {"floor_links", "Floor Links", "Tools", "", "editor"},
+     {"make_house", "Make House from Selection", "Tools", "", "editor"},
+     {"replace_swap_items", "Replace and Swap Items", "Tools", "", "editor"},
++    {"map_statistics", "Map Statistics", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 3f26b57..c6d1727 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1102,6 +1102,12 @@ public:
+     Q_INVOKABLE QStringList cindersReplaceSets() const;
+     Q_INVOKABLE bool cindersReplaceSaveSet(const QString &name, const QVariantList &rules);
+     Q_INVOKABLE QVariantList cindersReplaceLoadSet(const QString &name);
++    // Cinders of Chaos: Tools > "Map statistics..." (editor/core/cindersmapstats.h). scope "map", "selection" or
++    // "floor" (the floor shown): totals per floor, the top grounds and items, monsters with their level, creature
++    // density per floor and per hunt zone (<map>.zones.json), houses, spawns, items with no name, the report in
++    // English and pt-BR. Nothing on the map changes. cindersMapStatsCsv() writes the CSV of the last run.
++    Q_INVOKABLE QVariantMap cindersMapStats(const QString &scope);
++    Q_INVOKABLE bool cindersMapStatsCsv(const QString &path);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index ca681bf..da70160 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -34,6 +34,7 @@
+ #include "cinderslink.h"
+ #include "cindershousemake.h"
+ #include "cindersreplace.h"
++#include "cindersmapstats.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -42,6 +43,7 @@
+ 
+ #include <QDir>
+ #include <QFile>
++#include <QFileInfo>
+ #include <QString>
+ #include <QStringList>
+ #include <QVariantList>
+@@ -94,6 +96,9 @@ struct CindersRuleState {
+     int stairZ = 7;
+     // the rows of the last Check reach (the panel's list)
+     QVariantList reachRows;
++    // the last map statistics: the CSV for Export CSV and the report (English, then pt-BR)
++    QString statsCsv;
++    QString statsText;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+@@ -125,6 +130,13 @@ inline QString cindersDataFile(const QString &name)
+     return QDir(cindersVersionDir()).filePath(QStringLiteral("cinders/") + name);
+ }
+ 
++// the hunt zone file of a map: <folder>/<map name>.zones.json next to the .otbm (0073 writes it, 0072 reads it)
++inline QString cindersZonesPath(const QString &mapPath)
++{
++    const QFileInfo info(mapPath);
++    return info.dir().filePath(info.completeBaseName() + QStringLiteral(".zones.json"));
++}
++
+ inline bool cindersReadJson(const QString &path, cinders_json::Value &out, QString *error)
+ {
+     QFile file(path);
+diff --git a/editor/map/mapview_cindersmapstats.cpp b/editor/map/mapview_cindersmapstats.cpp
+new file mode 100644
+index 0000000..489d75b
+--- /dev/null
++++ b/editor/map/mapview_cindersmapstats.cpp
+@@ -0,0 +1,241 @@
++// Cinders of Chaos: Tools > "Map statistics..." (editor/core/cindersmapstats.h). The tiles of the whole map, of the
++// selection or of the floor shown are streamed to the collector: the ground and the items (names from items.xml, then
++// items.otb), the creatures (NPCs left out) with the spawn centre that holds them, the house id, the zone flags and
++// whether a player can walk there. Monster levels come from the monster menu of the full hunts ("hunts.monsters" of
++// cinders_scenarios.json) when it is there; the hunt zones from the zone file next to the map (<map>.zones.json) when
++// it is there, one row per box. The dialog shows the report and tabs of the lists; Copy and Export CSV take the last
++// run. Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindershunt.h"
++
++#include <QElapsedTimer>
++#include <QFile>
++#include <QHash>
++#include <algorithm>
++#include <cmath>
++#include <tuple>
++
++namespace cms = cinders_mapstats;
++
++namespace {
++
++struct SpawnCentre {
++    int x = 0, y = 0, radius = 0;
++};
++
++quint64 bucketOf(int x, int y, int z)
++{
++    return (static_cast<quint64>(z & 0xf) << 32) | (static_cast<quint64>((x >> 5) & 0xffff) << 16) | static_cast<quint64>((y >> 5) & 0xffff);
++}
++
++QVariantList countRows(const std::vector<cms::Count> &list, bool withLevel)
++{
++    QVariantList out;
++    for (const cms::Count &c : list) {
++        QVariantMap m{{QStringLiteral("id"), c.id}, {QStringLiteral("name"), QString::fromStdString(c.name)},
++                      {QStringLiteral("count"), static_cast<qint64>(c.count)}};
++        if (withLevel) m.insert(QStringLiteral("level"), c.level);
++        out.append(m);
++    }
++    return out;
++}
++
++QVariantList densityRows(const std::vector<cms::Density> &list)
++{
++    QVariantList out;
++    for (const cms::Density &d : list)
++        out.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(d.key)}, {QStringLiteral("z"), d.z},
++                               {QStringLiteral("tiles"), static_cast<qint64>(d.tiles)},
++                               {QStringLiteral("walkable"), static_cast<qint64>(d.walkable)},
++                               {QStringLiteral("creatures"), static_cast<qint64>(d.creatures)},
++                               {QStringLiteral("perHundred"), std::round(d.perHundred * 10.0) / 10.0},
++                               {QStringLiteral("band"), QString::fromStdString(d.band)}});
++    return out;
++}
++
++// the hunt zones of the zone file next to the map, as named boxes (a zone of several boxes gives a row per box)
++std::vector<cms::Zone> zonesFromFile(const QString &mapPath, QString *source)
++{
++    std::vector<cms::Zone> zones;
++    if (mapPath.isEmpty()) return zones;
++    const QString path = cindersZonesPath(mapPath);
++    if (!QFile::exists(path)) return zones;
++    cinders_json::Value root;
++    if (!cindersReadJson(path, root, nullptr)) return zones;
++    if (source) *source = path;
++    if (const cinders_json::Value *list = root.get("zones"))
++        for (const cinders_json::Value &zv : list->arr) {
++            const std::string name = zv.stringOr("name", "");
++            const cinders_json::Value *boxes = zv.get("boxes");
++            if (name.empty() || !boxes || !boxes->isArray()) continue;
++            const size_t n = boxes->arr.size();
++            for (size_t i = 0; i < n; ++i) {
++                const cinders_json::Value &b = boxes->arr[i];
++                if (!b.isArray() || b.arr.size() != 5) continue;
++                cms::Zone z;
++                z.name = n == 1 ? name : name + " (box " + std::to_string(i + 1) + ")";
++                z.x1 = b.arr[0].asInt();
++                z.y1 = b.arr[1].asInt();
++                z.x2 = b.arr[2].asInt();
++                z.y2 = b.arr[3].asInt();
++                z.z = b.arr[4].asInt();
++                zones.push_back(z);
++            }
++        }
++    return zones;
++}
++
++} // namespace
++
++// scope "map" (every floor), "selection" or "floor" (the floor shown)
++QVariantMap MapView::cindersMapStats(const QString &scope)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const bool selection = scope == QLatin1String("selection");
++    const bool floorOnly = scope == QLatin1String("floor");
++    const int shownFloor = m_navigationController.floor();
++    QElapsedTimer timer;
++    timer.start();
++    cms::Options o;
++    QString zoneSource;
++    o.zones = zonesFromFile(m_otbm->filePath(), &zoneSource);
++    if (loadScenarioTable() && m_huntTable)
++        for (const auto &m : m_huntTable->menu) o.levels[m.name] = m.level;
++    cms::Stats s;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const QSet<quint64> &selected = m_selectionController.selected();
++        if (selection && selected.isEmpty()) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Map statistics: select an area first, or read the floor shown or the whole map."));
++            return result;
++        }
++        if (m_otb)
++            for (int id = 1; id < 65536; ++id) {
++                const QString n = m_otb->nameForServerId(id);
++                if (!n.isEmpty()) o.names.emplace(id, n.toStdString());
++            }
++        // the spawn centres of the map, by buckets of 32 x 32 tiles: a creature belongs to the nearest one whose radius
++        // holds it, else to its own tile
++        QHash<quint64, std::vector<SpawnCentre>> centres;
++        for (const OtbmTile &tile : m_otbm->tiles())
++            if (tile.spawn_radius > 0) centres[bucketOf(tile.x, tile.y, tile.z)].push_back({tile.x, tile.y, tile.spawn_radius});
++        cms::Collector collector(o);
++        cms::TileRecord rec;
++        auto feed = [&](const OtbmTile &tile) {
++            rec = cms::TileRecord{};
++            rec.x = tile.x;
++            rec.y = tile.y;
++            rec.z = tile.z;
++            bool first = true;
++            for (const OtbmMapItem &mi : tile.items) {
++                if (first && itemCategory(mi.server_id) == 0) rec.ground = mi.server_id;
++                else rec.items.push_back(mi.server_id);
++                first = false;
++            }
++            rec.house = tile.is_house ? static_cast<int>(tile.house_id) : 0;
++            rec.zoneFlags = tile.flags;
++            rec.walkable = cindersWalkKind(&tile) != 0;
++            if (!tile.creature_name.isEmpty() && !tile.creature_is_npc) {
++                cms::Creature c;
++                c.name = QString(tile.creature_name).toStdString();
++                c.cx = tile.x;
++                c.cy = tile.y;
++                c.cz = tile.z;
++                long best = -1;
++                for (int by = -1; by <= 1; ++by)
++                    for (int bx = -1; bx <= 1; ++bx) {
++                        auto it = centres.constFind(bucketOf(tile.x + bx * 32, tile.y + by * 32, tile.z));
++                        if (it == centres.cend()) continue;
++                        for (const SpawnCentre &sc : it.value()) {
++                            const int dx = std::abs(sc.x - tile.x), dy = std::abs(sc.y - tile.y);
++                            if (std::max(dx, dy) > sc.radius) continue;
++                            const long d = static_cast<long>(dx) * dx + static_cast<long>(dy) * dy;
++                            if (best < 0 || d < best) {
++                                best = d;
++                                c.cx = sc.x;
++                                c.cy = sc.y;
++                            }
++                        }
++                    }
++                rec.creatures.push_back(c);
++            }
++            collector.add(rec);
++        };
++        if (selection) {
++            for (quint64 key : selected)
++                if (const OtbmTile *tile = m_otbm->tileAt(selX(key), selY(key), selZ(key))) feed(*tile);
++        } else {
++            for (const OtbmTile &tile : m_otbm->tiles())
++                if (!floorOnly || tile.z == shownFloor) feed(tile);
++        }
++        s = collector.finish();
++    }
++
++    CindersRuleState &st = cindersState();
++    st.statsCsv = QString::fromStdString(cms::csv(s));
++    const QString text = QString::fromStdString(cms::report(s, false));
++    const QString textPt = QString::fromStdString(cms::report(s, true));
++    st.statsText = text + QLatin1Char('\n') + textPt;
++
++    QVariantList floors;
++    for (const auto &f : s.floors)
++        floors.append(QVariantMap{{QStringLiteral("z"), std::get<0>(f)}, {QStringLiteral("tiles"), static_cast<qint64>(std::get<1>(f))},
++                                  {QStringLiteral("walkable"), static_cast<qint64>(std::get<2>(f))}});
++    QVariantList flags;
++    for (const auto &f : s.flags)
++        flags.append(QVariantMap{{QStringLiteral("flag"), static_cast<qint64>(f.first)}, {QStringLiteral("tiles"), static_cast<qint64>(f.second)}});
++    QVariantList houses;
++    for (const QVariant &h : m_otbm->housesList()) houses.append(h);
++    const QString log = QStringLiteral("Map statistics (%1): %2 tiles, %3 walkable, %4 creatures, %5 spawns, %6 houses, in %7 ms%8.")
++                            .arg(selection ? QStringLiteral("selection") : floorOnly ? QStringLiteral("floor %1").arg(shownFloor) : QStringLiteral("whole map"))
++                            .arg(s.tiles).arg(s.walkable).arg(s.creatures).arg(s.spawns).arg(s.houses).arg(timer.elapsed())
++                            .arg(zoneSource.isEmpty() ? QString() : QStringLiteral(", zones from %1").arg(zoneSource));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("text"), text);
++    result.insert(QStringLiteral("textPt"), textPt);
++    result.insert(QStringLiteral("tiles"), static_cast<qint64>(s.tiles));
++    result.insert(QStringLiteral("walkable"), static_cast<qint64>(s.walkable));
++    result.insert(QStringLiteral("withGround"), static_cast<qint64>(s.withGround));
++    result.insert(QStringLiteral("itemsTotal"), static_cast<qint64>(s.itemsTotal));
++    result.insert(QStringLiteral("creatures"), static_cast<qint64>(s.creatures));
++    result.insert(QStringLiteral("spawns"), static_cast<qint64>(s.spawns));
++    result.insert(QStringLiteral("distinctGrounds"), static_cast<qint64>(s.distinctGrounds));
++    result.insert(QStringLiteral("distinctItems"), static_cast<qint64>(s.distinctItems));
++    result.insert(QStringLiteral("floors"), floors);
++    result.insert(QStringLiteral("grounds"), countRows(s.grounds, false));
++    result.insert(QStringLiteral("items"), countRows(s.items, false));
++    result.insert(QStringLiteral("monsters"), countRows(s.monsters, true));
++    result.insert(QStringLiteral("floorDensity"), densityRows(s.floorDensity));
++    result.insert(QStringLiteral("zoneDensity"), densityRows(s.zoneDensity));
++    result.insert(QStringLiteral("houses"), static_cast<qint64>(s.houses));
++    result.insert(QStringLiteral("houseSqm"), static_cast<qint64>(s.houseSqm));
++    result.insert(QStringLiteral("houseMean"), std::round(s.houseMean * 10.0) / 10.0);
++    result.insert(QStringLiteral("houseList"), houses);
++    result.insert(QStringLiteral("unnamed"), countRows(s.unnamed, false));
++    result.insert(QStringLiteral("unnamedTotal"), static_cast<qint64>(s.unnamedTotal));
++    result.insert(QStringLiteral("flags"), flags);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the CSV of the last run (section,key,floor,count,value) written to a file
++bool MapView::cindersMapStatsCsv(const QString &path)
++{
++    const QString csv = m_cindersState ? m_cindersState->statsCsv : QString();
++    if (csv.isEmpty() || path.isEmpty()) {
++        setCindersStatus(QStringLiteral("Map statistics: run them first."));
++        return false;
++    }
++    QFile file(path);
++    const bool ok = file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(csv.toUtf8()) >= 0;
++    setCindersStatus(ok ? QStringLiteral("Map statistics: CSV saved to %1.").arg(path) : QStringLiteral("Map statistics: cannot write %1.").arg(path));
++    return ok;
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 831efd7..9cc14b3 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -70,6 +70,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("floorLinks")) return {"Floor Links", "Ligações de andares"};
+     if (key == QLatin1String("makeHouse")) return {"Make house from selection...", "Criar casa da seleção..."};
+     if (key == QLatin1String("replaceItems")) return {"Replace and swap items...", "Trocar e substituir itens..."};
++    if (key == QLatin1String("mapStats")) return {"Map statistics...", "Estatísticas do mapa..."};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 0fe517e..cd09ed7 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -409,6 +409,7 @@ DmeWindow {
+         cindersReplacePrefs: cindersReplacePrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
++        cindersMapStatsDialog: cindersMapStatsDialog
+         cindersThinDialog: cindersThinDialog
+         cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
+@@ -1450,6 +1451,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: map statistics of the whole map, the selection or the floor shown
++    QtObject {
++        id: cindersMapStatsDialog
++        function open() {
++            if (!cindersMapStatsLoader.ensureLoaded()) return false;
++            cindersMapStatsLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersMapStatsLoader
++        toolSource: Qt.resolvedUrl("tools/CindersMapStatsDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 40a5b09..6d17e85 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -51,6 +51,7 @@ DmeMenuBar {
+     property var cindersReplacePrefs
+     property var cindersLinkDialog
+     property var cindersHouseMakeDialog
++    property var cindersMapStatsDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
+@@ -970,6 +971,14 @@ DmeMenuBar {
+             enabled: menuBar.cindersReplacePrefs !== null && menuBar.cindersReplacePrefs !== undefined
+             onTriggered: menuBar.cindersReplacePrefs.shown = !menuBar.cindersReplacePrefs.shown
+         }
++        // Cinders of Chaos: map statistics (grounds, items, monsters, density, houses); nothing on the map changes
++        Action {
++            id: hotkeyAction_map_statistics
++            shortcut: menuBar.commandShortcut("map_statistics")
++            text: menuBar.mapView.cindersRuleLabel("mapStats")
++            enabled: Backend.otbmReader.loaded && menuBar.cindersMapStatsDialog !== null && menuBar.cindersMapStatsDialog !== undefined
++            onTriggered: menuBar.cindersMapStatsDialog.open()
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/dialogs/CindersMapStatsDialog.qml b/editor/qml/dialogs/CindersMapStatsDialog.qml
+new file mode 100644
+index 0000000..69d0e7b
+--- /dev/null
++++ b/editor/qml/dialogs/CindersMapStatsDialog.qml
+@@ -0,0 +1,157 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: Tools > "Map statistics..." (editor/core/cindersmapstats.h). Run reads the whole map, the
++// selection or the floor shown: the report in English and pt-BR, then tabs of the lists (Summary, Grounds, Items,
++// Monsters, Density, Houses). Copy puts the report on the clipboard; Export CSV writes the rows of the last run.
++// Nothing on the map changes.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var info: ({})
++    property string logText: ""
++    property int tab: 0
++    readonly property var scopes: ["map", "selection", "floor"]
++
++    title: mapCtrl.cindersRuleLabel("mapStats")
++    width: 620
++    height: 600
++    movable: true
++    modal: false
++    dim: false
++
++    function run() {
++        const r = mapCtrl.cindersMapStats(scopes[scopeCombo.currentIndex]);
++        info = r.success ? r : {};
++        logText = r.success ? r.log : "Error: " + r.error;
++    }
++    function fmt(n) {
++        return n === undefined ? "" : String(n);
++    }
++    function rows() {
++        if (info.tiles === undefined)
++            return [];
++        if (tab === 0)
++            return (info.floors || []).map(f => "Floor " + f.z + ": " + f.tiles + " tiles, " + f.walkable + " walkable")
++                .concat((info.unnamed || []).length > 0 ? ["Items with no name (Itens sem nome): " + info.unnamedTotal + " in "
++                                                              + info.unnamed.length + " id(s): "
++                                                              + info.unnamed.slice(0, 20).map(u => u.id + " x" + u.count).join(", ")] : []);
++        if (tab === 1)
++            return (info.grounds || []).map(g => g.id + "  " + (g.name || "(no name)") + "  " + g.count);
++        if (tab === 2)
++            return (info.items || []).map(g => g.id + "  " + (g.name || "(no name)") + "  " + g.count);
++        if (tab === 3)
++            return (info.monsters || []).map(m => m.name + "  x" + m.count + "  " + (m.level > 0 ? "level " + m.level : "level ?"));
++        if (tab === 4)
++            return (info.floorDensity || []).concat(info.zoneDensity || []).map(d => d.key + ": " + d.creatures + " creatures on "
++                                                                                   + d.walkable + " walkable, " + d.perHundred + " per 100 (" + d.band + ")");
++        return ["Houses (Casas): " + info.houses + ", " + info.houseSqm + " SQM, mean " + info.houseMean + " SQM"]
++            .concat((info.houseList || []).map(h => (h.id !== undefined ? h.id + "  " : "") + (h.name || "") + (h.size !== undefined ? "  " + h.size + " SQM" : "")));
++    }
++
++    FileDialog {
++        id: csvDialog
++        title: "Export CSV"
++        fileMode: FileDialog.SaveFile
++        nameFilters: ["CSV (*.csv)"]
++        defaultSuffix: "csv"
++        onAccepted: {
++            const path = Backend.fileTools.toLocalFile(selectedFile);
++            const ok = dialog.mapCtrl.cindersMapStatsCsv(path);
++            dialog.logText = ok ? "CSV saved: " + path : "Cannot write " + path;
++        }
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 6
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Scope (Área)"
++                color: "#c9d1d9"
++            }
++            DmeComboBox {
++                id: scopeCombo
++                width: 220
++                model: ["Whole map (Mapa inteiro)", "Selection (Seleção)", "Floor shown (Andar visível)"]
++                currentIndex: 0
++            }
++            DmeButton {
++                objectName: "cindersMapStatsRun"
++                text: "Run"
++                enabled: Backend.otbmReader.loaded && (scopeCombo.currentIndex !== 1 || dialog.mapCtrl.selectionCount > 0)
++                onClicked: dialog.run()
++            }
++            DmeButton {
++                text: "Copy"
++                enabled: dialog.info.text !== undefined
++                onClicked: {
++                    Backend.fileTools.setClipboard(dialog.info.text + "\n" + dialog.info.textPt);
++                    dialog.logText = "Report copied.";
++                }
++            }
++            DmeButton {
++                text: "Export CSV"
++                enabled: dialog.info.text !== undefined
++                onClicked: csvDialog.open()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        ScrollView {
++            width: dialog.width - 48
++            height: 150
++            clip: true
++            TextArea {
++                readOnly: true
++                wrapMode: TextEdit.Wrap
++                color: "#c9d1d9"
++                font.family: "monospace"
++                font.pixelSize: 11
++                text: dialog.info.text === undefined ? "" : dialog.info.text + "\n" + dialog.info.textPt
++            }
++        }
++        Row {
++            spacing: 4
++            Repeater {
++                model: ["Summary", "Grounds", "Items", "Monsters", "Density", "Houses"]
++                delegate: DmeButton {
++                    required property string modelData
++                    required property int index
++                    text: modelData
++                    checked: dialog.tab === index
++                    onClicked: dialog.tab = index
++                }
++            }
++        }
++        ListView {
++            width: dialog.width - 48
++            height: 250
++            clip: true
++            model: dialog.rows()
++            delegate: Text {
++                required property string modelData
++                width: ListView.view.width
++                elide: Text.ElideRight
++                text: modelData
++                color: "#c9d1d9"
++                font.pixelSize: 11
++            }
++        }
++        Text {
++            width: dialog.width - 48
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersMapStatsDialogTool.qml b/editor/qml/tools/CindersMapStatsDialogTool.qml
+new file mode 100644
+index 0000000..a0396cd
+--- /dev/null
++++ b/editor/qml/tools/CindersMapStatsDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersMapStatsDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersMapStatsLoader.active = false)
++}

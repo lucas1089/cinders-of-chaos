@@ -1,0 +1,1342 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 10:02:00 +0000
+Subject: [PATCH 3/9] River and lake brush: meandering rivers, lakes, bridges
+ and fords
+
+The brush size box gains "River Brush (Pincel de rio)" and "Lake Brush
+(Pincel de lago)" beside the road brush of 0051 (only one of the three
+is on at a time).
+
+River: left clicks on the map add points; Enter, a double-click or
+"Lay river" lays it (Esc drops the points). The points are joined into
+a centre line that meanders 0-3 tiles sideways (a seeded noise that
+fades in and out at the ends), and every cell of it lays a width x
+width square of water (width 1-6). A road tile it crosses (a ground
+whose brush name says road, path, flagstone, cobble or street) becomes
+a bridge: the east-west bridge item where the river runs north-south,
+the north-south one where it runs east-west; with "Fords instead of
+bridges (Vaus em vez de pontes)" the road ground stays, a shallow
+walkable crossing. Water two tiles from any land, bridge or ford turns
+deep.
+
+Lake: the selected tiles of the floor shown, or a clicked centre and a
+radius, make a blob whose shore moves in and out by noise (roughness
+0-100 %), the largest joined water body kept, with 0-6 islands away
+from the shore. Road tiles stay (a causeway).
+
+The options: width, meander, fords, roughness, islands, radius, seed,
+the water and deep water ground brushes (chosen from brushes.json,
+water-like names first) and the two bridge item ids (defaults: the
+first two items whose name has "bridge"). Preview marks the labels on
+the overlay of 0061 (water blue, deep navy, bridge brown, ford sand);
+a lay writes the grounds and bridges in one undo step and borders the
+shores with the editor's own border logic. House tiles are never
+changed. The status line gives the counts in English and pt-BR.
+
+The rule (the stroke's line, the meander, the river squares, the
+crossings and their heading, the lake blob, the islands, the deep
+water) is a plain C++17 header without Qt: editor/core/cindersriver.h.
+
+Tools > "River Brush" turns the river brush on and off.
+
+MapView gains the cindersWaterTool, cindersWaterOptions and
+cindersWaterPointCount properties, waterInfo(), addWaterPoint(),
+clearWaterPoints() and layWater() (editor/map/mapview_cindersriver.cpp);
+mapview_input.cpp hands it the clicks, the double-click and Enter while
+the brush is on. One new hotkey command, unbound.
+
+Result: nothing changes until a river or lake is laid.
+---
+ CMakeLists.txt                                |   2 +
+ editor/core/cindersriver.h                    | 430 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  21 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersriver.cpp           | 331 ++++++++++++++
+ editor/map/mapview_cindersrules.cpp           |   3 +
+ editor/map/mapview_input.cpp                  |  17 +
+ editor/qml/components/MainMenuBar.qml         |  10 +
+ .../components/PaletteBrushSizeSelector.qml   | 299 ++++++++++++
+ 10 files changed, 1115 insertions(+)
+ create mode 100644 editor/core/cindersriver.h
+ create mode 100644 editor/map/mapview_cindersriver.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5b8a10b..4cd0416 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -195,6 +195,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderscreatures.cpp
+     editor/map/mapview_cindersreach.cpp
+     editor/map/mapview_cindersspawnfill.cpp
++    editor/map/mapview_cindersriver.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -218,6 +219,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderscreatureanim.h
+     editor/core/cindersreach.h
+     editor/core/cindersspawnfill.h
++    editor/core/cindersriver.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersriver.h b/editor/core/cindersriver.h
+new file mode 100644
+index 0000000..518a8d5
+--- /dev/null
++++ b/editor/core/cindersriver.h
+@@ -0,0 +1,430 @@
++#ifndef CINDERSRIVER_H
++#define CINDERSRIVER_H
++
++// River and lake brush of the map editor (Cinders of Chaos).
++//
++// The mapper draws a stroke for a river, or a rectangle / a centre and radius for a lake, inside a region. The
++// brush paints labels into a Canvas over that region; the editor then lays its water grounds by the labels and
++// borders them with its own border logic (cinders_tile::borderize() for a preview).
++//  - River: the stroke's points joined into a line of unit steps; each step is moved sideways by a smooth seeded
++//    noise (meander 0-3 tiles), rounded to a cell and joined again by 4-connected steps; every cell of that centre
++//    line lays a width x width square of water (width 1-6), so a cross-section along the river's main axis is never
++//    narrower than the width. The centre line is held inside the region; water outside the region's mask is not laid.
++//  - Roads: a road cell the river covers becomes a bridge cell (or a ford, shallow and walkable, when asked), listed
++//    with the river's flow there (east-west or north-south) so the editor picks a bridge item of the right heading;
++//    the road stays walkable across.
++//  - Lake: a blob from a rectangle (a rounded box) or a centre and radius (a circle) whose edge moves by seeded
++//    noise (roughness 0-1), the largest joined water body kept; islands (0-6) of land inside, away from the shore.
++//    A lake leaves road cells as they are (a causeway).
++//  - finish(): deep water on water cells two or more tiles (Chebyshev) from anything that is not water: land, a
++//    bridge, a ford or the region's edge; so deep water never touches land.
++// Everything is a function of the seed; the labels are Unchanged, Water, Deep, Bridge, Ford.
++//
++// Header only, plain C++17 (cinderstilecore.h: hashing, noise, labels): no Qt. Tested by
++// mapeditor/tools/river_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdlib>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_river {
++
++enum Label : uint8_t { Unchanged = 0, Water = 1, Deep = 2, Bridge = 3, Ford = 4 };
++enum Flow : uint8_t { FlowEW = 0, FlowNS = 1 }; // the way the water runs at a cell
++
++struct Pt {
++    int x = 0, y = 0;
++    bool operator==(const Pt &o) const { return x == o.x && y == o.y; }
++};
++
++struct Crossing {
++    int x = 0, y = 0;
++    Flow flow = FlowEW; // a river running east-west takes a bridge running north-south, and the other way
++};
++
++struct Canvas {
++    int w = 0, h = 0;
++    std::vector<uint8_t> region; // 1 = the brush may change this cell; empty = every cell
++    std::vector<uint8_t> road;   // 1 = a road cell; empty = none
++    std::vector<uint8_t> label;  // Label per cell
++    std::vector<Crossing> bridges, fords;
++    std::vector<std::string> notes;
++
++    Canvas() = default;
++    Canvas(int width, int height)
++        : w(std::max(0, width)), h(std::max(0, height)), label(size_t(std::max(0, width)) * size_t(std::max(0, height)), Unchanged)
++    {
++    }
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    size_t idx(int x, int y) const { return size_t(y) * size_t(w) + size_t(x); }
++    bool mayChange(int x, int y) const { return in(x, y) && (region.empty() || region[idx(x, y)]); }
++    bool isRoad(int x, int y) const { return in(x, y) && !road.empty() && road[idx(x, y)]; }
++    uint8_t at(int x, int y) const { return in(x, y) ? label[idx(x, y)] : uint8_t(Unchanged); }
++    bool wet(int x, int y) const { const uint8_t l = at(x, y); return l == Water || l == Deep; }
++    int count(uint8_t l) const { return int(std::count(label.begin(), label.end(), l)); }
++    bool valid() const
++    {
++        const size_t n = size_t(w) * size_t(h);
++        return label.size() == n && (region.empty() || region.size() == n) && (road.empty() || road.size() == n);
++    }
++};
++
++struct RiverOptions {
++    int width = 3;        // 1-6
++    double meander = 1.5; // 0-3 tiles sideways
++    double scale = 14.0;  // tiles along the river for one bend
++    bool ford = false;    // shallow fords instead of bridges where roads cross
++    uint32_t seed = 1;
++};
++
++struct LakeOptions {
++    double roughness = 0.35; // 0-1: how far the shore moves in and out
++    double scale = 5.0;      // tiles for one bay
++    int islands = 0;         // 0-6
++    uint32_t seed = 1;
++};
++
++namespace detail {
++
++inline std::vector<Pt> line4(Pt a, Pt b)
++{
++    std::vector<Pt> out{a};
++    Pt c = a;
++    const int dx = std::abs(b.x - a.x), dy = std::abs(b.y - a.y);
++    const int sx = b.x > a.x ? 1 : -1, sy = b.y > a.y ? 1 : -1;
++    int err = 0; // steps taken on x times dy minus steps on y times dx
++    while (!(c == b)) {
++        // step along x when that keeps nearer to the straight line
++        if (c.x != b.x && (c.y == b.y || std::abs(err + dy) <= std::abs(err - dx))) {
++            c.x += sx;
++            err += dy;
++        } else {
++            c.y += sy;
++            err -= dx;
++        }
++        out.push_back(c);
++    }
++    return out;
++}
++
++// the joined components of cells with pred true (4 neighbours): component id per cell, -1 outside
++template <class Pred> inline int components(const Canvas &c, Pred pred, std::vector<int> &comp, std::vector<int> &sizes)
++{
++    comp.assign(size_t(c.w) * size_t(c.h), -1);
++    sizes.clear();
++    std::vector<size_t> q;
++    const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
++    for (int y = 0; y < c.h; ++y)
++        for (int x = 0; x < c.w; ++x) {
++            if (!pred(x, y) || comp[c.idx(x, y)] >= 0) continue;
++            const int id = int(sizes.size());
++            q.assign(1, c.idx(x, y));
++            comp[q[0]] = id;
++            for (size_t k = 0; k < q.size(); ++k) {
++                const int px = int(q[k] % size_t(c.w)), py = int(q[k] / size_t(c.w));
++                for (int d = 0; d < 4; ++d) {
++                    const int nx = px + DX[d], ny = py + DY[d];
++                    if (!c.in(nx, ny) || !pred(nx, ny) || comp[c.idx(nx, ny)] >= 0) continue;
++                    comp[c.idx(nx, ny)] = id;
++                    q.push_back(c.idx(nx, ny));
++                }
++            }
++            sizes.push_back(int(q.size()));
++        }
++    return int(sizes.size());
++}
++
++} // namespace detail
++
++// the centre line of a river: the stroke at unit steps, moved sideways by the meander, 4-connected
++inline std::vector<Pt> centreLine(const Canvas &c, const std::vector<Pt> &stroke, const RiverOptions &o, std::vector<Pt> *tangent = nullptr)
++{
++    std::vector<Pt> out;
++    if (stroke.empty() || c.w <= 0 || c.h <= 0) return out;
++    const double amp = std::clamp(o.meander, 0.0, 3.0);
++    const double scale = std::max(2.0, o.scale);
++    // the stroke at unit steps, in the box
++    std::vector<std::pair<double, double>> pts;
++    std::vector<std::pair<double, double>> dirs;
++    auto clampPt = [&](const Pt &q) { return Pt{std::clamp(q.x, 0, c.w - 1), std::clamp(q.y, 0, c.h - 1)}; };
++    for (size_t k = 0; k + 1 < stroke.size(); ++k) {
++        const Pt a = clampPt(stroke[k]), b = clampPt(stroke[k + 1]);
++        const double dx = b.x - a.x, dy = b.y - a.y, len = std::sqrt(dx * dx + dy * dy);
++        if (len <= 0) continue;
++        const int steps = std::max(1, int(std::ceil(len)));
++        for (int s = 0; s < steps; ++s) {
++            const double t = double(s) / steps;
++            pts.push_back({a.x + dx * t, a.y + dy * t});
++            dirs.push_back({dx / len, dy / len});
++        }
++    }
++    const Pt end = clampPt(stroke.back());
++    pts.push_back({double(end.x), double(end.y)});
++    dirs.push_back(dirs.empty() ? std::make_pair(1.0, 0.0) : dirs.back());
++    Pt last{-1, -1};
++    const double ends = 4.0; // the meander fades in and out over the first and last tiles
++    for (size_t k = 0; k < pts.size(); ++k) {
++        const double along = double(k);
++        double fade = std::min(1.0, std::min(along, double(pts.size() - 1) - along) / ends);
++        if (fade < 0) fade = 0;
++        const double off = amp * fade * (2.0 * cinders_tile::fractal(o.seed, 0x51e7u, along / scale * 4.0, 0.5, 4.0) - 1.0);
++        const double nx = -dirs[k].second, ny = dirs[k].first;
++        const Pt p{std::clamp(int(std::lround(pts[k].first + nx * off)), 0, c.w - 1),
++                   std::clamp(int(std::lround(pts[k].second + ny * off)), 0, c.h - 1)};
++        if (last.x < 0) {
++            out.push_back(p);
++            if (tangent) tangent->push_back({int(std::lround(dirs[k].first * 100)), int(std::lround(dirs[k].second * 100))});
++        } else if (!(p == last)) {
++            const std::vector<Pt> seg = detail::line4(last, p);
++            for (size_t s = 1; s < seg.size(); ++s) {
++                out.push_back(seg[s]);
++                if (tangent) tangent->push_back({int(std::lround(dirs[k].first * 100)), int(std::lround(dirs[k].second * 100))});
++            }
++        }
++        last = p;
++    }
++    return out;
++}
++
++// paint a river along a stroke
++inline void paintRiver(Canvas &c, const std::vector<Pt> &stroke, const RiverOptions &opt)
++{
++    if (!c.valid()) {
++        c.notes.push_back("the canvas masks do not match its size");
++        return;
++    }
++    if (stroke.empty()) {
++        c.notes.push_back("a river needs at least one point");
++        return;
++    }
++    RiverOptions o = opt;
++    if (o.width < 1 || o.width > 6) {
++        c.notes.push_back("river width " + std::to_string(o.width) + " clamped to " + std::to_string(std::clamp(o.width, 1, 6)));
++        o.width = std::clamp(o.width, 1, 6);
++    }
++    if (o.meander < 0 || o.meander > 3) c.notes.push_back("meander clamped to 0-3 tiles");
++    for (const Pt &p : stroke)
++        if (!c.in(p.x, p.y)) {
++            c.notes.push_back("a stroke point outside the region was moved to its edge");
++            break;
++        }
++    std::vector<Pt> tan;
++    const std::vector<Pt> line = centreLine(c, stroke, o, &tan);
++    const int lo = -(o.width - 1) / 2, hi = o.width / 2;
++    std::vector<int> owner(c.label.size(), -1); // the centre line cell that laid each cell first
++    for (size_t k = 0; k < line.size(); ++k)
++        for (int dy = lo; dy <= hi; ++dy)
++            for (int dx = lo; dx <= hi; ++dx) {
++                const int x = line[k].x + dx, y = line[k].y + dy;
++                if (!c.mayChange(x, y)) continue;
++                const size_t i = c.idx(x, y);
++                if (owner[i] < 0) owner[i] = int(k);
++                if (c.isRoad(x, y)) continue; // below
++                if (c.label[i] == Unchanged) c.label[i] = Water;
++            }
++    // road cells under the river: bridges (or fords) with the flow of the river there
++    for (int y = 0; y < c.h; ++y)
++        for (int x = 0; x < c.w; ++x) {
++            const size_t i = c.idx(x, y);
++            if (owner[i] < 0 || !c.isRoad(x, y) || c.label[i] == Bridge || c.label[i] == Ford) continue;
++            // the flow: the mean heading over a few steps of the centre line round the owner
++            const int k = owner[i];
++            long sx = 0, sy = 0;
++            for (int j = std::max(0, k - 3); j <= std::min(int(tan.size()) - 1, k + 3); ++j) {
++                sx += tan[size_t(j)].x;
++                sy += tan[size_t(j)].y;
++            }
++            const Crossing cr{x, y, std::labs(sx) >= std::labs(sy) ? FlowEW : FlowNS};
++            c.label[i] = o.ford ? Ford : Bridge;
++            (o.ford ? c.fords : c.bridges).push_back(cr);
++        }
++}
++
++struct LakeShape {
++    bool circle = false;
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0; // rectangle, inclusive
++    int cx = 0, cy = 0, radius = 0;     // circle
++    static LakeShape rect(int ax, int ay, int bx, int by)
++    {
++        LakeShape s;
++        s.x0 = std::min(ax, bx);
++        s.y0 = std::min(ay, by);
++        s.x1 = std::max(ax, bx);
++        s.y1 = std::max(ay, by);
++        return s;
++    }
++    static LakeShape round(int x, int y, int r)
++    {
++        LakeShape s;
++        s.circle = true;
++        s.cx = x;
++        s.cy = y;
++        s.radius = r;
++        return s;
++    }
++};
++
++// paint a lake
++inline void paintLake(Canvas &c, const LakeShape &shape, const LakeOptions &opt)
++{
++    if (!c.valid()) {
++        c.notes.push_back("the canvas masks do not match its size");
++        return;
++    }
++    LakeOptions o = opt;
++    o.roughness = std::clamp(o.roughness, 0.0, 1.0);
++    if (o.islands < 0 || o.islands > 6) {
++        c.notes.push_back("islands clamped to 0-6");
++        o.islands = std::clamp(o.islands, 0, 6);
++    }
++    double cx, cy, rx, ry, p;
++    if (shape.circle) {
++        if (shape.radius < 1) {
++            c.notes.push_back("a lake radius under 1");
++            return;
++        }
++        cx = shape.cx;
++        cy = shape.cy;
++        rx = ry = shape.radius + 0.5;
++        p = 2.0;
++    } else {
++        if (shape.x1 - shape.x0 < 1 || shape.y1 - shape.y0 < 1) {
++            c.notes.push_back("a lake rectangle under 2 x 2");
++            return;
++        }
++        cx = (shape.x0 + shape.x1) / 2.0;
++        cy = (shape.y0 + shape.y1) / 2.0;
++        rx = (shape.x1 - shape.x0) / 2.0 + 0.5;
++        ry = (shape.y1 - shape.y0) / 2.0 + 0.5;
++        p = 4.0; // a rounded box
++    }
++    const int bx0 = std::max(0, int(std::floor(cx - rx))), bx1 = std::min(c.w - 1, int(std::ceil(cx + rx)));
++    const int by0 = std::max(0, int(std::floor(cy - ry))), by1 = std::min(c.h - 1, int(std::ceil(cy + ry)));
++    std::vector<uint8_t> lake(c.label.size(), 0);
++    for (int y = by0; y <= by1; ++y)
++        for (int x = bx0; x <= bx1; ++x) {
++            if (!c.mayChange(x, y) || c.isRoad(x, y)) continue;
++            const double d = std::pow(std::pow(std::fabs(x - cx) / rx, p) + std::pow(std::fabs(y - cy) / ry, p), 1.0 / p);
++            const double n = cinders_tile::fractal(o.seed, 0x1a4eu, x, y, std::max(1.0, o.scale));
++            if (d < 1.0 - o.roughness * 0.45 * (2.0 * n)) lake[c.idx(x, y)] = 1;
++        }
++    // the largest joined body only
++    std::vector<int> comp, sizes;
++    detail::components(c, [&](int x, int y) { return lake[c.idx(x, y)] != 0; }, comp, sizes);
++    if (sizes.empty()) {
++        c.notes.push_back("the lake has no room in the region");
++        return;
++    }
++    const int best = int(std::max_element(sizes.begin(), sizes.end()) - sizes.begin());
++    for (size_t i = 0; i < lake.size(); ++i) lake[i] = comp[i] == best ? 1 : 0;
++    // islands: small blobs of land on cells at least 4 tiles inside the shore
++    int made = 0;
++    if (o.islands > 0) {
++        std::vector<std::pair<uint32_t, size_t>> cand;
++        for (int y = by0; y <= by1; ++y)
++            for (int x = bx0; x <= bx1; ++x) {
++                bool deep = lake[c.idx(x, y)] != 0;
++                for (int dy = -4; dy <= 4 && deep; ++dy)
++                    for (int dx = -4; dx <= 4 && deep; ++dx)
++                        if (!c.in(x + dx, y + dy) || !lake[c.idx(x + dx, y + dy)]) deep = false;
++                if (deep) cand.push_back({cinders_tile::hash4(o.seed, x, y, 0x1515u), c.idx(x, y)});
++            }
++        std::sort(cand.begin(), cand.end());
++        std::vector<Pt> centres;
++        for (const auto &cd : cand) {
++            if (made >= o.islands) break;
++            const Pt q{int(cd.second % size_t(c.w)), int(cd.second / size_t(c.w))};
++            bool far = true;
++            for (const Pt &e : centres)
++                if (std::max(std::abs(e.x - q.x), std::abs(e.y - q.y)) < 6) far = false;
++            if (!far) continue;
++            centres.push_back(q);
++            ++made;
++            const double ir = 1.0 + cinders_tile::unit(o.seed, q.x, q.y, 0x1516u) * 1.2;
++            for (int dy = -2; dy <= 2; ++dy)
++                for (int dx = -2; dx <= 2; ++dx)
++                    if (std::sqrt(double(dx * dx + dy * dy)) <= ir) lake[c.idx(q.x + dx, q.y + dy)] = 0;
++        }
++        if (made < o.islands)
++            c.notes.push_back("room for " + std::to_string(made) + " of " + std::to_string(o.islands) + " islands");
++    }
++    for (size_t i = 0; i < lake.size(); ++i)
++        if (lake[i] && c.label[i] == Unchanged) c.label[i] = Water;
++}
++
++// deep water two or more tiles (Chebyshev) from anything that is not water or from the region's edge
++inline void finish(Canvas &c)
++{
++    if (!c.valid()) return;
++    for (uint8_t &l : c.label)
++        if (l == Deep) l = Water;
++    const size_t n = c.label.size();
++    const int big = 1 << 20;
++    std::vector<int> dist(n, big);
++    std::vector<size_t> q;
++    for (int y = 0; y < c.h; ++y)
++        for (int x = 0; x < c.w; ++x) {
++            const size_t i = c.idx(x, y);
++            if (c.label[i] != Water) {
++                dist[i] = 0;
++                q.push_back(i);
++            } else if (x == 0 || y == 0 || x == c.w - 1 || y == c.h - 1) {
++                dist[i] = 1; // the region's edge counts as a shore beyond it
++                q.push_back(i);
++            }
++        }
++    // multi-source breadth first: the 8 neighbours, so the distance is Chebyshev
++    std::stable_sort(q.begin(), q.end(), [&](size_t a, size_t b) { return dist[a] < dist[b]; });
++    for (size_t k = 0; k < q.size(); ++k) {
++        const int px = int(q[k] % size_t(c.w)), py = int(q[k] / size_t(c.w));
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) {
++                const int nx = px + dx, ny = py + dy;
++                if (!c.in(nx, ny)) continue;
++                const size_t j = c.idx(nx, ny);
++                if (dist[j] > dist[q[k]] + 1) {
++                    dist[j] = dist[q[k]] + 1;
++                    q.push_back(j);
++                }
++            }
++    }
++    for (size_t i = 0; i < n; ++i)
++        if (c.label[i] == Water && dist[i] >= 2) c.label[i] = Deep;
++}
++
++// "river: 240 water, 96 deep, 2 bridges"
++inline std::string summary(const Canvas &c, bool pt = false)
++{
++    const int water = c.count(Water), deep = c.count(Deep);
++    const int br = int(c.bridges.size()), fo = int(c.fords.size());
++    if (pt)
++        return std::to_string(water + deep) + " pisos de água (" + std::to_string(deep) + " funda), " + std::to_string(br)
++               + (br == 1 ? " ponte, " : " pontes, ") + std::to_string(fo) + (fo == 1 ? " vau" : " vaus");
++    return std::to_string(water + deep) + " water tiles (" + std::to_string(deep) + " deep), " + std::to_string(br)
++           + (br == 1 ? " bridge, " : " bridges, ") + std::to_string(fo) + (fo == 1 ? " ford" : " fords");
++}
++
++// menu words
++inline cinders_tile::Label riverLabel() { return {"River Brush", "Pincel de rio"}; }
++inline cinders_tile::Label lakeLabel() { return {"Lake Brush", "Pincel de lago"}; }
++inline cinders_tile::Label fordLabel() { return {"Fords instead of bridges", "Vaus em vez de pontes"}; }
++inline cinders_tile::Label labelName(int l)
++{
++    switch (l) {
++    case Water: return {"water", "água"};
++    case Deep: return {"deep water", "água funda"};
++    case Bridge: return {"bridge", "ponte"};
++    case Ford: return {"ford", "vau"};
++    default: return {"unchanged", "sem mudança"};
++    }
++}
++
++} // namespace cinders_river
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index af58db1..253c3a5 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -78,6 +78,7 @@ const Command commands[] = {
+     {"edit_spawns_selection", "Edit Spawns in Selection", "Tools", "", "editor"},
+     {"check_reach", "Check Reach", "Tools", "", "editor"},
+     {"fill_spawns", "Fill With Spawns", "Tools", "", "editor"},
++    {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index a4ea473..d14b7b6 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -101,6 +101,9 @@ class MapView : public QQuickItem
+     Q_PROPERTY(int cindersRoadStrokeCount READ cindersRoadStrokeCount NOTIFY cindersRoadChanged)
+     Q_PROPERTY(bool cindersMarksShown READ cindersMarksShown NOTIFY cindersMarksChanged)
+     Q_PROPERTY(QVariantMap cindersLiveLayers READ cindersLiveLayers WRITE setCindersLiveLayers NOTIFY cindersMarksChanged)
++    Q_PROPERTY(int cindersWaterTool READ cindersWaterTool WRITE setCindersWaterTool NOTIFY cindersWaterChanged)
++    Q_PROPERTY(QVariantMap cindersWaterOptions READ cindersWaterOptions WRITE setCindersWaterOptions NOTIFY cindersWaterChanged)
++    Q_PROPERTY(int cindersWaterPointCount READ cindersWaterPointCount NOTIFY cindersWaterChanged)
+     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
+     Q_PROPERTY(bool queryBusy READ queryBusy NOTIFY queryBusyChanged)
+     Q_PROPERTY(int queryProgress READ queryProgress NOTIFY queryProgressChanged)
+@@ -1024,6 +1027,18 @@ public:
+     Q_INVOKABLE void cindersClearSpawnFill();
+     QVariantMap cindersLiveLayers() const;
+     void setCindersLiveLayers(const QVariantMap &layers);
++    // River and lake brush (mapview_cindersriver.cpp, editor/core/cindersriver.h): cindersWaterTool 0 off, 1 river
++    // (clicks add points; Enter or a double-click lays it), 2 lake (the selection, or a clicked centre and a radius).
++    // layWater() lays the water, deep water and bridges in one undo step, or marks them with "preview".
++    int cindersWaterTool() const { return m_cindersWaterTool; }
++    void setCindersWaterTool(int tool);
++    QVariantMap cindersWaterOptions() const { return m_cindersWaterOptions; }
++    void setCindersWaterOptions(const QVariantMap &options);
++    int cindersWaterPointCount() const;
++    Q_INVOKABLE QVariantMap waterInfo();
++    Q_INVOKABLE void addWaterPoint(int x, int y);
++    Q_INVOKABLE void clearWaterPoints();
++    Q_INVOKABLE QVariantMap layWater(const QVariantMap &options);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1069,6 +1084,7 @@ signals:
+     void cindersRoadChanged();
+     void cindersViewChanged();
+     void cindersMarksChanged();
++    void cindersWaterChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+     void generationStrokeFinished();
+@@ -1499,6 +1515,11 @@ private:
+                             std::vector<uint8_t> &blocked, std::vector<std::pair<int, int>> *creatures) const;
+     void cindersHeatMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     QVariantMap m_cindersLive;
++    bool cindersWaterKey(QKeyEvent *event);
++    int m_cindersWaterTool = 0;
++    int m_cindersWaterZ = 7;
++    QVariantMap m_cindersWaterOptions;
++    std::vector<QPoint> m_cindersWaterPoints;
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index d6f73a3..29a2d7f 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -25,6 +25,7 @@
+ #include "cindersautodoodad.h"
+ #include "cindersreach.h"
+ #include "cindersspawnfill.h"
++#include "cindersriver.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersriver.cpp b/editor/map/mapview_cindersriver.cpp
+new file mode 100644
+index 0000000..1979e43
+--- /dev/null
++++ b/editor/map/mapview_cindersriver.cpp
+@@ -0,0 +1,331 @@
++// Cinders of Chaos: the River brush and the Lake tool of the brush size box (editor/core/cindersriver.h), beside the
++// road brush of 0051. River: left clicks on the map add points; Enter, a double-click or "Lay river" lays it: the core
++// joins the points into a meandering centre line (meander 0-3 tiles), lays a width x width square of water on every
++// cell of it (width 1-6), turns the road tiles it crosses into bridges (or keeps them as fords) and deepens the water
++// two tiles from any land. Lake: the selection's tiles, or a click and a radius, make a blob whose shore moves by
++// noise (roughness), with islands. The water and deep water grounds are ground brushes of brushes.json; a bridge
++// takes the horizontal or the vertical bridge item by the way the water runs there. The editor's own border logic
++// borders the shores. One undo step a lay; Preview marks the labels first (water blue, deep navy, bridge brown, ford
++// sand).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QKeyEvent>
++#include <QSet>
++#include <algorithm>
++
++namespace crv = cinders_river;
++namespace ct = cinders_tile;
++
++namespace {
++
++constexpr int kWaterSide = 512;
++constexpr uint32_t kWaterArgb[] = {0u, 0x903a8ee8u, 0xa0203a8cu, 0xc08a5a2bu, 0xa0e0c080u};
++
++bool roadLikeName(const QString &name)
++{
++    static const QStringList words{QStringLiteral("road"), QStringLiteral("path"), QStringLiteral("flagstone"),
++                                   QStringLiteral("cobble"), QStringLiteral("street")};
++    for (const QString &w : words)
++        if (name.contains(w, Qt::CaseInsensitive)) return true;
++    return false;
++}
++
++} // namespace
++
++void MapView::setCindersWaterTool(int tool)
++{
++    tool = std::clamp(tool, 0, 2);
++    if (m_cindersWaterTool == tool) return;
++    m_cindersWaterTool = tool;
++    if (tool != 0 && m_cindersRoadBrush) setCindersRoadBrush(false);
++    clearWaterPoints();
++    emit cindersWaterChanged();
++}
++
++void MapView::setCindersWaterOptions(const QVariantMap &options)
++{
++    if (m_cindersWaterOptions == options) return;
++    m_cindersWaterOptions = options;
++    emit cindersWaterChanged();
++}
++
++int MapView::cindersWaterPointCount() const
++{
++    return static_cast<int>(m_cindersWaterPoints.size());
++}
++
++// the water grounds (names with water, sea, lake, river or swamp first), the bridge items of items.xml and defaults
++QVariantMap MapView::waterInfo()
++{
++    QVariantMap result;
++    QString error;
++    if (!cindersLoadGrounds(&error)) {
++        result.insert(QStringLiteral("success"), false);
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    static const QStringList waterWords{QStringLiteral("water"), QStringLiteral("sea"), QStringLiteral("lake"),
++                                        QStringLiteral("river"), QStringLiteral("swamp")};
++    QStringList wet, dry;
++    QString water, deep;
++    for (const ct::GroundDef &g : cindersState().grounds.grounds) {
++        const QString name = QString::fromStdString(g.name);
++        bool isWet = false;
++        for (const QString &w : waterWords) isWet = isWet || name.contains(w, Qt::CaseInsensitive);
++        (isWet ? wet : dry) << name;
++        if (isWet && name.contains(QLatin1String("deep"), Qt::CaseInsensitive)) {
++            if (deep.isEmpty()) deep = name;
++        } else if (isWet && water.isEmpty()) {
++            water = name;
++        }
++    }
++    std::sort(wet.begin(), wet.end());
++    std::sort(dry.begin(), dry.end());
++    QVariantList bridges;
++    int horizontal = 0, vertical = 0;
++    if (m_otb)
++        for (int id = 1; id < 65536; ++id) {
++            const QString name = m_otb->nameForServerId(id);
++            if (!name.contains(QLatin1String("bridge"), Qt::CaseInsensitive)) continue;
++            bridges.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("name"), name}});
++            if (!horizontal) horizontal = id;
++            else if (!vertical) vertical = id;
++        }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("grounds"), QVariant(wet + dry));
++    result.insert(QStringLiteral("water"), water);
++    result.insert(QStringLiteral("deep"), deep.isEmpty() ? water : deep);
++    result.insert(QStringLiteral("bridges"), bridges);
++    result.insert(QStringLiteral("bridgeH"), horizontal);
++    result.insert(QStringLiteral("bridgeV"), vertical ? vertical : horizontal);
++    return result;
++}
++
++void MapView::addWaterPoint(int x, int y)
++{
++    if (x < 0 || y < 0 || m_cindersWaterTool == 0) return;
++    const int z = m_navigationController.floor();
++    if (!m_cindersWaterPoints.empty() && m_cindersWaterZ != z) m_cindersWaterPoints.clear();
++    m_cindersWaterZ = z;
++    if (m_cindersWaterTool == 2) m_cindersWaterPoints.clear(); // a lake has one centre
++    if (!m_cindersWaterPoints.empty() && m_cindersWaterPoints.back() == QPoint(x, y)) return;
++    m_cindersWaterPoints.push_back(QPoint(x, y));
++    emit cindersWaterChanged();
++    // the points as marks; the water itself shows on Preview
++    int x0 = x, y0 = y, x1 = x, y1 = y;
++    for (const QPoint &p : m_cindersWaterPoints) {
++        x0 = std::min(x0, p.x());
++        y0 = std::min(y0, p.y());
++        x1 = std::max(x1, p.x());
++        y1 = std::max(y1, p.y());
++    }
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w <= kWaterSide && h <= kWaterSide) {
++        std::vector<uint32_t> argb(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++        for (const QPoint &p : m_cindersWaterPoints) argb[static_cast<size_t>(p.y() - y0) * w + (p.x() - x0)] = 0xe0ffffffu;
++        cindersSetMarks("water", x0, y0, z, w, h, std::move(argb));
++    }
++    setCindersStatus(m_cindersWaterTool == 1
++                         ? QStringLiteral("River brush: %1 points. Enter, a double-click or \"Lay river\" lays it.").arg(m_cindersWaterPoints.size())
++                         : QStringLiteral("Lake brush: centre %1, %2. \"Lay lake\" lays it (or select an area).").arg(x).arg(y));
++}
++
++void MapView::clearWaterPoints()
++{
++    const bool had = !m_cindersWaterPoints.empty();
++    m_cindersWaterPoints.clear();
++    cindersDropMarks("water");
++    if (had) emit cindersWaterChanged();
++}
++
++// options (cindersWaterOptions when empty): preview, width, meander, ford, roughness, islands, radius, seed,
++// water, deep (ground brush names), bridgeH, bridgeV (item ids)
++QVariantMap MapView::layWater(const QVariantMap &given)
++{
++    const QVariantMap options = given.isEmpty() ? m_cindersWaterOptions : given;
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    QString error;
++    if (!cindersLoadGrounds(&error)) return fail(error);
++    const bool river = m_cindersWaterTool != 2;
++    const QString what = river ? QStringLiteral("River brush") : QStringLiteral("Lake brush");
++    CindersRuleState &st = cindersState();
++    QString waterName = options.value(QStringLiteral("water")).toString(), deepName = options.value(QStringLiteral("deep")).toString();
++    if (waterName.isEmpty()) { // the options were never opened: the first water-like ground
++        const QVariantMap info = waterInfo();
++        waterName = info.value(QStringLiteral("water")).toString();
++        if (deepName.isEmpty()) deepName = info.value(QStringLiteral("deep")).toString();
++    }
++    const int water = st.grounds.find(waterName.toStdString());
++    int deep = st.grounds.find(deepName.toStdString());
++    if (water < 0) return fail(what + QStringLiteral(": choose the water ground in the brush options."));
++    if (deep < 0) deep = water;
++    const uint32_t seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++
++    int z = m_navigationController.floor();
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++    bool fromSelection = false;
++    crv::RiverOptions ro;
++    crv::LakeOptions lo;
++    ro.width = std::clamp(options.value(QStringLiteral("width"), 3).toInt(), 1, 6);
++    ro.meander = std::clamp(options.value(QStringLiteral("meander"), 1.5).toDouble(), 0.0, 3.0);
++    ro.ford = options.value(QStringLiteral("ford")).toBool();
++    ro.seed = seed;
++    lo.roughness = std::clamp(options.value(QStringLiteral("roughness"), 0.35).toDouble(), 0.0, 1.0);
++    lo.islands = std::clamp(options.value(QStringLiteral("islands"), 0).toInt(), 0, 6);
++    lo.seed = seed;
++    const int radius = std::clamp(options.value(QStringLiteral("radius"), 6).toInt(), 2, 64);
++    if (river) {
++        if (m_cindersWaterPoints.size() < 2) return fail(QStringLiteral("River brush: click two or more points on the map first."));
++        z = m_cindersWaterZ;
++        x0 = x1 = m_cindersWaterPoints.front().x();
++        y0 = y1 = m_cindersWaterPoints.front().y();
++        for (const QPoint &p : m_cindersWaterPoints) {
++            x0 = std::min(x0, p.x());
++            y0 = std::min(y0, p.y());
++            x1 = std::max(x1, p.x());
++            y1 = std::max(y1, p.y());
++        }
++        const int m = ro.width + 4 + static_cast<int>(ro.meander + 0.5);
++        x0 -= m;
++        y0 -= m;
++        x1 += m;
++        y1 += m;
++    } else if (cindersSelectionBox(z, x0, y0, x1, y1)) {
++        fromSelection = true;
++    } else if (!m_cindersWaterPoints.empty()) {
++        z = m_cindersWaterZ;
++        const QPoint c = m_cindersWaterPoints.back();
++        x0 = c.x() - radius - 1;
++        y0 = c.y() - radius - 1;
++        x1 = c.x() + radius + 1;
++        y1 = c.y() + radius + 1;
++    } else {
++        return fail(QStringLiteral("Lake brush: select an area, or click the lake's centre on the map."));
++    }
++    x0 = std::max(0, x0);
++    y0 = std::max(0, y0);
++    x1 = std::min(65535, x1);
++    y1 = std::min(65535, y1);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kWaterSide || h > kWaterSide) return fail(what + QStringLiteral(": at most %1 x %1 tiles; lay it in parts.").arg(kWaterSide));
++
++    crv::Canvas c(w, h);
++    c.region.assign(c.label.size(), 1);
++    c.road.assign(c.label.size(), 0);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            const size_t i = c.idx(tile.x - x0, tile.y - y0);
++            if (tile.is_house) c.region[i] = 0;
++            if (fromSelection && !m_selectionController.selected().contains(selKey(tile.x, tile.y, z))) c.region[i] = 0;
++            if (tile.items.empty() || itemCategory(tile.items[0].server_id) != 0) return;
++            const int g = st.grounds.ofId(tile.items[0].server_id);
++            if (g >= 0 && roadLikeName(QString::fromStdString(st.grounds.grounds[static_cast<size_t>(g)].name))) c.road[i] = 1;
++        });
++        if (fromSelection) // a selected tile with no map tile yet may take water too
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x)
++                    if (m_selectionController.selected().contains(selKey(x0 + x, y0 + y, z)) && !m_otbm->tileAt(x0 + x, y0 + y, z))
++                        c.region[c.idx(x, y)] = 1;
++    }
++    if (river) {
++        std::vector<crv::Pt> stroke;
++        for (const QPoint &p : m_cindersWaterPoints) stroke.push_back(crv::Pt{p.x() - x0, p.y() - y0});
++        crv::paintRiver(c, stroke, ro);
++    } else if (fromSelection) {
++        crv::paintLake(c, crv::LakeShape::rect(0, 0, w - 1, h - 1), lo);
++    } else {
++        const QPoint ctr = m_cindersWaterPoints.back();
++        crv::paintLake(c, crv::LakeShape::round(ctr.x() - x0, ctr.y() - y0, radius), lo);
++    }
++    crv::finish(c);
++    QStringList notes;
++    for (const std::string &n : c.notes) notes << QString::fromStdString(n);
++
++    if (preview) {
++        std::vector<uint32_t> argb(c.label.size(), 0);
++        for (size_t i = 0; i < c.label.size(); ++i) argb[i] = c.label[i] <= crv::Ford ? kWaterArgb[c.label[i]] : 0u;
++        cindersSetMarks("water", x0, y0, z, w, h, std::move(argb));
++    } else {
++        cindersDropMarks("water");
++    }
++    const int bridgeH = options.value(QStringLiteral("bridgeH")).toInt();
++    const int bridgeV = options.value(QStringLiteral("bridgeV")).toInt();
++    int laid = 0, bridges = 0;
++    if (!preview) {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        const int savedFloor = m_navigationController.floor();
++        m_navigationController.floor() = z; // the border logic works on the current floor
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        auto touch = [&](int mx, int my) {
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(mx + dx, my + dy));
++        };
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const uint8_t l = c.at(x, y);
++                if (l != crv::Water && l != crv::Deep) continue;
++                const int id = st.grounds.pickId(l == crv::Deep ? deep : water, 1, x0 + x, y0 + y);
++                if (id <= 0) continue;
++                placeItemOnFloor(x0 + x, y0 + y, z, id);
++                touch(x0 + x, y0 + y);
++                ++laid;
++            }
++        // a river running east-west takes a bridge running north-south (the vertical item), and the other way
++        for (const crv::Crossing &b : c.bridges) {
++            const int id = b.flow == crv::FlowEW ? bridgeV : bridgeH;
++            if (id <= 0) continue;
++            placeItemOnFloor(x0 + b.x, y0 + b.y, z, id);
++            touch(x0 + b.x, y0 + b.y);
++            ++bridges;
++        }
++        cindersEndEdit(save, borderAt);
++        m_navigationController.floor() = savedFloor;
++    }
++    if (!preview && laid + bridges > 0) {
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    if (!preview && river) m_cindersWaterPoints.clear();
++    if (!preview) emit cindersWaterChanged();
++    if (!c.bridges.empty() && bridgeH <= 0 && bridgeV <= 0) notes << QStringLiteral("no bridge item chosen: the road tiles stay as they are");
++    if (!c.fords.empty()) notes << QStringLiteral("fords keep their road ground");
++    const QString log = QStringLiteral("%1 %2: %3 (%4).%5%6")
++                            .arg(what, preview ? QStringLiteral("preview") : QStringLiteral("laid"),
++                                 QString::fromStdString(crv::summary(c, false)), QString::fromStdString(crv::summary(c, true)),
++                                 notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'),
++                                 preview || laid + bridges == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), laid);
++    result.insert(QStringLiteral("bridges"), static_cast<int>(c.bridges.size()));
++    result.insert(QStringLiteral("fords"), static_cast<int>(c.fords.size()));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// Enter lays the river (mapview_input.cpp asks before its own keys)
++bool MapView::cindersWaterKey(QKeyEvent *event)
++{
++    if (m_cindersWaterTool != 1 || m_cindersWaterPoints.size() < 2) return false;
++    if (event->key() != Qt::Key_Return && event->key() != Qt::Key_Enter) {
++        if (event->key() != Qt::Key_Escape) return false;
++        clearWaterPoints();
++        return true;
++    }
++    layWater(QVariantMap());
++    return true;
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 14d4fd1..73f60c2 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -41,6 +41,9 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("reachFromHere")) return {"Check reach from here", "Verificar alcance daqui"};
+     if (key == QLatin1String("spawnFill")) return cinders_spawnfill::panelTitle();
+     if (key == QLatin1String("spawnHeat")) return cinders_spawnfill::heatLabel();
++    if (key == QLatin1String("riverBrush")) return cinders_river::riverLabel();
++    if (key == QLatin1String("lakeBrush")) return cinders_river::lakeLabel();
++    if (key == QLatin1String("waterFord")) return cinders_river::fordLabel();
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+index 8a5715c..c89bcca 100644
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -353,6 +353,16 @@ void MapView::mousePressEvent(QMouseEvent *event)
+         return;
+     }
+ 
++    // Cinders of Chaos: with the river or lake brush on, a left click adds a river point or sets the lake's centre
++    if (m_cindersWaterTool != 0 && event->button() == Qt::LeftButton) {
++        const QPoint tile = tileAtScreen(event->position());
++        m_hoverX = tile.x();
++        m_hoverY = tile.y();
++        addWaterPoint(tile.x(), tile.y());
++        event->accept();
++        return;
++    }
++
+     // Cinders of Chaos (O839): with the road brush on, a left click adds a road point (the palette bar lays the road)
+     if (m_cindersRoadBrush && event->button() == Qt::LeftButton) {
+         const QPoint tile = tileAtScreen(event->position());
+@@ -543,6 +553,12 @@ void MapView::mousePressEvent(QMouseEvent *event)
+ 
+ void MapView::mouseDoubleClickEvent(QMouseEvent *event)
+ {
++    // Cinders of Chaos: a double-click lays the river of the river brush
++    if (m_cindersWaterTool == 1 && event->button() == Qt::LeftButton) {
++        layWater(QVariantMap());
++        event->accept();
++        return;
++    }
+     if (event->button() != Qt::LeftButton
+         || event->modifiers().testAnyFlags(Qt::ShiftModifier
+                                            | Qt::ControlModifier
+@@ -880,6 +896,7 @@ void MapView::zoomAt(int steps, qreal px, qreal py)
+ 
+ void MapView::keyPressEvent(QKeyEvent *event)
+ {
++    if (cindersWaterKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter lays the river, Esc drops its points
+     if (m_generationPaintMode && event->key()==Qt::Key_Escape) {m_generationPaintMode=0;m_generationDrawing=false;emit generationMaskChanged();emit generationBrushStopped();event->accept();return;}
+ 
+     const auto matches = [this, event](const char *id, const char *defaultShortcut) {
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 21bca54..ec5e75a 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -877,6 +877,16 @@ DmeMenuBar {
+                      && menuBar.cindersSpawnFillDialog !== null && menuBar.cindersSpawnFillDialog !== undefined
+             onTriggered: menuBar.cindersSpawnFillDialog.open()
+         }
++        // Cinders of Chaos: the river brush of the brush size box (clicks add points, Enter lays the river)
++        Action {
++            id: hotkeyAction_water_brush
++            shortcut: menuBar.commandShortcut("water_brush")
++            text: menuBar.mapView.cindersRuleLabel("riverBrush")
++            checkable: true
++            checked: menuBar.mapView.cindersWaterTool === 1
++            enabled: Backend.otbmReader.loaded
++            onTriggered: menuBar.mapView.cindersWaterTool = menuBar.mapView.cindersWaterTool === 1 ? 0 : 1
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/PaletteBrushSizeSelector.qml b/editor/qml/components/PaletteBrushSizeSelector.qml
+index 5363345..2071a8d 100644
+--- a/editor/qml/components/PaletteBrushSizeSelector.qml
++++ b/editor/qml/components/PaletteBrushSizeSelector.qml
+@@ -90,6 +90,63 @@ Item {
+         property int width: 1
+         property string ground: "cinders flagstone floor"
+     }
++    // Cinders of Chaos: the river and lake brush beside the road brush. River: clicks add points, Enter or a double-click
++    // lays it; Lake: the selection, or a click and the radius. Water grounds and bridge items are kept.
++    readonly property bool waterAvailable: !!mapCtrl && typeof mapCtrl.cindersWaterTool === "number"
++    readonly property bool waterShown: waterAvailable && !compact && !framed
++    property var waterGroundNames: []
++    property var waterBridges: []
++    Settings {
++        id: waterSaved
++        category: "cindersWater"
++        property int width: 3
++        property int meander: 15
++        property bool ford: false
++        property int roughness: 35
++        property int islands: 0
++        property int radius: 6
++        property int seed: 1
++        property string water: ""
++        property string deep: ""
++        property int bridgeH: 0
++        property int bridgeV: 0
++    }
++    function waterOptions(preview) {
++        return {
++            preview: preview,
++            width: waterSaved.width,
++            meander: waterSaved.meander / 10,
++            ford: waterSaved.ford,
++            roughness: waterSaved.roughness / 100,
++            islands: waterSaved.islands,
++            radius: waterSaved.radius,
++            seed: waterSaved.seed,
++            water: waterSaved.water,
++            deep: waterSaved.deep,
++            bridgeH: waterSaved.bridgeH,
++            bridgeV: waterSaved.bridgeV
++        };
++    }
++    function pushWater() {
++        if (waterAvailable)
++            mapCtrl.cindersWaterOptions = waterOptions(false);
++    }
++    function loadWaterInfo() {
++        const info = mapCtrl.waterInfo();
++        if (!info.success)
++            return;
++        waterGroundNames = info.grounds;
++        waterBridges = info.bridges;
++        if (waterSaved.water === "")
++            waterSaved.water = info.water;
++        if (waterSaved.deep === "")
++            waterSaved.deep = info.deep;
++        if (waterSaved.bridgeH === 0)
++            waterSaved.bridgeH = info.bridgeH;
++        if (waterSaved.bridgeV === 0)
++            waterSaved.bridgeV = info.bridgeV;
++        pushWater();
++    }
+     // Cinders of Chaos: "Draw on floor below" for ground brushes: the stroke paints floor z + 1 at the same x, y moved
+     // by the offset (-2..2). The switch starts off every session; the offset is kept.
+     readonly property bool belowAvailable: !!mapCtrl && typeof mapCtrl.cindersDrawBelow === "boolean"
+@@ -113,6 +170,7 @@ Item {
+             if (mapCtrl.scatterBrush !== scatterSaved.scatter)
+                 mapCtrl.scatterBrush = scatterSaved.scatter;
+         }
++        pushWater();
+         if (roadAvailable) {
+             mapCtrl.cindersRoadWidth = roadSaved.width;
+             mapCtrl.cindersRoadGround = roadSaved.ground;
+@@ -124,6 +182,7 @@ Item {
+                     + (organicShown ? organicRow.implicitHeight + brushContent.spacing : 0)
+                     + (scatterShown ? scatterRow.implicitHeight + brushContent.spacing : 0)
+                     + (roadShown ? roadRow.implicitHeight + brushContent.spacing : 0)
++                    + (waterShown ? waterRow.implicitHeight + brushContent.spacing : 0)
+                     + (belowShown ? belowRow.implicitHeight + brushContent.spacing : 0)
+     Rectangle {
+         anchors.fill: parent
+@@ -346,6 +405,246 @@ Item {
+         }
+     }
+ 
++    Flow {
++        id: waterRow
++        objectName: "brushWater"
++        readonly property bool on: root.waterAvailable && root.mapCtrl.cindersWaterTool !== 0
++        visible: root.waterShown
++        width: parent.width
++        height: visible ? implicitHeight : 0
++        spacing: 6
++        DmeCheckBox {
++            text: root.waterAvailable ? root.mapCtrl.cindersRuleLabel("riverBrush") : "River brush"
++            checked: root.waterAvailable && root.mapCtrl.cindersWaterTool === 1
++            onClicked: {
++                root.mapCtrl.cindersWaterTool = root.mapCtrl.cindersWaterTool === 1 ? 0 : 1;
++                if (root.mapCtrl.cindersWaterTool !== 0)
++                    root.loadWaterInfo();
++            }
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: "Click river points on the map; Enter or a double-click lays the river (Esc drops the points). Road tiles it crosses become bridges or fords. One undo step."
++        }
++        DmeCheckBox {
++            text: root.waterAvailable ? root.mapCtrl.cindersRuleLabel("lakeBrush") : "Lake brush"
++            checked: root.waterAvailable && root.mapCtrl.cindersWaterTool === 2
++            onClicked: {
++                root.mapCtrl.cindersWaterTool = root.mapCtrl.cindersWaterTool === 2 ? 0 : 2;
++                if (root.mapCtrl.cindersWaterTool !== 0)
++                    root.loadWaterInfo();
++            }
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: "Select an area, or click the lake's centre and set the radius, then Lay lake. One undo step."
++        }
++        Text {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Width"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
++            width: 64
++            from: 1
++            to: 6
++            stepSize: 1
++            value: waterSaved.width
++            onValueModified: {
++                waterSaved.width = value;
++                root.pushWater();
++            }
++        }
++        Text {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Meander x10"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
++            width: 64
++            from: 0
++            to: 30
++            stepSize: 1
++            value: waterSaved.meander
++            onValueModified: {
++                waterSaved.meander = value;
++                root.pushWater();
++            }
++        }
++        DmeCheckBox {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
++            text: root.waterAvailable ? root.mapCtrl.cindersRuleLabel("waterFord") : "Fords"
++            checked: waterSaved.ford
++            onClicked: {
++                waterSaved.ford = !waterSaved.ford;
++                root.pushWater();
++            }
++        }
++        Text {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 2
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Roughness %"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 2
++            width: 64
++            from: 0
++            to: 100
++            stepSize: 5
++            value: waterSaved.roughness
++            onValueModified: {
++                waterSaved.roughness = value;
++                root.pushWater();
++            }
++        }
++        Text {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 2
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Islands"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 2
++            width: 64
++            from: 0
++            to: 6
++            stepSize: 1
++            value: waterSaved.islands
++            onValueModified: {
++                waterSaved.islands = value;
++                root.pushWater();
++            }
++        }
++        Text {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 2
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Radius"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 2
++            width: 64
++            from: 2
++            to: 64
++            stepSize: 1
++            value: waterSaved.radius
++            onValueModified: {
++                waterSaved.radius = value;
++                root.pushWater();
++            }
++        }
++        Text {
++            visible: waterRow.on
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Seed"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: waterRow.on
++            width: 64
++            from: 1
++            to: 999999
++            stepSize: 1
++            value: waterSaved.seed
++            onValueModified: {
++                waterSaved.seed = value;
++                root.pushWater();
++            }
++        }
++        Text {
++            visible: waterRow.on
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Water"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeComboBox {
++            visible: waterRow.on
++            width: Math.min(200, parent.width)
++            model: root.waterGroundNames
++            currentIndex: root.waterGroundNames.indexOf(waterSaved.water)
++            onActivated: index => {
++                waterSaved.water = root.waterGroundNames[index];
++                root.pushWater();
++            }
++        }
++        Text {
++            visible: waterRow.on
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Deep"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeComboBox {
++            visible: waterRow.on
++            width: Math.min(200, parent.width)
++            model: root.waterGroundNames
++            currentIndex: root.waterGroundNames.indexOf(waterSaved.deep)
++            onActivated: index => {
++                waterSaved.deep = root.waterGroundNames[index];
++                root.pushWater();
++            }
++        }
++        Text {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Bridge, east-west item"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
++            width: 64
++            from: 0
++            to: 65535
++            stepSize: 1
++            value: waterSaved.bridgeH
++            onValueModified: {
++                waterSaved.bridgeH = value;
++                root.pushWater();
++            }
++        }
++        Text {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
++            anchors.verticalCenter: parent.verticalCenter
++            text: "north-south item"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
++            width: 64
++            from: 0
++            to: 65535
++            stepSize: 1
++            value: waterSaved.bridgeV
++            onValueModified: {
++                waterSaved.bridgeV = value;
++                root.pushWater();
++            }
++        }
++        DmeButton {
++            visible: waterRow.on
++            text: "Preview"
++            enabled: root.mapCtrl.cindersWaterPointCount > 0 || root.mapCtrl.selectionCount > 0
++            onClicked: root.mapCtrl.layWater(root.waterOptions(true))
++        }
++        DmeButton {
++            objectName: "brushWaterLay"
++            visible: waterRow.on
++            text: (root.waterAvailable && root.mapCtrl.cindersWaterTool === 2 ? "Lay lake" : "Lay river")
++                  + " (" + (root.waterAvailable ? root.mapCtrl.cindersWaterPointCount : 0) + ")"
++            enabled: root.waterAvailable && (root.mapCtrl.cindersWaterTool === 2
++                     ? root.mapCtrl.cindersWaterPointCount > 0 || root.mapCtrl.selectionCount > 0
++                     : root.mapCtrl.cindersWaterPointCount >= 2)
++            onClicked: root.mapCtrl.layWater(root.waterOptions(false))
++        }
++        DmeButton {
++            visible: waterRow.on
++            text: "Clear"
++            onClicked: root.mapCtrl.clearWaterPoints()
++        }
++    }
++
+     Flow {
+         id: belowRow
+         objectName: "brushDrawBelow"

@@ -1,0 +1,541 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 08:01:00 +0000
+Subject: [PATCH 2/5] Shade floors above and draw on floor below
+
+View > "Shade floors above (Andares acima escurecidos)" draws up to two
+floors above the current one (a lower z, inside the same group: the
+surface 0-7 or the underground 8-15) over the current floor, shifted
+up-left by a tile a floor like the floors below, opaque, every colour
+multiplied by 1 - darkness. A slider under it sets the darkness, 0-90 %
+(50 % by default). The renderer draws only the current floor and the
+floors under it upstream, and its "Show shade" darkens the floors
+below; this adds the floors above. Picking and painting stay on the
+current floor.
+
+The brush option "Draw on floor below" (with the brush size, shown for
+a ground brush) makes a ground brush stroke paint floor z + 1 at the
+same x, y, moved by an offset of -2..2 tiles on each axis (0, 0 by
+default), with the editor's own ground brush and borders, inside the
+stroke's undo step. The current floor is swapped for the call only;
+the view never leaves it. Nothing is painted below floor 15. The drag
+rectangle fill and the brush cursor preview stay on the current floor.
+
+The rules (which floors show, the colour factor, the shift, the target
+tile of a stroke and the clamps) are a plain C++17 header without Qt:
+editor/core/cindersfloorshade.h.
+
+MapView gains cindersShadeAbove, cindersShadeAbovePercent,
+cindersDrawBelow, cindersDrawBelowOffsetX and cindersDrawBelowOffsetY,
+renderCindersShadeTop() and renderCindersShadeFactor() for the renderer
+and cindersPaintBelow(), called first by paintAt()
+(editor/map/mapview_cindersfloors.cpp). One new hotkey command,
+unbound.
+
+Result: nothing changes until either option is switched on.
+---
+ CMakeLists.txt                                |  2 +
+ editor/core/cindersfloorshade.h               | 70 ++++++++++++++
+ editor/core/hotkeysettings.cpp                |  1 +
+ editor/map/maprhiview.cpp                     | 21 ++++-
+ editor/map/mapview.h                          | 29 ++++++
+ editor/map/mapview_brush_core.cpp             |  1 +
+ editor/map/mapview_cindersfloors.cpp          | 91 +++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml         | 44 +++++++++
+ .../components/PaletteBrushSizeSelector.qml   | 67 ++++++++++++++
+ 9 files changed, 325 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersfloorshade.h
+ create mode 100644 editor/map/mapview_cindersfloors.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 6ef0b83..ae2b175 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -191,6 +191,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersautobrush.cpp
+     editor/map/mapview_cindersroad.cpp
+     editor/map/mapview_cindersspawns.cpp
++    editor/map/mapview_cindersfloors.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -208,6 +209,7 @@ add_executable(DewralMapEditor
+     editor/core/cindershunt.h
+     editor/core/cindersautodoodad.h
+     editor/core/cindersspawnedit.h
++    editor/core/cindersfloorshade.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersfloorshade.h b/editor/core/cindersfloorshade.h
+new file mode 100644
+index 0000000..85c59b7
+--- /dev/null
++++ b/editor/core/cindersfloorshade.h
+@@ -0,0 +1,70 @@
++#ifndef CINDERSFLOORSHADE_H
++#define CINDERSFLOORSHADE_H
++
++// Cinders of Chaos: the rules of View > "Shade floors above" and of the brush option "Draw on floor below". Plain
++// C++17, no Qt; the renderer (editor/map/maprhiview.cpp) and the brush (editor/map/mapview_cindersfloors.cpp) ask
++// these functions.
++//
++// Shade floors above: the editor draws the current floor and the floors under it; with the option on it also draws
++// up to two floors above the current one (a lower z), inside the same group (the surface 0-7 or the underground
++// 8-15: from floor 8 nothing above shows), on top of the current floor and shifted up-left by a tile a floor like
++// the client does. They are drawn opaque, every colour multiplied by 1 - darkness, the darkness 0-90 %.
++//
++// Draw on floor below: a ground brush stroke paints the floor one below the current one (z + 1) at the same x, y,
++// moved by an offset of -2..2 tiles on each axis (0, 0 by default); nothing below floor 15.
++
++#include <algorithm>
++
++namespace cinders_floorshade {
++
++constexpr int kMaxDarkness = 90; // percent
++constexpr int kFloorsAbove = 2;  // floors drawn above the current one
++constexpr int kMaxOffset = 2;    // tiles, either way
++
++inline int clampDarkness(int percent) { return std::clamp(percent, 0, kMaxDarkness); }
++
++// the colour factor of a shaded floor: 1.0 at 0 %, 0.1 at 90 %
++inline float shadeFactor(int percent) { return 1.0f - static_cast<float>(clampDarkness(percent)) / 100.0f; }
++
++// the highest floor (lowest z) drawn above `current`, or -1 when none is drawn
++inline int topShadedFloor(int current, bool on)
++{
++    if (!on || current <= 0 || current > 15) return -1;
++    const int groupTop = current <= 7 ? 0 : 8;
++    const int top = std::max(groupTop, current - kFloorsAbove);
++    return top < current ? top : -1;
++}
++
++// the floors drawn above `current`, nearest first (the order they are drawn in: the nearest under the farther)
++inline int shadedFloorCount(int current, bool on)
++{
++    const int top = topShadedFloor(current, on);
++    return top < 0 ? 0 : current - top;
++}
++
++// the pixel shift of a floor's sprites against the current floor, the same rule as the floors below
++inline int floorShiftPx(int z, int current) { return (z - current) * 32; }
++
++inline int clampOffset(int tiles) { return std::clamp(tiles, -kMaxOffset, kMaxOffset); }
++
++struct Target {
++    bool ok = false;
++    int x = 0, y = 0, z = 0;
++};
++
++// where a stroke at (x, y) of floor z paints with "Draw on floor below"
++inline Target belowTarget(int x, int y, int z, int offsetX, int offsetY)
++{
++    Target t;
++    if (z < 0 || z >= 15) return t;
++    t.ok = true;
++    t.x = x + clampOffset(offsetX);
++    t.y = y + clampOffset(offsetY);
++    t.z = z + 1;
++    if (t.x < 0 || t.y < 0 || t.x > 65535 || t.y > 65535) t.ok = false;
++    return t;
++}
++
++} // namespace cinders_floorshade
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 2d8789c..80107d3 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -92,6 +92,7 @@ const Command commands[] = {
+     {"in_game_preview_window", "In-game preview window", "View", "Ctrl+Shift+I", "window"},
+     {"show_shade", "Show shade", "View", "Q", "editor"},
+     {"show_lower_floors", "Show lower floors", "View", "Ctrl+W", "editor"},
++    {"shade_floors_above", "Shade floors above", "View", "", "editor"},
+     {"placement_effect", "Placement effect", "View", "", "editor"},
+     {"show_grid", "Show grid", "View", "Shift+G", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+diff --git a/editor/map/maprhiview.cpp b/editor/map/maprhiview.cpp
+index 2d3a338..e2c18ea 100644
+--- a/editor/map/maprhiview.cpp
++++ b/editor/map/maprhiview.cpp
+@@ -132,6 +132,9 @@ public:
+         m_curFloor = m_previewWindow ? previewTopFloor : src->floor();
+         m_botFloor = m_previewWindow ? previewBottomFloor : src->renderBottomFloor();
+         m_showShade = !m_previewWindow && src->renderShowShade();
++        // Cinders: View > "Shade floors above" draws up to two floors above the current one, darkened
++        m_shadeTop = m_previewWindow ? -1 : src->renderCindersShadeTop();
++        m_shadeFactor = src->renderCindersShadeFactor();
+ 
+         const int spill = std::max(4, static_cast<int>(std::ceil(kCacheMargin / ts)) + 2);
+         const int chunk = 32;
+@@ -144,7 +147,7 @@ public:
+ 
+         const bool groundOnly = (ts <= 4);
+ 
+-        const int wMin = m_curFloor;
++        const int wMin = m_shadeTop >= 0 ? m_shadeTop : m_curFloor;
+         const int wMax = m_botFloor;
+ 
+         const bool viewMoved = minCX != m_lastMinCX || minCY != m_lastMinCY
+@@ -526,6 +529,8 @@ public:
+         mixSceneVersion(static_cast<quint32>(w));
+         mixSceneVersion(static_cast<quint32>(h));
+         mixSceneVersion(static_cast<quint64>(m_showShade));
++        mixSceneVersion(static_cast<quint64>(m_shadeTop + 1));
++        mixSceneVersion(static_cast<quint64>(std::lround(m_shadeFactor * 1000.0f)));
+         if (sceneVersion != m_cacheSceneVersion) {
+             m_cacheSceneVersion = sceneVersion;
+             m_cacheDirty = true;
+@@ -620,6 +625,18 @@ public:
+                            {1,1,1,1}, float((z - m_curFloor) * 32), true);
+             }
+         }
++        // Cinders: the floors above, nearest first, opaque and darkened (editor/core/cindersfloorshade.h)
++        if (m_shadeTop >= 0) {
++            const QVector4D shade(m_shadeFactor, m_shadeFactor, m_shadeFactor, 1.0f);
++            for (int z = m_curFloor - 1; z >= m_shadeTop && z >= 0; --z) {
++                for (quint64 key : m_drawList[z]) {
++                    auto it = m_chunkBufs[z].find(key);
++                    if (it != m_chunkBufs[z].end())
++                        sprite(draws, it->second->vbo, it->second->count, matrix,
++                               shade, float((z - m_curFloor) * 32), true);
++                }
++            }
++        }
+         if (m_previewWindow) return;
+         sprite(draws, m_terrainSpriteVbo, m_terrainSpriteCount, matrix, {1,1,1,0.82f});
+         sprite(draws, m_fxVbo, m_fxCount, matrix);
+@@ -971,6 +988,8 @@ public:
+     int m_curFloor = 7, m_botFloor = 7;
+     bool m_useLinear = false;
+     bool m_showShade = true;
++    int m_shadeTop = -1;          // Cinders: the highest floor drawn above the current one, -1 none
++    float m_shadeFactor = 1.0f;   // Cinders: the colour factor of those floors
+     bool m_previewWindow = false;
+     bool m_previewLighting = true;
+     int m_lightingMinimumZoom = 25;
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 0958edf..9143019 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -85,6 +85,11 @@ class MapView : public QQuickItem
+     Q_PROPERTY(QString activeStamp READ activeStamp NOTIFY brushChanged)
+     Q_PROPERTY(bool autoRulesWhilePainting READ autoRulesWhilePainting WRITE setAutoRulesWhilePainting NOTIFY cindersRulesChanged)
+     Q_PROPERTY(QString cindersStatus READ cindersStatus NOTIFY cindersStatusChanged)
++    Q_PROPERTY(bool cindersShadeAbove READ cindersShadeAbove WRITE setCindersShadeAbove NOTIFY cindersViewChanged)
++    Q_PROPERTY(int cindersShadeAbovePercent READ cindersShadeAbovePercent WRITE setCindersShadeAbovePercent NOTIFY cindersViewChanged)
++    Q_PROPERTY(bool cindersDrawBelow READ cindersDrawBelow WRITE setCindersDrawBelow NOTIFY brushParamsChanged)
++    Q_PROPERTY(int cindersDrawBelowOffsetX READ cindersDrawBelowOffsetX WRITE setCindersDrawBelowOffsetX NOTIFY brushParamsChanged)
++    Q_PROPERTY(int cindersDrawBelowOffsetY READ cindersDrawBelowOffsetY WRITE setCindersDrawBelowOffsetY NOTIFY brushParamsChanged)
+     Q_PROPERTY(bool cindersRoadBrush READ cindersRoadBrush WRITE setCindersRoadBrush NOTIFY cindersRoadChanged)
+     Q_PROPERTY(int cindersRoadWidth READ cindersRoadWidth WRITE setCindersRoadWidth NOTIFY cindersRoadChanged)
+     Q_PROPERTY(QString cindersRoadGround READ cindersRoadGround WRITE setCindersRoadGround NOTIFY cindersRoadChanged)
+@@ -483,6 +488,22 @@ public:
+     }
+ 
+     bool renderShowShade() const { return m_showShade; }
++    // Cinders of Chaos: View > "Shade floors above" and the brush option "Draw on floor below"
++    // (mapview_cindersfloors.cpp, editor/core/cindersfloorshade.h). With the shade on, the renderer also draws up to
++    // two floors above the current one, opaque and darkened by cindersShadeAbovePercent (0-90). With "Draw on floor
++    // below" on, a ground brush stroke paints floor z + 1 at the same x, y moved by the offset (-2..2).
++    bool cindersShadeAbove() const { return m_cindersShadeAbove; }
++    void setCindersShadeAbove(bool on);
++    int cindersShadeAbovePercent() const { return m_cindersShadeAbovePercent; }
++    void setCindersShadeAbovePercent(int percent);
++    int renderCindersShadeTop() const;          // the highest floor drawn above, -1 when none
++    float renderCindersShadeFactor() const;     // the colour factor of the floors above
++    bool cindersDrawBelow() const { return m_cindersDrawBelow; }
++    void setCindersDrawBelow(bool on);
++    int cindersDrawBelowOffsetX() const { return m_cindersDrawBelowOffsetX; }
++    void setCindersDrawBelowOffsetX(int tiles);
++    int cindersDrawBelowOffsetY() const { return m_cindersDrawBelowOffsetY; }
++    void setCindersDrawBelowOffsetY(int tiles);
+     bool placeEffect() const { return m_placeEffect; }
+     void setPlaceEffect(bool on) { if (m_placeEffect != on) { m_placeEffect = on; emit placeEffectChanged(); } }
+     int brushSize() const { return m_brushController.size(); }
+@@ -1007,6 +1028,7 @@ signals:
+     void cindersRulesChanged();
+     void cindersStatusChanged();
+     void cindersRoadChanged();
++    void cindersViewChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+     void generationStrokeFinished();
+@@ -1406,6 +1428,13 @@ private:
+     bool cindersLoadGrounds(QString *error);
+     bool cindersSketchPalette(const QString &which, int tolerance, cinders_sketch::Palette &pal, QStringList &notes,
+                               QString *error);
++    bool m_cindersShadeAbove = false;
++    int m_cindersShadeAbovePercent = 50;
++    bool m_cindersDrawBelow = false;
++    int m_cindersDrawBelowOffsetX = 0, m_cindersDrawBelowOffsetY = 0;
++    bool m_cindersPaintingBelow = false;
++    bool cindersDrawBelowApplies() const;
++    bool cindersPaintBelow(int x, int y);
+     bool m_cindersRoadBrush = false;
+     int m_cindersRoadWidth = 1;
+     QString m_cindersRoadGround = QStringLiteral("cinders flagstone floor");
+diff --git a/editor/map/mapview_brush_core.cpp b/editor/map/mapview_brush_core.cpp
+index ebadc73..05d18e1 100644
+--- a/editor/map/mapview_brush_core.cpp
++++ b/editor/map/mapview_brush_core.cpp
+@@ -609,6 +609,7 @@ void MapView::drawDragRect(int x0, int y0, int x1, int y1)
+ 
+ void MapView::paintAt(int x, int y)
+ {
++    if (cindersPaintBelow(x, y)) return; // Cinders: "Draw on floor below" paints floor z + 1 (mapview_cindersfloors.cpp)
+ 
+     if (!m_otbm || (m_brushController.serverId() <= 0 && m_editController.activeZone() == 0 && !m_editController.eraseMode()
+                     && !m_brushController.optionalBorderBrush()
+diff --git a/editor/map/mapview_cindersfloors.cpp b/editor/map/mapview_cindersfloors.cpp
+new file mode 100644
+index 0000000..0000867
+--- /dev/null
++++ b/editor/map/mapview_cindersfloors.cpp
+@@ -0,0 +1,91 @@
++// Cinders of Chaos: View > "Shade floors above" and the brush option "Draw on floor below"
++// (editor/core/cindersfloorshade.h).
++//  - Shade floors above: the renderer (maprhiview.cpp) asks renderCindersShadeTop() and renderCindersShadeFactor();
++//    with the option on it draws up to two floors above the current one over it, opaque, darkened by 0-90 %.
++//  - Draw on floor below: paintAt() hands a ground brush stroke to cindersPaintBelow(), which paints floor z + 1 at
++//    the same x, y (moved by the offset) with the editor's own ground brush and border logic, inside the stroke's
++//    undo group. The current floor is swapped for the call only; the view never leaves it.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "cindersfloorshade.h"
++
++namespace cfs = cinders_floorshade;
++
++void MapView::setCindersShadeAbove(bool on)
++{
++    if (m_cindersShadeAbove == on) return;
++    m_cindersShadeAbove = on;
++    emit cindersViewChanged();
++    emit contentUpdated(); update();
++}
++
++void MapView::setCindersShadeAbovePercent(int percent)
++{
++    percent = cfs::clampDarkness(percent);
++    if (m_cindersShadeAbovePercent == percent) return;
++    m_cindersShadeAbovePercent = percent;
++    emit cindersViewChanged();
++    emit contentUpdated(); update();
++}
++
++int MapView::renderCindersShadeTop() const
++{
++    return cfs::topShadedFloor(m_navigationController.floor(), m_cindersShadeAbove);
++}
++
++float MapView::renderCindersShadeFactor() const
++{
++    return cfs::shadeFactor(m_cindersShadeAbovePercent);
++}
++
++void MapView::setCindersDrawBelow(bool on)
++{
++    if (m_cindersDrawBelow == on) return;
++    m_cindersDrawBelow = on;
++    emit brushParamsChanged();
++}
++
++void MapView::setCindersDrawBelowOffsetX(int tiles)
++{
++    tiles = cfs::clampOffset(tiles);
++    if (m_cindersDrawBelowOffsetX == tiles) return;
++    m_cindersDrawBelowOffsetX = tiles;
++    emit brushParamsChanged();
++}
++
++void MapView::setCindersDrawBelowOffsetY(int tiles)
++{
++    tiles = cfs::clampOffset(tiles);
++    if (m_cindersDrawBelowOffsetY == tiles) return;
++    m_cindersDrawBelowOffsetY = tiles;
++    emit brushParamsChanged();
++}
++
++// the stroke would reach paintGroundBrushAt(): the same order of checks as paintFootprint()
++bool MapView::cindersDrawBelowApplies() const
++{
++    if (!m_cindersDrawBelow || m_cindersPaintingBelow || !m_otbm) return false;
++    if (m_editController.activeZone() != 0 || m_brushController.optionalBorderBrush()) return false;
++    if (m_brushController.houseBrush() > 0 || m_brushController.eraseStroke()) return false;
++    if (m_brushController.stampActive() || m_brushController.spawnBrush()) return false;
++    if (!m_brushController.creatureBrush().isEmpty()) return false;
++    return !m_brushController.groundBrush().isEmpty() && m_brushController.store()
++           && m_brushController.store()->hasData();
++}
++
++bool MapView::cindersPaintBelow(int x, int y)
++{
++    if (!cindersDrawBelowApplies()) return false;
++    int &floor = m_navigationController.floor();
++    const cfs::Target target = cfs::belowTarget(x, y, floor, m_cindersDrawBelowOffsetX, m_cindersDrawBelowOffsetY);
++    if (!target.ok) return true; // nothing below floor 15: the stroke paints nothing
++    const int saved = floor;
++    m_cindersPaintingBelow = true;
++    floor = target.z;
++    paintAt(target.x, target.y);
++    floor = saved;
++    m_cindersPaintingBelow = false;
++    // the auto rules of O839 run on the floor shown after the stroke; a stroke drawn below gives them no box
++    cindersResetStroke();
++    return true;
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 93bcc45..72e462e 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -63,6 +63,23 @@ DmeMenuBar {
+         property: "autoRulesWhilePainting"
+         value: cindersRuleSettings.whilePainting
+     }
++    // Cinders of Chaos: View options of our patches, kept across sessions, all off by default
++    Settings {
++        id: cindersViewSettings
++        category: "cindersView"
++        property bool shadeAbove: false
++        property int shadeAbovePercent: 50
++    }
++    Binding {
++        target: menuBar.mapView
++        property: "cindersShadeAbove"
++        value: cindersViewSettings.shadeAbove
++    }
++    Binding {
++        target: menuBar.mapView
++        property: "cindersShadeAbovePercent"
++        value: cindersViewSettings.shadeAbovePercent
++    }
+     property var cindersRuleGroups: []
+     function refreshCindersRuleGroups() {
+         const info = menuBar.mapView.autoRulesInfo();
+@@ -939,6 +956,33 @@ DmeMenuBar {
+             checked: menuBar.mapView.showLowerFloors
+             onTriggered: menuBar.mapView.showLowerFloors = !menuBar.mapView.showLowerFloors
+         }
++        // Cinders of Chaos: up to two floors above the current one, drawn over it opaque and darkened (0-90 %)
++        Action {
++            id: hotkeyAction_shade_floors_above
++            shortcut: menuBar.commandShortcut("shade_floors_above")
++            text: "Shade floors above (Andares acima escurecidos)"
++            checkable: true
++            checked: cindersViewSettings.shadeAbove
++            onTriggered: cindersViewSettings.shadeAbove = !cindersViewSettings.shadeAbove
++        }
++        DmeMenu {
++            title: "Darkness of floors above: " + cindersViewSettings.shadeAbovePercent + " %"
++            Item {
++                implicitWidth: 240
++                implicitHeight: 36
++                LightingSlider {
++                    objectName: "cindersShadeAboveSlider"
++                    anchors.fill: parent
++                    anchors.leftMargin: 8
++                    anchors.rightMargin: 8
++                    from: 0
++                    to: 90
++                    stepSize: 5
++                    value: cindersViewSettings.shadeAbovePercent
++                    onMoved: cindersViewSettings.shadeAbovePercent = Math.round(value)
++                }
++            }
++        }
+         Action {
+             id: hotkeyAction_placement_effect
+             shortcut: menuBar.commandShortcut("placement_effect")
+diff --git a/editor/qml/components/PaletteBrushSizeSelector.qml b/editor/qml/components/PaletteBrushSizeSelector.qml
+index 1708d6b..5363345 100644
+--- a/editor/qml/components/PaletteBrushSizeSelector.qml
++++ b/editor/qml/components/PaletteBrushSizeSelector.qml
+@@ -90,7 +90,21 @@ Item {
+         property int width: 1
+         property string ground: "cinders flagstone floor"
+     }
++    // Cinders of Chaos: "Draw on floor below" for ground brushes: the stroke paints floor z + 1 at the same x, y moved
++    // by the offset (-2..2). The switch starts off every session; the offset is kept.
++    readonly property bool belowAvailable: !!mapCtrl && typeof mapCtrl.cindersDrawBelow === "boolean"
++    readonly property bool belowShown: belowAvailable && !compact && !framed
++    Settings {
++        id: belowSaved
++        category: "cindersBrush"
++        property int belowOffsetX: 0
++        property int belowOffsetY: 0
++    }
+     Component.onCompleted: {
++        if (belowAvailable) {
++            mapCtrl.cindersDrawBelowOffsetX = belowSaved.belowOffsetX;
++            mapCtrl.cindersDrawBelowOffsetY = belowSaved.belowOffsetY;
++        }
+         if (organicAvailable && mapCtrl.organicBrush !== organicSaved.organic)
+             mapCtrl.organicBrush = organicSaved.organic;
+         if (scatterAvailable) {
+@@ -110,6 +124,7 @@ Item {
+                     + (organicShown ? organicRow.implicitHeight + brushContent.spacing : 0)
+                     + (scatterShown ? scatterRow.implicitHeight + brushContent.spacing : 0)
+                     + (roadShown ? roadRow.implicitHeight + brushContent.spacing : 0)
++                    + (belowShown ? belowRow.implicitHeight + brushContent.spacing : 0)
+     Rectangle {
+         anchors.fill: parent
+         visible: root.fluentUi && !root.compact && !root.framed
+@@ -330,5 +345,57 @@ Item {
+             onClicked: root.mapCtrl.clearRoadPoints()
+         }
+     }
++
++    Flow {
++        id: belowRow
++        objectName: "brushDrawBelow"
++        visible: root.belowShown
++        width: parent.width
++        height: visible ? implicitHeight : 0
++        spacing: 6
++        DmeCheckBox {
++            id: belowCheck
++            text: "Draw on floor below"
++            checked: root.belowAvailable && root.mapCtrl.cindersDrawBelow
++            onClicked: root.mapCtrl.cindersDrawBelow = !root.mapCtrl.cindersDrawBelow
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: "Ground brushes paint the floor one below the current one at the same x, y (moved by the offset), bordered as usual. One undo step a stroke."
++        }
++        Text {
++            visible: belowCheck.checked
++            anchors.verticalCenter: parent.verticalCenter
++            text: "X"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: belowCheck.checked
++            width: 60
++            from: -2
++            to: 2
++            value: root.belowAvailable ? root.mapCtrl.cindersDrawBelowOffsetX : 0
++            onValueModified: {
++                root.mapCtrl.cindersDrawBelowOffsetX = value;
++                belowSaved.belowOffsetX = root.mapCtrl.cindersDrawBelowOffsetX;
++            }
++        }
++        Text {
++            visible: belowCheck.checked
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Y"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: belowCheck.checked
++            width: 60
++            from: -2
++            to: 2
++            value: root.belowAvailable ? root.mapCtrl.cindersDrawBelowOffsetY : 0
++            onValueModified: {
++                root.mapCtrl.cindersDrawBelowOffsetY = value;
++                belowSaved.belowOffsetY = root.mapCtrl.cindersDrawBelowOffsetY;
++            }
++        }
++    }
+     }
+ }

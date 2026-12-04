@@ -1,0 +1,1845 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 11:03:00 +0000
+Subject: [PATCH 4/5] Hunt zones: named zones with floors, a level band and a
+ theme
+
+Tools > "Hunt zones (Zonas de hunt)" shows a panel, docked left or
+right of the map like Check reach, or floating
+(components/CindersHuntZonePanel.qml). It lists each zone's name,
+floors, level band and theme in its own colour:
+
+- Add from selection: the selection's box on the floor shown, on every
+  floor of the zone (floors "7" or "6-8, 10"; empty is the floor
+  shown).
+- Draw polygon: each left click on the map adds a corner at the tile
+  corner nearest the pointer; Enter closes the polygon into a zone,
+  Esc drops it, Backspace takes the last corner back. A tile is inside
+  when its centre is.
+- Edit: the fields of the selected zone (Save changes), Box from
+  selection puts the selection's box in place of its boxes and
+  polygon, Delete, Go to.
+- Validate: the faults of every zone (no name, a name twice, no floor,
+  a floor out of 0-15, a box backwards, a level band backwards, over 4
+  million tiles) and every pair of zones that share tiles with the
+  first shared tile; a double-click on an overlap goes there. Each
+  zone gets its monsters (NPCs left out), walkable tiles and density
+  per 100 walkable tiles on its row.
+
+The zones are drawn on the overlay of 0061: the edge tiles of a zone
+in its colour, the inside a faint wash of it, its name and level band
+at its top left corner, the corners of a polygon being drawn in
+yellow. "Show on map" hides them.
+
+The zones live in <map>.zones.json next to the map, the
+cinders-hunt-zones/1 form the server tools read (a polygon written as
+row boxes plus its corners, a box on every floor). The file is read
+when the map loads and written when the map is saved by hand and the
+zones changed; after a Save As they go next to the new map. Export and
+Import take another file. A faulty zone is left out of the file and
+named. Map statistics (0072) read the zones of the panel when it holds
+any.
+
+The zone rules (inside a box or a polygon, faults, overlaps, counts,
+the file form both ways) are a plain C++17 header without Qt:
+editor/core/cindershuntzone.h.
+
+MapView gains cindersZones(), cindersZoneAdd(),
+cindersZoneDrawStart(), cindersZoneDrawFinish(),
+cindersZoneDrawCancel(), cindersZoneUpdate(), cindersZoneDelete(),
+cindersZoneGoTo(), cindersZonesValidate(), cindersZonesExport(),
+cindersZonesImport(), setCindersZonesShown(), cindersZonesFollowMap(),
+cindersZonesSaveIfChanged(), cindersZoneLabels() and the signal
+cindersZonesUpdated() (editor/map/mapview_cindershuntzone.cpp). One
+new hotkey command, unbound.
+
+Result: nothing on the map changes; the zones are a file next to it.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/cindershuntzone.h                 | 460 +++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  26 +
+ editor/map/mapview_cinders_p.h                |  14 +
+ editor/map/mapview_cindershuntzone.cpp        | 531 ++++++++++++++++++
+ editor/map/mapview_cindersmapstats.cpp        |  33 +-
+ editor/map/mapview_cindersreach.cpp           |   4 +-
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/map/mapview_input.cpp                  |   7 +
+ editor/qml/EditorScene.qml                    |  50 ++
+ .../qml/components/CindersHuntZonePanel.qml   | 343 +++++++++++
+ editor/qml/components/MainMenuBar.qml         |  11 +
+ editor/qml/components/MapOverlay.qml          |  20 +-
+ 15 files changed, 1498 insertions(+), 6 deletions(-)
+ create mode 100644 editor/core/cindershuntzone.h
+ create mode 100644 editor/map/mapview_cindershuntzone.cpp
+ create mode 100644 editor/qml/components/CindersHuntZonePanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c0187ec..6ade109 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -205,6 +205,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindershouse.cpp
+     editor/map/mapview_cindersreplace.cpp
+     editor/map/mapview_cindersmapstats.cpp
++    editor/map/mapview_cindershuntzone.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -238,6 +239,7 @@ add_executable(DewralMapEditor
+     editor/core/cindershousemake.h
+     editor/core/cindersreplace.h
+     editor/core/cindersmapstats.h
++    editor/core/cindershuntzone.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 432bbe9..2a29dc7 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -91,6 +91,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersAutoBrushPanel.qml
+     editor/qml/components/CindersReachPanel.qml
+     editor/qml/components/CindersReplacePanel.qml
++    editor/qml/components/CindersHuntZonePanel.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cindershuntzone.h b/editor/core/cindershuntzone.h
+new file mode 100644
+index 0000000..12f8893
+--- /dev/null
++++ b/editor/core/cindershuntzone.h
+@@ -0,0 +1,460 @@
++#ifndef CINDERSHUNTZONE_H
++#define CINDERSHUNTZONE_H
++
++// Named hunt zones for the map editor (Cinders of Chaos): a zone is a name, its floors, a set of boxes and / or a
++// polygon, a level band and a theme. The core gives the tiles of a zone, the overlaps between zones, and a JSON file
++// the server tools can read (and read back):
++//
++//   {"format": "cinders-hunt-zones/1",
++//    "zones": [{"name", "floors", "boxes": [[x1, y1, x2, y2, z]], "level": [min, max], "theme",
++//               "monsters": {name: count}, "walkable": n, "density": per 100}]}
++//
++// Header only, plain C++17 (cindersjson.h, cinderstilecore.h): no Qt, tested by
++// cinders mapeditor/tools/huntzone_core_test.cpp.
++//
++//  - Boxes are inclusive tile rectangles. A box with z = ANY_FLOOR lies on every floor of the zone; the export writes
++//    one box per floor. A polygon (tile corner coordinates) holds the tiles whose centre lies inside it (even-odd),
++//    on every floor of the zone; the export writes it as row boxes merged down the rows, after the other boxes, and
++//    keeps the corners in "polygon" with the number of those boxes in "polygonBoxes", so the import gets the polygon
++//    back and drops its boxes. Readers that know only "boxes" see the same tiles.
++//  - "monsters" counts the given creatures whose tile is in the zone, "walkable" the zone's tiles the walkable test
++//    passes, "density" creatures per 100 walkable tiles (one decimal; the unit of the hunt audit, O337).
++//  - validate() names every fault of a zone; the export leaves a faulty zone out and names it; the import reads what
++//    it can and names the rest. Nothing crashes on bad input.
++//  - Tiles are listed by floor, then y, then x. A zone over MAX_TILES tiles is refused.
++
++#include "cindersjson.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <climits>
++#include <cmath>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <set>
++#include <string>
++#include <tuple>
++#include <utility>
++#include <vector>
++
++namespace cinders_huntzone {
++
++constexpr int ANY_FLOOR = -1;
++constexpr long MAX_TILES = 4000000;
++
++struct Box {
++    int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
++    int z = ANY_FLOOR;
++};
++
++struct Pt {
++    int x = 0, y = 0;
++};
++
++struct Zone {
++    std::string name;
++    std::vector<int> floors;
++    std::vector<Box> boxes;
++    std::vector<Pt> polygon; // empty = none
++    int levelMin = 0, levelMax = 0;
++    std::string theme;
++};
++
++struct Creature {
++    std::string name;
++    int x = 0, y = 0, z = 0;
++};
++
++struct TilePos {
++    int x = 0, y = 0, z = 0;
++    bool operator<(const TilePos &o) const { return std::tie(z, y, x) < std::tie(o.z, o.y, o.x); }
++    bool operator==(const TilePos &o) const { return x == o.x && y == o.y && z == o.z; }
++};
++
++struct Overlap {
++    int a = 0, b = 0; // zone indexes
++    long shared = 0;
++    TilePos first;    // the first shared tile in reading order
++};
++
++struct Counts {
++    std::map<std::string, long> monsters;
++    long walkable = 0;
++    long creatures = 0;
++    double density = 0.0;
++};
++
++inline cinders_tile::Label panelTitle() { return {"Hunt zones", "Zonas de caça"}; }
++inline cinders_tile::Label exportLabel() { return {"Export hunt zones...", "Exportar zonas de caça..."}; }
++inline cinders_tile::Label overlapLabel() { return {"Zones overlap", "Zonas se sobrepõem"}; }
++
++// ------------------------------------------------------------------ geometry
++
++inline bool inPolygon(const std::vector<Pt> &poly, double px, double py)
++{
++    bool in = false;
++    const size_t n = poly.size();
++    for (size_t i = 0, j = n - 1; i < n; j = i++) {
++        const double xi = poly[i].x, yi = poly[i].y, xj = poly[j].x, yj = poly[j].y;
++        if ((yi > py) != (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) in = !in;
++    }
++    return in;
++}
++
++inline bool onFloor(const Zone &zn, int z) { return std::find(zn.floors.begin(), zn.floors.end(), z) != zn.floors.end(); }
++
++inline bool contains(const Zone &zn, int x, int y, int z)
++{
++    if (!onFloor(zn, z)) return false;
++    for (const Box &b : zn.boxes)
++        if ((b.z == ANY_FLOOR || b.z == z) && x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2) return true;
++    if (zn.polygon.size() >= 3) return inPolygon(zn.polygon, x + 0.5, y + 0.5);
++    return false;
++}
++
++// the bounding box of the zone's area on any floor: x1, y1, x2, y2 (false when it has none)
++inline bool bounds(const Zone &zn, int &x1, int &y1, int &x2, int &y2)
++{
++    bool any = false;
++    x1 = y1 = INT_MAX;
++    x2 = y2 = INT_MIN;
++    auto grow = [&](int ax1, int ay1, int ax2, int ay2) {
++        any = true;
++        x1 = std::min(x1, ax1);
++        y1 = std::min(y1, ay1);
++        x2 = std::max(x2, ax2);
++        y2 = std::max(y2, ay2);
++    };
++    for (const Box &b : zn.boxes) grow(b.x1, b.y1, b.x2, b.y2);
++    if (zn.polygon.size() >= 3) {
++        int px1 = INT_MAX, py1 = INT_MAX, px2 = INT_MIN, py2 = INT_MIN;
++        for (const Pt &p : zn.polygon) {
++            px1 = std::min(px1, p.x);
++            py1 = std::min(py1, p.y);
++            px2 = std::max(px2, p.x);
++            py2 = std::max(py2, p.y);
++        }
++        grow(px1, py1, px2 - 1, py2 - 1); // corners -> tiles
++    }
++    return any && x2 >= x1 && y2 >= y1;
++}
++
++// every fault of one zone ("" text list empty = good)
++inline std::vector<std::string> validate(const Zone &zn)
++{
++    std::vector<std::string> e;
++    const std::string who = zn.name.empty() ? "a zone" : "zone " + zn.name;
++    if (zn.name.empty()) e.push_back("a zone has no name");
++    if (zn.floors.empty()) e.push_back(who + ": no floor");
++    std::set<int> seen;
++    for (int z : zn.floors) {
++        if (z < 0 || z > 15) e.push_back(who + ": floor " + std::to_string(z) + " outside 0-15");
++        if (!seen.insert(z).second) e.push_back(who + ": floor " + std::to_string(z) + " twice");
++    }
++    if (zn.boxes.empty() && zn.polygon.empty()) e.push_back(who + ": no box and no polygon");
++    for (size_t i = 0; i < zn.boxes.size(); ++i) {
++        const Box &b = zn.boxes[i];
++        if (b.x2 < b.x1 || b.y2 < b.y1) e.push_back(who + ": box " + std::to_string(i + 1) + " runs backwards");
++        if (b.z != ANY_FLOOR && !onFloor(zn, b.z))
++            e.push_back(who + ": box " + std::to_string(i + 1) + " on floor " + std::to_string(b.z) + ", not a floor of the zone");
++    }
++    if (!zn.polygon.empty() && zn.polygon.size() < 3) e.push_back(who + ": polygon of fewer than 3 corners");
++    if (zn.levelMin < 0 || zn.levelMax < zn.levelMin)
++        e.push_back(who + ": level band " + std::to_string(zn.levelMin) + "-" + std::to_string(zn.levelMax));
++    int x1, y1, x2, y2;
++    if (e.empty() && bounds(zn, x1, y1, x2, y2)) {
++        const double area = (static_cast<double>(x2) - x1 + 1) * (static_cast<double>(y2) - y1 + 1) *
++                            static_cast<double>(zn.floors.size());
++        if (area > static_cast<double>(MAX_TILES)) e.push_back(who + ": over " + std::to_string(MAX_TILES) + " tiles");
++    }
++    return e;
++}
++
++// every tile of the zone, by floor, y, x (empty for a faulty zone)
++inline std::vector<TilePos> tiles(const Zone &zn)
++{
++    std::vector<TilePos> out;
++    if (!validate(zn).empty()) return out;
++    int x1, y1, x2, y2;
++    if (!bounds(zn, x1, y1, x2, y2)) return out;
++    std::vector<int> floors = zn.floors;
++    std::sort(floors.begin(), floors.end());
++    for (int z : floors)
++        for (int y = y1; y <= y2; ++y)
++            for (int x = x1; x <= x2; ++x)
++                if (contains(zn, x, y, z)) out.push_back({x, y, z});
++    return out;
++}
++
++// names twice and faults of every zone
++inline std::vector<std::string> validateAll(const std::vector<Zone> &zones)
++{
++    std::vector<std::string> e;
++    std::set<std::string> names;
++    for (const Zone &zn : zones) {
++        for (const auto &s : validate(zn)) e.push_back(s);
++        if (!zn.name.empty() && !names.insert(zn.name).second) e.push_back("zone " + zn.name + ": name twice");
++    }
++    return e;
++}
++
++// every pair of zones that share a tile (faulty zones left out)
++inline std::vector<Overlap> overlaps(const std::vector<Zone> &zones)
++{
++    std::vector<Overlap> out;
++    std::vector<std::vector<TilePos>> t(zones.size());
++    for (size_t i = 0; i < zones.size(); ++i) t[i] = tiles(zones[i]);
++    for (size_t a = 0; a < zones.size(); ++a)
++        for (size_t b = a + 1; b < zones.size(); ++b) {
++            if (t[a].empty() || t[b].empty()) continue;
++            int ax1, ay1, ax2, ay2, bx1, by1, bx2, by2;
++            bounds(zones[a], ax1, ay1, ax2, ay2);
++            bounds(zones[b], bx1, by1, bx2, by2);
++            if (ax2 < bx1 || bx2 < ax1 || ay2 < by1 || by2 < ay1) continue;
++            const size_t small = t[a].size() <= t[b].size() ? a : b, other = small == a ? b : a;
++            Overlap o;
++            o.a = static_cast<int>(a);
++            o.b = static_cast<int>(b);
++            for (const TilePos &p : t[small])
++                if (contains(zones[other], p.x, p.y, p.z)) {
++                    if (!o.shared) o.first = p;
++                    ++o.shared;
++                }
++            if (o.shared) out.push_back(o);
++        }
++    return out;
++}
++
++inline std::string overlapText(const std::vector<Zone> &zones, const Overlap &o, bool pt)
++{
++    const std::string at = std::to_string(o.first.x) + "," + std::to_string(o.first.y) + "," + std::to_string(o.first.z);
++    const std::string &a = zones[static_cast<size_t>(o.a)].name, &b = zones[static_cast<size_t>(o.b)].name;
++    return pt ? a + " e " + b + " dividem " + std::to_string(o.shared) + " tile(s), o primeiro em " + at
++              : a + " and " + b + " share " + std::to_string(o.shared) + " tile(s), the first at " + at;
++}
++
++// monsters, walkable tiles and density of a zone
++inline Counts count(const Zone &zn, const std::vector<Creature> &creatures,
++                    const std::function<bool(int, int, int)> &walkable)
++{
++    Counts c;
++    for (const TilePos &p : tiles(zn))
++        if (!walkable || walkable(p.x, p.y, p.z)) ++c.walkable;
++    if (c.walkable == 0 && validate(zn).size()) return c;
++    for (const Creature &m : creatures)
++        if (contains(zn, m.x, m.y, m.z)) {
++            ++c.monsters[m.name];
++            ++c.creatures;
++        }
++    c.density = c.walkable ? std::round(1000.0 * static_cast<double>(c.creatures) / static_cast<double>(c.walkable)) / 10.0 : 0.0;
++    return c;
++}
++
++// the polygon as row boxes, merged down the rows when a run keeps its x range
++inline std::vector<Box> polygonBoxes(const Zone &zn)
++{
++    std::vector<Box> out;
++    if (zn.polygon.size() < 3) return out;
++    int x1 = INT_MAX, y1 = INT_MAX, x2 = INT_MIN, y2 = INT_MIN;
++    for (const Pt &p : zn.polygon) {
++        x1 = std::min(x1, p.x);
++        y1 = std::min(y1, p.y);
++        x2 = std::max(x2, p.x);
++        y2 = std::max(y2, p.y);
++    }
++    std::vector<Box> open; // boxes still growing down
++    for (int y = y1; y < y2; ++y) {
++        std::vector<std::pair<int, int>> runs;
++        for (int x = x1; x < x2; ++x) {
++            if (!inPolygon(zn.polygon, x + 0.5, y + 0.5)) continue;
++            if (!runs.empty() && runs.back().second == x - 1) runs.back().second = x;
++            else runs.push_back({x, x});
++        }
++        std::vector<Box> next;
++        for (const auto &r : runs) {
++            bool grown = false;
++            for (auto &b : open)
++                if (b.x1 == r.first && b.x2 == r.second && b.y2 == y - 1) {
++                    b.y2 = y;
++                    next.push_back(b);
++                    b.x1 = INT_MAX; // taken
++                    grown = true;
++                    break;
++                }
++            if (!grown) next.push_back({r.first, y, r.second, y, ANY_FLOOR});
++        }
++        for (const Box &b : open)
++            if (b.x1 != INT_MAX) out.push_back(b);
++        open = next;
++    }
++    for (const Box &b : open) out.push_back(b);
++    std::sort(out.begin(), out.end(), [](const Box &a, const Box &b) { return std::tie(a.y1, a.x1) < std::tie(b.y1, b.x1); });
++    return out;
++}
++
++// ------------------------------------------------------------------ JSON
++
++namespace detail {
++inline cinders_json::Value boxValue(const Box &b, int z)
++{
++    cinders_json::Value v = cinders_json::Value::array();
++    for (int n : {b.x1, b.y1, b.x2, b.y2, z}) v.push(cinders_json::Value::number(n));
++    return v;
++}
++} // namespace detail
++
++struct ExportResult {
++    cinders_json::Value json;
++    std::string text;
++    std::vector<std::string> skipped; // faulty zones, named
++};
++
++inline ExportResult exportZones(const std::vector<Zone> &zones, const std::vector<Creature> &creatures,
++                                const std::function<bool(int, int, int)> &walkable, int indent = 1)
++{
++    using cinders_json::Value;
++    ExportResult r;
++    r.json = Value::object();
++    r.json.set("format", Value::string("cinders-hunt-zones/1"));
++    Value list = Value::array();
++    std::set<std::string> names;
++    for (const Zone &zn : zones) {
++        std::vector<std::string> e = validate(zn);
++        if (!zn.name.empty() && !names.insert(zn.name).second) e.push_back("zone " + zn.name + ": name twice");
++        if (!e.empty()) {
++            for (const auto &s : e) r.skipped.push_back(s);
++            continue;
++        }
++        std::vector<int> floors = zn.floors;
++        std::sort(floors.begin(), floors.end());
++        Value o = Value::object();
++        o.set("name", Value::string(zn.name));
++        Value fl = Value::array();
++        for (int z : floors) fl.push(Value::number(z));
++        o.set("floors", fl);
++        Value boxes = Value::array();
++        for (const Box &b : zn.boxes) {
++            if (b.z != ANY_FLOOR) boxes.push(detail::boxValue(b, b.z));
++            else
++                for (int z : floors) boxes.push(detail::boxValue(b, z));
++        }
++        const std::vector<Box> pb = polygonBoxes(zn);
++        long polyCount = 0;
++        for (const Box &b : pb)
++            for (int z : floors) {
++                boxes.push(detail::boxValue(b, z));
++                ++polyCount;
++            }
++        o.set("boxes", boxes);
++        o.set("level", cinders_json::pair(zn.levelMin, zn.levelMax));
++        o.set("theme", Value::string(zn.theme));
++        const Counts c = count(zn, creatures, walkable);
++        Value mons = Value::object();
++        for (const auto &kv : c.monsters) mons.set(kv.first, Value::number(static_cast<double>(kv.second)));
++        o.set("monsters", mons);
++        o.set("walkable", Value::number(static_cast<double>(c.walkable)));
++        o.set("density", Value::number(c.density));
++        if (zn.polygon.size() >= 3) {
++            Value poly = Value::array();
++            for (const Pt &p : zn.polygon) poly.push(cinders_json::pair(p.x, p.y));
++            o.set("polygon", poly);
++            o.set("polygonBoxes", Value::number(static_cast<double>(polyCount)));
++        }
++        list.push(o);
++    }
++    r.json.set("zones", list);
++    r.text = cinders_json::dump(r.json, indent);
++    return r;
++}
++
++struct ImportResult {
++    std::vector<Zone> zones;
++    std::vector<Counts> counts; // as written in the file
++    std::vector<std::string> errors;
++};
++
++inline ImportResult importZones(const std::string &text)
++{
++    ImportResult r;
++    cinders_json::Value root;
++    std::string err;
++    if (!cinders_json::parse(text, root, &err)) {
++        r.errors.push_back("not JSON: " + err);
++        return r;
++    }
++    const cinders_json::Value *list = root.get("zones");
++    if (!list || !list->isArray()) {
++        r.errors.push_back("no \"zones\" list");
++        return r;
++    }
++    auto isInt = [](const cinders_json::Value &v) { return v.isNumber() && std::floor(v.num) == v.num; };
++    for (size_t i = 0; i < list->arr.size(); ++i) {
++        const cinders_json::Value &o = list->arr[i];
++        const std::string at = "zone " + std::to_string(i + 1);
++        if (!o.isObject()) {
++            r.errors.push_back(at + ": not an object");
++            continue;
++        }
++        Zone zn;
++        zn.name = o.stringOr("name", "");
++        const std::string who = zn.name.empty() ? at : "zone " + zn.name;
++        bool bad = false;
++        auto fail = [&](const std::string &s) {
++            r.errors.push_back(who + ": " + s);
++            bad = true;
++        };
++        if (const cinders_json::Value *f = o.get("floors"); f && f->isArray()) {
++            for (const auto &z : f->arr)
++                if (isInt(z)) zn.floors.push_back(z.asInt());
++                else fail("a floor is no whole number");
++        } else fail("no floors");
++        if (const cinders_json::Value *bs = o.get("boxes"); bs && bs->isArray()) {
++            for (const auto &b : bs->arr) {
++                if (!b.isArray() || b.arr.size() != 5 ||
++                    !std::all_of(b.arr.begin(), b.arr.end(), [&](const cinders_json::Value &v) { return isInt(v); })) {
++                    fail("a box is not [x1, y1, x2, y2, z]");
++                    continue;
++                }
++                zn.boxes.push_back({b.arr[0].asInt(), b.arr[1].asInt(), b.arr[2].asInt(), b.arr[3].asInt(), b.arr[4].asInt()});
++            }
++        } else if (!o.has("polygon")) fail("no boxes");
++        if (const cinders_json::Value *lv = o.get("level"); lv && lv->isArray() && lv->arr.size() == 2 && isInt(lv->arr[0]) &&
++                                                             isInt(lv->arr[1])) {
++            zn.levelMin = lv->arr[0].asInt();
++            zn.levelMax = lv->arr[1].asInt();
++        } else fail("level is not [min, max]");
++        zn.theme = o.stringOr("theme", "");
++        if (const cinders_json::Value *pg = o.get("polygon"); pg) {
++            if (!pg->isArray()) fail("polygon is no list");
++            else
++                for (const auto &p : pg->arr) {
++                    if (p.isArray() && p.arr.size() == 2 && isInt(p.arr[0]) && isInt(p.arr[1]))
++                        zn.polygon.push_back({p.arr[0].asInt(), p.arr[1].asInt()});
++                    else fail("a polygon corner is not [x, y]");
++                }
++            const int k = o.intOr("polygonBoxes", 0);
++            if (k < 0 || static_cast<size_t>(k) > zn.boxes.size()) fail("polygonBoxes " + std::to_string(k) + " out of range");
++            else zn.boxes.resize(zn.boxes.size() - static_cast<size_t>(k));
++        }
++        Counts c;
++        if (const cinders_json::Value *m = o.get("monsters"); m && m->isObject())
++            for (const auto &kv : m->obj)
++                if (kv.second.isNumber()) {
++                    c.monsters[kv.first] = static_cast<long>(kv.second.asInt());
++                    c.creatures += kv.second.asInt();
++                }
++        c.walkable = static_cast<long>(o.numberOr("walkable", 0));
++        c.density = o.numberOr("density", 0.0);
++        if (!bad)
++            for (const auto &s : validate(zn)) fail(s.substr(s.find(": ") == std::string::npos ? 0 : s.find(": ") + 2));
++        if (bad) continue;
++        r.zones.push_back(zn);
++        r.counts.push_back(c);
++    }
++    return r;
++}
++
++} // namespace cinders_huntzone
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 93fac83..9daffbc 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -88,6 +88,7 @@ const Command commands[] = {
+     {"make_house", "Make House from Selection", "Tools", "", "editor"},
+     {"replace_swap_items", "Replace and Swap Items", "Tools", "", "editor"},
+     {"map_statistics", "Map Statistics", "Tools", "", "editor"},
++    {"hunt_zones", "Hunt Zones", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index c6d1727..ff31e25 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1108,6 +1108,25 @@ public:
+     // English and pt-BR. Nothing on the map changes. cindersMapStatsCsv() writes the CSV of the last run.
+     Q_INVOKABLE QVariantMap cindersMapStats(const QString &scope);
+     Q_INVOKABLE bool cindersMapStatsCsv(const QString &path);
++    // Cinders of Chaos: the "Hunt zones" panel (editor/core/cindershuntzone.h): named zones of boxes and / or a polygon
++    // with floors, a level band and a theme. Added from the selection box or drawn by clicks (Enter closes, Esc
++    // drops), edited, deleted, checked (faults, overlaps, counts per zone), drawn on the map with their names, kept in
++    // <map>.zones.json next to the map (read when the map loads, written on its save when they changed).
++    Q_INVOKABLE QVariantMap cindersZones();
++    Q_INVOKABLE QVariantMap cindersZoneAdd(const QVariantMap &fields);
++    Q_INVOKABLE QVariantMap cindersZoneDrawStart(const QVariantMap &fields);
++    Q_INVOKABLE void cindersZoneDrawCancel();
++    Q_INVOKABLE QVariantMap cindersZoneDrawFinish();
++    Q_INVOKABLE QVariantMap cindersZoneUpdate(int index, const QVariantMap &fields);
++    Q_INVOKABLE bool cindersZoneDelete(int index);
++    Q_INVOKABLE void cindersZoneGoTo(int index);
++    Q_INVOKABLE QVariantMap cindersZonesValidate();
++    Q_INVOKABLE QVariantMap cindersZonesExport(const QString &path);
++    Q_INVOKABLE QVariantMap cindersZonesImport(const QString &path);
++    Q_INVOKABLE void setCindersZonesShown(bool shown);
++    Q_INVOKABLE void cindersZonesFollowMap(bool newMap);
++    Q_INVOKABLE bool cindersZonesSaveIfChanged();
++    Q_INVOKABLE QVariantList cindersZoneLabels(int x0, int y0, int x1, int y1);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1155,6 +1174,7 @@ signals:
+     void cindersMarksChanged();
+     void cindersWaterChanged();
+     void cindersLinkChanged();
++    void cindersZonesUpdated();
+     void generationMaskChanged();
+     void generationBrushChanged();
+     void generationStrokeFinished();
+@@ -1602,6 +1622,12 @@ private:
+     bool cindersThinRegion(int z, int &x0, int &y0, cinders_thin::Input &in, std::vector<std::vector<int>> &indices, QString *error);
+     void cindersLinkFloor(cinders_link::Floors &f, int z, int x0, int y0, int x1, int y1) const;
+     bool cindersLinkPress(QMouseEvent *event);
++    // Cinders of Chaos: hunt zones (mapview_cindershuntzone.cpp): a click adds a polygon corner while one is drawn,
++    // Enter / Esc / Backspace close, drop or take back; the zones' cells on the overlay
++    bool cindersZonePress(QMouseEvent *event);
++    bool cindersZoneKey(QKeyEvent *event);
++    void cindersZonesChanged(bool dirty);
++    void cindersZoneMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     QVector3D m_cindersLinkA, m_cindersLinkB;
+     bool m_cindersLinkHasB = false, m_cindersLinkPicking = false;
+     QElapsedTimer m_effectClock;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index da70160..1b36803 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -35,6 +35,7 @@
+ #include "cindershousemake.h"
+ #include "cindersreplace.h"
+ #include "cindersmapstats.h"
++#include "cindershuntzone.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -47,6 +48,7 @@
+ #include <QString>
+ #include <QStringList>
+ #include <QVariantList>
++#include <QVariantMap>
+ #include <map>
+ #include <string>
+ #include <vector>
+@@ -99,6 +101,18 @@ struct CindersRuleState {
+     // the last map statistics: the CSV for Export CSV and the report (English, then pt-BR)
+     QString statsCsv;
+     QString statsText;
++    // the hunt zones of the map (<map>.zones.json), the map they belong to, changed since read or written, shown on
++    // the overlay; the counts and problems of the last check; the polygon being drawn (corners, its floor, its fields)
++    std::vector<cinders_huntzone::Zone> zones;
++    QString zonesMap;
++    bool zonesDirty = false;
++    bool zonesShown = true;
++    std::vector<cinders_huntzone::Counts> zoneCounts;
++    QVariantList zoneProblems;
++    bool zoneDrawing = false;
++    std::vector<cinders_huntzone::Pt> zoneDraw;
++    int zoneDrawZ = 7;
++    QVariantMap zoneDrawFields;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindershuntzone.cpp b/editor/map/mapview_cindershuntzone.cpp
+new file mode 100644
+index 0000000..7657f3c
+--- /dev/null
++++ b/editor/map/mapview_cindershuntzone.cpp
+@@ -0,0 +1,531 @@
++// Cinders of Chaos: the "Hunt zones (Zonas de hunt)" panel (editor/core/cindershuntzone.h). A zone is a name, its
++// floors, boxes and / or a polygon, a level band and a theme. A zone is added from the selection box or drawn as a
++// polygon by clicks on the map (Enter closes it, Esc drops it); zones are edited, deleted and checked (faults, the
++// overlaps with the first shared tile, and per zone the monsters, the walkable tiles and the density per 100 walkable
++// tiles). The zones are drawn on the map as tinted outlines with their names (a toggle hides them). They live in
++// <map>.zones.json next to the map: loaded when the map loads, written when the map is saved and they changed, and
++// exported or imported by hand. Nothing on the map itself changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QFile>
++#include <QSaveFile>
++#include <algorithm>
++#include <climits>
++#include <cmath>
++
++namespace chz = cinders_huntzone;
++
++namespace {
++
++// the outline colours, one per zone by its place in the list (ARGB)
++constexpr uint32_t kZoneTints[] = {0xffe0a030u, 0xff40b0ffu, 0xff60d060u, 0xffe060c0u, 0xfff06040u, 0xffa080ffu, 0xff40e0d0u, 0xffd0d040u};
++constexpr uint32_t kDrawCorner = 0xffffff40u;
++
++uint32_t tintOf(size_t index)
++{
++    return kZoneTints[index % (sizeof(kZoneTints) / sizeof(kZoneTints[0]))];
++}
++
++QString colourText(uint32_t argb)
++{
++    return QStringLiteral("#%1").arg(argb & 0xffffffu, 6, 16, QLatin1Char('0'));
++}
++
++// "7, 8" or "6-8" -> floors 0-15 (empty text -> the floor given)
++bool parseFloors(const QString &text, int fallback, std::vector<int> &out, QString &why)
++{
++    out.clear();
++    const QString t = text.trimmed();
++    if (t.isEmpty()) {
++        out.push_back(fallback);
++        return true;
++    }
++    for (const QString &part : t.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
++        const QString p = part.trimmed();
++        const int dash = p.indexOf(QLatin1Char('-'), 1);
++        bool ok1 = false, ok2 = true;
++        int a = (dash > 0 ? p.left(dash) : p).trimmed().toInt(&ok1);
++        int b = dash > 0 ? p.mid(dash + 1).trimmed().toInt(&ok2) : a;
++        if (!ok1 || !ok2 || a < 0 || b > 15 || b < a) {
++            why = QStringLiteral("floors: \"%1\" is not a floor 0-15 or a range like 6-8").arg(p);
++            return false;
++        }
++        for (int z = a; z <= b; ++z)
++            if (std::find(out.begin(), out.end(), z) == out.end()) out.push_back(z);
++    }
++    std::sort(out.begin(), out.end());
++    return !out.empty();
++}
++
++QString floorsText(const std::vector<int> &floors)
++{
++    QStringList parts;
++    for (int z : floors) parts << QString::number(z);
++    return parts.join(QStringLiteral(", "));
++}
++
++// the name, floors, level band and theme of fields onto a zone (false and why on a bad floor list)
++bool zoneFields(const QVariantMap &fields, int shownFloor, chz::Zone &zone, QString &why)
++{
++    if (fields.contains(QStringLiteral("name"))) zone.name = fields.value(QStringLiteral("name")).toString().trimmed().toStdString();
++    if (fields.contains(QStringLiteral("floors"))) {
++        std::vector<int> floors;
++        if (!parseFloors(fields.value(QStringLiteral("floors")).toString(), shownFloor, floors, why)) return false;
++        zone.floors = floors;
++    } else if (zone.floors.empty()) {
++        zone.floors.push_back(shownFloor);
++    }
++    if (fields.contains(QStringLiteral("levelMin"))) zone.levelMin = fields.value(QStringLiteral("levelMin")).toInt();
++    if (fields.contains(QStringLiteral("levelMax"))) zone.levelMax = fields.value(QStringLiteral("levelMax")).toInt();
++    if (fields.contains(QStringLiteral("theme"))) zone.theme = fields.value(QStringLiteral("theme")).toString().trimmed().toStdString();
++    return true;
++}
++
++// the creatures of the map (NPCs left out), as the core counts them
++std::vector<chz::Creature> mapCreatures(const OtbmReader *otbm)
++{
++    std::vector<chz::Creature> out;
++    if (!otbm) return out;
++    for (const OtbmTile &tile : otbm->tiles())
++        if (!tile.creature_name.isEmpty() && !tile.creature_is_npc)
++            out.push_back({QString(tile.creature_name).toStdString(), tile.x, tile.y, tile.z});
++    return out;
++}
++
++} // namespace
++
++void MapView::cindersZonesChanged(bool dirty)
++{
++    CindersRuleState &st = cindersState();
++    if (dirty) st.zonesDirty = true;
++    st.zoneCounts.clear();
++    emit cindersMarksChanged();
++    emit cindersZonesUpdated();
++}
++
++QVariantMap MapView::cindersZones()
++{
++    CindersRuleState &st = cindersState();
++    QVariantList rows;
++    for (size_t i = 0; i < st.zones.size(); ++i) {
++        const chz::Zone &zn = st.zones[i];
++        QStringList faults;
++        for (const std::string &e : chz::validate(zn)) faults << QString::fromStdString(e);
++        QVariantMap row{{QStringLiteral("index"), static_cast<int>(i)},
++                        {QStringLiteral("name"), QString::fromStdString(zn.name)},
++                        {QStringLiteral("floors"), floorsText(zn.floors)},
++                        {QStringLiteral("levelMin"), zn.levelMin},
++                        {QStringLiteral("levelMax"), zn.levelMax},
++                        {QStringLiteral("theme"), QString::fromStdString(zn.theme)},
++                        {QStringLiteral("boxes"), static_cast<int>(zn.boxes.size())},
++                        {QStringLiteral("corners"), static_cast<int>(zn.polygon.size())},
++                        {QStringLiteral("colour"), colourText(tintOf(i))},
++                        {QStringLiteral("faults"), faults.join(QStringLiteral("; "))},
++                        {QStringLiteral("counted"), false}};
++        if (i < st.zoneCounts.size()) {
++            const chz::Counts &c = st.zoneCounts[i];
++            QStringList mons;
++            for (const auto &kv : c.monsters) mons << QStringLiteral("%1 x%2").arg(QString::fromStdString(kv.first)).arg(kv.second);
++            row.insert(QStringLiteral("counted"), true);
++            row.insert(QStringLiteral("creatures"), static_cast<qint64>(c.creatures));
++            row.insert(QStringLiteral("walkable"), static_cast<qint64>(c.walkable));
++            row.insert(QStringLiteral("density"), c.density);
++            row.insert(QStringLiteral("monsters"), mons.join(QStringLiteral(", ")));
++        }
++        rows.append(row);
++    }
++    return {{QStringLiteral("rows"), rows},
++            {QStringLiteral("shown"), st.zonesShown},
++            {QStringLiteral("dirty"), st.zonesDirty},
++            {QStringLiteral("path"), m_otbm && !m_otbm->filePath().isEmpty() ? cindersZonesPath(m_otbm->filePath()) : QString()},
++            {QStringLiteral("drawing"), st.zoneDrawing},
++            {QStringLiteral("corners"), static_cast<int>(st.zoneDraw.size())},
++            {QStringLiteral("problems"), st.zoneProblems}};
++}
++
++// fields: name, floors ("7" or "6-8, 10"; empty = the floor shown), levelMin, levelMax, theme. The box is the
++// selection's box on the floor shown, on every floor of the zone.
++QVariantMap MapView::cindersZoneAdd(const QVariantMap &fields)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(QStringLiteral("Hunt zones: ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("load a map first."));
++    const int z = m_navigationController.floor();
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        if (!cindersSelectionBox(z, x0, y0, x1, y1)) return fail(QStringLiteral("select an area on the floor shown first."));
++    }
++    chz::Zone zn;
++    QString why;
++    if (!zoneFields(fields, m_navigationController.floor(), zn, why)) return fail(why);
++    zn.boxes.push_back({x0, y0, x1, y1, chz::ANY_FLOOR});
++    CindersRuleState &st = cindersState();
++    st.zones.push_back(zn);
++    cindersZonesChanged(true);
++    const QStringList faults = [&] {
++        QStringList l;
++        for (const std::string &e : chz::validate(zn)) l << QString::fromStdString(e);
++        return l;
++    }();
++    setCindersStatus(QStringLiteral("Hunt zones: %1 added, %2,%3 to %4,%5%6.").arg(QString::fromStdString(zn.name)).arg(x0).arg(y0).arg(x1).arg(y1)
++                         .arg(faults.isEmpty() ? QString() : QStringLiteral(" (") + faults.join(QStringLiteral("; ")) + QLatin1Char(')')));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("index"), static_cast<int>(st.zones.size() - 1));
++    return result;
++}
++
++// polygon drawing: each left click on the map adds a corner (the tile corner nearest the pointer), Enter closes the
++// polygon into a zone with these fields, Esc drops it
++QVariantMap MapView::cindersZoneDrawStart(const QVariantMap &fields)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    chz::Zone probe;
++    QString why;
++    if (!zoneFields(fields, m_navigationController.floor(), probe, why)) {
++        result.insert(QStringLiteral("error"), why);
++        return result;
++    }
++    CindersRuleState &st = cindersState();
++    st.zoneDraw.clear();
++    st.zoneDrawing = true;
++    st.zoneDrawFields = fields;
++    st.zoneDrawZ = m_navigationController.floor();
++    setCindersStatus(QStringLiteral("Hunt zones: click the corners on the map, Enter closes the polygon, Esc drops it."));
++    emit cindersMarksChanged();
++    emit cindersZonesUpdated();
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
++
++void MapView::cindersZoneDrawCancel()
++{
++    if (!m_cindersState || !m_cindersState->zoneDrawing) return;
++    m_cindersState->zoneDrawing = false;
++    m_cindersState->zoneDraw.clear();
++    setCindersStatus(QStringLiteral("Hunt zones: polygon dropped."));
++    emit cindersMarksChanged();
++    emit cindersZonesUpdated();
++}
++
++QVariantMap MapView::cindersZoneDrawFinish()
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    CindersRuleState &st = cindersState();
++    if (!st.zoneDrawing) return result;
++    if (st.zoneDraw.size() < 3) {
++        result.insert(QStringLiteral("error"), QStringLiteral("A polygon needs 3 corners or more."));
++        setCindersStatus(QStringLiteral("Hunt zones: a polygon needs 3 corners or more (%1 now).").arg(st.zoneDraw.size()));
++        return result;
++    }
++    chz::Zone zn;
++    QString why;
++    if (!zoneFields(st.zoneDrawFields, m_navigationController.floor(), zn, why)) {
++        result.insert(QStringLiteral("error"), why);
++        return result;
++    }
++    zn.polygon = st.zoneDraw;
++    st.zones.push_back(zn);
++    st.zoneDrawing = false;
++    st.zoneDraw.clear();
++    cindersZonesChanged(true);
++    setCindersStatus(QStringLiteral("Hunt zones: %1 added with %2 corners.").arg(QString::fromStdString(zn.name)).arg(zn.polygon.size()));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("index"), static_cast<int>(st.zones.size() - 1));
++    return result;
++}
++
++bool MapView::cindersZonePress(QMouseEvent *event)
++{
++    if (!m_cindersState || !m_cindersState->zoneDrawing) return false;
++    if (event->button() != Qt::LeftButton) return false;
++    const qreal ts = std::max(1, m_navigationController.tileSize());
++    const int cx = static_cast<int>(std::lround(m_navigationController.originX() + event->position().x() / ts));
++    const int cy = static_cast<int>(std::lround(m_navigationController.originY() + event->position().y() / ts));
++    auto &pts = m_cindersState->zoneDraw;
++    if (pts.empty() || pts.back().x != cx || pts.back().y != cy) pts.push_back({cx, cy});
++    setCindersStatus(QStringLiteral("Hunt zones: corner %1 at %2, %3. Enter closes, Esc drops.").arg(pts.size()).arg(cx).arg(cy));
++    emit cindersMarksChanged();
++    emit cindersZonesUpdated();
++    return true;
++}
++
++bool MapView::cindersZoneKey(QKeyEvent *event)
++{
++    if (!m_cindersState || !m_cindersState->zoneDrawing) return false;
++    if (event->key() == Qt::Key_Escape) {
++        cindersZoneDrawCancel();
++        return true;
++    }
++    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
++        cindersZoneDrawFinish();
++        return true;
++    }
++    if (event->key() == Qt::Key_Backspace && !m_cindersState->zoneDraw.empty()) {
++        m_cindersState->zoneDraw.pop_back();
++        emit cindersMarksChanged();
++        emit cindersZonesUpdated();
++        return true;
++    }
++    return false;
++}
++
++// fields as cindersZoneAdd(); "boxFromSelection": true puts the selection's box in place of the zone's boxes and
++// polygon
++QVariantMap MapView::cindersZoneUpdate(int index, const QVariantMap &fields)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    CindersRuleState &st = cindersState();
++    if (index < 0 || index >= static_cast<int>(st.zones.size())) {
++        result.insert(QStringLiteral("error"), QStringLiteral("No zone %1.").arg(index + 1));
++        return result;
++    }
++    chz::Zone zn = st.zones[static_cast<size_t>(index)];
++    QString why;
++    if (!zoneFields(fields, m_navigationController.floor(), zn, why)) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(QStringLiteral("Hunt zones: ") + why);
++        return result;
++    }
++    if (fields.value(QStringLiteral("boxFromSelection")).toBool()) {
++        const int z = m_navigationController.floor();
++        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        if (!cindersSelectionBox(z, x0, y0, x1, y1)) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Select an area on the floor shown first."));
++            return result;
++        }
++        zn.boxes.assign(1, chz::Box{x0, y0, x1, y1, chz::ANY_FLOOR});
++        zn.polygon.clear();
++    }
++    st.zones[static_cast<size_t>(index)] = zn;
++    cindersZonesChanged(true);
++    setCindersStatus(QStringLiteral("Hunt zones: %1 changed.").arg(QString::fromStdString(zn.name)));
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
++
++bool MapView::cindersZoneDelete(int index)
++{
++    CindersRuleState &st = cindersState();
++    if (index < 0 || index >= static_cast<int>(st.zones.size())) return false;
++    const QString name = QString::fromStdString(st.zones[static_cast<size_t>(index)].name);
++    st.zones.erase(st.zones.begin() + index);
++    cindersZonesChanged(true);
++    setCindersStatus(QStringLiteral("Hunt zones: %1 deleted.").arg(name));
++    return true;
++}
++
++void MapView::cindersZoneGoTo(int index)
++{
++    if (!m_cindersState || index < 0 || index >= static_cast<int>(m_cindersState->zones.size())) return;
++    const chz::Zone &zn = m_cindersState->zones[static_cast<size_t>(index)];
++    int x1, y1, x2, y2;
++    if (!chz::bounds(zn, x1, y1, x2, y2) || zn.floors.empty()) return;
++    const int z = std::find(zn.floors.begin(), zn.floors.end(), m_navigationController.floor()) != zn.floors.end()
++                      ? m_navigationController.floor() : zn.floors.front();
++    centerOnPosition((x1 + x2) / 2, (y1 + y2) / 2, z);
++}
++
++// the faults of every zone, the overlaps (each with its first shared tile) and the counts of every good zone
++QVariantMap MapView::cindersZonesValidate()
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    CindersRuleState &st = cindersState();
++    QVariantList problems;
++    for (const std::string &e : chz::validateAll(st.zones))
++        problems.append(QVariantMap{{QStringLiteral("text"), QString::fromStdString(e)}, {QStringLiteral("kind"), QStringLiteral("fault")}});
++    const std::vector<chz::Overlap> ov = chz::overlaps(st.zones);
++    for (const chz::Overlap &o : ov)
++        problems.append(QVariantMap{{QStringLiteral("text"), QString::fromStdString(chz::overlapText(st.zones, o, false))},
++                                    {QStringLiteral("textPt"), QString::fromStdString(chz::overlapText(st.zones, o, true))},
++                                    {QStringLiteral("kind"), QStringLiteral("overlap")},
++                                    {QStringLiteral("x"), o.first.x}, {QStringLiteral("y"), o.first.y}, {QStringLiteral("z"), o.first.z}});
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const std::vector<chz::Creature> creatures = mapCreatures(m_otbm);
++        auto walkable = [this](int x, int y, int z) {
++            const OtbmTile *t = m_otbm->tileAt(x, y, z);
++            return t && cindersWalkKind(t) != 0;
++        };
++        st.zoneCounts.clear();
++        for (const chz::Zone &zn : st.zones) st.zoneCounts.push_back(chz::count(zn, creatures, walkable));
++    }
++    st.zoneProblems = problems;
++    setCindersStatus(problems.isEmpty() ? QStringLiteral("Hunt zones: %1 zone(s), no fault and no overlap.").arg(st.zones.size())
++                                        : QStringLiteral("Hunt zones: %1 problem(s), %2 overlap(s).").arg(problems.size()).arg(ov.size()));
++    emit cindersZonesUpdated();
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("problems"), problems);
++    return result;
++}
++
++// path empty: <map>.zones.json next to the map. A faulty zone is left out of the file and named.
++QVariantMap MapView::cindersZonesExport(const QString &path)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString target = !path.isEmpty() ? path : m_otbm && !m_otbm->filePath().isEmpty() ? cindersZonesPath(m_otbm->filePath()) : QString();
++    if (target.isEmpty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Save the map first: the zones go next to it."));
++        return result;
++    }
++    CindersRuleState &st = cindersState();
++    chz::ExportResult ex;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const std::vector<chz::Creature> creatures = mapCreatures(m_otbm);
++        ex = chz::exportZones(st.zones, creatures, [this](int x, int y, int z) {
++            const OtbmTile *t = m_otbm ? m_otbm->tileAt(x, y, z) : nullptr;
++            return t && cindersWalkKind(t) != 0;
++        });
++    }
++    QSaveFile file(target);
++    if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(ex.text + "\n")) < 0 || !file.commit()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Cannot write %1.").arg(target));
++        setCindersStatus(QStringLiteral("Hunt zones: cannot write %1.").arg(target));
++        return result;
++    }
++    QStringList skipped;
++    for (const std::string &s : ex.skipped) skipped << QString::fromStdString(s);
++    if (path.isEmpty() || (m_otbm && target == cindersZonesPath(m_otbm->filePath()))) st.zonesDirty = false;
++    setCindersStatus(QStringLiteral("Hunt zones: %1 written%2.").arg(target,
++                         skipped.isEmpty() ? QString() : QStringLiteral(", left out: ") + skipped.join(QStringLiteral("; "))));
++    emit cindersZonesUpdated();
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("path"), target);
++    result.insert(QStringLiteral("skipped"), skipped);
++    return result;
++}
++
++// path empty: <map>.zones.json next to the map. The zones read replace the list.
++QVariantMap MapView::cindersZonesImport(const QString &path)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString source = !path.isEmpty() ? path : m_otbm && !m_otbm->filePath().isEmpty() ? cindersZonesPath(m_otbm->filePath()) : QString();
++    QFile file(source);
++    if (source.isEmpty() || !file.open(QIODevice::ReadOnly)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Cannot read %1.").arg(source.isEmpty() ? QStringLiteral("the zone file") : source));
++        return result;
++    }
++    const chz::ImportResult im = chz::importZones(file.readAll().toStdString());
++    QStringList errors;
++    for (const std::string &e : im.errors) errors << QString::fromStdString(e);
++    CindersRuleState &st = cindersState();
++    st.zones = im.zones;
++    st.zoneProblems.clear();
++    cindersZonesChanged(false);
++    st.zonesDirty = !path.isEmpty() && (!m_otbm || source != cindersZonesPath(m_otbm->filePath()));
++    setCindersStatus(QStringLiteral("Hunt zones: %1 zone(s) read from %2%3.").arg(im.zones.size()).arg(source,
++                         errors.isEmpty() ? QString() : QStringLiteral(" (") + errors.join(QStringLiteral("; ")) + QLatin1Char(')')));
++    emit cindersZonesUpdated();
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("zones"), static_cast<int>(im.zones.size()));
++    result.insert(QStringLiteral("errors"), errors);
++    return result;
++}
++
++void MapView::setCindersZonesShown(bool shown)
++{
++    CindersRuleState &st = cindersState();
++    if (st.zonesShown == shown) return;
++    st.zonesShown = shown;
++    emit cindersMarksChanged();
++    emit cindersZonesUpdated();
++}
++
++// a map loaded (newMap) or saved under a new path: the zones of the new map are read when its file is there; after a
++// Save As the zones in the list stay and are written next to the map at the next save
++void MapView::cindersZonesFollowMap(bool newMap)
++{
++    CindersRuleState &st = cindersState();
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++    if (!newMap && mapPath == st.zonesMap) return;
++    if (!newMap && !st.zonesMap.isEmpty() && !st.zones.empty()) {
++        st.zonesMap = mapPath;
++        st.zonesDirty = !mapPath.isEmpty();
++        emit cindersZonesUpdated();
++        return;
++    }
++    const bool hadDirty = st.zonesDirty && !st.zones.empty() && newMap && st.zonesMap != mapPath;
++    st.zones.clear();
++    st.zoneCounts.clear();
++    st.zoneProblems.clear();
++    st.zoneDrawing = false;
++    st.zoneDraw.clear();
++    st.zonesDirty = false;
++    st.zonesMap = mapPath;
++    if (!mapPath.isEmpty() && QFile::exists(cindersZonesPath(mapPath))) cindersZonesImport(QString());
++    else if (hadDirty) setCindersStatus(QStringLiteral("Hunt zones: the zones of the map before were not saved."));
++    emit cindersMarksChanged();
++    emit cindersZonesUpdated();
++}
++
++// after a save of the map by hand: the zones are written next to it when they changed
++bool MapView::cindersZonesSaveIfChanged()
++{
++    if (!m_cindersState || !m_cindersState->zonesDirty) return false;
++    if (!m_otbm || m_otbm->filePath().isEmpty()) return false;
++    m_cindersState->zonesMap = m_otbm->filePath();
++    return cindersZonesExport(QString()).value(QStringLiteral("success")).toBool();
++}
++
++// the overlay cells of the zones on floor z inside the view: the edge tiles of each zone in its tint, the inside a
++// faint wash of it, the corners of a polygon being drawn in yellow
++void MapView::cindersZoneMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out)
++{
++    if (!m_cindersState || !m_cindersState->zonesShown) return;
++    const CindersRuleState &st = *m_cindersState;
++    for (size_t i = 0; i < st.zones.size(); ++i) {
++        const chz::Zone &zn = st.zones[i];
++        if (!chz::onFloor(zn, z)) continue;
++        int bx1, by1, bx2, by2;
++        if (!chz::bounds(zn, bx1, by1, bx2, by2)) continue;
++        const int ax = std::max(x0, bx1), ay = std::max(y0, by1), cx = std::min(x1, bx2), cy = std::min(y1, by2);
++        const uint32_t edge = (tintOf(i) & 0x00ffffffu) | 0xb0000000u, wash = (tintOf(i) & 0x00ffffffu) | 0x1c000000u;
++        for (int y = ay; y <= cy; ++y)
++            for (int x = ax; x <= cx; ++x) {
++                if (!chz::contains(zn, x, y, z)) continue;
++                const bool rim = !chz::contains(zn, x - 1, y, z) || !chz::contains(zn, x + 1, y, z) || !chz::contains(zn, x, y - 1, z)
++                                 || !chz::contains(zn, x, y + 1, z);
++                out << x << y << static_cast<qint64>(rim ? edge : wash);
++            }
++    }
++    if (st.zoneDrawing && z == st.zoneDrawZ)
++        for (const chz::Pt &p : st.zoneDraw)
++            if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) out << p.x << p.y << static_cast<qint64>(kDrawCorner);
++}
++
++// the name of each zone shown on the floor shown with a part inside the view: x, y (a map tile at the zone's top left
++// corner, kept inside the view), the text and the colour
++QVariantList MapView::cindersZoneLabels(int x0, int y0, int x1, int y1)
++{
++    QVariantList out;
++    if (!m_cindersState || !m_cindersState->zonesShown) return out;
++    const int z = m_navigationController.floor();
++    const CindersRuleState &st = *m_cindersState;
++    for (size_t i = 0; i < st.zones.size(); ++i) {
++        const chz::Zone &zn = st.zones[i];
++        int bx1, by1, bx2, by2;
++        if (!chz::onFloor(zn, z) || !chz::bounds(zn, bx1, by1, bx2, by2)) continue;
++        if (bx2 < x0 || bx1 > x1 || by2 < y0 || by1 > y1) continue;
++        QString text = QString::fromStdString(zn.name);
++        if (zn.levelMax > 0) text += QStringLiteral(" (%1-%2)").arg(zn.levelMin).arg(zn.levelMax);
++        out.append(QVariantMap{{QStringLiteral("x"), std::max(x0, bx1)}, {QStringLiteral("y"), std::max(y0, by1)},
++                               {QStringLiteral("text"), text}, {QStringLiteral("colour"), colourText(tintOf(i))}});
++    }
++    return out;
++}
+diff --git a/editor/map/mapview_cindersmapstats.cpp b/editor/map/mapview_cindersmapstats.cpp
+index 489d75b..17b6240 100644
+--- a/editor/map/mapview_cindersmapstats.cpp
++++ b/editor/map/mapview_cindersmapstats.cpp
+@@ -2,9 +2,9 @@
+ // selection or of the floor shown are streamed to the collector: the ground and the items (names from items.xml, then
+ // items.otb), the creatures (NPCs left out) with the spawn centre that holds them, the house id, the zone flags and
+ // whether a player can walk there. Monster levels come from the monster menu of the full hunts ("hunts.monsters" of
+-// cinders_scenarios.json) when it is there; the hunt zones from the zone file next to the map (<map>.zones.json) when
+-// it is there, one row per box. The dialog shows the report and tabs of the lists; Copy and Export CSV take the last
+-// run. Nothing on the map changes.
++// cinders_scenarios.json) when it is there; the hunt zones from the Hunt zones panel (0073) when it holds any, else
++// from the zone file next to the map (<map>.zones.json) when it is there, one row per box. The dialog shows the
++// report and tabs of the lists; Copy and Export CSV take the last run. Nothing on the map changes.
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "mapview_cinders_p.h"
+@@ -87,6 +87,26 @@ std::vector<cms::Zone> zonesFromFile(const QString &mapPath, QString *source)
+     return zones;
+ }
+ 
++// the hunt zones of the panel (0073) as named boxes: each box on each floor of its zone, the polygon as its row boxes
++std::vector<cms::Zone> zonesFromPanel(const std::vector<cinders_huntzone::Zone> &list)
++{
++    std::vector<cms::Zone> zones;
++    for (const cinders_huntzone::Zone &zn : list) {
++        if (!cinders_huntzone::validate(zn).empty()) continue;
++        std::vector<cinders_huntzone::Box> boxes = zn.boxes;
++        for (const cinders_huntzone::Box &b : cinders_huntzone::polygonBoxes(zn)) boxes.push_back(b);
++        std::vector<cms::Zone> part;
++        for (const cinders_huntzone::Box &b : boxes)
++            for (int z : zn.floors)
++                if (b.z == cinders_huntzone::ANY_FLOOR || b.z == z) part.push_back(cms::Zone{std::string(), b.x1, b.y1, b.x2, b.y2, z});
++        for (size_t i = 0; i < part.size(); ++i) {
++            part[i].name = part.size() == 1 ? zn.name : zn.name + " (box " + std::to_string(i + 1) + ")";
++            zones.push_back(part[i]);
++        }
++    }
++    return zones;
++}
++
+ } // namespace
+ 
+ // scope "map" (every floor), "selection" or "floor" (the floor shown)
+@@ -105,7 +125,12 @@ QVariantMap MapView::cindersMapStats(const QString &scope)
+     timer.start();
+     cms::Options o;
+     QString zoneSource;
+-    o.zones = zonesFromFile(m_otbm->filePath(), &zoneSource);
++    if (m_cindersState && !m_cindersState->zones.empty()) {
++        o.zones = zonesFromPanel(m_cindersState->zones);
++        zoneSource = QStringLiteral("the Hunt zones panel");
++    } else {
++        o.zones = zonesFromFile(m_otbm->filePath(), &zoneSource);
++    }
+     if (loadScenarioTable() && m_huntTable)
+         for (const auto &m : m_huntTable->menu) o.levels[m.name] = m.level;
+     cms::Stats s;
+diff --git a/editor/map/mapview_cindersreach.cpp b/editor/map/mapview_cindersreach.cpp
+index 5415cd5..777b885 100644
+--- a/editor/map/mapview_cindersreach.cpp
++++ b/editor/map/mapview_cindersreach.cpp
+@@ -65,7 +65,8 @@ void MapView::cindersDropMarks(const std::string &name)
+ bool MapView::cindersMarksShown() const
+ {
+     return (m_cindersState && !m_cindersState->marks.empty()) || m_cindersLive.value(QStringLiteral("heat")).toBool()
+-           || m_cindersLive.value(QStringLiteral("light")).toBool() || m_cindersMirror;
++           || m_cindersLive.value(QStringLiteral("light")).toBool() || m_cindersMirror
++           || (m_cindersState && m_cindersState->zonesShown && (!m_cindersState->zones.empty() || m_cindersState->zoneDrawing));
+ }
+ 
+ // the marks of the floor shown inside x0..x1, y0..y1, flat: x, y, argb, x, y, argb, ...
+@@ -91,6 +92,7 @@ QVariantList MapView::cindersOverlayMarks(int x0, int y0, int x1, int y1)
+                     out << x << y << static_cast<qint64>(c);
+                 }
+         }
++    cindersZoneMarks(x0, y0, x1, y1, z, out);
+     cindersHeatMarks(x0, y0, x1, y1, z, out);
+     cindersLightMarks(x0, y0, x1, y1, z, out);
+     return out;
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 9cc14b3..7270589 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -71,6 +71,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("makeHouse")) return {"Make house from selection...", "Criar casa da seleção..."};
+     if (key == QLatin1String("replaceItems")) return {"Replace and swap items...", "Trocar e substituir itens..."};
+     if (key == QLatin1String("mapStats")) return {"Map statistics...", "Estatísticas do mapa..."};
++    if (key == QLatin1String("huntZones")) return {"Hunt zones", "Zonas de hunt"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+index fd34b78..a9ce667 100644
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -359,6 +359,12 @@ void MapView::mousePressEvent(QMouseEvent *event)
+         return;
+     }
+ 
++    // Cinders of Chaos: while a hunt zone polygon is drawn, a left click adds a corner
++    if (cindersZonePress(event)) {
++        event->accept();
++        return;
++    }
++
+     // Cinders of Chaos: with the river or lake brush on, a left click adds a river point or sets the lake's centre
+     if (m_cindersWaterTool != 0 && event->button() == Qt::LeftButton) {
+         const QPoint tile = tileAtScreen(event->position());
+@@ -903,6 +909,7 @@ void MapView::zoomAt(int steps, qreal px, qreal py)
+ void MapView::keyPressEvent(QKeyEvent *event)
+ {
+     if (cindersWaterKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter lays the river, Esc drops its points
++    if (cindersZoneKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter closes a hunt zone polygon, Esc drops it
+     if (m_generationPaintMode && event->key()==Qt::Key_Escape) {m_generationPaintMode=0;m_generationDrawing=false;emit generationMaskChanged();emit generationBrushStopped();event->accept();return;}
+ 
+     const auto matches = [this, event](const char *id, const char *defaultShortcut) {
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index cd09ed7..fa7feec 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -407,6 +407,7 @@ DmeWindow {
+         cindersAutoBrushPrefs: cindersAutoBrushPrefs
+         cindersReachPrefs: cindersReachPrefs
+         cindersReplacePrefs: cindersReplacePrefs
++        cindersHuntZonePrefs: cindersHuntZonePrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -587,16 +588,40 @@ DmeWindow {
+     }
+     readonly property bool cindersReplaceDocked: cindersReplacePrefs.shown && app.started && cindersReplacePrefs.side !== "float"
+     readonly property real cindersReplaceWidth: Math.min(Math.max(320, cindersReplacePrefs.width), Math.max(320, root.width / 3))
++    // Cinders of Chaos: the Hunt zones panel, docked left or right of the map (after Replace and swap items) or floating
++    Settings {
++        id: cindersHuntZonePrefs
++        category: "cindersHuntZones"
++        property bool shown: false
++        property string side: "right"
++        property int width: 340
++        property int floatX: 180
++        property int floatY: 120
++    }
++    readonly property bool cindersHuntZoneDocked: cindersHuntZonePrefs.shown && app.started && cindersHuntZonePrefs.side !== "float"
++    readonly property real cindersHuntZoneWidth: Math.min(Math.max(300, cindersHuntZonePrefs.width), Math.max(300, root.width / 3))
++    // the zones of a map are read when it loads (<map>.zones.json) and written when it is saved by hand and they changed
++    Connections {
++        target: Backend.otbmReader
++        function onLoadedChanged() { workspace.mapView.cindersZonesFollowMap(true); }
++        function onFilePathChanged() { workspace.mapView.cindersZonesFollowMap(false); }
++        function onActivitySave(automatic, success) {
++            if (!automatic && success)
++                workspace.mapView.cindersZonesSaveIfChanged();
++        }
++    }
+     readonly property real mapLeft: baseMapLeft+(previewDocked && prefs.ingamePreviewDockSide==="left" ? previewDockWidth+6 : 0)
+                                     +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="left" ? cindersMapErrorsWidth+6 : 0)
+                                     +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="left" ? cindersAutoBrushWidth+6 : 0)
+                                     +(cindersReachDocked && cindersReachPrefs.side==="left" ? cindersReachWidth+6 : 0)
+                                     +(cindersReplaceDocked && cindersReplacePrefs.side==="left" ? cindersReplaceWidth+6 : 0)
++                                    +(cindersHuntZoneDocked && cindersHuntZonePrefs.side==="left" ? cindersHuntZoneWidth+6 : 0)
+     readonly property real mapRight: baseMapRight+(previewDocked && prefs.ingamePreviewDockSide==="right" ? previewDockWidth+6 : 0)
+                                      +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="right" ? cindersMapErrorsWidth+6 : 0)
+                                      +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="right" ? cindersAutoBrushWidth+6 : 0)
+                                      +(cindersReachDocked && cindersReachPrefs.side==="right" ? cindersReachWidth+6 : 0)
+                                      +(cindersReplaceDocked && cindersReplacePrefs.side==="right" ? cindersReplaceWidth+6 : 0)
++                                     +(cindersHuntZoneDocked && cindersHuntZonePrefs.side==="right" ? cindersHuntZoneWidth+6 : 0)
+     CindersMapErrorsPanel {
+         id: cindersMapErrorsPanel
+         objectName: "cindersMapErrorsPanel"
+@@ -676,6 +701,31 @@ DmeWindow {
+                         - (root.cindersReachDocked && cindersReachPrefs.side === "right" ? root.cindersReachWidth + 6 : 0) - width
+         y: floating ? Math.min(cindersReplacePrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersHuntZonePanel {
++        id: cindersHuntZonePanel
++        objectName: "cindersHuntZonePanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersHuntZonePrefs
++        visible: cindersHuntZonePrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 360 : root.cindersHuntZoneWidth
++        height: floating ? Math.min(640, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersHuntZonePrefs.floatX, root.width - 120)
++                    : cindersHuntZonePrefs.side === "left"
++                      ? root.baseMapLeft + (root.previewDocked && prefs.ingamePreviewDockSide === "left" ? root.previewDockWidth + 6 : 0)
++                        + (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "left" ? root.cindersMapErrorsWidth + 6 : 0)
++                        + (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "left" ? root.cindersAutoBrushWidth + 6 : 0)
++                        + (root.cindersReachDocked && cindersReachPrefs.side === "left" ? root.cindersReachWidth + 6 : 0)
++                        + (root.cindersReplaceDocked && cindersReplacePrefs.side === "left" ? root.cindersReplaceWidth + 6 : 0)
++                      : root.width - root.baseMapRight - (root.previewDocked && prefs.ingamePreviewDockSide === "right" ? root.previewDockWidth + 6 : 0)
++                        - (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "right" ? root.cindersMapErrorsWidth + 6 : 0)
++                        - (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "right" ? root.cindersAutoBrushWidth + 6 : 0)
++                        - (root.cindersReachDocked && cindersReachPrefs.side === "right" ? root.cindersReachWidth + 6 : 0)
++                        - (root.cindersReplaceDocked && cindersReplacePrefs.side === "right" ? root.cindersReplaceWidth + 6 : 0) - width
++        y: floating ? Math.min(cindersHuntZonePrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+diff --git a/editor/qml/components/CindersHuntZonePanel.qml b/editor/qml/components/CindersHuntZonePanel.qml
+new file mode 100644
+index 0000000..f91c608
+--- /dev/null
++++ b/editor/qml/components/CindersHuntZonePanel.qml
+@@ -0,0 +1,343 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the "Hunt zones (Zonas de hunt)" panel (editor/core/cindershuntzone.h). The list shows each
++// zone's name, floors, level band and theme (and its counts after Validate). Add from selection takes the selection's
++// box; Draw polygon takes clicks on the map as corners (Enter closes, Esc drops, Backspace takes the last one back).
++// A selected zone is edited in the fields below (Save changes) or deleted; Validate lists the faults and the overlaps
++// (double-click goes to the first shared tile) and counts the monsters, walkable tiles and density per zone. The zones
++// are drawn on the map with their names (Show on map). They live in <map>.zones.json next to the map, read when the
++// map loads and written when it is saved; Export and Import take another file. Docked left or right of the map, or
++// floating over it.
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var zoneState: ({})
++    property var rows: []
++    property int current: -1
++    property string logText: ""
++    readonly property bool floating: prefs.side === "float"
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function refresh() {
++        if (!mapCtrl)
++            return;
++        zoneState = mapCtrl.cindersZones();
++        rows = zoneState.rows || [];
++        if (current >= rows.length)
++            current = rows.length - 1;
++    }
++    function fields() {
++        return {
++            name: nameField.text,
++            floors: floorsField.text,
++            levelMin: minSpin.value,
++            levelMax: maxSpin.value,
++            theme: themeField.text
++        };
++    }
++    function select(index) {
++        current = index;
++        if (index < 0 || index >= rows.length)
++            return;
++        const r = rows[index];
++        nameField.text = r.name;
++        floorsField.text = r.floors;
++        minSpin.value = r.levelMin;
++        maxSpin.value = r.levelMax;
++        themeField.text = r.theme;
++    }
++    function report(r, okText) {
++        logText = r.success ? okText : "Error: " + r.error;
++        if (appCtrl && !r.success)
++            appCtrl.showToast(logText);
++    }
++
++    Component.onCompleted: refresh()
++    onVisibleChanged: if (visible) refresh()
++    Connections {
++        target: panel.mapCtrl
++        function onCindersZonesUpdated() { panel.refresh(); }
++    }
++
++    FileDialog {
++        id: exportDialog
++        title: "Export hunt zones"
++        fileMode: FileDialog.SaveFile
++        nameFilters: ["Hunt zones (*.zones.json *.json)"]
++        defaultSuffix: "json"
++        onAccepted: {
++            const r = panel.mapCtrl.cindersZonesExport(Backend.fileTools.toLocalFile(selectedFile));
++            panel.report(r, r.success ? "Written: " + r.path + (r.skipped.length > 0 ? " (left out: " + r.skipped.join("; ") + ")" : "") : "");
++        }
++    }
++    FileDialog {
++        id: importDialog
++        title: "Import hunt zones"
++        fileMode: FileDialog.OpenFile
++        nameFilters: ["Hunt zones (*.zones.json *.json)"]
++        onAccepted: {
++            const r = panel.mapCtrl.cindersZonesImport(Backend.fileTools.toLocalFile(selectedFile));
++            panel.report(r, r.success ? r.zones + " zone(s) read" + (r.errors.length > 0 ? " (" + r.errors.join("; ") + ")" : "") : "");
++            panel.current = -1;
++        }
++    }
++
++    Flickable {
++        anchors.fill: parent
++        anchors.margins: 8
++        contentHeight: body.implicitHeight
++        clip: true
++        ScrollBar.vertical: ScrollBar {}
++        Column {
++            id: body
++            width: parent.width
++            spacing: 6
++
++            Rectangle {
++                width: parent.width
++                height: 26
++                color: "transparent"
++                Text {
++                    anchors.left: parent.left
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: panel.mapCtrl.cindersRuleLabel("huntZones")
++                    color: "#e6edf3"
++                    font.bold: true
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    enabled: panel.floating
++                    cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                    property point start
++                    onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                    onPositionChanged: mouse => {
++                        if (!pressed)
++                            return;
++                        panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                        panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                    }
++                }
++                Row {
++                    anchors.right: parent.right
++                    anchors.verticalCenter: parent.verticalCenter
++                    spacing: 4
++                    DmeComboBox {
++                        width: 90
++                        model: ["Left", "Right", "Float"]
++                        currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                        onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                    }
++                    DmeButton {
++                        text: "x"
++                        width: 26
++                        onClicked: {
++                            panel.mapCtrl.cindersZoneDrawCancel();
++                            panel.prefs.shown = false;
++                        }
++                    }
++                }
++            }
++            DmeCheckBox {
++                text: "Show on map (Mostrar no mapa)"
++                checked: panel.zoneState.shown !== false
++                onClicked: panel.mapCtrl.setCindersZonesShown(!(panel.zoneState.shown !== false))
++            }
++            ListView {
++                id: zoneList
++                width: parent.width
++                height: Math.min(180, Math.max(28, contentHeight))
++                clip: true
++                model: panel.rows
++                delegate: Rectangle {
++                    id: zoneRow
++                    required property var modelData
++                    required property int index
++                    width: zoneList.width
++                    height: zoneRow.modelData.counted ? 34 : 22
++                    color: panel.current === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                    Rectangle {
++                        x: 4
++                        y: 7
++                        width: 8
++                        height: 8
++                        color: zoneRow.modelData.colour
++                    }
++                    Column {
++                        x: 16
++                        y: 3
++                        width: parent.width - 20
++                        Text {
++                            width: parent.width
++                            elide: Text.ElideRight
++                            color: zoneRow.modelData.faults !== "" ? "#f0a020" : "#e6edf3"
++                            font.pixelSize: 11
++                            text: zoneRow.modelData.name + "  floors " + zoneRow.modelData.floors + "  level " + zoneRow.modelData.levelMin + "-"
++                                  + zoneRow.modelData.levelMax + (zoneRow.modelData.theme !== "" ? "  " + zoneRow.modelData.theme : "")
++                        }
++                        Text {
++                            visible: zoneRow.modelData.counted === true
++                            width: parent.width
++                            elide: Text.ElideRight
++                            color: "#8b949e"
++                            font.pixelSize: 10
++                            text: zoneRow.modelData.counted ? zoneRow.modelData.creatures + " monster(s), " + zoneRow.modelData.walkable + " walkable, "
++                                                              + zoneRow.modelData.density + " per 100" : ""
++                        }
++                    }
++                    MouseArea {
++                        anchors.fill: parent
++                        onClicked: panel.select(zoneRow.index)
++                        onDoubleClicked: panel.mapCtrl.cindersZoneGoTo(zoneRow.index)
++                    }
++                }
++            }
++            Grid {
++                columns: 2
++                columnSpacing: 6
++                rowSpacing: 4
++                Text { width: 90; text: "Name (Nome)"; color: "#8b949e" }
++                DmeTextField { id: nameField; width: 180 }
++                Text { width: 90; text: "Floors (Andares)"; color: "#8b949e" }
++                DmeTextField { id: floorsField; width: 180; placeholderText: "7 or 6-8; empty: floor shown" }
++                Text { width: 90; text: "Level min"; color: "#8b949e" }
++                DmeSpinBox { id: minSpin; width: 110; from: 0; to: 5000 }
++                Text { width: 90; text: "Level max"; color: "#8b949e" }
++                DmeSpinBox { id: maxSpin; width: 110; from: 0; to: 5000 }
++                Text { width: 90; text: "Theme (Tema)"; color: "#8b949e" }
++                DmeTextField { id: themeField; width: 180 }
++            }
++            Flow {
++                width: parent.width
++                spacing: 4
++                DmeButton {
++                    text: "Add from selection"
++                    enabled: Backend.otbmReader.loaded && panel.mapCtrl.selectionCount > 0 && nameField.text.trim() !== ""
++                    onClicked: {
++                        const r = panel.mapCtrl.cindersZoneAdd(panel.fields());
++                        panel.report(r, "Zone added.");
++                        if (r.success)
++                            panel.current = r.index;
++                    }
++                }
++                DmeButton {
++                    text: panel.zoneState.drawing ? "Close polygon (" + panel.zoneState.corners + ")" : "Draw polygon"
++                    enabled: Backend.otbmReader.loaded && (panel.zoneState.drawing || nameField.text.trim() !== "")
++                    onClicked: {
++                        if (panel.zoneState.drawing) {
++                            const r = panel.mapCtrl.cindersZoneDrawFinish();
++                            panel.report(r, "Zone added.");
++                        } else {
++                            const r = panel.mapCtrl.cindersZoneDrawStart(panel.fields());
++                            panel.report(r, "Click the corners on the map; Enter closes, Esc drops, Backspace takes the last one back.");
++                        }
++                    }
++                }
++                DmeButton {
++                    text: "Cancel drawing"
++                    visible: panel.zoneState.drawing === true
++                    onClicked: panel.mapCtrl.cindersZoneDrawCancel()
++                }
++                DmeButton {
++                    text: "Save changes"
++                    enabled: panel.current >= 0
++                    onClicked: panel.report(panel.mapCtrl.cindersZoneUpdate(panel.current, panel.fields()), "Zone changed.")
++                }
++                DmeButton {
++                    text: "Box from selection"
++                    enabled: panel.current >= 0 && panel.mapCtrl.selectionCount > 0
++                    onClicked: {
++                        const f = panel.fields();
++                        f.boxFromSelection = true;
++                        panel.report(panel.mapCtrl.cindersZoneUpdate(panel.current, f), "Zone box replaced.");
++                    }
++                }
++                DmeButton {
++                    text: "Delete"
++                    enabled: panel.current >= 0
++                    onClicked: {
++                        panel.mapCtrl.cindersZoneDelete(panel.current);
++                        panel.current = -1;
++                    }
++                }
++                DmeButton {
++                    text: "Go to"
++                    enabled: panel.current >= 0
++                    onClicked: panel.mapCtrl.cindersZoneGoTo(panel.current)
++                }
++            }
++            Flow {
++                width: parent.width
++                spacing: 4
++                DmeButton {
++                    text: "Validate"
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: {
++                        const r = panel.mapCtrl.cindersZonesValidate();
++                        panel.report(r, r.success ? (r.problems.length === 0 ? "No fault and no overlap." : r.problems.length + " problem(s).") : "");
++                    }
++                }
++                DmeButton {
++                    text: "Save zones"
++                    enabled: Backend.otbmReader.loaded && panel.zoneState.path !== ""
++                    onClicked: {
++                        const r = panel.mapCtrl.cindersZonesExport("");
++                        panel.report(r, r.success ? "Written: " + r.path : "");
++                    }
++                }
++                DmeButton {
++                    text: "Export..."
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: exportDialog.open()
++                }
++                DmeButton {
++                    text: "Import..."
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: importDialog.open()
++                }
++            }
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                color: "#8b949e"
++                font.pixelSize: 10
++                text: (panel.zoneState.path ? "File: " + panel.zoneState.path + (panel.zoneState.dirty ? " (changed, written when the map is saved)" : "") + "\n" : "")
++                      + (panel.logText === "" ? "Overlaps after Validate: double-click one to go to its first shared tile." : panel.logText)
++            }
++            Repeater {
++                model: panel.zoneState.problems || []
++                delegate: Rectangle {
++                    id: problemRow
++                    required property var modelData
++                    required property int index
++                    width: body.width
++                    height: problemText.implicitHeight + 4
++                    color: index % 2 ? "#161b22" : "transparent"
++                    Text {
++                        id: problemText
++                        x: 4
++                        y: 2
++                        width: parent.width - 8
++                        wrapMode: Text.WordWrap
++                        color: problemRow.modelData.kind === "overlap" ? "#f0a020" : "#f85149"
++                        font.pixelSize: 10
++                        text: problemRow.modelData.text + (problemRow.modelData.textPt ? "\n" + problemRow.modelData.textPt : "")
++                    }
++                    MouseArea {
++                        anchors.fill: parent
++                        enabled: problemRow.modelData.kind === "overlap"
++                        onDoubleClicked: panel.mapCtrl.centerOnPosition(problemRow.modelData.x, problemRow.modelData.y, problemRow.modelData.z)
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 6d17e85..b607669 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -52,6 +52,7 @@ DmeMenuBar {
+     property var cindersLinkDialog
+     property var cindersHouseMakeDialog
+     property var cindersMapStatsDialog
++    property var cindersHuntZonePrefs
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
+@@ -979,6 +980,16 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded && menuBar.cindersMapStatsDialog !== null && menuBar.cindersMapStatsDialog !== undefined
+             onTriggered: menuBar.cindersMapStatsDialog.open()
+         }
++        // Cinders of Chaos: the Hunt zones panel (named zones with floors, a level band and a theme, kept next to the map)
++        Action {
++            id: hotkeyAction_hunt_zones
++            shortcut: menuBar.commandShortcut("hunt_zones")
++            text: menuBar.mapView.cindersRuleLabel("huntZones")
++            checkable: true
++            checked: menuBar.cindersHuntZonePrefs ? menuBar.cindersHuntZonePrefs.shown : false
++            enabled: menuBar.cindersHuntZonePrefs !== null && menuBar.cindersHuntZonePrefs !== undefined
++            onTriggered: menuBar.cindersHuntZonePrefs.shown = !menuBar.cindersHuntZonePrefs.shown
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index a1d33ed..903ee28 100644
+--- a/editor/qml/components/MapOverlay.qml
++++ b/editor/qml/components/MapOverlay.qml
+@@ -46,13 +46,15 @@ Item {
+     // gives x, y, argb for each marked cell of the floor shown in view
+     readonly property bool cindersMarksOn: !!mapCtrl && mapCtrl.cindersMarksShown === true
+     property var cindersMarks: []
++    property var cindersZoneNames: []
+     property real marksOriginX: 0
+     property real marksOriginY: 0
+     onCindersMarksOnChanged: refreshCindersMarks()
+     function refreshCindersMarks() {
+         if (!mapCtrl || !cindersMarksOn) {
+-            if (cindersMarks.length > 0) {
++            if (cindersMarks.length > 0 || cindersZoneNames.length > 0) {
+                 cindersMarks = [];
++                cindersZoneNames = [];
+                 marksCanvas.requestPaint();
+             }
+             return;
+@@ -61,6 +63,8 @@ Item {
+         const x0 = Math.floor(ox) - 1, y0 = Math.floor(oy) - 1;
+         cindersMarks = mapCtrl.cindersOverlayMarks(x0, y0, x0 + Math.ceil(width / currentTileSize) + 2,
+                                                    y0 + Math.ceil(height / currentTileSize) + 2);
++        cindersZoneNames = mapCtrl.cindersZoneLabels(x0 + 1, y0 + 1, x0 + Math.ceil(width / currentTileSize) + 1,
++                                                     y0 + Math.ceil(height / currentTileSize) + 1);
+         marksOriginX = ox;
+         marksOriginY = oy;
+         marksCanvas.requestPaint();
+@@ -288,6 +292,20 @@ Item {
+                              Math.round((marks[i + 1] - overlay.marksOriginY) * tileSize),
+                              Math.ceil(tileSize), Math.ceil(tileSize));
+             }
++            // hunt zones: each zone's name at its top left corner in its colour
++            const names = overlay.cindersZoneNames;
++            if (names.length > 0) {
++                ctx.font = "bold 11px sans-serif";
++                ctx.textBaseline = "top";
++                for (let i = 0; i < names.length; ++i) {
++                    const n = names[i];
++                    const nx = Math.round((n.x - overlay.marksOriginX) * tileSize) + 3, ny = Math.round((n.y - overlay.marksOriginY) * tileSize) + 2;
++                    ctx.fillStyle = "#b0000000";
++                    ctx.fillRect(nx - 2, ny - 1, ctx.measureText(n.text).width + 4, 14);
++                    ctx.fillStyle = n.colour;
++                    ctx.fillText(n.text, nx, ny);
++                }
++            }
+             // symmetry painting: a thin guide through the centre (doubled coordinates: x2 / 2 + 0.5 is the map position)
+             const guide = overlay.mapCtrl ? overlay.mapCtrl.cindersMirrorGuide : null;
+             if (guide && guide.on) {

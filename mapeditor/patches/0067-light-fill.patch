@@ -1,0 +1,1041 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 10:06:00 +0000
+Subject: [PATCH 7/9] Light this area: the fewest lights of a kit for the dark
+ tiles
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The map's right-click menu and Tools > "Light this area... (Iluminar
+esta área...)" open a dialog (dialogs/CindersLightFillDialog.qml) for
+the selected tiles of the floor shown. The walkable tiles are measured
+against a target light level (35 % by default): the lights already
+there (every item whose sprite gives light, its strength the radius in
+tiles, also those up to ten tiles outside the selection) and an ambient
+level. The core then places as few lights as it takes, with the light
+props of a kit of decor_kits.json (only kits with light props are
+offered): hung lights on the wall tiles next to the selection (the
+kit's light_wall_h on a north wall of the room, light_wall_v on a west
+wall), standing lights (light_floor, light_small) on free walkable
+tiles, never closer than the spacing, at most the cap, the seed
+breaking ties.
+
+Preview gives the dark tiles before and after and marks, on the
+overlay of 0061, the tiles that stay dark red, the tiles the new
+lights lift green and the lights yellow. Light lays them in one undo
+step; the status line gives the counts in English and pt-BR.
+
+View > "Show light coverage (Mostrar cobertura de luz)" paints every
+walkable tile in view under the target, darker the less light it
+gets; View > "Light coverage target" sets the target (20, 35, 50 or
+70 %). It reads the map live (the light map of the core) and changes
+nothing.
+
+The rule (the light of a tile from each light, the kit's light props,
+the greedy placement by dark tiles lifted, hung before standing, the
+weights and the seed) is a plain C++17 header without Qt:
+editor/core/cinderslightfill.h (on cindersfurnish.h of 0045 for the
+kits).
+
+MapView gains cindersLightFill(), cindersClearLightFill() and
+cindersLightKits(), and "light" / "lightTarget" of cindersLiveLayers
+(editor/map/mapview_cinderslightfill.cpp). One new hotkey command,
+unbound.
+
+Result: nothing changes until Light is pressed or the coverage is
+turned on; the map changes only on Light.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cinderslightfill.h                | 282 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  10 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cinderslightfill.cpp       | 205 +++++++++++++
+ editor/map/mapview_cindersreach.cpp           |   4 +-
+ editor/map/mapview_cindersrules.cpp           |   2 +
+ editor/qml/EditorScene.qml                    |  18 +-
+ editor/qml/components/MainMenuBar.qml         |  49 ++-
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ editor/qml/dialogs/CindersLightFillDialog.qml | 154 ++++++++++
+ .../qml/tools/CindersLightFillDialogTool.qml  |  11 +
+ 14 files changed, 745 insertions(+), 3 deletions(-)
+ create mode 100644 editor/core/cinderslightfill.h
+ create mode 100644 editor/map/mapview_cinderslightfill.cpp
+ create mode 100644 editor/qml/dialogs/CindersLightFillDialog.qml
+ create mode 100644 editor/qml/tools/CindersLightFillDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7ca00bd..51d2fda 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -199,6 +199,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersplateau.cpp
+     editor/map/mapview_cindersmirror.cpp
+     editor/map/mapview_cinderssmooth.cpp
++    editor/map/mapview_cinderslightfill.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -226,6 +227,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersplateau.h
+     editor/core/cindersmirror.h
+     editor/core/cinderssmooth.h
++    editor/core/cinderslightfill.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 6c622f5..f7923e9 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -93,6 +93,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
++    editor/qml/dialogs/CindersLightFillDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -199,6 +200,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSpawnFillDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
++    editor/qml/tools/CindersLightFillDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cinderslightfill.h b/editor/core/cinderslightfill.h
+new file mode 100644
+index 0000000..ba1ebeb
+--- /dev/null
++++ b/editor/core/cinderslightfill.h
+@@ -0,0 +1,282 @@
++#ifndef CINDERSLIGHTFILL_H
++#define CINDERSLIGHTFILL_H
++
++// Light coverage for the map editor (Cinders of Chaos): find the dark corners of a selection and place as few lights
++// as it takes to lift them, with the light props of a decoration kit.
++//
++// The editor hands in, over a region:
++//  - the walkable tiles (the tiles that count), the hung light candidates (wall tiles a light may hang on, each with
++//    the wall it hangs on: north / h or west / v, or any) and the standing light candidates (floor tiles)
++//  - the lights already there (cell, radius, level), a target level, an ambient level
++//  - the light props (id, radius, level, hung or standing, weight), by hand or from a kit of decor_kits.json
++//    (propsFromKit: light_wall_h / light_wall_v hung, light_floor / light_small standing, radius = the group's light)
++//  - the least distance between two lights, a cap on new lights, a seed
++// The light at a tile is the most any light gives it: level x (1 - distance / radius), never below 0, the distance
++// between tile centres; walls do not stop light (the overlay is a guide, not the client's light). Greedy placement:
++// each step takes the candidate and prop that lift the most dark walkable tiles to the target; at equal gain a hung
++// light before a standing one, then a prop by its weight (seeded), then a cell by a seeded hash. It stops when every
++// walkable tile is lit, nothing lifts a tile or the cap is reached. Out: the placements, the dark count before and
++// after and the light of every tile for an overlay.
++//
++// Header only, plain C++17 on cinderstilecore.h and cindersfurnish.h (for the kit only): no Qt. The same seed gives
++// the same lights. Tested by mapeditor/tools/lightfill_core_test.cpp.
++
++#include "cindersfurnish.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_lightfill {
++
++enum class Kind { Hung = 0, Standing = 1 };
++enum Side : uint8_t { AnySide = 0, WallNorth = 1, WallWest = 2 }; // the wall a hung light hangs on
++
++struct Light {
++    int x = 0, y = 0;
++    double radius = 1.0;
++    double level = 1.0;
++};
++
++struct Prop {
++    int id = 0;
++    double radius = 4.0; // tiles
++    double level = 1.0;  // 0 .. 1
++    Kind kind = Kind::Standing;
++    int weight = 1;
++    uint8_t side = AnySide; // a hung prop drawn for one wall only (torch_h / torch_v)
++    std::string group;
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<uint8_t> walkable; // w * h
++    std::vector<uint8_t> hung;     // w * h: 0 no, else a Side + 1 (1 any, 2 north wall, 3 west wall)
++    std::vector<uint8_t> standing; // w * h: a standing light may go here
++    std::vector<Light> existing;
++};
++
++struct Options {
++    double target = 0.35;  // 0 .. 1
++    double ambient = 0.0;  // 0 .. 1
++    double spacing = 3.0;  // least distance between two lights (0: none)
++    int cap = 32;          // new lights at most
++    uint32_t seed = 1;
++};
++
++struct Placement {
++    int x = 0, y = 0, id = 0;
++    Kind kind = Kind::Standing;
++    double radius = 0.0, level = 0.0;
++    int lifted = 0; // dark tiles this light lifted
++    std::string group;
++};
++
++struct Result {
++    std::vector<Placement> placements;
++    int walkable = 0;
++    int darkBefore = 0, darkAfter = 0;
++    bool capped = false;       // stopped at the cap with dark tiles left
++    std::vector<double> light; // w * h after the placements
++    std::string error;
++};
++
++inline double lightAt(const Light &l, int x, int y)
++{
++    if (l.radius <= 0.0) return 0.0;
++    const double dx = x - l.x, dy = y - l.y;
++    const double f = 1.0 - std::sqrt(dx * dx + dy * dy) / l.radius;
++    return f > 0.0 ? l.level * f : 0.0;
++}
++
++// the light level of every tile of a w x h region
++inline std::vector<double> lightMap(int w, int h, const std::vector<Light> &lights, double ambient)
++{
++    std::vector<double> out(static_cast<size_t>(std::max(0, w * h)), ambient);
++    for (const Light &l : lights) {
++        const int r = static_cast<int>(std::ceil(l.radius));
++        for (int y = std::max(0, l.y - r); y <= std::min(h - 1, l.y + r); ++y)
++            for (int x = std::max(0, l.x - r); x <= std::min(w - 1, l.x + r); ++x) {
++                double &v = out[static_cast<size_t>(y) * w + x];
++                v = std::max(v, lightAt(l, x, y));
++            }
++    }
++    return out;
++}
++
++// the light props of a kit: light_wall_h / light_wall_v hung, light_floor / light_small standing; radius = the
++// group's light, level 1; a group without light is left out
++inline std::vector<Prop> propsFromKit(const cinders_furnish::Kits &kits, const std::string &kit)
++{
++    std::vector<Prop> out;
++    auto k = kits.kits.find(kit);
++    if (k == kits.kits.end()) return out;
++    const struct {
++        const char *role;
++        Kind kind;
++        uint8_t side;
++    } roles[] = {{"light_wall_h", Kind::Hung, WallNorth},
++                 {"light_wall_v", Kind::Hung, WallWest},
++                 {"light_floor", Kind::Standing, AnySide},
++                 {"light_small", Kind::Standing, AnySide}};
++    for (const auto &r : roles)
++        for (const auto &row : k->second.role(r.role)) {
++            auto g = kits.groups.find(row.first);
++            if (g == kits.groups.end() || g->second.light <= 0 || g->second.ids.empty() || row.second <= 0) continue;
++            Prop p;
++            p.id = g->second.ids.front();
++            p.radius = g->second.light;
++            p.kind = r.kind;
++            p.weight = row.second;
++            p.side = r.side;
++            p.group = g->first;
++            out.push_back(p);
++        }
++    return out;
++}
++
++inline Result fill(const Input &in, const std::vector<Prop> &props, const Options &o)
++{
++    Result r;
++    const size_t n = static_cast<size_t>(std::max(0, in.w)) * static_cast<size_t>(std::max(0, in.h));
++    if (in.w <= 0 || in.h <= 0 || in.w > 1024 || in.h > 1024) {
++        r.error = "the region must be 1 .. 1024 tiles each way";
++        return r;
++    }
++    if (in.walkable.size() != n || (!in.hung.empty() && in.hung.size() != n) ||
++        (!in.standing.empty() && in.standing.size() != n)) {
++        r.error = "the walkable, hung and standing masks must hold w x h cells";
++        return r;
++    }
++    if (o.target <= 0.0 || o.target > 1.0 || o.ambient < 0.0 || o.ambient > 1.0 || o.spacing < 0.0 || o.cap < 0) {
++        r.error = "target 0 .. 1, ambient 0 .. 1, spacing and cap 0 or more";
++        return r;
++    }
++    std::vector<Prop> good;
++    for (const Prop &p : props)
++        if (p.id > 0 && p.radius >= 1.0 && p.level > 0.0 && p.weight > 0) good.push_back(p);
++    std::vector<Light> lights = in.existing;
++    r.light = lightMap(in.w, in.h, lights, o.ambient);
++    auto dark = [&](size_t i) { return in.walkable[i] && r.light[i] < o.target - 1e-9; };
++    for (size_t i = 0; i < n; ++i) {
++        r.walkable += in.walkable[i] ? 1 : 0;
++        r.darkBefore += dark(i) ? 1 : 0;
++    }
++    int darkNow = r.darkBefore;
++    std::set<std::pair<int, int>> used;
++    for (const Light &l : lights) used.insert({l.x, l.y});
++    while (darkNow > 0 && static_cast<int>(r.placements.size()) < o.cap) {
++        struct Cand {
++            int x, y;
++            size_t prop;
++        };
++        int bestGain = 0, bestKind = 2;
++        std::vector<Cand> best;
++        for (int y = 0; y < in.h; ++y)
++            for (int x = 0; x < in.w; ++x) {
++                const size_t i = static_cast<size_t>(y) * in.w + x;
++                const uint8_t hungAt = in.hung.empty() ? 0 : in.hung[i];
++                const bool standAt = !in.standing.empty() && in.standing[i];
++                if (!hungAt && !standAt) continue;
++                if (used.count({x, y})) continue;
++                bool spaced = true;
++                for (const Light &l : lights) {
++                    const double dx = x - l.x, dy = y - l.y;
++                    if (std::sqrt(dx * dx + dy * dy) < o.spacing - 1e-9) {
++                        spaced = false;
++                        break;
++                    }
++                }
++                if (!spaced) continue;
++                for (size_t p = 0; p < good.size(); ++p) {
++                    const Prop &pr = good[p];
++                    if (pr.kind == Kind::Hung) {
++                        if (!hungAt) continue;
++                        const uint8_t side = static_cast<uint8_t>(hungAt - 1);
++                        if (pr.side != AnySide && side != AnySide && pr.side != side) continue;
++                    } else if (!standAt) {
++                        continue;
++                    }
++                    const Light l{x, y, pr.radius, pr.level};
++                    const int rr = static_cast<int>(std::ceil(pr.radius));
++                    int gain = 0;
++                    for (int yy = std::max(0, y - rr); yy <= std::min(in.h - 1, y + rr); ++yy)
++                        for (int xx = std::max(0, x - rr); xx <= std::min(in.w - 1, x + rr); ++xx) {
++                            const size_t j = static_cast<size_t>(yy) * in.w + xx;
++                            if (dark(j) && lightAt(l, xx, yy) >= o.target - 1e-9) ++gain;
++                        }
++                    if (gain <= 0) continue;
++                    const int kind = static_cast<int>(pr.kind);
++                    if (gain > bestGain || (gain == bestGain && kind < bestKind)) {
++                        bestGain = gain;
++                        bestKind = kind;
++                        best.clear();
++                    }
++                    if (gain == bestGain && kind == bestKind) best.push_back({x, y, p});
++                }
++            }
++        if (best.empty()) break;
++        // a prop among the tied ones by weight, then a cell by a seeded hash
++        std::vector<size_t> tiedProps;
++        for (const Cand &c : best)
++            if (std::find(tiedProps.begin(), tiedProps.end(), c.prop) == tiedProps.end()) tiedProps.push_back(c.prop);
++        std::sort(tiedProps.begin(), tiedProps.end());
++        std::vector<int> weights;
++        for (size_t p : tiedProps) weights.push_back(good[p].weight);
++        const int step = static_cast<int>(r.placements.size());
++        const int k = cinders_tile::pickWeighted(weights, cinders_tile::unit(o.seed, step, 0, 0x11a7u));
++        const size_t prop = tiedProps[static_cast<size_t>(std::max(0, k))];
++        const Cand *pick = nullptr;
++        uint32_t pickHash = 0;
++        for (const Cand &c : best) {
++            if (c.prop != prop) continue;
++            const uint32_t hsh = cinders_tile::hash4(o.seed, c.x, c.y, 0x11a8u + static_cast<uint32_t>(step));
++            if (!pick || hsh < pickHash || (hsh == pickHash && (c.y < pick->y || (c.y == pick->y && c.x < pick->x)))) {
++                pick = &c;
++                pickHash = hsh;
++            }
++        }
++        const Prop &pr = good[prop];
++        const Light l{pick->x, pick->y, pr.radius, pr.level};
++        Placement pl;
++        pl.x = pick->x;
++        pl.y = pick->y;
++        pl.id = pr.id;
++        pl.kind = pr.kind;
++        pl.radius = pr.radius;
++        pl.level = pr.level;
++        pl.lifted = bestGain;
++        pl.group = pr.group;
++        r.placements.push_back(pl);
++        lights.push_back(l);
++        used.insert({l.x, l.y});
++        const int rr = static_cast<int>(std::ceil(l.radius));
++        for (int yy = std::max(0, l.y - rr); yy <= std::min(in.h - 1, l.y + rr); ++yy)
++            for (int xx = std::max(0, l.x - rr); xx <= std::min(in.w - 1, l.x + rr); ++xx) {
++                double &v = r.light[static_cast<size_t>(yy) * in.w + xx];
++                v = std::max(v, lightAt(l, xx, yy));
++            }
++        darkNow = 0;
++        for (size_t i = 0; i < n; ++i) darkNow += dark(i) ? 1 : 0;
++    }
++    r.darkAfter = darkNow;
++    r.capped = darkNow > 0 && static_cast<int>(r.placements.size()) >= o.cap;
++    return r;
++}
++
++inline cinders_tile::Label menuLabel() { return {"Fill Dark Corners with Light...", "Iluminar cantos escuros..."}; }
++inline cinders_tile::Label overlayLabel() { return {"Show light coverage", "Mostrar cobertura de luz"}; }
++inline cinders_tile::Label kindLabel(Kind k)
++{
++    return k == Kind::Hung ? cinders_tile::Label{"Hung light", "Luz pendurada"}
++                           : cinders_tile::Label{"Standing light", "Luz de chão"};
++}
++inline cinders_tile::Label darkLabel() { return {"Dark tiles", "Pisos escuros"}; }
++
++} // namespace cinders_lightfill
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index dda9a75..a90377a 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -82,6 +82,7 @@ const Command commands[] = {
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+     {"smooth_ground_edges", "Smooth Ground Edges", "Tools", "", "editor"},
++    {"light_area", "Light This Area", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 9bb67fe..fa17fba 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -49,6 +49,7 @@ namespace cinders_usage { class UsageIndex; }
+ namespace cinders_tile { struct Grid; }
+ namespace cinders_sketch { struct Palette; }
+ namespace cinders_path { struct CostGrid; struct Pt; }
++namespace cinders_lightfill { struct Light; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ 
+@@ -1059,6 +1060,12 @@ public:
+     // roughened) by brush and bordered again in one undo step, or marked with "preview".
+     Q_INVOKABLE QVariantMap cindersSmoothEdges(const QVariantMap &options);
+     Q_INVOKABLE void cindersClearSmooth();
++    // Light this area (mapview_cinderslightfill.cpp, editor/core/cinderslightfill.h): the fewest lights of a kit that
++    // lift the selection's dark tiles to the target, one undo step (or marked with "preview"); cindersLiveLayers
++    // "light" / "lightTarget" shows the light coverage in view.
++    Q_INVOKABLE QVariantMap cindersLightFill(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearLightFill();
++    Q_INVOKABLE QVariantList cindersLightKits();
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1546,6 +1553,9 @@ private:
+     void cindersMirrorPaste(int px, int py);
+     bool m_cindersMirror = false, m_cindersMirrorBusy = false, m_cindersMirrorCentreSet = false;
+     int m_cindersMirrorMode = 0, m_cindersMirrorX2 = 2000, m_cindersMirrorY2 = 2000;
++    int cindersLightOf(int serverId) const;
++    std::vector<cinders_lightfill::Light> cindersLightsIn(int x0, int y0, int x1, int y1, int z, int ox, int oy) const;
++    void cindersLightMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 191a48f..51005ca 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -29,6 +29,7 @@
+ #include "cindersplateau.h"
+ #include "cindersmirror.h"
+ #include "cinderssmooth.h"
++#include "cinderslightfill.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cinderslightfill.cpp b/editor/map/mapview_cinderslightfill.cpp
+new file mode 100644
+index 0000000..dda3725
+--- /dev/null
++++ b/editor/map/mapview_cinderslightfill.cpp
+@@ -0,0 +1,205 @@
++// Cinders of Chaos: the map's right-click "Light this area..." and View > "Show light coverage"
++// (editor/core/cinderslightfill.h). The selected walkable tiles of the floor shown are measured against a target light
++// level: the lights already there (any item whose sprite gives light, its strength the radius in tiles) and an
++// ambient level. The core places as few lights as it takes to lift the dark tiles, with the light props of a kit of
++// decor_kits.json: hung lights on the wall tiles next to the selection (on a north wall the kit's light_wall_h, on a
++// west wall light_wall_v), standing lights on free walkable tiles, never closer than the spacing, at most the cap.
++// Preview marks the tiles that stay dark red, the tiles the new lights lift green and the lights yellow; Light lays
++// them in one undo step. The coverage overlay paints the walkable tiles in view under the target by how dark they are;
++// it reads the map live and changes nothing.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <algorithm>
++#include <cmath>
++
++namespace clf = cinders_lightfill;
++
++namespace {
++
++constexpr int kLightSide = 512;
++constexpr int kLightReach = 10; // lights this far outside the region still count
++constexpr uint32_t kStaysDark = 0x80f85149u;
++constexpr uint32_t kLifted = 0x6040c057u;
++constexpr uint32_t kLamp = 0xe0ffe14du;
++
++} // namespace
++
++// the light strength an item's sprite gives (0: none)
++int MapView::cindersLightOf(int serverId) const
++{
++    if (!m_otb || !m_dat) return 0;
++    const int clientId = m_otb->clientIdForServerId(serverId);
++    if (clientId <= 0) return 0;
++    const ClientItem *client = m_dat->itemByClientId(static_cast<uint16_t>(clientId));
++    if (!client || !client->has(ClientProperty::Light)) return 0;
++    return static_cast<int>(client->light_level);
++}
++
++// the lights of x0..x1, y0..y1 on floor z, cells relative to (ox, oy)
++std::vector<cinders_lightfill::Light> MapView::cindersLightsIn(int x0, int y0, int x1, int y1, int z, int ox, int oy) const
++{
++    std::vector<clf::Light> out;
++    m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++        int best = 0;
++        for (const OtbmMapItem &item : tile.items) best = std::max(best, cindersLightOf(item.server_id));
++        if (best > 0) out.push_back(clf::Light{tile.x - ox, tile.y - oy, static_cast<double>(std::min(best, 32)), 1.0});
++    });
++    return out;
++}
++
++// options: preview, kit (a kit of decor_kits.json), target and ambient (0-100 %), spacing, cap, seed
++QVariantMap MapView::cindersLightFill(const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    QString error;
++    if (!cindersLoadKits(&error)) return fail(error);
++    const std::string kit = options.value(QStringLiteral("kit")).toString().toStdString();
++    const std::vector<clf::Prop> props = clf::propsFromKit(cindersState().kits, kit);
++    if (props.empty()) return fail(QStringLiteral("Light this area: the kit \"%1\" has no light props.").arg(QString::fromStdString(kit)));
++    const int z = m_navigationController.floor();
++    int sx0, sy0, sx1, sy1;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1)) return fail(QStringLiteral("Light this area: select the area of this floor first."));
++    // a ring of one tile: the walls round the selection take hung lights
++    const int x0 = std::max(0, sx0 - 1), y0 = std::max(0, sy0 - 1);
++    const int x1 = std::min(65535, sx1 + 1), y1 = std::min(65535, sy1 + 1);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kLightSide || h > kLightSide) return fail(QStringLiteral("Light this area: at most %1 x %1 tiles.").arg(kLightSide - 2));
++    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
++    const BrushStore *store = m_brushController.store();
++    clf::Input in;
++    in.w = w;
++    in.h = h;
++    in.walkable.assign(n, 0);
++    in.hung.assign(n, 0);
++    in.standing.assign(n, 0);
++    std::vector<uint8_t> wall(n, 0);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            const size_t i = static_cast<size_t>(tile.y - y0) * w + (tile.x - x0);
++            const bool selected = m_selectionController.selected().contains(selKey(tile.x, tile.y, z));
++            const int kind = cindersWalkKind(&tile);
++            if (selected && kind != cinders_reach::Blocked) in.walkable[i] = 1;
++            bool plain = kind == cinders_reach::Walkable && !tile.is_house && tile.creature_name.isEmpty();
++            for (size_t k = 1; k < tile.items.size(); ++k) {
++                const int id = tile.items[k].server_id;
++                if (store && store->isWallBrushItem(id)) wall[i] = 1;
++                if (!(store && store->isManagedBorderItem(id))) plain = false;
++            }
++            if (selected && plain) in.standing[i] = 1;
++        });
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const size_t i = static_cast<size_t>(y) * w + x;
++                if (!wall[i]) continue;
++                const bool south = y + 1 < h && in.walkable[i + w], east = x + 1 < w && in.walkable[i + 1];
++                if (south && east) in.hung[i] = 1 + clf::AnySide;
++                else if (south) in.hung[i] = 1 + clf::WallNorth; // a north wall of the room
++                else if (east) in.hung[i] = 1 + clf::WallWest;   // a west wall of the room
++            }
++        in.existing = cindersLightsIn(x0 - kLightReach, y0 - kLightReach, x1 + kLightReach, y1 + kLightReach, z, x0, y0);
++    }
++    clf::Options o;
++    o.target = std::clamp(options.value(QStringLiteral("target"), 35).toDouble(), 1.0, 100.0) / 100.0;
++    o.ambient = std::clamp(options.value(QStringLiteral("ambient"), 0).toDouble(), 0.0, 100.0) / 100.0;
++    o.spacing = std::clamp(options.value(QStringLiteral("spacing"), 3).toDouble(), 0.0, 32.0);
++    o.cap = std::clamp(options.value(QStringLiteral("cap"), 32).toInt(), 0, 500);
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++    const clf::Result r = clf::fill(in, props, o);
++    if (!r.error.empty()) return fail(QStringLiteral("Light this area: %1.").arg(QString::fromStdString(r.error)));
++
++    int laid = 0;
++    if (preview) {
++        const std::vector<double> before = clf::lightMap(w, h, in.existing, o.ambient);
++        std::vector<uint32_t> argb(n, 0);
++        for (size_t i = 0; i < n; ++i) {
++            if (!in.walkable[i]) continue;
++            if (r.light[i] < o.target - 1e-9) argb[i] = kStaysDark;
++            else if (before[i] < o.target - 1e-9) argb[i] = kLifted;
++        }
++        for (const clf::Placement &p : r.placements) argb[static_cast<size_t>(p.y) * w + p.x] = kLamp;
++        cindersSetMarks("lightfill", x0, y0, z, w, h, std::move(argb));
++    } else {
++        cindersDropMarks("lightfill");
++        if (!r.placements.empty()) {
++            std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++            CindersEditSave save;
++            cindersBeginEdit(save);
++            for (const clf::Placement &p : r.placements) {
++                placeItemOnFloor(x0 + p.x, y0 + p.y, z, p.id);
++                ++laid;
++            }
++            cindersEndEdit(save, {});
++            refreshAfterEdit(0);
++            emit contentUpdated();
++            update();
++        }
++    }
++    int hung = 0;
++    for (const clf::Placement &p : r.placements) hung += p.kind == clf::Kind::Hung;
++    const QString log = QStringLiteral("Light this area %1 (%2): %3 lights (%4 hung, %5 standing); %6 %7 of %8 walkable before, %9 after.%10")
++                            .arg(preview ? QStringLiteral("preview") : QStringLiteral("laid"), QString::fromStdString(kit))
++                            .arg(r.placements.size()).arg(hung).arg(static_cast<int>(r.placements.size()) - hung)
++                            .arg(cindersBoth(clf::darkLabel())).arg(r.darkBefore).arg(r.walkable).arg(r.darkAfter)
++                            .arg((r.capped ? QStringLiteral(" The cap was reached.") : QString())
++                                 + (preview || laid == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes.")));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("lights"), static_cast<int>(r.placements.size()));
++    result.insert(QStringLiteral("darkBefore"), r.darkBefore);
++    result.insert(QStringLiteral("darkAfter"), r.darkAfter);
++    result.insert(QStringLiteral("walkable"), r.walkable);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearLightFill()
++{
++    cindersDropMarks("lightfill");
++}
++
++// the kits of decor_kits.json that hold light props
++QVariantList MapView::cindersLightKits()
++{
++    QVariantList out;
++    QString error;
++    if (!cindersLoadKits(&error)) return out;
++    for (const std::string &name : cindersState().kits.names())
++        if (!clf::propsFromKit(cindersState().kits, name).empty()) out.append(QString::fromStdString(name));
++    return out;
++}
++
++// View > Show light coverage: the walkable tiles in view under the target, darker the less light they get
++void MapView::cindersLightMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out)
++{
++    if (!m_cindersLive.value(QStringLiteral("light")).toBool() || !m_otbm || !m_otbm->isLoaded()) return;
++    const double target = std::clamp(m_cindersLive.value(QStringLiteral("lightTarget"), 35).toDouble(), 1.0, 100.0) / 100.0;
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    std::vector<clf::Light> lights;
++    std::vector<uint8_t> walk(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        lights = cindersLightsIn(x0 - kLightReach, y0 - kLightReach, x1 + kLightReach, y1 + kLightReach, z, x0, y0);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            if (cindersWalkKind(&tile) != cinders_reach::Blocked) walk[static_cast<size_t>(tile.y - y0) * w + (tile.x - x0)] = 1;
++        });
++    }
++    const std::vector<double> light = clf::lightMap(w, h, lights, 0.0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = static_cast<size_t>(y) * w + x;
++            if (!walk[i] || light[i] >= target) continue;
++            const uint32_t a = static_cast<uint32_t>(0x30 + 0x70 * (1.0 - light[i] / target));
++            out << x0 + x << y0 + y << static_cast<qint64>((a << 24) | 0x00302a80u);
++        }
++}
+diff --git a/editor/map/mapview_cindersreach.cpp b/editor/map/mapview_cindersreach.cpp
+index 08d584c..5415cd5 100644
+--- a/editor/map/mapview_cindersreach.cpp
++++ b/editor/map/mapview_cindersreach.cpp
+@@ -64,7 +64,8 @@ void MapView::cindersDropMarks(const std::string &name)
+ 
+ bool MapView::cindersMarksShown() const
+ {
+-    return (m_cindersState && !m_cindersState->marks.empty()) || m_cindersLive.value(QStringLiteral("heat")).toBool() || m_cindersMirror;
++    return (m_cindersState && !m_cindersState->marks.empty()) || m_cindersLive.value(QStringLiteral("heat")).toBool()
++           || m_cindersLive.value(QStringLiteral("light")).toBool() || m_cindersMirror;
+ }
+ 
+ // the marks of the floor shown inside x0..x1, y0..y1, flat: x, y, argb, x, y, argb, ...
+@@ -91,6 +92,7 @@ QVariantList MapView::cindersOverlayMarks(int x0, int y0, int x1, int y1)
+                 }
+         }
+     cindersHeatMarks(x0, y0, x1, y1, z, out);
++    cindersLightMarks(x0, y0, x1, y1, z, out);
+     return out;
+ }
+ 
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index b8932e8..ef9d1ee 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -57,6 +57,8 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("smoothRounds")) return cinders_smooth::iterationsLabel();
+     if (key == QLatin1String("smoothIsland")) return cinders_smooth::islandLabel();
+     if (key == QLatin1String("smoothJitter")) return cinders_smooth::jitterLabel();
++    if (key == QLatin1String("lightFill")) return {"Light this area...", "Iluminar esta área..."};
++    if (key == QLatin1String("lightCoverage")) return cinders_lightfill::overlayLabel();
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 2d382e4..75b6d6a 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -406,6 +406,7 @@ DmeWindow {
+         cindersMapErrorsPrefs: cindersMapErrorsPrefs
+         cindersAutoBrushPrefs: cindersAutoBrushPrefs
+         cindersReachPrefs: cindersReachPrefs
++        cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
+         cindersPlateauDialog: cindersPlateauDialog
+         cindersSpawnFillDialog: cindersSpawnFillDialog
+@@ -1011,6 +1012,7 @@ DmeWindow {
+         onCindersSpawnFillRequested: cindersSpawnFillDialog.open()
+         onCindersPlateauRequested: cindersPlateauDialog.open()
+         onCindersSmoothRequested: cindersSmoothDialog.open()
++        onCindersLightFillRequested: cindersLightFillDialog.open()
+         onCindersReachFromRequested: (x, y) => {
+             cindersReachPrefs.shown = true;
+             cindersReachPanel.runFrom(x, y);
+@@ -1338,6 +1340,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: the fewest lights of a kit that lift the selection's dark tiles
++    QtObject {
++        id: cindersLightFillDialog
++        function open() {
++            if (!cindersLightFillLoader.ensureLoaded()) return false;
++            cindersLightFillLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersLightFillLoader
++        toolSource: Qt.resolvedUrl("tools/CindersLightFillDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 77dacc4..21c2bd4 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -48,6 +48,7 @@ DmeMenuBar {
+     property var cindersPlanExportDialog
+     property var cindersSpawnEditDialog
+     property var cindersReachPrefs
++    property var cindersLightFillDialog
+     property var cindersSmoothDialog
+     property var cindersPlateauDialog
+     property var cindersSpawnFillDialog
+@@ -77,6 +78,8 @@ DmeMenuBar {
+         property bool animateCreatures: false
+         property bool creatureNames: false
+         property bool spawnHeat: false
++        property bool lightCoverage: false
++        property int lightCoverageTarget: 35
+         property real spawnHeatLow: 2
+         property real spawnHeatHigh: 8
+         property int lightStrengthStyle: 0
+@@ -115,7 +118,8 @@ DmeMenuBar {
+     Binding {
+         target: menuBar.mapView
+         property: "cindersLiveLayers"
+-        value: ({heat: cindersViewSettings.spawnHeat, heatLow: cindersViewSettings.spawnHeatLow, heatHigh: cindersViewSettings.spawnHeatHigh})
++        value: ({heat: cindersViewSettings.spawnHeat, heatLow: cindersViewSettings.spawnHeatLow, heatHigh: cindersViewSettings.spawnHeatHigh,
++                 light: cindersViewSettings.lightCoverage, lightTarget: cindersViewSettings.lightCoverageTarget})
+     }
+     property var cindersRuleGroups: []
+     function refreshCindersRuleGroups() {
+@@ -916,6 +920,15 @@ DmeMenuBar {
+                      && menuBar.cindersSmoothDialog !== null && menuBar.cindersSmoothDialog !== undefined
+             onTriggered: menuBar.cindersSmoothDialog.open()
+         }
++        // Cinders of Chaos: the fewest lights of a kit that lift the selection's dark tiles
++        Action {
++            id: hotkeyAction_light_area
++            shortcut: menuBar.commandShortcut("light_area")
++            text: menuBar.mapView.cindersRuleLabel("lightFill")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                     && menuBar.cindersLightFillDialog !== null && menuBar.cindersLightFillDialog !== undefined
++            onTriggered: menuBar.cindersLightFillDialog.open()
++        }
+         MenuSeparator {}
+ 
+ 
+@@ -1109,6 +1122,40 @@ DmeMenuBar {
+                 onTriggered: cindersViewSettings.spawnHeatHigh = 12
+             }
+         }
++        // Cinders of Chaos: the walkable tiles in view under the target light, darker the less light they get
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("lightCoverage")
++            checkable: true
++            checked: cindersViewSettings.lightCoverage
++            onTriggered: cindersViewSettings.lightCoverage = !cindersViewSettings.lightCoverage
++        }
++        DmeMenu {
++            title: "Light coverage target (Alvo de luz)"
++            DmeMenuItem {
++                text: "20 %"
++                checkable: true
++                checked: cindersViewSettings.lightCoverageTarget === 20
++                onTriggered: cindersViewSettings.lightCoverageTarget = 20
++            }
++            DmeMenuItem {
++                text: "35 %"
++                checkable: true
++                checked: cindersViewSettings.lightCoverageTarget === 35
++                onTriggered: cindersViewSettings.lightCoverageTarget = 35
++            }
++            DmeMenuItem {
++                text: "50 %"
++                checkable: true
++                checked: cindersViewSettings.lightCoverageTarget === 50
++                onTriggered: cindersViewSettings.lightCoverageTarget = 50
++            }
++            DmeMenuItem {
++                text: "70 %"
++                checkable: true
++                checked: cindersViewSettings.lightCoverageTarget === 70
++                onTriggered: cindersViewSettings.lightCoverageTarget = 70
++            }
++        }
+         Action {
+             id: hotkeyAction_show_minimap
+             text: "Show minimap"
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 223b72c..3a04984 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -20,6 +20,7 @@ Item {
+     signal learnFromMapRequested()
+     signal cindersSpawnEditRequested()
+     signal cindersReachFromRequested(int x, int y)
++    signal cindersLightFillRequested()
+     signal cindersSmoothRequested()
+     signal cindersPlateauRequested()
+     signal cindersSpawnFillRequested()
+@@ -429,6 +430,12 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersSmoothRequested()
+             }
++            // Cinders of Chaos: the fewest lights of a kit that lift the selection's dark tiles
++            Action {
++                text: mapView.cindersRuleLabel("lightFill")
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersLightFillRequested()
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: "Select Same"
+diff --git a/editor/qml/dialogs/CindersLightFillDialog.qml b/editor/qml/dialogs/CindersLightFillDialog.qml
+new file mode 100644
+index 0000000..83222b4
+--- /dev/null
++++ b/editor/qml/dialogs/CindersLightFillDialog.qml
+@@ -0,0 +1,154 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the map's right-click "Light this area..." on a selection (editor/core/cinderslightfill.h). The
++// fewest lights of a kit of decor_kits.json that lift the selection's dark tiles to the target level: hung lights on
++// the walls round it, standing lights on free tiles. Preview marks the tiles that stay dark red, the ones lifted green
++// and the lights yellow, with the dark count before and after; Light lays them in one undo step.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var kits: []
++    property string logText: ""
++    property string counts: ""
++
++    title: mapCtrl.cindersRuleLabel("lightFill")
++    width: 440
++    height: 420
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersLightFill"
++        property string kit: ""
++        property int target: 35
++        property int ambient: 0
++        property int spacing: 3
++        property int cap: 32
++        property int seed: 1
++    }
++
++    function run(preview) {
++        const r = mapCtrl.cindersLightFill({
++            preview: preview,
++            kit: saved.kit,
++            target: saved.target,
++            ambient: saved.ambient,
++            spacing: saved.spacing,
++            cap: saved.cap,
++            seed: saved.seed
++        });
++        logText = r.success ? r.log : "Error: " + r.error;
++        counts = r.success ? "Dark tiles: " + r.darkBefore + " of " + r.walkable + " before, " + r.darkAfter + " after "
++                             + r.lights + " lights" : "";
++        if (appCtrl && (!r.success || !preview))
++            appCtrl.showToast(r.success ? r.lights + " lights laid" : logText);
++    }
++
++    onOpened: {
++        kits = mapCtrl.cindersLightKits();
++        if (kits.length > 0 && kits.indexOf(saved.kit) < 0)
++            saved.kit = kits[0];
++    }
++    onClosed: mapCtrl.cindersClearLightFill()
++
++    component Field: Row {
++        id: field
++        property string label: ""
++        property alias from: spin.from
++        property alias to: spin.to
++        property alias value: spin.value
++        signal edited(int value)
++        spacing: 6
++        Text {
++            width: 170
++            anchors.verticalCenter: parent.verticalCenter
++            text: field.label
++            color: "#c9d1d9"
++        }
++        DmeSpinBox {
++            id: spin
++            width: 100
++            onValueModified: field.edited(value)
++        }
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 6
++            Text {
++                width: 170
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Kit"
++                color: "#c9d1d9"
++            }
++            DmeComboBox {
++                width: 220
++                model: dialog.kits
++                currentIndex: dialog.kits.indexOf(saved.kit)
++                onActivated: index => saved.kit = dialog.kits[index]
++            }
++        }
++        Field { label: "Target light (%)"; from: 1; to: 100; value: saved.target; onEdited: v => saved.target = v }
++        Field { label: "Ambient light (%)"; from: 0; to: 100; value: saved.ambient; onEdited: v => saved.ambient = v }
++        Field { label: "Spacing (tiles)"; from: 0; to: 32; value: saved.spacing; onEdited: v => saved.spacing = v }
++        Field { label: "Lights at most"; from: 0; to: 500; value: saved.cap; onEdited: v => saved.cap = v }
++        Row {
++            spacing: 6
++            Field { label: "Seed"; from: 1; to: 999999; value: saved.seed; onEdited: v => saved.seed = v }
++            DmeButton {
++                text: "New"
++                width: 44
++                onClicked: saved.seed = 1 + Math.floor(Math.random() * 999998)
++            }
++        }
++        Text {
++            width: 410
++            wrapMode: Text.WordWrap
++            color: "#e6edf3"
++            text: dialog.counts
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                text: "Preview"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0 && dialog.kits.length > 0
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                objectName: "cindersLightFillApply"
++                text: "Light"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0 && dialog.kits.length > 0
++                onClicked: dialog.run(false)
++            }
++            DmeButton {
++                text: "Clear preview"
++                onClicked: dialog.mapCtrl.cindersClearLightFill()
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 410
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersLightFillDialogTool.qml b/editor/qml/tools/CindersLightFillDialogTool.qml
+new file mode 100644
+index 0000000..cb7b529
+--- /dev/null
++++ b/editor/qml/tools/CindersLightFillDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersLightFillDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersLightFillLoader.active = false)
++}

@@ -1,0 +1,1224 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 10:08:00 +0000
+Subject: [PATCH 9/9] Floor links: stairs, teleports, a hole and its ladder
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The map's right-click menu gains three entries, each one undo step:
+
+"Add stairs to floor above here... (Adicionar escada para o andar de
+cima aqui...)" opens the Floor Links dialog (dialogs/CindersLinkDialog.qml)
+on its stairs page. The floor shown and the floor above are read round
+the clicked tile (24 tiles each way): walkable and clear tiles (a
+ground, nothing blocking, no creature), the upper area (any tile with
+items) and busy tiles (a floor change, a teleport or a house tile).
+The three best spots where our stair brush fits are listed and marked
+on the overlay of 0061 (the best yellow, the landings green): stone
+stairs 3687 up north into a south edge of the area above, or 3688 up
+west into an east edge. "Lay stairs" lays the chosen one: the stairs on
+the landing's ground, the notch beside them opened below to that ground
+and cleared above, and the stairs ground 411 on top.
+
+"Link teleports from here... (Ligar teleportes daqui...)" opens the
+teleports page with the clicked tile as A. "Pick B" takes the next
+left click on the map, on any floor (a right-click cancels). "Link"
+lays item 1387 on both ends, each landing one tile in front of the
+other (south first, then east, west, north); with "One way only (Só
+ida)" only on A, landing on B. The ends are at most 4091 tiles apart.
+
+"Hole and ladder here (Buraco e escada de mão aqui)" lays a hole 8972
+on the clicked tile and the ladder 1386 below it, on the ground that is
+there; the ladder leads up to the tile south of the hole.
+
+A refusal names the rule the best tile missed, in English and pt-BR,
+in the status line (the dialog also shows a toast); nothing is laid
+then. Tools > "Floor
+Links..." opens the dialog for the centre of the view.
+
+MapView gains cindersStairSpots(), cindersLayStairs(),
+cindersLinkStart(), cindersLinkPickB(), the cindersLinkState property,
+cindersLinkTeleports(), cindersHoleAndLadder() and cindersClearLink()
+(editor/map/mapview_cinderslink.cpp). One new hotkey command, unbound.
+
+Result: nothing changes until a spot is laid, Link is pressed or the
+hole and ladder entry is chosen.
+---
+ CMakeLists.txt                             |   2 +
+ cmake/QmlFiles.cmake                       |   2 +
+ editor/core/cinderslink.h                  | 321 ++++++++++++++++++++
+ editor/core/hotkeysettings.cpp             |   1 +
+ editor/map/mapview.h                       |  18 ++
+ editor/map/mapview_cinders_p.h             |   4 +
+ editor/map/mapview_cinderslink.cpp         | 329 +++++++++++++++++++++
+ editor/map/mapview_cindersrules.cpp        |   5 +
+ editor/map/mapview_input.cpp               |   6 +
+ editor/qml/EditorScene.qml                 |  23 +-
+ editor/qml/components/MainMenuBar.qml      |  10 +
+ editor/qml/components/MapWorkspace.qml     |  18 ++
+ editor/qml/dialogs/CindersLinkDialog.qml   | 189 ++++++++++++
+ editor/qml/tools/CindersLinkDialogTool.qml |  11 +
+ 14 files changed, 938 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cinderslink.h
+ create mode 100644 editor/map/mapview_cinderslink.cpp
+ create mode 100644 editor/qml/dialogs/CindersLinkDialog.qml
+ create mode 100644 editor/qml/tools/CindersLinkDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 11af7e1..64ef445 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -201,6 +201,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderssmooth.cpp
+     editor/map/mapview_cinderslightfill.cpp
+     editor/map/mapview_cindersthin.cpp
++    editor/map/mapview_cinderslink.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -230,6 +231,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderssmooth.h
+     editor/core/cinderslightfill.h
+     editor/core/cindersthin.h
++    editor/core/cinderslink.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index e5f5225..b02f633 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -95,6 +95,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersLightFillDialog.qml
+     editor/qml/dialogs/CindersThinDialog.qml
++    editor/qml/dialogs/CindersLinkDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -203,6 +204,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersLightFillDialogTool.qml
+     editor/qml/tools/CindersThinDialogTool.qml
++    editor/qml/tools/CindersLinkDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cinderslink.h b/editor/core/cinderslink.h
+new file mode 100644
+index 0000000..34959dd
+--- /dev/null
++++ b/editor/core/cinderslink.h
+@@ -0,0 +1,321 @@
++#ifndef CINDERSLINK_H
++#define CINDERSLINK_H
++
++// Floor and portal links for the map editor (Cinders of Chaos): the mapper marks where a way should go, the core says
++// where the pieces fit by our rules, or why they do not.
++//
++//  (a) stairs(): a stair pair between a floor and the floor above it (z and z - 1), by our area planner's rule: stone
++//      stairs 3687 that lead up north, cut into a south edge of the upper area, or 3688 up west into an east edge; the
++//      stairs ground 411 above them; a notch three tiles wide (the stair tile and one on each side, all under the
++//      upper area); the landing below (one step out) and the arrival above (one step in) walkable and clear. The
++//      spots are ranked by their distance to a wished point (then north before west, then the position). No spot:
++//      a reason that names the rule the best tile missed.
++//  (b) teleports(): two teleports, each landing one tile in front of the other (the free walkable neighbour, south
++//      first, then east, west, north); or one way only: a teleport at A that lands on B. Refused with a reason when a
++//      tile is not walkable or has no free neighbour.
++//  (c) ladder(): a hole on z and the ladder below it on z + 1 at the same x, y; the ladder climbs to the tile south
++//      of the hole (the stock ladder action), so that tile must be walkable too. nearestLadder() looks round a wished
++//      point for the closest spot that fits.
++// "Walkable" means walkable and clear: the editor builds the masks from the grounds and the items on them. "Busy"
++// tiles (a floor change, a teleport, a house tile already there) are never used.
++//
++// Header only, plain C++17 on cinderstilecore.h: no Qt, no randomness: the same masks give the same answer.
++// Tested by mapeditor/tools/link_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_link {
++
++struct Pos {
++    int x = 0, y = 0, z = 0;
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y && z == o.z; }
++};
++
++// ------------------------------------------------------------------ (a) stairs
++
++struct StairIds {
++    int north = 3687; // stone stairs, up north
++    int west = 3688;  // stone stairs, up west
++    int top = 411;    // the stairs ground above
++};
++
++struct StairInput {
++    int w = 0, h = 0;              // the region, the same x, y on both floors
++    std::vector<uint8_t> lowerWalk; // floor z: walkable and clear
++    std::vector<uint8_t> upperWalk; // floor z - 1: walkable and clear
++    std::vector<uint8_t> upperArea; // floor z - 1: the upper area with its lip (empty: upperWalk)
++    std::vector<uint8_t> busy;      // either floor: a tile that must not change (empty: none)
++};
++
++struct StairOptions {
++    int wishX = 0, wishY = 0;
++    bool north = true, west = true;
++    int maxSpots = 8;
++};
++
++struct StairSpot {
++    int x = 0, y = 0;
++    bool west = false;
++    int stairsId = 0, topId = 0;
++    int landingX = 0, landingY = 0; // floor z
++    int arrivalX = 0, arrivalY = 0; // floor z - 1
++    int sideX[2] = {0, 0}, sideY[2] = {0, 0}; // the notch sides: opened below to the landing's ground, cleared above
++    double distance = 0.0;
++};
++
++struct StairResult {
++    std::vector<StairSpot> spots; // best first
++    std::string reason;           // empty when a spot was found
++    std::string reasonPt;
++};
++
++inline StairResult stairs(const StairInput &in, const StairOptions &o, const StairIds &ids = StairIds())
++{
++    StairResult r;
++    const size_t n = static_cast<size_t>(std::max(0, in.w)) * static_cast<size_t>(std::max(0, in.h));
++    if (in.w <= 0 || in.h <= 0 || in.w > 4096 || in.h > 4096 || in.lowerWalk.size() != n || in.upperWalk.size() != n ||
++        (!in.upperArea.empty() && in.upperArea.size() != n) || (!in.busy.empty() && in.busy.size() != n)) {
++        r.reason = "the masks must hold w x h cells of a region 1 .. 4096 tiles each way";
++        r.reasonPt = "as máscaras devem ter w x h células de uma região de 1 a 4096 pisos";
++        return r;
++    }
++    const std::vector<uint8_t> &area = in.upperArea.empty() ? in.upperWalk : in.upperArea;
++    auto get = [&](const std::vector<uint8_t> &m, int x, int y) {
++        return x >= 0 && y >= 0 && x < in.w && y < in.h && m[static_cast<size_t>(y) * in.w + x] != 0;
++    };
++    auto busy = [&](int x, int y) { return !in.busy.empty() && get(in.busy, x, y); };
++    // how far the best tile got: 0 no area, 1 an edge, 2 a landing, 3 an arrival, 4 the notch, 5 nothing busy
++    int stage = 0;
++    for (int pass = 0; pass < 2; ++pass) {
++        const bool west = pass == 1;
++        if ((west && !o.west) || (!west && !o.north)) continue;
++        for (int y = 0; y < in.h; ++y)
++            for (int x = 0; x < in.w; ++x) {
++                if (!get(area, x, y)) continue;
++                stage = std::max(stage, 1);
++                const int lx = west ? x + 1 : x, ly = west ? y : y + 1; // one step out, on floor z
++                const int ax = west ? x - 1 : x, ay = west ? y : y - 1; // one step in, on floor z - 1
++                if (lx >= in.w || ly >= in.h || get(area, lx, ly)) continue;
++                if (!get(in.lowerWalk, lx, ly)) continue;
++                stage = std::max(stage, 2);
++                if (!get(in.upperWalk, ax, ay)) continue;
++                stage = std::max(stage, 3);
++                const int s0x = west ? x : x - 1, s0y = west ? y - 1 : y, s1x = west ? x : x + 1, s1y = west ? y + 1 : y;
++                if (!get(area, s0x, s0y) || !get(area, s1x, s1y)) continue;
++                stage = std::max(stage, 4);
++                if (busy(x, y) || busy(lx, ly) || busy(ax, ay) || busy(s0x, s0y) || busy(s1x, s1y)) continue;
++                stage = 5;
++                StairSpot s;
++                s.x = x;
++                s.y = y;
++                s.west = west;
++                s.stairsId = west ? ids.west : ids.north;
++                s.topId = ids.top;
++                s.landingX = lx;
++                s.landingY = ly;
++                s.arrivalX = ax;
++                s.arrivalY = ay;
++                s.sideX[0] = s0x;
++                s.sideY[0] = s0y;
++                s.sideX[1] = s1x;
++                s.sideY[1] = s1y;
++                const double dx = x - o.wishX, dy = y - o.wishY;
++                s.distance = std::sqrt(dx * dx + dy * dy);
++                r.spots.push_back(s);
++            }
++    }
++    std::sort(r.spots.begin(), r.spots.end(), [](const StairSpot &a, const StairSpot &b) {
++        if (a.distance != b.distance) return a.distance < b.distance;
++        if (a.west != b.west) return !a.west;
++        return a.y != b.y ? a.y < b.y : a.x < b.x;
++    });
++    if (o.maxSpots > 0 && static_cast<int>(r.spots.size()) > o.maxSpots) r.spots.resize(static_cast<size_t>(o.maxSpots));
++    if (r.spots.empty()) {
++        static const char *en[] = {"no upper area on the floor above in this region",
++                                   "no south or east edge of the upper area has a walkable tile below it for the landing",
++                                   "no edge tile has a walkable tile above it, one step in, for the arrival",
++                                   "the edge is narrower than the three tiles a stair notch needs",
++                                   "every spot that fits touches a busy tile (a floor change, a teleport or a house)",
++                                   ""};
++        static const char *pt[] = {"não há área superior no andar de cima nesta região",
++                                   "nenhuma borda sul ou leste da área superior tem piso andável embaixo para o patamar",
++                                   "nenhum piso da borda tem piso andável em cima, um passo para dentro, para a chegada",
++                                   "a borda é mais estreita que os três pisos do corte da escada",
++                                   "todo lugar que serve toca um piso ocupado (troca de andar, teleporte ou casa)",
++                                   ""};
++        if (!o.north && !o.west) {
++            r.reason = "neither stairs up north nor up west is allowed";
++            r.reasonPt = "nem escada para o norte nem para o oeste está permitida";
++        } else {
++            r.reason = en[stage];
++            r.reasonPt = pt[stage];
++        }
++    }
++    return r;
++}
++
++// ------------------------------------------------------------------ floors for (b) and (c)
++
++// walkable masks of some floors over one region (x0, y0 the map position of its north-west tile)
++struct Floors {
++    int x0 = 0, y0 = 0, w = 0, h = 0;
++    std::map<int, std::vector<uint8_t>> walk; // z -> w * h
++    std::map<int, std::vector<uint8_t>> busy; // z -> w * h (optional)
++
++    bool in(const Pos &p) const { return p.x >= x0 && p.y >= y0 && p.x < x0 + w && p.y < y0 + h; }
++    bool walkable(const Pos &p) const
++    {
++        if (!in(p)) return false;
++        auto it = walk.find(p.z);
++        if (it == walk.end() || it->second.size() != static_cast<size_t>(w) * h) return false;
++        return it->second[static_cast<size_t>(p.y - y0) * w + (p.x - x0)] != 0;
++    }
++    bool isBusy(const Pos &p) const
++    {
++        if (!in(p)) return false;
++        auto it = busy.find(p.z);
++        if (it == busy.end() || it->second.size() != static_cast<size_t>(w) * h) return false;
++        return it->second[static_cast<size_t>(p.y - y0) * w + (p.x - x0)] != 0;
++    }
++    bool free(const Pos &p) const { return walkable(p) && !isBusy(p); }
++};
++
++// the free walkable tile in front of p: south first, then east, west, north; `avoid` never chosen
++inline bool front(const Floors &f, const Pos &p, const std::vector<Pos> &avoid, Pos &out)
++{
++    static const int d[4][2] = {{0, 1}, {1, 0}, {-1, 0}, {0, -1}};
++    for (const auto &dd : d) {
++        const Pos q{p.x + dd[0], p.y + dd[1], p.z};
++        if (!f.free(q)) continue;
++        if (std::find(avoid.begin(), avoid.end(), q) != avoid.end()) continue;
++        out = q;
++        return true;
++    }
++    return false;
++}
++
++// ------------------------------------------------------------------ (b) teleports
++
++struct Teleport {
++    Pos at, dest;
++};
++
++struct TeleportResult {
++    bool ok = false;
++    std::vector<Teleport> teleports; // one or two
++    std::string reason, reasonPt;
++};
++
++inline TeleportResult teleports(const Floors &f, const Pos &a, const Pos &b, bool oneWay = false)
++{
++    TeleportResult r;
++    auto refuse = [&](const std::string &en, const std::string &pt) {
++        r.ok = false;
++        r.teleports.clear();
++        r.reason = en;
++        r.reasonPt = pt;
++        return r;
++    };
++    if (a == b) return refuse("the two ends are the same tile", "as duas pontas são o mesmo piso");
++    if (!f.free(a)) return refuse("the first end is not a free walkable tile", "a primeira ponta não é um piso andável livre");
++    if (oneWay) {
++        if (!f.free(b)) return refuse("the arrival is not a free walkable tile", "a chegada não é um piso andável livre");
++        r.ok = true;
++        r.teleports.push_back({a, b});
++        return r;
++    }
++    if (!f.free(b)) return refuse("the second end is not a free walkable tile", "a segunda ponta não é um piso andável livre");
++    Pos fa, fb;
++    if (!front(f, b, {a, b}, fb))
++        return refuse("the second end has no free walkable tile beside it to land on",
++                      "a segunda ponta não tem piso andável livre ao lado para chegar");
++    if (!front(f, a, {a, b}, fa))
++        return refuse("the first end has no free walkable tile beside it to land on",
++                      "a primeira ponta não tem piso andável livre ao lado para chegar");
++    r.ok = true;
++    r.teleports.push_back({a, fb});
++    r.teleports.push_back({b, fa});
++    return r;
++}
++
++// ------------------------------------------------------------------ (c) ladder and hole
++
++struct LadderIds {
++    int hole = 8972;   // large hole: down onto the ladder
++    int ladder = 1386; // ladder: up to the tile south of the hole
++};
++
++struct LadderResult {
++    bool ok = false;
++    Pos hole, ladder, up; // up: where the ladder leads, south of the hole
++    int holeId = 0, ladderId = 0;
++    std::string reason, reasonPt;
++};
++
++inline LadderResult ladder(const Floors &f, int x, int y, int z, const LadderIds &ids = LadderIds())
++{
++    LadderResult r;
++    r.hole = {x, y, z};
++    r.ladder = {x, y, z + 1};
++    r.up = {x, y + 1, z};
++    r.holeId = ids.hole;
++    r.ladderId = ids.ladder;
++    auto refuse = [&](const char *en, const char *pt) {
++        r.ok = false;
++        r.reason = en;
++        r.reasonPt = pt;
++        return r;
++    };
++    if (!f.free(r.hole)) return refuse("the hole tile is not a free walkable tile", "o piso do buraco não é andável e livre");
++    if (!f.free(r.ladder))
++        return refuse("the tile below the hole is not a free walkable tile for the ladder",
++                      "o piso embaixo do buraco não é andável e livre para a escada de mão");
++    if (!f.free(r.up))
++        return refuse("the tile south of the hole, where the ladder leads, is not a free walkable tile",
++                      "o piso ao sul do buraco, aonde a escada de mão leva, não é andável e livre");
++    r.ok = true;
++    return r;
++}
++
++// the closest spot to (x, y) within `radius` tiles that takes a hole and its ladder; ties: north first, then west
++inline LadderResult nearestLadder(const Floors &f, int x, int y, int z, int radius, const LadderIds &ids = LadderIds())
++{
++    LadderResult first = ladder(f, x, y, z, ids);
++    if (first.ok) return first;
++    LadderResult best;
++    double bestD = 1e18;
++    for (int yy = y - radius; yy <= y + radius; ++yy)
++        for (int xx = x - radius; xx <= x + radius; ++xx) {
++            const double d = std::sqrt(double(xx - x) * (xx - x) + double(yy - y) * (yy - y));
++            if (d > radius + 1e-9 || d >= bestD) continue;
++            LadderResult c = ladder(f, xx, yy, z, ids);
++            if (!c.ok) continue;
++            best = c;
++            bestD = d;
++        }
++    if (!best.ok) {
++        first.reason = "no tile within " + std::to_string(radius) + " tiles takes a hole and its ladder; here: " + first.reason;
++        first.reasonPt = "nenhum piso a até " + std::to_string(radius) + " pisos serve para buraco e escada de mão; aqui: " +
++                         first.reasonPt;
++        return first;
++    }
++    return best;
++}
++
++// ------------------------------------------------------------------ labels
++
++inline cinders_tile::Label stairsLabel() { return {"Place Stairs Up...", "Colocar escada para cima..."}; }
++inline cinders_tile::Label teleportLabel() { return {"Link Two Tiles by Teleport...", "Ligar dois pisos por teleporte..."}; }
++inline cinders_tile::Label oneWayLabel() { return {"One way only", "Só ida"}; }
++inline cinders_tile::Label ladderLabel() { return {"Hole and Ladder Down...", "Buraco e escada de mão para baixo..."}; }
++
++} // namespace cinders_link
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 76326a9..111f65c 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -84,6 +84,7 @@ const Command commands[] = {
+     {"smooth_ground_edges", "Smooth Ground Edges", "Tools", "", "editor"},
+     {"light_area", "Light This Area", "Tools", "", "editor"},
+     {"thin_decoration", "Thin Decoration", "Tools", "", "editor"},
++    {"floor_links", "Floor Links", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 0b517c8..a32c558 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -51,6 +51,7 @@ namespace cinders_sketch { struct Palette; }
+ namespace cinders_path { struct CostGrid; struct Pt; }
+ namespace cinders_lightfill { struct Light; }
+ namespace cinders_thin { struct Input; }
++namespace cinders_link { struct Floors; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ 
+@@ -109,6 +110,7 @@ class MapView : public QQuickItem
+     Q_PROPERTY(bool cindersMirror READ cindersMirror WRITE setCindersMirror NOTIFY cindersMarksChanged)
+     Q_PROPERTY(int cindersMirrorMode READ cindersMirrorMode WRITE setCindersMirrorMode NOTIFY cindersMarksChanged)
+     Q_PROPERTY(QVariantMap cindersMirrorGuide READ cindersMirrorGuide NOTIFY cindersMarksChanged)
++    Q_PROPERTY(QVariantMap cindersLinkState READ cindersLinkState NOTIFY cindersLinkChanged)
+     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
+     Q_PROPERTY(bool queryBusy READ queryBusy NOTIFY queryBusyChanged)
+     Q_PROPERTY(int queryProgress READ queryProgress NOTIFY queryProgressChanged)
+@@ -1074,6 +1076,17 @@ public:
+     Q_INVOKABLE QVariantMap cindersAddDecoration(const QVariantMap &options);
+     Q_INVOKABLE QVariantMap cindersDecorationDensity();
+     Q_INVOKABLE void cindersClearThin();
++    // Floor links (mapview_cinderslink.cpp, editor/core/cinderslink.h): stairs to the floor above at one of the three
++    // best spots round a tile, two teleports (A from the right-click, B picked on the map, one way or both) and a hole
++    // with its ladder; one undo step each, the reason in the status line when refused.
++    Q_INVOKABLE QVariantMap cindersStairSpots(int x, int y);
++    Q_INVOKABLE QVariantMap cindersLayStairs(int k);
++    Q_INVOKABLE void cindersLinkStart(int x, int y);
++    Q_INVOKABLE void cindersLinkPickB();
++    QVariantMap cindersLinkState() const;
++    Q_INVOKABLE QVariantMap cindersLinkTeleports(bool oneWay);
++    Q_INVOKABLE QVariantMap cindersHoleAndLadder(int x, int y);
++    Q_INVOKABLE void cindersClearLink();
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1120,6 +1133,7 @@ signals:
+     void cindersViewChanged();
+     void cindersMarksChanged();
+     void cindersWaterChanged();
++    void cindersLinkChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+     void generationStrokeFinished();
+@@ -1565,6 +1579,10 @@ private:
+     std::vector<cinders_lightfill::Light> cindersLightsIn(int x0, int y0, int x1, int y1, int z, int ox, int oy) const;
+     void cindersLightMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     bool cindersThinRegion(int z, int &x0, int &y0, cinders_thin::Input &in, std::vector<std::vector<int>> &indices, QString *error);
++    void cindersLinkFloor(cinders_link::Floors &f, int z, int x0, int y0, int x1, int y1) const;
++    bool cindersLinkPress(QMouseEvent *event);
++    QVector3D m_cindersLinkA, m_cindersLinkB;
++    bool m_cindersLinkHasB = false, m_cindersLinkPicking = false;
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 7c104a6..f202051 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -31,6 +31,7 @@
+ #include "cinderssmooth.h"
+ #include "cinderslightfill.h"
+ #include "cindersthin.h"
++#include "cinderslink.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -86,6 +87,9 @@ struct CindersRuleState {
+     // symmetry painting: the border sets, wall brushes and rotate cycles, read once
+     bool mirrorLoaded = false;
+     cinders_mirror::Mirror mirror;
++    // the stair spots of the last "Add stairs to floor above here" (map positions) and their floor
++    std::vector<cinders_link::StairSpot> stairSpots;
++    int stairZ = 7;
+     // the rows of the last Check reach (the panel's list)
+     QVariantList reachRows;
+ };
+diff --git a/editor/map/mapview_cinderslink.cpp b/editor/map/mapview_cinderslink.cpp
+new file mode 100644
+index 0000000..a7a18bd
+--- /dev/null
++++ b/editor/map/mapview_cinderslink.cpp
+@@ -0,0 +1,329 @@
++// Cinders of Chaos: three right-click entries that join floors and places (editor/core/cinderslink.h), each one undo
++// step, the reason shown when refused:
++//  - "Add stairs to floor above here...": the three best spots round the clicked tile where our stair brush fits (stone
++//    stairs up north into a south edge of the area above, or up west into an east edge); the dialog marks them and
++//    lays the chosen one: the stairs, the notch beside them (opened below to the landing's ground, cleared above) and
++//    the stairs ground on top
++//  - "Link teleports from here...": the clicked tile is A; "Pick B" and a click on the map give B (any floor); Link
++//    lays the teleport item 1387 on both, each landing one tile in front of the other, or on A only (one way)
++//  - "Hole and ladder here": a hole on the clicked tile and the ladder below it, which leads up to the tile south of
++//    the hole
++// "Walkable" is a walkable tile (a ground, nothing blocking) that holds no creature; a tile with a floor change or a
++// teleport already, or a house tile, is busy and never used.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QMouseEvent>
++#include <algorithm>
++
++namespace clk = cinders_link;
++
++namespace {
++
++constexpr int kStairsReach = 24;  // spots are looked for this far round the click
++constexpr int kLinkSide = 4096;   // two teleports at most this far apart
++constexpr int kTeleportId = 1387; // the stock magic forcefield teleport
++constexpr uint32_t kSpotArgb[] = {0xe0ffe14du, 0xc0f0a020u, 0xa0f07050u};
++
++} // namespace
++
++// walkable / busy of one floor of a box into the floors of the core
++void MapView::cindersLinkFloor(clk::Floors &f, int z, int x0, int y0, int x1, int y1) const
++{
++    const size_t n = static_cast<size_t>(f.w) * static_cast<size_t>(f.h);
++    std::vector<uint8_t> &walk = f.walk[z];
++    std::vector<uint8_t> &busy = f.busy[z];
++    walk.assign(n, 0);
++    busy.assign(n, 0);
++    m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++        const size_t i = static_cast<size_t>(tile.y - f.y0) * f.w + (tile.x - f.x0);
++        const int kind = cindersWalkKind(&tile);
++        if (kind == cinders_reach::Walkable && tile.creature_name.isEmpty()) walk[i] = 1;
++        if (kind == cinders_reach::Link || tile.is_house) busy[i] = 1;
++    });
++}
++
++// the three best stair spots round (x, y) on the floor shown, up to the floor above; marked on the map
++QVariantMap MapView::cindersStairSpots(int x, int y)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    const int z = m_navigationController.floor();
++    if (!m_otbm || !m_otbm->isLoaded() || z <= 0) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Add stairs: floor %1 has no floor above it.").arg(z));
++        return result;
++    }
++    const int x0 = std::max(0, x - kStairsReach), y0 = std::max(0, y - kStairsReach);
++    const int x1 = std::min(65535, x + kStairsReach), y1 = std::min(65535, y + kStairsReach);
++    clk::Floors f;
++    f.x0 = x0;
++    f.y0 = y0;
++    f.w = x1 - x0 + 1;
++    f.h = y1 - y0 + 1;
++    clk::StairInput in;
++    in.w = f.w;
++    in.h = f.h;
++    in.upperArea.assign(static_cast<size_t>(f.w) * f.h, 0);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        cindersLinkFloor(f, z, x0, y0, x1, y1);
++        cindersLinkFloor(f, z - 1, x0, y0, x1, y1);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z - 1, [&](const OtbmTile &tile) {
++            if (!tile.items.empty()) in.upperArea[static_cast<size_t>(tile.y - y0) * f.w + (tile.x - x0)] = 1;
++        });
++    }
++    in.lowerWalk = f.walk[z];
++    in.upperWalk = f.walk[z - 1];
++    in.busy = f.busy[z];
++    for (size_t i = 0; i < in.busy.size(); ++i) in.busy[i] = in.busy[i] || f.busy[z - 1][i];
++    clk::StairOptions o;
++    o.wishX = x - x0;
++    o.wishY = y - y0;
++    o.maxSpots = 3;
++    const clk::StairResult r = clk::stairs(in, o);
++    CindersRuleState &st = cindersState();
++    st.stairSpots.clear();
++    QVariantList spots;
++    std::vector<uint32_t> argb(static_cast<size_t>(f.w) * f.h, 0);
++    for (size_t k = 0; k < r.spots.size(); ++k) {
++        clk::StairSpot s = r.spots[k];
++        argb[static_cast<size_t>(s.landingY) * f.w + s.landingX] = 0x6040c057u;
++        argb[static_cast<size_t>(s.y) * f.w + s.x] = kSpotArgb[std::min<size_t>(k, 2)];
++        // to map positions
++        s.x += x0; s.y += y0; s.landingX += x0; s.landingY += y0; s.arrivalX += x0; s.arrivalY += y0;
++        for (int j = 0; j < 2; ++j) { s.sideX[j] += x0; s.sideY[j] += y0; }
++        st.stairSpots.push_back(s);
++        spots.append(QVariantMap{{QStringLiteral("x"), s.x}, {QStringLiteral("y"), s.y}, {QStringLiteral("z"), z},
++                                 {QStringLiteral("west"), s.west}, {QStringLiteral("distance"), s.distance}});
++    }
++    st.stairZ = z;
++    if (r.spots.empty()) {
++        cindersDropMarks("link");
++        const QString why = QStringLiteral("Add stairs: %1 (%2).").arg(QString::fromStdString(r.reason), QString::fromStdString(r.reasonPt));
++        setCindersStatus(why);
++        result.insert(QStringLiteral("error"), why);
++        return result;
++    }
++    cindersSetMarks("link", x0, y0, z, f.w, f.h, std::move(argb));
++    setCindersStatus(QStringLiteral("Add stairs: %1 spots round %2, %3 (the best yellow). Choose one in the dialog.").arg(spots.size()).arg(x).arg(y));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("spots"), spots);
++    return result;
++}
++
++// lay spot k of the last cindersStairSpots()
++QVariantMap MapView::cindersLayStairs(int k)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    CindersRuleState &st = cindersState();
++    if (!m_otbm || !m_otbm->isLoaded() || k < 0 || k >= static_cast<int>(st.stairSpots.size())) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Add stairs: look for spots first."));
++        return result;
++    }
++    const clk::StairSpot s = st.stairSpots[static_cast<size_t>(k)];
++    const int z = st.stairZ;
++    cindersDropMarks("link");
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        int landingGround = 0;
++        if (const OtbmTile *t = m_otbm->tileAt(s.landingX, s.landingY, z))
++            if (!t->items.empty() && itemCategory(t->items[0].server_id) == 0) landingGround = t->items[0].server_id;
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        // below: the stairs in a cleared tile, the notch sides opened to the landing's ground
++        cindersClearTileItems(s.x, s.y, z);
++        if (landingGround > 0) placeItemOnFloor(s.x, s.y, z, landingGround);
++        placeItemOnFloor(s.x, s.y, z, s.stairsId);
++        for (int j = 0; j < 2; ++j) {
++            cindersClearTileItems(s.sideX[j], s.sideY[j], z);
++            if (landingGround > 0) placeItemOnFloor(s.sideX[j], s.sideY[j], z, landingGround);
++            cindersClearTileItems(s.sideX[j], s.sideY[j], z - 1);
++        }
++        // above: the stairs ground over the stairs
++        cindersClearTileItems(s.x, s.y, z - 1);
++        placeItemOnFloor(s.x, s.y, z - 1, s.topId);
++        cindersEndEdit(save, {});
++    }
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++    st.stairSpots.clear();
++    const QString log = QStringLiteral("Stairs laid at %1, %2, %3 up %4 (landing %5, %6; arrival %7, %8 on floor %9). Ctrl+Z undoes.")
++                            .arg(s.x).arg(s.y).arg(z).arg(s.west ? QStringLiteral("west") : QStringLiteral("north"))
++                            .arg(s.landingX).arg(s.landingY).arg(s.arrivalX).arg(s.arrivalY).arg(z - 1);
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// teleports: A from the right-click, B by a pick on the map
++void MapView::cindersLinkStart(int x, int y)
++{
++    m_cindersLinkA = QVector3D(x, y, m_navigationController.floor());
++    m_cindersLinkHasB = false;
++    m_cindersLinkPicking = false;
++    emit cindersLinkChanged();
++}
++
++void MapView::cindersLinkPickB()
++{
++    m_cindersLinkPicking = true;
++    setCindersStatus(QStringLiteral("Link teleports: click the second tile on the map (any floor). A right-click cancels."));
++    emit cindersLinkChanged();
++}
++
++QVariantMap MapView::cindersLinkState() const
++{
++    return QVariantMap{{QStringLiteral("ax"), static_cast<int>(m_cindersLinkA.x())}, {QStringLiteral("ay"), static_cast<int>(m_cindersLinkA.y())},
++                       {QStringLiteral("az"), static_cast<int>(m_cindersLinkA.z())}, {QStringLiteral("hasB"), m_cindersLinkHasB},
++                       {QStringLiteral("bx"), static_cast<int>(m_cindersLinkB.x())}, {QStringLiteral("by"), static_cast<int>(m_cindersLinkB.y())},
++                       {QStringLiteral("bz"), static_cast<int>(m_cindersLinkB.z())}, {QStringLiteral("picking"), m_cindersLinkPicking}};
++}
++
++// mapview_input.cpp hands the click here while B is being picked
++bool MapView::cindersLinkPress(QMouseEvent *event)
++{
++    if (!m_cindersLinkPicking) return false;
++    if (event->button() != Qt::LeftButton) {
++        m_cindersLinkPicking = false;
++        emit cindersLinkChanged();
++        return event->button() == Qt::RightButton ? false : true;
++    }
++    const QPoint tile = tileAtScreen(event->position());
++    m_cindersLinkB = QVector3D(tile.x(), tile.y(), m_navigationController.floor());
++    m_cindersLinkHasB = true;
++    m_cindersLinkPicking = false;
++    setCindersStatus(QStringLiteral("Link teleports: B is %1, %2, %3. Link lays them.").arg(tile.x()).arg(tile.y()).arg(m_navigationController.floor()));
++    emit cindersLinkChanged();
++    return true;
++}
++
++QVariantMap MapView::cindersLinkTeleports(bool oneWay)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    if (!m_cindersLinkHasB) return fail(QStringLiteral("Link teleports: pick the second tile first."));
++    const clk::Pos a{static_cast<int>(m_cindersLinkA.x()), static_cast<int>(m_cindersLinkA.y()), static_cast<int>(m_cindersLinkA.z())};
++    const clk::Pos b{static_cast<int>(m_cindersLinkB.x()), static_cast<int>(m_cindersLinkB.y()), static_cast<int>(m_cindersLinkB.z())};
++    clk::Floors f;
++    f.x0 = std::max(0, std::min(a.x, b.x) - 2);
++    f.y0 = std::max(0, std::min(a.y, b.y) - 2);
++    f.w = std::min(65535, std::max(a.x, b.x) + 2) - f.x0 + 1;
++    f.h = std::min(65535, std::max(a.y, b.y) + 2) - f.y0 + 1;
++    if (f.w > kLinkSide || f.h > kLinkSide) return fail(QStringLiteral("Link teleports: the two tiles are more than %1 tiles apart.").arg(kLinkSide - 5));
++    clk::TeleportResult r;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        // only the tiles round the two ends matter: read those
++        f.walk[a.z].assign(static_cast<size_t>(f.w) * f.h, 0);
++        f.busy[a.z].assign(static_cast<size_t>(f.w) * f.h, 0);
++        f.walk[b.z].assign(static_cast<size_t>(f.w) * f.h, 0);
++        f.busy[b.z].assign(static_cast<size_t>(f.w) * f.h, 0);
++        for (const clk::Pos &p : {a, b}) {
++            clk::Floors part = f;
++            part.walk.clear();
++            part.busy.clear();
++            cindersLinkFloor(part, p.z, p.x - 1, p.y - 1, p.x + 1, p.y + 1);
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) {
++                    const clk::Pos q{p.x + dx, p.y + dy, p.z};
++                    if (!f.in(q)) continue;
++                    const size_t i = static_cast<size_t>(q.y - f.y0) * f.w + (q.x - f.x0);
++                    f.walk[p.z][i] = part.walk[p.z][i];
++                    f.busy[p.z][i] = part.busy[p.z][i];
++                }
++        }
++        r = clk::teleports(f, a, b, oneWay);
++        if (r.ok) {
++            CindersEditSave save;
++            cindersBeginEdit(save);
++            for (const clk::Teleport &t : r.teleports) {
++                placeItemOnFloor(t.at.x, t.at.y, t.at.z, kTeleportId);
++                const OtbmTile *tile = m_otbm->tileAt(t.at.x, t.at.y, t.at.z);
++                int index = -1;
++                if (tile)
++                    for (int k = static_cast<int>(tile->items.size()) - 1; k >= 0 && index < 0; --k)
++                        if (tile->items[static_cast<size_t>(k)].server_id == kTeleportId) index = k;
++                if (index >= 0) m_otbm->setItemTeleportAt(t.at.x, t.at.y, t.at.z, index, t.dest.x, t.dest.y, t.dest.z);
++                onTileEdited(t.at.x, t.at.y, t.at.z);
++            }
++            cindersEndEdit(save, {});
++        }
++    }
++    if (!r.ok) return fail(QStringLiteral("Link teleports: %1 (%2).").arg(QString::fromStdString(r.reason), QString::fromStdString(r.reasonPt)));
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++    QStringList parts;
++    for (const clk::Teleport &t : r.teleports)
++        parts << QStringLiteral("%1, %2, %3 -> %4, %5, %6").arg(t.at.x).arg(t.at.y).arg(t.at.z).arg(t.dest.x).arg(t.dest.y).arg(t.dest.z);
++    const QString log = QStringLiteral("Teleports laid (%1): %2. Ctrl+Z undoes.").arg(oneWay ? QStringLiteral("one way") : QStringLiteral("both ways"), parts.join(QStringLiteral("; ")));
++    m_cindersLinkHasB = false;
++    emit cindersLinkChanged();
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// a hole on (x, y) of the floor shown and the ladder below it
++QVariantMap MapView::cindersHoleAndLadder(int x, int y)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    const int z = m_navigationController.floor();
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    if (z >= 15) return fail(QStringLiteral("Hole and ladder: floor %1 has no floor below it.").arg(z));
++    clk::Floors f;
++    f.x0 = std::max(0, x - 1);
++    f.y0 = std::max(0, y - 1);
++    f.w = std::min(65535, x + 1) - f.x0 + 1;
++    f.h = std::min(65535, y + 1) - f.y0 + 1;
++    clk::LadderResult r;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        cindersLinkFloor(f, z, f.x0, f.y0, f.x0 + f.w - 1, f.y0 + f.h - 1);
++        cindersLinkFloor(f, z + 1, f.x0, f.y0, f.x0 + f.w - 1, f.y0 + f.h - 1);
++        r = clk::ladder(f, x, y, z);
++        if (r.ok) {
++            CindersEditSave save;
++            cindersBeginEdit(save);
++            // both tiles are walkable and clear: the hole and the ladder go on the ground that is there
++            placeItemOnFloor(r.hole.x, r.hole.y, r.hole.z, r.holeId);
++            placeItemOnFloor(r.ladder.x, r.ladder.y, r.ladder.z, r.ladderId);
++            cindersEndEdit(save, {});
++        }
++    }
++    if (!r.ok) return fail(QStringLiteral("Hole and ladder: %1 (%2).").arg(QString::fromStdString(r.reason), QString::fromStdString(r.reasonPt)));
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++    const QString log = QStringLiteral("Hole at %1, %2, %3 and ladder below it; the ladder leads up to %4, %5. Ctrl+Z undoes.")
++                            .arg(r.hole.x).arg(r.hole.y).arg(r.hole.z).arg(r.up.x).arg(r.up.y);
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearLink()
++{
++    m_cindersLinkPicking = false;
++    if (m_cindersState) m_cindersState->stairSpots.clear();
++    cindersDropMarks("link");
++    emit cindersLinkChanged();
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 6865c1e..14e3a48 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -63,6 +63,11 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("addDecor")) return {"Add decoration to density...", "Adicionar decoração até a densidade..."};
+     if (key == QLatin1String("thinTarget")) return cinders_thin::targetLabel();
+     if (key == QLatin1String("thinClusters")) return cinders_thin::clustersLabel();
++    if (key == QLatin1String("addStairs")) return {"Add stairs to floor above here...", "Adicionar escada para o andar de cima aqui..."};
++    if (key == QLatin1String("linkTeleports")) return {"Link teleports from here...", "Ligar teleportes daqui..."};
++    if (key == QLatin1String("holeLadder")) return {"Hole and ladder here", "Buraco e escada de mão aqui"};
++    if (key == QLatin1String("linkOneWay")) return cinders_link::oneWayLabel();
++    if (key == QLatin1String("floorLinks")) return {"Floor Links", "Ligações de andares"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+index c89bcca..fd34b78 100644
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -353,6 +353,12 @@ void MapView::mousePressEvent(QMouseEvent *event)
+         return;
+     }
+ 
++    // Cinders of Chaos: while "Link teleports" waits for its second tile, a left click picks it
++    if (cindersLinkPress(event)) {
++        event->accept();
++        return;
++    }
++
+     // Cinders of Chaos: with the river or lake brush on, a left click adds a river point or sets the lake's centre
+     if (m_cindersWaterTool != 0 && event->button() == Qt::LeftButton) {
+         const QPoint tile = tileAtScreen(event->position());
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 384f60f..7adbb7e 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -406,6 +406,7 @@ DmeWindow {
+         cindersMapErrorsPrefs: cindersMapErrorsPrefs
+         cindersAutoBrushPrefs: cindersAutoBrushPrefs
+         cindersReachPrefs: cindersReachPrefs
++        cindersLinkDialog: cindersLinkDialog
+         cindersThinDialog: cindersThinDialog
+         cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
+@@ -1016,6 +1017,8 @@ DmeWindow {
+         onCindersLightFillRequested: cindersLightFillDialog.open()
+         onCindersThinRequested: cindersThinDialog.open()
+         onCindersAddDecorRequested: cindersThinDialog.openAdd()
++        onCindersLinkRequested: (x, y) => cindersLinkDialog.open(x, y)
++        onCindersLinkFromRequested: (x, y) => cindersLinkDialog.openLink(x, y)
+         onCindersReachFromRequested: (x, y) => {
+             cindersReachPrefs.shown = true;
+             cindersReachPanel.runFrom(x, y);
+@@ -1375,6 +1378,24 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: floor links: stairs to the floor above, teleports, a hole and its ladder
++    QtObject {
++        id: cindersLinkDialog
++        function open(x, y) {
++            if (!cindersLinkLoader.ensureLoaded()) return false;
++            cindersLinkLoader.item["openStairs"](x, y);
++        }
++        function openLink(x, y) {
++            if (!cindersLinkLoader.ensureLoaded()) return false;
++            cindersLinkLoader.item["openLink"](x, y);
++        }
++    }
++    LazyToolHost {
++        id: cindersLinkLoader
++        toolSource: Qt.resolvedUrl("tools/CindersLinkDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index e7d4eaf..ae0de84 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -48,6 +48,7 @@ DmeMenuBar {
+     property var cindersPlanExportDialog
+     property var cindersSpawnEditDialog
+     property var cindersReachPrefs
++    property var cindersLinkDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
+@@ -939,6 +940,15 @@ DmeMenuBar {
+                      && menuBar.cindersThinDialog !== null && menuBar.cindersThinDialog !== undefined
+             onTriggered: menuBar.cindersThinDialog.open()
+         }
++        // Cinders of Chaos: floor links: stairs to the floor above, teleports, a hole and its ladder
++        Action {
++            id: hotkeyAction_floor_links
++            shortcut: menuBar.commandShortcut("floor_links")
++            text: menuBar.mapView.cindersRuleLabel("floorLinks") + "..."
++            enabled: Backend.otbmReader.loaded
++                     && menuBar.cindersLinkDialog !== null && menuBar.cindersLinkDialog !== undefined
++            onTriggered: menuBar.cindersLinkDialog.openStairs(menuBar.mapView.hoverX, menuBar.mapView.hoverY)
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 0999627..b242f97 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -20,6 +20,8 @@ Item {
+     signal learnFromMapRequested()
+     signal cindersSpawnEditRequested()
+     signal cindersReachFromRequested(int x, int y)
++    signal cindersLinkRequested(int x, int y)
++    signal cindersLinkFromRequested(int x, int y)
+     signal cindersThinRequested()
+     signal cindersAddDecorRequested()
+     signal cindersLightFillRequested()
+@@ -450,6 +452,22 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersAddDecorRequested()
+             }
++            // Cinders of Chaos: floor links: stairs to the floor above, teleports, a hole and its ladder
++            Action {
++                text: mapView.cindersRuleLabel("addStairs")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: workspace.cindersLinkRequested(mapArea.ctx.x, mapArea.ctx.y)
++            }
++            Action {
++                text: mapView.cindersRuleLabel("linkTeleports")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: workspace.cindersLinkFromRequested(mapArea.ctx.x, mapArea.ctx.y)
++            }
++            Action {
++                text: mapView.cindersRuleLabel("holeLadder")
++                enabled: Backend.otbmReader.loaded && mapView.floor < 15
++                onTriggered: mapView.cindersHoleAndLadder(mapArea.ctx.x, mapArea.ctx.y)
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: "Select Same"
+diff --git a/editor/qml/dialogs/CindersLinkDialog.qml b/editor/qml/dialogs/CindersLinkDialog.qml
+new file mode 100644
+index 0000000..9841db1
+--- /dev/null
++++ b/editor/qml/dialogs/CindersLinkDialog.qml
+@@ -0,0 +1,189 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: floor links (editor/core/cinderslink.h). Opened from the map's right-click on the stairs page
++// ("Add stairs to floor above here...": the three best spots round the tile, marked on the map, the chosen one laid
++// with its notch and the stairs ground on top) or on the teleports page ("Link teleports from here...": the clicked
++// tile is A, Pick B takes the next click on the map, Link lays item 1387 on both ends, or on A only). Every lay is one
++// undo step; a refusal gives its reason.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property int page: 0
++    property var spots: []
++    property int chosen: 0
++    property string logText: ""
++    readonly property var link: mapCtrl.cindersLinkState
++
++    title: mapCtrl.cindersRuleLabel("floorLinks")
++    width: 460
++    height: 380
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersLink"
++        property bool oneWay: false
++    }
++
++    function report(r, done) {
++        logText = r.success ? (r.log || "") : "Error: " + r.error;
++        if (appCtrl && (!r.success || done))
++            appCtrl.showToast(r.success ? done : logText);
++    }
++    function openStairs(x, y) {
++        page = 0;
++        open();
++        const r = mapCtrl.cindersStairSpots(x, y);
++        spots = r.success ? r.spots : [];
++        chosen = 0;
++        report(r, "");
++        if (r.success)
++            logText = spots.length + " spots round " + x + ", " + y + ". The best is yellow; choose one and lay it.";
++    }
++    function openLink(x, y) {
++        page = 1;
++        mapCtrl.cindersLinkStart(x, y);
++        logText = "";
++        open();
++    }
++
++    onClosed: mapCtrl.cindersClearLink()
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 6
++            DmeButton {
++                text: "Stairs"
++                checked: dialog.page === 0
++                onClicked: dialog.page = 0
++            }
++            DmeButton {
++                text: "Teleports"
++                checked: dialog.page === 1
++                onClicked: dialog.page = 1
++            }
++        }
++
++        // stairs
++        Column {
++            visible: dialog.page === 0
++            spacing: 6
++            Repeater {
++                model: dialog.spots
++                delegate: Row {
++                    id: spotRow
++                    required property var modelData
++                    required property int index
++                    spacing: 6
++                    DmeButton {
++                        width: 360
++                        checked: dialog.chosen === spotRow.index
++                        text: (spotRow.index + 1) + ". " + spotRow.modelData.x + ", " + spotRow.modelData.y + ", " + spotRow.modelData.z + "  up "
++                              + (spotRow.modelData.west ? "west" : "north") + "  (" + spotRow.modelData.distance.toFixed(1) + " tiles away)"
++                        onClicked: dialog.chosen = spotRow.index
++                    }
++                    DmeButton {
++                        width: 54
++                        text: "Go to"
++                        onClicked: dialog.mapCtrl.centerOnPosition(spotRow.modelData.x, spotRow.modelData.y, spotRow.modelData.z)
++                    }
++                }
++            }
++            Text {
++                width: 420
++                wrapMode: Text.WordWrap
++                color: "#8b949e"
++                font.pixelSize: 10
++                text: "Stone stairs lead up north into a south edge of the floor above, or up west into an east edge. The notch beside them is opened below and cleared above; the stairs ground goes on top."
++            }
++            Row {
++                spacing: 6
++                DmeButton {
++                    objectName: "cindersLinkStairs"
++                    text: "Lay stairs"
++                    enabled: Backend.otbmReader.loaded && dialog.spots.length > 0
++                    onClicked: {
++                        const r = dialog.mapCtrl.cindersLayStairs(dialog.chosen);
++                        dialog.report(r, "Stairs laid");
++                        if (r.success)
++                            dialog.spots = [];
++                    }
++                }
++                DmeButton {
++                    text: "Undo"
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: dialog.mapCtrl.undo()
++                }
++                DmeButton {
++                    text: "Close"
++                    onClicked: dialog.close()
++                }
++            }
++        }
++
++        // teleports
++        Column {
++            visible: dialog.page === 1
++            spacing: 6
++            Text {
++                color: "#c9d1d9"
++                text: "A: " + dialog.link.ax + ", " + dialog.link.ay + ", " + dialog.link.az
++            }
++            Text {
++                color: "#c9d1d9"
++                text: "B: " + (dialog.link.picking ? "click a tile on the map..." : dialog.link.hasB ? dialog.link.bx + ", " + dialog.link.by + ", " + dialog.link.bz : "not picked")
++            }
++            DmeCheckBox {
++                text: dialog.mapCtrl.cindersRuleLabel("linkOneWay")
++                checked: saved.oneWay
++                onClicked: saved.oneWay = !saved.oneWay
++            }
++            Text {
++                width: 420
++                wrapMode: Text.WordWrap
++                color: "#8b949e"
++                font.pixelSize: 10
++                text: "Each teleport lands one tile in front of the other end (south first, then east, west, north). One way lays a teleport on A only, landing on B. Go to another floor before picking B to link floors."
++            }
++            Row {
++                spacing: 6
++                DmeButton {
++                    text: dialog.link.picking ? "Cancel pick" : "Pick B"
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: dialog.link.picking ? dialog.mapCtrl.cindersClearLink() : dialog.mapCtrl.cindersLinkPickB()
++                }
++                DmeButton {
++                    objectName: "cindersLinkTeleports"
++                    text: "Link"
++                    enabled: Backend.otbmReader.loaded && dialog.link.hasB
++                    onClicked: dialog.report(dialog.mapCtrl.cindersLinkTeleports(saved.oneWay), "Teleports laid")
++                }
++                DmeButton {
++                    text: "Undo"
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: dialog.mapCtrl.undo()
++                }
++                DmeButton {
++                    text: "Close"
++                    onClicked: dialog.close()
++                }
++            }
++        }
++        Text {
++            width: 420
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersLinkDialogTool.qml b/editor/qml/tools/CindersLinkDialogTool.qml
+new file mode 100644
+index 0000000..f89846b
+--- /dev/null
++++ b/editor/qml/tools/CindersLinkDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersLinkDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersLinkLoader.active = false)
++}

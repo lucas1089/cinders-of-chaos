@@ -1,0 +1,906 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 11:04:00 +0000
+Subject: [PATCH 5/5] Check before saving: the map checks in one list with a
+ verdict
+
+File > "Check before saving... (Verificar antes de salvar...)" opens a
+dialog (dialogs/CindersPresaveDialog.qml). Check runs the checks the
+editor already has and sums them into one list:
+
+- the map lint over the whole map with its house audit (Map errors):
+  the finding count of every code, and the houses with a finding;
+- the unreachable pockets of every floor that holds tiles (Check reach
+  of 0061, from the stairs and teleports; a floor over 1024 x 1024
+  tiles is read round the view and named in the notes);
+- the creature density per 100 walkable tiles of every hunt zone of
+  the panel of 0073, sparse under 3.0 and packed over 6.0;
+- the items with no name and the tiles with items but no ground.
+
+Each row has its severity (error, warning or info), its count, what it
+is and a one-line fix in English and pt-BR, and an Open tool button
+that shows the panel or dialog that fixes it (Map errors, Check reach,
+Hunt zones, Replace and swap items, Map statistics). The verdict reads
+"Ready to save", "Save with warnings" or "Fix errors first". Copy puts
+the list on the clipboard.
+
+"Run before every Save" is off by default. When it is on, File > Save
+(and the toolbar's save) runs the check first: a map with no finding
+saves at once, any other opens the dialog with Save anyway.
+
+The lint result of Map errors also names the number of houses with a
+finding ("houses").
+
+The rules (severity of each lint code, pocket sizes, density bands,
+the verdict and the texts) are a plain C++17 header without Qt:
+editor/core/cinderspresave.h.
+
+MapView gains cindersPresaveCheck()
+(editor/map/mapview_cinderspresave.cpp). One new hotkey command,
+unbound.
+
+Result: nothing changes until the check is run; Save works as before
+while the setting is off.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cinderspresave.h                  | 262 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   5 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cinderslint.cpp            |   4 +
+ editor/map/mapview_cinderspresave.cpp         | 156 +++++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  50 +++-
+ editor/qml/components/MainMenuBar.qml         |  16 +-
+ editor/qml/dialogs/CindersPresaveDialog.qml   | 158 +++++++++++
+ editor/qml/tools/CindersPresaveDialogTool.qml |  13 +
+ 13 files changed, 668 insertions(+), 3 deletions(-)
+ create mode 100644 editor/core/cinderspresave.h
+ create mode 100644 editor/map/mapview_cinderspresave.cpp
+ create mode 100644 editor/qml/dialogs/CindersPresaveDialog.qml
+ create mode 100644 editor/qml/tools/CindersPresaveDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 6ade109..b064dc1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -206,6 +206,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersreplace.cpp
+     editor/map/mapview_cindersmapstats.cpp
+     editor/map/mapview_cindershuntzone.cpp
++    editor/map/mapview_cinderspresave.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -240,6 +241,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersreplace.h
+     editor/core/cindersmapstats.h
+     editor/core/cindershuntzone.h
++    editor/core/cinderspresave.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 2a29dc7..1f23055 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -100,6 +100,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersLinkDialog.qml
+     editor/qml/dialogs/CindersHouseMakeDialog.qml
+     editor/qml/dialogs/CindersMapStatsDialog.qml
++    editor/qml/dialogs/CindersPresaveDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -211,6 +212,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersLinkDialogTool.qml
+     editor/qml/tools/CindersHouseMakeDialogTool.qml
+     editor/qml/tools/CindersMapStatsDialogTool.qml
++    editor/qml/tools/CindersPresaveDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cinderspresave.h b/editor/core/cinderspresave.h
+new file mode 100644
+index 0000000..0296868
+--- /dev/null
++++ b/editor/core/cinderspresave.h
+@@ -0,0 +1,262 @@
++#ifndef CINDERSPRESAVE_H
++#define CINDERSPRESAVE_H
++
++// Quick check before save for the map editor (Cinders of Chaos): the results of the other checks, already computed,
++// summed into one list with a severity (error / warning / info), a one-line fix in English and pt-BR, and a verdict:
++// "Ready to save", "Save with warnings" or "Fix errors first".
++//
++// Header only, plain C++17 (cinderstilecore.h for the Label type): no Qt, tested by
++// cinders mapeditor/tools/presave_core_test.cpp.
++//
++// Inputs (Inputs): the map lint finding counts by code (cindersmaplint.h, the tile codes of O511 and house codes of
++// O513), the unreachable pockets and their sizes, the creature density of each hunt zone (per 100 walkable tiles,
++// the unit of the hunt audit, O337), the houses with problems, the items with no name and the tiles with items but
++// no ground. Thresholds hold the limits; their defaults are the repo's numbers (sparse 3.0, packed 6.0 per 100 from
++// audit_hunts.py).
++//
++// Severity of a lint code: an error is a fault the server or the client trips on (no ground, ground not first, an
++// unknown id, a blocked door or teleport, a house entry missing or blocked); the rest are warnings, a roof with no
++// support is info. An unknown code is a warning with its name. Rows are sorted by severity, then count (highest
++// first), then code. Bad input (a negative count, thresholds in the wrong order) is named in `notes` and as an info
++// row, never a crash.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdio>
++#include <map>
++#include <string>
++#include <tuple>
++#include <utility>
++#include <vector>
++
++namespace cinders_presave {
++
++enum class Severity { Error = 0, Warning = 1, Info = 2 };
++
++struct ZoneDensity {
++    std::string name;
++    double perHundred = 0.0;
++    long walkable = 0;
++};
++
++struct Inputs {
++    std::map<std::string, long> lint;  // finding count by maplint code
++    std::vector<long> pockets;         // sizes of walkable pockets the main area does not reach
++    std::vector<ZoneDensity> zones;
++    long housesWithProblems = 0;
++    long unnamedItems = 0;
++    long itemsNoGround = 0;
++};
++
++struct Thresholds {
++    double sparse = 3.0, packed = 6.0; // per 100 walkable tiles (audit_hunts.py)
++    long pocketError = 50;             // a pocket of at least this many tiles is an error (a lost hunt room)
++    long pocketInfo = 3;               // pockets under this are info (a nook behind a pillar)
++    long unnamedError = 0;             // 0: items with no name are a warning only; else at least this many is an error
++};
++
++struct Row {
++    Severity severity = Severity::Info;
++    std::string code;
++    long count = 0;
++    std::string en, pt;       // what
++    std::string fixEn, fixPt; // the one-line fix
++};
++
++struct Report {
++    std::vector<Row> rows;
++    long errors = 0, warnings = 0, infos = 0;
++    int verdict = 0; // 0 ready, 1 save with warnings, 2 fix errors first
++    std::vector<std::string> notes;
++};
++
++inline cinders_tile::Label panelTitle() { return {"Check before save", "Verificar antes de salvar"}; }
++
++inline cinders_tile::Label verdictLabel(int v)
++{
++    if (v >= 2) return {"Fix errors first", "Corrija os erros antes"};
++    if (v == 1) return {"Save with warnings", "Salvar com avisos"};
++    return {"Ready to save", "Pronto para salvar"};
++}
++
++inline cinders_tile::Label severityLabel(Severity s)
++{
++    if (s == Severity::Error) return {"error", "erro"};
++    if (s == Severity::Warning) return {"warning", "aviso"};
++    return {"info", "info"};
++}
++
++struct CodeRule {
++    Severity severity;
++    cinders_tile::Label what;
++    cinders_tile::Label fix;
++};
++
++// the maplint codes
++inline const std::map<std::string, CodeRule> &lintRules()
++{
++    using S = Severity;
++    static const std::map<std::string, CodeRule> r = {
++        {"NO_GROUND", {S::Error, {"Tiles with no ground", "Tiles sem chão"}, {"Paint a ground under them", "Pinte um chão embaixo"}}},
++        {"GROUND_NOT_FIRST", {S::Error, {"Ground not at the bottom of the stack", "Chão fora do fundo da pilha"}, {"Move the ground to the bottom", "Mova o chão para o fundo"}}},
++        {"UNKNOWN_ID", {S::Error, {"Item ids the item list does not know", "Ids de item que a lista não conhece"}, {"Replace or remove the unknown ids", "Troque ou remova os ids desconhecidos"}}},
++        {"BLOCKED_DOOR", {S::Error, {"Doors with a blocking item on them", "Portas com item que bloqueia"}, {"Take the blocking item off the door", "Tire o item que bloqueia da porta"}}},
++        {"BLOCKED_TELEPORT", {S::Error, {"Teleports that lead to a blocked tile", "Teleportes para tile bloqueado"}, {"Point the teleport at a free tile", "Aponte o teleporte para um tile livre"}}},
++        {"ENTRY_BLOCKED", {S::Error, {"House entries missing or blocked", "Entradas de casa ausentes ou bloqueadas"}, {"Set the entry on a free tile outside the door", "Ponha a entrada num tile livre fora da porta"}}},
++        {"DUP_ITEM", {S::Warning, {"The same item twice on a tile", "O mesmo item duas vezes num tile"}, {"Remove the copy", "Remova a cópia"}}},
++        {"ORPHAN_BORDER", {S::Warning, {"Borders with no higher ground beside them", "Bordas sem chão mais alto ao lado"}, {"Run the border tool on the area", "Passe a ferramenta de borda na área"}}},
++        {"WALL_MISMATCH", {S::Warning, {"Wall pieces that do not fit their neighbours", "Peças de parede que não encaixam"}, {"Paint the wall again with its brush", "Pinte a parede de novo com o pincel"}}},
++        {"BLOCKED_ON_SPECIAL", {S::Warning, {"Blocking items on stairs or holes", "Itens que bloqueiam em escadas ou buracos"}, {"Move the item off the floor change", "Tire o item da troca de andar"}}},
++        {"TOO_MANY_ITEMS", {S::Warning, {"Tiles with too many items", "Tiles com itens demais"}, {"Thin the stack to 12 items", "Reduza a pilha a 12 itens"}}},
++        {"MULTI_FLOOR", {S::Warning, {"Houses on too many floors", "Casas em andares demais"}, {"Check the upper floors of the house", "Confira os andares de cima da casa"}}},
++        {"NO_DOOR", {S::Warning, {"Houses with no door on the edge", "Casas sem porta na borda"}, {"Put a door in the house wall", "Coloque uma porta na parede da casa"}}},
++        {"DOOR_UNREACHABLE", {S::Warning, {"Houses with no door reachable from outside", "Casas sem porta alcançável de fora"}, {"Clear a walkable tile outside a door", "Libere um tile andável fora de uma porta"}}},
++        {"HOUSE_FLAGS", {S::Warning, {"House tiles that disagree on zone flags", "Tiles de casa com flags diferentes"}, {"Run the house fixer", "Rode o corretor de casas"}}},
++        {"SIZE", {S::Warning, {"Houses outside 13-180 tiles", "Casas fora de 13-180 tiles"}, {"Resize the house", "Ajuste o tamanho da casa"}}},
++        {"ROOF_SHARE", {S::Warning, {"Houses with too little roof", "Casas com pouco telhado"}, {"Put a roof over the house", "Coloque telhado sobre a casa"}}},
++        {"ROOF_NO_SUPPORT", {S::Info, {"Roof pieces with nothing under them", "Telhados sem nada embaixo"}, {"Check the roof is wanted there", "Confira se o telhado é desejado ali"}}}};
++    return r;
++}
++
++inline std::string fixed1(double v)
++{
++    char b[32];
++    std::snprintf(b, sizeof b, "%.1f", v);
++    return b;
++}
++
++inline Report check(const Inputs &in, const Thresholds &th = Thresholds())
++{
++    Report rep;
++    auto add = [&](Severity s, const std::string &code, long count, const std::string &en, const std::string &pt,
++                   const std::string &fen, const std::string &fpt) { rep.rows.push_back({s, code, count, en, pt, fen, fpt}); };
++    auto note = [&](const std::string &n) { rep.notes.push_back(n); };
++    Thresholds t = th;
++    if (t.sparse < 0 || t.packed <= t.sparse) {
++        note("density band " + fixed1(t.sparse) + "-" + fixed1(t.packed) + " taken as 3.0-6.0");
++        t.sparse = 3.0;
++        t.packed = 6.0;
++    }
++    if (t.pocketInfo < 1 || t.pocketError < t.pocketInfo) {
++        note("pocket limits " + std::to_string(t.pocketInfo) + " / " + std::to_string(t.pocketError) + " taken as 3 / 50");
++        t.pocketInfo = 3;
++        t.pocketError = 50;
++    }
++
++    for (const auto &kv : in.lint) {
++        if (kv.second < 0) {
++            note("lint count of " + kv.first + " is negative");
++            continue;
++        }
++        if (kv.second == 0) continue;
++        auto it = lintRules().find(kv.first);
++        if (it == lintRules().end()) {
++            add(Severity::Warning, kv.first, kv.second, "Map check " + kv.first, "Verificação " + kv.first,
++                "Open the map errors panel for " + kv.first, "Abra o painel de erros do mapa em " + kv.first);
++            continue;
++        }
++        const CodeRule &r = it->second;
++        add(r.severity, kv.first, kv.second, r.what.en, r.what.pt, r.fix.en, r.fix.pt);
++    }
++
++    long bigPockets = 0, midPockets = 0, smallPockets = 0, biggest = 0;
++    for (long p : in.pockets) {
++        if (p < 0) {
++            note("a pocket of negative size");
++            continue;
++        }
++        biggest = std::max(biggest, p);
++        if (p >= t.pocketError) ++bigPockets;
++        else if (p >= t.pocketInfo) ++midPockets;
++        else if (p > 0) ++smallPockets;
++    }
++    if (bigPockets)
++        add(Severity::Error, "POCKET_LARGE", bigPockets,
++            "Large unreachable areas (biggest " + std::to_string(biggest) + " tiles)",
++            "Áreas grandes inalcançáveis (maior " + std::to_string(biggest) + " tiles)", "Join them with a path, stairs or a teleport",
++            "Ligue com caminho, escada ou teleporte");
++    if (midPockets)
++        add(Severity::Warning, "POCKET", midPockets, "Unreachable pockets", "Bolsões inalcançáveis",
++            "Open them or fill them with a blocking piece", "Abra ou preencha com uma peça que bloqueia");
++    if (smallPockets)
++        add(Severity::Info, "POCKET_SMALL", smallPockets, "Tiny unreachable nooks", "Cantinhos inalcançáveis",
++            "Nothing needed unless loot can fall there", "Nada a fazer, a não ser que caia loot ali");
++
++    long sparse = 0, packed = 0, empty = 0;
++    std::string sparseNames, packedNames;
++    for (const auto &z : in.zones) {
++        if (z.walkable < 0 || z.perHundred < 0) {
++            note("zone " + z.name + " has a negative number");
++            continue;
++        }
++        if (z.walkable == 0) {
++            ++empty;
++            continue;
++        }
++        if (z.perHundred < t.sparse) {
++            ++sparse;
++            sparseNames += (sparseNames.empty() ? "" : ", ") + z.name + " " + fixed1(z.perHundred);
++        } else if (z.perHundred > t.packed) {
++            ++packed;
++            packedNames += (packedNames.empty() ? "" : ", ") + z.name + " " + fixed1(z.perHundred);
++        }
++    }
++    if (packed)
++        add(Severity::Warning, "DENSITY_PACKED", packed, "Packed hunt zones: " + packedNames, "Zonas de caça cheias: " + packedNames,
++            "Thin the spawns to " + fixed1(t.packed) + " per 100 tiles or less",
++            "Reduza os spawns para até " + fixed1(t.packed) + " por 100 tiles");
++    if (sparse)
++        add(Severity::Warning, "DENSITY_SPARSE", sparse, "Sparse hunt zones: " + sparseNames, "Zonas de caça ralas: " + sparseNames,
++            "Add spawns up to " + fixed1(t.sparse) + " per 100 tiles", "Adicione spawns até " + fixed1(t.sparse) + " por 100 tiles");
++    if (empty)
++        add(Severity::Info, "ZONE_EMPTY", empty, "Hunt zones with no walkable tile", "Zonas de caça sem tile andável",
++            "Check the zone boxes", "Confira as caixas da zona");
++
++    if (in.housesWithProblems > 0)
++        add(Severity::Warning, "HOUSES", in.housesWithProblems, "Houses with problems", "Casas com problemas",
++            "Open the house list and fix each one", "Abra a lista de casas e corrija cada uma");
++    else if (in.housesWithProblems < 0) note("houses with problems is negative");
++    if (in.unnamedItems > 0)
++        add(t.unnamedError > 0 && in.unnamedItems >= t.unnamedError ? Severity::Error : Severity::Warning, "UNNAMED",
++            in.unnamedItems, "Items with no name", "Itens sem nome", "Name them in items.xml or replace them",
++            "Dê nome no items.xml ou troque");
++    else if (in.unnamedItems < 0) note("items with no name is negative");
++    if (in.itemsNoGround > 0)
++        add(Severity::Error, "ITEMS_NO_GROUND", in.itemsNoGround, "Tiles with items but no ground", "Tiles com itens e sem chão",
++            "Paint a ground under the items", "Pinte um chão embaixo dos itens");
++    else if (in.itemsNoGround < 0) note("tiles with items but no ground is negative");
++
++    for (const auto &n : rep.notes)
++        add(Severity::Info, "BAD_INPUT", 1, "Input: " + n, "Entrada: " + n, "Run the checks again", "Rode as verificações de novo");
++
++    std::stable_sort(rep.rows.begin(), rep.rows.end(), [](const Row &a, const Row &b) {
++        if (a.severity != b.severity) return static_cast<int>(a.severity) < static_cast<int>(b.severity);
++        if (a.count != b.count) return a.count > b.count;
++        return a.code < b.code;
++    });
++    for (const auto &r : rep.rows) {
++        if (r.severity == Severity::Error) ++rep.errors;
++        else if (r.severity == Severity::Warning) ++rep.warnings;
++        else ++rep.infos;
++    }
++    rep.verdict = rep.errors ? 2 : rep.warnings ? 1 : 0;
++    return rep;
++}
++
++// the list as text: the verdict first, then one line a row ("error  UNKNOWN_ID  12  what - fix")
++inline std::string text(const Report &r, bool pt)
++{
++    const cinders_tile::Label v = verdictLabel(r.verdict);
++    std::string o = std::string(pt ? v.pt : v.en) + "\n";
++    for (const auto &row : r.rows) {
++        const cinders_tile::Label s = severityLabel(row.severity);
++        o += std::string(pt ? s.pt : s.en) + "  " + row.code + "  " + std::to_string(row.count) + "  " +
++             (pt ? row.pt : row.en) + " - " + (pt ? row.fixPt : row.fixEn) + "\n";
++    }
++    return o;
++}
++
++} // namespace cinders_presave
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 9daffbc..dec272e 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -89,6 +89,7 @@ const Command commands[] = {
+     {"replace_swap_items", "Replace and Swap Items", "Tools", "", "editor"},
+     {"map_statistics", "Map Statistics", "Tools", "", "editor"},
+     {"hunt_zones", "Hunt Zones", "Tools", "", "editor"},
++    {"check_before_saving", "Check Before Saving", "File", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index ff31e25..34cd381 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1127,6 +1127,11 @@ public:
+     Q_INVOKABLE void cindersZonesFollowMap(bool newMap);
+     Q_INVOKABLE bool cindersZonesSaveIfChanged();
+     Q_INVOKABLE QVariantList cindersZoneLabels(int x0, int y0, int x1, int y1);
++    // Cinders of Chaos: File > "Check before saving..." (editor/core/cinderspresave.h): the map lint, the unreachable
++    // pockets of every floor, the hunt zone densities, the houses with problems, the items with no name and the tiles
++    // with items but no ground in one list with a fix and the tool that fixes each row, and the verdict (0 ready to
++    // save, 1 save with warnings, 2 fix errors first). Nothing on the map changes.
++    Q_INVOKABLE QVariantMap cindersPresaveCheck();
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 1b36803..74c06b8 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -36,6 +36,7 @@
+ #include "cindersreplace.h"
+ #include "cindersmapstats.h"
+ #include "cindershuntzone.h"
++#include "cinderspresave.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cinderslint.cpp b/editor/map/mapview_cinderslint.cpp
+index f2f4a8a..ddafc8a 100644
+--- a/editor/map/mapview_cinderslint.cpp
++++ b/editor/map/mapview_cinderslint.cpp
+@@ -12,6 +12,7 @@
+ #include <QSet>
+ #include <algorithm>
+ #include <array>
++#include <set>
+ #include <unordered_map>
+ 
+ namespace ct = cinders_tile;
+@@ -269,6 +270,9 @@ QVariantMap MapView::lintMap(const QString &scope)
+     result.insert(QStringLiteral("rows"), list);
+     result.insert(QStringLiteral("codes"), codes);
+     result.insert(QStringLiteral("total"), total);
++    std::set<int> problemHouses;
++    for (const cl::HouseFinding &f : houseFound) problemHouses.insert(f.house);
++    result.insert(QStringLiteral("houses"), static_cast<int>(problemHouses.size()));
+     result.insert(QStringLiteral("log"), log);
+     return result;
+ }
+diff --git a/editor/map/mapview_cinderspresave.cpp b/editor/map/mapview_cinderspresave.cpp
+new file mode 100644
+index 0000000..f6544f1
+--- /dev/null
++++ b/editor/map/mapview_cinderspresave.cpp
+@@ -0,0 +1,156 @@
++// Cinders of Chaos: File > "Check before saving..." (editor/core/cinderspresave.h). The checks the editor already has
++// are run and summed into one list: the map lint counts by code over the whole map (Map errors, O839, with its house
++// audit), the unreachable pockets of every floor (Check reach, 0061: at most 1024 x 1024 tiles round the view on a
++// floor larger than that, named in the notes), the creature density of every hunt zone (the Hunt zones panel, 0073),
++// the houses with problems, the items with no name and the tiles with items but no ground. Each row has its
++// severity, a one-line fix in English and pt-BR, and the tool that fixes it; the verdict is "Ready to save", "Save with
++// warnings" or "Fix errors first". Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QElapsedTimer>
++#include <algorithm>
++#include <array>
++#include <map>
++
++namespace cps = cinders_presave;
++
++namespace {
++
++constexpr int kPresaveReachSide = 1024; // as Check reach reads a floor
++
++// the panel or dialog that fixes a row: mapErrors, reach, huntZones, replace, mapStats (empty: none)
++QString toolOf(const std::string &code)
++{
++    if (code.rfind("POCKET", 0) == 0) return QStringLiteral("reach");
++    if (code.rfind("DENSITY_", 0) == 0 || code == "ZONE_EMPTY") return QStringLiteral("huntZones");
++    if (code == "UNKNOWN_ID") return QStringLiteral("replace");
++    if (code == "UNNAMED") return QStringLiteral("mapStats");
++    if (code == "BAD_INPUT") return QString();
++    return QStringLiteral("mapErrors");
++}
++
++QString both(const std::string &en, const std::string &pt)
++{
++    return pt.empty() || pt == en ? QString::fromStdString(en) : QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QLatin1Char(')');
++}
++
++} // namespace
++
++QVariantMap MapView::cindersPresaveCheck()
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    QElapsedTimer timer;
++    timer.start();
++    cps::Inputs in;
++    QStringList notes;
++
++    // the map lint over the whole map, with the house audit
++    const QVariantMap lint = lintMap(QStringLiteral("map"));
++    if (lint.value(QStringLiteral("success")).toBool()) {
++        for (const QVariant &c : lint.value(QStringLiteral("codes")).toList()) {
++            const QVariantMap m = c.toMap();
++            in.lint[m.value(QStringLiteral("code")).toString().toStdString()] += m.value(QStringLiteral("count")).toLongLong();
++        }
++        in.housesWithProblems = lint.value(QStringLiteral("houses")).toLongLong();
++    } else {
++        notes << QStringLiteral("map lint not run: %1").arg(lint.value(QStringLiteral("error")).toString());
++    }
++
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        // the floors that hold tiles, their boxes; items with no name and tiles with items but no ground
++        std::map<int, std::array<int, 4>> floors;
++        for (const OtbmTile &tile : m_otbm->tiles()) {
++            auto it = floors.find(tile.z);
++            if (it == floors.end()) floors.emplace(tile.z, std::array<int, 4>{tile.x, tile.y, tile.x, tile.y});
++            else {
++                std::array<int, 4> &b = it->second;
++                b[0] = std::min(b[0], int(tile.x));
++                b[1] = std::min(b[1], int(tile.y));
++                b[2] = std::max(b[2], int(tile.x));
++                b[3] = std::max(b[3], int(tile.y));
++            }
++            if (tile.items.empty()) continue;
++            if (itemCategory(tile.items[0].server_id) != 0) ++in.itemsNoGround;
++            if (m_otb)
++                for (const OtbmMapItem &mi : tile.items)
++                    if (m_otb->nameForServerId(mi.server_id).isEmpty()) ++in.unnamedItems;
++        }
++        // the unreachable pockets of every floor
++        const qreal ts = std::max(1, m_navigationController.tileSize());
++        const int vx = static_cast<int>(m_navigationController.originX() + width() / ts / 2);
++        const int vy = static_cast<int>(m_navigationController.originY() + height() / ts / 2);
++        for (const auto &kv : floors) {
++            const int z = kv.first;
++            int x0 = kv.second[0], y0 = kv.second[1], x1 = kv.second[2], y1 = kv.second[3];
++            if (x1 - x0 + 1 > kPresaveReachSide || y1 - y0 + 1 > kPresaveReachSide) {
++                const int nx0 = std::clamp(vx - kPresaveReachSide / 2, x0, std::max(x0, x1 - kPresaveReachSide + 1));
++                const int ny0 = std::clamp(vy - kPresaveReachSide / 2, y0, std::max(y0, y1 - kPresaveReachSide + 1));
++                x0 = nx0;
++                y0 = ny0;
++                x1 = std::min(x1, x0 + kPresaveReachSide - 1);
++                y1 = std::min(y1, y0 + kPresaveReachSide - 1);
++                notes << QStringLiteral("floor %1: reach read on %2 x %2 tiles round the view only").arg(z).arg(kPresaveReachSide);
++            }
++            cinders_reach::Grid grid(x1 - x0 + 1, y1 - y0 + 1);
++            m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++                grid.set(tile.x - x0, tile.y - y0, static_cast<uint8_t>(cindersWalkKind(&tile)));
++            });
++            const cinders_reach::Report r = cinders_reach::analyze(grid);
++            for (const cinders_reach::Pocket &p : r.pockets) in.pockets.push_back(p.size);
++        }
++        // the density of every hunt zone of the panel
++        if (m_cindersState && !m_cindersState->zones.empty()) {
++            std::vector<cinders_huntzone::Creature> creatures;
++            for (const OtbmTile &tile : m_otbm->tiles())
++                if (!tile.creature_name.isEmpty() && !tile.creature_is_npc)
++                    creatures.push_back({QString(tile.creature_name).toStdString(), tile.x, tile.y, tile.z});
++            auto walkable = [this](int x, int y, int z) {
++                const OtbmTile *t = m_otbm->tileAt(x, y, z);
++                return t && cindersWalkKind(t) != 0;
++            };
++            for (const cinders_huntzone::Zone &zn : m_cindersState->zones) {
++                if (!cinders_huntzone::validate(zn).empty()) continue;
++                const cinders_huntzone::Counts c = cinders_huntzone::count(zn, creatures, walkable);
++                in.zones.push_back({zn.name, c.density, c.walkable});
++            }
++        }
++    }
++
++    const cps::Report rep = cps::check(in);
++    QVariantList rows;
++    for (const cps::Row &row : rep.rows) {
++        const cinders_tile::Label sev = cps::severityLabel(row.severity);
++        rows.append(QVariantMap{{QStringLiteral("severity"), static_cast<int>(row.severity)},
++                                {QStringLiteral("severityText"), cindersBoth(sev)},
++                                {QStringLiteral("code"), QString::fromStdString(row.code)},
++                                {QStringLiteral("count"), static_cast<qint64>(row.count)},
++                                {QStringLiteral("text"), both(row.en, row.pt)},
++                                {QStringLiteral("fix"), both(row.fixEn, row.fixPt)},
++                                {QStringLiteral("tool"), toolOf(row.code)}});
++    }
++    for (const std::string &n : rep.notes) notes << QString::fromStdString(n);
++    const QString verdict = cindersBoth(cps::verdictLabel(rep.verdict));
++    const QString log = QStringLiteral("Check before saving: %1, %2 error(s), %3 warning(s), %4 info, in %5 ms%6.")
++                            .arg(verdict).arg(rep.errors).arg(rep.warnings).arg(rep.infos).arg(timer.elapsed())
++                            .arg(notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("verdict"), rep.verdict);
++    result.insert(QStringLiteral("verdictText"), verdict);
++    result.insert(QStringLiteral("errors"), static_cast<qint64>(rep.errors));
++    result.insert(QStringLiteral("warnings"), static_cast<qint64>(rep.warnings));
++    result.insert(QStringLiteral("infos"), static_cast<qint64>(rep.infos));
++    result.insert(QStringLiteral("rows"), rows);
++    result.insert(QStringLiteral("notes"), notes);
++    result.insert(QStringLiteral("text"), QString::fromStdString(cps::text(rep, false)));
++    result.insert(QStringLiteral("textPt"), QString::fromStdString(cps::text(rep, true)));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 7270589..b7bc841 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -72,6 +72,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("replaceItems")) return {"Replace and swap items...", "Trocar e substituir itens..."};
+     if (key == QLatin1String("mapStats")) return {"Map statistics...", "Estatísticas do mapa..."};
+     if (key == QLatin1String("huntZones")) return {"Hunt zones", "Zonas de hunt"};
++    if (key == QLatin1String("presave")) return {"Check before saving...", "Verificar antes de salvar..."};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index fa7feec..2120b49 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -411,6 +411,7 @@ DmeWindow {
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
++        cindersPresaveDialog: cindersPresaveDialog
+         cindersThinDialog: cindersThinDialog
+         cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
+@@ -511,7 +512,10 @@ DmeWindow {
+         mapView: workspace.mapView
+         onNewRequested: newMapDialog.open()
+         onOpenRequested: startupScreen.openMapDialog()
+-        onSaveRequested: app.saveMap()
++        onSaveRequested: {
++            if (!cindersPresaveDialog.beforeSave())
++                app.saveMap();
++        }
+         onSaveAsRequested: saveDialog.open()
+     }
+ 
+@@ -1515,6 +1519,48 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: the check before saving; "Run before every Save" is off by default
++    Settings {
++        id: cindersPresavePrefs
++        category: "cindersPresave"
++        property bool onSave: false
++    }
++    // the tool that fixes a row of the check before saving
++    function cindersOpenTool(tool) {
++        if (tool === "mapErrors")
++            cindersMapErrorsPrefs.shown = true;
++        else if (tool === "reach")
++            cindersReachPrefs.shown = true;
++        else if (tool === "huntZones")
++            cindersHuntZonePrefs.shown = true;
++        else if (tool === "replace")
++            cindersReplacePrefs.shown = true;
++        else if (tool === "mapStats")
++            cindersMapStatsDialog.open();
++    }
++    QtObject {
++        id: cindersPresaveDialog
++        function open() {
++            if (!cindersPresaveLoader.ensureLoaded()) return false;
++            cindersPresaveLoader.item["openPlain"]();
++        }
++        // File > Save with "Run before every Save" on: true when the check found something and the dialog opened
++        // (its Save anyway saves); false lets the save go on
++        function beforeSave() {
++            if (!cindersPresavePrefs.onSave || !Backend.otbmReader.loaded) return false;
++            const r = workspace.mapView.cindersPresaveCheck();
++            if (!r.success || r.verdict === 0) return false;
++            if (!cindersPresaveLoader.ensureLoaded()) return false;
++            cindersPresaveLoader.item["showResult"](r);
++            return true;
++        }
++    }
++    LazyToolHost {
++        id: cindersPresaveLoader
++        toolSource: Qt.resolvedUrl("tools/CindersPresaveDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index b607669..43aa89d 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -53,6 +53,7 @@ DmeMenuBar {
+     property var cindersHouseMakeDialog
+     property var cindersMapStatsDialog
+     property var cindersHuntZonePrefs
++    property var cindersPresaveDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
+@@ -237,7 +238,20 @@ DmeMenuBar {
+             text: "Save"
+             shortcut: menuBar.commandShortcut("save")
+             enabled: Backend.otbmReader.loaded
+-            onTriggered: menuBar.appController.saveMap()
++            onTriggered: {
++                // Cinders of Chaos: with "Run before every Save" on, a map with findings opens the check first
++                if (menuBar.cindersPresaveDialog && menuBar.cindersPresaveDialog.beforeSave())
++                    return;
++                menuBar.appController.saveMap();
++            }
++        }
++        // Cinders of Chaos: the map lint, reach, hunt zone densities and item checks in one list with a verdict
++        Action {
++            id: hotkeyAction_check_before_saving
++            shortcut: menuBar.commandShortcut("check_before_saving")
++            text: menuBar.mapView.cindersRuleLabel("presave")
++            enabled: Backend.otbmReader.loaded && menuBar.cindersPresaveDialog !== null && menuBar.cindersPresaveDialog !== undefined
++            onTriggered: menuBar.cindersPresaveDialog.open()
+         }
+ 
+         Action {
+diff --git a/editor/qml/dialogs/CindersPresaveDialog.qml b/editor/qml/dialogs/CindersPresaveDialog.qml
+new file mode 100644
+index 0000000..daff78b
+--- /dev/null
++++ b/editor/qml/dialogs/CindersPresaveDialog.qml
+@@ -0,0 +1,158 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: File > "Check before saving..." (editor/core/cinderspresave.h). Check runs the map lint, the reach
++// of every floor, the hunt zone densities and the item checks and shows the verdict ("Ready to save", "Save with
++// warnings", "Fix errors first") and one row per finding with its count, its fix and a button that opens the tool
++// that fixes it. "Run before every Save" (off by default) makes File > Save check first: a map with findings opens
++// this dialog with Save anyway. Nothing on the map changes.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var prefs: null
++    property var openTool: null
++    property var info: ({})
++    property bool fromSave: false
++    property string logText: ""
++
++    title: mapCtrl.cindersRuleLabel("presave")
++    width: 600
++    height: 560
++    movable: true
++    modal: false
++    dim: false
++
++    function check() {
++        const r = mapCtrl.cindersPresaveCheck();
++        info = r.success ? r : {};
++        logText = r.success ? r.log : "Error: " + r.error;
++        return r;
++    }
++    // from File > Save with the check on: r is the check already run
++    function showResult(r) {
++        fromSave = true;
++        info = r;
++        logText = r.log;
++        open();
++    }
++    function openPlain() {
++        fromSave = false;
++        open();
++        check();
++    }
++    function sevColour(s) {
++        return s === 0 ? "#f85149" : s === 1 ? "#f0a020" : "#8b949e";
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersPresaveCheck"
++                text: "Check"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.check()
++            }
++            DmeButton {
++                text: "Save anyway"
++                visible: dialog.fromSave
++                enabled: Backend.otbmReader.loaded
++                onClicked: {
++                    dialog.close();
++                    if (dialog.appCtrl)
++                        dialog.appCtrl.saveMap();
++                }
++            }
++            DmeButton {
++                text: "Save"
++                visible: dialog.fromSave === false && dialog.info.verdict === 0
++                enabled: Backend.otbmReader.loaded
++                onClicked: {
++                    dialog.close();
++                    if (dialog.appCtrl)
++                        dialog.appCtrl.saveMap();
++                }
++            }
++            DmeButton {
++                text: "Copy"
++                enabled: dialog.info.text !== undefined
++                onClicked: Backend.fileTools.setClipboard(dialog.info.text + "\n" + dialog.info.textPt)
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        DmeCheckBox {
++            text: "Run before every Save (Rodar antes de cada Salvar)"
++            enabled: dialog.prefs !== null
++            checked: dialog.prefs ? dialog.prefs.onSave : false
++            onClicked: dialog.prefs.onSave = !dialog.prefs.onSave
++        }
++        Text {
++            text: dialog.info.verdictText === undefined ? "" : dialog.info.verdictText + "  (" + dialog.info.errors + " error(s), "
++                                                             + dialog.info.warnings + " warning(s), " + dialog.info.infos + " info)"
++            color: dialog.info.verdict === 2 ? "#f85149" : dialog.info.verdict === 1 ? "#f0a020" : "#3fb950"
++            font.bold: true
++            font.pixelSize: 14
++        }
++        ListView {
++            width: dialog.width - 48
++            height: 330
++            clip: true
++            spacing: 2
++            model: dialog.info.rows || []
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: row
++                required property var modelData
++                required property int index
++                width: ListView.view.width
++                height: Math.max(30, texts.implicitHeight + 6)
++                color: index % 2 ? "#161b22" : "transparent"
++                Column {
++                    id: texts
++                    x: 4
++                    y: 3
++                    width: parent.width - 112
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        color: dialog.sevColour(row.modelData.severity)
++                        font.pixelSize: 11
++                        text: row.modelData.severityText + "  " + row.modelData.code + "  " + row.modelData.count + "  " + row.modelData.text
++                    }
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                        text: "Fix: " + row.modelData.fix
++                    }
++                }
++                DmeButton {
++                    anchors.right: parent.right
++                    anchors.rightMargin: 4
++                    anchors.verticalCenter: parent.verticalCenter
++                    width: 100
++                    visible: row.modelData.tool !== "" && dialog.openTool !== null
++                    text: "Open tool"
++                    onClicked: dialog.openTool(row.modelData.tool)
++                }
++            }
++        }
++        Text {
++            width: dialog.width - 48
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersPresaveDialogTool.qml b/editor/qml/tools/CindersPresaveDialogTool.qml
+new file mode 100644
+index 0000000..c3b3ad5
+--- /dev/null
++++ b/editor/qml/tools/CindersPresaveDialogTool.qml
+@@ -0,0 +1,13 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersPresaveDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    prefs: environment.cindersPresavePrefs
++    openTool: environment.cindersOpenTool
++    onClosed: Qt.callLater(() => environment.cindersPresaveLoader.active = false)
++}

@@ -1,0 +1,1342 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 12:01:00 +0000
+Subject: [PATCH 2/6] Action and unique IDs: map ids against the scripts and
+ reserved ranges
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Tools > "Action and unique IDs (IDs de ação e únicos)" shows a panel,
+docked left or right of the map like Check reach, or floating
+(components/CindersIdRegistryPanel.qml). Scan builds three lists:
+
+- the map uses: every item with an action id or a unique id, items in
+  containers too, read floor by floor in blocks of 128 x 128 tiles as
+  the replace rules of 0071 read the map, through the item's own
+  attributes;
+- the script uses: the *.lua and *.xml files under the server data
+  folder picked with "Data folder..." (kept in the settings), read
+  with QDirIterator. XML, inside one tag: actionid="N", uniqueid="N",
+  and the ranges fromaid / toaid and fromuid / touid. Lua: :aid(N) and
+  :uid(N), a list :aid(N, M, ...), and the range form
+  "for i = A, B do ... :aid(i)". Only plain numbers count; a file over
+  8 MiB is skipped and named;
+- the reserved ranges: one a line, "label, action|unique, from-to",
+  edited in the panel and kept in the settings.
+
+The findings (a unique id on two items, an id no script handles, a
+script id not on the map, an id outside the reserved ranges, one
+number as both kinds, overlapping ranges, an id above 65535) are
+listed with their severity in English and pt-BR, a filter by kind and
+a double-click that goes to the item. Copy CSV puts the core's CSV on
+the clipboard. Suggest free takes a kind, a reserved range and a count
+and gives the lowest ids used nowhere.
+
+The checks, the merged intervals, the free ids and the CSV are a plain
+C++17 header without Qt: editor/core/cindersidregistry.h.
+
+MapView gains cindersIdScan() and cindersIdSuggest()
+(editor/map/mapview_cindersidregistry.cpp). One new hotkey command,
+unbound.
+
+Result: nothing on the map changes; the folder is only read.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/cindersidregistry.h               | 480 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   5 +
+ editor/map/mapview_cinders_p.h                |   5 +
+ editor/map/mapview_cindersidregistry.cpp      | 310 +++++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  46 ++
+ .../qml/components/CindersIdRegistryPanel.qml | 265 ++++++++++
+ editor/qml/components/MainMenuBar.qml         |  11 +
+ 11 files changed, 1127 insertions(+)
+ create mode 100644 editor/core/cindersidregistry.h
+ create mode 100644 editor/map/mapview_cindersidregistry.cpp
+ create mode 100644 editor/qml/components/CindersIdRegistryPanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 972c764..fbcc396 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -208,6 +208,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindershuntzone.cpp
+     editor/map/mapview_cinderspresave.cpp
+     editor/map/mapview_cinderssafespot.cpp
++    editor/map/mapview_cindersidregistry.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -244,6 +245,7 @@ add_executable(DewralMapEditor
+     editor/core/cindershuntzone.h
+     editor/core/cinderspresave.h
+     editor/core/cinderssafespot.h
++    editor/core/cindersidregistry.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 5a1e2f0..5f3e63a 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -93,6 +93,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersReplacePanel.qml
+     editor/qml/components/CindersHuntZonePanel.qml
+     editor/qml/components/CindersSafeSpotPanel.qml
++    editor/qml/components/CindersIdRegistryPanel.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cindersidregistry.h b/editor/core/cindersidregistry.h
+new file mode 100644
+index 0000000..307ad41
+--- /dev/null
++++ b/editor/core/cindersidregistry.h
+@@ -0,0 +1,480 @@
++#ifndef CINDERSIDREGISTRY_H
++#define CINDERSIDREGISTRY_H
++
++// Action id and unique id manager of the map editor (Cinders of Chaos).
++//
++// The editor gives three lists: the map uses (every item with an action id or a unique id, with its position and
++// item id), the script uses (a script file label, the kind, one id or a range of ids it handles) and the reserved
++// ranges (a label such as "quest chests", a kind and a range). check() compares them:
++//  - DUP_UNIQUE (warning): a unique id on more than one map item (the server keeps only one)
++//  - UNHANDLED (warning): an id on the map that no script handles (a door or chest that does nothing)
++//  - SCRIPT_UNUSED (info): a script id not on the map; a script range with none of its ids on the map
++//  - OUT_OF_RANGE (warning): a map or script id outside every reserved range of its kind (only when the kind has
++//    reserved ranges at all)
++//  - KIND_CLASH (warning): a number used as an action id and as a unique id (on the map or in scripts): two meanings
++//    for one number, easy to confuse
++//  - RANGE_OVERLAP (warning): two reserved ranges of one kind with different labels overlap
++//  - ID_TOO_BIG (error): an id above 65535 (the map stores 16 bits)
++// suggestFree(kind, rangeLabel, count) gives the lowest ids of a reserved range that are used nowhere (map or
++// scripts, either kind, so a new id clashes with nothing).
++// text() and csv() write the report. Findings are sorted (severity, code, kind, id, position), the same lists give
++// the same report. Bad input (an id of 0 or less, a range with from > to, a range too wide to list) goes to `notes`,
++// never a crash. Ranges are kept as merged intervals, so a script that handles 1-65535 costs nothing.
++//
++// Header only, plain C++17 (cinderstilecore.h for the Label type): no Qt, no I/O. Tested by
++// mapeditor/tools/idregistry_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <map>
++#include <set>
++#include <string>
++#include <tuple>
++#include <utility>
++#include <vector>
++
++namespace cinders_idregistry {
++
++enum class Severity { Error = 0, Warning = 1, Info = 2 };
++enum class Kind { Action = 0, Unique = 1 };
++
++const int MaxId = 65535;
++
++struct MapUse {
++    int x = 0, y = 0, z = 0;
++    int itemId = 0;
++    int actionId = 0; // 0: none
++    int uniqueId = 0; // 0: none
++};
++
++struct ScriptUse {
++    std::string file; // a label, e.g. "actions/quest_chests.lua"
++    Kind kind = Kind::Action;
++    int from = 0, to = 0; // one id: from == to
++};
++
++struct Reserved {
++    std::string label;
++    Kind kind = Kind::Action;
++    int from = 0, to = 0;
++};
++
++struct Finding {
++    Severity severity = Severity::Info;
++    std::string code;
++    Kind kind = Kind::Action;
++    int id = 0, idTo = 0;       // idTo > id for a script range
++    int x = -1, y = -1, z = -1; // the first map position, -1 when none
++    int itemId = 0;
++    int count = 1;              // map uses of the id (DUP_UNIQUE), or 1
++    std::string file;           // the script or the range label
++    std::string en, pt;
++};
++
++struct Report {
++    std::vector<Finding> findings;
++    int errors = 0, warnings = 0, infos = 0;
++    int mapActionIds = 0, mapUniqueIds = 0; // distinct ids on the map
++    std::vector<std::string> notes;
++
++    int count(const std::string &code) const
++    {
++        int n = 0;
++        for (const Finding &f : findings) n += f.code == code;
++        return n;
++    }
++
++    // "1 error, 3 warnings, 2 notes for 40 action ids and 12 unique ids on the map"
++    std::string summary(bool pt = false) const
++    {
++        auto n = [](int v) { return std::to_string(v); };
++        if (pt)
++            return n(errors) + (errors == 1 ? " erro, " : " erros, ") + n(warnings) + (warnings == 1 ? " aviso, " : " avisos, ")
++                   + n(infos) + (infos == 1 ? " informação" : " informações") + " para " + n(mapActionIds) + " action ids e "
++                   + n(mapUniqueIds) + " unique ids no mapa";
++        return n(errors) + (errors == 1 ? " error, " : " errors, ") + n(warnings) + (warnings == 1 ? " warning, " : " warnings, ")
++               + n(infos) + (infos == 1 ? " note" : " notes") + " for " + n(mapActionIds) + " action ids and " + n(mapUniqueIds)
++               + " unique ids on the map";
++    }
++
++    // one line per finding: "warning UNHANDLED action 2001 at 100,200,7 (item 1740): ..."
++    std::string text(bool pt = false) const
++    {
++        std::string out = summary(pt) + "\n";
++        for (const Finding &f : findings) {
++            out += severityWord(f.severity, pt);
++            out += " " + f.code + " " + kindWord(f.kind) + " " + std::to_string(f.id);
++            if (f.idTo > f.id) out += "-" + std::to_string(f.idTo);
++            out += ": " + (pt ? f.pt : f.en) + "\n";
++        }
++        for (const std::string &n : notes) out += (pt ? "nota: " : "note: ") + n + "\n";
++        return out;
++    }
++
++    // a header row, then severity,code,kind,id,id_to,x,y,z,item,count,file,text_en,text_pt (quoted where needed)
++    std::string csv() const
++    {
++        std::string out = "severity,code,kind,id,id_to,x,y,z,item,count,file,text_en,text_pt\n";
++        for (const Finding &f : findings) {
++            out += severityWord(f.severity, false);
++            out += "," + f.code + "," + kindWord(f.kind) + "," + std::to_string(f.id) + "," + std::to_string(f.idTo) + ","
++                   + std::to_string(f.x) + "," + std::to_string(f.y) + "," + std::to_string(f.z) + "," + std::to_string(f.itemId)
++                   + "," + std::to_string(f.count) + "," + quote(f.file) + "," + quote(f.en) + "," + quote(f.pt) + "\n";
++        }
++        return out;
++    }
++
++    static std::string severityWord(Severity s, bool pt)
++    {
++        if (s == Severity::Error) return pt ? "erro" : "error";
++        if (s == Severity::Warning) return pt ? "aviso" : "warning";
++        return "info";
++    }
++    static std::string kindWord(Kind k) { return k == Kind::Action ? "action" : "unique"; }
++    static std::string quote(const std::string &s)
++    {
++        if (s.find_first_of(",\"\n\r") == std::string::npos) return s;
++        std::string q = "\"";
++        for (char c : s) {
++            if (c == '"') q += '"';
++            q += c;
++        }
++        return q + "\"";
++    }
++};
++
++inline cinders_tile::Label panelTitle() { return {"Action and unique ids...", "Action ids e unique ids..."}; }
++
++inline cinders_tile::Label codeLabel(const std::string &code)
++{
++    if (code == "DUP_UNIQUE") return {"Unique id used twice", "Unique id usado duas vezes"};
++    if (code == "UNHANDLED") return {"No script handles this id", "Nenhum script trata este id"};
++    if (code == "SCRIPT_UNUSED") return {"Script id not on the map", "Id de script fora do mapa"};
++    if (code == "OUT_OF_RANGE") return {"Id outside the reserved ranges", "Id fora das faixas reservadas"};
++    if (code == "KIND_CLASH") return {"Same number as action and unique id", "Mesmo número como action e unique id"};
++    if (code == "RANGE_OVERLAP") return {"Reserved ranges overlap", "Faixas reservadas se sobrepõem"};
++    if (code == "ID_TOO_BIG") return {"Id above 65535", "Id acima de 65535"};
++    return {"", ""};
++}
++
++namespace detail {
++// sorted, merged [from, to] intervals
++struct Intervals {
++    std::vector<std::pair<int, int>> v;
++    void add(int a, int b) { v.push_back({a, b}); }
++    void merge()
++    {
++        std::sort(v.begin(), v.end());
++        std::vector<std::pair<int, int>> m;
++        for (const auto &p : v) {
++            if (!m.empty() && p.first - 1 <= m.back().second) m.back().second = std::max(m.back().second, p.second);
++            else m.push_back(p);
++        }
++        v.swap(m);
++    }
++    bool has(int id) const
++    {
++        auto it = std::upper_bound(v.begin(), v.end(), std::make_pair(id, 2147483647));
++        if (it == v.begin()) return false;
++        --it;
++        return id >= it->first && id <= it->second;
++    }
++};
++
++inline std::string pos(int x, int y, int z) { return std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z); }
++inline const char *kindEn(Kind k) { return k == Kind::Action ? "action id" : "unique id"; }
++inline const char *kindPt(Kind k) { return k == Kind::Action ? "action id" : "unique id"; }
++} // namespace detail
++
++struct Registry {
++    std::vector<MapUse> map;
++    std::vector<ScriptUse> scripts;
++    std::vector<Reserved> reserved;
++
++    Report check() const
++    {
++        Report r;
++        using detail::Intervals;
++        // map ids by kind: id -> list of use indices
++        std::map<int, std::vector<size_t>> mapIds[2];
++        for (size_t i = 0; i < map.size(); ++i) {
++            const MapUse &u = map[i];
++            if (u.actionId < 0 || u.uniqueId < 0) {
++                r.notes.push_back("map use at " + detail::pos(u.x, u.y, u.z) + " has a negative id: left out");
++                continue;
++            }
++            if (u.actionId > 0) mapIds[0][u.actionId].push_back(i);
++            if (u.uniqueId > 0) mapIds[1][u.uniqueId].push_back(i);
++        }
++        r.mapActionIds = int(mapIds[0].size());
++        r.mapUniqueIds = int(mapIds[1].size());
++
++        Intervals handled[2], res[2];
++        std::vector<size_t> goodScripts;
++        for (size_t i = 0; i < scripts.size(); ++i) {
++            const ScriptUse &s = scripts[i];
++            if (s.from <= 0 || s.to < s.from) {
++                r.notes.push_back("script " + s.file + ": bad id or range " + std::to_string(s.from) + "-" + std::to_string(s.to)
++                                  + ": left out");
++                continue;
++            }
++            handled[int(s.kind)].add(s.from, s.to);
++            goodScripts.push_back(i);
++        }
++        std::vector<size_t> goodRes;
++        for (size_t i = 0; i < reserved.size(); ++i) {
++            const Reserved &rv = reserved[i];
++            if (rv.from <= 0 || rv.to < rv.from) {
++                r.notes.push_back("reserved range " + rv.label + ": bad range " + std::to_string(rv.from) + "-" + std::to_string(rv.to)
++                                  + ": left out");
++                continue;
++            }
++            res[int(rv.kind)].add(rv.from, rv.to);
++            goodRes.push_back(i);
++        }
++        for (int k = 0; k < 2; ++k) {
++            handled[k].merge();
++            res[k].merge();
++        }
++
++        auto put = [&](Finding f) { r.findings.push_back(std::move(f)); };
++        auto atMap = [&](Finding &f, const MapUse &u) {
++            f.x = u.x;
++            f.y = u.y;
++            f.z = u.z;
++            f.itemId = u.itemId;
++        };
++
++        // ---- map ids
++        for (int k = 0; k < 2; ++k) {
++            const Kind kind = Kind(k);
++            for (const auto &kv : mapIds[k]) {
++                const int id = kv.first;
++                const MapUse &u0 = map[kv.second.front()];
++                const std::string p = detail::pos(u0.x, u0.y, u0.z);
++                if (id > MaxId) {
++                    Finding f;
++                    f.severity = Severity::Error;
++                    f.code = "ID_TOO_BIG";
++                    f.kind = kind;
++                    f.id = id;
++                    atMap(f, u0);
++                    f.en = std::string(detail::kindEn(kind)) + " " + std::to_string(id) + " at " + p + " is above 65535: the map cannot store it";
++                    f.pt = std::string(detail::kindPt(kind)) + " " + std::to_string(id) + " em " + p + " passa de 65535: o mapa não guarda";
++                    put(f);
++                }
++                if (kind == Kind::Unique && kv.second.size() > 1) {
++                    Finding f;
++                    f.severity = Severity::Warning;
++                    f.code = "DUP_UNIQUE";
++                    f.kind = kind;
++                    f.id = id;
++                    f.count = int(kv.second.size());
++                    atMap(f, u0);
++                    const MapUse &u1 = map[kv.second[1]];
++                    const std::string p1 = detail::pos(u1.x, u1.y, u1.z);
++                    f.en = "unique id " + std::to_string(id) + " is on " + std::to_string(f.count) + " items (" + p + ", " + p1
++                           + (f.count > 2 ? ", ..." : "") + "): give each its own id";
++                    f.pt = "unique id " + std::to_string(id) + " está em " + std::to_string(f.count) + " itens (" + p + ", " + p1
++                           + (f.count > 2 ? ", ..." : "") + "): dê um id próprio a cada um";
++                    put(f);
++                }
++                if (!handled[k].has(id)) {
++                    Finding f;
++                    f.severity = Severity::Warning;
++                    f.code = "UNHANDLED";
++                    f.kind = kind;
++                    f.id = id;
++                    f.count = int(kv.second.size());
++                    atMap(f, u0);
++                    f.en = std::string(detail::kindEn(kind)) + " " + std::to_string(id) + " at " + p + " (item " + std::to_string(u0.itemId)
++                           + ") has no script: it does nothing";
++                    f.pt = std::string(detail::kindPt(kind)) + " " + std::to_string(id) + " em " + p + " (item " + std::to_string(u0.itemId)
++                           + ") não tem script: não faz nada";
++                    put(f);
++                }
++                if (!res[k].v.empty() && !res[k].has(id)) {
++                    Finding f;
++                    f.severity = Severity::Warning;
++                    f.code = "OUT_OF_RANGE";
++                    f.kind = kind;
++                    f.id = id;
++                    atMap(f, u0);
++                    f.en = std::string(detail::kindEn(kind)) + " " + std::to_string(id) + " at " + p + " is outside every reserved range";
++                    f.pt = std::string(detail::kindPt(kind)) + " " + std::to_string(id) + " em " + p + " está fora das faixas reservadas";
++                    put(f);
++                }
++            }
++        }
++
++        // ---- script ids
++        for (size_t i : goodScripts) {
++            const ScriptUse &s = scripts[i];
++            const int k = int(s.kind);
++            const auto &ids = mapIds[k];
++            const bool onMap = ids.lower_bound(s.from) != ids.end() && ids.lower_bound(s.from)->first <= s.to;
++            const std::string range = s.from == s.to ? std::to_string(s.from) : std::to_string(s.from) + "-" + std::to_string(s.to);
++            if (!onMap) {
++                Finding f;
++                f.severity = Severity::Info;
++                f.code = "SCRIPT_UNUSED";
++                f.kind = s.kind;
++                f.id = s.from;
++                f.idTo = s.to;
++                f.file = s.file;
++                if (s.from == s.to) {
++                    f.en = std::string(detail::kindEn(s.kind)) + " " + range + " of " + s.file + " is not on the map";
++                    f.pt = std::string(detail::kindPt(s.kind)) + " " + range + " de " + s.file + " não está no mapa";
++                } else {
++                    f.en = "no " + std::string(detail::kindEn(s.kind)) + " of " + range + " (" + s.file + ") is on the map";
++                    f.pt = "nenhum " + std::string(detail::kindPt(s.kind)) + " de " + range + " (" + s.file + ") está no mapa";
++                }
++                put(f);
++            }
++            if (s.to > MaxId) {
++                Finding f;
++                f.severity = Severity::Error;
++                f.code = "ID_TOO_BIG";
++                f.kind = s.kind;
++                f.id = s.from;
++                f.idTo = s.to;
++                f.file = s.file;
++                f.en = std::string(detail::kindEn(s.kind)) + " " + range + " of " + s.file + " goes above 65535";
++                f.pt = std::string(detail::kindPt(s.kind)) + " " + range + " de " + s.file + " passa de 65535";
++                put(f);
++            }
++            if (!res[k].v.empty()) {
++                // outside: some id of [from, to] that no reserved interval covers
++                bool covered = false;
++                for (const auto &iv : res[k].v)
++                    if (iv.first <= s.from && iv.second >= s.to) covered = true;
++                if (!covered) {
++                    Finding f;
++                    f.severity = Severity::Warning;
++                    f.code = "OUT_OF_RANGE";
++                    f.kind = s.kind;
++                    f.id = s.from;
++                    f.idTo = s.to;
++                    f.file = s.file;
++                    f.en = std::string(detail::kindEn(s.kind)) + " " + range + " of " + s.file + " is not inside one reserved range";
++                    f.pt = std::string(detail::kindPt(s.kind)) + " " + range + " de " + s.file + " não está dentro de uma faixa reservada";
++                    put(f);
++                }
++            }
++        }
++
++        // ---- clashes: a number used as action and as unique (map or scripts)
++        {
++            Intervals used[2];
++            for (int k = 0; k < 2; ++k) {
++                for (const auto &kv : mapIds[k]) used[k].add(kv.first, kv.first);
++                for (size_t i : goodScripts)
++                    if (int(scripts[i].kind) == k) used[k].add(scripts[i].from, scripts[i].to);
++                used[k].merge();
++            }
++            // intersections of the two interval lists, listed as ranges
++            size_t a = 0, b = 0;
++            while (a < used[0].v.size() && b < used[1].v.size()) {
++                const int lo = std::max(used[0].v[a].first, used[1].v[b].first);
++                const int hi = std::min(used[0].v[a].second, used[1].v[b].second);
++                if (lo <= hi) {
++                    Finding f;
++                    f.severity = Severity::Warning;
++                    f.code = "KIND_CLASH";
++                    f.kind = Kind::Action;
++                    f.id = lo;
++                    f.idTo = hi;
++                    auto mi = mapIds[0].lower_bound(lo);
++                    if (mi != mapIds[0].end() && mi->first <= hi) atMap(f, map[mi->second.front()]);
++                    else {
++                        auto mu = mapIds[1].lower_bound(lo);
++                        if (mu != mapIds[1].end() && mu->first <= hi) atMap(f, map[mu->second.front()]);
++                    }
++                    const std::string rg = lo == hi ? std::to_string(lo) : std::to_string(lo) + "-" + std::to_string(hi);
++                    f.en = rg + " is used as an action id and as a unique id: pick another number for one of them";
++                    f.pt = rg + " é usado como action id e como unique id: escolha outro número para um deles";
++                    put(f);
++                }
++                if (used[0].v[a].second < used[1].v[b].second) ++a;
++                else ++b;
++            }
++        }
++
++        // ---- reserved ranges of one kind with different labels that overlap
++        for (size_t ai = 0; ai < goodRes.size(); ++ai)
++            for (size_t bi = ai + 1; bi < goodRes.size(); ++bi) {
++                const Reserved &x = reserved[goodRes[ai]], &y = reserved[goodRes[bi]];
++                if (x.kind != y.kind || x.label == y.label) continue;
++                const int lo = std::max(x.from, y.from), hi = std::min(x.to, y.to);
++                if (lo > hi) continue;
++                Finding f;
++                f.severity = Severity::Warning;
++                f.code = "RANGE_OVERLAP";
++                f.kind = x.kind;
++                f.id = lo;
++                f.idTo = hi;
++                f.file = x.label + " / " + y.label;
++                f.en = "reserved ranges \"" + x.label + "\" and \"" + y.label + "\" share " + std::to_string(lo) + "-" + std::to_string(hi);
++                f.pt = "as faixas reservadas \"" + x.label + "\" e \"" + y.label + "\" dividem " + std::to_string(lo) + "-" + std::to_string(hi);
++                put(f);
++            }
++
++        std::stable_sort(r.findings.begin(), r.findings.end(), [](const Finding &a, const Finding &b) {
++            return std::make_tuple(int(a.severity), a.code, int(a.kind), a.id, a.idTo, a.z, a.y, a.x, a.file) <
++                   std::make_tuple(int(b.severity), b.code, int(b.kind), b.id, b.idTo, b.z, b.y, b.x, b.file);
++        });
++        for (const Finding &f : r.findings) {
++            if (f.severity == Severity::Error) ++r.errors;
++            else if (f.severity == Severity::Warning) ++r.warnings;
++            else ++r.infos;
++        }
++        return r;
++    }
++
++    // the lowest `count` ids of the reserved range `rangeLabel` (all ranges of that label and kind) used nowhere
++    std::vector<int> suggestFree(Kind kind, const std::string &rangeLabel, int count, std::vector<std::string> *notes = nullptr) const
++    {
++        std::vector<int> out;
++        if (count <= 0) return out;
++        detail::Intervals range, busy;
++        for (const Reserved &rv : reserved)
++            if (rv.kind == kind && rv.label == rangeLabel && rv.from > 0 && rv.to >= rv.from)
++                range.add(rv.from, std::min(rv.to, MaxId));
++        if (range.v.empty()) {
++            if (notes) notes->push_back("no reserved range \"" + rangeLabel + "\" of " + detail::kindEn(kind));
++            return out;
++        }
++        range.merge();
++        for (const MapUse &u : map) {
++            if (u.actionId > 0) busy.add(u.actionId, u.actionId);
++            if (u.uniqueId > 0) busy.add(u.uniqueId, u.uniqueId);
++        }
++        for (const ScriptUse &s : scripts)
++            if (s.from > 0 && s.to >= s.from) busy.add(s.from, s.to);
++        busy.merge();
++        size_t bi = 0;
++        for (const auto &iv : range.v) {
++            int id = iv.first;
++            while (id <= iv.second && int(out.size()) < count) {
++                while (bi < busy.v.size() && busy.v[bi].second < id) ++bi;
++                if (bi < busy.v.size() && busy.v[bi].first <= id) {
++                    if (busy.v[bi].second >= iv.second) break;
++                    id = busy.v[bi].second + 1; // jump over the busy interval
++                    continue;
++                }
++                out.push_back(id);
++                ++id;
++            }
++            if (int(out.size()) >= count) break;
++        }
++        if (int(out.size()) < count && notes)
++            notes->push_back("only " + std::to_string(out.size()) + " free ids in \"" + rangeLabel + "\", " + std::to_string(count) + " asked");
++        return out;
++    }
++};
++
++} // namespace cinders_idregistry
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index aaae268..bae16a3 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -90,6 +90,7 @@ const Command commands[] = {
+     {"map_statistics", "Map Statistics", "Tools", "", "editor"},
+     {"hunt_zones", "Hunt Zones", "Tools", "", "editor"},
+     {"safe_spots", "Find Safe Spots and Stuck Spawns", "Tools", "", "editor"},
++    {"action_unique_ids", "Action and Unique IDs", "Tools", "", "editor"},
+     {"check_before_saving", "Check Before Saving", "File", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index f49da9d..5e66264 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1138,6 +1138,11 @@ public:
+     // overlay. Nothing on the map changes.
+     Q_INVOKABLE QVariantMap cindersSafeSpots(const QVariantMap &options);
+     Q_INVOKABLE void cindersClearSafeSpots();
++    // Cinders of Chaos: Tools > "Action and unique IDs" (editor/core/cindersidregistry.h): the action and unique ids of
++    // the map's items against the ids the *.lua / *.xml files of a server data folder handle and the reserved ranges
++    // ("label, action|unique, from-to" a line); findings, the CSV, and the lowest free ids of a reserved range.
++    Q_INVOKABLE QVariantMap cindersIdScan(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersIdSuggest(const QString &kind, const QString &label, int count, const QString &reserved);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index ffc40f3..29f87c3 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -38,6 +38,7 @@
+ #include "cindershuntzone.h"
+ #include "cinderspresave.h"
+ #include "cinderssafespot.h"
++#include "cindersidregistry.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -117,6 +118,10 @@ struct CindersRuleState {
+     QVariantMap zoneDrawFields;
+     // the rows of the last Find safe spots (the panel's list)
+     QVariantList safeRows;
++    // the lists of the last Action and unique IDs scan (Suggest free reads them) and its CSV
++    cinders_idregistry::Registry idRegistry;
++    bool idScanned = false;
++    QString idCsv;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersidregistry.cpp b/editor/map/mapview_cindersidregistry.cpp
+new file mode 100644
+index 0000000..f659147
+--- /dev/null
++++ b/editor/map/mapview_cindersidregistry.cpp
+@@ -0,0 +1,310 @@
++// Cinders of Chaos: Tools > "Action and unique IDs" (editor/core/cindersidregistry.h). Three lists go to the core:
++//  - the map uses: every item of the map with an action id or a unique id (items in containers too), read floor by
++//    floor in blocks of 128 x 128 tiles as the replace rules of 0071 read the map, through the item's own attributes
++//    (OtbmMapItem::actionId() / uniqueId());
++//  - the script uses: the *.lua and *.xml files under the server data folder chosen in the panel (kept in the
++//    settings). The patterns, kept simple on purpose:
++//      XML, inside one tag: actionid="N", uniqueid="N", and the ranges fromaid="A" toaid="B" / fromuid="A" touid="B"
++//      (a from without its to counts as one id);
++//      Lua: a registration :aid(N) or :uid(N), also a list :aid(N, M, ...), and the range form of a loop
++//      "for i = A, B do ... :aid(i)" (the loop variable passed alone, at most 400 characters after the do).
++//    Only plain numbers count (a named constant is not followed); comments are not told apart; a file over 8 MiB is
++//    skipped and named in the notes;
++//  - the reserved ranges: one per line in the panel, "label, action|unique, from-to" (kept in the settings).
++// The findings (duplicate unique ids, ids no script handles, script ids not on the map, ids outside the reserved
++// ranges, one number as both kinds, overlapping ranges, ids above 65535) are listed with a double-click to go to the
++// map position; Copy CSV gives the core's CSV; Suggest free gives the lowest unused ids of a reserved range. Nothing on
++// the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QDirIterator>
++#include <QElapsedTimer>
++#include <QRegularExpression>
++#include <algorithm>
++#include <array>
++#include <functional>
++#include <map>
++
++namespace cid = cinders_idregistry;
++
++namespace {
++
++constexpr int kIdBlock = 128;                   // tiles a block side, as the replace rules read the map
++constexpr qint64 kIdMaxFile = 8 * 1024 * 1024;  // a script file over 8 MiB is skipped
++
++QString both(const std::string &en, const std::string &pt)
++{
++    return pt.empty() || pt == en ? QString::fromStdString(en) : QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QLatin1Char(')');
++}
++
++void addUse(std::vector<cid::ScriptUse> &out, const QString &file, cid::Kind kind, qint64 from, qint64 to)
++{
++    if (to < from) std::swap(from, to);
++    cid::ScriptUse u;
++    u.file = file.toStdString();
++    u.kind = kind;
++    u.from = static_cast<int>(std::clamp<qint64>(from, 0, 0x7fffffff));
++    u.to = static_cast<int>(std::clamp<qint64>(to, 0, 0x7fffffff));
++    out.push_back(u);
++}
++
++// the id uses of one XML file, tag by tag
++void scanXml(const QString &text, const QString &file, std::vector<cid::ScriptUse> &out)
++{
++    static const QRegularExpression tagRe(QStringLiteral("<[^<>]+>"));
++    static const QRegularExpression oneRe(QStringLiteral("\\b(actionid|uniqueid)\\s*=\\s*\"(\\d+)\""), QRegularExpression::CaseInsensitiveOption);
++    static const QRegularExpression fromRe(QStringLiteral("\\bfrom(aid|uid)\\s*=\\s*\"(\\d+)\""), QRegularExpression::CaseInsensitiveOption);
++    static const QRegularExpression toRe(QStringLiteral("\\bto(aid|uid)\\s*=\\s*\"(\\d+)\""), QRegularExpression::CaseInsensitiveOption);
++    auto tags = tagRe.globalMatch(text);
++    while (tags.hasNext()) {
++        const QString tag = tags.next().captured(0);
++        if (!tag.contains(QLatin1String("id"), Qt::CaseInsensitive)) continue;
++        auto ones = oneRe.globalMatch(tag);
++        while (ones.hasNext()) {
++            const auto m = ones.next();
++            const cid::Kind k = m.captured(1).toLower() == QLatin1String("actionid") ? cid::Kind::Action : cid::Kind::Unique;
++            const qint64 v = m.captured(2).toLongLong();
++            addUse(out, file, k, v, v);
++        }
++        auto froms = fromRe.globalMatch(tag);
++        while (froms.hasNext()) {
++            const auto m = froms.next();
++            const QString kind = m.captured(1).toLower();
++            const cid::Kind k = kind == QLatin1String("aid") ? cid::Kind::Action : cid::Kind::Unique;
++            const qint64 from = m.captured(2).toLongLong();
++            qint64 to = from;
++            auto tos = toRe.globalMatch(tag);
++            while (tos.hasNext()) {
++                const auto t = tos.next();
++                if (t.captured(1).toLower() == kind) {
++                    to = t.captured(2).toLongLong();
++                    break;
++                }
++            }
++            addUse(out, file, k, from, to);
++        }
++    }
++}
++
++// the id uses of one Lua file: :aid(N), :aid(N, M, ...), :uid(...) and "for i = A, B do ... :aid(i)"
++void scanLua(const QString &text, const QString &file, std::vector<cid::ScriptUse> &out)
++{
++    static const QRegularExpression callRe(QStringLiteral(":\\s*(aid|uid)\\s*\\(\\s*(\\d+(?:\\s*,\\s*\\d+)*)\\s*\\)"));
++    static const QRegularExpression loopRe(
++        QStringLiteral("\\bfor\\s+([A-Za-z_]\\w*)\\s*=\\s*(\\d+)\\s*,\\s*(\\d+)\\s+do\\b[\\s\\S]{0,400}?:\\s*(aid|uid)\\s*\\(\\s*\\1\\s*\\)"));
++    static const QRegularExpression numRe(QStringLiteral("\\d+"));
++    auto calls = callRe.globalMatch(text);
++    while (calls.hasNext()) {
++        const auto m = calls.next();
++        const cid::Kind k = m.captured(1) == QLatin1String("aid") ? cid::Kind::Action : cid::Kind::Unique;
++        auto nums = numRe.globalMatch(m.captured(2));
++        while (nums.hasNext()) {
++            const qint64 v = nums.next().captured(0).toLongLong();
++            addUse(out, file, k, v, v);
++        }
++    }
++    auto loops = loopRe.globalMatch(text);
++    while (loops.hasNext()) {
++        const auto m = loops.next();
++        const cid::Kind k = m.captured(4) == QLatin1String("aid") ? cid::Kind::Action : cid::Kind::Unique;
++        addUse(out, file, k, m.captured(2).toLongLong(), m.captured(3).toLongLong());
++    }
++}
++
++// "label, action|unique, from-to" per line ("#" starts a comment); bad lines go to the notes
++std::vector<cid::Reserved> parseReserved(const QString &text, QStringList &notes)
++{
++    std::vector<cid::Reserved> out;
++    static const QRegularExpression lineRe(QStringLiteral("^\\s*(.+?)\\s*,\\s*(action|unique|aid|uid)\\s*,\\s*(\\d+)\\s*(?:-\\s*(\\d+))?\\s*$"),
++                                           QRegularExpression::CaseInsensitiveOption);
++    const QStringList lines = text.split(QLatin1Char('\n'));
++    for (int i = 0; i < lines.size(); ++i) {
++        const QString line = lines[i].section(QLatin1Char('#'), 0, 0).trimmed();
++        if (line.isEmpty()) continue;
++        const auto m = lineRe.match(line);
++        if (!m.hasMatch()) {
++            notes << QStringLiteral("reserved line %1 \"%2\" is not \"label, action|unique, from-to\": left out").arg(i + 1).arg(line);
++            continue;
++        }
++        cid::Reserved r;
++        r.label = m.captured(1).toStdString();
++        const QString kind = m.captured(2).toLower();
++        r.kind = kind == QLatin1String("action") || kind == QLatin1String("aid") ? cid::Kind::Action : cid::Kind::Unique;
++        r.from = static_cast<int>(std::min<qint64>(m.captured(3).toLongLong(), 0x7fffffff));
++        r.to = m.captured(4).isEmpty() ? r.from : static_cast<int>(std::min<qint64>(m.captured(4).toLongLong(), 0x7fffffff));
++        out.push_back(r);
++    }
++    return out;
++}
++
++} // namespace
++
++// options: dataDir (the server data folder; empty: no script uses), reserved (the panel's text)
++QVariantMap MapView::cindersIdScan(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    QElapsedTimer timer;
++    timer.start();
++    QStringList notes;
++    cid::Registry reg;
++    reg.reserved = parseReserved(options.value(QStringLiteral("reserved")).toString(), notes);
++
++    // ---- the map, floor by floor in blocks of 128 x 128 tiles
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        std::map<int, std::array<int, 4>> floors;
++        for (const OtbmTile &tile : m_otbm->tiles()) {
++            auto it = floors.find(tile.z);
++            if (it == floors.end()) floors.emplace(tile.z, std::array<int, 4>{tile.x, tile.y, tile.x, tile.y});
++            else {
++                std::array<int, 4> &b = it->second;
++                b[0] = std::min(b[0], int(tile.x));
++                b[1] = std::min(b[1], int(tile.y));
++                b[2] = std::max(b[2], int(tile.x));
++                b[3] = std::max(b[3], int(tile.y));
++            }
++        }
++        std::function<void(const OtbmMapItem &, const OtbmTile &)> visit = [&](const OtbmMapItem &mi, const OtbmTile &tile) {
++            if (mi.actionId() || mi.uniqueId()) {
++                cid::MapUse u;
++                u.x = tile.x;
++                u.y = tile.y;
++                u.z = tile.z;
++                u.itemId = mi.server_id;
++                u.actionId = static_cast<int>(std::min<uint32_t>(mi.actionId(), 0x7fffffffu));
++                u.uniqueId = static_cast<int>(std::min<uint32_t>(mi.uniqueId(), 0x7fffffffu));
++                reg.map.push_back(u);
++            }
++            for (const OtbmMapItem &child : mi.childItems()) visit(child, tile);
++        };
++        for (const auto &kv : floors) {
++            const int z = kv.first;
++            const std::array<int, 4> &b = kv.second;
++            for (int by = b[1] - b[1] % kIdBlock; by <= b[3]; by += kIdBlock)
++                for (int bx = b[0] - b[0] % kIdBlock; bx <= b[2]; bx += kIdBlock)
++                    m_otbm->forEachTileInRegion(bx, by, std::min(65535, bx + kIdBlock - 1), std::min(65535, by + kIdBlock - 1), z,
++                                                [&](const OtbmTile &tile) {
++                                                    for (const OtbmMapItem &mi : tile.items) visit(mi, tile);
++                                                });
++        }
++    }
++
++    // ---- the scripts of the data folder
++    const QString dataDir = options.value(QStringLiteral("dataDir")).toString().trimmed();
++    int files = 0;
++    if (dataDir.isEmpty()) {
++        notes << QStringLiteral("no server data folder chosen: no script uses read");
++    } else if (!QDir(dataDir).exists()) {
++        notes << QStringLiteral("the data folder %1 does not exist: no script uses read").arg(dataDir);
++    } else {
++        const QDir root(dataDir);
++        QDirIterator it(dataDir, {QStringLiteral("*.lua"), QStringLiteral("*.xml")}, QDir::Files, QDirIterator::Subdirectories);
++        while (it.hasNext()) {
++            const QString path = it.next();
++            const QFileInfo info = it.fileInfo();
++            const QString label = root.relativeFilePath(path);
++            if (info.size() > kIdMaxFile) {
++                notes << QStringLiteral("%1 is over 8 MiB: skipped").arg(label);
++                continue;
++            }
++            QFile file(path);
++            if (!file.open(QIODevice::ReadOnly)) {
++                notes << QStringLiteral("cannot read %1").arg(label);
++                continue;
++            }
++            const QString text = QString::fromUtf8(file.readAll());
++            ++files;
++            if (path.endsWith(QLatin1String(".xml"), Qt::CaseInsensitive)) scanXml(text, label, reg.scripts);
++            else scanLua(text, label, reg.scripts);
++        }
++    }
++
++    const cid::Report r = reg.check();
++    for (const std::string &n : r.notes) notes << QString::fromStdString(n);
++    QVariantList rows;
++    for (const cid::Finding &f : r.findings) {
++        const cinders_tile::Label sev = f.severity == cid::Severity::Error ? cinders_tile::Label{"error", "erro"}
++                                        : f.severity == cid::Severity::Warning ? cinders_tile::Label{"warning", "aviso"}
++                                                                                : cinders_tile::Label{"info", "info"};
++        rows.append(QVariantMap{{QStringLiteral("severity"), static_cast<int>(f.severity)},
++                                {QStringLiteral("severityText"), cindersBoth(sev)},
++                                {QStringLiteral("code"), QString::fromStdString(f.code)},
++                                {QStringLiteral("label"), cindersBoth(cid::codeLabel(f.code))},
++                                {QStringLiteral("kind"), QString::fromStdString(cid::Report::kindWord(f.kind))},
++                                {QStringLiteral("id"), f.id},
++                                {QStringLiteral("idTo"), f.idTo},
++                                {QStringLiteral("x"), f.x},
++                                {QStringLiteral("y"), f.y},
++                                {QStringLiteral("z"), f.z},
++                                {QStringLiteral("item"), f.itemId},
++                                {QStringLiteral("count"), f.count},
++                                {QStringLiteral("file"), QString::fromStdString(f.file)},
++                                {QStringLiteral("text"), both(f.en, f.pt)}});
++    }
++    QStringList labels;
++    for (const cid::Reserved &rv : reg.reserved) {
++        const QString l = QString::fromStdString(rv.label);
++        if (!labels.contains(l)) labels << l;
++    }
++    CindersRuleState &st = cindersState();
++    st.idRegistry = reg;
++    st.idScanned = true;
++    st.idCsv = QString::fromStdString(r.csv());
++    const QString log = QStringLiteral("Action and unique IDs: %1 (%2); %3 map uses, %4 script uses in %5 files, in %6 ms.%7")
++                            .arg(QString::fromStdString(r.summary(false)), QString::fromStdString(r.summary(true)))
++                            .arg(reg.map.size()).arg(reg.scripts.size()).arg(files).arg(timer.elapsed())
++                            .arg(notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.mid(0, 20).join(QStringLiteral("; "))
++                                                                   + (notes.size() > 20 ? QStringLiteral("; ...") : QString()) + QLatin1Char('.'));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("rows"), rows);
++    result.insert(QStringLiteral("errors"), r.errors);
++    result.insert(QStringLiteral("warnings"), r.warnings);
++    result.insert(QStringLiteral("infos"), r.infos);
++    result.insert(QStringLiteral("mapUses"), static_cast<int>(reg.map.size()));
++    result.insert(QStringLiteral("scriptUses"), static_cast<int>(reg.scripts.size()));
++    result.insert(QStringLiteral("files"), files);
++    result.insert(QStringLiteral("labels"), labels);
++    result.insert(QStringLiteral("text"), QString::fromStdString(r.text(false)));
++    result.insert(QStringLiteral("textPt"), QString::fromStdString(r.text(true)));
++    result.insert(QStringLiteral("csv"), st.idCsv);
++    result.insert(QStringLiteral("notes"), notes);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the lowest `count` ids of the reserved range `label` of a kind ("action" or "unique") used nowhere, after a scan;
++// reserved is the panel's text (it may have changed since the scan)
++QVariantMap MapView::cindersIdSuggest(const QString &kind, const QString &label, int count, const QString &reserved)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_cindersState || !m_cindersState->idScanned) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Scan first."));
++        return result;
++    }
++    QStringList notes;
++    cid::Registry &reg = m_cindersState->idRegistry;
++    reg.reserved = parseReserved(reserved, notes);
++    std::vector<std::string> why;
++    const std::vector<int> ids = reg.suggestFree(kind == QLatin1String("unique") ? cid::Kind::Unique : cid::Kind::Action, label.toStdString(),
++                                                 std::clamp(count, 1, 1000), &why);
++    for (const std::string &n : why) notes << QString::fromStdString(n);
++    QVariantList list;
++    QStringList text;
++    for (int id : ids) {
++        list << id;
++        text << QString::number(id);
++    }
++    result.insert(QStringLiteral("success"), !ids.empty());
++    result.insert(QStringLiteral("ids"), list);
++    result.insert(QStringLiteral("text"), text.join(QStringLiteral(", ")));
++    result.insert(QStringLiteral("notes"), notes);
++    if (ids.empty()) result.insert(QStringLiteral("error"), notes.isEmpty() ? QStringLiteral("No free id.") : notes.join(QStringLiteral("; ")));
++    return result;
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 7927d66..59758af 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -74,6 +74,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("huntZones")) return {"Hunt zones", "Zonas de hunt"};
+     if (key == QLatin1String("presave")) return {"Check before saving...", "Verificar antes de salvar..."};
+     if (key == QLatin1String("safeSpots")) return {"Find safe spots and stuck spawns", "Achar safe spots e spawns presos"};
++    if (key == QLatin1String("idRegistry")) return {"Action and unique IDs", "IDs de ação e únicos"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index d089f3c..87d27fc 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -409,6 +409,7 @@ DmeWindow {
+         cindersReplacePrefs: cindersReplacePrefs
+         cindersHuntZonePrefs: cindersHuntZonePrefs
+         cindersSafeSpotPrefs: cindersSafeSpotPrefs
++        cindersIdRegistryPrefs: cindersIdRegistryPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -617,6 +618,20 @@ DmeWindow {
+     }
+     readonly property bool cindersSafeSpotDocked: cindersSafeSpotPrefs.shown && app.started && cindersSafeSpotPrefs.side !== "float"
+     readonly property real cindersSafeSpotWidth: Math.min(Math.max(300, cindersSafeSpotPrefs.width), Math.max(300, root.width / 3))
++    // Cinders of Chaos: the Action and unique IDs panel, docked left or right of the map (after Find safe spots) or floating; the server data folder and the reserved ranges are kept here
++    Settings {
++        id: cindersIdRegistryPrefs
++        category: "cindersIdRegistry"
++        property bool shown: false
++        property string side: "right"
++        property int width: 360
++        property int floatX: 220
++        property int floatY: 160
++        property string dataDir: ""
++        property string reserved: ""
++    }
++    readonly property bool cindersIdRegistryDocked: cindersIdRegistryPrefs.shown && app.started && cindersIdRegistryPrefs.side !== "float"
++    readonly property real cindersIdRegistryWidth: Math.min(Math.max(320, cindersIdRegistryPrefs.width), Math.max(320, root.width / 3))
+     // the zones of a map are read when it loads (<map>.zones.json) and written when it is saved by hand and they changed
+     Connections {
+         target: Backend.otbmReader
+@@ -634,6 +649,7 @@ DmeWindow {
+                                     +(cindersReplaceDocked && cindersReplacePrefs.side==="left" ? cindersReplaceWidth+6 : 0)
+                                     +(cindersHuntZoneDocked && cindersHuntZonePrefs.side==="left" ? cindersHuntZoneWidth+6 : 0)
+                                     +(cindersSafeSpotDocked && cindersSafeSpotPrefs.side==="left" ? cindersSafeSpotWidth+6 : 0)
++                                    +(cindersIdRegistryDocked && cindersIdRegistryPrefs.side==="left" ? cindersIdRegistryWidth+6 : 0)
+     readonly property real mapRight: baseMapRight+(previewDocked && prefs.ingamePreviewDockSide==="right" ? previewDockWidth+6 : 0)
+                                      +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="right" ? cindersMapErrorsWidth+6 : 0)
+                                      +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="right" ? cindersAutoBrushWidth+6 : 0)
+@@ -641,6 +657,7 @@ DmeWindow {
+                                      +(cindersReplaceDocked && cindersReplacePrefs.side==="right" ? cindersReplaceWidth+6 : 0)
+                                      +(cindersHuntZoneDocked && cindersHuntZonePrefs.side==="right" ? cindersHuntZoneWidth+6 : 0)
+                                      +(cindersSafeSpotDocked && cindersSafeSpotPrefs.side==="right" ? cindersSafeSpotWidth+6 : 0)
++                                     +(cindersIdRegistryDocked && cindersIdRegistryPrefs.side==="right" ? cindersIdRegistryWidth+6 : 0)
+     CindersMapErrorsPanel {
+         id: cindersMapErrorsPanel
+         objectName: "cindersMapErrorsPanel"
+@@ -772,6 +789,35 @@ DmeWindow {
+                         - (root.cindersHuntZoneDocked && cindersHuntZonePrefs.side === "right" ? root.cindersHuntZoneWidth + 6 : 0) - width
+         y: floating ? Math.min(cindersSafeSpotPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersIdRegistryPanel {
++        id: cindersIdRegistryPanel
++        objectName: "cindersIdRegistryPanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersIdRegistryPrefs
++        visible: cindersIdRegistryPrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 400 : root.cindersIdRegistryWidth
++        height: floating ? Math.min(700, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersIdRegistryPrefs.floatX, root.width - 120)
++                    : cindersIdRegistryPrefs.side === "left"
++                      ? root.baseMapLeft + (root.previewDocked && prefs.ingamePreviewDockSide === "left" ? root.previewDockWidth + 6 : 0)
++                        + (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "left" ? root.cindersMapErrorsWidth + 6 : 0)
++                        + (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "left" ? root.cindersAutoBrushWidth + 6 : 0)
++                        + (root.cindersReachDocked && cindersReachPrefs.side === "left" ? root.cindersReachWidth + 6 : 0)
++                        + (root.cindersReplaceDocked && cindersReplacePrefs.side === "left" ? root.cindersReplaceWidth + 6 : 0)
++                        + (root.cindersHuntZoneDocked && cindersHuntZonePrefs.side === "left" ? root.cindersHuntZoneWidth + 6 : 0)
++                        + (root.cindersSafeSpotDocked && cindersSafeSpotPrefs.side === "left" ? root.cindersSafeSpotWidth + 6 : 0)
++                      : root.width - root.baseMapRight - (root.previewDocked && prefs.ingamePreviewDockSide === "right" ? root.previewDockWidth + 6 : 0)
++                        - (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "right" ? root.cindersMapErrorsWidth + 6 : 0)
++                        - (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "right" ? root.cindersAutoBrushWidth + 6 : 0)
++                        - (root.cindersReachDocked && cindersReachPrefs.side === "right" ? root.cindersReachWidth + 6 : 0)
++                        - (root.cindersReplaceDocked && cindersReplacePrefs.side === "right" ? root.cindersReplaceWidth + 6 : 0)
++                        - (root.cindersHuntZoneDocked && cindersHuntZonePrefs.side === "right" ? root.cindersHuntZoneWidth + 6 : 0)
++                        - (root.cindersSafeSpotDocked && cindersSafeSpotPrefs.side === "right" ? root.cindersSafeSpotWidth + 6 : 0) - width
++        y: floating ? Math.min(cindersIdRegistryPrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+diff --git a/editor/qml/components/CindersIdRegistryPanel.qml b/editor/qml/components/CindersIdRegistryPanel.qml
+new file mode 100644
+index 0000000..8a3ed24
+--- /dev/null
++++ b/editor/qml/components/CindersIdRegistryPanel.qml
+@@ -0,0 +1,265 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the "Action and unique IDs" panel (editor/core/cindersidregistry.h). Scan reads every action id
++// and unique id of the map and the ids the *.lua / *.xml files of the server data folder handle, and checks them
++// against the reserved ranges written below (one a line: "label, action|unique, from-to"). The folder and the ranges
++// are kept in the settings. A double-click on a row with a map position goes there; Copy CSV puts the findings on the
++// clipboard; Suggest free gives the lowest unused ids of a reserved range. Docked left or right of the map, or
++// floating over it.
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var rows: []
++    property var labels: []
++    property string csv: ""
++    property string logText: ""
++    property string suggestText: ""
++    property int filterIndex: 0
++    readonly property bool floating: prefs.side === "float"
++    readonly property var filters: [[], ["DUP_UNIQUE"], ["UNHANDLED"], ["SCRIPT_UNUSED"], ["OUT_OF_RANGE"], ["KIND_CLASH", "RANGE_OVERLAP", "ID_TOO_BIG"]]
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function run() {
++        prefs.reserved = reservedArea.text;
++        const r = mapCtrl.cindersIdScan({
++            dataDir: prefs.dataDir,
++            reserved: reservedArea.text
++        });
++        rows = r.success ? r.rows : [];
++        labels = r.success ? r.labels : [];
++        csv = r.success ? r.csv : "";
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && !r.success)
++            appCtrl.showToast(logText);
++    }
++    function suggest() {
++        prefs.reserved = reservedArea.text;
++        const r = mapCtrl.cindersIdSuggest(kindCombo.currentIndex === 0 ? "action" : "unique", labelCombo.currentText, countSpin.value, reservedArea.text);
++        suggestText = r.success ? r.text : "Error: " + r.error;
++    }
++    function shownRows() {
++        const keys = filters[filterIndex];
++        return keys.length === 0 ? rows : rows.filter(row => keys.indexOf(row.code) >= 0);
++    }
++    function countOf(index) {
++        const keys = filters[index];
++        return keys.length === 0 ? rows.length : rows.filter(row => keys.indexOf(row.code) >= 0).length;
++    }
++
++    FolderDialog {
++        id: folderDialog
++        title: "Server data folder (Pasta data do servidor)"
++        onAccepted: panel.prefs.dataDir = Backend.fileTools.toLocalFile(selectedFolder)
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                width: parent.width - 130
++                elide: Text.ElideRight
++                text: panel.mapCtrl.cindersRuleLabel("idRegistry")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "x"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                text: "Data folder..."
++                onClicked: folderDialog.open()
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                width: panel.width - 140
++                elide: Text.ElideMiddle
++                text: panel.prefs.dataDir === "" ? "no folder: map ids only (sem pasta: só os ids do mapa)" : panel.prefs.dataDir
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++        }
++        Text {
++            text: "Reserved ranges (Faixas reservadas): label, action|unique, from-to"
++            color: "#8b949e"
++            font.pixelSize: 10
++        }
++        ScrollView {
++            width: parent.width
++            height: 70
++            clip: true
++            TextArea {
++                id: reservedArea
++                text: panel.prefs.reserved
++                placeholderText: "quest chests, unique, 10000-10999\ndoors, action, 2000-2999"
++                color: "#c9d1d9"
++                font.family: "monospace"
++                font.pixelSize: 11
++                onEditingFinished: panel.prefs.reserved = text
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersIdScan"
++                text: "Scan (Verificar)"
++                enabled: Backend.otbmReader.loaded
++                onClicked: panel.run()
++            }
++            DmeButton {
++                text: "Copy CSV"
++                enabled: panel.csv !== ""
++                onClicked: {
++                    Backend.fileTools.setClipboard(panel.csv);
++                    panel.logText = "CSV copied.";
++                }
++            }
++        }
++        Row {
++            spacing: 4
++            DmeComboBox {
++                id: kindCombo
++                width: 80
++                model: ["action", "unique"]
++            }
++            DmeComboBox {
++                id: labelCombo
++                width: Math.max(80, panel.width - 290)
++                model: panel.labels
++            }
++            DmeSpinBox {
++                id: countSpin
++                width: 64
++                from: 1
++                to: 1000
++                value: 5
++            }
++            DmeButton {
++                text: "Suggest free"
++                enabled: panel.labels.length > 0
++                onClicked: panel.suggest()
++            }
++        }
++        TextField {
++            width: parent.width
++            readOnly: true
++            selectByMouse: true
++            visible: panel.suggestText !== ""
++            text: panel.suggestText
++            color: "#7ee787"
++        }
++        DmeComboBox {
++            width: parent.width
++            model: ["Everything (" + panel.countOf(0) + ")", "Unique id twice (" + panel.countOf(1) + ")", "No script (" + panel.countOf(2) + ")",
++                "Script id not on the map (" + panel.countOf(3) + ")", "Outside the reserved ranges (" + panel.countOf(4) + ")",
++                "Clashes, overlaps, too big (" + panel.countOf(5) + ")"]
++            onActivated: index => panel.filterIndex = index
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: panel.logText === "" ? "Scan lists the ids of the map and of the scripts with their problems. Double-click a row to go to its item." : panel.logText
++        }
++        ListView {
++            id: list
++            width: parent.width
++            height: parent.height - y
++            clip: true
++            model: panel.shownRows()
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: rowItem
++                required property var modelData
++                required property int index
++                width: list.width
++                height: rowText.implicitHeight + 8
++                color: list.currentIndex === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                Rectangle {
++                    x: 2
++                    y: 6
++                    width: 6
++                    height: 6
++                    radius: 3
++                    color: rowItem.modelData.severity === 0 ? "#f85149" : rowItem.modelData.severity === 1 ? "#f0a020" : "#58a6ff"
++                }
++                Column {
++                    id: rowText
++                    x: 12
++                    y: 4
++                    width: parent.width - 16
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: rowItem.modelData.severityText + ": " + rowItem.modelData.label
++                        color: "#e6edf3"
++                        font.pixelSize: 11
++                    }
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: (rowItem.modelData.x >= 0 ? rowItem.modelData.x + ", " + rowItem.modelData.y + ", " + rowItem.modelData.z + "  " : "")
++                              + rowItem.modelData.text
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: list.currentIndex = rowItem.index
++                    onDoubleClicked: {
++                        list.currentIndex = rowItem.index;
++                        if (rowItem.modelData.x >= 0)
++                            panel.mapCtrl.centerOnPosition(rowItem.modelData.x, rowItem.modelData.y, rowItem.modelData.z);
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 61e20d1..516330d 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -54,6 +54,7 @@ DmeMenuBar {
+     property var cindersMapStatsDialog
+     property var cindersHuntZonePrefs
+     property var cindersSafeSpotPrefs
++    property var cindersIdRegistryPrefs
+     property var cindersPresaveDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+@@ -1015,6 +1016,16 @@ DmeMenuBar {
+             enabled: menuBar.cindersSafeSpotPrefs !== null && menuBar.cindersSafeSpotPrefs !== undefined
+             onTriggered: menuBar.cindersSafeSpotPrefs.shown = !menuBar.cindersSafeSpotPrefs.shown
+         }
++        // Cinders of Chaos: the action and unique ids of the map against the server scripts and the reserved ranges
++        Action {
++            id: hotkeyAction_action_unique_ids
++            shortcut: menuBar.commandShortcut("action_unique_ids")
++            text: menuBar.mapView.cindersRuleLabel("idRegistry")
++            checkable: true
++            checked: menuBar.cindersIdRegistryPrefs ? menuBar.cindersIdRegistryPrefs.shown : false
++            enabled: menuBar.cindersIdRegistryPrefs !== null && menuBar.cindersIdRegistryPrefs !== undefined
++            onTriggered: menuBar.cindersIdRegistryPrefs.shown = !menuBar.cindersIdRegistryPrefs.shown
++        }
+         MenuSeparator {}
+ 
+ 
