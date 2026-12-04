@@ -150,6 +150,9 @@ PAIR_RUNE_POTION = 95   # pair 94 with 36 runes and the 12 Everfull potions anim
 PAIR_OBLIQUE_MONSTERS = 96   # pair 95 plus eleven monster outfits drawn at the game's angle, 3748-3758 (O847, owner 2026-12-04 "coloque os novos
                     # monstros no jogo"; client/tools/sprites/gen_oblique_monsters.py build): nine hunt monsters and two world bosses wear
                     # them only from this pair (data/monster/monster_oblique_looks.csv, install_monster_oblique_looks.py, step `obliquemonsters`).
+PAIR_RUINED_HEAVEN = 97   # pair 96 plus the 106 ruined heaven pieces of the Sky continent drawn by code (O857, owner 2026-12-04 "um céu
+                    # em ruínas"; client/tools/sprites/gen_ruined_heaven.py build): items 45264-45369, server ids 49264-49369 (step
+                    # `ruinedheaven`), and the sky_* families of areagen_config.lua `sky` (an area plan lays them only from this pair).
 PAIR_ASSETS = 96
 PAIR_ASSETS_DAT_MD5 = '5f2ce4ff1d6f78aaf940b8f73d597bec'
 
