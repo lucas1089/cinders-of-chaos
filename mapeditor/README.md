@@ -199,6 +199,7 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0093 fill-enclosed | Tools > Fill enclosed area / Select enclosed area at the hovered tile (O853, below). | None (feature) | n/a |
 | 0094 variety-pass | Select > Variety pass: a seeded share of grounds and decoration swapped for other variants of their brush (O853, below). | None (feature) | n/a |
 | 0095 wall-fix | Select > Fix walls in selection: wall pieces laid again from the wall brushes (O853, below). | None (feature) | n/a |
+| 0096 new-world | File > New world: a whole world (continents, cities, houses, sewers, hunts) from the world generator in one dialog (O856, below). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -985,6 +986,58 @@ not guarded. Show only does not change the minimap. The wall fix counts only nei
 
 **Checked here.** The series 0001-0095 applies with `check_patches.sh`. The changed C++ passes `-fsyntax-only` against
 the Qt 6.4 headers and the QML parses with `qmlformat`. Not built on Windows yet; not tried on a map yet.
+
+## New world in one click (O856)
+
+File > "New world... (Novo mundo)" makes a whole map at once with the repository's world generator
+(`server/tools/world_gen.py`, O855; server/README.md "World generator (O855)"). No map needs to be open. Also a card
+on the tools hub (Generate), the command palette and the hotkey command `cinders_new_world`. Patch 0096.
+
+**The form.** Preset: three realms (Terra, Ceu, Inferno), Terra alone, or Terra and Inferno. Size: small, medium or
+large (continent box, city and hunt room sizes). Seed (1 to 2000000000). Each continent on or off. Hunts per
+continent (2 to 16) and houses per city (1 to 8); 0 keeps the realm's own number. A name (the folder and file id is
+made from it, accents folded) and an optional learned world profile (`world_learn.py`, O854). The dialog shows the
+summary and the spec before it runs. The rules are in `editor/core/cindersworldgen.h` (no Qt), tested by
+`mapeditor/tools/worldgen_core_test.cpp`; the same form gives the same spec bytes, and the medium three realms are
+`server/tools/areaplan/world/examples/three_realms.json` but for its notes. `world_form_test.py` holds the vectors
+(`world_form_vectors.json`, written by the core test with `--write`) to the generator's own spec check and builds the
+small form.
+
+**Where it writes.** The world goes to `<folder>/<id>`, a folder the user picks. That folder must be new or empty
+and never the open map's folder: the open map is never touched. `<id>-spec.json` is written first, then the
+generator writes `<id>.otbm`, `<id>-spawn.xml`, `<id>-house.xml` and the manifest `<id>.json` there and nowhere else.
+
+**Which generator and Python.** In this order:
+
+1. The package: `worldgen\` next to the editor (below): the generator files, `python\python.exe` and
+   `luajit\luajit.exe`.
+2. The repository folder of the room library (Tools > Room library, O851), with a Python named in the dialog or
+   found on the PATH (`python3`, `python`, `py -3` on Windows) and luajit on the PATH.
+
+Without a generator or a Python, the dialog writes the spec and `<id>-command.txt` (the exact command, LUAJIT set,
+REM lines for what is missing) and shows the command. Run it by hand, then open the map.
+
+**While it runs.** The generator runs as a separate process (QProcess) with `--progress`: its `PROGRESS` lines move
+the bar and the status line (continent, city, sewer, hunt k of n, link caves, joining, writing, audit), the last log
+lines show below. Cancel kills the process. When it ends the map opens in a new tab with its spawn and house files
+(also Open world); QA errors are listed.
+
+**Package.** `windows-package.yml` ships `mapeditor\worldgen`: the generator and the files it reads with the
+repository layout (`mapeditor/worldgen_files.txt`, copied by `mapeditor/tools/pack_worldgen.py files`, with
+`FILES.txt` of sha256), the Python 3.12.10 embeddable package with numpy 2.2.6 (the audits) and luajit.exe cross-built
+with mingw from a pinned LuaJIT commit (`pack_worldgen.py runtime`; every download is checked against
+`pack_worldgen.py pins`). The editor's updater copies only the files of its release zip, so it
+keeps `worldgen\`; a newer generator comes with a newer package. Credits: `docs/CREDITS.md` (Python, NumPy, LuaJIT).
+`pack_worldgen_test.py` builds a world from the pack alone and gets the same bytes as from the repository.
+
+**Left.** Cancel kills Python; a luajit child of it may run a few seconds longer. The dialog does not pass
+`--items-xml` or `--client-pair`: no beds in the houses and no Sky art (O857); the command line does both.
+A large world takes minutes.
+
+**Checked here.** The series 0001-0096 applies with `check_patches.sh`. The core test passes with `-Werror`, under the
+address and undefined sanitizers and with clang. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and
+the QML parses with `qmlformat`. Not built on Windows yet; the mingw luajit.exe build and the package step have not
+run yet (the workflow is manual).
 
 ## Findings without a patch yet
 

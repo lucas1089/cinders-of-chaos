@@ -1,0 +1,58 @@
+# Files of the world generator (O855) the map editor ships for File > New world (O856, mapeditor/README.md
+# "New world in one click (O856)"). One path or glob per line, relative to the repository root; ** reaches
+# subfolders. mapeditor/tools/pack_worldgen.py copies them into the package folder mapeditor\worldgen\ with the same
+# layout, so world_gen.py runs there as it runs here. pack_worldgen_test.py packs them and builds a world from the
+# pack alone: a file missing from this list fails it.
+
+# the generator, the area planner and the audits
+server/tools/world_gen.py
+server/tools/area_plan_buildings.py
+server/tools/area_plan_compile.py
+server/tools/area_plan_core.py
+server/tools/area_plan_decor.py
+server/tools/area_plan_plateau.py
+server/tools/area_plan_shape.py
+server/tools/area_plan_style.py
+server/tools/areagen_export.py
+server/tools/audit_houses.py
+server/tools/audit_map_plans.py
+server/tools/audit_map_tiles.py
+server/tools/client_pair.py
+server/tools/items_xml.py
+server/tools/map_tile_rules.py
+tools/map/itemdb.py
+tools/map/otbm.py
+
+# the planner's tables
+server/tools/areaplan/*.json
+server/tools/areaplan/prefabs/*.json
+server/tools/areaplan/styles/*.json
+server/tools/areaplan/world/schema.json
+server/tools/areaplan/world/examples/*.json
+server/tools/areaplan/world_profiles/*.json
+server/tools/areaplan/world_profiles/README.md
+
+# the area generator in Lua (run by luajit from server/)
+server/tools/areaplan_build.lua
+server/data/scripts/chaos/areagen_config.lua
+server/data/scripts/chaos/areagen_core.lua
+server/data/scripts/chaos/rift_config.lua
+server/data/lib/chaos_assets_art.lua
+server/data/lib/chaos_dark_tiles.lua
+server/data/lib/chaos_harvest_art.lua
+server/data/lib/chaos_orbs_config.lua
+server/data/lib/chaos_owner_art.lua
+server/data/lib/chaos_pack33_kit.lua
+server/data/lib/chaos_theme_art.lua
+server/data/lib/chaos_theme_items.lua
+
+# items, monsters and NPC names the planner reads
+server/data/items/art_items.csv
+server/data/items/base_item_names.csv
+server/data/items/chaos_items.xml
+server/data/scripts/chaos/bounty_config.lua
+server/data/scripts/chaos/bounty_pool.lua
+server/data/monster/monsters/chaos/**/*.xml
+server/data/npc/*.xml
+server/data/npc/base_npc_names.csv
+client/tools/sprites/art_import/cliff_art.csv

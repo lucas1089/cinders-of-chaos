@@ -1048,3 +1048,18 @@ Opções:
 - `--client-pair N` liga a arte do Céu a partir do par 97 (O857).
 
 Mesmo arquivo e mesma seed dão o mesmo mapa. Se o QA mostrar ERROR, mude a seed ou os tamanhos.
+
+### Um mundo novo pelo editor (O856)
+
+O editor de mapa faz o mesmo com um clique.
+
+1. No editor: File > New world (Novo mundo). Também no painel de ferramentas (Gerar) e na paleta de comandos.
+2. Escolha a predefinição: três reinos (Terra, Céu, Inferno), só Terra, ou Terra e Inferno.
+3. Escolha tamanho, seed, continentes, hunts por continente e casas por cidade. Zero usa o número do reino.
+4. Dê um nome e escolha uma pasta. O mundo vai para `<pasta>/<id>`, que deve ser nova ou vazia.
+5. Clique em Iniciar. A barra mostra a etapa. Cancelar para o gerador.
+6. No fim o mapa abre numa aba nova, com monstros e casas. Ou use Abrir mundo.
+
+O mapa aberto nunca é alterado. O pacote do Windows traz o gerador, o Python e o luajit em `mapeditor\worldgen`.
+Sem eles, o editor grava o spec e o comando em `<id>-command.txt`. Rode esse comando à mão.
+O editor não passa `--items-xml` nem `--client-pair`: sem camas e sem a arte do Céu. Para isso, use a linha de comando acima.

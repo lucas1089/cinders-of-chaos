@@ -940,6 +940,31 @@ jobs:
           cp "$P/server/data/items/items.otb" "$P/mapeditor/client/items.otb"
           # our area generator and plans for its Lua scripts (built in the step before)
           cp -a cinderspack "$P/mapeditor/cinders"
+          # File > New world (O856, mapeditor patch 0096): the world generator next to the editor, mapeditor\worldgen:
+          # its files with the repository layout (mapeditor/worldgen_files.txt), an embeddable Python 3.12 with numpy
+          # (the audits) and luajit.exe (the area planner) cross-built from a pinned commit. Every download is checked
+          # against the pins of mapeditor/tools/pack_worldgen.py. The editor's updater never removes it (it only copies
+          # the files of its release zip).
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64
+          wg_py_url=$(python3 -I chaos/mapeditor/tools/pack_worldgen.py pins | awk '$1 == "python" {print $2}')
+          wg_np_url=$(python3 -I chaos/mapeditor/tools/pack_worldgen.py pins | awk '$1 == "numpy" {print $2}')
+          wg_lj_commit=$(python3 -I chaos/mapeditor/tools/pack_worldgen.py pins | awk '$1 == "luajit" {print $3}')
+          mkdir -p wgdl
+          curl -fsSL --retry 3 -o wgdl/python-embed.zip "$wg_py_url"
+          curl -fsSL --retry 3 -o "wgdl/$(basename "$wg_np_url")" "$wg_np_url"
+          git init -q wgdl/luajit
+          git -C wgdl/luajit fetch -q --depth 1 https://github.com/LuaJIT/LuaJIT "$wg_lj_commit"
+          git -C wgdl/luajit checkout -q FETCH_HEAD
+          make -C wgdl/luajit -j"$(nproc)" HOST_CC=gcc CROSS=x86_64-w64-mingw32- TARGET_SYS=Windows BUILDMODE=static > wgdl/luajit.log 2>&1 ||
+            { tail -n 40 wgdl/luajit.log; echo "::error::luajit.exe for the world generator did not build"; exit 1; }
+          python3 -I chaos/mapeditor/tools/pack_worldgen.py files "$P/mapeditor/worldgen"
+          python3 -I chaos/mapeditor/tools/pack_worldgen.py runtime "$P/mapeditor/worldgen" --python wgdl/python-embed.zip \
+            --numpy "wgdl/$(basename "$wg_np_url")" --luajit wgdl/luajit/src/luajit.exe
+          sed 's/\r$//; s/$/\r/' wgdl/luajit/COPYRIGHT > "$P/mapeditor/worldgen/luajit/COPYRIGHT.txt"
+          printf '%s\r\n' "Added (not part of the editor): worldgen\\ for File > New world (O856): the world generator of" \
+            "  Cinders of Chaos (server/tools/world_gen.py and the files it reads), Python 3.12 embeddable with numpy," \
+            "  luajit.exe; FILES.txt lists every file with its sha256" >> "$P/mapeditor/CHANGES.txt"
+          rm -rf wgdl
 
           wait "$curl_pid"
           unzip -q mariadb.zip

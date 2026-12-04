@@ -2,7 +2,7 @@
 """World generator: a whole world map from one spec (O855; server/README.md "World generator (O855)", docs/MAP_GUIDE.md).
 
 usage: python3 -I server/tools/world_gen.py SPEC.json --out DIR [--seed N] [--profile P.json] [--client-pair N]
-                                            [--items-xml ITEMS.xml] [--no-audit] [--quiet]
+                                            [--items-xml ITEMS.xml] [--no-audit] [--quiet] [--progress]
 
 A world spec (tools/areaplan/world/schema.json, example tools/areaplan/world/examples/three_realms.json) names the
 continents. Each continent is a land mass of its own, laid out on a grid of slots and separated from the next one by
@@ -28,6 +28,9 @@ every walkable tile of a continent is reached from its temple (holes, ladders, s
 nothing of another continent is reached without the travel portals; the hunts of a continent reach each other on foot;
 the map tile audit (audit_map_tiles.py rules, the generator's own item table as in audit_map_plans.py) and the house
 audit (audit_houses.py) find nothing. Needs luajit (the area generator) and numpy (the audits).
+
+--progress (O856, the map editor's File > New world): one line "PROGRESS cont=C/N stage=S k=K/M id=AREA" before each
+area compiles (stages city, sewer, hunt, link), then merge, write and audit; the world is the same with or without it.
 
 Beds: our tables know no engine bed. With --items-xml (the base server's items.xml) the stock bed pair (type bed,
 partnerDirection south and its foot) goes in every house; without it the bed spot of each house is in the notes.
@@ -701,7 +704,10 @@ def bed_pair(items_xml):
 
 
 # ================================================================================================= the world
-def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None, log=print):
+def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None, log=print, progress=None):
+    """progress (O856, the editor's New world dialog): called as progress(cont, conts, stage, k, n, area_id) before each area
+    compiles (stage city, sewer, hunt or link) and again with stage merge; it changes nothing of the world"""
+    step = progress or (lambda *_a: None)
     errs = spec_errors(spec)
     if errs:
         raise WorldError('the world spec has errors:\n' + '\n'.join(errs))
@@ -745,6 +751,7 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
         # ---- the city
         cb, g = biome_for(theme, cont, cat, client_pair, 'city', rng)
         rec['gaps'] += g
+        step(ci, len(spec['continents']), 'city', 1, 1, cont['id'] + '_city')
         cplan, cres = compile_or_fail(city_plan(cont, lay['city_box'], z0, cb, sub_seed(spec['_seed'], cont['id'] + ':city'),
                                                 knobs), client_pair, log)
         areas.append(dict(id=cplan['id'], kind='city', cont=ci, res=cres, plan=cplan))
@@ -770,6 +777,7 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
         sorigin = dict(x=grate[0] - cx + 1, y=grate[1] - cy + 1, z=z0 + 1)
         band0 = [8, 30]
         mons0 = pick_monsters(band0, ['rat', 'sewer', 'slime', 'bug', 'snake', 'goblin'], rng)
+        step(ci, len(spec['continents']), 'sewer', 1, 1, cont['id'] + '_sewer')
         splan, sres = compile_or_fail(sewer_plan(cont, sorigin, sb, sub_seed(spec['_seed'], cont['id'] + ':sewer'), band0,
                                                  mons0), client_pair, log,
                                       tries=(lambda p: dict(p, spawns=[]),))
@@ -809,6 +817,7 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
                              kind=cat['biomes'][hb]['kind'])
             tries = (lambda p: dict({k: v for k, v in p.items() if k != 'water'}),
                      lambda p: dict({k: v for k, v in p.items() if k not in ('water', 'plateaus')}))
+            step(ci, len(spec['continents']), 'hunt', i + 1, n, plan['id'])
             plan, res = compile_or_fail(plan, client_pair, log, tries)
             areas.append(dict(id=plan['id'], kind='hunt', cont=ci, res=res, plan=plan))
             hres[i] = res
@@ -829,6 +838,7 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
             lb, g = biome_for(theme, cont, cat, client_pair, 'link', rng)
             pid = '%s_link_%02d_%02d' % (cont['id'], a + 1, b + 1)
             low = band_of[a] if band_of[a][0] <= band_of[b][0] else band_of[b]
+            step(ci, len(spec['continents']), 'link', ei + 1, len(edges), pid)
             lp, lres = compile_or_fail(link_plan(cont, pid, ca[0], cb_[0], zl + 1, lb, sub_seed(spec['_seed'], pid), low),
                                        client_pair, log)
             areas.append(dict(id=pid, kind='link', cont=ci, res=lres, plan=lp))
@@ -849,6 +859,7 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
             rec['links'].append(dict(id=pid, hunts=[rec['hunts'][a]['id'], rec['hunts'][b]['id']], biome=lb,
                                      z=zl + 1, holes=[list(e[0]) for e in ends], ladders=[list(e[1]) for e in ends]))
     # ================================================================================== merge
+    step(len(spec['continents']), len(spec['continents']), 'merge', 1, 1, spec['id'])
     tiles, owner, walk = {}, {}, set()
     collide = []
     for ai, ar in enumerate(areas):
@@ -1127,7 +1138,10 @@ def notes_text(world):
     return '\n'.join(L) + '\n'
 
 
-def write_world(world, out_dir, audit=True, log=print):
+def write_world(world, out_dir, audit=True, log=print, progress=None):
+    step = progress or (lambda *_a: None)
+    n = len(world['conts'])
+    step(n, n, 'write', 1, 1, world['spec']['id'])
     os.makedirs(out_dir, exist_ok=True)
     wid = world['spec']['id']
     spawn_name, house_name = wid + '-spawn.xml', wid + '-house.xml'
@@ -1146,6 +1160,7 @@ def write_world(world, out_dir, audit=True, log=print):
         f.write(house_xml(world['houses']))
     ET.parse(paths['house'])
     if audit:
+        step(n, n, 'audit', 1, 1, world['spec']['id'])
         found, towns = audit_world(world, paths['otbm'], paths['house'], log)
         world['audit'] = found
         for c, n in sorted(found.items()):
@@ -1179,7 +1194,7 @@ def print_summary(world, log=print):
 
 def main(argv):
     opts, pos, i = {}, [], 0
-    flags = ('--no-audit', '--quiet')
+    flags = ('--no-audit', '--quiet', '--progress')
     while i < len(argv):
         a = argv[i]
         if a in flags:
@@ -1202,14 +1217,18 @@ def main(argv):
     profile = None
     if opts.get('--profile'):
         profile = json.load(open(opts['--profile'], encoding='utf-8'))
+    progress = None
+    if opts.get('--progress'):
+        def progress(cont, conts, stage, k, n, area):
+            print('PROGRESS cont=%d/%d stage=%s k=%d/%d id=%s' % (cont, conts, stage, k, n, area), flush=True)
     try:
         world = build_world(spec, seed=int(opts['--seed']) if '--seed' in opts else None, profile=profile,
                             client_pair=int(opts['--client-pair']) if '--client-pair' in opts else None,
-                            items_xml=opts.get('--items-xml'), log=log)
+                            items_xml=opts.get('--items-xml'), log=log, progress=progress)
     except WorldError as e:
         print('ERROR %s' % e)
         return 1
-    paths, _data = write_world(world, opts['--out'], audit=not opts.get('--no-audit'), log=log)
+    paths, _data = write_world(world, opts['--out'], audit=not opts.get('--no-audit'), log=log, progress=progress)
     print_summary(world, log)
     for k in sorted(paths):
         print('wrote %s' % paths[k])

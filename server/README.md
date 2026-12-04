@@ -42259,9 +42259,12 @@ banco fora, boot, disco sem apagar nada, uma parte que quebra), `chaos_watchdog_
 ## World generator (O855) (`tools/world_gen.py`, `tools/areaplan/world/`)
 
 One spec makes a whole world map. `python3 -I server/tools/world_gen.py SPEC.json --out DIR [--seed N] [--profile P.json]
-[--client-pair N] [--items-xml ITEMS.xml] [--no-audit] [--quiet]` writes into DIR only: `<id>.otbm`, `<id>-spawn.xml`,
+[--client-pair N] [--items-xml ITEMS.xml] [--no-audit] [--quiet] [--progress]` writes into DIR only: `<id>.otbm`, `<id>-spawn.xml`,
 `<id>-house.xml`, `<id>.json` (manifest) and `<id>-notes.txt`. It never touches the installed map, so the map write guard
 has nothing to hold. The same spec and seed give the same bytes.
+`--progress` prints one `PROGRESS cont=C/N stage=S k=K/M id=ID` line per step (city, sewer, each hunt, each link
+cave, merge, write, audit); the map editor's File > New world reads them for its bar (O856, mapeditor/README.md
+"New world in one click (O856)"). The bytes do not change with it.
 
 Spec: `tools/areaplan/world/schema.json` (`chaos-world/1`). Example: `tools/areaplan/world/examples/three_realms.json`,
 three continents: Terra (theme earth, levels 8-300), Ceu (theme sky, 250-1200) and Inferno (theme hell, 600-2500).

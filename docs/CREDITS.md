@@ -549,6 +549,21 @@ Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mo
   - Licence: GNU Affero General Public License v3.0 (LICENSE and NOTICE next to the program). Shipped in the Windows package (mapeditor) as our modified build, named Cinders Map Editor: in English, with our speed patches and a self-updater that installs our releases (mapeditor/patches), with the patched source zip of the same build (our patches inside); its About window names this editor, its authors and licence and says that we modified it. Without a build of ours the package ships their release with its source zip and leaves out its self-updater; the package replaces its 10.98 creatures.xml and items.xml with the game's (mapeditor/CHANGES.txt). It brings Qt 6 (LGPL-3.0) and a public-domain part of the LZMA SDK; from patch 0012 (O789) also the JPEG and WebP image plugins of Qt with libjpeg-turbo (IJG and BSD-3-Clause licences) and libwebp (BSD-3-Clause), for the minimap export
   - Source: https://github.com/dewral/DewralMapEditor
   - Used for: editing the game map; its Lua scripts run our area generator and paint our area plans (mapeditor/cinders)
+- **Python (Windows embeddable package)**
+  - Author: the Python Software Foundation
+  - Licence: Python Software Foundation License Version 2 (LICENSE.txt inside mapeditor\worldgen\python)
+  - Used for: running our world generator from the map editor's File > New world (O856); version 3.12.10, shipped in the Windows package (mapeditor\worldgen\python), its download checked by sha256 (mapeditor/tools/pack_worldgen.py)
+  - Source: https://www.python.org/
+- **NumPy**
+  - Author: the NumPy Developers
+  - Licence: BSD-3-Clause (the licence files inside mapeditor\worldgen\python\Lib\site-packages\numpy-2.2.6.dist-info), with the bundled OpenBLAS (BSD-3-Clause) and its runtime libraries
+  - Used for: the map checks the world generator runs after a new world (O856); version 2.2.6, shipped in the Windows package next to the map editor
+  - Source: https://numpy.org/
+- **LuaJIT (standalone program)**
+  - Author: Mike Pall
+  - Licence: MIT
+  - Used for: the area planner that the world generator runs for every hunt, city and sewer (O856); luajit.exe built from commit 96f7b29 of the v2.1 branch, shipped in the Windows package (mapeditor\worldgen\luajit)
+  - Source: https://luajit.org/
 - **Dotsmith**
   - Author: Michael Araque
   - Licence: MIT (Copyright (c) 2026 Michael Araque); the notice is kept in the header of each adapted tool
