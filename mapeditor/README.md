@@ -200,6 +200,11 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0094 variety-pass | Select > Variety pass: a seeded share of grounds and decoration swapped for other variants of their brush (O853, below). | None (feature) | n/a |
 | 0095 wall-fix | Select > Fix walls in selection: wall pieces laid again from the wall brushes (O853, below). | None (feature) | n/a |
 | 0096 new-world | File > New world: a whole world (continents, cities, houses, sewers, hunts) from the world generator in one dialog (O856, below). | None (feature) | n/a |
+| 0097 new-world-followups | New world passes `--items-xml` and `--client-pair`; Cancel stops the whole process tree (O861, below). | None (feature) | n/a |
+| 0098 lock-followups | Region locks also hold against undo and redo, borders at a lock's edge are made again, house entries on a locked tile are refused (O861). | None (feature) | n/a |
+| 0099 show-only-minimap | View > Show only also filters the minimap (O861). | None (feature) | n/a |
+| 0100 wall-fix-joins | Select > Fix walls and doors: joins of related wall brushes, doors and poles; doors out of line turned after a confirm (O861). | None (feature) | n/a |
+| 0101 generate-here | File > Generate here: an area planner hunt compiled for the selection's box and imported there (O861). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -982,7 +987,8 @@ autosave and the recovery offer at start), so 0093 is Fill enclosed area instead
 grounds only, unseeded, on every tile; the variety pass adds a seed, a share, decoration and the stack places.
 
 **Left.** Undo and redo are not refused by a lock, a border at a lock's edge can stay old, and house entry changes are
-not guarded. Show only does not change the minimap. The wall fix counts only neighbours of the same brush.
+not guarded. Show only does not change the minimap. The wall fix counts only neighbours of the same brush. All four
+are closed by O861 (patches 0098-0100, "Follow-ups 2 (O861)" below).
 
 **Checked here.** The series 0001-0095 applies with `check_patches.sh`. The changed C++ passes `-fsyntax-only` against
 the Qt 6.4 headers and the QML parses with `qmlformat`. Not built on Windows yet; not tried on a map yet.
@@ -1032,12 +1038,68 @@ keeps `worldgen\`; a newer generator comes with a newer package. Credits: `docs/
 
 **Left.** Cancel kills Python; a luajit child of it may run a few seconds longer. The dialog does not pass
 `--items-xml` or `--client-pair`: no beds in the houses and no Sky art (O857); the command line does both.
-A large world takes minutes.
+A large world takes minutes. The first two are closed by O861 (patch 0097, "Follow-ups 2 (O861)" below).
 
 **Checked here.** The series 0001-0096 applies with `check_patches.sh`. The core test passes with `-Werror`, under the
 address and undefined sanitizers and with clang. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and
 the QML parses with `qmlformat`. Not built on Windows yet; the mingw luajit.exe build and the package step have not
 run yet (the workflow is manual).
+
+## Follow-ups 2 (O861)
+
+Five patches, 0097-0101: the limits left by O853 and O856, and one new tool for the world generator's pieces. Each
+change has a pure core in `editor/core/` (no Qt) and a g++ test in `mapeditor/tools/` (CI step "Map editor follow-ups
+2 (O861)", `-Werror` and the address and undefined sanitizers). Text is English and pt-BR.
+
+- **New world: beds, the pair and Cancel (0097, `cindersworldrun.h`).** The dialog has a Client pair number and an
+  items.xml row. The generator gets `--items-xml`: the file picked, else the editor's own `data/<version>/items.xml`,
+  so the city houses get beds. It gets `--client-pair`: the number set, else the pair the loaded items show (server
+  id 49264 of the ruined heaven: 97; 48606 of the Christmas decor: 93; 48564 of the cliff pieces: 83), so the Sky
+  continent gets the ruined heaven art at pair 97. The dialog's notes say what was chosen and why. Cancel stops the
+  whole tree: on Windows the generator joins a job object right after it starts (closing or terminating the job ends
+  it and every luajit it started); elsewhere it runs in its own process group, which gets SIGTERM and, 1.5 s later,
+  SIGKILL. The package list `mapeditor/worldgen_files.txt` also ships `area_planner.py` and `area_import.py` (for
+  Generate here).
+- **Region locks: undo, redo, edges, house entries (0098, `cinderslockguard.h`).** Undo and redo skip a locked tile:
+  its snapshot leaves the step (the status line counts the tiles and houses skipped), the rest of the step runs. After
+  an edit group, the ring of tiles just outside a lock on the current floor gets its borders made again when automagic
+  is on, so a border at a lock's edge does not stay old; the locked tiles are not touched. Setting a house entry on a
+  locked tile, or moving one off it, is refused with a status line.
+- **Show only on the minimap (0099, `cindersshowmini.h`).** The minimap takes the colour of the topmost item Show only
+  still draws that has one, so a filtered view and its minimap agree; the minimap cache is keyed by the filter. Export Minimap
+  stays unfiltered.
+- **Fix walls and doors (0100, `cinderswalljoin.h`).** Select menu or right-click, "Fix walls and doors...". Joins:
+  Same brush (the rule of 0095), Related (the default: also a door or a lone pole of any wall brush, and every piece of
+  a brush of the same family: the name in lower case without a number at the end and without damaged, broken, ruined,
+  cracked, crumbling, mossy, burnt, old or worn), or Any wall. Doors: a door's line comes from its neighbours (west or
+  east, north or south; a full line of two sides wins). A door out of line can be turned to the door of the same brush
+  and type on the other line, the same open, closed and locked state first. Apply asks first ("Turn N doors out of
+  line to the line of their walls?") with Turn them, Walls only and Cancel; a door with no twin is counted. Preview only
+  counts; Apply is one undo step. The quick "Fix walls in selection" of 0095 stays.
+- **Generate here (0101, `cindersgenhere.h`).** File > "Generate here... (Gerar aqui)", right-click, the tools hub
+  (Generate), hotkey command `cinders_generate_here`. Select a box on one floor (24 x 24 to 200 x 200), pick a biome
+  (the area planner's 14), a layout (Loop: a camp and three hunt zones in a ring; Chain: a camp and two zones in a row;
+  Open: a camp and one large zone), a level band, a seed and a name. The box becomes an area plan
+  (`chaos-area-plan/1`, origin 14800, 14800 on the box's floor); `server/tools/area_planner.py compile` runs as a
+  separate process with Cancel (the same process tree code as 0097, `editor/map/mapview_cindersproc_p.h`), found beside
+  New world's generator with New world's Python. When it ends well the box is emptied (one undo step; the area's rock
+  is no tile) and the written OTBM is imported at the box with the offset box - origin, its tiles replacing the box's
+  (another undo step). Locked regions keep their tiles. No spawns: Spawn fill (O850) after. The zone size of each
+  layout comes from a table measured with the planner's own placement (seeds 1, 5, 99 and 12345); a layout that does
+  not fit the box is refused before the run with the smallest square it takes. `generate_here_test.py` lays out every
+  cell of the tables again with the planner and compiles the plans of `generate_here_vectors.json` (written by
+  `genhere_core_test.cpp --write`): no validation or QA error, every tile inside the box.
+
+**Left.** Undo skips a locked tile's snapshot for good: after the lock is removed, that step cannot bring the tile
+back. The edge borders are made again on the current floor only, and only with automagic on. Generate here makes one
+floor; the plan's floors above, water, plateaus and buildings are not in the form (edit the plan by hand and use the
+planner). It needs the planner and luajit like New world; without them it says what is missing and does not run. The
+other tools asked for (Link hunts, Teleport room) are not made.
+
+**Checked here.** The series 0001-0101 applies with `check_patches.sh`. The five core tests pass with `-Werror` and
+under the address and undefined sanitizers; `generate_here_test.py` passes with the real planner. The changed C++
+passes `-fsyntax-only` against the Qt 6.4 headers and the QML parses with `qmlformat`. Not built on Windows yet; not
+tried on a map yet.
 
 ## Findings without a patch yet
 

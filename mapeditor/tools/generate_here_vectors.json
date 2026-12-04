@@ -1,0 +1,221 @@
+{
+  "note": "plans and grade tables of mapeditor/tools/genhere_core_test.cpp (--write); generate_here_test.py validates, lays out and compiles them",
+  "sides": [24, 26, 28, 30, 33, 36, 40, 42, 46, 50, 56, 60, 70, 80, 120, 200],
+  "tables": {
+    "loop": [
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 3],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 3, 3],
+      [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3],
+      [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3],
+      [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3],
+      [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3],
+      [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3],
+      [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3],
+      [0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3],
+      [0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3],
+      [0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3],
+      [0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3],
+      [1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
+    ],
+    "chain": [
+      [-1, -1, -1, -1, -1, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3],
+      [-1, -1, -1, -1, -1, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3],
+      [-1, -1, -1, -1, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3],
+      [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3],
+      [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3],
+      [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3],
+      [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3],
+      [1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3],
+      [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3],
+      [2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
+    ],
+    "open": [
+      [0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [1, 1, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [1, 1, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+      [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
+    ]
+  },
+  "plans": [
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "loop_cave_40",
+      "name": "Loop cave 40",
+      "biome": "cave",
+      "size": [40, 40],
+      "floors": 1,
+      "level": [30, 90],
+      "seed": 861,
+      "origin": {"x": 14800, "y": 14800, "z": 9},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": "small", "place": "northwest", "role": "camp", "pz": true},
+        {"id": "ridge", "floor": 1, "size": "medium", "place": "northeast"},
+        {"id": "heart", "floor": 1, "size": "medium", "place": "southeast", "role": "treasure"},
+        {"id": "hollow", "floor": 1, "size": "medium", "place": "southwest"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "ridge", "width": 3},
+        {"from": "ridge", "to": "heart", "width": 3},
+        {"from": "heart", "to": "hollow", "width": 3},
+        {"from": "hollow", "to": "camp", "width": 3}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861): no spawns; add them with Spawn fill."
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "loop_swamp_72x58",
+      "name": "Loop swamp 72x58",
+      "biome": "swamp",
+      "size": [72, 58],
+      "floors": 1,
+      "level": [50, 140],
+      "seed": 24101,
+      "origin": {"x": 14800, "y": 14800, "z": 8},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": "small", "place": "northwest", "role": "camp", "pz": true},
+        {"id": "ridge", "floor": 1, "size": "huge", "place": "northeast"},
+        {"id": "heart", "floor": 1, "size": "huge", "place": "southeast", "role": "treasure"},
+        {"id": "hollow", "floor": 1, "size": "huge", "place": "southwest"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "ridge", "width": 3},
+        {"from": "ridge", "to": "heart", "width": 4},
+        {"from": "heart", "to": "hollow", "width": 4},
+        {"from": "hollow", "to": "camp", "width": 3}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861): no spawns; add them with Spawn fill."
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "chain_forest_60x30",
+      "name": "Chain forest 60x30",
+      "biome": "forest",
+      "size": [60, 30],
+      "floors": 1,
+      "level": [80, 160],
+      "seed": 7,
+      "origin": {"x": 14800, "y": 14800, "z": 7},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": "small", "place": "west", "role": "camp", "pz": true},
+        {"id": "middle", "floor": 1, "size": "large", "place": "center"},
+        {"id": "far", "floor": 1, "size": "large", "place": "east", "role": "treasure"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "middle", "width": 3},
+        {"from": "middle", "to": "far", "width": 4}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861): no spawns; add them with Spawn fill."
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "open_lava_24",
+      "name": "Open lava 24",
+      "biome": "lava",
+      "size": [24, 24],
+      "floors": 1,
+      "level": [200, 320],
+      "seed": 5,
+      "origin": {"x": 14800, "y": 14800, "z": 10},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": "small", "place": "west", "role": "camp", "pz": true},
+        {"id": "field", "floor": 1, "size": "small", "place": "east"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "field", "width": 3}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861): no spawns; add them with Spawn fill."
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "open_crypt_48x36",
+      "name": "Open crypt 48x36",
+      "biome": "crypt",
+      "size": [48, 36],
+      "floors": 1,
+      "level": [120, 200],
+      "seed": 99,
+      "origin": {"x": 14800, "y": 14800, "z": 9},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": "small", "place": "west", "role": "camp", "pz": true},
+        {"id": "field", "floor": 1, "size": "huge", "place": "east"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "field", "width": 4}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861): no spawns; add them with Spawn fill."
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "loop_vault_120x90",
+      "name": "Loop vault 120x90",
+      "biome": "vault",
+      "size": [120, 90],
+      "floors": 1,
+      "level": [400, 600],
+      "seed": 1234,
+      "origin": {"x": 14800, "y": 14800, "z": 9},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": "small", "place": "northwest", "role": "camp", "pz": true},
+        {"id": "ridge", "floor": 1, "size": "huge", "place": "northeast"},
+        {"id": "heart", "floor": 1, "size": "huge", "place": "southeast", "role": "treasure"},
+        {"id": "hollow", "floor": 1, "size": "huge", "place": "southwest"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "ridge", "width": 3},
+        {"from": "ridge", "to": "heart", "width": 4},
+        {"from": "heart", "to": "hollow", "width": 4},
+        {"from": "hollow", "to": "camp", "width": 3}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861): no spawns; add them with Spawn fill."
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "chain_ice_33",
+      "name": "Chain ice 33",
+      "biome": "ice",
+      "size": [33, 33],
+      "floors": 1,
+      "level": [10, 40],
+      "seed": 3,
+      "origin": {"x": 14800, "y": 14800, "z": 7},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": "small", "place": "west", "role": "camp", "pz": true},
+        {"id": "middle", "floor": 1, "size": "small", "place": "center"},
+        {"id": "far", "floor": 1, "size": "small", "place": "east", "role": "treasure"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "middle", "width": 3},
+        {"from": "middle", "to": "far", "width": 3}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861): no spawns; add them with Spawn fill."
+    }
+  ]
+}

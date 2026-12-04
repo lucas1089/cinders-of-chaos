@@ -1,0 +1,554 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:26:00 +0000
+Subject: [PATCH 1/1] Region locks: undo, redo, borders at the edge and house
+ entries guarded
+
+Three holes of the region locks (patch 0091) closed. The rules are in a
+new core without Qt, editor/core/cinderslockguard.h, tested by
+mapeditor/tools/lockguard_core_test.cpp.
+
+Undo and redo: a step of the history skips the tiles a lock that is on
+holds; they keep what they show now and the rest of the step is put
+back. A house entry of the step is skipped when its old or its new
+place is locked. The status line counts what was skipped, both
+languages ("turn the lock off to change them"). Nothing changes while
+no lock is on.
+
+Borders at a lock's edge: a stroke that also painted locked tiles laid
+the borders of the free tiles beside them against the painted ground,
+which the lock then put back, so those borders stayed wrong. Now, when
+an undo group ends with refused tiles, the map reader puts them back
+while the group is still open and calls a hook (setEdgeFix) with their
+places: the editor lays the borders of the free tiles round them (the
+8 around each, the floor shown, not locked; automagic on) again, in
+the same undo step. A border that would change a locked tile is
+refused like any edit of it and counted as kept.
+
+House entries: setHouseEntry refuses to move an entry onto or off a
+locked tile (houseEntryRefused, status line).
+---
+ CMakeLists.txt                      |   1 +
+ editor/core/cinderslockguard.h      | 134 ++++++++++++++++++++++++++++
+ editor/map/mapview.cpp              |   4 +
+ editor/map/mapview.h                |   5 ++
+ editor/map/mapview_cinders_p.h      |   1 +
+ editor/map/mapview_cinderslocks.cpp |  46 +++++++++-
+ libs/otformats/otbmreader.cpp       | 123 ++++++++++++++++++++++---
+ libs/otformats/otbmreader.h         |  20 +++++
+ 8 files changed, 318 insertions(+), 16 deletions(-)
+ create mode 100644 editor/core/cinderslockguard.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 990c2ee..5115116 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -281,6 +281,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderswallfix.h
+     editor/core/cindersworldgen.h
+     editor/core/cindersworldrun.h
++    editor/core/cinderslockguard.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cinderslockguard.h b/editor/core/cinderslockguard.h
+new file mode 100644
+index 0000000..72a8b6f
+--- /dev/null
++++ b/editor/core/cinderslockguard.h
+@@ -0,0 +1,134 @@
++#ifndef CINDERSLOCKGUARD_H
++#define CINDERSLOCKGUARD_H
++
++// Follow-ups of the region locks of the map editor (Cinders of Chaos, O861; the locks are patch 0091,
++// editor/core/cinderslocks.h). Three holes closed:
++//
++//  - undo and redo: a step of the history skips the tiles a lock holds; they keep what they show now, the rest of the
++//    step is put back. A house entry of the step is skipped when its old or its new place is locked. The status line
++//    counts what was skipped. Turn the lock off to undo there.
++//  - borders at a lock's edge: a stroke that also painted locked tiles laid the borders of the free tiles beside them
++//    against the painted ground, which the lock then put back. When an edit ends, the free tiles next to the tiles put
++//    back (the 8 around each, same floor, not locked) get their borders laid again, in the same undo step; a border
++//    that would change a locked tile is refused like any edit of it and counted as kept.
++//  - house entries: setting the entry of a house on a locked tile, or moving it off one, is refused.
++//
++// The ring and the entry rule take any "is this tile locked" test; the editor passes cinders_locks::Index.
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/lockguard_core_test.cpp.
++
++#include "cinderslocks.h"
++
++#include <algorithm>
++#include <functional>
++#include <string>
++#include <tuple>
++#include <vector>
++
++namespace cinders_lockguard {
++
++struct Pos {
++    int x = 0, y = 0, z = 0;
++    bool operator<(const Pos &o) const { return std::tie(z, y, x) < std::tie(o.z, o.y, o.x); }
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y && z == o.z; }
++};
++
++using LockedFn = std::function<bool(int, int, int)>;
++
++inline LockedFn lockedBy(const cinders_locks::Index &index)
++{
++    return [&index](int x, int y, int z) { return index.locked(x, y, z); };
++}
++
++// the places a history step may put back: keep[i] false for a locked one; the count skipped
++inline int skipLocked(const std::vector<Pos> &places, const LockedFn &locked, std::vector<bool> &keep)
++{
++    keep.assign(places.size(), true);
++    if (!locked) return 0;
++    int skipped = 0;
++    for (size_t i = 0; i < places.size(); ++i)
++        if (locked(places[i].x, places[i].y, places[i].z)) {
++            keep[i] = false;
++            ++skipped;
++        }
++    return skipped;
++}
++
++// a house entry place: (0, 0, 0) is "none", as the map file writes it
++inline bool entrySet(int x, int y, int z) { return !(x == 0 && y == 0 && z == 0); }
++
++// moving a house entry from (ox, oy, oz) to (nx, ny, nz) is refused when either place is locked
++inline bool entryRefused(const LockedFn &locked, int ox, int oy, int oz, int nx, int ny, int nz)
++{
++    if (!locked) return false;
++    if (entrySet(nx, ny, nz) && locked(nx, ny, nz)) return true;
++    if (entrySet(ox, oy, oz) && locked(ox, oy, oz)) return true;
++    return false;
++}
++
++// the free tiles round the tiles a lock put back: the 8 around each on the same floor, inside the map, not locked
++// themselves; sorted, each once
++inline std::vector<Pos> edgeRing(const std::vector<Pos> &putBack, const LockedFn &locked)
++{
++    std::vector<Pos> out;
++    for (const Pos &p : putBack)
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) {
++                if (dx == 0 && dy == 0) continue;
++                const Pos q{p.x + dx, p.y + dy, p.z};
++                if (q.x < 0 || q.y < 0 || q.x > 65535 || q.y > 65535 || q.z < 0 || q.z > 15) continue;
++                if (locked && locked(q.x, q.y, q.z)) continue;
++                out.push_back(q);
++            }
++    std::sort(out.begin(), out.end());
++    out.erase(std::unique(out.begin(), out.end()), out.end());
++    return out;
++}
++
++// only the ring tiles of one floor (the editor lays borders on the floor shown)
++inline std::vector<Pos> onFloor(const std::vector<Pos> &ring, int z)
++{
++    std::vector<Pos> out;
++    for (const Pos &p : ring)
++        if (p.z == z) out.push_back(p);
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ texts
++
++inline std::string historyText(int tiles, int houses, bool redo, bool pt)
++{
++    const std::string n = std::to_string(tiles), h = std::to_string(houses);
++    if (pt) {
++        std::string s = std::string(redo ? "Refazer" : "Desfazer") + " pulou " + n + (tiles == 1 ? " piso travado" : " pisos travados");
++        if (houses > 0) s += " e " + h + (houses == 1 ? " entrada de casa" : " entradas de casa");
++        return s + "; desligue a trava para mudá-los.";
++    }
++    std::string s = std::string(redo ? "Redo" : "Undo") + " skipped " + n + (tiles == 1 ? " locked tile" : " locked tiles");
++    if (houses > 0) s += " and " + h + (houses == 1 ? " house entry" : " house entries");
++    return s + "; turn the lock off to change them.";
++}
++
++inline std::string entryText(bool pt)
++{
++    return pt ? "Entrada da casa recusada: região travada." : "House entry refused: region locked.";
++}
++
++// the status line of an edit the lock refused, with the borders of its edge
++inline std::string edgeText(int refused, int ringTiles, int keptLocked, bool pt)
++{
++    std::string s = cinders_locks::refusedText(refused, pt);
++    if (ringTiles <= 0) return s;
++    s.pop_back();  // the full stop
++    if (pt) {
++        s += "; bordas de " + std::to_string(ringTiles) + (ringTiles == 1 ? " piso livre" : " pisos livres") + " na borda refeitas";
++        if (keptLocked > 0) s += ", " + std::to_string(keptLocked) + " mantidas na trava";
++    } else {
++        s += "; borders of " + std::to_string(ringTiles) + (ringTiles == 1 ? " free tile" : " free tiles") + " at the edge laid again";
++        if (keptLocked > 0) s += ", " + std::to_string(keptLocked) + " kept as locked";
++    }
++    return s + ".";
++}
++
++} // namespace cinders_lockguard
++
++#endif
+diff --git a/editor/map/mapview.cpp b/editor/map/mapview.cpp
+index 87296db..3056de6 100644
+--- a/editor/map/mapview.cpp
++++ b/editor/map/mapview.cpp
+@@ -442,6 +442,7 @@ void MapView::setOtbm(OtbmReader *reader)
+     m_initialViewToken.store(0);
+     if (m_otbm) disconnect(m_otbm, nullptr, this, nullptr);
+     if (m_otbm) m_otbm->setEditGuard({});
++    if (m_otbm) m_otbm->setEdgeFix({});
+     if (m_mapLoadCancel) m_mapLoadCancel->store(true, std::memory_order_release);
+     m_mapLoadGeneration.fetch_add(1, std::memory_order_acq_rel);
+     if (m_otbm && m_otbm->isLoading()) m_otbm->finishLoading(false);
+@@ -453,6 +454,9 @@ void MapView::setOtbm(OtbmReader *reader)
+     if (m_otbm) connect(m_otbm, &OtbmReader::mapChanged, this, &MapView::invalidateGeneration);
+     // Cinders of Chaos: region locks (mapview_cinderslocks.cpp)
+     if (m_otbm) connect(m_otbm, &OtbmReader::editsRefused, this, &MapView::cindersLocksRefused);
++    // Cinders of Chaos: region locks follow-ups (0098): undo and redo skip locked tiles, house entries stay
++    if (m_otbm) connect(m_otbm, &OtbmReader::historySkipped, this, &MapView::cindersLocksHistorySkipped);
++    if (m_otbm) connect(m_otbm, &OtbmReader::houseEntryRefused, this, &MapView::cindersLocksEntryRefused);
+     cindersLocksApplyGuard();
+     if (m_otbm) connect(m_otbm, &OtbmReader::mapChanged, this,
+         [this, enabled = m_otbm->numberedZonesEnabled()]() mutable {
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 11989cd..0420c05 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1703,6 +1703,11 @@ private:
+     void cindersLocksChangedNow();
+     void cindersLocksApplyGuard();
+     void cindersLocksRefused(int tiles);
++    // Cinders of Chaos, region locks follow-ups (0098, editor/core/cinderslockguard.h)
++    void cindersLocksEdgeFix(const std::vector<int> &xyz);
++    void cindersLocksHistorySkipped(int tiles, int houses, bool redo);
++    void cindersLocksEntryRefused(int houseId);
++    int m_cindersLockEdgeRing = 0;
+     void cindersLockMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     cinders_floodfill::Cell cindersFillCell(int x, int y, int z) const;
+     bool m_cindersNotesShown = true;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index a205c7f..00c34e5 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -55,6 +55,7 @@
+ #include "cindersfloodfill.h"
+ #include "cindersvariety.h"
+ #include "cinderswallfix.h"
++#include "cinderslockguard.h"
+ #include "cindersworldgen.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+diff --git a/editor/map/mapview_cinderslocks.cpp b/editor/map/mapview_cinderslocks.cpp
+index 232ff60..200d6ab 100644
+--- a/editor/map/mapview_cinderslocks.cpp
++++ b/editor/map/mapview_cinderslocks.cpp
+@@ -1,10 +1,14 @@
+ // Cinders of Chaos: region locks (View > "Region locks (Travas de região)", the Region locks dock, the right-click
+ // "Lock the selection (Travar a seleção)"). A lock is a rectangle of one floor; while it is on, every edit of its
+ // tiles is refused: the map reader keeps the tile as it was, puts it back when the edit ends and says how many tiles
+-// it put back (OtbmReader::setEditGuard, editsRefused). The status line says so, both languages. Undo and redo are
+-// not refused: they put history back. The locks follow the open map: <map name>.locks.json next to the .otbm is read
++// it put back (OtbmReader::setEditGuard, editsRefused). The status line says so, both languages. Undo and redo
++// skip the locked tiles (O861, below). The locks follow the open map: <map name>.locks.json next to the .otbm is read
+ // when the map loads and written each time the list changes. The overlay draws the rim and a faint wash of the locks
+ // that are on. The rules (rectangles, names, the guard index, the marks, the file) are editor/core/cinderslocks.h.
++//
++// O861 (patch 0098, editor/core/cinderslockguard.h): undo and redo skip the tiles a lock holds and the house entries
++// whose old or new place it holds; setting a house entry onto or off a locked tile is refused; when an edit ends with
++// refused tiles, the free tiles beside them get their borders laid again in the same undo step.
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "mapview_cinders_p.h"
+@@ -16,6 +20,7 @@
+ #include <tuple>
+ 
+ namespace clk = cinders_locks;
++namespace clg = cinders_lockguard;
+ 
+ namespace {
+ 
+@@ -34,10 +39,41 @@ void MapView::cindersLocksApplyGuard()
+     const CindersRuleState *st = m_cindersState.get();
+     if (!st || clk::countOn(st->locks) == 0) {
+         m_otbm->setEditGuard({});
++        m_otbm->setEdgeFix({});
+         return;
+     }
+     auto index = std::make_shared<const clk::Index>(st->locks);
+     m_otbm->setEditGuard([index](int x, int y, int z) { return index->locked(x, y, z); });
++    m_otbm->setEdgeFix([this](const std::vector<int> &xyz) { cindersLocksEdgeFix(xyz); });
++}
++
++// the map reader put refused tiles back while the undo group is still open: the free tiles beside them, on the floor
++// shown, get their borders laid again (when automagic is on), in the same step; a border onto a locked tile is refused
++void MapView::cindersLocksEdgeFix(const std::vector<int> &xyz)
++{
++    m_cindersLockEdgeRing = 0;
++    const CindersRuleState *st = m_cindersState.get();
++    if (!m_otbm || !st || !m_brushController.automagic()) return;
++    const clk::Index index(st->locks);
++    std::vector<clg::Pos> back;
++    for (size_t i = 0; i + 2 < xyz.size(); i += 3) back.push_back({xyz[i], xyz[i + 1], xyz[i + 2]});
++    const std::vector<clg::Pos> ring = clg::onFloor(clg::edgeRing(back, clg::lockedBy(index)), m_navigationController.floor());
++    for (const clg::Pos &p : ring) recomputeBordersAt(p.x, p.y);
++    m_cindersLockEdgeRing = static_cast<int>(ring.size());
++}
++
++// undo or redo left locked tiles as they are
++void MapView::cindersLocksHistorySkipped(int tiles, int houses, bool redo)
++{
++    setCindersStatus(QString::fromStdString(clg::historyText(tiles, houses, redo, false)) + QStringLiteral(" (")
++                     + QString::fromStdString(clg::historyText(tiles, houses, redo, true)) + QStringLiteral(")"));
++}
++
++void MapView::cindersLocksEntryRefused(int houseId)
++{
++    setCindersStatus(QStringLiteral("House %1: ").arg(houseId) + QString::fromStdString(clg::entryText(false)) + QStringLiteral(" (")
++                     + QString::fromStdString(clg::entryText(true)) + QStringLiteral(")"));
++    emit contentUpdated();
+ }
+ 
+ // the map reader put refused tiles back: their chunks are drawn again and the status line says how many
+@@ -75,8 +111,10 @@ void MapView::cindersLocksRefused(int tiles)
+         for (const OtbmReader::EditPos &p : m_otbm->lastAffected()) onTileEdited(p.x, p.y, p.z);
+         if (!m_editController.batching()) flushEditedChunksLocked();
+     }
+-    setCindersStatus(QString::fromStdString(clk::refusedText(tiles, false)) + QStringLiteral(" (")
+-                     + QString::fromStdString(clk::refusedText(tiles, true)) + QStringLiteral(")"));
++    const int ring = m_cindersLockEdgeRing, kept = m_otbm->lastEdgeRefused();
++    m_cindersLockEdgeRing = 0;
++    setCindersStatus(QString::fromStdString(clg::edgeText(tiles, ring, kept, false)) + QStringLiteral(" (")
++                     + QString::fromStdString(clg::edgeText(tiles, ring, kept, true)) + QStringLiteral(")"));
+     emit contentUpdated();
+     update();
+ }
+diff --git a/libs/otformats/otbmreader.cpp b/libs/otformats/otbmreader.cpp
+index 1926051..f10f480 100644
+--- a/libs/otformats/otbmreader.cpp
++++ b/libs/otformats/otbmreader.cpp
+@@ -512,6 +512,10 @@ void OtbmReader::reset()
+     m_groupRecorded.clear();
+     m_refused.clear();
+     m_refusedKeys.clear();
++    m_refusedBack.clear();
++    m_refusedCount = 0;
++    m_refusedStructural = false;
++    m_edgeRefused = 0;
+     m_undoGrouping = false;
+     m_editOperationCount = 0;
+     m_changedTileCount = 0;
+@@ -2013,6 +2017,12 @@ void OtbmReader::setHouseEntry(int id, int x, int y, int z)
+     const OtbmTile *tile = tileAt(x, y, z);
+     if (!tile || tile->is_house) return;
+     if (h->entryX == x && h->entryY == y && h->entryZ == z) return;
++    // Cinders of Chaos (0098): an entry is not moved onto or off a locked tile
++    if (m_editGuard && (guardRefuses(x, y, z)
++                        || (!(h->entryX == 0 && h->entryY == 0 && h->entryZ == 0) && guardRefuses(h->entryX, h->entryY, h->entryZ)))) {
++        emit houseEntryRefused(id);
++        return;
++    }
+     recordHouse(static_cast<uint32_t>(id));
+     h->entryX = x; h->entryY = y; h->entryZ = z;
+     m_housesModified = true;
+@@ -2912,23 +2922,64 @@ void OtbmReader::setEditGuard(std::function<bool(int, int, int)> guard)
+     m_editGuard = std::move(guard);
+ }
+ 
+-// puts the refused tiles back as they were before the edit; the count
+-int OtbmReader::revertRefusedEdits()
++void OtbmReader::setEdgeFix(std::function<void(const std::vector<int> &)> fix)
+ {
+-    if (m_refused.empty()) return 0;
++    m_edgeFix = std::move(fix);
++}
++
++// puts the refused tiles back as they were before the edit, without a signal: their places (and those of tiles the
++// restore moved in the tile list) wait in m_refusedBack for revertRefusedEdits
++void OtbmReader::putRefusedBack()
++{
++    if (m_refused.empty()) return;
+     std::vector<TileSnapshot> back;
+     back.swap(m_refused);
+     m_refusedKeys.clear();
+-    m_lastAffected.clear();
++    const size_t before = m_lastAffected.size();
+     restoreSnapshots(back);
+-    for (const TileSnapshot &snap : back) m_lastAffected.push_back({snap.x, snap.y, snap.z});
+-    const int n = static_cast<int>(back.size());
++    m_refusedStructural = m_refusedStructural || m_lastUndoStructural;
++    for (size_t i = before; i < m_lastAffected.size(); ++i) m_refusedBack.push_back(m_lastAffected[i]);
++    m_lastAffected.resize(before);
++    for (const TileSnapshot &snap : back) m_refusedBack.push_back({snap.x, snap.y, snap.z});
++    m_refusedCount += static_cast<int>(back.size());
++}
++
++// puts the refused tiles back as they were before the edit; the count
++int OtbmReader::revertRefusedEdits()
++{
++    putRefusedBack();
++    if (m_refusedBack.empty()) return 0;
++    m_lastAffected.clear();
++    m_lastAffected.swap(m_refusedBack);
++    m_lastUndoStructural = m_refusedStructural;
++    const int n = m_refusedCount;
++    m_refusedCount = 0;
++    m_refusedStructural = false;
+     emit editsRefused(n);
++    m_edgeRefused = 0;
+     return n;
+ }
+ 
+ void OtbmReader::endUndoGroup()
+ {
++    // Cinders of Chaos (0098): the borders at a lock's edge; the refused tiles go back while the group is open, then
++    // the hook lays the borders of the free tiles beside them in the same step
++    m_edgeRefused = 0;
++    if (m_edgeFix && !m_refused.empty()) {
++        std::vector<int> places;
++        places.reserve(m_refused.size() * 3);
++        for (const TileSnapshot &snap : m_refused) {
++            places.push_back(snap.x);
++            places.push_back(snap.y);
++            places.push_back(snap.z);
++        }
++        putRefusedBack();
++        const int first = m_refusedCount;
++        m_edgeFix(places);
++        m_edgeRefused = static_cast<int>(m_refused.size());
++        putRefusedBack();
++        m_refusedCount = first;
++    }
+     m_undoGrouping = false;
+     m_groupRecorded.clear();
+     revertRefusedEdits();
+@@ -3069,15 +3120,59 @@ bool OtbmReader::undo()
+     trimRedoHistory();
+     trimHistoryMemory();
+ 
++    // Cinders of Chaos (0098): the locked tiles and house entries are skipped
++    int skippedTiles = 0, skippedHouses = 0;
++    const std::vector<TileSnapshot> tiles = unlockedTiles(action.tiles, &skippedTiles);
++    const std::vector<UndoAction::HouseSnapshot> houses = unlockedHouses(action.houses, &skippedHouses);
+     m_lastAffected.clear();
+-    restoreSnapshots(action.tiles);
+-    restoreHouseSnapshots(action.houses);
+-    for (const TileSnapshot &snap : action.tiles)
++    restoreSnapshots(tiles);
++    restoreHouseSnapshots(houses);
++    for (const TileSnapshot &snap : tiles)
+         m_lastAffected.push_back({ snap.x, snap.y, snap.z });
+     emit mapChanged();
++    if (skippedTiles > 0 || skippedHouses > 0) emit historySkipped(skippedTiles, skippedHouses, false);
+     return true;
+ }
+ 
++// Cinders of Chaos (0098): the snapshots of a history step whose tile the guard does not refuse
++std::vector<OtbmReader::TileSnapshot> OtbmReader::unlockedTiles(const std::vector<TileSnapshot> &tiles, int *skipped) const
++{
++    *skipped = 0;
++    if (!m_editGuard) return tiles;
++    std::vector<TileSnapshot> out;
++    out.reserve(tiles.size());
++    for (const TileSnapshot &snap : tiles) {
++        if (guardRefuses(snap.x, snap.y, snap.z)) {
++            ++*skipped;
++            continue;
++        }
++        out.push_back(snap);
++    }
++    return out;
++}
++
++// the house entries of a history step whose old and new place the guard does not refuse
++std::vector<OtbmReader::UndoAction::HouseSnapshot> OtbmReader::unlockedHouses(const std::vector<UndoAction::HouseSnapshot> &houses,
++                                                                              int *skipped)
++{
++    *skipped = 0;
++    if (!m_editGuard) return houses;
++    std::vector<UndoAction::HouseSnapshot> out;
++    for (const auto &snap : houses) {
++        const OtbmHouse *house = houseById(static_cast<int>(snap.id));
++        const bool lockedNow = house && !(house->entryX == 0 && house->entryY == 0 && house->entryZ == 0)
++                               && guardRefuses(house->entryX, house->entryY, house->entryZ);
++        const bool lockedThen = !(snap.entryX == 0 && snap.entryY == 0 && snap.entryZ == 0)
++                                && guardRefuses(snap.entryX, snap.entryY, snap.entryZ);
++        if (lockedNow || lockedThen) {
++            ++*skipped;
++            continue;
++        }
++        out.push_back(snap);
++    }
++    return out;
++}
++
+ bool OtbmReader::redo()
+ {
+     if (m_redoStack.empty()) return false;
+@@ -3101,12 +3196,16 @@ bool OtbmReader::redo()
+     trimUndoHistory();
+     trimHistoryMemory();
+ 
++    int skippedTiles = 0, skippedHouses = 0;
++    const std::vector<TileSnapshot> tiles = unlockedTiles(action.tiles, &skippedTiles);
++    const std::vector<UndoAction::HouseSnapshot> houses = unlockedHouses(action.houses, &skippedHouses);
+     m_lastAffected.clear();
+-    restoreSnapshots(action.tiles);
+-    restoreHouseSnapshots(action.houses);
+-    for (const TileSnapshot &snap : action.tiles)
++    restoreSnapshots(tiles);
++    restoreHouseSnapshots(houses);
++    for (const TileSnapshot &snap : tiles)
+         m_lastAffected.push_back({ snap.x, snap.y, snap.z });
+     emit mapChanged();
++    if (skippedTiles > 0 || skippedHouses > 0) emit historySkipped(skippedTiles, skippedHouses, true);
+     return true;
+ }
+ 
+diff --git a/libs/otformats/otbmreader.h b/libs/otformats/otbmreader.h
+index e1f7f18..86c7ef5 100644
+--- a/libs/otformats/otbmreader.h
++++ b/libs/otformats/otbmreader.h
+@@ -504,6 +504,13 @@ public:
+     void setEditGuard(std::function<bool(int, int, int)> guard);
+     bool hasEditGuard() const { return static_cast<bool>(m_editGuard); }
+     int revertRefusedEdits();
++    // Cinders of Chaos, region locks follow-ups (0098): the hook runs when an undo group ends with refused tiles,
++    // after they are put back and while the group is still open, with their places: what it edits (the borders of
++    // the free tiles beside them) joins the same undo step; what it tries on a locked tile is refused again and
++    // counted in the same editsRefused. Undo and redo skip the tiles the guard refuses and the house entries whose old
++    // or new place it refuses (historySkipped); setHouseEntry refuses such a move (houseEntryRefused).
++    void setEdgeFix(std::function<void(const std::vector<int> &xyz)> fix);
++    int lastEdgeRefused() const { return m_edgeRefused; }
+     Q_INVOKABLE bool undo();
+     Q_INVOKABLE bool redo();
+ 
+@@ -524,6 +531,8 @@ signals:
+     void activitySave(bool automatic, bool success);
+     void mapChanged();
+     void editsRefused(int tiles);
++    void historySkipped(int tiles, int houses, bool redo);
++    void houseEntryRefused(int houseId);
+     void dirtyChanged();
+     void filePathChanged();
+     void loadingChanged();
+@@ -633,6 +642,17 @@ private:
+     std::function<bool(int, int, int)> m_editGuard;
+     std::vector<TileSnapshot> m_refused;
+     QSet<quint64> m_refusedKeys;
++    // Cinders of Chaos (0098): the tiles put back so far in this edit, with the count and the structure flag, until
++    // editsRefused says them; the edge hook and what it had refused
++    std::vector<EditPos> m_refusedBack;
++    int m_refusedCount = 0;
++    bool m_refusedStructural = false;
++    int m_edgeRefused = 0;
++    std::function<void(const std::vector<int> &)> m_edgeFix;
++    void putRefusedBack();
++    bool guardRefuses(int x, int y, int z) const { return m_editGuard && m_editGuard(x, y, z); }
++    std::vector<TileSnapshot> unlockedTiles(const std::vector<TileSnapshot> &tiles, int *skipped) const;
++    std::vector<UndoAction::HouseSnapshot> unlockedHouses(const std::vector<UndoAction::HouseSnapshot> &houses, int *skipped);
+     QSet<quint64> m_groupRecorded;
+     qint64 m_editOperationCount = 0;
+     qint64 m_changedTileCount = 0;

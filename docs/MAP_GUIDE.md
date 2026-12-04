@@ -1062,4 +1062,23 @@ O editor de mapa faz o mesmo com um clique.
 
 O mapa aberto nunca é alterado. O pacote do Windows traz o gerador, o Python e o luajit em `mapeditor\worldgen`.
 Sem eles, o editor grava o spec e o comando em `<id>-command.txt`. Rode esse comando à mão.
-O editor não passa `--items-xml` nem `--client-pair`: sem camas e sem a arte do Céu. Para isso, use a linha de comando acima.
+O diálogo tem o número do par do cliente e a linha do items.xml (O861). Vazios, ele usa o items.xml do próprio editor
+(camas nas casas) e o par que os itens carregados mostram (97 liga a arte do Céu). As notas do diálogo dizem o que
+foi escolhido. Cancelar para o gerador e todos os luajit que ele abriu.
+
+### Gerar uma hunt na seleção (O861)
+
+O editor faz uma hunt do planejador de áreas dentro de uma caixa do mapa aberto.
+
+1. Selecione uma caixa em um andar só, de 24 x 24 até 200 x 200.
+2. File > Generate here (Gerar aqui). Também no clique direito, no painel de ferramentas (Gerar) e na paleta.
+3. Escolha o bioma, o formato, os níveis, a seed e o nome.
+   - Anel: um acampamento e três zonas de caça em volta.
+   - Corrente: um acampamento e duas zonas em fila.
+   - Aberto: um acampamento e uma zona grande.
+4. Clique em Gerar. O planejador roda à parte. Cancelar para ele.
+5. No fim a caixa é esvaziada e a área entra nela. São dois passos de desfazer.
+
+O acampamento é zona de proteção. Não há spawns: use o Preenchimento de spawns (O850) depois.
+Regiões travadas mantêm os tiles. Um formato que não cabe na caixa é recusado antes, com o tamanho que precisa.
+O editor usa o mesmo Python e a mesma pasta do repositório de Novo mundo.
