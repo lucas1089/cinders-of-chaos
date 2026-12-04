@@ -9056,15 +9056,25 @@ gen_cliff_art.py), so the bytes are the same on every machine.
   of the next, parts of it filled with dirt) and cracks cross the tile edges only at fixed ports (`PORTS`), so cracks line up
   between neighbours. Blood is pooled and dragged, not striped. The cream is toned to aged ivory and dirty bone. Ids above
   45369 stay; the nine new pieces are appended at the end.
-- **Colours.** Every colour from a theme of style_palettes.json: azurevigil (sky marble with its grime, olive rot, brown dried
-  blood and soot, glass), gildcrown (halo, gold rubble, bell), bloodmoon (blood marble, void faces, walls, statues, altar,
-  throne, spears, feathers, blood), blightfang (rot, ash, chains), rimewraith (cloud, void). Alpha 0 / 255; 144 only on the
+- **Third pass (O859, 2026-12-04).** Calm at 1x. The flagstone floors (marble, rot, blood, ash) are one cool, dead stone of
+  wyrmscale's neutral greys (palette `wyrm`); gold stays only as tarnished trim. The marble is near clean: its strong marks
+  sit on three rare variants (b a stone gone, c struck and scorched, e old blood dragged; weights a 10, b 1, c 1, d 6, e 1,
+  f 6 in areagen_config.lua `sky`, held equal to `GROUND_WEIGHT` by the test). Blood is oxblood to near-black brown with
+  pools, clots and a brown drying crust; fresh red only in a few wet pixels. Rot is a carpet of dead grey-green moss with the
+  stone and gilding peeking through. The cloud is a flat, dirty grey-tan with a sickly green-grey bruise and a few holes to
+  the void; the void wisps differ per variant. A stain's shared edge field is weak and each variant's own marks fade out at
+  the tile edge, so no mark comes back at the same place of every tile. Blood, rot and ash borders spread from the ground's
+  edge field over the floor below (`stain_border`; `stain_seams` holds that they run on from the ground at the tile edge).
+  Ids unchanged; the theme column of the flagstone rows is now wyrmscale.
+- **Colours.** Every colour from a theme of style_palettes.json: wyrmscale (O859: the flagstone grounds marble, rot, blood and
+  ash and their borders), azurevigil (glass), gildcrown (halo, gold rubble, bell), bloodmoon (void faces, walls, statues,
+  altar, throne, spears, feathers, blood decor), blightfang (chains), rimewraith (cloud, void). Alpha 0 / 255; 144 only on the
   glow of the halo and the altar, which flicker in four phases of 200 ms with a light of level 2.
 - **Ids.** Client 45264-45378 after the 45,263 items of pair 96 (pairs 94-96 added no items); server id + 4000. O858 appended
   45370-45372 (marble d, e, f) and 45373-45378 (fallen angel, archway, throne, spears, bloody feathers, bell).
 - **Checks.** `check`: table rules, sums, ids file, each piece's own rules, `style_check` (the outline rule waived on full tiles,
-  borders and faces; the colour count and the rim light waived on a sliver of fewer than 140 opaque pixels), the cloud seams,
-  the border sides repeat, the faces join. `sheets OUT_DIR` and `preview OUT_DIR` (a sample island on the void, PNG and a
+  borders and faces; the colour count and the rim light waived on a sliver of fewer than 140 opaque pixels, the colour count
+  on a stain border), the cloud seams, the border sides repeat, a stain border runs on from its ground, the faces join. `sheets OUT_DIR` and `preview OUT_DIR` (a sample island on the void, PNG and a
   panning MP4 through the four phases) are never committed.
 - **Pair.** `build DAT SPR OUT` takes pair 96 only (dat md5 5f2ce4ff...) and appends the items with import_art_things.py; `live
   DAT SPR` holds a built pair (pending while `PAIR_ASSETS` < 97). Not built yet. Server side: server/README.md "Ruined heaven

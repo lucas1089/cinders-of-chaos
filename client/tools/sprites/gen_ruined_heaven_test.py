@@ -7,6 +7,7 @@ python3 -I client/tools/sprites/gen_ruined_heaven_test.py (numpy, Pillow)."""
 import csv
 import hashlib
 import os
+import re
 import shutil
 import sys
 
@@ -94,7 +95,13 @@ def test_draw():
     marble = np.concatenate([a['sky_marble_%s' % v][0] for v in 'abcdef'])
     ok(luma(marble).mean() > 190, 'the sky marble is pale (%d)' % luma(marble).mean())
     blood = np.concatenate([a['sky_blood_%s' % v][0] for v in 'abc'])[..., :3].astype(int)
-    ok(((blood[..., 0] - blood[..., 1]) > 60).mean() > 0.10, 'the blood marble is soaked in red')
+    # O859: old blood, oxblood to near-black brown over most of it, fresh red only in a few wet pixels
+    ok(((blood[..., 0] > blood[..., 1] + 15) & (luma(blood) < 90)).mean() > 0.6, 'the blood is old and dark')
+    ok(((blood[..., 0] > 120) & (blood[..., 1] < 60)).mean() < 0.03, 'fresh red only in small wet highlights')
+    q = marble[..., :3].astype(int)
+    ok((q.max(-1) - q.min(-1)).mean() < 12, 'the sky marble is a cool, desaturated grey-ivory (O859)')
+    for v in 'abc':
+        ok(luma(a['sky_cloud_%s' % v][0]).std() < 30, 'the cloud is flat and low in contrast (O859)')
     for v in 'ab':
         void = a['sky_void_%s' % v][0]
         ok(luma(void).mean() < 90 and luma(void).std() < 25, 'the void is a dusky, low-contrast depth (%d, %d)'
@@ -104,6 +111,13 @@ def test_draw():
     ok(luma(marble).mean() - luma(a['sky_void_a'][0]).mean() > 100, 'the floors stand out over the void')
     # the second pass (O858): six marble variants, all different; the blood is not printed stripes
     ok(len({G.digest(a['sky_marble_%s' % v]) for v in 'abcdef'}) == 6, 'six marble variants')
+    # the third pass (O859): the variant weights of the preview are those of areagen_config.lua `sky`
+    cfg = open(os.path.join(G.ROOT, 'server', 'data', 'scripts', 'chaos', 'areagen_config.lua'), encoding='utf-8').read()
+    for fam, w in G.GROUND_WEIGHT.items():
+        m = re.search(r'%s\s*=\s*\{[^}]*?grounds\s*=\s*\{((?:\s*\{\s*\d+\s*,\s*\d+\s*\},?)+)' % fam, cfg)
+        ok(m is not None, '%s: its grounds in areagen_config.lua' % fam)
+        got = [int(n) for _i, n in re.findall(r'\{\s*(\d+)\s*,\s*(\d+)\s*\}', m.group(1))]
+        ok(got == list(w.values()), '%s: the weights %s are those of areagen_config.lua %s' % (fam, list(w.values()), got))
     ok(G.check(quiet=True) == 0, 'check passes on the repository')
 
 

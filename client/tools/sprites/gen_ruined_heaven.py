@@ -27,7 +27,17 @@ Second pass (O858, review 2026-12-04): the void a dusky violet-grey depth, low c
 (it read as water); the flagstone grounds share one joint net on the tile edges (edge_joint: the joint wanders between the last row of
 a tile and the first of the next, dirt-filled in parts) and cracks cross the edges only at fixed ports (PORTS), so neighbours line up;
 the marble in six variants (STONES), blood pooled and dragged, stain borders without an outline, stone decor weathered (weather). Alpha is 0 or 255, and 144 only on the glow of the two lit pieces (the halo and the altar, four phases each, a faint
-flickering light). A piece of fewer than SLIVER opaque pixels (a corner sliver, a splatter) is not judged on its colour count and rim
+flickering light).
+
+Third pass (O859, review 2026-12-04): the flagstone floors (marble, rot, blood, ash) in one cool, dead stone of wyrmscale's neutral
+greys (palette `wyrm`), gold only as tarnished trim; the marble near clean, its strong marks only on three rare variants (b a stone
+gone, c struck and scorched, e old blood dragged; MARBLE_WEIGHT, held equal to areagen_config.lua `sky` with the other families'
+GROUND_WEIGHT); blood oxblood to near-black brown with pools, clots and a brown drying crust, fresh red only in a few wet pixels;
+dead grey-green moss as a carpet with the stone and gilding peeking through; the cloud a flat, dirty grey-tan with a sickly bruise and a
+few holes to the void. A stain's shared edge field is weak (depth_of amp) and each variant's own marks fade out at the tile edge, so
+no mark comes back at the same place of every tile; blood, rot and ash borders spread from the ground's edge field over the floor
+below (stain_border, held by stain_seams) and are not judged on their colour count (one stuff thinning out). A piece of fewer than
+SLIVER opaque pixels (a corner sliver, a splatter) is not judged on its colour count and rim
 light by style_check: it has too few pixels for them.
 
 Pieces (115 items; the kinds and their item flags in KINDS):
@@ -92,7 +102,7 @@ FACES = ('face_s_a', 'face_s_b', 'face_s_end', 'face_e_a', 'face_e_b', 'face_e_e
 FAMILIES = ('sky_marble', 'sky_rot', 'sky_blood', 'sky_cloud', 'sky_ash')     # walkable, with a border set each
 FAMILY_WORDS = {'sky_marble': 'cracked sky marble', 'sky_rot': 'rotting gilded floor', 'sky_blood': 'blood-soaked marble',
                 'sky_cloud': 'sickly cloud', 'sky_ash': 'ash-strewn marble', 'sky_void': 'open sky'}
-FAMILY_PAL = {'sky_marble': 'azure', 'sky_rot': 'blight', 'sky_blood': 'blood', 'sky_cloud': 'rime', 'sky_ash': 'blight',
+FAMILY_PAL = {'sky_marble': 'wyrm', 'sky_rot': 'wyrm', 'sky_blood': 'wyrm', 'sky_cloud': 'rime', 'sky_ash': 'wyrm',
               'sky_void': 'rime'}
 MINIMAP = {'sky_marble': 215, 'sky_rot': 143, 'sky_blood': 144, 'sky_cloud': 172, 'sky_ash': 173, 'sky_void': 179}
 LIP_WORDS = {'n': 'north', 'e': 'east', 's': 'south', 'w': 'west', 'cnw': 'corner north-west', 'cne': 'corner north-east',
@@ -159,7 +169,19 @@ PALETTES = {
                  '#243f47'],
         'abyss': ['#232a3a', '#2b313c', '#303043', '#3c394e', '#503f60', '#41505b', '#545267'],
         'mist': ['#615474', '#677579', '#84748e'],
-        'fall': ['#ae9b84', '#d7c6ad', '#e0f1f1']}),
+        'fall': ['#ae9b84', '#d7c6ad', '#e0f1f1'],
+        'murk': ['#d7c6ad', '#ae9b84', '#99b3b9', '#84748e', '#677579', '#545267']}),
+    # the third pass (O859): the floors in one cool, dead stone of wyrmscale's neutral greys; blood oxblood to near-black brown
+    # with a little fresh red, rot a dead grey-green moss, gold only tarnished trim
+    'wyrm': dict(theme='wyrmscale', outline=['#010000', '#020202'], ramps={
+        'stone': ['#ffffff', '#efefef', '#e6e6e6', '#c9caba', '#8d8d77'],
+        'dirt': ['#c9caba', '#beb392', '#b0a07c', '#8d8d77', '#626255'],
+        'grey': ['#8d8d77', '#666666', '#535353', '#424242', '#2a2a2a', '#1b1b1b', '#131313'],
+        'moss': ['#8d8d77', '#508e43', '#223a2a', '#103d1a', '#626255'],
+        'old': ['#4b1512', '#36171d', '#1b0c08'],
+        'wet': ['#932822', '#821001'],
+        'stain': ['#bd8c71', '#954f3e', '#5e3c23', '#68200e'],
+        'gold': ['#cab991', '#b0a07c', '#8d8d77', '#403617']}),
 }
 
 FIELDS = ['key', 'group', 'family', 'piece', 'client_id', 'server_id', 'name', 'kind', 'w', 'h', 'phases', 'ms', 'flags',
@@ -602,21 +624,26 @@ def inset_weight(k=5):
 INTERIOR = inset_weight(2) >= 1000          # two pixels off the tile edge
 
 
-# flagstone variants: interior joints (lists of points, each a jagged line), cracks (port or point to port or point), the
-# extras of the variant
+# flagstone variants (O859): interior joints (lists of points, each a jagged line), hairline cracks (port or point to port or
+# point), the marks of the variant. Three variants are near clean (a: tone only, d: a joint and a hairline, f: a joint, a chip,
+# dirt ground in); the strong marks are three rare variants, each drawn its own way (b a stone gone, c struck and scorched, e old
+# blood dragged), laid at a low weight (MARBLE_WEIGHT, areagen_config.lua `sky`), so most of a floor is calm pale stone
 STONES = {
-    'a': dict(joints=[], cracks=[('n1', (23, 9), 'e1'), ('w0', (5, 16))], extra=('chips',)),
-    'b': dict(joints=[[(0, 18), (20, 17), (21, 31)]], cracks=[('s0', (8, 24)), ('e0', (24, 8))], extra=('pit',)),
-    'c': dict(joints=[], cracks=[((14, 14), 'n0'), ((14, 14), 'w1'), ((14, 14), 's1'), ((14, 14), 'e0'), ((14, 14), (25, 26))],
-              extra=('impact', 'soot')),
-    'd': dict(joints=[[(20, 0), (19, 13), (31, 15)]], cracks=[('s0', (9, 22))], extra=('rot',)),
-    'e': dict(joints=[], cracks=[('w1', (12, 20), 'e1')], extra=('drag',)),
-    'f': dict(joints=[[(15, 0), (16, 17), (0, 18)]], cracks=[('n1', (24, 6)), ('s1', (22, 25))], extra=('chips', 'rot_small')),
+    'a': dict(joints=[], cracks=[], extra=()),
+    'b': dict(joints=[[(0, 19), (13, 18), (14, 31)]], cracks=[('e0', (24, 12))], extra=('pit',)),
+    'c': dict(joints=[], cracks=[((18, 16), 'n1'), ((18, 16), 's0'), ((18, 16), (28, 21))], extra=('scorch',)),
+    'd': dict(joints=[[(20, 0), (19, 13), (31, 15)]], cracks=[('w1', (10, 21), (17, 25))], extra=()),
+    'e': dict(joints=[], cracks=[('n0', (9, 6))], extra=('drag',)),
+    'f': dict(joints=[[(15, 0), (16, 17), (0, 18)]], cracks=[], extra=('chip', 'stain')),
 }
+MARBLE_WEIGHT = {'a': 10, 'b': 1, 'c': 1, 'd': 6, 'e': 1, 'f': 6}
+# the weights of the ground variants, held equal to areagen_config.lua `sky` families by the test (the preview lays them so)
+GROUND_WEIGHT = {'sky_marble': MARBLE_WEIGHT, 'sky_void': {'a': 3, 'b': 1}, 'sky_cloud': {'a': 2, 'b': 2, 'c': 1},
+                 'sky_ash': {'a': 2, 'b': 2, 'c': 1}, 'sky_rot': {'a': 2, 'b': 2, 'c': 1}, 'sky_blood': {'a': 1, 'b': 2, 'c': 2}}
 
 
 def stone_layout(variant, seed):
-    """(joint mask with the tile edge joint, dirt-filled joint mask, crack mask, impact point or None) of a flagstone variant"""
+    """(joint mask with the tile edge joint, dirt-filled joint mask, crack mask) of a flagstone variant"""
     J, dirt = edge_joint()
     spec = STONES[variant]
     r = Rand(seed)
@@ -631,273 +658,329 @@ def stone_layout(variant, seed):
     return J, dirt, C
 
 
-def flagstones(cv, variant, seed, base, mat='marble', joint_mat='grime', joint_L=104, dirt_L=150, crack_mat='crack',
-               edge_only=False):
-    """a floor of flagstones on cv: stones of their own tone, lit on the top-left edge and shaded on the bottom-right one, the
-    joints dark with dirt in them, the cracks dark with a lit lower lip, grime along the joints; returns (joints, cracks)"""
-    u, v = cv.u, cv.v
+def blend(shared, own, k=3):
+    """the shared field on the tile edges (so every tile of the family meets its neighbour on the same values), the
+    variant's own field inside"""
+    w = inset_weight(k)
+    return (shared * (1000 - w) + own * w) // 1000
+
+
+def stone_floor(cv, variant, seed, base=234, edge_only=False):
+    """the pale, dead stone of every flagstone family (wyrm `stone`): stones of nearly one tone with a faint mottle, a white
+    bevel under each joint, the joints mid grey (dirt-filled in part), grime hugging them in patches, hairline cracks that
+    fade toward the tile edge; returns (joints, cracks)"""
     J, dirt, C = stone_layout(variant, seed)
     if edge_only:           # a border's body: no joints and no cracks of its own
         J, dirt, C = J & False, dirt & False, C & False
     lab = label4(~J)
     r = Rand(seed + 1)
-    tone = np.array([0] + [r.int(-12, 12) for _ in range(int(lab.max()))], np.int64)
-    L = base + tone[lab] + field(seed + 2, 4) // 45 + field(seed + 3, 16, 1) // 110
-    cv.put(np.ones((CELL, CELL), bool), L, mat)
+    tone = np.array([0] + [r.int(-6, 6) for _ in range(int(lab.max()))], np.int64)
+    L = base + tone[lab] + field(seed + 2, 4) // 90 + grain(seed + 3) // 5
+    cv.put(np.ones((CELL, CELL), bool), L, 'stone')
     Jw = J & ~dirt
     up = np.roll(Jw, 1, 0) | np.roll(Jw, 1, 1)
-    dn = np.roll(Jw, -1, 0) | np.roll(Jw, -1, 1)
-    cv.shade(~Jw & up & ~dn, 26)
-    cv.shade(~Jw & dn, -30)
-    # grime: patchy dark dirt hugging the joints
-    g = field(seed + 4, 8)
-    grime = ~J & near(J, 2, wrap=True) & (g > 150)
-    cv.shade(grime, -34)
-    cv.put(J & ~dirt, joint_L + grain(seed + 5) // 3 + np.where((u + 2 * v) % 7 == 0, -26, 0), joint_mat)
-    cv.put(dirt & J, dirt_L + grain(seed + 6) // 3, joint_mat)
+    cv.shade(~J & up, 14)
+    grime = ~J & near(J, 2, wrap=True) & (field(seed + 4, 8) > 380)
+    cv.shade(grime, -30)
+    cv.put(grime & (field(seed + 6, 8) > 560), np.full((CELL, CELL), 186), 'gold')     # an old yellowed patina
+    g = grain(seed + 5)
+    cv.put(Jw, 160 + g * 2, 'dirt')                   # the grout worn, grey-brown in runs
+    cv.put(Jw & (g > 10), np.where(g > 14, 66, np.where(g > 12, 83, 102)), 'grey')   # low, dark spots in it
+    cv.put(dirt & J, np.where(g < -8, 97, 186 + g), 'dirt')
     if C.any():
-        C = C & ~(J & dirt)
-        cv.shade(shifted(C, 1, 1) & ~C & ~J, 24)
-        cv.shade(shifted(C, -1, 0) & ~C & ~J, -36)
-        cv.put(C, 40 + grain(seed + 7) // 3, crack_mat)
+        C = C & ~J
+        edge = ~(inset_weight(4) >= 1000)
+        cv.shade(shifted(C, 1, 1) & ~C & ~J, 16)
+        cv.put(C, np.where(edge, 132, 104), 'grey')
     return J, C
 
 
-def blob_mask(r, n, box, rlo, rhi, rx_extra=0):
-    """a lumpy mask of n ellipses inside box (x0, y0, x1, y1), cleaned"""
-    u = np.arange(CELL)[None, :].repeat(CELL, 0)
-    v = np.arange(CELL)[:, None].repeat(CELL, 1)
-    m = np.zeros((CELL, CELL), bool)
-    x0, y0, x1, y1 = box
-    for _ in range(n):
-        cx, cy, ry = r.int(x0, x1), r.int(y0, y1), r.int(rlo, rhi)
-        rx = ry + rx_extra
-        m |= ((u - cx) * ry) ** 2 + ((v - cy) * rx) ** 2 <= (rx * ry) ** 2
-    return clean(m)
-
-
-def drag_streaks(seed, x0=4, y0=21, length=22, rise=5):
-    """the marks of something bloody dragged across a floor: a smear where it lay, then four wavy finger streaks of uneven
-    length, broken at the end into drops; (smear, streaks) masks, inside the tile"""
-    r = Rand(seed)
-    smear = np.zeros((CELL, CELL), bool)
-    streak = np.zeros((CELL, CELL), bool)
-    u = np.arange(CELL)[None, :].repeat(CELL, 0)
-    v = np.arange(CELL)[:, None].repeat(CELL, 1)
-    smear |= ((u - x0) * 3) ** 2 + ((v - y0) * 4) ** 2 <= 12 ** 2
-    for k in range(4):
-        n = length - r.int(0, 8)
-        for i in range(n):
-            x = x0 + 2 + i
-            y = y0 - 3 + k * 2 - (i * rise) // length + (1 if (i + k * 3) % 9 < 3 else 0)
-            if i > n - 4 and i % 2:
-                continue
-            if 0 <= x < CELL and 0 <= y < CELL:
-                streak[y, x] = True
-    return clean(smear) & INTERIOR, streak & INTERIOR
-
-
 def g_marble(v):
-    """aged ivory flagstones of the lost heaven: cracked, chipped, a stone gone, grime and rot in the joints, soot, old blood"""
-    cv = Canvas('azure')
+    """pale, cool, dead marble flagstones of the lost heaven: most variants near clean, a rare one with a stone gone (b), struck
+    and scorched (c) or old blood dragged over it (e)"""
+    cv = Canvas('wyrm')
     seed = 8101 + 31 * 'abcdef'.index(v)
-    J, C = flagstones(cv, v, seed, 242, dirt_L=176)
+    J, C = stone_floor(cv, v, seed)
     u, vv = cv.u, cv.v
     extra = STONES[v]['extra']
     r = Rand(seed + 11)
-    dirt = clean(field(seed + 9, 4) > 430) & INTERIOR & ~J & ~C      # grime ground into the stone
-    cv.put(dirt & (field(seed + 10, 8, 1) > -300), np.full((CELL, CELL), 173), 'grime')
-    if 'pit' in extra:         # a flagstone broken in and gone: the dark under it, its broken lip, rubble
+    if 'stain' in extra:       # dirt ground into one stone, faint
+        d = clean(field(seed + 9, 4) > 560) & INTERIOR & ~near(J, 1) & ~C
+        cv.put(d, np.full((CELL, CELL), 199), 'stone')
+        cv.put(d & ~near(~d, 2) & (field(seed + 10, 8) > 100), np.full((CELL, CELL), 178), 'dirt')
+    if 'chip' in extra:        # a corner chipped off a stone at a joint
+        ch = poly(cv, [(17, 6), (21, 7), (18, 10)]) & ~J
+        cv.put(ch, np.full((CELL, CELL), 160), 'dirt')
+        cv.put(ch & ~shifted(ch, 0, -1), np.full((CELL, CELL), 138), 'grey')
+        cv.shade(shifted(ch, 1, 1) & ~ch & ~J, 16)
+    if 'pit' in extra:         # a stone broken in and gone: an irregular hole, its far wall lit, rubble at its foot, moss
+        cx, cy = 6, 25
+        pts = []
+        for k in range(9):
+            a = 2 * np.pi * k / 9
+            rad = 4 + r.int(0, 2)
+            pts.append((cx + int(round(rad * 1.2 * np.cos(a))), cy + int(round(rad * 0.9 * np.sin(a)))))
         lab = label4(~J)
-        stone = lab == lab[26, 26]
-        pit = stone & poly(cv, [(22, 19), (27, 18), (30, 21), (30, 29), (26, 30), (21, 29), (23, 25), (20, 22)])
-        pit = clean(pit & ~near(J, 1, wrap=True))
-        cv.put(pit, 22 + (vv - 18) * 3, 'soot')
-        wall = pit & ~shifted(pit, 0, 2)
-        cv.put(wall, np.full((CELL, CELL), 110), 'grime')
-        cv.put(pit & ~shifted(pit, 0, 1), np.full((CELL, CELL), 140), 'grime')
-        for pts in ([(24, 25), (27, 24), (28, 27), (25, 28)], [(22, 27), (24, 27), (23, 29)]):
-            rub = poly(cv, pts) & pit
-            cv.put(rub, 200 - (vv - 24) * 14, 'marble')
-        rim = near(pit, 1) & ~pit & stone
-        cv.put(rim & ~shifted(pit, 0, -1), np.full((CELL, CELL), 173), 'grime')
-    if 'impact' in extra:      # struck from above: the stone crushed round a point
-        crush = disc(cv, 14, 14, 3) & ~disc(cv, 13, 13, 1)
-        cv.put(crush, 104 + grain(seed + 13) // 2, 'grime')
-        cv.put(disc(cv, 14, 14, 1), np.full((CELL, CELL), 24), 'soot')
-    if 'soot' in extra:        # scorched: a soot cloud round the strike, thinning out in streaks
-        f = field(seed + 14, 8) // 6 + 150 - ((u - 14) ** 2 + (vv - 15) ** 2)
-        sm = (f > 30) & INTERIOR & ~C
-        cv.put(sm & (f > 90), 50 + grain(seed + 15) // 2, 'soot')
-        cv.put(sm & (f <= 90), 100 + grain(seed + 16) // 3, 'grime')
-    if 'rot' in extra or 'rot_small' in extra:     # grey-green rot creeping out of the joints over the stone
-        big = 'rot' in extra
-        jy, jx = np.nonzero(J & INTERIOR & ~near(C, 1))
-        rot = np.zeros((CELL, CELL), bool)
-        for _ in range(5 if big else 2):
-            k = r.int(0, len(jx) - 1)
-            rot |= disc(cv, int(jx[k]) + r.int(-1, 1), int(jy[k]) + r.int(0, 2), r.int(2, 4 if big else 3), r.int(2, 3))
-        rot = clean(rot & INTERIOR)
-        core = rot & ~near(~rot, 1) | rot & J
-        cv.put(rot, np.full((CELL, CELL), 131) - np.where(core, 27, 0), 'rot')
-        cv.put(rot & J, np.full((CELL, CELL), 41), 'rot')
-        fringe = near(rot, 1) & ~rot & INTERIOR & ((u + 2 * vv) % 3 != 0)
-        cv.put(fringe, np.full((CELL, CELL), 131), 'rot')
-    if 'drag' in extra:        # old blood dragged across the stone, gone brown
-        smear, streak = drag_streaks(seed + 19)
-        cv.put(smear, 71 + grain(seed + 20) // 3, 'dried')
-        cv.put(smear & ~shifted(smear, 0, -1), np.full((CELL, CELL), 53), 'dried')
-        cv.put(streak & ~smear, np.full((CELL, CELL), 71), 'dried')
-        cv.put(streak & ~smear & (cv.u % 5 == 0), np.full((CELL, CELL), 108), 'dried')
-    if 'chips' in extra:       # chips out of the stone edges along the joints
-        for cx, cy in ((15, 6), (12, 18), (26, 18)):
-            ch = poly(cv, [(cx - 2, cy - 1), (cx + 2, cy - 1), (cx, cy + 2)]) & ~J
-            cv.put(ch, np.full((CELL, CELL), 120), 'grime')
-            cv.shade(shifted(ch, 1, 1) & ~ch & ~J, 20)
+        pit = clean(poly(cv, pts) & (lab == lab[cy, cx]) & ~near(J, 1, wrap=True) & INTERIOR)
+        cv.put(pit, np.full((CELL, CELL), 42), 'grey')
+        cv.put(pit & ~shifted(pit, 0, 1), np.full((CELL, CELL), 27), 'grey')
+        wall = pit & ~shifted(pit, 0, -2)
+        cv.put(wall, np.full((CELL, CELL), 83), 'grey')
+        cv.put(pit & ~shifted(pit, 0, -1), np.full((CELL, CELL), 102), 'grey')
+        rub = poly(cv, [(4, 26), (7, 25), (8, 27), (5, 28)]) & pit & ~wall
+        cv.put(rub, np.full((CELL, CELL), 199), 'stone')
+        cv.put(rub & ~shifted(rub, 0, -1), np.full((CELL, CELL), 138), 'stone')
+        rim = near(pit, 1) & ~pit & ~J
+        cv.put(rim & shifted(pit, 0, -1), np.full((CELL, CELL), 160), 'dirt')
+        moss = rim & ~shifted(pit, 0, -1) & (u >= cx + 2) & (vv <= cy)
+        cv.put(drop_small(moss, 3), np.full((CELL, CELL), 96), 'moss')
+    if 'scorch' in extra:      # struck from above: the stone crushed round the strike, soot spread in an uneven smudge
+        f = field(seed + 14, 8) // 6 + 90 - (((u - 18) ** 2) * 2 // 3 + (vv - 16) ** 2)
+        sm = (f > 10) & INTERIOR
+        cv.shade(sm & (f <= 50) & ~C, -32)
+        cv.put(sm & (f > 50) & ~C, 136 + grain(seed + 15) // 3, 'grey')
+        crush = clean(disc(cv, 18, 16, 3, 2)) & ~disc(cv, 18, 16, 1)
+        cv.put(crush & (grain(seed + 17) > 0), np.full((CELL, CELL), 199), 'stone')
+        cv.put(crush & (grain(seed + 17) <= 0), np.full((CELL, CELL), 42), 'grey')
+        cv.put(disc(cv, 18, 16, 1), np.full((CELL, CELL), 27), 'grey')
+    if 'drag' in extra:        # old blood dragged across the stone, gone brown, ragged and broken, finger marks along it
+        line_ = jag(r, 4, 24, 28, 13, 2, depth=4)
+        band = near(line_, 2) & (field(seed + 19, 8) + (u - 4) * 30 < 750) | near(line_, 3) & (u < 12)
+        band = drop_small(clean(band & INTERIOR), 6)
+        halo = near(band, 1) & ~band & INTERIOR & (grain(seed + 20) > -1)
+        cv.put(halo, np.full((CELL, CELL), 151), 'stain')
+        cv.put(band, np.full((CELL, CELL), 151), 'stain')
+        cv.put(band & ~near(~band, 1) | band & (field(seed + 21, 8) > 150), np.full((CELL, CELL), 67), 'stain')
     return cv
+
+
+def depth_of(shared4, shared8, seed, bias, edge_only, b_edge, k4=2, k8=1, amp=350):
+    """how thick a stain lies (above 0: covered): one shared field on the tile edges, so the tiles of a family join, the
+    variant's own inside; k4 / k8 the weights of the coarse and the fine field (thirds). The shared field is weak (amp of
+    1000), so a tile edge is near one state all along (blood covered, moss and ash bare) and no mark comes back at the same
+    place of every tile"""
+    s4, s8 = field(shared4, 2) * amp // 1000, field(shared8, 8, 1) * amp // 1000
+    if edge_only:
+        f, g, b = s4, s8, np.full((CELL, CELL), b_edge)
+    else:
+        f, g = blend(s4, field(seed + 20, 2)), blend(s8, field(seed + 22, 8, 1))
+        b = blend(np.full((CELL, CELL), b_edge), np.full((CELL, CELL), bias))
+    return (f * k4 + g * k8) // (k4 + k8) + b
+
+
+def blood_depth(seed, bias, edge_only=False):
+    return depth_of(8290, 8292, seed, bias, edge_only, 760, 3, 1)
+
+
+def moss_depth(seed, bias, edge_only=False):
+    return depth_of(8390, 8392, seed, bias, edge_only, 620, 1, 2)
+
+
+def ash_depth(seed, bias, edge_only=False):
+    return depth_of(8490, 8492, seed, bias, edge_only, 0, 1, 2)
+
+
+def paint_blood(cv, d, seed, glint=False, pool=8):
+    """blood of depth d over the stone on cv: a thin reddish brown film at its ragged edge, oxblood mottled with a darker plum,
+    a brown drying crust in a few thin places, near-black pools with clots and a wet dark red rim (the top `pool` percent of a
+    coarse field that is 0 on the tile edge, so no pool comes back at the same place of every tile), a small wet glint of fresh
+    red on the deepest (glint); a faint stain on the stone round it; returns the covered mask"""
+    cover = clean(d > 0)
+    film = cover & near(~cover, 1, wrap=True)
+    body = cover & ~film
+    gr = grain(seed + 30)
+    cv.shade(near(cover, 3, wrap=True) & ~cover & (gr > -4), -30)
+    cv.put(near(cover, 2, wrap=True) & ~cover & (gr > 2) | near(cover, 1, wrap=True) & ~cover & (gr > -6),
+           np.full((CELL, CELL), 151), 'stain')
+    cv.put(film, np.full((CELL, CELL), 51), 'stain')
+    inner = inset_weight(5)
+    tex = field(seed + 31, 8, 1) * inset_weight(3) // 1000      # one tone on the tile edge, so no line comes back there
+    cv.put(body, np.where(tex > 200, 36, 32), 'old')
+    f8, g2 = field(seed + 32, 8), grain(seed + 33)
+    tf = field(seed + 35, 4) * inner // 1000
+    tv = np.sort(tf[body]) if body.any() else np.zeros(1, np.int64)
+    thin = clean(body & (tf < min(-1, int(tv[len(tv) * 6 // 100]))))     # drying where it lies thinnest: brown crust, flakes
+    cv.put(thin, np.where(f8 > 0, 67, 51), 'stain')
+    cv.put(thin & (g2 > 5), np.where(g2 > 11, 151, 98), 'stain')
+    cv.put(film & (g2 > 7), np.full((CELL, CELL), 98), 'stain')
+    pf = field(seed + 36, 2) * inner // 1000
+    vals = np.sort(pf[body & ~thin]) if (body & ~thin).any() else np.zeros(1, np.int64)
+    top = max(1, int(vals[len(vals) * (100 - pool) // 100]))
+    deep = clean(body & ~thin & (pf >= top) & ~near(film, 2, wrap=True))
+    cv.put(deep, np.full((CELL, CELL), 16), 'old')
+    cv.put(deep & (g2 > 6), np.where(g2 > 10, 42, 27), 'grey')      # clots
+    cv.put(near(deep, 1, wrap=True) & body & ~deep & ~thin & (g2 > 7), np.full((CELL, CELL), 48), 'wet')     # wet at the pools' rims
+    dm = np.where(deep & INTERIOR, pf, -1)
+    if glint and dm.max() > 0:     # one wet glint of fresh red at the deepest point
+        y, x = np.unravel_index(int(dm.argmax()), dm.shape)
+        spot = (cv.v == y - 1) & (cv.u >= x - 1) & (cv.u <= x + 1) & deep
+        cv.put(spot, np.full((CELL, CELL), 71), 'wet')
+        cv.put(near(spot, 1) & deep & ~spot & (cv.v >= y - 1), np.full((CELL, CELL), 48), 'wet')
+    return cover
 
 
 def g_blood(v, edge_only=False):
-    """flagstones under a sheet of blood: the blood runs on over the tile edges (one shared field there, the variant's own
-    inside), darker in the joints; inside, bone stone breaking through with a crust round it (a), a deep pool with clots and a
-    wet glint (b), drag marks (c)"""
-    cv = Canvas('blood')
+    """the pale stone under blood gone dark: oxblood to near-black brown, the stone showing through where it lies thin, a soft
+    ragged edge, a little fresh red only in a wet glint; stone islands (a), a deep pool (b), a drag trail (c). The blood runs on
+    over the tile edges (blood_depth)"""
+    cv = Canvas('wyrm')
     seed = 8201 + 31 * 'abc'.index(v)
-    u, vv = cv.u, cv.v
-    J, dirt = edge_joint()
-    wgt = inset_weight(5)
-    f = (field(8290, 8) * (1000 - wgt) + field(seed + 20, 8) * wgt) // 1000
-    cv.put(np.ones((CELL, CELL), bool), 70 + f // 36 + grain(8291) // 2, 'blood')
-    cv.put(J & ~dirt, np.full((CELL, CELL), 34), 'blood')
-    cv.put(J & dirt, np.full((CELL, CELL), 47), 'blood')
-    if edge_only:
-        return cv
-    r = Rand(seed + 21)
-    if v == 'a':      # bone chips of the floor breaking through, crusted round
-        for k in range(3):
-            x, y = r.int(6, 22), r.int(6, 22)
-            pts = [(x, y), (x + r.int(3, 5), y + r.int(-1, 1)), (x + r.int(2, 4), y + r.int(3, 4)), (x - 1, y + r.int(2, 3))]
-            isle = poly(cv, pts) & INTERIOR
-            cv.put(near(isle, 1) & ~isle & INTERIOR, np.full((CELL, CELL), 50), 'dried')
-            cv.put(isle, 176 - (vv - y) * 12, 'marble')
-    elif v == 'b':    # deep: darker hollows, clots, a wet glint
-        deep = blob_mask(r, 5, (6, 6, 25, 25), 2, 4, 1) & INTERIOR
-        cv.put(deep, 47 + grain(seed + 23) // 3, 'blood')
-        cv.put(near(deep, 1) & ~deep & INTERIOR & ((cv.u + cv.v) % 3 == 0), np.full((CELL, CELL), 54), 'dried')
-        clots = blob_mask(r, 4, (5, 5, 26, 26), 1, 1) & INTERIOR & ~deep
-        cv.put(clots, np.full((CELL, CELL), 34), 'blood')
-        glint = line(cv, 12, 11, 15, 10) & deep
-        cv.put(glint, np.full((CELL, CELL), 118), 'blood')
-    else:             # dragged: a dark smear and its finger streaks, wet
-        smear, streak = drag_streaks(seed + 25, x0=5, y0=20, length=21, rise=4)
-        cv.put(smear, np.full((CELL, CELL), 47), 'blood')
-        cv.put(near(smear, 1) & ~smear & INTERIOR, np.full((CELL, CELL), 54), 'dried')
-        cv.put(streak & ~smear, np.full((CELL, CELL), 44), 'blood')
-        cv.put(shifted(streak, 0, -1) & ~streak & ~smear & INTERIOR, np.full((CELL, CELL), 92), 'blood')
-        cv.put(line(cv, 4, 18, 6, 17) & INTERIOR, np.full((CELL, CELL), 118), 'blood')
+    stone_floor(cv, 'fda'['abc'.index(v)], seed, edge_only=edge_only)
+    u = cv.u
+    bias = {'a': 560, 'b': 1100, 'c': 260}[v]
+    d = blood_depth(seed, bias, edge_only)
+    if v == 'c' and not edge_only:     # dragged: a band of blood along a wavering line, thinner toward its end
+        line_ = jag(Rand(seed + 40), 2, 22, 30, 12, 3, depth=4)
+        dist = np.full((CELL, CELL), 9)
+        for k in range(4, -1, -1):
+            dist = np.where(near(line_, k), k, dist)
+        band = (330 - 110 * dist - u * 6 + field(seed + 41, 8) // 4) * (inset_weight(4) // 10) // 100
+        d = np.maximum(d, band)
+    paint_blood(cv, d, seed, glint=v == 'b')
     return cv
+
+
+def paint_moss(cv, d, seed):
+    """dead moss of depth d: olive grey and dull green mottled, darker in its thick middle, a lighter fuzzy rim lit on its top
+    left; returns the covered mask"""
+    cover = clean(d > 0)
+    body = cover & ~near(~cover, 1, wrap=True)
+    cv.put(cover, np.full((CELL, CELL), 138), 'moss')
+    w = inset_weight(4)                    # the variant's own marks fade out at the tile edge, so the tiles join
+    tex = blend(field(8396, 8), field(seed + 33, 8))      # a fine mottle that runs on over the tile edge
+    thick = clean(body & (d // 2 + tex > 400))
+    dry = clean(body & ~thick & (tex < -520))               # dried out, brown, and a few pits in it
+    cv.put(dry, np.full((CELL, CELL), 161), 'dirt')
+    cv.put(cover & ~thick & INTERIOR & (grain(seed + 38) > 11), np.where(grain(seed + 38) > 13, 83, 102), 'grey')
+    cv.put(thick, np.full((CELL, CELL), 96), 'moss')
+    cv.put(thick & ~shifted(thick, 1, 1) & (field(seed + 34, 8) * w // 1000 > 200), np.full((CELL, CELL), 114), 'moss')
+    cv.put(thick & INTERIOR & (grain(seed + 37) > 11), np.full((CELL, CELL), 44), 'moss')
+    deep = clean(body & (d > 640) & INTERIOR)
+    cv.put(deep & (field(seed + 35, 8) > 0), np.full((CELL, CELL), 49), 'moss')
+    return cover
 
 
 def g_rot(v, edge_only=False):
-    """a gilded floor gone to rot: tarnished gold flagstones, the gilding flaked off to grey stone, the joints black-green with
-    rot and rot spreading over the stones (inside the tile; the joints carry it on into the neighbour)"""
-    cv = Canvas('blight')
+    """a gilded floor gone to rot: pale stone with the gilding left in tarnished patches, the joints low and grey, and dead
+    grey-green moss spreading over stones and joints alike (one shared field on the tile edges, so it runs on)"""
+    cv = Canvas('wyrm')
     seed = 8301 + 31 * 'abc'.index(v)
-    J, C = flagstones(cv, 'fda'['abc'.index(v)], seed, 136, mat='gold', joint_mat='rot', joint_L=32, dirt_L=50,
-                      crack_mat='rot', edge_only=edge_only)
-    u, vv = cv.u, cv.v
-    if edge_only:
-        J, _d = edge_joint()
-        cv.put(J, np.full((CELL, CELL), 50), 'rot')
-    r = Rand(seed + 30)
-    flake = blob_mask(r, 3, (4, 4, 27, 27), 2, 3, 1) & ~J & INTERIOR
-    cv.put(flake, 92 + grain(seed + 31) // 2, 'grey')
-    cv.put(flake & ~shifted(flake, 1, 1), np.full((CELL, CELL), 60), 'grey')
-    rot = blob_mask(r, (4, 6, 8)['abc'.index(v)], (5, 5, 26, 26), 2, 4) & INTERIOR
-    rot = clean(rot | (near(J, 1, wrap=True) & near(rot, 2)) & INTERIOR)
-    L = 84 + grain(seed + 33) // 2 + np.where(shifted(rot, 1, 1), 0, 30)
-    cv.put(rot, L, 'rot')
-    cv.put(rot & ~near(~rot, 1), np.full((CELL, CELL), 50), 'rot')
-    spore = rot & ~near(~rot, 1) & ((u * 5 + vv * 3) % 7 == 0)
-    cv.put(spore, np.full((CELL, CELL), 151), 'rot')
+    J, _C = stone_floor(cv, 'fda'['abc'.index(v)], seed, base=214, edge_only=edge_only)
+    gilt = (blend(field(8360, 2), field(seed + 5, 2)) > {'a': 250, 'b': 250, 'c': 0}[v]) & ~J & ~(field(seed + 6, 8) > 420)
+    gilt = drop_small(clean(gilt), 6)
+    cv.put(gilt, 172 + grain(seed + 7) // 2 + np.where(shifted(gilt, 1, 1), 0, 14), 'gold')
+    cv.put(gilt & ~near(~gilt, 1) & (grain(seed + 8) > 10), np.full((CELL, CELL), 53), 'gold')     # tarnished black
+    paint_moss(cv, moss_depth(seed, {'a': 250, 'b': 450, 'c': 100}[v], edge_only), seed)
     return cv
 
 
+def paint_ash(cv, d, seed):
+    """ash of depth d: a pale grey film where it lies thin, grey drifts lit on their north side and shaded on their south one,
+    soot in the deepest hollow; returns the covered mask"""
+    cover = clean(d > 0)
+    cv.put(cover, np.full((CELL, CELL), 199), 'stone')
+    drift = clean(cover & (d > 240))
+    cv.put(drift, np.full((CELL, CELL), 138), 'stone')
+    cv.put(drift & ~np.roll(drift, 1, 0), np.full((CELL, CELL), 199), 'stone')
+    w = inset_weight(4)                    # the variant's own marks fade out at the tile edge, so the tiles join
+    cv.put(drift & ~np.roll(drift, -1, 0) & (field(seed + 45, 8) * w // 1000 >= 0), np.full((CELL, CELL), 110), 'grey')
+    soot = clean(drift & (d > 420) & ~near(~drift, 1, wrap=True))
+    cv.put(cover & ~drift & (field(seed + 46, 8) * w // 1000 > 450), np.full((CELL, CELL), 179), 'dirt')     # warm ash
+    cv.put(soot, np.where(field(seed + 44, 8) > 0, 102, 83), 'grey')
+    cv.put(clean(soot & ~near(~soot, 2, wrap=True)), np.full((CELL, CELL), 66), 'grey')
+    cv.put(drift & ~soot & INTERIOR & (grain(seed + 47) > 11), np.full((CELL, CELL), 67), 'stain')     # charred flecks
+    cv.put(cover & ~drift & INTERIOR & (grain(seed + 48) > 11), np.full((CELL, CELL), 255), 'stone')     # pale flakes
+    return cover
+
+
 def g_ash(v, edge_only=False):
-    """aged marble under drifts of ash and soot (inside the tile), pale ash at a drift's edge, darker soot in its hollow, a few
-    embers still glowing"""
-    cv = Canvas('blight')
+    """the pale stone under drifts of ash and soot from the burning: thin grey film, drifts, soot in the hollows (one shared
+    field on the tile edges)"""
+    cv = Canvas('wyrm')
     seed = 8401 + 31 * 'abc'.index(v)
-    J, C = flagstones(cv, 'eba'['abc'.index(v)], seed, 214, joint_mat='grey', joint_L=60, dirt_L=118, crack_mat='grey',
-                      edge_only=edge_only)
-    u, vv = cv.u, cv.v
-    r = Rand(seed + 40)
-    if edge_only:
-        drift = clean(field(8490, 8) > 200)
-    else:
-        drift = blob_mask(r, (2, 3, 4)['abc'.index(v)], (7, 7, 24, 24), 3, 5, 2) & INTERIOR
-    hollow = drift & ~near(~drift, 2)
-    cv.put(drift, 118 + grain(seed + 41) // 3, 'grey')
-    cv.put(drift & ~shifted(drift, 0, 1), np.full((CELL, CELL), 129), 'grey')
-    cv.put(drift & ~shifted(drift, 0, -1), np.full((CELL, CELL), 87), 'grey')
-    cv.put(hollow & (field(seed + 42, 8) > 0), 70 + grain(seed + 43) // 3, 'grey')
-    cinders = hollow & ((u * 7 + vv * 11) % 37 == 0)
-    cv.put(cinders, np.full((CELL, CELL), 94), 'gold')
+    stone_floor(cv, 'eba'['abc'.index(v)], seed, base=226, edge_only=edge_only)
+    paint_ash(cv, ash_depth(seed, {'a': 250, 'b': 80, 'c': 280}[v], edge_only), seed)
     return cv
 
 
 def g_void(v):
     """the open sky far below the broken floors, seen from above at dusk: a bruised violet-grey to ash depth with a faint mottle
-    (shared and periodic, so the void tiles join), far cloud wisps drifting below and what falls from the lost war, all inside
-    the tile: flakes of ash (a), a feather (b). Low contrast, so the floors stand out over it."""
+    (shared and periodic, so the void tiles join), a far cloud wisp or two drifting below and what falls from the lost war, all
+    inside the tile and placed apart in each variant: flakes of ash (a), a feather (b). Low contrast, so the floors stand out
+    over it."""
     cv = Canvas('rime')
     u, vv = cv.u, cv.v
     L = 64 + field(8601, 4) // 45 + field(8602, 16, 1) // 110
     cv.put(np.ones((CELL, CELL), bool), L, 'abyss')
     w = inset_weight(3) >= 1000
-    r = Rand(8611 + 7 * 'ab'.index(v))
     wisp = np.zeros((CELL, CELL), bool)
-    for _ in range(3):
-        x, y, n = r.int(3, 16), r.int(4, 27), r.int(7, 12)
+    for x, y, n in {'a': ((4, 20, 13), (17, 8, 9)), 'b': ((6, 6, 8),)}[v]:
         wisp |= (vv == y) & (u >= x) & (u <= x + n)
-        wisp |= (vv == y + 1) & (u >= x + 2) & (u <= x + n - 3)
-    cv.put(wisp & w, np.full((CELL, CELL), 91), 'mist')
-    cv.put(wisp & w & ~np.roll(wisp, 1, 0), np.full((CELL, CELL), 103), 'mist')
-    cv.shade(np.roll(wisp, -2, 0) & ~wisp & w, -10)
+        wisp |= (vv == y + 1) & (u >= x + 3) & (u <= x + n - 2)
+    cv.put(wisp & w, np.full((CELL, CELL), 76), 'abyss')
+    cv.put(wisp & w & ~shifted(wisp, 0, 1) & (u % 3 != 0), np.full((CELL, CELL), 92), 'mist')     # its lit top, broken
+    cv.shade(np.roll(wisp, -2, 0) & ~wisp & w, -8)
     if v == 'b':       # a white feather of the lost war, turning as it falls
-        fm = (line(cv, 19, 9, 24, 14) | line(cv, 20, 9, 25, 14) | line(cv, 19, 10, 23, 14)) & w
+        fm = (line(cv, 19, 17, 24, 22) | line(cv, 20, 17, 25, 22) | line(cv, 19, 18, 23, 22)) & w
         cv.put(fm, np.full((CELL, CELL), 158), 'fall')
-        cv.put(line(cv, 19, 9, 24, 14) & w, np.full((CELL, CELL), 123), 'mist')
-        cv.put(((u == 25) | (u == 26)) & (vv == 15) & w, np.full((CELL, CELL), 158), 'fall')
+        cv.put(line(cv, 19, 17, 24, 22) & w, np.full((CELL, CELL), 123), 'mist')
+        cv.put(((u == 25) | (u == 26)) & (vv == 23) & w, np.full((CELL, CELL), 158), 'fall')
+        cv.put((u == 19) & (vv == 17) & w, np.full((CELL, CELL), 200), 'fall')
     else:              # flakes of ash drifting down, one still pale
-        cv.put(((u == 26) | (u == 27)) & (vv == 26) & w, np.full((CELL, CELL), 158), 'fall')
-        for x, y in ((8, 7), (21, 19)):
+        cv.put(((u == 25) | (u == 26)) & (vv == 26) & w, np.full((CELL, CELL), 158), 'fall')
+        cv.put((u == 25) & (vv == 26) & w, np.full((CELL, CELL), 200), 'fall')
+        for x, y in ((9, 10), (27, 15)):
             m = ((u == x) | (u == x + 1)) & (vv == y) | (u == x) & (vv == y + 1)
             cv.put(m & w, np.full((CELL, CELL), 123), 'mist')
     return cv
 
 
-def g_cloud(v, cv=None, seed=None):
-    """lumps of a grey cloud, lit on their upper left and dark under their lower right, the shadows between them sickly; periodic
-    in both axes (the lumps wrap round the tile)"""
-    cv = cv or Canvas('rime')
-    seed = seed or 8501 + 31 * 'abc'.index(v)
-    u, vv = cv.u, cv.v
-    r = Rand(seed)
-    cv.put(np.ones((CELL, CELL), bool), 80 + pgrain(seed + 1), 'sick')
-    puffs = [(r.int(0, 31), r.int(0, 31), r.int(5, 8)) for _ in range(12)]
-    for cx, cy, rad in sorted(puffs, key=lambda p: p[1]):
-        dx = (u - cx + 16) % CELL - 16
-        dy = (vv - cy + 16) % CELL - 16
-        d2 = dx * dx + dy * dy
-        m = d2 <= rad * rad
-        L = 180 - (70 * d2) // (rad * rad) - (40 * (dx + dy)) // rad + pgrain(seed + 2) // 3
-        cv.put(m & (L >= 116), L, 'cloud')
-        cv.put(m & (L < 116), L, 'sick')
-        under = m & (d2 > (rad - 2) * (rad - 2)) & ((dx + 2 * dy) > rad // 2)
-        cv.put(under, np.full((CELL, CELL), 90), 'sick')
-        top = m & (d2 < (rad - 1) * (rad - 1)) & (d2 > (rad - 3) * (rad - 3)) & ((dx + dy) < -rad // 2)
-        cv.put(top, np.full((CELL, CELL), 205), 'cloud')
+def centred(f):
+    return f - int(np.median(f))
+
+
+def cloud_height(seed, edge_only=False):
+    """the height of the cloud: one shared field on the tile edges, the variant's own inside, each centred on its median"""
+    shared = centred(field(8590, 2) * 3 // 4 + field(8591, 8, 1) // 4)
+    if edge_only:
+        return shared
+    return blend(shared, centred(field(seed, 2) * 3 // 4 + field(seed + 1, 8, 1) // 4))
+
+
+def cloud_sick(seed, edge_only=False):
+    s = centred(field(8593, 4))
+    return s if edge_only else blend(s, centred(field(seed + 7, 4)))
+
+
+def g_cloud(v, edge_only=False):
+    """a grey, sickly, dirty cloud pressed flat: a low mottle of dirty grey and dull blue-grey, soft lumps lit on their upper
+    left, violet-grey hollows, and here and there a hole torn through to the void below (a, c); periodic in both axes, one
+    shared field on the tile edges"""
+    cv = Canvas('rime')
+    seed = 8501 + 31 * 'abc'.index(v)
+    h = cloud_height(seed, edge_only)
+    h = h + grain(seed + 2) * 5                  # ragged, soft band edges
+    # bands of the height, each one colour of the dirty murk: hollows violet-grey to the darkest, the body dirty grey-tan,
+    # the lumps dull blue-grey with a dirty cream crest; a sickly green-grey bruise over part of the body
+    bands = ((-640, 85, 'murk'), (-560, 92, 'mist'), (-460, 113, 'murk'), (-310, 123, 'murk'), (400, 158, 'murk'),
+             (520, 171, 'murk'), (99999, 200, 'fall'))
+    lo = -99999
+    for hi, L, mat in bands:
+        cv.put((h >= lo) & (h < hi), np.full((CELL, CELL), L), mat)
+        lo = hi
+    sk = cloud_sick(seed, edge_only)
+    sick = (sk > 380) & (h >= -310) & (h < 400)
+    sick = drop_small(clean(sick), 10)
+    cv.put(sick, np.full((CELL, CELL), 130), 'sick')
+    cv.put(clean(sick & (sk > 520)), np.full((CELL, CELL), 112), 'sick')
+    if edge_only:
+        return cv
+    for cx, cy, rx, ry in {'a': ((9, 21, 3, 2),), 'b': ((20, 17, 2, 2),), 'c': ((22, 9, 2, 2), (11, 13, 2, 1))}[v]:
+        hole = clean(disc(cv, cx, cy, rx, ry) | disc(cv, cx + 1, cy + 1, rx, ry)) & INTERIOR
+        cv.put(hole, np.full((CELL, CELL), 50), 'abyss')
+        cv.put(hole & ~shifted(hole, 0, 1), np.full((CELL, CELL), 41), 'abyss')
+        cv.put(hole & ~shifted(hole, 0, -1), np.full((CELL, CELL), 84), 'abyss')
+        cv.put(near(hole, 1) & ~hole & shifted(hole, 0, 1), np.full((CELL, CELL), 113), 'murk')
     return cv
 
 
@@ -939,27 +1022,25 @@ def lip_mask(seed, piece, amp=2):
 
 
 def surface(fam):
-    """the seamless body of a family's ground for its border pieces (no tile edge joint, no crack of its own)"""
+    """the seamless body of a raised family's ground for its border pieces (no tile edge joint, no crack of its own)"""
     if fam == 'sky_cloud':
-        return g_cloud('a')
-    if fam == 'sky_rot':
-        return g_rot('a', edge_only=True)
-    if fam == 'sky_blood':
-        return g_blood('b', edge_only=True)
-    if fam == 'sky_ash':
-        return g_ash('b', edge_only=True)
-    cv = Canvas('azure')
-    flagstones(cv, 'a', 9111, 236, edge_only=True)
-    grime = clean(field(9113, 8) > 300)
-    cv.put(grime, 173 + grain(9114) // 3, 'grime')
-    cv.put(grime & ~near(~grime, 1, wrap=True) & (field(9115, 16, 1) > 0), np.full((CELL, CELL), 130), 'grime')
-    rot = clean(field(9116, 8) > 640)
-    cv.put(rot, np.full((CELL, CELL), 131), 'rot')
-    cv.put(rot & ~near(~rot, 1, wrap=True), np.full((CELL, CELL), 104), 'rot')
-    f = field(9117, 4)
-    crk = (np.abs(f) < 30) & ~np.roll(np.abs(f) < 30, 1, 1) | (np.abs(f) < 18)
-    cv.put(np.roll(np.roll(crk, 1, 0), 1, 1) & ~crk, np.full((CELL, CELL), 253), 'marble')
-    cv.put(crk, np.full((CELL, CELL), 40), 'crack')
+        cv = g_cloud('a', edge_only=True)
+        crest = clean(field(9402, 8) > 400)       # dirty cream crests along the lumps of the rim
+        cv.put(crest, np.full((CELL, CELL), 200), 'fall')
+        cv.put(crest & ~shifted(crest, 0, -1), np.full((CELL, CELL), 158), 'fall')
+        hollow = clean(field(9404, 8) < -440) & ~crest     # and dirty hollows, their lower lip violet-grey
+        cv.put(hollow, np.full((CELL, CELL), 85), 'murk')
+        cv.put(hollow & ~shifted(hollow, 0, 1), np.full((CELL, CELL), 92), 'mist')
+        return cv
+    cv = Canvas('wyrm')
+    stone_floor(cv, 'a', 9111, 234, edge_only=True)
+    grime = clean(field(9113, 8) > 420)
+    cv.put(grime, np.full((CELL, CELL), 199), 'stone')
+    g = grain(9114)
+    cv.put(clean(field(9115, 8) > 520), np.full((CELL, CELL), 186), 'gold')       # an old yellowed patina
+    cv.put(grime & (g > 6), np.full((CELL, CELL), 172), 'dirt')                   # dirt ground in
+    cv.put(grime & (g > 10), np.where(g > 13, 97, 150), 'dirt')
+    cv.put(~grime & (g < -11), np.where(g < -14, 83, 110), 'grey')                # small pits and chips
     return cv
 
 
@@ -967,22 +1048,41 @@ BORDER_SEED = {'sky_marble': 9101, 'sky_rot': 9201, 'sky_blood': 9301, 'sky_clou
 STAINS = ('sky_blood', 'sky_rot', 'sky_ash')     # these spread over the floor below as a stain, not a raised slab
 
 
+STAIN_DEPTH = {'sky_blood': (blood_depth, paint_blood), 'sky_rot': (moss_depth, paint_moss), 'sky_ash': (ash_depth, paint_ash)}
+
+
+def stain_border(fam, piece):
+    """blood, moss or ash spreading from its ground over the floor below (O859): the stuff of the ground's shared edge field
+    (blood_depth, moss_depth, ash_depth with edge_only), so it runs on from the ground tile without a seam, thinning in the lip
+    band toward its free edge (lip_mask) and breaking into a few drops beyond it; no outline, the edge fades into the floor"""
+    depth, paint = STAIN_DEPTH[fam]
+    seed = BORDER_SEED[fam]
+    cv = Canvas('wyrm')
+    m = lip_mask(seed, piece, amp=3)
+    d = depth(seed, 0, edge_only=True)
+    dd = np.zeros((CELL, CELL), np.int64)
+    for k in range(1, 6):
+        dd += m & ~near(~m, k)
+    d = np.where(m, d - (5 - dd) * 200 + field(seed + 52, 4) * (5 - dd) // 9, -1000)
+    if (d > 0).sum() < m.sum() // 4:    # a side where the ground's edge is nearly bare still shows a little of it spreading
+        d = d + 1 - int(np.sort(d[m])[-(m.sum() // 4)])
+    paint(cv, d, seed)
+    keep = drop_small(clean(cv.on & near(m, 3)), 5)
+    cv.put(keep & ~cv.on, np.full((CELL, CELL), {'sky_blood': 51, 'sky_rot': 96, 'sky_ash': 199}[fam]),
+           {'sky_blood': 'stain', 'sky_rot': 'moss', 'sky_ash': 'stone'}[fam])
+    cv.on &= keep
+    return cv
+
+
 def border(fam, piece):
+    if fam in STAINS:
+        return stain_border(fam, piece)
     src = surface(fam)
     cv = Canvas(src.pal)
-    stain = fam in STAINS
-    m = lip_mask(BORDER_SEED[fam], piece, amp=3 if fam in ('sky_cloud',) + STAINS else 2)
+    m = lip_mask(BORDER_SEED[fam], piece, amp=3 if fam == 'sky_cloud' else 2)
     u, v = cv.u, cv.v
-    if stain:
-        # a ragged edge: bites out of the rim and drops beyond it, both periodic along the tile so a side repeats
-        f = field(BORDER_SEED[fam] + 5, 8)
-        m = (m & ~(near(~m, 2) & (f > 350))) | (near(m, 2) & ~m & (f < -500))
-        m = drop_small(clean(m), 4)
-    L, M = src.L.copy(), src.M.copy()
-    if not stain:
-        L = L + (CELL - (u + v)) // 3 + pgrain(BORDER_SEED[fam] + 3) * 3 // 4
-    else:
-        L = L + grain(BORDER_SEED[fam] + 3) // 2
+    L = src.L + (CELL - (u + v)) // 3 + pgrain(BORDER_SEED[fam] + 3) * 3 // 4
+    M = src.M
     cv.L, cv.M, cv.on = np.where(m, L, 0), np.where(m, M, 0), m.copy()
     p = np.pad(m, 1, mode='edge')
     edge = m & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
@@ -998,24 +1098,6 @@ def border(fam, piece):
     sq = np.pad(down | right, 1)
     shaded = nearby & (sq[:-2, 1:-1] | sq[1:-1, :-2])
     border_ = (u == 0) | (u == CELL - 1) | (v == 0) | (v == CELL - 1)
-    if stain:
-        # a stain has no raised rim: its edge is the darkest of the stuff (crusted blood, the rot's dark fringe, soot)
-        dark_mat, dark_L = {'sky_blood': ('dried', 50), 'sky_rot': ('rot', 40), 'sky_ash': ('grey', 50)}[fam]
-        # thinner toward its edge: a step lighter (ash, rot) or darker (blood) two pixels in, then the crust
-        ring2 = m & near(edge & ~border_, 1) & ~edge
-        step = {'sky_blood': ('dried', 66), 'sky_rot': ('rot', 84), 'sky_ash': ('grey', 129)}[fam]
-        cv.put(ring2, np.full((CELL, CELL), step[1]) + grain(BORDER_SEED[fam] + 7) // 3, step[0])
-        spot = m & ~near(edge, 2) & (field(BORDER_SEED[fam] + 9, 8) > 520)
-        hi = {'sky_blood': ('blood', 92), 'sky_rot': ('rot', 151), 'sky_ash': ('grey', 70)}[fam]
-        cv.put(clean(spot), np.full((CELL, CELL), hi[1]), hi[0])
-        spot2 = m & ~near(edge, 2) & (field(BORDER_SEED[fam] + 11, 8) > 560)
-        lo = {'sky_blood': ('blood', 34), 'sky_rot': ('grey', 96), 'sky_ash': ('gold', 94)}[fam]
-        if fam == 'sky_ash':
-            cv.put(ring2 & (field(BORDER_SEED[fam] + 13, 8) > 200), np.full((CELL, CELL), 247), 'marble')
-            cv.put(m & ~near(edge, 3) & (field(BORDER_SEED[fam] + 15, 8) < -500), np.full((CELL, CELL), 36), 'grey')
-        cv.put(clean(spot2), np.full((CELL, CELL), lo[1]), lo[0])
-        cv.put(edge & ~border_, np.full((CELL, CELL), dark_L), dark_mat)
-        return cv
     cv.shade(lit, 30)
     cv.shade(shaded, -36)
     dark = edge & ~border_
@@ -1987,11 +2069,30 @@ def style_problems(r, frames):
         if int((a[..., 3] > 0).sum()) < SLIVER:
             # a corner sliver or a small splatter has too few pixels for the shading steps and the rim light of a whole piece
             bad = [b for b in bad if not b.startswith(('colours:', 'light:'))]
+        if r['group'] == 'border' and r['family'] in STAINS:
+            # a stain lying over the floor below is one stuff thinning out, few shading steps by design (a splatter)
+            bad = [b for b in bad if not b.startswith('colours:')]
         if (a[..., 3] > 0).all() or r['group'] in ('border', 'face'):
             # a ground has no rim; a border or edge piece runs on into its neighbour at the tile edge (its free edge is outlined)
             bad = [b for b in bad if not b.startswith('outline:')]
         out += bad
     return sorted(set(out))
+
+
+def stain_seams(fam, arts):
+    """a stain border runs on from its ground: on the tile edge it meets, it covers most of where the ground's edge field
+    (the shared one) lies covered on the other side; the field is periodic, so a side joins itself"""
+    depth = STAIN_DEPTH[fam][0]
+    g = clean(depth(BORDER_SEED[fam], 0, edge_only=True) > 0)
+    out = []
+    for side, b_edge, g_edge in (('n', lambda a: a[0], lambda m: m[-1]), ('s', lambda a: a[-1], lambda m: m[0]),
+                                 ('w', lambda a: a[:, 0], lambda m: m[:, -1]), ('e', lambda a: a[:, -1], lambda m: m[:, 0])):
+        b = b_edge(arts['%s_border_%s' % (fam, side)][0][..., 3] > 0)
+        want = g_edge(g)
+        if want.sum() and (b & want).sum() < want.sum() * 7 // 10:
+            out.append('%s: the %s border does not run on from its ground at the tile edge (%d of %d)'
+                       % (fam, side, (b & want).sum(), want.sum()))
+    return out
 
 
 def seam_problems(arts):
@@ -2005,6 +2106,9 @@ def seam_problems(arts):
             if j > inner * 2 + 24:
                 out.append('sky_cloud_%s: a seam where two tiles meet (%d over %d)' % (v, j, inner))
     for fam in FAMILIES:
+        if fam in STAINS:
+            out += stain_seams(fam, arts)
+            continue
         n = arts['%s_border_n' % fam][0][..., 3] > 0
         w = arts['%s_border_w' % fam][0][..., 3] > 0
         if abs(int(n[:, 0].sum()) - int(n[:, -1].sum())) > 1 or abs(int(w[0].sum()) - int(w[-1].sum())) > 1:
@@ -2134,6 +2238,13 @@ def sample_map():
     return fam, objs, W, H
 
 
+def mix(x, y):
+    """a well mixed 32-bit hash of a tile position (the preview's variant pick)"""
+    h = (x * 374761393 + y * 668265263 + 1442695041) & 0xffffffff
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xffffffff
+    return h ^ (h >> 16)
+
+
 ZORDER = {'sky_void': 0, 'sky_cloud': 1, 'sky_marble': 2, 'sky_ash': 3, 'sky_rot': 4, 'sky_blood': 5}
 
 
@@ -2155,12 +2266,8 @@ def scene(phase=0, arts=None):
         al = a[..., 3:4].astype(np.int64)
         reg[...] = (a[..., :3].astype(np.int64) * al + reg * (255 - al)) // 255
     for (x, y), f in fam.items():
-        if f == 'sky_void':
-            v = 'ab'[(x * 7 + y * 3 + x * y) % 4 == 0]
-        elif f == 'sky_marble':
-            v = 'abcdef'[(x * 5 + y * 11 + x * y * 3) % 6]
-        else:
-            v = 'abc'[(x * 5 + y * 11 + x * y) % 3]
+        pool = ''.join(k * n for k, n in GROUND_WEIGHT[f].items())       # the variants at their areagen_config.lua weights
+        v = pool[mix(x, y) % len(pool)]
         put(x, y, arts['%s_%s' % (f, v)][0])
     for y in range(H):
         for x in range(W):
