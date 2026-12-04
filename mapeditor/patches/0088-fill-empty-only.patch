@@ -1,0 +1,629 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:07:00 +0000
+Subject: [PATCH 8/8] Place only on empty tiles: the generators keep what is
+ already there
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Tools > "Place only on empty tiles (Só em tiles vazios)" (or its
+hotkey) is a setting kept across runs. While it is on, every tool that
+writes tiles from a generator writes a tile only when the tile is
+empty for what it writes there; any other tile is kept as it is,
+skipped and counted, and the status line ends with "N tiles kept (N
+tiles mantidos)". Off, the tools write as before.
+
+Empty, by what is written: a ground (with what lies on it) needs a
+tile with no ground and no item; items on the ground (decoration,
+furniture, bridges) need no item above the ground, the editor's
+borders not counted; a creature or a spawn centre needs no creature
+and no spawn. A tile that does not exist is empty; a house tile never
+is. A place is judged once a run, on the map as it was before the run,
+so a tool that lays two things on one tile does not keep its own
+second one.
+
+There is no shared write path for these tools, so the check is in each
+of them:
+ - the scenario panel and its full hunts (applyScenario): the ground
+   cells, the spawns with their creatures, the creatures
+ - the Lua ground generators, noise ground and caves included
+   (applyLuaPatch): a tile with a ground as a ground, else as items
+ - Fill with spawns: a spawn with its creatures, each creature
+ - Lay river / lake: the water as a ground, the bridges as items
+ - Raise as plateau: the ground cells and the lip and ramp items, on
+   both floors
+ - Furnish room: each piece as items
+The previews do not change.
+
+The rule (the empty test by layer, the count of kept places, the
+status words in English and pt-BR) is a plain C++17 header without Qt:
+editor/core/cindersemptytile.h.
+
+MapView gains the property cindersEmptyOnly and, for the tools,
+cindersKeptBegin(), cindersMayWrite(), cindersKeptCount() and
+cindersKeptLine() (editor/map/mapview_cindersemptyonly.cpp); the
+results of the six tools gain "kept". One new hotkey command,
+cinders_empty_only, unbound. The tools hub (0082) lists it.
+
+Result: with the setting off nothing changes; with it on a generator
+fills the gaps of an area and leaves the painted tiles alone.
+---
+ CMakeLists.txt                                |  1 +
+ editor/core/cindersemptytile.h                | 79 +++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |  1 +
+ editor/map/mapview.h                          | 12 +++
+ editor/map/mapview_cinders_p.h                |  4 +
+ editor/map/mapview_cindersemptyonly.cpp       | 66 ++++++++++++++++
+ editor/map/mapview_cindersfill.cpp            |  6 +-
+ editor/map/mapview_cindersplateau.cpp         |  6 +-
+ editor/map/mapview_cindersriver.cpp           |  7 +-
+ editor/map/mapview_cindersrules.cpp           |  1 +
+ editor/map/mapview_cindersspawnfill.cpp       |  7 +-
+ editor/map/mapview_lua.cpp                    | 11 ++-
+ editor/map/mapview_scenario.cpp               | 10 +++
+ editor/qml/EditorScene.qml                    | 12 +++
+ .../qml/components/CindersToolsHubPanel.qml   |  1 +
+ editor/qml/components/MainMenuBar.qml         | 11 +++
+ 16 files changed, 229 insertions(+), 6 deletions(-)
+ create mode 100644 editor/core/cindersemptytile.h
+ create mode 100644 editor/map/mapview_cindersemptyonly.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 18d32ca..32b4a39 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -218,6 +218,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersnotes.cpp
+     editor/map/mapview_cindersmeasure.cpp
+     editor/map/mapview_cindersroomlib.cpp
++    editor/map/mapview_cindersemptyonly.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+diff --git a/editor/core/cindersemptytile.h b/editor/core/cindersemptytile.h
+new file mode 100644
+index 0000000..8f2d4fa
+--- /dev/null
++++ b/editor/core/cindersemptytile.h
+@@ -0,0 +1,79 @@
++#ifndef CINDERSEMPTYTILE_H
++#define CINDERSEMPTYTILE_H
++
++// "Place only on empty tiles (Só em tiles vazios)" of the map editor (Cinders of Chaos): one setting for every tool
++// that writes tiles from a generator (the scenario panel and its full hunts, the Lua ground generators, Fill with
++// spawns, Lay river / lake, Raise as plateau, Furnish room). While it is on, a tool writes a tile only when the tile is
++// empty for what the tool writes there; a tile that is not is kept as it is, skipped and counted, and the status line
++// says "N tiles kept".
++//
++// Empty, by what is written:
++//  - Ground (a ground, with or without items on it): no ground and no item. A tile that does not exist is empty.
++//  - Decor (items on the ground: decoration, furniture, bridges, a plateau's lip): no item above the ground. The
++//    borders the editor lays round a ground do not count: they are part of the ground.
++//  - Creature (a monster or a spawn centre): no creature and no spawn on the tile.
++// A house tile is never empty: the tools leave houses alone already, this keeps it so.
++//
++// Kept counts each place once (x, y, z), however many layers a tool would have written there.
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/emptytile_core_test.cpp.
++
++#include <cstdint>
++#include <set>
++#include <string>
++#include <tuple>
++
++namespace cinders_emptytile {
++
++enum class Layer { Ground, Decor, Creature };
++
++struct Facts {
++    bool exists = false;
++    bool ground = false;
++    int items = 0;    // above the ground, borders not counted
++    int borders = 0;  // the editor's managed borders
++    bool creature = false;
++    bool spawn = false;
++    bool house = false;
++};
++
++inline bool isEmpty(const Facts &f, Layer layer)
++{
++    if (!f.exists) return true;
++    if (f.house) return false;
++    switch (layer) {
++    case Layer::Ground: return !f.ground && f.items == 0 && f.borders == 0;
++    case Layer::Decor: return f.items == 0;
++    case Layer::Creature: return !f.creature && !f.spawn;
++    }
++    return false;
++}
++
++// write the tile? true with the setting off; with it on only when the tile is empty for the layer
++inline bool mayWrite(bool emptyOnly, const Facts &f, Layer layer)
++{
++    return !emptyOnly || isEmpty(f, layer);
++}
++
++// the places kept by one run of a tool
++class Kept {
++public:
++    void add(int x, int y, int z) { m_places.insert(std::make_tuple(x, y, z)); }
++    int count() const { return static_cast<int>(m_places.size()); }
++    bool has(int x, int y, int z) const { return m_places.count(std::make_tuple(x, y, z)) > 0; }
++
++private:
++    std::set<std::tuple<int, int, int>> m_places;
++};
++
++// "12 tiles kept (12 tiles mantidos)", "1 tile kept (1 tile mantido)"; empty when none was kept
++inline std::string line(int kept)
++{
++    if (kept <= 0) return "";
++    const std::string n = std::to_string(kept);
++    return kept == 1 ? n + " tile kept (" + n + " tile mantido)" : n + " tiles kept (" + n + " tiles mantidos)";
++}
++
++} // namespace cinders_emptytile
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 5f8158c..da36e1b 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -96,6 +96,7 @@ const Command commands[] = {
+     {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
+     {"check_towns", "Check Towns", "Tools", "", "editor"},
+     {"cinders_measure", "Measure", "Tools", "", "editor"},
++    {"cinders_empty_only", "Place only on empty tiles", "Tools", "", "editor"},
+     {"check_before_saving", "Check Before Saving", "File", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index ac3fdba..5892586 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -95,6 +95,8 @@ class MapView : public QQuickItem
+     Q_PROPERTY(bool cindersAnimateCreatures READ cindersAnimateCreatures WRITE setCindersAnimateCreatures NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersNotesShown READ cindersNotesShown WRITE setCindersNotesShown NOTIFY cindersNotesChanged)
++    // Cinders of Chaos: Tools > "Place only on empty tiles (Só em tiles vazios)" (editor/core/cindersemptytile.h)
++    Q_PROPERTY(bool cindersEmptyOnly READ cindersEmptyOnly WRITE setCindersEmptyOnly NOTIFY cindersEmptyOnlyChanged)
+     Q_PROPERTY(bool cindersMeasuring READ cindersMeasuring WRITE setCindersMeasuring NOTIFY cindersMeasureChanged)
+     Q_PROPERTY(QVariantMap cindersMeasureLine READ cindersMeasureLine NOTIFY cindersMarksChanged)
+     Q_PROPERTY(bool cindersDrawBelow READ cindersDrawBelow WRITE setCindersDrawBelow NOTIFY brushParamsChanged)
+@@ -1188,6 +1190,8 @@ public:
+     Q_INVOKABLE bool cindersNoteGoTo(int index);
+     Q_INVOKABLE void cindersNotesFollowMap(bool newMap);
+     bool cindersNotesShown() const { return m_cindersNotesShown; }
++    bool cindersEmptyOnly() const { return m_cindersEmptyOnly; }
++    void setCindersEmptyOnly(bool on);
+     void setCindersNotesShown(bool on);
+     // Cinders of Chaos: Tools > "Measure (Medir)" (editor/core/cindersmeasure.h): while on, a left click picks A, the
+     // next one B; Esc or a right click ends it. The last result: {chebyshev, manhattan, dz, steps, straightSteps, text,
+@@ -1253,6 +1257,7 @@ signals:
+     void cindersZonesUpdated();
+     void cindersBookmarksChanged();
+     void cindersNotesChanged();
++    void cindersEmptyOnlyChanged();
+     void cindersMeasureChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+@@ -1640,6 +1645,7 @@ private:
+     bool cindersNotesWrite();
+     void cindersNotesChangedNow();
+     bool m_cindersNotesShown = true;
++    bool m_cindersEmptyOnly = false;
+     std::shared_ptr<CindersRuleState> m_cindersState;
+     bool m_autoRulesWhilePainting = false;
+     QString m_cindersStatus;
+@@ -1713,6 +1719,12 @@ private:
+     bool cindersMeasureKey(QKeyEvent *event);
+     void cindersMeasureRun();
+     bool cindersRoomLoad(const QString &file, QString &error);
++    // Place only on empty tiles: a run starts with cindersKeptBegin(); each place is asked once (layer 0 ground,
++    // 1 items, 2 creature); the kept count and its status words at the end
++    void cindersKeptBegin();
++    bool cindersMayWrite(int x, int y, int z, int layer);
++    int cindersKeptCount();
++    QString cindersKeptLine();
+     bool cindersZoneKey(QKeyEvent *event);
+     void cindersZonesChanged(bool dirty);
+     void cindersZoneMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 2049538..1522b8c 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -47,6 +47,7 @@
+ #include "cindersnotes.h"
+ #include "cindersmeasure.h"
+ #include "cindersroomlib.h"
++#include "cindersemptytile.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -152,6 +153,9 @@ struct CindersRuleState {
+     QString roomFile;
+     cinders_roomlib::Entry roomEntry;
+     std::vector<cinders_roomlib::Tile> roomTiles;
++    // Place only on empty tiles: the places kept by the run of a tool, and every place judged so far in it
++    cinders_emptytile::Kept kept;
++    QHash<quint64, bool> keptDecided;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersemptyonly.cpp b/editor/map/mapview_cindersemptyonly.cpp
+new file mode 100644
+index 0000000..079c4cc
+--- /dev/null
++++ b/editor/map/mapview_cindersemptyonly.cpp
+@@ -0,0 +1,66 @@
++// Cinders of Chaos: Tools > "Place only on empty tiles (Só em tiles vazios)". While it is on, the tools that write
++// tiles from a generator (applyScenario: the scenario panel and its full hunts; applyLuaPatch: the Lua ground
++// generators; cindersSpawnFill; layWater: rivers and lakes; cindersRaisePlateau; furnishSelection) write a tile only
++// when it is empty for what they write there; the others are kept and counted, and the status line says "N tiles
++// kept". The rule is editor/core/cindersemptytile.h. A place is judged once a run, on the map as it was before the
++// run, so a tool that puts two things on one tile does not keep its own second one.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++namespace cet = cinders_emptytile;
++
++void MapView::setCindersEmptyOnly(bool on)
++{
++    if (m_cindersEmptyOnly == on) return;
++    m_cindersEmptyOnly = on;
++    emit cindersEmptyOnlyChanged();
++}
++
++void MapView::cindersKeptBegin()
++{
++    CindersRuleState &st = cindersState();
++    st.kept = cet::Kept();
++    st.keptDecided.clear();
++}
++
++// layer: 0 a ground (with what lies on it), 1 items on the ground, 2 a creature or a spawn centre
++bool MapView::cindersMayWrite(int x, int y, int z, int layer)
++{
++    if (!m_cindersEmptyOnly || !m_otbm) return true;
++    CindersRuleState &st = cindersState();
++    const quint64 key = selKey(x, y, z);
++    const auto hit = st.keptDecided.constFind(key);
++    if (hit != st.keptDecided.cend()) return hit.value();
++    cet::Facts f;
++    if (const OtbmTile *tile = m_otbm->tileAt(x, y, z)) {
++        f.exists = true;
++        f.house = tile->is_house;
++        f.creature = !tile->creature_name.isEmpty();
++        f.spawn = tile->spawn_radius > 0;
++        const BrushStore *store = m_brushController.store();
++        for (size_t i = 0; i < tile->items.size(); ++i) {
++            const int id = tile->items[i].server_id;
++            if (i == 0 && (tile->items[i].is_ground || itemCategory(id) == 0)) f.ground = true;
++            else if (store && store->isManagedBorderItem(id)) ++f.borders;
++            else ++f.items;
++        }
++    }
++    const cet::Layer l = layer <= 0 ? cet::Layer::Ground : layer == 1 ? cet::Layer::Decor : cet::Layer::Creature;
++    const bool ok = cet::isEmpty(f, l);
++    if (!ok) st.kept.add(x, y, z);
++    st.keptDecided.insert(key, ok);
++    return ok;
++}
++
++int MapView::cindersKeptCount()
++{
++    return cindersState().kept.count();
++}
++
++// " 12 tiles kept (12 tiles mantidos)." or "" (to add to a status line)
++QString MapView::cindersKeptLine()
++{
++    const std::string line = cet::line(cindersKeptCount());
++    return line.empty() ? QString() : QStringLiteral(" %1.").arg(QString::fromStdString(line));
++}
+diff --git a/editor/map/mapview_cindersfill.cpp b/editor/map/mapview_cindersfill.cpp
+index f179170..d49a659 100644
+--- a/editor/map/mapview_cindersfill.cpp
++++ b/editor/map/mapview_cindersfill.cpp
+@@ -318,8 +318,10 @@ QVariantMap MapView::furnishSelection(const QVariantMap &options)
+         std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
+         CindersEditSave save;
+         cindersBeginEdit(save);
++        cindersKeptBegin();
+         for (const cf::Placement &p : r.placed) {
+             if (p.id <= 0) continue;
++            if (!cindersMayWrite(x0 + p.x, y0 + p.y, z, 1)) continue; // Place only on empty tiles
+             placeItemOnFloor(x0 + p.x, y0 + p.y, z, p.id);
+             ++laid;
+         }
+@@ -335,8 +337,10 @@ QVariantMap MapView::furnishSelection(const QVariantMap &options)
+     const QString log = QStringLiteral("Furnish room (%1): %2 pieces on %3 floor tiles, %4 walls, %5 doors (%6); "
+                                        "%7 of %8 walkable tiles reached from a door. Ctrl+Z undoes.")
+                             .arg(cindersBoth(cf::themeLabel(theme))).arg(laid).arg(floors).arg(walls).arg(doors)
+-                            .arg(roles.join(QStringLiteral(", "))).arg(r.reachable).arg(r.walkable);
++                            .arg(roles.join(QStringLiteral(", "))).arg(r.reachable).arg(r.walkable)
++                      + cindersKeptLine();
+     setCindersStatus(log);
++    result.insert(QStringLiteral("kept"), cindersKeptCount());
+     result.insert(QStringLiteral("success"), true);
+     result.insert(QStringLiteral("count"), laid);
+     result.insert(QStringLiteral("log"), log);
+diff --git a/editor/map/mapview_cindersplateau.cpp b/editor/map/mapview_cindersplateau.cpp
+index 55f7150..a75a307 100644
+--- a/editor/map/mapview_cindersplateau.cpp
++++ b/editor/map/mapview_cindersplateau.cpp
+@@ -126,6 +126,7 @@ QVariantMap MapView::cindersRaisePlateau(const QVariantMap &options)
+         std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
+         CindersEditSave save;
+         cindersBeginEdit(save);
++        cindersKeptBegin();
+         for (const cpl::Floor *f : {&r.below, &r.top}) {
+             const int fz = z + f->dz;
+             for (int y = 0; y < h; ++y)
+@@ -134,6 +135,7 @@ QVariantMap MapView::cindersRaisePlateau(const QVariantMap &options)
+                     if (i >= f->cells.size() || !f->cells[i].set) continue;
+                     const cpl::TileOut &t = f->cells[i];
+                     const int mx = x0 + x, my = y0 + y;
++                    if (!cindersMayWrite(mx, my, fz, t.ground > 0 ? 0 : 1)) continue; // Place only on empty tiles
+                     if (t.clearItems) cindersClearTileItems(mx, my, fz);
+                     if (t.ground > 0) placeItemOnFloor(mx, my, fz, t.ground);
+                     for (const int id : t.items)
+@@ -155,8 +157,10 @@ QVariantMap MapView::cindersRaisePlateau(const QVariantMap &options)
+                             .arg(preview ? QString() : QStringLiteral(", %1 tiles changed").arg(changed),
+                                  ramps.join(QStringLiteral("; ")),
+                                  notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'),
+-                                 preview ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++                                 preview ? QString() : QStringLiteral(" Ctrl+Z undoes."))
++                      + (preview ? QString() : cindersKeptLine());
+     setCindersStatus(log);
++    result.insert(QStringLiteral("kept"), preview ? 0 : cindersKeptCount());
+     result.insert(QStringLiteral("success"), true);
+     result.insert(QStringLiteral("ramps"), static_cast<int>(r.ramps.size()));
+     result.insert(QStringLiteral("footprint"), r.footprint);
+diff --git a/editor/map/mapview_cindersriver.cpp b/editor/map/mapview_cindersriver.cpp
+index 1979e43..b350fec 100644
+--- a/editor/map/mapview_cindersriver.cpp
++++ b/editor/map/mapview_cindersriver.cpp
+@@ -268,6 +268,7 @@ QVariantMap MapView::layWater(const QVariantMap &given)
+         m_navigationController.floor() = z; // the border logic works on the current floor
+         CindersEditSave save;
+         cindersBeginEdit(save);
++        cindersKeptBegin();
+         QSet<quint64> borderAt;
+         auto touch = [&](int mx, int my) {
+             for (int dy = -1; dy <= 1; ++dy)
+@@ -279,6 +280,7 @@ QVariantMap MapView::layWater(const QVariantMap &given)
+                 if (l != crv::Water && l != crv::Deep) continue;
+                 const int id = st.grounds.pickId(l == crv::Deep ? deep : water, 1, x0 + x, y0 + y);
+                 if (id <= 0) continue;
++                if (!cindersMayWrite(x0 + x, y0 + y, z, 0)) continue; // Place only on empty tiles
+                 placeItemOnFloor(x0 + x, y0 + y, z, id);
+                 touch(x0 + x, y0 + y);
+                 ++laid;
+@@ -287,6 +289,7 @@ QVariantMap MapView::layWater(const QVariantMap &given)
+         for (const crv::Crossing &b : c.bridges) {
+             const int id = b.flow == crv::FlowEW ? bridgeV : bridgeH;
+             if (id <= 0) continue;
++            if (!cindersMayWrite(x0 + b.x, y0 + b.y, z, 1)) continue;
+             placeItemOnFloor(x0 + b.x, y0 + b.y, z, id);
+             touch(x0 + b.x, y0 + b.y);
+             ++bridges;
+@@ -307,8 +310,10 @@ QVariantMap MapView::layWater(const QVariantMap &given)
+                             .arg(what, preview ? QStringLiteral("preview") : QStringLiteral("laid"),
+                                  QString::fromStdString(crv::summary(c, false)), QString::fromStdString(crv::summary(c, true)),
+                                  notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'),
+-                                 preview || laid + bridges == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++                                 preview || laid + bridges == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes."))
++                      + (preview ? QString() : cindersKeptLine());
+     setCindersStatus(log);
++    result.insert(QStringLiteral("kept"), preview ? 0 : cindersKeptCount());
+     result.insert(QStringLiteral("success"), true);
+     result.insert(QStringLiteral("count"), laid);
+     result.insert(QStringLiteral("bridges"), static_cast<int>(c.bridges.size()));
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 23debb7..1158351 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -89,6 +89,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("noteHere")) return {"Add note here...", "Adicionar nota..."};
+     if (key == QLatin1String("showNotes")) return {"Show notes", "Mostrar notas"};
+     if (key == QLatin1String("measure")) return {"Measure", "Medir"};
++    if (key == QLatin1String("emptyOnly")) return {"Place only on empty tiles", "Só em tiles vazios"};
+     if (key == QLatin1String("roomLibrary")) return {"Room and area library", "Biblioteca de salas e áreas"};
+     return {"", ""};
+ }
+diff --git a/editor/map/mapview_cindersspawnfill.cpp b/editor/map/mapview_cindersspawnfill.cpp
+index 4a4990f..35d48d4 100644
+--- a/editor/map/mapview_cindersspawnfill.cpp
++++ b/editor/map/mapview_cindersspawnfill.cpp
+@@ -133,16 +133,19 @@ QVariantMap MapView::cindersSpawnFill(const QVariantMap &options)
+     } else {
+         cindersDropMarks("spawnfill");
+         std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        cindersKeptBegin();
+         if (!r.spawns.empty()) {
+             m_otbm->beginUndoGroup();
+             for (const csf::Spawn &s : r.spawns) {
+                 const int sx = x0 + s.x, sy = y0 + s.y;
++                if (!cindersMayWrite(sx, sy, z, 2)) continue; // Place only on empty tiles: the spawn and its creatures
+                 if (m_otbm->setSpawnAt(sx, sy, z, s.radius)) {
+                     ++spawns;
+                     onTileEdited(sx, sy, z);
+                 }
+                 for (const csf::Creature &c : s.creatures) {
+                     const int cx = sx + c.dx, cy = sy + c.dy;
++                    if (!cindersMayWrite(cx, cy, z, 2)) continue;
+                     if (m_otbm->setCreatureAt(cx, cy, z, QString::fromStdString(c.name), s.respawn, false)) {
+                         ++creatures;
+                         onTileEdited(cx, cy, z);
+@@ -165,8 +168,10 @@ QVariantMap MapView::cindersSpawnFill(const QVariantMap &options)
+                                  QString::fromStdString(r.summary(false)), QString::fromStdString(r.summary(true)),
+                                  pool.isEmpty() ? QStringLiteral("none") : pool.join(QStringLiteral(", ")),
+                                  notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'),
+-                                 preview || spawns == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++                                 preview || spawns == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes."))
++                      + (preview ? QString() : cindersKeptLine());
+     setCindersStatus(log);
++    result.insert(QStringLiteral("kept"), preview ? 0 : cindersKeptCount());
+     result.insert(QStringLiteral("success"), true);
+     result.insert(QStringLiteral("spawns"), spawns);
+     result.insert(QStringLiteral("creatures"), creatures);
+diff --git a/editor/map/mapview_lua.cpp b/editor/map/mapview_lua.cpp
+index 3f2138f..7b25792 100644
+--- a/editor/map/mapview_lua.cpp
++++ b/editor/map/mapview_lua.cpp
+@@ -77,7 +77,12 @@ QVariantMap MapView::applyLuaPatch(const QVariantMap &patch,int x,int y,int z)
+     beginEditBatch();
+     m_otbm->beginUndoGroup();
+     QSet<uint16_t> sprites;
++    cindersKeptBegin();
+     for (const OtbmTile &tile : validated) {
++        // Cinders of Chaos: Place only on empty tiles (a tile with a ground writes the ground layer, else items)
++        bool withGround=false;
++        for (const auto &item : tile.items) if (itemCategory(item.server_id)==0) withGround=true;
++        if (!cindersMayWrite(tile.x,tile.y,tile.z,withGround ? 0 : 1)) continue;
+         count+=tile.items.size();
+         // Preserve tile metadata (houses, zones, spawns and creatures).
+         const OtbmTile *existing=m_otbm->tileAt(tile.x,tile.y,tile.z);
+@@ -94,8 +99,10 @@ QVariantMap MapView::applyLuaPatch(const QVariantMap &patch,int x,int y,int z)
+     endEditBatch();
+     for (uint16_t id : sprites) ensureItemSprites(id);
+     refreshAfterEdit(0);
+-    return {{QStringLiteral("success"),true},{QStringLiteral("tileCount"),static_cast<int>(validated.size())},
+-            {QStringLiteral("itemCount"),count}};
++    const int kept=cindersKeptCount();
++    if (kept>0) setCindersStatus(QStringLiteral("Lua generator:%1").arg(cindersKeptLine()));
++    return {{QStringLiteral("success"),true},{QStringLiteral("tileCount"),static_cast<int>(validated.size())-kept},
++            {QStringLiteral("itemCount"),count},{QStringLiteral("kept"),kept}};
+ }
+ 
+ QVariantMap MapView::luaGeneratorItemInfo(const QVariantMap &profile) const
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+index 0921b19..e8c1097 100644
+--- a/editor/map/mapview_scenario.cpp
++++ b/editor/map/mapview_scenario.cpp
+@@ -676,6 +676,7 @@ QVariantMap MapView::applyScenario(bool animate)
+         const int savedFloor = m_navigationController.floor();
+         m_brushController.setBulkEdit(true);
+         m_placeEffect = false;
++        cindersKeptBegin();
+         m_otbm->beginUndoGroup();
+         for (const cs::Floor &f : r.floors) {
+             const int z = m_scenarioZ + f.dz;
+@@ -692,6 +693,7 @@ QVariantMap MapView::applyScenario(bool animate)
+                     const int mx = m_scenarioX + x, my = m_scenarioY + y;
+                     const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
+                     if (tile && tile->is_house) { ++skippedHouse; continue; }
++                    if (!cindersMayWrite(mx, my, z, 0)) continue; // Place only on empty tiles
+                     bool removed = false;
+                     while (m_otbm->removeTopItem(mx, my, z)) removed = true;
+                     if (removed) onTileEdited(mx, my, z);
+@@ -723,6 +725,7 @@ QVariantMap MapView::applyScenario(bool animate)
+                 if (z < 0 || z > 15) continue;
+                 const OtbmTile *tile = m_otbm->tileAt(sx, sy, z);
+                 if (tile && tile->is_house) continue;
++                if (!cindersMayWrite(sx, sy, z, 2)) continue; // Place only on empty tiles: the spawn and its creatures
+                 if (!m_otbm->setSpawnAt(sx, sy, z, sp.radius)) continue;
+                 ++spawnsWritten;
+                 onTileEdited(sx, sy, z);
+@@ -734,6 +737,7 @@ QVariantMap MapView::applyScenario(bool animate)
+                         continue;
+                     }
+                     const int cx = m_scenarioX + c.x, cy = m_scenarioY + c.y;
++                    if (!cindersMayWrite(cx, cy, z, 2)) continue;
+                     if (m_otbm->setCreatureAt(cx, cy, z, ct->name, m_huntTable ? m_huntTable->spawnTime : 60, false)) {
+                         ++creaturesWritten;
+                         onTileEdited(cx, cy, z);
+@@ -806,6 +810,11 @@ QVariantMap MapView::applyScenario(bool animate)
+         }
+     }
+     if (skippedHouse) log << QStringLiteral("%1 house tiles left as they were").arg(skippedHouse);
++    const int kept = cindersKeptCount();
++    if (kept > 0) {
++        log << QStringLiteral("Place only on empty tiles:%1").arg(cindersKeptLine());
++        setCindersStatus(QStringLiteral("Scenario:%1").arg(cindersKeptLine()));
++    }
+     log << QStringLiteral("Done, %1/%1 concepts applied, %2 tiles written. Ctrl+Z undoes.").arg(r.counts.size()).arg(written);
+     m_scenarioResult.reset();
+     m_huntSpawns.reset();
+@@ -813,6 +822,7 @@ QVariantMap MapView::applyScenario(bool animate)
+     result.insert(QStringLiteral("success"), true);
+     result.insert(QStringLiteral("log"), log);
+     result.insert(QStringLiteral("tiles"), written);
++    result.insert(QStringLiteral("kept"), kept);
+     result.insert(QStringLiteral("spawns"), spawnsWritten);
+     result.insert(QStringLiteral("creatures"), creaturesWritten);
+     return result;
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index add8bc5..5b86122 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -419,6 +419,7 @@ DmeWindow {
+         cindersBookmarksPrefs: cindersBookmarksPrefs
+         cindersNotesPrefs: cindersNotesPrefs
+         cindersRoomLibraryPrefs: cindersRoomLibraryPrefs
++        cindersEmptyOnlyPrefs: cindersEmptyOnlyPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -713,6 +714,17 @@ DmeWindow {
+         property int floatY: 140
+         property string repoDir: ""
+     }
++    // Cinders of Chaos: Tools > "Place only on empty tiles (Só em tiles vazios)", kept across runs
++    Settings {
++        id: cindersEmptyOnlyPrefs
++        category: "cindersEmptyOnly"
++        property bool on: false
++    }
++    Binding {
++        target: workspace.mapView
++        property: "cindersEmptyOnly"
++        value: cindersEmptyOnlyPrefs.on
++    }
+     readonly property bool cindersRoomLibraryDocked: cindersRoomLibraryPrefs.shown && app.started && cindersRoomLibraryPrefs.side !== "float"
+     readonly property real cindersRoomLibraryWidth: Math.min(Math.max(280, cindersRoomLibraryPrefs.width), Math.max(280, root.width / 3))
+     Binding {
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index 45dab4d..4c2bc13 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -26,6 +26,7 @@ Rectangle {
+         id: tools
+         // Generate
+         ListElement { group: "Generate (Gerar)"; en: "Scenario panel"; pt: "Painel de cenário"; help: "Type what the area is (cave, forest, ruins...) and generate it in a box or the selection."; cmd: "scenario_panel"; open: "Scenario Panel"; toggle: ""; where: "" }
++        ListElement { group: "Generate (Gerar)"; en: "Place only on empty tiles"; pt: "Só em tiles vazios"; help: "On or off: the generators write only empty tiles; the others are kept and counted in the status line."; cmd: "cinders_empty_only"; open: "Place only on empty tiles"; toggle: ""; where: "" }
+         ListElement { group: "Generate (Gerar)"; en: "Full hunt"; pt: "Hunt completa"; help: "In the scenario panel: a hunt with mountain, 3 SQM tunnels, stairs and spawns of the level band."; cmd: "scenario_panel"; open: "Scenario Panel"; toggle: ""; where: "" }
+         ListElement { group: "Generate (Gerar)"; en: "Learn from Map"; pt: "Aprender do mapa"; help: "A scenario preset learned from a painted selection: grounds, decoration and walls."; cmd: ""; open: "Learn from Map"; toggle: ""; where: "" }
+         ListElement { group: "Generate (Gerar)"; en: "Noise ground and caves"; pt: "Chão e cavernas por ruído"; help: "The noise scripts of the Lua scripts window paint ground families and cave floors."; cmd: ""; open: "Lua Scripts"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 5fa1093..1055edf 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -64,6 +64,7 @@ DmeMenuBar {
+     property var cindersBookmarksPrefs
+     property var cindersNotesPrefs
+     property var cindersRoomLibraryPrefs
++    property var cindersEmptyOnlyPrefs
+     // the bookmarks of the map for the Go to bookmark menu, read again when they change
+     property var cindersBookmarkRows: []
+     function cindersBookmarkText(slot) {
+@@ -1091,6 +1092,16 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded
+             onTriggered: menuBar.mapView.cindersMeasuring = !menuBar.mapView.cindersMeasuring
+         }
++        // Cinders of Chaos: the generators write only tiles that are empty for what they write; the rest are kept
++        Action {
++            id: hotkeyAction_cinders_empty_only
++            shortcut: menuBar.commandShortcut("cinders_empty_only")
++            text: menuBar.mapView.cindersRuleLabel("emptyOnly")
++            checkable: true
++            checked: menuBar.cindersEmptyOnlyPrefs ? menuBar.cindersEmptyOnlyPrefs.on : false
++            enabled: menuBar.cindersEmptyOnlyPrefs !== null && menuBar.cindersEmptyOnlyPrefs !== undefined
++            onTriggered: menuBar.cindersEmptyOnlyPrefs.on = !menuBar.cindersEmptyOnlyPrefs.on
++        }
+         MenuSeparator {}
+ 
+ 

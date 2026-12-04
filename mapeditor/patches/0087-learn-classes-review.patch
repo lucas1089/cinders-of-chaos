@@ -1,0 +1,528 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:06:00 +0000
+Subject: [PATCH 7/8] Learn from Map: review the grounds before the profile is
+ saved
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Learn from Map (the scenario panel's Learn button, Tools > Learn from
+Map...) now opens "Review grounds (Revisar chãos)" first. It lists
+every ground id of the selected tiles of the floor shown: its sprite,
+how many tiles have it and the class the learner gave it (its ground
+brush, else "id:N" when no brush has the id). Each class can be
+changed to another class of the learner's own list (the classes of the
+selection, then the editor's ground brushes) or to "leave out (deixar
+de fora)": those tiles then count for the total only, as tiles with no
+ground do. Changed rows are marked; Reset undoes the changes; Save
+profile learns with them; Cancel saves nothing.
+
+The profile is learned again from the changed tiles, so the shares,
+the ground ids of each class and the ground the decoration stands on
+all follow the review. The log says how many ground ids the review
+changed.
+
+The rules (the rows, the class list, the refusal of an id that is not
+in the selection or of a class that is not in the list, the overrides
+on the tile stacks) are a plain C++17 header without Qt:
+editor/core/cinderslearnreview.h, on the tiles and the ground key of
+editor/core/cindersselection.h (0022), which does not change.
+
+MapView gains learnReviewGrounds(); learnScenarioFromSelection() takes
+the overrides as a second argument, empty by default
+(editor/map/mapview_cinderstools.cpp). New component
+CindersLearnReviewPopup.qml.
+
+Result: a profile is saved only from the review; with no change it is
+the profile of before.
+---
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/cinderslearnreview.h              | 132 +++++++++++++++
+ editor/map/mapview.h                          |   7 +-
+ editor/map/mapview_cinderstools.cpp           |  64 ++++++-
+ .../components/CindersLearnReviewPopup.qml    | 157 ++++++++++++++++++
+ editor/qml/dialogs/ScenarioDialog.qml         |  18 +-
+ 6 files changed, 375 insertions(+), 4 deletions(-)
+ create mode 100644 editor/core/cinderslearnreview.h
+ create mode 100644 editor/qml/components/CindersLearnReviewPopup.qml
+
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 77627ae..152fe08 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -100,6 +100,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersBookmarksPanel.qml
+     editor/qml/components/CindersNotesPanel.qml
+     editor/qml/components/CindersRoomLibraryPanel.qml
++    editor/qml/components/CindersLearnReviewPopup.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cinderslearnreview.h b/editor/core/cinderslearnreview.h
+new file mode 100644
+index 0000000..1450218
+--- /dev/null
++++ b/editor/core/cinderslearnreview.h
+@@ -0,0 +1,132 @@
++#ifndef CINDERSLEARNREVIEW_H
++#define CINDERSLEARNREVIEW_H
++
++// The "Review grounds (Revisar chãos)" step of Learn from Map in the map editor (Cinders of Chaos). Before a profile is
++// saved, the mapper sees every ground id of the selection: how many tiles have it, and the class the learner gave it
++// (its ground brush, or "id:N" when no brush has it). The class can be changed to another class of the learner's own
++// list (the classes of this selection and the editor's ground brushes) or to "leave out": those tiles then count as
++// tiles without a ground (the learner reads them for the total only). The profile is learned again from the changed
++// tiles, so the shares, the ids of each ground and the grounds the decoration stands on all follow the review.
++//
++//  - rows(): one row a ground id of the tiles, the most tiles first (then the id); the learner's class of each
++//  - classList(): the classes offered: the learned classes of the rows, then the extra names given (the editor's
++//    ground brushes), each once, in that order; "leave out" is kLeaveOut and is always offered first
++//  - check(): an override names a ground id of the rows and a class of the list, or "id:<that id>" (its own id as a
++//    class); anything else is refused with the reason
++//  - apply(): the tiles with the overrides on the first ground item of each tile (the item the learner reads); the
++//    class "id:<own id>" clears the brush, kLeaveOut takes the ground item out of the stack
++//  - changed(): how many rows the overrides change
++//
++// Header only, plain C++17, no Qt; the tiles and the learner's ground key are editor/core/cindersselection.h (0022).
++// Tested by mapeditor/tools/learnreview_core_test.cpp.
++
++#include "cindersselection.h"
++
++#include <algorithm>
++#include <map>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_learnreview {
++
++namespace csel = cinders_select;
++
++constexpr const char *kLeaveOut = "-";
++
++struct Row {
++    int id = 0;
++    int tiles = 0;
++    std::string learned;  // the learner's class
++};
++
++using Overrides = std::map<int, std::string>;  // ground id -> class
++
++// the index of the ground item the learner reads on a tile (the first item of kind Ground or category 0), -1 if none
++inline int groundIndex(const csel::Tile &t)
++{
++    for (size_t i = 0; i < t.items.size(); ++i)
++        if (t.items[i].kind == csel::Kind::Ground || t.items[i].category == 0) return static_cast<int>(i);
++    return -1;
++}
++
++inline std::vector<Row> rows(const std::vector<csel::Tile> &tiles)
++{
++    std::map<int, Row> byId;
++    for (const csel::Tile &t : tiles) {
++        const int g = groundIndex(t);
++        if (g < 0) continue;
++        const csel::StackItem &it = t.items[static_cast<size_t>(g)];
++        Row &r = byId[it.id];
++        if (r.tiles == 0) {
++            r.id = it.id;
++            r.learned = csel::detail::groundKey(it);
++        }
++        ++r.tiles;
++    }
++    std::vector<Row> out;
++    for (auto &kv : byId) out.push_back(kv.second);
++    std::stable_sort(out.begin(), out.end(), [](const Row &a, const Row &b) { return a.tiles != b.tiles ? a.tiles > b.tiles : a.id < b.id; });
++    return out;
++}
++
++inline std::vector<std::string> classList(const std::vector<Row> &rs, const std::vector<std::string> &extra)
++{
++    std::vector<std::string> out{kLeaveOut};
++    std::set<std::string> seen{kLeaveOut};
++    std::vector<std::string> learned;
++    for (const Row &r : rs) learned.push_back(r.learned);
++    std::sort(learned.begin(), learned.end());
++    for (const std::string &c : learned)
++        if (!c.empty() && seen.insert(c).second) out.push_back(c);
++    for (const std::string &c : extra)
++        if (!c.empty() && c.rfind("id:", 0) != 0 && seen.insert(c).second) out.push_back(c);
++    return out;
++}
++
++// "" when the overrides can be applied, else the reason
++inline std::string check(const std::vector<Row> &rs, const std::vector<std::string> &classes, const Overrides &over)
++{
++    for (const auto &kv : over) {
++        const auto row = std::find_if(rs.begin(), rs.end(), [&](const Row &r) { return r.id == kv.first; });
++        if (row == rs.end()) return "ground id " + std::to_string(kv.first) + " is not in the selection";
++        if (kv.second == "id:" + std::to_string(kv.first)) continue;
++        if (kv.second.rfind("id:", 0) == 0) return "ground id " + std::to_string(kv.first) + " cannot take the class of another id (" + kv.second + ")";
++        if (std::find(classes.begin(), classes.end(), kv.second) == classes.end())
++            return "\"" + kv.second + "\" is not a class of the list";
++    }
++    return "";
++}
++
++inline std::vector<csel::Tile> apply(std::vector<csel::Tile> tiles, const Overrides &over)
++{
++    if (over.empty()) return tiles;
++    for (csel::Tile &t : tiles) {
++        const int g = groundIndex(t);
++        if (g < 0) continue;
++        csel::StackItem &it = t.items[static_cast<size_t>(g)];
++        const auto hit = over.find(it.id);
++        if (hit == over.end()) continue;
++        if (hit->second == kLeaveOut) {
++            t.items.erase(t.items.begin() + g);
++            continue;
++        }
++        it.kind = csel::Kind::Ground;
++        it.brush = hit->second == "id:" + std::to_string(it.id) ? std::string() : hit->second;
++    }
++    return tiles;
++}
++
++inline int changed(const std::vector<Row> &rs, const Overrides &over)
++{
++    int n = 0;
++    for (const Row &r : rs) {
++        const auto hit = over.find(r.id);
++        if (hit != over.end() && hit->second != r.learned) ++n;
++    }
++    return n;
++}
++
++} // namespace cinders_learnreview
++
++#endif
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 52f3eb5..ac3fdba 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -931,7 +931,12 @@ public:
+     // returns the word, the profile as JSON (the panel keeps it beside its presets) and a log;
+     // setLearnedScenarios() puts the kept profiles (a JSON array) back into the table; cindersToolLabel() gives
+     // the English / pt-BR menu text of "learn", "autocomplete" or "autoorganize".
+-    Q_INVOKABLE QVariantMap learnScenarioFromSelection(const QString &name);
++    // Cinders of Chaos: the "Review grounds (Revisar chãos)" step before a profile is saved
++    // (editor/core/cinderslearnreview.h). learnReviewGrounds() gives every ground id of the selection with its tiles,
++    // client id and the learner's class, and the classes offered; `overrides` ({"<ground id>": class}) re-class
++    // ground ids or leave them out ("-") before the profile is learned.
++    Q_INVOKABLE QVariantMap learnScenarioFromSelection(const QString &name, const QVariantMap &overrides = QVariantMap());
++    Q_INVOKABLE QVariantMap learnReviewGrounds();
+     Q_INVOKABLE QVariantMap setLearnedScenarios(const QString &json);
+     Q_INVOKABLE QString cindersToolLabel(const QString &action) const;
+     // Cinders of Chaos (O824): Auto-complete Selection fills the empty tiles of the selection (a selected tile
+diff --git a/editor/map/mapview_cinderstools.cpp b/editor/map/mapview_cinderstools.cpp
+index f4b359a..f513948 100644
+--- a/editor/map/mapview_cinderstools.cpp
++++ b/editor/map/mapview_cinderstools.cpp
+@@ -6,6 +6,7 @@
+ #include "mapview_p.h"
+ #include "cindersscenario.h"
+ #include "cindersselection.h"
++#include "cinderslearnreview.h"
+ 
+ #include <QJsonArray>
+ #include <QJsonDocument>
+@@ -15,6 +16,7 @@
+ 
+ namespace cs = cinders_scenario;
+ namespace csel = cinders_select;
++namespace clr = cinders_learnreview;
+ 
+ namespace {
+ 
+@@ -131,7 +133,42 @@ std::vector<csel::Tile> MapView::cindersSelectedTiles(int z, bool withEmpty)
+     return out;
+ }
+ 
+-QVariantMap MapView::learnScenarioFromSelection(const QString &name)
++// Cinders of Chaos: the rows of "Review grounds (Revisar chãos)": {success, error, rows: [{id, clientId, tiles,
++// learned}], classes: ["-", learned classes, ground brushes]}
++QVariantMap MapView::learnReviewGrounds()
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    std::vector<csel::Tile> tiles;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        tiles = cindersSelectedTiles(m_navigationController.floor(), false);
++    }
++    const std::vector<clr::Row> rows = clr::rows(tiles);
++    if (rows.empty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Learn from Map: the selection of this floor has no ground."));
++        return result;
++    }
++    std::vector<std::string> brushes;
++    if (const BrushStore *store = m_brushController.store())
++        for (const QString &b : store->groundBrushNames()) brushes.push_back(b.toStdString());
++    QVariantList list;
++    for (const clr::Row &r : rows)
++        list.append(QVariantMap{{QStringLiteral("id"), r.id},
++                                {QStringLiteral("clientId"), m_otb ? m_otb->clientIdForServerId(r.id) : 0},
++                                {QStringLiteral("tiles"), r.tiles},
++                                {QStringLiteral("learned"), QString::fromStdString(r.learned)}});
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("rows"), list);
++    result.insert(QStringLiteral("classes"), toQStringList(clr::classList(rows, brushes)));
++    return result;
++}
++
++QVariantMap MapView::learnScenarioFromSelection(const QString &name, const QVariantMap &overrides)
+ {
+     QVariantMap result;
+     result.insert(QStringLiteral("success"), false);
+@@ -148,6 +185,27 @@ QVariantMap MapView::learnScenarioFromSelection(const QString &name)
+         std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
+         tiles = cindersSelectedTiles(m_navigationController.floor(), false);
+     }
++    // the review's overrides: checked against the rows and classes of these tiles, then put on them
++    int reviewed = 0;
++    if (!overrides.isEmpty()) {
++        clr::Overrides over;
++        for (auto it = overrides.constBegin(); it != overrides.constEnd(); ++it) {
++            bool ok = false;
++            const int id = it.key().toInt(&ok);
++            if (ok) over[id] = it.value().toString().toStdString();
++        }
++        const std::vector<clr::Row> rows = clr::rows(tiles);
++        std::vector<std::string> brushes;
++        if (const BrushStore *store = m_brushController.store())
++            for (const QString &b : store->groundBrushNames()) brushes.push_back(b.toStdString());
++        const std::string bad = clr::check(rows, clr::classList(rows, brushes), over);
++        if (!bad.empty()) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Review grounds: %1.").arg(QString::fromStdString(bad)));
++            return result;
++        }
++        reviewed = clr::changed(rows, over);
++        tiles = clr::apply(std::move(tiles), over);
++    }
+     csel::Profile profile = csel::learn(tiles, name.trimmed().toStdString());
+     if (!profile.ok()) {
+         result.insert(QStringLiteral("error"), QStringLiteral("Learn from Map: %1.").arg(QString::fromStdString(profile.error)));
+@@ -165,7 +223,9 @@ QVariantMap MapView::learnScenarioFromSelection(const QString &name)
+     result.insert(QStringLiteral("word"), QString::fromStdString(profile.word));
+     result.insert(QStringLiteral("name"), QString::fromStdString(profile.name));
+     result.insert(QStringLiteral("profile"), QString::fromStdString(csel::profileJson(profile)));
+-    result.insert(QStringLiteral("log"), toQStringList(csel::summary(profile)));
++    QStringList log = toQStringList(csel::summary(profile));
++    if (reviewed > 0) log.prepend(QStringLiteral("Review grounds (Revisar chãos): %1 ground ids re-classed or left out.").arg(reviewed));
++    result.insert(QStringLiteral("log"), log);
+     return result;
+ }
+ 
+diff --git a/editor/qml/components/CindersLearnReviewPopup.qml b/editor/qml/components/CindersLearnReviewPopup.qml
+new file mode 100644
+index 0000000..d1bc0a0
+--- /dev/null
++++ b/editor/qml/components/CindersLearnReviewPopup.qml
+@@ -0,0 +1,157 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: "Review grounds (Revisar chãos)", the step of Learn from Map before a profile is saved. Every ground
++// id of the selection with its sprite, its tiles and the class the learner gave it (its ground brush, else "id:N").
++// The class can be changed to another of the learner's list (the classes of the selection and the editor's ground
++// brushes) or to "leave out (deixar de fora)". Save profile learns with the changes (editor/core/cinderslearnreview.h);
++// Cancel saves nothing.
++Popup {
++    id: review
++    property var rows: []
++    property var classes: []
++    property var choice: ({})
++    signal reviewed(var overrides)
++
++    parent: Overlay.overlay
++    x: Math.round(((parent ? parent.width : 800) - width) / 2)
++    y: 60
++    width: Math.min(560, (parent ? parent.width : 800) - 40)
++    height: Math.min(520, (parent ? parent.height : 600) - 100)
++    modal: true
++    focus: true
++    padding: 10
++    closePolicy: Popup.CloseOnEscape
++
++    background: Rectangle {
++        color: "#0d1117"
++        border.color: "#30363d"
++        radius: 6
++    }
++
++    function start(rowList, classList) {
++        rows = rowList;
++        classes = classList;
++        const c = {};
++        for (const r of rowList)
++            c[r.id] = r.learned;
++        choice = c;
++        open();
++    }
++    function label(cls) {
++        return cls === "-" ? "leave out (deixar de fora)" : cls;
++    }
++    function changes() {
++        let n = 0;
++        for (const r of rows)
++            if (choice[r.id] !== r.learned)
++                ++n;
++        return n;
++    }
++    function setChoice(id, cls) {
++        const c = Object.assign({}, choice);
++        c[id] = cls;
++        choice = c;
++    }
++    function finish() {
++        const over = {};
++        for (const r of rows)
++            if (choice[r.id] !== r.learned)
++                over[String(r.id)] = choice[r.id];
++        close();
++        reviewed(over);
++    }
++
++    contentItem: Column {
++        spacing: 6
++        Text {
++            width: parent.width
++            text: "Review grounds (Revisar chãos)"
++            color: "#e6edf3"
++            font.bold: true
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.Wrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: review.rows.length + " ground ids. Change a class to fold an id into another ground, or leave it out: its "
++                  + "tiles then count for the total only. " + review.changes() + " changed."
++        }
++        ListView {
++            id: list_
++            width: parent.width
++            height: parent.height - y - buttons.height - 6
++            clip: true
++            model: review.rows
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: row
++                required property var modelData
++                required property int index
++                width: list_.width
++                height: 40
++                color: review.choice[row.modelData.id] !== row.modelData.learned ? "#d2992233" : (index % 2 ? "#161b22" : "transparent")
++                Image {
++                    id: sprite
++                    x: 4
++                    anchors.verticalCenter: parent.verticalCenter
++                    width: 32
++                    height: 32
++                    smooth: false
++                    source: row.modelData.clientId > 0 ? "image://paletteitem/" + row.modelData.clientId + "/" + Backend.sprReader.itemImagesRevision : ""
++                }
++                Column {
++                    anchors.left: sprite.right
++                    anchors.leftMargin: 8
++                    anchors.right: classBox.left
++                    anchors.rightMargin: 8
++                    anchors.verticalCenter: parent.verticalCenter
++                    Text {
++                        width: parent.width
++                        elide: Text.ElideRight
++                        text: "id " + row.modelData.id + ", " + row.modelData.tiles + " tiles"
++                        color: "#e6edf3"
++                        font.pixelSize: 12
++                    }
++                    Text {
++                        width: parent.width
++                        elide: Text.ElideRight
++                        text: "learned (aprendido): " + row.modelData.learned
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++                DmeComboBox {
++                    id: classBox
++                    anchors.right: parent.right
++                    anchors.rightMargin: 4
++                    anchors.verticalCenter: parent.verticalCenter
++                    width: 200
++                    model: review.classes.map(c => review.label(c))
++                    currentIndex: review.classes.indexOf(review.choice[row.modelData.id])
++                    onActivated: index => review.setChoice(row.modelData.id, review.classes[index])
++                }
++            }
++        }
++        Row {
++            id: buttons
++            spacing: 6
++            DmeButton {
++                text: "Save profile (Salvar perfil)"
++                onClicked: review.finish()
++            }
++            DmeButton {
++                text: "Reset (Desfazer)"
++                enabled: review.changes() > 0
++                onClicked: review.start(review.rows, review.classes)
++            }
++            DmeButton {
++                text: "Cancel"
++                onClicked: review.close()
++            }
++        }
++    }
++}
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+index ae90791..219638f 100644
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -3,6 +3,7 @@ import QtQuick.Controls
+ import QtCore
+ import Tibia 1.0
+ import "../style"
++import "../components"
+ 
+ // Cinders of Chaos (O824): the scenario panel. Words become an area: "cave", "cave with forest",
+ // "deserto com cavernas", "grass, river". The first concept is the base, the others patches or paths. It works on
+@@ -18,6 +19,11 @@ DmeDialog {
+     property real progress: 0
+     // Cinders of Chaos (O824): Tools > Learn from Map... opens the panel and learns at once
+     property bool learnOnOpen: false
++
++    CindersLearnReviewPopup {
++        id: learnReview
++        onReviewed: overrides => dialog.finishLearn(overrides)
++    }
+     // Cinders of Chaos (O845): full hunts. The words of the prompt and what each became, the recipe chips, the
+     // phase of an animated creation
+     property var wordUses: []
+@@ -86,9 +92,19 @@ DmeDialog {
+         else if (r.skipped.length > 0)
+             log("Learned profiles left out: " + r.skipped.join(", "));
+     }
++    // Learn from Map: first "Review grounds (Revisar chãos)", then the profile is learned with the review's classes
+     function learnFromSelection() {
++        const rows = mapCtrl.learnReviewGrounds();
++        if (!rows.success) {
++            log("Error: " + rows.error);
++            return false;
++        }
++        learnReview.start(rows.rows, rows.classes);
++        return true;
++    }
++    function finishLearn(overrides) {
+         const name = presetName.text.trim() || ("learned " + (learnedList().length + 1));
+-        const r = mapCtrl.learnScenarioFromSelection(name);
++        const r = mapCtrl.learnScenarioFromSelection(name, overrides);
+         if (!r.success) {
+             log("Error: " + r.error);
+             return false;
