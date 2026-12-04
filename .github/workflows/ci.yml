@@ -1571,15 +1571,33 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/worldgen_core_test.cpp -o "$d/t.asan"
           "$d/t.asan"
 
-      - name: Map editor follow-ups 2 (O861; the cores cut from mapeditor patches 0097-0101 with 0040, 0083, 0091, 0092 and 0095; the Generate here plans are compiled by generate_here_test.py)
+      - name: Map editor follow-ups 2 (O861; the cores cut from mapeditor patches 0097-0100 with 0040, 0083, 0091, 0092 and 0095; Generate here runs in the O862 step with its phase 2)
         if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
-          for h in 0040-rule-cores-json-tiles:cindersjson.h 0083-bookmarks:cindersbookmarks.h 0091-region-lock:cinderslocks.h 0092-show-only:cindersshowonly.h 0095-wall-fix:cinderswallfix.h 0097-new-world-followups:cindersworldrun.h 0098-lock-followups:cinderslockguard.h 0099-show-only-minimap:cindersshowmini.h 0100-wall-fix-joins:cinderswalljoin.h 0101-generate-here:cindersgenhere.h; do
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0083-bookmarks:cindersbookmarks.h 0091-region-lock:cinderslocks.h 0092-show-only:cindersshowonly.h 0095-wall-fix:cinderswallfix.h 0097-new-world-followups:cindersworldrun.h 0098-lock-followups:cinderslockguard.h 0099-show-only-minimap:cindersshowmini.h 0100-wall-fix-joins:cinderswalljoin.h; do
             awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
               "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
           done
-          for t in worldrun lockguard showmini walljoin genhere; do
+          for t in worldrun lockguard showmini walljoin; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
+      - name: Map editor link hunts, teleport room and Generate here phase 2 (O862; cores cut from mapeditor patches 0101-0103 with 0040, the header part of 0104 applied on the 0101 header)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0101-generate-here:cindersgenhere.h 0102-link-hunts:cinderslinkhunts.h 0103-teleport-room:cindersteleroom.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          awk '/^diff --git /{p = ($0 == "diff --git a/editor/core/cindersgenhere.h b/editor/core/cindersgenhere.h")} p' \
+            mapeditor/patches/0104-generate-here-phase2.patch > "$d/genhere2.diff"
+          patch --fuzz=0 -s "$d/cindersgenhere.h" "$d/genhere2.diff"
+          for t in genhere linkhunts teleroom; do
             g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
             "$d/t"
             g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
@@ -1917,7 +1935,8 @@ jobs:
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
           python3 -I mapeditor/tools/world_form_test.py   # the map editor's New world specs (O856, worldgen_core_test.cpp vectors) taken by the generator; the small form builds clean
           python3 -I mapeditor/tools/pack_worldgen_test.py   # the generator files the editor package ships (O856): a world built from the pack alone, the runtime unpack and pins
-          python3 -I mapeditor/tools/generate_here_test.py   # the map editor's Generate here (O861, genhere_core_test.cpp vectors): every grade of the layout tables fits the planner's placement, the plans validate and compile inside the box
+          python3 -I mapeditor/tools/generate_here_test.py   # the map editor's Generate here (O861, genhere_core_test.cpp vectors): every grade of the layout tables fits the planner's placement, the plans validate and compile inside the box; phase 2 (O862): spawns, a lake, a plateau, buildings, a floor below compiled by generate_here.py
+          python3 -I mapeditor/tools/link_hunts_test.py   # the map editor's Link hunts (O862, linkhunts_core_test.cpp vectors): link_hunts.py lays a hole in each area, a cave one floor below and ladders, refuses a busy cave
           python3 -I server/tools/area_plan_rank_test.py   # candidate ranking and reach numbers (O738)
           python3 -I server/tools/area_style_learn_test.py   # style profiles (O743): the learner on a synthetic map, the copy guard, the shipped profile, the hollowgate vault example
           python3 -I server/tools/world_learn_test.py   # world learner (O854): region classes, links, hunts, cities on a synthetic world, the copy guard, the default profile

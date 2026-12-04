@@ -1,0 +1,1352 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:34:00 +0000
+Subject: [PATCH 1/1] Link hunts: a hole in each of two areas and a cave one
+ floor below
+
+File > "Link hunts... (Ligar hunts)", the right-click menu and the
+tools hub (Generate) join two areas on one floor on foot, the way the
+world generator joins two hunts of a continent (O855): a hole in each
+area, a cave one floor below between them and a ladder under each
+hole. The areas are two hunt zones of <map>.zones.json or a selection
+of exactly two parts.
+
+The rules are in a new core without Qt, editor/core/cinderslinkhunts.h,
+tested by mapeditor/tools/linkhunts_core_test.cpp: the hole spots of
+each area by world_gen.py joint_candidates (a walkable and clear tile
+whose eight neighbours are walkable and clear, off the protection
+zone, the spawns, the floor changes, house tiles and locked regions,
+nearest the other area first, at most 400), a selection split into
+its parts, the cave's box of world_gen.link_plan and the floor below
+the editor reports (a tile with items or a locked one is busy), the
+request, the result and the texts in English and pt-BR.
+
+Link writes the request to a folder of its own under the temp folder
+and runs server/tools/link_hunts.py, found beside New world's
+world_gen.py with New world's Python (Cancel stops the whole tree,
+mapview_cindersproc_p.h). The tool compiles the cave with
+world_gen.link_plan and compile_or_fail, picks each end by world_gen's
+own test and writes one OTBM at the map's positions: it is imported
+with no offset in the merge mode, one undo step (the cave and its
+view frame are new tiles, a hole tile has no ground and adds its hole
+to the hunt tile). A cave that would cover a busy tile of the floor
+below is refused with the tiles named. Hotkey command
+cinders_link_hunts, command palette.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cinderslinkhunts.h                | 384 +++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  11 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cinderslinkhunts.cpp       | 401 ++++++++++++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  18 +-
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |   9 +
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ editor/qml/dialogs/CindersLinkHuntsDialog.qml | 251 +++++++++++
+ .../qml/tools/CindersLinkHuntsDialogTool.qml  |  11 +
+ 14 files changed, 1099 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cinderslinkhunts.h
+ create mode 100644 editor/map/mapview_cinderslinkhunts.cpp
+ create mode 100644 editor/qml/dialogs/CindersLinkHuntsDialog.qml
+ create mode 100644 editor/qml/tools/CindersLinkHuntsDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 655e39d..8f9e946 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -229,6 +229,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersworld.cpp
+     editor/map/mapview_cinderswalljoin.cpp
+     editor/map/mapview_cindersgenhere.cpp
++    editor/map/mapview_cinderslinkhunts.cpp
+     editor/map/mapview_cindersproc_p.h
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+@@ -288,6 +289,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersshowmini.h
+     editor/core/cinderswalljoin.h
+     editor/core/cindersgenhere.h
++    editor/core/cinderslinkhunts.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index fa752fe..d424ebe 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -107,6 +107,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersVarietyDialog.qml
+     editor/qml/dialogs/CindersGenHereDialog.qml
++    editor/qml/dialogs/CindersLinkHuntsDialog.qml
+     editor/qml/dialogs/CindersWallFixDialog.qml
+     editor/qml/dialogs/CindersNewWorldDialog.qml
+     editor/qml/dialogs/CindersLightFillDialog.qml
+@@ -226,6 +227,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersVarietyDialogTool.qml
+     editor/qml/tools/CindersGenHereDialogTool.qml
++    editor/qml/tools/CindersLinkHuntsDialogTool.qml
+     editor/qml/tools/CindersWallFixDialogTool.qml
+     editor/qml/tools/CindersNewWorldDialogTool.qml
+     editor/qml/tools/CindersLightFillDialogTool.qml
+diff --git a/editor/core/cinderslinkhunts.h b/editor/core/cinderslinkhunts.h
+new file mode 100644
+index 0000000..db6168d
+--- /dev/null
++++ b/editor/core/cinderslinkhunts.h
+@@ -0,0 +1,384 @@
++// Cinders of Chaos: Tools > "Link hunts... (Ligar hunts)" (O862, patch 0102). Two areas of the map (two hunt zones of
++// <map>.zones.json, or a selection of exactly two parts) are joined on foot the way the world generator of O855 joins
++// two hunts of a continent: a hole in each area and a cave one floor below between them, a ladder under each hole.
++// The editor knows the map, so the core picks the hole spots of each area by world_gen.py joint_candidates (a walkable
++// and clear tile whose eight neighbours are walkable and clear, off the protection zone, the spawns, the floor changes
++// and the locked regions, nearest the other area first) and marks the tiles of the floor below the cave may not cover;
++// server/tools/link_hunts.py compiles the cave with world_gen.link_plan and compile_or_fail, picks the ends by
++// world_gen's own test and writes one OTBM at the map's positions, imported with no offset in the merge mode as one
++// undo step. No Qt here: mapeditor/tools/linkhunts_core_test.cpp tests it, and its --write mode writes
++// mapeditor/tools/link_hunts_vectors.json, whose requests mapeditor/tools/link_hunts_test.py runs with the real tool.
++#ifndef CINDERS_LINKHUNTS_H
++#define CINDERS_LINKHUNTS_H
++
++#include "cindersgenhere.h"
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdlib>
++#include <string>
++#include <vector>
++
++namespace cinders_linkhunts {
++
++using cinders_genhere::Label;
++using cinders_genhere::Message;
++
++inline Label menuLabel() { return {"Link hunts", "Ligar hunts"}; }
++
++struct Pos {
++    int x = 0, y = 0, z = 0;
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y && z == o.z; }
++};
++
++constexpr int kMaxSpots = 400;  // world_gen tries the first 400 spots of each hunt
++constexpr int kMaxSide = 200;   // the planner's largest side
++constexpr int kMinSide = 24;    // link_plan: at least 24 x 24
++constexpr int kPad = 8;         // link_plan: the cave's box starts 8 tiles west and north of the westmost / northmost spot
++constexpr int kViewX = 9, kViewY = 7;  // area_plan_core.VIEW: the view frame reaches this far past the cave
++constexpr int kCollisionMerge = 2;     // Import Map: new tiles go in, a hole tile adds its hole to the hunt tile
++
++// ------------------------------------------------------------------------------------------------ the floor
++
++// one floor of a box round both areas; 1 = yes
++struct Grid {
++    int x0 = 0, y0 = 0, w = 0, h = 0, z = 7;
++    std::vector<uint8_t> walk;   // walkable and clear (a ground, nothing blocking, no creature)
++    std::vector<uint8_t> pz;     // protection zone
++    std::vector<uint8_t> avoid;  // a floor change, a teleport, a spawn centre, a house tile, a locked tile
++    std::vector<uint8_t> area;   // 1 = area A, 2 = area B
++    bool in(int x, int y) const { return x >= x0 && y >= y0 && x < x0 + w && y < y0 + h; }
++    size_t at(int x, int y) const { return static_cast<size_t>(y - y0) * static_cast<size_t>(w) + static_cast<size_t>(x - x0); }
++    void reset(int ax0, int ay0, int aw, int ah, int az)
++    {
++        x0 = ax0;
++        y0 = ay0;
++        w = std::max(0, aw);
++        h = std::max(0, ah);
++        z = az;
++        const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
++        walk.assign(n, 0);
++        pz.assign(n, 0);
++        avoid.assign(n, 0);
++        area.assign(n, 0);
++    }
++    bool get(const std::vector<uint8_t> &m, int x, int y) const { return in(x, y) && m[at(x, y)] != 0; }
++};
++
++// the centre of an area's cells (rounded down), the point the other area's spots are nearest to
++inline Pos centreOf(const Grid &g, int which)
++{
++    long long sx = 0, sy = 0, n = 0;
++    for (int y = g.y0; y < g.y0 + g.h; ++y)
++        for (int x = g.x0; x < g.x0 + g.w; ++x)
++            if (g.area[g.at(x, y)] == which) {
++                sx += x;
++                sy += y;
++                ++n;
++            }
++    if (n == 0) return {0, 0, g.z};
++    return {static_cast<int>(sx / n), static_cast<int>(sy / n), g.z};
++}
++
++// a hole fits on (x, y): it and its eight neighbours walkable and clear, none of them avoided, itself off the pz
++inline bool holeFits(const Grid &g, int x, int y)
++{
++    if (!g.get(g.walk, x, y) || g.get(g.pz, x, y)) return false;
++    for (int dy = -1; dy <= 1; ++dy)
++        for (int dx = -1; dx <= 1; ++dx)
++            if (!g.get(g.walk, x + dx, y + dy) || g.get(g.avoid, x + dx, y + dy)) return false;
++    return true;
++}
++
++// the hole spots of area `which` (1 or 2), nearest `toward` first (then north, then west), at most kMaxSpots
++inline std::vector<Pos> spots(const Grid &g, int which, const Pos &toward)
++{
++    std::vector<Pos> out;
++    for (int y = g.y0; y < g.y0 + g.h; ++y)
++        for (int x = g.x0; x < g.x0 + g.w; ++x)
++            if (g.area[g.at(x, y)] == which && holeFits(g, x, y)) out.push_back({x, y, g.z});
++    std::sort(out.begin(), out.end(), [&](const Pos &a, const Pos &b) {
++        const long long da = 1LL * (a.x - toward.x) * (a.x - toward.x) + 1LL * (a.y - toward.y) * (a.y - toward.y);
++        const long long db = 1LL * (b.x - toward.x) * (b.x - toward.x) + 1LL * (b.y - toward.y) * (b.y - toward.y);
++        if (da != db) return da < db;
++        if (a.y != b.y) return a.y < b.y;
++        return a.x < b.x;
++    });
++    if (out.size() > static_cast<size_t>(kMaxSpots)) out.resize(static_cast<size_t>(kMaxSpots));
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ a selection's parts
++
++// the parts of a selection (tiles joined side by side or corner to corner), largest first, then the northwest-most;
++// sameFloor false when the selection spans floors
++inline std::vector<std::vector<Pos>> parts(const std::vector<Pos> &cells, bool *sameFloor)
++{
++    *sameFloor = true;
++    std::vector<std::vector<Pos>> out;
++    if (cells.empty()) return out;
++    int x0 = cells[0].x, y0 = cells[0].y, x1 = x0, y1 = y0;
++    for (const Pos &p : cells) {
++        if (p.z != cells[0].z) *sameFloor = false;
++        x0 = std::min(x0, p.x);
++        y0 = std::min(y0, p.y);
++        x1 = std::max(x1, p.x);
++        y1 = std::max(y1, p.y);
++    }
++    if (!*sameFloor) return out;
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    std::vector<int> mark(static_cast<size_t>(w) * static_cast<size_t>(h), -1);  // -1 none, -2 selected, k part
++    auto idx = [&](int x, int y) { return static_cast<size_t>(y - y0) * static_cast<size_t>(w) + static_cast<size_t>(x - x0); };
++    for (const Pos &p : cells) mark[idx(p.x, p.y)] = -2;
++    for (int y = y0; y <= y1; ++y)
++        for (int x = x0; x <= x1; ++x) {
++            if (mark[idx(x, y)] != -2) continue;
++            const int k = static_cast<int>(out.size());
++            out.emplace_back();
++            std::vector<Pos> stack{{x, y, cells[0].z}};
++            mark[idx(x, y)] = k;
++            while (!stack.empty()) {
++                const Pos c = stack.back();
++                stack.pop_back();
++                out[static_cast<size_t>(k)].push_back(c);
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) {
++                        const int nx = c.x + dx, ny = c.y + dy;
++                        if ((dx || dy) && nx >= x0 && ny >= y0 && nx <= x1 && ny <= y1 && mark[idx(nx, ny)] == -2) {
++                            mark[idx(nx, ny)] = k;
++                            stack.push_back({nx, ny, c.z});
++                        }
++                    }
++            }
++        }
++    for (std::vector<Pos> &part : out)
++        std::sort(part.begin(), part.end(), [](const Pos &a, const Pos &b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
++    std::stable_sort(out.begin(), out.end(), [](const std::vector<Pos> &a, const std::vector<Pos> &b) { return a.size() > b.size(); });
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ the cave
++
++struct Rect {
++    int x0 = 0, y0 = 0, w = 0, h = 0;
++};
++
++// world_gen.link_plan's box for the best spot of each area
++inline Rect caveRect(const Pos &a, const Pos &b)
++{
++    Rect r;
++    r.x0 = std::min(a.x, b.x) - kPad;
++    r.y0 = std::min(a.y, b.y) - kPad;
++    r.w = std::max(kMinSide, std::abs(a.x - b.x) + 2 * kPad + 1);
++    r.h = std::max(kMinSide, std::abs(a.y - b.y) + 2 * kPad + 1);
++    return r;
++}
++
++// the floor below the editor reports: the cave's box and its view frame, one tile more
++inline Rect busyRect(const Rect &cave)
++{
++    return {cave.x0 - kViewX - 1, cave.y0 - kViewY - 1, cave.w + 2 * kViewX + 2, cave.h + 2 * kViewY + 2};
++}
++
++// ------------------------------------------------------------------------------------------------ the form
++
++struct Form {
++    int biome = 0;  // cinders_genhere::biomes(), the cave's look
++    int levelLo = 50;
++    int levelHi = 120;
++    long long seed = 1;
++    std::string name = "Hunt passage";
++    std::string id;  // "" = from the name
++};
++
++inline std::string effectiveId(const Form &f) { return f.id.empty() ? cinders_genhere::idFromName(f.name) : f.id; }
++
++struct Inputs {
++    int areas = 0;           // the areas found (two needed)
++    bool sameFloor = true;   // both on one floor
++    int z = 7;
++    size_t spotsA = 0, spotsB = 0;
++    Pos bestA, bestB;        // the first spot of each (when there is one)
++};
++
++inline std::vector<Message> errors(const Form &f, const Inputs &in)
++{
++    std::vector<Message> out;
++    auto add = [&](const std::string &en, const std::string &pt) { out.push_back({en, pt}); };
++    if (in.areas != 2) {
++        add("Pick two areas: two hunt zones, or a selection of exactly two parts (it has " + std::to_string(in.areas) + ").",
++            "Escolha duas áreas: duas zonas de caça, ou uma seleção de exatamente duas partes (ela tem " + std::to_string(in.areas) + ").");
++        return out;
++    }
++    if (!in.sameFloor) add("The two areas must lie on one floor.", "As duas áreas devem estar em um andar só.");
++    if (in.z < 0 || in.z > 14) add("Floor " + std::to_string(in.z) + " has no floor below it for the cave.",
++                                   "O andar " + std::to_string(in.z) + " não tem andar abaixo para a caverna.");
++    const char *rule = "a walkable tile whose eight neighbours are walkable, off the protection zone, spawns, floor changes and locks";
++    const char *rulePt = "um piso andável com os oito vizinhos andáveis, fora da zona de proteção, spawns, mudanças de andar e travas";
++    if (in.spotsA == 0) add(std::string("Area A has no tile where a hole fits (") + rule + ").", std::string("A área A não tem piso para um buraco (") + rulePt + ").");
++    if (in.spotsB == 0) add(std::string("Area B has no tile where a hole fits (") + rule + ").", std::string("A área B não tem piso para um buraco (") + rulePt + ").");
++    if (in.spotsA > 0 && in.spotsB > 0) {
++        const Rect r = caveRect(in.bestA, in.bestB);
++        const std::string size = std::to_string(r.w) + " x " + std::to_string(r.h);
++        if (r.w > kMaxSide || r.h > kMaxSide)
++            add("The areas are too far apart: the cave would be " + size + ", at most 200 a side.",
++                "As áreas estão longe demais: a caverna teria " + size + ", no máximo 200 de lado.");
++        if (r.x0 < 0 || r.y0 < 0 || r.x0 + r.w > 65535 || r.y0 + r.h > 65535)
++            add("The cave would leave the map.", "A caverna sairia do mapa.");
++    }
++    if (f.biome < 0 || f.biome >= static_cast<int>(cinders_genhere::biomes().size())) add("Pick a biome.", "Escolha um bioma.");
++    if (f.levelLo < 1 || f.levelHi > 2500 || f.levelLo > f.levelHi)
++        add("The levels must be 1-2500, the lowest first.", "Os níveis devem ser 1-2500, o menor primeiro.");
++    if (f.seed < 1 || f.seed > 2000000000LL) add("The seed must be 1-2000000000.", "A semente deve ser 1-2000000000.");
++    const size_t n = cinders_genhere::utf8Length(f.name);
++    if (n < 3 || n > 60) add("The name must have 3-60 characters.", "O nome deve ter 3-60 caracteres.");
++    if (!cinders_genhere::validId(effectiveId(f)))
++        add("The id must be 3-40 of a-z, 0-9 and _, starting with a letter.", "O id deve ter 3-40 de a-z, 0-9 e _, começando com letra.");
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ the request
++
++// the busy rows of the floor below: 1 = a tile the cave may not cover; busy(x, y) of that floor
++template <class Busy>
++inline std::vector<std::string> busyRows(const Rect &r, Busy busy)
++{
++    std::vector<std::string> rows;
++    rows.reserve(static_cast<size_t>(r.h));
++    for (int y = r.y0; y < r.y0 + r.h; ++y) {
++        std::string row(static_cast<size_t>(r.w), '0');
++        for (int x = r.x0; x < r.x0 + r.w; ++x)
++            if (x < 0 || y < 0 || x > 65535 || y > 65535 || busy(x, y)) row[static_cast<size_t>(x - r.x0)] = '1';
++        rows.push_back(row);
++    }
++    return rows;
++}
++
++// the request of server/tools/link_hunts.py (schema cinders-link-hunts/1), keys in a fixed order
++inline std::string requestJson(const Form &f, int z, const std::vector<Pos> &a, const std::vector<Pos> &b, const Rect &busy,
++                               const std::vector<std::string> &rows, int clientPair)
++{
++    namespace gh = cinders_genhere;
++    const gh::Biome &biome = gh::biomes()[static_cast<size_t>(std::clamp(f.biome, 0, static_cast<int>(gh::biomes().size()) - 1))];
++    auto list = [](const std::vector<Pos> &ps) {
++        std::string o = "[";
++        for (size_t i = 0; i < ps.size() && i < static_cast<size_t>(kMaxSpots); ++i)
++            o += (i ? ", [" : "[") + std::to_string(ps[i].x) + ", " + std::to_string(ps[i].y) + "]";
++        return o + "]";
++    };
++    std::string o = "{\n";
++    o += "  \"schema\": \"cinders-link-hunts/1\",\n";
++    o += "  \"id\": " + gh::jsonString(effectiveId(f)) + ",\n";
++    o += "  \"name\": " + gh::jsonString(f.name) + ",\n";
++    o += "  \"biome\": " + gh::jsonString(biome.key) + ",\n";
++    o += "  \"level\": [" + std::to_string(f.levelLo) + ", " + std::to_string(f.levelHi) + "],\n";
++    o += "  \"seed\": " + std::to_string(f.seed) + ",\n";
++    o += "  \"z\": " + std::to_string(z) + ",\n";
++    if (clientPair > 0) o += "  \"client_pair\": " + std::to_string(clientPair) + ",\n";
++    o += "  \"a\": " + list(a) + ",\n";
++    o += "  \"b\": " + list(b) + ",\n";
++    o += "  \"busy\": {\"x0\": " + std::to_string(busy.x0) + ", \"y0\": " + std::to_string(busy.y0) + ", \"w\": " + std::to_string(busy.w)
++         + ", \"h\": " + std::to_string(busy.h) + ", \"rows\": [\n";
++    for (size_t i = 0; i < rows.size(); ++i) o += "    \"" + rows[i] + (i + 1 < rows.size() ? "\",\n" : "\"\n");
++    o += "  ]}\n}\n";
++    return o;
++}
++
++inline std::string requestFileName(const std::string &id) { return id + "-link.json"; }
++inline const char *resultFileName() { return "result.json"; }
++
++// the tool's command line after the Python program: -I -X utf8 -u link_hunts.py REQUEST OUT
++inline std::vector<std::string> toolArguments(const std::vector<std::string> &pythonArgs, const std::string &tool,
++                                              const std::string &request, const std::string &out)
++{
++    std::vector<std::string> a = pythonArgs;
++    for (const char *s : {"-I", "-X", "utf8", "-u"}) a.push_back(s);
++    a.push_back(tool);
++    a.push_back(request);
++    a.push_back(out);
++    return a;
++}
++
++// ------------------------------------------------------------------------------------------------ the result
++
++struct Result {
++    bool read = false;  // result.json parsed
++    bool ok = false;
++    std::string error;
++    std::string otbm;
++    std::vector<Pos> holes, ladders;
++    Rect cave;
++    int caveZ = 0;
++    int tiles = 0, frame = 0;
++    long long seed = 0;
++};
++
++inline Result parseResult(const std::string &text)
++{
++    Result r;
++    cinders_json::Value v;
++    if (!cinders_json::parse(text, v) || !v.isObject() || v.stringOr("schema", "") != "cinders-link-hunts-result/1") {
++        r.error = "result.json is not a result of link_hunts.py";
++        return r;
++    }
++    r.read = true;
++    r.ok = v.boolOr("ok", false);
++    r.error = v.stringOr("error", "");
++    r.otbm = v.stringOr("otbm", "");
++    auto points = [](const cinders_json::Value *list, std::vector<Pos> &out) {
++        if (!list || !list->isArray()) return;
++        for (const cinders_json::Value &p : list->arr)
++            if (p.isArray() && p.arr.size() == 3) out.push_back({p.arr[0].asInt(), p.arr[1].asInt(), p.arr[2].asInt()});
++    };
++    points(v.get("holes"), r.holes);
++    points(v.get("ladders"), r.ladders);
++    if (const cinders_json::Value *c = v.get("cave"); c && c->isArray() && c->arr.size() == 5) {
++        r.cave = {c->arr[0].asInt(), c->arr[1].asInt(), c->arr[2].asInt(), c->arr[3].asInt()};
++        r.caveZ = c->arr[4].asInt();
++    }
++    r.tiles = v.intOr("tiles", 0);
++    r.frame = v.intOr("frame", 0);
++    r.seed = static_cast<long long>(v.numberOr("seed", 0));
++    if (r.ok && (r.holes.size() != 2 || r.ladders.size() != 2 || r.otbm.empty())) {
++        r.ok = false;
++        r.error = "result.json names no two holes and ladders";
++    }
++    // an OTBM name is a file name in the output folder, never a path
++    if (r.otbm.find('/') != std::string::npos || r.otbm.find('\\') != std::string::npos || r.otbm.find("..") != std::string::npos) {
++        r.ok = false;
++        r.error = "result.json names an OTBM outside its folder";
++    }
++    return r;
++}
++
++inline std::string summary(const Form &f, const Inputs &in, bool pt)
++{
++    namespace gh = cinders_genhere;
++    const gh::Biome &biome = gh::biomes()[static_cast<size_t>(std::clamp(f.biome, 0, static_cast<int>(gh::biomes().size()) - 1))];
++    const Rect r = caveRect(in.bestA, in.bestB);
++    const std::string a = std::to_string(in.bestA.x) + ", " + std::to_string(in.bestA.y);
++    const std::string b = std::to_string(in.bestB.x) + ", " + std::to_string(in.bestB.y);
++    const std::string size = std::to_string(r.w) + " x " + std::to_string(r.h);
++    const std::string below = std::to_string(in.z + 1);
++    if (pt)
++        return "Buracos perto de " + a + " e " + b + " (" + std::to_string(in.spotsA) + " e " + std::to_string(in.spotsB)
++               + " lugares); caverna de " + std::string(biome.pt) + " de cerca de " + size + " no andar " + below + ", escadas sob os buracos.";
++    return "Holes near " + a + " and " + b + " (" + std::to_string(in.spotsA) + " and " + std::to_string(in.spotsB) + " spots); a "
++           + std::string(biome.en) + " cave of about " + size + " on floor " + below + ", ladders under the holes.";
++}
++
++inline std::string doneText(const Result &r, bool pt)
++{
++    if (!r.ok) return pt ? "A ligação falhou: " + r.error : "The link failed: " + r.error;
++    auto at = [](const Pos &p) { return std::to_string(p.x) + "," + std::to_string(p.y) + "," + std::to_string(p.z); };
++    if (pt)
++        return "Buracos em " + at(r.holes[0]) + " e " + at(r.holes[1]) + ", escadas abaixo; caverna de " + std::to_string(r.tiles)
++               + " pisos (semente " + std::to_string(r.seed) + "). Ctrl+Z desfaz.";
++    return "Holes at " + at(r.holes[0]) + " and " + at(r.holes[1]) + ", ladders below; a cave of " + std::to_string(r.tiles)
++           + " tiles (seed " + std::to_string(r.seed) + "). Ctrl+Z undoes.";
++}
++
++} // namespace cinders_linkhunts
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 52c5f24..35a8d5f 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -16,6 +16,7 @@ const Command commands[] = {
+     {"new", "New", "File", "Ctrl+N", "window"},
+     {"cinders_new_world", "New world", "File", "", "window"},
+     {"cinders_generate_here", "Generate here", "File", "", "window"},
++    {"cinders_link_hunts", "Link hunts", "File", "", "window"},
+     {"open", "Open", "File", "Ctrl+O", "window"},
+     {"import_map", "Import Map", "File", "", "editor"},
+     {"export_minimap", "Export Minimap", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 8ff025a..8e197bd 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -59,6 +59,7 @@ namespace cinders_roomsave { struct Built; }
+ namespace cinders_floodfill { struct Cell; }
+ struct CindersRuleState;
+ struct CindersEditSave;
++struct CindersLinkAreas;
+ 
+ class MapView : public QQuickItem
+ {
+@@ -1242,6 +1243,14 @@ public:
+     Q_INVOKABLE void cindersGenHereCancel();
+     // every item, creature and spawn of the box's tiles on one floor taken away (one undo step); the tiles stay
+     Q_INVOKABLE int cindersClearBox(int x1, int y1, int x2, int y2, int z);
++    // Cinders of Chaos: Tools > "Link hunts (Ligar hunts)" (editor/core/cinderslinkhunts.h, O862): two areas (two hunt
++    // zones, or a selection of two parts) joined by a hole in each and a cave one floor below with the ladders, compiled
++    // by the repository's link_hunts.py and imported as one undo step
++    Q_INVOKABLE QVariantMap cindersLinkHuntsLists();
++    Q_INVOKABLE QVariantMap cindersLinkHuntsPreview(const QVariantMap &form);
++    Q_INVOKABLE QVariantMap cindersLinkHuntsStart(const QVariantMap &form);
++    Q_INVOKABLE QVariantMap cindersLinkHuntsPoll();
++    Q_INVOKABLE void cindersLinkHuntsCancel();
+     Q_INVOKABLE QStringList cindersWallJoinModes() const;
+     // Cinders of Chaos: File > "New world (Novo mundo)" (editor/core/cindersworldgen.h): a whole world (continents,
+     // cities with houses, sewers, hunts) made by the repository's world generator in a new folder, then opened
+@@ -1779,6 +1788,8 @@ private:
+     std::vector<cinders_path::Pt> cindersRoadTiles(QString *error);
+     void cindersRoadPreview();
+     int cindersWalkKind(const OtbmTile *tile) const;
++    // the two areas of Link hunts and their hole spots (mapview_cinderslinkhunts.cpp)
++    CindersLinkAreas cindersLinkAreas(const QVariantMap &form);
+     void cindersSetMarks(const std::string &name, int x0, int y0, int z, int w, int h, std::vector<uint32_t> argb);
+     void cindersDropMarks(const std::string &name);
+     void cindersSpawnRegion(int z, int x0, int y0, int w, int h, bool selectedOnly, std::vector<uint8_t> &walkable,
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index d9a5fc2..90cccce 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -59,6 +59,7 @@
+ #include "cindersshowmini.h"
+ #include "cinderswalljoin.h"
+ #include "cindersgenhere.h"
++#include "cinderslinkhunts.h"
+ #include "cindersworldgen.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+diff --git a/editor/map/mapview_cinderslinkhunts.cpp b/editor/map/mapview_cinderslinkhunts.cpp
+new file mode 100644
+index 0000000..bba90e6
+--- /dev/null
++++ b/editor/map/mapview_cinderslinkhunts.cpp
+@@ -0,0 +1,401 @@
++// Cinders of Chaos: Tools > "Link hunts... (Ligar hunts)" (editor/core/cinderslinkhunts.h, O862). Two areas (two hunt
++// zones, or a selection of two parts) on one floor get a hole each and a cave one floor below between them, a ladder
++// under each hole, the way the world generator links two hunts. The editor picks the hole spots of each area and marks
++// the floor below the cave may not cover (a tile with items, or a locked one); server/tools/link_hunts.py (beside
++// world_gen.py, found like New world's generator) compiles the cave in a folder of its own under the temp folder, as a
++// separate process with a Cancel that stops the whole tree (mapview_cindersproc_p.h). When it ends well, the written
++// OTBM is imported with no offset in the merge mode: the cave and frame tiles are new, each hole tile adds its hole to
++// the hunt tile; one undo step.
++#include "mapview.h"
++#include "mapview_cinders_p.h"
++#include "cinderslinkhunts.h"
++#include "cindersworldgen.h"
++#include "cindersworldrun.h"
++#include "mapview_cindersproc_p.h"
++
++#include <QCoreApplication>
++#include <QDateTime>
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QPointer>
++#include <QProcess>
++#include <QProcessEnvironment>
++#include <QStandardPaths>
++
++#include <algorithm>
++#include <climits>
++#include <mutex>
++#include <vector>
++
++namespace clh = cinders_linkhunts;
++namespace cgh = cinders_genhere;
++namespace cwg = cinders_worldgen;
++namespace cwr = cinders_worldrun;
++namespace chz = cinders_huntzone;
++
++namespace {
++
++constexpr int kLogLines = 40;
++constexpr int kMaxGrid = 1024;  // the box round both areas, a side
++
++struct LinkJob {
++    QString pending;
++    QStringList log;
++    QStringList errors;
++    QString folder;
++    QString outDir;
++    bool running = false;
++    bool done = false;
++    bool cancelled = false;
++    bool ok = false;
++    int exitCode = 0;
++    QString text;
++    cinders_proc::Tree tree;
++};
++
++LinkJob &linkJob()
++{
++    static LinkJob j;
++    return j;
++}
++
++bool linkWindows()
++{
++#ifdef Q_OS_WIN
++    return true;
++#else
++    return false;
++#endif
++}
++
++QString both(const std::string &en, const std::string &pt) { return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")"); }
++
++clh::Form linkForm(const QVariantMap &m)
++{
++    clh::Form f;
++    f.biome = m.value(QStringLiteral("biome"), f.biome).toInt();
++    f.levelLo = m.value(QStringLiteral("levelLo"), f.levelLo).toInt();
++    f.levelHi = m.value(QStringLiteral("levelHi"), f.levelHi).toInt();
++    f.seed = m.value(QStringLiteral("seed"), static_cast<qlonglong>(f.seed)).toLongLong();
++    if (m.contains(QStringLiteral("name"))) f.name = m.value(QStringLiteral("name")).toString().trimmed().toStdString();
++    f.id = m.value(QStringLiteral("id")).toString().trimmed().toStdString();
++    return f;
++}
++
++// the runtime of New world; link_hunts.py lies beside its world_gen.py
++cwg::Runtime linkRuntime(const QVariantMap &m, QString *tool)
++{
++    cwg::Probe probe;
++    probe.exists = [](const std::string &p) { return QFileInfo(QString::fromStdString(p)).isFile(); };
++    probe.which = [](const std::string &n) { return QStandardPaths::findExecutable(QString::fromStdString(n)).toStdString(); };
++    const QString app = QDir::fromNativeSeparators(QCoreApplication::applicationDirPath());
++    cwg::Runtime rt = cwg::findRuntime(app.toStdString(), QDir::fromNativeSeparators(m.value(QStringLiteral("repoDir")).toString()).toStdString(),
++                                       QDir::fromNativeSeparators(m.value(QStringLiteral("python")).toString()).toStdString(), linkWindows(), probe);
++    *tool = QString();
++    if (!rt.script.empty()) {
++        const QString p = QFileInfo(QString::fromStdString(rt.script)).dir().filePath(QStringLiteral("link_hunts.py"));
++        if (QFileInfo(p).isFile()) *tool = p;
++    }
++    return rt;
++}
++
++QStringList missingOf(const cwg::Runtime &rt, const QString &tool)
++{
++    QStringList out;
++    for (const cwg::Message &msg : cwg::missing(rt)) out << both(msg.en, msg.pt);
++    if (!rt.script.empty() && tool.isEmpty())
++        out << both("link_hunts.py is not beside world_gen.py.", "O link_hunts.py não está ao lado do world_gen.py.");
++    return out;
++}
++
++void linkTake(LinkJob &j, const QString &line)
++{
++    if (line.startsWith(QStringLiteral("ERROR")) || line.contains(QStringLiteral("Traceback"))) j.errors << line;
++    j.log << line;
++    while (j.log.size() > kLogLines) j.log.removeFirst();
++}
++
++void linkRead(LinkJob &j)
++{
++    if (!j.tree.process) return;
++    j.pending += QString::fromUtf8(j.tree.process->readAll());
++    int at;
++    while ((at = j.pending.indexOf(QLatin1Char('\n'))) >= 0) {
++        QString line = j.pending.left(at);
++        j.pending.remove(0, at + 1);
++        if (line.endsWith(QLatin1Char('\r'))) line.chop(1);
++        linkTake(j, line);
++    }
++}
++
++} // namespace
++
++// the two areas, their hole spots and the floor they lie on (form: source "zones" with zoneA and zoneB, or
++// "selection"); *why names a reason when there are not two areas to look at
++struct CindersLinkAreas {
++    clh::Inputs in;
++    std::vector<clh::Pos> a, b;
++    QString why;
++};
++
++CindersLinkAreas MapView::cindersLinkAreas(const QVariantMap &form)
++{
++    CindersLinkAreas out;
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        out.why = QStringLiteral("no map is open (nenhum mapa aberto).");
++        return out;
++    }
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    // the cells of each area
++    std::vector<clh::Pos> cellsA, cellsB;
++    int z = m_navigationController.floor();
++    if (form.value(QStringLiteral("source")).toString() == QLatin1String("zones")) {
++        CindersRuleState &st = cindersState();
++        const int ia = form.value(QStringLiteral("zoneA"), -1).toInt(), ib = form.value(QStringLiteral("zoneB"), -1).toInt();
++        const int count = static_cast<int>(st.zones.size());
++        if (ia < 0 || ib < 0 || ia >= count || ib >= count || ia == ib) {
++            out.in.areas = ia >= 0 && ia < count ? 1 : 0;
++            return out;
++        }
++        out.in.areas = 2;
++        const chz::Zone &za = st.zones[static_cast<size_t>(ia)], &zb = st.zones[static_cast<size_t>(ib)];
++        if (za.floors.empty() || zb.floors.empty()) {
++            out.in.areas = za.floors.empty() ? 0 : 1;
++            return out;
++        }
++        z = za.floors.front();
++        out.in.sameFloor = std::find(zb.floors.begin(), zb.floors.end(), z) != zb.floors.end();
++        for (const auto &pair : {std::make_pair(&za, &cellsA), std::make_pair(&zb, &cellsB)}) {
++            int x1, y1, x2, y2;
++            if (!chz::bounds(*pair.first, x1, y1, x2, y2)) continue;
++            if (x2 - x1 >= kMaxGrid || y2 - y1 >= kMaxGrid) {
++                out.why = QStringLiteral("a zone is over %1 tiles a side (uma zona passa de %1 de lado).").arg(kMaxGrid);
++                return out;
++            }
++            for (int y = y1; y <= y2; ++y)
++                for (int x = x1; x <= x2; ++x)
++                    if (chz::contains(*pair.first, x, y, z)) pair.second->push_back({x, y, z});
++        }
++    } else {
++        std::vector<clh::Pos> cells;
++        cells.reserve(static_cast<size_t>(m_selectionController.selected().size()));
++        for (quint64 key : m_selectionController.selected()) cells.push_back({selX(key), selY(key), selZ(key)});
++        bool same = true;
++        const std::vector<std::vector<clh::Pos>> parts = clh::parts(cells, &same);
++        out.in.sameFloor = same;
++        out.in.areas = same ? static_cast<int>(parts.size()) : (cells.empty() ? 0 : 2);
++        if (!same || parts.size() != 2) return out;
++        cellsA = parts[0];
++        cellsB = parts[1];
++        z = cellsA.front().z;
++    }
++    out.in.z = z;
++    if (cellsA.empty() || cellsB.empty() || !out.in.sameFloor || z < 0 || z > 15) return out;
++    // the grid round both, one tile more for the neighbours
++    int x0 = INT_MAX, y0 = INT_MAX, x1 = INT_MIN, y1 = INT_MIN;
++    for (const std::vector<clh::Pos> *list : {&cellsA, &cellsB})
++        for (const clh::Pos &p : *list) {
++            x0 = std::min(x0, p.x);
++            y0 = std::min(y0, p.y);
++            x1 = std::max(x1, p.x);
++            y1 = std::max(y1, p.y);
++        }
++    if (x1 - x0 + 3 > kMaxGrid * 2 || y1 - y0 + 3 > kMaxGrid * 2) {
++        out.why = QStringLiteral("the two areas are too far apart (as duas áreas estão longe demais).");
++        return out;
++    }
++    clh::Grid g;
++    g.reset(x0 - 1, y0 - 1, x1 - x0 + 3, y1 - y0 + 3, z);
++    const cinders_locks::Index locks(cindersState().locks);
++    m_otbm->forEachTileInRegion(g.x0, g.y0, g.x0 + g.w - 1, g.y0 + g.h - 1, z, [&](const OtbmTile &tile) {
++        const size_t i = g.at(tile.x, tile.y);
++        const int kind = cindersWalkKind(&tile);
++        if (kind == cinders_reach::Walkable && tile.creature_name.isEmpty()) g.walk[i] = 1;
++        if (tile.flags & TileProtection) g.pz[i] = 1;
++        if (kind == cinders_reach::Link || tile.is_house || tile.spawn_radius > 0) g.avoid[i] = 1;
++    });
++    if (locks.any)
++        for (int y = g.y0; y < g.y0 + g.h; ++y)
++            for (int x = g.x0; x < g.x0 + g.w; ++x)
++                if (locks.locked(x, y, z)) g.avoid[g.at(x, y)] = 1;
++    for (const clh::Pos &p : cellsA) g.area[g.at(p.x, p.y)] = 1;
++    for (const clh::Pos &p : cellsB)
++        if (g.area[g.at(p.x, p.y)] == 0) g.area[g.at(p.x, p.y)] = 2;
++    out.a = clh::spots(g, 1, clh::centreOf(g, 2));
++    out.b = clh::spots(g, 2, clh::centreOf(g, 1));
++    out.in.spotsA = out.a.size();
++    out.in.spotsB = out.b.size();
++    if (!out.a.empty()) out.in.bestA = out.a.front();
++    if (!out.b.empty()) out.in.bestB = out.b.front();
++    return out;
++}
++
++QVariantMap MapView::cindersLinkHuntsLists()
++{
++    QStringList biomeNames, zoneNames;
++    for (const cgh::Biome &b : cgh::biomes()) biomeNames << both(b.en, b.pt);
++    for (const chz::Zone &zn : cindersState().zones) zoneNames << QString::fromStdString(zn.name);
++    return {{QStringLiteral("biomes"), biomeNames}, {QStringLiteral("zones"), zoneNames}};
++}
++
++// form: source, zoneA, zoneB, biome, levelLo, levelHi, seed, name, id, repoDir, python
++QVariantMap MapView::cindersLinkHuntsPreview(const QVariantMap &form)
++{
++    const clh::Form f = linkForm(form);
++    const CindersLinkAreas areas = cindersLinkAreas(form);
++    QStringList errors;
++    if (!areas.why.isEmpty()) errors << areas.why;
++    else
++        for (const clh::Message &m : clh::errors(f, areas.in)) errors << both(m.en, m.pt);
++    QString tool;
++    const cwg::Runtime rt = linkRuntime(form, &tool);
++    return {{QStringLiteral("errors"), errors},
++            {QStringLiteral("summary"), errors.isEmpty() ? both(clh::summary(f, areas.in, false), clh::summary(f, areas.in, true)) : QString()},
++            {QStringLiteral("id"), QString::fromStdString(clh::effectiveId(f))},
++            {QStringLiteral("ready"), rt.ready() && !tool.isEmpty()},
++            {QStringLiteral("tool"), QDir::toNativeSeparators(tool)},
++            {QStringLiteral("missing"), missingOf(rt, tool)},
++            {QStringLiteral("running"), linkJob().running}};
++}
++
++QVariantMap MapView::cindersLinkHuntsStart(const QVariantMap &form)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(QStringLiteral("Link hunts: ") + why);
++        return result;
++    };
++    LinkJob &j = linkJob();
++    if (j.running) return fail(QStringLiteral("a link is being made already (uma ligação já está sendo feita)."));
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("no map is open (nenhum mapa aberto)."));
++    const clh::Form f = linkForm(form);
++    const CindersLinkAreas areas = cindersLinkAreas(form);
++    if (!areas.why.isEmpty()) return fail(areas.why);
++    const std::vector<clh::Message> errors = clh::errors(f, areas.in);
++    if (!errors.empty()) return fail(both(errors.front().en, errors.front().pt));
++    QString tool;
++    const cwg::Runtime rt = linkRuntime(form, &tool);
++    const QStringList missing = missingOf(rt, tool);
++    if (!missing.isEmpty()) return fail(missing.join(QLatin1Char(' ')));
++
++    // the floor below round the cave: a tile with items, or a locked one, is busy
++    const int below = areas.in.z + 1;
++    const clh::Rect busy = clh::busyRect(clh::caveRect(areas.in.bestA, areas.in.bestB));
++    std::vector<std::string> rows;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const cinders_locks::Index locks(cindersState().locks);
++        rows = clh::busyRows(busy, [&](int x, int y) {
++            if (locks.locked(x, y, below)) return true;
++            const OtbmTile *t = m_otbm->tileAt(x, y, below);
++            return t && !t->items.empty();
++        });
++    }
++    const int pair = cwr::detectPair([otb = m_otb](int id) { return otb && otb->isLoaded() && otb->rowForServerId(id) >= 0; });
++
++    const std::string id = clh::effectiveId(f);
++    const QString base = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
++    const QString folder = QDir(base).filePath(QStringLiteral("cinders-link-hunts/%1-%2").arg(QString::fromStdString(id)).arg(QDateTime::currentMSecsSinceEpoch()));
++    if (!QDir().mkpath(folder)) return fail(QStringLiteral("could not make %1 (não foi possível criar a pasta)").arg(QDir::toNativeSeparators(folder)));
++    const QString requestPath = QDir(folder).filePath(QString::fromStdString(clh::requestFileName(id)));
++    {
++        QFile file(requestPath);
++        const QByteArray bytes = QByteArray::fromStdString(clh::requestJson(f, areas.in.z, areas.a, areas.b, busy, rows, pair));
++        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size())
++            return fail(QStringLiteral("could not write %1 (não foi possível gravar)").arg(QDir::toNativeSeparators(requestPath)));
++    }
++    const QString outDir = QDir(folder).filePath(QStringLiteral("out"));
++    const std::vector<std::string> args = clh::toolArguments(rt.pythonArgs, QDir::toNativeSeparators(tool).toStdString(),
++                                                             QDir::toNativeSeparators(requestPath).toStdString(),
++                                                             QDir::toNativeSeparators(outDir).toStdString());
++    cinders_proc::close(j.tree);
++    j = LinkJob();
++    j.folder = folder;
++    j.outDir = outDir;
++    QProcess *proc = new QProcess(this);
++    j.tree.process = proc;
++    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
++    env.insert(QStringLiteral("LUAJIT"), QDir::toNativeSeparators(QString::fromStdString(rt.luajit)));
++    proc->setProcessEnvironment(env);
++    proc->setWorkingDirectory(folder);
++    proc->setProcessChannelMode(QProcess::MergedChannels);
++    cinders_proc::prepare(proc);
++    QPointer<MapView> self(this);
++    QObject::connect(proc, &QProcess::readyReadStandardOutput, proc, [] { linkRead(linkJob()); });
++    QObject::connect(proc, &QProcess::finished, proc, [proc, self](int code, QProcess::ExitStatus status) {
++        LinkJob &w = linkJob();
++        if (w.tree.process != proc) return;
++        linkRead(w);
++        if (!w.pending.isEmpty()) linkTake(w, w.pending);
++        w.pending.clear();
++        w.running = false;
++        w.done = true;
++        w.exitCode = code;
++        cinders_proc::close(w.tree);
++        proc->deleteLater();
++        if (w.cancelled || status != QProcess::NormalExit) return;
++        QFile file(QDir(w.outDir).filePath(QString::fromLatin1(clh::resultFileName())));
++        clh::Result r;
++        if (file.open(QIODevice::ReadOnly)) r = clh::parseResult(file.readAll().toStdString());
++        else r.error = "link_hunts.py wrote no result.json";
++        if (r.ok && code != 0) {
++            r.ok = false;
++            r.error = "link_hunts.py ended with code " + std::to_string(code);
++        }
++        if (r.ok && self) {
++            // the cave and its frame are new tiles; a hole tile has no ground and adds its hole to the hunt tile
++            const QVariantMap m = self->importMap(QDir(w.outDir).filePath(QString::fromStdString(r.otbm)), 0, 0, 0, false, false, clh::kCollisionMerge);
++            if (!m.value(QStringLiteral("success")).toBool()) {
++                r.ok = false;
++                r.error = "the import failed: " + m.value(QStringLiteral("error")).toString().toStdString();
++            }
++        }
++        w.ok = r.ok;
++        w.text = both(clh::doneText(r, false), clh::doneText(r, true));
++        if (self) self->setCindersStatus(QStringLiteral("Link hunts: ") + w.text);
++    });
++    QObject::connect(proc, &QProcess::errorOccurred, proc, [proc](QProcess::ProcessError e) {
++        LinkJob &w = linkJob();
++        if (w.tree.process != proc || e != QProcess::FailedToStart) return;
++        linkTake(w, QStringLiteral("ERROR link_hunts.py did not start: %1").arg(proc->errorString()));
++        w.running = false;
++        w.done = true;
++        w.exitCode = -1;
++        cinders_proc::close(w.tree);
++        proc->deleteLater();
++    });
++    QStringList qargs;
++    for (const std::string &a : args) qargs << QString::fromStdString(a);
++    j.running = true;
++    proc->start(QString::fromStdString(rt.python), qargs);
++    cinders_proc::started(j.tree);
++    setCindersStatus(QStringLiteral("Link hunts: the cave is compiled in %1 (a caverna está sendo compilada).").arg(QDir::toNativeSeparators(folder)));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("folder"), QDir::toNativeSeparators(folder));
++    return result;
++}
++
++QVariantMap MapView::cindersLinkHuntsPoll()
++{
++    LinkJob &j = linkJob();
++    if (j.running) linkRead(j);
++    QString text;
++    if (j.running) text = QStringLiteral("The cave is being compiled (A caverna está sendo compilada)...");
++    else if (j.done && j.cancelled) text = both(cwr::stopText(linkWindows(), false), cwr::stopText(linkWindows(), true));
++    else if (j.done) text = j.text.isEmpty() ? QStringLiteral("link_hunts.py failed with code %1 (falhou).").arg(j.exitCode) : j.text;
++    return {{QStringLiteral("running"), j.running}, {QStringLiteral("done"), j.done}, {QStringLiteral("ok"), j.ok},
++            {QStringLiteral("cancelled"), j.cancelled}, {QStringLiteral("text"), text},
++            {QStringLiteral("log"), j.log.join(QLatin1Char('\n'))}, {QStringLiteral("errors"), j.errors},
++            {QStringLiteral("folder"), QDir::toNativeSeparators(j.folder)}};
++}
++
++void MapView::cindersLinkHuntsCancel()
++{
++    LinkJob &j = linkJob();
++    if (!j.running || !j.tree.process) return;
++    j.cancelled = true;
++    cinders_proc::stop(j.tree);
++    setCindersStatus(QStringLiteral("Link hunts: ") + both(cwr::stopText(linkWindows(), false), cwr::stopText(linkWindows(), true)));
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 17ac065..d46e785 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -102,6 +102,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("fixWallsDoors")) return {cinders_walljoin::menuLabel().en, cinders_walljoin::menuLabel().pt};
+     if (key == QLatin1String("newWorld")) return {cinders_worldgen::menuLabel().en, cinders_worldgen::menuLabel().pt};
+     if (key == QLatin1String("generateHere")) return {cinders_genhere::menuLabel().en, cinders_genhere::menuLabel().pt};
++    if (key == QLatin1String("linkHunts")) return {cinders_linkhunts::menuLabel().en, cinders_linkhunts::menuLabel().pt};
+     if (key == QLatin1String("variety")) return {cinders_variety::menuLabel().en, cinders_variety::menuLabel().pt};
+     if (key == QLatin1String("selectEnclosed")) return {cinders_floodfill::selectLabel().en, cinders_floodfill::selectLabel().pt};
+     return {"", ""};
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 30d7323..ab924ac 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -432,6 +432,7 @@ DmeWindow {
+         cindersSmoothDialog: cindersSmoothDialog
+         cindersVarietyDialog: cindersVarietyDialog
+         cindersGenHereDialog: cindersGenHereDialog
++        cindersLinkHuntsDialog: cindersLinkHuntsDialog
+         cindersWallFixDialog: cindersWallFixDialog
+         cindersNewWorldDialog: cindersNewWorldDialog
+         cindersPlateauDialog: cindersPlateauDialog
+@@ -1489,6 +1490,7 @@ DmeWindow {
+         onCindersRoomSaveRequested: cindersRoomSave.open()
+         onCindersVarietyRequested: cindersVarietyDialog.open()
+         onCindersGenHereRequested: cindersGenHereDialog.open()
++        onCindersLinkHuntsRequested: cindersLinkHuntsDialog.open()
+         onCindersWallFixRequested: cindersWallFixDialog.open()
+         onCindersLockSelectionRequested: cindersLockSelection.open()
+         onCindersLightFillRequested: cindersLightFillDialog.open()
+@@ -1846,6 +1848,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: two areas on one floor joined by a hole in each and a cave one floor below with the ladders (O862)
++    QtObject {
++        id: cindersLinkHuntsDialog
++        function open() {
++            if (!cindersLinkHuntsLoader.ensureLoaded()) return false;
++            cindersLinkHuntsLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersLinkHuntsLoader
++        toolSource: Qt.resolvedUrl("tools/CindersLinkHuntsDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos: Tools > Generate here: an area of the repository's area planner compiled for the selection's box and imported there
+     QtObject {
+         id: cindersGenHereDialog
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index d3c861d..002e745 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -27,6 +27,7 @@ Rectangle {
+         // Generate
+         ListElement { group: "Generate (Gerar)"; en: "New world"; pt: "Novo mundo"; help: "A whole world in one click: continents (Terra, Ceu, Inferno), cities with houses, sewers and hunts, in a new folder."; cmd: "cinders_new_world"; open: "New world"; toggle: ""; where: "File > New world..." }
+         ListElement { group: "Generate (Gerar)"; en: "Generate here"; pt: "Gerar aqui"; help: "Select a box of 24 x 24 or more: the area planner makes a hunt of a biome and layout there (camp, zones, paths), then it is imported into the box. No spawns: Spawn fill after."; cmd: "cinders_generate_here"; open: "Generate here..."; toggle: ""; where: "File > Generate here..." }
++        ListElement { group: "Generate (Gerar)"; en: "Link hunts"; pt: "Ligar hunts"; help: "Two hunt zones, or a selection of two parts on one floor: a hole in each and a cave one floor below joining them, ladders under the holes, as the world generator links its hunts. One undo step."; cmd: "cinders_link_hunts"; open: "Link hunts..."; toggle: ""; where: "File > Link hunts..." }
+         ListElement { group: "Generate (Gerar)"; en: "Scenario panel"; pt: "Painel de cenário"; help: "Type what the area is (cave, forest, ruins...) and generate it in a box or the selection."; cmd: "scenario_panel"; open: "Scenario Panel"; toggle: ""; where: "" }
+         ListElement { group: "Generate (Gerar)"; en: "Place only on empty tiles"; pt: "Só em tiles vazios"; help: "On or off: the generators write only empty tiles; the others are kept and counted in the status line."; cmd: "cinders_empty_only"; open: "Place only on empty tiles"; toggle: ""; where: "" }
+         ListElement { group: "Generate (Gerar)"; en: "Full hunt"; pt: "Hunt completa"; help: "In the scenario panel: a hunt with mountain, 3 SQM tunnels, stairs and spawns of the level band."; cmd: "scenario_panel"; open: "Scenario Panel"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index f69804d..5748571 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -86,6 +86,7 @@ DmeMenuBar {
+     property var cindersSmoothDialog
+     property var cindersVarietyDialog
+     property var cindersGenHereDialog
++    property var cindersLinkHuntsDialog
+     property var cindersWallFixDialog
+     property var cindersNewWorldDialog
+     property var cindersPlateauDialog
+@@ -216,6 +217,14 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded && menuBar.cindersGenHereDialog !== null && menuBar.cindersGenHereDialog !== undefined
+             onTriggered: menuBar.cindersGenHereDialog.open()
+         }
++        // Cinders of Chaos: File > Link hunts...: two areas on one floor joined by a hole in each and a cave one floor below with the ladders (O862)
++        Action {
++            id: hotkeyAction_cinders_link_hunts
++            text: menuBar.mapView.cindersRuleLabel("linkHunts") + "..."
++            shortcut: menuBar.commandShortcut("cinders_link_hunts")
++            enabled: Backend.otbmReader.loaded && menuBar.cindersLinkHuntsDialog !== null && menuBar.cindersLinkHuntsDialog !== undefined
++            onTriggered: menuBar.cindersLinkHuntsDialog.open()
++        }
+         Action {
+             id: hotkeyAction_open
+             text: "Open..."
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 649e433..001577b 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -30,6 +30,7 @@ Item {
+     signal cindersRoomSaveRequested()
+     signal cindersVarietyRequested()
+     signal cindersGenHereRequested()
++    signal cindersLinkHuntsRequested()
+     signal cindersWallFixRequested()
+     signal cindersLockSelectionRequested()
+     signal cindersPlateauRequested()
+@@ -506,6 +507,12 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersGenHereRequested()
+             }
++            // Cinders of Chaos: two areas on one floor joined by a hole in each and a cave one floor below with the ladders (O862)
++            Action {
++                text: mapView.cindersRuleLabel("linkHunts") + "..."
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersLinkHuntsRequested()
++            }
+             // Cinders of Chaos: the wall fix with joins of other wall brushes and doors turned after a confirm (O861)
+             Action {
+                 text: mapView.cindersRuleLabel("fixWallsDoors") + "..."
+diff --git a/editor/qml/dialogs/CindersLinkHuntsDialog.qml b/editor/qml/dialogs/CindersLinkHuntsDialog.qml
+new file mode 100644
+index 0000000..f821fc2
+--- /dev/null
++++ b/editor/qml/dialogs/CindersLinkHuntsDialog.qml
+@@ -0,0 +1,251 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: File > "Link hunts... (Ligar hunts)" and the right-click menu (editor/core/cinderslinkhunts.h,
++// O862). Two areas on one floor, two hunt zones or a selection of exactly two parts, are joined on foot the way the
++// world generator joins two hunts: a hole in each, a cave one floor below between them and a ladder under each hole.
++// The editor picks the hole spots; the repository's link_hunts.py compiles the cave (Cancel stops it and every process
++// it started) and the cave is imported with the holes as one undo step. The cave never covers a tile with items or a
++// locked tile of the floor below: the run is refused and names them.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var info: ({})
++    property var poll: ({})
++    property var lists: ({biomes: [], zones: []})
++
++    title: mapCtrl.cindersRuleLabel("linkHunts")
++    width: 540
++    height: 520
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersLinkHunts"
++        property int source: 0
++        property int zoneA: 0
++        property int zoneB: 1
++        property int biome: 0
++        property int levelLo: 50
++        property int levelHi: 120
++        property int seed: 862
++        property string name: "Hunt passage"
++    }
++    // the Python and the repository folder of New world and the room library
++    Settings {
++        id: world
++        category: "cindersNewWorld"
++        property string python: ""
++    }
++    Settings {
++        id: library
++        category: "cindersRoomLibrary"
++        property string repoDir: ""
++    }
++
++    function form() {
++        return {
++            source: saved.source === 1 ? "selection" : "zones",
++            zoneA: saved.zoneA,
++            zoneB: saved.zoneB,
++            biome: saved.biome,
++            levelLo: saved.levelLo,
++            levelHi: saved.levelHi,
++            seed: saved.seed,
++            name: saved.name,
++            python: world.python,
++            repoDir: library.repoDir
++        };
++    }
++
++    function refresh() {
++        info = mapCtrl.cindersLinkHuntsPreview(form());
++    }
++
++    function start() {
++        const r = mapCtrl.cindersLinkHuntsStart(form());
++        if (!r.success && appCtrl) appCtrl.showToast(r.error);
++        poll = mapCtrl.cindersLinkHuntsPoll();
++        pollTimer.running = r.success;
++        refresh();
++    }
++
++    onOpened: {
++        lists = mapCtrl.cindersLinkHuntsLists();
++        poll = mapCtrl.cindersLinkHuntsPoll();
++        refresh();
++        pollTimer.running = poll.running === true;
++    }
++    onClosed: pollTimer.running = false
++
++    Timer {
++        id: pollTimer
++        interval: 300
++        repeat: true
++        onTriggered: {
++            dialog.poll = dialog.mapCtrl.cindersLinkHuntsPoll();
++            if (!dialog.poll.running) {
++                running = false;
++                if (dialog.appCtrl && dialog.poll.done) dialog.appCtrl.showToast(dialog.poll.text);
++                dialog.refresh();
++            }
++        }
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Text {
++            width: 510
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: "Two areas on one floor get a hole each and a cave one floor below joining them, with a ladder under each hole. A hole goes on a walkable tile whose eight neighbours are walkable, off the protection zone, spawns, floor changes and locks, nearest the other area. (Duas áreas ganham um buraco cada e uma caverna no andar de baixo, com escadas sob os buracos.)"
++        }
++        Row {
++            spacing: 6
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Areas (Áreas)"; color: "#c9d1d9" }
++            DmeComboBox {
++                width: 360
++                model: ["Two hunt zones (Duas zonas de caça)", "The selection's two parts (As duas partes da seleção)"]
++                currentIndex: saved.source
++                onActivated: index => { saved.source = index; dialog.refresh(); }
++            }
++        }
++        Row {
++            spacing: 6
++            visible: saved.source === 0
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Zones A, B (Zonas)"; color: "#c9d1d9" }
++            DmeComboBox {
++                width: 177
++                model: dialog.lists.zones
++                currentIndex: saved.zoneA
++                onActivated: index => { saved.zoneA = index; dialog.refresh(); }
++            }
++            DmeComboBox {
++                width: 177
++                model: dialog.lists.zones
++                currentIndex: saved.zoneB
++                onActivated: index => { saved.zoneB = index; dialog.refresh(); }
++            }
++        }
++        Row {
++            spacing: 6
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Cave (Caverna)"; color: "#c9d1d9" }
++            DmeComboBox {
++                width: 360
++                model: dialog.lists.biomes
++                currentIndex: saved.biome
++                onActivated: index => { saved.biome = index; dialog.refresh(); }
++            }
++        }
++        Row {
++            spacing: 6
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Levels (Níveis)"; color: "#c9d1d9" }
++            SpinBox {
++                from: 1
++                to: 2500
++                editable: true
++                value: saved.levelLo
++                onValueModified: { saved.levelLo = value; dialog.refresh(); }
++            }
++            SpinBox {
++                from: 1
++                to: 2500
++                editable: true
++                value: saved.levelHi
++                onValueModified: { saved.levelHi = value; dialog.refresh(); }
++            }
++        }
++        Row {
++            spacing: 6
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Seed (Semente)"; color: "#c9d1d9" }
++            SpinBox {
++                from: 1
++                to: 2000000000
++                editable: true
++                value: saved.seed
++                onValueModified: { saved.seed = value; dialog.refresh(); }
++            }
++            DmeButton {
++                text: "New seed (Nova)"
++                onClicked: { saved.seed = 1 + Math.floor(Math.random() * 1999999999); dialog.refresh(); }
++            }
++        }
++        Row {
++            spacing: 6
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Name (Nome)"; color: "#c9d1d9" }
++            TextField {
++                width: 360
++                text: saved.name
++                onEditingFinished: { saved.name = text; dialog.refresh(); }
++            }
++        }
++        Text {
++            width: 510
++            wrapMode: Text.WordWrap
++            color: (dialog.info.errors || []).length > 0 ? "#f85149" : "#c9d1d9"
++            text: (dialog.info.errors || []).length > 0 ? dialog.info.errors.join("\n") : (dialog.info.summary || "")
++        }
++        Text {
++            width: 510
++            wrapMode: Text.WordWrap
++            visible: (dialog.info.missing || []).length > 0
++            color: "#e3b341"
++            text: (dialog.info.missing || []).join("\n") + "\n(New world's Python and the room library's repository folder are used here too.)"
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersLinkHuntsStart"
++                text: "Link (Ligar)"
++                enabled: Backend.otbmReader.loaded && dialog.info.ready === true && (dialog.info.errors || []).length === 0
++                         && dialog.poll.running !== true
++                onClicked: dialog.start()
++            }
++            DmeButton {
++                text: "Cancel the run (Cancelar)"
++                enabled: dialog.poll.running === true
++                onClicked: { dialog.mapCtrl.cindersLinkHuntsCancel(); dialog.poll = dialog.mapCtrl.cindersLinkHuntsPoll(); }
++            }
++            DmeButton {
++                text: "Refresh (Atualizar)"
++                onClicked: dialog.refresh()
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded && dialog.poll.running !== true
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 510
++            wrapMode: Text.WordWrap
++            color: dialog.poll.done && !dialog.poll.ok ? "#f85149" : "#c9d1d9"
++            text: dialog.poll.text || ""
++        }
++        ScrollView {
++            width: 510
++            height: 90
++            visible: (dialog.poll.log || "") !== ""
++            TextArea {
++                readOnly: true
++                wrapMode: TextArea.WrapAnywhere
++                font.family: "monospace"
++                font.pixelSize: 10
++                text: dialog.poll.log || ""
++            }
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersLinkHuntsDialogTool.qml b/editor/qml/tools/CindersLinkHuntsDialogTool.qml
+new file mode 100644
+index 0000000..da97de4
+--- /dev/null
++++ b/editor/qml/tools/CindersLinkHuntsDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersLinkHuntsDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersLinkHuntsLoader.active = false)
++}
