@@ -1,0 +1,947 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 06:00:00 +0000
+Subject: [PATCH 1/2] Auto brushes core: grounds, borders, walls and doodads from a
+ map
+
+editor/core/cindersautodoodad.h (O848), plain C++17 on the tile
+core of 0040, no Qt: read painted tiles and propose brushes for
+brushes.json, each with a confidence and whether a brush already
+holds its ids.
+
+- Grounds and their 12 border pieces: ground ids join into families
+  (an existing ground brush, else one name seen side by side); a
+  border piece votes for the slot the editor's border rule gives for
+  each higher ground round its tile; its confidence is the share of
+  its tiles that allow the winning slot. The z order follows which
+  ground lays its border on which; a known brush keeps its own.
+- Walls: pieces of one name stem vote for the wall slot their wall
+  neighbours give (the bits of computeWallItem); the half slots
+  always, a full slot only when its winner differs.
+- Doodads: items seen at one offset from each other nearly every time
+  are one composite (union of the links, offsets of a spanning tree);
+  the rest are singles, a weak partner lowers their confidence. One
+  proposal per item name; composites of one orientation share an
+  alternate.
+
+draft helpers give the grounds, borders, walls and doodads objects in
+the editor's format. New file only; nothing calls it yet.
+---
+ editor/core/cindersautodoodad.h | 908 ++++++++++++++++++++++++++++++++
+ 1 file changed, 908 insertions(+)
+ create mode 100644 editor/core/cindersautodoodad.h
+
+diff --git a/editor/core/cindersautodoodad.h b/editor/core/cindersautodoodad.h
+new file mode 100644
+index 0000000..33e3e41
+--- /dev/null
++++ b/editor/core/cindersautodoodad.h
+@@ -0,0 +1,908 @@
++#ifndef CINDERSAUTODOODAD_H
++#define CINDERSAUTODOODAD_H
++
++// Auto brushes from a map (Cinders of Chaos, O848): read painted tiles and propose brushes for the editor's
++// brushes.json, each with a confidence.
++//
++// Header only, plain C++17 (and cinderstilecore.h): no Qt, tested on its own by
++// mapeditor/tools/autodoodad_core_test.cpp (cut from the patch).
++//
++//  - Grounds and their 12 border pieces: ground ids are joined into families (an existing ground brush, else the
++//    same item name and seen next to each other); a border piece on a tile votes for the slot the editor's border
++//    rule (cinders_tile::borderPieces) gives for each higher ground round it; the piece takes the slot and ground
++//    with the most votes. The z order follows which ground lays its border on which.
++//  - Walls: wall pieces of one name stem vote for the wall slot their wall neighbours give (bits n 1, w 2, e 4, s 8,
++//    the editor's computeWallItem); the half slots 0 pole, 3 corner, 6 horizontal, 9 vertical always, a full slot
++//    only when its own winner differs.
++//  - Doodads: items seen together at the same offset nearly every time (linkShare both ways, minCount times) are one
++//    composite (union of the links, the offsets of a spanning tree, a conflict lowers the confidence); the rest are
++//    singles. Proposals are grouped by item name; composites of one orientation form one alternate.
++//
++// Every proposal carries its confidence 0..1 and whether all its ids are already in a brush; draft() gives the
++// brushes.json object for BrushStore. Nothing here touches a map; the order of the input never changes the result.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <array>
++#include <cctype>
++#include <cmath>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <set>
++#include <string>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++namespace cinders_autodoodad {
++
++namespace J = cinders_json;
++using cinders_tile::Grid;
++using cinders_tile::Label;
++using cinders_tile::Tile;
++
++// ------------------------------------------------------------------ input
++
++struct ItemFact {
++    std::string name;        // items.xml name ("" = unknown)
++    bool ground = false;     // a ground item
++    bool border = false;     // a border piece (top order 1, or a piece of a border set)
++    bool wall = false;       // a wall piece
++    bool skip = false;       // never a doodad: doors, teleports, floor changes, creatures' corpses...
++    bool pickupable = false; // loot and tools: a doodad only with Options::pickupable
++};
++
++struct Facts {
++    std::unordered_map<int, ItemFact> by;
++    const ItemFact *get(int id) const
++    {
++        const auto it = by.find(id);
++        return it == by.end() ? nullptr : &it->second;
++    }
++};
++
++// what the brushes file already holds: an id there makes a proposal "known", a ground id names its brush
++struct Known {
++    std::map<int, std::string> groundBrush; // ground id -> ground brush name
++    std::map<std::string, int> groundZ;     // ground brush name -> z order
++    std::map<int, std::string> wallBrush;   // wall id -> wall brush name
++    std::map<int, std::string> doodadBrush; // doodad id -> doodad brush name
++    std::set<int> borderItems;              // every piece of every border set
++};
++
++struct Options {
++    int minCount = 2;         // seen fewer times: left out
++    double linkShare = 0.9;   // two items one composite when each is seen with the other this share of its times
++    double weakShare = 0.5;   // a partner at this share or more lowers a single's confidence
++    int reach = 3;            // composite offsets read up to this many tiles away
++    int maxCompositeTiles = 16;
++    bool pickupable = false;  // pickupable items may be doodads
++};
++
++// ------------------------------------------------------------------ output
++
++struct Variant {
++    int id = 0;
++    int weight = 0;
++};
++
++struct GroundProposal {
++    std::string name;     // the existing brush, or the item name (with " (lookid)" when two families share it)
++    bool existing = false;
++    int lookId = 0;
++    int zorder = 0;
++    std::vector<Variant> items;
++    std::array<std::vector<Variant>, 13> slots{}; // index 1..12, the editor's border slots
++    std::array<double, 13> slotConf{};
++    int filled = 0;       // slots with a piece
++    double conf = 0.0;    // filled / 12 x the mean confidence of the pieces
++    int tiles = 0;
++    bool missing = false; // an id that no brush holds
++};
++
++struct WallProposal {
++    std::string name;
++    bool existing = false;
++    int lookId = 0;
++    std::map<int, std::vector<Variant>> slots; // 0..15
++    double conf = 0.0;
++    int tiles = 0;
++    bool missing = false;
++};
++
++struct CompositeTile {
++    int dx = 0, dy = 0;
++    std::vector<int> items;
++};
++
++struct Composite {
++    std::vector<CompositeTile> tiles; // anchor first (0, 0) at the top-left tile
++    int count = 0;                    // times seen whole
++    double conf = 0.0;
++    int w = 1, h = 1;
++};
++
++struct DoodadProposal {
++    std::string name;
++    bool existing = false;
++    int lookId = 0;
++    std::string category; // English label
++    std::string tileset;  // the editor's doodad tileset it fits
++    std::vector<Variant> singles;
++    std::vector<std::vector<Composite>> alternates; // by orientation: wide, tall, square
++    double conf = 0.0;
++    int count = 0;
++    int w = 1, h = 1; // the biggest footprint
++    bool missing = false;
++};
++
++struct Result {
++    std::vector<GroundProposal> grounds;
++    std::vector<WallProposal> walls;
++    std::vector<DoodadProposal> doodads;
++    long tiles = 0;
++};
++
++// ------------------------------------------------------------------ words
++
++inline std::string lower(std::string s)
++{
++    for (char &c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return s;
++}
++
++// a wall's family: its name without the piece words
++inline std::string wallStem(const std::string &name)
++{
++    static const char *drop[] = {"horizontal", "vertical", "corner", "pole", "end", "(", ")", nullptr};
++    std::string s = lower(name);
++    for (int i = 0; drop[i]; ++i) {
++        const std::string w = drop[i];
++        for (size_t p; (p = s.find(w)) != std::string::npos;) s.erase(p, w.size());
++    }
++    std::string out;
++    for (char c : s)
++        if (!(c == ' ' && (out.empty() || out.back() == ' '))) out += c;
++    while (!out.empty() && out.back() == ' ') out.pop_back();
++    return out;
++}
++
++struct CategoryRule {
++    const char *word;
++    const char *category;
++    const char *tileset;
++};
++
++inline const std::vector<CategoryRule> &categoryRules()
++{
++    static const std::vector<CategoryRule> rules = {
++        {"bed", "Bed", "Beds"},           {"coffin", "Rock / Stone", "Interior"}, {"sarcophag", "Furniture", "Interior"},
++        {"table", "Table", "Interior"},   {"chair", "Furniture", "Interior"},     {"bench", "Furniture", "Interior"},
++        {"wardrobe", "Furniture", "Interior"}, {"drawer", "Furniture", "Interior"}, {"chest", "Furniture", "Interior"},
++        {"barrel", "Furniture", "Interior"}, {"crate", "Furniture", "Interior"}, {"shelf", "Furniture", "Interior"},
++        {"altar", "Furniture", "Interior"}, {"statue", "Statue", "Statues"},     {"sign", "Sign", "Signs"},
++        {"torch", "Light", "Hangables"},  {"lamp", "Light", "Interior"},        {"candle", "Light", "Interior"},
++        {"tree", "Tree", "Nature"},       {"branch", "Tree", "Nature"},          {"palm", "Tree", "Nature"},
++        {"bush", "Plant", "Nature"},      {"flower", "Plant", "Nature"},         {"fern", "Plant", "Nature"},
++        {"grass", "Plant", "Nature"},     {"mushroom", "Plant", "Nature"},       {"plant", "Plant", "Nature"},
++        {"stone", "Rock / Stone", "Nature"}, {"rock", "Rock / Stone", "Nature"}, {"boulder", "Rock / Stone", "Nature"},
++        {"stalagmite", "Rock / Stone", "Nature"}, {"skull", "Bones", "Exterior"}, {"bone", "Bones", "Exterior"},
++        {"snow", "Snow", "Snow"},         {"ice", "Snow", "Snow"},               {"pillar", "Architecture", "Architecture"},
++        {"column", "Architecture", "Architecture"}, {"arch", "Architecture", "Architecture"},
++    };
++    return rules;
++}
++
++inline std::pair<std::string, std::string> categoryOf(const std::string &name)
++{
++    const std::string n = lower(name);
++    for (const auto &r : categoryRules())
++        if (n.find(r.word) != std::string::npos) return {r.category, r.tileset};
++    return {"Other", "Exterior"};
++}
++
++// ------------------------------------------------------------------ scanner
++
++class Scanner {
++public:
++    Scanner(const Facts &facts, const Options &opts) : m_facts(facts), m_opts(opts) {}
++
++    // one floor region; call once per region (a stride sample is fine)
++    void add(const Grid &g)
++    {
++        m_tiles += static_cast<long>(g.w) * g.h;
++        auto groundAt = [&](int x, int y) { return g.in(x, y) ? g.at(x, y).ground : 0; };
++        for (int y = 0; y < g.h; ++y)
++            for (int x = 0; x < g.w; ++x) {
++                const Tile &t = g.at(x, y);
++                const int ground = t.ground;
++                if (ground > 0) {
++                    ++m_groundCount[ground];
++                    const int e = groundAt(x + 1, y), s = groundAt(x, y + 1);
++                    if (e > 0 && e != ground) ++m_groundAdj[key2(std::min(ground, e), std::max(ground, e))];
++                    if (s > 0 && s != ground) ++m_groundAdj[key2(std::min(ground, s), std::max(ground, s))];
++                }
++                for (int id : t.items) {
++                    const ItemFact *f = m_facts.get(id);
++                    if (isBorder(id, f)) addBorder(g, x, y, id);
++                    else if (f && f->wall) addWall(g, x, y, id, *f);
++                    else if (isDoodad(id, f)) addDoodad(g, x, y, id);
++                }
++            }
++    }
++
++    Result finish(const Known &known) const
++    {
++        Result r;
++        r.tiles = m_tiles;
++        finishGrounds(known, r);
++        finishWalls(known, r);
++        finishDoodads(known, r);
++        return r;
++    }
++
++private:
++    static uint64_t key2(int a, int b) { return (static_cast<uint64_t>(static_cast<uint32_t>(a)) << 32) | static_cast<uint32_t>(b); }
++    // pair key: a 16 bits, b 16 bits, dx and dy 8 bits each (offset + 128)
++    static uint64_t pairKey(int a, int b, int dx, int dy)
++    {
++        return (static_cast<uint64_t>(a & 0xffff) << 32) | (static_cast<uint64_t>(b & 0xffff) << 16) |
++               (static_cast<uint64_t>((dx + 128) & 0xff) << 8) | static_cast<uint64_t>((dy + 128) & 0xff);
++    }
++
++    std::string groundKey(int id) const
++    {
++        const ItemFact *f = m_facts.get(id);
++        return f && !f->name.empty() ? lower(f->name) : "#" + std::to_string(id);
++    }
++    static bool isBorder(int, const ItemFact *f) { return f && f->border && !f->ground; }
++    bool isDoodad(int, const ItemFact *f) const
++    {
++        if (!f || f->ground || f->border || f->wall || f->skip) return false;
++        return !f->pickupable || m_opts.pickupable;
++    }
++
++    // ---------------- grounds
++    void addBorder(const Grid &g, int x, int y, int id)
++    {
++        ++m_borderSeen[id];
++        const int low = g.at(x, y).ground;
++        const std::string lowKey = groundKey(low);
++        // the higher grounds round the tile, one per name: ids of one name count as one ground (its variations);
++        // each votes with its lowest id there, the family is found later
++        std::map<std::string, int> higher;
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) {
++                if ((!dx && !dy) || !g.in(x + dx, y + dy)) continue;
++                const int o = g.at(x + dx, y + dy).ground;
++                if (o <= 0 || o == low) continue;
++                const std::string k = groundKey(o);
++                if (k == lowKey) continue;
++                const auto it = higher.find(k);
++                if (it == higher.end() || o < it->second) higher[k] = o;
++            }
++        std::vector<uint64_t> expected; // every (higher ground, slot) this tile may hold
++        for (const auto &hk : higher) {
++            const int o = hk.second;
++            auto is = [&](int dx, int dy) {
++                return g.in(x + dx, y + dy) && g.at(x + dx, y + dy).ground > 0 && groundKey(g.at(x + dx, y + dy).ground) == hk.first;
++            };
++            const auto pieces = cinders_tile::borderPieces(is(0, -1), is(1, 0), is(0, 1), is(-1, 0), is(1, -1),
++                                                           is(-1, -1), is(1, 1), is(-1, 1));
++            for (const std::string &p : pieces) {
++                const int slot = cinders_tile::borderSlot(p);
++                if (slot > 0) {
++                    ++m_borderVotes[id][key2(o, slot)];
++                    expected.push_back(key2(o, slot));
++                }
++            }
++            if (low > 0) ++m_borderOver[key2(o, low)];
++        }
++        std::sort(expected.begin(), expected.end());
++        ++m_borderObs[id][expected];
++    }
++
++    // ---------------- walls
++    void addWall(const Grid &g, int x, int y, int id, const ItemFact &f)
++    {
++        const std::string stem = wallStem(f.name.empty() ? "wall " + std::to_string(id) : f.name);
++        auto wallAt = [&](int dx, int dy) {
++            if (!g.in(x + dx, y + dy)) return false;
++            for (int o : g.at(x + dx, y + dy).items) {
++                const ItemFact *of = m_facts.get(o);
++                if (of && of->wall && wallStem(of->name.empty() ? "wall " + std::to_string(o) : of->name) == stem)
++                    return true;
++            }
++            return false;
++        };
++        const int mask = (wallAt(0, -1) ? 1 : 0) | (wallAt(-1, 0) ? 2 : 0) | (wallAt(1, 0) ? 4 : 0) | (wallAt(0, 1) ? 8 : 0);
++        WallStat &w = m_walls[stem];
++        ++w.seen[id];
++        ++w.full[id][mask];
++    }
++
++    // ---------------- doodads
++    void addDoodad(const Grid &g, int x, int y, int id)
++    {
++        ++m_itemCount[id];
++        const int r = m_opts.reach;
++        for (int dy = -r; dy <= r; ++dy)
++            for (int dx = -r; dx <= r; ++dx) {
++                if (!g.in(x + dx, y + dy)) continue;
++                std::set<int> seenHere; // count a partner once per tile
++                for (int o : g.at(x + dx, y + dy).items) {
++                    if (o == id || seenHere.count(o)) continue;
++                    if (!isDoodad(o, m_facts.get(o))) continue;
++                    seenHere.insert(o);
++                    if (id < o) ++m_pairs[pairKey(id, o, dx, dy)]; // each pair once: from its lower id
++                }
++            }
++    }
++
++    struct WallStat {
++        std::map<int, int> seen;
++        std::map<int, std::map<int, int>> full; // id -> mask -> count
++    };
++
++    // ------------------------------------------------------------------ finish: grounds
++    void finishGrounds(const Known &known, Result &r) const
++    {
++        // families: an existing brush, else the same name and seen next to each other minCount times
++        std::vector<int> ids;
++        for (const auto &kv : m_groundCount)
++            if (kv.second >= m_opts.minCount) ids.push_back(kv.first);
++        std::sort(ids.begin(), ids.end());
++        std::map<int, int> parent;
++        for (int id : ids) parent[id] = id;
++        std::function<int(int)> root = [&](int a) { return parent[a] == a ? a : parent[a] = root(parent[a]); };
++        auto join = [&](int a, int b) {
++            const int ra = root(a), rb = root(b);
++            if (ra != rb) parent[std::max(ra, rb)] = std::min(ra, rb);
++        };
++        auto nameOf = [&](int id) {
++            const ItemFact *f = m_facts.get(id);
++            return f ? lower(f->name) : std::string();
++        };
++        std::map<std::string, int> byBrush;
++        for (int id : ids) {
++            const auto kb = known.groundBrush.find(id);
++            if (kb == known.groundBrush.end()) continue;
++            const auto it = byBrush.find(kb->second);
++            if (it == byBrush.end()) byBrush[kb->second] = id;
++            else join(id, it->second);
++        }
++        for (const auto &kv : m_groundAdj) {
++            const int a = static_cast<int>(kv.first >> 32), b = static_cast<int>(kv.first & 0xffffffffu);
++            if (!parent.count(a) || !parent.count(b) || kv.second < m_opts.minCount) continue;
++            const bool ka = known.groundBrush.count(a), kb = known.groundBrush.count(b);
++            if (ka || kb) continue; // a brush's own ids are joined above
++            if (!nameOf(a).empty() && nameOf(a) == nameOf(b)) join(a, b);
++        }
++        std::map<int, std::vector<int>> fam; // root -> ids
++        for (int id : ids) fam[root(id)].push_back(id);
++        std::map<int, int> famOf;
++        for (const auto &kv : fam)
++            for (int id : kv.second) famOf[id] = kv.first;
++
++        // border votes by family
++        std::map<int, std::map<int, std::map<int, int>>> slotVotes; // family -> slot -> piece -> votes
++        std::map<int, std::pair<double, int>> pieceBest;            // piece -> (confidence, family)
++        for (const auto &kv : m_borderVotes) {
++            std::map<uint64_t, int> joined; // (family, slot) -> votes
++            for (const auto &v : kv.second) {
++                const int o = static_cast<int>(v.first >> 32), slot = static_cast<int>(v.first & 0xffffffffu);
++                const auto f = famOf.find(o);
++                if (f != famOf.end()) joined[key2(f->second, slot)] += v.second;
++            }
++            uint64_t best = 0;
++            int bestVotes = 0;
++            for (const auto &j : joined)
++                if (j.second > bestVotes) {
++                    best = j.first;
++                    bestVotes = j.second;
++                }
++            const int seen = m_borderSeen.at(kv.first);
++            if (bestVotes < m_opts.minCount || seen <= 0) continue;
++            const int family = static_cast<int>(best >> 32), slot = static_cast<int>(best & 0xffffffffu);
++            int fits = 0; // times its tile allowed the winning slot
++            for (const auto &obs : m_borderObs.at(kv.first)) {
++                bool ok = false;
++                for (uint64_t e : obs.first) {
++                    const auto f = famOf.find(static_cast<int>(e >> 32));
++                    if (f != famOf.end() && f->second == family && static_cast<int>(e & 0xffffffffu) == slot) ok = true;
++                }
++                if (ok) fits += obs.second;
++            }
++            slotVotes[family][slot][kv.first] += fits;
++            pieceBest[kv.first] = {static_cast<double>(fits) / seen, family};
++        }
++
++        // order: which family lays its border on which
++        std::map<uint64_t, int> over; // (higher family, lower family) -> count
++        for (const auto &kv : m_borderOver) {
++            const int a = static_cast<int>(kv.first >> 32), b = static_cast<int>(kv.first & 0xffffffffu);
++            const auto fa = famOf.find(a), fb = famOf.find(b);
++            if (fa != famOf.end() && fb != famOf.end() && fa->second != fb->second) over[key2(fa->second, fb->second)] += kv.second;
++        }
++
++        // names: the brush name, else the item name; a name two families share gets " (lookid)"
++        std::map<int, std::string> base;
++        std::map<std::string, int> uses;
++        for (const auto &kv : fam) {
++            std::string n;
++            const auto kb = known.groundBrush.find(kv.second.front());
++            if (kb != known.groundBrush.end()) n = kb->second;
++            else {
++                n = nameOf(lookOf(kv.second));
++                if (n.empty()) n = "ground " + std::to_string(lookOf(kv.second));
++            }
++            base[kv.first] = n;
++            ++uses[n];
++        }
++
++        std::map<int, int> z; // family -> z order
++        std::map<int, bool> zKnown;
++        for (const auto &kv : fam) {
++            const auto kb = known.groundBrush.find(kv.second.front());
++            if (kb != known.groundBrush.end() && known.groundZ.count(kb->second)) {
++                z[kv.first] = known.groundZ.at(kb->second);
++                zKnown[kv.first] = true;
++            }
++        }
++        // new families: above every family they border, below every family that borders them; 3 passes settle chains
++        for (int pass = 0; pass < 3; ++pass)
++            for (const auto &kv : fam) {
++                if (zKnown[kv.first]) continue;
++                int lo = -1, hi = 1 << 30;
++                for (const auto &o : over) {
++                    const int a = static_cast<int>(o.first >> 32), b = static_cast<int>(o.first & 0xffffffffu);
++                    const auto rev = over.find(key2(b, a));
++                    const int back = rev == over.end() ? 0 : rev->second;
++                    if (o.second <= back) continue; // the stronger direction wins
++                    if (a == kv.first && z.count(b)) lo = std::max(lo, z[b]);
++                    if (b == kv.first && z.count(a)) hi = std::min(hi, z[a]);
++                }
++                int v = 1000;
++                if (lo >= 0 && hi < (1 << 30)) v = lo + std::max(1, (hi - lo) / 2);
++                else if (lo >= 0) v = lo + 100;
++                else if (hi < (1 << 30)) v = std::max(1, hi - 100);
++                z[kv.first] = v;
++            }
++
++        for (const auto &kv : fam) {
++            GroundProposal p;
++            const auto kb = known.groundBrush.find(kv.second.front());
++            p.existing = kb != known.groundBrush.end();
++            p.lookId = lookOf(kv.second);
++            p.name = base[kv.first];
++            if (!p.existing && uses[p.name] > 1) p.name += " (" + std::to_string(p.lookId) + ")";
++            p.zorder = z[kv.first];
++            for (int id : sortedByCount(kv.second, m_groundCount)) {
++                p.items.push_back({id, m_groundCount.at(id)});
++                p.tiles += m_groundCount.at(id);
++                if (!known.groundBrush.count(id)) p.missing = true;
++            }
++            double confSum = 0.0;
++            const auto sv = slotVotes.find(kv.first);
++            for (int slot = 1; slot < 13; ++slot) {
++                if (sv == slotVotes.end() || !sv->second.count(slot)) continue;
++                std::vector<std::pair<int, int>> pieces(sv->second.at(slot).begin(), sv->second.at(slot).end());
++                std::sort(pieces.begin(), pieces.end(), [](const auto &a, const auto &b) {
++                    return a.second != b.second ? a.second > b.second : a.first < b.first;
++                });
++                double c = 0.0;
++                int total = 0;
++                for (const auto &pc : pieces) total += pc.second;
++                for (const auto &pc : pieces) {
++                    p.slots[static_cast<size_t>(slot)].push_back({pc.first, pc.second});
++                    c += pieceBest.at(pc.first).first * pc.second;
++                    if (!known.borderItems.count(pc.first)) p.missing = true;
++                }
++                p.slotConf[static_cast<size_t>(slot)] = total ? c / total : 0.0;
++                confSum += p.slotConf[static_cast<size_t>(slot)];
++                ++p.filled;
++            }
++            p.conf = p.filled ? (p.filled / 12.0) * (confSum / p.filled) : 0.0;
++            if (p.filled == 0 && !p.missing) continue; // a known ground with nothing to add
++            r.grounds.push_back(p);
++        }
++        std::sort(r.grounds.begin(), r.grounds.end(),
++                  [](const GroundProposal &a, const GroundProposal &b) { return a.name < b.name; });
++    }
++
++    int lookOf(const std::vector<int> &ids) const
++    {
++        int best = 0, n = -1;
++        for (int id : ids) {
++            const auto it = m_groundCount.find(id);
++            const int c = it == m_groundCount.end() ? 0 : it->second;
++            if (c > n || (c == n && id < best)) {
++                best = id;
++                n = c;
++            }
++        }
++        return best;
++    }
++
++    static std::vector<int> sortedByCount(std::vector<int> ids, const std::map<int, int> &count)
++    {
++        std::sort(ids.begin(), ids.end(), [&](int a, int b) {
++            const int ca = count.count(a) ? count.at(a) : 0, cb = count.count(b) ? count.at(b) : 0;
++            return ca != cb ? ca > cb : a < b;
++        });
++        return ids;
++    }
++
++    // ------------------------------------------------------------------ finish: walls
++    void finishWalls(const Known &known, Result &r) const
++    {
++        static const int half[16] = {0, 9, 6, 3, 0, 9, 6, 3, 0, 9, 6, 3, 0, 9, 6, 3};
++        for (const auto &kv : m_walls) {
++            WallProposal p;
++            std::map<int, std::map<int, int>> halfVotes; // half slot -> id -> votes
++            std::map<int, std::map<int, int>> fullVotes; // full slot -> id -> votes
++            double confSum = 0.0;
++            int confN = 0;
++            std::string brush;
++            for (const auto &s : kv.second.seen) {
++                if (s.second < m_opts.minCount) continue;
++                std::map<int, int> h;
++                for (const auto &m : kv.second.full.at(s.first)) {
++                    h[half[m.first]] += m.second;
++                    fullVotes[m.first][s.first] += m.second;
++                }
++                int bestSlot = 0, best = -1;
++                for (const auto &hv : h)
++                    if (hv.second > best) {
++                        best = hv.second;
++                        bestSlot = hv.first;
++                    }
++                halfVotes[bestSlot][s.first] += best;
++                confSum += static_cast<double>(best) / s.second;
++                ++confN;
++                p.tiles += s.second;
++                const auto kb = known.wallBrush.find(s.first);
++                if (kb == known.wallBrush.end()) p.missing = true;
++                else if (brush.empty()) brush = kb->second;
++            }
++            if (!confN) continue;
++            auto ranked = [](const std::map<int, int> &m) {
++                std::vector<Variant> v;
++                for (const auto &e : m) v.push_back({e.first, e.second});
++                std::sort(v.begin(), v.end(), [](const Variant &a, const Variant &b) {
++                    return a.weight != b.weight ? a.weight > b.weight : a.id < b.id;
++                });
++                return v;
++            };
++            for (const auto &hv : halfVotes) p.slots[hv.first] = ranked(hv.second);
++            for (const auto &fv : fullVotes) {
++                if (fv.first == half[fv.first]) continue;
++                const auto v = ranked(fv.second);
++                int total = 0;
++                for (const auto &e : v) total += e.weight;
++                const auto hs = p.slots.find(half[fv.first]);
++                const int halfWinner = hs == p.slots.end() || hs->second.empty() ? 0 : hs->second.front().id;
++                if (v.front().weight >= m_opts.minCount && v.front().weight >= 0.8 * total && v.front().id != halfWinner)
++                    p.slots[fv.first] = {v.front()};
++            }
++            p.conf = confSum / confN;
++            p.existing = !brush.empty();
++            p.name = p.existing ? brush : kv.first;
++            for (int slot : {6, 9, 3, 0})
++                if (p.slots.count(slot) && !p.slots[slot].empty()) {
++                    p.lookId = p.slots[slot].front().id;
++                    break;
++                }
++            r.walls.push_back(p);
++        }
++        std::sort(r.walls.begin(), r.walls.end(), [](const WallProposal &a, const WallProposal &b) { return a.name < b.name; });
++    }
++
++    // ------------------------------------------------------------------ finish: doodads
++    struct Link {
++        int a, b, dx, dy, count;
++        double share; // the lower of the two shares
++    };
++
++    void finishDoodads(const Known &known, Result &r) const
++    {
++        auto countOf = [&](int id) {
++            const auto it = m_itemCount.find(id);
++            return it == m_itemCount.end() ? 0 : it->second;
++        };
++        // the best offset of each pair, then strong and weak links
++        std::map<uint64_t, Link> bestPair; // (a, b) -> link
++        for (const auto &kv : m_pairs) {
++            const int a = static_cast<int>((kv.first >> 32) & 0xffff), b = static_cast<int>((kv.first >> 16) & 0xffff);
++            const int dx = static_cast<int>((kv.first >> 8) & 0xff) - 128, dy = static_cast<int>(kv.first & 0xff) - 128;
++            if (kv.second < m_opts.minCount) continue;
++            const double share = std::min(static_cast<double>(kv.second) / countOf(a), static_cast<double>(kv.second) / countOf(b));
++            const uint64_t k = key2(a, b);
++            const auto it = bestPair.find(k);
++            const bool better = it == bestPair.end() || kv.second > it->second.count ||
++                                (kv.second == it->second.count &&
++                                 std::abs(dx) + std::abs(dy) < std::abs(it->second.dx) + std::abs(it->second.dy));
++            if (better) bestPair[k] = {a, b, dx, dy, kv.second, share};
++        }
++        std::map<int, double> weakest; // id -> the strongest partner share below linkShare
++        std::map<int, int> parent;
++        std::function<int(int)> root = [&](int a) { return parent[a] == a ? a : parent[a] = root(parent[a]); };
++        std::vector<Link> strong;
++        for (const auto &kv : m_itemCount)
++            if (kv.second >= m_opts.minCount) parent[kv.first] = kv.first;
++        for (const auto &kv : bestPair) {
++            const Link &l = kv.second;
++            if (!parent.count(l.a) || !parent.count(l.b)) continue;
++            if (l.share >= m_opts.linkShare) {
++                strong.push_back(l);
++                const int ra = root(l.a), rb = root(l.b);
++                if (ra != rb) parent[std::max(ra, rb)] = std::min(ra, rb);
++            } else if (l.share >= m_opts.weakShare) {
++                weakest[l.a] = std::max(weakest[l.a], l.share);
++                weakest[l.b] = std::max(weakest[l.b], l.share);
++            }
++        }
++        std::map<int, std::vector<int>> groups;
++        for (const auto &kv : parent) groups[root(kv.first)].push_back(kv.first);
++
++        std::map<std::string, DoodadProposal> byName;
++        auto nameOf = [&](int id) {
++            const ItemFact *f = m_facts.get(id);
++            const std::string n = f ? lower(f->name) : std::string();
++            return n.empty() ? "item " + std::to_string(id) : n;
++        };
++        auto touch = [&](const std::string &n) -> DoodadProposal & {
++            DoodadProposal &p = byName[n];
++            if (p.name.empty()) {
++                p.name = n;
++                const auto c = categoryOf(n);
++                p.category = c.first;
++                p.tileset = c.second;
++                p.conf = 1.0;
++            }
++            return p;
++        };
++        std::map<std::string, std::string> brushOfName;
++        for (const auto &g : groups) {
++            const std::vector<int> &ids = g.second;
++            for (int id : ids) {
++                const auto kb = known.doodadBrush.find(id);
++                if (kb != known.doodadBrush.end()) brushOfName[nameOf(ids.front())] = kb->second;
++            }
++            if (ids.size() == 1) {
++                const int id = ids.front();
++                DoodadProposal &p = touch(nameOf(id));
++                p.singles.push_back({id, countOf(id)});
++                p.count += countOf(id);
++                const double c = weakest.count(id) ? 1.0 - weakest[id] : 1.0;
++                p.conf = std::min(p.conf, c);
++                if (!known.doodadBrush.count(id)) p.missing = true;
++                continue;
++            }
++            Composite c = shapeOf(ids, strong, countOf);
++            if (static_cast<int>(c.tiles.size()) > m_opts.maxCompositeTiles) continue;
++            // the name: the most seen name of its items, ties to the lowest id
++            std::map<std::string, int> names;
++            for (int id : ids) names[nameOf(id)] += countOf(id);
++            std::string name;
++            int best = -1;
++            for (const auto &n : names)
++                if (n.second > best) {
++                    best = n.second;
++                    name = n.first;
++                }
++            DoodadProposal &p = touch(name);
++            const size_t alt = c.w > c.h ? 0 : c.h > c.w ? 1 : 2;
++            if (p.alternates.size() < 3) p.alternates.resize(3);
++            p.alternates[alt].push_back(c);
++            p.count += c.count;
++            p.conf = std::min(p.conf, c.conf);
++            p.w = std::max(p.w, c.w);
++            p.h = std::max(p.h, c.h);
++            for (int id : ids)
++                if (!known.doodadBrush.count(id)) p.missing = true;
++        }
++        for (auto &kv : byName) {
++            DoodadProposal &p = kv.second;
++            std::vector<std::vector<Composite>> alts;
++            for (auto &a : p.alternates)
++                if (!a.empty()) {
++                    std::sort(a.begin(), a.end(), [](const Composite &x, const Composite &y) {
++                        return x.count != y.count ? x.count > y.count : x.tiles.front().items.front() < y.tiles.front().items.front();
++                    });
++                    alts.push_back(a);
++                }
++            p.alternates = alts;
++            std::sort(p.singles.begin(), p.singles.end(), [](const Variant &a, const Variant &b) {
++                return a.weight != b.weight ? a.weight > b.weight : a.id < b.id;
++            });
++            p.lookId = !p.singles.empty() ? p.singles.front().id
++                       : !p.alternates.empty() ? p.alternates.front().front().tiles.front().items.front() : 0;
++            const auto bn = brushOfName.find(kv.first);
++            if (bn != brushOfName.end()) {
++                p.existing = true;
++                p.name = bn->second;
++            }
++            r.doodads.push_back(p);
++        }
++        std::sort(r.doodads.begin(), r.doodads.end(), [](const DoodadProposal &a, const DoodadProposal &b) { return a.name < b.name; });
++    }
++
++    template <class CountOf>
++    Composite shapeOf(const std::vector<int> &ids, const std::vector<Link> &strong, CountOf countOf) const
++    {
++        Composite c;
++        std::map<int, std::pair<int, int>> pos;
++        pos[ids.front()] = {0, 0};
++        double conf = 1.0;
++        bool grew = true;
++        while (grew) {
++            grew = false;
++            for (const Link &l : strong) {
++                const bool ha = pos.count(l.a), hb = pos.count(l.b);
++                if (ha && !hb) {
++                    pos[l.b] = {pos[l.a].first + l.dx, pos[l.a].second + l.dy};
++                    conf = std::min(conf, l.share);
++                    grew = true;
++                } else if (hb && !ha) {
++                    pos[l.a] = {pos[l.b].first - l.dx, pos[l.b].second - l.dy};
++                    conf = std::min(conf, l.share);
++                    grew = true;
++                } else if (ha && hb) {
++                    if (pos[l.b].first - pos[l.a].first != l.dx || pos[l.b].second - pos[l.a].second != l.dy)
++                        conf = std::min(conf, 0.5 * l.share); // two links disagree on where a part goes
++                    else
++                        conf = std::min(conf, l.share);
++                }
++            }
++        }
++        int minX = 0, minY = 0, maxX = 0, maxY = 0;
++        for (const auto &p : pos) {
++            minX = std::min(minX, p.second.first);
++            minY = std::min(minY, p.second.second);
++            maxX = std::max(maxX, p.second.first);
++            maxY = std::max(maxY, p.second.second);
++        }
++        std::map<std::pair<int, int>, std::vector<int>> tiles; // (dy, dx) -> ids, top-left first
++        int count = 1 << 30;
++        for (const auto &p : pos) {
++            tiles[{p.second.second - minY, p.second.first - minX}].push_back(p.first);
++            count = std::min(count, countOf(p.first));
++        }
++        for (auto &t : tiles) {
++            std::sort(t.second.begin(), t.second.end());
++            c.tiles.push_back({t.first.second, t.first.first, t.second});
++        }
++        c.count = count;
++        c.conf = conf;
++        c.w = maxX - minX + 1;
++        c.h = maxY - minY + 1;
++        return c;
++    }
++
++    const Facts &m_facts;
++    Options m_opts;
++    long m_tiles = 0;
++    std::map<int, int> m_groundCount;
++    std::map<uint64_t, int> m_groundAdj;
++    std::map<int, int> m_borderSeen;
++    std::map<int, std::map<uint64_t, int>> m_borderVotes; // piece -> (higher ground, slot) -> votes
++    std::map<uint64_t, int> m_borderOver;                // (higher ground, lower ground) -> count
++    std::map<int, std::map<std::vector<uint64_t>, int>> m_borderObs; // piece -> the slots its tile allowed -> times
++    std::map<std::string, WallStat> m_walls;
++    std::map<int, int> m_itemCount;
++    std::unordered_map<uint64_t, int> m_pairs;
++};
++
++// ------------------------------------------------------------------ drafts for brushes.json
++
++inline J::Value weighted(const std::vector<Variant> &v)
++{
++    J::Value a = J::Value::array();
++    for (const Variant &e : v) a.push(J::pair(e.id, std::max(1, e.weight)));
++    return a;
++}
++
++// the 13 slots of a border set: 0, then one id or {"variants": [[id, weight], ...]}
++inline J::Value borderSet(const GroundProposal &p)
++{
++    J::Value a = J::Value::array();
++    a.push(J::Value::number(0));
++    for (int slot = 1; slot < 13; ++slot) {
++        const auto &v = p.slots[static_cast<size_t>(slot)];
++        if (v.empty()) a.push(J::Value::number(0));
++        else if (v.size() == 1) a.push(J::Value::number(v.front().id));
++        else {
++            J::Value o = J::Value::object();
++            o.set("variants", weighted(v));
++            a.push(o);
++        }
++    }
++    return a;
++}
++
++// a "grounds" entry; its outer border is the set borderKey (the caller stores borderSet() under it)
++inline J::Value groundDraft(const GroundProposal &p, const std::string &borderKey)
++{
++    J::Value g = J::Value::object();
++    J::Value borders = J::Value::array();
++    if (p.filled > 0) {
++        J::Value b = J::Value::object();
++        b.set("align", J::Value::string("outer"));
++        b.set("border", J::Value::string(borderKey));
++        b.set("to", J::Value::string("*"));
++        borders.push(b);
++    }
++    g.set("borders", borders);
++    g.set("friends", J::Value::array());
++    g.set("hate_friends", J::Value::boolean(false));
++    g.set("items", weighted(p.items));
++    g.set("lookid", J::Value::number(p.lookId));
++    g.set("optional", J::Value::string(""));
++    g.set("solo_optional", J::Value::boolean(false));
++    g.set("zorder", J::Value::number(p.zorder));
++    return g;
++}
++
++inline J::Value wallDraft(const WallProposal &p)
++{
++    J::Value w = J::Value::object();
++    w.set("lookid", J::Value::number(p.lookId));
++    J::Value items = J::Value::object();
++    for (const auto &s : p.slots)
++        if (!s.second.empty()) items.set(std::to_string(s.first), weighted(s.second));
++    w.set("items", items);
++    return w;
++}
++
++inline J::Value compositeValue(const Composite &c)
++{
++    J::Value o = J::Value::object();
++    o.set("chance", J::Value::number(std::max(1, c.count)));
++    J::Value tiles = J::Value::array();
++    for (const CompositeTile &t : c.tiles) {
++        J::Value tv = J::Value::object();
++        tv.set("dx", J::Value::number(t.dx));
++        tv.set("dy", J::Value::number(t.dy));
++        tv.set("dz", J::Value::number(0));
++        J::Value ids = J::Value::array();
++        for (int id : t.items) ids.push(J::Value::number(id));
++        tv.set("items", ids);
++        tiles.push(tv);
++    }
++    o.set("tiles", tiles);
++    return o;
++}
++
++inline J::Value doodadDraft(const DoodadProposal &p)
++{
++    J::Value d = J::Value::object();
++    d.set("lookid", J::Value::number(p.lookId));
++    J::Value alts = J::Value::array();
++    const size_t n = std::max<size_t>(1, p.alternates.size());
++    for (size_t i = 0; i < n; ++i) {
++        J::Value alt = J::Value::object();
++        alt.set("singles", i == 0 ? weighted(p.singles) : J::Value::array());
++        J::Value comps = J::Value::array();
++        if (i < p.alternates.size())
++            for (const Composite &c : p.alternates[i]) comps.push(compositeValue(c));
++        alt.set("composites", comps);
++        alts.push(alt);
++    }
++    d.set("alternates", alts);
++    return d;
++}
++
++// ------------------------------------------------------------------ labels
++
++inline Label panelTitle() { return {"Auto brushes from map", "Brushes automáticos do mapa"}; }
++inline Label tabGrounds() { return {"Grounds + 12 borders", "Chãos + 12 bordas"}; }
++inline Label tabDoodads() { return {"Doodads & composites", "Doodads e compostos"}; }
++inline Label tabWalls() { return {"Walls", "Paredes"}; }
++inline Label tabPending() { return {"Pending", "Pendentes"}; }
++
++} // namespace cinders_autodoodad
++
++#endif
