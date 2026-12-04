@@ -854,7 +854,7 @@ creatures (O849)" cuts the headers out of the patches, `-Werror` and the sanitiz
 **Checked here.** The series 0001-0060 applies with `check_patches.sh`. The changed C++ files pass `g++ -std=c++20
 -fsyntax-only -Wall -Wextra` against the Qt 6.4 headers of a Linux machine, except `maprhiview.cpp` (0057, 0060):
 Qt 6.4 has no QQuickRhiItem, so its small diff waits for the Windows build. The QML parses with `qmlformat`. Not built
-or run yet.
+or run yet. Built on Windows with the series 0001-0088 (`mapeditor-build.yml`, 2026-12-04).
 
 Left: Draw on floor below for the drag-rectangle fill and the cursor preview; a light disc whose source lies more than
 64 px outside the view; the hourglass on palette cells shown before items.xml loads.
@@ -892,7 +892,7 @@ undo step; nothing changes until a tool is used.
 
 **Checked here.** The series 0001-0080 applies with `check_patches.sh`. The changed C++ files pass `g++ -std=c++20
 -fsyntax-only -Wall -Wextra` against the Qt 6.4 headers; `maprhiview.cpp` is untouched. The QML parses with
-`qmlformat`. Not built or run yet.
+`qmlformat`. Built on Windows with the series 0001-0088 (`mapeditor-build.yml`, 2026-12-04); not tried on a map yet.
 
 Left: cliff face pieces on a raised plateau; creatures in a mirrored paste; bridge ids picked by name; the stairs search
 reach (24 tiles) fixed; Esc does not cancel the teleport B pick (right-click does); hole and ladder ids not checked
@@ -918,7 +918,8 @@ test in `mapeditor/tools/` (CI step "Map editor usability (O851)").
 | 0088 | `cindersemptytile.h`, `emptytile_core_test.cpp` | Tools "Place only on empty tiles (Só em tiles vazios)": scenario panel, full hunts, Lua noise ground and caves, spawn fill, river / lake, plateau and furnish skip a tile that already holds what they would write (a ground, items above the ground, a creature or spawn; a house tile never counts as empty), judged on the map before the run; "N tiles kept" in the status line. |
 
 **Checked here.** The series 0001-0088 applies with `check_patches.sh`. The changed C++ passes `-fsyntax-only` against
-the Qt 6.4 headers and the QML parses with `qmlformat`. Not built or run yet.
+the Qt 6.4 headers and the QML parses with `qmlformat`. The Windows build of `mapeditor-build.yml` (2026-12-04)
+compiles the series 0001-0088. Not tried on a map yet.
 
 ## Findings without a patch yet
 
