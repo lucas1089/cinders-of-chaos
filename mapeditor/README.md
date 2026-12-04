@@ -192,6 +192,7 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0086 room-library | Room and area library dock: committed room chunks with a minimap preview, placed as a paste (O851, below). | None (feature) | n/a |
 | 0087 learn-classes-review | Learn from Map asks Review grounds first: the class of every ground id can be changed (O851, below). | None (feature) | n/a |
 | 0088 fill-empty-only | Tools > Place only on empty tiles for the generators; N tiles kept in the status line (O851, below). | None (feature) | n/a |
+| 0089 editor-followups | Esc cancels the teleport B pick, hole and ladder ids checked, safe spots in Check before saving, bridges by name (O852, below). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -894,11 +895,10 @@ undo step; nothing changes until a tool is used.
 -fsyntax-only -Wall -Wextra` against the Qt 6.4 headers; `maprhiview.cpp` is untouched. The QML parses with
 `qmlformat`. Built on Windows with the series 0001-0088 (`mapeditor-build.yml`, 2026-12-04); not tried on a map yet.
 
-Left: cliff face pieces on a raised plateau; creatures in a mirrored paste; bridge ids picked by name; the stairs search
-reach (24 tiles) fixed; Esc does not cancel the teleport B pick (right-click does); hole and ladder ids not checked
-against items.otb; the house record of Make house is made before the undo step; a changed ground of Replace is
-re-bordered on the floor shown only; the safe spot check is not a pre-save row yet; the map compare
-blocks the editor while the other map loads.
+Left: cliff face pieces on a raised plateau; creatures in a mirrored paste; the stairs search reach (24 tiles) fixed;
+the house record of Make house is made before the undo step; a changed ground of Replace is re-bordered on the floor
+shown only; the map compare blocks the editor while the other map loads. Bridges by name, Esc on the teleport pick,
+the hole and ladder id check and the safe spot rows before saving: patch 0089 (O852, below).
 
 ## Usability (O851)
 
@@ -920,6 +920,27 @@ test in `mapeditor/tools/` (CI step "Map editor usability (O851)").
 **Checked here.** The series 0001-0088 applies with `check_patches.sh`. The changed C++ passes `-fsyntax-only` against
 the Qt 6.4 headers and the QML parses with `qmlformat`. The Windows build of `mapeditor-build.yml` (2026-12-04)
 compiles the series 0001-0088. Not tried on a map yet.
+
+## Follow-ups (O852)
+
+Four gaps of the O850 tools, closed in patch 0089 by new code on top of the earlier patches. The rules are in
+`editor/core/cindersfollowup.h` (no Qt) with the g++ test `mapeditor/tools/followup_core_test.cpp` (CI step "Map
+editor follow-ups (O852)").
+
+- **Link teleports (0069).** While B is picked, Esc cancels the pick, as a right-click does. The status line says so in
+  English and pt-BR.
+- **Hole and ladder (0069).** The hole and ladder ids are checked against the loaded item types first. The hole must
+  exist and change the floor down; the ladder must exist, be usable (or be named a ladder) and change no floor. A
+  refusal names the id and the reason; nothing is placed.
+- **Check before saving (0074).** The safe spot core of 0075 runs on every floor with a spawn (at most 1024 x 1024
+  tiles round the view). New rows: SPAWN_BLOCKED (error), SPAWN_STUCK and SAFE_SPOT (warnings), PILLAR and SPAWN_CAMP
+  (info). "Open tool" opens the safe spot panel.
+- **River brush (0063).** A bridge id the item types do not hold is replaced by a bridge picked by its name, with a
+  note. 0 still means no bridge. The defaults read the heading from the name (horizontal, east, west / vertical,
+  north, south), lowest id first; with no heading word, the first two plain bridges.
+
+**Checked here.** The series 0001-0089 applies with `check_patches.sh`. The changed C++ passes `-fsyntax-only` against
+the Qt 6.4 headers and the QML parses with `qmlformat`. Not built on Windows yet; not tried on a map yet.
 
 ## Findings without a patch yet
 

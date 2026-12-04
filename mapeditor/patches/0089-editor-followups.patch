@@ -1,0 +1,705 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:08:00 +0000
+Subject: [PATCH 89/89] Editor follow-ups: Esc ends the teleport pick, checked
+ ladder ids, safe spots before saving, bridges by name
+
+Four gaps the rule tools of 0063, 0069, 0074 and 0075 left. The rules
+are in a new core without Qt, editor/core/cindersfollowup.h, tested by
+mapeditor/tools/followup_core_test.cpp.
+
+Link teleports: while the second tile (B) is picked, Esc cancels the
+pick, as a right-click does. Esc is used up by the pick; another key
+goes on to the map. The status line says so in English and pt-BR
+("Esc ou clique direito cancela").
+
+Hole and ladder here: before anything is placed, the hole and ladder
+ids are checked against the loaded item types. The hole must exist and
+change the floor down (items.xml floorchange "down", else the
+items.otb flags); the ladder must exist, be usable (items.otb
+"useable", or be named a ladder) and change no floor itself. A refusal
+names the id and the reason, both languages, and places nothing.
+
+Check before saving: the safe spot core of 0075 runs on every floor
+that holds a spawn (at most 1024 x 1024 tiles round the view, the
+other checks' limit, named in the notes) and adds its rows: a spawn on
+a tile no monster can stand on is an error (SPAWN_BLOCKED), stuck
+spawns and safe spots are warnings (SPAWN_STUCK, SAFE_SPOT, with the
+tiles), pillar spots and respawn camping are info (PILLAR,
+SPAWN_CAMP). The rows are sorted and counted again and the verdict
+follows. "Open tool" opens the safe spot panel. The cell reading of
+Find safe spots moved to one helper both use.
+
+River brush: a configured bridge id the loaded item types do not hold
+is replaced by a bridge picked by its name, noted in the status line;
+0 still means no bridge. The brush's defaults read the heading from
+the names (horizontal, east, west for the east-west item; vertical,
+north, south for the other), the lowest id first; with no heading word
+the first two plain bridges, as before.
+---
+ CMakeLists.txt                           |   2 +
+ editor/core/cindersfollowup.h            | 263 +++++++++++++++++++++++
+ editor/map/mapview.h                     |  11 +
+ editor/map/mapview_cinders_p.h           |   1 +
+ editor/map/mapview_cindersfollowup.cpp   | 107 +++++++++
+ editor/map/mapview_cinderslink.cpp       |  22 +-
+ editor/map/mapview_cinderspresave.cpp    |   7 +-
+ editor/map/mapview_cindersriver.cpp      |  18 +-
+ editor/map/mapview_cinderssafespot.cpp   |  26 +--
+ editor/map/mapview_input.cpp             |   1 +
+ editor/qml/EditorScene.qml               |   2 +
+ editor/qml/dialogs/CindersLinkDialog.qml |   2 +-
+ 12 files changed, 426 insertions(+), 36 deletions(-)
+ create mode 100644 editor/core/cindersfollowup.h
+ create mode 100644 editor/map/mapview_cindersfollowup.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 32b4a39..924db25 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -217,6 +217,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersbookmarks.cpp
+     editor/map/mapview_cindersnotes.cpp
+     editor/map/mapview_cindersmeasure.cpp
++    editor/map/mapview_cindersfollowup.cpp
+     editor/map/mapview_cindersroomlib.cpp
+     editor/map/mapview_cindersemptyonly.cpp
+     editor/map/mapview_cinders_p.h
+@@ -264,6 +265,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersbookmarks.h
+     editor/core/cindersnotes.h
+     editor/core/cindersmeasure.h
++    editor/core/cindersfollowup.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersfollowup.h b/editor/core/cindersfollowup.h
+new file mode 100644
+index 0000000..3be7c4d
+--- /dev/null
++++ b/editor/core/cindersfollowup.h
+@@ -0,0 +1,263 @@
++#ifndef CINDERSFOLLOWUP_H
++#define CINDERSFOLLOWUP_H
++
++// Follow-ups of the map editor's rule tools (Cinders of Chaos, O852): the gaps that patches 0063, 0069, 0074 and 0075
++// left, as plain rules.
++//  (a) pickStep(): the second point of "Link teleports" (teleport B) is picked by a left click; Esc or any other mouse
++//      button cancels the pick. Esc and the left click are used up by the pick; a right-click is not, so the map's
++//      menu still opens.
++//  (b) checkHole() / checkLadder(): the hole and ladder ids of "Hole and ladder here" are checked against the loaded
++//      item types before anything is placed. The hole must exist and change the floor down; the ladder must exist,
++//      be usable (or be named a ladder) and not change the floor itself. A refusal names the id and the reason in
++//      English and pt-BR.
++//  (c) addSafeRows(): "Check before saving" gains the rows of "Find safe spots and stuck spawns" (cinderssafespot.h):
++//      a spawn on a blocked tile is an error (the server cannot place it), stuck spawns and safe spots are warnings,
++//      pillar spots and respawn camping are info. The report is sorted and counted again, the verdict too.
++//  (d) pickBridges(): the river brush's bridge items. A configured id the item types do not hold is replaced by a
++//      bridge picked by name: names with "bridge", a heading read from the name (horizontal / east / west, vertical /
++//      north / south), the lowest id first; with no heading word the first two plain bridges, as before.
++//
++// Header only, plain C++17 on top of cinderspresave.h and cinderssafespot.h: no Qt, no I/O. Tested by
++// mapeditor/tools/followup_core_test.cpp.
++
++#include "cinderspresave.h"
++#include "cinderssafespot.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_followup {
++
++// ------------------------------------------------------------------ (a) the pick of teleport B
++
++enum class PickInput { LeftClick, RightClick, OtherButton, Escape, OtherKey };
++
++struct PickStep {
++    bool consumed = false; // the event goes no further
++    bool cancel = false;   // the pick ends with no B
++    bool take = false;     // the clicked tile is B
++};
++
++inline PickStep pickStep(bool picking, PickInput in)
++{
++    PickStep s;
++    if (!picking) return s;
++    switch (in) {
++    case PickInput::LeftClick: s.consumed = s.take = true; break;
++    case PickInput::RightClick: s.cancel = true; break; // the map's menu still opens
++    case PickInput::OtherButton:
++    case PickInput::Escape: s.consumed = s.cancel = true; break;
++    case PickInput::OtherKey: break;
++    }
++    return s;
++}
++
++inline cinders_tile::Label pickPrompt()
++{
++    return {"Link teleports: click the second tile on the map (any floor). Esc or a right-click cancels.",
++            "Ligar teleportes: clique no segundo piso do mapa (qualquer andar). Esc ou clique direito cancela."};
++}
++
++inline cinders_tile::Label pickCancelled()
++{
++    return {"Link teleports: the pick of B was cancelled.", "Ligar teleportes: a escolha de B foi cancelada."};
++}
++
++// ------------------------------------------------------------------ (b) hole and ladder ids
++
++constexpr uint32_t kFloorChangeDown = 1u << 8;   // items.xml floorchange "down", items.otb flag
++constexpr uint32_t kFloorChangeAny = 0x1fu << 8; // down, north, east, south, west
++
++struct ItemFacts {
++    bool exists = false;       // the item types hold the id
++    uint32_t floorChange = 0;  // the floor change bits (kFloorChange*)
++    bool useable = false;      // items.otb "useable"
++    std::string name;
++};
++
++struct IdCheck {
++    bool ok = true;
++    std::string en, pt;
++};
++
++inline std::string lower(std::string s)
++{
++    for (char &c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return s;
++}
++
++inline IdCheck refuseId(const char *what, const char *whatPt, int id, const std::string &en, const std::string &pt)
++{
++    IdCheck c;
++    c.ok = false;
++    c.en = std::string(what) + " item " + std::to_string(id) + " " + en;
++    c.pt = std::string(whatPt) + " " + std::to_string(id) + " " + pt;
++    return c;
++}
++
++inline IdCheck checkHole(int id, const ItemFacts &f)
++{
++    if (id <= 0 || !f.exists) return refuseId("hole", "o buraco", id, "is not in the loaded item types", "não está nos tipos de item carregados");
++    if (!(f.floorChange & kFloorChangeDown))
++        return refuseId("hole", "o buraco", id, "does not change the floor down (items.xml floorchange \"down\")",
++                        "não leva ao andar de baixo (floorchange \"down\" no items.xml)");
++    return {};
++}
++
++inline IdCheck checkLadder(int id, const ItemFacts &f)
++{
++    if (id <= 0 || !f.exists) return refuseId("ladder", "a escada de mão", id, "is not in the loaded item types", "não está nos tipos de item carregados");
++    if (!f.useable && lower(f.name).find("ladder") == std::string::npos)
++        return refuseId("ladder", "a escada de mão", id, "is not usable (items.otb flag \"useable\")",
++                        "não é usável (flag \"useable\" do items.otb)");
++    if (f.floorChange & kFloorChangeAny)
++        return refuseId("ladder", "a escada de mão", id, "changes the floor when stepped on", "troca de andar ao pisar nela");
++    return {};
++}
++
++// the hole first, then the ladder; both reasons when both fail
++inline IdCheck checkHoleAndLadder(int holeId, const ItemFacts &hole, int ladderId, const ItemFacts &ladder)
++{
++    const IdCheck h = checkHole(holeId, hole), l = checkLadder(ladderId, ladder);
++    if (h.ok) return l;
++    if (l.ok) return h;
++    IdCheck c;
++    c.ok = false;
++    c.en = h.en + "; " + l.en;
++    c.pt = h.pt + "; " + l.pt;
++    return c;
++}
++
++// ------------------------------------------------------------------ (c) safe spots in the check before saving
++
++struct SafeTotals {
++    long blocked = 0, stuck = 0, safe = 0, safeTiles = 0, pillar = 0, camp = 0;
++    int floors = 0; // floors read
++};
++
++inline void addTotals(SafeTotals &t, const cinders_safespot::Report &r)
++{
++    using K = cinders_safespot::Kind;
++    t.blocked += r.count(K::SpawnBlocked);
++    t.stuck += r.count(K::SpawnStuck);
++    t.safe += r.count(K::SafeSpot);
++    t.safeTiles += r.safeTiles;
++    t.pillar += r.count(K::Pillar);
++    t.camp += r.count(K::CampPz) + r.count(K::CampFloorChange);
++    ++t.floors;
++}
++
++// sort and count as cinders_presave::check() does
++inline void settle(cinders_presave::Report &rep)
++{
++    using S = cinders_presave::Severity;
++    std::stable_sort(rep.rows.begin(), rep.rows.end(), [](const cinders_presave::Row &a, const cinders_presave::Row &b) {
++        if (a.severity != b.severity) return static_cast<int>(a.severity) < static_cast<int>(b.severity);
++        if (a.count != b.count) return a.count > b.count;
++        return a.code < b.code;
++    });
++    rep.errors = rep.warnings = rep.infos = 0;
++    for (const auto &r : rep.rows) {
++        if (r.severity == S::Error) ++rep.errors;
++        else if (r.severity == S::Warning) ++rep.warnings;
++        else ++rep.infos;
++    }
++    rep.verdict = rep.errors ? 2 : rep.warnings ? 1 : 0;
++}
++
++inline void addSafeRows(cinders_presave::Report &rep, const SafeTotals &t)
++{
++    using S = cinders_presave::Severity;
++    auto add = [&](S s, const char *code, long count, const std::string &en, const std::string &pt, const char *fen, const char *fpt) {
++        if (count > 0) rep.rows.push_back({s, code, count, en, pt, fen, fpt});
++    };
++    add(S::Error, "SPAWN_BLOCKED", t.blocked, "Spawns on a tile no monster can stand on", "Spawns em piso onde monstro não fica",
++        "Move the spawn centre onto a free floor tile", "Mova o centro do spawn para um piso livre");
++    add(S::Warning, "SPAWN_STUCK", t.stuck, "Stuck spawns (their monsters reach too few tiles)", "Spawns presos (os monstros alcançam poucos pisos)",
++        "Open the spawn's room or move the spawn", "Abra a sala do spawn ou mova o spawn");
++    add(S::Warning, "SAFE_SPOT", t.safe,
++        "Safe spots no monster reaches (" + std::to_string(t.safeTiles) + " tiles)",
++        "Pontos seguros que nenhum monstro alcança (" + std::to_string(t.safeTiles) + " pisos)",
++        "Open a way for the monsters or block the spot", "Abra caminho para os monstros ou bloqueie o ponto");
++    add(S::Info, "PILLAR", t.pillar, "Pillar spots with a single approach", "Pontos de pilar com uma só entrada",
++        "Widen the approach if it is abused", "Alargue a entrada se for abusada");
++    add(S::Info, "SPAWN_CAMP", t.camp, "Protection zones or floor changes beside a spawn", "Zonas protegidas ou trocas de andar junto ao spawn",
++        "Move the spawn a few steps away", "Afaste o spawn alguns passos");
++    settle(rep);
++}
++
++// ------------------------------------------------------------------ (d) bridge items by name
++
++struct NamedItem {
++    int id = 0;
++    std::string name;
++};
++
++// 1: runs east-west, 2: runs north-south, 0: no heading in the name
++inline int bridgeHeading(const std::string &name)
++{
++    const std::string n = lower(name);
++    auto has = [&](const char *w) { return n.find(w) != std::string::npos; };
++    const bool h = has("horizontal") || has("east") || has("west") || has("(ew)");
++    const bool v = has("vertical") || has("north") || has("south") || has("(ns)");
++    if (h == v) return 0;
++    return h ? 1 : 2;
++}
++
++struct BridgePick {
++    int h = 0, v = 0;               // the east-west item, the north-south item
++    bool hByName = false, vByName = false;
++    std::vector<std::pair<std::string, std::string>> notes; // en, pt
++};
++
++// wantH / wantV: the configured ids (0: none); items: every item the types hold, with its name. An id of 0 stays 0
++// (no bridge wanted) unless fillEmpty, which gives the defaults of the brush.
++inline BridgePick pickBridges(const std::vector<NamedItem> &items, int wantH, int wantV, bool fillEmpty = false)
++{
++    std::vector<NamedItem> sorted = items;
++    std::sort(sorted.begin(), sorted.end(), [](const NamedItem &a, const NamedItem &b) { return a.id < b.id; });
++    auto exists = [&](int id) {
++        return id > 0 && std::binary_search(sorted.begin(), sorted.end(), NamedItem{id, {}},
++                                            [](const NamedItem &a, const NamedItem &b) { return a.id < b.id; });
++    };
++    std::vector<const NamedItem *> hs, vs, plain;
++    for (const NamedItem &it : sorted) {
++        if (it.id <= 0 || lower(it.name).find("bridge") == std::string::npos) continue;
++        const int k = bridgeHeading(it.name);
++        (k == 1 ? hs : k == 2 ? vs : plain).push_back(&it);
++    }
++    const NamedItem *nameH = !hs.empty() ? hs[0] : !plain.empty() ? plain[0] : nullptr;
++    const NamedItem *nameV = !vs.empty() ? vs[0] : nullptr;
++    if (!nameV)
++        for (const NamedItem *p : plain)
++            if (p != nameH) { nameV = p; break; }
++    if (!nameV) nameV = nameH;
++
++    BridgePick r;
++    auto choose = [&](int want, const NamedItem *byName, int &out, bool &flag, const char *heading, const char *headingPt) {
++        if (exists(want) || (want <= 0 && !fillEmpty)) {
++            out = want > 0 ? want : 0;
++            return;
++        }
++        out = byName ? byName->id : 0;
++        flag = byName != nullptr;
++        const std::string w = std::to_string(want);
++        if (want > 0 && byName)
++            r.notes.push_back({std::string(heading) + " bridge item " + w + " is not in the item types: " + std::to_string(byName->id) + " \"" + byName->name + "\" taken by its name",
++                               std::string("o item de ponte ") + headingPt + " " + w + " não está nos tipos de item: " + std::to_string(byName->id) + " \"" + byName->name + "\" escolhido pelo nome"});
++        else if (want > 0)
++            r.notes.push_back({std::string(heading) + " bridge item " + w + " is not in the item types and no item is named a bridge",
++                               std::string("o item de ponte ") + headingPt + " " + w + " não está nos tipos de item e nenhum item se chama ponte"});
++    };
++    choose(wantH, nameH, r.h, r.hByName, "east-west", "leste-oeste");
++    choose(wantV, nameV, r.v, r.vByName, "north-south", "norte-sul");
++    return r;
++}
++
++} // namespace cinders_followup
++
++#endif
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 5892586..d7a61c2 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -52,6 +52,9 @@ namespace cinders_path { struct CostGrid; struct Pt; }
+ namespace cinders_lightfill { struct Light; }
+ namespace cinders_thin { struct Input; }
+ namespace cinders_link { struct Floors; }
++namespace cinders_followup { struct ItemFacts; struct BridgePick; }
++namespace cinders_presave { struct Report; }
++namespace cinders_safespot { struct Input; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ 
+@@ -1712,6 +1715,14 @@ private:
+     bool cindersThinRegion(int z, int &x0, int &y0, cinders_thin::Input &in, std::vector<std::vector<int>> &indices, QString *error);
+     void cindersLinkFloor(cinders_link::Floors &f, int z, int x0, int y0, int x1, int y1) const;
+     bool cindersLinkPress(QMouseEvent *event);
++    // Cinders of Chaos: follow-ups (mapview_cindersfollowup.cpp, editor/core/cindersfollowup.h, O852): Esc ends the pick
++    // of teleport B; the facts of an item type for the hole and ladder check; the safe spot rows of the check before
++    // saving; one floor's cells of the safe spot core; the river brush's bridge items, by name when an id is missing
++    bool cindersLinkKey(QKeyEvent *event);
++    cinders_followup::ItemFacts cindersItemFacts(int serverId) const;
++    void cindersPresaveSafeRows(cinders_presave::Report &rep, QStringList &notes);
++    void cindersSafeReadFloor(int z, int x0, int y0, int x1, int y1, const QSet<quint64> *selected, cinders_safespot::Input &in) const;
++    cinders_followup::BridgePick cindersBridgePick(int wantH, int wantV, bool fillEmpty) const;
+     // Cinders of Chaos: hunt zones (mapview_cindershuntzone.cpp): a click adds a polygon corner while one is drawn,
+     // Enter / Esc / Backspace close, drop or take back; the zones' cells on the overlay
+     bool cindersZonePress(QMouseEvent *event);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 1522b8c..02a0cb8 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -48,6 +48,7 @@
+ #include "cindersmeasure.h"
+ #include "cindersroomlib.h"
+ #include "cindersemptytile.h"
++#include "cindersfollowup.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersfollowup.cpp b/editor/map/mapview_cindersfollowup.cpp
+new file mode 100644
+index 0000000..e989e17
+--- /dev/null
++++ b/editor/map/mapview_cindersfollowup.cpp
+@@ -0,0 +1,107 @@
++// Cinders of Chaos: follow-ups of the rule tools (editor/core/cindersfollowup.h, O852).
++//  - Link teleports (0069): Esc cancels the pick of the second point, as a right-click does.
++//  - Hole and ladder (0069): the hole and ladder ids are checked against the loaded item types first (the hole changes
++//    the floor down, the ladder is usable and changes no floor); a refusal names the id and nothing is placed.
++//  - Check before saving (0074): the safe spot and stuck spawn findings of 0075 on every floor that holds a spawn
++//    (at most 1024 x 1024 tiles round the view, as the other checks read a floor), as rows with a button to the panel.
++//  - River brush (0063): a bridge id the item types do not hold is replaced by a bridge picked by its name.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QKeyEvent>
++#include <algorithm>
++#include <set>
++
++namespace cfu = cinders_followup;
++namespace css = cinders_safespot;
++
++namespace {
++
++constexpr int kFollowSafeSide = 1024; // as Check reach and Find safe spots read a floor
++constexpr uint32_t kUseableFlag = 1u << 4; // items.otb "useable"
++
++} // namespace
++
++bool MapView::cindersLinkKey(QKeyEvent *event)
++{
++    const cfu::PickStep s = cfu::pickStep(m_cindersLinkPicking, event->key() == Qt::Key_Escape ? cfu::PickInput::Escape : cfu::PickInput::OtherKey);
++    if (s.cancel) {
++        m_cindersLinkPicking = false;
++        setCindersStatus(cindersBoth(cfu::pickCancelled()));
++        emit cindersLinkChanged();
++    }
++    return s.consumed;
++}
++
++cfu::ItemFacts MapView::cindersItemFacts(int serverId) const
++{
++    cfu::ItemFacts f;
++    if (!m_otb || serverId <= 0 || serverId > 65535 || m_otb->rowForServerId(serverId) < 0) return f;
++    f.exists = true;
++    f.floorChange = m_otb->floorChangeFlagsForServerId(serverId);
++    f.useable = (m_otb->rawFlagsForServerId(serverId) & kUseableFlag) != 0;
++    f.name = m_otb->nameForServerId(serverId).toStdString();
++    return f;
++}
++
++// one floor's box into the cells of the safe spot core; only the selected tiles when `selected` is given
++void MapView::cindersSafeReadFloor(int z, int x0, int y0, int x1, int y1, const QSet<quint64> *selected, css::Input &in) const
++{
++    in.w = x1 - x0 + 1;
++    in.h = y1 - y0 + 1;
++    in.cells.assign(static_cast<size_t>(in.w) * static_cast<size_t>(in.h), css::Cell{});
++    in.spawns.clear();
++    auto blocksMonster = [this](const OtbmMapItem &mi) {
++        if (!m_otb) return false;
++        const int id = mi.server_id;
++        if (m_otb->typeForServerId(id) == QLatin1String("magicfield")) return true;
++        if (m_otb->nameForServerId(id).trimmed().endsWith(QLatin1String("field"), Qt::CaseInsensitive)) return true;
++        return m_otb->blocksPathForServerId(id);
++    };
++    m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++        if (selected && !selected->contains(selKey(tile.x, tile.y, z))) return;
++        css::Cell &c = in.cells[static_cast<size_t>(tile.y - y0) * static_cast<size_t>(in.w) + static_cast<size_t>(tile.x - x0)];
++        c.walkable = cindersWalkKind(&tile) != 0 ? 1 : 0;
++        c.pz = (tile.flags & TileProtection) ? 1 : 0;
++        for (const OtbmMapItem &mi : tile.items) {
++            if (blocksMonster(mi)) c.blocksMonster = 1;
++            if (m_otb && (m_otb->floorChangeFlagsForServerId(mi.server_id) != 0
++                          || m_otb->nameForServerId(mi.server_id).contains(QLatin1String("ladder"), Qt::CaseInsensitive)))
++                c.floorChange = 1;
++        }
++        if (tile.spawn_radius > 0) in.spawns.push_back(css::Spawn{tile.x - x0, tile.y - y0, tile.spawn_radius});
++    });
++}
++
++void MapView::cindersPresaveSafeRows(cinders_presave::Report &rep, QStringList &notes)
++{
++    if (!m_otbm || !m_otbm->isLoaded()) return;
++    cfu::SafeTotals totals;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        std::set<int> floors;
++        for (const OtbmTile &tile : m_otbm->tiles())
++            if (tile.spawn_radius > 0) floors.insert(tile.z);
++        for (int z : floors) {
++            int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++            QStringList cut;
++            QString error;
++            if (!cindersRegionBox(z, false, false, 0, 0, kFollowSafeSide, x0, y0, x1, y1, cut, error)) continue;
++            for (const QString &c : cut) notes << QStringLiteral("safe spots, floor %1: %2").arg(z).arg(c);
++            css::Input in;
++            cindersSafeReadFloor(z, x0, y0, x1, y1, nullptr, in);
++            cfu::addTotals(totals, css::analyze(in));
++        }
++    }
++    cfu::addSafeRows(rep, totals);
++}
++
++cfu::BridgePick MapView::cindersBridgePick(int wantH, int wantV, bool fillEmpty) const
++{
++    std::vector<cfu::NamedItem> items;
++    if (m_otb)
++        for (int id = 1; id < 65536; ++id)
++            if (m_otb->rowForServerId(id) >= 0) items.push_back({id, m_otb->nameForServerId(id).toStdString()});
++    return cfu::pickBridges(items, wantH, wantV, fillEmpty);
++}
+diff --git a/editor/map/mapview_cinderslink.cpp b/editor/map/mapview_cinderslink.cpp
+index a7a18bd..230cd04 100644
+--- a/editor/map/mapview_cinderslink.cpp
++++ b/editor/map/mapview_cinderslink.cpp
+@@ -171,7 +171,7 @@ void MapView::cindersLinkStart(int x, int y)
+ void MapView::cindersLinkPickB()
+ {
+     m_cindersLinkPicking = true;
+-    setCindersStatus(QStringLiteral("Link teleports: click the second tile on the map (any floor). A right-click cancels."));
++    setCindersStatus(cindersBoth(cinders_followup::pickPrompt()));
+     emit cindersLinkChanged();
+ }
+ 
+@@ -186,12 +186,16 @@ QVariantMap MapView::cindersLinkState() const
+ // mapview_input.cpp hands the click here while B is being picked
+ bool MapView::cindersLinkPress(QMouseEvent *event)
+ {
+-    if (!m_cindersLinkPicking) return false;
+-    if (event->button() != Qt::LeftButton) {
++    const cinders_followup::PickStep step = cinders_followup::pickStep(
++        m_cindersLinkPicking, event->button() == Qt::LeftButton ? cinders_followup::PickInput::LeftClick
++                              : event->button() == Qt::RightButton ? cinders_followup::PickInput::RightClick
++                                                                    : cinders_followup::PickInput::OtherButton);
++    if (step.cancel) {
+         m_cindersLinkPicking = false;
++        setCindersStatus(cindersBoth(cinders_followup::pickCancelled()));
+         emit cindersLinkChanged();
+-        return event->button() == Qt::RightButton ? false : true;
+     }
++    if (!step.take) return step.consumed;
+     const QPoint tile = tileAtScreen(event->position());
+     m_cindersLinkB = QVector3D(tile.x(), tile.y(), m_navigationController.floor());
+     m_cindersLinkHasB = true;
+@@ -299,6 +303,16 @@ QVariantMap MapView::cindersHoleAndLadder(int x, int y)
+         cindersLinkFloor(f, z, f.x0, f.y0, f.x0 + f.w - 1, f.y0 + f.h - 1);
+         cindersLinkFloor(f, z + 1, f.x0, f.y0, f.x0 + f.w - 1, f.y0 + f.h - 1);
+         r = clk::ladder(f, x, y, z);
++        // O852: the ids must be a hole and a ladder of the loaded item types
++        if (r.ok) {
++            const cinders_followup::IdCheck ids = cinders_followup::checkHoleAndLadder(r.holeId, cindersItemFacts(r.holeId), r.ladderId,
++                                                                                        cindersItemFacts(r.ladderId));
++            if (!ids.ok) {
++                r.ok = false;
++                r.reason = ids.en;
++                r.reasonPt = ids.pt;
++            }
++        }
+         if (r.ok) {
+             CindersEditSave save;
+             cindersBeginEdit(save);
+diff --git a/editor/map/mapview_cinderspresave.cpp b/editor/map/mapview_cinderspresave.cpp
+index f6544f1..345166b 100644
+--- a/editor/map/mapview_cinderspresave.cpp
++++ b/editor/map/mapview_cinderspresave.cpp
+@@ -2,7 +2,8 @@
+ // are run and summed into one list: the map lint counts by code over the whole map (Map errors, O839, with its house
+ // audit), the unreachable pockets of every floor (Check reach, 0061: at most 1024 x 1024 tiles round the view on a
+ // floor larger than that, named in the notes), the creature density of every hunt zone (the Hunt zones panel, 0073),
+-// the houses with problems, the items with no name and the tiles with items but no ground. Each row has its
++// the houses with problems, the items with no name, the tiles with items but no ground and (O852) the safe spots
++// and stuck spawns of every floor with a spawn (Find safe spots, 0075). Each row has its
+ // severity, a one-line fix in English and pt-BR, and the tool that fixes it; the verdict is "Ready to save", "Save with
+ // warnings" or "Fix errors first". Nothing on the map changes.
+ #include "mapview.h"
+@@ -28,6 +29,7 @@ QString toolOf(const std::string &code)
+     if (code == "UNKNOWN_ID") return QStringLiteral("replace");
+     if (code == "UNNAMED") return QStringLiteral("mapStats");
+     if (code == "BAD_INPUT") return QString();
++    if (code.rfind("SPAWN_", 0) == 0 || code == "SAFE_SPOT" || code == "PILLAR") return QStringLiteral("safeSpots"); // O852
+     return QStringLiteral("mapErrors");
+ }
+ 
+@@ -123,7 +125,8 @@ QVariantMap MapView::cindersPresaveCheck()
+         }
+     }
+ 
+-    const cps::Report rep = cps::check(in);
++    cps::Report rep = cps::check(in);
++    cindersPresaveSafeRows(rep, notes); // O852: safe spots and stuck spawns of 0075
+     QVariantList rows;
+     for (const cps::Row &row : rep.rows) {
+         const cinders_tile::Label sev = cps::severityLabel(row.severity);
+diff --git a/editor/map/mapview_cindersriver.cpp b/editor/map/mapview_cindersriver.cpp
+index b350fec..be1ebc6 100644
+--- a/editor/map/mapview_cindersriver.cpp
++++ b/editor/map/mapview_cindersriver.cpp
+@@ -57,6 +57,7 @@ int MapView::cindersWaterPointCount() const
+ }
+ 
+ // the water grounds (names with water, sea, lake, river or swamp first), the bridge items of items.xml and defaults
++// (the defaults by the heading in their names, O852)
+ QVariantMap MapView::waterInfo()
+ {
+     QVariantMap result;
+@@ -83,16 +84,16 @@ QVariantMap MapView::waterInfo()
+     }
+     std::sort(wet.begin(), wet.end());
+     std::sort(dry.begin(), dry.end());
++    // the bridges by name; the defaults by the heading their names give (O852, cindersfollowup.h)
+     QVariantList bridges;
+-    int horizontal = 0, vertical = 0;
+     if (m_otb)
+         for (int id = 1; id < 65536; ++id) {
+             const QString name = m_otb->nameForServerId(id);
+             if (!name.contains(QLatin1String("bridge"), Qt::CaseInsensitive)) continue;
+             bridges.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("name"), name}});
+-            if (!horizontal) horizontal = id;
+-            else if (!vertical) vertical = id;
+         }
++    const cinders_followup::BridgePick pick = cindersBridgePick(0, 0, true);
++    const int horizontal = pick.h, vertical = pick.v;
+     result.insert(QStringLiteral("success"), true);
+     result.insert(QStringLiteral("grounds"), QVariant(wet + dry));
+     result.insert(QStringLiteral("water"), water);
+@@ -259,8 +260,15 @@ QVariantMap MapView::layWater(const QVariantMap &given)
+     } else {
+         cindersDropMarks("water");
+     }
+-    const int bridgeH = options.value(QStringLiteral("bridgeH")).toInt();
+-    const int bridgeV = options.value(QStringLiteral("bridgeV")).toInt();
++    int bridgeH = options.value(QStringLiteral("bridgeH")).toInt();
++    int bridgeV = options.value(QStringLiteral("bridgeV")).toInt();
++    if (!c.bridges.empty()) {
++        // O852: an id the loaded item types do not hold is replaced by a bridge picked by its name
++        const cinders_followup::BridgePick pick = cindersBridgePick(bridgeH, bridgeV, false);
++        bridgeH = pick.h;
++        bridgeV = pick.v;
++        for (const auto &n : pick.notes) notes << QString::fromStdString(n.first) + QStringLiteral(" (") + QString::fromStdString(n.second) + QLatin1Char(')');
++    }
+     int laid = 0, bridges = 0;
+     if (!preview) {
+         std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
+diff --git a/editor/map/mapview_cinderssafespot.cpp b/editor/map/mapview_cinderssafespot.cpp
+index 38afc91..4636452 100644
+--- a/editor/map/mapview_cinderssafespot.cpp
++++ b/editor/map/mapview_cinderssafespot.cpp
+@@ -115,30 +115,8 @@ QVariantMap MapView::cindersSafeSpots(const QVariantMap &options)
+             result.insert(QStringLiteral("error"), QStringLiteral("Find safe spots: %1.").arg(error));
+             return result;
+         }
+-        in.w = x1 - x0 + 1;
+-        in.h = y1 - y0 + 1;
+-        in.cells.assign(static_cast<size_t>(in.w) * static_cast<size_t>(in.h), css::Cell{});
+-        const QSet<quint64> &selected = m_selectionController.selected();
+-        auto blocksMonster = [this](const OtbmMapItem &mi) {
+-            if (!m_otb) return false;
+-            const int id = mi.server_id;
+-            if (m_otb->typeForServerId(id) == QLatin1String("magicfield")) return true;
+-            if (m_otb->nameForServerId(id).trimmed().endsWith(QLatin1String("field"), Qt::CaseInsensitive)) return true;
+-            return m_otb->blocksPathForServerId(id);
+-        };
+-        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
+-            if (selection && !selected.contains(selKey(tile.x, tile.y, z))) return;
+-            css::Cell &c = in.cells[static_cast<size_t>(tile.y - y0) * static_cast<size_t>(in.w) + static_cast<size_t>(tile.x - x0)];
+-            c.walkable = cindersWalkKind(&tile) != 0 ? 1 : 0;
+-            c.pz = (tile.flags & TileProtection) ? 1 : 0;
+-            for (const OtbmMapItem &mi : tile.items) {
+-                if (blocksMonster(mi)) c.blocksMonster = 1;
+-                if (m_otb && (m_otb->floorChangeFlagsForServerId(mi.server_id) != 0
+-                              || m_otb->nameForServerId(mi.server_id).contains(QLatin1String("ladder"), Qt::CaseInsensitive)))
+-                    c.floorChange = 1;
+-            }
+-            if (tile.spawn_radius > 0) in.spawns.push_back(css::Spawn{tile.x - x0, tile.y - y0, tile.spawn_radius});
+-        });
++        // the cells as the check before saving reads them (mapview_cindersfollowup.cpp)
++        cindersSafeReadFloor(z, x0, y0, x1, y1, selection ? &m_selectionController.selected() : nullptr, in);
+     }
+     const css::Report r = css::analyze(in, o);
+     for (const std::string &n : r.notes) notes << QString::fromStdString(n);
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+index 319cab1..711e0da 100644
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -917,6 +917,7 @@ void MapView::keyPressEvent(QKeyEvent *event)
+     if (cindersWaterKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter lays the river, Esc drops its points
+     if (cindersZoneKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter closes a hunt zone polygon, Esc drops it
+     if (cindersMeasureKey(event)) { event->accept(); return; } // Cinders of Chaos: Esc ends Measure
++    if (cindersLinkKey(event)) { event->accept(); return; } // Cinders of Chaos: Esc ends the pick of teleport B (O852)
+     if (m_generationPaintMode && event->key()==Qt::Key_Escape) {m_generationPaintMode=0;m_generationDrawing=false;emit generationMaskChanged();emit generationBrushStopped();event->accept();return;}
+ 
+     const auto matches = [this, event](const char *id, const char *defaultShortcut) {
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 5b86122..e5c194d 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -1862,6 +1862,8 @@ DmeWindow {
+             cindersReplacePrefs.shown = true;
+         else if (tool === "mapStats")
+             cindersMapStatsDialog.open();
++        else if (tool === "safeSpots")
++            cindersSafeSpotPrefs.shown = true;
+     }
+     QtObject {
+         id: cindersPresaveDialog
+diff --git a/editor/qml/dialogs/CindersLinkDialog.qml b/editor/qml/dialogs/CindersLinkDialog.qml
+index 9841db1..fdd5fdd 100644
+--- a/editor/qml/dialogs/CindersLinkDialog.qml
++++ b/editor/qml/dialogs/CindersLinkDialog.qml
+@@ -141,7 +141,7 @@ DmeDialog {
+             }
+             Text {
+                 color: "#c9d1d9"
+-                text: "B: " + (dialog.link.picking ? "click a tile on the map..." : dialog.link.hasB ? dialog.link.bx + ", " + dialog.link.by + ", " + dialog.link.bz : "not picked")
++                text: "B: " + (dialog.link.picking ? "click a tile on the map (Esc cancels)..." : dialog.link.hasB ? dialog.link.bx + ", " + dialog.link.by + ", " + dialog.link.bz : "not picked")
+             }
+             DmeCheckBox {
+                 text: dialog.mapCtrl.cindersRuleLabel("linkOneWay")
