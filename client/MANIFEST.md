@@ -9037,20 +9037,31 @@ The Sky continent of the world generator (O855): a heaven that lost its war, pal
 pieces (O746): no art file is read, no outside art, no service; integer drawing (the seeded generator, wobble and grain of
 gen_cliff_art.py), so the bytes are the same on every machine.
 
-- **Pieces (106).** Grounds: `sky_marble` (cracked ivory marble, gold grout, pale blue veins), `sky_rot` (gilded tiles eaten by
-  green-grey rot), `sky_blood` (bone marble soaked in fresh and dried blood), `sky_cloud` (grey cloud lumps with sickly shadows,
-  tiles both ways), `sky_ash` (marble under ash drifts), three variants each; `sky_void` (the pale open sky below, two
-  variants, not walkable). Borders: the 12 pieces of each walkable family in the planner order (`n e s w cnw cne csw cse dnw dne
-  dse dsw`, gen_editor_brushes SLOTS). Void edge: south face a / b / end, east face a / b / end, inner and outer corner, laid on a
-  void tile by its north, west and north-west floor neighbours (`void_edge_piece`). Decor: standing and toppled pillar, headless
-  angel (2x2), feathers, gold rubble, blood pool, two splatters, broken halo (lit), torn banner, burnt altar (2x2, lit),
-  broken reliquary (decor only, not a container), stained glass, chains. Walls: marble cubes one floor high with blood run down
-  (h a / b, v, corner, pole, broken gap h / v).
-- **Colours.** Every colour from a theme of style_palettes.json: azurevigil (sky marble, glass), gildcrown (halo, gold rubble),
-  bloodmoon (blood marble, void faces, walls, statues, altar, feathers, blood), blightfang (rot, ash, chains), rimewraith (cloud,
-  void). Alpha 0 / 255; 144 only on the glow of the halo and the altar, which flicker in four phases of 200 ms with a light of
-  level 2.
-- **Ids.** Client 45264-45369 after the 45,263 items of pair 96 (pairs 94-96 added no items); server id + 4000.
+- **Pieces (115).** Grounds: `sky_marble` (aged ivory flagstones: cracks that cross the tile edges, chips, a stone gone, grime,
+  rot, soot, old blood; six variants), `sky_rot` (tarnished gold flagstones, the gilding flaked off, green-grey rot in the joints
+  and over the stones), `sky_blood` (flagstones under a sheet of blood: bone chips breaking through, a deep pool with clots,
+  drag streaks), `sky_cloud` (dull grey cloud lumps with sickly shadows, tiles both ways), `sky_ash` (marble under ash and soot
+  drifts), three variants each; `sky_void` (the open sky far below at dusk, two variants, not walkable). Borders: the 12 pieces
+  of each walkable family in the planner order (`n e s w cnw cne csw cse dnw dne dse dsw`, gen_editor_brushes SLOTS); marble
+  over cloud is a raised outlined lip, blood, rot and ash spread as a ragged stain without an outline. Void edge: south face a /
+  b / end, east face a / b / end, inner and outer corner, laid on a void tile by its north, west and north-west floor neighbours
+  (`void_edge_piece`). Decor: standing and toppled pillar, headless angel (2x2), feathers, gold rubble, blood pool, two
+  splatters, broken halo (lit), torn banner, burnt altar (2x2, lit), broken reliquary (decor only, not a container), stained
+  glass, chains; O858: fallen giant angel (3x2, the head and a wing tip broken off), collapsed archway (2x2), burnt throne
+  (2x2), broken spears (1x2), bloody feathers, shattered bell (2x2). Walls: marble cubes one floor high with blood run down
+  (h a / b, v, corner, pole, broken gap h / v). Stone pieces carry patches of grime (`weather`).
+- **Second pass (O858, 2026-12-04).** The first pass read as water and a clean floor. The void is now a dusky violet-grey
+  depth, low contrast, with far wisps, ash flakes and a rare falling feather; the floors stand out over it. The flagstone
+  grounds share one joint net on the tile edges (`edge_joint`: the joint wanders between the last row of one tile and the first
+  of the next, parts of it filled with dirt) and cracks cross the tile edges only at fixed ports (`PORTS`), so cracks line up
+  between neighbours. Blood is pooled and dragged, not striped. The cream is toned to aged ivory and dirty bone. Ids above
+  45369 stay; the nine new pieces are appended at the end.
+- **Colours.** Every colour from a theme of style_palettes.json: azurevigil (sky marble with its grime, olive rot, brown dried
+  blood and soot, glass), gildcrown (halo, gold rubble, bell), bloodmoon (blood marble, void faces, walls, statues, altar,
+  throne, spears, feathers, blood), blightfang (rot, ash, chains), rimewraith (cloud, void). Alpha 0 / 255; 144 only on the
+  glow of the halo and the altar, which flicker in four phases of 200 ms with a light of level 2.
+- **Ids.** Client 45264-45378 after the 45,263 items of pair 96 (pairs 94-96 added no items); server id + 4000. O858 appended
+  45370-45372 (marble d, e, f) and 45373-45378 (fallen angel, archway, throne, spears, bloody feathers, bell).
 - **Checks.** `check`: table rules, sums, ids file, each piece's own rules, `style_check` (the outline rule waived on full tiles,
   borders and faces; the colour count and the rim light waived on a sliver of fewer than 140 opaque pixels), the cloud seams,
   the border sides repeat, the faces join. `sheets OUT_DIR` and `preview OUT_DIR` (a sample island on the void, PNG and a

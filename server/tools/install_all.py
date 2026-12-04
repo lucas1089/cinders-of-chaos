@@ -100,9 +100,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                string lights that twinkle, wreaths, wall pieces, arches; O792; client pair 93, client ids 44606-45263, server ids
                48606-49263) in items.otb / items.xml for the seasonal city layer (data/scripts/chaos/xmas_decor.lua) and the map
                editor (README "Christmas decor (O792)"; waits for config.lua chaosClientPair >= 93)
-  ruinedheaven tools/install_ruined_heaven.py     the 106 ruined heaven pieces of the Sky continent drawn by code (sky grounds,
+  ruinedheaven tools/install_ruined_heaven.py     the 115 ruined heaven pieces of the Sky continent drawn by code (sky grounds,
                their border pieces, the void edge, broken pillars, a headless angel, blood, walls; O857; client pair 97, client ids
-               45264-45369, server ids 49264-49369) in items.otb / items.xml for the area generator and the map editor (README
+               45264-45378, server ids 49264-49378) in items.otb / items.xml for the area generator and the map editor (README
                "Ruined heaven (O857)"; waits for config.lua chaosClientPair >= 97)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
@@ -1036,7 +1036,7 @@ def step_ruinedheaven(server, data, ctx):
     return tool_result_warn(run_tool(args, 'install_ruined_heaven.py'))
 
 
-STEPS.insert(STEPS.index('xmasdecor') + 1, 'ruinedheaven')  # right after the Christmas decor (client ids 45264-45369 appended to pair 97)
+STEPS.insert(STEPS.index('xmasdecor') + 1, 'ruinedheaven')  # right after the Christmas decor (client ids 45264-45378 appended to pair 97)
 
 
 def step_ownerdecor(server, data, ctx):

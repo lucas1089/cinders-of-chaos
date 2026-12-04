@@ -17,16 +17,21 @@ No art file is read and no outside art or service is used: every pixel comes fro
 generator of gen_cliff_art.py, so the same bytes on every machine). Only the committed table, the sums and the ids file are in git;
 `check` draws the pieces again and holds them to the sums.
 
-The look: pale and lit, rotting and bloody. Every colour is one of a theme of style_palettes.json: azurevigil (the cracked ivory sky
-marble with its gold grout and pale blue veins, the stained glass), gildcrown (the broken halo, the gold rubble), bloodmoon (the bone
-marble soaked in blood, the void edge faces, the walls, the pillars, the headless angel, the banner, the burnt altar, the feathers, the
-blood), blightfang (the rotting gilded floor, the ash-strewn marble, the chains), rimewraith (the grey sickly cloud ground and the pale
-open sky below). Alpha is 0 or 255, and 144 only on the glow of the two lit pieces (the halo and the altar, four phases each, a faint
+The look: pale and lit, rotting and bloody. Every colour is one of a theme of style_palettes.json: azurevigil (the aged ivory sky
+marble with its grime, olive rot, brown dried blood and soot, the stained glass), gildcrown (the broken halo, the gold rubble, the
+bell), bloodmoon (the bone marble soaked in blood, the void edge faces, the walls, the pillars, the angels, the banner, the burnt altar
+and throne, the spears, the feathers, the blood), blightfang (the rotting gilded floor, the ash-strewn marble, the chains), rimewraith
+(the grey sickly cloud ground and the dusky open sky far below).
+
+Second pass (O858, review 2026-12-04): the void a dusky violet-grey depth, low contrast, with far wisps, ash flakes and a rare feather
+(it read as water); the flagstone grounds share one joint net on the tile edges (edge_joint: the joint wanders between the last row of
+a tile and the first of the next, dirt-filled in parts) and cracks cross the edges only at fixed ports (PORTS), so neighbours line up;
+the marble in six variants (STONES), blood pooled and dragged, stain borders without an outline, stone decor weathered (weather). Alpha is 0 or 255, and 144 only on the glow of the two lit pieces (the halo and the altar, four phases each, a faint
 flickering light). A piece of fewer than SLIVER opaque pixels (a corner sliver, a splatter) is not judged on its colour count and rim
 light by style_check: it has too few pixels for them.
 
-Pieces (106 items; the kinds and their item flags in KINDS):
-  grounds      five walkable families of three variants (sky_marble, sky_rot, sky_blood, sky_cloud, sky_ash) and the open sky
+Pieces (115 items; the kinds and their item flags in KINDS):
+  grounds      five walkable families of three variants, sky_marble six (sky_marble, sky_rot, sky_blood, sky_cloud, sky_ash) and the open sky
                below (sky_void, two variants, not walkable)
   borders      12 per walkable family in the planner's border order (n e s w cnw cne csw cse dnw dne dse dsw; the editor brushes'
                gen_editor_brushes.SLOTS): the family drawn over a lower one with a broken, outlined edge
@@ -40,12 +45,13 @@ Pieces (106 items; the kinds and their item flags in KINDS):
                    only NW           outer                 the two spills of the north-west floor's corner
   decor        a standing broken pillar (1x2), a toppled pillar (2x1), the headless angel statue (2x2), fallen feathers, gold
                rubble, a blood pool, two blood splatters, the broken halo (lit), a torn banner (1x2), the burnt altar (2x2, lit),
-               a broken reliquary, stained glass shards, broken chains
+               a broken reliquary, stained glass shards, broken chains; O858: the fallen giant angel (3x2, broken wing), a
+               collapsed archway (2x2), the burnt throne (2x2), broken spears (1x2), bloody feathers, the shattered bell (2x2)
   walls        the ruined marble wall as cubes one floor high (2x2, the dark tile walls' projection): horizontal a / b, vertical,
                corner, pole, and the broken gaps (low rubble) horizontal and vertical, with blood run down the faces
 
-Ids: 106 items appended to pair 96 (45,263 items; the Christmas decor of pair 93 ends at 45263, pairs 94-96 added no item) at client
-ids 45264-45369, server id = client id + 4000 (49264-49369, the decor flames rule). Server step: server/tools/install_ruined_heaven.py
+Ids: 115 items appended to pair 96 (45,263 items; the Christmas decor of pair 93 ends at 45263, pairs 94-96 added no item) at client
+ids 45264-45378, server id = client id + 4000 (49264-49378, the decor flames rule; O858 appended 45370-45378 after wall_gap_v). Server step: server/tools/install_ruined_heaven.py
 (install_all step `ruinedheaven`, behind client_pair.PAIR_RUINED_HEAVEN = 97); the area generator's families sky_* (areagen_config.lua
 `sky`, theme sky_ruin) join only a def that asks for them with opts.clientPair 97 or more. Needs numpy and Pillow (the fx venv of CI), ffmpeg for `preview`.
 """
@@ -111,11 +117,14 @@ LIGHT_LEVEL = 2
 # palettes: theme of style_palettes.json and the ramps (materials) of its colours in use
 PALETTES = {
     'azure': dict(theme='azurevigil', outline=['#020101', '#040404'], ramps={
-        'marble': ['#fefdfe', '#f4fefb', '#f7f7f2', '#fcedbd', '#caf5ec', '#f3e9b1', '#d7ce90', '#b7ae92', '#6f8d8c', '#6e6b51',
-                   '#5e5960'],
+        'marble': ['#fefdfe', '#f7f7f2', '#fcedbd', '#f3e9b1', '#d7ce90', '#b7ae92', '#9e7d56'],
+        'grime': ['#b7ae92', '#9e7d56', '#6e6b51', '#5e5960', '#3c4030'],
+        'rot': ['#6f8d8c', '#6e6b51', '#3c4030', '#222e29'],
+        'dried': ['#9e5b43', '#6d3a2e', '#562924', '#3a1a14'],
+        'soot': ['#5e5960', '#373737', '#181818', '#1d2321'],
+        'crack': ['#584121', '#373737', '#3a1a14', '#1d2321', '#181818'],
         'vein': ['#94e1ea', '#73b3ce', '#59b0d6', '#6195c3', '#62729e', '#3d7497'],
         'gold': ['#f0cc6a', '#debb6e', '#e1b345', '#d6a23d', '#bc9853', '#ba8d51', '#9f7024', '#8c6d3c', '#815824', '#6d5529'],
-        'crack': ['#584121', '#373737', '#562924', '#3b2b14', '#3a1a14'],
         'glass_b': ['#94e1ea', '#73b3ce', '#44a7d0', '#2271a5', '#1d445e'],
         'glass_v': ['#ef75f5', '#af92dd', '#aa34e8', '#6f1ab6'],
         'glass_g': ['#fcedbd', '#f0cc6a', '#d6a23d', '#9f7024'],
@@ -125,10 +134,12 @@ PALETTES = {
         'marble': ['#fffff4', '#fffeff', '#faf6ca', '#c0baaa', '#ad9d86', '#8f81a0', '#635a85'],
         'gold': ['#fefbbd', '#f9eda0', '#f9e967', '#f6d977', '#f7d857', '#e6c465', '#d9af53', '#c69f4e', '#c19343', '#ad7f39',
                  '#885a14', '#68440c', '#4f2205'],
-        'crack': ['#533b34', '#4b2e1b', '#3a210f', '#291506']}),
+        'crack': ['#533b34', '#4b2e1b', '#3a210f', '#291506'],
+        'red': ['#db2d1c', '#ac190f', '#4f2205']}),
     'blood': dict(theme='bloodmoon', outline=['#050000', '#060303'], ramps={
         'marble': ['#faf9fa', '#f5f3ed', '#c4b6b5', '#b3977b', '#8d766b', '#7f6050', '#68504b', '#584a4c', '#5b3e38', '#4b302e'],
-        'cream': ['#fbedc7', '#ffe1b5', '#e7b679'],
+        'cream': ['#f5f3ed', '#c4b6b5', '#b3977b'],
+        'soot': ['#0d0809', '#250b0e', '#3a2325', '#584a4c'],
         'gold': ['#f9d086', '#e9c67d', '#e5b45c', '#cea365', '#b27a46', '#a57b54', '#804f33', '#623721'],
         'blood': ['#b85d4a', '#bc3144', '#a93132', '#952e2e', '#7f2e30', '#90122b', '#791c1d', '#7a0d20', '#671815', '#6b1019',
                   '#4f0e16', '#381216'],
@@ -143,11 +154,12 @@ PALETTES = {
         'rot': ['#9dd2a3', '#82a683', '#4c7f5c', '#335e44', '#55655d', '#3b4f45', '#374740', '#2a3734', '#14281e'],
 }),
     'rime': dict(theme='rimewraith', outline=['#010507', '#020203'], ramps={
-        'cloud': ['#f6f8f8', '#e0f1f1', '#afd9e2', '#99b3b9', '#84748e', '#677579', '#545267', '#41505b', '#34454b'],
+        'cloud': ['#afd9e2', '#99b3b9', '#84748e', '#677579', '#545267', '#41505b'],
         'sick': ['#6daba4', '#658f88', '#5e9c95', '#43827b', '#507e7e', '#4f7174', '#416e70', '#416166', '#335a5e', '#315059',
                  '#243f47'],
-        'haze': ['#f6f8f8', '#dcfffe', '#e0f1f1', '#afd9e2', '#8bfffa', '#99b3b9', '#71b4b4', '#6bc3be'],
-        'wisp': ['#d7c6ad', '#ae9b84', '#84748e', '#677579', '#745b89']}),
+        'abyss': ['#232a3a', '#2b313c', '#303043', '#3c394e', '#503f60', '#41505b', '#545267'],
+        'mist': ['#615474', '#677579', '#84748e'],
+        'fall': ['#ae9b84', '#d7c6ad', '#e0f1f1']}),
 }
 
 FIELDS = ['key', 'group', 'family', 'piece', 'client_id', 'server_id', 'name', 'kind', 'w', 'h', 'phases', 'ms', 'flags',
@@ -177,6 +189,18 @@ OBJECTS = [
     ('wall_gap_h', 'ruined heaven broken wall', 'stump', 2, 2, 'blood', 'a low broken wall east-west (rubble, blocks)'),
     ('wall_gap_v', 'ruined heaven broken wall north-south', 'stump', 2, 2, 'blood', 'a low broken wall north-south (rubble, blocks)'),
 ]
+# the second pass (O858): bigger and more broken ruins, appended after wall_gap_v
+OBJECTS2 = [
+    ('angel_fallen', 'ruined heaven fallen giant angel', 'stump', 3, 2, 'blood',
+     'a giant angel statue fallen on its back, the head broken off beside it, one wing snapped, blood under the neck'),
+    ('arch_collapsed', 'ruined heaven collapsed archway', 'stump', 2, 2, 'blood',
+     'an archway fallen in: one pier standing with the spring of the arch, the other snapped, the voussoirs on the floor'),
+    ('throne_burnt', 'ruined heaven burnt throne', 'stump', 2, 2, 'blood', 'a high-backed gilded throne burnt black, blood on the seat'),
+    ('spears', 'ruined heaven broken spears', 'stump', 1, 2, 'blood', 'broken spears driven into the floor, a torn pennant, blood'),
+    ('feathers_bloody', 'ruined heaven bloody feathers', 'decor', 1, 1, 'blood', 'torn feathers scattered in a smear of blood'),
+    ('bell_shattered', 'ruined heaven shattered bell', 'stump', 2, 2, 'gild', 'a great gold bell fallen on its side, cracked open, a shard gone'),
+]
+MORE_MARBLE = 'def'
 LIT = ('halo', 'altar')
 SLIVER = 140      # opaque pixels: below it a piece is a sliver (see style_problems)
 
@@ -218,13 +242,20 @@ def pieces():
     for key, name, kind, w, h, pal, note in OBJECTS:
         row(key, 'wall' if key.startswith('wall_') else 'decor', 'sky', key, name, kind, w, h, theme=PALETTES[pal]['theme'],
             note=note, light=LIGHT_COLOURS.get(key))
+    # the second pass (O858), appended so every id above stays: three more marble variants, then the bigger ruins
+    for v in MORE_MARBLE:
+        row('sky_marble_%s' % v, 'ground', 'sky_marble', 'ground_' + v, 'ruined heaven %s %s' % (FAMILY_WORDS['sky_marble'], v),
+            'ground', theme=PALETTES[FAMILY_PAL['sky_marble']]['theme'], note='walkable ground, variant %s' % v,
+            minimap=MINIMAP['sky_marble'])
+    for key, name, kind, w, h, pal, note in OBJECTS2:
+        row(key, 'decor', 'sky', key, name, kind, w, h, theme=PALETTES[pal]['theme'], note=note, light=LIGHT_COLOURS.get(key))
     return out
 
 
 FACE_NOTE = {'face_s_a': 'N, not W, NW', 'face_s_b': 'N, not W, NW (second variant)', 'face_s_end': 'N, not W, no NW',
              'face_e_a': 'W, not N, NW', 'face_e_b': 'W, not N, NW (second variant)', 'face_e_end': 'W, not N, no NW',
              'inner': 'N and W', 'outer': 'only NW'}
-OBJECT_PAL = {k: pal for k, _n, _k, _w, _h, pal, _note in OBJECTS}
+OBJECT_PAL = {k: pal for k, _n, _k, _w, _h, pal, _note in OBJECTS + OBJECTS2}
 
 
 def palette_of(r):
@@ -239,7 +270,7 @@ def table_errors(rows):
     errs = []
     if [int(r['client_id']) for r in rows] != list(range(FIRST, FIRST + len(rows))):
         errs.append('client ids are not %d.. in order' % FIRST)
-    want = len(FAMILIES) * 3 + 2 + len(FAMILIES) * len(LIP) + len(FACES) + len(OBJECTS)
+    want = len(FAMILIES) * 3 + 2 + len(FAMILIES) * len(LIP) + len(FACES) + len(OBJECTS) + len(MORE_MARBLE) + len(OBJECTS2)
     if len(rows) != want:
         errs.append('%d rows, want %d' % (len(rows), want))
     if len({r['key'] for r in rows}) != len(rows):
@@ -439,146 +470,410 @@ def pgrain(seed, passes=2):
 
 
 # ------------------------------------------------------------------------------------------------------------- grounds
-def slab(cv, seed, mat='marble', base=236, seam_mat='gold', seam_L=150, edge=True, vein='vein', vein_L=150):
-    """a marble slab of one tile: mottled body, veins, a lit top-left bevel, a shaded bottom-right, the grout on row / column 31"""
-    u, v = cv.u, cv.v
-    L = base + pgrain(seed) // 2 + (CELL - (u + v)) // 4
-    cv.put(np.ones((CELL, CELL), bool), L, mat)
-    r = Rand(seed + 7)
-    for _k in range(2):     # veins: a thin wandering line with a soft shadow beside it
-        pts = walk(r, r.int(0, 31), r.int(0, 31), 44, r.int(0, 7), turn=2)
-        vm = mask_of(pts) & (u < 30) & (v < 30)
-        cv.shade(shifted(vm, 1, 0) & ~vm, -26)
-        cv.put(vm, vein_L + pgrain(seed + 9) // 2, vein)
-    if edge:
-        cv.shade((u == 0) | (v == 0), 30)
-        cv.shade(((u == 30) | (v == 30)) & (u < 31) & (v < 31), -60)
-        g = (u == 31) | (v == 31)
-        cv.put(g, np.full((CELL, CELL), seam_L) + np.where((u + v) % 5 == 0, 34, 0) - np.where((u + v) % 7 == 0, 30, 0), seam_mat)
+# ------------------------------------------------------------------------------------------------------------- joints and cracks
+# Every flagstone ground (marble, blood, rot, ash) shares one joint net on the tile edges, so neighbours of any family and
+# variant meet on the same grout: the line between two tiles runs on the last row of the upper tile where EDGE_H is 0 and on
+# the first row of the lower tile where it is 1 (the same for columns and EDGE_V), so it wanders across the tile edge instead of
+# drawing a straight grid. Cracks cross the tile edges only at the ports below, so a crack leaving one tile goes on in its
+# neighbour when that variant has a crack at the same port.
+PORTS = {'n0': (6, 0), 'n1': (19, 0), 's0': (6, 31), 's1': (19, 31), 'w0': (0, 10), 'w1': (0, 23), 'e0': (31, 10), 'e1': (31, 23)}
 
 
-def crack(cv, pts, mat='crack', L=50, lit=30):
-    m = mask_of(pts)
-    m &= ~((cv.u >= 30) | (cv.v >= 30))
-    cv.shade(shifted(m, 1, 1) & ~m, lit)
-    cv.shade(shifted(m, -1, 0) & ~m & ~shifted(m, 1, 1), -40)
-    cv.put(m, np.full((CELL, CELL), L) + pgrain(77) // 3, mat)
+def edge_bits(seed):
+    """0 / 1 along a tile edge in runs (periodic)"""
+    return (wobble(seed, 1, passes=3) > 0).astype(np.int64)
+
+
+EDGE_H = edge_bits(9001)
+EDGE_V = edge_bits(9003)
+DIRT_H = 1 - edge_bits(9005)      # where the edge joint is filled with dirt instead of open
+DIRT_V = 1 - edge_bits(9007)
+
+
+def edge_joint():
+    """the tile edge joint (see above) and the part of it filled with dirt"""
+    u = np.arange(CELL)[None, :].repeat(CELL, 0)
+    v = np.arange(CELL)[:, None].repeat(CELL, 1)
+    h = ((v == CELL - 1) & (EDGE_H[u] == 0)) | ((v == 0) & (EDGE_H[u] == 1))
+    w = ((u == CELL - 1) & (EDGE_V[v] == 0)) | ((u == 0) & (EDGE_V[v] == 1))
+    dirt = (h & (DIRT_H[u] == 1)) | (w & (DIRT_V[v] == 1))
+    return h | w, dirt
+
+
+def jag(r, x0, y0, x1, y1, amp, depth=4):
+    """a jagged 8-connected line from (x0, y0) to (x1, y1): midpoint displacement across the line"""
+    pts = [(x0, y0), (x1, y1)]
+    for _ in range(depth):
+        new = [pts[0]]
+        for (a, b), (c, d) in zip(pts, pts[1:]):
+            n = max(abs(c - a), abs(d - b))
+            mx, my = (a + c) // 2, (b + d) // 2
+            if n >= 4 and amp:
+                off = r.int(-amp, amp)
+                px, py = -(d - b), c - a
+                mx += off * px // n
+                my += off * py // n
+            new += [(mx, my), (c, d)]
+        pts = new
+        amp = amp * 2 // 3
+    m = np.zeros((CELL, CELL), bool)
+    for (a, b), (c, d) in zip(pts, pts[1:]):
+        n = max(abs(c - a), abs(d - b), 1)
+        for k in range(n + 1):
+            x, y = a + (c - a) * k // n, b + (d - b) * k // n
+            if 0 <= x < CELL and 0 <= y < CELL:
+                m[y, x] = True
     return m
 
 
-def g_marble(v):
-    cv = Canvas('azure')
-    seed = 8101 + 31 * 'abc'.index(v)
-    slab(cv, seed, base=250, seam_L=160)
-    r = Rand(seed + 3)
-    if v == 'a':
-        crack(cv, walk(r, 2, 6, 34, 1), L=48)
-        crack(cv, walk(r, 18, 14, 12, 2), L=48)
-    elif v == 'b':      # a corner broken off: the chunk is gone, the dark gap under it
-        chunk = poly(cv, [(17, 31), (31, 16), (31, 31)])
-        cv.put(chunk, 40 + (cv.u - 17) + pgrain(5) // 3, 'crack')
-        rim = chunk & ~shifted(chunk, 1, 1)
-        cv.put(rim & (cv.u < 31) & (cv.v < 31), np.full((CELL, CELL), 140), 'marble')
-        crack(cv, walk(r, 4, 4, 18, 1), L=48)
-        crack(cv, walk(r, 20, 3, 12, 3), L=48)
-    else:               # struck: cracks from one point
-        cx, cy = 14, 13
-        for d in (0, 2, 3, 5, 7):
-            crack(cv, walk(r, cx, cy, r.int(8, 14), d, turn=4), L=44)
-        cv.put(disc(cv, cx, cy, 1), np.full((CELL, CELL), 36), 'crack')
-    return cv
+def label4(m):
+    """4-connected components of a mask: an int array, 0 off the mask, 1.. per component (row-major order)"""
+    lab = np.zeros(m.shape, np.int64)
+    h, w = m.shape
+    n = 0
+    for y in range(h):
+        for x in range(w):
+            if m[y, x] and not lab[y, x]:
+                n += 1
+                stack = [(y, x)]
+                lab[y, x] = n
+                while stack:
+                    a, b = stack.pop()
+                    for c, d in ((a - 1, b), (a + 1, b), (a, b - 1), (a, b + 1)):
+                        if 0 <= c < h and 0 <= d < w and m[c, d] and not lab[c, d]:
+                            lab[c, d] = n
+                            stack.append((c, d))
+    return lab
 
 
-def streaks(cv, rows, seed):
-    """blood dragged east: tapering strokes (y, x0, x1, width)"""
+def near(m, k=1, wrap=False):
+    """the mask grown by k pixels (4-neighbour steps)"""
+    out = m.copy()
+    for _ in range(k):
+        if wrap:
+            out = out | np.roll(out, 1, 0) | np.roll(out, -1, 0) | np.roll(out, 1, 1) | np.roll(out, -1, 1)
+        else:
+            out = out | shifted(out, 0, 1) | shifted(out, 0, -1) | shifted(out, 1, 0) | shifted(out, -1, 0)
+    return out
+
+
+def drop_small(m, n=3):
+    """the mask without components of fewer than n pixels"""
+    lab = label4(m)
+    if not lab.max():
+        return m
+    sizes = np.bincount(lab.ravel())
+    keep = sizes >= n
+    keep[0] = False
+    return keep[lab]
+
+
+def field(seed, cells=4, octaves=2):
+    """a smooth periodic value noise over the tile (about -1000..1000): random values on a cells x cells lattice, eased between
+    in integers, plus a finer octave at half the weight"""
+    out = np.zeros((CELL, CELL), np.int64)
+    r = Rand(seed)
+    wt = 1000
+    for _ in range(octaves):
+        g = np.array([[r.int(-1000, 1000) for _ in range(cells)] for _ in range(cells)], np.int64)
+        step = CELL // cells
+        k = np.arange(CELL)
+        i0 = k // step
+        t_ = (k % step) * 1000 // step
+        t_ = t_ * t_ * (3000 - 2 * t_) // 1000000          # smoothstep, 0..1000
+        i1 = (i0 + 1) % cells
+        a = g[i0][:, i0] * (1000 - t_[None, :]) + g[i0][:, i1] * t_[None, :]
+        b = g[i1][:, i0] * (1000 - t_[None, :]) + g[i1][:, i1] * t_[None, :]
+        out += ((a * (1000 - t_[:, None]) + b * t_[:, None]) // 1000000) * wt // 1000
+        wt //= 2
+        cells *= 2
+    m = int(np.abs(out).max()) or 1
+    return out * 1000 // m
+
+
+def inset_weight(k=5):
+    """0 on the tile edge, rising to 1000 k pixels in: a variant's own field fades out where it meets its neighbours"""
+    u = np.arange(CELL)[None, :].repeat(CELL, 0)
+    v = np.arange(CELL)[:, None].repeat(CELL, 1)
+    d = np.minimum.reduce([u, v, CELL - 1 - u, CELL - 1 - v])
+    return np.clip(d * 1000 // k, 0, 1000)
+
+
+INTERIOR = inset_weight(2) >= 1000          # two pixels off the tile edge
+
+
+# flagstone variants: interior joints (lists of points, each a jagged line), cracks (port or point to port or point), the
+# extras of the variant
+STONES = {
+    'a': dict(joints=[], cracks=[('n1', (23, 9), 'e1'), ('w0', (5, 16))], extra=('chips',)),
+    'b': dict(joints=[[(0, 18), (20, 17), (21, 31)]], cracks=[('s0', (8, 24)), ('e0', (24, 8))], extra=('pit',)),
+    'c': dict(joints=[], cracks=[((14, 14), 'n0'), ((14, 14), 'w1'), ((14, 14), 's1'), ((14, 14), 'e0'), ((14, 14), (25, 26))],
+              extra=('impact', 'soot')),
+    'd': dict(joints=[[(20, 0), (19, 13), (31, 15)]], cracks=[('s0', (9, 22))], extra=('rot',)),
+    'e': dict(joints=[], cracks=[('w1', (12, 20), 'e1')], extra=('drag',)),
+    'f': dict(joints=[[(15, 0), (16, 17), (0, 18)]], cracks=[('n1', (24, 6)), ('s1', (22, 25))], extra=('chips', 'rot_small')),
+}
+
+
+def stone_layout(variant, seed):
+    """(joint mask with the tile edge joint, dirt-filled joint mask, crack mask, impact point or None) of a flagstone variant"""
+    J, dirt = edge_joint()
+    spec = STONES[variant]
+    r = Rand(seed)
+    for pts in spec['joints']:
+        for (a, b), (c, d) in zip(pts, pts[1:]):
+            J |= jag(r, a, b, c, d, 1, depth=3)
+    C = np.zeros((CELL, CELL), bool)
+    for cr in spec['cracks']:
+        pts = [PORTS[p] if isinstance(p, str) else p for p in cr]
+        for (a, b), (c, d) in zip(pts, pts[1:]):
+            C |= jag(r, a, b, c, d, 3, depth=4)
+    return J, dirt, C
+
+
+def flagstones(cv, variant, seed, base, mat='marble', joint_mat='grime', joint_L=104, dirt_L=150, crack_mat='crack',
+               edge_only=False):
+    """a floor of flagstones on cv: stones of their own tone, lit on the top-left edge and shaded on the bottom-right one, the
+    joints dark with dirt in them, the cracks dark with a lit lower lip, grime along the joints; returns (joints, cracks)"""
+    u, v = cv.u, cv.v
+    J, dirt, C = stone_layout(variant, seed)
+    if edge_only:           # a border's body: no joints and no cracks of its own
+        J, dirt, C = J & False, dirt & False, C & False
+    lab = label4(~J)
+    r = Rand(seed + 1)
+    tone = np.array([0] + [r.int(-12, 12) for _ in range(int(lab.max()))], np.int64)
+    L = base + tone[lab] + field(seed + 2, 4) // 45 + field(seed + 3, 16, 1) // 110
+    cv.put(np.ones((CELL, CELL), bool), L, mat)
+    Jw = J & ~dirt
+    up = np.roll(Jw, 1, 0) | np.roll(Jw, 1, 1)
+    dn = np.roll(Jw, -1, 0) | np.roll(Jw, -1, 1)
+    cv.shade(~Jw & up & ~dn, 26)
+    cv.shade(~Jw & dn, -30)
+    # grime: patchy dark dirt hugging the joints
+    g = field(seed + 4, 8)
+    grime = ~J & near(J, 2, wrap=True) & (g > 150)
+    cv.shade(grime, -34)
+    cv.put(J & ~dirt, joint_L + grain(seed + 5) // 3 + np.where((u + 2 * v) % 7 == 0, -26, 0), joint_mat)
+    cv.put(dirt & J, dirt_L + grain(seed + 6) // 3, joint_mat)
+    if C.any():
+        C = C & ~(J & dirt)
+        cv.shade(shifted(C, 1, 1) & ~C & ~J, 24)
+        cv.shade(shifted(C, -1, 0) & ~C & ~J, -36)
+        cv.put(C, 40 + grain(seed + 7) // 3, crack_mat)
+    return J, C
+
+
+def blob_mask(r, n, box, rlo, rhi, rx_extra=0):
+    """a lumpy mask of n ellipses inside box (x0, y0, x1, y1), cleaned"""
+    u = np.arange(CELL)[None, :].repeat(CELL, 0)
+    v = np.arange(CELL)[:, None].repeat(CELL, 1)
     m = np.zeros((CELL, CELL), bool)
-    for y, x0, x1, wd in rows:
-        for x in range(x0, x1 + 1):
-            t = (x - x0) * 3 // max(1, x1 - x0)
-            ww = max(1, wd - t // 2 - (1 if x > x1 - 2 else 0))
-            for k in range(ww):
-                yy = y + k + (x - x0) // 9
-                if 0 <= yy < CELL:
-                    m[yy, x] = True
+    x0, y0, x1, y1 = box
+    for _ in range(n):
+        cx, cy, ry = r.int(x0, x1), r.int(y0, y1), r.int(rlo, rhi)
+        rx = ry + rx_extra
+        m |= ((u - cx) * ry) ** 2 + ((v - cy) * rx) ** 2 <= (rx * ry) ** 2
     return clean(m)
 
 
-def g_blood(v):
+def drag_streaks(seed, x0=4, y0=21, length=22, rise=5):
+    """the marks of something bloody dragged across a floor: a smear where it lay, then four wavy finger streaks of uneven
+    length, broken at the end into drops; (smear, streaks) masks, inside the tile"""
+    r = Rand(seed)
+    smear = np.zeros((CELL, CELL), bool)
+    streak = np.zeros((CELL, CELL), bool)
+    u = np.arange(CELL)[None, :].repeat(CELL, 0)
+    v = np.arange(CELL)[:, None].repeat(CELL, 1)
+    smear |= ((u - x0) * 3) ** 2 + ((v - y0) * 4) ** 2 <= 12 ** 2
+    for k in range(4):
+        n = length - r.int(0, 8)
+        for i in range(n):
+            x = x0 + 2 + i
+            y = y0 - 3 + k * 2 - (i * rise) // length + (1 if (i + k * 3) % 9 < 3 else 0)
+            if i > n - 4 and i % 2:
+                continue
+            if 0 <= x < CELL and 0 <= y < CELL:
+                streak[y, x] = True
+    return clean(smear) & INTERIOR, streak & INTERIOR
+
+
+def g_marble(v):
+    """aged ivory flagstones of the lost heaven: cracked, chipped, a stone gone, grime and rot in the joints, soot, old blood"""
+    cv = Canvas('azure')
+    seed = 8101 + 31 * 'abcdef'.index(v)
+    J, C = flagstones(cv, v, seed, 242, dirt_L=176)
+    u, vv = cv.u, cv.v
+    extra = STONES[v]['extra']
+    r = Rand(seed + 11)
+    dirt = clean(field(seed + 9, 4) > 430) & INTERIOR & ~J & ~C      # grime ground into the stone
+    cv.put(dirt & (field(seed + 10, 8, 1) > -300), np.full((CELL, CELL), 173), 'grime')
+    if 'pit' in extra:         # a flagstone broken in and gone: the dark under it, its broken lip, rubble
+        lab = label4(~J)
+        stone = lab == lab[26, 26]
+        pit = stone & poly(cv, [(22, 19), (27, 18), (30, 21), (30, 29), (26, 30), (21, 29), (23, 25), (20, 22)])
+        pit = clean(pit & ~near(J, 1, wrap=True))
+        cv.put(pit, 22 + (vv - 18) * 3, 'soot')
+        wall = pit & ~shifted(pit, 0, 2)
+        cv.put(wall, np.full((CELL, CELL), 110), 'grime')
+        cv.put(pit & ~shifted(pit, 0, 1), np.full((CELL, CELL), 140), 'grime')
+        for pts in ([(24, 25), (27, 24), (28, 27), (25, 28)], [(22, 27), (24, 27), (23, 29)]):
+            rub = poly(cv, pts) & pit
+            cv.put(rub, 200 - (vv - 24) * 14, 'marble')
+        rim = near(pit, 1) & ~pit & stone
+        cv.put(rim & ~shifted(pit, 0, -1), np.full((CELL, CELL), 173), 'grime')
+    if 'impact' in extra:      # struck from above: the stone crushed round a point
+        crush = disc(cv, 14, 14, 3) & ~disc(cv, 13, 13, 1)
+        cv.put(crush, 104 + grain(seed + 13) // 2, 'grime')
+        cv.put(disc(cv, 14, 14, 1), np.full((CELL, CELL), 24), 'soot')
+    if 'soot' in extra:        # scorched: a soot cloud round the strike, thinning out in streaks
+        f = field(seed + 14, 8) // 6 + 150 - ((u - 14) ** 2 + (vv - 15) ** 2)
+        sm = (f > 30) & INTERIOR & ~C
+        cv.put(sm & (f > 90), 50 + grain(seed + 15) // 2, 'soot')
+        cv.put(sm & (f <= 90), 100 + grain(seed + 16) // 3, 'grime')
+    if 'rot' in extra or 'rot_small' in extra:     # grey-green rot creeping out of the joints over the stone
+        big = 'rot' in extra
+        jy, jx = np.nonzero(J & INTERIOR & ~near(C, 1))
+        rot = np.zeros((CELL, CELL), bool)
+        for _ in range(5 if big else 2):
+            k = r.int(0, len(jx) - 1)
+            rot |= disc(cv, int(jx[k]) + r.int(-1, 1), int(jy[k]) + r.int(0, 2), r.int(2, 4 if big else 3), r.int(2, 3))
+        rot = clean(rot & INTERIOR)
+        core = rot & ~near(~rot, 1) | rot & J
+        cv.put(rot, np.full((CELL, CELL), 131) - np.where(core, 27, 0), 'rot')
+        cv.put(rot & J, np.full((CELL, CELL), 41), 'rot')
+        fringe = near(rot, 1) & ~rot & INTERIOR & ((u + 2 * vv) % 3 != 0)
+        cv.put(fringe, np.full((CELL, CELL), 131), 'rot')
+    if 'drag' in extra:        # old blood dragged across the stone, gone brown
+        smear, streak = drag_streaks(seed + 19)
+        cv.put(smear, 71 + grain(seed + 20) // 3, 'dried')
+        cv.put(smear & ~shifted(smear, 0, -1), np.full((CELL, CELL), 53), 'dried')
+        cv.put(streak & ~smear, np.full((CELL, CELL), 71), 'dried')
+        cv.put(streak & ~smear & (cv.u % 5 == 0), np.full((CELL, CELL), 108), 'dried')
+    if 'chips' in extra:       # chips out of the stone edges along the joints
+        for cx, cy in ((15, 6), (12, 18), (26, 18)):
+            ch = poly(cv, [(cx - 2, cy - 1), (cx + 2, cy - 1), (cx, cy + 2)]) & ~J
+            cv.put(ch, np.full((CELL, CELL), 120), 'grime')
+            cv.shade(shifted(ch, 1, 1) & ~ch & ~J, 20)
+    return cv
+
+
+def g_blood(v, edge_only=False):
+    """flagstones under a sheet of blood: the blood runs on over the tile edges (one shared field there, the variant's own
+    inside), darker in the joints; inside, bone stone breaking through with a crust round it (a), a deep pool with clots and a
+    wet glint (b), drag marks (c)"""
     cv = Canvas('blood')
     seed = 8201 + 31 * 'abc'.index(v)
-    slab(cv, seed, base=232, seam_mat='blood', seam_L=46, vein='marble', vein_L=170)
     u, vv = cv.u, cv.v
-    r = Rand(seed + 3)
-    if v == 'a':        # blood pooled in a crack and splashed
-        crack(cv, walk(r, 3, 10, 30, 1), mat='blood', L=40, lit=24)
-        pool = blobs(seed + 9, 5, 1, 3, box=(8, 15, 21, 22), wrap=False)
-    elif v == 'b':      # a wide pool
-        pool = blobs(seed + 9, 11, 2, 5, box=(7, 7, 24, 23), wrap=False)
-    else:               # dragged to the east
-        pool = streaks(cv, [(7, 3, 25, 3), (12, 5, 28, 2), (16, 2, 21, 3), (21, 6, 26, 2)], seed) | disc(cv, 4, 14, 3)
-        pool = clean(pool)
-    pool &= (u < 30) & (vv < 30)
-    cv.put(pool, 72 - pgrain(seed + 5) // 2 + (vv - 16), 'blood')
-    cv.shade(pool & ~shifted(pool, 0, 1), -26)
-    cv.shade(pool & ~shifted(pool, 1, 1) & shifted(pool, -1, -1), 24)
-    dry = blobs(seed + 17, 3, 1, 2, box=(2, 2, 28, 28), wrap=False) & ~pool & (u < 30) & (vv < 30)
-    cv.put(dry, 50 + (u - 16), 'dried')
-    cv.put(pool & ~shifted(pool, 1, 0) & (vv % 3 == 0), np.full((CELL, CELL), 56), 'dried')
+    J, dirt = edge_joint()
+    wgt = inset_weight(5)
+    f = (field(8290, 8) * (1000 - wgt) + field(seed + 20, 8) * wgt) // 1000
+    cv.put(np.ones((CELL, CELL), bool), 70 + f // 36 + grain(8291) // 2, 'blood')
+    cv.put(J & ~dirt, np.full((CELL, CELL), 34), 'blood')
+    cv.put(J & dirt, np.full((CELL, CELL), 47), 'blood')
+    if edge_only:
+        return cv
+    r = Rand(seed + 21)
+    if v == 'a':      # bone chips of the floor breaking through, crusted round
+        for k in range(3):
+            x, y = r.int(6, 22), r.int(6, 22)
+            pts = [(x, y), (x + r.int(3, 5), y + r.int(-1, 1)), (x + r.int(2, 4), y + r.int(3, 4)), (x - 1, y + r.int(2, 3))]
+            isle = poly(cv, pts) & INTERIOR
+            cv.put(near(isle, 1) & ~isle & INTERIOR, np.full((CELL, CELL), 50), 'dried')
+            cv.put(isle, 176 - (vv - y) * 12, 'marble')
+    elif v == 'b':    # deep: darker hollows, clots, a wet glint
+        deep = blob_mask(r, 5, (6, 6, 25, 25), 2, 4, 1) & INTERIOR
+        cv.put(deep, 47 + grain(seed + 23) // 3, 'blood')
+        cv.put(near(deep, 1) & ~deep & INTERIOR & ((cv.u + cv.v) % 3 == 0), np.full((CELL, CELL), 54), 'dried')
+        clots = blob_mask(r, 4, (5, 5, 26, 26), 1, 1) & INTERIOR & ~deep
+        cv.put(clots, np.full((CELL, CELL), 34), 'blood')
+        glint = line(cv, 12, 11, 15, 10) & deep
+        cv.put(glint, np.full((CELL, CELL), 118), 'blood')
+    else:             # dragged: a dark smear and its finger streaks, wet
+        smear, streak = drag_streaks(seed + 25, x0=5, y0=20, length=21, rise=4)
+        cv.put(smear, np.full((CELL, CELL), 47), 'blood')
+        cv.put(near(smear, 1) & ~smear & INTERIOR, np.full((CELL, CELL), 54), 'dried')
+        cv.put(streak & ~smear, np.full((CELL, CELL), 44), 'blood')
+        cv.put(shifted(streak, 0, -1) & ~streak & ~smear & INTERIOR, np.full((CELL, CELL), 92), 'blood')
+        cv.put(line(cv, 4, 18, 6, 17) & INTERIOR, np.full((CELL, CELL), 118), 'blood')
     return cv
 
 
-def g_rot(v):
-    """tarnished gold tiles of 16 px, the gilding flaked off to grey stone, green rot in the joints"""
+def g_rot(v, edge_only=False):
+    """a gilded floor gone to rot: tarnished gold flagstones, the gilding flaked off to grey stone, the joints black-green with
+    rot and rot spreading over the stones (inside the tile; the joints carry it on into the neighbour)"""
     cv = Canvas('blight')
     seed = 8301 + 31 * 'abc'.index(v)
+    J, C = flagstones(cv, 'fda'['abc'.index(v)], seed, 136, mat='gold', joint_mat='rot', joint_L=32, dirt_L=50,
+                      crack_mat='rot', edge_only=edge_only)
     u, vv = cv.u, cv.v
-    q, a = u % 16, vv % 16
-    L = 140 + pgrain(seed) // 3 + (16 - (q + a)) * 2
-    L = np.where((q == 0) | (a == 0), L + 40, L)
-    L = np.where((q == 14) | (a == 14), L - 40, L)
-    dd = np.abs(q - 7) + np.abs(a - 7)
-    L = np.where(dd == 4, L + 46, L)
-    L = np.where(dd == 5, L - 30, L)
-    cv.put(np.ones((CELL, CELL), bool), L, 'gold')
-    seam = (q == 15) | (a == 15)
-    cv.put(seam, np.full((CELL, CELL), 50) + (u % 3) * 6, 'grey')
-    flake = blobs(seed + 3, 2 + 'abc'.index(v), 2, 4, wrap=True)
-    cv.put(flake, 90 + pgrain(seed + 4) // 2 - (u + vv) // 4, 'grey')
-    cv.shade(flake & ~shifted(flake, 1, 1), -30)
-    cv.shade(flake & ~shifted(flake, -1, -1), 26)
-    rot = blobs(seed + 5, (3, 5, 8)['abc'.index(v)], 2, (3, 4, 5)['abc'.index(v)], wrap=True)
-    rot |= seam & blobs(seed + 6, 4, 3, 6, wrap=True)
-    rot = clean(rot)
-    cv.put(rot, 84 + pgrain(seed + 7) // 2, 'rot')
-    cv.shade(rot & ~shifted(rot, 1, 1), 70)
-    cv.shade(rot & ~shifted(rot, -1, -1), -30)
-    drip = np.zeros((CELL, CELL), bool)
-    for x0 in (Rand(seed + 8).int(2, 28) for _ in range(2)):
-        drip |= (u == x0) & rot.any(axis=0)[x0] & (vv > np.argmax(rot[:, x0])) & (vv < np.argmax(rot[:, x0]) + 6)
-    cv.put(drip & ~rot, np.full((CELL, CELL), 60), 'rot')
+    if edge_only:
+        J, _d = edge_joint()
+        cv.put(J, np.full((CELL, CELL), 50), 'rot')
+    r = Rand(seed + 30)
+    flake = blob_mask(r, 3, (4, 4, 27, 27), 2, 3, 1) & ~J & INTERIOR
+    cv.put(flake, 92 + grain(seed + 31) // 2, 'grey')
+    cv.put(flake & ~shifted(flake, 1, 1), np.full((CELL, CELL), 60), 'grey')
+    rot = blob_mask(r, (4, 6, 8)['abc'.index(v)], (5, 5, 26, 26), 2, 4) & INTERIOR
+    rot = clean(rot | (near(J, 1, wrap=True) & near(rot, 2)) & INTERIOR)
+    L = 84 + grain(seed + 33) // 2 + np.where(shifted(rot, 1, 1), 0, 30)
+    cv.put(rot, L, 'rot')
+    cv.put(rot & ~near(~rot, 1), np.full((CELL, CELL), 50), 'rot')
+    spore = rot & ~near(~rot, 1) & ((u * 5 + vv * 3) % 7 == 0)
+    cv.put(spore, np.full((CELL, CELL), 151), 'rot')
     return cv
 
 
-def g_ash(v):
+def g_ash(v, edge_only=False):
+    """aged marble under drifts of ash and soot (inside the tile), pale ash at a drift's edge, darker soot in its hollow, a few
+    embers still glowing"""
     cv = Canvas('blight')
     seed = 8401 + 31 * 'abc'.index(v)
-    slab(cv, seed, base=226, seam_mat='grey', seam_L=72, vein='marble', vein_L=150)
+    J, C = flagstones(cv, 'eba'['abc'.index(v)], seed, 214, joint_mat='grey', joint_L=60, dirt_L=118, crack_mat='grey',
+                      edge_only=edge_only)
     u, vv = cv.u, cv.v
-    drift = blobs(seed + 3, (4, 6, 9)['abc'.index(v)], 2, 5, wrap=True)
-    h = np.zeros((CELL, CELL), np.int64)
-    r = Rand(seed + 4)
-    for _ in range(9):
-        cx, cy, rad = r.int(0, 31), r.int(0, 31), r.int(4, 8)
-        dx = (u - cx + 16) % CELL - 16
-        dy = (vv - cy + 16) % CELL - 16
-        h = np.maximum(h, (rad * rad - dx * dx - dy * dy) - (dx + dy) * 3)
-    cv.put(drift, 90 + np.clip(h, 0, 60) * 2 // 3 + pgrain(seed + 5) // 2, 'grey')
-    p = np.pad(drift, 1, mode='wrap')
-    rim = drift & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
-    cv.put(rim, np.full((CELL, CELL), 140) - (u + vv) // 4, 'marble')      # thin ash at the edge of a drift
-    cv.shade(drift & ~rim & ~shifted(drift, 2, 2), -22)
-    bits = blobs(seed + 8, 5, 1, 1, wrap=True) & drift & ~rim
-    cv.put(bits, np.full((CELL, CELL), 44), 'grey')
+    r = Rand(seed + 40)
+    if edge_only:
+        drift = clean(field(8490, 8) > 200)
+    else:
+        drift = blob_mask(r, (2, 3, 4)['abc'.index(v)], (7, 7, 24, 24), 3, 5, 2) & INTERIOR
+    hollow = drift & ~near(~drift, 2)
+    cv.put(drift, 118 + grain(seed + 41) // 3, 'grey')
+    cv.put(drift & ~shifted(drift, 0, 1), np.full((CELL, CELL), 129), 'grey')
+    cv.put(drift & ~shifted(drift, 0, -1), np.full((CELL, CELL), 87), 'grey')
+    cv.put(hollow & (field(seed + 42, 8) > 0), 70 + grain(seed + 43) // 3, 'grey')
+    cinders = hollow & ((u * 7 + vv * 11) % 37 == 0)
+    cv.put(cinders, np.full((CELL, CELL), 94), 'gold')
+    return cv
+
+
+def g_void(v):
+    """the open sky far below the broken floors, seen from above at dusk: a bruised violet-grey to ash depth with a faint mottle
+    (shared and periodic, so the void tiles join), far cloud wisps drifting below and what falls from the lost war, all inside
+    the tile: flakes of ash (a), a feather (b). Low contrast, so the floors stand out over it."""
+    cv = Canvas('rime')
+    u, vv = cv.u, cv.v
+    L = 64 + field(8601, 4) // 45 + field(8602, 16, 1) // 110
+    cv.put(np.ones((CELL, CELL), bool), L, 'abyss')
+    w = inset_weight(3) >= 1000
+    r = Rand(8611 + 7 * 'ab'.index(v))
+    wisp = np.zeros((CELL, CELL), bool)
+    for _ in range(3):
+        x, y, n = r.int(3, 16), r.int(4, 27), r.int(7, 12)
+        wisp |= (vv == y) & (u >= x) & (u <= x + n)
+        wisp |= (vv == y + 1) & (u >= x + 2) & (u <= x + n - 3)
+    cv.put(wisp & w, np.full((CELL, CELL), 91), 'mist')
+    cv.put(wisp & w & ~np.roll(wisp, 1, 0), np.full((CELL, CELL), 103), 'mist')
+    cv.shade(np.roll(wisp, -2, 0) & ~wisp & w, -10)
+    if v == 'b':       # a white feather of the lost war, turning as it falls
+        fm = (line(cv, 19, 9, 24, 14) | line(cv, 20, 9, 25, 14) | line(cv, 19, 10, 23, 14)) & w
+        cv.put(fm, np.full((CELL, CELL), 158), 'fall')
+        cv.put(line(cv, 19, 9, 24, 14) & w, np.full((CELL, CELL), 123), 'mist')
+        cv.put(((u == 25) | (u == 26)) & (vv == 15) & w, np.full((CELL, CELL), 158), 'fall')
+    else:              # flakes of ash drifting down, one still pale
+        cv.put(((u == 26) | (u == 27)) & (vv == 26) & w, np.full((CELL, CELL), 158), 'fall')
+        for x, y in ((8, 7), (21, 19)):
+            m = ((u == x) | (u == x + 1)) & (vv == y) | (u == x) & (vv == y + 1)
+            cv.put(m & w, np.full((CELL, CELL), 123), 'mist')
     return cv
 
 
@@ -589,44 +884,20 @@ def g_cloud(v, cv=None, seed=None):
     seed = seed or 8501 + 31 * 'abc'.index(v)
     u, vv = cv.u, cv.v
     r = Rand(seed)
-    cv.put(np.ones((CELL, CELL), bool), 100 + pgrain(seed + 1), 'sick')
+    cv.put(np.ones((CELL, CELL), bool), 80 + pgrain(seed + 1), 'sick')
     puffs = [(r.int(0, 31), r.int(0, 31), r.int(5, 8)) for _ in range(12)]
     for cx, cy, rad in sorted(puffs, key=lambda p: p[1]):
         dx = (u - cx + 16) % CELL - 16
         dy = (vv - cy + 16) % CELL - 16
         d2 = dx * dx + dy * dy
         m = d2 <= rad * rad
-        L = 214 - (70 * d2) // (rad * rad) - (40 * (dx + dy)) // rad + pgrain(seed + 2) // 3
-        cv.put(m & (L >= 150), L, 'cloud')
-        cv.put(m & (L < 150), L, 'sick')
+        L = 180 - (70 * d2) // (rad * rad) - (40 * (dx + dy)) // rad + pgrain(seed + 2) // 3
+        cv.put(m & (L >= 116), L, 'cloud')
+        cv.put(m & (L < 116), L, 'sick')
         under = m & (d2 > (rad - 2) * (rad - 2)) & ((dx + 2 * dy) > rad // 2)
         cv.put(under, np.full((CELL, CELL), 90), 'sick')
         top = m & (d2 < (rad - 1) * (rad - 1)) & (d2 > (rad - 3) * (rad - 3)) & ((dx + dy) < -rad // 2)
-        cv.put(top, np.full((CELL, CELL), 250), 'cloud')
-    return cv
-
-
-def g_void(v):
-    cv = Canvas('rime')
-    seed = 8601 + 31 * 'ab'.index(v)
-    u, vv = cv.u, cv.v
-    L = 232 + pgrain(seed) // 5 - (vv * 0)
-    cv.put(np.ones((CELL, CELL), bool), L, 'haze')
-    for k, y0 in enumerate((5, 14, 25)):     # streaks of haze far below, periodic in x
-        w_ = wobble(seed + k, 2)
-        band = np.abs(vv - (y0 + w_[u])) <= (0 if k == 1 else 1)
-        cv.shade(band, (-30, -70, -44)[k])
-        cv.shade(np.abs(vv - (y0 + 2 + w_[u])) == 0, 12)
-    r = Rand(seed + 9)
-    for _ in range(2 + 2 * 'ab'.index(v)):   # wisps far below
-        x, y = r.int(2, 24), r.int(2, 28)
-        n = r.int(4, 6)
-        m = (vv == y) & (u >= x) & (u <= x + n)
-        m |= (vv == y + 1) & (u >= x + 1) & (u <= x + n - 2)
-        cv.put(m, 160 - (u - x) * 12, 'wisp')
-    if v == 'b':     # a feather of the lost war, falling far down
-        m = line(cv, 20, 8, 24, 12) | line(cv, 21, 8, 25, 12)
-        cv.put(m, np.full((CELL, CELL), 200), 'wisp')
+        cv.put(top, np.full((CELL, CELL), 205), 'cloud')
     return cv
 
 
@@ -667,39 +938,51 @@ def lip_mask(seed, piece, amp=2):
     return clean(m)
 
 
-def surface(fam, seed_shift=0):
-    """the seamless body of a family's ground for its border pieces (no grout, no tile bevel)"""
-    pal = FAMILY_PAL[fam]
-    cv = Canvas(pal)
+def surface(fam):
+    """the seamless body of a family's ground for its border pieces (no tile edge joint, no crack of its own)"""
     if fam == 'sky_cloud':
-        return g_cloud('a', cv)
+        return g_cloud('a')
     if fam == 'sky_rot':
-        return g_rot('a')
+        return g_rot('a', edge_only=True)
     if fam == 'sky_blood':
-        c = g_blood('b')
-        return c
+        return g_blood('b', edge_only=True)
     if fam == 'sky_ash':
-        c = g_ash('b')
-        return c
-    c = g_marble('a')
-    return c
+        return g_ash('b', edge_only=True)
+    cv = Canvas('azure')
+    flagstones(cv, 'a', 9111, 236, edge_only=True)
+    grime = clean(field(9113, 8) > 300)
+    cv.put(grime, 173 + grain(9114) // 3, 'grime')
+    cv.put(grime & ~near(~grime, 1, wrap=True) & (field(9115, 16, 1) > 0), np.full((CELL, CELL), 130), 'grime')
+    rot = clean(field(9116, 8) > 640)
+    cv.put(rot, np.full((CELL, CELL), 131), 'rot')
+    cv.put(rot & ~near(~rot, 1, wrap=True), np.full((CELL, CELL), 104), 'rot')
+    f = field(9117, 4)
+    crk = (np.abs(f) < 30) & ~np.roll(np.abs(f) < 30, 1, 1) | (np.abs(f) < 18)
+    cv.put(np.roll(np.roll(crk, 1, 0), 1, 1) & ~crk, np.full((CELL, CELL), 253), 'marble')
+    cv.put(crk, np.full((CELL, CELL), 40), 'crack')
+    return cv
 
 
 BORDER_SEED = {'sky_marble': 9101, 'sky_rot': 9201, 'sky_blood': 9301, 'sky_cloud': 9401, 'sky_ash': 9501}
+STAINS = ('sky_blood', 'sky_rot', 'sky_ash')     # these spread over the floor below as a stain, not a raised slab
 
 
 def border(fam, piece):
     src = surface(fam)
     cv = Canvas(src.pal)
-    m = lip_mask(BORDER_SEED[fam], piece, amp=3 if fam == 'sky_cloud' else 2)
-    # the grout of the source tile is not part of the border: it takes the body row / column next to it
-    L, M = src.L.copy(), src.M.copy()
-    if fam not in ('sky_cloud', 'sky_rot'):
-        for k in (31, 30):
-            L[k, :], M[k, :] = L[k - 3, :], M[k - 3, :]
-            L[:, k], M[:, k] = L[:, k - 3], M[:, k - 3]
+    stain = fam in STAINS
+    m = lip_mask(BORDER_SEED[fam], piece, amp=3 if fam in ('sky_cloud',) + STAINS else 2)
     u, v = cv.u, cv.v
-    L = L + (CELL - (u + v)) // 3 + pgrain(BORDER_SEED[fam] + 3) * 3 // 4
+    if stain:
+        # a ragged edge: bites out of the rim and drops beyond it, both periodic along the tile so a side repeats
+        f = field(BORDER_SEED[fam] + 5, 8)
+        m = (m & ~(near(~m, 2) & (f > 350))) | (near(m, 2) & ~m & (f < -500))
+        m = drop_small(clean(m), 4)
+    L, M = src.L.copy(), src.M.copy()
+    if not stain:
+        L = L + (CELL - (u + v)) // 3 + pgrain(BORDER_SEED[fam] + 3) * 3 // 4
+    else:
+        L = L + grain(BORDER_SEED[fam] + 3) // 2
     cv.L, cv.M, cv.on = np.where(m, L, 0), np.where(m, M, 0), m.copy()
     p = np.pad(m, 1, mode='edge')
     edge = m & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
@@ -709,14 +992,32 @@ def border(fam, piece):
     right = m & ~p[1:-1, 2:]
     inner = m & ~edge
     q = np.pad(edge, 1)
-    near = inner & (q[:-2, 1:-1] | q[2:, 1:-1] | q[1:-1, :-2] | q[1:-1, 2:])
+    nearby = inner & (q[:-2, 1:-1] | q[2:, 1:-1] | q[1:-1, :-2] | q[1:-1, 2:])
     nq = np.pad(up | left, 1)
-    lit = near & (nq[2:, 1:-1] | nq[1:-1, 2:])
+    lit = nearby & (nq[2:, 1:-1] | nq[1:-1, 2:])
     sq = np.pad(down | right, 1)
-    shaded = near & (sq[:-2, 1:-1] | sq[1:-1, :-2])
+    shaded = nearby & (sq[:-2, 1:-1] | sq[1:-1, :-2])
+    border_ = (u == 0) | (u == CELL - 1) | (v == 0) | (v == CELL - 1)
+    if stain:
+        # a stain has no raised rim: its edge is the darkest of the stuff (crusted blood, the rot's dark fringe, soot)
+        dark_mat, dark_L = {'sky_blood': ('dried', 50), 'sky_rot': ('rot', 40), 'sky_ash': ('grey', 50)}[fam]
+        # thinner toward its edge: a step lighter (ash, rot) or darker (blood) two pixels in, then the crust
+        ring2 = m & near(edge & ~border_, 1) & ~edge
+        step = {'sky_blood': ('dried', 66), 'sky_rot': ('rot', 84), 'sky_ash': ('grey', 129)}[fam]
+        cv.put(ring2, np.full((CELL, CELL), step[1]) + grain(BORDER_SEED[fam] + 7) // 3, step[0])
+        spot = m & ~near(edge, 2) & (field(BORDER_SEED[fam] + 9, 8) > 520)
+        hi = {'sky_blood': ('blood', 92), 'sky_rot': ('rot', 151), 'sky_ash': ('grey', 70)}[fam]
+        cv.put(clean(spot), np.full((CELL, CELL), hi[1]), hi[0])
+        spot2 = m & ~near(edge, 2) & (field(BORDER_SEED[fam] + 11, 8) > 560)
+        lo = {'sky_blood': ('blood', 34), 'sky_rot': ('grey', 96), 'sky_ash': ('gold', 94)}[fam]
+        if fam == 'sky_ash':
+            cv.put(ring2 & (field(BORDER_SEED[fam] + 13, 8) > 200), np.full((CELL, CELL), 247), 'marble')
+            cv.put(m & ~near(edge, 3) & (field(BORDER_SEED[fam] + 15, 8) < -500), np.full((CELL, CELL), 36), 'grey')
+        cv.put(clean(spot2), np.full((CELL, CELL), lo[1]), lo[0])
+        cv.put(edge & ~border_, np.full((CELL, CELL), dark_L), dark_mat)
+        return cv
     cv.shade(lit, 30)
     cv.shade(shaded, -36)
-    border_ = (u == 0) | (u == CELL - 1) | (v == 0) | (v == CELL - 1)
     dark = edge & ~border_
     free = edge & border_ & (
         ((u == 0) | (u == CELL - 1)) & (~p[:-2, 1:-1] | ~p[2:, 1:-1]) |
@@ -871,6 +1172,18 @@ def feather(cv, x0, y0, x1, y1, width, L0, mat='marble', tip=None):
     return vane
 
 
+def weather(cv, seed, depth=46):
+    """the grime of a lost war on a piece: patches of dirt and soot over its stone (not on its outline, blood or gold)"""
+    h, w = cv.h, cv.w
+    f = np.tile(field(seed, 8), (h // CELL + 1, w // CELL + 1))[:h, :w]
+    stone = cv.on & ~cv.dark & ~cv.glow
+    for name in ('marble', 'cream'):
+        if name in cv.mats:
+            m = stone & (cv.M == cv.mats.index(name)) & (f > 300)
+            cv.shade(m, -depth)
+            cv.shade(m & (f > 650), -depth // 2)
+
+
 def obj_pillar_standing():
     cv = Canvas('blood', 32, 64)
     u, v = cv.u, cv.v
@@ -895,6 +1208,7 @@ def obj_pillar_standing():
         m |= (u == x0 + 1) & (v >= y0 + 2) & (v < y0 + n - 3) & shaft
         cv.put(m, 80 - (v - y0), 'blood')
     cv.put(shaft & (np.abs(u - 17) + np.abs(v - 38) <= 2), np.full((64, 32), 46), 'blood')
+    weather(cv, 9812)
     cv.outline()
     return cv
 
@@ -918,6 +1232,7 @@ def obj_pillar_toppled():
     for cx, cy, rr in ((10, 27, 2), (58, 27, 2), (28, 28, 1)):
         cv.put(disc(cv, cx, cy, rr + 1, rr), np.full((32, 64), 200), 'marble')
     cv.put(body & (np.abs(u - 30) <= 3) & (v >= 20) & (v <= 22), 60 + (u - 30) * 4, 'blood')
+    weather(cv, 9822)
     cv.outline()
     return cv
 
@@ -966,6 +1281,7 @@ def obj_angel():
     # a gold sash
     cv.put(robe & (np.abs((u - 38) - (v - 22)) <= 1), 214 - v, 'gold')
     cv.on = clean(cv.on)
+    weather(cv, 9832)
     cv.outline()
     return cv
 
@@ -1082,6 +1398,7 @@ def obj_banner():
     cv.put(stain, 60 + pgrain(9874).repeat(2, 0)[:64] // 4, 'blood')
     cv.put(cloth & (v >= bottom[u] - 1), np.full((64, 32), 150), 'marble')
     cv.on = clean(cv.on)
+    weather(cv, 9876)
     cv.outline()
     return cv
 
@@ -1185,6 +1502,7 @@ def wall_obj(key):
             cv.put(m, 220 - (cv.v - cy) * 14 - (cv.u - cx) * 6, 'marble')
         cv.shade(cv.on & ~cv.dark, grain(9871, 64) // 2)
     cv.on = clean(cv.on)
+    weather(cv, 9882)
     cv.outline()
     return cv
 
@@ -1292,6 +1610,253 @@ def obj_chains():
     return cv
 
 
+# ------------------------------------------------------------------------------------------------------------- decor of the second pass (O858)
+def stone_faces(top_L=226, south_L=196, east_L=150, mat='marble', seed=9951, top_mat=None):
+    """face painters for box(): grained stone, a lit top, a mid south face and a dark east face"""
+    gr = grain(seed)
+
+    def top(c, m, x, y):
+        c.put(m, top_L + gr[np.clip(y, 0, 31), np.clip(x, 0, 31)] // 3, top_mat or mat)
+
+    def south(c, m, x, z):
+        c.put(m, south_L + gr[np.clip(z, 0, 31), np.clip(x, 0, 31)] // 3 - (31 - np.clip(z, 0, 31)) // 3, mat)
+
+    def east(c, m, y, z):
+        c.put(m, east_L + gr[np.clip(z, 0, 31), np.clip(y, 0, 31)] // 3, mat)
+    return top, south, east
+
+
+def obj_angel_fallen():
+    """a giant angel statue fallen on its back (3 x 2): the robed body lying east-west with its thickness showing on the south,
+    the head broken off and lying on its cheek west of the neck, one wing flat on the floor behind it with its tip snapped
+    off and lying apart, the other arm broken off, blood pooled under the neck and smeared away"""
+    cv = Canvas('blood', 96, 64)
+    u, v = cv.u, cv.v
+    # the blood under the neck first: everything lies in it
+    pool = clean(disc(cv, 30, 47, 9, 5) | disc(cv, 22, 51, 6, 3) | disc(cv, 40, 52, 5, 2))
+    cv.put(pool, 58 + (np.abs(u - 30) + np.abs(v - 47)) * 2 + pgrain(9961).repeat(2, 0).repeat(3, 1)[:64, :96] // 4, 'blood')
+    cv.put(pool & ~shifted(pool, 0, 1), np.full((64, 96), 44), 'dried')
+    trail = np.zeros((64, 96), bool)
+    for x in range(6, 22):
+        y = 55 + (x - 6) // 5
+        trail[y, x] = trail[y + 1, x] = True
+    cv.put(clean(trail), np.full((64, 96), 50), 'dried')
+    # the wing, flat on the floor north of the body: one fan of feathers, the rows of coverts, primaries with a scalloped edge;
+    # snapped two thirds along, the tip lying apart to the east
+    fan = poly(cv, [(36, 34), (40, 20), (48, 10), (60, 6), (72, 8), (76, 14), (74, 33)])
+    edge = np.zeros((64, 96), bool)
+    for k in range(9):
+        edge |= disc(cv, 40 + k * 4, 10 + abs(k - 4) // 2 + (2 if k < 2 else 0), 3, 4)
+    wing = (fan | edge & (v <= 34)) & (u >= 36)
+    rowL = np.where(v > 27, 250, np.where(v > 20, 244, 236))
+    ang = np.arctan2(33 - v, u - 36 + 0.5)
+    vane = (np.floor(ang * 17).astype(np.int64) % 2 == 0) & (np.floor(ang * 17 + 0.35).astype(np.int64) % 2 == 1) & (v <= 27)
+    cv.put(wing, rowL - (np.abs(u - 56) // 3) + np.where(vane, -46, 0), 'marble')
+    cv.put(wing & ((v == 27) | (v == 20)) & ((u % 4) != 0), np.full((64, 96), 150), 'marble')
+    cv.on &= ~(poly(cv, [(70, 3), (78, 3), (78, 34), (72, 34), (74, 22)]))      # the snap
+    tip = poly(cv, [(80, 26), (86, 12), (92, 10), (94, 16), (88, 28)])
+    cv.put(tip, 210 - (v - 10) * 2 + np.where(((u * 2 + v) % 9 == 0), -46, 0), 'marble')
+    cv.put(tip & (u + v <= 98), np.full((64, 96), 186), 'cream')
+    cv.put(line(cv, 36, 33, 74, 33) | line(cv, 36, 32, 74, 32), np.full((64, 96), 186), 'marble')
+    # the body: the top of the robe (folds running along it) and its south side, lying on the floor
+    body = poly(cv, [(34, 34), (82, 33), (90, 38), (88, 47), (36, 49), (31, 42)])
+    side = poly(cv, [(36, 49), (88, 47), (88, 52), (37, 54)]) & ~body
+    fold = ((u + (v - 40) // 2) % 9 == 0) & (u > 44)
+    cv.put(body, 220 - np.abs(v - 38) * 3 + np.where(fold, -40, 0) + np.where((u + (v - 40) // 2) % 9 == 1, 12, 0), 'marble')
+    cv.put(side, 150 - (v - 49) * 6 + np.where(u % 9 == 0, -30, 0), 'marble')
+    # the gold girdle, tarnished, and the folded arm over the chest
+    cv.put(body & (np.abs(u - 58) <= 1), 168 - np.abs(v - 40) * 4, 'gold')
+    arm = poly(cv, [(40, 36), (52, 35), (54, 39), (42, 41)])
+    cv.put(arm, 236 - (v - 35) * 6, 'marble')
+    cv.put(arm & (u >= 51), np.full((64, 96), 250), 'cream')
+    # the feet at the east end, chipped
+    feet = disc(cv, 89, 41, 3, 4) & ~body
+    cv.put(feet, 200 - (u - 86) * 8, 'marble')
+    # the neck stump at the west end, broken fresh, blood in the break
+    stump = disc(cv, 32, 42, 3, 4)
+    cv.put(stump, np.full((64, 96), 186), 'cream')
+    cv.put(stump & disc(cv, 32, 43, 1, 2), np.full((64, 96), 60), 'blood')
+    # the head, broken off, lying on its cheek west of the neck: a cracked face looking up, a dent of the lost crown
+    head = disc(cv, 16, 44, 7, 6)
+    cv.put(head, 226 - (np.abs(u - 14) + np.abs(v - 41)) * 5, 'marble')
+    cv.put(head & (u >= 20) & (v >= 44), np.full((64, 96), 150), 'marble')
+    eyes = ((v == 42) & ((u == 13) | (u == 14) | (u == 17) | (u == 18)))
+    cv.put(eyes, np.full((64, 96), 86), 'marble')
+    cv.put((v == 46) & (u >= 14) & (u <= 17), np.full((64, 96), 103), 'marble')
+    cv.put(line(cv, 11, 39, 16, 48) & head, np.full((64, 96), 55), 'crack')
+    cv.put(head & (v >= 47) & (u <= 13), np.full((64, 96), 60), 'blood')
+    # the other arm, broken off at the shoulder, lying south of the body; rubble
+    arm2 = poly(cv, [(48, 56), (64, 55), (65, 59), (49, 60)])
+    cv.put(arm2, 220 - (v - 55) * 12, 'marble')
+    cv.put(arm2 & (u <= 50), np.full((64, 96), 250), 'cream')
+    for cx, cy, rr in ((70, 57, 2), (76, 58, 1), (26, 36, 2), (92, 50, 1)):
+        cv.put(disc(cv, cx, cy, rr + 1, rr), 214 - (v - cy) * 20, 'marble')
+    cv.on = clean(cv.on)
+    weather(cv, 9962, depth=24)
+    cv.outline()
+    return cv
+
+
+def block(cv, x0, y0, x1, y1, depth, L=214, mat='marble', side_L=None, top_L=None):
+    """a stone block in front view: its face x0..x1, y0..y1, its top (depth pixels, lit) above it and its east side (darker),
+    both leaning up and right by the depth (the game's view of a standing thing)"""
+    u, v = cv.u, cv.v
+    face = (u >= x0) & (u <= x1) & (v >= y0) & (v <= y1)
+    top = (v < y0) & (v >= y0 - depth) & (u >= x0 + (y0 - v)) & (u <= x1 + (y0 - v))
+    side = (u > x1) & (u <= x1 + depth) & (v <= y1 - (u - x1)) & (v >= y0 - (u - x1))
+    cv.put(side, np.full(face.shape, side_L if side_L is not None else L - 70) + grain(9973, max(face.shape))[:face.shape[0], :face.shape[1]] // 4, mat)
+    cv.put(top, np.full(face.shape, top_L if top_L is not None else L + 26), mat)
+    cv.put(face, L - (v - y0) + grain(9975, max(face.shape))[:face.shape[0], :face.shape[1]] // 3, mat)
+    return face, top, side
+
+
+def obj_arch_collapsed():
+    """an archway fallen in (2 x 2): the west pier still standing with the spring of the arch curving out and broken off in the
+    air, the east pier snapped low with its fresh break, the voussoirs of the arch lying broken on the floor between them"""
+    cv = Canvas('blood', 64, 64)
+    u, v = cv.u, cv.v
+    # the west pier: coursed blocks, lit face, dark side
+    face, _t, _s = block(cv, 4, 12, 15, 58, 4, L=206)
+    cv.put(face & ((v - 12) % 9 == 0), np.full((64, 64), 123), 'marble')
+    cv.put(face & (u == 4), np.full((64, 64), 242), 'marble')
+    # the spring of the arch: a curved band out of the pier top, ending broken
+    a_out = disc(cv, 34, 40, 30, 32)
+    a_in = disc(cv, 34, 40, 22, 24)
+    arch = a_out & ~a_in & (v <= 30) & (u >= 8) & (u <= 31)
+    joint = arch & ((((u - 34) * 5 + (v - 40) * 3) % 17) == 0)
+    cv.put(arch, 216 - (v - 8) * 2, 'marble')
+    cv.put(joint, np.full((64, 64), 123), 'marble')
+    cv.put(arch & ~shifted(arch, 0, -1), np.full((64, 64), 150), 'marble')
+    cv.put(arch & (u >= 29), np.full((64, 64), 236), 'cream')
+    # the east pier, snapped low, a fresh break on top
+    face2, top2, _s2 = block(cv, 44, 42, 55, 58, 4, L=200)
+    cv.put(face2 & ((v - 42) % 9 == 0), np.full((64, 64), 123), 'marble')
+    cv.on &= ~poly(cv, [(43, 37), (52, 37), (60, 37), (60, 40), (52, 44), (47, 40), (43, 41)])
+    brk = cv.on & ~shifted(cv.on, 0, 1) & (u >= 44)
+    cv.put(brk | shifted(brk, 0, -1) & cv.on, np.full((64, 64), 242), 'cream')
+    # the fallen voussoirs and rubble between them
+    for x0, y0, x1, y1 in ((20, 52, 29, 57), (31, 55, 39, 60), (25, 46, 31, 50)):
+        block(cv, x0, y0, x1, y1, 3, L=196)
+    for cx, cy, rr in ((41, 61, 1), (18, 61, 1), (59, 61, 2), (35, 50, 1)):
+        cv.put(disc(cv, cx, cy, rr + 1, rr), 210 - (v - cy) * 20, 'marble')
+    cv.put(face & (np.abs(u - 10) <= 1) & (v >= 30) & (v <= 50), 64 - (v - 30) // 2, 'blood')
+    cv.put(face & (v >= 21) & (v <= 22), 186 - (u - 4) * 3, 'gold')
+    cv.put(clean(disc(cv, 12, 60, 5, 2)) & ~cv.on, np.full((64, 64), 50), 'dried')
+    cv.on = clean(cv.on)
+    weather(cv, 9972)
+    cv.outline()
+    return cv
+
+
+def obj_throne_burnt():
+    """a high-backed gilded throne burnt black (2 x 2): the back with its broken crown of spikes and a sunburst half burnt
+    off, the seat with blood on it and run down its front, the arms, the gilding gone dull, cracks still red with the fire"""
+    cv = Canvas('blood', 64, 64)
+    u, v = cv.u, cv.v
+    # the back, with its crown of spikes (two snapped)
+    back, btop, bside = block(cv, 18, 12, 45, 44, 4, L=60, mat='soot', side_L=24, top_L=70)
+    for x, hgt in ((18, 6), (24, 10), (30, 3), (36, 9), (42, 2)):
+        sp = poly(cv, [(x, 9), (x + 3, 9 - hgt), (x + 5, 9)])
+        cv.put(sp & ~cv.on, np.full((64, 64), 131), 'gold')
+    cv.put(back & ((u == 19) | (u == 44) | (v == 13)), np.full((64, 64), 131), 'gold')
+    sun = back & disc(cv, 31, 26, 8, 8) & ~disc(cv, 31, 26, 5, 5) & ((u * 3 + v) % 5 != 0) & (u <= 33)
+    cv.put(sun, 150 - np.abs(v - 26) * 3, 'gold')
+    # the arms
+    for x0 in (10, 46):
+        block(cv, x0, 34, x0 + 6, 54, 4, L=56, mat='soot', side_L=24, top_L=80)
+        cv.put((u >= x0) & (u <= x0 + 6) & (v == 34), np.full((64, 64), 150), 'gold')
+    # the seat: its top and its front
+    seat, stop, _ss = block(cv, 16, 44, 46, 56, 6, L=46, mat='soot', side_L=24, top_L=64)
+    cv.put(seat & (v == 46), np.full((64, 64), 131), 'gold')
+    stain = clean(stop & disc(cv, 30, 41, 8, 3))
+    cv.put(stain, 70 + (u - 24) // 2, 'blood')
+    run = ((u == 27) & (v >= 44) & (v <= 53)) | ((u == 32) & (v >= 44) & (v <= 49)) | ((u == 28) & (v >= 44) & (v <= 50))
+    cv.put(run & cv.on, np.full((64, 64), 55), 'blood')
+    # cracks still red with the fire
+    for x0, y0, x1, y1 in ((22, 16, 26, 30), (40, 30, 43, 40), (36, 48, 42, 55)):
+        cv.put(line(cv, x0, y0, x1, y1) & cv.on, np.full((64, 64), 139), 'ember')
+    cv.on = clean(cv.on)
+    cv.outline()
+    return cv
+
+
+def obj_spears():
+    """broken spears driven into the floor (1 x 2): three shafts at angles, two snapped, iron heads, a torn pennant with blood"""
+    cv = Canvas('blood', 32, 64)
+    u, v = cv.u, cv.v
+    crack_ = line(cv, 6, 59, 13, 57) | line(cv, 14, 58, 24, 61) | line(cv, 18, 55, 22, 57)
+    cv.put(crack_, np.full((64, 32), 40), 'crack')
+    for (x0, y0, x1, y1, head, L) in ((9, 58, 4, 8, True, 150), (17, 60, 20, 22, False, 131), (24, 58, 29, 30, True, 120)):
+        shaft = line(cv, x0, y0, x1, y1) | line(cv, x0 + 1, y0, x1 + 1, y1)
+        cv.put(shaft, L - (v * 0) + np.where(line(cv, x0, y0, x1, y1), 30, 0), 'gold')
+        if head:
+            hd = poly(cv, [(x1 - 2, y1 + 1), (x1 + 3, y1 + 1), (x1 + 1, y1 - 7)])
+            cv.put(hd, 186 - (v - y1) * 4, 'marble')
+            cv.put(hd & (u <= x1), np.full((64, 32), 242), 'marble')
+        else:
+            sp = poly(cv, [(x1 - 1, y1 + 2), (x1 + 3, y1 + 1), (x1 + 2, y1 - 3), (x1, y1)])
+            cv.put(sp, np.full((64, 32), 189), 'cream')
+    # the pennant on the first spear, torn, blood soaked into its tail
+    pen = poly(cv, [(6, 12), (19, 15), (13, 18), (20, 22), (7, 22)]) & ~((u >= 12) & (u <= 14) & (v >= 19))
+    cv.put(pen, 196 - (u - 6) * 3 + np.where((u + v) % 5 == 0, -30, 0), 'marble')
+    cv.put(pen & (u >= 13), 70 + (v - 15) * 2, 'blood')
+    cv.put(clean(disc(cv, 15, 61, 5, 2)) & ~cv.on, np.full((64, 32), 58), 'blood')
+    cv.on = clean(cv.on)
+    cv.outline()
+    return cv
+
+
+def obj_feathers_bloody():
+    """torn feathers scattered in a smear of blood"""
+    cv = Canvas('blood')
+    smear = clean(disc(cv, 15, 18, 10, 4) | disc(cv, 22, 14, 5, 3) | disc(cv, 7, 22, 4, 2))
+    cv.put(smear, 64 + pgrain(9991) // 3 + (cv.u - 15), 'blood')
+    cv.put(smear & ~shifted(smear, 0, 1), np.full((CELL, CELL), 44), 'dried')
+    feather(cv, 3, 14, 18, 22, 2.8, 228, tip=('blood', 60, 3))
+    feather(cv, 26, 9, 13, 15, 2.6, 214)
+    feather(cv, 16, 27, 29, 21, 2.4, 236, tip=('blood', 70, 4))
+    cv.put(disc(cv, 9, 8, 1) | disc(cv, 27, 27, 1), np.full((CELL, CELL), 70), 'blood')
+    cv.on = clean(cv.on)
+    cv.outline()
+    return cv
+
+
+def obj_bell():
+    """a great gold bell fallen on its side (2 x 2): the crown to the west, the mouth to the east showing the dark inside and
+    the clapper, a crack across the waist, a shard gone from the lip and lying beside it, a smear of blood"""
+    cv = Canvas('gild', 64, 64)
+    u, v = cv.u, cv.v
+    body = poly(cv, [(10, 30), (16, 22), (28, 19), (42, 17), (52, 12), (56, 30), (52, 50), (42, 45), (28, 43), (16, 40)])
+    L = 150 - np.abs(v - 26) * 3 + np.where(v < 25, 24, 0) - (u - 10) // 4
+    L = np.where((u >= 36) & (u <= 37), L - 50, L)                         # the cast bands
+    L = np.where((u >= 46) & (u <= 47), L - 50, L)
+    cv.put(body, L, 'gold')
+    crown = disc(cv, 8, 31, 4, 5)
+    cv.put(crown & ~body, 150 - (v - 27) * 6, 'gold')
+    # the mouth: the lip ring and the dark inside, the clapper lying in it
+    lip_ = disc(cv, 55, 31, 6, 19)
+    inside = disc(cv, 56, 31, 4, 16)
+    cv.put(lip_ & ~inside, 170 - (v - 12) * 2, 'gold')
+    cv.put(inside, np.full((64, 64), 27), 'crack')
+    clap = disc(cv, 55, 41, 2, 3)
+    cv.put(clap, 132 - (v - 38) * 10, 'gold')
+    # the shard gone from the lip, lying south-east of it
+    gone = poly(cv, [(49, 44), (58, 40), (60, 52), (52, 51)])
+    cv.on &= ~gone
+    shard = poly(cv, [(40, 54), (50, 52), (48, 58), (41, 59)])
+    cv.put(shard, 165 - (v - 52) * 10, 'gold')
+    cv.put(shard & ~shifted(shard, 0, -1), np.full((64, 64), 95), 'gold')
+    # the crack across the waist, the gilding dull round it, a smear of blood on the shoulder
+    cr = (line(cv, 30, 20, 26, 30) | line(cv, 26, 30, 31, 42)) & body
+    cv.put(cr, np.full((64, 64), 27), 'crack')
+    cv.put(shifted(cr, 1, 0) & body & ~cr, np.full((64, 64), 195), 'gold')
+    blood = clean(disc(cv, 20, 27, 4, 2) | disc(cv, 24, 29, 2, 1)) & body
+    cv.put(blood, 67 + (u - 18) * 2, 'red')
+    cv.on = clean(cv.on)
+    cv.outline()
+    return cv
+
+
 def frames_of(r):
     """the RGBA frames (phases) of a table row"""
     key, g = r['key'], r['group']
@@ -1310,7 +1875,9 @@ def frames_of(r):
     fn = {'pillar_standing': obj_pillar_standing, 'pillar_toppled': obj_pillar_toppled, 'angel_statue': obj_angel,
           'feathers': obj_feathers, 'gold_rubble': obj_gold_rubble, 'blood_pool': obj_blood_pool,
           'blood_splatter_a': lambda: obj_splatter(False), 'blood_splatter_b': lambda: obj_splatter(True),
-          'banner': obj_banner, 'reliquary': obj_reliquary, 'glass_shards': obj_glass, 'chains': obj_chains}[key]
+          'banner': obj_banner, 'reliquary': obj_reliquary, 'glass_shards': obj_glass, 'chains': obj_chains,
+          'angel_fallen': obj_angel_fallen, 'arch_collapsed': obj_arch_collapsed, 'throne_burnt': obj_throne_burnt,
+          'spears': obj_spears, 'feathers_bloody': obj_feathers_bloody, 'bell_shattered': obj_bell}[key]
     return [fn().render()]
 
 
@@ -1558,10 +2125,12 @@ def sample_map():
                     fam[(x, y)] = f
     objs = [('wall_h_a', 7, 3), ('wall_h_b', 8, 3), ('wall_gap_h', 9, 3), ('wall_h_a', 10, 3), ('wall_corner', 11, 3),
             ('wall_v', 11, 4), ('wall_gap_v', 11, 5), ('wall_pole', 6, 3),
-            ('angel_statue', 14, 5), ('pillar_standing', 16, 9), ('pillar_standing', 7, 9), ('pillar_toppled', 18, 13),
-            ('altar', 12, 10), ('halo', 10, 7), ('feathers', 13, 7), ('feathers', 9, 12), ('blood_pool', 9, 9),
-            ('blood_splatter_a', 15, 12), ('blood_splatter_b', 5, 8), ('gold_rubble', 17, 8), ('banner', 20, 7),
-            ('reliquary', 4, 7), ('glass_shards', 13, 13), ('chains', 19, 10)]
+            ('angel_statue', 14, 5), ('pillar_standing', 7, 9), ('pillar_toppled', 18, 14),
+            ('altar', 12, 10), ('halo', 10, 7), ('feathers', 13, 7), ('feathers_bloody', 9, 12), ('blood_pool', 9, 9),
+            ('blood_splatter_a', 15, 12), ('blood_splatter_b', 5, 8), ('gold_rubble', 17, 8), ('banner', 22, 6),
+            ('reliquary', 4, 7), ('glass_shards', 13, 13), ('chains', 19, 10),
+            ('angel_fallen', 21, 11), ('arch_collapsed', 17, 4), ('throne_burnt', 7, 7), ('spears', 15, 9),
+            ('bell_shattered', 6, 13), ('feathers', 16, 12)]
     return fam, objs, W, H
 
 
@@ -1586,7 +2155,12 @@ def scene(phase=0, arts=None):
         al = a[..., 3:4].astype(np.int64)
         reg[...] = (a[..., :3].astype(np.int64) * al + reg * (255 - al)) // 255
     for (x, y), f in fam.items():
-        v = 'ab'[(x * 7 + y * 3) % 2] if f == 'sky_void' else 'abc'[(x * 5 + y * 11 + x * y) % 3]
+        if f == 'sky_void':
+            v = 'ab'[(x * 7 + y * 3 + x * y) % 4 == 0]
+        elif f == 'sky_marble':
+            v = 'abcdef'[(x * 5 + y * 11 + x * y * 3) % 6]
+        else:
+            v = 'abc'[(x * 5 + y * 11 + x * y) % 3]
         put(x, y, arts['%s_%s' % (f, v)][0])
     for y in range(H):
         for x in range(W):
