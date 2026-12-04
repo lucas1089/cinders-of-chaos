@@ -1,0 +1,1018 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:36:00 +0000
+Subject: [PATCH 1/1] Teleport room: a teleport to each hunt, bookmark or typed
+ position
+
+File > "Teleport room... (Sala de teleporte)", the right-click menu and
+the tools hub (Generate) make the selection's box on one floor (5 x 5
+to 64 x 64) a teleport room, as the world generator (O855) gives a
+temple one: a teleport (the stock 1387, as Link teleports lays it) to
+each destination and one teleport back.
+
+The rules are in a new core without Qt, editor/core/cindersteleroom.h,
+tested by mapeditor/tools/teleroom_core_test.cpp. The destinations come
+from hunt zones (the walkable tile nearest the zone's middle on its
+first floor), bookmarks and typed lines "Name; x, y, z"; the way back
+is a bookmark or a typed line. A teleport stands on a walkable, clear
+tile on the odd rows and columns of the box with its four sides free,
+so a lane runs between any two; the arrival (the free lane tile
+nearest the middle) and its neighbours stay free for the hunts'
+teleports back; the way back takes the southmost place nearest the
+middle, the others take the destinations in reading order. A tile
+with a floor change, a teleport, a spawn, a house tile or a lock is
+never used. Refused, with the count, when the room has fewer places
+than teleports; a destination that is no walkable tile, lies off the
+map or in the room is named.
+
+One undo step; each teleport gets a map note with its destination
+(optional, not part of the undo). Hotkey command
+cinders_teleport_room, command palette.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cindersteleroom.h                 | 292 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   8 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/map/mapview_cindersteleroom.cpp        | 229 ++++++++++++++
+ editor/qml/EditorScene.qml                    |  18 +-
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |   9 +
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ editor/qml/dialogs/CindersTeleRoomDialog.qml  | 188 +++++++++++
+ .../qml/tools/CindersTeleRoomDialogTool.qml   |  11 +
+ 14 files changed, 769 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersteleroom.h
+ create mode 100644 editor/map/mapview_cindersteleroom.cpp
+ create mode 100644 editor/qml/dialogs/CindersTeleRoomDialog.qml
+ create mode 100644 editor/qml/tools/CindersTeleRoomDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8f9e946..b80335c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -229,6 +229,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersworld.cpp
+     editor/map/mapview_cinderswalljoin.cpp
+     editor/map/mapview_cindersgenhere.cpp
++    editor/map/mapview_cindersteleroom.cpp
+     editor/map/mapview_cinderslinkhunts.cpp
+     editor/map/mapview_cindersproc_p.h
+     editor/map/mapview_cinders_p.h
+@@ -289,6 +290,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersshowmini.h
+     editor/core/cinderswalljoin.h
+     editor/core/cindersgenhere.h
++    editor/core/cindersteleroom.h
+     editor/core/cinderslinkhunts.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index d424ebe..50efca4 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -107,6 +107,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersVarietyDialog.qml
+     editor/qml/dialogs/CindersGenHereDialog.qml
++    editor/qml/dialogs/CindersTeleRoomDialog.qml
+     editor/qml/dialogs/CindersLinkHuntsDialog.qml
+     editor/qml/dialogs/CindersWallFixDialog.qml
+     editor/qml/dialogs/CindersNewWorldDialog.qml
+@@ -227,6 +228,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersVarietyDialogTool.qml
+     editor/qml/tools/CindersGenHereDialogTool.qml
++    editor/qml/tools/CindersTeleRoomDialogTool.qml
+     editor/qml/tools/CindersLinkHuntsDialogTool.qml
+     editor/qml/tools/CindersWallFixDialogTool.qml
+     editor/qml/tools/CindersNewWorldDialogTool.qml
+diff --git a/editor/core/cindersteleroom.h b/editor/core/cindersteleroom.h
+new file mode 100644
+index 0000000..9269468
+--- /dev/null
++++ b/editor/core/cindersteleroom.h
+@@ -0,0 +1,292 @@
++// Cinders of Chaos: Tools > "Teleport room... (Sala de teleporte)" (O862, patch 0103). A room of the map (the
++// selection's box on one floor) gets a grid of teleports, one to each destination, and one teleport back: the hunts of
++// a world reached from a temple's teleport room, as the world generator of O855 lays them. The destinations come from
++// hunt zones (the walkable tile nearest the zone's middle), bookmarks or typed positions. Each teleport stands on a
++// walkable, clear tile of the room on the odd rows and columns of the box, so a free lane runs between any two of them;
++// the arrival tile (the walkable lane tile nearest the room's middle) and its neighbours stay free; the teleport back
++// is the southmost place, nearest the middle; the others take the destinations in reading order. Each teleport gets a
++// map note with its destination's name. Refused when the room has fewer places than teleports. No Qt here:
++// mapeditor/tools/teleroom_core_test.cpp tests it.
++#ifndef CINDERS_TELEROOM_H
++#define CINDERS_TELEROOM_H
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdlib>
++#include <string>
++#include <vector>
++
++namespace cinders_teleroom {
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++struct Message {
++    std::string en;
++    std::string pt;
++};
++
++inline Label menuLabel() { return {"Teleport room", "Sala de teleporte"}; }
++
++constexpr int kTeleportId = 1387;  // the stock magic forcefield teleport (Link teleports of patch 0069)
++constexpr int kMinSide = 5;        // a teleport, a lane, the arrival
++constexpr int kMaxSide = 64;
++constexpr int kMaxDestinations = 60;
++
++struct Pos {
++    int x = 0, y = 0, z = 0;
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y && z == o.z; }
++};
++
++struct Dest {
++    std::string name;
++    Pos at;
++    bool usable = true;  // the editor's check: a walkable, clear tile of the map
++};
++
++struct Box {
++    bool any = false;
++    int x1 = 0, y1 = 0, x2 = 0, y2 = 0, z = 7;
++    int width() const { return x2 - x1 + 1; }
++    int height() const { return y2 - y1 + 1; }
++};
++
++// the room: one floor of the box; 1 = yes
++struct Grid {
++    int x0 = 0, y0 = 0, w = 0, h = 0, z = 7;
++    std::vector<uint8_t> walk;  // walkable and clear
++    std::vector<uint8_t> busy;  // a floor change, a teleport, a house tile, a spawn, a locked tile
++    void reset(const Box &b)
++    {
++        x0 = b.x1;
++        y0 = b.y1;
++        w = std::max(0, b.width());
++        h = std::max(0, b.height());
++        z = b.z;
++        walk.assign(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++        busy.assign(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++    }
++    bool in(int x, int y) const { return x >= x0 && y >= y0 && x < x0 + w && y < y0 + h; }
++    size_t at(int x, int y) const { return static_cast<size_t>(y - y0) * static_cast<size_t>(w) + static_cast<size_t>(x - x0); }
++    bool free(int x, int y) const { return in(x, y) && walk[at(x, y)] && !busy[at(x, y)]; }
++};
++
++// ------------------------------------------------------------------------------------------------ the places
++
++// the arrival: a free lane tile (an even row or column of the box) with a free tile on each side, nearest the middle
++inline bool arrivalOf(const Grid &g, Pos *out)
++{
++    const int cx2 = 2 * g.x0 + g.w - 1, cy2 = 2 * g.y0 + g.h - 1;  // twice the middle
++    bool found = false;
++    long long best = 0;
++    for (int y = g.y0; y < g.y0 + g.h; ++y)
++        for (int x = g.x0; x < g.x0 + g.w; ++x) {
++            if (!g.free(x, y) || ((x - g.x0) % 2 == 1 && (y - g.y0) % 2 == 1)) continue;
++            if (!g.free(x + 1, y) && !g.free(x - 1, y) && !g.free(x, y + 1) && !g.free(x, y - 1)) continue;
++            const long long d = 1LL * (2 * x - cx2) * (2 * x - cx2) + 1LL * (2 * y - cy2) * (2 * y - cy2);
++            if (!found || d < best) {
++                found = true;
++                best = d;
++                *out = {x, y, g.z};
++            }
++        }
++    return found;
++}
++
++// a teleport fits on (x, y): an odd row and column of the box, free, its four sides free (the lanes), not next to the
++// arrival
++inline bool placeFits(const Grid &g, int x, int y, const Pos &arrival)
++{
++    if ((x - g.x0) % 2 != 1 || (y - g.y0) % 2 != 1 || !g.free(x, y)) return false;
++    if (!g.free(x + 1, y) || !g.free(x - 1, y) || !g.free(x, y + 1) || !g.free(x, y - 1)) return false;
++    return std::abs(x - arrival.x) > 1 || std::abs(y - arrival.y) > 1;
++}
++
++// every place of the room in reading order
++inline std::vector<Pos> places(const Grid &g, const Pos &arrival)
++{
++    std::vector<Pos> out;
++    for (int y = g.y0; y < g.y0 + g.h; ++y)
++        for (int x = g.x0; x < g.x0 + g.w; ++x)
++            if (placeFits(g, x, y, arrival)) out.push_back({x, y, g.z});
++    return out;
++}
++
++// the walkable tile nearest (cx, cy) of a list (a zone's tiles), then north, then west; false for an empty list
++inline bool nearest(const std::vector<Pos> &tiles, int cx, int cy, Pos *out)
++{
++    bool found = false;
++    long long best = 0;
++    for (const Pos &p : tiles) {
++        const long long d = 1LL * (p.x - cx) * (p.x - cx) + 1LL * (p.y - cy) * (p.y - cy);
++        if (!found || d < best || (d == best && (p.y < out->y || (p.y == out->y && p.x < out->x)))) {
++            found = true;
++            best = d;
++            *out = p;
++        }
++    }
++    return found;
++}
++
++// ------------------------------------------------------------------------------------------------ typed destinations
++
++inline std::string trim(const std::string &s)
++{
++    size_t a = 0, b = s.size();
++    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r')) ++a;
++    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r')) --b;
++    return s.substr(a, b - a);
++}
++
++// one line "Name; x, y, z" (or "Name: x y z"): false when it is not one
++inline bool parseLine(const std::string &line, Dest *out)
++{
++    const std::string s = trim(line);
++    size_t cut = s.rfind(';');
++    if (cut == std::string::npos) cut = s.rfind(':');
++    if (cut == std::string::npos || cut == 0) return false;
++    const std::string name = trim(s.substr(0, cut));
++    std::vector<long> nums;
++    std::string cur;
++    for (char c : s.substr(cut + 1) + " ") {
++        if (c >= '0' && c <= '9') {
++            cur += c;
++        } else if (c == ',' || c == ' ' || c == '\t') {
++            if (!cur.empty()) nums.push_back(cur.size() > 6 ? 1000000 : std::stol(cur));
++            cur.clear();
++        } else {
++            return false;
++        }
++    }
++    if (name.empty() || nums.size() != 3) return false;
++    out->name = name;
++    out->at = {static_cast<int>(nums[0]), static_cast<int>(nums[1]), static_cast<int>(nums[2])};
++    return true;
++}
++
++// the typed lines (empty lines skipped); bad holds the 1-based numbers of the lines that are not "Name; x, y, z"
++inline std::vector<Dest> parseLines(const std::string &text, std::vector<int> *bad)
++{
++    std::vector<Dest> out;
++    size_t start = 0;
++    int n = 0;
++    while (start <= text.size()) {
++        size_t end = text.find('\n', start);
++        if (end == std::string::npos) end = text.size();
++        ++n;
++        const std::string line = text.substr(start, end - start);
++        if (!trim(line).empty()) {
++            Dest d;
++            if (parseLine(line, &d)) out.push_back(d);
++            else if (bad) bad->push_back(n);
++        }
++        start = end + 1;
++    }
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ the plan
++
++struct Portal {
++    Pos at;
++    Dest dest;
++    bool back = false;  // the teleport back
++};
++
++struct Plan {
++    std::vector<Portal> portals;
++    Pos arrival;
++    int places = 0;
++};
++
++inline bool validPos(const Pos &p) { return p.x >= 0 && p.y >= 0 && p.x <= 65535 && p.y <= 65535 && p.z >= 0 && p.z <= 15; }
++
++inline std::vector<Message> errors(const Box &b, bool sameFloor, const std::vector<Dest> &dests, const Dest *back,
++                                   const std::vector<int> &badLines)
++{
++    std::vector<Message> out;
++    auto add = [&](const std::string &en, const std::string &pt) { out.push_back({en, pt}); };
++    if (!b.any) {
++        add("Select the room first: the teleports go in the selection's box.", "Selecione a sala primeiro: os teleportes vão no retângulo da seleção.");
++        return out;
++    }
++    if (!sameFloor) add("The selection spans floors: select the room on one floor.", "A seleção tem vários andares: selecione a sala em um andar.");
++    const std::string size = std::to_string(b.width()) + " x " + std::to_string(b.height());
++    if (b.width() < kMinSide || b.height() < kMinSide)
++        add("The room is " + size + ": at least 5 x 5.", "A sala tem " + size + ": no mínimo 5 x 5.");
++    if (b.width() > kMaxSide || b.height() > kMaxSide)
++        add("The room is " + size + ": at most 64 a side.", "A sala tem " + size + ": no máximo 64 de lado.");
++    for (int n : badLines)
++        add("Line " + std::to_string(n) + " is not \"Name; x, y, z\".", "A linha " + std::to_string(n) + " não é \"Nome; x, y, z\".");
++    if (dests.empty()) add("Pick a destination: a hunt zone, a bookmark or a typed line.", "Escolha um destino: uma zona de caça, um marcador ou uma linha digitada.");
++    if (dests.size() > static_cast<size_t>(kMaxDestinations))
++        add("At most 60 destinations.", "No máximo 60 destinos.");
++    std::vector<Dest> all = dests;
++    if (back) all.push_back(*back);
++    for (const Dest &d : all) {
++        const std::string at = std::to_string(d.at.x) + ", " + std::to_string(d.at.y) + ", " + std::to_string(d.at.z);
++        if (trim(d.name).empty()) add("A destination at " + at + " has no name.", "Um destino em " + at + " não tem nome.");
++        else if (!validPos(d.at)) add(d.name + ": " + at + " is off the map.", d.name + ": " + at + " está fora do mapa.");
++        else if (!d.usable)
++            add(d.name + ": " + at + " is no walkable, clear tile.", d.name + ": " + at + " não é um piso andável e livre.");
++        else if (d.at.z == b.z && d.at.x >= b.x1 && d.at.x <= b.x2 && d.at.y >= b.y1 && d.at.y <= b.y2)
++            add(d.name + ": " + at + " lies in the room.", d.name + ": " + at + " fica dentro da sala.");
++    }
++    return out;
++}
++
++// the teleports; *why says the reason when the room has too few places
++inline Plan plan(const Grid &g, const std::vector<Dest> &dests, const Dest *back, Message *why)
++{
++    Plan p;
++    if (!arrivalOf(g, &p.arrival)) {
++        if (why) *why = {"The room has no free walkable tile for the arrival.", "A sala não tem piso andável livre para a chegada."};
++        return p;
++    }
++    std::vector<Pos> spots = places(g, p.arrival);
++    p.places = static_cast<int>(spots.size());
++    const size_t need = dests.size() + (back ? 1 : 0);
++    if (spots.size() < need) {
++        if (why)
++            *why = {"The room has " + std::to_string(spots.size()) + " places for a teleport and needs " + std::to_string(need)
++                        + ": a bigger room, fewer destinations, or clear its floor.",
++                    "A sala tem " + std::to_string(spots.size()) + " lugares para teleporte e precisa de " + std::to_string(need)
++                        + ": uma sala maior, menos destinos, ou limpe o chão."};
++        return p;
++    }
++    if (back) {
++        // the southmost place, nearest the middle
++        const int cx2 = 2 * g.x0 + g.w - 1;
++        size_t pick = 0;
++        for (size_t i = 1; i < spots.size(); ++i) {
++            const Pos &a = spots[i], &b = spots[pick];
++            if (a.y > b.y || (a.y == b.y && std::abs(2 * a.x - cx2) < std::abs(2 * b.x - cx2))) pick = i;
++        }
++        p.portals.push_back({spots[pick], *back, true});
++        spots.erase(spots.begin() + static_cast<long>(pick));
++    }
++    for (size_t i = 0; i < dests.size(); ++i) p.portals.push_back({spots[i], dests[i], false});
++    if (why) *why = {"", ""};
++    return p;
++}
++
++inline std::string noteText(const Portal &p, bool pt)
++{
++    const std::string to = std::to_string(p.dest.at.x) + ", " + std::to_string(p.dest.at.y) + ", " + std::to_string(p.dest.at.z);
++    if (p.back) return (pt ? "Volta: " : "Back: ") + p.dest.name + " (" + to + ")";
++    return (pt ? "Teleporte: " : "Teleport: ") + p.dest.name + " (" + to + ")";
++}
++
++inline std::string summary(const Plan &p, bool pt)
++{
++    const std::string arrival = std::to_string(p.arrival.x) + ", " + std::to_string(p.arrival.y) + ", " + std::to_string(p.arrival.z);
++    const std::string n = std::to_string(p.portals.size()), places = std::to_string(p.places);
++    if (pt) return n + " teleportes em " + places + " lugares; a chegada (para os teleportes de volta das hunts) é " + arrival + ".";
++    return n + " teleports on " + places + " places; the arrival (for the hunts' teleports back) is " + arrival + ".";
++}
++
++} // namespace cinders_teleroom
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 35a8d5f..6dd8baa 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -16,6 +16,7 @@ const Command commands[] = {
+     {"new", "New", "File", "Ctrl+N", "window"},
+     {"cinders_new_world", "New world", "File", "", "window"},
+     {"cinders_generate_here", "Generate here", "File", "", "window"},
++    {"cinders_teleport_room", "Teleport room", "File", "", "window"},
+     {"cinders_link_hunts", "Link hunts", "File", "", "window"},
+     {"open", "Open", "File", "Ctrl+O", "window"},
+     {"import_map", "Import Map", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 8e197bd..a37dba5 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -60,6 +60,7 @@ namespace cinders_floodfill { struct Cell; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ struct CindersLinkAreas;
++struct CindersTeleRoomInput;
+ 
+ class MapView : public QQuickItem
+ {
+@@ -1251,6 +1252,11 @@ public:
+     Q_INVOKABLE QVariantMap cindersLinkHuntsStart(const QVariantMap &form);
+     Q_INVOKABLE QVariantMap cindersLinkHuntsPoll();
+     Q_INVOKABLE void cindersLinkHuntsCancel();
++    // Cinders of Chaos: Tools > "Teleport room (Sala de teleporte)" (editor/core/cindersteleroom.h, O862): the
++    // selection's box gets a grid of teleports to hunt zones, bookmarks or typed positions and one back, one undo step
++    Q_INVOKABLE QVariantMap cindersTeleRoomLists();
++    Q_INVOKABLE QVariantMap cindersTeleRoomPreview(const QVariantMap &form);
++    Q_INVOKABLE QVariantMap cindersTeleRoomApply(const QVariantMap &form);
+     Q_INVOKABLE QStringList cindersWallJoinModes() const;
+     // Cinders of Chaos: File > "New world (Novo mundo)" (editor/core/cindersworldgen.h): a whole world (continents,
+     // cities with houses, sewers, hunts) made by the repository's world generator in a new folder, then opened
+@@ -1790,6 +1796,8 @@ private:
+     int cindersWalkKind(const OtbmTile *tile) const;
+     // the two areas of Link hunts and their hole spots (mapview_cinderslinkhunts.cpp)
+     CindersLinkAreas cindersLinkAreas(const QVariantMap &form);
++    // the room and destinations of Teleport room (mapview_cindersteleroom.cpp)
++    CindersTeleRoomInput cindersTeleRoomInput(const QVariantMap &form);
+     void cindersSetMarks(const std::string &name, int x0, int y0, int z, int w, int h, std::vector<uint32_t> argb);
+     void cindersDropMarks(const std::string &name);
+     void cindersSpawnRegion(int z, int x0, int y0, int w, int h, bool selectedOnly, std::vector<uint8_t> &walkable,
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 90cccce..946d423 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -59,6 +59,7 @@
+ #include "cindersshowmini.h"
+ #include "cinderswalljoin.h"
+ #include "cindersgenhere.h"
++#include "cindersteleroom.h"
+ #include "cinderslinkhunts.h"
+ #include "cindersworldgen.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index d46e785..31364c6 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -102,6 +102,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("fixWallsDoors")) return {cinders_walljoin::menuLabel().en, cinders_walljoin::menuLabel().pt};
+     if (key == QLatin1String("newWorld")) return {cinders_worldgen::menuLabel().en, cinders_worldgen::menuLabel().pt};
+     if (key == QLatin1String("generateHere")) return {cinders_genhere::menuLabel().en, cinders_genhere::menuLabel().pt};
++    if (key == QLatin1String("teleportRoom")) return {cinders_teleroom::menuLabel().en, cinders_teleroom::menuLabel().pt};
+     if (key == QLatin1String("linkHunts")) return {cinders_linkhunts::menuLabel().en, cinders_linkhunts::menuLabel().pt};
+     if (key == QLatin1String("variety")) return {cinders_variety::menuLabel().en, cinders_variety::menuLabel().pt};
+     if (key == QLatin1String("selectEnclosed")) return {cinders_floodfill::selectLabel().en, cinders_floodfill::selectLabel().pt};
+diff --git a/editor/map/mapview_cindersteleroom.cpp b/editor/map/mapview_cindersteleroom.cpp
+new file mode 100644
+index 0000000..ec83d51
+--- /dev/null
++++ b/editor/map/mapview_cindersteleroom.cpp
+@@ -0,0 +1,229 @@
++// Cinders of Chaos: Tools > "Teleport room... (Sala de teleporte)" (editor/core/cindersteleroom.h, O862). The
++// selection's box on one floor is a room; it gets a grid of teleports (the stock teleport item 1387), one to each
++// destination picked from the hunt zones (the walkable tile nearest the zone's middle on its first floor), the
++// bookmarks or typed lines "Name; x, y, z", and one teleport back. One undo step; each teleport gets a map note with
++// its destination's name (<map>.notes.json, not part of the undo).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindersteleroom.h"
++
++#include <algorithm>
++#include <climits>
++#include <mutex>
++#include <vector>
++
++namespace ctr = cinders_teleroom;
++namespace chz = cinders_huntzone;
++
++namespace {
++
++QString both(const std::string &en, const std::string &pt) { return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")"); }
++
++constexpr int kZoneSide = 1024;  // a zone's box looked at for its middle tile, a side
++
++} // namespace
++
++// the room, its destinations and the way back of a form: zones (indexes), bookmarks (indexes), typed (lines),
++// back (a line "Name; x, y, z"), backBookmark (an index, -1 none)
++struct CindersTeleRoomInput {
++    ctr::Box box;
++    bool sameFloor = true;
++    ctr::Grid grid;
++    std::vector<ctr::Dest> dests;
++    bool hasBack = false;
++    ctr::Dest back;
++    std::vector<int> badLines;
++};
++
++CindersTeleRoomInput MapView::cindersTeleRoomInput(const QVariantMap &form)
++{
++    CindersTeleRoomInput in;
++    if (!m_otbm || !m_otbm->isLoaded()) return in;
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    CindersRuleState &st = cindersState();
++    const cinders_locks::Index locks(st.locks);
++    // the room: the selection's box
++    for (quint64 key : m_selectionController.selected()) {
++        const int x = selX(key), y = selY(key), z = selZ(key);
++        if (!in.box.any) {
++            in.box.any = true;
++            in.box.x1 = in.box.x2 = x;
++            in.box.y1 = in.box.y2 = y;
++            in.box.z = z;
++            continue;
++        }
++        in.box.x1 = std::min(in.box.x1, x);
++        in.box.x2 = std::max(in.box.x2, x);
++        in.box.y1 = std::min(in.box.y1, y);
++        in.box.y2 = std::max(in.box.y2, y);
++        if (z != in.box.z) in.sameFloor = false;
++    }
++    if (in.box.any && in.box.width() <= ctr::kMaxSide && in.box.height() <= ctr::kMaxSide) {
++        in.grid.reset(in.box);
++        m_otbm->forEachTileInRegion(in.box.x1, in.box.y1, in.box.x2, in.box.y2, in.box.z, [&](const OtbmTile &tile) {
++            const size_t i = in.grid.at(tile.x, tile.y);
++            const int kind = cindersWalkKind(&tile);
++            if (kind == cinders_reach::Walkable && tile.creature_name.isEmpty()) in.grid.walk[i] = 1;
++            if (kind == cinders_reach::Link || tile.is_house || tile.spawn_radius > 0) in.grid.busy[i] = 1;
++        });
++        if (locks.any)
++            for (int y = in.box.y1; y <= in.box.y2; ++y)
++                for (int x = in.box.x1; x <= in.box.x2; ++x)
++                    if (locks.locked(x, y, in.box.z)) in.grid.busy[in.grid.at(x, y)] = 1;
++    }
++    // a destination is usable on a walkable tile that is no floor change or teleport
++    auto usable = [&](const ctr::Pos &p) {
++        if (!ctr::validPos(p)) return false;
++        const OtbmTile *t = m_otbm->tileAt(p.x, p.y, p.z);
++        return t && cindersWalkKind(t) == cinders_reach::Walkable;
++    };
++    // hunt zones: the walkable tile nearest the middle of the zone on its first floor
++    for (const QVariant &v : form.value(QStringLiteral("zones")).toList()) {
++        const int i = v.toInt();
++        if (i < 0 || i >= static_cast<int>(st.zones.size())) continue;
++        const chz::Zone &zn = st.zones[static_cast<size_t>(i)];
++        ctr::Dest d;
++        d.name = zn.name;
++        int x1, y1, x2, y2;
++        if (zn.floors.empty() || !chz::bounds(zn, x1, y1, x2, y2) || x2 - x1 >= kZoneSide || y2 - y1 >= kZoneSide) {
++            d.at = {x1, y1, zn.floors.empty() ? 7 : zn.floors.front()};
++            d.usable = false;
++            in.dests.push_back(d);
++            continue;
++        }
++        const int z = zn.floors.front();
++        std::vector<ctr::Pos> tiles;
++        m_otbm->forEachTileInRegion(x1, y1, x2, y2, z, [&](const OtbmTile &tile) {
++            if (chz::contains(zn, tile.x, tile.y, z) && cindersWalkKind(&tile) == cinders_reach::Walkable && tile.creature_name.isEmpty())
++                tiles.push_back({tile.x, tile.y, z});
++        });
++        d.usable = ctr::nearest(tiles, (x1 + x2) / 2, (y1 + y2) / 2, &d.at);
++        if (!d.usable) d.at = {(x1 + x2) / 2, (y1 + y2) / 2, z};
++        in.dests.push_back(d);
++    }
++    for (const QVariant &v : form.value(QStringLiteral("bookmarks")).toList()) {
++        const int i = v.toInt();
++        if (i < 0 || i >= static_cast<int>(st.bookmarks.size())) continue;
++        const auto &b = st.bookmarks[static_cast<size_t>(i)];
++        ctr::Dest d{b.name, {b.x, b.y, b.z}, true};
++        d.usable = usable(d.at);
++        in.dests.push_back(d);
++    }
++    for (ctr::Dest d : ctr::parseLines(form.value(QStringLiteral("typed")).toString().toStdString(), &in.badLines)) {
++        d.usable = usable(d.at);
++        in.dests.push_back(d);
++    }
++    // the way back: a bookmark or a typed line
++    const int bb = form.value(QStringLiteral("backBookmark"), -1).toInt();
++    const QString backText = form.value(QStringLiteral("back")).toString().trimmed();
++    if (bb >= 0 && bb < static_cast<int>(st.bookmarks.size())) {
++        const auto &b = st.bookmarks[static_cast<size_t>(bb)];
++        in.back = {b.name, {b.x, b.y, b.z}, true};
++        in.hasBack = true;
++    } else if (!backText.isEmpty()) {
++        in.hasBack = ctr::parseLine(backText.toStdString(), &in.back);
++        if (!in.hasBack) in.badLines.push_back(0);
++    }
++    if (in.hasBack) in.back.usable = usable(in.back.at);
++    return in;
++}
++
++QVariantMap MapView::cindersTeleRoomLists()
++{
++    QStringList zones, bookmarks;
++    CindersRuleState &st = cindersState();
++    for (const chz::Zone &zn : st.zones) zones << QString::fromStdString(zn.name);
++    for (const auto &b : st.bookmarks) bookmarks << QStringLiteral("%1 (%2, %3, %4)").arg(QString::fromStdString(b.name)).arg(b.x).arg(b.y).arg(b.z);
++    return {{QStringLiteral("zones"), zones}, {QStringLiteral("bookmarks"), bookmarks}};
++}
++
++namespace {
++
++QStringList errorTexts(const CindersTeleRoomInput &in)
++{
++    QStringList out;
++    std::vector<int> bad;
++    bool backBad = false;
++    for (int n : in.badLines) {
++        if (n == 0) backBad = true;
++        else bad.push_back(n);
++    }
++    for (const ctr::Message &m : ctr::errors(in.box, in.sameFloor, in.dests, in.hasBack ? &in.back : nullptr, bad)) out << both(m.en, m.pt);
++    if (backBad) out << both("The way back is not \"Name; x, y, z\".", "A volta não é \"Nome; x, y, z\".");
++    return out;
++}
++
++QVariantList portalRows(const ctr::Plan &p)
++{
++    QVariantList rows;
++    for (const ctr::Portal &q : p.portals)
++        rows.append(QVariantMap{{QStringLiteral("x"), q.at.x}, {QStringLiteral("y"), q.at.y}, {QStringLiteral("z"), q.at.z},
++                                {QStringLiteral("text"), QString::fromStdString(ctr::noteText(q, false))}});
++    return rows;
++}
++
++} // namespace
++
++QVariantMap MapView::cindersTeleRoomPreview(const QVariantMap &form)
++{
++    const CindersTeleRoomInput in = cindersTeleRoomInput(form);
++    QStringList errors = errorTexts(in);
++    ctr::Plan p;
++    if (errors.isEmpty()) {
++        ctr::Message why;
++        p = ctr::plan(in.grid, in.dests, in.hasBack ? &in.back : nullptr, &why);
++        if (!why.en.empty()) errors << both(why.en, why.pt);
++    }
++    return {{QStringLiteral("errors"), errors},
++            {QStringLiteral("summary"), errors.isEmpty() ? both(ctr::summary(p, false), ctr::summary(p, true)) : QString()},
++            {QStringLiteral("portals"), errors.isEmpty() ? portalRows(p) : QVariantList()}};
++}
++
++QVariantMap MapView::cindersTeleRoomApply(const QVariantMap &form)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(QStringLiteral("Teleport room: ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("no map is open (nenhum mapa aberto)."));
++    const CindersTeleRoomInput in = cindersTeleRoomInput(form);
++    const QStringList errors = errorTexts(in);
++    if (!errors.isEmpty()) return fail(errors.front());
++    ctr::Message why;
++    const ctr::Plan p = ctr::plan(in.grid, in.dests, in.hasBack ? &in.back : nullptr, &why);
++    if (!why.en.empty()) return fail(both(why.en, why.pt));
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (const ctr::Portal &q : p.portals) {
++            placeItemOnFloor(q.at.x, q.at.y, q.at.z, ctr::kTeleportId);
++            const OtbmTile *tile = m_otbm->tileAt(q.at.x, q.at.y, q.at.z);
++            int index = -1;
++            if (tile)
++                for (int k = static_cast<int>(tile->items.size()) - 1; k >= 0 && index < 0; --k)
++                    if (tile->items[static_cast<size_t>(k)].server_id == ctr::kTeleportId) index = k;
++            if (index >= 0) m_otbm->setItemTeleportAt(q.at.x, q.at.y, q.at.z, index, q.dest.at.x, q.dest.at.y, q.dest.at.z);
++            onTileEdited(q.at.x, q.at.y, q.at.z);
++        }
++        cindersEndEdit(save, {});
++    }
++    // a note on each teleport with its destination (notes are no part of the undo)
++    const bool notes = form.value(QStringLiteral("notes"), true).toBool();
++    const QString colour = QString::fromStdString(cinders_notes::palette().front());
++    if (notes)
++        for (const ctr::Portal &q : p.portals)
++            cindersNoteAdd(QString::fromStdString(ctr::noteText(q, false)), colour, q.at.x, q.at.y, q.at.z);
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++    const QString log = both(ctr::summary(p, false), ctr::summary(p, true)) + QStringLiteral(" Ctrl+Z undoes.");
++    setCindersStatus(QStringLiteral("Teleport room: ") + log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    result.insert(QStringLiteral("portals"), portalRows(p));
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index ab924ac..8fc72aa 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersTeleRoomLoader: cindersTeleRoomLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -432,6 +432,7 @@ DmeWindow {
+         cindersSmoothDialog: cindersSmoothDialog
+         cindersVarietyDialog: cindersVarietyDialog
+         cindersGenHereDialog: cindersGenHereDialog
++        cindersTeleRoomDialog: cindersTeleRoomDialog
+         cindersLinkHuntsDialog: cindersLinkHuntsDialog
+         cindersWallFixDialog: cindersWallFixDialog
+         cindersNewWorldDialog: cindersNewWorldDialog
+@@ -1490,6 +1491,7 @@ DmeWindow {
+         onCindersRoomSaveRequested: cindersRoomSave.open()
+         onCindersVarietyRequested: cindersVarietyDialog.open()
+         onCindersGenHereRequested: cindersGenHereDialog.open()
++        onCindersTeleRoomRequested: cindersTeleRoomDialog.open()
+         onCindersLinkHuntsRequested: cindersLinkHuntsDialog.open()
+         onCindersWallFixRequested: cindersWallFixDialog.open()
+         onCindersLockSelectionRequested: cindersLockSelection.open()
+@@ -1862,6 +1864,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: the selection a teleport room: a teleport to each hunt zone, bookmark or typed position, one back (O862)
++    QtObject {
++        id: cindersTeleRoomDialog
++        function open() {
++            if (!cindersTeleRoomLoader.ensureLoaded()) return false;
++            cindersTeleRoomLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersTeleRoomLoader
++        toolSource: Qt.resolvedUrl("tools/CindersTeleRoomDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos: Tools > Generate here: an area of the repository's area planner compiled for the selection's box and imported there
+     QtObject {
+         id: cindersGenHereDialog
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index 002e745..d559032 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -27,6 +27,7 @@ Rectangle {
+         // Generate
+         ListElement { group: "Generate (Gerar)"; en: "New world"; pt: "Novo mundo"; help: "A whole world in one click: continents (Terra, Ceu, Inferno), cities with houses, sewers and hunts, in a new folder."; cmd: "cinders_new_world"; open: "New world"; toggle: ""; where: "File > New world..." }
+         ListElement { group: "Generate (Gerar)"; en: "Generate here"; pt: "Gerar aqui"; help: "Select a box of 24 x 24 or more: the area planner makes a hunt of a biome and layout there (camp, zones, paths), then it is imported into the box. No spawns: Spawn fill after."; cmd: "cinders_generate_here"; open: "Generate here..."; toggle: ""; where: "File > Generate here..." }
++        ListElement { group: "Generate (Gerar)"; en: "Teleport room"; pt: "Sala de teleporte"; help: "Select a room: a grid of teleports to hunt zones, bookmarks or typed positions, a lane between them, one teleport back, a note on each. One undo step."; cmd: "cinders_teleport_room"; open: "Teleport room..."; toggle: ""; where: "File > Teleport room..." }
+         ListElement { group: "Generate (Gerar)"; en: "Link hunts"; pt: "Ligar hunts"; help: "Two hunt zones, or a selection of two parts on one floor: a hole in each and a cave one floor below joining them, ladders under the holes, as the world generator links its hunts. One undo step."; cmd: "cinders_link_hunts"; open: "Link hunts..."; toggle: ""; where: "File > Link hunts..." }
+         ListElement { group: "Generate (Gerar)"; en: "Scenario panel"; pt: "Painel de cenário"; help: "Type what the area is (cave, forest, ruins...) and generate it in a box or the selection."; cmd: "scenario_panel"; open: "Scenario Panel"; toggle: ""; where: "" }
+         ListElement { group: "Generate (Gerar)"; en: "Place only on empty tiles"; pt: "Só em tiles vazios"; help: "On or off: the generators write only empty tiles; the others are kept and counted in the status line."; cmd: "cinders_empty_only"; open: "Place only on empty tiles"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 5748571..449fe28 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -86,6 +86,7 @@ DmeMenuBar {
+     property var cindersSmoothDialog
+     property var cindersVarietyDialog
+     property var cindersGenHereDialog
++    property var cindersTeleRoomDialog
+     property var cindersLinkHuntsDialog
+     property var cindersWallFixDialog
+     property var cindersNewWorldDialog
+@@ -217,6 +218,14 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded && menuBar.cindersGenHereDialog !== null && menuBar.cindersGenHereDialog !== undefined
+             onTriggered: menuBar.cindersGenHereDialog.open()
+         }
++        // Cinders of Chaos: File > Teleport room...: the selection a teleport room: a teleport to each hunt zone, bookmark or typed position, one back (O862)
++        Action {
++            id: hotkeyAction_cinders_teleport_room
++            text: menuBar.mapView.cindersRuleLabel("teleportRoom") + "..."
++            shortcut: menuBar.commandShortcut("cinders_teleport_room")
++            enabled: Backend.otbmReader.loaded && menuBar.cindersTeleRoomDialog !== null && menuBar.cindersTeleRoomDialog !== undefined
++            onTriggered: menuBar.cindersTeleRoomDialog.open()
++        }
+         // Cinders of Chaos: File > Link hunts...: two areas on one floor joined by a hole in each and a cave one floor below with the ladders (O862)
+         Action {
+             id: hotkeyAction_cinders_link_hunts
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 001577b..a8e00aa 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -30,6 +30,7 @@ Item {
+     signal cindersRoomSaveRequested()
+     signal cindersVarietyRequested()
+     signal cindersGenHereRequested()
++    signal cindersTeleRoomRequested()
+     signal cindersLinkHuntsRequested()
+     signal cindersWallFixRequested()
+     signal cindersLockSelectionRequested()
+@@ -507,6 +508,12 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersGenHereRequested()
+             }
++            // Cinders of Chaos: the selection a teleport room: a teleport to each hunt zone, bookmark or typed position, one back (O862)
++            Action {
++                text: mapView.cindersRuleLabel("teleportRoom") + "..."
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersTeleRoomRequested()
++            }
+             // Cinders of Chaos: two areas on one floor joined by a hole in each and a cave one floor below with the ladders (O862)
+             Action {
+                 text: mapView.cindersRuleLabel("linkHunts") + "..."
+diff --git a/editor/qml/dialogs/CindersTeleRoomDialog.qml b/editor/qml/dialogs/CindersTeleRoomDialog.qml
+new file mode 100644
+index 0000000..5ac1c2d
+--- /dev/null
++++ b/editor/qml/dialogs/CindersTeleRoomDialog.qml
+@@ -0,0 +1,188 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: File > "Teleport room... (Sala de teleporte)" and the right-click menu
++// (editor/core/cindersteleroom.h, O862). The selection's box on one floor is the room: it gets a grid of teleports,
++// one to each destination (hunt zones, bookmarks, typed lines "Name; x, y, z") on the odd rows and columns so a lane
++// runs between them, and one teleport back on the southmost place. The arrival tile in the middle stays free. Each
++// teleport gets a map note with its destination. One undo step; refused when the room has too few places.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var info: ({})
++    property var lists: ({zones: [], bookmarks: []})
++    property var zonesOn: []
++    property var bookmarksOn: []
++
++    title: mapCtrl.cindersRuleLabel("teleportRoom")
++    width: 560
++    height: 600
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersTeleportRoom"
++        property string typed: ""
++        property string back: ""
++        property int backBookmark: -1
++        property bool notes: true
++    }
++
++    function form() {
++        return {zones: zonesOn, bookmarks: bookmarksOn, typed: saved.typed, back: saved.back, backBookmark: saved.backBookmark,
++                notes: saved.notes};
++    }
++
++    function refresh() {
++        info = mapCtrl.cindersTeleRoomPreview(form());
++    }
++
++    function toggled(list, index, on) {
++        const out = list.filter(i => i !== index);
++        if (on) out.push(index);
++        out.sort((a, b) => a - b);
++        return out;
++    }
++
++    onOpened: {
++        lists = mapCtrl.cindersTeleRoomLists();
++        zonesOn = zonesOn.filter(i => i < lists.zones.length);
++        bookmarksOn = bookmarksOn.filter(i => i < lists.bookmarks.length);
++        if (saved.backBookmark >= lists.bookmarks.length) saved.backBookmark = -1;
++        refresh();
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Text {
++            width: 530
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: "Select the room (5 x 5 to 64 x 64, one floor). Teleports go on its odd rows and columns, a lane between them; the middle stays free as the arrival; the way back takes the southmost place. (Selecione a sala; um teleporte por destino e um de volta.)"
++        }
++        Row {
++            spacing: 10
++            Column {
++                spacing: 2
++                Text { text: "Hunt zones (Zonas de caça)"; color: "#c9d1d9" }
++                ScrollView {
++                    width: 255
++                    height: 130
++                    Column {
++                        Repeater {
++                            model: dialog.lists.zones
++                            CheckBox {
++                                text: modelData
++                                checked: dialog.zonesOn.indexOf(index) >= 0
++                                onToggled: { dialog.zonesOn = dialog.toggled(dialog.zonesOn, index, checked); dialog.refresh(); }
++                            }
++                        }
++                    }
++                }
++            }
++            Column {
++                spacing: 2
++                Text { text: "Bookmarks (Marcadores)"; color: "#c9d1d9" }
++                ScrollView {
++                    width: 255
++                    height: 130
++                    Column {
++                        Repeater {
++                            model: dialog.lists.bookmarks
++                            CheckBox {
++                                text: modelData
++                                checked: dialog.bookmarksOn.indexOf(index) >= 0
++                                onToggled: { dialog.bookmarksOn = dialog.toggled(dialog.bookmarksOn, index, checked); dialog.refresh(); }
++                            }
++                        }
++                    }
++                }
++            }
++        }
++        Text { text: "More destinations, one a line: Name; x, y, z (Mais destinos, um por linha)"; color: "#c9d1d9" }
++        ScrollView {
++            width: 530
++            height: 60
++            TextArea {
++                text: saved.typed
++                font.family: "monospace"
++                placeholderText: "Bog Hunt; 1000, 1020, 7"
++                onEditingFinished: { saved.typed = text; dialog.refresh(); }
++            }
++        }
++        Row {
++            spacing: 6
++            Text { width: 130; anchors.verticalCenter: parent.verticalCenter; text: "Way back (Volta)"; color: "#c9d1d9" }
++            DmeComboBox {
++                width: 200
++                model: ["Typed here (Digitada)"].concat(dialog.lists.bookmarks)
++                currentIndex: saved.backBookmark + 1
++                onActivated: index => { saved.backBookmark = index - 1; dialog.refresh(); }
++            }
++            TextField {
++                width: 180
++                enabled: saved.backBookmark < 0
++                text: saved.back
++                placeholderText: "Temple; 1000, 1000, 7"
++                onEditingFinished: { saved.back = text; dialog.refresh(); }
++            }
++        }
++        CheckBox {
++            text: "A map note on each teleport (Uma nota em cada teleporte)"
++            checked: saved.notes
++            onToggled: saved.notes = checked
++        }
++        Text {
++            width: 530
++            wrapMode: Text.WordWrap
++            color: (dialog.info.errors || []).length > 0 ? "#f85149" : "#c9d1d9"
++            text: (dialog.info.errors || []).length > 0 ? dialog.info.errors.join("\n") : (dialog.info.summary || "")
++        }
++        ScrollView {
++            width: 530
++            height: 80
++            visible: (dialog.info.portals || []).length > 0
++            TextArea {
++                readOnly: true
++                font.family: "monospace"
++                font.pixelSize: 10
++                text: (dialog.info.portals || []).map(p => p.x + ", " + p.y + ", " + p.z + "  " + p.text).join("\n")
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersTeleRoomApply"
++                text: "Lay the teleports (Colocar)"
++                enabled: Backend.otbmReader.loaded && (dialog.info.errors || []).length === 0 && (dialog.info.portals || []).length > 0
++                onClicked: {
++                    const r = dialog.mapCtrl.cindersTeleRoomApply(dialog.form());
++                    if (dialog.appCtrl) dialog.appCtrl.showToast(r.success ? r.log : r.error);
++                    dialog.refresh();
++                }
++            }
++            DmeButton {
++                text: "Refresh (Atualizar)"
++                onClicked: dialog.refresh()
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: { dialog.mapCtrl.undo(); dialog.refresh(); }
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersTeleRoomDialogTool.qml b/editor/qml/tools/CindersTeleRoomDialogTool.qml
+new file mode 100644
+index 0000000..b4343b7
+--- /dev/null
++++ b/editor/qml/tools/CindersTeleRoomDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersTeleRoomDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersTeleRoomLoader.active = false)
++}

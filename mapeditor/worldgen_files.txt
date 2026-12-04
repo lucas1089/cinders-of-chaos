@@ -4,9 +4,11 @@
 # layout, so world_gen.py runs there as it runs here. pack_worldgen_test.py packs them and builds a world from the
 # pack alone: a file missing from this list fails it.
 
-# the generator, the area planner and the audits
+# the generator, the area planner, Generate here and Link hunts (O861, O862) and the audits
 server/tools/world_gen.py
 server/tools/area_planner.py
+server/tools/generate_here.py
+server/tools/link_hunts.py
 server/tools/area_import.py
 server/tools/area_plan_buildings.py
 server/tools/area_plan_compile.py

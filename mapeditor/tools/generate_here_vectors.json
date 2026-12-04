@@ -217,5 +217,218 @@
       "entry": {"zone": "camp"},
       "notes": "Made by the map editor's Generate here (O861): no spawns; add them with Spawn fill."
     }
+  ],
+  "phase2": [
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "spawns_cave_40",
+      "name": "Spawns cave 40",
+      "biome": "cave",
+      "size": [40, 40],
+      "floors": 1,
+      "level": [30, 90],
+      "seed": 862,
+      "origin": {"x": 14800, "y": 14800, "z": 9},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": "small", "place": "northwest", "role": "camp", "pz": true},
+        {"id": "ridge", "floor": 1, "size": "medium", "place": "northeast"},
+        {"id": "heart", "floor": 1, "size": "medium", "place": "southeast", "role": "treasure"},
+        {"id": "hollow", "floor": 1, "size": "medium", "place": "southwest"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "ridge", "width": 3},
+        {"from": "ridge", "to": "heart", "width": 3},
+        {"from": "heart", "to": "hollow", "width": 3},
+        {"from": "hollow", "to": "camp", "width": 3}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861, O862): spawns from the bounty pool.",
+      "x_spawns": true
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "lake_forest_60x30",
+      "name": "Lake forest 60x30",
+      "biome": "forest",
+      "size": [60, 30],
+      "floors": 1,
+      "level": [80, 160],
+      "seed": 7,
+      "origin": {"x": 14800, "y": 14800, "z": 7},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": "small", "place": "west", "role": "camp", "pz": true},
+        {"id": "middle", "floor": 1, "size": "large", "place": "center"},
+        {"id": "far", "floor": 1, "size": "large", "place": "east", "role": "treasure"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "middle", "width": 3},
+        {"from": "middle", "to": "far", "width": 4}
+      ],
+      "water": {"lakes": [{"zone": "far", "radius": [2, 3]}]},
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861, O862): no spawns; add them with Spawn fill.",
+      "x_spawns": false
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "plateau_forest_44x40",
+      "name": "Plateau forest 44x40",
+      "biome": "forest",
+      "size": [44, 40],
+      "floors": 1,
+      "level": [60, 140],
+      "seed": 11,
+      "origin": {"x": 14800, "y": 14800, "z": 7},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": "small", "place": "west", "role": "camp", "pz": true},
+        {"id": "field", "floor": 1, "size": [20, 28], "shape": "room", "ragged": true, "place": "east"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "field", "width": 4}
+      ],
+      "plateaus": {"count": 1, "size": [8, 10], "height": 1, "ramps": 1, "zones": ["field"]},
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861, O862): no spawns; add them with Spawn fill.",
+      "x_spawns": false
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "house_camp_forest_48x40",
+      "name": "House camp forest 48x40",
+      "biome": "forest",
+      "size": [48, 40],
+      "floors": 1,
+      "level": [40, 100],
+      "seed": 21,
+      "origin": {"x": 14800, "y": 14800, "z": 7},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": [14, 12], "shape": "room", "place": "northwest", "role": "camp", "pz": true},
+        {"id": "ridge", "floor": 1, "size": "large", "place": "northeast"},
+        {"id": "heart", "floor": 1, "size": "large", "place": "southeast", "role": "treasure"},
+        {"id": "hollow", "floor": 1, "size": "large", "place": "southwest"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "ridge", "width": 3},
+        {"from": "ridge", "to": "heart", "width": 4},
+        {"from": "heart", "to": "hollow", "width": 4},
+        {"from": "hollow", "to": "camp", "width": 3}
+      ],
+      "buildings": [
+        {"id": "b1", "kind": "house", "zone": "camp", "floors_above": 1, "size": [6, 6]}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861, O862): no spawns; add them with Spawn fill.",
+      "x_spawns": false
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "two_houses_swamp_72x58",
+      "name": "Two houses swamp 72x58",
+      "biome": "swamp",
+      "size": [72, 58],
+      "floors": 1,
+      "level": [50, 140],
+      "seed": 24101,
+      "origin": {"x": 14800, "y": 14800, "z": 7},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": [22, 12], "shape": "room", "place": "northwest", "role": "camp", "pz": true},
+        {"id": "ridge", "floor": 1, "size": "huge", "place": "northeast"},
+        {"id": "heart", "floor": 1, "size": "huge", "place": "southeast", "role": "treasure"},
+        {"id": "hollow", "floor": 1, "size": "huge", "place": "southwest"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "ridge", "width": 3},
+        {"from": "ridge", "to": "heart", "width": 4},
+        {"from": "heart", "to": "hollow", "width": 4},
+        {"from": "hollow", "to": "camp", "width": 3}
+      ],
+      "buildings": [
+        {"id": "b1", "kind": "house", "zone": "camp", "floors_above": 0, "size": [6, 6]},
+        {"id": "b2", "kind": "house", "zone": "camp", "floors_above": 0, "size": [6, 6]}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861, O862): no spawns; add them with Spawn fill.",
+      "x_spawns": false
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "shop_waste_72x58",
+      "name": "Shop waste 72x58",
+      "biome": "waste",
+      "size": [72, 58],
+      "floors": 1,
+      "level": [100, 200],
+      "seed": 31,
+      "origin": {"x": 14800, "y": 14800, "z": 7},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": [16, 13], "shape": "room", "place": "west", "role": "camp", "pz": true},
+        {"id": "field", "floor": 1, "size": "huge", "place": "east"}
+      ],
+      "paths": [
+        {"from": "camp", "to": "field", "width": 4}
+      ],
+      "buildings": [
+        {"id": "b1", "kind": "shop", "zone": "camp", "floors_above": 2, "size": [8, 7]}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861, O862): no spawns; add them with Spawn fill.",
+      "x_spawns": false
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "deep_cave_40",
+      "name": "Deep cave 40",
+      "biome": "cave",
+      "size": [40, 40],
+      "floors": 2,
+      "level": [30, 90],
+      "seed": 41,
+      "origin": {"x": 14800, "y": 14800, "z": 9},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": "small", "place": "northwest", "role": "camp", "pz": true},
+        {"id": "ridge", "floor": 1, "size": "medium", "place": "northeast"},
+        {"id": "heart", "floor": 1, "size": "medium", "place": "southeast", "role": "treasure"},
+        {"id": "hollow", "floor": 1, "size": "medium", "place": "southwest"},
+        {"id": "deep", "floor": 2, "size": "medium", "place": "northeast", "ragged": true}
+      ],
+      "paths": [
+        {"from": "camp", "to": "ridge", "width": 3},
+        {"from": "ridge", "to": "heart", "width": 3},
+        {"from": "heart", "to": "hollow", "width": 3},
+        {"from": "hollow", "to": "camp", "width": 3}
+      ],
+      "connections": [{"type": "stairs", "from": "ridge", "to": "deep"}],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861, O862): no spawns; add them with Spawn fill.",
+      "x_spawns": false
+    },
+    {
+      "schema": "chaos-area-plan/1",
+      "id": "all_of_it_forest_60x50",
+      "name": "All of it forest 60x50",
+      "biome": "forest",
+      "size": [60, 50],
+      "floors": 2,
+      "level": [80, 180],
+      "seed": 51,
+      "origin": {"x": 14800, "y": 14800, "z": 7},
+      "zones": [
+        {"id": "camp", "floor": 1, "size": [14, 12], "shape": "room", "place": "west", "role": "camp", "pz": true},
+        {"id": "field", "floor": 1, "size": [36, 36], "shape": "room", "ragged": true, "place": "east"},
+        {"id": "deep", "floor": 2, "size": [36, 36], "place": "east", "ragged": true}
+      ],
+      "paths": [
+        {"from": "camp", "to": "field", "width": 4}
+      ],
+      "connections": [{"type": "stairs", "from": "field", "to": "deep"}],
+      "water": {"lakes": [{"zone": "field", "radius": [2, 3]}]},
+      "plateaus": {"count": 1, "size": [8, 10], "height": 1, "ramps": 1, "zones": ["field"]},
+      "buildings": [
+        {"id": "b1", "kind": "house", "zone": "camp", "floors_above": 1, "size": [6, 6]}
+      ],
+      "entry": {"zone": "camp"},
+      "notes": "Made by the map editor's Generate here (O861, O862): spawns from the bounty pool.",
+      "x_spawns": true
+    }
   ]
 }

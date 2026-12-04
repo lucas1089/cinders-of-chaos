@@ -1091,15 +1091,70 @@ change has a pure core in `editor/core/` (no Qt) and a g++ test in `mapeditor/to
   `genhere_core_test.cpp --write`): no validation or QA error, every tile inside the box.
 
 **Left.** Undo skips a locked tile's snapshot for good: after the lock is removed, that step cannot bring the tile
-back. The edge borders are made again on the current floor only, and only with automagic on. Generate here makes one
-floor; the plan's floors above, water, plateaus and buildings are not in the form (edit the plan by hand and use the
-planner). It needs the planner and luajit like New world; without them it says what is missing and does not run. The
-other tools asked for (Link hunts, Teleport room) are not made.
+back. The edge borders are made again on the current floor only, and only with automagic on. Generate here made one
+floor with no water, plateau or building; phase 2 (O862) adds them. It needs the planner and luajit like New world;
+without them it says what is missing and does not run. Link hunts and Teleport room came in O862.
 
 **Checked here.** The series 0001-0101 applies with `check_patches.sh`. The five core tests pass with `-Werror` and
 under the address and undefined sanitizers; `generate_here_test.py` passes with the real planner. The changed C++
 passes `-fsyntax-only` against the Qt 6.4 headers and the QML parses with `qmlformat`. Not built on Windows yet; not
 tried on a map yet.
+
+## Link hunts, teleport room and Generate here phase 2 (O862)
+
+Three patches, 0102-0104: the two tools O861 left out, and the planner's other parts in Generate here. Each has a
+pure core in `editor/core/` (no Qt) and a g++ test in `mapeditor/tools/` (CI step "Map editor link hunts, teleport
+room and Generate here phase 2 (O862)", `-Werror` and the address and undefined sanitizers). Text is English and pt-BR.
+
+- **Link hunts (0102, `cinderslinkhunts.h`).** File > "Link hunts... (Ligar hunts)", right-click, the tools hub
+  (Generate), hotkey command `cinders_link_hunts`. Two areas on one floor: two hunt zones of `<map>.zones.json` (O850),
+  or a selection of exactly two parts (8-connected; the two largest). They are joined on foot the way the world
+  generator joins two hunts of a continent: a hole in each area and a cave one floor below between them, a ladder under
+  each hole. The core picks the hole spots of each area by the generator's rule (a walkable, clear tile whose eight
+  neighbours are walkable and clear, off the protection zone, spawn centres, floor changes, teleports, house tiles and
+  locked regions, nearest the other area first) and marks the tiles of the floor below the cave may not cover (any tile
+  already there). `server/tools/link_hunts.py` (beside `world_gen.py`, found like New world's generator) compiles the
+  cave with `world_gen.link_plan` and `compile_or_fail` (a cave biome, a level band, a seed), refuses a cave that
+  would cover a busy tile, picks the ends by the generator's own test, and writes one OTBM at the map's positions: the
+  hole tiles hold only the hole (8972), the cave's ladders are 1386. The editor imports it with no offset in the merge
+  mode, one undo step. Too far apart (a cave over 200 a side) is refused before the run.
+  `linkhunts_core_test.cpp --write` writes `link_hunts_vectors.json` (east and west, north and south, a busy floor
+  below); `link_hunts_test.py` runs those requests through the real tool and reads the OTBM back.
+- **Teleport room (0103, `cindersteleroom.h`).** File > "Teleport room... (Sala de teleporte)", right-click, the tools
+  hub (Generate), hotkey command `cinders_teleport_room`. Select the room (5 x 5 to 64 x 64, one floor). Destinations:
+  hunt zones (the walkable tile nearest the zone's middle), bookmarks (O851), and typed lines "Name; x, y, z" (at most
+  60). Each teleport (1387) stands on a walkable, clear tile on the odd rows and columns of the box, so a lane runs
+  between any two; the arrival (the walkable lane tile nearest the middle) and its neighbours stay free; the teleport
+  back takes the southmost place nearest the middle and goes to a bookmark or a typed position; the rest take the
+  destinations in reading order. Each teleport can get a map note with its destination's name (O851). Refused when the
+  room has fewer places than teleports. Lay the teleports is one undo step; the notes are not part of it.
+- **Generate here phase 2 (0104, `cindersgenhere.h`).** The form adds: monsters of the pool (two bounty pool monsters
+  of the level band, themed by the biome with the world generator's words, on every hunt zone as `world_gen` spreads
+  them: max(2, zone tiles / 45) a zone, packs of 2 from 4 on, respawn 90 s), a lake in the last hunt zone (O739, radius
+  2-3), a plateau (O744: one of 8-10, height 1, one ramp, in the field of the Open layout grown to a ragged room of
+  min(W - 24, 36) x min(H - 12, 36)), 0-2 buildings in the camp grown round them (O740: a house of 6 x 6, or a shop of
+  8 x 7 with two floors above) with 0-2 floors above, and a second floor below (a ragged zone under the first hunt zone,
+  joined by stairs). The rules come from runs of the real planner with seed retries: a plateau needs an open biome,
+  the Open layout, a box of 40 x 40 or more and a floor other than 0 and 8; water needs an open biome; one building
+  needs 40 x 40, two buildings or a shop 70 x 56; floors above stay below the top floor (underground, below the ground
+  floor); a second floor not on floor 15. `server/tools/generate_here.py` runs in place of `area_planner.py compile`:
+  it adds the spawns (`--spawns`), tries the plan's seed and then seed + 7919 k as `world_gen.compile_or_fail` (at
+  most 6 in all, the seed kept is printed) and writes the planner's files and `<id>-plan-used.json`. The editor empties
+  the floor below too with a second floor, and imports the spawn file with monsters and the house file with buildings.
+  With every option off the plan is the O861 one byte for byte. `genhere_core_test.cpp --write` adds a "phase2" row to
+  `generate_here_vectors.json` (each option alone, then all of them); `generate_here_test.py` compiles each through
+  `generate_here.py` with no QA error and finds its parts in the compile.
+
+`mapeditor/worldgen_files.txt` ships `generate_here.py` and `link_hunts.py` with the generator.
+
+**Left.** A plateau only in the Open layout and only one of height 1. The lake is one, in the last hunt zone.
+Buildings stand in the camp only. The teleport room's notes are not undone with its teleports. Link hunts joins two
+areas a run; a chain of hunts is several runs.
+
+**Checked here.** The series applies in order (each patch is one commit of the editor tree on 0001-0101). The three
+core tests pass with `-Werror`; `link_hunts_test.py` and `generate_here_test.py` pass with the real tools;
+`pack_worldgen_test.py` passes. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and the QML passes
+`qmllint` with no syntax error. Not built on Windows yet; not tried on a map yet.
 
 ## Findings without a patch yet
 

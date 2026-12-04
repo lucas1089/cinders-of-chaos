@@ -1,0 +1,514 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:38:00 +0000
+Subject: [PATCH 1/1] Generate here phase 2: spawns of the pool, a lake, a
+ plateau, buildings and a floor below
+
+---
+ editor/core/cindersgenhere.h                | 218 +++++++++++++++++++-
+ editor/map/mapview_cindersgenhere.cpp       |  43 ++--
+ editor/qml/dialogs/CindersGenHereDialog.qml |  57 ++++-
+ 3 files changed, 296 insertions(+), 22 deletions(-)
+
+diff --git a/editor/core/cindersgenhere.h b/editor/core/cindersgenhere.h
+index 72fbb2d..1e8c7b8 100644
+--- a/editor/core/cindersgenhere.h
++++ b/editor/core/cindersgenhere.h
+@@ -3,8 +3,10 @@
+ // generator of O855 builds its hunts with): the box's size, its floor, a biome, a layout of zones and paths, a level
+ // band and a seed. The planner compiles it in a folder of its own, and the editor imports the written OTBM back into
+ // the open map at the box (Import Map with an offset): the plan's origin is the planner's default 14800, 14800 on the
+-// box's floor, so the offset is the box's corner less that origin. Spawns are left out: Spawn fill (O850) or the
+-// generator's monsters come after. No Qt here: mapeditor/tools/genhere_core_test.cpp tests it, and its --write mode
++// box's floor, so the offset is the box's corner less that origin. Phase 2 (O862, patch 0104) adds to the form: spawns
++// of the bounty pool by biome and band, a lake (O739), a plateau (O744), buildings with floors above (O740) and a
++// second floor below; server/tools/generate_here.py beside world_gen.py compiles the plan with seed retries and the
++// spawns. All of them off gives the O861 plan byte for byte. No Qt here: mapeditor/tools/genhere_core_test.cpp tests it, and its --write mode
+ // writes mapeditor/tools/generate_here_vectors.json, which mapeditor/tools/generate_here_test.py validates and compiles
+ // with the real planner.
+ #ifndef CINDERS_GENHERE_H
+@@ -273,8 +275,73 @@ struct Form {
+     long long seed = 1;
+     std::string name = "Generated hunt";
+     std::string id;  // "" = from the name
++    // phase 2 (O862, patch 0104); all off keeps the O861 plan byte for byte
++    bool spawns = false;   // monsters of the bounty pool by biome and band (generate_here.py --spawns)
++    bool water = false;    // a lake in the last hunt zone (O739)
++    bool plateau = false;  // one plateau in the open field (O744)
++    int buildings = 0;     // 0-2 in the camp (O740)
++    int floorsAbove = 0;   // 0-2 floors over each building (2 makes them shops)
++    int floors = 1;        // 1-2: a second floor below the first hunt zone, joined by stairs
+ };
+ 
++// ------------------------------------------------------------------------------------------------ phase 2 rules
++
++// The box sides each option takes, measured with the real planner and seed retries (generate_here_test.py compiles
++// a vector of each with no QA error): a plateau takes the Open layout and a field zone of its own shape (a room, ragged,
++// [min(W - 24, 36), min(H - 12, 36)]); buildings sit in a camp grown round them.
++constexpr int kPlateauMinSide = 40;
++constexpr int kBuildingMinSide = 40;
++constexpr int kBigBuildingMinW = 70;  // two buildings, or a shop with two floors above
++constexpr int kBigBuildingMinH = 56;
++
++// the planner's dungeon biomes: walls and roofs, no cliffs and no lakes (area_plan_core.py BIOMES kind)
++inline bool openBiome(const char *key)
++{
++    for (const char *d : {"crypt", "catacomb", "catacomb_earth", "vault", "hall"})
++        if (std::string(key) == d) return false;
++    return true;
++}
++
++struct BuildingShape {
++    const char *kind;
++    int w, h;
++};
++
++// a house of 6 x 6, or a shop of 8 x 7 when two floors stand over it (the smallest each prefab takes with stairs)
++inline BuildingShape buildingShape(int floorsAbove)
++{
++    if (floorsAbove >= 2) return {"shop", 8, 7};
++    return {"house", 6, 6};
++}
++
++// the camp's size with n buildings in a row: two tiles between them, three round them
++inline void campSize(int n, int floorsAbove, int *w, int *h)
++{
++    const BuildingShape s = buildingShape(floorsAbove);
++    *w = n * (s.w + 2) + 6;
++    *h = s.h + 6;
++}
++
++// the field of a plateau: a room the plateau has space in, the rest of the box for the camp and the rim
++inline void plateauField(int W, int H, int *w, int *h)
++{
++    *w = std::min(W - 24, 36);
++    *h = std::min(H - 12, 36);
++}
++
++// the floors whose box is emptied before the import: the box's own floor, and the floor below with a second floor
++inline std::vector<int> clearFloors(const Form &f, int z)
++{
++    std::vector<int> out{z};
++    if (f.floors == 2) out.push_back(z + 1);
++    return out;
++}
++
++inline bool phase2(const Form &f)
++{
++    return f.spawns || f.water || f.plateau || f.buildings > 0 || f.floorsAbove > 0 || f.floors > 1;
++}
++
+ inline std::string idFromName(const std::string &name)
+ {
+     std::string out;
+@@ -351,6 +418,41 @@ inline std::vector<Message> errors(const Form &f, const Box &b, bool sameFloor)
+     if (n < 3 || n > 60) add("The name must have 3-60 characters.", "O nome deve ter 3-60 caracteres.");
+     if (!validId(effectiveId(f)))
+         add("The id must be 3-40 of a-z, 0-9 and _, starting with a letter.", "O id deve ter 3-40 de a-z, 0-9 e _, começando com letra.");
++    // phase 2 (O862)
++    const bool open = f.biome >= 0 && f.biome < static_cast<int>(biomes().size()) && openBiome(biomes()[static_cast<size_t>(f.biome)].key);
++    const std::string W = std::to_string(b.width()), H = std::to_string(b.height());
++    if (f.water && !open)
++        add("Water needs an open biome: a dungeon biome has no lakes.", "Água precisa de um bioma aberto: um bioma de masmorra não tem lagos.");
++    if (f.plateau) {
++        if (!open) add("A plateau needs an open biome: a dungeon has walls, not cliffs.", "Um planalto precisa de um bioma aberto: uma masmorra tem paredes, não penhascos.");
++        if (f.layout != Open) add("A plateau takes the Open layout.", "Um planalto usa o formato Aberto.");
++        if (b.width() < kPlateauMinSide || b.height() < kPlateauMinSide)
++            add("A plateau takes a box of " + std::to_string(kPlateauMinSide) + " x " + std::to_string(kPlateauMinSide) + " or more (this one is " + W
++                    + " x " + H + ").",
++                "Um planalto precisa de uma caixa de " + std::to_string(kPlateauMinSide) + " x " + std::to_string(kPlateauMinSide)
++                    + " ou mais (esta tem " + W + " x " + H + ").");
++        if (b.z == 0 || b.z == 8)
++            add("A plateau rises one floor: not on floor 0 or 8.", "Um planalto sobe um andar: não no andar 0 nem no 8.");
++    }
++    if (f.buildings < 0 || f.buildings > 2) add("Buildings: 0-2.", "Construções: 0-2.");
++    if (f.floorsAbove < 0 || f.floorsAbove > 2) add("Floors above: 0-2.", "Andares acima: 0-2.");
++    if (f.floorsAbove > 0 && f.buildings == 0)
++        add("Floors above stand over buildings: add a building.", "Andares acima ficam sobre construções: adicione uma construção.");
++    if (f.buildings > 0) {
++        const bool big = f.buildings >= 2 || f.floorsAbove >= 2;
++        const int mw = big ? kBigBuildingMinW : kBuildingMinSide, mh = big ? kBigBuildingMinH : kBuildingMinSide;
++        if (b.width() < mw || b.height() < mh)
++            add(std::string(big ? "Two buildings or a shop with two floors above take" : "A building takes") + " a box of " + std::to_string(mw) + " x "
++                    + std::to_string(mh) + " or more (this one is " + W + " x " + H + ").",
++                std::string(big ? "Duas construções ou uma loja com dois andares acima precisam de" : "Uma construção precisa de") + " uma caixa de "
++                    + std::to_string(mw) + " x " + std::to_string(mh) + " ou mais (esta tem " + W + " x " + H + ").");
++        if (f.floorsAbove > 0 && (b.z - f.floorsAbove < (b.z >= 8 ? 8 : 0)))
++            add("The floors above would rise past " + std::string(b.z >= 8 ? "the ground floor" : "the top floor") + ": fewer floors above.",
++                "Os andares acima passariam " + std::string(b.z >= 8 ? "do térreo" : "do andar mais alto") + ": menos andares acima.");
++    }
++    if (f.floors < 1 || f.floors > 2) add("Floors: 1 or 2.", "Andares: 1 ou 2.");
++    else if (f.floors == 2 && b.z >= 15)
++        add("A second floor lies one floor below: not on floor 15.", "Um segundo andar fica um andar abaixo: não no andar 15.");
+     return out;
+ }
+ 
+@@ -390,17 +492,48 @@ inline std::string planJson(const Form &f, const Box &b)
+     o += "  \"name\": " + jsonString(f.name) + ",\n";
+     o += "  \"biome\": " + jsonString(biome.key) + ",\n";
+     o += "  \"size\": [" + std::to_string(b.width()) + ", " + std::to_string(b.height()) + "],\n";
+-    o += "  \"floors\": 1,\n";
++    o += "  \"floors\": " + std::to_string(std::clamp(f.floors, 1, 2)) + ",\n";
+     o += "  \"level\": [" + std::to_string(f.levelLo) + ", " + std::to_string(f.levelHi) + "],\n";
+     o += "  \"seed\": " + std::to_string(f.seed) + ",\n";
+     o += "  \"origin\": {\"x\": " + std::to_string(kOriginX) + ", \"y\": " + std::to_string(kOriginY) + ", \"z\": " + std::to_string(b.z) + "},\n";
++    // the size of a zone as the plan writes it: a grade, or two numbers for a grown camp or a plateau's field
++    auto pair = [](int w, int h) { return "[" + std::to_string(w) + ", " + std::to_string(h) + "]"; };
++    std::vector<std::string> sizes;
++    std::string first, last, firstPlace;
++    for (const Zone &z : s.zones) {
++        std::string size = std::string("\"") + grades()[z.grade].name + "\"";
++        const bool camp = std::string(z.role) == "camp";
++        if (camp && f.buildings > 0) {
++            int w, h;
++            campSize(f.buildings, f.floorsAbove, &w, &h);
++            size = pair(w, h) + ", \"shape\": \"room\"";
++        } else if (!camp && f.plateau && f.layout == Open) {
++            int w, h;
++            plateauField(b.width(), b.height(), &w, &h);
++            size = pair(w, h) + ", \"shape\": \"room\", \"ragged\": true";
++        }
++        sizes.push_back(size);
++        if (!camp) {
++            if (first.empty()) {
++                first = z.id;
++                firstPlace = z.place;
++            }
++            last = z.id;
++        }
++    }
+     o += "  \"zones\": [\n";
+     for (size_t i = 0; i < s.zones.size(); ++i) {
+         const Zone &z = s.zones[i];
+-        o += "    {\"id\": " + jsonString(z.id) + ", \"floor\": 1, \"size\": \"" + grades()[z.grade].name + "\", \"place\": \"" + z.place + "\"";
++        o += "    {\"id\": " + jsonString(z.id) + ", \"floor\": 1, \"size\": " + sizes[i] + ", \"place\": \"" + z.place + "\"";
+         if (z.role[0]) o += std::string(", \"role\": \"") + z.role + "\"";
+         if (std::string(z.role) == "camp") o += ", \"pz\": true";
+-        o += i + 1 < s.zones.size() ? "},\n" : "}\n";
++        o += i + 1 < s.zones.size() || f.floors == 2 ? "},\n" : "}\n";
++    }
++    if (f.floors == 2) {
++        // the floor below: a ragged zone under the first hunt zone, its size without a shape
++        std::string size = s.zones.size() > 1 ? sizes[1] : std::string("\"small\"");
++        size = size.substr(0, size.find(", \"shape\""));
++        o += "    {\"id\": \"deep\", \"floor\": 2, \"size\": " + size + ", \"place\": \"" + firstPlace + "\", \"ragged\": true}\n";
+     }
+     o += "  ],\n  \"paths\": [\n";
+     for (size_t i = 0; i < s.paths.size(); ++i) {
+@@ -409,8 +542,24 @@ inline std::string planJson(const Form &f, const Box &b)
+         o += i + 1 < s.paths.size() ? "},\n" : "}\n";
+     }
+     o += "  ],\n";
++    if (f.floors == 2) o += "  \"connections\": [{\"type\": \"stairs\", \"from\": " + jsonString(first) + ", \"to\": \"deep\"}],\n";
++    if (f.water) o += "  \"water\": {\"lakes\": [{\"zone\": " + jsonString(last) + ", \"radius\": [2, 3]}]},\n";
++    if (f.plateau) o += "  \"plateaus\": {\"count\": 1, \"size\": [8, 10], \"height\": 1, \"ramps\": 1, \"zones\": [" + jsonString(first) + "]},\n";
++    if (f.buildings > 0) {
++        const BuildingShape bs = buildingShape(f.floorsAbove);
++        o += "  \"buildings\": [\n";
++        for (int i = 0; i < f.buildings; ++i)
++            o += "    {\"id\": \"b" + std::to_string(i + 1) + "\", \"kind\": \"" + bs.kind + "\", \"zone\": \"camp\", \"floors_above\": "
++                 + std::to_string(f.floorsAbove) + ", \"size\": " + pair(bs.w, bs.h) + (i + 1 < f.buildings ? "},\n" : "}\n");
++        o += "  ],\n";
++    }
+     o += "  \"entry\": {\"zone\": \"camp\"},\n";
+-    o += "  \"notes\": \"Made by the map editor's Generate here (O861): no spawns; add them with Spawn fill.\"\n";
++    if (!phase2(f))
++        o += "  \"notes\": \"Made by the map editor's Generate here (O861): no spawns; add them with Spawn fill.\"\n";
++    else if (f.spawns)
++        o += "  \"notes\": \"Made by the map editor's Generate here (O861, O862): spawns from the bounty pool.\"\n";
++    else
++        o += "  \"notes\": \"Made by the map editor's Generate here (O861, O862): no spawns; add them with Spawn fill.\"\n";
+     o += "}\n";
+     return o;
+ }
+@@ -432,6 +581,57 @@ inline std::vector<std::string> plannerArguments(const std::vector<std::string>
+     return a;
+ }
+ 
++// generate_here.py beside world_gen.py (O862): it compiles the plan with seed retries and adds the spawns; "" when the
++// script is not world_gen.py
++inline std::string hereScript(const std::string &worldGenScript)
++{
++    const std::string tail = "world_gen.py";
++    if (worldGenScript.size() < tail.size() || worldGenScript.compare(worldGenScript.size() - tail.size(), tail.size(), tail) != 0)
++        return std::string();
++    return worldGenScript.substr(0, worldGenScript.size() - tail.size()) + "generate_here.py";
++}
++
++// its command line after the Python program: -I -X utf8 -u generate_here.py PLAN OUT [--spawns]
++inline std::vector<std::string> hereArguments(const std::vector<std::string> &pythonArgs, const std::string &script, const std::string &plan,
++                                              const std::string &out, bool spawns)
++{
++    std::vector<std::string> a = pythonArgs;
++    for (const char *s : {"-I", "-X", "utf8", "-u"}) a.push_back(s);
++    a.push_back(script);
++    a.push_back(plan);
++    a.push_back(out);
++    if (spawns) a.push_back("--spawns");
++    return a;
++}
++
++// the phase 2 parts of a form in words, "" when none: "With spawns, a lake, a plateau, 2 houses with 1 floor above, a
++// second floor."
++inline std::string extrasText(const Form &f, bool pt)
++{
++    std::vector<std::string> parts;
++    if (f.spawns) parts.push_back(pt ? "monstros do pool" : "spawns of the pool");
++    if (f.water) parts.push_back(pt ? "um lago" : "a lake");
++    if (f.plateau) parts.push_back(pt ? "um planalto" : "a plateau");
++    if (f.buildings > 0) {
++        const bool shop = std::string(buildingShape(f.floorsAbove).kind) == "shop";
++        std::string t = std::to_string(f.buildings) + " ";
++        if (pt) t += shop ? (f.buildings > 1 ? "lojas" : "loja") : (f.buildings > 1 ? "casas" : "casa");
++        else t += shop ? (f.buildings > 1 ? "shops" : "shop") : (f.buildings > 1 ? "houses" : "house");
++        if (f.floorsAbove > 0)
++            t += (pt ? " com " : " with ") + std::to_string(f.floorsAbove) + (pt ? (f.floorsAbove > 1 ? " andares acima" : " andar acima")
++                                                                                   : (f.floorsAbove > 1 ? " floors above" : " floor above"));
++        parts.push_back(t);
++    }
++    if (f.floors == 2) parts.push_back(pt ? "um segundo andar abaixo" : "a second floor below");
++    if (parts.empty()) return std::string();
++    std::string out = pt ? "Com " : "With ";
++    for (size_t i = 0; i < parts.size(); ++i) {
++        if (i) out += i + 1 == parts.size() ? (pt ? " e " : " and ") : ", ";
++        out += parts[i];
++    }
++    return out + ".";
++}
++
+ inline std::string summary(const Form &f, const Box &b, bool pt)
+ {
+     const Shape s = shapeOf(f.layout, b.width(), b.height());
+@@ -439,13 +639,15 @@ inline std::string summary(const Form &f, const Box &b, bool pt)
+     const Offset off = offsetOf(b);
+     const std::string zones = std::to_string(s.zones.size());
+     const std::string at = std::to_string(b.x1) + ", " + std::to_string(b.y1) + ", " + std::to_string(b.z);
++    const std::string extra = extrasText(f, pt);
++    const std::string tail = extra.empty() ? std::string() : " " + extra;
+     if (pt)
+         return std::string(biome.pt) + " de " + std::to_string(b.width()) + " x " + std::to_string(b.height()) + " em " + at + ", " + zones
+                + " zonas, níveis " + std::to_string(f.levelLo) + "-" + std::to_string(f.levelHi) + "; importado com deslocamento "
+-               + std::to_string(off.dx) + ", " + std::to_string(off.dy) + ".";
++               + std::to_string(off.dx) + ", " + std::to_string(off.dy) + "." + tail;
+     return std::string(biome.en) + " of " + std::to_string(b.width()) + " x " + std::to_string(b.height()) + " at " + at + ", " + zones
+            + " zones, levels " + std::to_string(f.levelLo) + "-" + std::to_string(f.levelHi) + "; imported with offset "
+-           + std::to_string(off.dx) + ", " + std::to_string(off.dy) + ".";
++           + std::to_string(off.dx) + ", " + std::to_string(off.dy) + "." + tail;
+ }
+ 
+ // a written area already has tiles where the box lies: the import's collision mode (0 keep the map's tiles, 1 replace
+diff --git a/editor/map/mapview_cindersgenhere.cpp b/editor/map/mapview_cindersgenhere.cpp
+index bc2f60b..92b5efe 100644
+--- a/editor/map/mapview_cindersgenhere.cpp
++++ b/editor/map/mapview_cindersgenhere.cpp
+@@ -4,7 +4,10 @@
+ // first, then the repository folder of the room library) compiles it in a folder of its own under the editor's temp
+ // folder, as a separate process with a Cancel that stops the whole tree (mapview_cindersproc_p.h). When it ends well,
+ // the written OTBM is imported into the open map at the box, replacing the box's tiles, as one undo step; locked
+-// regions (O853) keep their tiles. No spawns: Spawn fill (O850) comes after.
++// regions (O853) keep their tiles. Phase 2 (O862, patch 0104): the form adds spawns of the bounty pool, a lake, a
++// plateau, buildings with floors above and a second floor; server/tools/generate_here.py beside world_gen.py runs in
++// place of area_planner.py (seed retries, --spawns), the floor below is emptied too, and the import takes the spawn
++// file with spawns and the house file with buildings.
+ #include "mapview.h"
+ #include "cindersgenhere.h"
+ #include "cindersworldgen.h"
+@@ -46,6 +49,9 @@ struct HereJob {
+     bool ok = false;
+     bool imported = false;
+     bool clearBox = true;  // the box's old tiles emptied before the import (the area leaves rock as no tile)
++    std::vector<int> clearZ;  // the floors whose box is emptied (O862: the floor below with a second floor)
++    bool houses = false;      // buildings: import the house file
++    bool spawns = false;      // spawns: import the spawn file
+     int exitCode = 0;
+     QString importText;
+     cinders_proc::Tree tree;
+@@ -78,10 +84,16 @@ cgh::Form hereForm(const QVariantMap &m)
+     f.seed = m.value(QStringLiteral("seed"), static_cast<qlonglong>(f.seed)).toLongLong();
+     if (m.contains(QStringLiteral("name"))) f.name = m.value(QStringLiteral("name")).toString().trimmed().toStdString();
+     f.id = m.value(QStringLiteral("id")).toString().trimmed().toStdString();
++    f.spawns = m.value(QStringLiteral("spawns"), f.spawns).toBool();
++    f.water = m.value(QStringLiteral("water"), f.water).toBool();
++    f.plateau = m.value(QStringLiteral("plateau"), f.plateau).toBool();
++    f.buildings = m.value(QStringLiteral("buildings"), f.buildings).toInt();
++    f.floorsAbove = m.value(QStringLiteral("floorsAbove"), f.floorsAbove).toInt();
++    f.floors = m.value(QStringLiteral("floors"), f.floors).toInt();
+     return f;
+ }
+ 
+-// the runtime of New world; the planner lies beside its world_gen.py
++// the runtime of New world; generate_here.py (O862) lies beside its world_gen.py, with the area planner
+ cwg::Runtime hereRuntime(const QVariantMap &m, QString *planner)
+ {
+     cwg::Probe probe;
+@@ -90,8 +102,9 @@ cwg::Runtime hereRuntime(const QVariantMap &m, QString *planner)
+     const QString app = QDir::fromNativeSeparators(QCoreApplication::applicationDirPath());
+     cwg::Runtime rt = cwg::findRuntime(app.toStdString(), QDir::fromNativeSeparators(m.value(QStringLiteral("repoDir")).toString()).toStdString(),
+                                        QDir::fromNativeSeparators(m.value(QStringLiteral("python")).toString()).toStdString(), hereWindows(), probe);
+-    const std::string p = cwr::plannerScript(rt.script);
+-    *planner = p.empty() || !probe.exists(p) ? QString() : QString::fromStdString(p);
++    const std::string p = cgh::hereScript(rt.script);
++    const std::string ap = cwr::plannerScript(rt.script);
++    *planner = p.empty() || !probe.exists(p) || ap.empty() || !probe.exists(ap) ? QString() : QString::fromStdString(p);
+     return rt;
+ }
+ 
+@@ -100,7 +113,8 @@ QStringList missingOf(const cwg::Runtime &rt, const QString &planner)
+     QStringList out;
+     for (const cwg::Message &msg : cwg::missing(rt)) out << both(msg.en, msg.pt);
+     if (!rt.script.empty() && planner.isEmpty())
+-        out << both("area_planner.py is not beside world_gen.py.", "O area_planner.py não está ao lado do world_gen.py.");
++        out << both("generate_here.py and area_planner.py are not beside world_gen.py.",
++                    "O generate_here.py e o area_planner.py não estão ao lado do world_gen.py.");
+     return out;
+ }
+ 
+@@ -160,7 +174,8 @@ cgh::Box boxFrom(const QVariantMap &m, bool *sameFloor)
+ }
+ } // namespace
+ 
+-// form: biome, layout, levelLo, levelHi, seed, name, id, repoDir, python
++// form: biome, layout, levelLo, levelHi, seed, name, id, repoDir, python; phase 2 (O862): spawns, water, plateau,
++// buildings, floorsAbove, floors
+ QVariantMap MapView::cindersGenHerePreview(const QVariantMap &form)
+ {
+     const cgh::Form f = hereForm(form);
+@@ -217,14 +232,17 @@ QVariantMap MapView::cindersGenHereStart(const QVariantMap &form)
+             return fail(QStringLiteral("could not write %1 (não foi possível gravar)").arg(QDir::toNativeSeparators(planPath)));
+     }
+     const QString outDir = QDir(folder).filePath(QStringLiteral("out"));
+-    const std::vector<std::string> args = cgh::plannerArguments(rt.pythonArgs, QDir::toNativeSeparators(planner).toStdString(),
+-                                                                QDir::toNativeSeparators(planPath).toStdString(),
+-                                                                QDir::toNativeSeparators(outDir).toStdString());
++    const std::vector<std::string> args = cgh::hereArguments(rt.pythonArgs, QDir::toNativeSeparators(planner).toStdString(),
++                                                             QDir::toNativeSeparators(planPath).toStdString(),
++                                                             QDir::toNativeSeparators(outDir).toStdString(), f.spawns);
+     cinders_proc::close(j.tree);
+     j = HereJob();
+     j.folder = folder;
+     j.box = b;
+     j.clearBox = form.value(QStringLiteral("clearBox"), true).toBool();
++    j.clearZ = cgh::clearFloors(f, b.z);
++    j.houses = f.buildings > 0;
++    j.spawns = f.spawns;
+     j.otbm = QDir(outDir).filePath(QString::fromStdString(cgh::otbmFileName(id)));
+     QProcess *proc = new QProcess(this);
+     j.tree.process = proc;
+@@ -251,9 +269,10 @@ QVariantMap MapView::cindersGenHereStart(const QVariantMap &form)
+         if (!w.ok || !self) return;
+         // the planner wrote the area at the origin; it goes to the box. The area has no tile where its rock is, so
+         // the box is emptied first (one undo step), then the area's tiles replace the box's (another)
+-        if (w.clearBox) self->cindersClearBox(w.box.x1, w.box.y1, w.box.x2, w.box.y2, w.box.z);
++        if (w.clearBox)
++            for (int z : w.clearZ) self->cindersClearBox(w.box.x1, w.box.y1, w.box.x2, w.box.y2, z);
+         const cgh::Offset off = cgh::offsetOf(w.box);
+-        const QVariantMap r = self->importMap(w.otbm, off.dx, off.dy, off.dz, false, false, cgh::kCollisionReplace);
++        const QVariantMap r = self->importMap(w.otbm, off.dx, off.dy, off.dz, w.houses, w.spawns, cgh::kCollisionReplace);
+         w.imported = r.value(QStringLiteral("success")).toBool();
+         w.importText = w.imported ? QStringLiteral("Imported %1 tiles at %2, %3, %4 (%1 pisos importados).")
+                                         .arg(r.value(QStringLiteral("importedTiles")).toInt())
+@@ -267,7 +286,7 @@ QVariantMap MapView::cindersGenHereStart(const QVariantMap &form)
+     QObject::connect(proc, &QProcess::errorOccurred, proc, [proc](QProcess::ProcessError e) {
+         HereJob &w = hereJob();
+         if (w.tree.process != proc || e != QProcess::FailedToStart) return;
+-        hereTake(w, QStringLiteral("ERROR the planner did not start: %1").arg(proc->errorString()));
++        hereTake(w, QStringLiteral("ERROR generate_here.py did not start: %1").arg(proc->errorString()));
+         w.running = false;
+         w.done = true;
+         w.exitCode = -1;
+diff --git a/editor/qml/dialogs/CindersGenHereDialog.qml b/editor/qml/dialogs/CindersGenHereDialog.qml
+index 1715026..967849b 100644
+--- a/editor/qml/dialogs/CindersGenHereDialog.qml
++++ b/editor/qml/dialogs/CindersGenHereDialog.qml
+@@ -19,7 +19,7 @@ DmeDialog {
+ 
+     title: mapCtrl.cindersRuleLabel("generateHere")
+     width: 540
+-    height: 520
++    height: 660
+     movable: true
+     modal: false
+     dim: false
+@@ -34,6 +34,13 @@ DmeDialog {
+         property int seed: 861
+         property string name: "Generated hunt"
+         property bool clearBox: true
++        // phase 2 (O862)
++        property bool spawns: false
++        property bool water: false
++        property bool plateau: false
++        property int buildings: 0
++        property int floorsAbove: 0
++        property int floors: 1
+     }
+     // the Python and the repository folder of New world and the room library
+     Settings {
+@@ -56,6 +63,12 @@ DmeDialog {
+             seed: saved.seed,
+             name: saved.name,
+             clearBox: saved.clearBox,
++            spawns: saved.spawns,
++            water: saved.water,
++            plateau: saved.plateau,
++            buildings: saved.buildings,
++            floorsAbove: saved.floorsAbove,
++            floors: saved.floors,
+             python: world.python,
+             repoDir: library.repoDir
+         };
+@@ -104,7 +117,7 @@ DmeDialog {
+             wrapMode: Text.WordWrap
+             color: "#8b949e"
+             font.pixelSize: 10
+-            text: "Select a box on one floor (24 x 24 to 200 x 200). The area planner makes a hunt there: a camp (protection zone) and hunt zones joined by paths. No spawns: use Spawn fill after. (Selecione uma caixa em um andar; o planejador faz uma hunt ali, sem spawns.)"
++            text: "Select a box on one floor (24 x 24 to 200 x 200). The area planner makes a hunt there: a camp (protection zone) and hunt zones joined by paths. Add monsters of the pool, a lake, a plateau, buildings or a floor below if you like. (Selecione uma caixa em um andar; o planejador faz uma hunt ali, com monstros, lago, planalto, construções ou um andar abaixo se quiser.)"
+         }
+         Row {
+             spacing: 6
+@@ -168,6 +181,46 @@ DmeDialog {
+                 onEditingFinished: { saved.name = text; dialog.refresh(); }
+             }
+         }
++        Row {
++            spacing: 6
++            CheckBox {
++                text: "Monsters of the pool (Monstros do pool)"
++                checked: saved.spawns
++                onToggled: { saved.spawns = checked; dialog.refresh(); }
++            }
++            CheckBox {
++                text: "A lake (Um lago)"
++                checked: saved.water
++                onToggled: { saved.water = checked; dialog.refresh(); }
++            }
++            CheckBox {
++                text: "A plateau (Um planalto)"
++                checked: saved.plateau
++                onToggled: { saved.plateau = checked; dialog.refresh(); }
++            }
++        }
++        Row {
++            spacing: 6
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Buildings (Construções)"; color: "#c9d1d9" }
++            SpinBox {
++                from: 0
++                to: 2
++                value: saved.buildings
++                onValueModified: { saved.buildings = value; dialog.refresh(); }
++            }
++            Text { anchors.verticalCenter: parent.verticalCenter; text: "Floors above (Andares acima)"; color: "#c9d1d9" }
++            SpinBox {
++                from: 0
++                to: 2
++                value: saved.floorsAbove
++                onValueModified: { saved.floorsAbove = value; dialog.refresh(); }
++            }
++        }
++        CheckBox {
++            text: "A second floor below (Um segundo andar abaixo)"
++            checked: saved.floors === 2
++            onToggled: { saved.floors = checked ? 2 : 1; dialog.refresh(); }
++        }
+         CheckBox {
+             text: "Empty the box first (Esvaziar a caixa antes)"
+             checked: saved.clearBox
