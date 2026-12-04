@@ -42254,3 +42254,53 @@ de queda e o df: banco caído reiniciado antes do jogo, jogo segurado e solto, v
 limite, sequência de quedas com e sem atualização, volta automática ligada / desligada / nunca duas vezes / nunca com o
 banco fora, boot, disco sem apagar nada, uma parte que quebra), `chaos_watchdog_test.py`, `deploy/chaos_units_test.py`
 (o vigia e o drop-in), `deploy/chaos_ctl_test.py` `test_failsafe`. Não rodou numa VPS ainda.
+
+
+## World generator (O855) (`tools/world_gen.py`, `tools/areaplan/world/`)
+
+One spec makes a whole world map. `python3 -I server/tools/world_gen.py SPEC.json --out DIR [--seed N] [--profile P.json]
+[--client-pair N] [--items-xml ITEMS.xml] [--no-audit] [--quiet]` writes into DIR only: `<id>.otbm`, `<id>-spawn.xml`,
+`<id>-house.xml`, `<id>.json` (manifest) and `<id>-notes.txt`. It never touches the installed map, so the map write guard
+has nothing to hold. The same spec and seed give the same bytes.
+
+Spec: `tools/areaplan/world/schema.json` (`chaos-world/1`). Example: `tools/areaplan/world/examples/three_realms.json`,
+three continents: Terra (theme earth, levels 8-300), Ceu (theme sky, 250-1200) and Inferno (theme hell, 600-2500).
+It builds in about 36 s with no QA error.
+
+Every continent is made of area planner plans (`area_plan_compile.py`), compiled one by one and placed on a grid:
+
+- A city: a ragged plaza with the temple, the depot, the shops and the first houses, residential quarters for the other
+  houses, a teleport room north of the plaza, streets between them. All protection zone.
+- A sewer one floor under the city, reached by a grate (a hole) in the plaza and a ladder back up.
+- Hunts round the city, the level band rising with the graph distance from the city (geometric steps, at most two tiers a
+  band). Monsters come from our pool, themed words first, inside the band's tier window. Bosses and titled names are
+  left out. Lakes and plateaus only on non-dungeon biomes.
+- The hunt graph: a spanning tree of neighbour slots, degree 1-3, plus some loops. Each edge is a link cave one floor
+  down: a hole in one hunt, a ladder under it, a tunnel, a ladder and a hole at the other end. So the hunts reach each
+  other on foot and never another continent.
+- The teleport room holds one portal per hunt, landing on the hunt's camp, and one to the sewer.
+- The temple holds the only way off the continent: a travel portal to the next and to the previous continent, and a
+  travel NPC spot in the notes.
+
+Houses are real: house tiles (OTBM node 14 with the house id), door ids on the doors, the towns node with each temple,
+and the house XML (entry outside the door, size from the tiles, town, rent). With `--items-xml` the stock bed pair
+(type bed, partner south) stands on each bed spot. Without it the spots are in the notes and the gap is listed.
+
+The world profile of O854 (`tools/areaplan/world_profiles/*.json`) is optional and read defensively: hunt size, degree,
+street width, house size and link spacing. Odd or missing values keep the defaults.
+
+Sky art (O857): the Sky theme names the areagen families `sky_marble`, `sky_rot`, `sky_blood`, `sky_cloud`, `sky_ash` and
+`sky_void` of biome `sky_ruin` behind pair 97. Until the pair is live and the biome is in our tables, the Sky uses the
+stock biomes with marble 407, and the notes list the gap.
+
+QA, printed and in the manifest: every walkable tile of a continent reached from its temple with the travel portals
+off, no tile of another continent reached, the hunts joined on foot without the teleport room, degrees, portal
+destinations walkable, temples joined over travel, the map tile audit (`audit_map_tiles.py`) and the house audit
+(`audit_houses.py`) clean, hunt bands and monsters per hunt.
+
+Gaps, listed in the notes: NPCs and quests are spots only. There are no NPC files and no chests, so no action or storage
+id clash. The land between areas is a noise fill of the city ground. Links are caves only. Beds need `--items-xml`. The
+Sky art waits for O857. One click in the map editor is O856.
+
+Tests: `tools/world_gen_test.py`, a two-continent world in about 12 s: QA, audits, separation, links, portals, house XML
+against the OTBM, towns, beds, determinism, the art gate, the spec checks, the profile knobs, the example.

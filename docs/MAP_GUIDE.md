@@ -1026,3 +1026,25 @@ TOKEN is 32 random hex digits (`/var/lib/chaos/areas/token`, mode 600). Map piec
 `areas-publish --rotate` makes a new TOKEN and deletes the old folder. The folder is built beside the old one and swapped in,
 so a failed build leaves the published one as it was. Nothing is written into the game server's map.
 
+
+
+## Gerar um mundo inteiro (O855)
+
+Um arquivo de mundo gera o mapa todo: continentes, cidades, casas, esgoto, hunts e ligações.
+
+1. Copie `server/tools/areaplan/world/examples/three_realms.json` e mude nomes, níveis e tamanhos.
+2. Rode `python3 -I server/tools/world_gen.py MEU_MUNDO.json --out PASTA`.
+3. Abra `PASTA/<id>.otbm` no editor de mapa. As casas ficam em `<id>-house.xml`, os monstros em `<id>-spawn.xml`.
+4. Leia `<id>-notes.txt`: posição dos templos, NPCs, missões, portais e o que falta de arte.
+
+Cada continente tem uma cidade com templo, depot, lojas e casas reais. A sala de teleporte leva a cada hunt e ao esgoto.
+As hunts se ligam a pé por cavernas, com buraco e escada. O único caminho entre continentes é o portal do templo.
+
+Opções:
+
+- `--seed N` gera outro mundo com a mesma receita.
+- `--profile P.json` usa um perfil de mundo (O854).
+- `--items-xml ITEMS.xml` coloca as camas nas casas.
+- `--client-pair N` liga a arte do Céu a partir do par 97 (O857).
+
+Mesmo arquivo e mesma seed dão o mesmo mapa. Se o QA mostrar ERROR, mude a seed ou os tamanhos.
