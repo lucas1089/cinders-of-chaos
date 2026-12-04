@@ -235,6 +235,16 @@ def lua_block(text, name, start=0):
     raise ValueError('unbalanced table %s' % name)
 
 
+def after_sky(text, start=0):
+    """the place after the pair-gated `sky` block of areagen_config.lua (O857), whose own families and themes
+    tables are not the planner's; `start` when there is none"""
+    try:
+        sky, spos = lua_block(text, 'sky', start)
+    except ValueError:
+        return start
+    return spos + len(sky)
+
+
 def read_areagen(path=AREAGEN):
     """{'families': {name: [[id, w], ...]}, 'water': {name: [[id, w]]}, 'shore': {piece: id}}"""
     with open(path, encoding='utf-8') as f:
@@ -243,8 +253,9 @@ def read_areagen(path=AREAGEN):
     wfam, _ = lua_block(water, 'families')
     shore, _ = lua_block(water, 'shore')
     out = {'families': {}, 'water': {}, 'shore': {}}
-    # the top-level families table comes after the water block
-    fams, _ = lua_block(text, 'families', wpos + len(water))
+    # the top-level families table comes after the water block and after the
+    # pair-gated sky block of O857 (its own families table is not the planner's)
+    fams, _ = lua_block(text, 'families', after_sky(text, wpos + len(water)))
     for target, block in (('families', fams), ('water', wfam)):
         for m in re.finditer(r'\b(\w+)\s*=\s*\{', block):
             try:
@@ -322,7 +333,7 @@ def read_area_themes(path=AREAGEN):
     variant left out (it names art of later pairs by key, not by id)"""
     with open(path, encoding='utf-8') as f:
         text = f.read()
-    block, _ = lua_block(text, 'themes')
+    block, _ = lua_block(text, 'themes', after_sky(text))
     out = {}
     for name, body in top_tables(block):
         if 'dark' in dict(top_tables(body)):

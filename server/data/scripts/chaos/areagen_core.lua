@@ -8,6 +8,7 @@
 --
 --   ChaosAreaGenCore.rng(seed) / hash(text)          seeded generator (Park-Miller), r:int(a, b), r:chance(pct)
 --   ChaosAreaGenCore.generate(cfg, def, opts)         the tile model of one area (opts.dark: use the dark tile set)
+--                                                     (opts.clientPair: the client pair, for the sky themes of O857)
 --   ChaosAreaGenCore.borderPieces(n, e, s, w, ne, nw, se, sw)   border piece names for one tile (see below)
 --   ChaosAreaGenCore.wallPiece(n, e, s, w)            wall piece type for one wall tile
 --   ChaosAreaGenCore.shorePieces(n, e, s, w, ne, nw, se, sw)    shore piece names for one water tile (O739, def.water)
@@ -2389,6 +2390,25 @@ local function waterFamilies(cfg)
 	return W
 end
 
+-- sky (O857): the ruined heaven of client pair 97 (cfg.sky). A def whose theme is one of cfg.sky.themes gets the sky
+-- families, borders, pieces, walls and its theme added to cfg on first use; it needs opts.clientPair >= cfg.sky.pair
+-- (the items are not in an older client). A def of any other theme never touches cfg.
+local function skyPart(cfg, def, opts)
+	local S = cfg.sky
+	if not (S and def and def.theme and S.themes[def.theme]) then
+		return
+	end
+	local have = opts and opts.clientPair or 0
+	assert(have >= S.pair, string.format("theme %s needs client pair %d (opts.clientPair %d)", def.theme, S.pair, have))
+	for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
+		for name, d in pairs(S[part]) do
+			if not cfg[part][name] then
+				cfg[part][name] = d
+			end
+		end
+	end
+end
+
 -- the cells of one river band, edge to edge
 local function riverCells(F, r, q, W)
 	local cells = {}
@@ -2779,6 +2799,7 @@ function A.generate(cfg, def, opts)
 end
 
 generate = function(cfg, def, opts)
+	skyPart(cfg, def, opts)
 	local theme = resolve(cfg.themes[def.theme], opts, def.kind)
 	assert(theme, "unknown theme " .. tostring(def.theme))
 	local seed = def.seed or A.hash(def.name)
@@ -3043,6 +3064,7 @@ end
 
 -- every item id the area may use (theme, families, borders, walls, links, portal)
 function A.allowedIds(cfg, def, opts)
+	skyPart(cfg, def, opts)
 	local theme = resolve(cfg.themes[def.theme], opts, def.kind)
 	local ok = {}
 	local function addRows(rows)

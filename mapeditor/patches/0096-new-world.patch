@@ -1,0 +1,1585 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:22:00 +0000
+Subject: [PATCH 1/1] New world: a whole world in one click from the world
+ generator
+
+File > "New world... (Novo mundo)" makes a whole map at once:
+continents apart by open sea, a city on each (temple, depot, shops,
+houses, teleport room), a sewer under it and hunts joined on foot by
+caves. The map is built by the repository's world generator
+(server/tools/world_gen.py), run as a separate process.
+
+The form: a preset (the three realms Terra / Ceu / Inferno, Terra
+alone, Terra and Inferno), a size (small, medium, large), the seed,
+each continent on or off, hunts per continent and houses per city
+(0 keeps the realm's own number), the name and an optional learned
+world profile. The rules are in a new core without Qt,
+editor/core/cindersworldgen.h, tested by
+mapeditor/tools/worldgen_core_test.cpp: the spec JSON built from the
+form (the same bytes for the same form; the medium three realms are
+the generator's example), the errors in English and pt-BR, the
+folder rule, the runtime search, the command line, the progress
+lines and the written files.
+
+The world goes to <folder>/<id>. A folder that exists and holds
+anything, or the folder of the open map, is refused; the generator
+writes nowhere else and the open map is never touched. The spec is
+written there first. The generator and its Python are looked for in
+the package (worldgen next to the editor: an embeddable Python with
+numpy, luajit and the generator files), then in the repository
+folder of the room library and the Python of the PATH. Without
+them, the spec and the exact command (LUAJIT set) are written to the
+folder and shown in the dialog.
+
+While it runs: a progress bar and a status line from the
+generator's PROGRESS lines, the last log lines, Cancel (the process
+is killed). When it ends: the OTBM opens in a new tab with its spawn
+and house files (or with Open world), QA errors are listed.
+
+Hotkey cinders_new_world (window scope: no map needs to be open), a
+card on the tools hub (Generate) and the command palette.
+
+Result: a new world from one dialog; nothing else changes.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cindersworldgen.h                 | 621 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   7 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/map/mapview_cindersworld.cpp           | 323 +++++++++
+ editor/qml/EditorScene.qml                    |  17 +-
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |  10 +
+ editor/qml/dialogs/CindersNewWorldDialog.qml  | 366 +++++++++++
+ .../qml/tools/CindersNewWorldDialogTool.qml   |  12 +
+ 13 files changed, 1363 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersworldgen.h
+ create mode 100644 editor/map/mapview_cindersworld.cpp
+ create mode 100644 editor/qml/dialogs/CindersNewWorldDialog.qml
+ create mode 100644 editor/qml/tools/CindersNewWorldDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index cf3baeb..c42ed2a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -226,6 +226,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersfloodfill.cpp
+     editor/map/mapview_cindersvariety.cpp
+     editor/map/mapview_cinderswallfix.cpp
++    editor/map/mapview_cindersworld.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -278,6 +279,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersfloodfill.h
+     editor/core/cindersvariety.h
+     editor/core/cinderswallfix.h
++    editor/core/cindersworldgen.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index c535f31..487cac8 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -106,6 +106,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersVarietyDialog.qml
++    editor/qml/dialogs/CindersNewWorldDialog.qml
+     editor/qml/dialogs/CindersLightFillDialog.qml
+     editor/qml/dialogs/CindersThinDialog.qml
+     editor/qml/dialogs/CindersLinkDialog.qml
+@@ -222,6 +223,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersVarietyDialogTool.qml
++    editor/qml/tools/CindersNewWorldDialogTool.qml
+     editor/qml/tools/CindersLightFillDialogTool.qml
+     editor/qml/tools/CindersThinDialogTool.qml
+     editor/qml/tools/CindersLinkDialogTool.qml
+diff --git a/editor/core/cindersworldgen.h b/editor/core/cindersworldgen.h
+new file mode 100644
+index 0000000..52dfa62
+--- /dev/null
++++ b/editor/core/cindersworldgen.h
+@@ -0,0 +1,621 @@
++#ifndef CINDERSWORLDGEN_H
++#define CINDERSWORLDGEN_H
++
++// "New world (Novo mundo)" of the map editor (Cinders of Chaos): File > New world... makes a whole world in one click
++// with the world generator of the repository (server/tools/world_gen.py, O855): continents apart by open sea, a city
++// on each (temple, depot, shops, houses, teleport room), a sewer under it and its hunts joined on foot.
++//
++//  - Form: what the dialog asks. A preset (the three realms Terra / Ceu / Inferno, Terra alone, Terra and Inferno), a
++//    size (small, medium, large), the seed, each realm on or off, hunts per continent and houses per city (0 keeps the
++//    realm's own number for the size), the world's name and id, an optional learned profile (O854)
++//  - specJson(): the world spec (schema chaos-world/1) built from the form, the same bytes for the same form. The
++//    medium three realms are the example server/tools/areaplan/world/examples/three_realms.json
++//  - errors(): what the form gets wrong, in English and pt-BR; nothing runs while there is one
++//  - outFolder(), outFolderError(): the world goes to a new folder <parent>/<id>; a folder that exists and holds
++//    anything, or that holds the open map, is refused. The generator writes nowhere else
++//  - findRuntime(): the generator and its Python, first the package's own (mapeditor\worldgen: an embeddable Python,
++//    numpy, luajit and the generator files), then the repository folder of the room library and the Python of the
++//    PATH. What is missing is named
++//  - arguments(), commandText(): the generator's command line (python -I -X utf8 -u world_gen.py SPEC --out DIR
++//    --progress [--profile P]) and the same written out for a shell, with LUAJIT set, for the case without Python
++//  - parseProgress(), fraction(), progressText(): the "PROGRESS cont=C/N stage=S k=K/M id=AREA" lines of the
++//    generator as a share of the work and a status line
++//  - parseWrote(): the "wrote PATH" lines: the OTBM, spawn, house, manifest and notes files
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/worldgen_core_test.cpp, whose --write vectors
++// (mapeditor/tools/world_form_vectors.json) mapeditor/tools/world_form_test.py checks against the generator's schema.
++
++#include <cstdint>
++#include <cstdio>
++#include <functional>
++#include <string>
++#include <vector>
++
++namespace cinders_worldgen {
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline Label menuLabel() { return {"New world", "Novo mundo"}; }
++
++struct Message {
++    std::string en;
++    std::string pt;
++};
++
++// ------------------------------------------------------------------------------------------------ presets
++
++enum Preset { ThreeRealms = 0, EarthOnly = 1, EarthAndHell = 2, PresetCount = 3 };
++enum Size { Small = 0, Medium = 1, Large = 2, SizeCount = 3 };
++
++struct Realm {
++    const char *id;
++    const char *name;
++    const char *theme;
++    const char *city;
++    int lo, hi;      // the continent's level band
++    int hunts[3];    // hunts for small, medium, large
++    int houses;      // houses of the city
++};
++
++constexpr int kRealms = 3;
++
++inline const Realm &realm(int i)
++{
++    static const Realm table[kRealms] = {
++        {"terra", "Terra", "earth", "Terra Hold", 8, 300, {4, 10, 14}, 6},
++        {"ceu", "Ceu", "sky", "Fallen Aureate", 250, 1200, {4, 9, 13}, 5},
++        {"inferno", "Inferno", "hell", "Brimgate", 600, 2500, {5, 12, 16}, 5},
++    };
++    return table[i < 0 ? 0 : (i >= kRealms ? kRealms - 1 : i)];
++}
++
++struct SizeNumbers {
++    int cityW, cityH, plazaW, plazaH, huntW, huntH, sea;
++};
++
++inline SizeNumbers sizeNumbers(int size)
++{
++    switch (size) {
++    case Small: return {100, 80, 36, 36, 60, 50, 40};
++    case Large: return {160, 120, 40, 40, 120, 96, 80};
++    default: return {130, 100, 40, 40, 90, 76, 60};
++    }
++}
++
++inline Label presetLabel(int preset)
++{
++    switch (preset) {
++    case EarthOnly: return {"Terra alone", "Só Terra"};
++    case EarthAndHell: return {"Terra and Inferno", "Terra e Inferno"};
++    default: return {"Three realms: Terra, Ceu, Inferno", "Três reinos: Terra, Céu, Inferno"};
++    }
++}
++
++inline Label sizeLabel(int size)
++{
++    switch (size) {
++    case Small: return {"Small", "Pequeno"};
++    case Large: return {"Large", "Grande"};
++    default: return {"Medium", "Médio"};
++    }
++}
++
++constexpr long long kSeedMax = 2000000000LL;
++
++struct Form {
++    int preset = ThreeRealms;
++    int size = Medium;
++    long long seed = 855;
++    bool realms[kRealms] = {true, true, true};
++    int hunts = 0;   // per continent, 2-16; 0 keeps each realm's own count for the size
++    int houses = 0;  // per city, 1-8; 0 keeps each realm's own
++    std::string name = "The Three Realms";
++    std::string id;       // empty: from the name
++    std::string profile;  // a learned world profile (O854), empty for none
++};
++
++inline Form presetForm(int preset)
++{
++    Form f;
++    f.preset = preset < 0 || preset >= PresetCount ? ThreeRealms : preset;
++    if (f.preset == EarthOnly) {
++        f.realms[1] = f.realms[2] = false;
++        f.name = "Terra";
++    } else if (f.preset == EarthAndHell) {
++        f.realms[1] = false;
++        f.name = "Terra and Inferno";
++    }
++    return f;
++}
++
++// ------------------------------------------------------------------------------------------------ names
++
++inline size_t utf8Length(const std::string &s)
++{
++    size_t n = 0;
++    for (unsigned char c : s) n += (c & 0xc0) != 0x80 ? 1 : 0;
++    return n;
++}
++
++inline std::string trimSpaces(const std::string &s)
++{
++    size_t a = 0, b = s.size();
++    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n')) ++a;
++    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n')) --b;
++    return s.substr(a, b - a);
++}
++
++// "The Three Realms" -> "the_three_realms": a-z and 0-9 kept, accents folded (the two-byte Latin-1 letters), every
++// other run of characters one "_", a letter first, at most 40 characters, at least 3 ("world" when nothing is left)
++inline std::string idFromName(const std::string &name)
++{
++    std::string out;
++    bool gap = false;
++    auto put = [&](char c) {
++        if (gap && !out.empty()) out += '_';
++        gap = false;
++        out += c;
++    };
++    for (size_t i = 0; i < name.size(); ++i) {
++        const unsigned char c = static_cast<unsigned char>(name[i]);
++        if (c >= 'A' && c <= 'Z') put(static_cast<char>(c - 'A' + 'a'));
++        else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) put(static_cast<char>(c));
++        else if (c == 0xc3 && i + 1 < name.size()) {
++            const unsigned char raw = static_cast<unsigned char>(name[++i]);
++            const unsigned char d = raw | 0x20;                 // upper and lower case alike (U+00C0 .. U+00DE)
++            const char *fold = "aaaaaaaceeeeiiiidnooooo-ouuuuyty";  // U+00E0 .. U+00FF
++            const char f = raw == 0x9f ? 's' : (d >= 0xa0 && d <= 0xbf ? fold[d - 0xa0] : '-');
++            if (raw == 0x9f) put('s');  // the sharp s is "ss"
++            if (f != '-') put(f);
++            else gap = true;
++        } else gap = true;
++    }
++    size_t lead = 0;
++    while (lead < out.size() && !(out[lead] >= 'a' && out[lead] <= 'z')) ++lead;
++    out = out.substr(lead);
++    while (!out.empty() && out[0] == '_') out.erase(0, 1);
++    if (out.size() > 40) out.resize(40);
++    while (!out.empty() && out.back() == '_') out.pop_back();
++    if (out.size() < 3) out = out.empty() ? "world" : out + "_world";
++    return out;
++}
++
++inline std::string effectiveId(const Form &f) { return f.id.empty() ? idFromName(trimSpaces(f.name)) : f.id; }
++
++inline bool validId(const std::string &id)
++{
++    if (id.size() < 3 || id.size() > 40 || !(id[0] >= 'a' && id[0] <= 'z')) return false;
++    for (char c : id)
++        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return false;
++    return true;
++}
++
++inline int huntsOf(const Form &f, int r) { return f.hunts > 0 ? f.hunts : realm(r).hunts[f.size < 0 || f.size >= SizeCount ? Medium : f.size]; }
++inline int housesOf(const Form &f, int r) { return f.houses > 0 ? f.houses : realm(r).houses; }
++
++inline int realmCount(const Form &f)
++{
++    int n = 0;
++    for (bool on : f.realms) n += on ? 1 : 0;
++    return n;
++}
++
++inline std::vector<Message> errors(const Form &f)
++{
++    std::vector<Message> out;
++    if (f.preset < 0 || f.preset >= PresetCount) out.push_back({"Unknown preset.", "Predefinição desconhecida."});
++    if (f.size < 0 || f.size >= SizeCount) out.push_back({"Unknown size.", "Tamanho desconhecido."});
++    if (f.seed < 1 || f.seed > kSeedMax)
++        out.push_back({"The seed must be 1 to 2000000000.", "A semente deve ser de 1 a 2000000000."});
++    if (realmCount(f) == 0) out.push_back({"Turn on at least one continent.", "Ligue pelo menos um continente."});
++    if (f.hunts != 0 && (f.hunts < 2 || f.hunts > 16))
++        out.push_back({"Hunts per continent: 2 to 16.", "Hunts por continente: de 2 a 16."});
++    if (f.houses != 0 && (f.houses < 1 || f.houses > 8))
++        out.push_back({"Houses per city: 1 to 8.", "Casas por cidade: de 1 a 8."});
++    const std::string name = trimSpaces(f.name);
++    const size_t len = utf8Length(name);
++    if (len < 3 || len > 60) out.push_back({"The name needs 3 to 60 characters.", "O nome precisa de 3 a 60 caracteres."});
++    for (unsigned char c : name)
++        if (c < 0x20) {
++            out.push_back({"The name has a control character.", "O nome tem um caractere de controle."});
++            break;
++        }
++    if (!validId(effectiveId(f)))
++        out.push_back({"The id must be 3 to 40 of a-z, 0-9 and _, starting with a letter.",
++                       "O id deve ter de 3 a 40 de a-z, 0-9 e _, começando por letra."});
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ the spec
++
++inline std::string jsonString(const std::string &s)
++{
++    std::string out = "\"";
++    for (unsigned char c : s) {
++        if (c == '"') out += "\\\"";
++        else if (c == '\\') out += "\\\\";
++        else if (c == '\n') out += "\\n";
++        else if (c == '\t') out += "\\t";
++        else if (c < 0x20) {
++            char buf[8];
++            std::snprintf(buf, sizeof buf, "\\u%04x", c);
++            out += buf;
++        } else out += static_cast<char>(c);
++    }
++    return out + "\"";
++}
++
++// the world spec of the form, two spaces of indent, keys in a fixed order; "" when errors() has anything
++inline std::string specJson(const Form &f)
++{
++    if (!errors(f).empty()) return "";
++    const SizeNumbers sz = sizeNumbers(f.size);
++    auto pair = [](int a, int b) { return "[" + std::to_string(a) + ", " + std::to_string(b) + "]"; };
++    std::string s = "{\n";
++    s += "  \"schema\": \"chaos-world/1\",\n";
++    s += "  \"id\": " + jsonString(effectiveId(f)) + ",\n";
++    s += "  \"name\": " + jsonString(trimSpaces(f.name)) + ",\n";
++    s += "  \"seed\": " + std::to_string(f.seed) + ",\n";
++    s += "  \"origin\": [2000, 2000],\n";
++    s += "  \"sea\": " + std::to_string(sz.sea) + ",\n";
++    s += "  \"notes\": " + jsonString(std::string("Made by the map editor's File > New world (O856): ") + presetLabel(f.preset).en
++                                      + ", " + sizeLabel(f.size).en + ".") + ",\n";
++    s += "  \"continents\": [";
++    bool first = true;
++    for (int r = 0; r < kRealms; ++r) {
++        if (!f.realms[r]) continue;
++        const Realm &m = realm(r);
++        s += first ? "\n" : ",\n";
++        first = false;
++        s += "    {\n";
++        s += "      \"id\": " + jsonString(m.id) + ",\n";
++        s += "      \"name\": " + jsonString(m.name) + ",\n";
++        s += "      \"theme\": " + jsonString(m.theme) + ",\n";
++        s += "      \"z\": 7,\n";
++        if (std::string(m.theme) == "sky")
++            s += "      \"art\": {\"pair\": 97, \"biome\": \"sky_ruin\", \"families\": [\"sky_marble\", \"sky_rot\", \"sky_blood\", "
++                 "\"sky_cloud\", \"sky_ash\", \"sky_void\"], \"fallback_ground\": 407},\n";
++        s += "      \"city\": {\"name\": " + jsonString(m.city) + ", \"size\": " + pair(sz.cityW, sz.cityH) + ", \"plaza\": "
++             + pair(sz.plazaW, sz.plazaH) + ", \"shops\": 2, \"houses\": " + std::to_string(housesOf(f, r)) + "},\n";
++        s += "      \"hunts\": {\"count\": " + std::to_string(huntsOf(f, r)) + ", \"size\": " + pair(sz.huntW, sz.huntH)
++             + ", \"level\": " + pair(m.lo, m.hi) + ", \"floors\": 1}\n";
++        s += "    }";
++    }
++    s += "\n  ]\n}\n";
++    return s;
++}
++
++inline std::string specFileName(const std::string &id) { return id + "-spec.json"; }
++inline std::string commandFileName(const std::string &id) { return id + "-command.txt"; }
++
++// a line for the dialog: "3 continents, 31 hunts, 16 houses, medium (seed 855)"
++inline std::string summary(const Form &f, bool pt)
++{
++    int hunts = 0, houses = 0;
++    for (int r = 0; r < kRealms; ++r)
++        if (f.realms[r]) {
++            hunts += huntsOf(f, r);
++            houses += housesOf(f, r);
++        }
++    const int n = realmCount(f);
++    const Label size = sizeLabel(f.size);
++    if (pt)
++        return std::to_string(n) + (n == 1 ? " continente, " : " continentes, ") + std::to_string(hunts) + " hunts, "
++               + std::to_string(houses) + " casas, " + size.pt + " (semente " + std::to_string(f.seed) + ")";
++    return std::to_string(n) + (n == 1 ? " continent, " : " continents, ") + std::to_string(hunts) + " hunts, "
++           + std::to_string(houses) + " houses, " + size.en + " (seed " + std::to_string(f.seed) + ")";
++}
++
++// ------------------------------------------------------------------------------------------------ folders
++
++inline std::string joinPath(const std::string &dir, const std::string &name)
++{
++    if (dir.empty()) return name;
++    const char last = dir.back();
++    return last == '/' || last == '\\' ? dir + name : dir + "/" + name;
++}
++
++inline std::string outFolder(const std::string &parent, const Form &f) { return joinPath(parent, effectiveId(f)); }
++
++inline std::string normalized(const std::string &path, bool foldCase)
++{
++    std::string p;
++    for (char c : path) {
++        char d = c == '\\' ? '/' : c;
++        if (foldCase && d >= 'A' && d <= 'Z') d = static_cast<char>(d - 'A' + 'a');
++        if (d == '/' && !p.empty() && p.back() == '/') continue;
++        p += d;
++    }
++    while (p.size() > 1 && p.back() == '/') p.pop_back();
++    return p;
++}
++
++inline std::string parentOf(const std::string &path)
++{
++    const size_t at = path.find_last_of("/\\");
++    return at == std::string::npos ? std::string() : path.substr(0, at);
++}
++
++// out: the folder the world goes to; exists / isDir / entries: what is there now; openMap: the path of the open map
++inline bool outFolderError(const std::string &out, bool exists, bool isDir, int entries, const std::string &openMap,
++                           bool foldCase, Message *why)
++{
++    auto fail = [&](const char *en, const char *pt) {
++        if (why) *why = {en, pt};
++        return true;
++    };
++    if (trimSpaces(out).empty() || parentOf(out).empty()) return fail("Pick a folder for the world.", "Escolha uma pasta para o mundo.");
++    if (!openMap.empty() && normalized(parentOf(openMap), foldCase) == normalized(out, foldCase))
++        return fail("That is the folder of the open map: pick another.", "Essa é a pasta do mapa aberto: escolha outra.");
++    if (exists && !isDir) return fail("A file has that name: pick another folder or id.", "Já existe um arquivo com esse nome: escolha outra pasta ou id.");
++    if (exists && entries > 0)
++        return fail("The folder is not empty: the world goes only to a new or empty folder.",
++                    "A pasta não está vazia: o mundo vai só para uma pasta nova ou vazia.");
++    return false;
++}
++
++// ------------------------------------------------------------------------------------------------ the runtime
++
++struct Runtime {
++    std::string python;                   // the program
++    std::vector<std::string> pythonArgs;  // before -I (the py launcher's -3)
++    std::string script;                   // world_gen.py
++    std::string luajit;                   // LUAJIT for the area generator; empty: none found
++    std::string profile;                  // the shipped default profile, when there is one
++    std::string source;                   // "package", "repository" or ""
++    bool ready() const { return !python.empty() && !script.empty() && !luajit.empty(); }
++};
++
++struct Probe {
++    std::function<bool(const std::string &)> exists;       // a file is there
++    std::function<std::string(const std::string &)> which;  // a program of the PATH, "" when none
++};
++
++// appDir: the editor's folder; repoDir: the repository folder of the room library (may be empty); userPython: a
++// Python the user named (may be empty)
++inline Runtime findRuntime(const std::string &appDir, const std::string &repoDir, const std::string &userPython,
++                           bool windows, const Probe &probe)
++{
++    Runtime rt;
++    const std::string pack = joinPath(appDir, "worldgen");
++    const std::string packScript = joinPath(pack, "server/tools/world_gen.py");
++    const std::string repoScript = repoDir.empty() ? std::string() : joinPath(repoDir, "server/tools/world_gen.py");
++    if (probe.exists(packScript)) {
++        rt.script = packScript;
++        rt.source = "package";
++    } else if (!repoScript.empty() && probe.exists(repoScript)) {
++        rt.script = repoScript;
++        rt.source = "repository";
++    }
++    if (!rt.script.empty()) {
++        const std::string base = parentOf(parentOf(parentOf(rt.script)));
++        const std::string prof = joinPath(base, "server/tools/areaplan/world_profiles/default.json");
++        if (probe.exists(prof)) rt.profile = prof;
++    }
++    const std::string packPython = joinPath(pack, windows ? "python/python.exe" : "python/bin/python3");
++    if (!userPython.empty() && probe.exists(userPython)) rt.python = userPython;
++    else if (probe.exists(packPython)) rt.python = packPython;
++    else {
++        for (const char *name : {"python3", "python"}) {
++            const std::string found = probe.which(name);
++            if (!found.empty()) {
++                rt.python = found;
++                break;
++            }
++        }
++        if (rt.python.empty() && windows) {
++            const std::string py = probe.which("py");
++            if (!py.empty()) {
++                rt.python = py;
++                rt.pythonArgs = {"-3"};
++            }
++        }
++    }
++    const std::string packLuajit = joinPath(pack, windows ? "luajit/luajit.exe" : "luajit/luajit");
++    if (probe.exists(packLuajit)) rt.luajit = packLuajit;
++    else rt.luajit = probe.which("luajit");
++    return rt;
++}
++
++inline std::vector<Message> missing(const Runtime &rt)
++{
++    std::vector<Message> out;
++    if (rt.script.empty())
++        out.push_back({"The world generator is not here: no worldgen folder next to the editor and no repository folder "
++                       "(pick it in the room library).",
++                       "O gerador de mundos não está aqui: nem a pasta worldgen ao lado do editor nem a pasta do "
++                       "repositório (escolha na biblioteca de salas)."});
++    if (rt.python.empty())
++        out.push_back({"Python was not found: install Python 3 with numpy, or name python.exe here.",
++                       "O Python não foi encontrado: instale o Python 3 com numpy, ou indique o python.exe aqui."});
++    if (rt.luajit.empty())
++        out.push_back({"luajit was not found (the area generator needs it).", "O luajit não foi encontrado (o gerador de áreas precisa dele)."});
++    return out;
++}
++
++inline std::vector<std::string> arguments(const Runtime &rt, const std::string &spec, const std::string &out,
++                                          const std::string &profile)
++{
++    std::vector<std::string> a = rt.pythonArgs;
++    for (const char *s : {"-I", "-X", "utf8", "-u"}) a.push_back(s);
++    a.push_back(rt.script.empty() ? std::string("server/tools/world_gen.py") : rt.script);
++    a.push_back(spec);
++    a.push_back("--out");
++    a.push_back(out);
++    a.push_back("--progress");
++    if (!profile.empty()) {
++        a.push_back("--profile");
++        a.push_back(profile);
++    }
++    return a;
++}
++
++inline std::string quoted(const std::string &arg, bool windows)
++{
++    bool plain = !arg.empty();
++    for (char c : arg)
++        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_'
++              || c == '.' || c == '/' || c == ':' || c == '\\' || c == '=' || c == ','))
++            plain = false;
++    if (plain) return arg;
++    if (windows) {
++        std::string s = "\"";
++        for (char c : arg) s += c == '"' ? std::string("\"\"") : std::string(1, c);
++        return s + "\"";
++    }
++    std::string s = "'";
++    for (char c : arg) s += c == '\'' ? std::string("'\\''") : std::string(1, c);
++    return s + "'";
++}
++
++// the command for a shell: on Windows "set LUAJIT=..." on its own line, then the program and its arguments
++inline std::string commandText(const Runtime &rt, const std::vector<std::string> &args, bool windows)
++{
++    const std::string python = rt.python.empty() ? std::string(windows ? "python" : "python3") : rt.python;
++    const std::string luajit = rt.luajit.empty() ? std::string(windows ? "luajit.exe" : "luajit") : rt.luajit;
++    std::string line = quoted(python, windows);
++    for (const std::string &a : args) line += " " + quoted(a, windows);
++    if (windows) return "set LUAJIT=" + luajit + "\r\n" + line + "\r\n";
++    return "LUAJIT=" + quoted(luajit, false) + " " + line + "\n";
++}
++
++// ------------------------------------------------------------------------------------------------ the run
++
++struct Progress {
++    int cont = 0, conts = 0;
++    std::string stage;
++    int k = 0, n = 0;
++    std::string id;
++};
++
++inline bool parseFraction(const std::string &v, int &a, int &b)
++{
++    const size_t slash = v.find('/');
++    if (slash == std::string::npos || slash == 0 || slash + 1 >= v.size()) return false;
++    long x = 0, y = 0;
++    for (size_t i = 0; i < v.size(); ++i) {
++        if (i == slash) continue;
++        if (v[i] < '0' || v[i] > '9') return false;
++        long &t = i < slash ? x : y;
++        t = t * 10 + (v[i] - '0');
++        if (t > 1000000) return false;
++    }
++    a = static_cast<int>(x);
++    b = static_cast<int>(y);
++    return true;
++}
++
++// "PROGRESS cont=0/3 stage=hunt k=4/10 id=terra_hunt_04"
++inline bool parseProgress(const std::string &line, Progress &p)
++{
++    const std::string head = "PROGRESS ";
++    if (line.compare(0, head.size(), head) != 0) return false;
++    Progress q;
++    bool cont = false, stage = false, k = false;
++    size_t at = head.size();
++    while (at < line.size()) {
++        size_t end = line.find(' ', at);
++        if (end == std::string::npos) end = line.size();
++        const std::string tok = line.substr(at, end - at);
++        at = end + 1;
++        const size_t eq = tok.find('=');
++        if (eq == std::string::npos) continue;
++        const std::string key = tok.substr(0, eq), val = tok.substr(eq + 1);
++        if (key == "cont") cont = parseFraction(val, q.cont, q.conts);
++        else if (key == "k") k = parseFraction(val, q.k, q.n);
++        else if (key == "stage") {
++            stage = val == "city" || val == "sewer" || val == "hunt" || val == "link" || val == "merge" || val == "write"
++                    || val == "audit";
++            q.stage = val;
++        } else if (key == "id") q.id = val;
++    }
++    if (!cont || !stage || !k || q.conts < 1 || q.cont > q.conts || q.n < 1 || q.k < 1 || q.k > q.n) return false;
++    p = q;
++    return true;
++}
++
++// the share of the work done when this step starts: the continents fill 0-90 %, inside one the city 15 %, the sewer
++// 5 %, the hunts 55 % and the link caves 25 %; then merge 90 %, write 93 %, audit 95 %
++inline double fraction(const Progress &p)
++{
++    if (p.conts < 1) return 0.0;
++    if (p.stage == "merge") return 0.90;
++    if (p.stage == "write") return 0.93;
++    if (p.stage == "audit") return 0.95;
++    const double step = p.n > 0 ? static_cast<double>(p.k - 1) / p.n : 0.0;
++    double inner = 0.0;
++    if (p.stage == "sewer") inner = 0.15;
++    else if (p.stage == "hunt") inner = 0.20 + 0.55 * step;
++    else if (p.stage == "link") inner = 0.75 + 0.25 * step;
++    const double v = (p.cont + inner) / p.conts * 0.90;
++    return v < 0.0 ? 0.0 : (v > 0.90 ? 0.90 : v);
++}
++
++inline std::string progressText(const Progress &p, bool pt)
++{
++    struct Word {
++        const char *key, *en, *pt;
++    };
++    static const Word words[] = {{"city", "city", "cidade"},
++                                 {"sewer", "sewer", "esgoto"},
++                                 {"hunt", "hunt", "hunt"},
++                                 {"link", "link cave", "caverna de ligação"},
++                                 {"merge", "joining the areas", "juntando as áreas"},
++                                 {"write", "writing the files", "gravando os arquivos"},
++                                 {"audit", "map and house audit", "auditoria do mapa e das casas"}};
++    const char *w = p.stage.c_str();
++    for (const Word &x : words)
++        if (p.stage == x.key) w = pt ? x.pt : x.en;
++    const int pct = static_cast<int>(fraction(p) * 100.0 + 0.5);
++    std::string s = std::to_string(pct) + "% ";
++    if (p.cont < p.conts)
++        s += (pt ? "continente " : "continent ") + std::to_string(p.cont + 1) + "/" + std::to_string(p.conts) + ", ";
++    s += w;
++    if (p.n > 1) s += " " + std::to_string(p.k) + "/" + std::to_string(p.n);
++    if (!p.id.empty()) s += " (" + p.id + ")";
++    return s;
++}
++
++struct Outputs {
++    std::string otbm, spawn, house, manifest, notes;
++    bool complete() const { return !otbm.empty() && !spawn.empty() && !house.empty(); }
++};
++
++inline bool endsWith(const std::string &s, const std::string &tail)
++{
++    return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
++}
++
++// "wrote C:/worlds/three_realms/three_realms.otbm"
++inline bool parseWrote(const std::string &line, Outputs &o)
++{
++    const std::string head = "wrote ";
++    if (line.compare(0, head.size(), head) != 0 || line.size() == head.size()) return false;
++    std::string path = line.substr(head.size());
++    while (!path.empty() && (path.back() == '\r' || path.back() == '\n')) path.pop_back();
++    if (endsWith(path, "-spawn.xml")) o.spawn = path;
++    else if (endsWith(path, "-house.xml")) o.house = path;
++    else if (endsWith(path, "-notes.txt")) o.notes = path;
++    else if (endsWith(path, ".otbm")) o.otbm = path;
++    else if (endsWith(path, ".json")) o.manifest = path;
++    else return false;
++    return true;
++}
++
++// a QA error or a refusal of the generator ("ERROR ...")
++inline bool isErrorLine(const std::string &line) { return line.compare(0, 6, "ERROR ") == 0; }
++
++inline std::string doneText(bool ok, int exitCode, bool cancelled, bool pt)
++{
++    if (cancelled) return pt ? "Cancelado: nada foi aberto." : "Cancelled: nothing was opened.";
++    if (ok) return pt ? "Mundo pronto." : "World ready.";
++    return pt ? "O gerador falhou (código " + std::to_string(exitCode) + "): veja o registro."
++              : "The generator failed (exit code " + std::to_string(exitCode) + "): see the log.";
++}
++
++} // namespace cinders_worldgen
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index d9c298f..ce55ef8 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -14,6 +14,7 @@ struct Command {
+ 
+ const Command commands[] = {
+     {"new", "New", "File", "Ctrl+N", "window"},
++    {"cinders_new_world", "New world", "File", "", "window"},
+     {"open", "Open", "File", "Ctrl+O", "window"},
+     {"import_map", "Import Map", "File", "", "editor"},
+     {"export_minimap", "Export Minimap", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 6eaf784..11989cd 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1226,6 +1226,13 @@ public:
+     // Cinders of Chaos: "Fix walls in selection (Corrigir paredes na seleção)" (editor/core/cinderswallfix.h): the wall
+     // pieces of the selection laid again from the wall brushes, doors kept, one undo step
+     Q_INVOKABLE QVariantMap cindersFixWalls();
++    // Cinders of Chaos: File > "New world (Novo mundo)" (editor/core/cindersworldgen.h): a whole world (continents,
++    // cities with houses, sewers, hunts) made by the repository's world generator in a new folder, then opened
++    Q_INVOKABLE QVariantMap cindersWorldDefaults(int preset);
++    Q_INVOKABLE QVariantMap cindersWorldPreview(const QVariantMap &form);
++    Q_INVOKABLE QVariantMap cindersWorldStart(const QVariantMap &form);
++    Q_INVOKABLE QVariantMap cindersWorldPoll();
++    Q_INVOKABLE void cindersWorldCancel();
+     bool cindersLocksShown() const;
+     void setCindersLocksShown(bool on);
+     bool cindersNotesShown() const { return m_cindersNotesShown; }
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index ce707a1..a205c7f 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -55,6 +55,7 @@
+ #include "cindersfloodfill.h"
+ #include "cindersvariety.h"
+ #include "cinderswallfix.h"
++#include "cindersworldgen.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index b3499c1..10fd518 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -99,6 +99,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("showAll")) return {"Show everything", "Mostrar tudo"};
+     if (key == QLatin1String("fillEnclosed")) return {cinders_floodfill::menuLabel().en, cinders_floodfill::menuLabel().pt};
+     if (key == QLatin1String("fixWalls")) return {cinders_wallfix::menuLabel().en, cinders_wallfix::menuLabel().pt};
++    if (key == QLatin1String("newWorld")) return {cinders_worldgen::menuLabel().en, cinders_worldgen::menuLabel().pt};
+     if (key == QLatin1String("variety")) return {cinders_variety::menuLabel().en, cinders_variety::menuLabel().pt};
+     if (key == QLatin1String("selectEnclosed")) return {cinders_floodfill::selectLabel().en, cinders_floodfill::selectLabel().pt};
+     return {"", ""};
+diff --git a/editor/map/mapview_cindersworld.cpp b/editor/map/mapview_cindersworld.cpp
+new file mode 100644
+index 0000000..5142517
+--- /dev/null
++++ b/editor/map/mapview_cindersworld.cpp
+@@ -0,0 +1,323 @@
++// Cinders of Chaos: File > "New world... (Novo mundo)" (editor/core/cindersworldgen.h). The dialog's form becomes a
++// world spec (chaos-world/1); the world generator of the repository (server/tools/world_gen.py, O855) builds the whole
++// world from it in a new folder: continents, cities with houses, sewers, hunts and the caves between them. The editor
++// runs it as a separate process (QProcess) with its progress lines and a Cancel, then the dialog opens the written
++// OTBM in a new tab; its spawn and house files lie beside it. The generator never writes outside that folder, and a
++// folder that holds anything (or the open map) is refused.
++//
++// The generator and its Python come from the package first (mapeditor\worldgen: an embeddable Python with numpy,
++// luajit and the generator files, mapeditor/tools/pack_worldgen.py), then from the repository folder of the room
++// library and the Python of the PATH. Without them the spec and the exact command are written to the folder instead.
++#include "mapview.h"
++#include "cindersworldgen.h"
++
++#include <QCoreApplication>
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QPointer>
++#include <QProcess>
++#include <QProcessEnvironment>
++#include <QStandardPaths>
++
++namespace cwg = cinders_worldgen;
++
++namespace {
++
++constexpr int kLogLines = 60;
++
++struct WorldJob {
++    QPointer<QProcess> process;
++    QString pending;   // the part of a line not ended yet
++    QStringList log;   // the last lines
++    QStringList errors;
++    cwg::Progress progress;
++    bool haveProgress = false;
++    cwg::Outputs outputs;
++    QString folder;
++    bool running = false;
++    bool done = false;
++    bool cancelled = false;
++    bool ok = false;
++    int exitCode = 0;
++};
++
++WorldJob &job()
++{
++    static WorldJob j;
++    return j;
++}
++
++bool foldCase()
++{
++#ifdef Q_OS_WIN
++    return true;
++#else
++    return false;
++#endif
++}
++
++bool onWindows() { return foldCase(); }
++
++QString both(const cwg::Message &m) { return QString::fromStdString(m.en) + QStringLiteral(" (") + QString::fromStdString(m.pt) + QStringLiteral(")"); }
++
++std::string str(const QVariantMap &m, const char *key) { return m.value(QLatin1String(key)).toString().trimmed().toStdString(); }
++
++cwg::Form formOf(const QVariantMap &m)
++{
++    cwg::Form f = cwg::presetForm(m.value(QStringLiteral("preset"), 0).toInt());
++    f.size = m.value(QStringLiteral("size"), f.size).toInt();
++    f.seed = m.value(QStringLiteral("seed"), static_cast<qlonglong>(f.seed)).toLongLong();
++    const QVariantList realms = m.value(QStringLiteral("realms")).toList();
++    for (int i = 0; i < cwg::kRealms && i < realms.size(); ++i) f.realms[i] = realms.at(i).toBool();
++    f.hunts = m.value(QStringLiteral("hunts"), 0).toInt();
++    f.houses = m.value(QStringLiteral("houses"), 0).toInt();
++    if (m.contains(QStringLiteral("name"))) f.name = m.value(QStringLiteral("name")).toString().toStdString();
++    f.id = str(m, "id");
++    f.profile = str(m, "profile");
++    return f;
++}
++
++cwg::Runtime runtimeOf(const QVariantMap &m)
++{
++    cwg::Probe probe;
++    probe.exists = [](const std::string &p) { return QFileInfo(QString::fromStdString(p)).isFile(); };
++    probe.which = [](const std::string &n) { return QStandardPaths::findExecutable(QString::fromStdString(n)).toStdString(); };
++    const QString app = QDir::fromNativeSeparators(QCoreApplication::applicationDirPath());
++    return cwg::findRuntime(app.toStdString(), QDir::fromNativeSeparators(m.value(QStringLiteral("repoDir")).toString()).toStdString(),
++                            QDir::fromNativeSeparators(m.value(QStringLiteral("python")).toString()).toStdString(), onWindows(), probe);
++}
++
++QVariantMap runtimeMap(const cwg::Runtime &rt)
++{
++    QStringList missing;
++    for (const cwg::Message &msg : cwg::missing(rt)) missing << both(msg);
++    return {{QStringLiteral("ready"), rt.ready()},
++            {QStringLiteral("python"), QDir::toNativeSeparators(QString::fromStdString(rt.python))},
++            {QStringLiteral("script"), QDir::toNativeSeparators(QString::fromStdString(rt.script))},
++            {QStringLiteral("luajit"), QDir::toNativeSeparators(QString::fromStdString(rt.luajit))},
++            {QStringLiteral("profile"), QDir::toNativeSeparators(QString::fromStdString(rt.profile))},
++            {QStringLiteral("source"), QString::fromStdString(rt.source)},
++            {QStringLiteral("missing"), missing}};
++}
++
++// the world's folder and why it cannot be used ("" when it can)
++QString folderProblem(const cwg::Form &f, const QVariantMap &m, QString *out)
++{
++    const QString parent = QDir::fromNativeSeparators(m.value(QStringLiteral("parent")).toString().trimmed());
++    *out = parent.isEmpty() ? QString() : QString::fromStdString(cwg::outFolder(parent.toStdString(), f));
++    const QFileInfo info(*out);
++    const bool exists = !out->isEmpty() && info.exists();
++    const int entries = exists && info.isDir()
++                            ? static_cast<int>(QDir(*out).entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System).size())
++                            : 0;
++    cwg::Message why;
++    const QString openMap = QDir::fromNativeSeparators(m.value(QStringLiteral("openMap")).toString());
++    if (cwg::outFolderError(out->toStdString(), exists, info.isDir(), entries, openMap.toStdString(), foldCase(), &why)) return both(why);
++    return QString();
++}
++
++void takeLine(WorldJob &j, const QString &line)
++{
++    const std::string s = line.toStdString();
++    cwg::Progress p;
++    if (cwg::parseProgress(s, p)) {
++        j.progress = p;
++        j.haveProgress = true;
++        return;
++    }
++    cwg::parseWrote(s, j.outputs);
++    if (cwg::isErrorLine(s)) j.errors << line;
++    j.log << line;
++    while (j.log.size() > kLogLines) j.log.removeFirst();
++}
++
++void readOutput(WorldJob &j)
++{
++    if (!j.process) return;
++    j.pending += QString::fromUtf8(j.process->readAll());
++    int at;
++    while ((at = j.pending.indexOf(QLatin1Char('\n'))) >= 0) {
++        QString line = j.pending.left(at);
++        j.pending.remove(0, at + 1);
++        if (line.endsWith(QLatin1Char('\r'))) line.chop(1);
++        takeLine(j, line);
++    }
++}
++
++bool writeText(const QString &path, const QByteArray &bytes, QString *error)
++{
++    QFile f(path);
++    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(bytes) != bytes.size()) {
++        *error = QStringLiteral("Could not write %1 (Não foi possível gravar)").arg(QDir::toNativeSeparators(path));
++        return false;
++    }
++    return true;
++}
++
++} // namespace
++
++// form: preset, size, seed, realms [3 bools], hunts, houses, name, id, profile, parent, openMap, repoDir, python
++QVariantMap MapView::cindersWorldPreview(const QVariantMap &form)
++{
++    const cwg::Form f = formOf(form);
++    QStringList errors;
++    for (const cwg::Message &m : cwg::errors(f)) errors << both(m);
++    QString folder;
++    const QString folderError = folderProblem(f, form, &folder);
++    const cwg::Runtime rt = runtimeOf(form);
++    return {{QStringLiteral("errors"), errors},
++            {QStringLiteral("id"), QString::fromStdString(cwg::effectiveId(f))},
++            {QStringLiteral("summary"), QString::fromStdString(cwg::summary(f, false)) + QStringLiteral(" (")
++                                            + QString::fromStdString(cwg::summary(f, true)) + QStringLiteral(")")},
++            {QStringLiteral("spec"), QString::fromStdString(cwg::specJson(f))},
++            {QStringLiteral("folder"), QDir::toNativeSeparators(folder)},
++            {QStringLiteral("folderError"), folderError},
++            {QStringLiteral("runtime"), runtimeMap(rt)},
++            {QStringLiteral("running"), job().running}};
++}
++
++QVariantMap MapView::cindersWorldDefaults(int preset)
++{
++    const cwg::Form f = cwg::presetForm(preset);
++    QVariantList realms;
++    for (bool on : f.realms) realms << on;
++    QVariantList presets, sizes;
++    for (int i = 0; i < cwg::PresetCount; ++i)
++        presets << QString::fromUtf8(cwg::presetLabel(i).en) + QStringLiteral(" (") + QString::fromUtf8(cwg::presetLabel(i).pt) + QStringLiteral(")");
++    for (int i = 0; i < cwg::SizeCount; ++i)
++        sizes << QString::fromUtf8(cwg::sizeLabel(i).en) + QStringLiteral(" (") + QString::fromUtf8(cwg::sizeLabel(i).pt) + QStringLiteral(")");
++    return {{QStringLiteral("preset"), f.preset}, {QStringLiteral("size"), f.size}, {QStringLiteral("seed"), static_cast<qlonglong>(f.seed)},
++            {QStringLiteral("realms"), realms}, {QStringLiteral("name"), QString::fromStdString(f.name)},
++            {QStringLiteral("presets"), presets}, {QStringLiteral("sizes"), sizes}};
++}
++
++// writes the spec into the new folder and starts the generator; without a runtime it writes the command file instead
++QVariantMap MapView::cindersWorldStart(const QVariantMap &form)
++{
++    QVariantMap result{{QStringLiteral("success"), false}, {QStringLiteral("started"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(QStringLiteral("New world: ") + why);
++        return result;
++    };
++    WorldJob &j = job();
++    if (j.running) return fail(QStringLiteral("a world is being made already (um mundo já está sendo feito)."));
++    const cwg::Form f = formOf(form);
++    const std::vector<cwg::Message> errors = cwg::errors(f);
++    if (!errors.empty()) return fail(both(errors.front()));
++    QString folder;
++    const QString folderError = folderProblem(f, form, &folder);
++    if (!folderError.isEmpty()) return fail(folderError);
++    if (!QDir().mkpath(folder)) return fail(QStringLiteral("could not make the folder %1 (não foi possível criar a pasta)").arg(QDir::toNativeSeparators(folder)));
++
++    const std::string id = cwg::effectiveId(f);
++    const QString spec = QDir(folder).filePath(QString::fromStdString(cwg::specFileName(id)));
++    QString error;
++    if (!writeText(spec, QByteArray::fromStdString(cwg::specJson(f)), &error)) return fail(error);
++    const cwg::Runtime rt = runtimeOf(form);
++    const QString profile = QDir::fromNativeSeparators(QString::fromStdString(f.profile));
++    if (!profile.isEmpty() && !QFileInfo(profile).isFile()) return fail(QStringLiteral("no profile file %1 (perfil não encontrado)").arg(QDir::toNativeSeparators(profile)));
++    const std::vector<std::string> args = cwg::arguments(rt, QDir::toNativeSeparators(spec).toStdString(),
++                                                         QDir::toNativeSeparators(folder).toStdString(),
++                                                         QDir::toNativeSeparators(profile).toStdString());
++    const QString command = QString::fromStdString(cwg::commandText(rt, args, onWindows()));
++    result.insert(QStringLiteral("folder"), QDir::toNativeSeparators(folder));
++    result.insert(QStringLiteral("specPath"), QDir::toNativeSeparators(spec));
++    result.insert(QStringLiteral("command"), command);
++
++    if (!rt.ready()) {
++        const QString cmdPath = QDir(folder).filePath(QString::fromStdString(cwg::commandFileName(id)));
++        QString note;
++        for (const cwg::Message &m : cwg::missing(rt)) note += (onWindows() ? QStringLiteral("REM ") : QStringLiteral("# ")) + both(m) + (onWindows() ? QStringLiteral("\r\n") : QStringLiteral("\n"));
++        if (!writeText(cmdPath, (note + command).toUtf8(), &error)) return fail(error);
++        result.insert(QStringLiteral("commandPath"), QDir::toNativeSeparators(cmdPath));
++        result.insert(QStringLiteral("success"), true);
++        setCindersStatus(QStringLiteral("New world: the generator cannot run here; the spec and the command are in %1 (o gerador não roda aqui; a especificação e o comando estão na pasta).")
++                             .arg(QDir::toNativeSeparators(folder)));
++        return result;
++    }
++
++    j = WorldJob();
++    j.folder = folder;
++    QProcess *proc = new QProcess(this);
++    j.process = proc;
++    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
++    env.insert(QStringLiteral("LUAJIT"), QDir::toNativeSeparators(QString::fromStdString(rt.luajit)));
++    proc->setProcessEnvironment(env);
++    proc->setWorkingDirectory(folder);
++    proc->setProcessChannelMode(QProcess::MergedChannels);
++    QObject::connect(proc, &QProcess::readyReadStandardOutput, proc, [] { readOutput(job()); });
++    QObject::connect(proc, &QProcess::finished, proc, [proc](int code, QProcess::ExitStatus status) {
++        WorldJob &w = job();
++        if (w.process != proc) return;
++        readOutput(w);
++        if (!w.pending.isEmpty()) takeLine(w, w.pending);
++        w.pending.clear();
++        w.running = false;
++        w.done = true;
++        w.exitCode = code;
++        w.ok = !w.cancelled && status == QProcess::NormalExit && code == 0 && w.outputs.complete();
++        proc->deleteLater();
++    });
++    QObject::connect(proc, &QProcess::errorOccurred, proc, [proc](QProcess::ProcessError e) {
++        WorldJob &w = job();
++        if (w.process != proc || e != QProcess::FailedToStart) return;
++        w.log << QStringLiteral("ERROR the generator did not start: %1").arg(proc->errorString());
++        w.errors << w.log.last();
++        w.running = false;
++        w.done = true;
++        w.exitCode = -1;
++        proc->deleteLater();
++    });
++    QStringList qargs;
++    for (const std::string &a : args) qargs << QString::fromStdString(a);
++    j.running = true;
++    proc->start(QString::fromStdString(rt.python), qargs);
++    setCindersStatus(QStringLiteral("New world: the generator runs in %1 (o gerador está rodando).").arg(QDir::toNativeSeparators(folder)));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("started"), true);
++    return result;
++}
++
++QVariantMap MapView::cindersWorldPoll()
++{
++    WorldJob &j = job();
++    if (j.running) readOutput(j);
++    const double share = j.done ? (j.ok ? 1.0 : (j.haveProgress ? cwg::fraction(j.progress) : 0.0))
++                                : (j.haveProgress ? cwg::fraction(j.progress) : 0.0);
++    QString text;
++    if (j.done) text = QString::fromStdString(cwg::doneText(j.ok, j.exitCode, j.cancelled, false)) + QStringLiteral(" (")
++                       + QString::fromStdString(cwg::doneText(j.ok, j.exitCode, j.cancelled, true)) + QStringLiteral(")");
++    else if (j.haveProgress) text = QString::fromStdString(cwg::progressText(j.progress, false)) + QStringLiteral(" (")
++                                    + QString::fromStdString(cwg::progressText(j.progress, true)) + QStringLiteral(")");
++    else if (j.running) text = QStringLiteral("Starting the generator (Iniciando o gerador)...");
++    if (j.done && j.ok)
++        setCindersStatus(QStringLiteral("New world: %1 (Novo mundo pronto).").arg(QDir::toNativeSeparators(QString::fromStdString(j.outputs.otbm))));
++    auto native = [](const std::string &p) { return QDir::toNativeSeparators(QString::fromStdString(p)); };
++    return {{QStringLiteral("running"), j.running},
++            {QStringLiteral("done"), j.done},
++            {QStringLiteral("ok"), j.ok},
++            {QStringLiteral("cancelled"), j.cancelled},
++            {QStringLiteral("exitCode"), j.exitCode},
++            {QStringLiteral("fraction"), share},
++            {QStringLiteral("text"), text},
++            {QStringLiteral("log"), j.log.join(QLatin1Char('\n'))},
++            {QStringLiteral("errors"), j.errors},
++            {QStringLiteral("folder"), QDir::toNativeSeparators(j.folder)},
++            {QStringLiteral("otbm"), native(j.outputs.otbm)},
++            {QStringLiteral("spawn"), native(j.outputs.spawn)},
++            {QStringLiteral("house"), native(j.outputs.house)},
++            {QStringLiteral("notes"), native(j.outputs.notes)},
++            {QStringLiteral("manifest"), native(j.outputs.manifest)}};
++}
++
++void MapView::cindersWorldCancel()
++{
++    WorldJob &j = job();
++    if (!j.running || !j.process) return;
++    j.cancelled = true;
++    j.process->kill();
++    setCindersStatus(QStringLiteral("New world: cancelled; %1 keeps the spec (cancelado; a pasta guarda a especificação).")
++                         .arg(QDir::toNativeSeparators(j.folder)));
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 89d5d79..52e9b90 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersVarietyLoader: cindersVarietyLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersVarietyLoader: cindersVarietyLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -431,6 +431,7 @@ DmeWindow {
+         cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
+         cindersVarietyDialog: cindersVarietyDialog
++        cindersNewWorldDialog: cindersNewWorldDialog
+         cindersPlateauDialog: cindersPlateauDialog
+         cindersSpawnFillDialog: cindersSpawnFillDialog
+         cindersPlanExportDialog: cindersPlanExportDialog
+@@ -1841,6 +1842,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: File > New world: a whole world made by the world generator in a new folder, then opened
++    QtObject {
++        id: cindersNewWorldDialog
++        function open() {
++            if (!cindersNewWorldLoader.ensureLoaded()) return false;
++            cindersNewWorldLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersNewWorldLoader
++        toolSource: Qt.resolvedUrl("tools/CindersNewWorldDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos: the fewest lights of a kit that lift the selection's dark tiles
+     QtObject {
+         id: cindersLightFillDialog
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index 4517236..7ecff18 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -25,6 +25,7 @@ Rectangle {
+     ListModel {
+         id: tools
+         // Generate
++        ListElement { group: "Generate (Gerar)"; en: "New world"; pt: "Novo mundo"; help: "A whole world in one click: continents (Terra, Ceu, Inferno), cities with houses, sewers and hunts, in a new folder."; cmd: "cinders_new_world"; open: "New world"; toggle: ""; where: "File > New world..." }
+         ListElement { group: "Generate (Gerar)"; en: "Scenario panel"; pt: "Painel de cenário"; help: "Type what the area is (cave, forest, ruins...) and generate it in a box or the selection."; cmd: "scenario_panel"; open: "Scenario Panel"; toggle: ""; where: "" }
+         ListElement { group: "Generate (Gerar)"; en: "Place only on empty tiles"; pt: "Só em tiles vazios"; help: "On or off: the generators write only empty tiles; the others are kept and counted in the status line."; cmd: "cinders_empty_only"; open: "Place only on empty tiles"; toggle: ""; where: "" }
+         ListElement { group: "Generate (Gerar)"; en: "Full hunt"; pt: "Hunt completa"; help: "In the scenario panel: a hunt with mountain, 3 SQM tunnels, stairs and spawns of the level band."; cmd: "scenario_panel"; open: "Scenario Panel"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 2675c70..94563fc 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -85,6 +85,7 @@ DmeMenuBar {
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
+     property var cindersVarietyDialog
++    property var cindersNewWorldDialog
+     property var cindersPlateauDialog
+     property var cindersSpawnFillDialog
+     required property var themeDialog
+@@ -195,6 +196,15 @@ DmeMenuBar {
+             shortcut: menuBar.commandShortcut("new")
+             onTriggered: menuBar.newMapDialog.open()
+         }
++        // Cinders of Chaos: File > New world...: a whole world (continents, cities with houses, hunts) made by the
++        // repository's world generator in a new folder, then opened in a new tab
++        Action {
++            id: hotkeyAction_cinders_new_world
++            text: menuBar.mapView.cindersRuleLabel("newWorld") + "..."
++            shortcut: menuBar.commandShortcut("cinders_new_world")
++            enabled: menuBar.cindersNewWorldDialog !== null && menuBar.cindersNewWorldDialog !== undefined
++            onTriggered: menuBar.cindersNewWorldDialog.open()
++        }
+         Action {
+             id: hotkeyAction_open
+             text: "Open..."
+diff --git a/editor/qml/dialogs/CindersNewWorldDialog.qml b/editor/qml/dialogs/CindersNewWorldDialog.qml
+new file mode 100644
+index 0000000..f0d6bbc
+--- /dev/null
++++ b/editor/qml/dialogs/CindersNewWorldDialog.qml
+@@ -0,0 +1,366 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: File > "New world... (Novo mundo)" (editor/core/cindersworldgen.h, mapview_cindersworld.cpp). A
++// whole world in one click: the form (preset, size, seed, the continents, hunts and houses, an optional learned
++// profile) becomes a world spec, and the repository's world generator (O855) builds it in a new folder: continents
++// apart by open sea, a city on each with temple, depot, shops and houses, a sewer, hunts joined on foot. A progress bar
++// and Cancel while it runs; then the OTBM opens in a new tab with its spawn and house files. Without Python or the
++// generator, the spec and the exact command are written to the folder instead.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var startupCtrl: null
++    property var info: ({})
++    property var job: ({})
++    property string message: ""
++    property string commandText: ""
++    property bool opened: false
++
++    title: mapCtrl.cindersRuleLabel("newWorld")
++    width: 560
++    height: 620
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersNewWorld"
++        property int preset: 0
++        property int size: 1
++        property int seed: 855
++        property bool terra: true
++        property bool ceu: true
++        property bool inferno: true
++        property int hunts: 0
++        property int houses: 0
++        property string name: "The Three Realms"
++        property string parent: ""
++        property string profile: ""
++        property string python: ""
++        property bool openWhenDone: true
++    }
++    // the repository folder of the room library: its server/tools/world_gen.py when the package has none
++    Settings {
++        id: library
++        category: "cindersRoomLibrary"
++        property string repoDir: ""
++    }
++
++    function form() {
++        return {
++            preset: saved.preset,
++            size: saved.size,
++            seed: saved.seed,
++            realms: [saved.terra, saved.ceu, saved.inferno],
++            hunts: saved.hunts,
++            houses: saved.houses,
++            name: saved.name,
++            profile: saved.profile,
++            parent: saved.parent,
++            python: saved.python,
++            repoDir: library.repoDir,
++            openMap: Backend.otbmReader.loaded ? Backend.otbmReader.filePath : ""
++        };
++    }
++
++    function refresh() {
++        info = mapCtrl.cindersWorldPreview(form());
++    }
++
++    function applyPreset(index) {
++        const d = mapCtrl.cindersWorldDefaults(index);
++        saved.preset = d.preset;
++        saved.terra = d.realms[0];
++        saved.ceu = d.realms[1];
++        saved.inferno = d.realms[2];
++        saved.name = d.name;
++        nameField.text = d.name;
++        refresh();
++    }
++
++    function start() {
++        message = "";
++        commandText = "";
++        opened = false;
++        const r = mapCtrl.cindersWorldStart(form());
++        if (!r.success) {
++            message = "Error: " + r.error;
++            return;
++        }
++        commandText = r.command || "";
++        if (!r.started) {
++            message = "The generator cannot run here (o gerador não roda aqui): " + (info.runtime ? info.runtime.missing.join(" ") : "")
++                      + "\nThe spec and the command are in (a especificação e o comando estão em) " + r.folder + ".";
++            refresh();
++            return;
++        }
++        job = mapCtrl.cindersWorldPoll();
++        poll.start();
++    }
++
++    function openWorld() {
++        if (!job.otbm || !startupCtrl) return;
++        opened = true;
++        startupCtrl.beginLoadMap(job.otbm);
++        if (appCtrl) appCtrl.showToast("Opening the new world (Abrindo o novo mundo)");
++    }
++
++    Timer {
++        id: poll
++        interval: 250
++        repeat: true
++        onTriggered: {
++            dialog.job = dialog.mapCtrl.cindersWorldPoll();
++            if (dialog.job.done) {
++                stop();
++                dialog.refresh();
++                if (dialog.job.ok && saved.openWhenDone) dialog.openWorld();
++            }
++        }
++    }
++
++    onOpened: {
++        nameField.text = saved.name;
++        job = mapCtrl.cindersWorldPoll();
++        if (job.running) poll.start();
++        refresh();
++    }
++
++    FolderDialog {
++        id: parentPicker
++        title: "Folder for the new world (Pasta do novo mundo)"
++        onAccepted: {
++            saved.parent = Backend.fileTools.toLocalFile(selectedFolder);
++            dialog.refresh();
++        }
++    }
++    FileDialog {
++        id: profilePicker
++        title: "Learned world profile (Perfil de mundo aprendido)"
++        nameFilters: ["World profiles (*.json)"]
++        onAccepted: {
++            saved.profile = Backend.fileTools.toLocalFile(selectedFile);
++            dialog.refresh();
++        }
++    }
++    FileDialog {
++        id: pythonPicker
++        title: "Python program (Programa Python)"
++        onAccepted: {
++            saved.python = Backend.fileTools.toLocalFile(selectedFile);
++            dialog.refresh();
++        }
++    }
++
++    contentItem: Flickable {
++        contentHeight: body.implicitHeight + 24
++        clip: true
++        Column {
++            id: body
++            x: 12
++            y: 12
++            width: dialog.width - 48
++            spacing: 6
++            enabled: !dialog.job.running
++
++            Row {
++                spacing: 6
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Preset (Predefinição)"; color: "#c9d1d9" }
++                DmeComboBox {
++                    width: 330
++                    model: dialog.mapCtrl.cindersWorldDefaults(0).presets
++                    currentIndex: saved.preset
++                    onActivated: index => dialog.applyPreset(index)
++                }
++            }
++            Row {
++                spacing: 6
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Size (Tamanho)"; color: "#c9d1d9" }
++                DmeComboBox {
++                    width: 160
++                    model: dialog.mapCtrl.cindersWorldDefaults(0).sizes
++                    currentIndex: saved.size
++                    onActivated: index => { saved.size = index; dialog.refresh(); }
++                }
++            }
++            Row {
++                spacing: 6
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Seed (Semente)"; color: "#c9d1d9" }
++                DmeSpinBox {
++                    width: 140
++                    from: 1
++                    to: 2000000000
++                    value: saved.seed
++                    onValueModified: { saved.seed = value; dialog.refresh(); }
++                }
++                DmeButton {
++                    text: "New"
++                    width: 44
++                    onClicked: { saved.seed = 1 + Math.floor(Math.random() * 1999999998); dialog.refresh(); }
++                }
++            }
++            Row {
++                spacing: 12
++                Text { width: 138; anchors.verticalCenter: parent.verticalCenter; text: "Continents (Continentes)"; color: "#c9d1d9" }
++                CheckBox { text: "Terra"; checked: saved.terra; onToggled: { saved.terra = checked; dialog.refresh(); } }
++                CheckBox { text: "Ceu (Céu)"; checked: saved.ceu; onToggled: { saved.ceu = checked; dialog.refresh(); } }
++                CheckBox { text: "Inferno"; checked: saved.inferno; onToggled: { saved.inferno = checked; dialog.refresh(); } }
++            }
++            Row {
++                spacing: 6
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Hunts per continent (Hunts por continente)"; color: "#c9d1d9"; wrapMode: Text.WordWrap }
++                DmeSpinBox {
++                    width: 90
++                    from: 0
++                    to: 16
++                    value: saved.hunts
++                    onValueModified: { saved.hunts = value; dialog.refresh(); }
++                }
++                Text { anchors.verticalCenter: parent.verticalCenter; text: "0 = by realm and size (pelo reino e tamanho)"; color: "#8b949e"; font.pixelSize: 10 }
++            }
++            Row {
++                spacing: 6
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Houses per city (Casas por cidade)"; color: "#c9d1d9"; wrapMode: Text.WordWrap }
++                DmeSpinBox {
++                    width: 90
++                    from: 0
++                    to: 8
++                    value: saved.houses
++                    onValueModified: { saved.houses = value; dialog.refresh(); }
++                }
++                Text { anchors.verticalCenter: parent.verticalCenter; text: "0 = by realm (pelo reino)"; color: "#8b949e"; font.pixelSize: 10 }
++            }
++            Row {
++                spacing: 6
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Name (Nome)"; color: "#c9d1d9" }
++                DmeTextField {
++                    id: nameField
++                    width: 330
++                    onTextEdited: { saved.name = text; dialog.refresh(); }
++                }
++            }
++            Row {
++                spacing: 6
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Folder (Pasta)"; color: "#c9d1d9" }
++                Text {
++                    width: 250
++                    anchors.verticalCenter: parent.verticalCenter
++                    elide: Text.ElideMiddle
++                    text: dialog.info.folder ? dialog.info.folder : "Pick a folder (Escolha uma pasta)"
++                    color: dialog.info.folderError ? "#d29922" : "#8b949e"
++                }
++                DmeButton { text: "Pick... (Escolher)"; onClicked: parentPicker.open() }
++            }
++            Row {
++                spacing: 6
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Profile (Perfil)"; color: "#c9d1d9" }
++                Text {
++                    width: 190
++                    anchors.verticalCenter: parent.verticalCenter
++                    elide: Text.ElideMiddle
++                    text: saved.profile ? saved.profile : "None: built-in numbers (Nenhum)"
++                    color: "#8b949e"
++                }
++                DmeButton { text: "Pick..."; onClicked: profilePicker.open() }
++                DmeButton {
++                    text: "Default"
++                    enabled: !!(dialog.info.runtime && dialog.info.runtime.profile)
++                    onClicked: { saved.profile = dialog.info.runtime.profile; dialog.refresh(); }
++                }
++                DmeButton { text: "Clear"; onClicked: { saved.profile = ""; dialog.refresh(); } }
++            }
++            CheckBox {
++                text: "Open the world when it is ready (Abrir o mundo quando ficar pronto)"
++                checked: saved.openWhenDone
++                onToggled: saved.openWhenDone = checked
++            }
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                color: "#c9d1d9"
++                text: (dialog.info.summary || "") + (dialog.info.id ? "  |  id " + dialog.info.id : "")
++            }
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                visible: text !== ""
++                color: "#d29922"
++                text: (dialog.info.errors || []).concat(dialog.info.folderError ? [dialog.info.folderError] : []).join("\n")
++            }
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                font.pixelSize: 10
++                color: dialog.info.runtime && dialog.info.runtime.ready ? "#8b949e" : "#d29922"
++                text: !dialog.info.runtime ? "" : dialog.info.runtime.ready
++                      ? "Generator (Gerador): " + dialog.info.runtime.source + ", " + dialog.info.runtime.python
++                      : dialog.info.runtime.missing.join("\n") + "\nStart writes the spec and the command to the folder (Iniciar grava a especificação e o comando na pasta)."
++            }
++            Row {
++                spacing: 6
++                visible: !!(dialog.info.runtime && !dialog.info.runtime.ready)
++                DmeButton { text: "Python... (python.exe)"; onClicked: pythonPicker.open() }
++                DmeButton { text: "Forget Python"; enabled: saved.python !== ""; onClicked: { saved.python = ""; dialog.refresh(); } }
++            }
++        }
++    }
++
++    footer: Column {
++        padding: 12
++        spacing: 6
++        ProgressBar {
++            width: dialog.width - 24
++            visible: !!(dialog.job.running || dialog.job.done)
++            from: 0
++            to: 1
++            value: dialog.job.fraction || 0
++        }
++        Text {
++            width: dialog.width - 24
++            wrapMode: Text.WordWrap
++            color: dialog.job.done && !dialog.job.ok ? "#d29922" : "#c9d1d9"
++            text: dialog.message !== "" ? dialog.message : (dialog.job.text || "")
++        }
++        TextArea {
++            width: dialog.width - 24
++            height: 90
++            visible: text !== ""
++            readOnly: true
++            wrapMode: TextEdit.WrapAnywhere
++            font.family: "monospace"
++            font.pixelSize: 10
++            text: dialog.commandText !== "" && !dialog.job.running ? dialog.commandText
++                  : ((dialog.job.errors || []).length ? dialog.job.errors.join("\n") + "\n" : "") + (dialog.job.running || dialog.job.done ? (dialog.job.log || "").split("\n").slice(-6).join("\n") : "")
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersNewWorldStart"
++                text: "Start (Iniciar)"
++                enabled: !dialog.job.running && !!dialog.info.spec && !dialog.info.folderError
++                onClicked: dialog.start()
++            }
++            DmeButton {
++                text: "Cancel (Cancelar)"
++                enabled: !!dialog.job.running
++                onClicked: dialog.mapCtrl.cindersWorldCancel()
++            }
++            DmeButton {
++                text: "Open world (Abrir mundo)"
++                enabled: !!(dialog.job.done && dialog.job.ok && dialog.job.otbm)
++                onClicked: dialog.openWorld()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersNewWorldDialogTool.qml b/editor/qml/tools/CindersNewWorldDialogTool.qml
+new file mode 100644
+index 0000000..812d257
+--- /dev/null
++++ b/editor/qml/tools/CindersNewWorldDialogTool.qml
+@@ -0,0 +1,12 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersNewWorldDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    startupCtrl: environment.startupWindow
++    onClosed: Qt.callLater(() => { if (!mapCtrl.cindersWorldPoll().running) environment.cindersNewWorldLoader.active = false; })
++}

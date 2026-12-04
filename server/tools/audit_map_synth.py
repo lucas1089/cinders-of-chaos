@@ -4,7 +4,7 @@ audit_houses_test.py). Test support only: nothing here reads or writes a real ma
     items = {100: dict(name='grass', group=1), 1000: dict(name='wall', flags=1, order=2), ...}
     write_items(dir, items)                      -> dir/items.otb, dir/items.xml
     tiles = {(x, y, z): dict(items=[100, 200], flags=0, house=0), ...}
-    write_map(path, tiles, houses_file='x-house.xml')
+    write_map(path, tiles, houses_file='x-house.xml', towns=[(1, 'Town', (x, y, z))])
 
 An entry of a tile's `items` is an id or (id, {'tele': (x, y, z)}). The first id is written as a child item node like the
 others (the map editor does the same), or as the inline ground attribute when the tile sets inline=True.
@@ -48,7 +48,7 @@ def write_items(folder, items):
         f.write('<?xml version="1.0"?>\n<items>\n' + '\n'.join(rows) + '\n</items>\n')
 
 
-def map_bytes(tiles, houses_file='synth-house.xml', spawn_file='synth-spawn.xml'):
+def map_bytes(tiles, houses_file='synth-house.xml', spawn_file='synth-spawn.xml', towns=()):
     root_pl = struct.pack('<IHHII', 2, 34800, 34200, 3, 57)
     md_pl = b''
     for at, s in ((1, 'synthetic map'), (11, spawn_file), (13, houses_file)):
@@ -77,13 +77,15 @@ def map_bytes(tiles, houses_file='synth-house.xml', spawn_file='synth-spawn.xml'
                 kids.append(_node(6, ipl))
             tile_nodes.append(_node(14 if house else 5, pl, kids))
         area_nodes.append(_node(4, struct.pack('<HHB', ax, ay, az), tile_nodes))
-    md = _node(2, md_pl, area_nodes + [_node(12), _node(15)])
+    town_nodes = [_node(13, struct.pack('<IH', tid, len(name)) + name.encode('latin1') + struct.pack('<HHB', *pos))
+                  for tid, name, pos in towns]
+    md = _node(2, md_pl, area_nodes + [_node(12, b'', town_nodes), _node(15)])
     return b'\x00\x00\x00\x00' + _node(0, root_pl, [md])
 
 
-def write_map(path, tiles, houses_file='synth-house.xml'):
+def write_map(path, tiles, houses_file='synth-house.xml', towns=(), spawn_file='synth-spawn.xml'):
     with open(path, 'wb') as f:
-        f.write(map_bytes(tiles, houses_file))
+        f.write(map_bytes(tiles, houses_file, spawn_file, towns))
 
 
 def write_houses(path, rows):

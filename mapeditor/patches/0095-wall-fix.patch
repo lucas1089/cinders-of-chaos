@@ -1,0 +1,498 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:20:00 +0000
+Subject: [PATCH 6/6] Fix walls in selection: wall pieces laid again from the
+ wall brushes
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The base editor lays the ground borders of a selection again
+(Borderize Selection) and turns wall pieces while a wall brush paints,
+but has no way to lay the pieces of walls already on the map again,
+after a paste, a cut or a hand edit. The rules are in a new core
+without Qt, editor/core/cinderswallfix.h, tested by
+mapeditor/tools/wallfix_core_test.cpp.
+
+The table comes from brushes.json: the wall items by brush and align
+(the neighbour bits: north 1, west 2, east 4, south 8; 0 the pole) and
+the doors with their brush and align.
+
+For each wall item of a selected tile, the bits are its neighbours
+north, west, east and south that hold a wall item or a door of the
+same brush (outside the selection too; they are read, never changed).
+The piece wanted is the brush's node at those bits, else the node of
+the north and west bits alone, the editor's own rule for painted
+walls. A piece already of the wanted align stays, so windows and
+variants stay; another is swapped for an item of the wanted node by
+chance weight (a seeded draw). Doors stay; a door out of line is
+counted in the status line. A brush with no piece for the bits leaves
+the item and counts it.
+
+Select > "Fix walls in selection (Corrigir paredes na seleção)", next
+to Borderize Selection, and the right-click menu. One undo step; the
+status line gives the pieces swapped, the doors and the misses, both
+languages. Hotkey cinders_fix_walls, a card on the tools hub (Fix)
+and the command palette.
+
+Result: walls pasted or cut by hand get their corners and ends back
+with one click.
+---
+ CMakeLists.txt                                |   2 +
+ editor/core/cinderswallfix.h                  | 214 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   3 +
+ editor/map/mapview_cinders_p.h                |   4 +
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/map/mapview_cinderswallfix.cpp         |  84 +++++++
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |  11 +
+ editor/qml/components/MapWorkspace.qml        |   9 +
+ 10 files changed, 330 insertions(+)
+ create mode 100644 editor/core/cinderswallfix.h
+ create mode 100644 editor/map/mapview_cinderswallfix.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f911a73..cf3baeb 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -225,6 +225,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersshowonly.cpp
+     editor/map/mapview_cindersfloodfill.cpp
+     editor/map/mapview_cindersvariety.cpp
++    editor/map/mapview_cinderswallfix.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -276,6 +277,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersshowonly.h
+     editor/core/cindersfloodfill.h
+     editor/core/cindersvariety.h
++    editor/core/cinderswallfix.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cinderswallfix.h b/editor/core/cinderswallfix.h
+new file mode 100644
+index 0000000..c6c37dd
+--- /dev/null
++++ b/editor/core/cinderswallfix.h
+@@ -0,0 +1,214 @@
++#ifndef CINDERSWALLFIX_H
++#define CINDERSWALLFIX_H
++
++// "Fix walls in selection (Corrigir paredes na seleção)" of the map editor (Cinders of Chaos): the wall pieces of the
++// selected tiles laid again from the wall brushes, the way "Borderize Selection" lays the ground borders again.
++//
++//  - the table comes from the brushes file: "walls" {name: {"items": {"align": [[id, chance], ...]}}} with align 0-15
++//    the neighbour bits (north 1, west 2, east 4, south 8; 0 a lone pole), and "doors" {id: {"brush", "align"}}
++//  - a wall item belongs to its brush and align; an id in two brushes keeps the first by name
++//  - a tile's bits are its neighbours north, west, east and south that hold a wall item or a door of the same brush
++//    (outside the selection too; they are read, never changed)
++//  - the piece wanted: the node of the brush at those bits; when it has no items, the node of the north and west bits
++//    alone (north: 9, west: 6, both: 3, neither: 0, the pole), the editor's own rule for painted walls
++//  - a wall item already of the wanted align is kept, so a window or a variant stays; another is swapped for an item of
++//    the wanted node by chance weight (a seeded draw, chance 0 only when all are 0)
++//  - doors are kept as they are; a door whose align is not the wanted one is counted, so it can be looked at
++//
++// Header only, plain C++17, no Qt; the JSON is cindersjson.h (0040). Tested by mapeditor/tools/wallfix_core_test.cpp.
++
++#include "cindersjson.h"
++
++#include <array>
++#include <cstdint>
++#include <cstdlib>
++#include <map>
++#include <string>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++namespace cinders_wallfix {
++
++constexpr int kNorth = 1, kWest = 2, kEast = 4, kSouth = 8;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label menuLabel() { return {"Fix walls in selection", "Corrigir paredes na seleção"}; }
++
++struct Brush {
++    std::string name;
++    std::array<std::vector<std::pair<int, int>>, 16> nodes;  // align -> id, chance
++};
++
++struct Piece {
++    int brush = -1;
++    int align = -1;
++    bool door = false;
++};
++
++struct Table {
++    std::vector<Brush> brushes;
++    std::unordered_map<int, Piece> pieces;
++
++    Piece of(int id) const
++    {
++        const auto it = pieces.find(id);
++        return it == pieces.end() ? Piece{} : it->second;
++    }
++    int find(const std::string &name) const
++    {
++        for (size_t i = 0; i < brushes.size(); ++i)
++            if (brushes[i].name == name) return static_cast<int>(i);
++        return -1;
++    }
++
++    bool fromBrushes(const cinders_json::Value &root, std::string *error = nullptr)
++    {
++        brushes.clear();
++        pieces.clear();
++        const cinders_json::Value *ws = root.isObject() ? root.get("walls") : nullptr;
++        if (!ws || !ws->isObject()) {
++            if (error) *error = "no \"walls\" object";
++            return false;
++        }
++        std::map<std::string, const cinders_json::Value *> byName;
++        for (const auto &kv : ws->obj) byName[kv.first] = &kv.second;
++        for (const auto &[name, v] : byName) {
++            Brush b;
++            b.name = name;
++            const cinders_json::Value *items = v->get("items");
++            if (!items || !items->isObject()) continue;
++            const int index = static_cast<int>(brushes.size());
++            for (const auto &kv : items->obj) {
++                char *end = nullptr;
++                const long align = std::strtol(kv.first.c_str(), &end, 10);
++                if (!end || *end || align < 0 || align > 15 || !kv.second.isArray()) continue;
++                for (const auto &it : kv.second.arr) {
++                    if (!it.isArray() || it.arr.size() < 2 || !it.arr[0].isNumber() || !it.arr[1].isNumber()) continue;
++                    const int id = it.arr[0].asInt();
++                    if (id <= 0) continue;
++                    b.nodes[static_cast<size_t>(align)].emplace_back(id, it.arr[1].asInt() < 0 ? 0 : it.arr[1].asInt());
++                    pieces.emplace(id, Piece{index, static_cast<int>(align), false});
++                }
++            }
++            brushes.push_back(std::move(b));
++        }
++        if (const cinders_json::Value *ds = root.get("doors"); ds && ds->isObject())
++            for (const auto &kv : ds->obj) {
++                char *end = nullptr;
++                const long id = std::strtol(kv.first.c_str(), &end, 10);
++                if (!end || *end || id <= 0 || !kv.second.isObject()) continue;
++                const int b = find(kv.second.stringOr("brush", ""));
++                if (b < 0) continue;
++                pieces[static_cast<int>(id)] = Piece{b, kv.second.intOr("align", -1), true};
++            }
++        return true;
++    }
++};
++
++inline int bits(bool n, bool w, bool e, bool s) { return (n ? kNorth : 0) | (w ? kWest : 0) | (e ? kEast : 0) | (s ? kSouth : 0); }
++
++// the align laid for these bits: the node of the bits, else its straight or corner fallback, -1 when both are empty
++inline int wantedAlign(const Brush &b, int tiledata)
++{
++    static const int kHalf[16] = {0, 9, 6, 3, 0, 9, 6, 3, 0, 9, 6, 3, 0, 9, 6, 3};
++    tiledata &= 15;
++    if (!b.nodes[static_cast<size_t>(tiledata)].empty()) return tiledata;
++    const int half = kHalf[tiledata];
++    if (!b.nodes[static_cast<size_t>(half)].empty()) return half;
++    return -1;
++}
++
++inline uint64_t mix(uint64_t z)
++{
++    z += 0x9e3779b97f4a7c15ull;
++    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
++    z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
++    return z ^ (z >> 31);
++}
++
++// an item of the node by chance weight, the same for the same seed and place
++inline int pickFrom(const std::vector<std::pair<int, int>> &node, uint32_t seed, int x, int y, int z)
++{
++    if (node.empty()) return 0;
++    long total = 0;
++    for (const auto &p : node) total += p.second;
++    if (total <= 0) return node.front().first;
++    const uint64_t h = mix(mix(mix(seed) ^ static_cast<uint32_t>(x)) ^ (static_cast<uint64_t>(static_cast<uint32_t>(y)) << 20)
++                           ^ (static_cast<uint64_t>(static_cast<uint32_t>(z)) << 40));
++    long r = static_cast<long>(h % static_cast<uint64_t>(total));
++    for (const auto &p : node) {
++        if (r < p.second) return p.first;
++        r -= p.second;
++    }
++    return node.back().first;
++}
++
++enum class Act { NotWall, Keep, Swap, NoPiece, DoorKept, DoorMisaligned };
++
++struct Decision {
++    Act act = Act::NotWall;
++    int id = 0;  // the new id for Swap
++    int align = -1;
++};
++
++// one item of a selected tile; tiledata: its neighbours of the same brush
++inline Decision decide(const Table &t, int id, int tiledata, uint32_t seed, int x, int y, int z)
++{
++    Decision d;
++    const Piece p = t.of(id);
++    if (p.brush < 0) return d;
++    const Brush &b = t.brushes[static_cast<size_t>(p.brush)];
++    d.align = wantedAlign(b, tiledata);
++    if (p.door) {
++        d.act = d.align < 0 || p.align == d.align ? Act::DoorKept : Act::DoorMisaligned;
++        return d;
++    }
++    if (d.align < 0) {
++        d.act = Act::NoPiece;
++        return d;
++    }
++    if (p.align == d.align) {
++        d.act = Act::Keep;
++        return d;
++    }
++    d.act = Act::Swap;
++    d.id = pickFrom(b.nodes[static_cast<size_t>(d.align)], seed, x, y, z);
++    if (d.id <= 0 || d.id == id) d.act = Act::Keep;
++    return d;
++}
++
++struct Counts {
++    int walls = 0, swapped = 0, kept = 0, doors = 0, doorsOff = 0, noPiece = 0;
++};
++
++inline void count(Counts &c, Act a)
++{
++    switch (a) {
++    case Act::NotWall: return;
++    case Act::Keep: ++c.walls; ++c.kept; return;
++    case Act::Swap: ++c.walls; ++c.swapped; return;
++    case Act::NoPiece: ++c.walls; ++c.noPiece; return;
++    case Act::DoorKept: ++c.doors; return;
++    case Act::DoorMisaligned: ++c.doors; ++c.doorsOff; return;
++    }
++}
++
++inline std::string summary(const Counts &c, bool pt)
++{
++    const auto n = [](int v) { return std::to_string(v); };
++    if (pt)
++        return n(c.swapped) + " de " + n(c.walls) + " peças de parede trocadas, " + n(c.doors) + " portas mantidas"
++               + (c.doorsOff ? " (" + n(c.doorsOff) + " fora do alinhamento)" : "")
++               + (c.noPiece ? ", " + n(c.noPiece) + " sem peça no pincel" : "") + ".";
++    return n(c.swapped) + " of " + n(c.walls) + " wall pieces swapped, " + n(c.doors) + " doors kept"
++           + (c.doorsOff ? " (" + n(c.doorsOff) + " out of line)" : "") + (c.noPiece ? ", " + n(c.noPiece) + " with no piece in the brush" : "")
++           + ".";
++}
++
++} // namespace cinders_wallfix
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index e7e28b4..d9c298f 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -142,6 +142,7 @@ const Command commands[] = {
+     {"cinders_fill_enclosed", "Fill enclosed area", "Tools", "", "editor"},
+     {"cinders_select_enclosed", "Select enclosed area", "Tools", "", "editor"},
+     {"cinders_variety", "Variety pass", "Select", "", "editor"},
++    {"cinders_fix_walls", "Fix walls in selection", "Select", "", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 320dbf6..6eaf784 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1223,6 +1223,9 @@ public:
+     // selected grounds and decoration swapped for other variants of their brush, borders kept, one undo step
+     Q_INVOKABLE QVariantMap cindersVarietyPass(const QVariantMap &options);
+     Q_INVOKABLE void cindersClearVariety();
++    // Cinders of Chaos: "Fix walls in selection (Corrigir paredes na seleção)" (editor/core/cinderswallfix.h): the wall
++    // pieces of the selection laid again from the wall brushes, doors kept, one undo step
++    Q_INVOKABLE QVariantMap cindersFixWalls();
+     bool cindersLocksShown() const;
+     void setCindersLocksShown(bool on);
+     bool cindersNotesShown() const { return m_cindersNotesShown; }
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 8ed06d5..ce707a1 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -54,6 +54,7 @@
+ #include "cindersshowonly.h"
+ #include "cindersfloodfill.h"
+ #include "cindersvariety.h"
++#include "cinderswallfix.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -86,6 +87,9 @@ struct CindersRuleState {
+     // the variety families of brushes.json (ground items, doodad alternates), read with the grounds
+     cinders_variety::Table variety;
+     bool varietyLoaded = false;
++    // the wall pieces and doors of brushes.json, read with the grounds
++    cinders_wallfix::Table wallFix;
++    bool wallFixLoaded = false;
+     QString groundsError;
+     cinders_tile::GroundTable grounds;
+     cinders_json::Value brushesRoot;
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index dbbcd63..b3499c1 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -98,6 +98,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("showOnly")) return {"Show only", "Mostrar só"};
+     if (key == QLatin1String("showAll")) return {"Show everything", "Mostrar tudo"};
+     if (key == QLatin1String("fillEnclosed")) return {cinders_floodfill::menuLabel().en, cinders_floodfill::menuLabel().pt};
++    if (key == QLatin1String("fixWalls")) return {cinders_wallfix::menuLabel().en, cinders_wallfix::menuLabel().pt};
+     if (key == QLatin1String("variety")) return {cinders_variety::menuLabel().en, cinders_variety::menuLabel().pt};
+     if (key == QLatin1String("selectEnclosed")) return {cinders_floodfill::selectLabel().en, cinders_floodfill::selectLabel().pt};
+     return {"", ""};
+diff --git a/editor/map/mapview_cinderswallfix.cpp b/editor/map/mapview_cinderswallfix.cpp
+new file mode 100644
+index 0000000..80e9a25
+--- /dev/null
++++ b/editor/map/mapview_cinderswallfix.cpp
+@@ -0,0 +1,84 @@
++// Cinders of Chaos: Select > "Fix walls in selection (Corrigir paredes na seleção)", next to Borderize Selection, and
++// the right-click menu. The wall pieces of the selected tiles are laid again from the wall brushes of brushes.json:
++// each wall item takes the piece its neighbours of the same brush ask for (north, west, east, south; neighbours outside
++// the selection are read, never changed), by the editor's own rule for painted walls. A piece that already fits stays,
++// so windows and variants stay; doors stay, and a door out of line is counted. One undo step. The rules are
++// editor/core/cinderswallfix.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++namespace cwf = cinders_wallfix;
++
++// {success, error, swapped, log}
++QVariantMap MapView::cindersFixWalls()
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    if (m_selectionController.selected().isEmpty()) return fail(QStringLiteral("Fix walls: select the walls first (selecione as paredes)."));
++    QString error;
++    if (!cindersLoadGrounds(&error)) return fail(QStringLiteral("Fix walls: %1").arg(error));
++    CindersRuleState &st = cindersState();
++    if (!st.wallFixLoaded) {
++        std::string bad;
++        if (!st.wallFix.fromBrushes(st.brushesRoot, &bad)) return fail(QStringLiteral("Fix walls: brushes.json: %1").arg(QString::fromStdString(bad)));
++        st.wallFixLoaded = true;
++    }
++    const cwf::Table &t = st.wallFix;
++
++    struct Swap {
++        int x, y, z, index, id;
++    };
++    std::vector<Swap> swaps;
++    cwf::Counts counts;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        auto holds = [&](int x, int y, int z, int brush) {
++            const OtbmTile *n = m_otbm->tileAt(x, y, z);
++            if (!n) return false;
++            for (const OtbmMapItem &it : n->items)
++                if (t.of(it.server_id).brush == brush) return true;
++            return false;
++        };
++        for (quint64 key : m_selectionController.selected()) {
++            const int x = selX(key), y = selY(key), z = selZ(key);
++            const OtbmTile *tile = m_otbm->tileAt(x, y, z);
++            if (!tile) continue;
++            for (size_t i = 0; i < tile->items.size(); ++i) {
++                const int id = tile->items[i].server_id;
++                const cwf::Piece p = t.of(id);
++                if (p.brush < 0) continue;
++                const int bits = cwf::bits(holds(x, y - 1, z, p.brush), holds(x - 1, y, z, p.brush), holds(x + 1, y, z, p.brush),
++                                           holds(x, y + 1, z, p.brush));
++                const cwf::Decision d = cwf::decide(t, id, bits, 1, x, y, z);
++                cwf::count(counts, d.act);
++                if (d.act == cwf::Act::Swap) swaps.push_back({x, y, z, static_cast<int>(i), d.id});
++            }
++        }
++    }
++    if (counts.walls == 0 && counts.doors == 0) return fail(QStringLiteral("Fix walls: no wall of a wall brush in the selection (nenhuma parede de pincel)."));
++    if (!swaps.empty()) {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (const Swap &s : swaps)
++            if (m_otbm->setItemServerIdAt(s.x, s.y, s.z, s.index, static_cast<uint16_t>(s.id))) onTileEdited(s.x, s.y, s.z);
++        cindersEndEdit(save, {});
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    const QString log = QStringLiteral("Fix walls: ") + QString::fromStdString(cwf::summary(counts, false)) + QStringLiteral(" (")
++                        + QString::fromStdString(cwf::summary(counts, true)) + QStringLiteral(")")
++                        + (swaps.empty() ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("swapped"), static_cast<int>(swaps.size()));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index 2a91d5f..4517236 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -75,6 +75,7 @@ Rectangle {
+         ListElement { group: "Fix (Corrigir)"; en: "Edit spawns in selection"; pt: "Editar spawns na seleção"; help: "Radius, time and monsters of every spawn of the selection at once."; cmd: "edit_spawns_selection"; open: "Edit Spawns in Selection"; toggle: ""; where: "" }
+         ListElement { group: "Fix (Corrigir)"; en: "Select same"; pt: "Selecionar iguais"; help: "Tiles of the same brush or group as the one clicked."; cmd: ""; open: ""; toggle: ""; where: "Right-click on the map > Select Same" }
+         ListElement { group: "Fix (Corrigir)"; en: "Variety pass"; pt: "Passada de variedade"; help: "A seeded share of the selected grounds and decoration swapped for other variants of their brush; borders kept. Preview first."; cmd: "cinders_variety"; open: "Variety pass..."; toggle: ""; where: "" }
++        ListElement { group: "Fix (Corrigir)"; en: "Fix walls in selection"; pt: "Corrigir paredes na seleção"; help: "The wall pieces of the selection laid again from the wall brushes: corners, ends and lines; windows and doors kept."; cmd: "cinders_fix_walls"; open: "Fix walls in selection"; toggle: ""; where: "" }
+         // Data
+         ListElement { group: "Data (Dados)"; en: "Action and unique IDs"; pt: "IDs de ação e únicos"; help: "Every action and unique id of the map against the server data and the reserved ranges."; cmd: "action_unique_ids"; open: "Action and unique IDs"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Export area plan"; pt: "Exportar plano de área"; help: "The selection written as an area plan for the area planner (File > Export)."; cmd: "export_area_plan"; open: "Export area plan"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index e8f75a7..2675c70 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -711,6 +711,17 @@ DmeMenuBar {
+             }
+         }
+         DmeMenuItem { action: hotkeyAction_borderize_selection }
++        // Cinders of Chaos: the wall pieces of the selection laid again from the wall brushes, doors kept
++        Action {
++            id: hotkeyAction_cinders_fix_walls
++            shortcut: menuBar.commandShortcut("cinders_fix_walls")
++            text: menuBar.mapView.cindersRuleLabel("fixWalls")
++            enabled: menuBar.mapView.selectionCount > 0
++            onTriggered: {
++                const r = menuBar.mapView.cindersFixWalls();
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
+         DmeMenuItem { action: hotkeyAction_randomize_selection }
+         // Cinders of Chaos: a seeded share of the selected grounds and decoration swapped for other variants, borders kept
+         Action {
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 756aedb..c331f3f 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -489,6 +489,15 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersLockSelectionRequested()
+             }
++            // Cinders of Chaos: the wall pieces of the selection laid again from the wall brushes, doors kept
++            Action {
++                text: mapView.cindersRuleLabel("fixWalls")
++                enabled: mapView.selectionCount > 0
++                onTriggered: {
++                    const r = mapView.cindersFixWalls();
++                    workspace.app.showToast(r.success ? r.log : r.error);
++                }
++            }
+             // Cinders of Chaos: a seeded share of the selected grounds and decoration swapped for other variants
+             Action {
+                 text: mapView.cindersRuleLabel("variety") + "..."

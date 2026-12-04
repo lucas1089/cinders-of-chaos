@@ -1,0 +1,1347 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:12:00 +0000
+Subject: [PATCH 2/6] Region locks: rectangles that refuse every edit
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A lock is a rectangle of one floor with a name and an on / off
+switch. While it is on, no edit changes its tiles: paint, erase,
+paste, the selection tools, the rule tools, every tool that edits the
+map through the map reader. The rules are in a new core without Qt,
+editor/core/cinderslocks.h, tested by
+mapeditor/tools/locks_core_test.cpp.
+
+How: the map reader gets an edit guard (OtbmReader::setEditGuard). A
+tile the guard refuses is not recorded for undo; its state before the
+edit is kept and put back when the edit ends (the end of the undo
+group, the mapChanged of an ungrouped edit, the end of an edit
+batch). Then editsRefused(tiles) is emitted. MapView draws those
+tiles again (the chunk lists are built again when a tile the edit
+made is taken away, the way undo does) and the status line says "N
+tiles refused: region locked (N pisos recusados: região travada)".
+With no lock on there is no guard at all. Undo and redo are not
+refused: they put history back.
+
+The list follows the open map: <map>.locks.json next to the .otbm,
+read when the map loads, written on every change, kept until Save As
+gives a new map a file. At most 200 locks; names are kept unique.
+
+View > "Region locks (Travas de região)" opens the dock: the switch
+of each row, Go, Rename, Delete, and "Lock the selection", which adds
+one lock a floor of the selection (the box of its selected tiles).
+View > "Show region locks" draws the rim of each lock that is on in
+red and its inside in a faint red wash.
+
+Select > "Lock the selection (Travar a seleção)", the right-click
+menu, hotkeys cinders_region_locks and cinders_lock_selection, a card
+on the tools hub (Data) and the command palette.
+
+Left: a border next to a lock is not changed by a border pass that
+reaches into the lock, so a border at the lock's edge can stay old.
+
+Result: a finished part of the map cannot be changed by accident.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/cinderslocks.h                    | 223 ++++++++++++++
+ editor/core/hotkeysettings.cpp                |   2 +
+ editor/map/mapview.cpp                        |   4 +
+ editor/map/mapview.h                          |  20 ++
+ editor/map/mapview_cinders_p.h                |   6 +
+ editor/map/mapview_cinderslocks.cpp           | 272 +++++++++++++++++
+ editor/map/mapview_cindersreach.cpp           |   4 +-
+ editor/map/mapview_cindersrules.cpp           |   3 +
+ editor/map/mapview_edit.cpp                   |   2 +
+ editor/qml/EditorScene.qml                    |  51 +++-
+ editor/qml/components/CindersLocksPanel.qml   | 276 ++++++++++++++++++
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |  26 ++
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ libs/otformats/otbmreader.cpp                 |  35 +++
+ libs/otformats/otbmreader.h                   |  12 +
+ 18 files changed, 945 insertions(+), 2 deletions(-)
+ create mode 100644 editor/core/cinderslocks.h
+ create mode 100644 editor/map/mapview_cinderslocks.cpp
+ create mode 100644 editor/qml/components/CindersLocksPanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 6c194c0..9a628b6 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -221,6 +221,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersroomlib.cpp
+     editor/map/mapview_cindersemptyonly.cpp
+     editor/map/mapview_cindersroomsave.cpp
++    editor/map/mapview_cinderslocks.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -268,6 +269,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersmeasure.h
+     editor/core/cindersfollowup.h
+     editor/core/cindersroomsave.h
++    editor/core/cinderslocks.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 152fe08..2d02d53 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -100,6 +100,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersBookmarksPanel.qml
+     editor/qml/components/CindersNotesPanel.qml
+     editor/qml/components/CindersRoomLibraryPanel.qml
++    editor/qml/components/CindersLocksPanel.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+diff --git a/editor/core/cinderslocks.h b/editor/core/cinderslocks.h
+new file mode 100644
+index 0000000..2bcc034
+--- /dev/null
++++ b/editor/core/cinderslocks.h
+@@ -0,0 +1,223 @@
++#ifndef CINDERSLOCKS_H
++#define CINDERSLOCKS_H
++
++// Region locks of a map in the map editor (Cinders of Chaos): rectangles of one floor that refuse every edit while
++// they are on. Kept next to the map in <map name>.locks.json, read when the map loads, written when the list changes.
++//
++//  - a lock is a rectangle x0..x1, y0..y1 (corners in any order, kept sorted) on one floor z, with a name and an
++//    on / off switch; x and y 0-65535, z 0-15; at most kListMax locks
++//  - a name is cleaned like a bookmark's (cindersbookmarks.h); an empty name becomes "x0,y0-x1,y1 z"; two locks never
++//    share a name (" (2)", " (3)"...)
++//  - a tile is locked when a lock that is on holds it; Index answers that in a few compares a floor
++//  - the overlay: the rim tiles of a lock in red, the inside a faint red wash; a lock that is off draws nothing
++//  - a refused edit is reverted as a whole tile and counted; the status line says how many tiles, both languages
++//  - the file: {"version": 1, "locks": [{"name": "...", "x0": 1, "y0": 2, "x1": 3, "y1": 4, "z": 7, "on": true}, ...]};
++//    reading skips an entry with no good rectangle and counts it
++//
++// Header only, plain C++17, no Qt; the name rules and the JSON are cindersbookmarks.h (0083) and cindersjson.h (0040).
++// Tested by mapeditor/tools/locks_core_test.cpp.
++
++#include "cindersbookmarks.h"
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace cinders_locks {
++
++constexpr size_t kListMax = 200;
++constexpr uint32_t kRim = 0xc0e5484du;   // the edge tiles of a lock that is on
++constexpr uint32_t kWash = 0x26e5484du;  // its inside
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline Label menuLabel() { return {"Region locks", "Travas de região"}; }
++inline Label lockSelectionLabel() { return {"Lock the selection", "Travar a seleção"}; }
++
++struct Lock {
++    std::string name;
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0, z = 7;
++    bool on = true;
++    int width() const { return x1 - x0 + 1; }
++    int height() const { return y1 - y0 + 1; }
++};
++
++inline bool validRect(int x0, int y0, int x1, int y1, int z)
++{
++    return cinders_bookmarks::validPos(x0, y0, z) && cinders_bookmarks::validPos(x1, y1, z);
++}
++
++inline std::string rectText(int x0, int y0, int x1, int y1, int z)
++{
++    return std::to_string(x0) + "," + std::to_string(y0) + "-" + std::to_string(x1) + "," + std::to_string(y1) + " "
++           + std::to_string(z);
++}
++
++inline bool taken(const std::vector<Lock> &list, const std::string &name, int skip = -1)
++{
++    const std::string want = cinders_bookmarks::lowerAscii(name);
++    for (size_t i = 0; i < list.size(); ++i)
++        if (static_cast<int>(i) != skip && cinders_bookmarks::lowerAscii(list[i].name) == want) return true;
++    return false;
++}
++
++inline std::string uniqueName(const std::vector<Lock> &list, const std::string &wanted, const Lock &l, int skip = -1)
++{
++    std::string base = cinders_bookmarks::cleanName(wanted);
++    if (base.empty()) base = rectText(l.x0, l.y0, l.x1, l.y1, l.z);
++    if (!taken(list, base, skip)) return base;
++    for (int n = 2;; ++n) {
++        const std::string tail = " (" + std::to_string(n) + ")";
++        const std::string name = cinders_bookmarks::cutUtf8(base, cinders_bookmarks::kNameMax - tail.size()) + tail;
++        if (!taken(list, name, skip)) return name;
++    }
++}
++
++// adds a lock (corners sorted) at the end, on; its index, or -1 for a bad rectangle or a full list
++inline int add(std::vector<Lock> &list, const std::string &name, int ax, int ay, int bx, int by, int z, bool on = true)
++{
++    if (!validRect(ax, ay, bx, by, z) || list.size() >= kListMax) return -1;
++    Lock l;
++    l.x0 = std::min(ax, bx);
++    l.x1 = std::max(ax, bx);
++    l.y0 = std::min(ay, by);
++    l.y1 = std::max(ay, by);
++    l.z = z;
++    l.on = on;
++    l.name = uniqueName(list, name, l);
++    list.push_back(l);
++    return static_cast<int>(list.size()) - 1;
++}
++
++inline bool rename(std::vector<Lock> &list, int index, const std::string &name)
++{
++    if (index < 0 || index >= static_cast<int>(list.size())) return false;
++    Lock &l = list[static_cast<size_t>(index)];
++    const std::string next = uniqueName(list, name, l, index);
++    if (next == l.name) return false;
++    l.name = next;
++    return true;
++}
++
++inline bool setOn(std::vector<Lock> &list, int index, bool on)
++{
++    if (index < 0 || index >= static_cast<int>(list.size())) return false;
++    Lock &l = list[static_cast<size_t>(index)];
++    if (l.on == on) return false;
++    l.on = on;
++    return true;
++}
++
++inline bool holds(const Lock &l, int x, int y, int z)
++{
++    return l.on && z == l.z && x >= l.x0 && x <= l.x1 && y >= l.y0 && y <= l.y1;
++}
++
++inline int countOn(const std::vector<Lock> &list)
++{
++    int n = 0;
++    for (const Lock &l : list) n += l.on ? 1 : 0;
++    return n;
++}
++
++// the locks that are on, by floor, for the edit guard
++struct Index {
++    struct Rect {
++        int x0, y0, x1, y1;
++    };
++    std::array<std::vector<Rect>, 16> floors;
++    bool any = false;
++
++    explicit Index(const std::vector<Lock> &list = {})
++    {
++        for (const Lock &l : list) {
++            if (!l.on || l.z < 0 || l.z > 15) continue;
++            floors[static_cast<size_t>(l.z)].push_back({l.x0, l.y0, l.x1, l.y1});
++            any = true;
++        }
++    }
++    bool locked(int x, int y, int z) const
++    {
++        if (!any || z < 0 || z > 15) return false;
++        for (const Rect &r : floors[static_cast<size_t>(z)])
++            if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true;
++        return false;
++    }
++};
++
++// the overlay colour of a tile on floor z: the rim, the wash, or 0 outside every lock that is on
++inline uint32_t markAt(const std::vector<Lock> &list, int x, int y, int z)
++{
++    uint32_t c = 0;
++    for (const Lock &l : list) {
++        if (!holds(l, x, y, z)) continue;
++        if (x == l.x0 || x == l.x1 || y == l.y0 || y == l.y1) return kRim;
++        c = kWash;
++    }
++    return c;
++}
++
++// the status line of a refused edit
++inline std::string refusedText(int tiles, bool pt)
++{
++    const std::string n = std::to_string(tiles);
++    if (pt) return n + (tiles == 1 ? " piso recusado: região travada." : " pisos recusados: região travada.");
++    return n + (tiles == 1 ? " tile refused: region locked." : " tiles refused: region locked.");
++}
++
++inline std::string toJson(const std::vector<Lock> &list)
++{
++    namespace cj = cinders_json;
++    cj::Value root = cj::Value::object();
++    root.set("version", cj::Value::number(1));
++    cj::Value arr = cj::Value::array();
++    for (const Lock &l : list) {
++        cj::Value o = cj::Value::object();
++        o.set("name", cj::Value::string(l.name));
++        o.set("x0", cj::Value::number(l.x0));
++        o.set("y0", cj::Value::number(l.y0));
++        o.set("x1", cj::Value::number(l.x1));
++        o.set("y1", cj::Value::number(l.y1));
++        o.set("z", cj::Value::number(l.z));
++        o.set("on", cj::Value::boolean(l.on));
++        arr.push(o);
++    }
++    root.set("locks", arr);
++    return cj::dump(root, 2) + "\n";
++}
++
++inline cinders_bookmarks::ReadResult fromJson(const std::string &text, std::vector<Lock> &out)
++{
++    cinders_bookmarks::ReadResult r;
++    out.clear();
++    cinders_json::Value root;
++    if (!cinders_json::parse(text, root, &r.error)) return r;
++    const cinders_json::Value *arr = root.isObject() ? root.get("locks") : nullptr;
++    if (!arr || !arr->isArray()) {
++        r.error = "no \"locks\" list";
++        return r;
++    }
++    for (const cinders_json::Value &o : arr->arr) {
++        int x0 = 0, y0 = 0, x1 = 0, y1 = 0, z = 0;
++        using cinders_bookmarks::wholeField;
++        if (!o.isObject() || !wholeField(o, "x0", x0) || !wholeField(o, "y0", y0) || !wholeField(o, "x1", x1)
++            || !wholeField(o, "y1", y1) || !wholeField(o, "z", z) || !validRect(x0, y0, x1, y1, z) || out.size() >= kListMax) {
++            ++r.skipped;
++            continue;
++        }
++        const cinders_json::Value *on = o.get("on");
++        add(out, o.stringOr("name", ""), x0, y0, x1, y1, z, !(on && on->isBool() && !on->b));
++    }
++    r.ok = true;
++    return r;
++}
++
++} // namespace cinders_locks
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index cfa320c..d338716 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -136,6 +136,8 @@ const Command commands[] = {
+     {"show_notes", "Show Notes", "View", "", "editor"},
+     {"cinders_room_library", "Room and area library", "View", "", "window"},
+     {"cinders_room_save", "Save selection to room library", "Select", "", "editor"},
++    {"cinders_region_locks", "Region locks", "View", "", "window"},
++    {"cinders_lock_selection", "Lock the selection", "Select", "", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview.cpp b/editor/map/mapview.cpp
+index 10f3bf8..87296db 100644
+--- a/editor/map/mapview.cpp
++++ b/editor/map/mapview.cpp
+@@ -441,6 +441,7 @@ void MapView::setOtbm(OtbmReader *reader)
+     m_itemController.contextTargetsItem() = true;
+     m_initialViewToken.store(0);
+     if (m_otbm) disconnect(m_otbm, nullptr, this, nullptr);
++    if (m_otbm) m_otbm->setEditGuard({});
+     if (m_mapLoadCancel) m_mapLoadCancel->store(true, std::memory_order_release);
+     m_mapLoadGeneration.fetch_add(1, std::memory_order_acq_rel);
+     if (m_otbm && m_otbm->isLoading()) m_otbm->finishLoading(false);
+@@ -450,6 +451,9 @@ void MapView::setOtbm(OtbmReader *reader)
+     m_optionalBorderOverrides.clear();
+     if (m_otbm) connect(m_otbm, &OtbmReader::loadedChanged, this, &MapView::onMapLoaded);
+     if (m_otbm) connect(m_otbm, &OtbmReader::mapChanged, this, &MapView::invalidateGeneration);
++    // Cinders of Chaos: region locks (mapview_cinderslocks.cpp)
++    if (m_otbm) connect(m_otbm, &OtbmReader::editsRefused, this, &MapView::cindersLocksRefused);
++    cindersLocksApplyGuard();
+     if (m_otbm) connect(m_otbm, &OtbmReader::mapChanged, this,
+         [this, enabled = m_otbm->numberedZonesEnabled()]() mutable {
+             if (enabled == m_otbm->numberedZonesEnabled()) return;
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 0c93399..930ce5f 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -99,6 +99,8 @@ class MapView : public QQuickItem
+     Q_PROPERTY(bool cindersAnimateCreatures READ cindersAnimateCreatures WRITE setCindersAnimateCreatures NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersNotesShown READ cindersNotesShown WRITE setCindersNotesShown NOTIFY cindersNotesChanged)
++    // Cinders of Chaos: View > "Region locks (Travas de região)": the overlay of the locks that are on
++    Q_PROPERTY(bool cindersLocksShown READ cindersLocksShown WRITE setCindersLocksShown NOTIFY cindersLocksChanged)
+     // Cinders of Chaos: Tools > "Place only on empty tiles (Só em tiles vazios)" (editor/core/cindersemptytile.h)
+     Q_PROPERTY(bool cindersEmptyOnly READ cindersEmptyOnly WRITE setCindersEmptyOnly NOTIFY cindersEmptyOnlyChanged)
+     Q_PROPERTY(bool cindersMeasuring READ cindersMeasuring WRITE setCindersMeasuring NOTIFY cindersMeasureChanged)
+@@ -1193,6 +1195,18 @@ public:
+     Q_INVOKABLE bool cindersNoteDelete(int index);
+     Q_INVOKABLE bool cindersNoteGoTo(int index);
+     Q_INVOKABLE void cindersNotesFollowMap(bool newMap);
++    // Cinders of Chaos: region locks (editor/core/cinderslocks.h), kept in <map>.locks.json next to the map: while a
++    // lock is on, every edit of its tiles is refused and put back (OtbmReader::setEditGuard), the status line says so
++    Q_INVOKABLE QVariantList cindersLocks();
++    Q_INVOKABLE QVariantMap cindersLockAdd(const QString &name, int x0, int y0, int x1, int y1, int z);
++    Q_INVOKABLE QVariantMap cindersLockSelection(const QString &name);
++    Q_INVOKABLE bool cindersLockSetOn(int index, bool on);
++    Q_INVOKABLE bool cindersLockRename(int index, const QString &name);
++    Q_INVOKABLE bool cindersLockDelete(int index);
++    Q_INVOKABLE bool cindersLockGoTo(int index);
++    Q_INVOKABLE void cindersLocksFollowMap(bool newMap);
++    bool cindersLocksShown() const;
++    void setCindersLocksShown(bool on);
+     bool cindersNotesShown() const { return m_cindersNotesShown; }
+     bool cindersEmptyOnly() const { return m_cindersEmptyOnly; }
+     void setCindersEmptyOnly(bool on);
+@@ -1269,6 +1283,7 @@ signals:
+     void cindersZonesUpdated();
+     void cindersBookmarksChanged();
+     void cindersNotesChanged();
++    void cindersLocksChanged();
+     void cindersEmptyOnlyChanged();
+     void cindersMeasureChanged();
+     void generationMaskChanged();
+@@ -1656,6 +1671,11 @@ private:
+     void cindersBookmarksChangedNow();
+     bool cindersNotesWrite();
+     void cindersNotesChangedNow();
++    bool cindersLocksWrite();
++    void cindersLocksChangedNow();
++    void cindersLocksApplyGuard();
++    void cindersLocksRefused(int tiles);
++    void cindersLockMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     bool m_cindersNotesShown = true;
+     bool m_cindersEmptyOnly = false;
+     std::shared_ptr<CindersRuleState> m_cindersState;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index d229366..18e5f28 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -50,6 +50,7 @@
+ #include "cindersemptytile.h"
+ #include "cindersfollowup.h"
+ #include "cindersroomsave.h"
++#include "cinderslocks.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -143,6 +144,11 @@ struct CindersRuleState {
+     std::vector<cinders_notes::Note> notes;
+     QString notesMap;
+     bool notesDirty = false;
++    // the region locks of the map (<map>.locks.json), the map they belong to, not written yet, the overlay on
++    std::vector<cinders_locks::Lock> locks;
++    QString locksMap;
++    bool locksDirty = false;
++    bool locksShown = true;
+     // Measure: on, A and B (x, y, z) and the last result
+     bool measuring = false;
+     bool measureHasA = false;
+diff --git a/editor/map/mapview_cinderslocks.cpp b/editor/map/mapview_cinderslocks.cpp
+new file mode 100644
+index 0000000..232ff60
+--- /dev/null
++++ b/editor/map/mapview_cinderslocks.cpp
+@@ -0,0 +1,272 @@
++// Cinders of Chaos: region locks (View > "Region locks (Travas de região)", the Region locks dock, the right-click
++// "Lock the selection (Travar a seleção)"). A lock is a rectangle of one floor; while it is on, every edit of its
++// tiles is refused: the map reader keeps the tile as it was, puts it back when the edit ends and says how many tiles
++// it put back (OtbmReader::setEditGuard, editsRefused). The status line says so, both languages. Undo and redo are
++// not refused: they put history back. The locks follow the open map: <map name>.locks.json next to the .otbm is read
++// when the map loads and written each time the list changes. The overlay draws the rim and a faint wash of the locks
++// that are on. The rules (rectangles, names, the guard index, the marks, the file) are editor/core/cinderslocks.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QFile>
++#include <QFileInfo>
++#include <QSaveFile>
++#include <set>
++#include <tuple>
++
++namespace clk = cinders_locks;
++
++namespace {
++
++QString locksPath(const QString &mapPath)
++{
++    const QFileInfo info(mapPath);
++    return info.dir().filePath(info.completeBaseName() + QStringLiteral(".locks.json"));
++}
++
++} // namespace
++
++// the guard of the map reader follows the locks that are on; none on: no guard at all
++void MapView::cindersLocksApplyGuard()
++{
++    if (!m_otbm) return;
++    const CindersRuleState *st = m_cindersState.get();
++    if (!st || clk::countOn(st->locks) == 0) {
++        m_otbm->setEditGuard({});
++        return;
++    }
++    auto index = std::make_shared<const clk::Index>(st->locks);
++    m_otbm->setEditGuard([index](int x, int y, int z) { return index->locked(x, y, z); });
++}
++
++// the map reader put refused tiles back: their chunks are drawn again and the status line says how many
++void MapView::cindersLocksRefused(int tiles)
++{
++    if (!m_otbm || tiles <= 0) return;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        if (m_otbm->lastUndoChangedTileStructure()) {
++            // a tile the edit made was taken away again: the chunk lists of the tiles round it are built again (the
++            // way undo does), the edits still pending stay pending
++            std::set<std::tuple<int, int, int>> chunks;
++            for (const OtbmReader::EditPos &p : m_otbm->lastAffected())
++                chunks.insert({p.z, floorDiv(p.x, kChunkTiles), floorDiv(p.y, kChunkTiles)});
++            auto &tileIndex = m_chunkStore.tiles();
++            for (const auto &[z, cx, cy] : chunks) {
++                m_chunkStore.dirtyBounds().insert(z);
++                const quint64 key = chunkKey(cx, cy);
++                std::vector<const OtbmTile *> rebuilt;
++                for (int ly = 0; ly < kChunkTiles; ++ly)
++                    for (int lx = 0; lx < kChunkTiles; ++lx)
++                        if (const OtbmTile *t = m_otbm->tileAt(cx * kChunkTiles + lx, cy * kChunkTiles + ly, z)) rebuilt.push_back(t);
++                auto floorIt = tileIndex.find(z);
++                if (rebuilt.empty()) {
++                    if (floorIt != tileIndex.end()) {
++                        floorIt->remove(key);
++                        if (floorIt->isEmpty()) tileIndex.erase(floorIt);
++                    }
++                } else {
++                    tileIndex[z][key] = std::move(rebuilt);
++                }
++            }
++            m_chunkStore.indexedTileCount() = static_cast<qsizetype>(m_otbm->tiles().size());
++        }
++        for (const OtbmReader::EditPos &p : m_otbm->lastAffected()) onTileEdited(p.x, p.y, p.z);
++        if (!m_editController.batching()) flushEditedChunksLocked();
++    }
++    setCindersStatus(QString::fromStdString(clk::refusedText(tiles, false)) + QStringLiteral(" (")
++                     + QString::fromStdString(clk::refusedText(tiles, true)) + QStringLiteral(")"));
++    emit contentUpdated();
++    update();
++}
++
++// the list as rows for the dock: [{name, x0, y0, x1, y1, z, on, w, h}]
++QVariantList MapView::cindersLocks()
++{
++    QVariantList out;
++    if (!m_cindersState) return out;
++    for (const clk::Lock &l : m_cindersState->locks)
++        out.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(l.name)},
++                               {QStringLiteral("x0"), l.x0},
++                               {QStringLiteral("y0"), l.y0},
++                               {QStringLiteral("x1"), l.x1},
++                               {QStringLiteral("y1"), l.y1},
++                               {QStringLiteral("z"), l.z},
++                               {QStringLiteral("on"), l.on},
++                               {QStringLiteral("w"), l.width()},
++                               {QStringLiteral("h"), l.height()}});
++    return out;
++}
++
++bool MapView::cindersLocksWrite()
++{
++    CindersRuleState &st = cindersState();
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++    if (mapPath.isEmpty()) {
++        st.locksDirty = true;
++        return false;
++    }
++    const QString target = locksPath(mapPath);
++    if (st.locks.empty() && !QFile::exists(target)) {
++        st.locksDirty = false;
++        return true;
++    }
++    QSaveFile file(target);
++    if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(clk::toJson(st.locks))) < 0 || !file.commit()) {
++        st.locksDirty = true;
++        setCindersStatus(QStringLiteral("Region locks: cannot write %1.").arg(target));
++        return false;
++    }
++    st.locksDirty = false;
++    return true;
++}
++
++void MapView::cindersLocksChangedNow()
++{
++    cindersLocksWrite();
++    cindersLocksApplyGuard();
++    emit cindersLocksChanged();
++    emit cindersMarksChanged();
++}
++
++QVariantMap MapView::cindersLockAdd(const QString &name, int x0, int y0, int x1, int y1, int z)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    CindersRuleState &st = cindersState();
++    const int index = clk::add(st.locks, name.toStdString(), x0, y0, x1, y1, z);
++    if (index < 0) {
++        result.insert(QStringLiteral("error"), clk::validRect(x0, y0, x1, y1, z)
++                                                   ? QStringLiteral("The list is full (%1 locks).").arg(clk::kListMax)
++                                                   : QStringLiteral("Not a map rectangle."));
++        return result;
++    }
++    cindersLocksChangedNow();
++    const clk::Lock &l = st.locks[static_cast<size_t>(index)];
++    setCindersStatus(QStringLiteral("Region \"%1\" locked: %2 x %3 on floor %4 (região travada).")
++                         .arg(QString::fromStdString(l.name))
++                         .arg(l.width())
++                         .arg(l.height())
++                         .arg(l.z));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("index"), index);
++    return result;
++}
++
++// one lock a floor of the selection, each the box of the selected tiles of its floor
++QVariantMap MapView::cindersLockSelection(const QString &name)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded() || m_selectionController.selected().isEmpty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Select the area first (Selecione a área primeiro)."));
++        return result;
++    }
++    std::set<int> floors;
++    for (quint64 key : m_selectionController.selected()) floors.insert(selZ(key));
++    int added = 0;
++    QString error;
++    for (int z : floors) {
++        int x0, y0, x1, y1;
++        if (!cindersSelectionBox(z, x0, y0, x1, y1)) continue;
++        const QVariantMap r = cindersLockAdd(name, x0, y0, x1, y1, z);
++        if (r.value(QStringLiteral("success")).toBool()) ++added;
++        else error = r.value(QStringLiteral("error")).toString();
++    }
++    if (added > 1) setCindersStatus(QStringLiteral("%1 regions locked, one a floor (regiões travadas).").arg(added));
++    result.insert(QStringLiteral("success"), added > 0);
++    result.insert(QStringLiteral("added"), added);
++    if (added == 0) result.insert(QStringLiteral("error"), error);
++    return result;
++}
++
++bool MapView::cindersLockSetOn(int index, bool on)
++{
++    if (!m_cindersState || !clk::setOn(m_cindersState->locks, index, on)) return false;
++    cindersLocksChangedNow();
++    return true;
++}
++
++bool MapView::cindersLockRename(int index, const QString &name)
++{
++    if (!m_cindersState || !clk::rename(m_cindersState->locks, index, name.toStdString())) return false;
++    cindersLocksChangedNow();
++    return true;
++}
++
++bool MapView::cindersLockDelete(int index)
++{
++    if (!m_cindersState || !cinders_bookmarks::removeAt(m_cindersState->locks, index)) return false;
++    cindersLocksChangedNow();
++    return true;
++}
++
++bool MapView::cindersLockGoTo(int index)
++{
++    if (!m_cindersState || index < 0 || index >= static_cast<int>(m_cindersState->locks.size())) return false;
++    const clk::Lock &l = m_cindersState->locks[static_cast<size_t>(index)];
++    centerOnPosition((l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2, l.z);
++    return true;
++}
++
++bool MapView::cindersLocksShown() const { return !m_cindersState || m_cindersState->locksShown; }
++
++void MapView::setCindersLocksShown(bool on)
++{
++    CindersRuleState &st = cindersState();
++    if (st.locksShown == on) return;
++    st.locksShown = on;
++    emit cindersLocksChanged();
++    emit cindersMarksChanged();
++}
++
++// the overlay cells of the locks that are on, on floor z inside the view
++void MapView::cindersLockMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out)
++{
++    if (!m_cindersState || !m_cindersState->locksShown) return;
++    for (const clk::Lock &l : m_cindersState->locks) {
++        if (!l.on || l.z != z) continue;
++        const int ax = std::max(x0, l.x0), ay = std::max(y0, l.y0), bx = std::min(x1, l.x1), by = std::min(y1, l.y1);
++        for (int y = ay; y <= by; ++y)
++            for (int x = ax; x <= bx; ++x) {
++                const bool rim = x == l.x0 || x == l.x1 || y == l.y0 || y == l.y1;
++                out << x << y << static_cast<qint64>(rim ? clk::kRim : clk::kWash);
++            }
++    }
++}
++
++// newMap: a map was loaded, its own list is read (none when it has no file); else the map got a file (Save As): the
++// list stays and is written next to it
++void MapView::cindersLocksFollowMap(bool newMap)
++{
++    CindersRuleState &st = cindersState();
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++    if (!newMap) {
++        if (mapPath == st.locksMap) return;
++        st.locksMap = mapPath;
++        if (!st.locks.empty() || st.locksDirty) cindersLocksWrite();
++        return;
++    }
++    st.locks.clear();
++    st.locksDirty = false;
++    st.locksMap = mapPath;
++    const QString path = mapPath.isEmpty() ? QString() : locksPath(mapPath);
++    if (!path.isEmpty() && QFile::exists(path)) {
++        QFile file(path);
++        if (!file.open(QIODevice::ReadOnly)) {
++            setCindersStatus(QStringLiteral("Region locks: cannot read %1.").arg(path));
++        } else {
++            const auto r = clk::fromJson(file.readAll().toStdString(), st.locks);
++            if (!r.ok) setCindersStatus(QStringLiteral("Region locks: %1 is not a locks file (%2).").arg(path, QString::fromStdString(r.error)));
++            else if (r.skipped > 0) setCindersStatus(QStringLiteral("Region locks: %1 entries without a good rectangle skipped.").arg(r.skipped));
++            else if (!st.locks.empty())
++                setCindersStatus(QStringLiteral("%1 region locks read, %2 on (travas de região).").arg(st.locks.size()).arg(clk::countOn(st.locks)));
++        }
++    }
++    cindersLocksApplyGuard();
++    emit cindersLocksChanged();
++    emit cindersMarksChanged();
++}
+diff --git a/editor/map/mapview_cindersreach.cpp b/editor/map/mapview_cindersreach.cpp
+index 777b885..33a0445 100644
+--- a/editor/map/mapview_cindersreach.cpp
++++ b/editor/map/mapview_cindersreach.cpp
+@@ -66,7 +66,8 @@ bool MapView::cindersMarksShown() const
+ {
+     return (m_cindersState && !m_cindersState->marks.empty()) || m_cindersLive.value(QStringLiteral("heat")).toBool()
+            || m_cindersLive.value(QStringLiteral("light")).toBool() || m_cindersMirror
+-           || (m_cindersState && m_cindersState->zonesShown && (!m_cindersState->zones.empty() || m_cindersState->zoneDrawing));
++           || (m_cindersState && m_cindersState->zonesShown && (!m_cindersState->zones.empty() || m_cindersState->zoneDrawing))
++           || (m_cindersState && m_cindersState->locksShown && cinders_locks::countOn(m_cindersState->locks) > 0);
+ }
+ 
+ // the marks of the floor shown inside x0..x1, y0..y1, flat: x, y, argb, x, y, argb, ...
+@@ -95,6 +96,7 @@ QVariantList MapView::cindersOverlayMarks(int x0, int y0, int x1, int y1)
+     cindersZoneMarks(x0, y0, x1, y1, z, out);
+     cindersHeatMarks(x0, y0, x1, y1, z, out);
+     cindersLightMarks(x0, y0, x1, y1, z, out);
++    cindersLockMarks(x0, y0, x1, y1, z, out);
+     return out;
+ }
+ 
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index c71e99b..6d48873 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -92,6 +92,9 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("emptyOnly")) return {"Place only on empty tiles", "Só em tiles vazios"};
+     if (key == QLatin1String("roomLibrary")) return {"Room and area library", "Biblioteca de salas e áreas"};
+     if (key == QLatin1String("roomSave")) return {cinders_roomsave::menuLabel().en, cinders_roomsave::menuLabel().pt};
++    if (key == QLatin1String("regionLocks")) return {cinders_locks::menuLabel().en, cinders_locks::menuLabel().pt};
++    if (key == QLatin1String("lockSelection")) return {cinders_locks::lockSelectionLabel().en, cinders_locks::lockSelectionLabel().pt};
++    if (key == QLatin1String("showLocks")) return {"Show region locks", "Mostrar travas de região"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_edit.cpp b/editor/map/mapview_edit.cpp
+index 94fd45b..dac7faf 100644
+--- a/editor/map/mapview_edit.cpp
++++ b/editor/map/mapview_edit.cpp
+@@ -457,6 +457,8 @@ void MapView::endEditBatch()
+ {
+     if (!m_editController.endBatch()) return;
+     std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++    // Cinders of Chaos: region locks; tiles a lock refused during the batch go back before the chunks are drawn
++    if (m_otbm) m_otbm->revertRefusedEdits();
+     flushEditedChunksLocked();
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index c68dbba..8a671ad 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -420,6 +420,8 @@ DmeWindow {
+         cindersNotesPrefs: cindersNotesPrefs
+         cindersRoomLibraryPrefs: cindersRoomLibraryPrefs
+         cindersRoomSave: cindersRoomSave
++        cindersLocksPrefs: cindersLocksPrefs
++        cindersLockSelection: cindersLockSelection
+         cindersEmptyOnlyPrefs: cindersEmptyOnlyPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+@@ -726,6 +728,24 @@ DmeWindow {
+         property: "cindersEmptyOnly"
+         value: cindersEmptyOnlyPrefs.on
+     }
++    // Cinders of Chaos: the Region locks dock; showMarks is View > "Show region locks"
++    Settings {
++        id: cindersLocksPrefs
++        category: "cindersLocks"
++        property bool shown: false
++        property string side: "right"
++        property int width: 320
++        property int floatX: 240
++        property int floatY: 160
++        property bool showMarks: true
++    }
++    readonly property bool cindersLocksDocked: cindersLocksPrefs.shown && app.started && cindersLocksPrefs.side !== "float"
++    readonly property real cindersLocksWidth: Math.min(Math.max(260, cindersLocksPrefs.width), Math.max(260, root.width / 3))
++    Binding {
++        target: workspace.mapView
++        property: "cindersLocksShown"
++        value: cindersLocksPrefs.showMarks
++    }
+     readonly property bool cindersRoomLibraryDocked: cindersRoomLibraryPrefs.shown && app.started && cindersRoomLibraryPrefs.side !== "float"
+     readonly property real cindersRoomLibraryWidth: Math.min(Math.max(280, cindersRoomLibraryPrefs.width), Math.max(280, root.width / 3))
+     Binding {
+@@ -740,11 +760,13 @@ DmeWindow {
+             workspace.mapView.cindersZonesFollowMap(true);
+             workspace.mapView.cindersBookmarksFollowMap(true);
+             workspace.mapView.cindersNotesFollowMap(true);
++            workspace.mapView.cindersLocksFollowMap(true);
+         }
+         function onFilePathChanged() {
+             workspace.mapView.cindersZonesFollowMap(false);
+             workspace.mapView.cindersBookmarksFollowMap(false);
+             workspace.mapView.cindersNotesFollowMap(false);
++            workspace.mapView.cindersLocksFollowMap(false);
+         }
+         function onActivitySave(automatic, success) {
+             if (!automatic && success)
+@@ -774,7 +796,8 @@ DmeWindow {
+         [cindersToolsHubDocked, cindersToolsHubPrefs.side, cindersToolsHubWidth],
+         [cindersBookmarksDocked, cindersBookmarksPrefs.side, cindersBookmarksWidth],
+         [cindersNotesDocked, cindersNotesPrefs.side, cindersNotesWidth],
+-        [cindersRoomLibraryDocked, cindersRoomLibraryPrefs.side, cindersRoomLibraryWidth]
++        [cindersRoomLibraryDocked, cindersRoomLibraryPrefs.side, cindersRoomLibraryWidth],
++        [cindersLocksDocked, cindersLocksPrefs.side, cindersLocksWidth]
+     ]
+     // the width the first `count` later docks take on one side
+     function cindersLaterOffset(side, count) {
+@@ -997,6 +1020,31 @@ DmeWindow {
+                       : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 0) - width
+         y: floating ? Math.min(cindersToolsHubPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersLocksPanel {
++        id: cindersLocksPanel
++        objectName: "cindersLocksPanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersLocksPrefs
++        visible: cindersLocksPrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 320 : root.cindersLocksWidth
++        height: floating ? Math.min(480, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersLocksPrefs.floatX, root.width - 120)
++                    : cindersLocksPrefs.side === "left"
++                      ? root.cindersMapLeft80 + root.cindersLaterOffset("left", 4)
++                      : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 4) - width
++        y: floating ? Math.min(cindersLocksPrefs.floatY, root.height - 80) : root.paletteTop
++    }
++    // Cinders of Chaos: Lock the selection, from the menu and the right-click menu, through the Region locks dock
++    QtObject {
++        id: cindersLockSelection
++        function open() {
++            cindersLocksPrefs.shown = true;
++            cindersLocksPanel.lockSelection();
++        }
++    }
+     CindersBookmarksPanel {
+         id: cindersBookmarksPanel
+         objectName: "cindersBookmarksPanel"
+@@ -1435,6 +1483,7 @@ DmeWindow {
+         onCindersPlateauRequested: cindersPlateauDialog.open()
+         onCindersSmoothRequested: cindersSmoothDialog.open()
+         onCindersRoomSaveRequested: cindersRoomSave.open()
++        onCindersLockSelectionRequested: cindersLockSelection.open()
+         onCindersLightFillRequested: cindersLightFillDialog.open()
+         onCindersThinRequested: cindersThinDialog.open()
+         onCindersAddDecorRequested: cindersThinDialog.openAdd()
+diff --git a/editor/qml/components/CindersLocksPanel.qml b/editor/qml/components/CindersLocksPanel.qml
+new file mode 100644
+index 0000000..110e306
+--- /dev/null
++++ b/editor/qml/components/CindersLocksPanel.qml
+@@ -0,0 +1,276 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the Region locks dock (View > "Region locks (Travas de região)"). Rectangles of one floor that
++// refuse every edit while they are on, kept in <map>.locks.json next to the map (editor/core/cinderslocks.h). The
++// switch of a row turns a lock on or off; Go, Rename and Delete change the list, which is written at once. "Lock the
++// selection" adds one lock a floor of the selection, the right-click menu of the map does the same. A refused edit
++// says so in the status line. Docked left or right of the map, or floating.
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var rows: []
++    property int current: -1
++    property int editing: -1
++    readonly property bool floating: prefs.side === "float"
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function reload() {
++        rows = mapCtrl.cindersLocks();
++        if (current >= rows.length)
++            current = rows.length - 1;
++    }
++    // the menu, the right-click menu and the button: ask a name, then lock the selection (one lock a floor)
++    function lockSelection() {
++        if (mapCtrl.selectionCount <= 0) {
++            if (appCtrl)
++                appCtrl.showToast("Region locks: select the area first (Selecione a área primeiro).");
++            return;
++        }
++        nameField.text = "";
++        namePopup.open();
++        nameField.forceActiveFocus();
++    }
++    function finishAdd() {
++        const r = mapCtrl.cindersLockSelection(nameField.text);
++        namePopup.close();
++        if (!r.success && appCtrl)
++            appCtrl.showToast("Region locks: " + r.error);
++        else if (r.success)
++            current = rows.length - 1;
++    }
++
++    Connections {
++        target: panel.mapCtrl
++        function onCindersLocksChanged() {
++            panel.reload();
++        }
++    }
++    Component.onCompleted: reload()
++
++    Popup {
++        id: namePopup
++        parent: Overlay.overlay
++        x: Math.round(((parent ? parent.width : 800) - width) / 2)
++        y: 120
++        width: 340
++        modal: true
++        focus: true
++        padding: 10
++        background: Rectangle {
++            color: "#0d1117"
++            border.color: "#30363d"
++            radius: 6
++        }
++        contentItem: Column {
++            spacing: 8
++            Text {
++                text: panel.mapCtrl.cindersRuleLabel("lockSelection")
++                color: "#e6edf3"
++                font.bold: true
++                width: parent.width
++                wrapMode: Text.Wrap
++            }
++            TextField {
++                id: nameField
++                width: parent.width
++                placeholderText: "Name (Nome), empty: the rectangle"
++                color: "#e6edf3"
++                placeholderTextColor: "#6e7681"
++                maximumLength: 60
++                background: Rectangle {
++                    color: "#161b22"
++                    border.color: nameField.activeFocus ? "#1f6feb" : "#30363d"
++                    radius: 4
++                }
++                Keys.onReturnPressed: panel.finishAdd()
++                Keys.onEnterPressed: panel.finishAdd()
++            }
++            Row {
++                spacing: 6
++                DmeButton {
++                    text: "Lock (Travar)"
++                    onClicked: panel.finishAdd()
++                }
++                DmeButton {
++                    text: "Cancel"
++                    onClicked: namePopup.close()
++                }
++            }
++        }
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                width: parent.width - 130
++                elide: Text.ElideRight
++                text: panel.mapCtrl.cindersRuleLabel("regionLocks")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "x"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        Flow {
++            width: parent.width
++            spacing: 4
++            DmeButton {
++                text: "Lock the selection (Travar)"
++                enabled: panel.mapCtrl.selectionCount > 0
++                onClicked: panel.lockSelection()
++            }
++            DmeButton {
++                text: "Go (Ir)"
++                enabled: panel.current >= 0
++                onClicked: panel.mapCtrl.cindersLockGoTo(panel.current)
++            }
++            DmeButton {
++                text: "Rename (Renomear)"
++                enabled: panel.current >= 0
++                onClicked: panel.editing = panel.current
++            }
++            DmeButton {
++                text: "Delete (Excluir)"
++                enabled: panel.current >= 0
++                onClicked: panel.mapCtrl.cindersLockDelete(panel.current)
++            }
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.Wrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: panel.rows.length === 0 ? "No locks. Select an area, then Lock the selection (Travar a seleção)."
++                                          : panel.rows.length + " locks. A lock that is on refuses every edit of its tiles; undo still works."
++        }
++        ListView {
++            id: list_
++            width: parent.width
++            height: parent.height - y
++            clip: true
++            model: panel.rows
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: row
++                required property var modelData
++                required property int index
++                width: list_.width
++                height: 30
++                color: panel.current === index ? "#1f6feb55" : (index % 2 ? "#161b22" : "transparent")
++                CheckBox {
++                    id: slotText
++                    x: 2
++                    anchors.verticalCenter: parent.verticalCenter
++                    width: 30
++                    checked: row.modelData.on
++                    onToggled: panel.mapCtrl.cindersLockSetOn(row.index, checked)
++                }
++                Text {
++                    visible: panel.editing !== row.index
++                    anchors.left: slotText.right
++                    anchors.right: posText.left
++                    anchors.rightMargin: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    elide: Text.ElideRight
++                    text: row.modelData.name
++                    color: "#e6edf3"
++                    font.pixelSize: 12
++                }
++                TextField {
++                    id: renameField
++                    visible: panel.editing === row.index
++                    anchors.left: slotText.right
++                    anchors.right: posText.left
++                    anchors.rightMargin: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    height: 24
++                    maximumLength: 60
++                    text: row.modelData.name
++                    color: "#e6edf3"
++                    background: Rectangle {
++                        color: "#161b22"
++                        border.color: "#1f6feb"
++                        radius: 3
++                    }
++                    onVisibleChanged: if (visible) {
++                        text = row.modelData.name;
++                        forceActiveFocus();
++                        selectAll();
++                    }
++                    Keys.onReturnPressed: {
++                        panel.editing = -1;
++                        panel.mapCtrl.cindersLockRename(row.index, text);
++                    }
++                    Keys.onEnterPressed: {
++                        panel.editing = -1;
++                        panel.mapCtrl.cindersLockRename(row.index, text);
++                    }
++                    Keys.onEscapePressed: panel.editing = -1
++                }
++                Text {
++                    id: posText
++                    anchors.right: parent.right
++                    anchors.rightMargin: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: row.modelData.w + " x " + row.modelData.h + " @ " + row.modelData.x0 + ", " + row.modelData.y0 + ", " + row.modelData.z
++                    color: row.modelData.on ? "#f0883e" : "#8b949e"
++                    font.pixelSize: 10
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    anchors.leftMargin: 34
++                    enabled: panel.editing !== row.index
++                    onClicked: panel.current = row.index
++                    onDoubleClicked: {
++                        panel.current = row.index;
++                        panel.mapCtrl.cindersLockGoTo(row.index);
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index 89cbf35..b12d234 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -79,6 +79,7 @@ Rectangle {
+         ListElement { group: "Data (Dados)"; en: "Notes"; pt: "Notas"; help: "A text and a colour pinned to a tile, open or done, kept next to the map; pins on the map."; cmd: "cinders_notes"; open: "Notes"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Room and area library"; pt: "Biblioteca de salas e áreas"; help: "The imported rooms and hunts of the repository's area planner folder: a preview, turned, placed as a paste."; cmd: "cinders_room_library"; open: "Room and area library"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Save selection to room library"; pt: "Salvar seleção na biblioteca"; help: "The selected tiles written as a room next to the map (<map>.rooms/), with a name and tags; listed first in the room library."; cmd: "cinders_room_save"; open: "Save selection to room library..."; toggle: ""; where: "" }
++        ListElement { group: "Data (Dados)"; en: "Region locks"; pt: "Travas de região"; help: "Rectangles of one floor that refuse every edit while on, kept in <map>.locks.json; Select > Lock the selection adds one a floor."; cmd: "cinders_region_locks"; open: "Region locks"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Auto rule groups"; pt: "Grupos de regras automáticas"; help: "Turn groups of auto rules on or off, reload them from the files."; cmd: ""; open: ""; toggle: ""; where: "Tools > Auto rule groups" }
+         ListElement { group: "Data (Dados)"; en: "Item cards"; pt: "Cartões de item"; help: "Kind, properties, minimap colour and decay chain of an item in the palette."; cmd: ""; open: ""; toggle: ""; where: "Brush palette: hover an item" }
+         ListElement { group: "Data (Dados)"; en: "Shade floors above"; pt: "Andares acima escurecidos"; help: "Floors above drawn darkened over the current one."; cmd: "shade_floors_above"; open: "Shade floors above"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 60be2e7..faebe2e 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -65,6 +65,8 @@ DmeMenuBar {
+     property var cindersNotesPrefs
+     property var cindersRoomLibraryPrefs
+     property var cindersRoomSave
++    property var cindersLocksPrefs
++    property var cindersLockSelection
+     property var cindersEmptyOnlyPrefs
+     // the bookmarks of the map for the Go to bookmark menu, read again when they change
+     property var cindersBookmarkRows: []
+@@ -712,6 +714,13 @@ DmeMenuBar {
+             enabled: menuBar.mapView.selectionCount > 0 && menuBar.cindersRoomSave !== null && menuBar.cindersRoomSave !== undefined
+             onTriggered: menuBar.cindersRoomSave.open()
+         }
++        Action {
++            id: hotkeyAction_cinders_lock_selection
++            shortcut: menuBar.commandShortcut("cinders_lock_selection")
++            text: menuBar.mapView.cindersRuleLabel("lockSelection")
++            enabled: menuBar.mapView.selectionCount > 0 && menuBar.cindersLockSelection !== null && menuBar.cindersLockSelection !== undefined
++            onTriggered: menuBar.cindersLockSelection.open()
++        }
+         MenuSeparator {}
+         Action {
+             id: hotkeyAction_clear_selection
+@@ -1182,6 +1191,23 @@ DmeMenuBar {
+             enabled: menuBar.cindersRoomLibraryPrefs !== null && menuBar.cindersRoomLibraryPrefs !== undefined
+             onTriggered: menuBar.cindersRoomLibraryPrefs.shown = !menuBar.cindersRoomLibraryPrefs.shown
+         }
++        // Cinders of Chaos: region locks, rectangles that refuse every edit (<map>.locks.json), and their overlay
++        Action {
++            id: hotkeyAction_cinders_region_locks
++            shortcut: menuBar.commandShortcut("cinders_region_locks")
++            text: menuBar.mapView.cindersRuleLabel("regionLocks")
++            checkable: true
++            checked: menuBar.cindersLocksPrefs ? menuBar.cindersLocksPrefs.shown : false
++            enabled: menuBar.cindersLocksPrefs !== null && menuBar.cindersLocksPrefs !== undefined
++            onTriggered: menuBar.cindersLocksPrefs.shown = !menuBar.cindersLocksPrefs.shown
++        }
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("showLocks")
++            checkable: true
++            checked: menuBar.cindersLocksPrefs ? menuBar.cindersLocksPrefs.showMarks : true
++            enabled: menuBar.cindersLocksPrefs !== null && menuBar.cindersLocksPrefs !== undefined
++            onTriggered: menuBar.cindersLocksPrefs.showMarks = !menuBar.cindersLocksPrefs.showMarks
++        }
+         DmeMenu {
+             title: menuBar.mapView.cindersRuleLabel("bookmarkGo")
+             Action {
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 2cbb2c5..bb68ff0 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -28,6 +28,7 @@ Item {
+     signal cindersLightFillRequested()
+     signal cindersSmoothRequested()
+     signal cindersRoomSaveRequested()
++    signal cindersLockSelectionRequested()
+     signal cindersPlateauRequested()
+     signal cindersSpawnFillRequested()
+     signal cindersRouteEntranceRequested(int x, int y)
+@@ -463,6 +464,12 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersRoomSaveRequested()
+             }
++            // Cinders of Chaos: the selection locked, one rectangle a floor; a lock refuses every edit of its tiles
++            Action {
++                text: mapView.cindersRuleLabel("lockSelection")
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersLockSelectionRequested()
++            }
+             // Cinders of Chaos: the fewest lights of a kit that lift the selection's dark tiles
+             Action {
+                 text: mapView.cindersRuleLabel("lightFill")
+diff --git a/libs/otformats/otbmreader.cpp b/libs/otformats/otbmreader.cpp
+index 2fb7324..1926051 100644
+--- a/libs/otformats/otbmreader.cpp
++++ b/libs/otformats/otbmreader.cpp
+@@ -485,6 +485,10 @@ OtbmReader::OtbmReader(QObject *parent)
+ {
+ 
+     connect(this, &OtbmReader::mapChanged, this, [this] { setDirty(true); });
++    // Cinders of Chaos, region locks: an ungrouped edit of a refused tile is put back before anyone else hears of it
++    connect(this, &OtbmReader::mapChanged, this, [this] {
++        if (!m_undoGrouping) revertRefusedEdits();
++    });
+ }
+ 
+ void OtbmReader::setDirty(bool d)
+@@ -506,6 +510,8 @@ void OtbmReader::reset()
+     m_redoBytes = 0;
+     m_currentGroup = UndoAction{};
+     m_groupRecorded.clear();
++    m_refused.clear();
++    m_refusedKeys.clear();
+     m_undoGrouping = false;
+     m_editOperationCount = 0;
+     m_changedTileCount = 0;
+@@ -2742,6 +2748,14 @@ void OtbmReader::recordTile(int x, int y, int z)
+ {
+     const quint64 key = posKey3d(x, y, z);
+ 
++    if (m_editGuard && m_editGuard(x, y, z)) {
++        if (!m_refusedKeys.contains(key)) {
++            m_refusedKeys.insert(key);
++            m_refused.push_back(currentSnapshot(x, y, z));
++        }
++        return;
++    }
++
+     if (m_undoGrouping && m_groupRecorded.contains(key)) return;
+ 
+     TileSnapshot snap;
+@@ -2893,10 +2907,31 @@ void OtbmReader::beginUndoGroup()
+     m_groupRecorded.clear();
+ }
+ 
++void OtbmReader::setEditGuard(std::function<bool(int, int, int)> guard)
++{
++    m_editGuard = std::move(guard);
++}
++
++// puts the refused tiles back as they were before the edit; the count
++int OtbmReader::revertRefusedEdits()
++{
++    if (m_refused.empty()) return 0;
++    std::vector<TileSnapshot> back;
++    back.swap(m_refused);
++    m_refusedKeys.clear();
++    m_lastAffected.clear();
++    restoreSnapshots(back);
++    for (const TileSnapshot &snap : back) m_lastAffected.push_back({snap.x, snap.y, snap.z});
++    const int n = static_cast<int>(back.size());
++    emit editsRefused(n);
++    return n;
++}
++
+ void OtbmReader::endUndoGroup()
+ {
+     m_undoGrouping = false;
+     m_groupRecorded.clear();
++    revertRefusedEdits();
+     const bool pushed = !m_currentGroup.tiles.empty() || !m_currentGroup.houses.empty();
+     if (pushed) {
+         pushUndo(std::move(m_currentGroup));
+diff --git a/libs/otformats/otbmreader.h b/libs/otformats/otbmreader.h
+index 7bd0a13..e1f7f18 100644
+--- a/libs/otformats/otbmreader.h
++++ b/libs/otformats/otbmreader.h
+@@ -496,6 +496,14 @@ public:
+ 
+     void beginUndoGroup();
+     void endUndoGroup();
++
++    // Cinders of Chaos, region locks (0091): a tile the guard refuses is not recorded for undo; its state before the
++    // edit is kept and put back when the edit ends (the end of an undo group, else the mapChanged of an ungrouped
++    // edit), then editsRefused(tiles) is emitted with lastAffected() holding the tiles put back. An empty guard
++    // refuses nothing.
++    void setEditGuard(std::function<bool(int, int, int)> guard);
++    bool hasEditGuard() const { return static_cast<bool>(m_editGuard); }
++    int revertRefusedEdits();
+     Q_INVOKABLE bool undo();
+     Q_INVOKABLE bool redo();
+ 
+@@ -515,6 +523,7 @@ signals:
+     void activityOperation(const QString &kind, qint64 tiles);
+     void activitySave(bool automatic, bool success);
+     void mapChanged();
++    void editsRefused(int tiles);
+     void dirtyChanged();
+     void filePathChanged();
+     void loadingChanged();
+@@ -621,6 +630,9 @@ private:
+     qsizetype m_redoBytes = 0;
+     bool m_undoGrouping = false;
+     UndoAction m_currentGroup;
++    std::function<bool(int, int, int)> m_editGuard;
++    std::vector<TileSnapshot> m_refused;
++    QSet<quint64> m_refusedKeys;
+     QSet<quint64> m_groupRecorded;
+     qint64 m_editOperationCount = 0;
+     qint64 m_changedTileCount = 0;

@@ -27822,6 +27822,45 @@ the debris weight doubled where the biome's rows stay, paths with no width at th
 width rule, unknown family and patch dropped, the copy guard, the shipped profile rebuilt from the crypt example, the
 example and its factors, the validator, `styleids` equal under luajit and lua5.3.
 
+## World learner (O854) (`tools/world_learn.py`, `tools/areaplan/world_profiles/`)
+
+Owner: the map tools must learn how a whole world is built, so a later step can make a complete, connected world in
+one click. This is the learner. It reads a map and writes a world profile of statistics only.
+
+**Run.** `python3 -I tools/world_learn.py MAP.otbm --items ITEMS_DIR [--spawns SPAWN.xml] [--houses HOUSE.xml]
+[--monsters DATA_DIR | LEVELS.csv] --out PROFILE.json`.
+ITEMS_DIR holds items.otb and items.xml. Spawns and houses default to the files the map header names.
+`--monsters` gives monster levels: a server data folder (the level estimate of `gen_bounty_pool.py`) or a CSV
+`name,level`. Without it the hunts have no level band. The map is only read.
+
+**How.** `tools/map/otbm.py` reads the map into flat numpy arrays. Every measure runs on them; no Python object per
+tile. A 618,000 tile test map takes under a second.
+- Region class per chunk of 32 x 32 tiles of one floor, by the rule table `CHUNK_RULES`: city, house block, temple,
+  road, forest, plain, shallow and deep water, swamp, sewer, lava, mountain, cave, dungeon (or building), void.
+  Ground kinds come from the items.xml names. Floor 7 is the surface.
+- Floors: ground per floor, the classes under each surface class, floors stacked under a column.
+- Links: live floor changes as `check_dead_holes.py` reads them, and teleports with a destination. Counts per km2
+  (a million ground tiles), spacing, the classes and floors they join.
+- Hunts: walkable tiles within 5 of a monster, grouped per floor and joined across floors by floor changes (not by
+  teleports). At least 3 monsters and 30 tiles. Area, floors, corridor widths, rooms (width 4+), loops and dead ends
+  on the room and corridor graph, entrances, packs, temple distance, the hunt graph (a link or about 8 tiles apart),
+  level bands.
+- Cities: houses within 40 tiles of each other. House sizes and floors, houses per street, street widths, temple
+  size (the protection zone round the town temple), depots, counters, footprint, first hunt distance.
+- Terrain: water, mountain, lava, swamp and forest blob sizes, water widths and rivers, shore and edge pieces.
+- Ids: per class the ground families and the ground, wall, nature and edge ids, by share.
+
+**Copy guard.** No coordinate, position or layout. `world_learn.problems()` refuses a position field or a nested
+list, and the learner refuses to write such a profile. Learn from our own maps only.
+
+**Default.** `tools/areaplan/world_profiles/default.json` is written by hand in the same schema: a dark fantasy world
+for the generator when no map was learned. The schema: `tools/areaplan/world_profiles/README.md`.
+
+Tests: `tools/world_learn_test.py` (CI step "Area planner"): a synthetic world with a city, temple, sewer, forest, lake,
+river, pond, lava, swamp, mountain, road, three hunts over three floors, holes, ladders, a grate and a teleport. It
+checks the classes, floors, links, hunts, hunt graph, cities, terrain and ids, that no coordinate leaks, the same bytes
+twice, and that `default.json` passes the validator with every key a learned profile has.
+
 ## Plateaus and cliffs (O744) (`tools/area_plan_plateau.py`, plan field `plateaus`)
 
 Raised walkable ground over several floors, with ramps. Off by default: a plan without `plateaus` (or with count 0)
@@ -41974,6 +42013,31 @@ market stalls, snowmen, town trees and arches, from a purchased decoration pack 
   `server/tools/plan_xmas_decor_test.py` (the planner on a stand-in town),
   `server/tests/xmas_decor_test.lua` (the core and the engine on a mock, in the server loop).
 
+## Ruined heaven (O857) (`install_ruined_heaven.py` step `ruinedheaven`, areagen_config.lua `sky`, client pair 97)
+
+The 115 ruined heaven pieces of the Sky continent drawn by `client/tools/sprites/gen_ruined_heaven.py` (client/MANIFEST.md
+"Ruined heaven (O857)"), appended to pair 97 after the 45,263 items of pair 96: client ids 45264 to 45378, server ids 49264 to
+49378 (client id + 4000; the second pass O858 appended 45370-45378). Rows from `client/tools/sprites/art_import/ruined_heaven.csv`; ids by key in
+`data/lib/chaos_ruined_heaven_ids.lua` (generated). Kinds: grounds (group 1, speed 100), the void (a ground that blocks),
+border and void edge pieces (ONTOP, top order 1), flat decor, and stumps that block (SOLID, ONTOP, top order 2: pillars, the
+angel, the banner, the altar, the reliquary, the walls, and from O858 the fallen giant angel, the collapsed archway, the burnt
+throne, the broken spears and the shattered bell). The halo and the altar are animated and give a light of level 2.
+items.xml names them `ruined heaven ...` (block between marker comments). Same node rules and items.otb.bak as `cliffart`.
+
+Waits for `chaosClientPair >= 97` (`client_pair.PAIR_RUINED_HEAVEN`; `PAIR_ASSETS` stays 96 until the pair is built). Below it
+a WARN line and nothing written.
+
+**Area generator.** areagen_config.lua `sky` holds the six families (`sky_void` z 40 and not walkable, `sky_cloud` 3100,
+`sky_marble` 3200, `sky_ash` 3300, `sky_rot` 3400, `sky_blood` 3500), their borders (each floor's lip over a lower sky floor, the
+void faces over the void: a floor north gives the south face, west the east face, both the inner bend, only north-west the outer
+corner), the wall brush `sky` and the theme `sky_ruin` (the world generator's biome of the same name: marble over the void,
+patches of blood, rot, ash and cloud, feathers and blood on the floor, pillars, spears, the bell and the angel in the way, the
+halo and the altar as lights, the banner, the reliquary, the fallen angel, the archway and the throne as props). The marble has
+six variants (O858: 49370-49372, a stone gone and the struck stone rarer). `areagen_core.lua` adds them to cfg only when a def asks for a theme of
+`sky.themes`, and refuses that def unless `opts.clientPair` is 97 or more; every other def, area and held plan keeps its bytes.
+Nothing in the catalogue uses the theme yet. Test: `tests/areagen_sky_test.lua` (server loop), `install_ruined_heaven_test.py`.
+Left: the Python area planner and the editor brushes do not know the sky families.
+
 ## Christmas event (O795) (`xmas_event.lua`, `xmas_event_core.lua`, `xmas_event_config.lua`, table `chaos_xmas_gifts`)
 
 A playable Christmas on top of the decor of O792, in the same window: open exactly while the decor is wanted
@@ -42215,3 +42279,56 @@ de queda e o df: banco caído reiniciado antes do jogo, jogo segurado e solto, v
 limite, sequência de quedas com e sem atualização, volta automática ligada / desligada / nunca duas vezes / nunca com o
 banco fora, boot, disco sem apagar nada, uma parte que quebra), `chaos_watchdog_test.py`, `deploy/chaos_units_test.py`
 (o vigia e o drop-in), `deploy/chaos_ctl_test.py` `test_failsafe`. Não rodou numa VPS ainda.
+
+
+## World generator (O855) (`tools/world_gen.py`, `tools/areaplan/world/`)
+
+One spec makes a whole world map. `python3 -I server/tools/world_gen.py SPEC.json --out DIR [--seed N] [--profile P.json]
+[--client-pair N] [--items-xml ITEMS.xml] [--no-audit] [--quiet] [--progress]` writes into DIR only: `<id>.otbm`, `<id>-spawn.xml`,
+`<id>-house.xml`, `<id>.json` (manifest) and `<id>-notes.txt`. It never touches the installed map, so the map write guard
+has nothing to hold. The same spec and seed give the same bytes.
+`--progress` prints one `PROGRESS cont=C/N stage=S k=K/M id=ID` line per step (city, sewer, each hunt, each link
+cave, merge, write, audit); the map editor's File > New world reads them for its bar (O856, mapeditor/README.md
+"New world in one click (O856)"). The bytes do not change with it.
+
+Spec: `tools/areaplan/world/schema.json` (`chaos-world/1`). Example: `tools/areaplan/world/examples/three_realms.json`,
+three continents: Terra (theme earth, levels 8-300), Ceu (theme sky, 250-1200) and Inferno (theme hell, 600-2500).
+It builds in about 36 s with no QA error.
+
+Every continent is made of area planner plans (`area_plan_compile.py`), compiled one by one and placed on a grid:
+
+- A city: a ragged plaza with the temple, the depot, the shops and the first houses, residential quarters for the other
+  houses, a teleport room north of the plaza, streets between them. All protection zone.
+- A sewer one floor under the city, reached by a grate (a hole) in the plaza and a ladder back up.
+- Hunts round the city, the level band rising with the graph distance from the city (geometric steps, at most two tiers a
+  band). Monsters come from our pool, themed words first, inside the band's tier window. Bosses and titled names are
+  left out. Lakes and plateaus only on non-dungeon biomes.
+- The hunt graph: a spanning tree of neighbour slots, degree 1-3, plus some loops. Each edge is a link cave one floor
+  down: a hole in one hunt, a ladder under it, a tunnel, a ladder and a hole at the other end. So the hunts reach each
+  other on foot and never another continent.
+- The teleport room holds one portal per hunt, landing on the hunt's camp, and one to the sewer.
+- The temple holds the only way off the continent: a travel portal to the next and to the previous continent, and a
+  travel NPC spot in the notes.
+
+Houses are real: house tiles (OTBM node 14 with the house id), door ids on the doors, the towns node with each temple,
+and the house XML (entry outside the door, size from the tiles, town, rent). With `--items-xml` the stock bed pair
+(type bed, partner south) stands on each bed spot. Without it the spots are in the notes and the gap is listed.
+
+The world profile of O854 (`tools/areaplan/world_profiles/*.json`) is optional and read defensively: hunt size, degree,
+street width, house size and link spacing. Odd or missing values keep the defaults.
+
+Sky art (O857): the Sky theme names the areagen families `sky_marble`, `sky_rot`, `sky_blood`, `sky_cloud`, `sky_ash` and
+`sky_void` of biome `sky_ruin` behind pair 97. Until the pair is live and the biome is in our tables, the Sky uses the
+stock biomes with marble 407, and the notes list the gap.
+
+QA, printed and in the manifest: every walkable tile of a continent reached from its temple with the travel portals
+off, no tile of another continent reached, the hunts joined on foot without the teleport room, degrees, portal
+destinations walkable, temples joined over travel, the map tile audit (`audit_map_tiles.py`) and the house audit
+(`audit_houses.py`) clean, hunt bands and monsters per hunt.
+
+Gaps, listed in the notes: NPCs and quests are spots only. There are no NPC files and no chests, so no action or storage
+id clash. The land between areas is a noise fill of the city ground. Links are caves only. Beds need `--items-xml`. The
+Sky art waits for O857. One click in the map editor is O856.
+
+Tests: `tools/world_gen_test.py`, a two-continent world in about 12 s: QA, audits, separation, links, portals, house XML
+against the OTBM, towns, beds, determinism, the art gate, the spec checks, the profile knobs, the example.

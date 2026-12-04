@@ -268,6 +268,9 @@ jobs:
           # cliff pieces drawn by code (O746, joins pair 83): table, sums, style_check; the test builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_cliff_art.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_cliff_art_test.py
+          # the ruined heaven of the Sky continent drawn by code (O857, joins pair 97): table, sums, ids file, style_check; the test builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_ruined_heaven.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_ruined_heaven_test.py
           # purchased wings, heads and capes (O747, joins pair 83): table, sums, the generated wear_pieces.lua, chaos_wst_wear_ids.lua and art_by_row.csv (no art in git); the test cuts a synthetic pack and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_wear.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_wear_test.py
@@ -1542,6 +1545,32 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/followup_core_test.cpp -o "$d/t.asan"
           "$d/t.asan"
 
+      - name: Map editor more tools (O853; the cores cut from mapeditor patches 0090-0095 with 0040, 0083 and 0086)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0083-bookmarks:cindersbookmarks.h 0086-room-library:cindersroomlib.h 0090-room-save:cindersroomsave.h 0091-region-lock:cinderslocks.h 0092-show-only:cindersshowonly.h 0093-fill-enclosed:cindersfloodfill.h 0094-variety-pass:cindersvariety.h 0095-wall-fix:cinderswallfix.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in roomsave locks showonly floodfill variety wallfix; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
+      - name: Map editor new world (O856; the core cut from mapeditor patch 0096; its spec vectors are checked by world_form_test.py)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/editor/core/cindersworldgen.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0096-new-world.patch > "$d/cindersworldgen.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" mapeditor/tools/worldgen_core_test.cpp -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/worldgen_core_test.cpp -o "$d/t.asan"
+          "$d/t.asan"
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |
@@ -1870,8 +1899,12 @@ jobs:
           python3 -I server/tools/area_plan_buildings_test.py   # parametric buildings (O515): prefabs, layouts, door sides, the village example, QA
           python3 -I server/tools/area_plan_water_test.py   # rivers, lakes, bridges and fords (O739): plan rules, the river example, chokepoints
           python3 -I server/tools/area_plan_buildings2_test.py   # buildings phase 2 (O740): floors above, ruins, camps, cellars, the ruined hamlet example
+          python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
+          python3 -I mapeditor/tools/world_form_test.py   # the map editor's New world specs (O856, worldgen_core_test.cpp vectors) taken by the generator; the small form builds clean
+          python3 -I mapeditor/tools/pack_worldgen_test.py   # the generator files the editor package ships (O856): a world built from the pack alone, the runtime unpack and pins
           python3 -I server/tools/area_plan_rank_test.py   # candidate ranking and reach numbers (O738)
           python3 -I server/tools/area_style_learn_test.py   # style profiles (O743): the learner on a synthetic map, the copy guard, the shipped profile, the hollowgate vault example
+          python3 -I server/tools/world_learn_test.py   # world learner (O854): region classes, links, hunts, cities on a synthetic world, the copy guard, the default profile
           python3 -I server/tools/area_plan_plateau_test.py   # plateaus and cliffs over several floors with ramps (O744): shapes, cliff and lip, the highland example, QA
           python3 -I server/tools/area_import_test.py   # imported hunts (O335): chunks, spawns, exit, boxes
           python3 -I server/tools/install_import_rooms_test.py   # install step importrooms (O791): imported rooms, spawn blocks, map write guard
@@ -1960,6 +1993,7 @@ jobs:
           python3 -I server/tools/install_temple_art_test.py
           python3 -I server/tools/install_decor_flames_test.py
           python3 -I server/tools/install_cliff_art_test.py
+          python3 -I server/tools/install_ruined_heaven_test.py
 
       - name: Base NPC script names (patch_base_npcs.py step 5, the letter case of the script file)
         if: env.CI_ALL == 'true'

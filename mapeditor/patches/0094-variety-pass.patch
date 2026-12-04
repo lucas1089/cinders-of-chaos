@@ -1,0 +1,746 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:18:00 +0000
+Subject: [PATCH 5/6] Variety pass: seeded variants of the selected grounds and
+ decoration
+
+A painted area often repeats one ground or one flower. The base
+"Randomize Selection" rolls every selected ground again, at random,
+grounds only. The variety pass is seeded, swaps only a share, reaches
+decoration too and keeps every item's place in the stack. The rules
+are in a new core without Qt, editor/core/cindersvariety.h, tested by
+mapeditor/tools/variety_core_test.cpp.
+
+The families come from brushes.json: the items of each ground brush,
+and the singles of each alternate of a doodad brush (an alternate is
+one turn or shape, so a variant never turns a doodad). A family needs
+two ids; a variant with chance 0 can be swapped away but is never
+picked; an id in two families keeps the first. Borders, walls and
+every item outside the families stay, and a ground keeps its brush,
+so the borders stay right.
+
+Each item is decided by a hash of the seed, its position and its
+place in the stack: it is swapped when the first draw is under the
+ratio, and gets another variant of its family by chance weight. A
+ground variant only replaces the ground, a doodad variant only an
+item above it. The same seed gives the same map.
+
+Select > "Variety pass... (Passada de variedade)" and the right-click
+menu open the dialog: ratio slider (0-100 %), seed and New, grounds
+and decoration switches, Preview (blue a ground, yellow decoration),
+Apply (the ids swapped in place, one undo step), Clear preview, Undo.
+The selection of the floor shown, at most 1024 x 1024. Hotkey
+cinders_variety, a card on the tools hub (Fix) and the command
+palette.
+
+Result: a painted field or floor looks less repeated without losing
+its borders.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cindersvariety.h                  | 179 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   4 +
+ editor/map/mapview_cinders_p.h                |   4 +
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/map/mapview_cindersvariety.cpp         | 114 +++++++++++
+ editor/qml/EditorScene.qml                    |  18 +-
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |  10 +
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ editor/qml/dialogs/CindersVarietyDialog.qml   | 144 ++++++++++++++
+ editor/qml/tools/CindersVarietyDialogTool.qml |  11 ++
+ 14 files changed, 497 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersvariety.h
+ create mode 100644 editor/map/mapview_cindersvariety.cpp
+ create mode 100644 editor/qml/dialogs/CindersVarietyDialog.qml
+ create mode 100644 editor/qml/tools/CindersVarietyDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5cf7994..f911a73 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -224,6 +224,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderslocks.cpp
+     editor/map/mapview_cindersshowonly.cpp
+     editor/map/mapview_cindersfloodfill.cpp
++    editor/map/mapview_cindersvariety.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -274,6 +275,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderslocks.h
+     editor/core/cindersshowonly.h
+     editor/core/cindersfloodfill.h
++    editor/core/cindersvariety.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 2d02d53..c535f31 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -105,6 +105,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
++    editor/qml/dialogs/CindersVarietyDialog.qml
+     editor/qml/dialogs/CindersLightFillDialog.qml
+     editor/qml/dialogs/CindersThinDialog.qml
+     editor/qml/dialogs/CindersLinkDialog.qml
+@@ -220,6 +221,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSpawnFillDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
++    editor/qml/tools/CindersVarietyDialogTool.qml
+     editor/qml/tools/CindersLightFillDialogTool.qml
+     editor/qml/tools/CindersThinDialogTool.qml
+     editor/qml/tools/CindersLinkDialogTool.qml
+diff --git a/editor/core/cindersvariety.h b/editor/core/cindersvariety.h
+new file mode 100644
+index 0000000..7ca5094
+--- /dev/null
++++ b/editor/core/cindersvariety.h
+@@ -0,0 +1,179 @@
++#ifndef CINDERSVARIETY_H
++#define CINDERSVARIETY_H
++
++// "Variety pass (Passada de variedade)" of the map editor (Cinders of Chaos): in a selection, a share of the grounds and
++// decoration items is swapped for another variant of the same brush, so a painted area stops repeating one look.
++//
++//  - the families come from the brushes file: the "items" of each ground brush, and the "singles" of each alternate
++//    of a doodad brush (an alternate is one turn or shape of the doodad, so its variants never cross alternates);
++//    a family needs two ids or more; an id in two families keeps the first (grounds first, then doodads by name)
++//  - a variant with chance 0 can be swapped away but is never picked
++//  - border items, wall items and anything else outside the families are never touched, so the borders stay right:
++//    a ground keeps its brush
++//  - each item is decided by a hash of the seed, its position and its place in the stack: it is swapped when its
++//    first draw is under the ratio (0-100 %), and gets a variant other than its own, by chance weight, from the
++//    second draw. The same seed gives the same result every time
++//
++// Header only, plain C++17, no Qt; the JSON is cindersjson.h (0040). Tested by mapeditor/tools/variety_core_test.cpp.
++
++#include "cindersjson.h"
++
++#include <cstdint>
++#include <map>
++#include <string>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++namespace cinders_variety {
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label menuLabel() { return {"Variety pass", "Passada de variedade"}; }
++
++struct Family {
++    std::string name;  // "ground:grass" or "doodad:flowers#0"
++    bool ground = false;
++    std::vector<std::pair<int, int>> ids;  // id, chance
++};
++
++struct Table {
++    std::vector<Family> families;
++    std::unordered_map<int, int> familyOf;  // id -> index
++
++    int find(int id) const
++    {
++        const auto it = familyOf.find(id);
++        return it == familyOf.end() ? -1 : it->second;
++    }
++
++    void addFamily(Family f)
++    {
++        if (f.ids.size() < 2) return;
++        int pickable = 0;
++        for (const auto &p : f.ids) pickable += p.second > 0 ? 1 : 0;
++        if (pickable == 0) return;
++        const int index = static_cast<int>(families.size());
++        for (const auto &p : f.ids) familyOf.emplace(p.first, index);
++        families.push_back(std::move(f));
++    }
++
++    // the "grounds" and "doodads" objects of a brushes file
++    bool fromBrushes(const cinders_json::Value &root, std::string *error = nullptr)
++    {
++        families.clear();
++        familyOf.clear();
++        if (!root.isObject()) {
++            if (error) *error = "not a brushes file";
++            return false;
++        }
++        auto pairs = [](const cinders_json::Value *arr, std::vector<std::pair<int, int>> &out) {
++            if (!arr || !arr->isArray()) return;
++            for (const auto &it : arr->arr)
++                if (it.isArray() && it.arr.size() >= 2 && it.arr[0].isNumber() && it.arr[1].isNumber()) {
++                    const int id = it.arr[0].asInt(), chance = it.arr[1].asInt();
++                    bool seen = false;
++                    for (const auto &p : out) seen = seen || p.first == id;
++                    if (id > 0 && !seen) out.emplace_back(id, chance < 0 ? 0 : chance);
++                }
++        };
++        // std::map keeps the order by name, so the first family of an id is the same on every machine
++        std::map<std::string, const cinders_json::Value *> grounds, doodads;
++        if (const cinders_json::Value *gs = root.get("grounds"); gs && gs->isObject())
++            for (const auto &kv : gs->obj) grounds[kv.first] = &kv.second;
++        if (const cinders_json::Value *ds = root.get("doodads"); ds && ds->isObject())
++            for (const auto &kv : ds->obj) doodads[kv.first] = &kv.second;
++        if (grounds.empty() && doodads.empty()) {
++            if (error) *error = "no \"grounds\" or \"doodads\"";
++            return false;
++        }
++        for (const auto &[name, v] : grounds) {
++            Family f;
++            f.name = "ground:" + name;
++            f.ground = true;
++            pairs(v->get("items"), f.ids);
++            addFamily(std::move(f));
++        }
++        for (const auto &[name, v] : doodads) {
++            const cinders_json::Value *alts = v->get("alternates");
++            if (!alts || !alts->isArray()) continue;
++            for (size_t a = 0; a < alts->arr.size(); ++a) {
++                Family f;
++                f.name = "doodad:" + name + "#" + std::to_string(a);
++                pairs(alts->arr[a].get("singles"), f.ids);
++                addFamily(std::move(f));
++            }
++        }
++        return true;
++    }
++};
++
++inline uint64_t mix(uint64_t z)
++{
++    z += 0x9e3779b97f4a7c15ull;
++    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
++    z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
++    return z ^ (z >> 31);
++}
++
++// a number in [0, 1) from the seed, the place and a salt
++inline double unit(uint32_t seed, int x, int y, int z, int slot, uint32_t salt)
++{
++    uint64_t h = mix(seed ^ (static_cast<uint64_t>(salt) << 32));
++    h = mix(h ^ static_cast<uint64_t>(static_cast<uint32_t>(x)));
++    h = mix(h ^ (static_cast<uint64_t>(static_cast<uint32_t>(y)) << 1));
++    h = mix(h ^ (static_cast<uint64_t>(static_cast<uint32_t>(z)) << 2) ^ (static_cast<uint64_t>(static_cast<uint32_t>(slot)) << 40));
++    return static_cast<double>(h >> 11) / 9007199254740992.0;
++}
++
++struct Options {
++    uint32_t seed = 1;
++    int ratio = 50;  // percent of the family items swapped
++    bool grounds = true;
++    bool decoration = true;
++};
++
++// the new id of the item `id` at x, y, z, stack place `slot`, or 0 when it stays
++inline int pick(const Table &t, const Options &o, int x, int y, int z, int slot, int id)
++{
++    const int fi = t.find(id);
++    if (fi < 0) return 0;
++    const Family &f = t.families[static_cast<size_t>(fi)];
++    if (f.ground ? !o.grounds : !o.decoration) return 0;
++    const int ratio = o.ratio < 0 ? 0 : (o.ratio > 100 ? 100 : o.ratio);
++    if (unit(o.seed, x, y, z, slot, 0x7a11) * 100.0 >= ratio) return 0;
++    long total = 0;
++    for (const auto &p : f.ids)
++        if (p.first != id) total += p.second;
++    if (total <= 0) return 0;
++    const double r = unit(o.seed, x, y, z, slot, 0x5eed) * static_cast<double>(total);
++    long acc = 0;
++    for (const auto &p : f.ids) {
++        if (p.first == id || p.second <= 0) continue;
++        acc += p.second;
++        if (r < static_cast<double>(acc)) return p.first;
++    }
++    for (auto it = f.ids.rbegin(); it != f.ids.rend(); ++it)
++        if (it->first != id && it->second > 0) return it->first;
++    return 0;
++}
++
++struct Counts {
++    int grounds = 0, decoration = 0, considered = 0;
++};
++
++// the status line: "Variety pass: 12 grounds and 4 decoration items swapped of 40 (...)"
++inline std::string summary(const Counts &c, bool preview, bool pt)
++{
++    const std::string g = std::to_string(c.grounds), d = std::to_string(c.decoration), n = std::to_string(c.considered);
++    if (pt)
++        return std::string(preview ? "Prévia: " : "") + g + " chãos e " + d + " decorações trocados de " + n + " com variantes.";
++    return std::string(preview ? "Preview: " : "") + g + " grounds and " + d + " decoration items swapped of " + n
++           + " with variants.";
++}
++
++} // namespace cinders_variety
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 525a31a..e7e28b4 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -141,6 +141,7 @@ const Command commands[] = {
+     {"cinders_show_all", "Show everything (Show only off)", "View", "", "editor"},
+     {"cinders_fill_enclosed", "Fill enclosed area", "Tools", "", "editor"},
+     {"cinders_select_enclosed", "Select enclosed area", "Tools", "", "editor"},
++    {"cinders_variety", "Variety pass", "Select", "", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 0d0cf14..320dbf6 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1219,6 +1219,10 @@ public:
+     // region of one ground round the tile filled with the palette's ground brush and bordered, one undo step, or
+     // selected; an open region is refused
+     Q_INVOKABLE QVariantMap cindersFillEnclosed(int x, int y, int z, bool selectOnly);
++    // Cinders of Chaos: "Variety pass (Passada de variedade)" (editor/core/cindersvariety.h): a seeded share of the
++    // selected grounds and decoration swapped for other variants of their brush, borders kept, one undo step
++    Q_INVOKABLE QVariantMap cindersVarietyPass(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearVariety();
+     bool cindersLocksShown() const;
+     void setCindersLocksShown(bool on);
+     bool cindersNotesShown() const { return m_cindersNotesShown; }
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 25ec348..8ed06d5 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -53,6 +53,7 @@
+ #include "cinderslocks.h"
+ #include "cindersshowonly.h"
+ #include "cindersfloodfill.h"
++#include "cindersvariety.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -82,6 +83,9 @@ struct CindersRuleState {
+     int sampleTiles = 0;
+     // the ground brushes of the editor's brushes.json (colour sketch, road brush)
+     bool groundsLoaded = false;
++    // the variety families of brushes.json (ground items, doodad alternates), read with the grounds
++    cinders_variety::Table variety;
++    bool varietyLoaded = false;
+     QString groundsError;
+     cinders_tile::GroundTable grounds;
+     cinders_json::Value brushesRoot;
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 4defe82..dbbcd63 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -98,6 +98,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("showOnly")) return {"Show only", "Mostrar só"};
+     if (key == QLatin1String("showAll")) return {"Show everything", "Mostrar tudo"};
+     if (key == QLatin1String("fillEnclosed")) return {cinders_floodfill::menuLabel().en, cinders_floodfill::menuLabel().pt};
++    if (key == QLatin1String("variety")) return {cinders_variety::menuLabel().en, cinders_variety::menuLabel().pt};
+     if (key == QLatin1String("selectEnclosed")) return {cinders_floodfill::selectLabel().en, cinders_floodfill::selectLabel().pt};
+     return {"", ""};
+ }
+diff --git a/editor/map/mapview_cindersvariety.cpp b/editor/map/mapview_cindersvariety.cpp
+new file mode 100644
+index 0000000..996d0a2
+--- /dev/null
++++ b/editor/map/mapview_cindersvariety.cpp
+@@ -0,0 +1,114 @@
++// Cinders of Chaos: the map's right-click and Select menu "Variety pass... (Passada de variedade)"
++// (editor/core/cindersvariety.h). In the selected tiles of the floor shown, a share of the grounds and decoration items
++// is swapped for another variant of the same brush: the items of a ground brush, the singles of one alternate of a
++// doodad brush (brushes.json). The draw is seeded, so the same seed gives the same map. Borders, walls and every item
++// outside those families stay, and a ground keeps its brush, so the borders stay right. Preview marks the tiles that
++// change; Apply swaps the ids in place in one undo step.
++//
++// Next to the base "Randomize Selection": that one rolls every selected ground again at random; this one is seeded,
++// swaps only a share (the ratio), also reaches decoration, and keeps every item's place in the stack.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <algorithm>
++
++namespace cvr = cinders_variety;
++
++namespace {
++
++constexpr int kVarietySide = 1024;
++constexpr uint32_t kGroundMark = 0x9038b0ffu;
++constexpr uint32_t kDecorMark = 0x90ffd23au;
++
++} // namespace
++
++// options: preview, seed, ratio (0-100), grounds, decoration
++QVariantMap MapView::cindersVarietyPass(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    QString error;
++    if (!cindersLoadGrounds(&error)) return fail(QStringLiteral("Variety pass: %1").arg(error));
++    CindersRuleState &st = cindersState();
++    if (!st.varietyLoaded) {
++        std::string bad;
++        if (!st.variety.fromBrushes(st.brushesRoot, &bad)) return fail(QStringLiteral("Variety pass: brushes.json: %1").arg(QString::fromStdString(bad)));
++        st.varietyLoaded = true;
++    }
++    const int z = m_navigationController.floor();
++    int x0, y0, x1, y1;
++    if (!cindersSelectionBox(z, x0, y0, x1, y1)) return fail(QStringLiteral("Variety pass: select tiles of this floor first (selecione os tiles)."));
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kVarietySide || h > kVarietySide) return fail(QStringLiteral("Variety pass: at most %1 x %1 tiles.").arg(kVarietySide));
++
++    cvr::Options o;
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    o.ratio = std::clamp(options.value(QStringLiteral("ratio"), 50).toInt(), 0, 100);
++    o.grounds = options.value(QStringLiteral("grounds"), true).toBool();
++    o.decoration = options.value(QStringLiteral("decoration"), true).toBool();
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++    if (!o.grounds && !o.decoration) return fail(QStringLiteral("Variety pass: turn on grounds or decoration (chãos ou decoração)."));
++
++    struct Swap {
++        int x, y, index, id;
++        bool ground;
++    };
++    std::vector<Swap> swaps;
++    cvr::Counts counts;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            if (!m_selectionController.selected().contains(selKey(tile.x, tile.y, z))) return;
++            for (size_t i = 0; i < tile.items.size(); ++i) {
++                const int id = tile.items[i].server_id;
++                const int fi = st.variety.find(id);
++                if (fi < 0) continue;
++                const bool ground = st.variety.families[static_cast<size_t>(fi)].ground;
++                if (ground != (i == 0)) continue;  // a ground variant only as the ground, a doodad variant only above it
++                ++counts.considered;
++                const int next = cvr::pick(st.variety, o, tile.x, tile.y, z, static_cast<int>(i), id);
++                if (next <= 0 || next == id) continue;
++                swaps.push_back({tile.x, tile.y, static_cast<int>(i), next, ground});
++                (ground ? counts.grounds : counts.decoration) += 1;
++            }
++        });
++    }
++
++    if (preview) {
++        std::vector<uint32_t> argb(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++        for (const Swap &s : swaps) {
++            uint32_t &c = argb[static_cast<size_t>(s.y - y0) * static_cast<size_t>(w) + static_cast<size_t>(s.x - x0)];
++            if (!c || s.ground) c = s.ground ? kGroundMark : kDecorMark;
++        }
++        cindersSetMarks("variety", x0, y0, z, w, h, std::move(argb));
++    } else {
++        cindersDropMarks("variety");
++        if (!swaps.empty()) {
++            std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++            CindersEditSave save;
++            cindersBeginEdit(save);
++            for (const Swap &s : swaps)
++                if (m_otbm->setItemServerIdAt(s.x, s.y, z, s.index, static_cast<uint16_t>(s.id))) onTileEdited(s.x, s.y, z);
++            cindersEndEdit(save, {});
++            refreshAfterEdit(0);
++            emit contentUpdated();
++            update();
++        }
++    }
++    const QString log = QString::fromStdString(cvr::summary(counts, preview, false)) + QStringLiteral(" (")
++                        + QString::fromStdString(cvr::summary(counts, preview, true)) + QStringLiteral(")")
++                        + (preview || swaps.empty() ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("changed"), static_cast<int>(swaps.size()));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearVariety() { cindersDropMarks("variety"); }
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 8a671ad..89d5d79 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersVarietyLoader: cindersVarietyLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -430,6 +430,7 @@ DmeWindow {
+         cindersThinDialog: cindersThinDialog
+         cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
++        cindersVarietyDialog: cindersVarietyDialog
+         cindersPlateauDialog: cindersPlateauDialog
+         cindersSpawnFillDialog: cindersSpawnFillDialog
+         cindersPlanExportDialog: cindersPlanExportDialog
+@@ -1483,6 +1484,7 @@ DmeWindow {
+         onCindersPlateauRequested: cindersPlateauDialog.open()
+         onCindersSmoothRequested: cindersSmoothDialog.open()
+         onCindersRoomSaveRequested: cindersRoomSave.open()
++        onCindersVarietyRequested: cindersVarietyDialog.open()
+         onCindersLockSelectionRequested: cindersLockSelection.open()
+         onCindersLightFillRequested: cindersLightFillDialog.open()
+         onCindersThinRequested: cindersThinDialog.open()
+@@ -1825,6 +1827,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: a seeded share of the selected grounds and decoration swapped for other variants of their brush
++    QtObject {
++        id: cindersVarietyDialog
++        function open() {
++            if (!cindersVarietyLoader.ensureLoaded()) return false;
++            cindersVarietyLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersVarietyLoader
++        toolSource: Qt.resolvedUrl("tools/CindersVarietyDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos: the fewest lights of a kit that lift the selection's dark tiles
+     QtObject {
+         id: cindersLightFillDialog
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index c1a93a9..2a91d5f 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -74,6 +74,7 @@ Rectangle {
+         ListElement { group: "Fix (Corrigir)"; en: "Replace and swap items"; pt: "Trocar e substituir itens"; help: "Item rules (one for another, a swap, a share) over the map or the selection."; cmd: "replace_swap_items"; open: "Replace and swap items"; toggle: ""; where: "" }
+         ListElement { group: "Fix (Corrigir)"; en: "Edit spawns in selection"; pt: "Editar spawns na seleção"; help: "Radius, time and monsters of every spawn of the selection at once."; cmd: "edit_spawns_selection"; open: "Edit Spawns in Selection"; toggle: ""; where: "" }
+         ListElement { group: "Fix (Corrigir)"; en: "Select same"; pt: "Selecionar iguais"; help: "Tiles of the same brush or group as the one clicked."; cmd: ""; open: ""; toggle: ""; where: "Right-click on the map > Select Same" }
++        ListElement { group: "Fix (Corrigir)"; en: "Variety pass"; pt: "Passada de variedade"; help: "A seeded share of the selected grounds and decoration swapped for other variants of their brush; borders kept. Preview first."; cmd: "cinders_variety"; open: "Variety pass..."; toggle: ""; where: "" }
+         // Data
+         ListElement { group: "Data (Dados)"; en: "Action and unique IDs"; pt: "IDs de ação e únicos"; help: "Every action and unique id of the map against the server data and the reserved ranges."; cmd: "action_unique_ids"; open: "Action and unique IDs"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Export area plan"; pt: "Exportar plano de área"; help: "The selection written as an area plan for the area planner (File > Export)."; cmd: "export_area_plan"; open: "Export area plan"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 38fec21..e8f75a7 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -84,6 +84,7 @@ DmeMenuBar {
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
++    property var cindersVarietyDialog
+     property var cindersPlateauDialog
+     property var cindersSpawnFillDialog
+     required property var themeDialog
+@@ -711,6 +712,15 @@ DmeMenuBar {
+         }
+         DmeMenuItem { action: hotkeyAction_borderize_selection }
+         DmeMenuItem { action: hotkeyAction_randomize_selection }
++        // Cinders of Chaos: a seeded share of the selected grounds and decoration swapped for other variants, borders kept
++        Action {
++            id: hotkeyAction_cinders_variety
++            shortcut: menuBar.commandShortcut("cinders_variety")
++            text: menuBar.mapView.cindersRuleLabel("variety") + "..."
++            enabled: menuBar.mapView.selectionCount > 0
++                     && menuBar.cindersVarietyDialog !== null && menuBar.cindersVarietyDialog !== undefined
++            onTriggered: menuBar.cindersVarietyDialog.open()
++        }
+         DmeMenuItem { action: hotkeyAction_select_same }
+         DmeMenuItem { action: hotkeyAction_replace_same }
+         // Cinders of Chaos: the selected tiles saved as a room library entry next to the map (<map>.rooms/)
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 24a5d4a..756aedb 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -28,6 +28,7 @@ Item {
+     signal cindersLightFillRequested()
+     signal cindersSmoothRequested()
+     signal cindersRoomSaveRequested()
++    signal cindersVarietyRequested()
+     signal cindersLockSelectionRequested()
+     signal cindersPlateauRequested()
+     signal cindersSpawnFillRequested()
+@@ -488,6 +489,12 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersLockSelectionRequested()
+             }
++            // Cinders of Chaos: a seeded share of the selected grounds and decoration swapped for other variants
++            Action {
++                text: mapView.cindersRuleLabel("variety") + "..."
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersVarietyRequested()
++            }
+             // Cinders of Chaos: the fewest lights of a kit that lift the selection's dark tiles
+             Action {
+                 text: mapView.cindersRuleLabel("lightFill")
+diff --git a/editor/qml/dialogs/CindersVarietyDialog.qml b/editor/qml/dialogs/CindersVarietyDialog.qml
+new file mode 100644
+index 0000000..c6048c8
+--- /dev/null
++++ b/editor/qml/dialogs/CindersVarietyDialog.qml
+@@ -0,0 +1,144 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the map's right-click and Select menu "Variety pass... (Passada de variedade)" on a selection
++// (editor/core/cindersvariety.h). A seeded share (the ratio) of the selected grounds and decoration items is swapped
++// for other variants of the same brush; borders, walls and other items stay. Preview marks the tiles that change (blue
++// a ground, yellow decoration); Apply swaps them in one undo step.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string logText: ""
++
++    title: mapCtrl.cindersRuleLabel("variety")
++    width: 440
++    height: 340
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersVariety"
++        property int ratio: 40
++        property int seed: 1
++        property bool grounds: true
++        property bool decoration: true
++    }
++
++    function run(preview) {
++        const r = mapCtrl.cindersVarietyPass({
++            preview: preview,
++            ratio: saved.ratio,
++            seed: saved.seed,
++            grounds: saved.grounds,
++            decoration: saved.decoration
++        });
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && (!r.success || !preview))
++            appCtrl.showToast(r.success ? r.changed + " items swapped" : logText);
++    }
++
++    onClosed: mapCtrl.cindersClearVariety()
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 6
++            Text {
++                width: 150
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Ratio (Proporção): " + saved.ratio + "%"
++                color: "#c9d1d9"
++            }
++            Slider {
++                width: 240
++                from: 0
++                to: 100
++                stepSize: 5
++                value: saved.ratio
++                onMoved: saved.ratio = Math.round(value)
++            }
++        }
++        Row {
++            spacing: 6
++            Text {
++                width: 150
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Seed (Semente)"
++                color: "#c9d1d9"
++            }
++            DmeSpinBox {
++                width: 100
++                from: 1
++                to: 999999
++                value: saved.seed
++                onValueModified: saved.seed = value
++            }
++            DmeButton {
++                text: "New"
++                width: 44
++                onClicked: saved.seed = 1 + Math.floor(Math.random() * 999998)
++            }
++        }
++        Row {
++            spacing: 12
++            CheckBox {
++                text: "Grounds (Chãos)"
++                checked: saved.grounds
++                onToggled: saved.grounds = checked
++            }
++            CheckBox {
++                text: "Decoration (Decoração)"
++                checked: saved.decoration
++                onToggled: saved.decoration = checked
++            }
++        }
++        Text {
++            width: 410
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: "Variants come from brushes.json: the items of a ground brush, the singles of one doodad alternate. Borders, walls and other items stay. The same seed gives the same result."
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                text: "Preview"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                objectName: "cindersVarietyApply"
++                text: "Apply (Aplicar)"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(false)
++            }
++            DmeButton {
++                text: "Clear preview"
++                onClicked: dialog.mapCtrl.cindersClearVariety()
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 410
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersVarietyDialogTool.qml b/editor/qml/tools/CindersVarietyDialogTool.qml
+new file mode 100644
+index 0000000..53297a1
+--- /dev/null
++++ b/editor/qml/tools/CindersVarietyDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersVarietyDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersVarietyLoader.active = false)
++}

@@ -678,6 +678,27 @@
      "source": "https://github.com/dewral/DewralMapEditor"
     },
     {
+     "name": "Python (Windows embeddable package)",
+     "author": "the Python Software Foundation",
+     "licence": "Python Software Foundation License Version 2 (LICENSE.txt inside mapeditor\\worldgen\\python)",
+     "use": "running our world generator from the map editor's File > New world (O856); version 3.12.10, shipped in the Windows package (mapeditor\\worldgen\\python), its download checked by sha256 (mapeditor/tools/pack_worldgen.py)",
+     "source": "https://www.python.org/"
+    },
+    {
+     "name": "NumPy",
+     "author": "the NumPy Developers",
+     "licence": "BSD-3-Clause (the licence files inside mapeditor\\worldgen\\python\\Lib\\site-packages\\numpy-2.2.6.dist-info), with the bundled OpenBLAS (BSD-3-Clause) and its runtime libraries",
+     "use": "the map checks the world generator runs after a new world (O856); version 2.2.6, shipped in the Windows package next to the map editor",
+     "source": "https://numpy.org/"
+    },
+    {
+     "name": "LuaJIT (standalone program)",
+     "author": "Mike Pall",
+     "licence": "MIT",
+     "use": "the area planner that the world generator runs for every hunt, city and sewer (O856); luajit.exe built from commit 96f7b29 of the v2.1 branch, shipped in the Windows package (mapeditor\\worldgen\\luajit)",
+     "source": "https://luajit.org/"
+    },
+    {
      "name": "Dotsmith",
      "author": "Michael Araque",
      "licence": "MIT (Copyright (c) 2026 Michael Araque); the notice is kept in the header of each adapted tool",
