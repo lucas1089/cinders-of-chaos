@@ -441,5 +441,7 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
     A monster with a weapon, staff or wings animates in mode `v3`, the part named in the action ("gripping the staff upright in every frame").
     Check every frame of every direction for it before showing, and that the hand touches the weapon (seen from behind it often floats beside the body: name the gripping hand in that direction's action).
 - **Sources.** Our words only. Ideas from other studios are written in words, never their pictures.
-  Purchased or third-party art never goes to any AI or web service. Check `get_balance` before spending.
+  Purchased or third-party art never goes to PixelLab or any other generator or web service. Check `get_balance` before spending.
+- **Viewing (owner 2026-12-04).** Claude may look at every picture of the game: our art, purchased packs, donor clients, the owner's sprite library, menus, screenshots.
+  The owner holds permission for all of it, or it was donated. Viewing is for judging and choosing; the rules on git and credits still hold.
 - **Previews** are MP4: before / after, four directions, and one scene on a pair floor.
