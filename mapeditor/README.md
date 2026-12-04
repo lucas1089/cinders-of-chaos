@@ -193,6 +193,12 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0087 learn-classes-review | Learn from Map asks Review grounds first: the class of every ground id can be changed (O851, below). | None (feature) | n/a |
 | 0088 fill-empty-only | Tools > Place only on empty tiles for the generators; N tiles kept in the status line (O851, below). | None (feature) | n/a |
 | 0089 editor-followups | Esc cancels the teleport B pick, hole and ladder ids checked, safe spots in Check before saving, bridges by name (O852, below). | None (feature) | n/a |
+| 0090 room-save | Select > Save selection to room library: the selection as a library room next to the map, <map>.rooms/ (O853, below). | None (feature) | n/a |
+| 0091 region-lock | Region locks: rectangles that refuse every edit, a dock and an overlay; <map>.locks.json (O853, below). | None (feature) | n/a |
+| 0092 show-only | View > Show only: the map drawn with some kinds of things only, with presets (O853, below). | None (feature) | n/a |
+| 0093 fill-enclosed | Tools > Fill enclosed area / Select enclosed area at the hovered tile (O853, below). | None (feature) | n/a |
+| 0094 variety-pass | Select > Variety pass: a seeded share of grounds and decoration swapped for other variants of their brush (O853, below). | None (feature) | n/a |
+| 0095 wall-fix | Select > Fix walls in selection: wall pieces laid again from the wall brushes (O853, below). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -940,6 +946,44 @@ editor follow-ups (O852)").
   north, south), lowest id first; with no heading word, the first two plain bridges.
 
 **Checked here.** The series 0001-0089 applies with `check_patches.sh`. The changed C++ passes `-fsyntax-only` against
+the Qt 6.4 headers and the QML parses with `qmlformat`. Not built on Windows yet; not tried on a map yet.
+
+## More tools (O853)
+
+Six tools in patches 0090-0095, one each. Each has a pure core in `editor/core/` (no Qt) and a g++ test in
+`mapeditor/tools/` (CI step "Map editor more tools (O853)"). Each has English and pt-BR text, a hotkey command, a
+command palette entry and a card in the tools hub.
+
+- **Save selection to room library (0090, `cindersroomsave.h`).** Select menu or right-click. Name and tags are asked.
+  The entry and its chunk go to `<map folder>/<map name>.rooms/` (entries/ and imports/), in the format the library
+  of 0086 reads. Saved rooms list first in the library dock, can be searched by tag and deleted. A map inside the
+  repository folder is refused. Creatures, spawns, house ids and item text or contents are not kept: the status line
+  counts them.
+- **Region locks (0091, `cinderslocks.h`).** A lock is a rectangle of one floor. While it is on, the map reader puts
+  every edited tile of it back when the edit ends and the status line says how many. Locks are made from the
+  selection or in the Region locks dock, and kept in `<map>.locks.json`. View > Show locks draws them.
+- **Show only (0092, `cindersshowonly.h`).** View > Show only: ground, borders, walls, decoration, items, creatures,
+  spawns, zones, and presets (terrain, structure, decoration only, loot, creatures and spawns, ground only). Only the
+  drawing changes; editing still sees every item. Show everything turns it off.
+- **Fill enclosed area (0093, `cindersfloodfill.h`).** Tools menu or right-click, at the hovered tile. The region of
+  the same ground (or no ground), closed by walls, blocking items or another ground, is filled with the palette's
+  ground brush and bordered again, or only selected. An open region is refused ("it leaks"), as is one over 65536
+  tiles.
+- **Variety pass (0094, `cindersvariety.h`).** Select menu or right-click. A dialog asks the seed, the share and
+  grounds and / or decoration. Each chosen item may be swapped for another variant of its ground brush or doodad
+  alternate, by chance weight. Borders and walls are never touched. The same seed gives the same result.
+- **Fix walls in selection (0095, `cinderswallfix.h`).** Select menu or right-click. Each wall piece gets the piece
+  its neighbours of the same brush ask for, with the brush's own fallback. A piece already right is kept (windows and
+  variants stay). Doors are never changed; a door out of line is counted.
+
+**Dropped and replaced.** Autosave and recovery was asked for as 0093. The base editor has it already (Preferences,
+autosave and the recovery offer at start), so 0093 is Fill enclosed area instead. The base Randomize Selection swaps
+grounds only, unseeded, on every tile; the variety pass adds a seed, a share, decoration and the stack places.
+
+**Left.** Undo and redo are not refused by a lock, a border at a lock's edge can stay old, and house entry changes are
+not guarded. Show only does not change the minimap. The wall fix counts only neighbours of the same brush.
+
+**Checked here.** The series 0001-0095 applies with `check_patches.sh`. The changed C++ passes `-fsyntax-only` against
 the Qt 6.4 headers and the QML parses with `qmlformat`. Not built on Windows yet; not tried on a map yet.
 
 ## Findings without a patch yet
