@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Install the 106 ruined heaven pieces of our own (O857; client pair 97) into a base server: items.otb and items.xml, so the area
+"""Install the 115 ruined heaven pieces of our own (O857; client pair 97) into a base server: items.otb and items.xml, so the area
 generator's Sky continent and the map editor can hold them.
 
 usage: python3 -I install_ruined_heaven.py DATA_DIR [--dry-run] [--table CSV]
 
 The rows come from the table of client/tools/sprites/gen_ruined_heaven.py (default
-client/tools/sprites/art_import/ruined_heaven.csv; the art is drawn by that script, nothing else is read): client ids 45264..45369,
-appended to pair 97 after the 45,263 items of pair 96, server id = client id + 4000 (49264..49369, the decor flames rule). The kinds:
-  ground   items.otb group 1 (GROUND), speed 100: the five sky grounds in three variants each (cracked marble, rotting gilded floor,
+client/tools/sprites/art_import/ruined_heaven.csv; the art is drawn by that script, nothing else is read): client ids 45264..45378,
+appended to pair 97 after the 45,263 items of pair 96, server id = client id + 4000 (49264..49378, the decor flames rule). The kinds:
+  ground   items.otb group 1 (GROUND), speed 100: the five sky grounds in three variants each, the marble in six (O858: d, e, f
+           appended at the end of the table) (cracked marble, rotting gilded floor,
            blood-soaked marble, grey sickly cloud, ash-strewn marble)
-  void     a ground that blocks (group 1, SOLID): the pale void under the broken edge of the continent, two variants
+  void     a ground that blocks (group 1, SOLID): the dusky open sky under the broken edge of the continent, two variants
   border   ONTOP, top order 1, block nothing: the 12 border pieces of each family in the planner's order and the 8 void edge faces
-  decor    flat on the floor, block nothing (feathers, gold rubble, blood, glass, chains, the broken halo)
-  stump    SOLID | ONTOP, top order 2: pillars, the headless angel, the banner, the burnt altar, the reliquary and the walls
+  decor    flat on the floor, block nothing (feathers, bloody feathers, gold rubble, blood, glass, chains, the broken halo)
+  stump    SOLID | ONTOP, top order 2: pillars, the headless angel, the banner, the burnt altar, the reliquary, the walls and
+           (O858) the fallen giant angel, the collapsed archway, the burnt throne, the broken spears, the shattered bell
 The halo and the altar flicker in four phases (FLAG_ANIMATION) and carry a faint light (level 2). items.xml gives each an article
 and a name ("ruined heaven cracked sky marble a", ...) and nothing else: decor, not loot; names start with "ruined heaven ".
 
@@ -42,7 +44,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 DEFAULT_TABLE = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'ruined_heaven.csv')
 XML_BEGIN = '\t<!-- Chaos ruined heaven pieces of pair 97 (server/tools/install_ruined_heaven.py, do not edit by hand) -->\n'
 XML_END = '\t<!-- end of the Chaos ruined heaven pieces of pair 97 -->\n'
-FIRST_CLIENT, LAST_CLIENT = 45264, 45369
+FIRST_CLIENT, LAST_CLIENT = 45264, 45378
 SERVER_OFFSET = 4000
 SOLID, ONTOP, ANIM = 1, 1 << 13, 1 << 24
 # kind: (otb group, otb flags without the animation flag, top order, speed)

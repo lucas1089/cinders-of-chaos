@@ -2,7 +2,7 @@
 """Tests of gen_ruined_heaven.py (O857): the table rules, the drawing (the same bytes twice, alpha 0 / 255 and 144 only on a glow, the
 theme palettes, every piece holds style_check and its own rules, the cloud tiles both ways, the border sides repeat), the committed
 table, sums and ids file current, the void edge rule, the lit pieces, no file read by the drawing, and `build` / `live` on a small
-synthetic pair (106 items appended, a pair of another md5 or item count refused). No real pair:
+synthetic pair (115 items appended, the O858 second pass at the end, a pair of another md5 or item count refused). No real pair:
 python3 -I client/tools/sprites/gen_ruined_heaven_test.py (numpy, Pillow)."""
 import csv
 import hashlib
@@ -33,7 +33,7 @@ def ok(cond, msg):
 def test_table():
     rows = G.pieces()
     ok(G.table_errors(rows) == [], 'the table holds its rules: %s' % G.table_errors(rows))
-    ok(len(rows) == 106 and [r['client_id'] for r in rows] == list(range(45264, 45370)), '106 pieces at 45264..45369')
+    ok(len(rows) == 115 and [r['client_id'] for r in rows] == list(range(45264, 45379)), '115 pieces at 45264..45378')
     ok(G.FIRST == G.EXPECT_ITEMS + 1 == 45264 and G.PAIR == 97, 'appended after the 45,263 items of pair 96, joins pair 97')
     ok(G.PAIR96_DAT_MD5 == client_pair.PAIR_ASSETS_DAT_MD5 == '5f2ce4ff1d6f78aaf940b8f73d597bec' and client_pair.PAIR_ASSETS == 96,
        'build takes the pair 96 dat only, the newest pair on windows-assets')
@@ -45,7 +45,7 @@ def test_table():
     for r in rows:
         fams.setdefault((r['group'], r['family']), []).append(r)
     for f in G.FAMILIES:
-        ok(len(fams.get(('ground', f), [])) == 3, '%s: three ground variants' % f)
+        ok(len(fams.get(('ground', f), [])) == (6 if f == 'sky_marble' else 3), '%s: its ground variants' % f)
         ok([r['piece'] for r in fams.get(('border', f), [])] == ['lip_' + p for p in G.LIP], '%s: the 12 border pieces in order' % f)
     ok(len(fams.get(('ground', 'sky_void'), [])) == 2, 'two void tiles')
     ok(all(r['kind'] == 'void' for r in fams[('ground', 'sky_void')]), 'the void blocks')
@@ -74,7 +74,7 @@ def test_draw():
     a, b = G.draw_all(), G.draw_all()
     ok(all(len(a[k]) == len(b[k]) and all(np.array_equal(x, y) for x, y in zip(a[k], b[k])) for k in a), 'the same bytes twice')
     ok(G.sums_text(a) == open(G.SUMS, encoding='utf-8').read(), 'ruined_heaven.sums is current')
-    ok(len({G.digest(v) for v in a.values()}) == 106, 'no two pieces alike')
+    ok(len({G.digest(v) for v in a.values()}) == 115, 'no two pieces alike')
     for r in G.pieces():
         fr = a[r['key']]
         ok(len(fr) == int(r['phases']), '%s: %s phase(s)' % (r['key'], r['phases']))
@@ -89,13 +89,21 @@ def test_draw():
     ok(G.seam_problems(a) == [], 'the pieces join: %s' % G.seam_problems(a))
     for k in ('halo', 'altar'):
         ok(len({G.digest([f]) for f in a[k]}) == 4, '%s: the four phases differ (the flicker)' % k)
-    # pale: the marble grounds are light, the blood marble carries red, the void is the palest blue-white
-    marble = np.concatenate([a['sky_marble_%s' % v][0] for v in 'abc'])
-    ok(luma(marble).mean() > 200, 'the sky marble is pale (%d)' % luma(marble).mean())
+    # light but rotting: the marble grounds are pale, the blood marble carries red, the void is a dusky depth far darker than the
+    # floors (O858: not a pale water-blue)
+    marble = np.concatenate([a['sky_marble_%s' % v][0] for v in 'abcdef'])
+    ok(luma(marble).mean() > 190, 'the sky marble is pale (%d)' % luma(marble).mean())
     blood = np.concatenate([a['sky_blood_%s' % v][0] for v in 'abc'])[..., :3].astype(int)
     ok(((blood[..., 0] - blood[..., 1]) > 60).mean() > 0.10, 'the blood marble is soaked in red')
-    void = a['sky_void_a'][0]
-    ok(luma(void).mean() > 200 and void[..., 2].astype(int).mean() >= void[..., 0].astype(int).mean(), 'the void is a pale sky')
+    for v in 'ab':
+        void = a['sky_void_%s' % v][0]
+        ok(luma(void).mean() < 90 and luma(void).std() < 25, 'the void is a dusky, low-contrast depth (%d, %d)'
+           % (luma(void).mean(), luma(void).std()))
+        q = void[..., :3].astype(int)
+        ok((q[..., 2] - q[..., 1]).mean() < 25, 'the void is not water-blue')
+    ok(luma(marble).mean() - luma(a['sky_void_a'][0]).mean() > 100, 'the floors stand out over the void')
+    # the second pass (O858): six marble variants, all different; the blood is not printed stripes
+    ok(len({G.digest(a['sky_marble_%s' % v]) for v in 'abcdef'}) == 6, 'six marble variants')
     ok(G.check(quiet=True) == 0, 'check passes on the repository')
 
 
@@ -133,10 +141,10 @@ def test_pair():
         out = os.path.join(c.dir, 'out')
         ok(G.build(dat, spr, out, want_md5=md5, first=102, expect=101) == 0, 'build on the synthetic pair')
         od, os_ = os.path.join(out, 'Tibia.dat'), os.path.join(out, 'Tibia.spr')
-        ok(G.live(od, os_, first=102, assets=97) == [], 'live: the pair holds the 106 pieces pixel for pixel')
+        ok(G.live(od, os_, first=102, assets=97) == [], 'live: the pair holds the 115 pieces pixel for pixel')
         old = cp.parse_dat(open(dat, 'rb').read())[2]
         new = cp.parse_dat(open(od, 'rb').read())[2]
-        ok(len(new['item']) == len(old['item']) + 106, '106 items appended')
+        ok(len(new['item']) == len(old['item']) + 115, '115 items appended')
         ok(len(new['outfit']) == len(old['outfit']) and len(new['effect']) == len(old['effect'])
            and len(new['missile']) == len(old['missile']), 'outfits, effects and missiles untouched')
         r = cp.check(od, os_, auras={2}, old=(dat, spr))

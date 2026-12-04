@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """python3 -I server/tools/install_ruined_heaven_test.py : install_ruined_heaven.py on the committed table and on synthetic server files
-(106 rows: ids, kinds, names, flags, the two lit pieces; the nodes added and verified, idempotent; the items.xml block added once, kept,
+(115 rows: ids, kinds, names, flags, the two lit pieces; the nodes added and verified, idempotent; the items.xml block added once, kept,
 rewritten on a change, refused when an id is taken outside it; the client pair guard end to end, PAIR_RUINED_HEAVEN = 97, not on
 windows-assets yet; the install_all wiring). No base server needed (O857)."""
 import os, struct, subprocess, sys, tempfile
@@ -34,14 +34,14 @@ def otb(nodes):
 
 
 rows = T.rows_of()
-N = 106
-check(len(rows) == N and [r['client_id'] for r in rows] == list(range(45264, 45264 + N)), 'table: client ids 45264..45369 in order')
-check([r['server_id'] for r in rows] == list(range(49264, 49264 + N)), 'table: server ids 49264..49369 in order')
+N = 115
+check(len(rows) == N and [r['client_id'] for r in rows] == list(range(45264, 45264 + N)), 'table: client ids 45264..45378 in order')
+check([r['server_id'] for r in rows] == list(range(49264, 49264 + N)), 'table: server ids 49264..49378 in order')
 check(C.PAIR_RUINED_HEAVEN == 97 and C.PAIR_ASSETS < C.PAIR_RUINED_HEAVEN, 'the guard needs pair 97, not built on windows-assets yet')
 kinds = {}
 for r in rows:
     kinds[r['kind']] = kinds.get(r['kind'], 0) + 1
-check(kinds == {'ground': 15, 'void': 2, 'border': 68, 'decor': 8, 'stump': 13}, 'kinds: 15 grounds, 2 void, 68 border, 8 decor, 13 stumps (%s)' % kinds)
+check(kinds == {'ground': 18, 'void': 2, 'border': 68, 'decor': 9, 'stump': 18}, 'kinds: 18 grounds, 2 void, 68 border, 9 decor, 18 stumps (%s)' % kinds)
 check(all(r['speed'] == 100 and r['otb_group'] == 1 for r in rows if r['kind'] in ('ground', 'void')), 'grounds: group 1, speed 100')
 check(all(r['otb_flags'] & T.SOLID for r in rows if r['kind'] in ('void', 'stump')), 'the void and the stumps block')
 check(not any(r['otb_flags'] & T.SOLID for r in rows if r['kind'] in ('ground', 'border', 'decor')), 'grounds, borders and decor block nothing')
@@ -53,7 +53,7 @@ check(all(r['name'].startswith('ruined heaven ') for r in rows) and len({r['name
 # items.otb
 base = otb([item_node(2671, 3582)])
 new, c = patch_otb(base, rows)
-check(c['new'] == N and c['updated'] == 0, 'otb: 106 nodes added')
+check(c['new'] == N and c['updated'] == 0, 'otb: 115 nodes added')
 check(verify_otb(new, rows) >= N, 'otb: every node verified')
 again, c2 = patch_otb(new, rows)
 check(again == new and c2['new'] == 0 and c2['updated'] == 0, 'otb: a second run changes nothing')
@@ -67,7 +67,7 @@ except (SystemExit, AssertionError):
 xml = '<?xml version="1.0"?>\n<items>\n\t<item id="2671" name="a ham" />\n</items>\n'
 x1, note = T.patch_xml(xml, rows)
 check('added' in note and x1.count(' name="ruined heaven ') == N and 'name="ruined heaven cracked sky marble a"' in x1,
-      'xml: block added with 106 items')
+      'xml: block added with 115 items')
 x2, note2 = T.patch_xml(x1, rows)
 check(x2 == x1 and 'up to date' in note2, 'xml: a second run keeps the block')
 renamed = [dict(r, name='ruined heaven renamed') if r['key'] == 'halo' else r for r in rows]
@@ -120,10 +120,10 @@ after = snap(d)
 kids, _ = scan(after[os.path.join(d, 'data', 'items', 'items.otb')])
 ids = {k[2]: k[3] for k in kids}
 check(rc == 0 and all(ids.get(r['server_id']) == r['client_id'] for r in rows) and 2400 in ids,
-      'pair 97: 106 nodes with their client ids, the stock node kept (%s)' % out.strip()[-80:])
+      'pair 97: 115 nodes with their client ids, the stock node kept (%s)' % out.strip()[-80:])
 check(os.path.exists(os.path.join(d, 'data', 'items', 'items.otb.bak')), 'items.otb.bak kept')
 xmlb = after[os.path.join(d, 'data', 'items', 'items.xml')]
-check(b'id="49369"' in xmlb and b'ruined heaven burnt altar' in xmlb, 'pair 97: items.xml written')
+check(b'id="49378"' in xmlb and b'ruined heaven burnt altar' in xmlb, 'pair 97: items.xml written')
 rc, out = run(d)
 check(rc == 0 and snap(d) == after, 'pair 97: a second run changes nothing')
 open(os.path.join(d, 'config.lua'), 'w').write('chaosClientPair = 99\n')

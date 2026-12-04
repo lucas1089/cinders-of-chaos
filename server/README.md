@@ -42015,12 +42015,13 @@ market stalls, snowmen, town trees and arches, from a purchased decoration pack 
 
 ## Ruined heaven (O857) (`install_ruined_heaven.py` step `ruinedheaven`, areagen_config.lua `sky`, client pair 97)
 
-The 106 ruined heaven pieces of the Sky continent drawn by `client/tools/sprites/gen_ruined_heaven.py` (client/MANIFEST.md
-"Ruined heaven (O857)"), appended to pair 97 after the 45,263 items of pair 96: client ids 45264 to 45369, server ids 49264 to
-49369 (client id + 4000). Rows from `client/tools/sprites/art_import/ruined_heaven.csv`; ids by key in
+The 115 ruined heaven pieces of the Sky continent drawn by `client/tools/sprites/gen_ruined_heaven.py` (client/MANIFEST.md
+"Ruined heaven (O857)"), appended to pair 97 after the 45,263 items of pair 96: client ids 45264 to 45378, server ids 49264 to
+49378 (client id + 4000; the second pass O858 appended 45370-45378). Rows from `client/tools/sprites/art_import/ruined_heaven.csv`; ids by key in
 `data/lib/chaos_ruined_heaven_ids.lua` (generated). Kinds: grounds (group 1, speed 100), the void (a ground that blocks),
 border and void edge pieces (ONTOP, top order 1), flat decor, and stumps that block (SOLID, ONTOP, top order 2: pillars, the
-angel, the banner, the altar, the reliquary, the walls). The halo and the altar are animated and give a light of level 2.
+angel, the banner, the altar, the reliquary, the walls, and from O858 the fallen giant angel, the collapsed archway, the burnt
+throne, the broken spears and the shattered bell). The halo and the altar are animated and give a light of level 2.
 items.xml names them `ruined heaven ...` (block between marker comments). Same node rules and items.otb.bak as `cliffart`.
 
 Waits for `chaosClientPair >= 97` (`client_pair.PAIR_RUINED_HEAVEN`; `PAIR_ASSETS` stays 96 until the pair is built). Below it
@@ -42030,8 +42031,9 @@ a WARN line and nothing written.
 `sky_marble` 3200, `sky_ash` 3300, `sky_rot` 3400, `sky_blood` 3500), their borders (each floor's lip over a lower sky floor, the
 void faces over the void: a floor north gives the south face, west the east face, both the inner bend, only north-west the outer
 corner), the wall brush `sky` and the theme `sky_ruin` (the world generator's biome of the same name: marble over the void,
-patches of blood, rot, ash and cloud, feathers and blood on the floor, pillars and the angel in the way, the halo and the altar
-as lights, the banner and the reliquary as props). `areagen_core.lua` adds them to cfg only when a def asks for a theme of
+patches of blood, rot, ash and cloud, feathers and blood on the floor, pillars, spears, the bell and the angel in the way, the
+halo and the altar as lights, the banner, the reliquary, the fallen angel, the archway and the throne as props). The marble has
+six variants (O858: 49370-49372, a stone gone and the struck stone rarer). `areagen_core.lua` adds them to cfg only when a def asks for a theme of
 `sky.themes`, and refuses that def unless `opts.clientPair` is 97 or more; every other def, area and held plan keeps its bytes.
 Nothing in the catalogue uses the theme yet. Test: `tests/areagen_sky_test.lua` (server loop), `install_ruined_heaven_test.py`.
 Left: the Python area planner and the editor brushes do not know the sky families.

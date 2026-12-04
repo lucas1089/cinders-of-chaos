@@ -105,3 +105,12 @@ wall_corner,wall,sky,wall_corner,45366,49366,ruined heaven marble wall corner,st
 wall_pole,wall,sky,wall_pole,45367,49367,ruined heaven marble wall pole,stump,2,2,1,0,bottom notwalkable notmoveable,0,8193,2,0,0,0,bloodmoon,a square marble post with a gold band
 wall_gap_h,wall,sky,wall_gap_h,45368,49368,ruined heaven broken wall,stump,2,2,1,0,bottom notwalkable notmoveable,0,8193,2,0,0,0,bloodmoon,"a low broken wall east-west (rubble, blocks)"
 wall_gap_v,wall,sky,wall_gap_v,45369,49369,ruined heaven broken wall north-south,stump,2,2,1,0,bottom notwalkable notmoveable,0,8193,2,0,0,0,bloodmoon,"a low broken wall north-south (rubble, blocks)"
+sky_marble_d,ground,sky_marble,ground_d,45370,49370,ruined heaven cracked sky marble d,ground,1,1,1,0,ground:100 notmoveable minimap:215,1,0,0,100,0,0,azurevigil,"walkable ground, variant d"
+sky_marble_e,ground,sky_marble,ground_e,45371,49371,ruined heaven cracked sky marble e,ground,1,1,1,0,ground:100 notmoveable minimap:215,1,0,0,100,0,0,azurevigil,"walkable ground, variant e"
+sky_marble_f,ground,sky_marble,ground_f,45372,49372,ruined heaven cracked sky marble f,ground,1,1,1,0,ground:100 notmoveable minimap:215,1,0,0,100,0,0,azurevigil,"walkable ground, variant f"
+angel_fallen,decor,sky,angel_fallen,45373,49373,ruined heaven fallen giant angel,stump,3,2,1,0,bottom notwalkable notmoveable,0,8193,2,0,0,0,bloodmoon,"a giant angel statue fallen on its back, the head broken off beside it, one wing snapped, blood under the neck"
+arch_collapsed,decor,sky,arch_collapsed,45374,49374,ruined heaven collapsed archway,stump,2,2,1,0,bottom notwalkable notmoveable,0,8193,2,0,0,0,bloodmoon,"an archway fallen in: one pier standing with the spring of the arch, the other snapped, the voussoirs on the floor"
+throne_burnt,decor,sky,throne_burnt,45375,49375,ruined heaven burnt throne,stump,2,2,1,0,bottom notwalkable notmoveable,0,8193,2,0,0,0,bloodmoon,"a high-backed gilded throne burnt black, blood on the seat"
+spears,decor,sky,spears,45376,49376,ruined heaven broken spears,stump,1,2,1,0,bottom notwalkable notmoveable,0,8193,2,0,0,0,bloodmoon,"broken spears driven into the floor, a torn pennant, blood"
+feathers_bloody,decor,sky,feathers_bloody,45377,49377,ruined heaven bloody feathers,decor,1,1,1,0,notmoveable,0,0,0,0,0,0,bloodmoon,torn feathers scattered in a smear of blood
+bell_shattered,decor,sky,bell_shattered,45378,49378,ruined heaven shattered bell,stump,2,2,1,0,bottom notwalkable notmoveable,0,8193,2,0,0,0,gildcrown,"a great gold bell fallen on its side, cracked open, a shard gone"

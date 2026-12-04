@@ -65,7 +65,8 @@ return {
 		families = {
 			sky_void = {z = 40, grounds = {{49279, 3}, {49280, 1}}, walk = false},
 			sky_cloud = {z = 3100, grounds = {{49273, 2}, {49274, 2}, {49275, 1}}},
-			sky_marble = {z = 3200, grounds = {{49264, 3}, {49265, 1}, {49266, 2}}},
+			-- six marble variants (O858: d, e, f appended at 49370-49372): plain, a stone gone, struck, rot, old blood, chipped
+			sky_marble = {z = 3200, grounds = {{49264, 3}, {49265, 1}, {49266, 1}, {49370, 2}, {49371, 1}, {49372, 2}}},
 			sky_ash = {z = 3300, grounds = {{49276, 2}, {49277, 2}, {49278, 1}}},
 			sky_rot = {z = 3400, grounds = {{49267, 2}, {49268, 2}, {49269, 1}}},
 			sky_blood = {z = 3500, grounds = {{49270, 1}, {49271, 2}, {49272, 2}}}
@@ -100,7 +101,8 @@ return {
 		themes = {
 			-- the ruined heaven (biome sky_ruin of the world generator): cracked sky marble over the void, blood-soaked and
 			-- rotting gilded floors, ash and a grey sickly cloud in patches; feathers, blood, gold rubble, glass and chains
-			-- on the floor, broken pillars and a headless angel in the way, the broken halo and the burnt altar flicker
+			-- on the floor, broken pillars, spears, a shattered bell and a headless angel in the way, a fallen giant angel, a
+			-- collapsed arch and a burnt throne (O858), the broken halo and the burnt altar flicker
 			sky_ruin = {
 				floor = "sky_marble", rock = "sky_void", rimWidth = 2, wall = "sky",
 				roomFloors = {"sky_marble", "sky_blood", "sky_rot"}, bossFloor = "sky_blood",
@@ -112,15 +114,15 @@ return {
 				},
 				decor = {
 					share = 0.09,
-					scatter = {{49352, 4}, {49355, 3}, {49356, 2}, {49353, 2}, {49361, 1}, {49362, 1}, {49354, 1}},
+					scatter = {{49352, 4}, {49355, 3}, {49356, 2}, {49353, 2}, {49361, 1}, {49362, 1}, {49354, 1}, {49377, 2}},
 					clusters = {
 						{per1000 = 5, size = {3, 5}, radius = 1, items = {{49352, 3}, {49355, 2}, {49354, 1}}},
 						{per1000 = 4, size = {2, 4}, radius = 1, items = {{49353, 2}, {49361, 1}, {49362, 1}}}
 					}
 				},
-				obstacles = {share = 0.008, items = {{49349, 3}, {49350, 2}, {49351, 1}}},
+				obstacles = {share = 0.008, items = {{49349, 3}, {49350, 2}, {49351, 1}, {49376, 2}, {49378, 1}}},
 				lights = {per100 = 2, spacing = 7, items = {{49357, 3}, {49359, 1}}},
-				props = {per100 = 2, spacing = 4, items = {{49358, 2}, {49360, 1}}}
+				props = {per100 = 2, spacing = 4, items = {{49358, 2}, {49360, 1}, {49373, 1}, {49374, 1}, {49375, 1}}}
 			}
 		}
 	},

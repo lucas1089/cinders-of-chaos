@@ -6,7 +6,7 @@ local M = {}
 
 M.PAIR = 97
 M.first = 49264
-M.last = 49369
+M.last = 49378
 
 M.items = {
 	["sky_marble_a"] = {id = 49264, w = 1, h = 1, group = "ground", family = "sky_marble", piece = "ground_a"},
@@ -114,7 +114,16 @@ M.items = {
 	["wall_corner"] = {id = 49366, w = 2, h = 2, group = "wall", family = "sky", piece = "wall_corner", walk = false},
 	["wall_pole"] = {id = 49367, w = 2, h = 2, group = "wall", family = "sky", piece = "wall_pole", walk = false},
 	["wall_gap_h"] = {id = 49368, w = 2, h = 2, group = "wall", family = "sky", piece = "wall_gap_h", walk = false},
-	["wall_gap_v"] = {id = 49369, w = 2, h = 2, group = "wall", family = "sky", piece = "wall_gap_v", walk = false}
+	["wall_gap_v"] = {id = 49369, w = 2, h = 2, group = "wall", family = "sky", piece = "wall_gap_v", walk = false},
+	["sky_marble_d"] = {id = 49370, w = 1, h = 1, group = "ground", family = "sky_marble", piece = "ground_d"},
+	["sky_marble_e"] = {id = 49371, w = 1, h = 1, group = "ground", family = "sky_marble", piece = "ground_e"},
+	["sky_marble_f"] = {id = 49372, w = 1, h = 1, group = "ground", family = "sky_marble", piece = "ground_f"},
+	["angel_fallen"] = {id = 49373, w = 3, h = 2, group = "decor", family = "sky", piece = "angel_fallen", walk = false},
+	["arch_collapsed"] = {id = 49374, w = 2, h = 2, group = "decor", family = "sky", piece = "arch_collapsed", walk = false},
+	["throne_burnt"] = {id = 49375, w = 2, h = 2, group = "decor", family = "sky", piece = "throne_burnt", walk = false},
+	["spears"] = {id = 49376, w = 1, h = 2, group = "decor", family = "sky", piece = "spears", walk = false},
+	["feathers_bloody"] = {id = 49377, w = 1, h = 1, group = "decor", family = "sky", piece = "feathers_bloody"},
+	["bell_shattered"] = {id = 49378, w = 2, h = 2, group = "decor", family = "sky", piece = "bell_shattered", walk = false}
 }
 
 return M
