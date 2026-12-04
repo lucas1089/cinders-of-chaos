@@ -1,0 +1,1013 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 10:04:00 +0000
+Subject: [PATCH 5/9] Symmetry painting: strokes and pastes laid again in
+ mirror images
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The brush size box gains "Symmetry Painting (Pintura simétrica)" with
+a mode: mirror left / right, mirror top / bottom, mirror four ways, a
+half turn or quarter turns. The centre is set by the map's right-click
+"Set mirror centre here (Definir centro do espelho aqui)": the clicked
+tile, or the edge or corner of it when the click lies in the outer
+quarter of the tile (a quarter turn needs a tile or a corner; the status
+line says so otherwise). Until one is set the centre is the middle of
+the view. A thin guide line (or a cross for the turns) shows it on the
+map. Tools > "Symmetry Painting" turns it on and off; the switch starts
+off every session, the mode is kept.
+
+With it on, every brush stroke is laid at the stroke's tile and at each
+of its images. A ground, wall, doodad, carpet, table, door or creature
+brush paints its images through its own logic, so borders and wall
+pieces join there as they do by hand. A raw item takes the piece of
+the core: a border piece the piece of its own set in the mirrored slot
+(the borders of brushes.json), a wall piece the slot of its brush whose
+wall bits are mirrored or turned (the walls of brushes.json), any other
+item the id its rotate cycle turns it into (items.otb rotateTo, the
+facing of the first id read from its name). An item with no mirrored
+piece keeps its id and the status line names it. A paste is laid again
+the same way, item by item, inside the paste's undo step (creatures and
+spawns are pasted once). One undo step a stroke, as before.
+
+The rule (the images of a point for each mode round a tile or an edge,
+the border slot, wall bit and facing maps, the stroke with an original
+winning over another edit's image) is a plain C++17 header without Qt:
+editor/core/cindersmirror.h.
+
+MapView gains the cindersMirror, cindersMirrorMode and
+cindersMirrorGuide properties and setCindersMirrorCentreAt()
+(editor/map/mapview_cindersmirror.cpp); paintFootprint() and
+commitPasteAt() hand their tiles to it while it is on. One new hotkey
+command, unbound.
+
+Result: nothing changes until symmetry painting is turned on.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WHWmB5BBQcgggKkXbJNDqe
+---
+ CMakeLists.txt                                |   2 +
+ editor/core/cindersmirror.h                   | 385 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  17 +
+ editor/map/mapview_brush_core.cpp             |   4 +
+ editor/map/mapview_cinders_p.h                |   4 +
+ editor/map/mapview_cindersmirror.cpp          | 226 ++++++++++
+ editor/map/mapview_cindersreach.cpp           |   2 +-
+ editor/map/mapview_cindersrules.cpp           |   7 +
+ editor/map/mapview_selection.cpp              |   1 +
+ editor/qml/components/MainMenuBar.qml         |   9 +
+ editor/qml/components/MapOverlay.qml          |  24 ++
+ editor/qml/components/MapWorkspace.qml        |  11 +
+ .../components/PaletteBrushSizeSelector.qml   |  46 +++
+ 14 files changed, 738 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersmirror.h
+ create mode 100644 editor/map/mapview_cindersmirror.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index aa1f206..a24e785 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -197,6 +197,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersspawnfill.cpp
+     editor/map/mapview_cindersriver.cpp
+     editor/map/mapview_cindersplateau.cpp
++    editor/map/mapview_cindersmirror.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -222,6 +223,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersspawnfill.h
+     editor/core/cindersriver.h
+     editor/core/cindersplateau.h
++    editor/core/cindersmirror.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersmirror.h b/editor/core/cindersmirror.h
+new file mode 100644
+index 0000000..1788541
+--- /dev/null
++++ b/editor/core/cindersmirror.h
+@@ -0,0 +1,385 @@
++#ifndef CINDERSMIRROR_H
++#define CINDERSMIRROR_H
++
++// Symmetry painting for the map editor (Cinders of Chaos): one stroke laid again in its mirror images, so a hall, a
++// shrine or an arena comes out even on both sides without counting tiles.
++//
++//  - modes: mirror X (left / right), mirror Y (top / bottom), both (four ways), turn 2 (half turn) and turn 4
++//    (quarter turns) round a centre; the centre is a tile or a tile edge, kept as doubled coordinates (half tiles)
++//  - images(): an edit at (x, y) -> the positions of its images, the original first, each position once
++//  - Mirror::item(): the id to lay at an image. A border piece takes the piece of its own set in the mirrored slot
++//    (mirror X: e<->w, cne<->cnw, cse<->csw, dne<->dnw, dse<->dsw; mirror Y: n<->s, cne<->cse, cnw<->csw, dne<->dse,
++//    dnw<->dsw; a quarter turn: the clockwise cycles n e s w, cnw cne cse csw, dnw dne dse dsw). A wall piece takes
++//    the slot of its brush whose wall bits (n 1, w 2, e 4, s 8) are mirrored or turned, else the half slot the editor
++//    falls back to (pole, vertical, horizontal, corner). Any other item turns by its rotate cycle (2 or 4 ids that
++//    turn into each other clockwise), else it stays. When the slot it needs is empty the item cannot be mirrored:
++//    `ok` is false and the stroke keeps the original there.
++//  - stroke(): every edit of a stroke with its images; an original always wins over an image of another edit.
++//
++// Header only, plain C++17 on cinderstilecore.h: no Qt. Nothing random: the same stroke gives the same tiles.
++// Tested by mapeditor/tools/mirror_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_mirror {
++
++enum class Mode { MirrorX, MirrorY, Both, Turn2, Turn4 };
++enum class Transform { Identity, MirrorX, MirrorY, Turn90, Turn180, Turn270 };
++
++// a centre in doubled coordinates: x2 = 2 * x for the middle of tile x, 2 * x + 1 for the edge east of tile x
++struct Centre {
++    int x2 = 0, y2 = 0;
++    static Centre tile(int x, int y) { return {2 * x, 2 * y}; }
++    static Centre edge(int x2, int y2) { return {x2, y2}; } // any doubled point
++    bool onTileX() const { return x2 % 2 == 0; }
++    bool onTileY() const { return y2 % 2 == 0; }
++};
++
++struct Point {
++    int x = 0, y = 0;
++    Transform t = Transform::Identity;
++};
++
++inline std::vector<Transform> transformsOf(Mode m)
++{
++    switch (m) {
++    case Mode::MirrorX: return {Transform::Identity, Transform::MirrorX};
++    case Mode::MirrorY: return {Transform::Identity, Transform::MirrorY};
++    case Mode::Both: return {Transform::Identity, Transform::MirrorX, Transform::MirrorY, Transform::Turn180};
++    case Mode::Turn2: return {Transform::Identity, Transform::Turn180};
++    case Mode::Turn4: return {Transform::Identity, Transform::Turn90, Transform::Turn180, Transform::Turn270};
++    }
++    return {Transform::Identity};
++}
++
++// "" when the centre suits the mode, else why not: a quarter turn needs a centre on a tile or on a tile corner
++inline std::string checkCentre(Mode m, const Centre &c)
++{
++    if (m == Mode::Turn4 && ((c.x2 + c.y2) % 2) != 0)
++        return "a quarter turn needs its centre on a tile or on a tile corner, not on the middle of an edge";
++    return "";
++}
++
++// one point under one transform (the centre must pass checkCentre for quarter turns)
++inline Point apply(Transform t, const Centre &c, int x, int y)
++{
++    const int dx = 2 * x - c.x2, dy = 2 * y - c.y2;
++    int nx = dx, ny = dy;
++    switch (t) {
++    case Transform::Identity: break;
++    case Transform::MirrorX: nx = -dx; break;
++    case Transform::MirrorY: ny = -dy; break;
++    case Transform::Turn90: nx = -dy; ny = dx; break; // clockwise on the map (y grows south): north -> east
++    case Transform::Turn180: nx = -dx; ny = -dy; break;
++    case Transform::Turn270: nx = dy; ny = -dx; break;
++    }
++    // c + n is even for every case the centre check lets through
++    return {(c.x2 + nx) / 2, (c.y2 + ny) / 2, t};
++}
++
++// the images of an edit at (x, y): the original first, every position once
++inline std::vector<Point> images(Mode m, const Centre &c, int x, int y)
++{
++    std::vector<Point> out;
++    if (!checkCentre(m, c).empty()) {
++        out.push_back({x, y, Transform::Identity});
++        return out;
++    }
++    for (Transform t : transformsOf(m)) {
++        const Point p = apply(t, c, x, y);
++        bool seen = false;
++        for (const Point &q : out)
++            if (q.x == p.x && q.y == p.y) seen = true;
++        if (!seen) out.push_back(p);
++    }
++    return out;
++}
++
++// ------------------------------------------------------------------ slots
++
++// border slot i -> the slot it becomes (index of cinders_tile::slotNames())
++inline std::array<int, 13> borderPerm(Transform t)
++{
++    static const std::array<int, 13> mx = {{0, 1, 4, 3, 2, 6, 5, 8, 7, 10, 9, 12, 11}};
++    static const std::array<int, 13> my = {{0, 3, 2, 1, 4, 7, 8, 5, 6, 12, 11, 10, 9}};
++    static const std::array<int, 13> q = {{0, 2, 3, 4, 1, 6, 8, 5, 7, 10, 11, 12, 9}}; // clockwise quarter turn
++    std::array<int, 13> id{};
++    for (int i = 0; i < 13; ++i) id[static_cast<size_t>(i)] = i;
++    auto turns = [&](int k) {
++        std::array<int, 13> p = id;
++        for (int s = 0; s < k; ++s)
++            for (auto &v : p) v = q[static_cast<size_t>(v)];
++        return p;
++    };
++    switch (t) {
++    case Transform::Identity: return id;
++    case Transform::MirrorX: return mx;
++    case Transform::MirrorY: return my;
++    case Transform::Turn90: return turns(1);
++    case Transform::Turn180: return turns(2);
++    case Transform::Turn270: return turns(3);
++    }
++    return id;
++}
++
++// wall bits n 1, w 2, e 4, s 8 -> the bits after the transform
++inline int wallBits(Transform t, int bits)
++{
++    const bool n = bits & 1, w = bits & 2, e = bits & 4, s = bits & 8;
++    bool N = n, W = w, E = e, S = s;
++    switch (t) {
++    case Transform::Identity: break;
++    case Transform::MirrorX: W = e; E = w; break;
++    case Transform::MirrorY: N = s; S = n; break;
++    case Transform::Turn90: E = n; S = e; W = s; N = w; break;
++    case Transform::Turn180: S = n; N = s; W = e; E = w; break;
++    case Transform::Turn270: W = n; N = e; E = s; S = w; break;
++    }
++    return (N ? 1 : 0) | (W ? 2 : 0) | (E ? 4 : 0) | (S ? 8 : 0);
++}
++
++// the editor's fallback when a wall brush lacks a full slot: pole 0, vertical 9, horizontal 6, corner 3
++inline int wallHalfSlot(int bits)
++{
++    static const int half[16] = {0, 9, 6, 3, 0, 9, 6, 3, 0, 9, 6, 3, 0, 9, 6, 3};
++    return half[bits & 15];
++}
++
++// facing 0 n, 1 e, 2 s, 3 w -> after the transform
++inline int facing(Transform t, int f)
++{
++    f = ((f % 4) + 4) % 4;
++    switch (t) {
++    case Transform::Identity: return f;
++    case Transform::MirrorX: return (4 - f) % 4;
++    case Transform::MirrorY: return (6 - f) % 4;
++    case Transform::Turn90: return (f + 1) % 4;
++    case Transform::Turn180: return (f + 2) % 4;
++    case Transform::Turn270: return (f + 3) % 4;
++    }
++    return f;
++}
++
++// ------------------------------------------------------------------ tables
++
++using BorderSet = std::array<int, 13>;              // slot -> piece id, slot 0 unused, 0 = no piece
++using WallBrush = std::array<std::vector<int>, 16>; // wall bits -> ids (variations)
++
++// ids that turn into each other clockwise (the items' rotateTo); ids[0] faces `first` (0 n, 1 e, 2 s, 3 w). A cycle
++// of two is a pair of axes: mirrors keep it, a quarter turn swaps it
++struct RotateCycle {
++    std::vector<int> ids;
++    int first = 0;
++};
++
++struct Tables {
++    std::vector<BorderSet> borders;
++    std::vector<WallBrush> walls;
++    std::vector<RotateCycle> rotate;
++};
++
++enum class Kind { Plain, Border, Wall, Rotate };
++
++struct ItemResult {
++    int id = 0;
++    bool ok = true; // false: no piece for the mirrored slot, the stroke keeps the original there
++    Kind kind = Kind::Plain;
++};
++
++class Mirror {
++public:
++    Mirror() = default;
++    explicit Mirror(const Tables &t) { load(t); }
++
++    // bad rows are named in errors() and left out
++    void load(const Tables &t)
++    {
++        m_t = t;
++        m_errors.clear();
++        m_border.clear();
++        m_wall.clear();
++        m_rot.clear();
++        for (size_t s = 0; s < t.borders.size(); ++s)
++            for (int i = 1; i < 13; ++i) {
++                const int id = t.borders[s][static_cast<size_t>(i)];
++                if (id > 0 && !m_border.count(id)) m_border[id] = {static_cast<int>(s), i};
++            }
++        for (size_t b = 0; b < t.walls.size(); ++b)
++            for (int s = 0; s < 16; ++s) {
++                const auto &ids = t.walls[b][static_cast<size_t>(s)];
++                for (size_t k = 0; k < ids.size(); ++k)
++                    if (ids[k] > 0 && !m_wall.count(ids[k]) && !m_border.count(ids[k]))
++                        m_wall[ids[k]] = {static_cast<int>(b), s, static_cast<int>(k)};
++            }
++        for (size_t c = 0; c < t.rotate.size(); ++c) {
++            const RotateCycle &rc = t.rotate[c];
++            const std::string at = "rotate cycle " + std::to_string(c + 1);
++            if (rc.ids.size() != 2 && rc.ids.size() != 4) {
++                m_errors.push_back(at + ": needs 2 or 4 ids, has " + std::to_string(rc.ids.size()));
++                continue;
++            }
++            bool good = true;
++            for (size_t i = 0; i < rc.ids.size(); ++i) {
++                const int id = rc.ids[i];
++                if (id <= 0) good = false;
++                for (size_t j = 0; j < i; ++j)
++                    if (rc.ids[j] == id) good = false;
++                if (m_rot.count(id) || m_border.count(id) || m_wall.count(id)) good = false;
++            }
++            if (!good) {
++                m_errors.push_back(at + ": an id is 0, repeated or already in another table");
++                continue;
++            }
++            for (size_t i = 0; i < rc.ids.size(); ++i) m_rot[rc.ids[i]] = {static_cast<int>(c), static_cast<int>(i)};
++        }
++    }
++
++    const std::vector<std::string> &errors() const { return m_errors; }
++
++    ItemResult item(int id, Transform t) const
++    {
++        ItemResult r;
++        r.id = id;
++        if (t == Transform::Identity || id <= 0) return r;
++        auto b = m_border.find(id);
++        if (b != m_border.end()) {
++            r.kind = Kind::Border;
++            const int slot = borderPerm(t)[static_cast<size_t>(b->second.second)];
++            const int nid = m_t.borders[static_cast<size_t>(b->second.first)][static_cast<size_t>(slot)];
++            if (nid > 0) r.id = nid;
++            else r.ok = false;
++            return r;
++        }
++        auto w = m_wall.find(id);
++        if (w != m_wall.end()) {
++            r.kind = Kind::Wall;
++            const WallBrush &br = m_t.walls[static_cast<size_t>(w->second.brush)];
++            const int bits = wallBits(t, w->second.slot);
++            const std::vector<int> *ids = &br[static_cast<size_t>(bits)];
++            if (ids->empty()) ids = &br[static_cast<size_t>(wallHalfSlot(bits))];
++            if (ids->empty()) {
++                r.ok = false;
++                return r;
++            }
++            const size_t k = std::min(static_cast<size_t>(w->second.index), ids->size() - 1);
++            r.id = (*ids)[k];
++            return r;
++        }
++        auto c = m_rot.find(id);
++        if (c != m_rot.end()) {
++            r.kind = Kind::Rotate;
++            const RotateCycle &rc = m_t.rotate[static_cast<size_t>(c->second.first)];
++            const int n = static_cast<int>(rc.ids.size());
++            const int f = facing(t, rc.first + c->second.second);
++            const int k = (((f - rc.first) % 4) + 4) % 4 % n;
++            r.id = rc.ids[static_cast<size_t>(k)];
++            return r;
++        }
++        return r;
++    }
++
++private:
++    struct WallAt {
++        int brush = 0, slot = 0, index = 0;
++    };
++    Tables m_t;
++    std::vector<std::string> m_errors;
++    std::map<int, std::pair<int, int>> m_border; // id -> set, slot
++    std::map<int, WallAt> m_wall;
++    std::map<int, std::pair<int, int>> m_rot; // id -> cycle, index
++};
++
++// ------------------------------------------------------------------ strokes
++
++struct Edit {
++    int x = 0, y = 0, id = 0;
++};
++
++struct Placed {
++    int x = 0, y = 0, id = 0;
++    int source = 0;       // index of the edit it came from
++    Transform t = Transform::Identity;
++    bool mirrored = true; // false: the item could not be mirrored, the original id laid
++};
++
++struct Box {
++    bool on = false;
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0; // inclusive
++    bool in(int x, int y) const { return !on || (x >= x0 && y >= y0 && x <= x1 && y <= y1); }
++};
++
++struct StrokeResult {
++    std::vector<Placed> placed;
++    int outside = 0;   // images that fell outside the box
++    int unmirrored = 0; // images that kept the original id
++    std::string error; // the centre does not suit the mode: only the originals are placed
++};
++
++inline StrokeResult stroke(const std::vector<Edit> &edits, Mode m, const Centre &c, const Mirror &mirror,
++                           const Box &box = Box())
++{
++    StrokeResult out;
++    out.error = checkCentre(m, c);
++    std::map<std::pair<int, int>, bool> taken;
++    for (size_t i = 0; i < edits.size(); ++i) {
++        const Edit &e = edits[i];
++        if (!box.in(e.x, e.y)) {
++            ++out.outside;
++            continue;
++        }
++        if (taken.count({e.x, e.y})) continue;
++        taken[{e.x, e.y}] = true;
++        out.placed.push_back({e.x, e.y, e.id, static_cast<int>(i), Transform::Identity, true});
++    }
++    if (!out.error.empty()) return out;
++    for (size_t i = 0; i < edits.size(); ++i) {
++        const Edit &e = edits[i];
++        const std::vector<Point> ps = images(m, c, e.x, e.y);
++        for (size_t k = 1; k < ps.size(); ++k) {
++            const Point &p = ps[k];
++            if (!box.in(p.x, p.y)) {
++                ++out.outside;
++                continue;
++            }
++            if (taken.count({p.x, p.y})) continue;
++            taken[{p.x, p.y}] = true;
++            const ItemResult r = mirror.item(e.id, p.t);
++            if (!r.ok) ++out.unmirrored;
++            out.placed.push_back({p.x, p.y, r.ok ? r.id : e.id, static_cast<int>(i), p.t, r.ok});
++        }
++    }
++    return out;
++}
++
++// ------------------------------------------------------------------ labels
++
++inline cinders_tile::Label menuLabel() { return {"Symmetry Painting", "Pintura simétrica"}; }
++
++inline cinders_tile::Label modeLabel(Mode m)
++{
++    switch (m) {
++    case Mode::MirrorX: return {"Mirror left / right", "Espelhar esquerda / direita"};
++    case Mode::MirrorY: return {"Mirror top / bottom", "Espelhar cima / baixo"};
++    case Mode::Both: return {"Mirror four ways", "Espelhar em quatro"};
++    case Mode::Turn2: return {"Half turn", "Meia volta"};
++    case Mode::Turn4: return {"Quarter turns", "Quartos de volta"};
++    }
++    return {"", ""};
++}
++
++inline cinders_tile::Label unmirroredLabel()
++{
++    return {"Kept as drawn: no mirrored piece", "Mantido como desenhado: sem peça espelhada"};
++}
++
++} // namespace cinders_mirror
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 5fc6131..4a33238 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -80,6 +80,7 @@ const Command commands[] = {
+     {"fill_spawns", "Fill With Spawns", "Tools", "", "editor"},
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
++    {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index c19db2e..c93b54a 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -104,6 +104,9 @@ class MapView : public QQuickItem
+     Q_PROPERTY(int cindersWaterTool READ cindersWaterTool WRITE setCindersWaterTool NOTIFY cindersWaterChanged)
+     Q_PROPERTY(QVariantMap cindersWaterOptions READ cindersWaterOptions WRITE setCindersWaterOptions NOTIFY cindersWaterChanged)
+     Q_PROPERTY(int cindersWaterPointCount READ cindersWaterPointCount NOTIFY cindersWaterChanged)
++    Q_PROPERTY(bool cindersMirror READ cindersMirror WRITE setCindersMirror NOTIFY cindersMarksChanged)
++    Q_PROPERTY(int cindersMirrorMode READ cindersMirrorMode WRITE setCindersMirrorMode NOTIFY cindersMarksChanged)
++    Q_PROPERTY(QVariantMap cindersMirrorGuide READ cindersMirrorGuide NOTIFY cindersMarksChanged)
+     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
+     Q_PROPERTY(bool queryBusy READ queryBusy NOTIFY queryBusyChanged)
+     Q_PROPERTY(int queryProgress READ queryProgress NOTIFY queryProgressChanged)
+@@ -1043,6 +1046,15 @@ public:
+     // its cliff, lip and ramps, both floors in one undo step (or marked with "preview").
+     Q_INVOKABLE QVariantMap cindersRaisePlateau(const QVariantMap &options);
+     Q_INVOKABLE void cindersClearPlateau();
++    // Symmetry painting (mapview_cindersmirror.cpp, editor/core/cindersmirror.h): with cindersMirror on, every brush
++    // stroke and paste is laid again in its images (mode 0 mirror X, 1 mirror Y, 2 both, 3 half turn, 4 quarter
++    // turns) round the centre set by setCindersMirrorCentreAt() (a screen point: the tile, or its edge or corner).
++    bool cindersMirror() const { return m_cindersMirror; }
++    void setCindersMirror(bool on);
++    int cindersMirrorMode() const { return m_cindersMirrorMode; }
++    void setCindersMirrorMode(int mode);
++    QVariantMap cindersMirrorGuide() const;
++    Q_INVOKABLE void setCindersMirrorCentreAt(qreal sx, qreal sy);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1525,6 +1537,11 @@ private:
+     QVariantMap m_cindersWaterOptions;
+     std::vector<QPoint> m_cindersWaterPoints;
+     void cindersClearTileItems(int x, int y, int z);
++    bool cindersMirrorTables();
++    void cindersMirrorFootprint(int x, int y);
++    void cindersMirrorPaste(int px, int py);
++    bool m_cindersMirror = false, m_cindersMirrorBusy = false, m_cindersMirrorCentreSet = false;
++    int m_cindersMirrorMode = 0, m_cindersMirrorX2 = 2000, m_cindersMirrorY2 = 2000;
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_brush_core.cpp b/editor/map/mapview_brush_core.cpp
+index 05d18e1..e53f9a5 100644
+--- a/editor/map/mapview_brush_core.cpp
++++ b/editor/map/mapview_brush_core.cpp
+@@ -130,6 +130,10 @@ void MapView::eraseAt(int cx, int cy)
+ void MapView::paintFootprint(int x, int y)
+ {
+     cindersNoteStroke(x, y); // Cinders (O839): the box the auto rules run on after the stroke
++    if (m_cindersMirror && !m_cindersMirrorBusy) { // Cinders: symmetry painting lays the stroke's images too
++        cindersMirrorFootprint(x, y);
++        return;
++    }
+ 
+     if (!m_brushController.eraseStroke() && m_brushController.serverId() > 0)
+         emit brushUsed(m_brushController.serverId());
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index c833369..a905363 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -27,6 +27,7 @@
+ #include "cindersspawnfill.h"
+ #include "cindersriver.h"
+ #include "cindersplateau.h"
++#include "cindersmirror.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -79,6 +80,9 @@ struct CindersRuleState {
+         std::vector<uint32_t> argb;
+     };
+     std::map<std::string, MarkLayer> marks;
++    // symmetry painting: the border sets, wall brushes and rotate cycles, read once
++    bool mirrorLoaded = false;
++    cinders_mirror::Mirror mirror;
+     // the rows of the last Check reach (the panel's list)
+     QVariantList reachRows;
+ };
+diff --git a/editor/map/mapview_cindersmirror.cpp b/editor/map/mapview_cindersmirror.cpp
+new file mode 100644
+index 0000000..ae52756
+--- /dev/null
++++ b/editor/map/mapview_cindersmirror.cpp
+@@ -0,0 +1,226 @@
++// Cinders of Chaos: the brush option "Symmetry painting" (editor/core/cindersmirror.h). With it on, every brush stroke
++// and every paste is laid again in its mirror images round a centre: mirror X (left / right), mirror Y (top / bottom),
++// both (four ways), a half turn or quarter turns. The centre is set by the map's right-click "Set mirror centre here":
++// the tile, or the edge or corner of the tile nearest the click. A thin guide line shows it on the map.
++// A ground, wall, doodad or other brush paints its images through its own logic (borders and wall pieces join as they
++// do by hand); a raw item takes the piece of the core: a border piece the piece of its set in the mirrored slot
++// (brushes.json borders), a wall piece the slot of its brush with the wall bits mirrored (brushes.json walls), any
++// other item the next ids of its rotate cycle (items.otb rotateTo); one that cannot be mirrored keeps its id and the
++// status line says so. A stroke stays one undo step.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QSet>
++#include <algorithm>
++#include <cmath>
++
++namespace cm = cinders_mirror;
++
++namespace {
++
++cm::Mode modeOf(int m)
++{
++    switch (m) {
++    case 1: return cm::Mode::MirrorY;
++    case 2: return cm::Mode::Both;
++    case 3: return cm::Mode::Turn2;
++    case 4: return cm::Mode::Turn4;
++    default: return cm::Mode::MirrorX;
++    }
++}
++
++// the facing a name says (0 n, 1 e, 2 s, 3 w), -1 when it says none
++int facingOfName(const QString &name)
++{
++    static const char *words[4][2] = {{"north", "(n)"}, {"east", "(e)"}, {"south", "(s)"}, {"west", "(w)"}};
++    for (int f = 0; f < 4; ++f)
++        for (const char *w : words[f])
++            if (name.contains(QLatin1String(w), Qt::CaseInsensitive)) return f;
++    return -1;
++}
++
++} // namespace
++
++void MapView::setCindersMirror(bool on)
++{
++    if (m_cindersMirror == on) return;
++    m_cindersMirror = on;
++    if (on && !m_cindersMirrorCentreSet) { // the centre of the view until one is set
++        const qreal ts = std::max(1, m_navigationController.tileSize());
++        m_cindersMirrorX2 = 2 * static_cast<int>(m_navigationController.originX() + width() / ts / 2);
++        m_cindersMirrorY2 = 2 * static_cast<int>(m_navigationController.originY() + height() / ts / 2);
++    }
++    emit cindersMarksChanged();
++}
++
++void MapView::setCindersMirrorMode(int mode)
++{
++    mode = std::clamp(mode, 0, 4);
++    if (m_cindersMirrorMode == mode) return;
++    m_cindersMirrorMode = mode;
++    emit cindersMarksChanged();
++}
++
++QVariantMap MapView::cindersMirrorGuide() const
++{
++    return QVariantMap{{QStringLiteral("on"), m_cindersMirror},
++                       {QStringLiteral("mode"), m_cindersMirrorMode},
++                       {QStringLiteral("x2"), m_cindersMirrorX2},
++                       {QStringLiteral("y2"), m_cindersMirrorY2},
++                       {QStringLiteral("z"), m_navigationController.floor()}};
++}
++
++// screen point of the map view -> the centre: the tile, or its edge / corner when the click is near one
++void MapView::setCindersMirrorCentreAt(qreal sx, qreal sy)
++{
++    const qreal ts = std::max(1, m_navigationController.tileSize());
++    const qreal mx = m_navigationController.originX() + sx / ts, my = m_navigationController.originY() + sy / ts;
++    const int tx = static_cast<int>(std::floor(mx)), ty = static_cast<int>(std::floor(my));
++    const qreal fx = mx - tx, fy = my - ty;
++    m_cindersMirrorX2 = 2 * tx + (fx < 0.25 ? -1 : fx > 0.75 ? 1 : 0);
++    m_cindersMirrorY2 = 2 * ty + (fy < 0.25 ? -1 : fy > 0.75 ? 1 : 0);
++    m_cindersMirrorCentreSet = true;
++    const std::string why = cm::checkCentre(modeOf(m_cindersMirrorMode), cm::Centre::edge(m_cindersMirrorX2, m_cindersMirrorY2));
++    setCindersStatus(QStringLiteral("Mirror centre: %1, %2%3.%4")
++                         .arg(m_cindersMirrorX2 / 2.0).arg(m_cindersMirrorY2 / 2.0)
++                         .arg((m_cindersMirrorX2 % 2 || m_cindersMirrorY2 % 2) ? QStringLiteral(" (on a tile edge)") : QString())
++                         .arg(why.empty() ? QString() : QStringLiteral(" ") + QString::fromStdString(why) + QLatin1Char('.')));
++    emit cindersMarksChanged();
++}
++
++// the border sets and wall brushes of brushes.json and the rotate cycles of items.otb, read once
++bool MapView::cindersMirrorTables()
++{
++    CindersRuleState &st = cindersState();
++    if (st.mirrorLoaded) return true;
++    QString error;
++    if (!cindersLoadGrounds(&error)) {
++        setCindersStatus(QStringLiteral("Symmetry painting: %1").arg(error));
++        return false;
++    }
++    cm::Tables t;
++    if (const cinders_json::Value *bs = st.brushesRoot.get("borders"))
++        for (const auto &kv : bs->obj) {
++            cm::BorderSet set{};
++            for (size_t i = 1; i < 13 && i < kv.second.arr.size(); ++i) {
++                const cinders_json::Value &s = kv.second.arr[i];
++                int id = 0;
++                if (s.isNumber()) id = s.asInt();
++                else if (const cinders_json::Value *v = s.get("variants"))
++                    if (!v->arr.empty() && v->arr[0].isArray() && !v->arr[0].arr.empty()) id = v->arr[0].arr[0].asInt();
++                set[i] = std::max(0, id);
++            }
++            t.borders.push_back(set);
++        }
++    if (const cinders_json::Value *ws = st.brushesRoot.get("walls"))
++        for (const auto &kv : ws->obj) {
++            const cinders_json::Value *items = kv.second.get("items");
++            if (!items || !items->isObject()) continue;
++            cm::WallBrush brush;
++            bool plain = true;
++            for (const auto &k : items->obj) {
++                bool ok = false;
++                const int bits = QString::fromStdString(k.first).toInt(&ok);
++                if (!ok || bits < 0 || bits > 15) {
++                    plain = false;
++                    continue;
++                }
++                for (const auto &row : k.second.arr)
++                    if (row.isArray() && !row.arr.empty() && row.arr[0].asInt() > 0) brush[static_cast<size_t>(bits)].push_back(row.arr[0].asInt());
++            }
++            if (plain) t.walls.push_back(brush);
++        }
++    if (m_otb) { // rotate cycles of 2 or 4 ids; ids[0] faces what its name says, else north
++        QSet<int> seen;
++        for (int id = 1; id < 65536; ++id) {
++            if (seen.contains(id)) continue;
++            std::vector<int> cycle{id};
++            int next = m_otb->rotateToForServerId(id);
++            while (next > 0 && next != id && cycle.size() < 5) {
++                cycle.push_back(next);
++                next = m_otb->rotateToForServerId(next);
++            }
++            if (next != id || (cycle.size() != 2 && cycle.size() != 4)) continue;
++            bool fresh = true;
++            for (int c : cycle) fresh = fresh && !seen.contains(c);
++            if (!fresh) continue;
++            for (int c : cycle) seen.insert(c);
++            cm::RotateCycle rc;
++            rc.ids = cycle;
++            for (size_t k = 0; k < cycle.size(); ++k) {
++                const int f = facingOfName(m_otb->nameForServerId(cycle[k]));
++                if (f < 0) continue;
++                rc.first = ((f - static_cast<int>(k)) % 4 + 4) % 4; // ids[k] faces first + k
++                break;
++            }
++            t.rotate.push_back(std::move(rc));
++        }
++    }
++    st.mirror.load(t);
++    st.mirrorLoaded = true;
++    return true;
++}
++
++// paintFootprint() hands its tile here while the option is on: the original, then each image
++void MapView::cindersMirrorFootprint(int x, int y)
++{
++    m_cindersMirrorBusy = true;
++    const bool tables = cindersMirrorTables();
++    const cm::Centre centre = cm::Centre::edge(m_cindersMirrorX2, m_cindersMirrorY2);
++    // a raw item (no brush of its own) is turned by the core; a brush paints its own pieces at the image
++    const bool raw = m_editController.activeZone() == 0 && !m_brushController.optionalBorderBrush()
++                     && m_brushController.houseBrush() <= 0 && !m_brushController.eraseStroke()
++                     && !m_brushController.stampActive() && !m_brushController.spawnBrush()
++                     && m_brushController.creatureBrush().isEmpty() && m_brushController.groundBrush().isEmpty()
++                     && m_brushController.wallBrush().isEmpty() && m_brushController.doodadBrush().isEmpty()
++                     && m_brushController.carpetBrush().isEmpty() && m_brushController.tableBrush().isEmpty()
++                     && m_brushController.doorBrushId() <= 0 && m_brushController.serverId() > 0;
++    const int original = m_brushController.serverId();
++    int kept = 0;
++    for (const cm::Point &p : cm::images(modeOf(m_cindersMirrorMode), centre, x, y)) {
++        if (p.x < 0 || p.y < 0 || p.x > 65535 || p.y > 65535) continue;
++        if (raw && p.t != cm::Transform::Identity && tables) {
++            const cm::ItemResult r = cindersState().mirror.item(original, p.t);
++            if (!r.ok) ++kept;
++            m_brushController.serverId() = r.id > 0 ? r.id : original;
++        }
++        paintFootprint(p.x, p.y);
++        m_brushController.serverId() = original;
++    }
++    m_cindersMirrorBusy = false;
++    if (kept > 0)
++        setCindersStatus(QStringLiteral("Symmetry painting: %1 (%2).").arg(cindersBoth(cm::unmirroredLabel())).arg(kept));
++}
++
++// commitPasteAt() calls this inside its undo step: each pasted item laid again in its images, turned by the core
++void MapView::cindersMirrorPaste(int px, int py)
++{
++    if (!m_cindersMirror || !cindersMirrorTables()) return;
++    const cm::Centre centre = cm::Centre::edge(m_cindersMirrorX2, m_cindersMirrorY2);
++    const std::string why = cm::checkCentre(modeOf(m_cindersMirrorMode), centre);
++    if (!why.empty()) {
++        setCindersStatus(QStringLiteral("Symmetry painting: %1.").arg(QString::fromStdString(why)));
++        return;
++    }
++    const cm::Mirror &mirror = cindersState().mirror;
++    int images = 0, kept = 0;
++    for (const ClipTile &ct : m_selectionController.clipboard()) {
++        const int tx = px + ct.dx, ty = py + ct.dy;
++        const int tz = m_navigationController.floor() + ct.dz;
++        for (const cm::Point &p : cm::images(modeOf(m_cindersMirrorMode), centre, tx, ty)) {
++            if (p.t == cm::Transform::Identity || p.x < 0 || p.y < 0 || p.x > 65535 || p.y > 65535) continue;
++            for (const OtbmMapItem &ci : ct.items) {
++                OtbmMapItem item = ci;
++                const cm::ItemResult r = mirror.item(ci.server_id, p.t);
++                if (!r.ok) ++kept;
++                if (r.id > 0) item.server_id = static_cast<uint16_t>(r.id);
++                placeItemOnFloor(p.x, p.y, tz, item);
++            }
++            ++images;
++        }
++    }
++    setCindersStatus(QStringLiteral("Symmetry painting: the paste laid again on %1 tiles%2.")
++                         .arg(images)
++                         .arg(kept ? QStringLiteral("; %1 (%2)").arg(cindersBoth(cm::unmirroredLabel())).arg(kept) : QString()));
++}
+diff --git a/editor/map/mapview_cindersreach.cpp b/editor/map/mapview_cindersreach.cpp
+index 88c9c97..08d584c 100644
+--- a/editor/map/mapview_cindersreach.cpp
++++ b/editor/map/mapview_cindersreach.cpp
+@@ -64,7 +64,7 @@ void MapView::cindersDropMarks(const std::string &name)
+ 
+ bool MapView::cindersMarksShown() const
+ {
+-    return (m_cindersState && !m_cindersState->marks.empty()) || m_cindersLive.value(QStringLiteral("heat")).toBool();
++    return (m_cindersState && !m_cindersState->marks.empty()) || m_cindersLive.value(QStringLiteral("heat")).toBool() || m_cindersMirror;
+ }
+ 
+ // the marks of the floor shown inside x0..x1, y0..y1, flat: x, y, argb, x, y, argb, ...
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 356fed5..c883162 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -46,6 +46,13 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("waterFord")) return cinders_river::fordLabel();
+     if (key == QLatin1String("raisePlateau")) return cinders_plateau::menuLabel();
+     if (key == QLatin1String("plateauRamps")) return cinders_plateau::rampsLabel();
++    if (key == QLatin1String("mirrorPaint")) return cinders_mirror::menuLabel();
++    if (key == QLatin1String("mirrorCentre")) return {"Set mirror centre here", "Definir centro do espelho aqui"};
++    if (key.startsWith(QLatin1String("mirrorMode"))) {
++        static const cinders_mirror::Mode modes[] = {cinders_mirror::Mode::MirrorX, cinders_mirror::Mode::MirrorY, cinders_mirror::Mode::Both, cinders_mirror::Mode::Turn2, cinders_mirror::Mode::Turn4};
++        const int m = std::clamp(key.mid(10).toInt(), 0, 4);
++        return cinders_mirror::modeLabel(modes[m]);
++    }
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_selection.cpp b/editor/map/mapview_selection.cpp
+index bc90c1f..7bc39f3 100644
+--- a/editor/map/mapview_selection.cpp
++++ b/editor/map/mapview_selection.cpp
+@@ -905,6 +905,7 @@ void MapView::commitPasteAt(int px, int py)
+             pastedSpawn = true;
+         }
+     }
++    cindersMirrorPaste(px, py); // Cinders: symmetry painting lays the paste's images in the same undo step
+     if (pastedSpawn) invalidateSpawnIndex();
+     m_otbm->endUndoGroup();
+     m_brushController.setBulkEdit(savedBulk);
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 650aec1..4b62acf 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -897,6 +897,15 @@ DmeMenuBar {
+                      && menuBar.cindersPlateauDialog !== null && menuBar.cindersPlateauDialog !== undefined
+             onTriggered: menuBar.cindersPlateauDialog.open()
+         }
++        // Cinders of Chaos: symmetry painting of the brush options (centre: the map's right-click)
++        Action {
++            id: hotkeyAction_mirror_painting
++            shortcut: menuBar.commandShortcut("mirror_painting")
++            text: menuBar.mapView.cindersRuleLabel("mirrorPaint")
++            checkable: true
++            checked: menuBar.mapView.cindersMirror
++            onTriggered: menuBar.mapView.cindersMirror = !menuBar.mapView.cindersMirror
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index ce60cf0..a1d33ed 100644
+--- a/editor/qml/components/MapOverlay.qml
++++ b/editor/qml/components/MapOverlay.qml
+@@ -288,6 +288,30 @@ Item {
+                              Math.round((marks[i + 1] - overlay.marksOriginY) * tileSize),
+                              Math.ceil(tileSize), Math.ceil(tileSize));
+             }
++            // symmetry painting: a thin guide through the centre (doubled coordinates: x2 / 2 + 0.5 is the map position)
++            const guide = overlay.mapCtrl ? overlay.mapCtrl.cindersMirrorGuide : null;
++            if (guide && guide.on) {
++                const gx = (guide.x2 / 2 + 0.5 - overlay.marksOriginX) * tileSize;
++                const gy = (guide.y2 / 2 + 0.5 - overlay.marksOriginY) * tileSize;
++                ctx.strokeStyle = "#e0ffe14d";
++                ctx.lineWidth = 1;
++                ctx.beginPath();
++                if (guide.mode === 0 || guide.mode === 2) {
++                    ctx.moveTo(Math.round(gx) + 0.5, 0);
++                    ctx.lineTo(Math.round(gx) + 0.5, height);
++                }
++                if (guide.mode === 1 || guide.mode === 2) {
++                    ctx.moveTo(0, Math.round(gy) + 0.5);
++                    ctx.lineTo(width, Math.round(gy) + 0.5);
++                }
++                if (guide.mode >= 3) {
++                    ctx.moveTo(gx - tileSize, gy);
++                    ctx.lineTo(gx + tileSize, gy);
++                    ctx.moveTo(gx, gy - tileSize);
++                    ctx.lineTo(gx, gy + tileSize);
++                }
++                ctx.stroke();
++            }
+         }
+     }
+     readonly property var textEntries: entries.filter(function(entry) {
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 88f0355..3ff990c 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -159,6 +159,7 @@ Item {
+         clip: true
+ 
+         property var brushOptions: ({})
++        property point ctxScreen: Qt.point(0, 0) // Cinders of Chaos: where the right-click menu opened
+         property var ctx: ({
+                 singleTile: false,
+                 hasSelectedItem: false,
+@@ -204,6 +205,7 @@ Item {
+                 setCreatureStore(Backend.creatureStore);
+             }
+             onContextMenuRequested: (x, y) => {
++                mapArea.ctxScreen = Qt.point(x, y);
+                 mapArea.ctx = mapView.contextInfo();
+                 mapArea.brushOptions = ContextBrushes.options(mapArea.ctx, mapView,
+                     Backend.tilesetStore, Backend.brushStore);
+@@ -411,6 +413,15 @@ Item {
+                 enabled: mapView.selectionCount > 0 && mapArea.ctx.z > 0
+                 onTriggered: workspace.cindersPlateauRequested()
+             }
++            // Cinders of Chaos: the centre of symmetry painting (the tile, or its edge or corner when clicked near one)
++            Action {
++                text: mapView.cindersRuleLabel("mirrorCentre")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    mapView.setCindersMirrorCentreAt(mapArea.ctxScreen.x, mapArea.ctxScreen.y);
++                    mapView.cindersMirror = true;
++                }
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: "Select Same"
+diff --git a/editor/qml/components/PaletteBrushSizeSelector.qml b/editor/qml/components/PaletteBrushSizeSelector.qml
+index 2071a8d..b67b16b 100644
+--- a/editor/qml/components/PaletteBrushSizeSelector.qml
++++ b/editor/qml/components/PaletteBrushSizeSelector.qml
+@@ -147,6 +147,15 @@ Item {
+             waterSaved.bridgeV = info.bridgeV;
+         pushWater();
+     }
++    // Cinders of Chaos: symmetry painting. Every stroke and paste is laid again in its mirror images round the centre
++    // set by the map's right-click "Set mirror centre here". The switch starts off every session; the mode is kept.
++    readonly property bool mirrorAvailable: !!mapCtrl && typeof mapCtrl.cindersMirror === "boolean"
++    readonly property bool mirrorShown: mirrorAvailable && !compact && !framed
++    Settings {
++        id: mirrorSaved
++        category: "cindersMirror"
++        property int mode: 0
++    }
+     // Cinders of Chaos: "Draw on floor below" for ground brushes: the stroke paints floor z + 1 at the same x, y moved
+     // by the offset (-2..2). The switch starts off every session; the offset is kept.
+     readonly property bool belowAvailable: !!mapCtrl && typeof mapCtrl.cindersDrawBelow === "boolean"
+@@ -170,6 +179,8 @@ Item {
+             if (mapCtrl.scatterBrush !== scatterSaved.scatter)
+                 mapCtrl.scatterBrush = scatterSaved.scatter;
+         }
++        if (mirrorAvailable)
++            mapCtrl.cindersMirrorMode = mirrorSaved.mode;
+         pushWater();
+         if (roadAvailable) {
+             mapCtrl.cindersRoadWidth = roadSaved.width;
+@@ -183,6 +194,7 @@ Item {
+                     + (scatterShown ? scatterRow.implicitHeight + brushContent.spacing : 0)
+                     + (roadShown ? roadRow.implicitHeight + brushContent.spacing : 0)
+                     + (waterShown ? waterRow.implicitHeight + brushContent.spacing : 0)
++                    + (mirrorShown ? mirrorRow.implicitHeight + brushContent.spacing : 0)
+                     + (belowShown ? belowRow.implicitHeight + brushContent.spacing : 0)
+     Rectangle {
+         anchors.fill: parent
+@@ -645,6 +657,40 @@ Item {
+         }
+     }
+ 
++    Flow {
++        id: mirrorRow
++        objectName: "brushMirror"
++        visible: root.mirrorShown
++        width: parent.width
++        height: visible ? implicitHeight : 0
++        spacing: 6
++        DmeCheckBox {
++            id: mirrorCheck
++            text: root.mirrorAvailable ? root.mapCtrl.cindersRuleLabel("mirrorPaint") : "Symmetry painting"
++            checked: root.mirrorAvailable && root.mapCtrl.cindersMirror
++            onClicked: root.mapCtrl.cindersMirror = !root.mapCtrl.cindersMirror
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: "Every stroke and paste is laid again in its mirror images. Right-click the map and choose \"Set mirror centre here\": near a tile's edge or corner the centre goes there. Border, wall and turning pieces are mirrored. One undo step a stroke."
++        }
++        DmeComboBox {
++            visible: mirrorCheck.checked
++            width: Math.min(240, parent.width)
++            model: root.mirrorAvailable ? [0, 1, 2, 3, 4].map(m => root.mapCtrl.cindersRuleLabel("mirrorMode" + m)) : []
++            currentIndex: root.mirrorAvailable ? root.mapCtrl.cindersMirrorMode : 0
++            onActivated: index => {
++                root.mapCtrl.cindersMirrorMode = index;
++                mirrorSaved.mode = index;
++            }
++        }
++        Text {
++            visible: mirrorCheck.checked
++            anchors.verticalCenter: parent.verticalCenter
++            text: root.mirrorAvailable ? "centre " + root.mapCtrl.cindersMirrorGuide.x2 / 2 + ", " + root.mapCtrl.cindersMirrorGuide.y2 / 2 : ""
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++    }
++
+     Flow {
+         id: belowRow
+         objectName: "brushDrawBelow"

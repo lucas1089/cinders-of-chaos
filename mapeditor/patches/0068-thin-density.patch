@@ -1,0 +1,1098 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 10:07:00 +0000
+Subject: [PATCH 8/9] Thin decoration: bring a selection's decoration to a
+ density
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The map's right-click menu gains "Thin decoration... (Rarear
+decoração...)" and "Add decoration to density... (Adicionar decoração
+até a densidade...)"; Tools > "Thin Decoration..." opens the same
+dialog (dialogs/CindersThinDialog.qml), which switches between the two
+and shows the density of the selection now.
+
+The selected tiles of the floor shown are read as walkable tiles (by
+the ground; the decoration on them does not count) and their pieces,
+each of a kind: required (a door, a floor change, a teleport, a
+container, a wall piece, an item with an action or unique id, anything
+on a house tile), light (its sprite gives light), blocking (items.otb
+says it blocks the way) or decor. Border pieces belong to the ground and
+are left out. The density is counted pieces (decor and blocking) per
+100 walkable tiles.
+
+Thin removes counted pieces until the target: with "Keep clusters"
+the piece with the most pieces round it goes first, so a cluster thins
+as evenly as the open floor, else a seeded order; blocking pieces only
+when "Also remove blocking pieces" is ticked. Required and light pieces
+never go. Add lays the brush item, or the items of a My Palette group
+(an item listed twice weighs twice; grounds are left out), on free
+walkable tiles at least the spacing apart until the target; a blocking
+item only where the way round it stays joined.
+
+Preview marks the pieces that go red and the new ones green on the
+overlay of 0061; Thin and Add are one undo step each, and the status
+line gives the pieces and the density before and after.
+
+The rule (the kinds, the target count, the cluster order, the free
+tiles and spacing, the join check for blocking pieces) is a plain C++17
+header without Qt: editor/core/cindersthin.h.
+
+MapView gains cindersThinDecoration(), cindersAddDecoration(),
+cindersDecorationDensity() and cindersClearThin()
+(editor/map/mapview_cindersthin.cpp). One new hotkey command, unbound.
+
+Result: nothing changes until Thin or Add is pressed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WHWmB5BBQcgggKkXbJNDqe
+---
+ CMakeLists.txt                             |   2 +
+ cmake/QmlFiles.cmake                       |   2 +
+ editor/core/cindersthin.h                  | 302 +++++++++++++++++++++
+ editor/core/hotkeysettings.cpp             |   1 +
+ editor/map/mapview.h                       |   9 +
+ editor/map/mapview_cinders_p.h             |   1 +
+ editor/map/mapview_cindersrules.cpp        |   4 +
+ editor/map/mapview_cindersthin.cpp         | 240 ++++++++++++++++
+ editor/qml/EditorScene.qml                 |  23 +-
+ editor/qml/components/MainMenuBar.qml      |  10 +
+ editor/qml/components/MapWorkspace.qml     |  14 +
+ editor/qml/dialogs/CindersThinDialog.qml   | 224 +++++++++++++++
+ editor/qml/tools/CindersThinDialogTool.qml |  11 +
+ 13 files changed, 842 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersthin.h
+ create mode 100644 editor/map/mapview_cindersthin.cpp
+ create mode 100644 editor/qml/dialogs/CindersThinDialog.qml
+ create mode 100644 editor/qml/tools/CindersThinDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 51d2fda..11af7e1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -200,6 +200,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersmirror.cpp
+     editor/map/mapview_cinderssmooth.cpp
+     editor/map/mapview_cinderslightfill.cpp
++    editor/map/mapview_cindersthin.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -228,6 +229,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersmirror.h
+     editor/core/cinderssmooth.h
+     editor/core/cinderslightfill.h
++    editor/core/cindersthin.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index f7923e9..e5f5225 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -94,6 +94,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersLightFillDialog.qml
++    editor/qml/dialogs/CindersThinDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -201,6 +202,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersLightFillDialogTool.qml
++    editor/qml/tools/CindersThinDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cindersthin.h b/editor/core/cindersthin.h
+new file mode 100644
+index 0000000..e59a119
+--- /dev/null
++++ b/editor/core/cindersthin.h
+@@ -0,0 +1,302 @@
++#ifndef CINDERSTHIN_H
++#define CINDERSTHIN_H
++
++// Decoration thinning and the density brush for the map editor (Cinders of Chaos): bring the decoration of a
++// selection to a density, by taking pieces away or by adding them.
++//
++// The editor hands in a region: the walkable tiles (by the ground, the decoration on them not counted), the mask (the
++// selection) and the decoration of each tile, each piece with its kind:
++//  - decor: a free piece (grass tuft, bones, debris): may be removed, counts toward the density
++//  - blocking: an optional blocking piece (barrel, crate, rock): counts; removed only when `removeBlocking` is on
++//  - light: a light piece: never removed, not counted
++//  - required: anything the mapper wants kept (a door, a lever, a quest item): never removed, not counted
++// The density is counted pieces per 100 walkable tiles of the mask.
++//  - thin(): removes pieces until the target is met. With `keepClusters` the piece with the most counted pieces in
++//    its window (2 r + 1 square) goes first, so a cluster thins as evenly as the open floor; without it, the order is
++//    a seeded hash. Ties: a seeded hash, then the position.
++//  - add() (the density brush): adds pieces from a weighted list on free walkable tiles of the mask (no piece on
++//    them) until the target, each at least `spacing` tiles (the larger of dx, dy) from every other piece; a blocking
++//    piece only where the passable tiles round it stay joined, so it never cuts a way.
++// Same seed, same region: same removals and additions.
++//
++// Header only, plain C++17 on cinderstilecore.h: no Qt. Tested by mapeditor/tools/thin_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace cinders_thin {
++
++enum class Kind { Decor, Blocking, Light, Required };
++
++struct Piece {
++    int id = 0;
++    Kind kind = Kind::Decor;
++    bool solid = false; // a required or light piece that blocks the way (a blocking piece always does)
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<uint8_t> walkable;          // w * h, by the ground
++    std::vector<uint8_t> mask;              // w * h; empty = the whole region
++    std::vector<std::vector<Piece>> pieces; // w * h, bottom first
++};
++
++struct Options {
++    double target = 5.0;      // counted pieces per 100 walkable tiles of the mask (0 .. 100)
++    bool keepClusters = true;
++    int window = 2;           // window radius for the cluster rule (1 .. 8)
++    bool removeBlocking = true;
++    uint32_t seed = 1;
++};
++
++struct AddItem {
++    int id = 0;
++    int weight = 1;
++    Kind kind = Kind::Decor; // decor or blocking
++};
++
++struct AddOptions {
++    double target = 5.0;
++    int spacing = 2; // 1 .. 16: the least distance to any other piece (1: only not on the same tile)
++    uint32_t seed = 1;
++};
++
++struct Change {
++    int x = 0, y = 0, id = 0;
++    int index = 0; // removals: the place in the tile's list
++};
++
++struct Result {
++    std::vector<Change> removals, additions;
++    int walkable = 0;    // walkable tiles of the mask
++    int before = 0, after = 0, targetCount = 0;
++    bool reached = true; // false: not enough removable pieces or free tiles
++    std::string error;
++};
++
++inline bool counted(const Piece &p) { return p.kind == Kind::Decor || p.kind == Kind::Blocking; }
++inline bool solid(const Piece &p) { return p.kind == Kind::Blocking || p.solid; }
++
++namespace detail {
++
++inline std::string check(const Input &in)
++{
++    const size_t n = static_cast<size_t>(std::max(0, in.w)) * static_cast<size_t>(std::max(0, in.h));
++    if (in.w <= 0 || in.h <= 0 || in.w > 2048 || in.h > 2048) return "the region must be 1 .. 2048 tiles each way";
++    if (in.walkable.size() != n || in.pieces.size() != n || (!in.mask.empty() && in.mask.size() != n))
++        return "the walkable mask, the mask and the pieces must hold w x h cells";
++    return "";
++}
++
++inline bool inMask(const Input &in, size_t i) { return in.mask.empty() || in.mask[i]; }
++
++inline void counts(const Input &in, Result &r)
++{
++    for (size_t i = 0; i < in.walkable.size(); ++i) {
++        if (!inMask(in, i)) continue;
++        r.walkable += in.walkable[i] ? 1 : 0;
++        for (const Piece &p : in.pieces[i]) r.before += counted(p) ? 1 : 0;
++    }
++}
++
++inline int targetCount(double perHundred, int walkable)
++{
++    return static_cast<int>(std::floor(perHundred * walkable / 100.0 + 0.5));
++}
++
++} // namespace detail
++
++inline Result thin(const Input &in, const Options &o)
++{
++    Result r;
++    r.error = detail::check(in);
++    if (!r.error.empty()) return r;
++    if (o.target < 0.0 || o.target > 100.0 || o.window < 1 || o.window > 8) {
++        r.error = "target 0 .. 100 pieces per 100 tiles, window 1 .. 8";
++        return r;
++    }
++    detail::counts(in, r);
++    r.targetCount = detail::targetCount(o.target, r.walkable);
++    r.after = r.before;
++    if (r.before <= r.targetCount) return r;
++    struct Cand {
++        int x, y, index, id;
++        uint32_t hash;
++        bool gone;
++    };
++    std::vector<Cand> cand;
++    std::vector<int> per(static_cast<size_t>(in.w) * in.h, 0); // counted pieces per tile (inside the mask)
++    for (int y = 0; y < in.h; ++y)
++        for (int x = 0; x < in.w; ++x) {
++            const size_t i = static_cast<size_t>(y) * in.w + x;
++            if (!detail::inMask(in, i)) continue;
++            for (size_t k = 0; k < in.pieces[i].size(); ++k) {
++                const Piece &p = in.pieces[i][k];
++                if (!counted(p)) continue;
++                ++per[i];
++                if (p.kind == Kind::Blocking && !o.removeBlocking) continue;
++                cand.push_back({x, y, static_cast<int>(k), p.id,
++                                cinders_tile::hash4(o.seed, x, y, 0x7417u + static_cast<uint32_t>(k)), false});
++            }
++        }
++    // window sums
++    std::vector<int> win(per.size(), 0);
++    const int R = o.window;
++    if (o.keepClusters)
++        for (const Cand &c : cand) {
++            const size_t i = static_cast<size_t>(c.y) * in.w + c.x;
++            if (win[i]) continue;
++            int s = 0;
++            for (int yy = std::max(0, c.y - R); yy <= std::min(in.h - 1, c.y + R); ++yy)
++                for (int xx = std::max(0, c.x - R); xx <= std::min(in.w - 1, c.x + R); ++xx)
++                    s += per[static_cast<size_t>(yy) * in.w + xx];
++            win[i] = s;
++        }
++    auto better = [&](const Cand &a, const Cand &b) {
++        if (o.keepClusters) {
++            const int wa = win[static_cast<size_t>(a.y) * in.w + a.x], wb = win[static_cast<size_t>(b.y) * in.w + b.x];
++            if (wa != wb) return wa > wb;
++        }
++        if (a.hash != b.hash) return a.hash < b.hash;
++        if (a.y != b.y) return a.y < b.y;
++        if (a.x != b.x) return a.x < b.x;
++        return a.index > b.index; // the top piece of a tile first
++    };
++    int need = r.before - r.targetCount;
++    while (need > 0) {
++        Cand *best = nullptr;
++        for (Cand &c : cand)
++            if (!c.gone && (!best || better(c, *best))) best = &c;
++        if (!best) break;
++        best->gone = true;
++        r.removals.push_back({best->x, best->y, best->id, best->index});
++        --need;
++        --r.after;
++        if (o.keepClusters)
++            for (int yy = std::max(0, best->y - R); yy <= std::min(in.h - 1, best->y + R); ++yy)
++                for (int xx = std::max(0, best->x - R); xx <= std::min(in.w - 1, best->x + R); ++xx)
++                    --win[static_cast<size_t>(yy) * in.w + xx];
++    }
++    r.reached = need <= 0;
++    return r;
++}
++
++// the passable tiles of the 8 round (x, y) form one run round the ring: a piece there cuts no way
++inline bool keepsJoined(const std::vector<uint8_t> &pass, int w, int h, int x, int y)
++{
++    static const int ring[8][2] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};
++    bool p[8];
++    int on = 0;
++    for (int k = 0; k < 8; ++k) {
++        const int nx = x + ring[k][0], ny = y + ring[k][1];
++        p[k] = nx >= 0 && ny >= 0 && nx < w && ny < h && pass[static_cast<size_t>(ny) * w + nx];
++        on += p[k] ? 1 : 0;
++    }
++    if (on == 0 || on == 8) return true;
++    int runs = 0;
++    for (int k = 0; k < 8; ++k)
++        if (p[k] && !p[(k + 7) % 8]) ++runs;
++    return runs <= 1;
++}
++
++inline Result add(const Input &in, const std::vector<AddItem> &items, const AddOptions &o)
++{
++    Result r;
++    r.error = detail::check(in);
++    if (!r.error.empty()) return r;
++    if (o.target < 0.0 || o.target > 100.0 || o.spacing < 1 || o.spacing > 16) {
++        r.error = "target 0 .. 100 pieces per 100 tiles, spacing 1 .. 16";
++        return r;
++    }
++    std::vector<int> weights;
++    for (const AddItem &it : items)
++        weights.push_back(it.id > 0 && it.weight > 0 && (it.kind == Kind::Decor || it.kind == Kind::Blocking) ? it.weight : 0);
++    detail::counts(in, r);
++    r.targetCount = detail::targetCount(o.target, r.walkable);
++    r.after = r.before;
++    if (r.before >= r.targetCount) return r;
++    if (cinders_tile::pickWeighted(weights, 0.0) < 0) {
++        r.error = "no item to add: every item needs an id, a weight and the kind decor or blocking";
++        return r;
++    }
++    const size_t n = in.walkable.size();
++    std::vector<uint8_t> occupied(n, 0), pass(n, 0);
++    for (size_t i = 0; i < n; ++i) {
++        occupied[i] = in.pieces[i].empty() ? 0 : 1;
++        bool s = false;
++        for (const Piece &p : in.pieces[i]) s = s || solid(p);
++        pass[i] = in.walkable[i] && !s;
++    }
++    struct Spot {
++        uint32_t hash;
++        int x, y;
++    };
++    std::vector<Spot> spots;
++    for (int y = 0; y < in.h; ++y)
++        for (int x = 0; x < in.w; ++x) {
++            const size_t i = static_cast<size_t>(y) * in.w + x;
++            if (detail::inMask(in, i) && in.walkable[i] && !occupied[i])
++                spots.push_back({cinders_tile::hash4(o.seed, x, y, 0xadd0u), x, y});
++        }
++    std::sort(spots.begin(), spots.end(), [](const Spot &a, const Spot &b) {
++        return a.hash != b.hash ? a.hash < b.hash : (a.y != b.y ? a.y < b.y : a.x < b.x);
++    });
++    const int gap = o.spacing - 1;
++    int need = r.targetCount - r.before;
++    for (const Spot &s : spots) {
++        if (need <= 0) break;
++        const size_t i = static_cast<size_t>(s.y) * in.w + s.x;
++        if (occupied[i]) continue;
++        bool clear = true;
++        for (int yy = std::max(0, s.y - gap); clear && yy <= std::min(in.h - 1, s.y + gap); ++yy)
++            for (int xx = std::max(0, s.x - gap); xx <= std::min(in.w - 1, s.x + gap); ++xx)
++                if (occupied[static_cast<size_t>(yy) * in.w + xx]) {
++                    clear = false;
++                    break;
++                }
++        if (!clear) continue;
++        const int k = cinders_tile::pickWeighted(weights, cinders_tile::unit(o.seed, s.x, s.y, 0xadd1u));
++        const AddItem &it = items[static_cast<size_t>(k)];
++        if (it.kind == Kind::Blocking && !keepsJoined(pass, in.w, in.h, s.x, s.y)) continue;
++        occupied[i] = 1;
++        if (it.kind == Kind::Blocking) pass[i] = 0;
++        r.additions.push_back({s.x, s.y, it.id, 0});
++        ++r.after;
++        --need;
++    }
++    r.reached = need <= 0;
++    return r;
++}
++
++// counted pieces per 100 walkable tiles of the mask
++inline double density(const Input &in)
++{
++    Result r;
++    if (!detail::check(in).empty()) return 0.0;
++    detail::counts(in, r);
++    return r.walkable > 0 ? 100.0 * r.before / r.walkable : 0.0;
++}
++
++inline cinders_tile::Label thinLabel() { return {"Thin Decoration...", "Rarear decoração..."}; }
++inline cinders_tile::Label brushLabel() { return {"Density Brush", "Pincel de densidade"}; }
++inline cinders_tile::Label targetLabel() { return {"Pieces per 100 tiles", "Peças por 100 pisos"}; }
++inline cinders_tile::Label clustersLabel() { return {"Keep clusters (thin the densest first)", "Manter grupos (rarear os mais densos antes)"}; }
++inline cinders_tile::Label kindLabel(Kind k)
++{
++    switch (k) {
++    case Kind::Decor: return {"Decor", "Decoração"};
++    case Kind::Blocking: return {"Blocking", "Bloqueia"};
++    case Kind::Light: return {"Light", "Luz"};
++    case Kind::Required: return {"Required", "Obrigatório"};
++    }
++    return {"", ""};
++}
++
++} // namespace cinders_thin
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index a90377a..76326a9 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -83,6 +83,7 @@ const Command commands[] = {
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+     {"smooth_ground_edges", "Smooth Ground Edges", "Tools", "", "editor"},
+     {"light_area", "Light This Area", "Tools", "", "editor"},
++    {"thin_decoration", "Thin Decoration", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index fa17fba..0b517c8 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -50,6 +50,7 @@ namespace cinders_tile { struct Grid; }
+ namespace cinders_sketch { struct Palette; }
+ namespace cinders_path { struct CostGrid; struct Pt; }
+ namespace cinders_lightfill { struct Light; }
++namespace cinders_thin { struct Input; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ 
+@@ -1066,6 +1067,13 @@ public:
+     Q_INVOKABLE QVariantMap cindersLightFill(const QVariantMap &options);
+     Q_INVOKABLE void cindersClearLightFill();
+     Q_INVOKABLE QVariantList cindersLightKits();
++    // Thin decoration and add decoration to density (mapview_cindersthin.cpp, editor/core/cindersthin.h): the
++    // selection's decoration brought to pieces per 100 walkable tiles, taking away or adding, one undo step each (or
++    // marked with "preview"); required pieces (doors, floor changes, teleports, containers, house items) stay.
++    Q_INVOKABLE QVariantMap cindersThinDecoration(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersAddDecoration(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersDecorationDensity();
++    Q_INVOKABLE void cindersClearThin();
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1556,6 +1564,7 @@ private:
+     int cindersLightOf(int serverId) const;
+     std::vector<cinders_lightfill::Light> cindersLightsIn(int x0, int y0, int x1, int y1, int z, int ox, int oy) const;
+     void cindersLightMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
++    bool cindersThinRegion(int z, int &x0, int &y0, cinders_thin::Input &in, std::vector<std::vector<int>> &indices, QString *error);
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 51005ca..7c104a6 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -30,6 +30,7 @@
+ #include "cindersmirror.h"
+ #include "cinderssmooth.h"
+ #include "cinderslightfill.h"
++#include "cindersthin.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index ef9d1ee..6865c1e 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -59,6 +59,10 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("smoothJitter")) return cinders_smooth::jitterLabel();
+     if (key == QLatin1String("lightFill")) return {"Light this area...", "Iluminar esta área..."};
+     if (key == QLatin1String("lightCoverage")) return cinders_lightfill::overlayLabel();
++    if (key == QLatin1String("thinDecor")) return cinders_thin::thinLabel();
++    if (key == QLatin1String("addDecor")) return {"Add decoration to density...", "Adicionar decoração até a densidade..."};
++    if (key == QLatin1String("thinTarget")) return cinders_thin::targetLabel();
++    if (key == QLatin1String("thinClusters")) return cinders_thin::clustersLabel();
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_cindersthin.cpp b/editor/map/mapview_cindersthin.cpp
+new file mode 100644
+index 0000000..9bc212e
+--- /dev/null
++++ b/editor/map/mapview_cindersthin.cpp
+@@ -0,0 +1,240 @@
++// Cinders of Chaos: the map's right-click "Thin decoration..." and "Add decoration to density..."
++// (editor/core/cindersthin.h). The selected tiles of the floor shown are read as walkable tiles (by the ground) with
++// their decoration, each piece of a kind: required (a door, a floor change, a teleport, a container, a wall piece, an
++// item with an action or unique id, anything on a house tile), light (its sprite gives light), blocking (items.otb
++// says it blocks the way) or decor. Thin takes counted pieces away until the density asked (pieces per 100 walkable
++// tiles), the densest clusters first when asked, blocking pieces only when allowed. Add lays items of the current
++// brush or of a My Palette group on free tiles at a spacing until the density, a blocking item only where the way
++// stays joined. Preview marks the pieces that go red and the new ones green; Apply is one undo step each.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <algorithm>
++#include <map>
++
++namespace cth = cinders_thin;
++
++namespace {
++
++constexpr int kThinSide = 512;
++constexpr uint32_t kGoes = 0xa0f85149u;
++constexpr uint32_t kComes = 0xa040c057u;
++
++} // namespace
++
++// the selection's region: walkable by the ground, the pieces of each tile and their item indices
++bool MapView::cindersThinRegion(int z, int &x0, int &y0, cth::Input &in, std::vector<std::vector<int>> &indices, QString *error)
++{
++    int x1, y1;
++    if (!cindersSelectionBox(z, x0, y0, x1, y1)) {
++        if (error) *error = QStringLiteral("select the area of this floor first");
++        return false;
++    }
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kThinSide || h > kThinSide) {
++        if (error) *error = QStringLiteral("at most %1 x %1 tiles").arg(kThinSide);
++        return false;
++    }
++    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
++    in.w = w;
++    in.h = h;
++    in.walkable.assign(n, 0);
++    in.mask.assign(n, 0);
++    in.pieces.assign(n, {});
++    indices.assign(n, {});
++    const BrushStore *store = m_brushController.store();
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++        const size_t i = static_cast<size_t>(tile.y - y0) * w + (tile.x - x0);
++        in.mask[i] = m_selectionController.selected().contains(selKey(tile.x, tile.y, z)) ? 1 : 0;
++        if (tile.items.empty() || itemCategory(tile.items[0].server_id) != 0) return;
++        in.walkable[i] = !(m_otb && m_otb->isUnpassableForServerId(tile.items[0].server_id));
++        for (size_t k = 1; k < tile.items.size(); ++k) {
++            const OtbmMapItem &item = tile.items[k];
++            const int id = item.server_id;
++            if (store && store->isManagedBorderItem(id)) continue; // borders are the ground's, not decoration
++            cth::Piece p;
++            p.id = id;
++            const bool blocks = m_otb && m_otb->isUnpassableForServerId(id);
++            const int group = m_otb ? m_otb->groupForServerId(id) : 0;
++            const bool required = tile.is_house || item.actionId() != 0 || item.uniqueId() != 0
++                                  || (item.extra && item.extra->has_teleport)
++                                  || group == static_cast<int>(OtbItemGroup::Door) || group == static_cast<int>(OtbItemGroup::Container)
++                                  || group == static_cast<int>(OtbItemGroup::Teleport)
++                                  || (m_otb && (m_otb->floorChangeFlagsForServerId(id) != 0 || m_otb->isTeleportItem(id)))
++                                  || (store && (store->isDoorItem(id) || store->isWallBrushItem(id)));
++            if (required) p.kind = cth::Kind::Required;
++            else if (cindersLightOf(id) > 0) p.kind = cth::Kind::Light;
++            else if (blocks) p.kind = cth::Kind::Blocking;
++            p.solid = blocks;
++            in.pieces[i].push_back(p);
++            indices[i].push_back(static_cast<int>(k));
++        }
++    });
++    return true;
++}
++
++// options: preview, target (pieces per 100 tiles), keepClusters, removeBlocking, seed
++QVariantMap MapView::cindersThinDecoration(const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    const int z = m_navigationController.floor();
++    int x0 = 0, y0 = 0;
++    cth::Input in;
++    std::vector<std::vector<int>> indices;
++    QString error;
++    if (!cindersThinRegion(z, x0, y0, in, indices, &error)) return fail(QStringLiteral("Thin decoration: %1.").arg(error));
++    cth::Options o;
++    o.target = std::clamp(options.value(QStringLiteral("target"), 5.0).toDouble(), 0.0, 100.0);
++    o.keepClusters = options.value(QStringLiteral("keepClusters"), true).toBool();
++    o.removeBlocking = options.value(QStringLiteral("removeBlocking"), true).toBool();
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++    const cth::Result r = cth::thin(in, o);
++    if (!r.error.empty()) return fail(QStringLiteral("Thin decoration: %1.").arg(QString::fromStdString(r.error)));
++    const size_t n = static_cast<size_t>(in.w) * static_cast<size_t>(in.h);
++    int removed = 0;
++    if (preview) {
++        std::vector<uint32_t> argb(n, 0);
++        for (const cth::Change &c : r.removals) argb[static_cast<size_t>(c.y) * in.w + c.x] = kGoes;
++        cindersSetMarks("thin", x0, y0, z, in.w, in.h, std::move(argb));
++    } else {
++        cindersDropMarks("thin");
++        // per tile, the item indices to remove, the highest first so the others keep their place
++        std::map<std::pair<int, int>, std::vector<int>> byTile;
++        for (const cth::Change &c : r.removals) {
++            const size_t i = static_cast<size_t>(c.y) * in.w + c.x;
++            if (c.index >= 0 && c.index < static_cast<int>(indices[i].size())) byTile[{c.x, c.y}].push_back(indices[i][static_cast<size_t>(c.index)]);
++        }
++        if (!byTile.empty()) {
++            std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++            CindersEditSave save;
++            cindersBeginEdit(save);
++            for (auto &kv : byTile) {
++                std::sort(kv.second.rbegin(), kv.second.rend());
++                const int mx = x0 + kv.first.first, my = y0 + kv.first.second;
++                for (const int k : kv.second)
++                    if (m_otbm->removeItemAt(mx, my, z, k)) ++removed;
++                onTileEdited(mx, my, z);
++            }
++            cindersEndEdit(save, {});
++            refreshAfterEdit(0);
++            emit contentUpdated();
++            update();
++        }
++    }
++    const QString log = QStringLiteral("Thin decoration %1: %2 pieces go; %3 -> %4 counted pieces on %5 walkable tiles (target %6)%7.%8")
++                            .arg(preview ? QStringLiteral("preview") : QStringLiteral("laid"))
++                            .arg(preview ? static_cast<int>(r.removals.size()) : removed)
++                            .arg(r.before).arg(r.after).arg(r.walkable).arg(r.targetCount)
++                            .arg(r.reached ? QString() : QStringLiteral("; not enough removable pieces to reach it"))
++                            .arg(preview || removed == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("changed"), preview ? static_cast<int>(r.removals.size()) : removed);
++    result.insert(QStringLiteral("before"), r.before);
++    result.insert(QStringLiteral("after"), r.after);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// options: preview, items [ids] (weight 1 each; an id given twice weighs twice), target, spacing, seed
++QVariantMap MapView::cindersAddDecoration(const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    std::map<int, int> weights;
++    for (const QVariant &v : options.value(QStringLiteral("items")).toList())
++        if (v.toInt() > 0 && v.toInt() < 65536) ++weights[v.toInt()];
++    std::vector<cth::AddItem> items;
++    for (const auto &kv : weights) {
++        if (itemCategory(static_cast<uint16_t>(kv.first)) == 0) continue; // a ground is not decoration
++        cth::AddItem a;
++        a.id = kv.first;
++        a.weight = kv.second;
++        a.kind = m_otb && m_otb->isUnpassableForServerId(kv.first) ? cth::Kind::Blocking : cth::Kind::Decor;
++        items.push_back(a);
++    }
++    if (items.empty()) return fail(QStringLiteral("Add decoration: pick items (the brush item or a My Palette group); grounds are left out."));
++    const int z = m_navigationController.floor();
++    int x0 = 0, y0 = 0;
++    cth::Input in;
++    std::vector<std::vector<int>> indices;
++    QString error;
++    if (!cindersThinRegion(z, x0, y0, in, indices, &error)) return fail(QStringLiteral("Add decoration: %1.").arg(error));
++    cth::AddOptions o;
++    o.target = std::clamp(options.value(QStringLiteral("target"), 5.0).toDouble(), 0.0, 100.0);
++    o.spacing = std::clamp(options.value(QStringLiteral("spacing"), 2).toInt(), 1, 16);
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++    const cth::Result r = cth::add(in, items, o);
++    if (!r.error.empty()) return fail(QStringLiteral("Add decoration: %1.").arg(QString::fromStdString(r.error)));
++    int laid = 0;
++    if (preview) {
++        std::vector<uint32_t> argb(static_cast<size_t>(in.w) * static_cast<size_t>(in.h), 0);
++        for (const cth::Change &c : r.additions) argb[static_cast<size_t>(c.y) * in.w + c.x] = kComes;
++        cindersSetMarks("thin", x0, y0, z, in.w, in.h, std::move(argb));
++    } else {
++        cindersDropMarks("thin");
++        if (!r.additions.empty()) {
++            std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++            CindersEditSave save;
++            cindersBeginEdit(save);
++            for (const cth::Change &c : r.additions) {
++                placeItemOnFloor(x0 + c.x, y0 + c.y, z, c.id);
++                ++laid;
++            }
++            cindersEndEdit(save, {});
++            refreshAfterEdit(0);
++            emit contentUpdated();
++            update();
++        }
++    }
++    const QString log = QStringLiteral("Add decoration %1: %2 pieces; %3 -> %4 counted pieces on %5 walkable tiles (target %6)%7.%8")
++                            .arg(preview ? QStringLiteral("preview") : QStringLiteral("laid"))
++                            .arg(preview ? static_cast<int>(r.additions.size()) : laid)
++                            .arg(r.before).arg(r.after).arg(r.walkable).arg(r.targetCount)
++                            .arg(r.reached ? QString() : QStringLiteral("; not enough free tiles at that spacing"))
++                            .arg(preview || laid == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("changed"), preview ? static_cast<int>(r.additions.size()) : laid);
++    result.insert(QStringLiteral("before"), r.before);
++    result.insert(QStringLiteral("after"), r.after);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the counted density of the selection now (pieces per 100 walkable tiles), for the dialog
++QVariantMap MapView::cindersDecorationDensity()
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) return result;
++    int x0 = 0, y0 = 0;
++    cth::Input in;
++    std::vector<std::vector<int>> indices;
++    if (!cindersThinRegion(m_navigationController.floor(), x0, y0, in, indices, nullptr)) return result;
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("density"), cth::density(in));
++    return result;
++}
++
++void MapView::cindersClearThin()
++{
++    cindersDropMarks("thin");
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 75b6d6a..384f60f 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -406,6 +406,7 @@ DmeWindow {
+         cindersMapErrorsPrefs: cindersMapErrorsPrefs
+         cindersAutoBrushPrefs: cindersAutoBrushPrefs
+         cindersReachPrefs: cindersReachPrefs
++        cindersThinDialog: cindersThinDialog
+         cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
+         cindersPlateauDialog: cindersPlateauDialog
+@@ -1013,6 +1014,8 @@ DmeWindow {
+         onCindersPlateauRequested: cindersPlateauDialog.open()
+         onCindersSmoothRequested: cindersSmoothDialog.open()
+         onCindersLightFillRequested: cindersLightFillDialog.open()
++        onCindersThinRequested: cindersThinDialog.open()
++        onCindersAddDecorRequested: cindersThinDialog.openAdd()
+         onCindersReachFromRequested: (x, y) => {
+             cindersReachPrefs.shown = true;
+             cindersReachPanel.runFrom(x, y);
+@@ -1354,6 +1357,24 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: the selection's decoration brought to a density, taking away or adding
++    QtObject {
++        id: cindersThinDialog
++        function open() {
++            if (!cindersThinLoader.ensureLoaded()) return false;
++            cindersThinLoader.item["openIn"](false);
++        }
++        function openAdd() {
++            if (!cindersThinLoader.ensureLoaded()) return false;
++            cindersThinLoader.item["openIn"](true);
++        }
++    }
++    LazyToolHost {
++        id: cindersThinLoader
++        toolSource: Qt.resolvedUrl("tools/CindersThinDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 21c2bd4..e7d4eaf 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -48,6 +48,7 @@ DmeMenuBar {
+     property var cindersPlanExportDialog
+     property var cindersSpawnEditDialog
+     property var cindersReachPrefs
++    property var cindersThinDialog
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
+     property var cindersPlateauDialog
+@@ -929,6 +930,15 @@ DmeMenuBar {
+                      && menuBar.cindersLightFillDialog !== null && menuBar.cindersLightFillDialog !== undefined
+             onTriggered: menuBar.cindersLightFillDialog.open()
+         }
++        // Cinders of Chaos: the selection's decoration brought to a density, taking away or adding
++        Action {
++            id: hotkeyAction_thin_decoration
++            shortcut: menuBar.commandShortcut("thin_decoration")
++            text: menuBar.mapView.cindersRuleLabel("thinDecor")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                     && menuBar.cindersThinDialog !== null && menuBar.cindersThinDialog !== undefined
++            onTriggered: menuBar.cindersThinDialog.open()
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 3a04984..0999627 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -20,6 +20,8 @@ Item {
+     signal learnFromMapRequested()
+     signal cindersSpawnEditRequested()
+     signal cindersReachFromRequested(int x, int y)
++    signal cindersThinRequested()
++    signal cindersAddDecorRequested()
+     signal cindersLightFillRequested()
+     signal cindersSmoothRequested()
+     signal cindersPlateauRequested()
+@@ -436,6 +438,18 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersLightFillRequested()
+             }
++            // Cinders of Chaos: the selection's decoration brought to a density, taking away or adding
++            Action {
++                text: mapView.cindersRuleLabel("thinDecor")
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersThinRequested()
++            }
++            // Cinders of Chaos: the brush item or a My Palette group laid on the selection up to a density
++            Action {
++                text: mapView.cindersRuleLabel("addDecor")
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersAddDecorRequested()
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: "Select Same"
+diff --git a/editor/qml/dialogs/CindersThinDialog.qml b/editor/qml/dialogs/CindersThinDialog.qml
+new file mode 100644
+index 0000000..bf5879a
+--- /dev/null
++++ b/editor/qml/dialogs/CindersThinDialog.qml
+@@ -0,0 +1,224 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the map's right-click "Thin decoration..." and "Add decoration to density..." on a selection
++// (editor/core/cindersthin.h). Thin takes decoration away until the pieces per 100 walkable tiles asked, the densest
++// clusters first when asked; Add lays the brush item or a My Palette group on free tiles at a spacing until the
++// density. Doors, floor changes, teleports, containers, wall pieces, items with an action or unique id and house items
++// are never touched; lights neither count nor go. Preview marks the pieces that go red and the new ones green.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property bool addMode: false
++    property string logText: ""
++    property string densityText: ""
++    readonly property var groupNames: appCtrl && appCtrl.customPalettes ? Object.keys(appCtrl.customPalettes).sort() : []
++
++    title: addMode ? mapCtrl.cindersRuleLabel("addDecor") : mapCtrl.cindersRuleLabel("thinDecor")
++    width: 460
++    height: 400
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersThin"
++        property real thinTarget: 5
++        property bool keepClusters: true
++        property bool removeBlocking: false
++        property real addTarget: 8
++        property int spacing: 2
++        property string group: ""
++        property int seed: 1
++    }
++
++    function openIn(add) {
++        addMode = add;
++        open();
++    }
++    function items() {
++        if (saved.group === "")
++            return mapCtrl.brushServerId > 0 ? [mapCtrl.brushServerId] : [];
++        return appCtrl && appCtrl.customPalettes[saved.group] ? appCtrl.customPalettes[saved.group] : [];
++    }
++    function measure() {
++        const r = mapCtrl.cindersDecorationDensity();
++        densityText = r.success ? "Now " + r.density.toFixed(1) + " pieces per 100 walkable tiles" : "";
++    }
++    function run(preview) {
++        const r = addMode ? mapCtrl.cindersAddDecoration({
++            preview: preview,
++            items: items(),
++            target: saved.addTarget,
++            spacing: saved.spacing,
++            seed: saved.seed
++        }) : mapCtrl.cindersThinDecoration({
++            preview: preview,
++            target: saved.thinTarget,
++            keepClusters: saved.keepClusters,
++            removeBlocking: saved.removeBlocking,
++            seed: saved.seed
++        });
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (!preview)
++            measure();
++        if (appCtrl && (!r.success || !preview))
++            appCtrl.showToast(r.success ? r.changed + (addMode ? " pieces added" : " pieces removed") : logText);
++    }
++
++    onOpened: measure()
++    onClosed: mapCtrl.cindersClearThin()
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 6
++            DmeButton {
++                text: "Thin"
++                checked: !dialog.addMode
++                onClicked: dialog.addMode = false
++            }
++            DmeButton {
++                text: "Add"
++                checked: dialog.addMode
++                onClicked: dialog.addMode = true
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                color: "#8b949e"
++                font.pixelSize: 10
++                text: dialog.densityText
++            }
++        }
++        Row {
++            spacing: 6
++            Text {
++                width: 200
++                anchors.verticalCenter: parent.verticalCenter
++                text: dialog.mapCtrl.cindersRuleLabel("thinTarget") + " (x10)"
++                color: "#c9d1d9"
++            }
++            DmeSpinBox {
++                width: 100
++                from: 0
++                to: 1000
++                value: Math.round((dialog.addMode ? saved.addTarget : saved.thinTarget) * 10)
++                onValueModified: {
++                    if (dialog.addMode)
++                        saved.addTarget = value / 10;
++                    else
++                        saved.thinTarget = value / 10;
++                }
++            }
++        }
++        DmeCheckBox {
++            visible: !dialog.addMode
++            text: dialog.mapCtrl.cindersRuleLabel("thinClusters")
++            checked: saved.keepClusters
++            onClicked: saved.keepClusters = !saved.keepClusters
++        }
++        DmeCheckBox {
++            visible: !dialog.addMode
++            text: "Also remove blocking pieces (Remover também peças que bloqueiam)"
++            checked: saved.removeBlocking
++            onClicked: saved.removeBlocking = !saved.removeBlocking
++        }
++        Row {
++            visible: dialog.addMode
++            spacing: 6
++            Text {
++                width: 200
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Items"
++                color: "#c9d1d9"
++            }
++            DmeComboBox {
++                width: 220
++                model: ["the brush item (" + dialog.mapCtrl.brushServerId + ")"].concat(dialog.groupNames.map(n => "My Palette: " + n))
++                currentIndex: saved.group === "" ? 0 : 1 + dialog.groupNames.indexOf(saved.group)
++                onActivated: index => saved.group = index === 0 ? "" : dialog.groupNames[index - 1]
++            }
++        }
++        Row {
++            visible: dialog.addMode
++            spacing: 6
++            Text {
++                width: 200
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Spacing (tiles)"
++                color: "#c9d1d9"
++            }
++            DmeSpinBox {
++                width: 100
++                from: 1
++                to: 16
++                value: saved.spacing
++                onValueModified: saved.spacing = value
++            }
++        }
++        Row {
++            spacing: 6
++            Text {
++                width: 200
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Seed"
++                color: "#c9d1d9"
++            }
++            DmeSpinBox {
++                width: 100
++                from: 1
++                to: 999999
++                value: saved.seed
++                onValueModified: saved.seed = value
++            }
++            DmeButton {
++                text: "New"
++                width: 44
++                onClicked: saved.seed = 1 + Math.floor(Math.random() * 999998)
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                text: "Preview"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                objectName: "cindersThinApply"
++                text: dialog.addMode ? "Add" : "Thin"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(false)
++            }
++            DmeButton {
++                text: "Clear preview"
++                onClicked: dialog.mapCtrl.cindersClearThin()
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: {
++                    dialog.mapCtrl.undo();
++                    dialog.measure();
++                }
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 430
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersThinDialogTool.qml b/editor/qml/tools/CindersThinDialogTool.qml
+new file mode 100644
+index 0000000..c65aaec
+--- /dev/null
++++ b/editor/qml/tools/CindersThinDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersThinDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersThinLoader.active = false)
++}

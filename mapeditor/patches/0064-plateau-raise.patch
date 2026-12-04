@@ -1,0 +1,1203 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 10:03:00 +0000
+Subject: [PATCH 4/9] Raise as plateau: a selection one floor up with cliff,
+ lip and ramps
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The map's right-click menu and Tools > "Raise as Plateau... (Elevar
+como platô...)" open a dialog (dialogs/CindersPlateauDialog.qml) that
+lifts the selected area of the floor shown one floor up, by the rule of
+our area planner (O744). On this floor the footprint becomes the cliff
+ground (919 by default) with the cliff foot's border pieces round it;
+on the floor above the footprint's outer ring is the lip, with its
+border pieces inside it, and the rest is the top ground: the ground
+below each tile, or one ground brush of brushes.json. 1-3 ramps of our
+stair brush are cut into the longest straight south or east edges (the
+stone stairs up north or up west, a notch three tiles wide, the stairs
+ground above), their landings and arrivals kept clear; a part of the
+top no ramp reaches is filled with cliff ground and named.
+
+Options: ramps, the walkable tiles needed on top, the cliff ground, the
+top ground (keep, or a ground brush) and the seed. Preview marks the
+roles on both floors on the overlay of 0061 (go up a floor to see the
+top); Raise lays both floors in one undo step and the status line
+gives the plateau, the ramps and the planner's notes in English and
+pt-BR. A floor with no floor above it (floor 0) and a selection too
+small or with no straight edge for a ramp are refused with the reason.
+
+The rule (the footprint, the cliff foot and lip pieces, the ramp edges
+and notches, the reach on top, the fill) is a plain C++17 header
+without Qt: editor/core/cindersplateau.h.
+
+MapView gains cindersRaisePlateau() and cindersClearPlateau(), and
+cindersClearTileItems() for the later tools
+(editor/map/mapview_cindersplateau.cpp). One new hotkey command,
+unbound.
+
+Result: nothing changes until Raise is pressed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WHWmB5BBQcgggKkXbJNDqe
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cindersplateau.h                  | 580 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   5 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersplateau.cpp         | 173 ++++++
+ editor/map/mapview_cindersrules.cpp           |   2 +
+ editor/qml/EditorScene.qml                    |  18 +-
+ editor/qml/components/MainMenuBar.qml         |  10 +
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ editor/qml/dialogs/CindersPlateauDialog.qml   | 149 +++++
+ editor/qml/tools/CindersPlateauDialogTool.qml |  11 +
+ 13 files changed, 960 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersplateau.h
+ create mode 100644 editor/map/mapview_cindersplateau.cpp
+ create mode 100644 editor/qml/dialogs/CindersPlateauDialog.qml
+ create mode 100644 editor/qml/tools/CindersPlateauDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 4cd0416..aa1f206 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -196,6 +196,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersreach.cpp
+     editor/map/mapview_cindersspawnfill.cpp
+     editor/map/mapview_cindersriver.cpp
++    editor/map/mapview_cindersplateau.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -220,6 +221,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersreach.h
+     editor/core/cindersspawnfill.h
+     editor/core/cindersriver.h
++    editor/core/cindersplateau.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index c43cb21..72651b6 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -91,6 +91,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersAutoBrushPanel.qml
+     editor/qml/components/CindersReachPanel.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
++    editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -195,6 +196,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersPlanExportDialogTool.qml
+     editor/qml/tools/CindersSpawnEditDialogTool.qml
+     editor/qml/tools/CindersSpawnFillDialogTool.qml
++    editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cindersplateau.h b/editor/core/cindersplateau.h
+new file mode 100644
+index 0000000..a353069
+--- /dev/null
++++ b/editor/core/cindersplateau.h
+@@ -0,0 +1,580 @@
++#ifndef CINDERSPLATEAU_H
++#define CINDERSPLATEAU_H
++
++// Raise a selected region one floor up as a plateau with a cliff, for the map editor (Cinders of Chaos).
++//
++// The rule of our area planner (server/tools/area_plan_plateau.py, server/README.md "Plateaus and cliffs (O744)"),
++// one tier high:
++//  - the footprint: the selected cells (the largest joined group, one tile in from the region's edge so the cliff
++//    foot fits). On the floor of the selection (z) the footprint is the cliff ground (mountain 919, not walkable);
++//    the ring round it is the cliff foot: the border pieces of the cliff over any ground (the gravel set 4468-4479 by
++//    default, blocking)
++//  - the top, one floor up (z - 1), over the same footprint: its outer ring is the lip (cliff ground, not walkable),
++//    the lip's border pieces lie inside it (blocking), the rest is the top ground (the ground below by default, or
++//    one id), walkable
++//  - ramps: our stair brush. The stone stairs 3687 lead up north and are cut into a south facing edge; 3688 lead up
++//    west and are cut into an east facing edge (there are no stone stairs up east or south, so north and west facing
++//    edges take none). A ramp needs its edge straight over 5 tiles, two rows of footprint behind it (three over the
++//    middle three) and walkable ground below. A notch 3 tiles wide is cut in the cliff and in the lip, the stairs in
++//    its middle on the floor below, the stairs ground 411 above them; the landing (the 2 tiles before the stairs)
++//    and the arrival (the tile beyond the stairs ground) are kept clear. 1-3 ramps, on the longest straight south /
++//    east edges first, two of one heading 6 tiles apart along their edge (or 3 across), of two headings 6 apart
++//  - reach: every walkable top tile is reached from a ramp; a part of the top no ramp reaches becomes cliff ground
++//    (named in the notes), and the lip pieces are laid again round it
++//  - the cliff face pieces of later pairs (O746, client pair 83: south / east faces in two variants, outer and inner
++//    corners, the face ends) on the visible face tiles when their ids are given; a lip set of its own the same way
++// A region too small (under 12 walkable tiles on top) or with no edge a ramp fits is refused with a note.
++// The output is per floor and cell: the ground to lay (or keep), the items to add (or to clear first), whether the
++// cell is walkable afterwards, and its role. The same input gives the same output; the seed breaks ties only.
++//
++// Header only, plain C++17 (cinderstilecore.h: border pieces, hashing, labels): no Qt. Tested by
++// mapeditor/tools/plateau_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <cstdlib>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_plateau {
++
++struct Pt {
++    int x = 0, y = 0;
++    bool operator==(const Pt &o) const { return x == o.x && y == o.y; }
++};
++
++enum Role : uint8_t {
++    RoleNone = 0,
++    RoleFace,      // below: cliff ground under the plateau
++    RoleFoot,      // below: the cliff foot round it (border pieces)
++    RoleStairs,    // below: the stone stairs
++    RoleNotchSide, // both floors: the two tiles beside the stairs
++    RoleLanding,   // below: the 2 tiles before the stairs, kept clear
++    RoleLip,       // top: the cliff ring
++    RoleLipEdge,   // top: lip border pieces inside the ring
++    RoleTop,       // top: walkable ground
++    RoleStairsTop, // top: the stairs ground
++    RoleArrival,   // top: the tile beyond the stairs ground, kept clear
++    RoleFilled     // top: a part no ramp reached, now cliff ground
++};
++
++struct TileOut {
++    bool set = false;       // false: the editor leaves the cell alone
++    int ground = -1;        // -1: keep the ground there
++    std::vector<int> items; // to add on top
++    bool clearItems = false; // remove the items there first
++    bool walk = true;       // walkable afterwards
++    uint8_t role = RoleNone;
++};
++
++struct Floor {
++    int dz = 0; // 0 the floor of the selection, -1 one floor up
++    std::vector<TileOut> cells;
++};
++
++// the cliff pieces of a later pair (0 = not laid)
++struct FacePieces {
++    int faceS[2] = {0, 0}, faceE[2] = {0, 0}, innerSE[2] = {0, 0};
++    int outerSE = 0, outerSW = 0, outerNE = 0;
++    bool any() const
++    {
++        return faceS[0] || faceS[1] || faceE[0] || faceE[1] || innerSE[0] || innerSE[1] || outerSE || outerSW || outerNE;
++    }
++};
++
++// gravel 4468-4479 in the editor's slot order [unused, n, e, s, w, cnw, cne, csw, cse, dnw, dne, dse, dsw]
++inline std::array<int, 13> gravelSet() { return {{0, 4471, 4468, 4469, 4472, 4475, 4474, 4473, 4470, 4476, 4478, 4479, 4477}}; }
++
++struct Options {
++    int cliffGround = 919;
++    std::array<int, 13> footSet = gravelSet();
++    std::array<int, 13> lipSet{}; // all 0: the foot set
++    FacePieces face;
++    int stairsNorth = 3687, stairsWest = 3688, stairsTop = 411;
++    int topGround = 0; // 0: the ground below each cell
++    int ramps = 1;     // 1-3
++    int minTop = 12;   // walkable top tiles needed
++    uint32_t seed = 1;
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<uint8_t> mask;      // 1 = selected for the plateau
++    std::vector<uint8_t> floorWalk; // 1 = walkable on the floor of the selection (empty = all)
++    std::vector<int> groundBelow;   // ground id per cell (empty: topGround must be given)
++};
++
++struct Ramp {
++    Pt at;              // the stairs below, the stairs ground above
++    char heading = 'n'; // 'n' up north (south edge), 'w' up west (east edge)
++    int stairsId = 0;
++    Pt landing, arrival;
++    int edgeRun = 0; // tiles of the straight edge it was cut into
++};
++
++struct Result {
++    bool ok = false;
++    int w = 0, h = 0;
++    Floor below, top;
++    std::vector<Ramp> ramps;
++    int footprint = 0, topWalkable = 0, filled = 0;
++    std::vector<std::string> notes;
++
++    std::string summary(bool pt = false) const
++    {
++        std::string heads;
++        for (size_t k = 0; k < ramps.size(); ++k) {
++            if (k) heads += ", ";
++            heads += ramps[k].heading == 'n' ? (pt ? "norte" : "north") : (pt ? "oeste" : "west");
++        }
++        if (!ok) return pt ? "platô recusado" : "plateau refused";
++        const size_t n = ramps.size();
++        if (pt)
++            return "platô de " + std::to_string(footprint) + " pisos, " + std::to_string(topWalkable) + " andáveis em cima, "
++                   + std::to_string(n) + (n == 1 ? " rampa (" : " rampas (") + heads + ")";
++        return "plateau of " + std::to_string(footprint) + " tiles, " + std::to_string(topWalkable) + " walkable on top, "
++               + std::to_string(n) + (n == 1 ? " ramp (" : " ramps (") + heads + ")";
++    }
++};
++
++namespace detail {
++
++// (step up, step along the edge) of a heading, the planner's axes
++inline void axes(char h, int &fx, int &fy, int &lx, int &ly)
++{
++    if (h == 'w') { fx = -1; fy = 0; }
++    else { fx = 0; fy = -1; }
++    lx = -fy;
++    ly = fx;
++}
++
++} // namespace detail
++
++inline Result raise(const Input &in, const Options &opt)
++{
++    Result r;
++    r.w = std::max(0, in.w);
++    r.h = std::max(0, in.h);
++    const int w = r.w, h = r.h;
++    const size_t n = size_t(w) * size_t(h);
++    r.below.dz = 0;
++    r.top.dz = -1;
++    r.below.cells.assign(n, TileOut());
++    r.top.cells.assign(n, TileOut());
++    if (in.mask.size() != n || (!in.floorWalk.empty() && in.floorWalk.size() != n) ||
++        (!in.groundBelow.empty() && in.groundBelow.size() != n)) {
++        r.notes.push_back("the masks do not match the region of " + std::to_string(w) + " x " + std::to_string(h));
++        return r;
++    }
++    if (opt.topGround <= 0 && in.groundBelow.empty()) {
++        r.notes.push_back("no top ground: give the ground below or a top ground id");
++        return r;
++    }
++    Options o = opt;
++    if (o.ramps < 1 || o.ramps > 3) {
++        r.notes.push_back("ramps " + std::to_string(o.ramps) + " clamped to " + std::to_string(std::clamp(o.ramps, 1, 3)));
++        o.ramps = std::clamp(o.ramps, 1, 3);
++    }
++    bool lipOwn = false;
++    for (int id : o.lipSet) lipOwn = lipOwn || id > 0;
++    const std::array<int, 13> &lipSet = lipOwn ? o.lipSet : o.footSet;
++    auto idx = [&](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
++    auto inBox = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h; };
++
++    // ---- the footprint: one tile in from the edge, the largest joined group
++    std::vector<uint8_t> G(n, 0);
++    int trimmed = 0;
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x)
++            if (in.mask[idx(x, y)]) {
++                if (x >= 1 && y >= 1 && x < w - 1 && y < h - 1) G[idx(x, y)] = 1;
++                else ++trimmed;
++            }
++    if (trimmed) r.notes.push_back(std::to_string(trimmed) + " selected tiles on the region's edge left out (no room for the cliff foot)");
++    {
++        std::vector<int> comp(n, -1);
++        std::vector<int> sizes;
++        std::vector<size_t> q;
++        const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
++        for (size_t s = 0; s < n; ++s) {
++            if (!G[s] || comp[s] >= 0) continue;
++            const int id = int(sizes.size());
++            q.assign(1, s);
++            comp[s] = id;
++            for (size_t k = 0; k < q.size(); ++k) {
++                const int px = int(q[k] % size_t(w)), py = int(q[k] / size_t(w));
++                for (int d = 0; d < 4; ++d) {
++                    const int nx = px + DX[d], ny = py + DY[d];
++                    if (!inBox(nx, ny) || !G[idx(nx, ny)] || comp[idx(nx, ny)] >= 0) continue;
++                    comp[idx(nx, ny)] = id;
++                    q.push_back(idx(nx, ny));
++                }
++            }
++            sizes.push_back(int(q.size()));
++        }
++        if (sizes.empty()) {
++            r.notes.push_back("nothing selected for the plateau");
++            return r;
++        }
++        const int best = int(std::max_element(sizes.begin(), sizes.end()) - sizes.begin());
++        int dropped = 0;
++        for (size_t i = 0; i < n; ++i)
++            if (G[i] && comp[i] != best) {
++                G[i] = 0;
++                ++dropped;
++            }
++        if (dropped) r.notes.push_back(std::to_string(dropped) + " selected tiles apart from the largest group left out");
++    }
++    auto inG = [&](int x, int y) { return inBox(x, y) && G[idx(x, y)] != 0; };
++    auto floorOk = [&](int x, int y) { return inBox(x, y) && (in.floorWalk.empty() || in.floorWalk[idx(x, y)] != 0); };
++    std::vector<uint8_t> rim(n, 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            if (!inG(x, y)) continue;
++            ++r.footprint;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx)
++                    if (!inG(x + dx, y + dy)) rim[idx(x, y)] = 1;
++        }
++    auto inRim = [&](int x, int y) { return inBox(x, y) && rim[idx(x, y)] != 0; };
++
++    // a first count of the walkable top: the footprint off the lip and off the lip's pieces (no notch yet)
++    int inner = 0;
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            if (!inG(x, y) || inRim(x, y)) continue;
++            bool clear = true;
++            for (int dy = -1; dy <= 1 && clear; ++dy)
++                for (int dx = -1; dx <= 1 && clear; ++dx)
++                    if (inRim(x + dx, y + dy)) clear = false;
++            inner += clear ? 1 : 0;
++        }
++    if (inner < o.minTop) {
++        r.notes.push_back("region too small: " + std::to_string(inner) + " walkable tiles on top, " + std::to_string(o.minTop) + " needed");
++        return r;
++    }
++
++    // ---- ramp spots and the straight edges they sit on
++    struct Spot {
++        Pt at;
++        char heading;
++        int run, runLen, fromMid;
++        uint32_t tie;
++    };
++    std::vector<Spot> spots;
++    int runId = 0;
++    for (char hd : {'n', 'w'}) {
++        int fx, fy, lx, ly;
++        detail::axes(hd, fx, fy, lx, ly);
++        // edge cells: in G, the cell against the way up (one step back) outside
++        auto edge = [&](int x, int y) { return inG(x, y) && !inG(x - fx, y - fy); };
++        std::vector<int> runOf(n, -1);
++        std::vector<int> runLen, runStart;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                if (!edge(x, y) || runOf[idx(x, y)] >= 0 || edge(x - lx, y - ly)) continue;
++                int len = 0, cx = x, cy = y;
++                while (edge(cx, cy)) {
++                    runOf[idx(cx, cy)] = int(runLen.size());
++                    ++len;
++                    cx += lx;
++                    cy += ly;
++                }
++                runLen.push_back(len);
++            }
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                bool ok = true;
++                for (int i = -2; i <= 2 && ok; ++i) {
++                    const int cx = x + i * lx, cy = y + i * ly;
++                    if (!inG(cx, cy) || inG(cx - fx, cy - fy) || !inG(cx + fx, cy + fy) || !inG(cx + 2 * fx, cy + 2 * fy)) ok = false;
++                    if (ok && i >= -1 && i <= 1 && !inG(cx + 3 * fx, cy + 3 * fy)) ok = false;
++                }
++                if (!ok) continue;
++                // the landing and the tile before it: off the footprint, walkable, no cliff but the notch round them
++                const Pt land{x - fx, y - fy}, land2{x - 2 * fx, y - 2 * fy};
++                for (const Pt &p : {land, land2}) {
++                    if (!floorOk(p.x, p.y) || inG(p.x, p.y)) ok = false;
++                    for (int dy = -1; dy <= 1 && ok; ++dy)
++                        for (int dx = -1; dx <= 1 && ok; ++dx) {
++                            const int qx = p.x + dx, qy = p.y + dy;
++                            const bool notch = std::abs((qx - x) * lx + (qy - y) * ly) <= 1 && (qx - x) * fx + (qy - y) * fy == 0;
++                            if (inG(qx, qy) && !notch) ok = false;
++                        }
++                }
++                // the arrival: no lip round it but the notch, so it stays walkable
++                const Pt arr{x + fx, y + fy};
++                for (int dy = -1; dy <= 1 && ok; ++dy)
++                    for (int dx = -1; dx <= 1 && ok; ++dx) {
++                        const int qx = arr.x + dx, qy = arr.y + dy;
++                        const bool notch = std::abs((qx - x) * lx + (qy - y) * ly) <= 1 && (qx - x) * fx + (qy - y) * fy == 0;
++                        if (inRim(qx, qy) && !notch) ok = false;
++                    }
++                if (!ok) continue;
++                const int run = runOf[idx(x, y)];
++                // the run's middle: walk to its start
++                int sx = x, sy = y, k = 0;
++                while (inG(sx - lx, sy - ly) && runOf[idx(sx - lx, sy - ly)] == run) {
++                    sx -= lx;
++                    sy -= ly;
++                    ++k;
++                }
++                const int len = runLen[size_t(run)];
++                spots.push_back({{x, y}, hd, runId + run, len, std::abs(2 * k - (len - 1)),
++                                 cinders_tile::hash4(o.seed, x, y, hd == 'n' ? 0x9a01u : 0x9a02u)});
++            }
++        runId += int(runLen.size());
++    }
++    if (spots.empty()) {
++        r.notes.push_back("no south or east edge straight over 5 tiles with walkable ground before it: no ramp fits");
++        return r;
++    }
++    // runs by length (longest first), each run's spots from its middle out; one spot a run a round
++    std::sort(spots.begin(), spots.end(), [](const Spot &a, const Spot &b) {
++        if (a.runLen != b.runLen) return a.runLen > b.runLen;
++        if (a.run != b.run) return a.run < b.run;
++        if (a.fromMid != b.fromMid) return a.fromMid < b.fromMid;
++        return a.tie < b.tie;
++    });
++    std::vector<int> runs;
++    for (const Spot &s : spots)
++        if (std::find(runs.begin(), runs.end(), s.run) == runs.end()) runs.push_back(s.run);
++    std::vector<uint8_t> used(spots.size(), 0);
++    auto spaced = [&](const Spot &s) {
++        for (const Ramp &q : r.ramps) {
++            const int dx = std::abs(q.at.x - s.at.x), dy = std::abs(q.at.y - s.at.y);
++            if (q.heading == s.heading) {
++                const int along = s.heading == 'n' ? dx : dy, across = s.heading == 'n' ? dy : dx;
++                if (along < 6 && across < 3) return false;
++            } else if (std::max(dx, dy) < 6) {
++                return false;
++            }
++        }
++        return true;
++    };
++    for (int round = 0; round < 64 && int(r.ramps.size()) < o.ramps; ++round) {
++        bool any = false;
++        for (int run : runs) {
++            if (int(r.ramps.size()) >= o.ramps) break;
++            for (size_t k = 0; k < spots.size(); ++k) {
++                if (used[k] || spots[k].run != run) continue;
++                if (!spaced(spots[k])) continue;
++                used[k] = 1;
++                any = true;
++                const Spot &s = spots[k];
++                int fx, fy, lx, ly;
++                detail::axes(s.heading, fx, fy, lx, ly);
++                Ramp rp;
++                rp.at = s.at;
++                rp.heading = s.heading;
++                rp.stairsId = s.heading == 'n' ? o.stairsNorth : o.stairsWest;
++                rp.landing = {s.at.x - fx, s.at.y - fy};
++                rp.arrival = {s.at.x + fx, s.at.y + fy};
++                rp.edgeRun = s.runLen;
++                r.ramps.push_back(rp);
++                break;
++            }
++        }
++        if (!any) break;
++    }
++    if (int(r.ramps.size()) < o.ramps)
++        r.notes.push_back("room for " + std::to_string(r.ramps.size()) + " of " + std::to_string(o.ramps) + " ramps");
++
++    // ---- the notches
++    std::vector<uint8_t> notch(n, 0), stairs(n, 0);
++    for (const Ramp &rp : r.ramps) {
++        int fx, fy, lx, ly;
++        detail::axes(rp.heading, fx, fy, lx, ly);
++        for (int i = -1; i <= 1; ++i) notch[idx(rp.at.x + i * lx, rp.at.y + i * ly)] = 1;
++        stairs[idx(rp.at.x, rp.at.y)] = 1;
++    }
++    auto addPieces = [&](std::vector<int> &out, int x, int y, const std::array<int, 13> &set, auto higher) {
++        auto is = [&](int dx, int dy) { return higher(x + dx, y + dy); };
++        for (const std::string &piece :
++             cinders_tile::borderPieces(is(0, -1), is(1, 0), is(0, 1), is(-1, 0), is(1, -1), is(-1, -1), is(1, 1), is(-1, 1))) {
++            const int id = set[size_t(cinders_tile::borderSlot(piece))];
++            if (id > 0) out.push_back(id);
++        }
++    };
++
++    // ---- the floor below
++    auto solid0 = [&](int x, int y) { return inG(x, y) && !notch[idx(x, y)]; };
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            TileOut &t = r.below.cells[idx(x, y)];
++            if (solid0(x, y)) {
++                t.set = true;
++                t.ground = o.cliffGround;
++                t.clearItems = true;
++                t.walk = false;
++                t.role = RoleFace;
++                continue;
++            }
++            if (stairs[idx(x, y)]) {
++                t.set = true;
++                t.clearItems = true;
++                t.walk = true;
++                t.role = RoleStairs;
++                for (const Ramp &rp : r.ramps)
++                    if (rp.at == (Pt{x, y})) t.items.push_back(rp.stairsId);
++                continue;
++            }
++            std::vector<int> pcs;
++            addPieces(pcs, x, y, o.footSet, solid0);
++            if (notch[idx(x, y)]) {
++                t.set = true;
++                t.clearItems = true;
++                t.items = pcs;
++                t.walk = pcs.empty() && floorOk(x, y);
++                t.role = RoleNotchSide;
++                continue;
++            }
++            if (!pcs.empty()) {
++                t.set = true;
++                t.items = pcs;
++                t.walk = false;
++                t.role = RoleFoot;
++            }
++        }
++    for (const Ramp &rp : r.ramps) {
++        int fx, fy, lx, ly;
++        detail::axes(rp.heading, fx, fy, lx, ly);
++        for (int k = 1; k <= 2; ++k) {
++            TileOut &t = r.below.cells[idx(rp.at.x - k * fx, rp.at.y - k * fy)];
++            t.set = true;
++            t.clearItems = true;
++            t.items.clear();
++            t.walk = true;
++            t.role = RoleLanding;
++        }
++    }
++    if (o.face.any()) {
++        // a face tile shows its rock when its south-east neighbour is off the face (the floor above is drawn up and
++        // left); its south and east neighbours pick the piece, the two variants alternate by position
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                if (!solid0(x, y) || solid0(x + 1, y + 1)) continue;
++                const bool s = solid0(x, y + 1), e = solid0(x + 1, y);
++                const int var = (x * 7 + y * 13) % 2;
++                const int piece = !s ? (e ? o.face.faceS[var] : o.face.outerSE) : (e ? o.face.innerSE[var] : o.face.faceE[var]);
++                if (piece > 0) r.below.cells[idx(x, y)].items = {piece};
++                auto end = [&](int ex, int ey, int id) {
++                    if (id <= 0 || !inBox(ex, ey) || solid0(ex, ey) || stairs[idx(ex, ey)]) return;
++                    TileOut &t = r.below.cells[idx(ex, ey)];
++                    if (!t.set) {
++                        t.set = true;
++                        t.role = RoleFoot;
++                        t.walk = floorOk(ex, ey);
++                    }
++                    t.items.push_back(id);
++                };
++                if (!s) end(x - 1, y, o.face.outerSW);
++                if (!e) end(x, y - 1, o.face.outerNE);
++            }
++    }
++
++    // ---- the top, laid again while a part no ramp reaches turns to rock
++    std::vector<uint8_t> lip(n, 0);
++    for (size_t i = 0; i < n; ++i) lip[i] = rim[i] && !notch[i] ? 1 : 0;
++    auto lipAt = [&](int x, int y) { return inBox(x, y) && lip[idx(x, y)] != 0; };
++    std::vector<uint8_t> filledMask(n, 0);
++    for (int pass = 0; pass < 1000; ++pass) {
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                TileOut &t = r.top.cells[idx(x, y)];
++                t = TileOut();
++                if (!inG(x, y)) continue;
++                t.set = true;
++                if (stairs[idx(x, y)]) {
++                    t.ground = o.stairsTop;
++                    t.walk = true;
++                    t.role = RoleStairsTop;
++                    continue;
++                }
++                if (lip[idx(x, y)]) {
++                    t.ground = o.cliffGround;
++                    t.walk = false;
++                    t.role = filledMask[idx(x, y)] ? RoleFilled : RoleLip;
++                    continue;
++                }
++                t.ground = o.topGround > 0 ? o.topGround : in.groundBelow[idx(x, y)];
++                addPieces(t.items, x, y, lipSet, lipAt);
++                t.walk = t.items.empty();
++                t.role = notch[idx(x, y)] ? RoleNotchSide : t.walk ? RoleTop : RoleLipEdge;
++            }
++        // reach from the arrivals over walkable top tiles
++        std::vector<uint8_t> seen(n, 0);
++        std::vector<size_t> q;
++        for (const Ramp &rp : r.ramps) {
++            const size_t a = idx(rp.at.x, rp.at.y);
++            if (!seen[a]) { seen[a] = 1; q.push_back(a); }
++        }
++        const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
++        for (size_t k = 0; k < q.size(); ++k) {
++            const int px = int(q[k] % size_t(w)), py = int(q[k] / size_t(w));
++            for (int d = 0; d < 4; ++d) {
++                const int nx = px + DX[d], ny = py + DY[d];
++                if (!inG(nx, ny) || seen[idx(nx, ny)] || !r.top.cells[idx(nx, ny)].walk) continue;
++                seen[idx(nx, ny)] = 1;
++                q.push_back(idx(nx, ny));
++            }
++        }
++        int lost = 0;
++        for (size_t i = 0; i < n; ++i)
++            if (r.top.cells[i].set && r.top.cells[i].walk && !seen[i]) {
++                lip[i] = 1;
++                filledMask[i] = 1;
++                ++lost;
++            }
++        if (!lost) break;
++        r.filled += lost;
++    }
++    if (r.filled) r.notes.push_back(std::to_string(r.filled) + " top tiles no ramp reaches became cliff ground");
++    for (const Ramp &rp : r.ramps) {
++        TileOut &t = r.top.cells[idx(rp.arrival.x, rp.arrival.y)];
++        t.clearItems = true;
++        t.role = RoleArrival;
++    }
++    r.topWalkable = 0;
++    for (const TileOut &t : r.top.cells)
++        if (t.set && t.walk && t.role != RoleStairsTop) ++r.topWalkable;
++    if (r.topWalkable < o.minTop) {
++        r.notes.push_back("region too small: " + std::to_string(r.topWalkable) + " walkable tiles on top reached from the ramps, "
++                          + std::to_string(o.minTop) + " needed");
++        r.ramps.clear();
++        r.below.cells.assign(n, TileOut());
++        r.top.cells.assign(n, TileOut());
++        return r;
++    }
++    r.ok = true;
++    return r;
++}
++
++// menu words
++inline cinders_tile::Label menuLabel() { return {"Raise as Plateau...", "Elevar como platô..."}; }
++inline cinders_tile::Label rampsLabel() { return {"Ramps", "Rampas"}; }
++inline cinders_tile::Label roleLabel(int role)
++{
++    switch (role) {
++    case RoleFace: return {"cliff", "penhasco"};
++    case RoleFoot: return {"cliff foot", "pé do penhasco"};
++    case RoleStairs: return {"stairs", "escada"};
++    case RoleNotchSide: return {"notch", "entalhe"};
++    case RoleLanding: return {"landing", "patamar"};
++    case RoleLip: return {"lip", "borda"};
++    case RoleLipEdge: return {"lip edge", "beira da borda"};
++    case RoleTop: return {"top", "topo"};
++    case RoleStairsTop: return {"stairs ground", "chão da escada"};
++    case RoleArrival: return {"arrival", "chegada"};
++    case RoleFilled: return {"filled", "preenchido"};
++    default: return {"unchanged", "sem mudança"};
++    }
++}
++
++} // namespace cinders_plateau
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 253c3a5..5fc6131 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -79,6 +79,7 @@ const Command commands[] = {
+     {"check_reach", "Check Reach", "Tools", "", "editor"},
+     {"fill_spawns", "Fill With Spawns", "Tools", "", "editor"},
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
++    {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index d14b7b6..c19db2e 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1039,6 +1039,10 @@ public:
+     Q_INVOKABLE void addWaterPoint(int x, int y);
+     Q_INVOKABLE void clearWaterPoints();
+     Q_INVOKABLE QVariantMap layWater(const QVariantMap &options);
++    // Raise as plateau (mapview_cindersplateau.cpp, editor/core/cindersplateau.h): the selection one floor up with
++    // its cliff, lip and ramps, both floors in one undo step (or marked with "preview").
++    Q_INVOKABLE QVariantMap cindersRaisePlateau(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearPlateau();
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1520,6 +1524,7 @@ private:
+     int m_cindersWaterZ = 7;
+     QVariantMap m_cindersWaterOptions;
+     std::vector<QPoint> m_cindersWaterPoints;
++    void cindersClearTileItems(int x, int y, int z);
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 29a2d7f..c833369 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -26,6 +26,7 @@
+ #include "cindersreach.h"
+ #include "cindersspawnfill.h"
+ #include "cindersriver.h"
++#include "cindersplateau.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersplateau.cpp b/editor/map/mapview_cindersplateau.cpp
+new file mode 100644
+index 0000000..55f7150
+--- /dev/null
++++ b/editor/map/mapview_cindersplateau.cpp
+@@ -0,0 +1,173 @@
++// Cinders of Chaos: the map's right-click "Raise as plateau..." (editor/core/cindersplateau.h). The selection of the
++// floor shown becomes a plateau one floor up, by the rule of our area planner (O744): cliff ground under it with the
++// cliff foot's border pieces round it on this floor; on the floor above the lip, its border pieces and the top ground
++// (the ground below, or one ground brush); 1-3 ramps of our stair brush cut into straight south or east edges, their
++// landings and arrivals kept clear; a part of the top no ramp reaches is filled. Preview marks the roles on both
++// floors; Raise lays both floors in one undo step. A floor above the current one is needed.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <algorithm>
++
++namespace cpl = cinders_plateau;
++namespace ct = cinders_tile;
++
++namespace {
++
++constexpr int kPlateauSide = 256;
++
++uint32_t roleArgb(uint8_t role)
++{
++    switch (role) {
++    case cpl::RoleFace: return 0x90606a78u;
++    case cpl::RoleFoot: return 0x90a07040u;
++    case cpl::RoleStairs: case cpl::RoleStairsTop: return 0xe0ffffffu;
++    case cpl::RoleNotchSide: return 0xa0c0c0c0u;
++    case cpl::RoleLanding: case cpl::RoleArrival: return 0x9040d070u;
++    case cpl::RoleLip: case cpl::RoleLipEdge: return 0xa0404850u;
++    case cpl::RoleTop: return 0x6080e0a0u;
++    case cpl::RoleFilled: return 0xa0f04848u;
++    default: return 0u;
++    }
++}
++
++} // namespace
++
++// remove every item above the ground of a tile (the ground stays); for the tools of 0064 and after
++void MapView::cindersClearTileItems(int x, int y, int z)
++{
++    const OtbmTile *tile = m_otbm->tileAt(x, y, z);
++    if (!tile || tile->items.empty()) return;
++    const int first = itemCategory(tile->items[0].server_id) == 0 ? 1 : 0;
++    for (int i = static_cast<int>(tile->items.size()) - 1; i >= first; --i) m_otbm->removeItemAt(x, y, z, i);
++    onTileEdited(x, y, z);
++}
++
++// options: preview, ramps (1-3), minTop, cliffGround (id), topGround (a ground brush name, "" keeps the ground
++// below), seed
++QVariantMap MapView::cindersRaisePlateau(const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    const int z = m_navigationController.floor();
++    if (z <= 0) return fail(QStringLiteral("Raise as plateau: floor %1 has no floor above it.").arg(z));
++    int sx0, sy0, sx1, sy1;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1)) return fail(QStringLiteral("Raise as plateau: select the area of this floor first."));
++    // two tiles round the selection: the core keeps the footprint one tile in, and the foot goes round it
++    const int x0 = std::max(0, sx0 - 2), y0 = std::max(0, sy0 - 2);
++    const int x1 = std::min(65535, sx1 + 2), y1 = std::min(65535, sy1 + 2);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kPlateauSide || h > kPlateauSide) return fail(QStringLiteral("Raise as plateau: at most %1 x %1 tiles.").arg(kPlateauSide - 4));
++    QString error;
++    const QString topName = options.value(QStringLiteral("topGround")).toString();
++    int topBrush = -1;
++    if (!topName.isEmpty()) {
++        if (!cindersLoadGrounds(&error)) return fail(error);
++        topBrush = cindersState().grounds.find(topName.toStdString());
++        if (topBrush < 0) return fail(QStringLiteral("Raise as plateau: no ground brush \"%1\".").arg(topName));
++    }
++    cpl::Input in;
++    in.w = w;
++    in.h = h;
++    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
++    in.mask.assign(n, 0);
++    in.floorWalk.assign(n, 0);
++    in.groundBelow.assign(n, 0);
++    cpl::Options o;
++    o.ramps = std::clamp(options.value(QStringLiteral("ramps"), 1).toInt(), 1, 3);
++    o.minTop = std::clamp(options.value(QStringLiteral("minTop"), 12).toInt(), 1, 10000);
++    o.cliffGround = std::clamp(options.value(QStringLiteral("cliffGround"), 919).toInt(), 1, 65535);
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++    cpl::Result r;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            const size_t i = static_cast<size_t>(tile.y - y0) * w + (tile.x - x0);
++            in.floorWalk[i] = cindersWalkKind(&tile) != cinders_reach::Blocked;
++            if (!tile.items.empty() && itemCategory(tile.items[0].server_id) == 0) in.groundBelow[i] = tile.items[0].server_id;
++            in.mask[i] = m_selectionController.selected().contains(selKey(tile.x, tile.y, z)) ? 1 : 0;
++        });
++        if (topBrush >= 0) { // one ground brush on top: its variants by position
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x) {
++                    const int id = cindersState().grounds.pickId(topBrush, 1, x0 + x, y0 + y);
++                    if (id > 0) in.groundBelow[static_cast<size_t>(y) * w + x] = id;
++                }
++        }
++        r = cpl::raise(in, o);
++    }
++    QStringList notes;
++    for (const std::string &s : r.notes) notes << QString::fromStdString(s);
++    const QString summary = QStringLiteral("%1 (%2)").arg(QString::fromStdString(r.summary(false)), QString::fromStdString(r.summary(true)));
++    if (!r.ok) {
++        cindersDropMarks("plateau");
++        cindersDropMarks("plateauTop");
++        return fail(QStringLiteral("Raise as plateau: %1.%2").arg(summary, notes.isEmpty() ? QString() : QStringLiteral(" ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.')));
++    }
++    int changed = 0;
++    if (preview) {
++        for (const cpl::Floor *f : {&r.below, &r.top}) {
++            std::vector<uint32_t> argb(n, 0);
++            for (size_t i = 0; i < n && i < f->cells.size(); ++i)
++                if (f->cells[i].set) argb[i] = roleArgb(f->cells[i].role);
++            cindersSetMarks(f->dz == 0 ? "plateau" : "plateauTop", x0, y0, z + f->dz, w, h, std::move(argb));
++        }
++    } else {
++        cindersDropMarks("plateau");
++        cindersDropMarks("plateauTop");
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (const cpl::Floor *f : {&r.below, &r.top}) {
++            const int fz = z + f->dz;
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x) {
++                    const size_t i = static_cast<size_t>(y) * w + x;
++                    if (i >= f->cells.size() || !f->cells[i].set) continue;
++                    const cpl::TileOut &t = f->cells[i];
++                    const int mx = x0 + x, my = y0 + y;
++                    if (t.clearItems) cindersClearTileItems(mx, my, fz);
++                    if (t.ground > 0) placeItemOnFloor(mx, my, fz, t.ground);
++                    for (const int id : t.items)
++                        if (id > 0) placeItemOnFloor(mx, my, fz, id);
++                    ++changed;
++                }
++        }
++        cindersEndEdit(save, {});
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    QStringList ramps;
++    for (const cpl::Ramp &rp : r.ramps)
++        ramps << QStringLiteral("%1, %2 up %3").arg(x0 + rp.at.x).arg(y0 + rp.at.y).arg(rp.heading == 'n' ? QStringLiteral("north") : QStringLiteral("west"));
++    const QString log = QStringLiteral("Raise as plateau %1: %2; floors %3 and %4%5; ramps at %6.%7%8")
++                            .arg(preview ? QStringLiteral("preview") : QStringLiteral("laid"), summary)
++                            .arg(z).arg(z - 1)
++                            .arg(preview ? QString() : QStringLiteral(", %1 tiles changed").arg(changed),
++                                 ramps.join(QStringLiteral("; ")),
++                                 notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'),
++                                 preview ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("ramps"), static_cast<int>(r.ramps.size()));
++    result.insert(QStringLiteral("footprint"), r.footprint);
++    result.insert(QStringLiteral("topWalkable"), r.topWalkable);
++    result.insert(QStringLiteral("changed"), changed);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearPlateau()
++{
++    cindersDropMarks("plateau");
++    cindersDropMarks("plateauTop");
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 73f60c2..356fed5 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -44,6 +44,8 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("riverBrush")) return cinders_river::riverLabel();
+     if (key == QLatin1String("lakeBrush")) return cinders_river::lakeLabel();
+     if (key == QLatin1String("waterFord")) return cinders_river::fordLabel();
++    if (key == QLatin1String("raisePlateau")) return cinders_plateau::menuLabel();
++    if (key == QLatin1String("plateauRamps")) return cinders_plateau::rampsLabel();
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 9bd4629..a18c092 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -406,6 +406,7 @@ DmeWindow {
+         cindersMapErrorsPrefs: cindersMapErrorsPrefs
+         cindersAutoBrushPrefs: cindersAutoBrushPrefs
+         cindersReachPrefs: cindersReachPrefs
++        cindersPlateauDialog: cindersPlateauDialog
+         cindersSpawnFillDialog: cindersSpawnFillDialog
+         cindersPlanExportDialog: cindersPlanExportDialog
+         cindersSpawnEditDialog: cindersSpawnEditDialog
+@@ -1007,6 +1008,7 @@ DmeWindow {
+         onLearnFromMapRequested: scenarioDialog.openLearn()
+         onCindersSpawnEditRequested: cindersSpawnEditDialog.open()
+         onCindersSpawnFillRequested: cindersSpawnFillDialog.open()
++        onCindersPlateauRequested: cindersPlateauDialog.open()
+         onCindersReachFromRequested: (x, y) => {
+             cindersReachPrefs.shown = true;
+             cindersReachPanel.runFrom(x, y);
+@@ -1306,6 +1308,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: the selection one floor up as a plateau with its cliff and ramps
++    QtObject {
++        id: cindersPlateauDialog
++        function open() {
++            if (!cindersPlateauLoader.ensureLoaded()) return false;
++            cindersPlateauLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersPlateauLoader
++        toolSource: Qt.resolvedUrl("tools/CindersPlateauDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index ec5e75a..650aec1 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -48,6 +48,7 @@ DmeMenuBar {
+     property var cindersPlanExportDialog
+     property var cindersSpawnEditDialog
+     property var cindersReachPrefs
++    property var cindersPlateauDialog
+     property var cindersSpawnFillDialog
+     required property var themeDialog
+     required property var borderizeConfirm
+@@ -887,6 +888,15 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded
+             onTriggered: menuBar.mapView.cindersWaterTool = menuBar.mapView.cindersWaterTool === 1 ? 0 : 1
+         }
++        // Cinders of Chaos: the selection one floor up as a plateau with its cliff and ramps
++        Action {
++            id: hotkeyAction_raise_plateau
++            shortcut: menuBar.commandShortcut("raise_plateau")
++            text: menuBar.mapView.cindersRuleLabel("raisePlateau")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                     && menuBar.cindersPlateauDialog !== null && menuBar.cindersPlateauDialog !== undefined
++            onTriggered: menuBar.cindersPlateauDialog.open()
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 0b476d0..88f0355 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -20,6 +20,7 @@ Item {
+     signal learnFromMapRequested()
+     signal cindersSpawnEditRequested()
+     signal cindersReachFromRequested(int x, int y)
++    signal cindersPlateauRequested()
+     signal cindersSpawnFillRequested()
+     readonly property bool githubUi: Backend.uiTheme.style !== "classic"
+                                      && Backend.uiTheme.style !== "windows-classic"
+@@ -404,6 +405,12 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersSpawnFillRequested()
+             }
++            // Cinders of Chaos: the selection one floor up as a plateau with its cliff and ramps
++            Action {
++                text: mapView.cindersRuleLabel("raisePlateau")
++                enabled: mapView.selectionCount > 0 && mapArea.ctx.z > 0
++                onTriggered: workspace.cindersPlateauRequested()
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: "Select Same"
+diff --git a/editor/qml/dialogs/CindersPlateauDialog.qml b/editor/qml/dialogs/CindersPlateauDialog.qml
+new file mode 100644
+index 0000000..c93a07a
+--- /dev/null
++++ b/editor/qml/dialogs/CindersPlateauDialog.qml
+@@ -0,0 +1,149 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the map's right-click "Raise as plateau..." on a selection (editor/core/cindersplateau.h). The
++// selected area goes one floor up: cliff ground and its foot on this floor, the lip and the top on the floor above,
++// 1-3 ramps of stone stairs cut into straight south or east edges. Preview marks both floors; Raise lays them in one
++// undo step. A floor above the current one is needed.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var groundNames: []
++    property string logText: ""
++
++    title: mapCtrl.cindersRuleLabel("raisePlateau")
++    width: 440
++    height: 400
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersPlateau"
++        property int ramps: 1
++        property int minTop: 12
++        property int cliffGround: 919
++        property string topGround: ""
++        property int seed: 1
++    }
++
++    function options(preview) {
++        return {
++            preview: preview,
++            ramps: saved.ramps,
++            minTop: saved.minTop,
++            cliffGround: saved.cliffGround,
++            topGround: saved.topGround,
++            seed: saved.seed
++        };
++    }
++    function run(preview) {
++        const r = mapCtrl.cindersRaisePlateau(options(preview));
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && (!r.success || !preview))
++            appCtrl.showToast(r.success ? r.ramps + " ramps, " + r.changed + " tiles" : logText);
++    }
++
++    onOpened: groundNames = mapCtrl.roadGrounds()
++    onClosed: mapCtrl.cindersClearPlateau()
++
++    component Field: Row {
++        id: field
++        property string label: ""
++        property alias from: spin.from
++        property alias to: spin.to
++        property alias value: spin.value
++        signal edited(int value)
++        spacing: 6
++        Text {
++            width: 150
++            anchors.verticalCenter: parent.verticalCenter
++            text: field.label
++            color: "#c9d1d9"
++        }
++        DmeSpinBox {
++            id: spin
++            width: 100
++            onValueModified: field.edited(value)
++        }
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Field { label: dialog.mapCtrl.cindersRuleLabel("plateauRamps"); from: 1; to: 3; value: saved.ramps; onEdited: v => saved.ramps = v }
++        Field { label: "Min. walkable on top"; from: 1; to: 10000; value: saved.minTop; onEdited: v => saved.minTop = v }
++        Field { label: "Cliff ground (id)"; from: 1; to: 65535; value: saved.cliffGround; onEdited: v => saved.cliffGround = v }
++        Row {
++            spacing: 6
++            Text {
++                width: 150
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Top ground"
++                color: "#c9d1d9"
++            }
++            DmeComboBox {
++                width: 240
++                model: ["keep the ground below"].concat(dialog.groundNames)
++                currentIndex: saved.topGround === "" ? 0 : 1 + dialog.groundNames.indexOf(saved.topGround)
++                onActivated: index => saved.topGround = index === 0 ? "" : dialog.groundNames[index - 1]
++            }
++        }
++        Row {
++            spacing: 6
++            Field { label: "Seed"; from: 1; to: 999999; value: saved.seed; onEdited: v => saved.seed = v }
++            DmeButton {
++                text: "New"
++                width: 44
++                onClicked: saved.seed = 1 + Math.floor(Math.random() * 999998)
++            }
++        }
++        Text {
++            width: 410
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: "The stairs lead up north from a south edge or up west from an east edge; the edge must run straight "
++                  + "over 5 tiles. Preview marks this floor and the one above (go up a floor to see the top)."
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                text: "Preview"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                objectName: "cindersPlateauApply"
++                text: "Raise"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(false)
++            }
++            DmeButton {
++                text: "Clear preview"
++                onClicked: dialog.mapCtrl.cindersClearPlateau()
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 410
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersPlateauDialogTool.qml b/editor/qml/tools/CindersPlateauDialogTool.qml
+new file mode 100644
+index 0000000..6b5774e
+--- /dev/null
++++ b/editor/qml/tools/CindersPlateauDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersPlateauDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersPlateauLoader.active = false)
++}

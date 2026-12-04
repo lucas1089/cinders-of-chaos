@@ -1,0 +1,1171 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 10:00:00 +0000
+Subject: [PATCH 1/9] Check reach: pockets, dead ends and chokepoints on the
+ map
+
+Tools > "Check Reach... (Verificar alcance...)" shows a panel, docked
+left or right of the map like Map errors, or floating. Its Check reads
+the selection or the floor shown (at most 1024 x 1024 tiles round the
+view's centre or the start) as a walkability grid: a tile with a
+ground and no blocking item (items.otb) is walkable; one that also
+holds a floor change or a teleport (an item of the teleport group or
+one with a destination) is a link, a way in or out of the floor. The
+reach runs from every link of the region, or, from the map's
+right-click "Check reach from here (Verificar alcance daqui)", from
+the clicked tile.
+
+The overlay marks, on the floor shown, every walkable tile the reach
+missed (the unreachable pockets) red, the tip of each dead-end
+corridor amber and each chokepoint (a tile whose loss cuts off at
+least the panel's count of tiles, 4 by default) yellow. The panel
+lists them (the pockets largest first, the chokepoints by the tiles
+they cut off) with a filter by kind; a double-click goes to the
+tile. The status line gives the summary in English and pt-BR, for
+example "reached 120 of 130 walkable tiles, 1 pocket (10 tiles),
+2 dead ends, 1 chokepoint". Clear marks drops the overlay.
+
+The overlay marks are a general layer for the tools after this one:
+a box of one floor with a colour per cell, kept in the session state
+of mapview_cinders_p.h and drawn by a canvas of MapOverlay.qml that
+asks MapView.cindersOverlayMarks() for the cells in view.
+
+The rule (the flood fill, the pockets, the dead ends and their
+junctions, the chokepoints by the articulation points of the walkable
+grid, the summary) is a plain C++17 header without Qt:
+editor/core/cindersreach.h.
+
+MapView gains cindersCheckReach(), cindersClearReach(),
+cindersOverlayMarks() and the cindersMarksShown property, and, for
+the later tools, cindersWalkKind(), cindersSetMarks() and
+cindersDropMarks() (editor/map/mapview_cindersreach.cpp); new QML
+components/CindersReachPanel.qml. One new hotkey command, unbound.
+
+Result: nothing changes until Check is pressed; the map is never
+changed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WHWmB5BBQcgggKkXbJNDqe
+---
+ CMakeLists.txt                              |   2 +
+ cmake/QmlFiles.cmake                        |   1 +
+ editor/core/cindersreach.h                  | 305 ++++++++++++++++++++
+ editor/core/hotkeysettings.cpp              |   1 +
+ editor/map/mapview.h                        |  13 +
+ editor/map/mapview_cinders_p.h              |  13 +-
+ editor/map/mapview_cindersreach.cpp         | 203 +++++++++++++
+ editor/map/mapview_cindersrules.cpp         |   2 +
+ editor/qml/EditorScene.qml                  |  40 +++
+ editor/qml/components/CindersReachPanel.qml | 215 ++++++++++++++
+ editor/qml/components/MainMenuBar.qml       |  11 +
+ editor/qml/components/MapOverlay.qml        |  52 +++-
+ editor/qml/components/MapWorkspace.qml      |   7 +
+ 13 files changed, 863 insertions(+), 2 deletions(-)
+ create mode 100644 editor/core/cindersreach.h
+ create mode 100644 editor/map/mapview_cindersreach.cpp
+ create mode 100644 editor/qml/components/CindersReachPanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 876f3d8..c4d038d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -193,6 +193,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersspawns.cpp
+     editor/map/mapview_cindersfloors.cpp
+     editor/map/mapview_cinderscreatures.cpp
++    editor/map/mapview_cindersreach.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -214,6 +215,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderslightring.h
+     editor/core/cindersdecay.h
+     editor/core/cinderscreatureanim.h
++    editor/core/cindersreach.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index b218fd4..e3ef028 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -89,6 +89,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSpawnEditDialog.qml
+     editor/qml/components/CindersMapErrorsPanel.qml
+     editor/qml/components/CindersAutoBrushPanel.qml
++    editor/qml/components/CindersReachPanel.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+diff --git a/editor/core/cindersreach.h b/editor/core/cindersreach.h
+new file mode 100644
+index 0000000..e263684
+--- /dev/null
++++ b/editor/core/cindersreach.h
+@@ -0,0 +1,305 @@
++#ifndef CINDERSREACH_H
++#define CINDERSREACH_H
++
++// Walkability analysis of one floor region for the map editor (Cinders of Chaos).
++//
++// The mapper selects a part of a floor and asks what a player can reach there. The editor builds a Grid: each cell
++// blocked, walkable or a link (stairs, a ladder, a teleport: a walkable cell that is also a way out of the floor).
++// analyze() then gives:
++//  - the reached tiles: a flood fill over the 4 neighbours from one start cell, or from every link cell when no
++//    start is given (what a player who came by the stairs can walk to)
++//  - the pockets: walkable tiles the fill did not reach, one entry per joined group, with its size and one cell of
++//    it (the first in row order) for the editor to jump to
++//  - the dead ends: walkable tiles with exactly one walkable neighbour, each followed back along its corridor (tiles
++//    with two neighbours) to the junction it leaves; one entry per corridor tip, with its length and the junction
++//  - the chokepoints: tiles whose removal splits their joined group so that at least `chokeMin` tiles are cut off
++//    from the largest part (a door between two rooms, a one tile bridge); found by the articulation points of the
++//    walkable 4-graph, with the tiles cut off
++//  - a short summary line in English and pt-BR
++// Everything is iterative (no recursion) and linear in the cells, so a 1024 x 1024 floor is fine. The same grid
++// gives the same result; ties are broken by row order. A start outside the grid or on a blocked cell is named in
++// the notes, never followed.
++//
++// Header only, plain C++17 (cinderstilecore.h for the labels): no Qt. Tested by mapeditor/tools/reach_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_reach {
++
++enum CellKind : uint8_t { Blocked = 0, Walkable = 1, Link = 2 };
++
++struct Pt {
++    int x = 0, y = 0;
++    bool operator==(const Pt &o) const { return x == o.x && y == o.y; }
++};
++
++struct Grid {
++    int w = 0, h = 0;
++    std::vector<uint8_t> cells; // CellKind per cell, row order
++    Grid() = default;
++    Grid(int width, int height, uint8_t fill = Blocked)
++        : w(std::max(0, width)), h(std::max(0, height)), cells(size_t(std::max(0, width)) * size_t(std::max(0, height)), fill)
++    {
++    }
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    uint8_t at(int x, int y) const { return in(x, y) ? cells[size_t(y) * size_t(w) + size_t(x)] : uint8_t(Blocked); }
++    void set(int x, int y, uint8_t k)
++    {
++        if (in(x, y)) cells[size_t(y) * size_t(w) + size_t(x)] = k;
++    }
++    bool walk(int x, int y) const { return at(x, y) != Blocked; }
++};
++
++struct Options {
++    bool hasStart = false; // false: start from every link cell
++    Pt start;
++    int chokeMin = 4;      // a chokepoint cuts off at least this many tiles (1 and up)
++    size_t maxListed = 5000; // pockets, dead ends and chokepoints listed at most (counts stay whole)
++};
++
++struct Pocket {
++    int size = 0;
++    Pt at; // the first cell of the pocket in row order
++};
++
++struct DeadEnd {
++    Pt tip;
++    int length = 0;  // tiles from the tip to the junction, the tip counted, the junction not
++    Pt junction;     // the tile the corridor leaves from (the other tip of a lone corridor)
++    bool lone = false; // a corridor with a tip at both ends and nothing else
++};
++
++struct Choke {
++    Pt at;
++    int cut = 0; // tiles cut off from the largest part when this tile is blocked
++};
++
++struct Report {
++    int w = 0, h = 0;
++    std::vector<uint8_t> reached; // 1 per reached cell
++    int walkable = 0, links = 0, reachedCount = 0;
++    int pocketCount = 0, pocketTiles = 0, deadEndCount = 0, chokeCount = 0;
++    std::vector<Pocket> pockets;   // largest first
++    std::vector<DeadEnd> deadEnds; // row order of the tip
++    std::vector<Choke> chokes;     // most cut first
++    std::vector<std::string> notes;
++
++    bool isReached(int x, int y) const
++    {
++        return x >= 0 && y >= 0 && x < w && y < h && reached[size_t(y) * size_t(w) + size_t(x)] != 0;
++    }
++
++    // "reached 120 of 130 walkable tiles, 1 pocket (10 tiles), 2 dead ends, 1 chokepoint"
++    std::string summary(bool pt = false) const
++    {
++        auto n = [](int v) { return std::to_string(v); };
++        auto pl = [](int v, const char *one, const char *many) { return std::string(v == 1 ? one : many); };
++        if (pt)
++            return "alcançados " + n(reachedCount) + " de " + n(walkable) + " pisos andáveis, " + n(pocketCount)
++                   + pl(pocketCount, " bolsão", " bolsões") + " (" + n(pocketTiles) + pl(pocketTiles, " piso", " pisos")
++                   + "), " + n(deadEndCount) + pl(deadEndCount, " beco sem saída", " becos sem saída") + ", "
++                   + n(chokeCount) + pl(chokeCount, " gargalo", " gargalos");
++        return "reached " + n(reachedCount) + " of " + n(walkable) + " walkable tiles, " + n(pocketCount)
++               + pl(pocketCount, " pocket", " pockets") + " (" + n(pocketTiles) + pl(pocketTiles, " tile", " tiles")
++               + "), " + n(deadEndCount) + pl(deadEndCount, " dead end", " dead ends") + ", " + n(chokeCount)
++               + pl(chokeCount, " chokepoint", " chokepoints");
++    }
++};
++
++namespace detail {
++const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0}; // N E S W
++}
++
++inline Report analyze(const Grid &g, const Options &o = {})
++{
++    Report r;
++    r.w = g.w;
++    r.h = g.h;
++    const size_t n = size_t(g.w) * size_t(g.h);
++    r.reached.assign(n, 0);
++    if (g.cells.size() != n) {
++        r.notes.push_back("the grid holds " + std::to_string(g.cells.size()) + " cells, not " + std::to_string(n));
++        return r;
++    }
++    const int chokeMin = std::max(1, o.chokeMin);
++    auto idx = [&](int x, int y) { return size_t(y) * size_t(g.w) + size_t(x); };
++    auto ptOf = [&](size_t i) { return Pt{int(i % size_t(g.w)), int(i / size_t(g.w))}; };
++    std::vector<uint8_t> deg(n, 0);
++    for (int y = 0; y < g.h; ++y)
++        for (int x = 0; x < g.w; ++x) {
++            if (!g.walk(x, y)) continue;
++            ++r.walkable;
++            if (g.at(x, y) == Link) ++r.links;
++            uint8_t d = 0;
++            for (int k = 0; k < 4; ++k)
++                if (g.walk(x + detail::DX[k], y + detail::DY[k])) ++d;
++            deg[idx(x, y)] = d;
++        }
++
++    // ---- flood fill from the start, or from every link
++    std::vector<size_t> queue;
++    queue.reserve(1024);
++    if (o.hasStart) {
++        if (!g.in(o.start.x, o.start.y))
++            r.notes.push_back("the start " + std::to_string(o.start.x) + "," + std::to_string(o.start.y) + " is outside the region");
++        else if (!g.walk(o.start.x, o.start.y))
++            r.notes.push_back("the start " + std::to_string(o.start.x) + "," + std::to_string(o.start.y) + " is not walkable");
++        else
++            queue.push_back(idx(o.start.x, o.start.y));
++    } else {
++        for (size_t i = 0; i < n; ++i)
++            if (g.cells[i] == Link) queue.push_back(i);
++        if (queue.empty() && r.walkable > 0) r.notes.push_back("no start and no link cell: nothing counts as reached");
++    }
++    for (size_t i : queue) r.reached[i] = 1;
++    for (size_t q = 0; q < queue.size(); ++q) {
++        const Pt p = ptOf(queue[q]);
++        for (int k = 0; k < 4; ++k) {
++            const int nx = p.x + detail::DX[k], ny = p.y + detail::DY[k];
++            if (!g.walk(nx, ny)) continue;
++            const size_t j = idx(nx, ny);
++            if (r.reached[j]) continue;
++            r.reached[j] = 1;
++            queue.push_back(j);
++        }
++    }
++    r.reachedCount = int(queue.size());
++
++    // ---- components (every walkable group), pockets = groups the fill missed
++    std::vector<int> comp(n, -1);
++    std::vector<int> compSize;
++    for (size_t s = 0; s < n; ++s) {
++        if (g.cells[s] == Blocked || comp[s] >= 0) continue;
++        const int c = int(compSize.size());
++        queue.clear();
++        queue.push_back(s);
++        comp[s] = c;
++        for (size_t q = 0; q < queue.size(); ++q) {
++            const Pt p = ptOf(queue[q]);
++            for (int k = 0; k < 4; ++k) {
++                const int nx = p.x + detail::DX[k], ny = p.y + detail::DY[k];
++                if (!g.walk(nx, ny)) continue;
++                const size_t j = idx(nx, ny);
++                if (comp[j] >= 0) continue;
++                comp[j] = c;
++                queue.push_back(j);
++            }
++        }
++        compSize.push_back(int(queue.size()));
++        if (!r.reached[s]) {
++            ++r.pocketCount;
++            r.pocketTiles += int(queue.size());
++            r.pockets.push_back({int(queue.size()), ptOf(s)});
++        }
++    }
++    std::stable_sort(r.pockets.begin(), r.pockets.end(), [](const Pocket &a, const Pocket &b) { return a.size > b.size; });
++    if (r.pockets.size() > o.maxListed) r.pockets.resize(o.maxListed);
++
++    // ---- dead ends: tips of one neighbour, followed back to the junction
++    for (size_t i = 0; i < n; ++i) {
++        if (g.cells[i] != Walkable || deg[i] != 1) continue; // a link at the end of a corridor is a way out
++        DeadEnd d;
++        d.tip = ptOf(i);
++        size_t prev = i, cur = i;
++        int len = 1;
++        for (;;) {
++            const Pt p = ptOf(cur);
++            size_t next = cur;
++            for (int k = 0; k < 4; ++k) {
++                const int nx = p.x + detail::DX[k], ny = p.y + detail::DY[k];
++                if (!g.walk(nx, ny)) continue;
++                const size_t j = idx(nx, ny);
++                if (j != prev) { next = j; break; }
++            }
++            if (next == cur) break; // cannot happen for degree >= 1, kept as a guard
++            prev = cur;
++            cur = next;
++            if (deg[cur] != 2 || g.cells[cur] == Link) break;
++            ++len;
++        }
++        d.length = len;
++        d.junction = ptOf(cur);
++        if (deg[cur] == 1) {
++            d.lone = true;
++            if (cur < i) continue; // the corridor was listed from its other tip
++        }
++        ++r.deadEndCount;
++        if (r.deadEnds.size() < o.maxListed) r.deadEnds.push_back(d);
++    }
++
++    // ---- chokepoints: articulation points of the walkable 4-graph, iterative depth first search
++    std::vector<int> disc(n, -1), low(n, 0), sub(n, 1), cutSum(n, 0), maxPiece(n, 0);
++    std::vector<uint8_t> nextDir(n, 0), rootKids(n, 0), art(n, 0);
++    std::vector<size_t> parent(n, size_t(-1));
++    std::vector<size_t> stack;
++    int timer = 0;
++    for (size_t s = 0; s < n; ++s) {
++        if (g.cells[s] == Blocked || disc[s] >= 0) continue;
++        stack.clear();
++        stack.push_back(s);
++        disc[s] = low[s] = timer++;
++        while (!stack.empty()) {
++            const size_t v = stack.back();
++            if (nextDir[v] < 4) {
++                const int k = nextDir[v]++;
++                const Pt p = ptOf(v);
++                const int nx = p.x + detail::DX[k], ny = p.y + detail::DY[k];
++                if (!g.walk(nx, ny)) continue;
++                const size_t u = idx(nx, ny);
++                if (disc[u] < 0) {
++                    parent[u] = v;
++                    disc[u] = low[u] = timer++;
++                    stack.push_back(u);
++                } else if (u != parent[v]) {
++                    low[v] = std::min(low[v], disc[u]);
++                }
++                continue;
++            }
++            stack.pop_back();
++            const size_t pv = parent[v];
++            if (pv == size_t(-1)) continue;
++            sub[pv] += sub[v];
++            low[pv] = std::min(low[pv], low[v]);
++            if (parent[pv] == size_t(-1)) {
++                ++rootKids[pv];
++                cutSum[pv] += sub[v];
++                maxPiece[pv] = std::max(maxPiece[pv], sub[v]);
++            } else if (low[v] >= disc[pv]) {
++                art[pv] = 1;
++                cutSum[pv] += sub[v];
++                maxPiece[pv] = std::max(maxPiece[pv], sub[v]);
++            }
++        }
++    }
++    for (size_t i = 0; i < n; ++i) {
++        if (g.cells[i] == Blocked) continue;
++        const bool root = parent[i] == size_t(-1);
++        if (root ? rootKids[i] < 2 : !art[i]) continue;
++        const int total = compSize[size_t(comp[i])] - 1; // the tiles left when this one is blocked
++        const int rest = total - cutSum[i];              // the part on the parent's side (none for a root)
++        const int largest = std::max(rest, maxPiece[i]);
++        const int cut = total - largest;
++        if (cut < chokeMin) continue;
++        ++r.chokeCount;
++        r.chokes.push_back({ptOf(i), cut});
++    }
++    std::stable_sort(r.chokes.begin(), r.chokes.end(), [](const Choke &a, const Choke &b) { return a.cut > b.cut; });
++    if (r.chokes.size() > o.maxListed) r.chokes.resize(o.maxListed);
++    return r;
++}
++
++// menu words
++inline cinders_tile::Label panelTitle() { return {"Check Reach...", "Verificar alcance..."}; }
++inline cinders_tile::Label pocketLabel() { return {"Unreachable pocket", "Bolsão inalcançável"}; }
++inline cinders_tile::Label deadEndLabel() { return {"Dead end", "Beco sem saída"}; }
++inline cinders_tile::Label chokeLabel() { return {"Chokepoint", "Gargalo"}; }
++
++} // namespace cinders_reach
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 4f10ea1..41462d3 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -76,6 +76,7 @@ const Command commands[] = {
+     {"map_errors", "Map Errors", "Tools", "", "editor"},
+     {"auto_brushes", "Auto Brushes", "Tools", "", "editor"},
+     {"edit_spawns_selection", "Edit Spawns in Selection", "Tools", "", "editor"},
++    {"check_reach", "Check Reach", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 7bba532..b0e7115 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -99,6 +99,7 @@ class MapView : public QQuickItem
+     Q_PROPERTY(QString cindersRoadGround READ cindersRoadGround WRITE setCindersRoadGround NOTIFY cindersRoadChanged)
+     Q_PROPERTY(int cindersRoadPointCount READ cindersRoadPointCount NOTIFY cindersRoadChanged)
+     Q_PROPERTY(int cindersRoadStrokeCount READ cindersRoadStrokeCount NOTIFY cindersRoadChanged)
++    Q_PROPERTY(bool cindersMarksShown READ cindersMarksShown NOTIFY cindersMarksChanged)
+     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
+     Q_PROPERTY(bool queryBusy READ queryBusy NOTIFY queryBusyChanged)
+     Q_PROPERTY(int queryProgress READ queryProgress NOTIFY queryProgressChanged)
+@@ -1007,6 +1008,14 @@ public:
+     Q_INVOKABLE QVariantMap layRoad();
+     Q_INVOKABLE QVariantMap cindersSelectionRect();
+     Q_INVOKABLE QVariantMap exportAreaPlan(const QVariantMap &options, const QString &path);
++    // Check reach (mapview_cindersreach.cpp, editor/core/cindersreach.h): cindersCheckReach() reads the selection or
++    // the floor shown as walkable / link / blocked tiles, runs the reach from a start tile or from every stairs and
++    // teleport, marks the pockets red, the dead ends amber and the chokepoints yellow and lists them; nothing changes.
++    // The marks of this and the later tools come to MapOverlay.qml through cindersOverlayMarks() (x, y, argb, ...).
++    Q_INVOKABLE QVariantMap cindersCheckReach(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearReach();
++    Q_INVOKABLE QVariantList cindersOverlayMarks(int x0, int y0, int x1, int y1);
++    bool cindersMarksShown() const;
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1051,6 +1060,7 @@ signals:
+     void cindersStatusChanged();
+     void cindersRoadChanged();
+     void cindersViewChanged();
++    void cindersMarksChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+     void generationStrokeFinished();
+@@ -1474,6 +1484,9 @@ private:
+     bool cindersRoadGrid(int z, int &x0, int &y0, cinders_path::CostGrid &grid, QString *error);
+     std::vector<cinders_path::Pt> cindersRoadTiles(QString *error);
+     void cindersRoadPreview();
++    int cindersWalkKind(const OtbmTile *tile) const;
++    void cindersSetMarks(const std::string &name, int x0, int y0, int z, int w, int h, std::vector<uint32_t> argb);
++    void cindersDropMarks(const std::string &name);
+     QElapsedTimer m_effectClock;
+ 
+     qreal m_prevOriginX = 1e18, m_prevOriginY = 1e18;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index bb0cf61..d677e53 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -5,7 +5,7 @@
+ // the auto rules, the learned sample of Fill by Example, the ground table and the decoration kits, the road brush's
+ // points and strokes. Shared by mapview_cindersrules.cpp, mapview_cinderssketch.cpp, mapview_cinderslint.cpp and
+ // mapview_cindersroad.cpp; only those files include it. The auto brushes panel (O848, mapview_cindersautobrush.cpp)
+-// keeps its last scan here too.
++// keeps its last scan here too, and the tools of 0061-0069 (mapview_cindersreach.cpp and after) their overlay marks.
+ 
+ // Qt defines `slots` as a macro; the plain C++ cores name a member so (cinders_tile::GroundDef::slots). The macro is
+ // set aside while they are read and comes back after.
+@@ -23,6 +23,7 @@
+ #include "cinderssketch.h"
+ #include "cindersmaplint.h"
+ #include "cindersautodoodad.h"
++#include "cindersreach.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -33,6 +34,8 @@
+ #include <QFile>
+ #include <QString>
+ #include <QStringList>
++#include <QVariantList>
++#include <map>
+ #include <string>
+ #include <vector>
+ 
+@@ -67,6 +70,14 @@ struct CindersRuleState {
+     // the auto brushes panel: the proposals of the last scan; a row names one by "scan:kind:index"
+     int autoBrushScan = 0;
+     cinders_autodoodad::Result autoBrush;
++    // the overlay marks of the tools (MapOverlay.qml): a box of one floor, a colour (ARGB, 0 = none) per cell
++    struct MarkLayer {
++        int x0 = 0, y0 = 0, z = 7, w = 0, h = 0;
++        std::vector<uint32_t> argb;
++    };
++    std::map<std::string, MarkLayer> marks;
++    // the rows of the last Check reach (the panel's list)
++    QVariantList reachRows;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersreach.cpp b/editor/map/mapview_cindersreach.cpp
+new file mode 100644
+index 0000000..f26e9d5
+--- /dev/null
++++ b/editor/map/mapview_cindersreach.cpp
+@@ -0,0 +1,203 @@
++// Cinders of Chaos: Tools > "Check reach" (editor/core/cindersreach.h). The selection, or the floor shown, is read as
++// a walkability grid: a tile with a ground and no blocking item (items.otb) is walkable; one that also holds a floor
++// change or a teleport is a link (a way in or out of the floor). The reach runs from a clicked start tile, or from
++// every link when none is given. The overlay marks the walkable pockets the reach missed red, the tips of dead-end
++// corridors amber and the chokepoints yellow; the Check reach panel lists them (a double-click goes to the tile) and
++// the status line gives the summary. Nothing on the map changes.
++//
++// The overlay marks (MapOverlay.qml asks cindersOverlayMarks() for the cells in view) are shared by the later tools:
++// a layer is a box of one floor with a colour per cell, kept in the session state of mapview_cinders_p.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <algorithm>
++
++namespace cr = cinders_reach;
++
++namespace {
++
++constexpr int kReachSide = 1024;      // the core is linear in the cells; a floor is read at most 1024 x 1024
++constexpr int kMarksView = 256;       // the overlay asks for at most 256 x 256 cells
++constexpr uint32_t kPocket = 0x80f85149u; // red
++constexpr uint32_t kDeadEnd = 0xa0f0a020u; // amber
++constexpr uint32_t kChoke = 0xb0ffe14du;   // yellow
++
++QString both(const cinders_tile::Label &l) { return cindersBoth(l); }
++
++} // namespace
++
++// 0 blocked (no tile, no ground or a blocking item), 1 walkable, 2 walkable and a floor change or a teleport
++int MapView::cindersWalkKind(const OtbmTile *tile) const
++{
++    if (!tile || tile->items.empty() || itemCategory(tile->items[0].server_id) != 0) return cr::Blocked;
++    bool link = false;
++    for (const OtbmMapItem &item : tile->items) {
++        const int id = item.server_id;
++        if (m_otb && m_otb->isUnpassableForServerId(id)) return cr::Blocked;
++        if ((m_otb && (m_otb->floorChangeFlagsForServerId(id) != 0 || m_otb->isTeleportItem(id)))
++            || (item.extra && item.extra->has_teleport))
++            link = true;
++    }
++    return link ? cr::Link : cr::Walkable;
++}
++
++void MapView::cindersSetMarks(const std::string &name, int x0, int y0, int z, int w, int h, std::vector<uint32_t> argb)
++{
++    CindersRuleState &st = cindersState();
++    CindersRuleState::MarkLayer layer;
++    layer.x0 = x0;
++    layer.y0 = y0;
++    layer.z = z;
++    layer.w = w;
++    layer.h = h;
++    layer.argb = std::move(argb);
++    st.marks[name] = std::move(layer);
++    emit cindersMarksChanged();
++}
++
++void MapView::cindersDropMarks(const std::string &name)
++{
++    if (!m_cindersState || !m_cindersState->marks.erase(name)) return;
++    emit cindersMarksChanged();
++}
++
++bool MapView::cindersMarksShown() const
++{
++    return m_cindersState && !m_cindersState->marks.empty();
++}
++
++// the marks of the floor shown inside x0..x1, y0..y1, flat: x, y, argb, x, y, argb, ...
++QVariantList MapView::cindersOverlayMarks(int x0, int y0, int x1, int y1)
++{
++    QVariantList out;
++    x0 = std::max(0, x0);
++    y0 = std::max(0, y0);
++    x1 = std::min({65535, x1, x0 + kMarksView - 1});
++    y1 = std::min({65535, y1, y0 + kMarksView - 1});
++    if (x1 < x0 || y1 < y0) return out;
++    const int z = m_navigationController.floor();
++    if (m_cindersState)
++        for (const auto &kv : m_cindersState->marks) {
++            const CindersRuleState::MarkLayer &l = kv.second;
++            if (l.z != z) continue;
++            const int ax = std::max(x0, l.x0), ay = std::max(y0, l.y0);
++            const int bx = std::min(x1, l.x0 + l.w - 1), by = std::min(y1, l.y0 + l.h - 1);
++            for (int y = ay; y <= by; ++y)
++                for (int x = ax; x <= bx; ++x) {
++                    const uint32_t c = l.argb[static_cast<size_t>(y - l.y0) * static_cast<size_t>(l.w) + static_cast<size_t>(x - l.x0)];
++                    if (!c) continue;
++                    out << x << y << static_cast<qint64>(c);
++                }
++        }
++    return out;
++}
++
++// options: scope "selection" or "floor" (the floor shown, at most 1024 x 1024 round the start or the view's
++// centre), start (bool) with startX, startY (a map tile of the floor shown), chokeMin (1 and up, 4 by default)
++QVariantMap MapView::cindersCheckReach(const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    const bool selection = options.value(QStringLiteral("scope")).toString() == QLatin1String("selection");
++    const bool hasStart = options.value(QStringLiteral("start")).toBool();
++    const int sx = options.value(QStringLiteral("startX")).toInt(), sy = options.value(QStringLiteral("startY")).toInt();
++    QStringList notes;
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    if (selection) {
++        if (!cindersSelectionBox(z, x0, y0, x1, y1)) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Check reach: select an area of this floor first, or check the floor shown."));
++            return result;
++        }
++    } else {
++        bool any = false;
++        x0 = y0 = 65535;
++        m_otbm->forEachTileInRegion(0, 0, 65535, 65535, z, [&](const OtbmTile &tile) {
++            any = true;
++            x0 = std::min(x0, int(tile.x));
++            y0 = std::min(y0, int(tile.y));
++            x1 = std::max(x1, int(tile.x));
++            y1 = std::max(y1, int(tile.y));
++        });
++        if (!any) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Check reach: floor %1 holds no tile.").arg(z));
++            return result;
++        }
++    }
++    if (x1 - x0 + 1 > kReachSide || y1 - y0 + 1 > kReachSide) {
++        const qreal ts = std::max(1, m_navigationController.tileSize());
++        const int cx = hasStart ? sx : static_cast<int>(m_navigationController.originX() + width() / ts / 2);
++        const int cy = hasStart ? sy : static_cast<int>(m_navigationController.originY() + height() / ts / 2);
++        const int nx0 = std::clamp(cx - kReachSide / 2, x0, std::max(x0, x1 - kReachSide + 1));
++        const int ny0 = std::clamp(cy - kReachSide / 2, y0, std::max(y0, y1 - kReachSide + 1));
++        x0 = nx0;
++        y0 = ny0;
++        x1 = std::min(x1, x0 + kReachSide - 1);
++        y1 = std::min(y1, y0 + kReachSide - 1);
++        notes << QStringLiteral("only %1 x %1 tiles round %2 were read").arg(kReachSide).arg(hasStart ? QStringLiteral("the start") : QStringLiteral("the view"));
++    }
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    cr::Grid grid(w, h);
++    m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++        if (selection && !m_selectionController.selected().contains(selKey(tile.x, tile.y, z))) return;
++        grid.set(tile.x - x0, tile.y - y0, static_cast<uint8_t>(cindersWalkKind(&tile)));
++    });
++    cr::Options o;
++    o.hasStart = hasStart;
++    o.start = cr::Pt{sx - x0, sy - y0};
++    o.chokeMin = std::max(1, options.value(QStringLiteral("chokeMin"), 4).toInt());
++    const cr::Report r = cr::analyze(grid, o);
++    for (const std::string &n : r.notes) notes << QString::fromStdString(n);
++
++    std::vector<uint32_t> argb(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x)
++            if (grid.walk(x, y) && !r.isReached(x, y)) argb[static_cast<size_t>(y) * w + x] = kPocket;
++    QVariantList rows;
++    auto row = [&](const QString &kind, const QString &label, int x, int y, const QString &detail) {
++        rows.append(QVariantMap{{QStringLiteral("kind"), kind}, {QStringLiteral("label"), label},
++                                {QStringLiteral("x"), x0 + x}, {QStringLiteral("y"), y0 + y}, {QStringLiteral("z"), z},
++                                {QStringLiteral("detail"), detail}});
++    };
++    for (const cr::Pocket &p : r.pockets)
++        row(QStringLiteral("pocket"), both(cr::pocketLabel()), p.at.x, p.at.y,
++            QStringLiteral("%1 tiles (%1 pisos)").arg(p.size));
++    for (const cr::DeadEnd &d : r.deadEnds) {
++        argb[static_cast<size_t>(d.tip.y) * w + d.tip.x] = kDeadEnd;
++        row(QStringLiteral("deadEnd"), both(cr::deadEndLabel()), d.tip.x, d.tip.y,
++            QStringLiteral("%1 tiles to %2, %3%4").arg(d.length).arg(x0 + d.junction.x).arg(y0 + d.junction.y)
++                .arg(d.lone ? QStringLiteral(" (a lone corridor)") : QString()));
++    }
++    for (const cr::Choke &c : r.chokes) {
++        argb[static_cast<size_t>(c.at.y) * w + c.at.x] = kChoke;
++        row(QStringLiteral("choke"), both(cr::chokeLabel()), c.at.x, c.at.y,
++            QStringLiteral("cuts off %1 tiles (isola %1 pisos)").arg(c.cut));
++    }
++    CindersRuleState &st = cindersState();
++    st.reachRows = rows;
++    cindersSetMarks("reach", x0, y0, z, w, h, std::move(argb));
++    const QString log = QStringLiteral("Check reach%1: %2 (%3).%4")
++                            .arg(hasStart ? QStringLiteral(" from %1, %2").arg(sx).arg(sy) : QStringLiteral(" from the stairs and teleports"))
++                            .arg(QString::fromStdString(r.summary(false)), QString::fromStdString(r.summary(true)))
++                            .arg(notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("rows"), rows);
++    result.insert(QStringLiteral("pockets"), r.pocketCount);
++    result.insert(QStringLiteral("deadEnds"), r.deadEndCount);
++    result.insert(QStringLiteral("chokes"), r.chokeCount);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearReach()
++{
++    if (m_cindersState) m_cindersState->reachRows.clear();
++    cindersDropMarks("reach");
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index a32597e..6a47200 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -37,6 +37,8 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("furnish")) return {"Furnish room...", "Mobiliar sala..."};
+     if (key == QLatin1String("roadBrush")) return {"Road brush", "Pincel de estrada"};
+     if (key == QLatin1String("exportPlan")) return {"Export area plan...", "Exportar plano de área..."};
++    if (key == QLatin1String("checkReach")) return cinders_reach::panelTitle();
++    if (key == QLatin1String("reachFromHere")) return {"Check reach from here", "Verificar alcance daqui"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index bb97726..759ae62 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -405,6 +405,7 @@ DmeWindow {
+         cindersSketchDialog: cindersSketchDialog
+         cindersMapErrorsPrefs: cindersMapErrorsPrefs
+         cindersAutoBrushPrefs: cindersAutoBrushPrefs
++        cindersReachPrefs: cindersReachPrefs
+         cindersPlanExportDialog: cindersPlanExportDialog
+         cindersSpawnEditDialog: cindersSpawnEditDialog
+         themeDialog: themeDialog
+@@ -553,12 +554,26 @@ DmeWindow {
+     }
+     readonly property bool cindersAutoBrushDocked: cindersAutoBrushPrefs.shown && app.started && cindersAutoBrushPrefs.side !== "float"
+     readonly property real cindersAutoBrushWidth: Math.min(Math.max(360, cindersAutoBrushPrefs.width), Math.max(360, root.width / 2.5))
++    // Cinders of Chaos: the Check reach panel, docked left or right of the map (after the Auto brushes panel) or floating
++    Settings {
++        id: cindersReachPrefs
++        category: "cindersReach"
++        property bool shown: false
++        property string side: "right"
++        property int width: 320
++        property int floatX: 140
++        property int floatY: 160
++    }
++    readonly property bool cindersReachDocked: cindersReachPrefs.shown && app.started && cindersReachPrefs.side !== "float"
++    readonly property real cindersReachWidth: Math.min(Math.max(260, cindersReachPrefs.width), Math.max(260, root.width / 3))
+     readonly property real mapLeft: baseMapLeft+(previewDocked && prefs.ingamePreviewDockSide==="left" ? previewDockWidth+6 : 0)
+                                     +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="left" ? cindersMapErrorsWidth+6 : 0)
+                                     +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="left" ? cindersAutoBrushWidth+6 : 0)
++                                    +(cindersReachDocked && cindersReachPrefs.side==="left" ? cindersReachWidth+6 : 0)
+     readonly property real mapRight: baseMapRight+(previewDocked && prefs.ingamePreviewDockSide==="right" ? previewDockWidth+6 : 0)
+                                      +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="right" ? cindersMapErrorsWidth+6 : 0)
+                                      +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="right" ? cindersAutoBrushWidth+6 : 0)
++                                     +(cindersReachDocked && cindersReachPrefs.side==="right" ? cindersReachWidth+6 : 0)
+     CindersMapErrorsPanel {
+         id: cindersMapErrorsPanel
+         objectName: "cindersMapErrorsPanel"
+@@ -594,6 +609,27 @@ DmeWindow {
+                         - (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "right" ? root.cindersMapErrorsWidth + 6 : 0) - width
+         y: floating ? Math.min(cindersAutoBrushPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersReachPanel {
++        id: cindersReachPanel
++        objectName: "cindersReachPanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersReachPrefs
++        visible: cindersReachPrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 340 : root.cindersReachWidth
++        height: floating ? Math.min(520, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersReachPrefs.floatX, root.width - 120)
++                    : cindersReachPrefs.side === "left"
++                      ? root.baseMapLeft + (root.previewDocked && prefs.ingamePreviewDockSide === "left" ? root.previewDockWidth + 6 : 0)
++                        + (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "left" ? root.cindersMapErrorsWidth + 6 : 0)
++                        + (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "left" ? root.cindersAutoBrushWidth + 6 : 0)
++                      : root.width - root.baseMapRight - (root.previewDocked && prefs.ingamePreviewDockSide === "right" ? root.previewDockWidth + 6 : 0)
++                        - (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "right" ? root.cindersMapErrorsWidth + 6 : 0)
++                        - (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "right" ? root.cindersAutoBrushWidth + 6 : 0) - width
++        y: floating ? Math.min(cindersReachPrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+@@ -969,6 +1005,10 @@ DmeWindow {
+         paletteNavigator: palette
+         onLearnFromMapRequested: scenarioDialog.openLearn()
+         onCindersSpawnEditRequested: cindersSpawnEditDialog.open()
++        onCindersReachFromRequested: (x, y) => {
++            cindersReachPrefs.shown = true;
++            cindersReachPanel.runFrom(x, y);
++        }
+     }
+ 
+     DmeStatusBar {
+diff --git a/editor/qml/components/CindersReachPanel.qml b/editor/qml/components/CindersReachPanel.qml
+new file mode 100644
+index 0000000..e4b5219
+--- /dev/null
++++ b/editor/qml/components/CindersReachPanel.qml
+@@ -0,0 +1,215 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the "Check reach" panel (editor/core/cindersreach.h). Check runs the reach over the selection or
++// the floor shown, from every stairs and teleport; the map's right-click "Check reach from here" runs it from the
++// clicked tile. The overlay marks pockets red, dead ends amber and chokepoints yellow; a double-click on a row goes to
++// its tile. Docked left or right of the map, or floating over it (the side is kept in the settings).
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var rows: []
++    property string kindFilter: ""
++    property string logText: ""
++    property bool fromStart: false
++    property int startX: 0
++    property int startY: 0
++    readonly property bool floating: prefs.side === "float"
++    readonly property var kinds: ["", "pocket", "deadEnd", "choke"]
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function run() {
++        const r = mapCtrl.cindersCheckReach({
++            scope: scopeCombo.currentIndex === 0 ? "selection" : "floor",
++            start: panel.fromStart,
++            startX: panel.startX,
++            startY: panel.startY,
++            chokeMin: chokeSpin.value
++        });
++        rows = r.success ? r.rows : [];
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && !r.success)
++            appCtrl.showToast(logText);
++    }
++    function runFrom(x, y) {
++        fromStart = true;
++        startX = x;
++        startY = y;
++        run();
++    }
++    function shownRows() {
++        return kindFilter === "" ? rows : rows.filter(row => row.kind === kindFilter);
++    }
++    function countOf(kind) {
++        return rows.filter(row => row.kind === kind).length;
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                text: panel.mapCtrl.cindersRuleLabel("checkReach")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "x"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        Row {
++            spacing: 6
++            DmeComboBox {
++                id: scopeCombo
++                width: 150
++                model: ["Selection", "Floor shown"]
++                currentIndex: panel.mapCtrl.selectionCount > 0 ? 0 : 1
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                text: "Chokepoint cuts"
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            DmeSpinBox {
++                id: chokeSpin
++                width: 70
++                from: 1
++                to: 500
++                value: 4
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersReachCheck"
++                text: "Check from stairs and teleports"
++                enabled: Backend.otbmReader.loaded
++                onClicked: {
++                    panel.fromStart = false;
++                    panel.run();
++                }
++            }
++            DmeButton {
++                text: "Again"
++                enabled: Backend.otbmReader.loaded
++                onClicked: panel.run()
++            }
++            DmeButton {
++                text: "Clear marks"
++                onClicked: {
++                    panel.mapCtrl.cindersClearReach();
++                    panel.rows = [];
++                    panel.logText = "";
++                }
++            }
++        }
++        DmeComboBox {
++            width: parent.width
++            model: ["Everything (" + panel.rows.length + ")", "Unreachable pockets (" + panel.countOf("pocket") + ")",
++                "Dead ends (" + panel.countOf("deadEnd") + ")", "Chokepoints (" + panel.countOf("choke") + ")"]
++            onActivated: index => panel.kindFilter = panel.kinds[index]
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: panel.logText === ""
++                  ? "Check marks what a player cannot reach (red), dead ends (amber) and chokepoints (yellow). Right-click a tile and choose \"Check reach from here\" to start there. Double-click a row to go to its tile."
++                  : panel.logText
++        }
++        ListView {
++            id: list
++            width: parent.width
++            height: parent.height - y
++            clip: true
++            model: panel.shownRows()
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: rowItem
++                required property var modelData
++                required property int index
++                width: list.width
++                height: rowText.implicitHeight + 8
++                color: list.currentIndex === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                Rectangle {
++                    x: 2
++                    y: 6
++                    width: 6
++                    height: 6
++                    radius: 3
++                    color: rowItem.modelData.kind === "pocket" ? "#f85149" : rowItem.modelData.kind === "deadEnd" ? "#f0a020" : "#ffe14d"
++                }
++                Column {
++                    id: rowText
++                    x: 12
++                    y: 4
++                    width: parent.width - 16
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: rowItem.modelData.label
++                        color: "#e6edf3"
++                        font.pixelSize: 11
++                    }
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: rowItem.modelData.x + ", " + rowItem.modelData.y + ", " + rowItem.modelData.z + "  " + rowItem.modelData.detail
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: list.currentIndex = rowItem.index
++                    onDoubleClicked: {
++                        list.currentIndex = rowItem.index;
++                        panel.mapCtrl.centerOnPosition(rowItem.modelData.x, rowItem.modelData.y, rowItem.modelData.z);
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 54f9e77..6e6b5f8 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -47,6 +47,7 @@ DmeMenuBar {
+     property var cindersAutoBrushPrefs
+     property var cindersPlanExportDialog
+     property var cindersSpawnEditDialog
++    property var cindersReachPrefs
+     required property var themeDialog
+     required property var borderizeConfirm
+     required property var randomizeConfirm
+@@ -847,6 +848,16 @@ DmeMenuBar {
+                      && menuBar.cindersSpawnEditDialog !== null && menuBar.cindersSpawnEditDialog !== undefined
+             onTriggered: menuBar.cindersSpawnEditDialog.open()
+         }
++        // Cinders of Chaos: what a player can reach on the selection or the floor shown (pockets, dead ends, chokepoints)
++        Action {
++            id: hotkeyAction_check_reach
++            shortcut: menuBar.commandShortcut("check_reach")
++            text: menuBar.mapView.cindersRuleLabel("checkReach")
++            checkable: true
++            checked: menuBar.cindersReachPrefs ? menuBar.cindersReachPrefs.shown : false
++            enabled: menuBar.cindersReachPrefs !== null && menuBar.cindersReachPrefs !== undefined
++            onTriggered: menuBar.cindersReachPrefs.shown = !menuBar.cindersReachPrefs.shown
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index 7372d55..ce60cf0 100644
+--- a/editor/qml/components/MapOverlay.qml
++++ b/editor/qml/components/MapOverlay.qml
+@@ -42,14 +42,38 @@ Item {
+     readonly property bool lightsWanted: settings.showLightSources || lightStrengthVisible
+     onLightsWantedChanged: scheduleRefresh(true)
+     onLightStrengthStyleChanged: worldCanvas.requestPaint()
++    // Cinders of Chaos: the marks of our map tools (Check reach and the later overlays): MapView.cindersOverlayMarks()
++    // gives x, y, argb for each marked cell of the floor shown in view
++    readonly property bool cindersMarksOn: !!mapCtrl && mapCtrl.cindersMarksShown === true
++    property var cindersMarks: []
++    property real marksOriginX: 0
++    property real marksOriginY: 0
++    onCindersMarksOnChanged: refreshCindersMarks()
++    function refreshCindersMarks() {
++        if (!mapCtrl || !cindersMarksOn) {
++            if (cindersMarks.length > 0) {
++                cindersMarks = [];
++                marksCanvas.requestPaint();
++            }
++            return;
++        }
++        const ox = mapCtrl.renderOriginX(), oy = mapCtrl.renderOriginY();
++        const x0 = Math.floor(ox) - 1, y0 = Math.floor(oy) - 1;
++        cindersMarks = mapCtrl.cindersOverlayMarks(x0, y0, x0 + Math.ceil(width / currentTileSize) + 2,
++                                                   y0 + Math.ceil(height / currentTileSize) + 2);
++        marksOriginX = ox;
++        marksOriginY = oy;
++        marksCanvas.requestPaint();
++    }
+ 
+     clip: true
+     visible: settings.showClientBox || settings.showTooltips || settings.showWaypoints
+-             || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible
++             || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible || cindersMarksOn
+ 
+     function refreshData(force) {
+         if (!mapCtrl)
+             return;
++        refreshCindersMarks();
+ 
+         const originX = mapCtrl.renderOriginX();
+         const originY = mapCtrl.renderOriginY();
+@@ -241,6 +265,31 @@ Item {
+         }
+     }
+ 
++    Canvas {
++        id: marksCanvas
++        objectName: "cindersMarksCanvas"
++        width: overlay.width
++        height: overlay.height
++        x: (overlay.marksOriginX - overlay.currentOriginX) * overlay.currentTileSize
++        y: (overlay.marksOriginY - overlay.currentOriginY) * overlay.currentTileSize
++        visible: overlay.cindersMarksOn
++        onPaint: {
++            const ctx = getContext("2d");
++            ctx.reset();
++            ctx.clearRect(0, 0, width, height);
++            const tileSize = overlay.currentTileSize;
++            const marks = overlay.cindersMarks;
++            for (let i = 0; i + 2 < marks.length; i += 3) {
++                const c = marks[i + 2];
++                const a = Math.floor(c / 16777216) % 256, r = Math.floor(c / 65536) % 256;
++                const g = Math.floor(c / 256) % 256, b = c % 256;
++                ctx.fillStyle = Qt.rgba(r / 255, g / 255, b / 255, a / 255);
++                ctx.fillRect(Math.round((marks[i] - overlay.marksOriginX) * tileSize),
++                             Math.round((marks[i + 1] - overlay.marksOriginY) * tileSize),
++                             Math.ceil(tileSize), Math.ceil(tileSize));
++            }
++        }
++    }
+     readonly property var textEntries: entries.filter(function(entry) {
+         return entry.kind !== "container" && entry.kind !== "house_exit" && entry.text.length > 0;
+     })
+@@ -463,6 +512,7 @@ Item {
+             overlay.currentOriginY = overlay.mapCtrl.renderOriginY();
+             overlay.scheduleRefresh(false);
+         }
++        function onCindersMarksChanged() { overlay.refreshCindersMarks(); }
+         function onFloorChanged() { overlay.refreshData(true); }
+         function onTileSizeChanged() { overlay.refreshData(true); }
+     }
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 3dc9215..a192966 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -19,6 +19,7 @@ Item {
+     // Cinders of Chaos (O824): the right-click menu's Learn from Map opens the scenario panel
+     signal learnFromMapRequested()
+     signal cindersSpawnEditRequested()
++    signal cindersReachFromRequested(int x, int y)
+     readonly property bool githubUi: Backend.uiTheme.style !== "classic"
+                                      && Backend.uiTheme.style !== "windows-classic"
+                                      && Backend.uiTheme.style !== "fluent-dark" && Backend.uiTheme.style !== "tibia-ui"
+@@ -390,6 +391,12 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersSpawnEditRequested()
+             }
++            // Cinders of Chaos: what a player who starts on this tile can reach (Check reach panel and overlay)
++            Action {
++                text: mapView.cindersRuleLabel("reachFromHere")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: workspace.cindersReachFromRequested(mapArea.ctx.x, mapArea.ctx.y)
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: "Select Same"
