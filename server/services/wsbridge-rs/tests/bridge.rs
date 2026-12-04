@@ -117,6 +117,12 @@ impl Client {
     }
 
     fn send_raw(&mut self, first: u8, payload: &[u8], masked: bool) {
+        self.try_send_raw(first, payload, masked).unwrap();
+    }
+
+    /// Like send_raw, but a write the bridge already refused (it closed the
+    /// socket after its close frame) comes back as an error.
+    fn try_send_raw(&mut self, first: u8, payload: &[u8], masked: bool) -> std::io::Result<()> {
         let mut f = vec![first];
         let m = if masked { 0x80 } else { 0 };
         if payload.len() < 126 {
@@ -132,7 +138,7 @@ impl Client {
         } else {
             f.extend_from_slice(payload);
         }
-        self.s.write_all(&f).unwrap();
+        self.s.write_all(&f)
     }
 
     fn send(&mut self, opcode: u8, payload: &[u8]) {
@@ -338,8 +344,12 @@ fn message_rate_text_and_unmasked() {
         ..cfg_for(game, game)
     });
     let (mut c, _) = Client::open(bridge, "/game", CF);
+    // The bridge closes the socket once the rate is over, so a later write
+    // may meet a broken pipe: stop sending then and read the close frame.
     for _ in 0..20 {
-        c.send(2, b"z");
+        if c.try_send_raw(0x82, b"z", true).is_err() {
+            break;
+        }
     }
     assert_eq!(c.expect_close(), 1008, "over the message rate");
     let (mut c, _) = Client::open(bridge, "/game", CF);
