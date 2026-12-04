@@ -57,6 +57,7 @@ import area_plan_compile as PC  # noqa: E402
 import area_plan_core as C  # noqa: E402
 import area_plan_decor as D  # noqa: E402
 import areagen_export as AX  # noqa: E402
+import map_tile_rules as MR  # noqa: E402
 
 WORLD_DIR = os.path.join(HERE, 'areaplan', 'world')
 SCHEMA_PATH = os.path.join(WORLD_DIR, 'schema.json')
@@ -69,23 +70,65 @@ T_HOUSETILE, T_TOWNS, T_TOWN = 14, 12, 13
 # ---- the themes: biomes of our catalogue (areaplan_build.lua catalogue) and the words that pick themed monsters
 THEMES = {
     'earth': dict(city='forest', hunts=['forest', 'cave', 'swamp', 'crypt', 'marsh', 'catacomb_earth'],
-                  sewer='catacomb_earth', link='cave', water=0.5, plateaus=0.35,
+                  sewer='catacomb_earth', link='cave', water=0.5, plateaus=0.35, hall='townhall', quest='crypt',
+                  road='mud',
                   words=['wolf', 'bear', 'troll', 'orc', 'spider', 'bandit', 'goblin', 'boar', 'snake', 'beetle', 'rot',
                          'bog', 'swamp', 'root', 'thorn', 'stone', 'crocodile', 'were']),
     # the ruined heaven (owner 2026-12-04): pale marble and gold, rot, blood, war. No sky art yet: the O857 pair draws
     # it (families sky_marble, sky_rot, sky_blood, sky_cloud, sky_ash, sky_void); until then the stock white marble
     # white marble (407) of the halls, the pale snow field as the city's cloud ground and the existing halls, vaults and ice stand in (see `art` and the notes)
     'sky': dict(city='ice', hunts=['hall', 'vault', 'ice', 'abyss', 'sanctum', 'crypt'], sewer='crypt', link='hall',
-                water=0.25, plateaus=0.3,
+                water=0.25, plateaus=0.3, hall='townhall', quest='vault', road='marble',
                 words=['seraph', 'celestial', 'fallen', 'wraith', 'gargoyle', 'storm', 'wind', 'spirit', 'ghost', 'holy',
                        'wing', 'gold', 'marble', 'blood', 'ash', 'rot', 'banshee', 'angel'],
                 art=dict(pair=97, biome='sky_ruin', families=['sky_marble', 'sky_rot', 'sky_blood', 'sky_cloud', 'sky_ash',
                                                               'sky_void'],
-                         fallback_ground=407)),
+                         fallback_ground=407,
+                         # O860: the biomes of each part from the pair on (areaplan_build.lua clientpair=97)
+                         city='sky_ruin', hunts=['sky_ruin', 'sky_hall', 'sky_rift'], sewer='sky_hall', link='sky_rift',
+                         hall='sky_hall', quest='sky_hall', road='sky_marble')),
     'hell': dict(city='waste', hunts=['lava', 'waste', 'cave', 'abyss', 'catacomb'], sewer='catacomb', link='lava',
-                 water=0.0, plateaus=0.35,
+                 water=0.0, plateaus=0.35, hall='hall', quest='catacomb', road='rockfloor',
                  words=['fire', 'demon', 'hell', 'ash', 'ember', 'lava', 'imp', 'brim', 'infernal', 'blaze', 'cinder',
                         'magma', 'burn', 'flay', 'pyr', 'skeleton', 'bone']),
+}
+
+# ---- phase 2 (O860): the NPCs, the quest of each continent, its NPC hall, the roads and the land between the areas
+FEATURES = ('npcs', 'quests', 'npc_hall', 'roads', 'blend')
+QUEST_ACTION_BLOCK = (47100, 47109)     # one action id per continent's quest chest (server/README.md "Storage keys")
+QUEST_STORAGE_BLOCK = (7103200, 7103209)  # one player storage per continent's quest (server/README.md "Storage keys")
+LUA_DIR = os.path.join(WORLD_DIR, 'lua')
+# the NPCs of each theme, in our words: role -> name (shop: one per shop of the city)
+NPC_NAMES = {
+    'earth': dict(temple='Father Aldric Mossvale', shop=['Henna Rootbarrow', 'Tobin Saltmarsh', 'Wenna Burlap', 'Corwin Hedgecut'],
+                  banker='Garrick Coinwell', travel='Captain Ilsa Wayfarer', tproom='Warden Osk Gatewright',
+                  guide='Old Merrin Fieldsong', supplier='Pip Lanternby'),
+    'sky': dict(temple='Sister Aurelle Ashwing', shop=['Cael Gildrot', 'Mira Palefeather', 'Ostia Haloworn', 'Benet Graywing'],
+                banker='Seraphine Tallycoin', travel='Wingwarden Oriel', tproom='Keeper Lucan Brokenhalo',
+                guide='Mourner Thessaly', supplier='Vellum Featherwright'),
+    'hell': dict(temple='Pyre Priest Varkos', shop=['Grisha Cinderhand', 'Odo Sulphurtongue', 'Mags Charwick', 'Tull Embergut'],
+                 banker='Orsk Goldbrand', travel='Ferryman Kael Ashwake', tproom='Gatekeeper Smolderjaw',
+                 guide='Hollis the Scorched', supplier='Brimm Tinderhide'),
+}
+# the look of each role (stock outfits of the 10.98 pair) and the colours of each theme (head, body, legs, feet)
+NPC_LOOKS = {'temple': 130, 'shop': 128, 'banker': 129, 'travel': 134, 'tproom': 131, 'guide': 132, 'supplier': 136}
+NPC_COLOURS = {'earth': (78, 101, 62, 115), 'sky': (0, 79, 86, 115), 'hell': (94, 94, 76, 114)}
+# the quest of each theme: its name and reward (item names of our tables or the Apothecary's list, never ids)
+QUESTS = {
+    'earth': dict(name='The Rootbound Cache', reward=dict(gold=1500, experience=5000, items=[
+        dict(name='health potion', count=10), dict(name='mana potion', count=10), dict(name='rope', count=1)],
+        message='Under the roots lies what the old wardens hid: it is yours now.')),
+    'sky': dict(name='The Fallen Reliquary', reward=dict(gold=8000, experience=60000, items=[
+        dict(name='great health potion', count=10), dict(name='great mana potion', count=10)],
+        message='The reliquary of a dead choir opens. Its last gift is yours.')),
+    'hell': dict(name='The Brimstone Coffer', reward=dict(gold=20000, experience=250000, items=[
+        dict(name='ultimate health potion', count=10), dict(name='ultimate mana potion', count=10)],
+        message='The coffer cracks in the heat. What the damned hoarded is yours.')),
+}
+QUEST_TEXT_PT = {
+    'The Rootbound Cache': 'Sob as raízes está o que os antigos guardiões esconderam: agora é seu.',
+    'The Fallen Reliquary': 'O relicário de um coro morto se abre. Seu último presente é seu.',
+    'The Brimstone Coffer': 'O cofre racha no calor. O que os condenados guardaram é seu.',
 }
 
 DIRS = {'n': (0, -1), 'e': (1, 0), 's': (0, 1), 'w': (-1, 0)}
@@ -117,6 +160,11 @@ def spec_errors(spec):
         if pw > cw - 12 or ph > ch - 22:
             out.append('world.continents[%d].city.plaza: %dx%d does not fit a %dx%d city with its teleport room'
                        % (i, pw, ph, cw, ch))
+        if c.get('quest', {}).get('reward'):
+            try:
+                world_reward(c['quest']['reward'])
+            except WorldError as e:
+                out.append('world.continents[%d].quest.reward: %s' % (i, e))
     return out
 
 
@@ -275,19 +323,38 @@ def pick_monsters(band, words, rng, k=2, taken=()):
 
 
 # ================================================================================================= plans
+def art_of(theme, cont):
+    """the theme's art gate with the continent's own `art` over it (O860: the biomes of each part from the theme)"""
+    if not cont.get('art') and not theme.get('art'):
+        return None
+    return dict(theme.get('art') or {}, **(cont.get('art') or {}))
+
+
+def art_on(theme, cont, cat, client_pair):
+    art = art_of(theme, cont)
+    return bool(art and client_pair is not None and client_pair >= art['pair'] and art['biome'] in cat['biomes'])
+
+
 def biome_for(theme, cont, cat, client_pair, kind, rng):
-    """the biome of a city, hunt, sewer or link of a continent; the theme's art gate (the Sky's O857 pair) first"""
-    art = cont.get('art', theme.get('art'))
+    """the biome of a city, hunt, sewer, link, NPC hall or quest room of a continent; the theme's art gate (the Sky's
+    O857 pair) first: from that pair on each part takes the art biome named for it (O860)"""
+    art = art_of(theme, cont)
     gaps = []
     if art:
-        if client_pair is not None and client_pair >= art['pair'] and art['biome'] in cat['biomes']:
-            return art['biome'], gaps
+        if art_on(theme, cont, cat, client_pair):
+            if kind == 'hunt':
+                names = [b for b in art.get('hunts', [art['biome']]) if b in cat['biomes']] or [art['biome']]
+                return names[rng.randrange(len(names))], gaps
+            b = art.get(kind, art['biome'])
+            return (b if b in cat['biomes'] else art['biome']), gaps
         gaps.append('the %s theme art (biome %s, families %s) needs client pair %d and the areagen families; the '
                     'stock grounds stand in (ground %s)' % (cont['theme'], art['biome'], ', '.join(art['families']),
                                                            art['pair'], art.get('fallback_ground')))
     if kind == 'hunt':
         names = cont['hunts'].get('biomes') or theme['hunts']
         return names[rng.randrange(len(names))], gaps
+    if kind in ('hall', 'quest'):
+        return theme[kind], gaps
     return cont.get(kind, {}).get('biome') if isinstance(cont.get(kind), dict) and cont[kind].get('biome') else \
         (cont.get('link_biome') if kind == 'link' and cont.get('link_biome') else theme[kind]), gaps
 
@@ -398,6 +465,36 @@ def link_plan(cont, pid, a, b, z, biome, seed, band):
                 paths=[{'from': 'end_a', 'to': 'end_b', 'width': 3, 'style': 'tunnel'}], entry=dict(zone='end_a'))
 
 
+HALL_SIZE = (28, 24)    # the planner's smallest plan is 24 x 24
+QUEST_SIZE = (44, 26)
+
+
+def hall_plan(cont, origin, biome, seed, exit_to):
+    """the NPC hall of a continent (O860): one protection-zone hall reached from the teleport room, its exit portal back"""
+    w, h = HALL_SIZE
+    return dict(schema=C.SCHEMA_ID, id='%s_npc_hall' % cont['id'], name='%s Hall' % cont['name'], biome=biome, size=[w, h],
+                floors=1, level=[8, 40], seed=seed, repair_reach=True, origin=origin, decoration='sparse', light='bright',
+                zones=[dict(id='hall', floor=1, shape='room', size=[w - 10, h - 10], place='center', role='camp', pz=True)],
+                entry=dict(zone='hall'), exit=dict(zone='hall', to=dict(x=exit_to[0], y=exit_to[1], z=exit_to[2])))
+
+
+def quest_plan(cont, origin, biome, seed, band, monsters, exit_to, quest_key):
+    """the quest room of a continent (O860): an entry room (the portal lands there), a guarded hall and the vault with
+    the reward chest (its action id is set by the world: QUEST_ACTION_BLOCK)"""
+    w, h = QUEST_SIZE
+    return dict(schema=C.SCHEMA_ID, id='%s_quest' % cont['id'], name='%s Quest' % cont['name'], biome=biome, size=[w, h],
+                floors=1, level=band, seed=seed, repair_reach=True, origin=origin,
+                zones=[dict(id='entry', floor=1, shape='room', size=[7, 7], place='west', role='camp', pz=True),
+                       dict(id='guard', floor=1, shape='room', size=[11, 9], place='center'),
+                       dict(id='vault', floor=1, shape='room', size=[7, 7], place='east', role='treasure')],
+                paths=[{'from': 'entry', 'to': 'guard', 'width': 2, 'style': 'corridor'},
+                       {'from': 'guard', 'to': 'vault', 'width': 2, 'style': 'corridor'}],
+                spawns=[dict(zone='guard', monster=monsters[0], count=2, respawn=300),
+                        dict(zone='guard', monster=monsters[-1], count=2, respawn=300)],
+                chests=[dict(zone='vault', quest=quest_key)],
+                entry=dict(zone='entry'), exit=dict(zone='entry', to=dict(x=exit_to[0], y=exit_to[1], z=exit_to[2])))
+
+
 def shift_result(res, dx, dy):
     """the compiled area moved by dx, dy: every position of the parts the world reads (a teleport destination only when
     it lies in the area: the exit portal already names a world tile)"""
@@ -432,6 +529,7 @@ def shift_result(res, dx, dy):
     out['exit'] = deep(res['exit'])
     out['links'] = deep(res['links'])
     out['teleports'] = deep(res['teleports'])
+    out['chests'] = deep(res.get('chests', []))
     out['zrect'] = {z: (r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy, r[4]) for z, r in res['zrect'].items()}
     out['buildings'] = []
     for r in res['buildings']:
@@ -446,16 +544,35 @@ SEED_TRIES = 6
 _audit_tables = {}
 
 
-def area_audit(res):
+def audit_cfg(client_pair=None):
+    """areagen_config.lua as the audits read it; from the Sky's pair on (O857, O860) with the sky families, borders,
+    pieces, walls and themes in it (as areaplan_build.lua clientpair=97 adds them), so its borders and walls are held"""
+    import audit_map_tiles as A
+    sky_on = False
+    if 'cfg' not in _audit_tables:
+        _audit_tables['cfg'] = A.read_lua_return_table(A.AREAGEN_CONFIG)
+        _audit_tables['tables'] = A.load_tables()
+    cfg = _audit_tables['cfg']
+    sky = cfg.get('sky')
+    sky_on = bool(sky and client_pair is not None and client_pair >= sky['pair'])
+    if not sky_on:
+        return cfg
+    if 'cfg_sky' not in _audit_tables:
+        c2 = copy.deepcopy(cfg)
+        for part in ('families', 'borders', 'pieces', 'walls', 'themes'):
+            for name, d in sky[part].items():
+                c2[part].setdefault(name, d)
+        _audit_tables['cfg_sky'] = c2
+    return _audit_tables['cfg_sky']
+
+
+def area_audit(res, client_pair=None):
     """the map tile audit over one compiled area with its frame (as audit_map_plans.py runs it): ['CODE x,y,z', ...];
     a seed whose area the audit faults is not taken"""
     import audit_map_plans as AMP
     import audit_map_tiles as A
     import otbm
-    if 'cfg' not in _audit_tables:
-        _audit_tables['cfg'] = A.read_lua_return_table(A.AREAGEN_CONFIG)
-        _audit_tables['tables'] = A.load_tables()
-    cfg = _audit_tables['cfg']
+    cfg = audit_cfg(client_pair)
     tiles = dict(res['frame'])
     tiles.update(res['tiles'])
     portal = cfg['items']['portal']
@@ -510,11 +627,11 @@ def compile_or_fail(plan, client_pair, log, tries=()):
             continue
         errs = PC.qa_errors(res)
         if not errs:
-            found = area_audit(res)
+            found = area_audit(res, client_pair)
             for _round in range(3):
                 if not found or any(c != 'ORPHAN_BORDER' for c, _p, _i in found) or not drop_orphans(res, found):
                     break
-                found = area_audit(res)
+                found = area_audit(res, client_pair)
             errs = ['%s %d,%d,%d' % ((c,) + tuple(pos)) for c, pos, _i in found[:3]]
         if not errs:
             return p, shift_result(res, o['x'] - COMPILE_AT[0], o['y'] - COMPILE_AT[1])
@@ -703,6 +820,581 @@ def bed_pair(items_xml):
     return None
 
 
+# ================================================================================================= phase 2 (O860)
+def features_of(spec):
+    """{feature: bool}: every feature of FEATURES is on unless the spec's `features` turns it off (false: all off, the
+    O855 world byte for byte)"""
+    f = spec.get('features', {})
+    if f is False:
+        return {k: False for k in FEATURES}
+    return {k: bool((f or {}).get(k, True)) for k in FEATURES}
+
+
+def apothecary_goods():
+    """{lower name: (id, name, price, level)} of the Apothecary's potions and basics (apothecary_config.lua): the prices
+    every shop of a generated world sells at (the same as the hub's, so no gold loop)"""
+    if 'goods' in _audit_tables:
+        return _audit_tables['goods']
+    text = open(os.path.join(SERVER, 'data', 'scripts', 'chaos', 'apothecary_config.lua'), encoding='utf-8').read()
+    out = {}
+    for m in re.finditer(r'\{id = (\d+), name = "([^"]+)", price = (\d+)(?:, level = (\d+))?\}', text):
+        out.setdefault(m.group(2).lower(), (int(m.group(1)), m.group(2), int(m.group(3)), int(m.group(4) or 0)))
+    _audit_tables['goods'] = out
+    return out
+
+
+def world_reward(reward):
+    """a quest reward with item ids: {gold, experience, message, items: [(id, count, name)]}; an item name of our item
+    tables (area_plan_core.reward_items) or of the Apothecary's goods, never an id"""
+    items = []
+    for it in (reward or {}).get('items', []):
+        key = it['name'].lower()
+        got = C.reward_items().get(key)
+        if got is None and key in apothecary_goods():
+            g = apothecary_goods()[key]
+            got = (g[0], g[1])
+        if got is None:
+            raise WorldError('quest reward: no item "%s" in our item tables or the Apothecary\'s goods' % it['name'])
+        items.append((got[0], it.get('count', 1), got[1]))
+    r = reward or {}
+    return dict(gold=r.get('gold', 0), experience=r.get('experience', 0), message=r.get('message', ''), items=items)
+
+
+def quest_record(cont, ci, theme, plan, res, chest_item):
+    """the quest of a continent: its chest takes the world's action id (QUEST_ACTION_BLOCK + continent index), one
+    storage of QUEST_STORAGE_BLOCK, the reward of the spec or the theme"""
+    q = dict(QUESTS[cont['theme']], **(cont.get('quest') or {}))
+    aid = QUEST_ACTION_BLOCK[0] + ci
+    storage = QUEST_STORAGE_BLOCK[0] + ci
+    if aid > QUEST_ACTION_BLOCK[1] or storage > QUEST_STORAGE_BLOCK[1]:
+        raise WorldError('continent %d: past the quest blocks' % ci)
+    if not res.get('chests'):
+        raise WorldError('%s: the quest room has no chest' % plan['id'])
+    at = tuple(res['chests'][0]['at'])
+    t = res['tiles'][at]
+    t['items'] = [(i, dict(a, aid=aid) if i == chest_item else a) for i, a in t['items']]
+    reward = world_reward(q.get('reward'))
+    msg = reward['message']
+    return dict(id=plan['id'], name=q['name'], key='%s_world_quest' % cont['id'], aid=aid, storage=storage, chest=list(at),
+                chest_item=chest_item, arrival=list(res['arrival']), level=plan['level'],
+                monsters=sorted({s_['monster'] for s_ in plan.get('spawns', [])}), reward=reward,
+                message=dict(en=msg, pt=q.get('message_pt') or QUEST_TEXT_PT.get(q['name'], msg)))
+
+
+def road_family(theme, cont, cat, client_pair):
+    art = art_of(theme, cont)
+    if art and art_on(theme, cont, cat, client_pair) and art.get('road'):
+        return art['road']
+    return cont.get('road') or theme['road']
+
+
+def _wave(seed):
+    r = random.Random(seed)
+    p = [r.random() * 6.283 for _ in range(3)]
+    f = [0.12 + r.random() * 0.1, 0.12 + r.random() * 0.1, 0.07 + r.random() * 0.05]
+    return lambda x, y: math.sin(x * f[0] + p[0]) + math.sin(y * f[1] + p[1]) + math.sin((x + y) * f[2] + p[2])
+
+
+BLEND_NOISE = 4.0      # tiles: how far the seam between two areas' land wanders
+
+
+def blend_picker(tiles, areas, ci, z0, rec, seed):
+    """the land between the areas of a continent (O860): each land tile takes the ground (and the trees of a thicket)
+    of the nearest area's view frame, the distances moved by a smooth noise of each area so the seams wind; the border
+    pieces between two families are laid afterwards (Surface.borders)"""
+    border = surface_border_ids()
+    srcs = []
+    for a in areas:
+        if a['cont'] != ci:
+            continue
+        keys = [k for k in a['res']['tiles'] if k[2] == z0] + [k for k in a['res']['frame'] if k[2] == z0]
+        if not keys:
+            continue
+        xs = [k[0] for k in keys]
+        ys = [k[1] for k in keys]
+        sample = sorted({(t['ground'], tuple(i for i, _a in t['items'])) for k, t in a['res']['frame'].items()
+                         if k[2] == z0 and not any(i in border for i, _a in t['items'])})
+        if not sample:
+            sample = [(a['res']['manifest']['frame']['ground'], ())]
+        srcs.append((min(xs), min(ys), max(xs), max(ys), sample, _wave(sub_seed(seed, a['id'] + ':blend'))))
+
+    def pick(x, y):
+        best, bd = None, None
+        for x1, y1, x2, y2, sample, wv in srcs:
+            dx = max(x1 - x, 0, x - x2)
+            dy = max(y1 - y, 0, y - y2)
+            d = math.sqrt(dx * dx + dy * dy) + BLEND_NOISE * wv(x, y)
+            if bd is None or d < bd:
+                best, bd = sample, d
+        g, items = best[(x * 7919 + y * 104729) % len(best)]
+        return dict(ground=g, items=[(i, {}) for i in items], flags=0)
+    return pick if srcs else None
+
+
+def surface_border_ids(client_pair=None):
+    cfg = audit_cfg(client_pair)
+    out = set()
+    for set_ in cfg['pieces'].values():
+        out.update(v for v in set_.values() if isinstance(v, int))
+    return out
+
+
+D4 = ((0, -1), (1, 0), (0, 1), (-1, 0))
+
+
+class Surface:
+    """the surface floor of every continent after the merge (O860): roads carved through the land, the frames and the
+    rock rims of the areas, and the border pieces of the land, the frames and the roads"""
+
+    def __init__(self, tiles, walk, areas, client_pair):
+        cfg = audit_cfg(client_pair)
+        self.tiles, self.walk, self.areas, self.client_pair = tiles, walk, areas, client_pair
+        self.fam, self.z, self.walkable = {}, {}, {}
+        fams = dict(cfg['families'])
+        water = set()
+        for name, d in ((cfg.get('water') or {}).get('families') or {}).items():
+            fams.setdefault(name, d)
+            water.add(name)
+        for name in sorted(fams):
+            d = fams[name]
+            self.z[name] = d.get('z', 0)
+            self.walkable[name] = d.get('walk', True) is not False
+            for row in d.get('grounds', []):
+                if isinstance(row[0], int):
+                    self.fam.setdefault(row[0], name)
+        self.no_carve = water | {'lava'}
+        self.water_ids = {i for name in water for row in fams[name].get('grounds', []) for i in row[:1] if isinstance(i, int)}
+        self.pieces = {n: {k: v for k, v in p.items() if isinstance(v, int)} for n, p in cfg['pieces'].items()}
+        self.border_ids = surface_border_ids(client_pair)
+        self.rules = cfg['borders']
+        self.families = fams
+        obstacles = set()
+        for theme in cfg['themes'].values():
+            for part in [theme] + ([theme['dark']] if isinstance(theme.get('dark'), dict) else []):
+                for row in (part.get('obstacles') or {}).get('items', []) if isinstance(part.get('obstacles'), dict) else []:
+                    if isinstance(row, (list, tuple)) and isinstance(row[0], int):
+                        obstacles.add(row[0])
+        text = open(os.path.join(SERVER, 'tools', 'areaplan_build.lua'), encoding='utf-8').read()
+        for m in re.finditer(r'thicket = \{items = \{"ids:([0-9,]+)"', text):
+            obstacles.update(int(v) for v in m.group(1).split(','))
+        for m in re.finditer(r'obstacles = \{share = [0-9.]+, items = "ids:([0-9,]+)"', text):
+            obstacles.update(int(v) for v in m.group(1).split(','))
+        self.obstacles = obstacles
+        self.core = set()
+        for a in areas:
+            self.core.update(a['res']['tiles'])
+        self.road, self.carved = set(), set()
+
+    def family(self, k):
+        t = self.tiles.get(k)
+        return self.fam.get(t['ground']) if t else None
+
+    def cost(self, k):
+        """None: the road may not pass; else the step cost (land and frames 1, the rock of an area 4)"""
+        if k in self.road:
+            return 1
+        t = self.tiles.get(k)
+        if t is None or k in self.walk or (k[0], k[1], k[2] - 1) in self.walk or t['ground'] in SPECIAL:
+            return None
+        f = self.fam.get(t['ground'])
+        if f in self.no_carve or (f is None and t['ground'] in self.water_ids):
+            return None
+        if any(i not in self.border_ids and i not in self.obstacles for i, _a in t['items']):
+            return None
+        return 4 if k in self.core else 1
+
+    def path(self, src, goal, box):
+        """the cheapest 4-way road from a tile of src to a tile of goal inside box: [tiles to carve], [] when they touch,
+        None when no road fits"""
+        import heapq
+        x1, y1, x2, y2 = box
+        edge = sorted(t for t in src if any((t[0] + dx, t[1] + dy, t[2]) not in self.walk for dx, dy in D4))
+        dist = {t: 0 for t in edge}
+        prev = {}
+        heap = [(0, t) for t in edge]
+        heapq.heapify(heap)
+        while heap:
+            d, t = heapq.heappop(heap)
+            if d > dist.get(t, 1 << 30):
+                continue
+            for dx, dy in D4:
+                n = (t[0] + dx, t[1] + dy, t[2])
+                if not (x1 <= n[0] <= x2 and y1 <= n[1] <= y2) or n in src:
+                    continue
+                if n in goal:
+                    out = []
+                    while t not in src:
+                        out.append(t)
+                        t = prev[t]
+                    return out[::-1]
+                c = self.cost(n)
+                if c is None:
+                    continue
+                if d + c < dist.get(n, 1 << 30):
+                    dist[n] = d + c
+                    prev[n] = t
+                    heapq.heappush(heap, (d + c, n))
+        return None
+
+    def carve(self, k, grounds):
+        t = self.tiles[k]
+        t['ground'] = grounds[(k[0] * 7919 + k[1] * 104729) % len(grounds)]
+        t['items'] = []
+        t['flags'] = 0
+        self.walk.add(k)
+        self.road.add(k)
+        if k in self.core:
+            self.carved.add(k)
+
+    def roads(self, ci, rec, fam, Wn):
+        """the roads of one continent: from the city to every hunt next to it on the grid, and along every hunt graph
+        edge; 2 tiles wide; a road that finds no way is a warning (the hunts stay joined by their caves)"""
+        z0 = rec['z']
+        lay = rec['layout']
+        grounds = [row[0] for row in self.families[fam]['grounds'] if isinstance(row[0], int)]
+        by_id = {a['id']: a for a in self.areas}
+        cres = by_id[rec['city']]['res']
+        bld = set()
+        for r in cres['buildings']:
+            bld.update(r['foot'])
+            bld.update(r['outside'])
+            bld.update(r['reach'])
+        def rim(area_id):
+            """the outer rim of an area on the surface floor: its tiles that are not walkable and touch the land"""
+            at = by_id[area_id]['res']['tiles']
+            return {t for t in at if t[2] == z0 and t not in self.walk
+                    and any((t[0] + dx, t[1] + dy, t[2]) not in at for dx, dy in D4)}
+        city = ('city', {t for t in cres['walk'] if t[2] == z0 and t not in bld}, lay['city_box'], rec['city'])
+        hunts = [(h['id'], {t for t in by_id[h['id']]['res']['walk'] if t[2] == z0}, lay['hunt_boxes'][i], h['id'])
+                 for i, h in enumerate(rec['hunts'])]
+        pairs = [(city, hunts[i]) for i, sl in enumerate(lay['slots'])
+                 if abs(sl[0] - lay['city'][0]) + abs(sl[1] - lay['city'][1]) == 1]
+        pairs += [(hunts[a], hunts[b]) for a, b in rec['edges']]
+        out = []
+        for (_na, sa, ba, ida), (_nb, sb, bb, idb) in pairs:
+            box = (min(ba[0], bb[0]) - 12, min(ba[1], bb[1]) - 12, max(ba[2], bb[2]) + 12, max(ba[3], bb[3]) + 12)
+            # walkable to walkable first (the two areas joined on foot); a walled area (a cave hunt) is met at its rim;
+            # two walled areas get no road (it would join nothing)
+            way, joined = None, (True, True)
+            for ja, jb in ((True, True), (True, False), (False, True)):
+                fa = sa if ja else rim(ida)
+                fb = sb if jb else rim(idb)
+                if fa and fb:
+                    way = self.path(fa, fb, box)
+                if way is not None:
+                    joined = (ja, jb)
+                    break
+            if way is None:
+                if sa and sb and self.path(rim(ida), rim(idb), box) is None:
+                    Wn('road %s - %s: no way through the land' % (ida, idb))
+                else:
+                    out.append(dict(between=[ida, idb], family=fam, tiles=0, joined=[False, False], path=[]))
+                continue
+            ends = (sa if joined[0] else set()) | (sb if joined[1] else set())
+            cut = []
+            for i, k in enumerate(way):
+                cut.append(k)
+                a = way[i - 1] if i else k
+                b = way[i + 1] if i + 1 < len(way) else k
+                side = (1, 0) if (a[0] == b[0] and a[1] != b[1]) else (0, 1)
+                s2 = (k[0] + side[0], k[1] + side[1], k[2])
+                if s2 not in ends and self.cost(s2) is not None:
+                    cut.append(s2)
+            for k in cut:
+                if k not in self.road:
+                    self.carve(k, grounds)
+            out.append(dict(between=[ida, idb], family=fam, tiles=len(set(cut)), joined=list(joined),
+                            path=[list(way[0]), list(way[-1])] if way else []))
+        return out
+
+    def lay(self, k):
+        """the border pieces of one land, frame or road tile: of every higher family round it, by its rule"""
+        t = self.tiles[k]
+        f = self.fam.get(t['ground'])
+        if f is None:
+            return
+        zf = self.z[f]
+        keep = [(i, a) for i, a in t['items'] if i not in self.border_ids]
+        hi = {}
+        for dx, dy in C.D8:
+            g = self.family((k[0] + dx, k[1] + dy, k[2]))
+            if g and g != f and self.z.get(g, 0) > zf:
+                hi.setdefault(g, set()).add((dx, dy))
+        pieces, seen = [], set()
+        for g in sorted(hi, key=lambda g_: (self.z[g_], g_)):
+            rule = self.rules.get(g) or {}
+            ps = self.pieces.get(rule.get(f) or rule.get('*'))
+            if not ps:
+                continue
+            on = hi[g]
+            names = MR.border_pieces((0, -1) in on, (1, 0) in on, (0, 1) in on, (-1, 0) in on, (1, -1) in on,
+                                     (-1, -1) in on, (1, 1) in on, (-1, 1) in on)
+            for nm in names:
+                i = ps.get(nm)
+                if i is not None and i not in seen:
+                    seen.add(i)
+                    pieces.append((i, {}))
+        t['items'] = pieces + keep
+
+    def borders(self, conts, every):
+        """lay the border pieces: of every land and frame tile of the surface floors (every, the blend) or only of the
+        roads and the land and frame tiles round them"""
+        todo = set(self.road)
+        for k in self.road:
+            for dx, dy in C.D8:
+                n = (k[0] + dx, k[1] + dy, k[2])
+                if n in self.tiles and n not in self.core:
+                    todo.add(n)
+        if every:
+            zs = {rec['z'] for rec in conts}
+            rects = [(rec['layout']['rect'], rec['z']) for rec in conts]
+            for k in self.tiles:
+                if k[2] in zs and k not in self.core and any(r[0] <= k[0] <= r[2] and r[1] <= k[1] <= r[3] and z == k[2]
+                                                             for r, z in rects):
+                    todo.add(k)
+        for k in sorted(todo):
+            self.lay(k)
+
+    def sweep(self, client_pair):
+        """the border pieces of an area's own tiles round a carved rock tile that lost their ground (the audit's
+        ORPHAN_BORDER, its own fix: the piece goes) -> how many are left"""
+        near = set()
+        for k in self.carved:
+            for dx, dy in C.D8:
+                n = (k[0] + dx, k[1] + dy, k[2])
+                if n in self.core and n not in self.road and any(i in self.border_ids for i, _a in self.tiles[n]['items']):
+                    near.add(n)
+        left = 0
+        for _round in range(3):
+            if not near:
+                return 0
+            sub = {}
+            for k in near:
+                for dx in range(-3, 4):
+                    for dy in range(-3, 4):
+                        n = (k[0] + dx, k[1] + dy, k[2])
+                        if n in self.tiles:
+                            sub[n] = self.tiles[n]
+            found = [(c, tuple(p), i) for c, p, i in area_audit(dict(tiles=sub, frame={}), client_pair)
+                     if c == 'ORPHAN_BORDER' and tuple(p) in near]
+            if not found:
+                return 0
+            for _c, pos, ids_text in found:
+                pid = int(ids_text.split(',')[0])
+                t = self.tiles[pos]
+                t['items'] = [it for it in t['items'] if it[0] != pid]
+            left = len(found)
+        return left
+
+
+# ---- NPCs
+def _txt(en, pt):
+    return dict(en=en, pt=pt)
+
+
+def npc_words(role, rec, extra):
+    """the job, greeting and farewell of a role, English and pt-BR"""
+    c = rec['name']
+    W = {
+        'temple': (_txt('I keep the altar of %s. Ask me to {heal} you, or about the {town}.' % c,
+                        'Eu guardo o altar de %s. Peça que eu te {cure}, ou pergunte sobre a {cidade}.' % c),
+                   _txt('Peace, |PLAYERNAME|. The altar of %s is open to every soul.' % c,
+                        'Paz, |PLAYERNAME|. O altar de %s está aberto a toda alma.' % c),
+                   _txt('Walk in the light, |PLAYERNAME|.', 'Ande na luz, |PLAYERNAME|.')),
+        'shop': (_txt('I sell what keeps you alive out there. Ask for a {trade}.',
+                      'Vendo o que te mantém vivo lá fora. Peça uma {troca} (trade).'),
+                 _txt('Welcome, |PLAYERNAME|. Potions and tools; ask for a {trade}.',
+                      'Bem-vindo, |PLAYERNAME|. Poções e ferramentas; peça um {trade}.'),
+                 _txt('Come back before the flasks run dry.', 'Volte antes que os frascos sequem.')),
+        'banker': (_txt('I keep the gold of %s. Ask to {open} your account, or for your {balance}.' % c,
+                        'Eu guardo o ouro de %s. Peça para {abrir} sua conta, ou seu {saldo}.' % c),
+                   _txt('Welcome, |PLAYERNAME|. Shall I {open} your account?',
+                        'Bem-vindo, |PLAYERNAME|. Devo {abrir} sua conta?'),
+                   _txt('Your gold sleeps safe.', 'Seu ouro dorme seguro.')),
+        'travel': (_txt('I carry souls from temple to temple. Name a land: %s.' % extra,
+                        'Levo almas de templo em templo. Diga uma terra: %s.' % extra),
+                   _txt('Greetings, |PLAYERNAME|. Where shall I take you? %s.' % extra,
+                        'Saudações, |PLAYERNAME|. Para onde devo te levar? %s.' % extra),
+                   _txt('Safe roads.', 'Boa viagem.')),
+        'tproom': (_txt('I watch the portals of %s. Ask about the {hunts}, the {quest} or the {hall}.' % c,
+                        'Eu vigio os portais de %s. Pergunte sobre as {caças}, a {missão} ou o {salão}.' % c),
+                   _txt('Welcome, |PLAYERNAME|. Every portal here goes somewhere. Ask about the {hunts}.',
+                        'Bem-vindo, |PLAYERNAME|. Cada portal aqui vai a algum lugar. Pergunte sobre as {caças}.'),
+                   _txt('Mind which portal you take.', 'Cuidado com o portal que escolher.')),
+        'guide': (_txt('I tell newcomers where things are: the {bank}, the {shops}, the {travel}, the {quest}, the {hunts}.',
+                       'Conto aos recém-chegados onde as coisas ficam: o {banco}, as {lojas}, a {viagem}, a {missão}, as {caças}.'),
+                  _txt('Welcome to %s, |PLAYERNAME|. Lost? Ask me about the {bank}, the {shops} or the {hunts}.' % c,
+                       'Bem-vindo a %s, |PLAYERNAME|. Perdido? Pergunte sobre o {banco}, as {lojas} ou as {caças}.' % c),
+                  _txt('May the roads be kind.', 'Que as estradas sejam gentis.')),
+    }
+    W['supplier'] = W['shop']
+    return W[role]
+
+
+def shop_goods(kind, level):
+    """the shop_buyable rows of a shop: the Apothecary's potions up to the continent's lowest hunting level (at least the
+    level-free ones), and its basics for the general shop"""
+    goods = apothecary_goods()
+    pots = [g for g in goods.values() if 'potion' in g[1] and g[3] <= max(0, level)]
+    basics = [g for g in goods.values() if 'potion' not in g[1]]
+    rows = pots + (basics if kind == 'general' else [])
+    return [dict(name=g[1], id=g[0], price=g[2]) for g in sorted(rows, key=lambda g: (g[2], g[0]))]
+
+
+def place_npcs(spec, conts, areas, tiles, walk, feat, travel, E):
+    """the NPCs of every continent: the temple's priest, a shopkeeper per shop, the banker in the depot, the travel NPC in
+    the temple (more than one continent), the keeper of the teleport room, and in the NPC hall a guide and a supplier.
+    Names of the theme in our words (or the spec's), never one of our NPC lists; each stands on a bare walkable tile
+    whose loss keeps its neighbours joined"""
+    taken = set(C.npcs())
+    by_id = {a['id']: a for a in areas}
+    used = set()
+    out = []
+
+    def name_for(base, rec):
+        n = base
+        k = 2
+        while n.lower() in taken:
+            n = '%s of %s' % (base, rec['name']) if k == 2 else '%s of %s %d' % (base, rec['name'], k)
+            k += 1
+        taken.add(n.lower())
+        return n
+
+    def spot(cands):
+        for t in cands:
+            if t and tuple(t) in walk and tuple(t) not in used and plain(tiles, tuple(t)) and PC._simple(walk, tuple(t)):
+                return tuple(t)
+        return None
+
+    for ci, rec in enumerate(conts):
+        cont = spec['continents'][ci]
+        names = dict(NPC_NAMES[rec['theme']], **(cont.get('npcs') or {}))
+        shops = names['shop'] if isinstance(names['shop'], list) else [names['shop']]
+        cres = by_id[rec['city']]['res']
+        lo = min(h['level'][0] for h in rec['hunts'])
+        dests = [dict(name=o['name'], id=o['id'], words=sorted({o['name'].lower(), o['id']}), x=o['temple'][0],
+                      y=o['temple'][1], z=o['temple'][2]) for o in conts if o is not rec]
+
+        def add(role, base, at, **data):
+            if at is None:
+                E('%s: no free tile for the %s NPC' % (rec['id'], role))
+                return
+            used.add(at)
+            extra = ', '.join('{%s}' % d['name'] for d in dests)
+            job, greet, bye = npc_words(role, rec, extra)
+            out.append(dict(role=role, name=name_for(base, rec), cont=rec['id'], continent=rec['name'], at=list(at),
+                            look=NPC_LOOKS[role], colours=list(NPC_COLOURS[rec['theme']]), job=job, greet=greet,
+                            farewell=bye, **data))
+
+        def inside(r):
+            return sorted((t for t in r['foot'] if t not in r['walls'] and t not in r['door']),
+                          key=lambda t: (t[1], t[0]))
+        for r in cres['buildings']:
+            if r['kind'] == 'temple':
+                add('temple', names['temple'], spot([r['npc']] + inside(r)))
+        si = 0
+        for r in cres['buildings']:
+            if r['kind'] == 'shop':
+                kind = 'general' if si % 2 == 0 else 'potions'
+                add('shop', shops[si % len(shops)], spot([r['npc']] + inside(r)), goods=shop_goods(kind, lo))
+                si += 1
+        for r in cres['buildings']:
+            if r['kind'] == 'depot':
+                add('banker', names['banker'], spot([r['npc']] + inside(r)))
+        if dests:
+            add('travel', names['travel'], spot([rec['travel_npc']] + list(reversed(rec['temple_inner']))),
+                destinations=dests, cost=spec.get('travel_cost', 0))
+        tp = cres['zrect']['tproom']
+        land_ = rec['landing']
+        near_portal = {(p['at'][0] + dx, p['at'][1] + dy, p['at'][2]) for p in rec['tp_portals']
+                       for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+        cands = sorted((t for t in cres['walk'] if t[2] == tp[4] and tp[0] <= t[0] <= tp[2] and tp[1] <= t[1] <= tp[3]
+                        and max(abs(t[0] - land_[0]), abs(t[1] - land_[1])) >= 2 and t not in near_portal),
+                       key=lambda t: (-abs(t[1] - land_[1]), abs(t[0] - land_[0]), t[0], t[1]))
+        hunts = [dict(name=h['name'], level=list(h['level'])) for h in rec['hunts']]
+        add('tproom', names['tproom'], spot(cands), hunts=hunts,
+            quest=rec['quest']['name'] if rec.get('quest') else None, hall=rec['hall']['name'] if rec.get('hall') else None)
+        if rec.get('hall'):
+            hres = by_id[rec['hall']['id']]['res']
+            hz = hres['zrect']['hall']
+            ex = tuple(hres['exit']['at']) if hres.get('exit') else None
+            arr = tuple(hres['arrival'])
+            bad = {(q[0] + dx, q[1] + dy, q[2]) for q in (ex, arr) if q for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+            c = ((hz[0] + hz[2]) // 2, (hz[1] + hz[3]) // 2)
+            hc = sorted((t for t in hres['walk'] if t[2] == hz[4] and hz[0] <= t[0] <= hz[2] and hz[1] <= t[1] <= hz[3]
+                         and t not in bad), key=lambda t: (t[1], abs(t[0] - c[0]), t[0]))
+            add('guide', names['guide'], spot(hc))
+            add('supplier', names['supplier'], spot([t for t in hc if max(abs(t[0] - out[-1]['at'][0]),
+                                                                          abs(t[1] - out[-1]['at'][1])) >= 3]),
+                goods=shop_goods('general', 0))
+    return out
+
+
+def npc_slug(name):
+    return 'world_' + ''.join(c if c.isalnum() else '_' for c in name.lower()).strip('_')
+
+
+def _xattr(v):
+    return v.replace('&', '&amp;').replace('"', '&quot;').replace('<', '&lt;').replace('>', '&gt;')
+
+
+def npc_xml(n, world_name):
+    goods = n.get('goods')
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             '<!-- %s: the %s of %s in the generated world "%s" (server/tools/world_gen.py, O860). The talk is'
+             % (n['name'], n['role'], n['continent'], world_name),
+             '     data/npc/scripts/chaos_world_npc.lua; the greeting below is the English one, the script swaps it for the',
+             '     player\'s language. -->',
+             '<npc name="%s" script="%s.lua" walkinterval="0" floorchange="0">' % (_xattr(n['name']), npc_slug(n['name'])),
+             '\t<health now="100" max="100" />',
+             '\t<look type="%d" head="%d" body="%d" legs="%d" feet="%d" addons="0" />' % ((n['look'],) + tuple(n['colours'])),
+             '\t<parameters>']
+    if goods:
+        lines.append('\t\t<parameter key="module_shop" value="1" />')
+    lines += ['\t\t<parameter key="message_greet" value="%s" />' % _xattr(n['greet']['en']),
+              '\t\t<parameter key="message_farewell" value="%s" />' % _xattr(n['farewell']['en']),
+              '\t\t<parameter key="message_walkaway" value="%s" />' % _xattr(n['farewell']['en'])]
+    if goods:
+        lines.append('\t\t<parameter key="shop_buyable" value="%s" />'
+                     % _xattr(';'.join('%s,%d,%d' % (g['name'], g['id'], g['price']) for g in goods)))
+    lines += ['\t</parameters>', '</npc>']
+    return '\n'.join(lines) + '\n'
+
+
+def npc_script(n):
+    data = {k: n[k] for k in ('role', 'name', 'continent', 'job', 'greet', 'farewell') if k in n}
+    role = 'shop' if n['role'] == 'supplier' else n['role']
+    data['role'] = role
+    for k in ('destinations', 'cost', 'hunts', 'quest', 'hall'):
+        if n.get(k) is not None:
+            data[k] = n[k]
+    return ('-- %s: the %s of %s (generated by server/tools/world_gen.py, O860). The talk is shared:\n'
+            '-- chaos_world_npc.lua (server/tools/areaplan/world/lua/world_npc.lua), in this NPC\'s own Lua state.\n'
+            'WORLD_NPC = %s\n'
+            'dofile("data/npc/scripts/chaos_world_npc.lua")\n') % (n['name'], n['role'], n['continent'], PC.lua_value(data))
+
+
+def npc_spawn_xml(npcs):
+    return PC.spawn_xml([], None, [dict(name=n['name'], x=n['at'][0], y=n['at'][1], z=n['at'][2]) for n in npcs], set())
+
+
+def quest_script(world):
+    rows = {}
+    for rec in world['conts']:
+        q = rec.get('quest')
+        if not q:
+            continue
+        r = q['reward']
+        rows[q['aid']] = dict(name=q['name'], storage=q['storage'], gold=r['gold'], experience=r['experience'],
+                              items=[dict(id=i, count=c) for i, c, _n in r['items']], message=q['message'])
+    if not rows:
+        return None
+    text = open(os.path.join(LUA_DIR, 'world_quest.lua'), encoding='utf-8').read()
+    head = '-- GENERATED by server/tools/world_gen.py (O860) for the world "%s" (%s, seed %d).\n' % (
+        world['spec']['name'], world['spec']['id'], world['spec']['_seed'])
+    return head + text.replace('local QUESTS = {} -- @QUESTS@', 'local QUESTS = ' + PC.lua_value(rows), 1)
+
+
 # ================================================================================================= the world
 def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None, log=print, progress=None):
     """progress (O856, the editor's New world dialog): called as progress(cont, conts, stage, k, n, area_id) before each area
@@ -722,7 +1414,8 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
             except ImportError:
                 client_pair = None
     knobs = profile_knobs(profile)
-    cat = C.catalogue()
+    feat = features_of(spec)
+    cat = C.catalogue(client_pair=client_pair)
     cfg_items = cat['items']
     kit = D.kits()
     brush = kit['brushes']
@@ -761,6 +1454,7 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
         if landing not in cres['walk']:
             raise WorldError('%s: the teleport room has no walkable middle' % cplan['id'])
         rec['landing'] = landing
+        under = [k for k in ('hall', 'quest') if feat[{'hall': 'npc_hall', 'quest': 'quests'}[k]]]
         # ---- the sewer under the plaza
         cands = joint_candidates(cres, z0, box_center(lay['city_box']),
                                  used=set(cres['footprint']) - cres['walk'] | {t for r in cres['buildings']
@@ -777,7 +1471,7 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
         sorigin = dict(x=grate[0] - cx + 1, y=grate[1] - cy + 1, z=z0 + 1)
         band0 = [8, 30]
         mons0 = pick_monsters(band0, ['rat', 'sewer', 'slime', 'bug', 'snake', 'goblin'], rng)
-        step(ci, len(spec['continents']), 'sewer', 1, 1, cont['id'] + '_sewer')
+        step(ci, len(spec['continents']), 'sewer', 1, 1 + len(under), cont['id'] + '_sewer')
         splan, sres = compile_or_fail(sewer_plan(cont, sorigin, sb, sub_seed(spec['_seed'], cont['id'] + ':sewer'), band0,
                                                  mons0), client_pair, log,
                                       tries=(lambda p: dict(p, spawns=[]),))
@@ -787,6 +1481,33 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
             raise WorldError('%s: the sewer grate %s has no bare walkable tile under it' % (splan['id'], grate))
         rec['grate'] = dict(hole=grate, ladder=below, city=cplan['id'], sewer=splan['id'])
         rec['joints'] = [(cres, grate, sres, below)]
+        # ---- O860: the NPC hall and the quest room, one floor under everything else of the continent (the sewer and
+        # the link caves lie above it), under the city; the teleport room's portals lead there, their exits back
+        zu = z0 + cont['hunts'].get('floors', 1) + 1
+        cbx = lay['city_box']
+        rec['hall'] = rec['quest'] = None
+        for k_, part in enumerate(under):
+            prng = random.Random(sub_seed(spec['_seed'], '%s:%s' % (cont['id'], part)))
+            pb, g = biome_for(theme, cont, cat, client_pair, part, prng)
+            rec['gaps'] += g
+            if part == 'hall':
+                origin = dict(x=cbx[0] + 2, y=cbx[1] + 2, z=zu)
+                pplan = hall_plan(cont, origin, pb, sub_seed(spec['_seed'], cont['id'] + ':hall'), landing)
+                tries = ()
+            else:
+                origin = dict(x=cbx[0] + 2, y=cbx[1] + 2 + HALL_SIZE[1] + 16, z=zu)
+                qband = level_bands(cont['hunts']['level'][0], cont['hunts']['level'][1], cont['hunts']['count'])[0]
+                qmons = pick_monsters(qband, cont['hunts'].get('words', theme['words']), prng)
+                pplan = quest_plan(cont, origin, pb, sub_seed(spec['_seed'], cont['id'] + ':quest'), qband, qmons, landing,
+                                   '%s_world_quest' % cont['id'])
+                tries = (lambda p: dict(p, spawns=[]),)
+            step(ci, len(spec['continents']), 'sewer', 2 + k_, 1 + len(under), pplan['id'])
+            pplan, pres_ = compile_or_fail(pplan, client_pair, log, tries)
+            areas.append(dict(id=pplan['id'], kind=part, cont=ci, res=pres_, plan=pplan))
+            if part == 'hall':
+                rec['hall'] = dict(id=pplan['id'], name=pplan['name'], arrival=list(pres_['arrival']), biome=pplan['biome'])
+            else:
+                rec['quest'] = quest_record(cont, ci, theme, pplan, pres_, cat['items']['chest'])
         # ---- the hunts
         n = cont['hunts']['count']
         F = cont['hunts'].get('floors', 1)
@@ -814,7 +1535,7 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
             taken.update(mons)
             plan = hunt_plan(cont, i, lay['hunt_boxes'][i], z0, hb, sub_seed(spec['_seed'], '%s:h%d' % (cont['id'], i)),
                              band_of[i], mons, dirs_of[i], landing, theme, hrng, knobs,
-                             kind=cat['biomes'][hb]['kind'])
+                             kind=cat['biomes'][hb]['kind'], features=not art_on(theme, cont, cat, client_pair))
             tries = (lambda p: dict({k: v for k, v in p.items() if k != 'water'}),
                      lambda p: dict({k: v for k, v in p.items() if k not in ('water', 'plateaus')}))
             step(ci, len(spec['continents']), 'hunt', i + 1, n, plan['id'])
@@ -889,6 +1610,7 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
         nz = noise(sub_seed(spec['_seed'], rec['id'] + ':coast'))
         z0 = rec['z']
         city_ai = areas.index(city)
+        pick = blend_picker(tiles, areas, ci, z0, rec, spec['_seed']) if feat['blend'] else None
         if spec.get('land', 'fill') == 'fill':
             for y in range(y1, y2 + 1):
                 for x in range(x1, x2 + 1):
@@ -898,10 +1620,22 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
                         continue
                     k = (x, y, z0)
                     if k not in tiles:
-                        tiles[k] = dict(ground=g, items=[], flags=0)
+                        tiles[k] = dict(ground=g, items=[], flags=0) if pick is None else pick(x, y)
                         owner[k] = city_ai
                         land += 1
         rec['land_ground'] = g
+    # O860: the roads on the surface (city to its nearest hunts, hunt to hunt along the graph) and the borders of the land
+    surf = Surface(tiles, walk, areas, client_pair)
+    for ci, rec in enumerate(conts):
+        rec['roads'] = []
+        if feat['roads']:
+            fam = road_family(THEMES[rec['theme']], spec['continents'][ci], cat, client_pair)
+            rec['roads'] = surf.roads(ci, rec, fam, Wn)
+    if feat['roads'] or feat['blend']:
+        surf.borders(conts, every=feat['blend'])
+        left = surf.sweep(client_pair)
+        if left:
+            Wn('surface: %d border piece(s) left without their ground after the roads' % left)
     # ================================================================================== joints, portals, houses
     for rec in conts:
         for ures, hole, lres, ladder in rec['joints']:
@@ -918,6 +1652,12 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
         spots.sort(key=lambda t: (abs(t[1] - tp[1]), t[0]))       # the far (north) wall first
         targets = [(h['id'], tuple(h['arrival'])) for h in rec['hunts']] + \
             [(rec['grate']['sewer'], tuple(next(a for a in areas if a['id'] == rec['grate']['sewer'])['res']['arrival']))]
+        kind_of = {h['id']: 'hunt' for h in rec['hunts']}
+        kind_of[rec['grate']['sewer']] = 'sewer'
+        for key, kind in (('quest', 'quest'), ('hall', 'npc_hall')):
+            if rec.get(key):
+                targets.append((rec[key]['id'], tuple(rec[key]['arrival'])))
+                kind_of[rec[key]['id']] = kind
         placed = []
         for name, dest in targets:
             t = next((s for s in spots if all(max(abs(s[0] - p[0]), abs(s[1] - p[1])) >= 2 for p in placed)
@@ -927,7 +1667,7 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
                 continue
             placed.append(t)
             tiles[t]['items'].append((PORTAL, {'tele': dest}))
-            portals.append(dict(cont=rec['id'], kind='hunt' if 'hunt' in name else 'sewer', at=list(t), to=list(dest), target=name))
+            portals.append(dict(cont=rec['id'], kind=kind_of[name], at=list(t), to=list(dest), target=name))
         rec['tp_portals'] = [p for p in portals if p['cont'] == rec['id']]
     # temples, towns, travel portals
     towns = []
@@ -998,6 +1738,8 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
     if not beds:
         gaps.append('beds: our tables know no engine bed; each house lists its bed spot (give --items-xml of the base '
                     'server to place the stock bed pair)')
+    # O860: the NPCs of every city, the teleport room and the NPC hall
+    npcs = place_npcs(spec, conts, areas, tiles, walk, feat, travel, E) if feat['npcs'] else []
     # ================================================================================== QA: reach and separation
     edges_all = map_edges(tiles, walk, ids)
     travel_from = {tuple(t['at']) for t in travel}
@@ -1037,8 +1779,13 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
     for p in portals:
         if tuple(p['to']) not in walk:
             E('portal at %s lands on a tile nobody can stand on %s' % (p['at'], p['to']))
+    for rec in conts:
+        q = rec.get('quest')
+        if q and not any(i == q['chest_item'] and a.get('aid') == q['aid'] for i, a in tiles[tuple(q['chest'])]['items']):
+            E('%s: the quest chest at %s lost its action id %d' % (rec['id'], q['chest'], q['aid']))
     world = dict(spec=spec, tiles=tiles, walk=walk, owner=owner, areas=areas, conts=conts, houses=houses, house_of=house_of,
                  doors=doors, towns=towns, portals=portals, travel=travel, qa=qa, gaps=gaps, ids=ids, land=land,
+                 client_pair=client_pair, features=feat, npcs=npcs,
                  door_ids=set().union(*[r['door_ids'] for a in areas for r in a['res']['buildings']] or [set()]))
     return world
 
@@ -1050,7 +1797,7 @@ def audit_world(world, otbm_path, houses_path, log=print):
     import audit_map_plans as AMP
     import audit_map_tiles as A
     import otbm
-    cfg = A.read_lua_return_table(A.AREAGEN_CONFIG)
+    cfg = audit_cfg(world.get('client_pair'))
     portal = world['ids'][2]
     db = AMP.TableDB(world['tiles'], cfg, D.kits(), portal)
     m = otbm.load_otbm(otbm_path)
@@ -1082,7 +1829,8 @@ def manifest_of(world):
                           graph=[[rec['hunts'][a]['id'], rec['hunts'][b]['id']] for a, b in rec['edges']],
                           links=rec['links'], tp_portals=rec['tp_portals'], travel_npc=rec['travel_npc'],
                           reach=rec.get('reach'), foot_connected=rec.get('foot_connected'), art_gaps=sorted(set(rec['gaps'])),
-                          land_ground=rec['land_ground']))
+                          land_ground=rec['land_ground'], quest=rec.get('quest'), hall=rec.get('hall'),
+                          roads=rec.get('roads', [])))
     areas = [dict(id=a['id'], kind=a['kind'], continent=world['conts'][a['cont']]['id'], biome=a['plan']['biome'],
                   origin=list(a['res']['origin']), size=a['plan']['size'], floors=a['plan']['floors'], level=a['plan']['level'],
                   tiles=len(a['res']['tiles']), walkable=len(a['res']['walk']),
@@ -1091,7 +1839,9 @@ def manifest_of(world):
                 houses=[dict(h, entry=list(h['entry'])) for h in world['houses']],
                 towns=[dict(id=t[0], name=t[1], temple=list(t[2])) for t in world['towns']],
                 travel=world['travel'], tiles=len(world['tiles']), walkable=len(world['walk']), land_tiles=world['land'],
-                gaps=world['gaps'], qa=[dict(level=l, message=m) for l, m in world['qa']])
+                gaps=world['gaps'], qa=[dict(level=l, message=m) for l, m in world['qa']],
+                features=world.get('features'), client_pair=world.get('client_pair'),
+                npcs=[{k: v for k, v in n.items() if k not in ('job', 'greet', 'farewell')} for n in world.get('npcs', [])])
 
 
 def notes_text(world):
@@ -1125,6 +1875,17 @@ def notes_text(world):
             L.append('link %s (%s, floor %d): holes %s, ladders %s' % (l['id'], ' - '.join(l['hunts']), l['z'],
                                                                       ' '.join(','.join(map(str, t)) for t in l['holes']),
                                                                       ' '.join(','.join(map(str, t)) for t in l['ladders'])))
+        for n in world.get('npcs', []):
+            if n['cont'] == rec['id']:
+                L.append('NPC %s (%s) at %d,%d,%d' % (n['name'], n['role'], n['at'][0], n['at'][1], n['at'][2]))
+        if rec.get('hall'):
+            L.append('NPC hall %s, arrival %s' % (rec['hall']['id'], ','.join(map(str, rec['hall']['arrival']))))
+        q = rec.get('quest')
+        if q:
+            L.append('quest "%s": chest %s, action id %d, storage %d, level %d-%d' % (
+                q['name'], ','.join(map(str, q['chest'])), q['aid'], q['storage'], q['level'][0], q['level'][1]))
+        for r in rec.get('roads', []):
+            L.append('road %s - %s (%s, %d tiles)' % (r['between'][0], r['between'][1], r['family'], r['tiles']))
         for gp in sorted(set(rec['gaps'])):
             L.append('art gap: ' + gp)
         L.append('')
@@ -1154,11 +1915,40 @@ def write_world(world, out_dir, audit=True, log=print, progress=None):
         f.write(data)
     paths['spawn'] = os.path.join(out_dir, spawn_name)
     with open(paths['spawn'], 'w') as f:
-        f.write(merged_spawns(a['res']['spawn_xml'] for a in world['areas']))
+        texts = [a['res']['spawn_xml'] for a in world['areas']]
+        if world.get('npcs'):
+            texts.append(npc_spawn_xml(world['npcs']))
+        f.write(merged_spawns(texts))
     paths['house'] = os.path.join(out_dir, house_name)
     with open(paths['house'], 'w') as f:
         f.write(house_xml(world['houses']))
     ET.parse(paths['house'])
+    ET.parse(paths['spawn'])
+    # O860: the NPC files (data/npc/ and data/npc/scripts/ of the server) and the quest script (data/scripts/)
+    if world.get('npcs'):
+        nd = os.path.join(out_dir, 'npc')
+        os.makedirs(os.path.join(nd, 'scripts'), exist_ok=True)
+        paths['npcs'] = []
+        for npc in world['npcs']:
+            xp = os.path.join(nd, npc['name'] + '.xml')
+            with open(xp, 'w', encoding='utf-8') as f:
+                f.write(npc_xml(npc, world['spec']['name']))
+            ET.parse(xp)
+            with open(os.path.join(nd, 'scripts', npc_slug(npc['name']) + '.lua'), 'w', encoding='utf-8') as f:
+                f.write(npc_script(npc))
+            paths['npcs'].append(xp)
+        with open(os.path.join(LUA_DIR, 'world_npc.lua'), encoding='utf-8') as f:
+            shared = f.read()
+        paths['npc_lib'] = os.path.join(nd, 'scripts', 'chaos_world_npc.lua')
+        with open(paths['npc_lib'], 'w', encoding='utf-8') as f:
+            f.write(shared)
+    qs = quest_script(world)
+    if qs:
+        qd = os.path.join(out_dir, 'scripts', 'chaos_world')
+        os.makedirs(qd, exist_ok=True)
+        paths['quests'] = os.path.join(qd, wid + '_quests.lua')
+        with open(paths['quests'], 'w', encoding='utf-8') as f:
+            f.write(qs)
     if audit:
         step(n, n, 'audit', 1, 1, world['spec']['id'])
         found, towns = audit_world(world, paths['otbm'], paths['house'], log)
@@ -1231,7 +2021,10 @@ def main(argv):
     paths, _data = write_world(world, opts['--out'], audit=not opts.get('--no-audit'), log=log, progress=progress)
     print_summary(world, log)
     for k in sorted(paths):
-        print('wrote %s' % paths[k])
+        if isinstance(paths[k], list):
+            print('wrote %d NPC files under %s' % (len(paths[k]), os.path.dirname(paths[k][0]) if paths[k] else '-'))
+        else:
+            print('wrote %s' % paths[k])
     return 1 if any(l == 'ERROR' for l, _m in world['qa']) else 0
 
 

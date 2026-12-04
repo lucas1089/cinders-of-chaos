@@ -7,8 +7,16 @@ portals, the hunts of a continent joined on foot by their link caves (holes and 
 the teleport room portals pointing at the hunts' arrivals, the map tile audit and the house audit clean, the house XML
 valid and held to the house tiles and doors of the OTBM, the towns read back, beds from a synthetic items.xml, the same
 bytes for the same seed and other bytes for another, the continents apart, the Sky's art gate, the spec checks, the
-profile knobs, the example spec and the progress lines of the editor's New world (O856). Needs luajit (the area generator) and numpy (the audits); under a minute.
+profile knobs, the example spec and the progress lines of the editor's New world (O856).
+
+Phase 2 (O860): the NPCs of each city (temple, shops, banker, travel, teleport room keeper, and the guide and supplier of
+the NPC hall) with their XML, Lua and spawns, the quest room and its chest (action id and storage of the reserved
+blocks, the quest script), the teleport room's portals to the quest room and the NPC hall, the roads between the city
+and its hunts, the land between the areas blended with its border pieces, the features switched off giving the O855
+world byte for byte, and a Sky world on its art pair (O857). Needs luajit (the area generator) and numpy (the audits);
+about two minutes.
 """
+import hashlib
 import json
 import os
 import struct
@@ -145,7 +153,12 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
                '%s: monsters of its band %s: %s' % (h['id'], h['level'], h['monsters']))
         # the teleport room: one portal per hunt and one to the sewer, each landing on the arrival of its area
         dest = {tuple(p['to']): p['target'] for p in rec['tp_portals']}
-        ok(len(rec['tp_portals']) == len(rec['hunts']) + 1, '%s: a portal per hunt and the sewer' % rec['id'])
+        ok(len(rec['tp_portals']) == len(rec['hunts']) + 3,
+           '%s: a portal per hunt, the sewer, the quest room and the NPC hall' % rec['id'])
+        kinds = sorted(p['kind'] for p in rec['tp_portals'])
+        ok(kinds == sorted(['hunt'] * len(rec['hunts']) + ['sewer', 'quest', 'npc_hall']), '%s: portal kinds %s' % (rec['id'], kinds))
+        ok(dest.get(tuple(rec['quest']['arrival'])) == rec['quest']['id'] and dest.get(tuple(rec['hall']['arrival'])) == rec['hall']['id'],
+           '%s: the quest and hall portals land on their arrivals' % rec['id'])
         for h in rec['hunts']:
             ok(dest.get(tuple(h['arrival'])) == h['id'], '%s: a teleport room portal lands on its entrance' % h['id'])
         for p in rec['tp_portals']:
@@ -199,7 +212,8 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(data2 == data, 'the same spec and seed give the same OTBM bytes (with the progress lines of O856 on)')
     want = []
     for ci, rec in enumerate(w['conts']):
-        want += [(ci, 2, 'city', 1, 1, rec['id'] + '_city'), (ci, 2, 'sewer', 1, 1, rec['id'] + '_sewer')]
+        want += [(ci, 2, 'city', 1, 1, rec['id'] + '_city'), (ci, 2, 'sewer', 1, 3, rec['id'] + '_sewer'),
+                 (ci, 2, 'sewer', 2, 3, rec['id'] + '_npc_hall'), (ci, 2, 'sewer', 3, 3, rec['id'] + '_quest')]
         want += [(ci, 2, 'hunt', k + 1, len(rec['hunts']), h['id']) for k, h in enumerate(rec['hunts'])]
         want += [(ci, 2, 'link', k + 1, len(rec['links']), l['id']) for k, l in enumerate(rec['links'])]
     want += [(2, 2, 'merge', 1, 1, 'small_world'), (2, 2, 'write', 1, 1, 'small_world')]
@@ -212,6 +226,110 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(data3 != data and not [m_ for l_, m_ in w3['qa'] if l_ == 'ERROR'], 'another seed: another world, also clean')
     ok(all(h['bed'] is None and h['bed_spot'] for h in w3['houses']) and any('beds' in g_ for g_ in w3['gaps']),
        'without an items.xml: the bed spots in the notes and the gap')
+
+    # ================================================================ phase 2 (O860)
+    # ---- 1. the NPCs: every role of every city, names in our words, files and spawns
+    npcs = w['npcs']
+    stock = set(C.npcs())
+    for rec in w['conts']:
+        roles = sorted(n['role'] for n in npcs if n['cont'] == rec['id'])
+        ok(roles == sorted(['temple', 'shop', 'banker', 'travel', 'tproom', 'guide', 'supplier']),
+           '%s: the NPC roles %s' % (rec['id'], roles))
+    ok(len({n['name'].lower() for n in npcs}) == len(npcs) and not {n['name'].lower() for n in npcs} & stock,
+       'the NPC names are unique and none is one of our NPCs')
+    ok(all(tuple(n['at']) in walk and WG.plain(tiles, tuple(n['at'])) for n in npcs), 'every NPC stands on a bare walkable tile')
+    cres0 = next(a for a in w['areas'] if a['id'] == w['conts'][0]['city'])['res']
+    temple0 = next(r for r in cres0['buildings'] if r['kind'] == 'temple')
+    pri = next(n for n in npcs if n['cont'] == 'terra' and n['role'] == 'temple')
+    ok(tuple(pri['at']) in set(temple0['foot']), 'the priest stands in the temple')
+    tr = next(n for n in npcs if n['cont'] == 'terra' and n['role'] == 'travel')
+    ok([d['id'] for d in tr['destinations']] == ['inferno'] and tuple(tr['at']) in set(temple0['foot'])
+       and (tr['destinations'][0]['x'], tr['destinations'][0]['y'], tr['destinations'][0]['z']) == w['conts'][1]['temple'],
+       'the travel NPC stands in the temple and goes only to the other temple')
+    shop = next(n for n in npcs if n['cont'] == 'terra' and n['role'] == 'shop')
+    goods = WG.apothecary_goods()
+    ok(shop['goods'] and all(goods[g['name'].lower()][2] == g['price'] for g in shop['goods']),
+       'the shop sells at the Apothecary prices (no gold loop): %s' % shop['goods'][:2])
+    shop_hell = next(n for n in npcs if n['cont'] == 'inferno' and n['role'] == 'shop')
+    ok(len(shop_hell['goods']) > len(shop['goods']), 'a higher continent sells stronger potions')
+    hall0 = next(a for a in w['areas'] if a['id'] == w['conts'][0]['hall']['id'])
+    ok(all(tuple(n['at']) in hall0['res']['walk'] for n in npcs if n['cont'] == 'terra' and n['role'] in ('guide', 'supplier')),
+       'the guide and the supplier stand in the NPC hall')
+    nd = os.path.join(tmp, 'a', 'npc')
+    for n in npcs:
+        r = ET.parse(os.path.join(nd, n['name'] + '.xml')).getroot()
+        ok(r.get('name') == n['name'] and r.get('script') == WG.npc_slug(n['name']) + '.lua', '%s: the NPC XML' % n['name'])
+        lua = open(os.path.join(nd, 'scripts', WG.npc_slug(n['name']) + '.lua'), encoding='utf-8').read()
+        ok('WORLD_NPC = ' in lua and 'chaos_world_npc.lua' in lua, '%s: the NPC script' % n['name'])
+        if n['role'] in ('shop', 'supplier'):
+            ok(any(p_.get('key') == 'shop_buyable' for p_ in r.iter('parameter')), '%s: a shop list' % n['name'])
+    ok(os.path.exists(os.path.join(nd, 'scripts', 'chaos_world_npc.lua')), 'the shared NPC talk is written')
+    spn = {e.get('name') for e in ET.parse(paths['spawn']).getroot().iter('npc')}
+    ok(spn == {n['name'] for n in npcs}, 'the spawn file holds every NPC')
+    # ---- 2 and 3. the quest rooms: the chest with its action id, the storage, the script
+    for ci, rec in enumerate(w['conts']):
+        q = rec['quest']
+        ok(q['aid'] == WG.QUEST_ACTION_BLOCK[0] + ci and q['storage'] == WG.QUEST_STORAGE_BLOCK[0] + ci,
+           '%s: the quest ids of the reserved blocks' % rec['id'])
+        ok(any(i == q['chest_item'] and a.get('aid') == q['aid'] for i, a in tiles[tuple(q['chest'])]['items']),
+           '%s: the quest chest carries its action id' % rec['id'])
+        ok(q['reward']['items'] and all(isinstance(i, int) for i, _c, _n in q['reward']['items']),
+           '%s: the reward items resolved to ids' % rec['id'])
+        qa_ = next(a for a in w['areas'] if a['id'] == q['id'])
+        ok(qa_['kind'] == 'quest' and tuple(q['chest']) in qa_['res']['tiles'] and qa_['res']['exit'], '%s: the quest room' % rec['id'])
+    qs = open(paths['quests'], encoding='utf-8').read()
+    ok('local QUESTS = {' in qs and str(WG.QUEST_ACTION_BLOCK[0]) in qs and str(WG.QUEST_STORAGE_BLOCK[0] + 1) in qs
+       and '@QUESTS@' not in qs, 'the quest script names the action ids and storages')
+    bad = json.loads(json.dumps(SMALL))
+    bad['continents'][0]['quest'] = {'reward': {'items': [{'name': 'no such thing here'}]}}
+    ok(any('quest.reward' in e for e in WG.spec_errors(bad)), 'a quest reward naming an unknown item is refused')
+    # ---- 4. the roads: from the city to its neighbours, walkable, of the road family
+    for rec in w['conts']:
+        built = [r for r in rec['roads'] if r['tiles']]
+        ok(built and all(r['joined'][0] or r['joined'][1] for r in built), '%s: roads %s' % (rec['id'], len(built)))
+        ok(any(r['between'][0] == rec['city'] and r['joined'][0] for r in built), '%s: a road leaves the city' % rec['id'])
+    ok(not [m_ for l_, m_ in w['qa'] if 'road' in m_], 'every road found its way: %s' % [m_ for l_, m_ in w['qa'] if 'road' in m_])
+    # ---- 5. the land between the areas: the grounds of the areas, not one fill ground
+    for rec in w['conts']:
+        x1, y1, x2, y2 = rec['layout']['rect']
+        land_g = {t['ground'] for k, t in tiles.items() if k[2] == rec['z'] and x1 <= k[0] <= x2 and y1 <= k[1] <= y2
+                  and w['owner'].get(k) is not None and not any(k in a['res']['tiles'] or k in a['res']['frame']
+                                                              for a in w['areas'] if a['cont'] == w['conts'].index(rec))}
+        ok(len(land_g) > 1, '%s: the land takes several grounds (%d)' % (rec['id'], len(land_g)))
+
+# ---- features off: the O855 world byte for byte (held before phase 2)
+O855_SMALL_SHA = '0c8d4aba2b752ddd161081484735d7a5d1766b469c4aaced1e62ae9669f6f148'
+with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
+    xml_path = os.path.join(tmp, 'items.xml')
+    with open(xml_path, 'w') as f:
+        f.write(ITEMS_XML)
+    off = dict(json.loads(json.dumps(SMALL)), features=False)
+    ok(WG.spec_errors(off) == [] and WG.features_of(off) == {k: False for k in WG.FEATURES}, 'features false: all off')
+    ok(WG.features_of(dict(SMALL, features={'roads': False})) == dict({k: True for k in WG.FEATURES}, roads=False),
+       'one feature off, the others on')
+    wo = WG.build_world(off, items_xml=xml_path, log=log)
+    po, do = WG.write_world(wo, os.path.join(tmp, 'off'), audit=False, log=log)
+    ok(hashlib.sha256(do).hexdigest() == O855_SMALL_SHA, 'features off: the O855 bytes (%s)' % hashlib.sha256(do).hexdigest())
+    ok(not wo['npcs'] and 'quests' not in po and 'npcs' not in po and all(r['quest'] is None for r in wo['conts']),
+       'features off: no NPC, no quest')
+
+# ---- 6. the Sky on its art pair (O857): the ruined heaven's biomes in every part, its borders held by the audit
+SKY = {"schema": "chaos-world/1", "id": "sky_world", "name": "Sky World", "seed": 3, "sea": 20, "client_pair": 97,
+       "continents": [
+           {"id": "ceu", "name": "Ceu", "theme": "sky", "coast": 10,
+            "city": {"size": [64, 72], "plaza": [40, 40], "shops": 1, "houses": 2}, "sewer": {"size": [36, 30]},
+            "hunts": {"count": 2, "size": [48, 44], "level": [200, 600], "gap": 14}}]}
+ok(WG.spec_errors(SKY) == [], 'the Sky spec is valid')
+cat97 = C.catalogue(client_pair=97)
+ok('sky_ruin' in cat97['biomes'] and 'sky_ruin' not in C.catalogue()['biomes'], 'the sky biomes only from pair 97 on')
+with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
+    ws = WG.build_world(SKY, client_pair=97, log=log)
+    ps, _ds = WG.write_world(ws, os.path.join(tmp, 'sky'), log=print)
+    errs = [m for l, m in ws['qa'] if l == 'ERROR']
+    ok(not errs and ws['audit'] == {}, 'the Sky world at pair 97 is clean: %s %s' % (errs[:3], ws['audit']))
+    ok({a['plan']['biome'] for a in ws['areas']} <= {'sky_ruin', 'sky_hall', 'sky_rift'},
+       'every Sky area takes a ruined heaven biome: %s' % sorted({a['plan']['biome'] for a in ws['areas']}))
+    ok(not ws['conts'][0]['gaps'], 'no art gap at pair 97')
 
 if FAILS:
     print('%d FAILED' % len(FAILS))

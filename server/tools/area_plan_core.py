@@ -49,27 +49,35 @@ def lua_bin():
     return os.environ.get('LUAJIT', 'luajit')
 
 
-def catalogue(pair24=None, dark=False):
-    """biomes, light and decoration levels, the link and chest items (from our Lua tables)"""
+def pair_args(client_pair):
+    """the areaplan_build.lua flag of a client pair (O860: the Sky's pair 97 adds the sky biomes); none without one"""
+    return ['clientpair=%d' % client_pair] if client_pair is not None else []
+
+
+def catalogue(pair24=None, dark=False, client_pair=None):
+    """biomes, light and decoration levels, the link and chest items (from our Lua tables); client_pair (O860): from the
+    Sky's pair on the sky biomes are in it, below it (or None) the catalogue is the same as before"""
     if pair24 is None:
         pair24 = pair24_switch()
-    key = ('cat', pair24, dark)
+    key = ('cat', pair24, dark, client_pair)
     if key not in _cache:
-        args = [lua_bin(), 'tools/areaplan_build.lua', 'catalogue'] + (['pair24'] if pair24 else []) + (['dark'] if dark else [])
+        args = [lua_bin(), 'tools/areaplan_build.lua', 'catalogue'] + (['pair24'] if pair24 else []) + (['dark'] if dark else []) \
+            + pair_args(client_pair)
         out = subprocess.run(args, cwd=SERVER, check=True, capture_output=True, text=True).stdout
         _cache[key] = json.loads(out)
     return _cache[key]
 
 
-def materials(pair24=None, dark=False):
+def materials(pair24=None, dark=False, client_pair=None):
     """the wall brushes, ground families and doors of our Lua tables with their ids (areaplan_build.lua materials), for
     the planner's buildings: {walls: {name: {horizontal, vertical, corner, pole: [ids]}}, families: {name: {z, walk,
     indoor, grounds: [ids]}}, doors: {name: {h: {closed, open}, v: {closed, open}}}}"""
     if pair24 is None:
         pair24 = pair24_switch()
-    key = ('materials', pair24, dark)
+    key = ('materials', pair24, dark, client_pair)
     if key not in _cache:
-        args = [lua_bin(), 'tools/areaplan_build.lua', 'materials'] + (['pair24'] if pair24 else []) + (['dark'] if dark else [])
+        args = [lua_bin(), 'tools/areaplan_build.lua', 'materials'] + (['pair24'] if pair24 else []) + (['dark'] if dark else []) \
+            + pair_args(client_pair)
         out = subprocess.run(args, cwd=SERVER, check=True, capture_output=True, text=True).stdout
         _cache[key] = json.loads(out)
     return _cache[key]

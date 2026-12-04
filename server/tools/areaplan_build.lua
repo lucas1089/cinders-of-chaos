@@ -3,6 +3,9 @@
 --     luajit tools/areaplan_build.lua catalogue [pair24] [dark]   the biomes, materials and items a plan may use (JSON)
 --     luajit tools/areaplan_build.lua materials [pair24] [dark]   the wall brushes, ground families and doors (JSON; buildings)
 --     luajit tools/areaplan_build.lua build JOB.lua [pair24] [dark] the tile model of one compiled plan (lines below)
+-- Each mode also takes clientpair=N (O860: the client pair the area is drawn for). From the Sky's pair on
+-- (areagen_config.lua sky.pair, 97) the sky families, borders, pieces, walls and the theme sky_ruin join cfg and the
+-- biomes sky_ruin, sky_hall and sky_rift join the catalogue; without it, or with a lower pair, nothing changes.
 --
 -- A plan never holds an item id. Every id comes from our own tables, read here:
 --   data/scripts/chaos/areagen_config.lua   families, border pieces, walls, themes, hole / ladder / portal
@@ -34,11 +37,15 @@ if lib then
 else
 	for k = 2, #arg do
 		flags[arg[k]] = true
+		local cp = tostring(arg[k]):match("^clientpair=(%d+)$")
+		if cp then
+			flags.clientPair = tonumber(cp)
+		end
 	end
 end
 local dark = flags.dark or false
 local pair24 = flags.pair24 or false
-local opts = {dark = dark, darkIds = ChaosDarkTiles.ids}
+local opts = {dark = dark, darkIds = ChaosDarkTiles.ids, clientPair = flags.clientPair}
 
 -- ------------------------------------------------------------------ our other tables
 local function readFile(path)
@@ -424,6 +431,27 @@ local BIOMES = {
 			obstacles = {share = 0.02, items = "trees:frost"},
 			lights = {per100 = 0.3, spacing = 10, items = "theme:cinderfall:lights"}}}
 }
+
+-- the ruined heaven of the Sky continent (O857, O860): only from the client pair of cfg.sky on. Its parts join cfg here
+-- (as areagen_core.lua skyPart does for a def of the theme); a lower pair or none leaves cfg and BIOMES as they were.
+if cfg.sky and (flags.clientPair or 0) >= cfg.sky.pair then
+	for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
+		for name, d in pairs(cfg.sky[part]) do
+			if not cfg[part][name] then
+				cfg[part][name] = d
+			end
+		end
+	end
+	local needs = "client pair " .. cfg.sky.pair .. " (install step ruinedheaven)"
+	BIOMES.sky_ruin = {kind = "waste", theme = "sky_ruin", z = 7, light = "normal", needs = needs,
+		desc = "ruined heaven under the sky: cracked sky marble over the void, blood, rot, ash and sickly cloud, broken pillars and angels"}
+	BIOMES.sky_hall = {kind = "dungeon", theme = "sky_ruin", z = 8, light = "dim", needs = needs,
+		desc = "fallen halls of heaven: marble rooms in bloodied marble walls, blood-soaked and rotting floors"}
+	BIOMES.sky_rift = {kind = "cave", theme = "sky_ruin", z = 8, light = "dim", needs = needs,
+		desc = "torn heaven: ash and cloud over cracked marble with the void all round",
+		override = {patches = {{family = "sky_ash", share = 0.10, radius = {2, 4}}, {family = "sky_cloud", share = 0.08,
+			radius = {2, 4}}, {family = "sky_blood", share = 0.04, radius = {2, 3}}}}}
+end
 
 local LIGHT = {dark = 0.5, dim = 0.75, normal = 1.0, bright = 1.5}
 local DECOR = {sparse = 0.6, normal = 1.0, dense = 1.4}
