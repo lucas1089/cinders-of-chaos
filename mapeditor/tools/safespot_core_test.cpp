@@ -9,6 +9,13 @@
 #include <cstdio>
 #include <string>
 
+// the speed budget (1 s) holds for an optimized build; an unoptimized or sanitized build gets a loose bound
+#if defined(__SANITIZE_ADDRESS__) || !defined(__OPTIMIZE__)
+static const double kBudget = 15.0;
+#else
+static const double kBudget = 1.0;
+#endif
+
 static int fails = 0;
 #define CHECK(cond, what)                                                                                              \
     do {                                                                                                               \
@@ -325,7 +332,7 @@ static void testBig()
     const S::Report rl = S::analyze(in, lo);
     const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("512 x 512, %zu spawns, two runs: %.3f s, %s\n", in.spawns.size(), s, r.summary().c_str());
-    CHECK(s < 1.0, "under a second");
+    CHECK(s < kBudget, "under the time budget: " + std::to_string(s) + " s");
     CHECK(!r.findings.empty() && !rl.findings.empty(), "a rough floor has findings");
 }
 

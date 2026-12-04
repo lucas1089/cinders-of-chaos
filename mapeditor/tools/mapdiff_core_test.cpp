@@ -10,6 +10,13 @@
 #include <cstdio>
 #include <string>
 
+// the speed budget (1 s) holds for an optimized build; an unoptimized or sanitized build gets a loose bound
+#if defined(__SANITIZE_ADDRESS__) || !defined(__OPTIMIZE__)
+static const double kBudget = 15.0;
+#else
+static const double kBudget = 1.0;
+#endif
+
 static int fails = 0;
 #define CHECK(cond, what)                                                                                              \
     do {                                                                                                               \
@@ -239,7 +246,7 @@ static void testBig()
     const D::Result r = D::compareVectors(a, b);
     const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("two 512 x 512 floors: %.3f s, %s\n", s, r.summary().c_str());
-    CHECK(s < 1.0, "under a second");
+    CHECK(s < kBudget, "under the time budget: " + std::to_string(s) + " s");
     CHECK(r.orderOk && r.changed() > 10000 && r.moves > 0 && r.floors.size() == 1, "a big diff");
     const D::Result r2 = D::compareVectors(a, b);
     CHECK(r2.text() == r.text(), "deterministic");

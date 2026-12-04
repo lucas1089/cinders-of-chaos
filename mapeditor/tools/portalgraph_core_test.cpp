@@ -10,6 +10,13 @@
 #include <cstdio>
 #include <string>
 
+// the speed budget (1 s) holds for an optimized build; an unoptimized or sanitized build gets a loose bound
+#if defined(__SANITIZE_ADDRESS__) || !defined(__OPTIMIZE__)
+static const double kBudget = 15.0;
+#else
+static const double kBudget = 1.0;
+#endif
+
 static int fails = 0;
 #define CHECK(cond, what)                                                                                              \
     do {                                                                                                               \
@@ -113,8 +120,8 @@ static void testWorld()
     CHECK(g.count("ONE_WAY_LOOP") == 0, "the circle stays in one area: no node loop");
 
     CHECK(g.findings.front().severity == P::Severity::Error && g.findings.back().severity == P::Severity::Info, "sorted");
-    CHECK(g.errors == 6 && g.warnings == 1 && g.infos == 2, "counts: " + g.summary());
-    CHECK(g.summary(true).find("6 erros, 1 avisos") != std::string::npos, "summary pt");
+    CHECK(g.errors == 5 && g.warnings == 1 && g.infos == 2, "counts: " + g.summary());
+    CHECK(g.summary(true).find("5 erros, 1 avisos") != std::string::npos, "summary pt");
 
     const std::string dot = g.dot();
     CHECK(dot.find("  n0 [label=\"Cinderhold\" shape=box style=bold];\n") != std::string::npos, "dot temple node");
@@ -160,14 +167,17 @@ static void testTemples()
     P::Input in;
     in.areas = {area("Hunt", at(0, 0, 8), at(10, 10, 8))};
     in.temples = {{"Ashgate", at(100, 100, 7)}, {"Emberfall", at(300, 300, 7)}};
-    in.links = {link(at(100, 101, 7), at(5, 5, 8), P::LinkKind::Stairs, true)};
+    in.links = {link(at(100, 100, 7), at(5, 5, 8), P::LinkKind::Stairs, true)};
     const P::Graph g = P::build(in, [](int, int, int) { return P::Walkable; });
     CHECK(g.nodeByName("Ashgate temple") == 1 && g.nodeByName("Emberfall temple") == 2, "temple nodes outside areas");
     CHECK(g.nodes[0].hops == 1 && g.pathText(0) == "Ashgate temple -> Hunt (stairs)", "path from a temple node: " + g.pathText(0));
     CHECK(g.nodes[1].kind == P::NodeKind::Temple && g.count("ORPHAN") == 0, "a lone temple is no orphan");
-    // the stairs start next to the temple, outside the temple tile: an outside node
-    CHECK(g.nodeByName("outside floor 7") == 3, "the stairs start outside every area and temple tile");
-    CHECK(g.count("ORPHAN") == 0 && find(g, "ORPHAN") == nullptr, "outside node reached? no: it is not");
+    CHECK(g.nodes.size() == 3 && g.nodeByName("outside floor 7") < 0, "stairs on the temple tile start at the temple node");
+    // stairs one tile beside the temple start outside every area: an outside node no temple reaches
+    in.links[0].from = at(100, 101, 7);
+    const P::Graph g2 = P::build(in, [](int, int, int) { return P::Walkable; });
+    const int out = g2.nodeByName("outside floor 7");
+    CHECK(out == 3 && find(g2, "ORPHAN", out) && find(g2, "ORPHAN", 0), "the outside node and the hunt are orphans");
 }
 
 static void testNoTempleAndBadInput()
@@ -208,7 +218,7 @@ static void testBig()
     const std::string js = g.json();
     const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("3000 areas, %zu links: %.3f s, %s\n", in.links.size(), s, g.summary().c_str());
-    CHECK(s < 1.0, "under a second");
+    CHECK(s < kBudget, "under the time budget: " + std::to_string(s) + " s");
     CHECK(g.nodes[size_t(N - 1)].reachable && g.nodes[size_t(N - 1)].hops == N - 1, "the far end is reached");
     CHECK(g.count("TELEPORT_CHAIN") == 199 && g.count("TELEPORT_LOOP") == 0, "a chain of 200, no loop");
 }
