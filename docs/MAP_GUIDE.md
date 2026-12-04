@@ -1063,3 +1063,26 @@ O editor de mapa faz o mesmo com um clique.
 O mapa aberto nunca é alterado. O pacote do Windows traz o gerador, o Python e o luajit em `mapeditor\worldgen`.
 Sem eles, o editor grava o spec e o comando em `<id>-command.txt`. Rode esse comando à mão.
 O editor não passa `--items-xml` nem `--client-pair`: sem camas e sem a arte do Céu. Para isso, use a linha de comando acima.
+
+### NPCs, missões, estradas e o Céu (O860)
+
+O mundo gerado já vem pronto para jogar. Tudo vem ligado por padrão.
+
+- **NPCs.** Cada cidade tem sacerdote no templo, lojista em cada loja, banqueiro no depot e o guardião da sala de teleporte.
+  Com mais de um continente, o barqueiro fica no templo e só leva de templo a templo.
+  O salão de NPCs tem um guia e um fornecedor. Os nomes são do tema; troque em `npcs` do continente.
+- **Arquivos dos NPCs.** Ficam em `PASTA/npc/` (XML) e `PASTA/npc/scripts/` (Lua).
+  Copie as duas pastas para `data/npc/` do servidor. Os NPCs já estão em `<id>-spawn.xml`.
+- **Missão.** Cada continente tem uma sala de missão com um baú no fim. O baú dá a recompensa uma vez por personagem.
+  O script fica em `PASTA/scripts/chaos_world/<id>_quests.lua`. Copie para `data/scripts/` do servidor.
+  Mude nome e recompensa em `quest` do continente, só com nomes de itens, nunca ids.
+- **Sala de teleporte.** Além das hunts e do esgoto, tem portal para a missão e para o salão de NPCs.
+- **Estradas.** Ligam a cidade às hunts vizinhas e as hunts entre si, pela superfície.
+- **Terra entre as áreas.** O chão vem da área mais próxima, com bordas certas. A auditoria do mapa fica limpa.
+- **Céu.** Com `--client-pair 97`, todo o Céu usa a arte do céu em ruínas (O857): cidade, hunts, esgoto, salão e missão.
+
+Para desligar uma parte, use `features` no arquivo do mundo. Exemplo: `"features": {"roads": false}`.
+`"features": false` desliga tudo e dá o mundo do O855, byte a byte.
+`travel_cost` define o preço da viagem do barqueiro. O padrão é 0.
+
+Leia `<id>-notes.txt`: lá estão a posição de cada NPC, o baú da missão, o action id, o storage e as estradas.
