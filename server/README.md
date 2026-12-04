@@ -27822,6 +27822,45 @@ the debris weight doubled where the biome's rows stay, paths with no width at th
 width rule, unknown family and patch dropped, the copy guard, the shipped profile rebuilt from the crypt example, the
 example and its factors, the validator, `styleids` equal under luajit and lua5.3.
 
+## World learner (O854) (`tools/world_learn.py`, `tools/areaplan/world_profiles/`)
+
+Owner: the map tools must learn how a whole world is built, so a later step can make a complete, connected world in
+one click. This is the learner. It reads a map and writes a world profile of statistics only.
+
+**Run.** `python3 -I tools/world_learn.py MAP.otbm --items ITEMS_DIR [--spawns SPAWN.xml] [--houses HOUSE.xml]
+[--monsters DATA_DIR | LEVELS.csv] --out PROFILE.json`.
+ITEMS_DIR holds items.otb and items.xml. Spawns and houses default to the files the map header names.
+`--monsters` gives monster levels: a server data folder (the level estimate of `gen_bounty_pool.py`) or a CSV
+`name,level`. Without it the hunts have no level band. The map is only read.
+
+**How.** `tools/map/otbm.py` reads the map into flat numpy arrays. Every measure runs on them; no Python object per
+tile. A 618,000 tile test map takes under a second.
+- Region class per chunk of 32 x 32 tiles of one floor, by the rule table `CHUNK_RULES`: city, house block, temple,
+  road, forest, plain, shallow and deep water, swamp, sewer, lava, mountain, cave, dungeon (or building), void.
+  Ground kinds come from the items.xml names. Floor 7 is the surface.
+- Floors: ground per floor, the classes under each surface class, floors stacked under a column.
+- Links: live floor changes as `check_dead_holes.py` reads them, and teleports with a destination. Counts per km2
+  (a million ground tiles), spacing, the classes and floors they join.
+- Hunts: walkable tiles within 5 of a monster, grouped per floor and joined across floors by floor changes (not by
+  teleports). At least 3 monsters and 30 tiles. Area, floors, corridor widths, rooms (width 4+), loops and dead ends
+  on the room and corridor graph, entrances, packs, temple distance, the hunt graph (a link or about 8 tiles apart),
+  level bands.
+- Cities: houses within 40 tiles of each other. House sizes and floors, houses per street, street widths, temple
+  size (the protection zone round the town temple), depots, counters, footprint, first hunt distance.
+- Terrain: water, mountain, lava, swamp and forest blob sizes, water widths and rivers, shore and edge pieces.
+- Ids: per class the ground families and the ground, wall, nature and edge ids, by share.
+
+**Copy guard.** No coordinate, position or layout. `world_learn.problems()` refuses a position field or a nested
+list, and the learner refuses to write such a profile. Learn from our own maps only.
+
+**Default.** `tools/areaplan/world_profiles/default.json` is written by hand in the same schema: a dark fantasy world
+for the generator when no map was learned. The schema: `tools/areaplan/world_profiles/README.md`.
+
+Tests: `tools/world_learn_test.py` (CI step "Area planner"): a synthetic world with a city, temple, sewer, forest, lake,
+river, pond, lava, swamp, mountain, road, three hunts over three floors, holes, ladders, a grate and a teleport. It
+checks the classes, floors, links, hunts, hunt graph, cities, terrain and ids, that no coordinate leaks, the same bytes
+twice, and that `default.json` passes the validator with every key a learned profile has.
+
 ## Plateaus and cliffs (O744) (`tools/area_plan_plateau.py`, plan field `plateaus`)
 
 Raised walkable ground over several floors, with ramps. Off by default: a plan without `plateaus` (or with count 0)
