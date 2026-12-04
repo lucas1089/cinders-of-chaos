@@ -1,0 +1,509 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:01:00 +0000
+Subject: [PATCH 2/8] Cinders tools hub: every Cinders tool in one grouped list
+
+View > "Cinders tools (Ferramentas Cinders)" opens a dock with every
+Cinders tool of the editor, grouped Generate / Paint / Check / Fix /
+Data. Each row has its English and pt-BR name, one line of help, its
+hotkey when one is bound, and an Open button. Open runs the tool's
+menu entry through the command palette (0081), turns a brush option of
+the palette on (organic shape, scatter, road), or says where the tool
+lives (right-click menu, brush palette). A search field at the top keeps
+the rows whose words, in either language, hold every word typed.
+
+The rows are one QML list model in the panel
+(components/CindersToolsHubPanel.qml); a new tool is one ListElement.
+The dock sits left (by default) or right of the map after the docks of
+0050-0077, or floats; the docks from this one on share one offset
+function in EditorScene so later docks add one line each.
+
+The command palette gains runLabel(): a menu entry by the English
+words of its label. No MapView method; one new hotkey command,
+cinders_tools, unbound.
+
+Result: nothing on the map changes until a tool is opened.
+---
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  51 +++-
+ .../qml/components/CindersCommandPalette.qml  |  19 ++
+ .../qml/components/CindersToolsHubPanel.qml   | 275 ++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml         |  11 +
+ 7 files changed, 357 insertions(+), 2 deletions(-)
+ create mode 100644 editor/qml/components/CindersToolsHubPanel.qml
+
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 04a9b98..225aceb 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -96,6 +96,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersIdRegistryPanel.qml
+     editor/qml/components/CindersMapDiffPanel.qml
+     editor/qml/components/CindersCommandPalette.qml
++    editor/qml/components/CindersToolsHubPanel.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 1412e0e..cb655af 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -119,6 +119,7 @@ const Command commands[] = {
+     {"placement_effect", "Placement effect", "View", "", "editor"},
+     {"show_grid", "Show grid", "View", "Shift+G", "editor"},
+     {"command_palette", "Command Palette", "View", "Ctrl+Shift+P", "window"},
++    {"cinders_tools", "Cinders Tools", "View", "", "window"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 90fddd5..2645efe 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -81,6 +81,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("routeEntranceHere")) return {"Set hunt route entrance here", "Definir entrada da rota aqui"};
+     if (key == QLatin1String("townCheck")) return {"Check towns", "Verificar cidades"};
+     if (key == QLatin1String("commandPalette")) return {"Command palette", "Paleta de comandos"};
++    if (key == QLatin1String("toolsHub")) return {"Cinders tools", "Ferramentas Cinders"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 14fd25f..bc2daa0 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -415,6 +415,7 @@ DmeWindow {
+         cindersHuntRouteDialog: cindersHuntRouteDialog
+         cindersTownCheckDialog: cindersTownCheckDialog
+         cindersCommandPalette: cindersCommandPalette
++        cindersToolsHubPrefs: cindersToolsHubPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -659,6 +660,18 @@ DmeWindow {
+     }
+     readonly property bool cindersMapDiffDocked: cindersMapDiffPrefs.shown && app.started && cindersMapDiffPrefs.side !== "float"
+     readonly property real cindersMapDiffWidth: Math.min(Math.max(320, cindersMapDiffPrefs.width), Math.max(320, root.width / 3))
++    // Cinders of Chaos: the Cinders tools hub, docked left or right of the map (after the docks above) or floating
++    Settings {
++        id: cindersToolsHubPrefs
++        category: "cindersToolsHub"
++        property bool shown: false
++        property string side: "left"
++        property int width: 380
++        property int floatX: 160
++        property int floatY: 120
++    }
++    readonly property bool cindersToolsHubDocked: cindersToolsHubPrefs.shown && app.started && cindersToolsHubPrefs.side !== "float"
++    readonly property real cindersToolsHubWidth: Math.min(Math.max(320, cindersToolsHubPrefs.width), Math.max(320, root.width / 3))
+     // the zones of a map are read when it loads (<map>.zones.json) and written when it is saved by hand and they changed
+     Connections {
+         target: Backend.otbmReader
+@@ -669,7 +682,7 @@ DmeWindow {
+                 workspace.mapView.cindersZonesSaveIfChanged();
+         }
+     }
+-    readonly property real mapLeft: baseMapLeft+(previewDocked && prefs.ingamePreviewDockSide==="left" ? previewDockWidth+6 : 0)
++    readonly property real cindersMapLeft80: baseMapLeft+(previewDocked && prefs.ingamePreviewDockSide==="left" ? previewDockWidth+6 : 0)
+                                     +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="left" ? cindersMapErrorsWidth+6 : 0)
+                                     +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="left" ? cindersAutoBrushWidth+6 : 0)
+                                     +(cindersReachDocked && cindersReachPrefs.side==="left" ? cindersReachWidth+6 : 0)
+@@ -678,7 +691,7 @@ DmeWindow {
+                                     +(cindersSafeSpotDocked && cindersSafeSpotPrefs.side==="left" ? cindersSafeSpotWidth+6 : 0)
+                                     +(cindersIdRegistryDocked && cindersIdRegistryPrefs.side==="left" ? cindersIdRegistryWidth+6 : 0)
+                                     +(cindersMapDiffDocked && cindersMapDiffPrefs.side==="left" ? cindersMapDiffWidth+6 : 0)
+-    readonly property real mapRight: baseMapRight+(previewDocked && prefs.ingamePreviewDockSide==="right" ? previewDockWidth+6 : 0)
++    readonly property real cindersMapRight80: baseMapRight+(previewDocked && prefs.ingamePreviewDockSide==="right" ? previewDockWidth+6 : 0)
+                                      +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="right" ? cindersMapErrorsWidth+6 : 0)
+                                      +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="right" ? cindersAutoBrushWidth+6 : 0)
+                                      +(cindersReachDocked && cindersReachPrefs.side==="right" ? cindersReachWidth+6 : 0)
+@@ -687,6 +700,22 @@ DmeWindow {
+                                      +(cindersSafeSpotDocked && cindersSafeSpotPrefs.side==="right" ? cindersSafeSpotWidth+6 : 0)
+                                      +(cindersIdRegistryDocked && cindersIdRegistryPrefs.side==="right" ? cindersIdRegistryWidth+6 : 0)
+                                      +(cindersMapDiffDocked && cindersMapDiffPrefs.side==="right" ? cindersMapDiffWidth+6 : 0)
++    // Cinders of Chaos: the docks from the tools hub on sit after the ones above, in this order: [docked, side, width]
++    readonly property var cindersLaterDocks: [
++        [cindersToolsHubDocked, cindersToolsHubPrefs.side, cindersToolsHubWidth]
++    ]
++    // the width the first `count` later docks take on one side
++    function cindersLaterOffset(side, count) {
++        let sum = 0;
++        for (let i = 0; i < count && i < cindersLaterDocks.length; ++i) {
++            const d = cindersLaterDocks[i];
++            if (d[0] && d[1] === side)
++                sum += d[2] + 6;
++        }
++        return sum;
++    }
++    readonly property real mapLeft: cindersMapLeft80 + cindersLaterOffset("left", cindersLaterDocks.length)
++    readonly property real mapRight: cindersMapRight80 + cindersLaterOffset("right", cindersLaterDocks.length)
+     CindersMapErrorsPanel {
+         id: cindersMapErrorsPanel
+         objectName: "cindersMapErrorsPanel"
+@@ -878,6 +907,24 @@ DmeWindow {
+                         - (root.cindersIdRegistryDocked && cindersIdRegistryPrefs.side === "right" ? root.cindersIdRegistryWidth + 6 : 0) - width
+         y: floating ? Math.min(cindersMapDiffPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersToolsHubPanel {
++        id: cindersToolsHubPanel
++        objectName: "cindersToolsHubPanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        commandPalette: cindersCommandPalette
++        prefs: cindersToolsHubPrefs
++        visible: cindersToolsHubPrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 400 : root.cindersToolsHubWidth
++        height: floating ? Math.min(560, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersToolsHubPrefs.floatX, root.width - 120)
++                    : cindersToolsHubPrefs.side === "left"
++                      ? root.cindersMapLeft80 + root.cindersLaterOffset("left", 0)
++                      : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 0) - width
++        y: floating ? Math.min(cindersToolsHubPrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+diff --git a/editor/qml/components/CindersCommandPalette.qml b/editor/qml/components/CindersCommandPalette.qml
+index 549886c..b5ff963 100644
+--- a/editor/qml/components/CindersCommandPalette.qml
++++ b/editor/qml/components/CindersCommandPalette.qml
+@@ -188,6 +188,25 @@ Popup {
+             }
+         return false;
+     }
++    // a menu entry by the English words of its label (the tools hub opens its tools through it): the same words
++    // first, then a label that starts with them; false when none can run
++    function runLabel(en) {
++        const want = plain(en);
++        if (want === "")
++            return false;
++        const all = collect().filter(e => e.action || e.item);
++        let hit = all.find(e => plain(e.en) === want);
++        if (!hit)
++            hit = all.find(e => plain(e.en).indexOf(want) === 0);
++        if (!hit || !hit.enabled)
++            return false;
++        saved.recentJson = JSON.stringify(mapCtrl.cindersCommandRecent(recent(), hit.key));
++        if (hit.action)
++            hit.action.trigger();
++        else
++            hit.item.triggered();
++        return true;
++    }
+ 
+     onOpened: {
+         entries = collect();
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+new file mode 100644
+index 0000000..b5932dd
+--- /dev/null
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -0,0 +1,275 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the Cinders tools hub (View > "Cinders tools (Ferramentas Cinders)"). Every Cinders tool of the
++// editor in one list, grouped Generate / Paint / Check / Fix / Data: its English and pt-BR name, one line of help, its
++// hotkey when one is bound, and an Open button. Open runs the tool's menu entry (through the command palette), turns a
++// brush option on, or says where the tool lives. A search field keeps the rows whose words hold the text. The rows are
++// the one list model below. Docked left or right of the map, or floating over it (the side is kept in the settings).
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var commandPalette: null
++    readonly property bool floating: prefs.side === "float"
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    // group, en, pt, help; cmd: the hotkey command; open: the English words of its menu entry; toggle: a brush
++    // option of the map view; where: where the tool lives when Open cannot run it
++    ListModel {
++        id: tools
++        // Generate
++        ListElement { group: "Generate (Gerar)"; en: "Scenario panel"; pt: "Painel de cenário"; help: "Type what the area is (cave, forest, ruins...) and generate it in a box or the selection."; cmd: "scenario_panel"; open: "Scenario Panel"; toggle: ""; where: "" }
++        ListElement { group: "Generate (Gerar)"; en: "Full hunt"; pt: "Hunt completa"; help: "In the scenario panel: a hunt with mountain, 3 SQM tunnels, stairs and spawns of the level band."; cmd: "scenario_panel"; open: "Scenario Panel"; toggle: ""; where: "" }
++        ListElement { group: "Generate (Gerar)"; en: "Learn from Map"; pt: "Aprender do mapa"; help: "A scenario preset learned from a painted selection: grounds, decoration and walls."; cmd: ""; open: "Learn from Map"; toggle: ""; where: "" }
++        ListElement { group: "Generate (Gerar)"; en: "Noise ground and caves"; pt: "Chão e cavernas por ruído"; help: "The noise scripts of the Lua scripts window paint ground families and cave floors."; cmd: ""; open: "Lua Scripts"; toggle: ""; where: "" }
++        ListElement { group: "Generate (Gerar)"; en: "Map from colour sketch"; pt: "Mapa a partir de desenho de cores"; help: "A picture with one colour per ground becomes tiles with their borders (File > Import)."; cmd: "import_colour_sketch"; open: "Colour sketch"; toggle: ""; where: "" }
++        ListElement { group: "Generate (Gerar)"; en: "Fill selection by example"; pt: "Preencher seleção pelo exemplo"; help: "Fills the selection like the learned sample, tile neighbours kept (needs a learned sample)."; cmd: "fill_selection_example"; open: "Fill selection by example"; toggle: ""; where: "" }
++        ListElement { group: "Generate (Gerar)"; en: "Learn sample from selection"; pt: "Aprender amostra da seleção"; help: "Keeps the selection as the sample that Fill by example copies."; cmd: "learn_sample_selection"; open: "Learn sample from selection"; toggle: ""; where: "" }
++        ListElement { group: "Generate (Gerar)"; en: "Fill with spawns"; pt: "Preencher com spawns"; help: "Spawns of the monsters of a level band spread over the walkable tiles of the selection."; cmd: "fill_spawns"; open: "Fill with Spawns"; toggle: ""; where: "" }
++        ListElement { group: "Generate (Gerar)"; en: "Furnish room"; pt: "Mobiliar sala"; help: "A theme kit (crypt, library, camp...) placed in the selected room along its walls."; cmd: "furnish_room"; open: "Furnish room"; toggle: ""; where: "" }
++        ListElement { group: "Generate (Gerar)"; en: "Auto brushes from map"; pt: "Brushes automáticos do mapa"; help: "Ground, wall and doodad brushes proposed from a painted map, each with a confidence."; cmd: "auto_brushes"; open: "Auto brushes"; toggle: ""; where: "" }
++        // Paint
++        ListElement { group: "Paint (Pintar)"; en: "Organic shape"; pt: "Forma orgânica"; help: "A click paints a blob with a noisy edge of the brush size, then borders it."; cmd: ""; open: ""; toggle: "organicBrush"; where: "Brush palette, under the brush size" }
++        ListElement { group: "Paint (Pintar)"; en: "Scatter brush"; pt: "Pincel de espalhar"; help: "A drag spreads the items of an item brush over the brush area at a density."; cmd: ""; open: ""; toggle: "scatterBrush"; where: "Brush palette, under the brush size" }
++        ListElement { group: "Paint (Pintar)"; en: "Stamps"; pt: "Carimbos"; help: "Groups of items kept with weighted variants, painted in one click."; cmd: ""; open: ""; toggle: ""; where: "Brush palette, Stamps group" }
++        ListElement { group: "Paint (Pintar)"; en: "Usage palettes and Used together"; pt: "Paletas de uso e Usados juntos"; help: "The items used most on this map, and the items found next to the one picked."; cmd: ""; open: ""; toggle: ""; where: "Brush palette, Usage group" }
++        ListElement { group: "Paint (Pintar)"; en: "Road brush"; pt: "Pincel de estrada"; help: "Click the points of a road, then Lay road: a path of the width and ground chosen."; cmd: ""; open: ""; toggle: "cindersRoadBrush"; where: "Brush palette, under the brush size" }
++        ListElement { group: "Paint (Pintar)"; en: "River and lake brush"; pt: "Pincel de rio e lago"; help: "Water with shores, bridges or fords where a path crosses."; cmd: "water_brush"; open: "River Brush"; toggle: ""; where: "" }
++        ListElement { group: "Paint (Pintar)"; en: "Raise as plateau"; pt: "Elevar como platô"; help: "The selection one floor up with a cliff face, a lip and ramps."; cmd: "raise_plateau"; open: "Raise as Plateau"; toggle: ""; where: "" }
++        ListElement { group: "Paint (Pintar)"; en: "Symmetry painting"; pt: "Pintura simétrica"; help: "Every stroke is painted again mirrored round a centre you set."; cmd: "mirror_painting"; open: "Symmetry Painting"; toggle: ""; where: "" }
++        ListElement { group: "Paint (Pintar)"; en: "Auto rules while painting"; pt: "Regras automáticas ao pintar"; help: "The auto rules run on every tile you paint."; cmd: "auto_rules_while_painting"; open: "Auto rules while painting"; toggle: ""; where: "" }
++        ListElement { group: "Paint (Pintar)"; en: "Light this area"; pt: "Iluminar esta área"; help: "Light sources placed until the dark corners of the selection are lit."; cmd: "light_area"; open: "Light this area"; toggle: ""; where: "" }
++        ListElement { group: "Paint (Pintar)"; en: "Floor links"; pt: "Ligações de andares"; help: "Stairs, holes with ladders and linked teleports between floors."; cmd: "floor_links"; open: "Floor Links"; toggle: ""; where: "" }
++        ListElement { group: "Paint (Pintar)"; en: "Make house from selection"; pt: "Criar casa da seleção"; help: "A house with its tiles, door and entry from the selected room."; cmd: "make_house"; open: "Make house from selection"; toggle: ""; where: "" }
++        // Check
++        ListElement { group: "Check (Verificar)"; en: "Map errors"; pt: "Erros do mapa"; help: "Tile lint and house audit of the map, each error with a go to."; cmd: "map_errors"; open: "Map errors"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Check reach"; pt: "Verificar alcance"; help: "Walkable pockets a player cannot reach, marked on the map."; cmd: "check_reach"; open: "Check Reach"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Spawn density map"; pt: "Mapa de densidade de spawns"; help: "Monsters per walkable tile as a heat overlay."; cmd: ""; open: "Spawn Density Map"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Light strength"; pt: "Força da luz"; help: "The light of every source as rings on the map."; cmd: "show_light_strength"; open: "Show light strength"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Map statistics"; pt: "Estatísticas do mapa"; help: "Tiles, items, spawns, houses and towns counted per floor."; cmd: "map_statistics"; open: "Map statistics"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Hunt zones"; pt: "Zonas de hunt"; help: "Named zones with floors, a level band and a theme, kept next to the map."; cmd: "hunt_zones"; open: "Hunt zones"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Check before saving"; pt: "Verificar antes de salvar"; help: "The checks of the map before it is written."; cmd: "check_before_saving"; open: "Check before saving"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Find safe spots and stuck spawns"; pt: "Achar safe spots e spawns presos"; help: "Safe spots, pillar spots, blocked spawns and respawn camping."; cmd: "safe_spots"; open: "Find safe spots and stuck spawns"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Compare with another map file"; pt: "Comparar com outro mapa"; help: "The open map against another file, the changes marked."; cmd: "compare_map_file"; open: "Compare with another map file"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Teleports and stairs graph"; pt: "Grafo de teleports e escadas"; help: "What a player reaches from the temples, and what is cut off."; cmd: "portal_graph"; open: "Teleports and stairs graph"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Plan hunt route"; pt: "Planejar rota da hunt"; help: "A loop over the spawns of a hunt and its experience an hour."; cmd: "plan_hunt_route"; open: "Plan hunt route"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Check towns"; pt: "Verificar cidades"; help: "Temple, depots, NPCs, houses and exits of every town with a score."; cmd: "check_towns"; open: "Check towns"; toggle: ""; where: "" }
++        // Fix
++        ListElement { group: "Fix (Corrigir)"; en: "Auto-complete selection"; pt: "Auto-completar seleção"; help: "Grounds for the empty tiles of the selection and their borders."; cmd: "auto_complete_selection"; open: "Auto-complete Selection"; toggle: ""; where: "" }
++        ListElement { group: "Fix (Corrigir)"; en: "Auto-organize selection"; pt: "Auto-organizar seleção"; help: "The item stacks of the selection put in their drawing order."; cmd: "auto_organize_selection"; open: "Auto-organize Selection"; toggle: ""; where: "" }
++        ListElement { group: "Fix (Corrigir)"; en: "Apply auto rules to selection"; pt: "Aplicar regras automáticas na seleção"; help: "The auto rules run once over the selection."; cmd: "apply_auto_rules_selection"; open: "Apply auto rules to selection"; toggle: ""; where: "" }
++        ListElement { group: "Fix (Corrigir)"; en: "Smooth ground edges"; pt: "Suavizar bordas do chão"; help: "Jagged ground edges rounded, small islands removed."; cmd: "smooth_ground_edges"; open: "Smooth Ground Edges"; toggle: ""; where: "" }
++        ListElement { group: "Fix (Corrigir)"; en: "Thin decoration"; pt: "Rarear decoração"; help: "Decoration brought to a density, clusters broken up or filled."; cmd: "thin_decoration"; open: "Thin Decoration"; toggle: ""; where: "" }
++        ListElement { group: "Fix (Corrigir)"; en: "Replace and swap items"; pt: "Trocar e substituir itens"; help: "Item rules (one for another, a swap, a share) over the map or the selection."; cmd: "replace_swap_items"; open: "Replace and swap items"; toggle: ""; where: "" }
++        ListElement { group: "Fix (Corrigir)"; en: "Edit spawns in selection"; pt: "Editar spawns na seleção"; help: "Radius, time and monsters of every spawn of the selection at once."; cmd: "edit_spawns_selection"; open: "Edit Spawns in Selection"; toggle: ""; where: "" }
++        ListElement { group: "Fix (Corrigir)"; en: "Select same"; pt: "Selecionar iguais"; help: "Tiles of the same brush or group as the one clicked."; cmd: ""; open: ""; toggle: ""; where: "Right-click on the map > Select Same" }
++        // Data
++        ListElement { group: "Data (Dados)"; en: "Action and unique IDs"; pt: "IDs de ação e únicos"; help: "Every action and unique id of the map against the server data and the reserved ranges."; cmd: "action_unique_ids"; open: "Action and unique IDs"; toggle: ""; where: "" }
++        ListElement { group: "Data (Dados)"; en: "Export area plan"; pt: "Exportar plano de área"; help: "The selection written as an area plan for the area planner (File > Export)."; cmd: "export_area_plan"; open: "Export area plan"; toggle: ""; where: "" }
++        ListElement { group: "Data (Dados)"; en: "Auto rule groups"; pt: "Grupos de regras automáticas"; help: "Turn groups of auto rules on or off, reload them from the files."; cmd: ""; open: ""; toggle: ""; where: "Tools > Auto rule groups" }
++        ListElement { group: "Data (Dados)"; en: "Item cards"; pt: "Cartões de item"; help: "Kind, properties, minimap colour and decay chain of an item in the palette."; cmd: ""; open: ""; toggle: ""; where: "Brush palette: hover an item" }
++        ListElement { group: "Data (Dados)"; en: "Shade floors above"; pt: "Andares acima escurecidos"; help: "Floors above drawn darkened over the current one."; cmd: "shade_floors_above"; open: "Shade floors above"; toggle: ""; where: "" }
++        ListElement { group: "Data (Dados)"; en: "Animate creatures"; pt: "Criaturas animadas"; help: "Idle creatures move and show their names on the map."; cmd: "animate_creatures"; open: "Animate creatures"; toggle: ""; where: "" }
++    }
++
++    function plain(text) {
++        return String(text).toLowerCase().replace(/[áàâãä]/g, "a").replace(/[éèêë]/g, "e").replace(/[íìîï]/g, "i")
++            .replace(/[óòôõö]/g, "o").replace(/[úùûü]/g, "u").replace(/ç/g, "c");
++    }
++    function matches(row, query) {
++        const q = plain(query).trim();
++        if (q === "")
++            return true;
++        const hay = plain(row.en + " " + row.pt + " " + row.help + " " + row.group);
++        return q.split(/\s+/).every(w => hay.indexOf(w) >= 0);
++    }
++    function hotkeyOf(cmd) {
++        if (!cmd)
++            return "";
++        const b = Backend.hotkeys.activeBindings[cmd];
++        return b ? String(b) : "";
++    }
++    function openTool(row) {
++        if (row.toggle !== "" && mapCtrl && typeof mapCtrl[row.toggle] === "boolean") {
++            mapCtrl[row.toggle] = true;
++            if (appCtrl)
++                appCtrl.showToast(row.en + " on (ligado). " + row.where + ".");
++            return;
++        }
++        if (row.open !== "" && commandPalette && commandPalette.runLabel(row.open))
++            return;
++        if (appCtrl)
++            appCtrl.showToast(row.where !== "" ? row.en + ": " + row.where + "." : row.en + ": not available now (indisponível agora).");
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                width: parent.width - 130
++                elide: Text.ElideRight
++                text: panel.mapCtrl.cindersRuleLabel("toolsHub")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "x"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        TextField {
++            id: search
++            width: parent.width
++            placeholderText: "Search tools (Buscar ferramentas)"
++            color: "#e6edf3"
++            placeholderTextColor: "#6e7681"
++            background: Rectangle {
++                color: "#161b22"
++                border.color: search.activeFocus ? "#1f6feb" : "#30363d"
++                radius: 4
++            }
++        }
++        ListView {
++            id: list_
++            width: parent.width
++            height: parent.height - y
++            clip: true
++            model: tools
++            spacing: 2
++            ScrollBar.vertical: ScrollBar {}
++            section.property: "group"
++            section.criteria: ViewSection.FullString
++            section.delegate: Rectangle {
++                id: sectionRow
++                required property string section
++                width: list_.width
++                height: 22
++                color: "#161b22"
++                Text {
++                    x: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: sectionRow.section
++                    color: "#58a6ff"
++                    font.bold: true
++                    font.pixelSize: 11
++                }
++            }
++            delegate: Rectangle {
++                id: row
++                required property var model
++                required property int index
++                readonly property bool shownRow: panel.matches(model, search.text)
++                readonly property string hotkey: panel.hotkeyOf(model.cmd)
++                width: list_.width
++                height: shownRow ? 48 : 0
++                visible: shownRow
++                color: index % 2 ? "#0f141a" : "transparent"
++                Column {
++                    x: 6
++                    y: 4
++                    width: parent.width - openButton.width - 18
++                    spacing: 1
++                    Row {
++                        spacing: 6
++                        width: parent.width
++                        Text {
++                            width: Math.min(implicitWidth, parent.width - (keyBox.visible ? keyBox.width + 6 : 0))
++                            elide: Text.ElideRight
++                            text: row.model.en + "  (" + row.model.pt + ")"
++                            color: "#e6edf3"
++                            font.pixelSize: 12
++                        }
++                        Rectangle {
++                            id: keyBox
++                            visible: row.hotkey !== ""
++                            width: keyText.implicitWidth + 8
++                            height: 16
++                            radius: 3
++                            color: "#21262d"
++                            border.color: "#30363d"
++                            Text {
++                                id: keyText
++                                anchors.centerIn: parent
++                                text: row.hotkey
++                                color: "#c9d1d9"
++                                font.pixelSize: 9
++                            }
++                        }
++                    }
++                    Text {
++                        width: parent.width
++                        elide: Text.ElideRight
++                        text: row.model.help
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                        ToolTip.visible: helpArea.containsMouse && truncated
++                        ToolTip.text: row.model.help + (row.model.where !== "" ? "\n" + row.model.where : "")
++                        MouseArea {
++                            id: helpArea
++                            anchors.fill: parent
++                            hoverEnabled: true
++                            acceptedButtons: Qt.NoButton
++                        }
++                    }
++                    Text {
++                        width: parent.width
++                        elide: Text.ElideRight
++                        visible: row.model.where !== ""
++                        text: row.model.where
++                        color: "#6e7681"
++                        font.pixelSize: 9
++                    }
++                }
++                DmeButton {
++                    id: openButton
++                    anchors.right: parent.right
++                    anchors.rightMargin: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: "Open"
++                    width: 56
++                    onClicked: panel.openTool(row.model)
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 80f91f4..212d7cb 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -60,6 +60,7 @@ DmeMenuBar {
+     property var cindersHuntRouteDialog
+     property var cindersTownCheckDialog
+     property var cindersCommandPalette
++    property var cindersToolsHubPrefs
+     property var cindersPresaveDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+@@ -1087,6 +1088,16 @@ DmeMenuBar {
+             enabled: menuBar.cindersCommandPalette !== null && menuBar.cindersCommandPalette !== undefined
+             onTriggered: menuBar.cindersCommandPalette.open()
+         }
++        // Cinders of Chaos: every Cinders tool in one list, grouped, with its help, hotkey and an Open button
++        Action {
++            id: hotkeyAction_cinders_tools
++            shortcut: menuBar.commandShortcut("cinders_tools")
++            text: menuBar.mapView.cindersRuleLabel("toolsHub")
++            checkable: true
++            checked: menuBar.cindersToolsHubPrefs ? menuBar.cindersToolsHubPrefs.shown : false
++            enabled: menuBar.cindersToolsHubPrefs !== null && menuBar.cindersToolsHubPrefs !== undefined
++            onTriggered: menuBar.cindersToolsHubPrefs.shown = !menuBar.cindersToolsHubPrefs.shown
++        }
+         MenuSeparator {}
+         Action {
+             text: "Weather preview"

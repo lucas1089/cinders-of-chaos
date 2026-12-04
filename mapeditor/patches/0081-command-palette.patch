@@ -1,0 +1,814 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:00:00 +0000
+Subject: [PATCH 1/8] Command palette: every menu action and hotkey command by
+ a few letters
+
+View > "Command palette (Paleta de comandos)" and Ctrl+Shift+P open a
+search box over every action of the menu bar and every hotkey command,
+in English and in pt-BR (the bracket words of a label). Each row shows
+its menu path and its hotkey. Arrow keys and Page Up / Page Down move,
+Enter or a double-click runs, Esc closes. A command that cannot run now
+says so; a hotkey command with no menu entry runs when it is a plain
+view or floor toggle, else the palette names its key.
+
+The commands run last come first with an empty query and climb a little
+with a query; their keys (at most 12) stay in the settings.
+
+The matcher (accent and case folding, a subsequence score with word
+start, run and prefix bonuses and capped gap costs, the best alignment
+by dynamic programming, the order of the list, the recent list) is a
+plain C++17 header without Qt: editor/core/cinderspalette.h.
+
+MapView gains cindersCommandMatch(), cindersCommandRecent() and
+cindersSplitLabel() (editor/map/mapview_cinderscommands.cpp). One new
+hotkey command, command_palette, Ctrl+Shift+P.
+
+Result: nothing on the map changes.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/cinderspalette.h                  | 281 +++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   5 +
+ editor/map/mapview_cinderscommands.cpp        |  49 +++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  10 +
+ .../qml/components/CindersCommandPalette.qml  | 295 ++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml         |  10 +
+ 10 files changed, 655 insertions(+)
+ create mode 100644 editor/core/cinderspalette.h
+ create mode 100644 editor/map/mapview_cinderscommands.cpp
+ create mode 100644 editor/qml/components/CindersCommandPalette.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b59e297..426ada1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -213,6 +213,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersportalgraph.cpp
+     editor/map/mapview_cindershuntroute.cpp
+     editor/map/mapview_cinderstowncheck.cpp
++    editor/map/mapview_cinderscommands.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -254,6 +255,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersportalgraph.h
+     editor/core/cindershuntroute.h
+     editor/core/cinderstowncheck.h
++    editor/core/cinderspalette.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index bc4e525..04a9b98 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -95,6 +95,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersSafeSpotPanel.qml
+     editor/qml/components/CindersIdRegistryPanel.qml
+     editor/qml/components/CindersMapDiffPanel.qml
++    editor/qml/components/CindersCommandPalette.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cinderspalette.h b/editor/core/cinderspalette.h
+new file mode 100644
+index 0000000..c60584c
+--- /dev/null
++++ b/editor/core/cinderspalette.h
+@@ -0,0 +1,281 @@
++#ifndef CINDERSPALETTE_H
++#define CINDERSPALETTE_H
++
++// The matcher of the command palette of the map editor (Cinders of Chaos).
++//
++// The palette lists every menu action and hotkey command. The mapper types a few letters; the matcher keeps the
++// entries whose text holds the letters in order (a subsequence, case and Portuguese accents ignored, spaces of the
++// query ignored) and orders them by a score:
++//  - each matched letter 1 point; a letter right after the one matched before 5 more; a letter at the start of the
++//    text 8 more, at the start of a word (after a space, a bracket, ">", "-", "/", "_", "." or ":") 6 more
++//  - a letter skipped between two matched ones costs 1 point, at most 3 per gap; a letter skipped before the first
++//    match costs 1 point, at most 10
++//  - the whole query (spaces kept) at the start of the text 20 more, anywhere in it 10 more
++// The best alignment wins (dynamic programming, not the first one found). An entry is matched on its English words,
++// its pt-BR words (the bracket of a label "Check towns (Verificar cidades)") and its menu path; a path hit costs 5
++// points so a label hit ranks first. Recent commands (the newest first) come first with an empty query and get
++// 15 points less their place in the list with a query. Ties keep the shorter English text, then the input order.
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/palette_core_test.cpp.
++
++#include <algorithm>
++#include <climits>
++#include <cstddef>
++#include <string>
++#include <vector>
++
++namespace cinders_palette {
++
++struct Label {
++    std::string en;
++    std::string pt;
++};
++
++struct Entry {
++    std::string key;      // what the palette runs and keeps in the recent list
++    std::string en;       // English words
++    std::string pt;       // pt-BR words, may be empty
++    std::string path;     // "Tools > Floor Links", may be empty
++};
++
++struct Hit {
++    int index = 0;  // into the entries given
++    int score = 0;
++    int field = 0;  // 0 English, 1 pt-BR, 2 path, -1 shown without a query
++};
++
++constexpr int kNoMatch = INT_MIN / 4;
++constexpr size_t kRecentMax = 12;
++
++// lower case ASCII; the two byte UTF-8 letters of Portuguese (and their capitals) become their plain letter; any
++// other byte is kept as it is
++inline std::string fold(const std::string &s)
++{
++    std::string out;
++    out.reserve(s.size());
++    for (size_t i = 0; i < s.size(); ++i) {
++        const unsigned char c = static_cast<unsigned char>(s[i]);
++        if (c == 0xC3 && i + 1 < s.size()) {
++            const unsigned char d = static_cast<unsigned char>(s[i + 1]);
++            const unsigned char l = d >= 0x80 && d <= 0x9E ? static_cast<unsigned char>(d + 0x20) : d; // capital -> small
++            char plain = 0;
++            if (l >= 0xA0 && l <= 0xA5) plain = 'a';
++            else if (l == 0xA7) plain = 'c';
++            else if (l >= 0xA8 && l <= 0xAB) plain = 'e';
++            else if (l >= 0xAC && l <= 0xAF) plain = 'i';
++            else if (l == 0xB1) plain = 'n';
++            else if (l >= 0xB2 && l <= 0xB6) plain = 'o';
++            else if (l >= 0xB9 && l <= 0xBC) plain = 'u';
++            if (plain) {
++                out.push_back(plain);
++                ++i;
++                continue;
++            }
++        }
++        out.push_back(c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : static_cast<char>(c));
++    }
++    return out;
++}
++
++inline std::string trim(const std::string &s)
++{
++    size_t a = 0, b = s.size();
++    while (a < b && (s[a] == ' ' || s[a] == '\t')) ++a;
++    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t')) --b;
++    return s.substr(a, b - a);
++}
++
++// a trailing "..." or the one character ellipsis goes
++inline std::string dropDots(std::string s)
++{
++    s = trim(s);
++    for (bool again = true; again;) {
++        again = false;
++        if (s.size() >= 3 && s.compare(s.size() - 3, 3, "...") == 0) {
++            s.erase(s.size() - 3);
++            again = true;
++        } else if (s.size() >= 3 && s.compare(s.size() - 3, 3, "\xE2\x80\xA6") == 0) {
++            s.erase(s.size() - 3);
++            again = true;
++        }
++        s = trim(s);
++    }
++    return s;
++}
++
++// "Check towns (Verificar cidades)" -> en "Check towns", pt "Verificar cidades"; the bracket must close the text;
++// "Light this area... (Iluminar esta área...)" loses its dots on both sides; a label without a bracket is English
++inline Label splitLabel(const std::string &text)
++{
++    Label out;
++    const std::string t = trim(text);
++    const size_t open = t.rfind(" (");
++    if (open != std::string::npos && !t.empty() && t.back() == ')' && open + 2 < t.size() - 1) {
++        out.en = dropDots(t.substr(0, open));
++        out.pt = dropDots(t.substr(open + 2, t.size() - open - 3));
++    } else {
++        out.en = dropDots(t);
++    }
++    return out;
++}
++
++inline bool separator(char c)
++{
++    return c == ' ' || c == '(' || c == ')' || c == '>' || c == '-' || c == '/' || c == '_' || c == '.' || c == ':'
++           || c == ',' || c == '&' || c == '\t';
++}
++
++// the best score of the query (already folded, spaces kept) against one text (already folded); kNoMatch when the
++// letters are not all in it in order
++inline int scoreFolded(const std::string &query, const std::string &text)
++{
++    std::string q;
++    for (char c : query)
++        if (c != ' ' && c != '\t') q.push_back(c);
++    if (q.empty()) return 0;
++    const int n = static_cast<int>(q.size()), m = static_cast<int>(text.size());
++    if (n > m) return kNoMatch;
++    // best[j]: the best score with the query letter i matched at text position j (row i), kNoMatch when impossible
++    std::vector<int> prev(static_cast<size_t>(m), kNoMatch), cur(static_cast<size_t>(m), kNoMatch);
++    const auto letterBonus = [&](int j) {
++        if (j == 0) return 8;
++        return separator(text[static_cast<size_t>(j - 1)]) ? 6 : 0;
++    };
++    for (int j = 0; j < m; ++j)
++        if (text[static_cast<size_t>(j)] == q[0]) prev[static_cast<size_t>(j)] = 1 + letterBonus(j) - std::min(10, j);
++    for (int i = 1; i < n; ++i) {
++        std::fill(cur.begin(), cur.end(), kNoMatch);
++        // the best earlier cell with its gap cost: a running best over k < j - 1 of prev[k] - min(3, j - k - 1)
++        int bestFar = kNoMatch; // max over k <= j - 2 of prev[k] - 3 (a gap of 3 or more)
++        for (int j = i; j < m; ++j) {
++            if (j - 4 >= 0 && prev[static_cast<size_t>(j - 4)] != kNoMatch)
++                bestFar = std::max(bestFar, prev[static_cast<size_t>(j - 4)] - 3);
++            if (text[static_cast<size_t>(j)] != q[static_cast<size_t>(i)]) continue;
++            int best = kNoMatch;
++            const int adj = prev[static_cast<size_t>(j - 1)];
++            if (adj != kNoMatch) best = std::max(best, adj + 5);
++            for (int g = 1; g <= 2; ++g) {
++                const int k = j - 1 - g;
++                if (k >= 0 && prev[static_cast<size_t>(k)] != kNoMatch) best = std::max(best, prev[static_cast<size_t>(k)] - g);
++            }
++            if (bestFar != kNoMatch) best = std::max(best, bestFar);
++            if (best == kNoMatch) continue;
++            cur[static_cast<size_t>(j)] = best + 1 + letterBonus(j);
++        }
++        std::swap(prev, cur);
++    }
++    int best = kNoMatch;
++    for (int v : prev) best = std::max(best, v);
++    if (best == kNoMatch) return kNoMatch;
++    std::string whole = trim(query);
++    if (!whole.empty()) {
++        if (text.compare(0, whole.size(), whole) == 0) best += 20;
++        else if (text.find(whole) != std::string::npos) best += 10;
++    }
++    return best;
++}
++
++inline int score(const std::string &query, const std::string &text)
++{
++    return scoreFolded(fold(query), fold(text));
++}
++
++// the best field of an entry: (score, field)
++inline std::pair<int, int> scoreEntry(const std::string &foldedQuery, const Entry &e)
++{
++    int best = scoreFolded(foldedQuery, fold(e.en)), field = 0;
++    if (!e.pt.empty()) {
++        const int s = scoreFolded(foldedQuery, fold(e.pt));
++        if (s > best) {
++            best = s;
++            field = 1;
++        }
++    }
++    if (!e.path.empty()) {
++        int s = scoreFolded(foldedQuery, fold(e.path));
++        if (s != kNoMatch) s -= 5;
++        if (s > best) {
++            best = s;
++            field = 2;
++        }
++    }
++    return {best, field};
++}
++
++// the entries to show for a query, best first, at most `limit` (0: all); recent: keys, the newest first
++inline std::vector<Hit> rank(const std::string &query, const std::vector<Entry> &entries, const std::vector<std::string> &recent,
++                             size_t limit = 0)
++{
++    std::vector<Hit> out;
++    const std::string q = fold(trim(query));
++    const auto recentPlace = [&](const std::string &key) {
++        for (size_t i = 0; i < recent.size() && i < kRecentMax; ++i)
++            if (recent[i] == key) return static_cast<int>(i);
++        return -1;
++    };
++    bool hasQuery = false;
++    for (char c : q)
++        if (c != ' ' && c != '\t') hasQuery = true;
++    if (!hasQuery) {
++        // the recent ones in their order, then the rest in input order
++        std::vector<Hit> rest;
++        std::vector<std::pair<int, Hit>> rec;
++        for (size_t i = 0; i < entries.size(); ++i) {
++            Hit h;
++            h.index = static_cast<int>(i);
++            h.field = -1;
++            const int place = recentPlace(entries[i].key);
++            if (place >= 0) rec.emplace_back(place, h);
++            else rest.push_back(h);
++        }
++        std::stable_sort(rec.begin(), rec.end(), [](const std::pair<int, Hit> &a, const std::pair<int, Hit> &b) { return a.first < b.first; });
++        // a key twice in the entries is shown once among the recent ones
++        std::vector<std::string> seen;
++        for (const auto &r : rec) {
++            const std::string &key = entries[static_cast<size_t>(r.second.index)].key;
++            if (std::find(seen.begin(), seen.end(), key) != seen.end()) {
++                rest.push_back(r.second);
++                continue;
++            }
++            seen.push_back(key);
++            out.push_back(r.second);
++        }
++        std::stable_sort(rest.begin(), rest.end(), [](const Hit &a, const Hit &b) { return a.index < b.index; });
++        out.insert(out.end(), rest.begin(), rest.end());
++    } else {
++        for (size_t i = 0; i < entries.size(); ++i) {
++            const std::pair<int, int> s = scoreEntry(q, entries[i]);
++            if (s.first == kNoMatch) continue;
++            Hit h;
++            h.index = static_cast<int>(i);
++            h.score = s.first;
++            h.field = s.second;
++            const int place = recentPlace(entries[i].key);
++            if (place >= 0) h.score += 15 - place;
++            out.push_back(h);
++        }
++        std::stable_sort(out.begin(), out.end(), [&](const Hit &a, const Hit &b) {
++            if (a.score != b.score) return a.score > b.score;
++            const size_t la = entries[static_cast<size_t>(a.index)].en.size(), lb = entries[static_cast<size_t>(b.index)].en.size();
++            if (la != lb) return la < lb;
++            return a.index < b.index;
++        });
++    }
++    if (limit > 0 && out.size() > limit) out.resize(limit);
++    return out;
++}
++
++// the recent list after running `key`: it moves to the front, the list keeps at most kRecentMax keys, an empty key
++// changes nothing
++inline std::vector<std::string> pushRecent(std::vector<std::string> recent, const std::string &key)
++{
++    if (key.empty()) return recent;
++    recent.erase(std::remove(recent.begin(), recent.end(), key), recent.end());
++    recent.insert(recent.begin(), key);
++    if (recent.size() > kRecentMax) recent.resize(kRecentMax);
++    return recent;
++}
++
++} // namespace cinders_palette
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 5844696..1412e0e 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -118,6 +118,7 @@ const Command commands[] = {
+     {"show_creature_names", "Show creature names", "View", "", "editor"},
+     {"placement_effect", "Placement effect", "View", "", "editor"},
+     {"show_grid", "Show grid", "View", "Shift+G", "editor"},
++    {"command_palette", "Command Palette", "View", "Ctrl+Shift+P", "window"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 804a142..c707593 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1153,6 +1153,11 @@ public:
+     Q_INVOKABLE void cindersClearHuntRoute();
+     // Tools > "Check towns": temple, depots, NPCs, travels, houses, signs and hunt exits of every town with a score
+     Q_INVOKABLE QVariantMap cindersTownCheck(const QVariantMap &options);
++    // Cinders of Chaos: the command palette (editor/core/cinderspalette.h): the menu actions and hotkey commands the
++    // palette gathered, matched by a query in English and pt-BR, recent commands first; the recent list after a run
++    Q_INVOKABLE QVariantList cindersCommandMatch(const QString &query, const QVariantList &entries, const QStringList &recent, int limit);
++    Q_INVOKABLE QStringList cindersCommandRecent(const QStringList &recent, const QString &key);
++    Q_INVOKABLE QVariantMap cindersSplitLabel(const QString &text) const;
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+diff --git a/editor/map/mapview_cinderscommands.cpp b/editor/map/mapview_cinderscommands.cpp
+new file mode 100644
+index 0000000..0a73571
+--- /dev/null
++++ b/editor/map/mapview_cinderscommands.cpp
+@@ -0,0 +1,49 @@
++// Cinders of Chaos: the command palette (View > "Command palette", Ctrl+Shift+P). The palette (components/
++// CindersCommandPalette.qml) gathers the menu actions and hotkey commands itself; the matcher and the recent list
++// are editor/core/cinderspalette.h, reached through these three calls. Nothing on the map changes.
++#include "mapview.h"
++#include "cinderspalette.h"
++
++namespace cpal = cinders_palette;
++
++namespace {
++
++std::string str(const QVariantMap &m, const char *key)
++{
++    return m.value(QLatin1String(key)).toString().toStdString();
++}
++
++} // namespace
++
++// entries: [{key, en, pt, path}]; recent: keys, the newest first; the hits best first: [{index, score, field}]
++QVariantList MapView::cindersCommandMatch(const QString &query, const QVariantList &entries, const QStringList &recent, int limit)
++{
++    std::vector<cpal::Entry> list;
++    list.reserve(static_cast<size_t>(entries.size()));
++    for (const QVariant &v : entries) {
++        const QVariantMap m = v.toMap();
++        list.push_back({str(m, "key"), str(m, "en"), str(m, "pt"), str(m, "path")});
++    }
++    std::vector<std::string> keys;
++    for (const QString &k : recent) keys.push_back(k.toStdString());
++    QVariantList out;
++    for (const cpal::Hit &h : cpal::rank(query.toStdString(), list, keys, static_cast<size_t>(std::max(0, limit))))
++        out.append(QVariantMap{{QStringLiteral("index"), h.index}, {QStringLiteral("score"), h.score}, {QStringLiteral("field"), h.field}});
++    return out;
++}
++
++QStringList MapView::cindersCommandRecent(const QStringList &recent, const QString &key)
++{
++    std::vector<std::string> keys;
++    for (const QString &k : recent) keys.push_back(k.toStdString());
++    QStringList out;
++    for (const std::string &k : cpal::pushRecent(keys, key.toStdString())) out << QString::fromStdString(k);
++    return out;
++}
++
++// "Check towns (Verificar cidades)" -> {en: "Check towns", pt: "Verificar cidades"}
++QVariantMap MapView::cindersSplitLabel(const QString &text) const
++{
++    const cpal::Label l = cpal::splitLabel(text.toStdString());
++    return {{QStringLiteral("en"), QString::fromStdString(l.en)}, {QStringLiteral("pt"), QString::fromStdString(l.pt)}};
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index adfe951..90fddd5 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -80,6 +80,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("huntRoute")) return {"Plan hunt route", "Planejar rota da hunt"};
+     if (key == QLatin1String("routeEntranceHere")) return {"Set hunt route entrance here", "Definir entrada da rota aqui"};
+     if (key == QLatin1String("townCheck")) return {"Check towns", "Verificar cidades"};
++    if (key == QLatin1String("commandPalette")) return {"Command palette", "Paleta de comandos"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index ac84a99..14fd25f 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -414,6 +414,7 @@ DmeWindow {
+         cindersPortalGraphDialog: cindersPortalGraphDialog
+         cindersHuntRouteDialog: cindersHuntRouteDialog
+         cindersTownCheckDialog: cindersTownCheckDialog
++        cindersCommandPalette: cindersCommandPalette
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -435,6 +436,15 @@ DmeWindow {
+         id: aboutDialog
+     }
+ 
++    // Cinders of Chaos: the command palette (Ctrl+Shift+P): every menu action and hotkey command by a few letters
++    CindersCommandPalette {
++        id: cindersCommandPalette
++        objectName: "cindersCommandPalette"
++        mapCtrl: workspace.mapView
++        menuRoot: menuBar
++        appCtrl: app
++    }
++
+     Shortcut {
+         sequence: Backend.hotkeys.activeBindings.save_as_alternative
+         enabled: Backend.otbmReader.loaded
+diff --git a/editor/qml/components/CindersCommandPalette.qml b/editor/qml/components/CindersCommandPalette.qml
+new file mode 100644
+index 0000000..549886c
+--- /dev/null
++++ b/editor/qml/components/CindersCommandPalette.qml
+@@ -0,0 +1,295 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the command palette (Ctrl+Shift+P, View > "Command palette (Paleta de comandos)"). Every menu
++// action of the menu bar and every hotkey command, searched by a few letters in English or pt-BR (the bracket words of
++// a label), shown with its hotkey and menu path. Arrow keys move, Enter runs, Esc closes. The commands run last come
++// first; their keys stay in the settings. The matcher is editor/core/cinderspalette.h (MapView.cindersCommandMatch).
++Popup {
++    id: palette
++    required property var mapCtrl
++    required property var menuRoot
++    property var appCtrl: null
++    property var entries: []
++    property var shown: []
++
++    parent: Overlay.overlay
++    x: Math.round(((parent ? parent.width : 800) - width) / 2)
++    y: 60
++    width: Math.min(640, (parent ? parent.width : 800) - 40)
++    height: Math.min(460, (parent ? parent.height : 600) - 100)
++    modal: false
++    focus: true
++    padding: 8
++    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
++
++    background: Rectangle {
++        color: "#0d1117"
++        border.color: "#30363d"
++        radius: 6
++    }
++
++    Settings {
++        id: saved
++        category: "cindersCommandPalette"
++        property string recentJson: "[]"
++    }
++
++    // the hotkey commands that no menu entry runs; the others are shown and say which key to press
++    readonly property var runners: ({
++            floor_up: () => mapCtrl.floor = Math.max(0, mapCtrl.floor - 1),
++            floor_up_alternative: () => mapCtrl.floor = Math.max(0, mapCtrl.floor - 1),
++            floor_down: () => mapCtrl.floor = Math.min(15, mapCtrl.floor + 1),
++            show_shade: () => mapCtrl.showShade = !mapCtrl.showShade,
++            show_lower_floors: () => mapCtrl.showLowerFloors = !mapCtrl.showLowerFloors,
++            show_creatures: () => mapCtrl.showCreatures = !mapCtrl.showCreatures,
++            show_spawns: () => mapCtrl.showSpawns = !mapCtrl.showSpawns,
++            show_special_zones: () => mapCtrl.showZones = !mapCtrl.showZones,
++            show_pathing: () => mapCtrl.showPathing = !mapCtrl.showPathing,
++            show_animation: () => mapCtrl.showAnimations = !mapCtrl.showAnimations,
++            show_minimap: () => mapCtrl.minimapOn = !mapCtrl.minimapOn,
++            rotate: () => {
++                if (mapCtrl.selectionCount > 0)
++                    mapCtrl.rotateSelection(1);
++                else
++                    mapCtrl.rotateDoodadBrush();
++            },
++            delete_selected_top: () => mapCtrl.deleteSelectedTop()
++        })
++
++    function recent() {
++        try {
++            const list = JSON.parse(saved.recentJson);
++            return Array.isArray(list) ? list : [];
++        } catch (e) {
++            return [];
++        }
++    }
++    function plain(text) {
++        return String(text).toLowerCase().replace(/\.\.\.|…/g, "").replace(/[^a-z0-9]/g, "");
++    }
++    // the menu tree: every entry with a text, its menu path, its shortcut and whether it can run now
++    function walk(menu, path, enabled, out, actions) {
++        if (!menu)
++            return;
++        for (let j = 0; j < menu.count; ++j) {
++            const item = menu.itemAt(j);
++            if (!item)
++                continue;
++            if (item.subMenu) {
++                walk(item.subMenu, path.concat([item.subMenu.title]), enabled && item.subMenu.enabled !== false, out, actions);
++                continue;
++            }
++            const act = item.action ? item.action : null;
++            const text = act ? act.text : item.text;
++            if (text === undefined || text === null || String(text) === "")
++                continue;
++            if (act) {
++                if (actions.indexOf(act) >= 0)
++                    continue;
++                actions.push(act);
++            }
++            const label = mapCtrl.cindersSplitLabel(String(text));
++            const sc = act && act.shortcut ? String(act.shortcut) : "";
++            out.push({
++                key: path.join(" > ") + " > " + label.en,
++                text: String(text),
++                en: label.en,
++                pt: label.pt,
++                path: path.join(" > "),
++                shortcut: sc,
++                enabled: enabled && (act ? act.enabled : item.enabled) !== false,
++                checkable: act ? act.checkable : false,
++                checked: act ? act.checked : false,
++                action: act,
++                item: act ? null : item,
++                hotkey: ""
++            });
++        }
++    }
++    function collect() {
++        const out = [];
++        const actions = [];
++        if (menuRoot)
++            for (let i = 0; i < menuRoot.count; ++i) {
++                const m = menuRoot.menuAt(i);
++                if (m)
++                    walk(m, [m.title], m.enabled !== false, out, actions);
++            }
++        const known = {};
++        for (const e of out)
++            known[plain(e.en)] = true;
++        const commands = Backend.hotkeys.commands;
++        for (let i = 0; i < commands.length; ++i) {
++            const c = commands[i];
++            if (known[plain(c.label)])
++                continue;
++            const run = runners[c.id];
++            out.push({
++                key: "hotkey:" + c.id,
++                text: c.label,
++                en: c.label,
++                pt: "",
++                path: c.category,
++                shortcut: c.shortcut,
++                enabled: true,
++                checkable: false,
++                checked: false,
++                action: null,
++                item: null,
++                hotkey: c.id,
++                keyOnly: run === undefined
++            });
++        }
++        return out;
++    }
++    function refresh() {
++        const list = entries.map(e => ({key: e.key, en: e.en, pt: e.pt, path: e.path}));
++        const hits = mapCtrl.cindersCommandMatch(field.text, list, recent(), 200);
++        shown = hits.map(h => Object.assign({field: h.field}, entries[h.index]));
++        list_.currentIndex = shown.length > 0 ? 0 : -1;
++    }
++    function run(entry) {
++        if (!entry)
++            return;
++        if (!entry.enabled) {
++            if (appCtrl)
++                appCtrl.showToast(entry.en + ": not available now (indisponível agora).");
++            return;
++        }
++        saved.recentJson = JSON.stringify(mapCtrl.cindersCommandRecent(recent(), entry.key));
++        close();
++        if (entry.action)
++            entry.action.trigger();
++        else if (entry.item)
++            entry.item.triggered();
++        else if (entry.hotkey && runners[entry.hotkey])
++            runners[entry.hotkey]();
++        else if (appCtrl)
++            appCtrl.showToast(entry.shortcut ? "Press " + entry.shortcut + " on the map (Aperte " + entry.shortcut + " no mapa)."
++                                             : entry.en + " has no key yet: set one in Preferences > Hotkeys.");
++    }
++    // a menu entry by its exact text (the tools hub opens its tools through it); false when none can run
++    function runText(text) {
++        const all = collect();
++        for (const e of all)
++            if (e.text === text && (e.action || e.item)) {
++                if (!e.enabled)
++                    return false;
++                if (e.action)
++                    e.action.trigger();
++                else
++                    e.item.triggered();
++                saved.recentJson = JSON.stringify(mapCtrl.cindersCommandRecent(recent(), e.key));
++                return true;
++            }
++        return false;
++    }
++
++    onOpened: {
++        entries = collect();
++        field.text = "";
++        refresh();
++        field.forceActiveFocus();
++    }
++
++    contentItem: Column {
++        spacing: 6
++        TextField {
++            id: field
++            width: parent.width
++            placeholderText: "Type a command (Digite um comando)"
++            color: "#e6edf3"
++            placeholderTextColor: "#6e7681"
++            background: Rectangle {
++                color: "#161b22"
++                border.color: field.activeFocus ? "#1f6feb" : "#30363d"
++                radius: 4
++            }
++            onTextChanged: palette.refresh()
++            Keys.onDownPressed: list_.currentIndex = Math.min(palette.shown.length - 1, list_.currentIndex + 1)
++            Keys.onUpPressed: list_.currentIndex = Math.max(0, list_.currentIndex - 1)
++            Keys.onPressed: event => {
++                if (event.key === Qt.Key_PageDown) {
++                    list_.currentIndex = Math.min(palette.shown.length - 1, list_.currentIndex + 10);
++                    event.accepted = true;
++                } else if (event.key === Qt.Key_PageUp) {
++                    list_.currentIndex = Math.max(0, list_.currentIndex - 10);
++                    event.accepted = true;
++                }
++            }
++            Keys.onReturnPressed: palette.run(palette.shown[list_.currentIndex])
++            Keys.onEnterPressed: palette.run(palette.shown[list_.currentIndex])
++        }
++        Text {
++            width: parent.width
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: palette.shown.length + " of " + palette.entries.length + " commands. Enter runs, Esc closes."
++        }
++        ListView {
++            id: list_
++            width: parent.width
++            height: parent.height - y
++            clip: true
++            model: palette.shown
++            highlightMoveDuration: 0
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: row
++                required property var modelData
++                required property int index
++                width: list_.width
++                height: 34
++                color: list_.currentIndex === index ? "#1f6feb55" : (index % 2 ? "#161b22" : "transparent")
++                Column {
++                    x: 8
++                    y: 3
++                    width: parent.width - shortcutBox.width - 24
++                    Text {
++                        width: parent.width
++                        elide: Text.ElideRight
++                        text: row.modelData.en + (row.modelData.pt ? "  (" + row.modelData.pt + ")" : "")
++                              + (row.modelData.checkable ? (row.modelData.checked ? "  [on]" : "  [off]") : "")
++                        color: row.modelData.enabled && !row.modelData.keyOnly ? "#e6edf3" : "#6e7681"
++                        font.pixelSize: 12
++                    }
++                    Text {
++                        width: parent.width
++                        elide: Text.ElideRight
++                        text: row.modelData.path + (row.modelData.keyOnly ? "  (key only)" : "")
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++                Rectangle {
++                    id: shortcutBox
++                    anchors.right: parent.right
++                    anchors.rightMargin: 8
++                    anchors.verticalCenter: parent.verticalCenter
++                    visible: row.modelData.shortcut !== ""
++                    width: shortcutText.implicitWidth + 10
++                    height: 18
++                    radius: 3
++                    color: "#21262d"
++                    border.color: "#30363d"
++                    Text {
++                        id: shortcutText
++                        anchors.centerIn: parent
++                        text: row.modelData.shortcut
++                        color: "#c9d1d9"
++                        font.pixelSize: 10
++                    }
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: list_.currentIndex = row.index
++                    onDoubleClicked: palette.run(row.modelData)
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 39dd453..80f91f4 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -59,6 +59,7 @@ DmeMenuBar {
+     property var cindersPortalGraphDialog
+     property var cindersHuntRouteDialog
+     property var cindersTownCheckDialog
++    property var cindersCommandPalette
+     property var cindersPresaveDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+@@ -1078,6 +1079,15 @@ DmeMenuBar {
+ 
+     DmeMenu {
+         title: "View"
++        // Cinders of Chaos: every menu action and hotkey command, searched by a few letters in English or pt-BR
++        Action {
++            id: hotkeyAction_command_palette
++            shortcut: menuBar.commandShortcut("command_palette")
++            text: menuBar.mapView.cindersRuleLabel("commandPalette")
++            enabled: menuBar.cindersCommandPalette !== null && menuBar.cindersCommandPalette !== undefined
++            onTriggered: menuBar.cindersCommandPalette.open()
++        }
++        MenuSeparator {}
+         Action {
+             text: "Weather preview"
+             checkable: true
