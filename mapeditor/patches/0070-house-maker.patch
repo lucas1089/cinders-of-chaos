@@ -1,0 +1,1388 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 11:00:00 +0000
+Subject: [PATCH 1/5] Make house: a house from the selected room, its entry and
+ its problems
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The map's right-click menu and Tools gain "Make house from selection...
+(Criar casa da seleção...)", which opens a dialog
+(dialogs/CindersHouseMakeDialog.qml). The editor has no Houses menu, so
+Tools holds it.
+
+Check reads the selected tiles of the floor shown with 48 tiles round
+them (the selection at most 512 x 512) as cells: walkable (a ground and
+no blocking item, items.otb), wall (a wall brush piece, or a blocking
+item with "wall" in its name), door (a door of brushes.json, of the door
+group of items.otb, or of items.xml type "door"), window (a "window"
+name), bed (a "bed" name or items.xml type "bed"), another item, and a
+roof (a tile with items on the floor above). The house ids already on
+the tiles and the ids and names of the map's houses go in too.
+
+The dialog shows the result: the SQM (the doors counted), the beds, the
+rent from the rent table (base, per SQM, per bed, round to, minimum;
+the numbers can be edited and are kept in the settings), the name and
+id suggestions and the rent (all three editable), the street name, the
+town, and every problem with its fix line, blocking ones in red. The
+house tiles are marked green on the overlay of 0061, the doors blue,
+the main door deep blue, the entry cyan and the gap of an open room
+red; "Go to gap" centres the view on it. An optional street point
+picks the main door nearest it (the right-clicked tile by default).
+
+Create makes the house through the editor's own house list (a house
+with the id asked; the id must be free on the map), sets its name and
+rent, puts the house id on every house tile (door items get a door id
+as the house brush gives them) and sets the entry: the tiles and the
+entry are one undo step. A blocking problem (no walkable tile, an open
+room, tiles of another house) keeps Create off.
+
+The rule (the flood from the selection, the doors on the edge, the
+entry outside the main door, the audit's codes NO_DOOR,
+DOOR_UNREACHABLE, ENTRY_BLOCKED, SIZE and ROOF_SHARE, the rent, the
+name and id) is a plain C++17 header without Qt:
+editor/core/cindershousemake.h.
+
+MapView gains cindersMakeHouse() and cindersClearHouseMake()
+(editor/map/mapview_cindershouse.cpp). OtbReader gains
+typeForServerId() (the items.xml type), OtbmReader gains
+addHouseWithId(). One new hotkey command, unbound.
+
+Result: nothing changes until Create is pressed; the new house record
+itself stays when Ctrl+Z takes the tiles and the entry back.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cindershousemake.h                | 451 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   6 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindershouse.cpp           | 262 ++++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  18 +-
+ editor/qml/components/MainMenuBar.qml         |  10 +
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ editor/qml/dialogs/CindersHouseMakeDialog.qml | 302 ++++++++++++
+ .../qml/tools/CindersHouseMakeDialogTool.qml  |  11 +
+ libs/otformats/otbmreader.cpp                 |  13 +
+ libs/otformats/otbmreader.h                   |   2 +
+ libs/otformats/otbreader.cpp                  |   5 +
+ libs/otformats/otbreader.h                    |   1 +
+ 17 files changed, 1094 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindershousemake.h
+ create mode 100644 editor/map/mapview_cindershouse.cpp
+ create mode 100644 editor/qml/dialogs/CindersHouseMakeDialog.qml
+ create mode 100644 editor/qml/tools/CindersHouseMakeDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 64ef445..8d8bdc4 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -202,6 +202,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderslightfill.cpp
+     editor/map/mapview_cindersthin.cpp
+     editor/map/mapview_cinderslink.cpp
++    editor/map/mapview_cindershouse.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -232,6 +233,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderslightfill.h
+     editor/core/cindersthin.h
+     editor/core/cinderslink.h
++    editor/core/cindershousemake.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index b02f633..41a0b23 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -96,6 +96,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersLightFillDialog.qml
+     editor/qml/dialogs/CindersThinDialog.qml
+     editor/qml/dialogs/CindersLinkDialog.qml
++    editor/qml/dialogs/CindersHouseMakeDialog.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+@@ -205,6 +206,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersLightFillDialogTool.qml
+     editor/qml/tools/CindersThinDialogTool.qml
+     editor/qml/tools/CindersLinkDialogTool.qml
++    editor/qml/tools/CindersHouseMakeDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cindershousemake.h b/editor/core/cindershousemake.h
+new file mode 100644
+index 0000000..7d77865
+--- /dev/null
++++ b/editor/core/cindershousemake.h
+@@ -0,0 +1,451 @@
++#ifndef CINDERSHOUSEMAKE_H
++#define CINDERSHOUSEMAKE_H
++
++// Make a house from a selected room (Cinders of Chaos, map editor): the selection of one floor -> the closed room
++// round it, its doors, the house tiles, the entry, size, beds, a rent estimate, a name and id suggestion, and every
++// problem the house audit (server/tools/audit_houses.py, O513) would report, so the panel can show them before the
++// house is created.
++//
++// Header only, plain C++17 (cinderstilecore.h for the Label type): no Qt, tested by
++// cinders mapeditor/tools/housemake_core_test.cpp.
++//
++//  - Floor: a rectangle of one floor (origin ox, oy, floor z), each cell with flags (walkable, wall, door, window,
++//    bed, other item, roof above) and the house id it already has (0 = none).
++//  - make(): flood from the selection's walkable tiles over everything that is not a wall, window, door or empty
++//    (no flags: no ground). Doors stop the flood and join the house; walls and windows close it. A flood that reaches
++//    the edge of the floor rectangle, or grows past `maxFill`, is a room open to the outside: refused, with the gap
++//    found on the way out (a tile with a wall or window on two opposite sides, else the first tile past the
++//    selection).
++//  - The house tiles are the inside tiles plus the doors on its edge, as the audit counts them (a door is a house tile
++//    on the edge with a door item). The entry is the free walkable tile outside the main door (no house, no wall, no
++//    door); the main door is the reachable door nearest the street point when one is given, else the first in
++//    reading order.
++//  - Problems, with the audit's codes where it has one: NO_DOOR, DOOR_UNREACHABLE, ENTRY_BLOCKED, SIZE (13-180
++//    tiles), ROOF_SHARE (floors 1-7, when roofs are checked); and the editor's own: NO_SELECTION, OPEN_ROOM,
++//    OVERLAP (a tile of another house), BAD_INPUT. Blocking problems make `ok` false; the rest are warnings.
++//  - Rent: base + perSqm x house tiles + perBed x beds, rounded to `roundTo`, at least `minRent`. Beds: bed cells
++//    divided by `tilesPerBed` (2, a bed lies on two tiles), rounded up.
++//  - Name: "<street> <n>", n one more than the highest number of an existing name of that street. Id: one more than
++//    the highest existing id.
++// Deterministic: the result depends only on the input, never on the order of hash maps.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdlib>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_housemake {
++
++// audit_houses.py limits (O513)
++constexpr int HOUSE_MIN_TILES = 13;
++constexpr int HOUSE_MAX_TILES = 180;
++constexpr double ROOF_MIN_SHARE = 0.97;
++
++enum CellFlag : uint32_t {
++    WALKABLE = 1u,
++    WALL = 2u,
++    DOOR = 4u,
++    WINDOW = 8u,
++    BED = 16u,
++    ITEM = 32u, // another item stands here (a table, a chest)
++    ROOF = 64u  // a tile on the floor above
++};
++
++struct Cell {
++    uint32_t flags = 0;
++    int house = 0;
++};
++
++struct Floor {
++    int w = 0, h = 0;
++    int ox = 0, oy = 0, z = 7; // map position of cell (0, 0) and the floor
++    std::vector<Cell> cells;
++    Floor() = default;
++    Floor(int width, int height) : w(width), h(height), cells(static_cast<size_t>(std::max(0, width * height))) {}
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    Cell &at(int x, int y) { return cells[static_cast<size_t>(y * w + x)]; }
++    const Cell &at(int x, int y) const { return cells[static_cast<size_t>(y * w + x)]; }
++};
++
++struct RentTable {
++    int base = 0;
++    int perSqm = 0;
++    int perBed = 0;
++    int roundTo = 1;
++    int minRent = 0;
++};
++
++struct Options {
++    std::string street = "Street";
++    bool useStreetPoint = false;
++    int streetX = 0, streetY = 0;           // map coordinates
++    RentTable rent;
++    int tilesPerBed = 2;
++    int maxFill = 4000;                     // a flood larger than this is an open room
++    bool checkRoof = false;                 // ROOF_SHARE from the ROOF flags (floors 1-7)
++    std::vector<int> existingIds;           // house ids already on the map
++    std::vector<std::string> existingNames; // house names already on the map
++};
++
++struct Pos {
++    int x = 0, y = 0;
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y; }
++    bool operator<(const Pos &o) const { return y != o.y ? y < o.y : x < o.x; }
++};
++
++struct Problem {
++    std::string code;
++    std::string detail;
++    bool blocking = false;
++};
++
++struct Result {
++    bool ok = false;              // no blocking problem: the house can be created
++    std::vector<Pos> tiles;       // house tiles (map coordinates), reading order
++    std::vector<Pos> doors;       // doors on the edge, reading order
++    std::vector<Pos> inside;      // the inside tiles without the doors
++    bool hasMainDoor = false;
++    Pos mainDoor;
++    bool hasEntry = false;
++    Pos entry;
++    int z = 7;
++    int sqm = 0;      // house tiles, doors included (the audit's size)
++    int floorSqm = 0; // inside tiles only
++    int bedCells = 0;
++    int beds = 0;
++    int rent = 0;
++    int houseId = 0;
++    std::string name;
++    bool hasGap = false;
++    Pos gap; // where the room leaks out
++    std::vector<Problem> problems;
++
++    bool has(const std::string &code) const
++    {
++        for (const auto &p : problems)
++            if (p.code == code) return true;
++        return false;
++    }
++};
++
++// ------------------------------------------------------------------ labels
++
++inline cinders_tile::Label panelTitle() { return {"Make house from room", "Criar casa a partir da sala"}; }
++
++inline cinders_tile::Label labelOf(const std::string &code)
++{
++    static const std::map<std::string, cinders_tile::Label> l = {
++        {"NO_SELECTION", {"No walkable tile in the selection", "Nenhum tile andável na seleção"}},
++        {"OPEN_ROOM", {"The room is open to the outside", "A sala está aberta para fora"}},
++        {"OVERLAP", {"The room holds tiles of another house", "A sala tem tiles de outra casa"}},
++        {"NO_DOOR", {"House with no door on its edge", "Casa sem porta na borda"}},
++        {"DOOR_UNREACHABLE", {"No door reachable from outside", "Nenhuma porta alcançável de fora"}},
++        {"ENTRY_BLOCKED", {"No free tile for the entry", "Nenhum tile livre para a entrada"}},
++        {"SIZE", {"House size out of the band", "Tamanho da casa fora da faixa"}},
++        {"ROOF_SHARE", {"Too few house tiles have a roof", "Poucos tiles da casa têm telhado"}},
++        {"BAD_INPUT", {"Bad input", "Entrada inválida"}}};
++    auto it = l.find(code);
++    return it == l.end() ? cinders_tile::Label{"", ""} : it->second;
++}
++
++inline cinders_tile::Label fixOf(const std::string &code)
++{
++    static const std::map<std::string, cinders_tile::Label> l = {
++        {"NO_SELECTION", {"Select the floor of the room", "Selecione o piso da sala"}},
++        {"OPEN_ROOM", {"Close the gap with a wall, window or door", "Feche a abertura com parede, janela ou porta"}},
++        {"OVERLAP", {"Remove the other house from these tiles first", "Tire a outra casa desses tiles antes"}},
++        {"NO_DOOR", {"Put a door in the wall", "Coloque uma porta na parede"}},
++        {"DOOR_UNREACHABLE", {"Clear a walkable tile outside a door", "Libere um tile andável fora de uma porta"}},
++        {"ENTRY_BLOCKED", {"Clear the tile outside the main door", "Libere o tile fora da porta principal"}},
++        {"SIZE", {"Make the room 13-180 tiles", "Deixe a sala com 13-180 tiles"}},
++        {"ROOF_SHARE", {"Put a roof over the house", "Coloque telhado sobre a casa"}},
++        {"BAD_INPUT", {"Check the selection and the options", "Confira a seleção e as opções"}}};
++    auto it = l.find(code);
++    return it == l.end() ? cinders_tile::Label{"", ""} : it->second;
++}
++
++// ------------------------------------------------------------------ helpers
++
++inline std::string posText(int x, int y, int z)
++{
++    return std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(z);
++}
++
++// the number after "<street> " in a name, 0 when it is no name of that street
++inline int streetNumber(const std::string &name, const std::string &street)
++{
++    const std::string pre = street + " ";
++    if (name.size() <= pre.size() || name.compare(0, pre.size(), pre) != 0) return 0;
++    int n = 0;
++    for (size_t i = pre.size(); i < name.size(); ++i) {
++        const char c = name[i];
++        if (c < '0' || c > '9') return 0;
++        if (n > 100000000) return 0;
++        n = n * 10 + (c - '0');
++    }
++    return n;
++}
++
++inline std::string suggestName(const std::string &street, const std::vector<std::string> &existing)
++{
++    int top = 0;
++    for (const auto &n : existing) top = std::max(top, streetNumber(n, street));
++    return street + " " + std::to_string(top + 1);
++}
++
++inline int suggestId(const std::vector<int> &existing)
++{
++    int top = 0;
++    for (int id : existing) top = std::max(top, id);
++    return top + 1;
++}
++
++inline int rentOf(const RentTable &t, int sqm, int beds)
++{
++    long r = static_cast<long>(t.base) + static_cast<long>(t.perSqm) * sqm + static_cast<long>(t.perBed) * beds;
++    const int step = t.roundTo > 0 ? t.roundTo : 1;
++    r = (r + step / 2) / step * step;
++    if (r < t.minRent) r = t.minRent;
++    if (r < 0) r = 0;
++    return static_cast<int>(r);
++}
++
++// ------------------------------------------------------------------ the maker
++
++inline Result make(const Floor &f, const std::vector<uint8_t> &selection, const Options &opt)
++{
++    Result res;
++    res.z = f.z;
++    auto problem = [&](const std::string &code, const std::string &detail, bool blocking) {
++        res.problems.push_back({code, detail, blocking});
++    };
++    if (f.w <= 0 || f.h <= 0 || f.cells.size() != static_cast<size_t>(f.w) * static_cast<size_t>(f.h)) {
++        problem("BAD_INPUT", "floor of " + std::to_string(f.w) + " x " + std::to_string(f.h) + " with " +
++                                 std::to_string(f.cells.size()) + " cells",
++                true);
++        return res;
++    }
++    if (selection.size() != f.cells.size()) {
++        problem("BAD_INPUT", "selection of " + std::to_string(selection.size()) + " cells for " +
++                                 std::to_string(f.cells.size()),
++                true);
++        return res;
++    }
++    if (opt.tilesPerBed < 1) problem("BAD_INPUT", "tilesPerBed " + std::to_string(opt.tilesPerBed) + " taken as 1", false);
++    const int n = f.w * f.h;
++    auto idx = [&](int x, int y) { return y * f.w + x; };
++    auto barrier = [&](const Cell &c) { return (c.flags & (WALL | WINDOW)) != 0; };
++    auto floorish = [&](const Cell &c) { return !barrier(c) && !(c.flags & DOOR) && (c.flags & (WALKABLE | ITEM | BED)); };
++    const int dirs[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
++
++    // flood from the selection's walkable tiles
++    std::vector<int> parent(static_cast<size_t>(n), -2); // -2 unseen, -1 seed
++    std::vector<int> queue;
++    for (int y = 0; y < f.h; ++y)
++        for (int x = 0; x < f.w; ++x) {
++            const Cell &c = f.at(x, y);
++            if (selection[static_cast<size_t>(idx(x, y))] && (c.flags & WALKABLE) && floorish(c)) {
++                parent[static_cast<size_t>(idx(x, y))] = -1;
++                queue.push_back(idx(x, y));
++            }
++        }
++    if (queue.empty()) {
++        problem("NO_SELECTION", "the selection holds no walkable floor tile", true);
++        return res;
++    }
++    std::vector<uint8_t> isDoor(static_cast<size_t>(n), 0);
++    int leakFrom = -1; // a flooded cell on the way out
++    const int maxFill = opt.maxFill > 0 ? opt.maxFill : 4000;
++    for (size_t qi = 0; qi < queue.size() && leakFrom < 0; ++qi) {
++        const int cur = queue[qi];
++        const int cx = cur % f.w, cy = cur / f.w;
++        for (const auto &d : dirs) {
++            const int nx = cx + d[0], ny = cy + d[1];
++            if (!f.in(nx, ny)) {
++                leakFrom = cur;
++                break;
++            }
++            const int ni = idx(nx, ny);
++            const Cell &c = f.at(nx, ny);
++            if (c.flags & DOOR) {
++                isDoor[static_cast<size_t>(ni)] = 1;
++                continue;
++            }
++            if (!floorish(c) || parent[static_cast<size_t>(ni)] != -2) continue;
++            parent[static_cast<size_t>(ni)] = cur;
++            queue.push_back(ni);
++            if (static_cast<int>(queue.size()) > maxFill) {
++                leakFrom = ni;
++                break;
++            }
++        }
++    }
++    if (leakFrom >= 0) {
++        // walk back to the seed, keep the path seed first, find the gap
++        std::vector<int> path;
++        for (int c = leakFrom; c >= 0; c = parent[static_cast<size_t>(c)]) path.push_back(c);
++        std::reverse(path.begin(), path.end());
++        int gap = -1;
++        for (int c : path) {
++            const int x = c % f.w, y = c / f.w;
++            auto bar = [&](int ax, int ay) { return f.in(ax, ay) && barrier(f.at(ax, ay)); };
++            if ((bar(x - 1, y) && bar(x + 1, y)) || (bar(x, y - 1) && bar(x, y + 1))) {
++                gap = c;
++                break;
++            }
++        }
++        if (gap < 0)
++            for (int c : path)
++                if (!selection[static_cast<size_t>(c)]) {
++                    gap = c;
++                    break;
++                }
++        if (gap < 0) gap = path.back();
++        res.hasGap = true;
++        res.gap = {f.ox + gap % f.w, f.oy + gap / f.w};
++        problem("OPEN_ROOM", "the room leaks out at " + posText(res.gap.x, res.gap.y, f.z) +
++                                 (static_cast<int>(queue.size()) > maxFill ? " (over " + std::to_string(maxFill) + " tiles)"
++                                                                           : " (reaches the edge of the area read)"),
++                true);
++        return res;
++    }
++
++    // inside tiles, doors, beds, roofs, other houses
++    std::vector<uint8_t> inside(static_cast<size_t>(n), 0);
++    for (int c : queue) inside[static_cast<size_t>(c)] = 1;
++    int otherHouse = 0, otherTiles = 0;
++    int sky = 0, roofed = 0;
++    for (int i = 0; i < n; ++i) {
++        if (!inside[static_cast<size_t>(i)] && !isDoor[static_cast<size_t>(i)]) continue;
++        const int x = i % f.w, y = i / f.w;
++        const Cell &c = f.cells[static_cast<size_t>(i)];
++        const Pos p{f.ox + x, f.oy + y};
++        res.tiles.push_back(p);
++        if (isDoor[static_cast<size_t>(i)]) res.doors.push_back(p);
++        else res.inside.push_back(p);
++        if (c.flags & BED) ++res.bedCells;
++        if (c.house != 0) {
++            if (!otherHouse) otherHouse = c.house;
++            ++otherTiles;
++        }
++        if (f.z >= 1 && f.z <= 7) {
++            ++sky;
++            if (c.flags & ROOF) ++roofed;
++        }
++    }
++    res.sqm = static_cast<int>(res.tiles.size());
++    res.floorSqm = static_cast<int>(res.inside.size());
++    const int per = opt.tilesPerBed < 1 ? 1 : opt.tilesPerBed;
++    res.beds = (res.bedCells + per - 1) / per;
++    res.rent = rentOf(opt.rent, res.sqm, res.beds);
++    res.houseId = suggestId(opt.existingIds);
++    res.name = suggestName(opt.street, opt.existingNames);
++
++    if (otherHouse)
++        problem("OVERLAP", std::to_string(otherTiles) + " tile(s) already in house " + std::to_string(otherHouse), true);
++
++    // doors with an entry: a free walkable tile outside (not inside, no house, no wall, window or door)
++    struct DoorEntry {
++        Pos door;
++        bool ok = false;
++        Pos entry;
++    };
++    std::vector<DoorEntry> doorEntries;
++    for (int i = 0; i < n; ++i) {
++        if (!isDoor[static_cast<size_t>(i)]) continue;
++        const int x = i % f.w, y = i / f.w;
++        DoorEntry de;
++        de.door = {f.ox + x, f.oy + y};
++        // the side opposite the inside first, then the rest in the fixed order n e s w
++        std::vector<std::pair<int, int>> order;
++        for (const auto &d : dirs) {
++            const int ix = x - d[0], iy = y - d[1];
++            if (f.in(ix, iy) && inside[static_cast<size_t>(idx(ix, iy))]) order.push_back({d[0], d[1]});
++        }
++        for (const auto &d : dirs) order.push_back({d[0], d[1]});
++        for (const auto &d : order) {
++            const int ex = x + d.first, ey = y + d.second;
++            if (!f.in(ex, ey)) continue;
++            const int ei = idx(ex, ey);
++            const Cell &c = f.at(ex, ey);
++            if (inside[static_cast<size_t>(ei)] || isDoor[static_cast<size_t>(ei)]) continue;
++            if (!(c.flags & WALKABLE) || barrier(c) || (c.flags & DOOR) || c.house != 0) continue;
++            de.ok = true;
++            de.entry = {f.ox + ex, f.oy + ey};
++            break;
++        }
++        doorEntries.push_back(de);
++    }
++    if (doorEntries.empty()) {
++        problem("NO_DOOR", "no door on the edge of the " + std::to_string(res.sqm) + " tiles", true);
++    } else {
++        int best = -1;
++        long bestD = 0;
++        for (size_t i = 0; i < doorEntries.size(); ++i) {
++            if (!doorEntries[i].ok) continue;
++            long d = 0;
++            if (opt.useStreetPoint) {
++                const long dx = doorEntries[i].door.x - opt.streetX, dy = doorEntries[i].door.y - opt.streetY;
++                d = dx * dx + dy * dy;
++            }
++            if (best < 0 || d < bestD) {
++                best = static_cast<int>(i);
++                bestD = d;
++            }
++        }
++        if (best < 0) {
++            res.hasMainDoor = true;
++            res.mainDoor = doorEntries.front().door;
++            problem("DOOR_UNREACHABLE",
++                    std::to_string(doorEntries.size()) + " door(s), none with a walkable tile outside the house", false);
++            problem("ENTRY_BLOCKED", "no free tile outside door " + posText(res.mainDoor.x, res.mainDoor.y, f.z), false);
++        } else {
++            res.hasMainDoor = true;
++            res.mainDoor = doorEntries[static_cast<size_t>(best)].door;
++            res.hasEntry = true;
++            res.entry = doorEntries[static_cast<size_t>(best)].entry;
++        }
++    }
++    if (res.sqm < HOUSE_MIN_TILES || res.sqm > HOUSE_MAX_TILES)
++        problem("SIZE", std::to_string(res.sqm) + " tiles (band " + std::to_string(HOUSE_MIN_TILES) + "-" +
++                            std::to_string(HOUSE_MAX_TILES) + ")",
++                false);
++    if (opt.checkRoof && sky) {
++        const double share = static_cast<double>(roofed) / sky;
++        if (share < ROOF_MIN_SHARE)
++            problem("ROOF_SHARE", std::to_string(static_cast<int>(std::lround(100 * share))) + "% of " +
++                                      std::to_string(sky) + " tiles have a roof (band 97%)",
++                    false);
++    }
++    res.ok = true;
++    for (const auto &p : res.problems)
++        if (p.blocking) res.ok = false;
++    return res;
++}
++
++// a one-line summary for the panel
++inline std::string summary(const Result &r, bool pt)
++{
++    if (!r.ok) {
++        for (const auto &p : r.problems)
++            if (p.blocking) {
++                const cinders_tile::Label l = labelOf(p.code);
++                return std::string(pt ? l.pt : l.en) + ": " + p.detail;
++            }
++    }
++    std::string s = r.name + " (#" + std::to_string(r.houseId) + "), " + std::to_string(r.sqm) + " SQM, " +
++                    std::to_string(r.beds) + (pt ? " cama(s), aluguel " : " bed(s), rent ") + std::to_string(r.rent);
++    if (!r.problems.empty())
++        s += pt ? ", " + std::to_string(r.problems.size()) + " aviso(s)" : ", " + std::to_string(r.problems.size()) + " warning(s)";
++    return s;
++}
++
++} // namespace cinders_housemake
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 111f65c..d0fe6ac 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -85,6 +85,7 @@ const Command commands[] = {
+     {"light_area", "Light This Area", "Tools", "", "editor"},
+     {"thin_decoration", "Thin Decoration", "Tools", "", "editor"},
+     {"floor_links", "Floor Links", "Tools", "", "editor"},
++    {"make_house", "Make House from Selection", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index a32c558..d596f4e 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1087,6 +1087,12 @@ public:
+     Q_INVOKABLE QVariantMap cindersLinkTeleports(bool oneWay);
+     Q_INVOKABLE QVariantMap cindersHoleAndLadder(int x, int y);
+     Q_INVOKABLE void cindersClearLink();
++    // Make house from selection (mapview_cindershouse.cpp, editor/core/cindershousemake.h): the selected room of the
++    // floor shown read with its walls, doors, windows, beds and roof; size, beds, rent, name, id, entry and the house
++    // audit's problems, the gap of an open room marked. With "create" the house is made through the house list, its
++    // tiles and entry set in one undo step; a blocking problem refuses it.
++    Q_INVOKABLE QVariantMap cindersMakeHouse(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearHouseMake();
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index f202051..5cbf41f 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -32,6 +32,7 @@
+ #include "cinderslightfill.h"
+ #include "cindersthin.h"
+ #include "cinderslink.h"
++#include "cindershousemake.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindershouse.cpp b/editor/map/mapview_cindershouse.cpp
+new file mode 100644
+index 0000000..faf770d
+--- /dev/null
++++ b/editor/map/mapview_cindershouse.cpp
+@@ -0,0 +1,262 @@
++// Cinders of Chaos: the map's right-click "Make house from selection..." (editor/core/cindershousemake.h). The
++// selected floor of a room, on the floor shown, is read with a margin round it as cells with flags: walkable (a ground
++// and no blocking item, items.otb), wall (a wall brush piece, or a blocking item with "wall" in its name), door (a door
++// of brushes.json, of the door group of items.otb, or of items.xml type "door"), window (a "window" name), bed (a
++// "bed" name or items.xml type "bed"), another item, and a roof (a tile on the floor above). The core floods the room,
++// finds its doors, the entry outside the main door, the size, the beds and the rent, a name and an id, and every
++// problem the house audit would report. The dialog shows them with the gap of an open room marked on the map; Create
++// makes the house through the editor's own house list, puts the house id on the tiles (door ids as the house brush
++// gives them) and sets the entry, one undo step for the tiles and the entry. Blocking problems refuse Create.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QRegularExpression>
++#include <QSet>
++#include <algorithm>
++
++namespace chm = cinders_housemake;
++
++namespace {
++
++constexpr int kHouseMargin = 48;   // tiles read round the selection: the walls, the doors and the entry
++constexpr int kHouseSelection = 512; // the selection may span at most this many tiles each way
++constexpr uint32_t kHouseInside = 0x4040c057u; // green
++constexpr uint32_t kHouseDoor = 0xa058a6ffu;   // blue
++constexpr uint32_t kHouseMain = 0xd01f6febu;   // deep blue
++constexpr uint32_t kHouseEntry = 0xc000e0e0u;  // cyan
++constexpr uint32_t kHouseGap = 0xd0f85149u;    // red
++
++QVariantMap rentOf(const chm::RentTable &t)
++{
++    return QVariantMap{{QStringLiteral("base"), t.base}, {QStringLiteral("perSqm"), t.perSqm},
++                       {QStringLiteral("perBed"), t.perBed}, {QStringLiteral("roundTo"), t.roundTo},
++                       {QStringLiteral("minRent"), t.minRent}};
++}
++
++QVariantMap posOf(const chm::Pos &p, int z)
++{
++    return QVariantMap{{QStringLiteral("x"), p.x}, {QStringLiteral("y"), p.y}, {QStringLiteral("z"), z}};
++}
++
++} // namespace
++
++// options: street, rent {base, perSqm, perBed, roundTo, minRent}, checkRoof, useStreetPoint with streetX, streetY;
++// create (bool) with name, id, rent (the edited rent, -1 = the estimate) and townId
++QVariantMap MapView::cindersMakeHouse(const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    const bool create = options.value(QStringLiteral("create")).toBool();
++    const int z = m_navigationController.floor();
++    int sx0 = 0, sy0 = 0, sx1 = 0, sy1 = 0;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1))
++        return fail(QStringLiteral("Make house: select the floor of the room on this floor first."));
++    if (sx1 - sx0 + 1 > kHouseSelection || sy1 - sy0 + 1 > kHouseSelection)
++        return fail(QStringLiteral("Make house: the selection spans more than %1 x %1 tiles.").arg(kHouseSelection));
++    const int x0 = std::max(0, sx0 - kHouseMargin), y0 = std::max(0, sy0 - kHouseMargin);
++    const int x1 = std::min(65535, sx1 + kHouseMargin), y1 = std::min(65535, sy1 + kHouseMargin);
++
++    chm::Floor f(x1 - x0 + 1, y1 - y0 + 1);
++    f.ox = x0;
++    f.oy = y0;
++    f.z = z;
++    std::vector<uint8_t> selection(f.cells.size(), 0);
++    chm::Options o;
++    o.street = options.value(QStringLiteral("street"), QStringLiteral("Street")).toString().trimmed().toStdString();
++    if (o.street.empty()) o.street = "Street";
++    const QVariantMap rent = options.value(QStringLiteral("rent")).toMap();
++    o.rent.base = std::max(0, rent.value(QStringLiteral("base"), 0).toInt());
++    o.rent.perSqm = std::max(0, rent.value(QStringLiteral("perSqm"), 500).toInt());
++    o.rent.perBed = std::max(0, rent.value(QStringLiteral("perBed"), 2000).toInt());
++    o.rent.roundTo = std::max(1, rent.value(QStringLiteral("roundTo"), 100).toInt());
++    o.rent.minRent = std::max(0, rent.value(QStringLiteral("minRent"), 0).toInt());
++    o.checkRoof = options.value(QStringLiteral("checkRoof"), true).toBool();
++    o.useStreetPoint = options.value(QStringLiteral("useStreetPoint")).toBool();
++    o.streetX = options.value(QStringLiteral("streetX")).toInt();
++    o.streetY = options.value(QStringLiteral("streetY")).toInt();
++
++    QSet<int> tileHouseIds;
++    QVariantList towns;
++    chm::Result r;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const BrushStore *store = m_brushController.store();
++        static const QRegularExpression wallWord(QStringLiteral("\\bwalls?\\b"), QRegularExpression::CaseInsensitiveOption);
++        static const QRegularExpression windowWord(QStringLiteral("\\bwindows?\\b"), QRegularExpression::CaseInsensitiveOption);
++        static const QRegularExpression bedWord(QStringLiteral("\\bbeds?\\b"), QRegularExpression::CaseInsensitiveOption);
++        QHash<int, uint32_t> factCache; // item id -> its flags
++        auto factsOf = [&](int id) -> uint32_t {
++            auto it = factCache.constFind(id);
++            if (it != factCache.cend()) return it.value();
++            uint32_t fl = 0;
++            const QString name = m_otb ? m_otb->nameForServerId(id) : QString();
++            const QString type = m_otb ? m_otb->typeForServerId(id).toLower() : QString();
++            const bool blocks = m_otb && m_otb->isUnpassableForServerId(id);
++            if ((store && store->isDoorItem(id)) || type == QLatin1String("door")
++                || (m_otb && m_otb->groupForServerId(id) == static_cast<int>(OtbItemGroup::Door)))
++                fl |= chm::DOOR;
++            else if (windowWord.match(name).hasMatch()) fl |= chm::WINDOW;
++            else if ((store && store->isWallBrushItem(id)) || (blocks && wallWord.match(name).hasMatch())) fl |= chm::WALL;
++            else if (type == QLatin1String("bed") || bedWord.match(name).hasMatch()) fl |= chm::BED;
++            else if (!(store && store->isManagedBorderItem(id))) fl |= chm::ITEM;
++            if (blocks) fl |= 0x80000000u; // blocks the way (taken out of the cell flags)
++            factCache.insert(id, fl);
++            return fl;
++        };
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            chm::Cell &c = f.at(tile.x - x0, tile.y - y0);
++            c.house = tile.is_house ? static_cast<int>(tile.house_id) : 0;
++            if (tile.items.empty()) return;
++            const bool ground = itemCategory(tile.items[0].server_id) == 0;
++            bool blocked = false;
++            for (size_t k = ground ? 1 : 0; k < tile.items.size(); ++k) {
++                const uint32_t fl = factsOf(tile.items[k].server_id);
++                blocked = blocked || (fl & 0x80000000u);
++                c.flags |= fl & 0x7fffffffu;
++            }
++            if (ground) {
++                if (m_otb && m_otb->isUnpassableForServerId(tile.items[0].server_id)) blocked = true;
++                if (!blocked) c.flags |= chm::WALKABLE;
++            }
++        });
++        if (z > 0)
++            m_otbm->forEachTileInRegion(x0, y0, x1, y1, z - 1, [&](const OtbmTile &tile) {
++                if (!tile.items.empty()) f.at(tile.x - x0, tile.y - y0).flags |= chm::ROOF;
++            });
++        for (quint64 key : m_selectionController.selected())
++            if (selZ(key) == z && f.in(selX(key) - x0, selY(key) - y0))
++                selection[static_cast<size_t>(selY(key) - y0) * f.w + (selX(key) - x0)] = 1;
++        for (const OtbmTile &tile : m_otbm->tiles())
++            if (tile.is_house && tile.house_id > 0) tileHouseIds.insert(static_cast<int>(tile.house_id));
++        for (const OtbmHouse &h : m_otbm->houses()) {
++            o.existingIds.push_back(static_cast<int>(h.id));
++            o.existingNames.push_back(h.name.toStdString());
++        }
++        for (int id : tileHouseIds) o.existingIds.push_back(id);
++        for (const OtbmTown &t : m_otbm->towns())
++            towns.append(QVariantMap{{QStringLiteral("id"), static_cast<int>(t.id)}, {QStringLiteral("name"), t.name}});
++        r = chm::make(f, selection, o);
++    }
++
++    // the marks: the house tiles, the doors, the entry and the gap of an open room
++    std::vector<uint32_t> argb(f.cells.size(), 0);
++    auto mark = [&](const chm::Pos &p, uint32_t c) {
++        if (f.in(p.x - x0, p.y - y0)) argb[static_cast<size_t>(p.y - y0) * f.w + (p.x - x0)] = c;
++    };
++    for (const chm::Pos &p : r.inside) mark(p, kHouseInside);
++    for (const chm::Pos &p : r.doors) mark(p, kHouseDoor);
++    if (r.hasMainDoor) mark(r.mainDoor, kHouseMain);
++    if (r.hasEntry) mark(r.entry, kHouseEntry);
++    if (r.hasGap) mark(r.gap, kHouseGap);
++    cindersSetMarks("house", x0, y0, z, f.w, f.h, std::move(argb));
++
++    QVariantList problems;
++    bool blocking = false;
++    for (const chm::Problem &p : r.problems) {
++        blocking = blocking || p.blocking;
++        problems.append(QVariantMap{{QStringLiteral("code"), QString::fromStdString(p.code)},
++                                    {QStringLiteral("label"), cindersBoth(chm::labelOf(p.code))},
++                                    {QStringLiteral("fix"), cindersBoth(chm::fixOf(p.code))},
++                                    {QStringLiteral("detail"), QString::fromStdString(p.detail)},
++                                    {QStringLiteral("blocking"), p.blocking}});
++    }
++    result.insert(QStringLiteral("ok"), r.ok);
++    result.insert(QStringLiteral("problems"), problems);
++    result.insert(QStringLiteral("sqm"), r.sqm);
++    result.insert(QStringLiteral("floorSqm"), r.floorSqm);
++    result.insert(QStringLiteral("doors"), static_cast<int>(r.doors.size()));
++    result.insert(QStringLiteral("bedCells"), r.bedCells);
++    result.insert(QStringLiteral("beds"), r.beds);
++    result.insert(QStringLiteral("rent"), r.rent);
++    result.insert(QStringLiteral("rentTable"), rentOf(o.rent));
++    result.insert(QStringLiteral("id"), r.houseId);
++    result.insert(QStringLiteral("name"), QString::fromStdString(r.name));
++    result.insert(QStringLiteral("towns"), towns);
++    result.insert(QStringLiteral("hasGap"), r.hasGap);
++    if (r.hasGap) result.insert(QStringLiteral("gap"), posOf(r.gap, z));
++    if (r.hasMainDoor) result.insert(QStringLiteral("mainDoor"), posOf(r.mainDoor, z));
++    if (r.hasEntry) result.insert(QStringLiteral("entry"), posOf(r.entry, z));
++    result.insert(QStringLiteral("summary"), QString::fromStdString(chm::summary(r, false)));
++    result.insert(QStringLiteral("summaryPt"), QString::fromStdString(chm::summary(r, true)));
++
++    if (!create) {
++        const QString log = QStringLiteral("Make house: %1 (%2).").arg(QString::fromStdString(chm::summary(r, false)),
++                                                                     QString::fromStdString(chm::summary(r, true)));
++        setCindersStatus(log);
++        result.insert(QStringLiteral("success"), true);
++        result.insert(QStringLiteral("log"), log);
++        return result;
++    }
++
++    // Create: refused on a blocking problem, a taken id or a missing entry
++    if (!r.ok || blocking) {
++        result.insert(QStringLiteral("success"), false);
++        return fail(QStringLiteral("Make house: %1").arg(QString::fromStdString(chm::summary(r, false))));
++    }
++    const int id = options.value(QStringLiteral("id"), r.houseId).toInt();
++    const QString name = options.value(QStringLiteral("name")).toString().trimmed().isEmpty()
++                             ? QString::fromStdString(r.name) : options.value(QStringLiteral("name")).toString().trimmed();
++    const int askedRent = options.value(QStringLiteral("rent"), -1).toInt();
++    const int townId = options.value(QStringLiteral("townId"), towns.isEmpty() ? 0 : towns.first().toMap().value(QStringLiteral("id")).toInt()).toInt();
++    if (id <= 0 || id > 0x7fffffff - 1) return fail(QStringLiteral("Make house: house id %1 is not 1 or more.").arg(id));
++    if (tileHouseIds.contains(id) || std::find(o.existingIds.begin(), o.existingIds.end(), id) != o.existingIds.end())
++        return fail(QStringLiteral("Make house: house id %1 is taken (id %2 is free).").arg(id).arg(r.houseId));
++    if (!r.hasEntry) return fail(QStringLiteral("Make house: no free tile for the entry outside the main door."));
++    int laid = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        if (m_otbm->addHouseWithId(id, townId, name) != id) return fail(QStringLiteral("Make house: the house list refused id %1.").arg(id));
++        m_otbm->setHouseRent(id, askedRent >= 0 ? askedRent : r.rent);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        const uint32_t houseId = static_cast<uint32_t>(id);
++        QSet<int> usedDoorIds = collectHouseDoorIds(houseId);
++        for (const chm::Pos &p : r.tiles) {
++            if (!m_otbm->setHouseTileAt(p.x, p.y, z, houseId)) continue;
++            ++laid;
++            // door items of the house get a door id, as the house brush gives them
++            if (const OtbmTile *tile = m_otbm->tileAt(p.x, p.y, z))
++                for (int index = 0; index < static_cast<int>(tile->items.size()); ++index) {
++                    const OtbmMapItem &item = tile->items[static_cast<size_t>(index)];
++                    if (!isHouseDoorItem(item.server_id)) continue;
++                    const int current = item.extra ? item.extra->door_id : 0;
++                    if (current > 0 && !usedDoorIds.contains(current)) {
++                        usedDoorIds.insert(current);
++                        continue;
++                    }
++                    const int doorId = MapBrushController::firstFreeHouseDoorId(usedDoorIds);
++                    if (doorId == 0) break;
++                    usedDoorIds.insert(doorId);
++                    m_otbm->setItemDoorIdAt(p.x, p.y, z, index, static_cast<uint8_t>(doorId));
++                }
++            onTileEdited(p.x, p.y, z);
++        }
++        m_otbm->setHouseEntry(id, r.entry.x, r.entry.y, z);
++        cindersEndEdit(save, {});
++        ++m_metadataOverlayVersion;
++        refreshAfterEdit(0);
++    }
++    cindersDropMarks("house");
++    emit contentUpdated();
++    update();
++    const QString log = QStringLiteral("Make house: %1 (#%2) created, %3 tiles, %4 bed(s), rent %5, entry %6, %7, %8. Ctrl+Z undoes the tiles and the entry. (Casa criada.)")
++                            .arg(name).arg(id).arg(laid).arg(r.beds).arg(askedRent >= 0 ? askedRent : r.rent)
++                            .arg(r.entry.x).arg(r.entry.y).arg(z);
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("created"), id);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearHouseMake()
++{
++    cindersDropMarks("house");
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 14e3a48..3aecd58 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -68,6 +68,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("holeLadder")) return {"Hole and ladder here", "Buraco e escada de mão aqui"};
+     if (key == QLatin1String("linkOneWay")) return cinders_link::oneWayLabel();
+     if (key == QLatin1String("floorLinks")) return {"Floor Links", "Ligações de andares"};
++    if (key == QLatin1String("makeHouse")) return {"Make house from selection...", "Criar casa da seleção..."};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 7adbb7e..edbbd61 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -407,6 +407,7 @@ DmeWindow {
+         cindersAutoBrushPrefs: cindersAutoBrushPrefs
+         cindersReachPrefs: cindersReachPrefs
+         cindersLinkDialog: cindersLinkDialog
++        cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersThinDialog: cindersThinDialog
+         cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
+@@ -1019,6 +1020,7 @@ DmeWindow {
+         onCindersAddDecorRequested: cindersThinDialog.openAdd()
+         onCindersLinkRequested: (x, y) => cindersLinkDialog.open(x, y)
+         onCindersLinkFromRequested: (x, y) => cindersLinkDialog.openLink(x, y)
++        onCindersHouseMakeRequested: (x, y) => cindersHouseMakeDialog.open(x, y)
+         onCindersReachFromRequested: (x, y) => {
+             cindersReachPrefs.shown = true;
+             cindersReachPanel.runFrom(x, y);
+@@ -1396,6 +1398,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: a house made from the selected room (size, beds, rent, entry, the audit's problems)
++    QtObject {
++        id: cindersHouseMakeDialog
++        function open(x, y) {
++            if (!cindersHouseMakeLoader.ensureLoaded()) return false;
++            cindersHouseMakeLoader.item["openIn"](x, y);
++        }
++    }
++    LazyToolHost {
++        id: cindersHouseMakeLoader
++        toolSource: Qt.resolvedUrl("tools/CindersHouseMakeDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index ae0de84..2ee39bd 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -49,6 +49,7 @@ DmeMenuBar {
+     property var cindersSpawnEditDialog
+     property var cindersReachPrefs
+     property var cindersLinkDialog
++    property var cindersHouseMakeDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
+@@ -949,6 +950,15 @@ DmeMenuBar {
+                      && menuBar.cindersLinkDialog !== null && menuBar.cindersLinkDialog !== undefined
+             onTriggered: menuBar.cindersLinkDialog.openStairs(menuBar.mapView.hoverX, menuBar.mapView.hoverY)
+         }
++        // Cinders of Chaos: a house made from the selected room
++        Action {
++            id: hotkeyAction_make_house
++            shortcut: menuBar.commandShortcut("make_house")
++            text: menuBar.mapView.cindersRuleLabel("makeHouse")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                     && menuBar.cindersHouseMakeDialog !== null && menuBar.cindersHouseMakeDialog !== undefined
++            onTriggered: menuBar.cindersHouseMakeDialog.open(-1, -1)
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index b242f97..160f832 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -22,6 +22,7 @@ Item {
+     signal cindersReachFromRequested(int x, int y)
+     signal cindersLinkRequested(int x, int y)
+     signal cindersLinkFromRequested(int x, int y)
++    signal cindersHouseMakeRequested(int x, int y)
+     signal cindersThinRequested()
+     signal cindersAddDecorRequested()
+     signal cindersLightFillRequested()
+@@ -468,6 +469,12 @@ Item {
+                 enabled: Backend.otbmReader.loaded && mapView.floor < 15
+                 onTriggered: mapView.cindersHoleAndLadder(mapArea.ctx.x, mapArea.ctx.y)
+             }
++            // Cinders of Chaos: a house made from the selected room (the clicked tile is the street point it may use)
++            Action {
++                text: mapView.cindersRuleLabel("makeHouse")
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersHouseMakeRequested(mapArea.ctx.x, mapArea.ctx.y)
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: "Select Same"
+diff --git a/editor/qml/dialogs/CindersHouseMakeDialog.qml b/editor/qml/dialogs/CindersHouseMakeDialog.qml
+new file mode 100644
+index 0000000..560f79f
+--- /dev/null
++++ b/editor/qml/dialogs/CindersHouseMakeDialog.qml
+@@ -0,0 +1,302 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the map's right-click "Make house from selection..." (editor/core/cindershousemake.h). Check reads
++// the selected room of the floor shown: its size, beds, rent, a name and an id, the entry, and the problems the house
++// audit would report with their fixes; the house tiles are marked green, the doors blue, the entry cyan and the gap of
++// an open room red. The rent table is kept in the settings. Create makes the house (one undo step for the tiles and the
++// entry); it stays off while a blocking problem is there.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var info: ({})
++    property string logText: ""
++    property var towns: []
++
++    title: mapCtrl.cindersRuleLabel("makeHouse")
++    width: 520
++    height: 560
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersHouseMake"
++        property string street: "Street"
++        property int rentBase: 0
++        property int rentPerSqm: 500
++        property int rentPerBed: 2000
++        property int rentRoundTo: 100
++        property int rentMin: 0
++        property bool checkRoof: true
++        property int townId: 0
++    }
++
++    function options() {
++        return {
++            street: streetField.text,
++            rent: {
++                base: saved.rentBase,
++                perSqm: saved.rentPerSqm,
++                perBed: saved.rentPerBed,
++                roundTo: saved.rentRoundTo,
++                minRent: saved.rentMin
++            },
++            checkRoof: saved.checkRoof,
++            useStreetPoint: streetPoint.checked,
++            streetX: streetX.value,
++            streetY: streetY.value
++        };
++    }
++    function check() {
++        saved.street = streetField.text;
++        const r = mapCtrl.cindersMakeHouse(options());
++        info = r.success ? r : {};
++        towns = r.success ? r.towns : [];
++        if (r.success) {
++            nameField.text = r.name;
++            idSpin.value = r.id;
++            rentSpin.value = r.rent;
++        }
++        logText = r.success ? r.summary + "\n" + r.summaryPt : "Error: " + r.error;
++    }
++    function create() {
++        const o = options();
++        o.create = true;
++        o.name = nameField.text;
++        o.id = idSpin.value;
++        o.rent = rentSpin.value;
++        o.townId = towns.length > 0 && townCombo.currentIndex >= 0 ? towns[townCombo.currentIndex].id : 0;
++        const r = mapCtrl.cindersMakeHouse(o);
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl)
++            appCtrl.showToast(r.success ? "House " + r.created + " created" : logText);
++        if (r.success)
++            info = {};
++    }
++    // x, y: the tile right-clicked (the street point), or -1 from the Tools menu (the last point stays)
++    function openIn(x, y) {
++        if (x >= 0 && y >= 0) {
++            streetX.value = x;
++            streetY.value = y;
++        }
++        open();
++        check();
++    }
++
++    onClosed: mapCtrl.cindersClearHouseMake()
++
++    contentItem: Flickable {
++        contentHeight: body.implicitHeight + 24
++        clip: true
++        Column {
++            id: body
++            x: 12
++            y: 12
++            width: dialog.width - 48
++            spacing: 6
++
++            Row {
++                spacing: 6
++                Text {
++                    width: 140
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: "Street (Rua)"
++                    color: "#c9d1d9"
++                }
++                DmeTextField {
++                    id: streetField
++                    width: 200
++                    text: saved.street
++                }
++                DmeButton {
++                    objectName: "cindersHouseCheck"
++                    text: "Check"
++                    enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                    onClicked: dialog.check()
++                }
++            }
++            Row {
++                spacing: 6
++                DmeCheckBox {
++                    id: streetPoint
++                    text: "Main door nearest"
++                    checked: false
++                }
++                DmeSpinBox {
++                    id: streetX
++                    width: 90
++                    from: 0
++                    to: 65535
++                }
++                DmeSpinBox {
++                    id: streetY
++                    width: 90
++                    from: 0
++                    to: 65535
++                }
++            }
++            DmeCheckBox {
++                text: "Check the roof (floors 1-7) (Verificar o telhado)"
++                checked: saved.checkRoof
++                onClicked: saved.checkRoof = !saved.checkRoof
++            }
++            Text {
++                text: "Rent table (Tabela de aluguel)"
++                color: "#e6edf3"
++                font.bold: true
++            }
++            Grid {
++                columns: 4
++                columnSpacing: 6
++                rowSpacing: 4
++                Text { text: "Base"; color: "#8b949e"; width: 90 }
++                DmeSpinBox { width: 110; from: 0; to: 10000000; value: saved.rentBase; onValueModified: saved.rentBase = value }
++                Text { text: "Per SQM"; color: "#8b949e"; width: 90 }
++                DmeSpinBox { width: 110; from: 0; to: 1000000; value: saved.rentPerSqm; onValueModified: saved.rentPerSqm = value }
++                Text { text: "Per bed"; color: "#8b949e"; width: 90 }
++                DmeSpinBox { width: 110; from: 0; to: 1000000; value: saved.rentPerBed; onValueModified: saved.rentPerBed = value }
++                Text { text: "Round to"; color: "#8b949e"; width: 90 }
++                DmeSpinBox { width: 110; from: 1; to: 100000; value: saved.rentRoundTo; onValueModified: saved.rentRoundTo = value }
++                Text { text: "Minimum"; color: "#8b949e"; width: 90 }
++                DmeSpinBox { width: 110; from: 0; to: 10000000; value: saved.rentMin; onValueModified: saved.rentMin = value }
++            }
++            Rectangle {
++                width: parent.width
++                height: 1
++                color: "#30363d"
++            }
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                color: "#c9d1d9"
++                visible: dialog.info.sqm !== undefined
++                text: dialog.info.sqm === undefined ? "" : dialog.info.sqm + " SQM (" + dialog.info.floorSqm + " inside, " + dialog.info.doors + " door(s)), "
++                      + dialog.info.beds + " bed(s) from " + dialog.info.bedCells + " bed tile(s), rent estimate " + dialog.info.rent
++                      + (dialog.info.entry ? ", entry " + dialog.info.entry.x + ", " + dialog.info.entry.y + ", " + dialog.info.entry.z : "")
++            }
++            Row {
++                spacing: 6
++                Text {
++                    width: 140
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: "Name (Nome)"
++                    color: "#c9d1d9"
++                }
++                DmeTextField {
++                    id: nameField
++                    width: 240
++                }
++            }
++            Row {
++                spacing: 6
++                Text {
++                    width: 140
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: "House id"
++                    color: "#c9d1d9"
++                }
++                DmeSpinBox {
++                    id: idSpin
++                    width: 110
++                    from: 1
++                    to: 999999
++                }
++                Text {
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: "Rent (Aluguel)"
++                    color: "#c9d1d9"
++                }
++                DmeSpinBox {
++                    id: rentSpin
++                    width: 120
++                    from: 0
++                    to: 100000000
++                }
++            }
++            Row {
++                spacing: 6
++                visible: dialog.towns.length > 0
++                Text {
++                    width: 140
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: "Town (Cidade)"
++                    color: "#c9d1d9"
++                }
++                DmeComboBox {
++                    id: townCombo
++                    width: 240
++                    model: dialog.towns.map(t => t.id + " " + t.name)
++                    currentIndex: Math.max(0, dialog.towns.findIndex(t => t.id === saved.townId))
++                    onActivated: index => saved.townId = dialog.towns[index].id
++                }
++            }
++            Text {
++                text: "Problems (Problemas)"
++                color: "#e6edf3"
++                font.bold: true
++                visible: problemList.count > 0
++            }
++            Repeater {
++                id: problemList
++                model: dialog.info.problems ? dialog.info.problems : []
++                delegate: Column {
++                    required property var modelData
++                    width: body.width
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: (modelData.blocking ? "Blocking: " : "Warning: ") + modelData.label + " - " + modelData.detail
++                        color: modelData.blocking ? "#f85149" : "#f0a020"
++                        font.pixelSize: 11
++                    }
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: "Fix: " + modelData.fix
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++            }
++            Row {
++                spacing: 6
++                DmeButton {
++                    text: "Go to gap"
++                    visible: !!dialog.info.hasGap
++                    onClicked: dialog.mapCtrl.centerOnPosition(dialog.info.gap.x, dialog.info.gap.y, dialog.info.gap.z)
++                }
++                DmeButton {
++                    objectName: "cindersHouseCreate"
++                    text: "Create"
++                    enabled: Backend.otbmReader.loaded && dialog.info.ok === true && nameField.text.trim() !== ""
++                    onClicked: dialog.create()
++                }
++                DmeButton {
++                    text: "Undo"
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: dialog.mapCtrl.undo()
++                }
++                DmeButton {
++                    text: "Clear marks"
++                    onClicked: dialog.mapCtrl.cindersClearHouseMake()
++                }
++                DmeButton {
++                    text: "Close"
++                    onClicked: dialog.close()
++                }
++            }
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                color: "#c9d1d9"
++                text: dialog.logText
++            }
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersHouseMakeDialogTool.qml b/editor/qml/tools/CindersHouseMakeDialogTool.qml
+new file mode 100644
+index 0000000..f79b284
+--- /dev/null
++++ b/editor/qml/tools/CindersHouseMakeDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersHouseMakeDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersHouseMakeLoader.active = false)
++}
+diff --git a/libs/otformats/otbmreader.cpp b/libs/otformats/otbmreader.cpp
+index 4828273..2fb7324 100644
+--- a/libs/otformats/otbmreader.cpp
++++ b/libs/otformats/otbmreader.cpp
+@@ -1942,6 +1942,19 @@ int OtbmReader::addHouse(int townId)
+     return static_cast<int>(maxId + 1);
+ }
+ 
++int OtbmReader::addHouseWithId(int id, int townId, const QString &name)
++{
++    if (id <= 0 || houseById(id)) return 0;
++    OtbmHouse h;
++    h.id = static_cast<uint32_t>(id);
++    h.name = name.isEmpty() ? QStringLiteral("Unnamed House #%1").arg(id) : name;
++    h.townId = townId;
++    m_houses.push_back(std::move(h));
++    m_housesModified = true;
++    emit mapChanged();
++    return id;
++}
++
+ void OtbmReader::setHouseTownId(int id, int townId)
+ {
+     OtbmHouse *h = houseById(id);
+diff --git a/libs/otformats/otbmreader.h b/libs/otformats/otbmreader.h
+index 6ac9a0c..7bd0a13 100644
+--- a/libs/otformats/otbmreader.h
++++ b/libs/otformats/otbmreader.h
+@@ -437,6 +437,8 @@ public:
+ 
+     Q_INVOKABLE QVariantList housesList() const;
+     Q_INVOKABLE int addHouse(int townId);
++    // Cinders of Chaos: a new house with the id asked (0 when the id is taken or out of range)
++    int addHouseWithId(int id, int townId, const QString &name);
+     Q_INVOKABLE void removeHouse(int id);
+     Q_INVOKABLE void setHouseName(int id, const QString &name);
+     Q_INVOKABLE void setHouseRent(int id, int rent);
+diff --git a/libs/otformats/otbreader.cpp b/libs/otformats/otbreader.cpp
+index 1717540..aa8e4d0 100644
+--- a/libs/otformats/otbreader.cpp
++++ b/libs/otformats/otbreader.cpp
+@@ -490,6 +490,11 @@ int OtbReader::decayDurationForServerId(int serverId) const
+     return m_itemsXml ? m_itemsXml->decayDurationForServerId(serverId) : 0;
+ }
+ 
++QString OtbReader::typeForServerId(int serverId) const
++{
++    return m_itemsXml ? m_itemsXml->typeForServerId(serverId) : QString();
++}
++
+ QString OtbReader::nameForServerId(int serverId) const
+ {
+ 
+diff --git a/libs/otformats/otbreader.h b/libs/otformats/otbreader.h
+index 496ad67..5a0308d 100644
+--- a/libs/otformats/otbreader.h
++++ b/libs/otformats/otbreader.h
+@@ -132,6 +132,7 @@ public:
+     Q_INVOKABLE int rotateToForServerId(int serverId) const;
+     int decayToForServerId(int serverId) const;       // Cinders of Chaos: items.xml decayTo, 0 when none
+     int decayDurationForServerId(int serverId) const; // items.xml duration in seconds, 0 when none
++    QString typeForServerId(int serverId) const;      // Cinders of Chaos: items.xml type ("door", "bed"...), empty when none
+     Q_INVOKABLE QVariantMap detailsAt(int row) const;
+     Q_INVOKABLE QVariantMap findItems(const QVariantMap &query) const;
+ 

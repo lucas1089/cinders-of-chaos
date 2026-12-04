@@ -1,0 +1,1359 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 11:01:00 +0000
+Subject: [PATCH 2/5] Replace items: rules that replace, remove or swap items
+ with filters
+
+Tools > "Replace and swap items... (Trocar e substituir itens...)"
+shows a panel, docked left or right of the map like Check reach, or
+floating (components/CindersReplacePanel.qml). It holds a list of
+rules (add, remove, move up and down); each rule has a name, a kind
+and its fields:
+
+- Replace: from an id, an id range ("1234-1240") or a name text (the
+  items whose name holds it, any case), to a list of ids with weights
+  ("4526:3, 4527:1"); an id 0 there removes.
+- Remove: the matches go.
+- Swap A/B: every A becomes B and every B becomes A.
+- Filters: on ground ids, near ids (the eight tiles round, and the tile
+  itself when ticked), a chance 0-100 %, skip house tiles, the layer
+  (ground and items, ground only, items only) and keep order (off: the
+  new item goes on top of the stack).
+
+The scope is the selection or the whole map, read in blocks of
+128 x 128 tiles of one floor as the auto brushes of 0055 read it, each
+with a ring of one tile round it so the near filter sees across a
+block edge. Rules run in order, each on the map as the rule before
+left it; the random numbers come from the seed field and the map
+position, so the selection and the whole map give the same tiles.
+
+Preview gives the edits per rule (also on each row of the list) and
+names the refused rules with the reason (nothing to match, nothing to
+place, a range backwards, a chance out of 0-100, weights that sum to
+0, a swap of one id with itself); the first 200 edits are listed and
+marked orange on the overlay of 0061, a double-click goes to one.
+Apply lays them in one undo step: an id is changed in place (its
+attributes stay), removals go from the top of the stack down, and a
+changed ground is bordered again by the editor's own logic on the floor
+shown (the status line counts grounds changed on other floors). An edit
+whose tile no longer holds the id read is skipped and counted.
+
+A rule set is saved and loaded by name as JSON in the settings folder
+(cinders_replace/NAME.json), in the form cindersReplaceRun() takes.
+
+The rule (matching by id, range and name, the weighted pick seeded by
+map position, the filters, the stack order, the refused rules) is a
+plain C++17 header without Qt: editor/core/cindersreplace.h.
+
+MapView gains cindersReplaceRun(), cindersClearReplace(),
+cindersReplaceSets(), cindersReplaceSaveSet() and
+cindersReplaceLoadSet() (editor/map/mapview_cindersreplace.cpp). One
+new hotkey command, unbound.
+
+Result: nothing changes until Apply is pressed.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/cindersreplace.h                  | 273 +++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   9 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersreplace.cpp         | 357 ++++++++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  38 ++
+ editor/qml/components/CindersReplacePanel.qml | 453 ++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml         |  11 +
+ 11 files changed, 1147 insertions(+)
+ create mode 100644 editor/core/cindersreplace.h
+ create mode 100644 editor/map/mapview_cindersreplace.cpp
+ create mode 100644 editor/qml/components/CindersReplacePanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8d8bdc4..f868464 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -203,6 +203,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersthin.cpp
+     editor/map/mapview_cinderslink.cpp
+     editor/map/mapview_cindershouse.cpp
++    editor/map/mapview_cindersreplace.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -234,6 +235,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersthin.h
+     editor/core/cinderslink.h
+     editor/core/cindershousemake.h
++    editor/core/cindersreplace.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 41a0b23..4b25a35 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -90,6 +90,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersMapErrorsPanel.qml
+     editor/qml/components/CindersAutoBrushPanel.qml
+     editor/qml/components/CindersReachPanel.qml
++    editor/qml/components/CindersReplacePanel.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cindersreplace.h b/editor/core/cindersreplace.h
+new file mode 100644
+index 0000000..ccc5b91
+--- /dev/null
++++ b/editor/core/cindersreplace.h
+@@ -0,0 +1,273 @@
++#ifndef CINDERSREPLACE_H
++#define CINDERSREPLACE_H
++
++// Batch replace with filters for the map editor (Cinders of Chaos): rules that turn ids into a weighted list of ids,
++// remove them, or swap two ids, on a tile grid, with filters. Seeded per map position, so a selection gives the same
++// tiles as the whole map.
++//
++// Header only, plain C++17 (cinderstilecore.h for the Grid, hashing and the weighted pick): no Qt, tested by
++// cinders mapeditor/tools/replace_core_test.cpp.
++//
++//  - Rule::Replace: matches an id, an id range (from..to, both included) or a name substring (case does not matter,
++//    names from Options::names). The match becomes a weighted pick of `to`, or goes away (`remove`). An entry of `to`
++//    with id 0 also removes.
++//  - Rule::Swap: every A becomes B and every B becomes A (chance and filters as above).
++//  - Filters: `onGround` (the tile's ground is one of these ids: a ground family), `nearIds` (one of the 8
++//    neighbours, or the tile itself when `nearSelf`, holds one of these ids), the selection mask (Options::mask, when
++//    set), `chance` 0-100 %, `skipHouse` (Options::houses), `layer` (ground, items or both).
++//  - Stack order: `keepOrder` (default) replaces an item where it lies; off, the new item goes on top of the stack.
++//  - Rules run one after another in the given order; each rule reads the grid as the rule before left it, and its own
++//    neighbour filter reads the grid as it was before the rule, so the order of the tiles never matters.
++//  - Output: the new grid, the edits per cell (map position, rule, layer slot, from, to; to 0 = removed) and the count
++//    of edits per rule. A bad rule (nothing to match, nothing to place, a range backwards, a chance out of 0-100,
++//    weights that sum to 0, a swap of one id with itself) is named in `refused` and left out.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_replace {
++
++struct Target {
++    int id = 0; // 0 = remove
++    int weight = 1;
++};
++
++enum class Layer { Any, Ground, Items };
++
++struct Rule {
++    enum Kind { Replace, Swap };
++    Kind kind = Replace;
++    std::string name; // shown in the panel and the salt of its random numbers
++    // match (Replace)
++    int fromId = 0;
++    int fromTo = 0;          // 0: a single id; else the last id of the range fromId..fromTo
++    std::string nameHas;     // a name substring
++    std::vector<Target> to;  // weighted ids
++    bool remove = false;
++    // Swap
++    int swapA = 0, swapB = 0;
++    // filters
++    std::vector<int> onGround;
++    std::vector<int> nearIds;
++    bool nearSelf = false;
++    int chance = 100;
++    bool skipHouse = false;
++    Layer layer = Layer::Any;
++    bool keepOrder = true;
++};
++
++struct Options {
++    uint32_t seed = 1;
++    int ox = 0, oy = 0;                  // map position of grid cell (0, 0)
++    std::vector<uint8_t> mask;           // empty = everywhere
++    std::vector<int> houses;             // house id per cell, empty = none
++    std::map<int, std::string> names;    // item names for nameHas
++};
++
++struct Edit {
++    int x = 0, y = 0;  // map position
++    int rule = 0;      // index in the rule list
++    int slot = 0;      // -1 ground, else the index in the item stack before the edit
++    int from = 0, to = 0;
++};
++
++struct Refusal {
++    int rule = 0;
++    std::string reason;
++};
++
++struct Result {
++    cinders_tile::Grid grid;
++    std::vector<Edit> edits;
++    std::vector<int> counts; // edits per rule (0 for a refused one)
++    std::vector<Refusal> refused;
++};
++
++inline cinders_tile::Label panelTitle() { return {"Replace items", "Substituir itens"}; }
++inline cinders_tile::Label kindLabel(Rule::Kind k)
++{
++    return k == Rule::Swap ? cinders_tile::Label{"Swap A and B", "Trocar A e B"}
++                           : cinders_tile::Label{"Replace", "Substituir"};
++}
++
++inline std::string lower(const std::string &s)
++{
++    std::string o = s;
++    for (auto &c : o) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return o;
++}
++
++// why a rule cannot run, "" when it can
++inline std::string checkRule(const Rule &r)
++{
++    if (r.chance < 0 || r.chance > 100) return "chance " + std::to_string(r.chance) + " is not 0-100";
++    if (r.kind == Rule::Swap) {
++        if (r.swapA <= 0 || r.swapB <= 0) return "swap needs two ids above 0";
++        if (r.swapA == r.swapB) return "swap of " + std::to_string(r.swapA) + " with itself";
++        return "";
++    }
++    if (r.fromId <= 0 && r.nameHas.empty()) return "nothing to match (no id, range or name)";
++    if (r.fromId < 0 || r.fromTo < 0) return "negative id";
++    if (r.fromTo != 0 && r.fromTo < r.fromId)
++        return "range " + std::to_string(r.fromId) + "-" + std::to_string(r.fromTo) + " runs backwards";
++    if (!r.remove) {
++        if (r.to.empty()) return "nothing to place (no target and not remove)";
++        long total = 0;
++        for (const auto &t : r.to) {
++            if (t.id < 0) return "negative target id";
++            if (t.weight > 0) total += t.weight;
++        }
++        if (total <= 0) return "target weights sum to 0";
++    }
++    return "";
++}
++
++namespace detail {
++
++inline bool matches(const Rule &r, int id, const Options &o, std::map<int, bool> &nameCache)
++{
++    if (id <= 0) return false;
++    if (r.fromId > 0) {
++        if (r.fromTo == 0 ? id == r.fromId : id >= r.fromId && id <= r.fromTo) return true;
++    }
++    if (!r.nameHas.empty()) {
++        auto c = nameCache.find(id);
++        if (c != nameCache.end()) return c->second;
++        auto it = o.names.find(id);
++        const bool hit = it != o.names.end() && lower(it->second).find(lower(r.nameHas)) != std::string::npos;
++        nameCache[id] = hit;
++        return hit;
++    }
++    return false;
++}
++
++inline bool contains(const std::vector<int> &v, int id) { return std::find(v.begin(), v.end(), id) != v.end(); }
++
++} // namespace detail
++
++inline Result run(const std::vector<Rule> &rules, const cinders_tile::Grid &in, const Options &o)
++{
++    Result res;
++    res.grid = in;
++    res.counts.assign(rules.size(), 0);
++    const size_t n = static_cast<size_t>(std::max(0, in.w * in.h));
++    if (in.t.size() != n) {
++        res.refused.push_back({-1, "grid of " + std::to_string(in.w) + " x " + std::to_string(in.h) + " holds " +
++                                       std::to_string(in.t.size()) + " tiles"});
++        return res;
++    }
++    const bool useMask = !o.mask.empty();
++    if (useMask && o.mask.size() != n) {
++        res.refused.push_back({-1, "mask of " + std::to_string(o.mask.size()) + " cells for " + std::to_string(n)});
++        return res;
++    }
++    const bool useHouses = !o.houses.empty();
++    if (useHouses && o.houses.size() != n) {
++        res.refused.push_back({-1, "house list of " + std::to_string(o.houses.size()) + " cells for " + std::to_string(n)});
++        return res;
++    }
++    for (size_t ri = 0; ri < rules.size(); ++ri) {
++        const Rule &r = rules[ri];
++        const std::string why = checkRule(r);
++        if (!why.empty()) {
++            res.refused.push_back({static_cast<int>(ri), (r.name.empty() ? "rule " + std::to_string(ri + 1) : r.name) + ": " + why});
++            continue;
++        }
++        const cinders_tile::Grid before = res.grid; // the neighbour filter reads this
++        const uint32_t salt = cinders_tile::saltOf(r.name.empty() ? "rule" + std::to_string(ri) : r.name);
++        std::vector<int> weights;
++        for (const auto &t : r.to) weights.push_back(t.weight);
++        std::map<int, bool> nameCache;
++        auto hit = [&](int id) {
++            if (r.kind == Rule::Swap) return id == r.swapA || id == r.swapB;
++            return detail::matches(r, id, o, nameCache);
++        };
++        for (int y = 0; y < in.h; ++y)
++            for (int x = 0; x < in.w; ++x) {
++                const size_t i = static_cast<size_t>(y * in.w + x);
++                if (useMask && !o.mask[i]) continue;
++                if (r.skipHouse && useHouses && o.houses[i] != 0) continue;
++                const cinders_tile::Tile &old = before.at(x, y);
++                if (!r.onGround.empty() && !detail::contains(r.onGround, old.ground)) continue;
++                if (!r.nearIds.empty()) {
++                    bool near = false;
++                    for (int dy = -1; dy <= 1 && !near; ++dy)
++                        for (int dx = -1; dx <= 1 && !near; ++dx) {
++                            if (dx == 0 && dy == 0 && !r.nearSelf) continue;
++                            for (int id : r.nearIds)
++                                if (before.has(x + dx, y + dy, id)) {
++                                    near = true;
++                                    break;
++                                }
++                        }
++                    if (!near) continue;
++                }
++                const int mx = o.ox + x, my = o.oy + y;
++                // the new value of one slot (slot -1 ground), or -1 for no change
++                auto decide = [&](int id, int slot) -> int {
++                    if (!hit(id)) return -1;
++                    const uint32_t s2 = salt + static_cast<uint32_t>(slot + 1) * 0x9e37u;
++                    if (r.chance < 100 && cinders_tile::unit(o.seed, mx, my, s2) * 100.0 >= r.chance) return -1;
++                    if (r.kind == Rule::Swap) return id == r.swapA ? r.swapB : r.swapA;
++                    if (r.remove) return 0;
++                    const int k = cinders_tile::pickWeighted(weights, cinders_tile::unit(o.seed, mx, my, s2 ^ 0x5bd1e995u));
++                    return k < 0 ? -1 : r.to[static_cast<size_t>(k)].id;
++                };
++                cinders_tile::Tile &t = res.grid.at(x, y);
++                if (r.layer != Layer::Items && t.ground > 0) {
++                    const int nv = decide(t.ground, -1);
++                    if (nv >= 0 && nv != t.ground) {
++                        res.edits.push_back({mx, my, static_cast<int>(ri), -1, t.ground, nv});
++                        ++res.counts[ri];
++                        t.ground = nv;
++                    }
++                }
++                if (r.layer != Layer::Ground) {
++                    std::vector<int> kept;
++                    std::vector<int> onTop;
++                    for (size_t k = 0; k < t.items.size(); ++k) {
++                        const int id = t.items[k];
++                        const int nv = decide(id, static_cast<int>(k));
++                        if (nv < 0 || nv == id) {
++                            kept.push_back(id);
++                            continue;
++                        }
++                        res.edits.push_back({mx, my, static_cast<int>(ri), static_cast<int>(k), id, nv});
++                        ++res.counts[ri];
++                        if (nv == 0) continue;
++                        if (r.keepOrder) kept.push_back(nv);
++                        else onTop.push_back(nv);
++                    }
++                    kept.insert(kept.end(), onTop.begin(), onTop.end());
++                    t.items = kept;
++                }
++            }
++    }
++    return res;
++}
++
++// a short line per rule for the panel ("Replace 1234 -> 3 ids: 812 tiles")
++inline std::string report(const std::vector<Rule> &rules, const Result &res, bool pt)
++{
++    std::string s;
++    for (size_t i = 0; i < rules.size(); ++i) {
++        const Rule &r = rules[i];
++        const cinders_tile::Label k = kindLabel(r.kind);
++        s += pt ? k.pt : k.en;
++        s += " " + (r.name.empty() ? std::to_string(i + 1) : r.name) + ": " + std::to_string(i < res.counts.size() ? res.counts[i] : 0) +
++             (pt ? " troca(s)\n" : " edit(s)\n");
++    }
++    for (const auto &f : res.refused) s += (pt ? "Recusada: " : "Refused: ") + f.reason + "\n";
++    return s;
++}
++
++} // namespace cinders_replace
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index d0fe6ac..eebb2bc 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -86,6 +86,7 @@ const Command commands[] = {
+     {"thin_decoration", "Thin Decoration", "Tools", "", "editor"},
+     {"floor_links", "Floor Links", "Tools", "", "editor"},
+     {"make_house", "Make House from Selection", "Tools", "", "editor"},
++    {"replace_swap_items", "Replace and Swap Items", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index d596f4e..3f26b57 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1093,6 +1093,15 @@ public:
+     // tiles and entry set in one undo step; a blocking problem refuses it.
+     Q_INVOKABLE QVariantMap cindersMakeHouse(const QVariantMap &options);
+     Q_INVOKABLE void cindersClearHouseMake();
++    // Replace and swap items (mapview_cindersreplace.cpp, editor/core/cindersreplace.h): a list of rules (replace an id,
++    // a range or a name by weighted ids, remove, swap A and B; filters) on the selection or the whole map, read in
++    // blocks of 128 x 128; "preview" counts and marks the first 200 edits, else one undo step. Rule sets are kept as
++    // JSON in the settings folder.
++    Q_INVOKABLE QVariantMap cindersReplaceRun(const QVariantList &rules, const QVariantMap &options);
++    Q_INVOKABLE void cindersClearReplace();
++    Q_INVOKABLE QStringList cindersReplaceSets() const;
++    Q_INVOKABLE bool cindersReplaceSaveSet(const QString &name, const QVariantList &rules);
++    Q_INVOKABLE QVariantList cindersReplaceLoadSet(const QString &name);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 5cbf41f..ca681bf 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -33,6 +33,7 @@
+ #include "cindersthin.h"
+ #include "cinderslink.h"
+ #include "cindershousemake.h"
++#include "cindersreplace.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersreplace.cpp b/editor/map/mapview_cindersreplace.cpp
+new file mode 100644
+index 0000000..fb17fa4
+--- /dev/null
++++ b/editor/map/mapview_cindersreplace.cpp
+@@ -0,0 +1,357 @@
++// Cinders of Chaos: Tools > "Replace and swap items..." (editor/core/cindersreplace.h). A list of rules runs on the
++// selection or on the whole map: each turns an id, an id range or the items whose name holds a text into a weighted
++// list of ids, removes them, or swaps two ids, with filters (on a ground, near ids, a chance, house tiles skipped, the
++// ground or the items only, the stack order kept). The map is read in blocks of 128 x 128 tiles of one floor, as the
++// auto brushes read it, each with a ring of one tile round it so the "near" filter sees across a block edge; the
++// random numbers come from the seed and the map position, so a selection gives the same tiles as the whole map.
++// Preview counts the edits per rule, names the refused rules and marks the first 200 edits; Apply is one undo step.
++// Rule sets are saved as JSON files in the settings folder (cinders_replace/NAME.json).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QRegularExpression>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QSet>
++#include <QSettings>
++#include <algorithm>
++#include <set>
++
++namespace crp = cinders_replace;
++namespace ct = cinders_tile;
++
++namespace {
++
++constexpr int kReplaceBlock = 128;    // tiles a block side, as the auto brushes read the map
++constexpr int kReplaceMarks = 200;    // the first edits marked on the map and listed
++constexpr uint32_t kReplacePreview = 0xc0f0883eu; // orange
++constexpr uint32_t kReplaceDone = 0xa040c057u;    // green
++
++std::vector<int> idsOf(const QVariant &v)
++{
++    std::vector<int> out;
++    for (const QVariant &e : v.toList())
++        if (e.toInt() > 0 && e.toInt() < 65536) out.push_back(e.toInt());
++    return out;
++}
++
++crp::Rule ruleOf(const QVariantMap &m)
++{
++    crp::Rule r;
++    r.kind = m.value(QStringLiteral("kind")).toString() == QLatin1String("swap") ? crp::Rule::Swap : crp::Rule::Replace;
++    r.name = m.value(QStringLiteral("name")).toString().trimmed().toStdString();
++    r.fromId = m.value(QStringLiteral("fromId")).toInt();
++    r.fromTo = m.value(QStringLiteral("fromTo")).toInt();
++    r.nameHas = m.value(QStringLiteral("nameHas")).toString().trimmed().toStdString();
++    for (const QVariant &v : m.value(QStringLiteral("to")).toList()) {
++        const QVariantMap t = v.toMap();
++        r.to.push_back({t.value(QStringLiteral("id")).toInt(), t.value(QStringLiteral("weight"), 1).toInt()});
++    }
++    r.remove = m.value(QStringLiteral("remove")).toBool();
++    r.swapA = m.value(QStringLiteral("swapA")).toInt();
++    r.swapB = m.value(QStringLiteral("swapB")).toInt();
++    r.onGround = idsOf(m.value(QStringLiteral("onGround")));
++    r.nearIds = idsOf(m.value(QStringLiteral("nearIds")));
++    r.nearSelf = m.value(QStringLiteral("nearSelf")).toBool();
++    r.chance = m.value(QStringLiteral("chance"), 100).toInt();
++    r.skipHouse = m.value(QStringLiteral("skipHouse")).toBool();
++    const QString layer = m.value(QStringLiteral("layer")).toString();
++    r.layer = layer == QLatin1String("ground") ? crp::Layer::Ground : layer == QLatin1String("items") ? crp::Layer::Items : crp::Layer::Any;
++    r.keepOrder = m.value(QStringLiteral("keepOrder"), true).toBool();
++    return r;
++}
++
++QString setsFolder()
++{
++    const QSettings settings;
++    return QFileInfo(settings.fileName()).absolutePath() + QStringLiteral("/cinders_replace");
++}
++
++QString setFile(const QString &name)
++{
++    QString clean = name.trimmed();
++    clean.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9 _-]")), QStringLiteral("_"));
++    return clean.isEmpty() ? QString() : setsFolder() + QLatin1Char('/') + clean + QStringLiteral(".json");
++}
++
++} // namespace
++
++// rules: [{kind "replace" | "swap", name, fromId, fromTo, nameHas, to [{id, weight}], remove, swapA, swapB, onGround [ids],
++// nearIds [ids], nearSelf, chance, skipHouse, layer "any" | "ground" | "items", keepOrder}]; options: scope "selection" or
++// "map", seed, preview
++QVariantMap MapView::cindersReplaceRun(const QVariantList &rules, const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    if (rules.isEmpty()) return fail(QStringLiteral("Replace items: add a rule first."));
++    const bool selection = options.value(QStringLiteral("scope")).toString() == QLatin1String("selection");
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++    std::vector<crp::Rule> list;
++    bool byName = false;
++    for (const QVariant &v : rules) {
++        list.push_back(ruleOf(v.toMap()));
++        byName = byName || !list.back().nameHas.empty();
++    }
++    crp::Options o;
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    QVariantList refused;
++    for (size_t i = 0; i < list.size(); ++i) {
++        const std::string why = crp::checkRule(list[i]);
++        if (!why.empty())
++            refused.append(QVariantMap{{QStringLiteral("rule"), static_cast<int>(i)},
++                                       {QStringLiteral("reason"), QStringLiteral("%1: %2").arg(list[i].name.empty() ? QStringLiteral("rule %1").arg(i + 1) : QString::fromStdString(list[i].name), QString::fromStdString(why))}});
++    }
++
++    struct BlockEdits {
++        int z = 7;
++        std::vector<crp::Edit> edits;
++    };
++    std::vector<BlockEdits> found;
++    std::vector<long> counts(list.size(), 0);
++    long total = 0;
++    int blocksRead = 0;
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    {
++        const QSet<quint64> &selected = m_selectionController.selected();
++        if (selection && selected.isEmpty()) return fail(QStringLiteral("Replace items: select an area first, or run it on the whole map."));
++        if (byName && m_otb)
++            for (int id = 1; id < 65536; ++id) {
++                const QString n = m_otb->nameForServerId(id);
++                if (!n.isEmpty()) o.names.emplace(id, n.toStdString());
++            }
++        std::set<quint64> blocks; // z 4 bits, block x and y 16 bits each
++        auto noteBlock = [&](int x, int y, int z) {
++            blocks.insert((static_cast<quint64>(z & 0xf) << 32) | (static_cast<quint64>((x / kReplaceBlock) & 0xffff) << 16)
++                          | static_cast<quint64>((y / kReplaceBlock) & 0xffff));
++        };
++        if (selection)
++            for (quint64 key : selected) noteBlock(selX(key), selY(key), selZ(key));
++        else
++            for (const OtbmTile &tile : m_otbm->tiles()) noteBlock(tile.x, tile.y, tile.z);
++        const int side = kReplaceBlock + 2;
++        for (quint64 b : blocks) {
++            const int z = static_cast<int>((b >> 32) & 0xf);
++            const int bx = static_cast<int>((b >> 16) & 0xffff) * kReplaceBlock, by = static_cast<int>(b & 0xffff) * kReplaceBlock;
++            const int gx0 = bx - 1, gy0 = by - 1; // the ring of one tile round the block
++            ct::Grid grid(side, side);
++            o.ox = gx0;
++            o.oy = gy0;
++            o.mask.assign(static_cast<size_t>(side) * side, 0);
++            o.houses.assign(static_cast<size_t>(side) * side, 0);
++            bool any = false;
++            m_otbm->forEachTileInRegion(std::max(0, gx0), std::max(0, gy0), std::min(65535, gx0 + side - 1),
++                                        std::min(65535, gy0 + side - 1), z, [&](const OtbmTile &tile) {
++                const int gx = tile.x - gx0, gy = tile.y - gy0;
++                if (!grid.in(gx, gy)) return;
++                const size_t i = static_cast<size_t>(gy) * side + gx;
++                ct::Tile &t = grid.at(gx, gy);
++                bool first = true;
++                for (const OtbmMapItem &mi : tile.items) {
++                    if (first && itemCategory(mi.server_id) == 0) t.ground = mi.server_id;
++                    else t.items.push_back(mi.server_id);
++                    first = false;
++                }
++                o.houses[i] = tile.is_house ? static_cast<int>(tile.house_id) : 0;
++                const bool core = gx >= 1 && gy >= 1 && gx <= kReplaceBlock && gy <= kReplaceBlock;
++                if (core && (!selection || selected.contains(selKey(tile.x, tile.y, z)))) {
++                    o.mask[i] = 1;
++                    any = true;
++                }
++            });
++            if (!any) continue;
++            ++blocksRead;
++            crp::Result r = crp::run(list, grid, o);
++            if (r.edits.empty()) continue;
++            for (size_t i = 0; i < r.counts.size() && i < counts.size(); ++i) counts[i] += r.counts[i];
++            total += static_cast<long>(r.edits.size());
++            found.push_back({z, std::move(r.edits)});
++        }
++    }
++
++    // the first edits: listed and marked
++    QVariantList shown;
++    CindersRuleState &st = cindersState();
++    for (auto it = st.marks.begin(); it != st.marks.end();)
++        it = it->first.rfind("replace:", 0) == 0 ? st.marks.erase(it) : std::next(it);
++    for (const BlockEdits &be : found)
++        for (const crp::Edit &e : be.edits) {
++            if (shown.size() >= kReplaceMarks) break;
++            shown.append(QVariantMap{{QStringLiteral("x"), e.x}, {QStringLiteral("y"), e.y}, {QStringLiteral("z"), be.z},
++                                     {QStringLiteral("rule"), e.rule}, {QStringLiteral("from"), e.from}, {QStringLiteral("to"), e.to}});
++            CindersRuleState::MarkLayer l;
++            l.x0 = e.x;
++            l.y0 = e.y;
++            l.z = be.z;
++            l.w = l.h = 1;
++            l.argb.assign(1, preview ? kReplacePreview : kReplaceDone);
++            st.marks["replace:" + std::to_string(shown.size())] = std::move(l);
++        }
++    emit cindersMarksChanged();
++
++    long done = 0, skipped = 0, otherFloors = 0;
++    if (!preview && total > 0) {
++        const int shownFloor = m_navigationController.floor();
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (const BlockEdits &be : found) {
++            const int z = be.z;
++            size_t i = 0;
++            while (i < be.edits.size()) {
++                // one rule on one tile: the edits of its ground and its stack, slots as the rule saw them
++                size_t j = i;
++                while (j < be.edits.size() && be.edits[j].rule == be.edits[i].rule && be.edits[j].x == be.edits[i].x
++                       && be.edits[j].y == be.edits[i].y)
++                    ++j;
++                const int x = be.edits[i].x, y = be.edits[i].y;
++                const crp::Rule &rule = list[static_cast<size_t>(be.edits[i].rule)];
++                const OtbmTile *tile = m_otbm->tileAt(x, y, z);
++                if (!tile) {
++                    skipped += static_cast<long>(j - i);
++                    i = j;
++                    continue;
++                }
++                const int base = !tile->items.empty() && itemCategory(tile->items[0].server_id) == 0 ? 1 : 0;
++                auto idAt = [&](int index) -> int {
++                    const OtbmTile *t = m_otbm->tileAt(x, y, z);
++                    return t && index >= 0 && index < static_cast<int>(t->items.size()) ? t->items[static_cast<size_t>(index)].server_id : -1;
++                };
++                std::vector<const crp::Edit *> items;
++                const crp::Edit *ground = nullptr;
++                for (size_t k = i; k < j; ++k) {
++                    if (be.edits[k].slot < 0) ground = &be.edits[k];
++                    else if (idAt(base + be.edits[k].slot) == be.edits[k].from) items.push_back(&be.edits[k]);
++                    else ++skipped;
++                }
++                // replaced in place first (attributes kept), then removals from the top down, then moves to the top
++                for (const crp::Edit *e : items)
++                    if (e->to > 0 && m_otbm->setItemServerIdAt(x, y, z, base + e->slot, static_cast<uint16_t>(e->to))) ++done;
++                std::vector<int> removedSlots;
++                for (auto it = items.rbegin(); it != items.rend(); ++it)
++                    if ((*it)->to == 0 && m_otbm->removeItemAt(x, y, z, base + (*it)->slot)) {
++                        ++done;
++                        removedSlots.push_back((*it)->slot);
++                    }
++                if (!rule.keepOrder) {
++                    int moved = 0;
++                    for (const crp::Edit *e : items) {
++                        if (e->to == 0) continue;
++                        const long below = std::count_if(removedSlots.begin(), removedSlots.end(), [&](int s) { return s < e->slot; });
++                        const OtbmTile *t = m_otbm->tileAt(x, y, z);
++                        if (!t) break;
++                        const int pos = base + e->slot - static_cast<int>(below) - moved;
++                        m_otbm->moveItemAt(x, y, z, pos, static_cast<int>(t->items.size()) - 1);
++                        ++moved;
++                    }
++                }
++                if (ground && idAt(0) == ground->from) {
++                    const bool ok = ground->to == 0 ? m_otbm->removeItemAt(x, y, z, 0)
++                                                    : m_otbm->setItemServerIdAt(x, y, z, 0, static_cast<uint16_t>(ground->to));
++                    if (ok) {
++                        ++done;
++                        if (z == shownFloor)
++                            for (int dy = -1; dy <= 1; ++dy)
++                                for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(x + dx, y + dy));
++                        else ++otherFloors;
++                    }
++                } else if (ground) {
++                    ++skipped;
++                }
++                onTileEdited(x, y, z);
++                i = j;
++            }
++        }
++        cindersEndEdit(save, borderAt);
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++
++    QVariantList perRule;
++    for (size_t i = 0; i < list.size(); ++i)
++        perRule.append(QVariantMap{{QStringLiteral("rule"), static_cast<int>(i)},
++                                   {QStringLiteral("name"), list[i].name.empty() ? QStringLiteral("rule %1").arg(i + 1) : QString::fromStdString(list[i].name)},
++                                   {QStringLiteral("count"), static_cast<qint64>(counts[i])}});
++    QStringList parts;
++    for (size_t i = 0; i < list.size(); ++i)
++        parts << QStringLiteral("%1 %2").arg(list[i].name.empty() ? QStringLiteral("rule %1").arg(i + 1) : QString::fromStdString(list[i].name)).arg(counts[i]);
++    const QString log = QStringLiteral("Replace items %1 (%2, %3 blocks of 128 x 128): %4 edit(s) (%5 troca(s)); %6%7%8%9%10")
++                            .arg(preview ? QStringLiteral("preview") : QStringLiteral("laid"))
++                            .arg(selection ? QStringLiteral("selection") : QStringLiteral("whole map"))
++                            .arg(blocksRead)
++                            .arg(preview ? total : done).arg(preview ? total : done)
++                            .arg(parts.join(QStringLiteral(", ")))
++                            .arg(refused.isEmpty() ? QString() : QStringLiteral("; %1 rule(s) refused").arg(refused.size()))
++                            .arg(skipped ? QStringLiteral("; %1 edit(s) skipped, the tile had changed").arg(skipped) : QString())
++                            .arg(otherFloors ? QStringLiteral("; %1 ground(s) on other floors not bordered again").arg(otherFloors) : QString())
++                            .arg(preview || done == 0 ? QStringLiteral(".") : QStringLiteral(". Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("perRule"), perRule);
++    result.insert(QStringLiteral("refused"), refused);
++    result.insert(QStringLiteral("edits"), shown);
++    result.insert(QStringLiteral("total"), static_cast<qint64>(preview ? total : done));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearReplace()
++{
++    if (!m_cindersState) return;
++    bool any = false;
++    for (auto it = m_cindersState->marks.begin(); it != m_cindersState->marks.end();) {
++        if (it->first.rfind("replace:", 0) == 0) {
++            it = m_cindersState->marks.erase(it);
++            any = true;
++        } else {
++            ++it;
++        }
++    }
++    if (any) emit cindersMarksChanged();
++}
++
++QStringList MapView::cindersReplaceSets() const
++{
++    QStringList out;
++    for (const QString &f : QDir(setsFolder()).entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name))
++        out << f.chopped(5);
++    return out;
++}
++
++bool MapView::cindersReplaceSaveSet(const QString &name, const QVariantList &rules)
++{
++    const QString path = setFile(name);
++    if (path.isEmpty() || !QDir().mkpath(setsFolder())) return false;
++    QFile file(path);
++    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
++    const QJsonDocument doc(QJsonArray::fromVariantList(rules));
++    const bool ok = file.write(doc.toJson(QJsonDocument::Indented)) >= 0;
++    setCindersStatus(ok ? QStringLiteral("Replace items: rule set saved to %1.").arg(path) : QStringLiteral("Replace items: cannot write %1.").arg(path));
++    return ok;
++}
++
++QVariantList MapView::cindersReplaceLoadSet(const QString &name)
++{
++    const QString path = setFile(name);
++    QFile file(path);
++    if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) {
++        setCindersStatus(QStringLiteral("Replace items: cannot read %1.").arg(path));
++        return {};
++    }
++    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
++    if (!doc.isArray()) {
++        setCindersStatus(QStringLiteral("Replace items: %1 holds no list of rules.").arg(path));
++        return {};
++    }
++    return doc.array().toVariantList();
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 3aecd58..831efd7 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -69,6 +69,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("linkOneWay")) return cinders_link::oneWayLabel();
+     if (key == QLatin1String("floorLinks")) return {"Floor Links", "Ligações de andares"};
+     if (key == QLatin1String("makeHouse")) return {"Make house from selection...", "Criar casa da seleção..."};
++    if (key == QLatin1String("replaceItems")) return {"Replace and swap items...", "Trocar e substituir itens..."};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index edbbd61..0fe517e 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -406,6 +406,7 @@ DmeWindow {
+         cindersMapErrorsPrefs: cindersMapErrorsPrefs
+         cindersAutoBrushPrefs: cindersAutoBrushPrefs
+         cindersReachPrefs: cindersReachPrefs
++        cindersReplacePrefs: cindersReplacePrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersThinDialog: cindersThinDialog
+@@ -573,14 +574,28 @@ DmeWindow {
+     }
+     readonly property bool cindersReachDocked: cindersReachPrefs.shown && app.started && cindersReachPrefs.side !== "float"
+     readonly property real cindersReachWidth: Math.min(Math.max(260, cindersReachPrefs.width), Math.max(260, root.width / 3))
++    // Cinders of Chaos: the Replace and swap items panel, docked left or right of the map (after Check reach) or floating
++    Settings {
++        id: cindersReplacePrefs
++        category: "cindersReplace"
++        property bool shown: false
++        property string side: "right"
++        property int width: 360
++        property int floatX: 160
++        property int floatY: 140
++    }
++    readonly property bool cindersReplaceDocked: cindersReplacePrefs.shown && app.started && cindersReplacePrefs.side !== "float"
++    readonly property real cindersReplaceWidth: Math.min(Math.max(320, cindersReplacePrefs.width), Math.max(320, root.width / 3))
+     readonly property real mapLeft: baseMapLeft+(previewDocked && prefs.ingamePreviewDockSide==="left" ? previewDockWidth+6 : 0)
+                                     +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="left" ? cindersMapErrorsWidth+6 : 0)
+                                     +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="left" ? cindersAutoBrushWidth+6 : 0)
+                                     +(cindersReachDocked && cindersReachPrefs.side==="left" ? cindersReachWidth+6 : 0)
++                                    +(cindersReplaceDocked && cindersReplacePrefs.side==="left" ? cindersReplaceWidth+6 : 0)
+     readonly property real mapRight: baseMapRight+(previewDocked && prefs.ingamePreviewDockSide==="right" ? previewDockWidth+6 : 0)
+                                      +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="right" ? cindersMapErrorsWidth+6 : 0)
+                                      +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="right" ? cindersAutoBrushWidth+6 : 0)
+                                      +(cindersReachDocked && cindersReachPrefs.side==="right" ? cindersReachWidth+6 : 0)
++                                     +(cindersReplaceDocked && cindersReplacePrefs.side==="right" ? cindersReplaceWidth+6 : 0)
+     CindersMapErrorsPanel {
+         id: cindersMapErrorsPanel
+         objectName: "cindersMapErrorsPanel"
+@@ -637,6 +652,29 @@ DmeWindow {
+                         - (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "right" ? root.cindersAutoBrushWidth + 6 : 0) - width
+         y: floating ? Math.min(cindersReachPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersReplacePanel {
++        id: cindersReplacePanel
++        objectName: "cindersReplacePanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersReplacePrefs
++        visible: cindersReplacePrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 380 : root.cindersReplaceWidth
++        height: floating ? Math.min(640, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersReplacePrefs.floatX, root.width - 120)
++                    : cindersReplacePrefs.side === "left"
++                      ? root.baseMapLeft + (root.previewDocked && prefs.ingamePreviewDockSide === "left" ? root.previewDockWidth + 6 : 0)
++                        + (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "left" ? root.cindersMapErrorsWidth + 6 : 0)
++                        + (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "left" ? root.cindersAutoBrushWidth + 6 : 0)
++                        + (root.cindersReachDocked && cindersReachPrefs.side === "left" ? root.cindersReachWidth + 6 : 0)
++                      : root.width - root.baseMapRight - (root.previewDocked && prefs.ingamePreviewDockSide === "right" ? root.previewDockWidth + 6 : 0)
++                        - (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "right" ? root.cindersMapErrorsWidth + 6 : 0)
++                        - (root.cindersAutoBrushDocked && cindersAutoBrushPrefs.side === "right" ? root.cindersAutoBrushWidth + 6 : 0)
++                        - (root.cindersReachDocked && cindersReachPrefs.side === "right" ? root.cindersReachWidth + 6 : 0) - width
++        y: floating ? Math.min(cindersReplacePrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+diff --git a/editor/qml/components/CindersReplacePanel.qml b/editor/qml/components/CindersReplacePanel.qml
+new file mode 100644
+index 0000000..a79a5c6
+--- /dev/null
++++ b/editor/qml/components/CindersReplacePanel.qml
+@@ -0,0 +1,453 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: Tools > "Replace and swap items..." (editor/core/cindersreplace.h). A list of rules (add, remove,
++// move up and down) runs in order on the selection or the whole map: each replaces an id, an id range or the items
++// whose name holds a text by weighted ids, removes them, or swaps A and B, with the filters on a ground, near ids, a
++// chance, house tiles skipped, the layer and the stack order. Preview gives the edits per rule and the refused rules
++// and marks the first 200 edits (a double-click goes to one); Apply is one undo step. Rule sets are saved as JSON in
++// the settings folder. Docked left or right of the map, or floating over it.
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var rules: []
++    property int current: -1
++    property var edits: []
++    property var perRule: []
++    property var refused: []
++    property string logText: ""
++    property int seed: 1
++    readonly property bool floating: prefs.side === "float"
++    readonly property var layers: ["any", "ground", "items"]
++    readonly property var kinds: ["replace", "remove", "swap"]
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function blankRule() {
++        return {
++            kind: "replace",
++            name: "Rule " + (rules.length + 1),
++            from: "",
++            nameHas: "",
++            to: "",
++            swapA: 0,
++            swapB: 0,
++            onGround: "",
++            nearIds: "",
++            nearSelf: false,
++            chance: 100,
++            skipHouse: true,
++            layer: "any",
++            keepOrder: true
++        };
++    }
++    function idList(text) {
++        return String(text).split(/[\s,;]+/).map(s => parseInt(s, 10)).filter(n => n > 0 && n < 65536);
++    }
++    // the rule as the map view takes it (cindersReplaceRun) and as the rule set files keep it
++    function toCore(r) {
++        const range = String(r.from).trim().split(/\s*-\s*/);
++        const fromId = range.length > 0 && range[0] !== "" ? parseInt(range[0], 10) || 0 : 0;
++        const fromTo = range.length > 1 ? parseInt(range[1], 10) || 0 : 0;
++        const targets = String(r.to).split(/[\s,;]+/).filter(s => s !== "").map(s => {
++            const p = s.split(":");
++            return {
++                id: parseInt(p[0], 10) || 0,
++                weight: p.length > 1 ? parseInt(p[1], 10) || 0 : 1
++            };
++        });
++        return {
++            kind: r.kind === "swap" ? "swap" : "replace",
++            name: r.name,
++            fromId: fromId,
++            fromTo: fromTo,
++            nameHas: r.nameHas,
++            to: targets,
++            remove: r.kind === "remove",
++            swapA: r.swapA,
++            swapB: r.swapB,
++            onGround: idList(r.onGround),
++            nearIds: idList(r.nearIds),
++            nearSelf: r.nearSelf,
++            chance: r.chance,
++            skipHouse: r.skipHouse,
++            layer: r.layer,
++            keepOrder: r.keepOrder
++        };
++    }
++    function fromCore(c) {
++        const r = blankRule();
++        r.kind = c.kind === "swap" ? "swap" : c.remove ? "remove" : "replace";
++        r.name = c.name || "";
++        r.from = c.fromId ? (c.fromTo ? c.fromId + "-" + c.fromTo : "" + c.fromId) : "";
++        r.nameHas = c.nameHas || "";
++        r.to = (c.to || []).map(t => t.id + (t.weight !== 1 ? ":" + t.weight : "")).join(", ");
++        r.swapA = c.swapA || 0;
++        r.swapB = c.swapB || 0;
++        r.onGround = (c.onGround || []).join(", ");
++        r.nearIds = (c.nearIds || []).join(", ");
++        r.nearSelf = !!c.nearSelf;
++        r.chance = c.chance === undefined ? 100 : c.chance;
++        r.skipHouse = !!c.skipHouse;
++        r.layer = c.layer || "any";
++        r.keepOrder = c.keepOrder === undefined ? true : !!c.keepOrder;
++        return r;
++    }
++    function setField(key, value) {
++        if (current < 0 || current >= rules.length || rules[current][key] === value)
++            return;
++        const copy = rules.slice();
++        copy[current] = Object.assign({}, copy[current]);
++        copy[current][key] = value;
++        rules = copy;
++    }
++    function addRule() {
++        rules = rules.concat([blankRule()]);
++        select(rules.length - 1);
++    }
++    function removeRule() {
++        if (current < 0)
++            return;
++        const copy = rules.slice();
++        copy.splice(current, 1);
++        rules = copy;
++        select(Math.min(current, rules.length - 1));
++    }
++    function moveRule(step) {
++        const to = current + step;
++        if (current < 0 || to < 0 || to >= rules.length)
++            return;
++        const copy = rules.slice();
++        const r = copy[current];
++        copy[current] = copy[to];
++        copy[to] = r;
++        rules = copy;
++        select(to);
++    }
++    function select(index) {
++        current = index;
++        if (index < 0 || index >= rules.length)
++            return;
++        const r = rules[index];
++        nameField.text = r.name;
++        fromField.text = r.from;
++        nameHasField.text = r.nameHas;
++        toField.text = r.to;
++        groundField.text = r.onGround;
++        nearField.text = r.nearIds;
++    }
++    function run(preview) {
++        const r = mapCtrl.cindersReplaceRun(rules.map(toCore), {
++            scope: scopeCombo.currentIndex === 0 ? "selection" : "map",
++            seed: panel.seed,
++            preview: preview
++        });
++        edits = r.success ? r.edits : [];
++        perRule = r.success ? r.perRule : [];
++        refused = r.success ? r.refused : [];
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && (!r.success || !preview))
++            appCtrl.showToast(r.success ? r.total + " edits" : logText);
++    }
++    function countOf(index) {
++        for (const p of perRule)
++            if (p.rule === index)
++                return p.count;
++        return -1;
++    }
++
++    Flickable {
++        anchors.fill: parent
++        anchors.margins: 8
++        contentHeight: body.implicitHeight
++        clip: true
++        ScrollBar.vertical: ScrollBar {}
++        Column {
++            id: body
++            width: parent.width
++            spacing: 6
++
++            Rectangle {
++                width: parent.width
++                height: 26
++                color: "transparent"
++                Text {
++                    anchors.left: parent.left
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: panel.mapCtrl.cindersRuleLabel("replaceItems")
++                    color: "#e6edf3"
++                    font.bold: true
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    enabled: panel.floating
++                    cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                    property point start
++                    onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                    onPositionChanged: mouse => {
++                        if (!pressed)
++                            return;
++                        panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                        panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                    }
++                }
++                Row {
++                    anchors.right: parent.right
++                    anchors.verticalCenter: parent.verticalCenter
++                    spacing: 4
++                    DmeComboBox {
++                        width: 90
++                        model: ["Left", "Right", "Float"]
++                        currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                        onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                    }
++                    DmeButton {
++                        text: "x"
++                        width: 26
++                        onClicked: {
++                            panel.mapCtrl.cindersClearReplace();
++                            panel.prefs.shown = false;
++                        }
++                    }
++                }
++            }
++            Row {
++                spacing: 4
++                DmeButton {
++                    text: "Add"
++                    onClicked: panel.addRule()
++                }
++                DmeButton {
++                    text: "Remove"
++                    enabled: panel.current >= 0
++                    onClicked: panel.removeRule()
++                }
++                DmeButton {
++                    text: "Up"
++                    enabled: panel.current > 0
++                    onClicked: panel.moveRule(-1)
++                }
++                DmeButton {
++                    text: "Down"
++                    enabled: panel.current >= 0 && panel.current < panel.rules.length - 1
++                    onClicked: panel.moveRule(1)
++                }
++            }
++            ListView {
++                id: ruleList
++                width: parent.width
++                height: Math.min(140, Math.max(28, contentHeight))
++                clip: true
++                model: panel.rules
++                delegate: Rectangle {
++                    id: ruleRow
++                    required property var modelData
++                    required property int index
++                    width: ruleList.width
++                    height: 22
++                    color: panel.current === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                    Text {
++                        x: 4
++                        anchors.verticalCenter: parent.verticalCenter
++                        width: parent.width - 8
++                        elide: Text.ElideRight
++                        color: "#e6edf3"
++                        font.pixelSize: 11
++                        text: (ruleRow.index + 1) + ". " + ruleRow.modelData.name + "  [" + ruleRow.modelData.kind + "]"
++                              + (panel.countOf(ruleRow.index) >= 0 ? "  " + panel.countOf(ruleRow.index) + " edit(s)" : "")
++                    }
++                    MouseArea {
++                        anchors.fill: parent
++                        onClicked: panel.select(ruleRow.index)
++                    }
++                }
++            }
++            Column {
++                width: parent.width
++                spacing: 4
++                visible: panel.current >= 0 && panel.current < panel.rules.length
++                readonly property var rule: visible ? panel.rules[panel.current] : panel.blankRule()
++
++                Row {
++                    spacing: 4
++                    Text { width: 90; anchors.verticalCenter: parent.verticalCenter; text: "Name"; color: "#8b949e" }
++                    DmeTextField { id: nameField; width: 180; onTextChanged: panel.setField("name", text) }
++                    DmeComboBox {
++                        width: 130
++                        model: ["Replace (Substituir)", "Remove (Remover)", "Swap A/B (Trocar)"]
++                        currentIndex: Math.max(0, panel.kinds.indexOf(parent.parent.rule.kind))
++                        onActivated: index => panel.setField("kind", panel.kinds[index])
++                    }
++                }
++                Row {
++                    spacing: 4
++                    visible: parent.rule.kind !== "swap"
++                    Text { width: 90; anchors.verticalCenter: parent.verticalCenter; text: "From id / range"; color: "#8b949e" }
++                    DmeTextField { id: fromField; width: 110; placeholderText: "1234 or 1234-1240"; onTextChanged: panel.setField("from", text) }
++                    Text { anchors.verticalCenter: parent.verticalCenter; text: "or name has"; color: "#8b949e" }
++                    DmeTextField { id: nameHasField; width: 110; onTextChanged: panel.setField("nameHas", text) }
++                }
++                Row {
++                    spacing: 4
++                    visible: parent.rule.kind === "replace"
++                    Text { width: 90; anchors.verticalCenter: parent.verticalCenter; text: "To (id:weight)"; color: "#8b949e" }
++                    DmeTextField { id: toField; width: 230; placeholderText: "4526:3, 4527:1"; onTextChanged: panel.setField("to", text) }
++                }
++                Row {
++                    spacing: 4
++                    visible: parent.rule.kind === "swap"
++                    Text { width: 90; anchors.verticalCenter: parent.verticalCenter; text: "A and B"; color: "#8b949e" }
++                    DmeSpinBox { width: 100; from: 0; to: 65535; value: parent.parent.rule.swapA; onValueModified: panel.setField("swapA", value) }
++                    DmeSpinBox { width: 100; from: 0; to: 65535; value: parent.parent.rule.swapB; onValueModified: panel.setField("swapB", value) }
++                }
++                Row {
++                    spacing: 4
++                    Text { width: 90; anchors.verticalCenter: parent.verticalCenter; text: "On ground ids"; color: "#8b949e" }
++                    DmeTextField { id: groundField; width: 230; placeholderText: "any ground"; onTextChanged: panel.setField("onGround", text) }
++                }
++                Row {
++                    spacing: 4
++                    Text { width: 90; anchors.verticalCenter: parent.verticalCenter; text: "Near ids"; color: "#8b949e" }
++                    DmeTextField { id: nearField; width: 150; placeholderText: "anywhere"; onTextChanged: panel.setField("nearIds", text) }
++                    DmeCheckBox { text: "tile itself"; checked: parent.parent.rule.nearSelf; onClicked: panel.setField("nearSelf", !parent.parent.rule.nearSelf) }
++                }
++                Row {
++                    spacing: 4
++                    Text { width: 90; anchors.verticalCenter: parent.verticalCenter; text: "Chance %"; color: "#8b949e" }
++                    DmeSpinBox { width: 90; from: 0; to: 100; value: parent.parent.rule.chance; onValueModified: panel.setField("chance", value) }
++                    DmeComboBox {
++                        width: 140
++                        model: ["Ground and items", "Ground only", "Items only"]
++                        currentIndex: Math.max(0, panel.layers.indexOf(parent.parent.rule.layer))
++                        onActivated: index => panel.setField("layer", panel.layers[index])
++                    }
++                }
++                Row {
++                    spacing: 8
++                    DmeCheckBox { text: "Skip houses (Pular casas)"; checked: parent.parent.rule.skipHouse; onClicked: panel.setField("skipHouse", !parent.parent.rule.skipHouse) }
++                    DmeCheckBox { text: "Keep order"; checked: parent.parent.rule.keepOrder; onClicked: panel.setField("keepOrder", !parent.parent.rule.keepOrder) }
++                }
++            }
++            Rectangle {
++                width: parent.width
++                height: 1
++                color: "#30363d"
++            }
++            Row {
++                spacing: 4
++                DmeComboBox {
++                    id: scopeCombo
++                    width: 130
++                    model: ["Selection", "Whole map"]
++                    currentIndex: panel.mapCtrl.selectionCount > 0 ? 0 : 1
++                }
++                Text { anchors.verticalCenter: parent.verticalCenter; text: "Seed"; color: "#8b949e" }
++                DmeSpinBox { width: 100; from: 1; to: 999999; value: panel.seed; onValueModified: panel.seed = value }
++                DmeButton { text: "New"; width: 44; onClicked: panel.seed = 1 + Math.floor(Math.random() * 999998) }
++            }
++            Row {
++                spacing: 4
++                DmeButton {
++                    text: "Preview"
++                    enabled: Backend.otbmReader.loaded && panel.rules.length > 0
++                    onClicked: panel.run(true)
++                }
++                DmeButton {
++                    objectName: "cindersReplaceApply"
++                    text: "Apply"
++                    enabled: Backend.otbmReader.loaded && panel.rules.length > 0
++                    onClicked: panel.run(false)
++                }
++                DmeButton {
++                    text: "Undo"
++                    enabled: Backend.otbmReader.loaded
++                    onClicked: panel.mapCtrl.undo()
++                }
++                DmeButton {
++                    text: "Clear marks"
++                    onClicked: {
++                        panel.mapCtrl.cindersClearReplace();
++                        panel.edits = [];
++                    }
++                }
++            }
++            Row {
++                spacing: 4
++                DmeComboBox {
++                    id: setCombo
++                    width: 150
++                    model: panel.mapCtrl.cindersReplaceSets()
++                }
++                DmeButton {
++                    text: "Load"
++                    enabled: setCombo.model.length > 0
++                    onClicked: {
++                        const list = panel.mapCtrl.cindersReplaceLoadSet(setCombo.currentText);
++                        panel.rules = list.map(panel.fromCore);
++                        panel.select(panel.rules.length > 0 ? 0 : -1);
++                    }
++                }
++                DmeTextField {
++                    id: setName
++                    width: 100
++                    placeholderText: "set name"
++                }
++                DmeButton {
++                    text: "Save"
++                    enabled: setName.text.trim() !== "" && panel.rules.length > 0
++                    onClicked: {
++                        panel.mapCtrl.cindersReplaceSaveSet(setName.text, panel.rules.map(panel.toCore));
++                        setCombo.model = panel.mapCtrl.cindersReplaceSets();
++                    }
++                }
++            }
++            Repeater {
++                model: panel.refused
++                delegate: Text {
++                    required property var modelData
++                    width: body.width
++                    wrapMode: Text.WordWrap
++                    color: "#f85149"
++                    font.pixelSize: 10
++                    text: "Refused (Recusada): " + modelData.reason
++                }
++            }
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                color: "#8b949e"
++                font.pixelSize: 10
++                text: panel.logText === "" ? "Rules run in order: each reads the map as the rule before left it. Preview marks the first 200 edits orange; double-click one to go there." : panel.logText
++            }
++            Repeater {
++                model: panel.edits
++                delegate: Rectangle {
++                    id: editRow
++                    required property var modelData
++                    required property int index
++                    width: body.width
++                    height: 18
++                    color: index % 2 ? "#161b22" : "transparent"
++                    Text {
++                        x: 4
++                        anchors.verticalCenter: parent.verticalCenter
++                        color: "#c9d1d9"
++                        font.pixelSize: 10
++                        text: editRow.modelData.x + ", " + editRow.modelData.y + ", " + editRow.modelData.z + "  rule " + (editRow.modelData.rule + 1)
++                              + "  " + editRow.modelData.from + " -> " + (editRow.modelData.to === 0 ? "removed" : editRow.modelData.to)
++                    }
++                    MouseArea {
++                        anchors.fill: parent
++                        onDoubleClicked: panel.mapCtrl.centerOnPosition(editRow.modelData.x, editRow.modelData.y, editRow.modelData.z)
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 2ee39bd..40a5b09 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -48,6 +48,7 @@ DmeMenuBar {
+     property var cindersPlanExportDialog
+     property var cindersSpawnEditDialog
+     property var cindersReachPrefs
++    property var cindersReplacePrefs
+     property var cindersLinkDialog
+     property var cindersHouseMakeDialog
+     property var cindersThinDialog
+@@ -959,6 +960,16 @@ DmeMenuBar {
+                      && menuBar.cindersHouseMakeDialog !== null && menuBar.cindersHouseMakeDialog !== undefined
+             onTriggered: menuBar.cindersHouseMakeDialog.open(-1, -1)
+         }
++        // Cinders of Chaos: rules that replace, remove or swap items on the selection or the whole map
++        Action {
++            id: hotkeyAction_replace_swap_items
++            shortcut: menuBar.commandShortcut("replace_swap_items")
++            text: menuBar.mapView.cindersRuleLabel("replaceItems")
++            checkable: true
++            checked: menuBar.cindersReplacePrefs ? menuBar.cindersReplacePrefs.shown : false
++            enabled: menuBar.cindersReplacePrefs !== null && menuBar.cindersReplacePrefs !== undefined
++            onTriggered: menuBar.cindersReplacePrefs.shown = !menuBar.cindersReplacePrefs.shown
++        }
+         MenuSeparator {}
+ 
+ 

@@ -173,6 +173,11 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0067 light-fill | Light this area with a decor kit; View > Light coverage (O850, below). | None (feature) | n/a |
 | 0068 thin-density | Thin decoration / Add decoration to a density (O850, below). | None (feature) | n/a |
 | 0069 floor-links | Stairs to the floor above, linked teleports, a hole and its ladder (O850, below). | None (feature) | n/a |
+| 0070 house-maker | Make house from selection: tiles, doors, entry, beds, rent and problems of a room (O850, below). | None (feature) | n/a |
+| 0071 replace-rules | Replace and swap items: rule lists with filters on a selection or the whole map (O850, below). | None (feature) | n/a |
+| 0072 map-stats | Map statistics: grounds, items, monsters, density and houses, CSV export (O850, below). | None (feature) | n/a |
+| 0073 hunt-zones | Hunt zones dock: named zones by box or polygon, overlaps, counts, <map>.zones.json (O850, below). | None (feature) | n/a |
+| 0074 presave-check | File > Check before saving: the map checks in one list with a verdict (O850, below). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -859,14 +864,20 @@ undo step; nothing changes until a tool is used.
 | 0067 | `cinderslightfill.h`, `lightfill_core_test.cpp` | Right-click "Light this area...": the fewest lights of a decor kit for the dark tiles (target level, spacing, cap, seed), dark before / after. View > "Light coverage". |
 | 0068 | `cindersthin.h`, `thin_core_test.cpp` | Right-click "Thin decoration..." (target per 100 tiles, keep clusters) and "Add decoration to density..." (palette selection or a My Palette group); doors, floor changes, teleports, containers and house items never removed. |
 | 0069 | `cinderslink.h`, `link_core_test.cpp` | Right-click "Add stairs to floor above here..." (the best three spots, then stairs, notch and top tile), "Link teleports from here..." (pick B, two-way or one-way, item 1387 with destinations), "Hole and ladder here". A refusal shows the reason. |
+| 0070 | `cindershousemake.h`, `housemake_core_test.cpp` | Right-click or Tools "Make house from selection...": the room read from the selection (walls, doors, windows, beds, roof), sqm as the house audit counts, beds, rent by an editable table, name and id suggestions, problems with fix lines and the leak tile marked; Create (refused on a blocking problem) sets the house tiles, doors and entry in one undo step. |
+| 0071 | `cindersreplace.h`, `replace_core_test.cpp` | Tools "Replace and swap items..." dock: rules (id, range or name text to a weighted list, remove, or swap A / B) with filters (on ground, near ids, chance, skip houses, layer, keep order), selection or whole map, seed, preview counts and refused reasons, the first 200 edits marked; rule sets saved as JSON. |
+| 0072 | `cindersmapstats.h`, `mapstats_core_test.cpp` | Tools "Map statistics...": map, selection or floor; tabs Summary, Grounds, Items, Monsters, Density (per floor and per hunt zone) and Houses; Copy and Export CSV. |
+| 0073 | `cindershuntzone.h`, `huntzone_core_test.cpp` | "Hunt zones" dock: zones from a selection box or a polygon by clicks, floors, level band, theme, overlaps with double-click to go, monster and density counts, outlines and names on the map; kept in `<map>.zones.json` beside the map, loaded with it and saved with it. |
+| 0074 | `cinderspresave.h`, `presave_core_test.cpp` | File "Check before saving...": map lint, reach pockets, zone densities, house problems, unnamed items and item tiles without ground in one list with a verdict (Ready to save / Save with warnings / Fix errors first) and a button to the tool that fixes each row; optionally on every Save (off by default). |
 
-**Checked here.** The series 0001-0069 applies with `check_patches.sh`. The changed C++ files pass `g++ -std=c++20
+**Checked here.** The series 0001-0074 applies with `check_patches.sh`. The changed C++ files pass `g++ -std=c++20
 -fsyntax-only -Wall -Wextra` against the Qt 6.4 headers; `maprhiview.cpp` is untouched. The QML parses with
 `qmlformat`. Not built or run yet.
 
 Left: cliff face pieces on a raised plateau; creatures in a mirrored paste; bridge ids picked by name; the stairs search
 reach (24 tiles) fixed; Esc does not cancel the teleport B pick (right-click does); hole and ladder ids not checked
-against items.otb.
+against items.otb; the house record of Make house is made before the undo step; a changed ground of Replace is
+re-bordered on the floor shown only.
 
 ## Findings without a patch yet
 

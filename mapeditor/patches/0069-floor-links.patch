@@ -947,7 +947,7 @@ index 384f60f..7adbb7e 100644
          id: dungeonGeneratorLoader
          toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
-index e7d4eaf..d0839f9 100644
+index e7d4eaf..ae0de84 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
 @@ -48,6 +48,7 @@ DmeMenuBar {
@@ -969,7 +969,7 @@ index e7d4eaf..d0839f9 100644
 +            text: menuBar.mapView.cindersRuleLabel("floorLinks") + "..."
 +            enabled: Backend.otbmReader.loaded
 +                     && menuBar.cindersLinkDialog !== null && menuBar.cindersLinkDialog !== undefined
-+            onTriggered: menuBar.cindersLinkDialog.open(menuBar.mapView.cindersViewCentre().x, menuBar.mapView.cindersViewCentre().y)
++            onTriggered: menuBar.cindersLinkDialog.openStairs(menuBar.mapView.hoverX, menuBar.mapView.hoverY)
 +        }
          MenuSeparator {}
  
