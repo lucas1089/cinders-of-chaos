@@ -42395,3 +42395,22 @@ finding); `tests/world_npc_test.lua` and `tests/world_quest_test.lua` in the ser
 Limits: the NPC talk is our own small one, not the stock shop or travel modules. The shops sell only; they buy
 nothing. The quest guards are two spawns of the continent's first band. Roads join hunts that touch the land; a road
 to a walled hunt ends at its rim. Houses and beds as in O855.
+
+## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
+
+Two small tools the map editor runs with New world's Python (mapeditor/README.md "Link hunts, teleport room and
+Generate here phase 2 (O862)"). Both lie beside `world_gen.py` and ship in `mapeditor/worldgen_files.txt`. They run
+on a desktop, never on the VPS.
+
+- `python3 -I server/tools/link_hunts.py REQUEST.json OUT_DIR`: the editor's request (`cinders-link-hunts/1`: the hole
+  spots of two areas, a floor, a cave biome, a level band, a seed, and the busy tiles of the floor below) becomes one
+  cave one floor below by `world_gen.link_plan` and `compile_or_fail`, with the ends picked by the generator's own
+  test. It writes `<id>.otbm` at the map's positions (each hole tile holds only the hole 8972; ladders 1386),
+  `<id>-plan.json` and `result.json` (`cinders-link-hunts-result/1`: ok, holes, ladders, cave, tiles, seed, error). A
+  cave that would cover a busy tile is refused. Test: `mapeditor/tools/link_hunts_test.py`.
+- `python3 -I server/tools/generate_here.py PLAN.json OUT_DIR [--spawns] [--tries N]`: compiles an area plan like
+  `area_planner.py compile`, with two additions. `--spawns` puts two bounty pool monsters of the plan's level band,
+  themed by the biome with the world generator's words (`world_gen.pick_monsters`), on every hunt zone. Seed retries
+  take the plan's seed, then seed + 7919 k (at most `--tries`, default 6), the first with no compile or QA error; the
+  seed kept is printed and `<id>-plan-used.json` holds the plan as compiled. Test:
+  `mapeditor/tools/generate_here_test.py`.

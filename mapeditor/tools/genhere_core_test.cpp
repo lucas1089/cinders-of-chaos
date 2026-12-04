@@ -1,9 +1,12 @@
 // Test of "Generate here (Gerar aqui)" of the map editor: cindersgenhere.h (patch 0101, O861). The selection's box
 // (one floor or not), the import offset from the planner's origin, the zone grades that fit, the three layouts in
 // small and large boxes and the smallest box of each, the form's errors in English and pt-BR, the id from a name, the
-// plan JSON (fixed bytes for one form), the planner's command line and the summary. With --write it writes
-// mapeditor/tools/generate_here_vectors.json: the plans of a row of forms, which generate_here_test.py validates and
-// compiles with the real area planner. Run from the repository root.
+// plan JSON (fixed bytes for one form), the planner's command line and the summary; phase 2 (O862, patch 0104): the
+// rules of spawns, water, a plateau, buildings with floors above and a second floor, their plan parts, the floors
+// emptied, generate_here.py and its command line, and the summary's words. With --write it writes
+// mapeditor/tools/generate_here_vectors.json: the plans of a row of forms ("plans", O861) and of the phase 2 options
+// ("phase2"), which generate_here_test.py validates and compiles with the real area planner. Run from the repository
+// root.
 
 #include "cindersgenhere.h"
 
@@ -51,6 +54,56 @@ static const Vector kVectors[] = {
     {"Loop vault 120x90", 12, G::Loop, 120, 90, 9, 400, 600, 1234},
     {"Chain ice 33", 4, G::Chain, 33, 33, 7, 10, 40, 3},
 };
+
+// phase 2 (O862): each option alone, then all of them at once
+struct Vector2 {
+    const char *name;
+    int biome, layout, w, h, z, lo, hi;
+    long long seed;
+    bool spawns, water, plateau;
+    int buildings, floorsAbove, floors;
+};
+
+static const Vector2 kPhase2[] = {
+    {"Spawns cave 40", 0, G::Loop, 40, 40, 9, 30, 90, 862, true, false, false, 0, 0, 1},
+    {"Lake forest 60x30", 3, G::Chain, 60, 30, 7, 80, 160, 7, false, true, false, 0, 0, 1},
+    {"Plateau forest 44x40", 3, G::Open, 44, 40, 7, 60, 140, 11, false, false, true, 0, 0, 1},
+    {"House camp forest 48x40", 3, G::Loop, 48, 40, 7, 40, 100, 21, false, false, false, 1, 1, 1},
+    {"Two houses swamp 72x58", 1, G::Loop, 72, 58, 7, 50, 140, 24101, false, false, false, 2, 0, 1},
+    {"Shop waste 72x58", 5, G::Open, 72, 58, 7, 100, 200, 31, false, false, false, 1, 2, 1},
+    {"Deep cave 40", 0, G::Loop, 40, 40, 9, 30, 90, 41, false, false, false, 0, 0, 2},
+    {"All of it forest 60x50", 3, G::Open, 60, 50, 7, 80, 180, 51, true, true, true, 1, 1, 2},
+};
+
+static G::Form form2(const Vector2 &v)
+{
+    G::Form f;
+    f.biome = v.biome;
+    f.layout = v.layout;
+    f.levelLo = v.lo;
+    f.levelHi = v.hi;
+    f.seed = v.seed;
+    f.name = v.name;
+    f.spawns = v.spawns;
+    f.water = v.water;
+    f.plateau = v.plateau;
+    f.buildings = v.buildings;
+    f.floorsAbove = v.floorsAbove;
+    f.floors = v.floors;
+    return f;
+}
+
+static std::string indent(const std::string &plan)
+{
+    std::string out = "    ";
+    for (size_t k = 0; k + 1 < plan.size(); ++k) {
+        out += plan[k];
+        if (plan[k] == '\n') out += "    ";
+    }
+    return out;
+}
+
+static bool has(const std::string &s, const std::string &part) { return s.find(part) != std::string::npos; }
 
 int main(int argc, char **argv)
 {
@@ -174,6 +227,101 @@ int main(int argc, char **argv)
         CHECK(std::string(G::menuLabel().pt) == "Gerar aqui" && G::biomes().size() == 14, "labels and biomes");
     }
 
+    // phase 2 (O862): rules
+    {
+        bool same = true;
+        G::Form f;
+        f.water = true;
+        CHECK(G::errors(f, box(0, 0, 40, 40, 7), same).empty(), "a lake in a cave");
+        f.biome = 9;  // crypt
+        const auto wet = G::errors(f, box(0, 0, 40, 40, 7), same);
+        CHECK(wet.size() == 1 && wet[0].en == "Water needs an open biome: a dungeon biome has no lakes.", wet.empty() ? "" : wet[0].en);
+        CHECK(!G::openBiome("vault") && !G::openBiome("hall") && G::openBiome("lava") && G::openBiome("cave"), "open biomes");
+
+        f = G::Form();
+        f.plateau = true;
+        const auto plateau = G::errors(f, box(0, 0, 30, 30, 8), same);
+        CHECK(plateau.size() == 3, "a plateau: the layout, the box and floor 8 (" + std::to_string(plateau.size()) + ")");
+        CHECK(plateau.size() == 3 && plateau[1].pt == "Um planalto precisa de uma caixa de 40 x 40 ou mais (esta tem 30 x 30).",
+              plateau.size() == 3 ? plateau[1].pt : "");
+        f.layout = G::Open;
+        CHECK(G::errors(f, box(0, 0, 44, 40, 7), same).empty() && G::errors(f, box(0, 0, 44, 40, 9), same).empty(), "a plateau on 7 or 9");
+        CHECK(G::errors(f, box(0, 0, 44, 40, 0), same).size() == 1, "no plateau on floor 0");
+
+        f = G::Form();
+        f.floorsAbove = 1;
+        CHECK(G::errors(f, box(0, 0, 48, 40, 7), same).size() == 1, "floors above with no building");
+        f.buildings = 1;
+        CHECK(G::errors(f, box(0, 0, 48, 40, 7), same).empty(), "one house with a floor above");
+        CHECK(G::errors(f, box(0, 0, 39, 40, 7), same).size() == 1, "a building takes 40 a side");
+        CHECK(G::errors(f, box(0, 0, 48, 40, 8), same).size() == 1, "underground the floor above stays below the ground floor");
+        f.buildings = 2;
+        const auto two = G::errors(f, box(0, 0, 60, 50, 7), same);
+        CHECK(two.size() == 1 && two[0].en == "Two buildings or a shop with two floors above take a box of 70 x 56 or more (this one is 60 x 50).",
+              two.empty() ? "" : two[0].en);
+        f.buildings = 1;
+        f.floorsAbove = 2;
+        CHECK(G::errors(f, box(0, 0, 60, 50, 7), same).size() == 1 && G::errors(f, box(0, 0, 72, 58, 7), same).empty(), "a shop takes 70 x 56");
+        f.floorsAbove = 3;
+        f.buildings = 3;
+        CHECK(G::errors(f, box(0, 0, 72, 58, 7), same).size() >= 2, "at most 2 and 2");
+
+        f = G::Form();
+        f.floors = 2;
+        CHECK(G::errors(f, box(0, 0, 40, 40, 7), same).empty() && G::errors(f, box(0, 0, 40, 40, 15), same).size() == 1, "a floor below 15 is none");
+        f.floors = 3;
+        CHECK(G::errors(f, box(0, 0, 40, 40, 7), same).size() == 1, "floors 1 or 2");
+    }
+
+    // phase 2: the plan's parts
+    {
+        G::Form f;
+        f.layout = G::Open;
+        f.plateau = f.water = f.spawns = true;
+        f.buildings = 1;
+        f.floorsAbove = 1;
+        f.floors = 2;
+        const std::string plan = G::planJson(f, box(0, 0, 60, 50, 7));
+        CHECK(has(plan, "\"floors\": 2,\n"), "two floors");
+        CHECK(has(plan, "{\"id\": \"camp\", \"floor\": 1, \"size\": [14, 12], \"shape\": \"room\", \"place\": \"west\""), "the camp grows round a house");
+        CHECK(has(plan, "{\"id\": \"field\", \"floor\": 1, \"size\": [36, 36], \"shape\": \"room\", \"ragged\": true, \"place\": \"east\"}"),
+              "the plateau's field");
+        CHECK(has(plan, "{\"id\": \"deep\", \"floor\": 2, \"size\": [36, 36], \"place\": \"east\", \"ragged\": true}"), "the floor below");
+        CHECK(has(plan, "\"connections\": [{\"type\": \"stairs\", \"from\": \"field\", \"to\": \"deep\"}],"), "stairs down");
+        CHECK(has(plan, "\"water\": {\"lakes\": [{\"zone\": \"field\", \"radius\": [2, 3]}]},"), "a lake");
+        CHECK(has(plan, "\"plateaus\": {\"count\": 1, \"size\": [8, 10], \"height\": 1, \"ramps\": 1, \"zones\": [\"field\"]},"), "a plateau");
+        CHECK(has(plan, "{\"id\": \"b1\", \"kind\": \"house\", \"zone\": \"camp\", \"floors_above\": 1, \"size\": [6, 6]}"), "a house");
+        CHECK(has(plan, "spawns from the bounty pool"), "the note of the spawns");
+        CHECK(!has(plan, "\"spawns\""), "the plan has no spawns: generate_here.py adds them");
+        f = G::Form();
+        f.buildings = 2;
+        f.floorsAbove = 2;
+        const std::string shops = G::planJson(f, box(0, 0, 72, 58, 7));
+        CHECK(has(shops, "\"size\": [26, 13], \"shape\": \"room\"") && has(shops, "\"id\": \"b2\", \"kind\": \"shop\""), "two shops");
+        const std::string lake = G::planJson([] { G::Form w; w.water = true; return w; }(), box(0, 0, 40, 40, 7));
+        CHECK(has(lake, "\"zone\": \"hollow\"") && has(lake, "\"floors\": 1,"), "the lake in the last hunt zone");
+
+        const std::vector<int> one = G::clearFloors(G::Form(), 7);
+        G::Form deep;
+        deep.floors = 2;
+        const std::vector<int> two = G::clearFloors(deep, 9);
+        CHECK(one.size() == 1 && one[0] == 7 && two.size() == 2 && two[1] == 10, "floors emptied before the import");
+        CHECK(G::hereScript("C:/w/server/tools/world_gen.py") == "C:/w/server/tools/generate_here.py" && G::hereScript("x.py").empty(), "the script");
+        const auto a = G::hereArguments({"-3"}, "g.py", "p.json", "out", true);
+        CHECK(a.size() == 9 && a[5] == "g.py" && a[6] == "p.json" && a[8] == "--spawns", "generate_here.py's command line");
+        CHECK(G::hereArguments({}, "g.py", "p.json", "out", false).size() == 7, "no --spawns");
+        G::Form all;
+        all.spawns = all.water = true;
+        all.buildings = 2;
+        all.floorsAbove = 1;
+        all.floors = 2;
+        CHECK(G::extrasText(all, false) == "With spawns of the pool, a lake, 2 houses with 1 floor above and a second floor below.",
+              G::extrasText(all, false));
+        CHECK(G::extrasText(all, true) == "Com monstros do pool, um lago, 2 casas com 1 andar acima e um segundo andar abaixo.", G::extrasText(all, true));
+        CHECK(G::extrasText(G::Form(), false).empty(), "no words with no option");
+        CHECK(has(G::summary(all, box(32000, 31000, 72, 58, 7), false), "; imported with offset 17200, 16200. With spawns"), "the summary's tail");
+    }
+
     // the vectors: every one is a good form
     std::string json = "{\n  \"note\": \"plans and grade tables of mapeditor/tools/genhere_core_test.cpp (--write); generate_here_test.py validates, lays out and compiles them\",\n";
     json += "  \"sides\": [";
@@ -210,6 +358,19 @@ int main(int argc, char **argv)
             if (plan[k] == '\n') indented += "    ";
         }
         json += indented + (i + 1 < n ? ",\n" : "\n");
+    }
+    json += "  ],\n  \"phase2\": [\n";
+    const size_t n2 = sizeof(kPhase2) / sizeof(kPhase2[0]);
+    for (size_t i = 0; i < n2; ++i) {
+        const Vector2 &v = kPhase2[i];
+        const G::Form f = form2(v);
+        const G::Box b = box(20000, 20000, v.w, v.h, v.z);
+        const auto errs = G::errors(f, b, true);
+        CHECK(errs.empty(), std::string("phase 2 vector ") + v.name + (errs.empty() ? "" : ": " + errs[0].en));
+        // the vector carries the options the tool reads from the editor: spawns is a command line flag
+        std::string plan = G::planJson(f, b);
+        plan.insert(plan.size() - 3, std::string(",\n  \"x_spawns\": ") + (v.spawns ? "true" : "false"));
+        json += indent(plan) + (i + 1 < n2 ? ",\n" : "\n");
     }
     json += "  ]\n}\n";
     const char *path = "mapeditor/tools/generate_here_vectors.json";
