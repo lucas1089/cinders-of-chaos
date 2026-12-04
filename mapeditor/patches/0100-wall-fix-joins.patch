@@ -1,0 +1,802 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:30:00 +0000
+Subject: [PATCH 1/1] Fix walls and doors: joins of other wall brushes, doors
+ turned after a confirm
+
+The wall fix of patch 0095 counted only neighbours of the same brush
+and never touched doors. Select > "Fix walls and doors... (Corrigir
+paredes e portas)", and the right-click menu, open a dialog with two
+more rules. The rules are in a new core without Qt,
+editor/core/cinderswalljoin.h, tested by
+mapeditor/tools/walljoin_core_test.cpp.
+
+Joins: which neighbours count for a wall's bits. Same brush (0095's
+rule); Related (the default: also a door or a lone pole, align 0, the
+pillar piece, of any wall brush, and every piece of a brush of the
+same family); Any wall. The family of a brush is its name in lower
+case without a number at the end and without the words damaged,
+broken, ruined, cracked, crumbling, mossy, burnt, old and worn.
+
+Doors: a door's line comes from its neighbours (west or east: align 6;
+north or south: align 9; with both, a line of two sides wins; else the
+door is left alone). A door out of line can be turned to the door of
+the same brush and type with the other align, the same open, closed
+and locked state first, else the same open state. Apply asks first
+("Turn N doors out of line to the line of their walls?"), with Turn
+them, Walls only and Cancel; a door with no twin is counted.
+
+Preview only counts; Apply is one undo step. The quick "Fix walls in
+selection" of 0095 stays as it was. Hotkey command
+cinders_fix_walls_doors, command palette, tools hub card (Fix).
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cinderswalljoin.h                 | 242 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   5 +
+ editor/map/mapview_cinders_p.h                |   4 +
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/map/mapview_cinderswalljoin.cpp        | 121 +++++++++
+ editor/qml/EditorScene.qml                    |  18 +-
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |  10 +
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ editor/qml/dialogs/CindersWallFixDialog.qml   | 135 ++++++++++
+ editor/qml/tools/CindersWallFixDialogTool.qml |  11 +
+ 14 files changed, 559 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cinderswalljoin.h
+ create mode 100644 editor/map/mapview_cinderswalljoin.cpp
+ create mode 100644 editor/qml/dialogs/CindersWallFixDialog.qml
+ create mode 100644 editor/qml/tools/CindersWallFixDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 40f6c03..2f0a31a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -227,6 +227,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersvariety.cpp
+     editor/map/mapview_cinderswallfix.cpp
+     editor/map/mapview_cindersworld.cpp
++    editor/map/mapview_cinderswalljoin.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -283,6 +284,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersworldrun.h
+     editor/core/cinderslockguard.h
+     editor/core/cindersshowmini.h
++    editor/core/cinderswalljoin.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 487cac8..8128ea7 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -106,6 +106,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersVarietyDialog.qml
++    editor/qml/dialogs/CindersWallFixDialog.qml
+     editor/qml/dialogs/CindersNewWorldDialog.qml
+     editor/qml/dialogs/CindersLightFillDialog.qml
+     editor/qml/dialogs/CindersThinDialog.qml
+@@ -223,6 +224,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersVarietyDialogTool.qml
++    editor/qml/tools/CindersWallFixDialogTool.qml
+     editor/qml/tools/CindersNewWorldDialogTool.qml
+     editor/qml/tools/CindersLightFillDialogTool.qml
+     editor/qml/tools/CindersThinDialogTool.qml
+diff --git a/editor/core/cinderswalljoin.h b/editor/core/cinderswalljoin.h
+new file mode 100644
+index 0000000..8c18141
+--- /dev/null
++++ b/editor/core/cinderswalljoin.h
+@@ -0,0 +1,242 @@
++#ifndef CINDERSWALLJOIN_H
++#define CINDERSWALLJOIN_H
++
++// "Fix walls and doors (Corrigir paredes e portas)" of the map editor (Cinders of Chaos, O861): the wall fix of patch
++// 0095 (editor/core/cinderswallfix.h) with two more rules.
++//
++//  - joins: which neighbours count for a wall's bits. Same brush (0095's rule); Related (also a door or a lone pole,
++//    align 0, the pillar piece, of any wall brush, and every piece of a brush of the same family); Any wall (every
++//    piece of every wall brush). The family of a brush is its name in lower case without a number at the end and
++//    without the words damaged, broken, ruined, cracked, crumbling, mossy, burnt, old and worn: "damaged stone wall"
++//    and "stone wall2" are of the family "stone wall".
++//  - doors: a door's line comes from its neighbours: west or east (and not north or south) is a door of align 6, north
++//    or south (and not west or east) align 9; with both a line of two sides wins (west and east: 6; north and south:
++//    9); otherwise the door is left alone. A door out of line can be turned, after a confirm, to the door of the same
++//    brush and type with the other align, the same open, closed and locked state first, else only the same open
++//    state; a door with no such twin is counted.
++//
++// Header only, plain C++17, no Qt; the table is cinders_wallfix::Table (0095) and the JSON cindersjson.h (0040).
++// Tested by mapeditor/tools/walljoin_core_test.cpp.
++
++#include "cinderswallfix.h"
++
++#include <cctype>
++#include <cstdlib>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_walljoin {
++
++namespace W = cinders_wallfix;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label menuLabel() { return {"Fix walls and doors", "Corrigir paredes e portas"}; }
++
++enum Join { Same = 0, Related = 1, Any = 2, JoinCount = 3 };
++
++inline Label joinLabel(int j)
++{
++    switch (j) {
++    case Related: return {"Related walls, doors and poles join", "Paredes parecidas, portas e postes se unem"};
++    case Any: return {"Every wall joins", "Toda parede se une"};
++    default: return {"Same brush only", "Só o mesmo pincel"};
++    }
++}
++
++// ------------------------------------------------------------------------------------------------ families
++
++inline std::string family(const std::string &name)
++{
++    static const char *const kDrop[] = {"damaged", "broken", "ruined", "cracked", "crumbling", "mossy", "burnt", "old", "worn"};
++    std::string lower;
++    for (char c : name) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    while (!lower.empty() && (std::isdigit(static_cast<unsigned char>(lower.back())) || lower.back() == ' ')) lower.pop_back();
++    std::string out, word;
++    auto flush = [&] {
++        if (word.empty()) return;
++        bool drop = false;
++        for (const char *d : kDrop) drop = drop || word == d;
++        if (!drop) out += (out.empty() ? "" : " ") + word;
++        word.clear();
++    };
++    for (char c : lower) {
++        if (c == ' ') flush();
++        else word += c;
++    }
++    flush();
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ joins
++
++// does an item of a neighbour join a wall of `brush`
++inline bool joins(const W::Table &t, int brush, int neighbourId, int mode)
++{
++    const W::Piece p = t.of(neighbourId);
++    if (p.brush < 0 || brush < 0) return false;
++    if (p.brush == brush) return true;
++    if (mode == Same) return false;
++    if (mode == Any) return true;
++    if (p.door || p.align == 0) return true;
++    return family(t.brushes[static_cast<size_t>(p.brush)].name) == family(t.brushes[static_cast<size_t>(brush)].name);
++}
++
++// ------------------------------------------------------------------------------------------------ doors
++
++struct Door {
++    int id = 0;
++    int brush = -1;
++    int align = -1;
++    std::string type;
++    bool open = false;
++    bool locked = false;
++};
++
++struct Doors {
++    std::vector<Door> list;
++    std::map<int, size_t> byId;
++
++    void fromBrushes(const cinders_json::Value &root, const W::Table &t)
++    {
++        list.clear();
++        byId.clear();
++        const cinders_json::Value *ds = root.isObject() ? root.get("doors") : nullptr;
++        if (!ds || !ds->isObject()) return;
++        std::map<int, const cinders_json::Value *> sorted;
++        for (const auto &kv : ds->obj) {
++            char *end = nullptr;
++            const long id = std::strtol(kv.first.c_str(), &end, 10);
++            if (!end || *end || id <= 0 || id > 65535 || !kv.second.isObject()) continue;
++            sorted[static_cast<int>(id)] = &kv.second;
++        }
++        for (const auto &[id, v] : sorted) {
++            Door d;
++            d.id = id;
++            d.brush = t.find(v->stringOr("brush", ""));
++            d.align = v->intOr("align", -1);
++            d.type = v->stringOr("type", "");
++            const cinders_json::Value *open = v->get("open");
++            const cinders_json::Value *locked = v->get("locked");
++            d.open = open && open->isBool() && open->b;
++            d.locked = locked && locked->isBool() && locked->b;
++            if (d.brush < 0) continue;
++            byId[id] = list.size();
++            list.push_back(d);
++        }
++    }
++
++    const Door *of(int id) const
++    {
++        const auto it = byId.find(id);
++        return it == byId.end() ? nullptr : &list[it->second];
++    }
++
++    // the door of the same brush and type with align `want`: same open and locked state first, else the same open
++    // state, the lowest id; 0 when none
++    int twin(int id, int want) const
++    {
++        const Door *d = of(id);
++        if (!d || want < 0) return 0;
++        for (int pass = 0; pass < 2; ++pass)
++            for (const Door &o : list)
++                if (o.brush == d->brush && o.type == d->type && o.align == want && o.open == d->open && (pass == 1 || o.locked == d->locked))
++                    return o.id;
++        return 0;
++    }
++};
++
++// the align a door of these neighbour bits wants: 6 (a west-east line), 9 (north-south) or -1 (leave it)
++inline int doorAlign(int bits)
++{
++    const bool n = bits & W::kNorth, w = bits & W::kWest, e = bits & W::kEast, s = bits & W::kSouth;
++    const bool we = w || e, ns = n || s;
++    if (we && !ns) return 6;
++    if (ns && !we) return 9;
++    if (w && e && !(n && s)) return 6;
++    if (n && s && !(w && e)) return 9;
++    return -1;
++}
++
++enum class DoorAct { Kept, Turn, NoTwin, Unsure };
++
++struct DoorDecision {
++    DoorAct act = DoorAct::Kept;
++    int id = 0;  // the twin for Turn
++    int want = -1;
++};
++
++inline DoorDecision decideDoor(const Doors &doors, int id, int bits)
++{
++    DoorDecision d;
++    const Door *door = doors.of(id);
++    if (!door) return d;
++    d.want = doorAlign(bits);
++    if (d.want < 0) {
++        d.act = DoorAct::Unsure;
++        return d;
++    }
++    if (door->align == d.want) return d;
++    d.id = doors.twin(id, d.want);
++    d.act = d.id > 0 ? DoorAct::Turn : DoorAct::NoTwin;
++    return d;
++}
++
++// ------------------------------------------------------------------------------------------------ counts
++
++struct Counts {
++    W::Counts walls;      // the wall pieces (0095's counts; doors are counted below)
++    int joinedOther = 0;  // wall pieces whose bits used a neighbour of another brush
++    int doors = 0, doorsTurn = 0, doorsTurned = 0, doorsNoTwin = 0, doorsUnsure = 0;
++};
++
++inline void countDoor(Counts &c, DoorAct a, bool turning)
++{
++    ++c.doors;
++    if (a == DoorAct::Turn) {
++        ++c.doorsTurn;
++        if (turning) ++c.doorsTurned;
++    } else if (a == DoorAct::NoTwin) {
++        ++c.doorsNoTwin;
++    } else if (a == DoorAct::Unsure) {
++        ++c.doorsUnsure;
++    }
++}
++
++// asked before doors are turned
++inline std::string confirmText(int doors, bool pt)
++{
++    const std::string n = std::to_string(doors);
++    if (pt) return "Virar " + n + (doors == 1 ? " porta fora do alinhamento" : " portas fora do alinhamento") + " para o alinhamento das paredes?";
++    return "Turn " + n + (doors == 1 ? " door out of line" : " doors out of line") + " to the line of their walls?";
++}
++
++inline std::string summary(const Counts &c, bool pt)
++{
++    const auto n = [](int v) { return std::to_string(v); };
++    if (pt) {
++        std::string s = n(c.walls.swapped) + " de " + n(c.walls.walls) + " peças de parede trocadas";
++        if (c.joinedOther) s += " (" + n(c.joinedOther) + " unidas a outro pincel)";
++        s += ", " + n(c.doors) + " portas";
++        if (c.doorsTurned) s += ", " + n(c.doorsTurned) + " viradas";
++        else if (c.doorsTurn) s += ", " + n(c.doorsTurn) + " fora do alinhamento";
++        if (c.doorsNoTwin) s += ", " + n(c.doorsNoTwin) + " sem a porta do outro alinhamento";
++        if (c.walls.noPiece) s += ", " + n(c.walls.noPiece) + " sem peça no pincel";
++        return s + ".";
++    }
++    std::string s = n(c.walls.swapped) + " of " + n(c.walls.walls) + " wall pieces swapped";
++    if (c.joinedOther) s += " (" + n(c.joinedOther) + " joined to another brush)";
++    s += ", " + n(c.doors) + " doors";
++    if (c.doorsTurned) s += ", " + n(c.doorsTurned) + " turned";
++    else if (c.doorsTurn) s += ", " + n(c.doorsTurn) + " out of line";
++    if (c.doorsNoTwin) s += ", " + n(c.doorsNoTwin) + " with no door of the other line";
++    if (c.walls.noPiece) s += ", " + n(c.walls.noPiece) + " with no piece in the brush";
++    return s + ".";
++}
++
++} // namespace cinders_walljoin
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index ce55ef8..7f2b769 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -144,6 +144,7 @@ const Command commands[] = {
+     {"cinders_select_enclosed", "Select enclosed area", "Tools", "", "editor"},
+     {"cinders_variety", "Variety pass", "Select", "", "editor"},
+     {"cinders_fix_walls", "Fix walls in selection", "Select", "", "editor"},
++    {"cinders_fix_walls_doors", "Fix walls and doors", "Select", "", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 2a35b7e..ba8a18b 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1228,6 +1228,11 @@ public:
+     // Cinders of Chaos: "Fix walls in selection (Corrigir paredes na seleção)" (editor/core/cinderswallfix.h): the wall
+     // pieces of the selection laid again from the wall brushes, doors kept, one undo step
+     Q_INVOKABLE QVariantMap cindersFixWalls();
++    // Cinders of Chaos: "Fix walls and doors (Corrigir paredes e portas)" (editor/core/cinderswalljoin.h, O861): the wall
++    // fix with joins of other wall brushes (related walls, doors, poles; or every wall) and doors turned to the line of
++    // their walls after a confirm; preview first, one undo step
++    Q_INVOKABLE QVariantMap cindersFixWallsJoin(const QVariantMap &options);
++    Q_INVOKABLE QStringList cindersWallJoinModes() const;
+     // Cinders of Chaos: File > "New world (Novo mundo)" (editor/core/cindersworldgen.h): a whole world (continents,
+     // cities with houses, sewers, hunts) made by the repository's world generator in a new folder, then opened
+     Q_INVOKABLE QVariantMap cindersWorldDefaults(int preset);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 8e31e86..eeea971 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -57,6 +57,7 @@
+ #include "cinderswallfix.h"
+ #include "cinderslockguard.h"
+ #include "cindersshowmini.h"
++#include "cinderswalljoin.h"
+ #include "cindersworldgen.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+@@ -93,6 +94,9 @@ struct CindersRuleState {
+     // the wall pieces and doors of brushes.json, read with the grounds
+     cinders_wallfix::Table wallFix;
+     bool wallFixLoaded = false;
++    // the doors of brushes.json with their type and state, for turning a door (O861)
++    cinders_walljoin::Doors wallDoors;
++    bool wallDoorsLoaded = false;
+     QString groundsError;
+     cinders_tile::GroundTable grounds;
+     cinders_json::Value brushesRoot;
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 10fd518..716c716 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -99,6 +99,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("showAll")) return {"Show everything", "Mostrar tudo"};
+     if (key == QLatin1String("fillEnclosed")) return {cinders_floodfill::menuLabel().en, cinders_floodfill::menuLabel().pt};
+     if (key == QLatin1String("fixWalls")) return {cinders_wallfix::menuLabel().en, cinders_wallfix::menuLabel().pt};
++    if (key == QLatin1String("fixWallsDoors")) return {cinders_walljoin::menuLabel().en, cinders_walljoin::menuLabel().pt};
+     if (key == QLatin1String("newWorld")) return {cinders_worldgen::menuLabel().en, cinders_worldgen::menuLabel().pt};
+     if (key == QLatin1String("variety")) return {cinders_variety::menuLabel().en, cinders_variety::menuLabel().pt};
+     if (key == QLatin1String("selectEnclosed")) return {cinders_floodfill::selectLabel().en, cinders_floodfill::selectLabel().pt};
+diff --git a/editor/map/mapview_cinderswalljoin.cpp b/editor/map/mapview_cinderswalljoin.cpp
+new file mode 100644
+index 0000000..5786068
+--- /dev/null
++++ b/editor/map/mapview_cinderswalljoin.cpp
+@@ -0,0 +1,121 @@
++// Cinders of Chaos: Select > "Fix walls and doors... (Corrigir paredes e portas)" and the right-click menu (O861). The
++// wall fix of patch 0095 with a choice of which neighbours join a wall (the same brush; related walls, doors and poles;
++// every wall) and doors turned to the line of their walls after a confirm. The dialog previews first: the counts and
++// how many doors are out of line; Apply swaps the wall pieces (and, when asked and confirmed, turns the doors) in one
++// undo step. The rules are editor/core/cinderswalljoin.h on the table of editor/core/cinderswallfix.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++namespace cwf = cinders_wallfix;
++namespace cwj = cinders_walljoin;
++
++// options: join (0 same brush, 1 related, 2 any wall), turnDoors, apply (false: count only)
++// {success, error, swapped, turned, doorsTurn, confirm, log, walls, doors}
++QVariantMap MapView::cindersFixWallsJoin(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    if (m_selectionController.selected().isEmpty()) return fail(QStringLiteral("Fix walls: select the walls first (selecione as paredes)."));
++    QString error;
++    if (!cindersLoadGrounds(&error)) return fail(QStringLiteral("Fix walls: %1").arg(error));
++    CindersRuleState &st = cindersState();
++    if (!st.wallFixLoaded) {
++        std::string bad;
++        if (!st.wallFix.fromBrushes(st.brushesRoot, &bad)) return fail(QStringLiteral("Fix walls: brushes.json: %1").arg(QString::fromStdString(bad)));
++        st.wallFixLoaded = true;
++    }
++    if (!st.wallDoorsLoaded) {
++        st.wallDoors.fromBrushes(st.brushesRoot, st.wallFix);
++        st.wallDoorsLoaded = true;
++    }
++    const cwf::Table &t = st.wallFix;
++    const cwj::Doors &doors = st.wallDoors;
++    const int mode = std::clamp(options.value(QStringLiteral("join"), 1).toInt(), 0, static_cast<int>(cwj::JoinCount) - 1);
++    const bool turnDoors = options.value(QStringLiteral("turnDoors"), false).toBool();
++    const bool apply = options.value(QStringLiteral("apply"), false).toBool();
++
++    struct Swap {
++        int x, y, z, index, id;
++    };
++    std::vector<Swap> swaps;
++    cwj::Counts counts;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        auto holds = [&](int x, int y, int z, int brush, int how) {
++            const OtbmTile *n = m_otbm->tileAt(x, y, z);
++            if (!n) return false;
++            for (const OtbmMapItem &it : n->items)
++                if (cwj::joins(t, brush, it.server_id, how)) return true;
++            return false;
++        };
++        auto bitsAt = [&](int x, int y, int z, int brush, int how) {
++            return cwf::bits(holds(x, y - 1, z, brush, how), holds(x - 1, y, z, brush, how), holds(x + 1, y, z, brush, how),
++                             holds(x, y + 1, z, brush, how));
++        };
++        for (quint64 key : m_selectionController.selected()) {
++            const int x = selX(key), y = selY(key), z = selZ(key);
++            const OtbmTile *tile = m_otbm->tileAt(x, y, z);
++            if (!tile) continue;
++            for (size_t i = 0; i < tile->items.size(); ++i) {
++                const int id = tile->items[i].server_id;
++                const cwf::Piece p = t.of(id);
++                if (p.brush < 0) continue;
++                const int bits = bitsAt(x, y, z, p.brush, mode);
++                if (p.door) {
++                    const cwj::DoorDecision d = cwj::decideDoor(doors, id, bits);
++                    cwj::countDoor(counts, d.act, turnDoors);
++                    if (d.act == cwj::DoorAct::Turn && turnDoors) swaps.push_back({x, y, z, static_cast<int>(i), d.id});
++                    continue;
++                }
++                if (mode != cwj::Same && bits != bitsAt(x, y, z, p.brush, cwj::Same)) ++counts.joinedOther;
++                const cwf::Decision d = cwf::decide(t, id, bits, 1, x, y, z);
++                cwf::count(counts.walls, d.act);
++                if (d.act == cwf::Act::Swap) swaps.push_back({x, y, z, static_cast<int>(i), d.id});
++            }
++        }
++    }
++    if (counts.walls.walls == 0 && counts.doors == 0)
++        return fail(QStringLiteral("Fix walls: no wall of a wall brush in the selection (nenhuma parede de pincel)."));
++    if (apply && !swaps.empty()) {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (const Swap &s : swaps)
++            if (m_otbm->setItemServerIdAt(s.x, s.y, s.z, s.index, static_cast<uint16_t>(s.id))) onTileEdited(s.x, s.y, s.z);
++        cindersEndEdit(save, {});
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    if (!apply) counts.doorsTurned = 0;
++    const QString log = QStringLiteral("Fix walls: ") + QString::fromStdString(cwj::summary(counts, false)) + QStringLiteral(" (")
++                        + QString::fromStdString(cwj::summary(counts, true)) + QStringLiteral(")")
++                        + (apply && !swaps.empty() ? QStringLiteral(" Ctrl+Z undoes.") : QString());
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("applied"), apply);
++    result.insert(QStringLiteral("swapped"), apply ? static_cast<int>(swaps.size()) : 0);
++    result.insert(QStringLiteral("walls"), counts.walls.walls);
++    result.insert(QStringLiteral("doors"), counts.doors);
++    result.insert(QStringLiteral("doorsTurn"), counts.doorsTurn);
++    result.insert(QStringLiteral("doorsTurned"), counts.doorsTurned);
++    result.insert(QStringLiteral("confirm"), QString::fromStdString(cwj::confirmText(counts.doorsTurn, false)) + QStringLiteral(" (")
++                                                 + QString::fromStdString(cwj::confirmText(counts.doorsTurn, true)) + QStringLiteral(")"));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the join choices for the dialog: ["Same brush only (Só o mesmo pincel)", ...]
++QStringList MapView::cindersWallJoinModes() const
++{
++    QStringList out;
++    for (int j = 0; j < cwj::JoinCount; ++j)
++        out << QString::fromUtf8(cwj::joinLabel(j).en) + QStringLiteral(" (") + QString::fromUtf8(cwj::joinLabel(j).pt) + QStringLiteral(")");
++    return out;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 52e9b90..c04cdf8 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersVarietyLoader: cindersVarietyLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersVarietyLoader: cindersVarietyLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -431,6 +431,7 @@ DmeWindow {
+         cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
+         cindersVarietyDialog: cindersVarietyDialog
++        cindersWallFixDialog: cindersWallFixDialog
+         cindersNewWorldDialog: cindersNewWorldDialog
+         cindersPlateauDialog: cindersPlateauDialog
+         cindersSpawnFillDialog: cindersSpawnFillDialog
+@@ -1486,6 +1487,7 @@ DmeWindow {
+         onCindersSmoothRequested: cindersSmoothDialog.open()
+         onCindersRoomSaveRequested: cindersRoomSave.open()
+         onCindersVarietyRequested: cindersVarietyDialog.open()
++        onCindersWallFixRequested: cindersWallFixDialog.open()
+         onCindersLockSelectionRequested: cindersLockSelection.open()
+         onCindersLightFillRequested: cindersLightFillDialog.open()
+         onCindersThinRequested: cindersThinDialog.open()
+@@ -1828,6 +1830,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: the walls of the selection laid again with joins of other brushes, doors turned after a confirm
++    QtObject {
++        id: cindersWallFixDialog
++        function open() {
++            if (!cindersWallFixLoader.ensureLoaded()) return false;
++            cindersWallFixLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersWallFixLoader
++        toolSource: Qt.resolvedUrl("tools/CindersWallFixDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos: a seeded share of the selected grounds and decoration swapped for other variants of their brush
+     QtObject {
+         id: cindersVarietyDialog
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index 7ecff18..9445054 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -77,6 +77,7 @@ Rectangle {
+         ListElement { group: "Fix (Corrigir)"; en: "Select same"; pt: "Selecionar iguais"; help: "Tiles of the same brush or group as the one clicked."; cmd: ""; open: ""; toggle: ""; where: "Right-click on the map > Select Same" }
+         ListElement { group: "Fix (Corrigir)"; en: "Variety pass"; pt: "Passada de variedade"; help: "A seeded share of the selected grounds and decoration swapped for other variants of their brush; borders kept. Preview first."; cmd: "cinders_variety"; open: "Variety pass..."; toggle: ""; where: "" }
+         ListElement { group: "Fix (Corrigir)"; en: "Fix walls in selection"; pt: "Corrigir paredes na seleção"; help: "The wall pieces of the selection laid again from the wall brushes: corners, ends and lines; windows and doors kept."; cmd: "cinders_fix_walls"; open: "Fix walls in selection"; toggle: ""; where: "" }
++        ListElement { group: "Fix (Corrigir)"; en: "Fix walls and doors"; pt: "Corrigir paredes e portas"; help: "The wall fix with walls of a related brush, doors and poles joining; doors out of line turned to their walls after a confirm. Preview first."; cmd: "cinders_fix_walls_doors"; open: "Fix walls and doors..."; toggle: ""; where: "" }
+         // Data
+         ListElement { group: "Data (Dados)"; en: "Action and unique IDs"; pt: "IDs de ação e únicos"; help: "Every action and unique id of the map against the server data and the reserved ranges."; cmd: "action_unique_ids"; open: "Action and unique IDs"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Export area plan"; pt: "Exportar plano de área"; help: "The selection written as an area plan for the area planner (File > Export)."; cmd: "export_area_plan"; open: "Export area plan"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 94563fc..c515af0 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -85,6 +85,7 @@ DmeMenuBar {
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
+     property var cindersVarietyDialog
++    property var cindersWallFixDialog
+     property var cindersNewWorldDialog
+     property var cindersPlateauDialog
+     property var cindersSpawnFillDialog
+@@ -732,6 +733,15 @@ DmeMenuBar {
+                 menuBar.appController.showToast(r.success ? r.log : r.error);
+             }
+         }
++        // Cinders of Chaos: the wall fix with joins of other wall brushes and doors turned after a confirm (O861)
++        Action {
++            id: hotkeyAction_cinders_fix_walls_doors
++            shortcut: menuBar.commandShortcut("cinders_fix_walls_doors")
++            text: menuBar.mapView.cindersRuleLabel("fixWallsDoors") + "..."
++            enabled: menuBar.mapView.selectionCount > 0
++                     && menuBar.cindersWallFixDialog !== null && menuBar.cindersWallFixDialog !== undefined
++            onTriggered: menuBar.cindersWallFixDialog.open()
++        }
+         DmeMenuItem { action: hotkeyAction_randomize_selection }
+         // Cinders of Chaos: a seeded share of the selected grounds and decoration swapped for other variants, borders kept
+         Action {
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index c331f3f..a24f1b7 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -29,6 +29,7 @@ Item {
+     signal cindersSmoothRequested()
+     signal cindersRoomSaveRequested()
+     signal cindersVarietyRequested()
++    signal cindersWallFixRequested()
+     signal cindersLockSelectionRequested()
+     signal cindersPlateauRequested()
+     signal cindersSpawnFillRequested()
+@@ -498,6 +499,12 @@ Item {
+                     workspace.app.showToast(r.success ? r.log : r.error);
+                 }
+             }
++            // Cinders of Chaos: the wall fix with joins of other wall brushes and doors turned after a confirm (O861)
++            Action {
++                text: mapView.cindersRuleLabel("fixWallsDoors") + "..."
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersWallFixRequested()
++            }
+             // Cinders of Chaos: a seeded share of the selected grounds and decoration swapped for other variants
+             Action {
+                 text: mapView.cindersRuleLabel("variety") + "..."
+diff --git a/editor/qml/dialogs/CindersWallFixDialog.qml b/editor/qml/dialogs/CindersWallFixDialog.qml
+new file mode 100644
+index 0000000..44f1f33
+--- /dev/null
++++ b/editor/qml/dialogs/CindersWallFixDialog.qml
+@@ -0,0 +1,135 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: Select > "Fix walls and doors... (Corrigir paredes e portas)" and the right-click menu
++// (editor/core/cinderswalljoin.h). The wall pieces of the selection laid again from the wall brushes, with a choice of
++// which neighbours join a wall (the same brush; related walls, doors and poles; every wall). Doors out of line can be
++// turned to the line of their walls: Apply asks first. Preview only counts; Apply is one undo step.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string logText: ""
++    property string confirmText: ""
++
++    title: mapCtrl.cindersRuleLabel("fixWallsDoors")
++    width: 470
++    height: 330
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersWallFix"
++        property int join: 1
++        property bool turnDoors: false
++    }
++
++    function run(apply, confirmed) {
++        confirmText = "";
++        const options = {join: saved.join, turnDoors: saved.turnDoors, apply: false};
++        if (apply && saved.turnDoors && !confirmed) {
++            const preview = mapCtrl.cindersFixWallsJoin(options);
++            logText = preview.success ? preview.log : "Error: " + preview.error;
++            if (preview.success && preview.doorsTurn > 0) {
++                confirmText = preview.confirm;
++                return;
++            }
++        }
++        options.apply = apply;
++        const r = mapCtrl.cindersFixWallsJoin(options);
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && (apply || !r.success)) appCtrl.showToast(logText);
++    }
++
++    onOpened: { logText = ""; confirmText = ""; }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 6
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Joins (Uniões)"; color: "#c9d1d9" }
++            DmeComboBox {
++                width: 310
++                model: dialog.mapCtrl.cindersWallJoinModes()
++                currentIndex: saved.join
++                onActivated: index => saved.join = index
++            }
++        }
++        CheckBox {
++            text: "Turn doors out of line, after a confirm (Virar portas fora do alinhamento, com confirmação)"
++            checked: saved.turnDoors
++            onToggled: saved.turnDoors = checked
++        }
++        Text {
++            width: 440
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: "Related: a door or a pole (pillar) of any wall, and walls of the same family (\"damaged stone wall\", \"stone wall2\" and \"stone wall\"). A door's line comes from its neighbours: west or east, north or south. Windows and variants that fit stay."
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                text: "Preview"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(false, false)
++            }
++            DmeButton {
++                objectName: "cindersWallFixApply"
++                text: "Apply (Aplicar)"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0 && dialog.confirmText === ""
++                onClicked: dialog.run(true, false)
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        // the confirm before doors are turned
++        Rectangle {
++            visible: dialog.confirmText !== ""
++            width: 440
++            height: confirmColumn.implicitHeight + 12
++            color: "#2d2a1e"
++            border.color: "#d29922"
++            radius: 3
++            Column {
++                id: confirmColumn
++                x: 6
++                y: 6
++                spacing: 6
++                Text { width: 428; wrapMode: Text.WordWrap; color: "#e3b341"; text: dialog.confirmText }
++                Row {
++                    spacing: 6
++                    DmeButton { objectName: "cindersWallFixTurn"; text: "Turn them (Virar)"; onClicked: dialog.run(true, true) }
++                    DmeButton {
++                        text: "Walls only (Só paredes)"
++                        onClicked: {
++                            saved.turnDoors = false;
++                            dialog.run(true, true);
++                        }
++                    }
++                    DmeButton { text: "Cancel (Cancelar)"; onClicked: dialog.confirmText = "" }
++                }
++            }
++        }
++        Text {
++            width: 440
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersWallFixDialogTool.qml b/editor/qml/tools/CindersWallFixDialogTool.qml
+new file mode 100644
+index 0000000..13b4c0f
+--- /dev/null
++++ b/editor/qml/tools/CindersWallFixDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersWallFixDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersWallFixLoader.active = false)
++}

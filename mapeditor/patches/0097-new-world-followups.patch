@@ -1,0 +1,578 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:24:00 +0000
+Subject: [PATCH 1/1] New world: beds, the client pair and Cancel of the whole
+ process tree
+
+Three limits of File > New world (patch 0096) closed. The rules are in
+a new core without Qt, editor/core/cindersworldrun.h, tested by
+mapeditor/tools/worldrun_core_test.cpp.
+
+items.xml: the generator puts a bed in each house only when it reads an
+items.xml. The dialog now passes --items-xml: the file named in the
+dialog, else data/<client version>/items.xml of the editor, else
+data/1098/items.xml. A named file that is not there falls back to the
+editor's own and says so.
+
+Client pair: the generator lays the art of a pair only when it is told
+the pair. The dialog passes --client-pair: the number set in the
+dialog (Client pair), else the pair the loaded items carry, read from
+the editor's items.otb as the highest pair whose marker item it knows
+(97: the ruined heaven of the Sky continent, 93: the Christmas decor,
+83: the cliff pieces). With neither the generator keeps its own
+default. A pair under 97 while the Sky continent is on, or none, is
+named in the dialog's notes, as is a missing items.xml (no beds).
+
+Cancel: the generator's Python starts luajit for every area; killing
+Python left a luajit child running. On Windows the generator joins a
+job object right after it starts (before its Python has imported
+anything), with kill on close; Cancel terminates the job, and the job
+is closed when the run ends. Elsewhere the generator runs in its own
+process group (setpgid in the child); Cancel sends SIGTERM to the
+group and SIGKILL 1.5 s later.
+
+The core also names the area planner beside world_gen.py, for Generate
+here (patch 0101).
+---
+ CMakeLists.txt                               |   1 +
+ editor/core/cindersworldrun.h                | 190 +++++++++++++++++++
+ editor/map/mapview_cindersworld.cpp          | 148 ++++++++++++++-
+ editor/qml/dialogs/CindersNewWorldDialog.qml |  55 ++++++
+ 4 files changed, 388 insertions(+), 6 deletions(-)
+ create mode 100644 editor/core/cindersworldrun.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c42ed2a..990c2ee 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -280,6 +280,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersvariety.h
+     editor/core/cinderswallfix.h
+     editor/core/cindersworldgen.h
++    editor/core/cindersworldrun.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersworldrun.h b/editor/core/cindersworldrun.h
+new file mode 100644
+index 0000000..8de714e
+--- /dev/null
++++ b/editor/core/cindersworldrun.h
+@@ -0,0 +1,190 @@
++#ifndef CINDERSWORLDRUN_H
++#define CINDERSWORLDRUN_H
++
++// Follow-ups of File > "New world (Novo mundo)" of the map editor (Cinders of Chaos, O861; the dialog is patch 0096,
++// editor/core/cindersworldgen.h):
++//
++//  - the client pair: the generator lays the art of a pair only when it is told the pair (--client-pair). The pair is
++//    read from the loaded items: the highest pair whose marker item the items.otb of the editor knows (97: the ruined
++//    heaven of the Sky continent, 93: the Christmas decor, 83: the cliff pieces), else none. A number set in the
++//    dialog wins; 0 is "from the items". With no pair the generator keeps its own default.
++//  - items.xml: the generator puts a bed in each house only when it reads an items.xml (--items-xml). The file named in
++//    the dialog first, else data/<client version>/items.xml of the editor, else data/1098/items.xml.
++//  - the notes the dialog shows: no items.xml (houses without beds), a pair under 97 while the Sky continent is on
++//    (no ruined heaven art), both languages
++//  - stopping: Cancel stops the whole process tree of the generator, not only Python. On Windows the generator runs in
++//    a job object that is closed with it (every luajit it starts belongs to the job); elsewhere it runs in its own
++//    process group, which gets SIGTERM and, kGraceMs later, SIGKILL.
++//  - the area planner of the same runtime (server/tools/area_planner.py next to world_gen.py), for Generate here (0101)
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/worldrun_core_test.cpp.
++
++#include <functional>
++#include <string>
++#include <vector>
++
++namespace cinders_worldrun {
++
++struct Message {
++    std::string en;
++    std::string pt;
++};
++
++// ------------------------------------------------------------------------------------------------ the client pair
++
++constexpr int kSkyPair = 97;  // the ruined heaven of the Sky continent (O857)
++constexpr int kPairMax = 999;
++
++struct PairMark {
++    int pair;
++    int serverId;  // an item that first exists in that pair (client id + 4000)
++    const char *en;
++    const char *pt;
++};
++
++// highest pair first
++inline const std::vector<PairMark> &pairMarks()
++{
++    static const std::vector<PairMark> list = {
++        {97, 49264, "ruined heaven", "céu em ruínas"},
++        {93, 48606, "Christmas decor", "decoração de Natal"},
++        {83, 48564, "cliff pieces", "peças de penhasco"},
++    };
++    return list;
++}
++
++// the pair the loaded items carry: the highest pair whose marker is known; 0 when none is
++inline int detectPair(const std::function<bool(int)> &knownServerId)
++{
++    if (!knownServerId) return 0;
++    for (const PairMark &m : pairMarks())
++        if (knownServerId(m.serverId)) return m.pair;
++    return 0;
++}
++
++inline bool validPair(int pair) { return pair >= 1 && pair <= kPairMax; }
++
++// the pair passed to the generator: the dialog's number when set, else the detected one; 0: pass none
++inline int chosenPair(int setting, int detected)
++{
++    if (validPair(setting)) return setting;
++    return validPair(detected) ? detected : 0;
++}
++
++inline std::string pairText(int setting, int detected, bool pt)
++{
++    const int p = chosenPair(setting, detected);
++    if (p == 0) return pt ? "par: padrão do gerador" : "pair: the generator's default";
++    const bool fromItems = !validPair(setting);
++    if (pt) return "par " + std::to_string(p) + (fromItems ? " (dos itens carregados)" : " (definido aqui)");
++    return "pair " + std::to_string(p) + (fromItems ? " (from the loaded items)" : " (set here)");
++}
++
++// ------------------------------------------------------------------------------------------------ items.xml
++
++inline std::string joinPath(const std::string &dir, const std::string &name)
++{
++    if (dir.empty()) return name;
++    const char last = dir.back();
++    return (last == '/' || last == '\\') ? dir + name : dir + "/" + name;
++}
++
++// the editor's own items.xml files, in the order they are tried
++inline std::vector<std::string> itemsXmlCandidates(const std::string &dataDir, int clientVersion)
++{
++    std::vector<std::string> out;
++    if (dataDir.empty()) return out;
++    if (clientVersion > 0) out.push_back(joinPath(joinPath(dataDir, std::to_string(clientVersion)), "items.xml"));
++    const std::string ours = joinPath(joinPath(dataDir, "1098"), "items.xml");
++    if (out.empty() || out.front() != ours) out.push_back(ours);
++    return out;
++}
++
++// the file passed with --items-xml: the user's when it exists, else the first candidate that exists; "" for none
++inline std::string pickItemsXml(const std::string &user, const std::vector<std::string> &candidates,
++                                const std::function<bool(const std::string &)> &exists)
++{
++    if (!exists) return std::string();
++    if (!user.empty() && exists(user)) return user;
++    for (const std::string &c : candidates)
++        if (exists(c)) return c;
++    return std::string();
++}
++
++// what is added to world_gen.py's arguments
++inline std::vector<std::string> extraArguments(const std::string &itemsXml, int pair)
++{
++    std::vector<std::string> a;
++    if (!itemsXml.empty()) {
++        a.push_back("--items-xml");
++        a.push_back(itemsXml);
++    }
++    if (validPair(pair)) {
++        a.push_back("--client-pair");
++        a.push_back(std::to_string(pair));
++    }
++    return a;
++}
++
++inline std::vector<Message> notes(const std::string &itemsXml, bool userItemsXmlMissing, int pair, bool skyOn)
++{
++    std::vector<Message> out;
++    if (userItemsXmlMissing)
++        out.push_back({"The items.xml named here is not there; the editor's own is used when it has one.",
++                       "O items.xml indicado aqui não existe; o do editor é usado quando houver."});
++    if (itemsXml.empty())
++        out.push_back({"No items.xml: the houses get no beds.", "Sem items.xml: as casas ficam sem camas."});
++    if (skyOn && validPair(pair) && pair < kSkyPair)
++        out.push_back({"Pair " + std::to_string(pair) + " is older than 97: the Sky continent is built without the ruined heaven art.",
++                       "O par " + std::to_string(pair) + " é anterior ao 97: o continente Céu sai sem a arte do céu em ruínas."});
++    if (skyOn && !validPair(pair))
++        out.push_back({"No pair known: the generator uses its own default; set 97 for the ruined heaven art of the Sky continent.",
++                       "Nenhum par conhecido: o gerador usa o próprio padrão; indique 97 para a arte do céu em ruínas no Céu."});
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ stopping
++
++enum class StopMethod { JobObject, ProcessGroup };
++
++constexpr int kGraceMs = 1500;  // between SIGTERM and SIGKILL of the process group
++constexpr int kSigTerm = 15;
++constexpr int kSigKill = 9;
++
++inline StopMethod stopMethod(bool windows) { return windows ? StopMethod::JobObject : StopMethod::ProcessGroup; }
++
++struct StopStep {
++    int afterMs;  // from the Cancel
++    int signal;   // POSIX signal to the group; 0 on Windows (the job is terminated)
++};
++
++inline std::vector<StopStep> stopPlan(bool windows)
++{
++    if (windows) return {{0, 0}};
++    return {{0, kSigTerm}, {kGraceMs, kSigKill}};
++}
++
++inline std::string stopText(bool windows, bool pt)
++{
++    if (windows)
++        return pt ? "cancelado: o gerador e todos os processos dele foram encerrados (job do Windows)"
++                  : "cancelled: the generator and every process it started were stopped (Windows job)";
++    return pt ? "cancelado: o grupo de processos do gerador recebeu SIGTERM e depois SIGKILL"
++              : "cancelled: the generator's process group got SIGTERM, then SIGKILL";
++}
++
++// ------------------------------------------------------------------------------------------------ the area planner
++
++// server/tools/area_planner.py beside the runtime's world_gen.py; "" when the script is unknown
++inline std::string plannerScript(const std::string &worldGenScript)
++{
++    const std::string tail = "world_gen.py";
++    if (worldGenScript.size() < tail.size()
++        || worldGenScript.compare(worldGenScript.size() - tail.size(), tail.size(), tail) != 0)
++        return std::string();
++    return worldGenScript.substr(0, worldGenScript.size() - tail.size()) + "area_planner.py";
++}
++
++} // namespace cinders_worldrun
++
++#endif
+diff --git a/editor/map/mapview_cindersworld.cpp b/editor/map/mapview_cindersworld.cpp
+index 5142517..36f5e69 100644
+--- a/editor/map/mapview_cindersworld.cpp
++++ b/editor/map/mapview_cindersworld.cpp
+@@ -8,8 +8,15 @@
+ // The generator and its Python come from the package first (mapeditor\worldgen: an embeddable Python with numpy,
+ // luajit and the generator files, mapeditor/tools/pack_worldgen.py), then from the repository folder of the room
+ // library and the Python of the PATH. Without them the spec and the exact command are written to the folder instead.
++//
++// O861 (patch 0097, editor/core/cindersworldrun.h): the generator also gets --items-xml (the dialog's file, else the
++// editor's own data/<version>/items.xml), so the houses get beds, and --client-pair (the dialog's number, else the pair
++// the loaded items carry), so the Sky continent gets the ruined heaven art at pair 97. Cancel stops the whole process
++// tree: a Windows job object that holds the generator and every luajit it starts, elsewhere its own process group.
+ #include "mapview.h"
+ #include "cindersworldgen.h"
++#include "cindersworldrun.h"
++#include "dmedatadir.h"
+ 
+ #include <QCoreApplication>
+ #include <QDir>
+@@ -19,8 +26,21 @@
+ #include <QProcess>
+ #include <QProcessEnvironment>
+ #include <QStandardPaths>
++#include <QTimer>
++
++#ifdef Q_OS_WIN
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#else
++#include <csignal>
++#include <sys/types.h>
++#include <unistd.h>
++#endif
+ 
+ namespace cwg = cinders_worldgen;
++namespace cwr = cinders_worldrun;
+ 
+ namespace {
+ 
+@@ -40,8 +60,69 @@ struct WorldJob {
+     bool cancelled = false;
+     bool ok = false;
+     int exitCode = 0;
++    qint64 pid = 0;  // the generator's process (the group id elsewhere than Windows)
++#ifdef Q_OS_WIN
++    HANDLE jobHandle = nullptr;  // the job object of the process tree, closed when the run ends
++#endif
+ };
+ 
++#ifdef Q_OS_WIN
++void closeJob(WorldJob &j)
++{
++    if (j.jobHandle) CloseHandle(j.jobHandle);
++    j.jobHandle = nullptr;
++}
++
++// a job object that ends every process in it when it is closed; the generator joins it right after it starts, before
++// its Python has imported anything, so every luajit it runs later is in the job too
++void putInJob(WorldJob &j, qint64 pid)
++{
++    closeJob(j);
++    HANDLE job = CreateJobObjectW(nullptr, nullptr);
++    if (!job) return;
++    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits;
++    ZeroMemory(&limits, sizeof(limits));
++    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
++    SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
++    HANDLE proc = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, FALSE, static_cast<DWORD>(pid));
++    if (!proc || !AssignProcessToJobObject(job, proc)) {
++        if (proc) CloseHandle(proc);
++        CloseHandle(job);
++        return;
++    }
++    CloseHandle(proc);
++    j.jobHandle = job;
++}
++#endif
++
++// Cancel: the whole tree stops (cindersworldrun.h stopPlan)
++void stopTree(WorldJob &j)
++{
++#ifdef Q_OS_WIN
++    if (j.jobHandle) {
++        TerminateJobObject(j.jobHandle, 1);
++        closeJob(j);
++    } else if (j.process) {
++        j.process->kill();
++    }
++#else
++    const pid_t group = static_cast<pid_t>(j.pid);
++    if (group <= 1) {
++        if (j.process) j.process->kill();
++        return;
++    }
++    for (const cwr::StopStep &step : cwr::stopPlan(false)) {
++        if (step.afterMs == 0) {
++            ::kill(-group, step.signal);
++            continue;
++        }
++        const int signal = step.signal;
++        // the group id stays valid while one member lives; ESRCH when all are gone
++        QTimer::singleShot(step.afterMs, [group, signal] { ::kill(-group, signal); });
++    }
++#endif
++}
++
+ WorldJob &job()
+ {
+     static WorldJob j;
+@@ -88,6 +169,35 @@ cwg::Runtime runtimeOf(const QVariantMap &m)
+                             QDir::fromNativeSeparators(m.value(QStringLiteral("python")).toString()).toStdString(), onWindows(), probe);
+ }
+ 
++// the extras of O861: the items.xml and the client pair given to the generator, with the notes the dialog shows
++struct Extras {
++    QString itemsXml;
++    int detected = 0;
++    int pair = 0;
++    QStringList notes;
++    QString pairText;
++};
++
++Extras extrasOf(const QVariantMap &m, const cwg::Form &f, const OtbReader *otb, const DatReader *dat)
++{
++    Extras e;
++    e.detected = cwr::detectPair([otb](int id) { return otb && otb->isLoaded() && otb->rowForServerId(id) >= 0; });
++    const int setting = m.value(QStringLiteral("pair"), 0).toInt();
++    e.pair = cwr::chosenPair(setting, e.detected);
++    const QString user = QDir::fromNativeSeparators(m.value(QStringLiteral("itemsXml")).toString().trimmed());
++    const auto exists = [](const std::string &p) { return QFileInfo(QString::fromStdString(p)).isFile(); };
++    const std::vector<std::string> candidates
++        = cwr::itemsXmlCandidates(QDir::fromNativeSeparators(dmeDataDir()).toStdString(), dat ? dat->clientVersion() : 0);
++    e.itemsXml = QString::fromStdString(cwr::pickItemsXml(user.toStdString(), candidates, exists));
++    const bool userMissing = !user.isEmpty() && !QFileInfo(user).isFile();
++    const bool skyOn = f.realms[1];
++    for (const cwr::Message &msg : cwr::notes(e.itemsXml.toStdString(), userMissing, e.pair, skyOn))
++        e.notes << QString::fromStdString(msg.en) + QStringLiteral(" (") + QString::fromStdString(msg.pt) + QStringLiteral(")");
++    e.pairText = QString::fromStdString(cwr::pairText(setting, e.detected, false)) + QStringLiteral(" (")
++                 + QString::fromStdString(cwr::pairText(setting, e.detected, true)) + QStringLiteral(")");
++    return e;
++}
++
+ QVariantMap runtimeMap(const cwg::Runtime &rt)
+ {
+     QStringList missing;
+@@ -166,7 +276,13 @@ QVariantMap MapView::cindersWorldPreview(const QVariantMap &form)
+     QString folder;
+     const QString folderError = folderProblem(f, form, &folder);
+     const cwg::Runtime rt = runtimeOf(form);
++    const Extras extras = extrasOf(form, f, m_otb, m_dat);
+     return {{QStringLiteral("errors"), errors},
++            {QStringLiteral("itemsXml"), QDir::toNativeSeparators(extras.itemsXml)},
++            {QStringLiteral("detectedPair"), extras.detected},
++            {QStringLiteral("pair"), extras.pair},
++            {QStringLiteral("pairText"), extras.pairText},
++            {QStringLiteral("notes"), extras.notes},
+             {QStringLiteral("id"), QString::fromStdString(cwg::effectiveId(f))},
+             {QStringLiteral("summary"), QString::fromStdString(cwg::summary(f, false)) + QStringLiteral(" (")
+                                             + QString::fromStdString(cwg::summary(f, true)) + QStringLiteral(")")},
+@@ -218,9 +334,11 @@ QVariantMap MapView::cindersWorldStart(const QVariantMap &form)
+     const cwg::Runtime rt = runtimeOf(form);
+     const QString profile = QDir::fromNativeSeparators(QString::fromStdString(f.profile));
+     if (!profile.isEmpty() && !QFileInfo(profile).isFile()) return fail(QStringLiteral("no profile file %1 (perfil não encontrado)").arg(QDir::toNativeSeparators(profile)));
+-    const std::vector<std::string> args = cwg::arguments(rt, QDir::toNativeSeparators(spec).toStdString(),
+-                                                         QDir::toNativeSeparators(folder).toStdString(),
+-                                                         QDir::toNativeSeparators(profile).toStdString());
++    std::vector<std::string> args = cwg::arguments(rt, QDir::toNativeSeparators(spec).toStdString(),
++                                                   QDir::toNativeSeparators(folder).toStdString(),
++                                                   QDir::toNativeSeparators(profile).toStdString());
++    const Extras extras = extrasOf(form, f, m_otb, m_dat);
++    for (const std::string &a : cwr::extraArguments(QDir::toNativeSeparators(extras.itemsXml).toStdString(), extras.pair)) args.push_back(a);
+     const QString command = QString::fromStdString(cwg::commandText(rt, args, onWindows()));
+     result.insert(QStringLiteral("folder"), QDir::toNativeSeparators(folder));
+     result.insert(QStringLiteral("specPath"), QDir::toNativeSeparators(spec));
+@@ -238,6 +356,9 @@ QVariantMap MapView::cindersWorldStart(const QVariantMap &form)
+         return result;
+     }
+ 
++#ifdef Q_OS_WIN
++    closeJob(j);
++#endif
+     j = WorldJob();
+     j.folder = folder;
+     QProcess *proc = new QProcess(this);
+@@ -247,6 +368,10 @@ QVariantMap MapView::cindersWorldStart(const QVariantMap &form)
+     proc->setProcessEnvironment(env);
+     proc->setWorkingDirectory(folder);
+     proc->setProcessChannelMode(QProcess::MergedChannels);
++#ifndef Q_OS_WIN
++    // its own process group, so Cancel reaches every luajit it starts
++    proc->setChildProcessModifier([] { ::setpgid(0, 0); });
++#endif
+     QObject::connect(proc, &QProcess::readyReadStandardOutput, proc, [] { readOutput(job()); });
+     QObject::connect(proc, &QProcess::finished, proc, [proc](int code, QProcess::ExitStatus status) {
+         WorldJob &w = job();
+@@ -258,6 +383,9 @@ QVariantMap MapView::cindersWorldStart(const QVariantMap &form)
+         w.done = true;
+         w.exitCode = code;
+         w.ok = !w.cancelled && status == QProcess::NormalExit && code == 0 && w.outputs.complete();
++#ifdef Q_OS_WIN
++        closeJob(w);
++#endif
+         proc->deleteLater();
+     });
+     QObject::connect(proc, &QProcess::errorOccurred, proc, [proc](QProcess::ProcessError e) {
+@@ -268,12 +396,19 @@ QVariantMap MapView::cindersWorldStart(const QVariantMap &form)
+         w.running = false;
+         w.done = true;
+         w.exitCode = -1;
++#ifdef Q_OS_WIN
++        closeJob(w);
++#endif
+         proc->deleteLater();
+     });
+     QStringList qargs;
+     for (const std::string &a : args) qargs << QString::fromStdString(a);
+     j.running = true;
+     proc->start(QString::fromStdString(rt.python), qargs);
++    j.pid = proc->processId();
++#ifdef Q_OS_WIN
++    if (j.pid > 0) putInJob(j, j.pid);
++#endif
+     setCindersStatus(QStringLiteral("New world: the generator runs in %1 (o gerador está rodando).").arg(QDir::toNativeSeparators(folder)));
+     result.insert(QStringLiteral("success"), true);
+     result.insert(QStringLiteral("started"), true);
+@@ -317,7 +452,8 @@ void MapView::cindersWorldCancel()
+     WorldJob &j = job();
+     if (!j.running || !j.process) return;
+     j.cancelled = true;
+-    j.process->kill();
+-    setCindersStatus(QStringLiteral("New world: cancelled; %1 keeps the spec (cancelado; a pasta guarda a especificação).")
+-                         .arg(QDir::toNativeSeparators(j.folder)));
++    stopTree(j);
++    setCindersStatus(QStringLiteral("New world: %1; %2 keeps the spec (%3; a pasta guarda a especificação).")
++                         .arg(QString::fromStdString(cwr::stopText(onWindows(), false)), QDir::toNativeSeparators(j.folder),
++                              QString::fromStdString(cwr::stopText(onWindows(), true))));
+ }
+diff --git a/editor/qml/dialogs/CindersNewWorldDialog.qml b/editor/qml/dialogs/CindersNewWorldDialog.qml
+index f0d6bbc..1d6afec 100644
+--- a/editor/qml/dialogs/CindersNewWorldDialog.qml
++++ b/editor/qml/dialogs/CindersNewWorldDialog.qml
+@@ -45,6 +45,9 @@ DmeDialog {
+         property string profile: ""
+         property string python: ""
+         property bool openWhenDone: true
++        // O861: 0 = the pair of the loaded items; the items.xml for the beds ("" = the editor's own)
++        property int pair: 0
++        property string itemsXml: ""
+     }
+     // the repository folder of the room library: its server/tools/world_gen.py when the package has none
+     Settings {
+@@ -65,6 +68,8 @@ DmeDialog {
+             profile: saved.profile,
+             parent: saved.parent,
+             python: saved.python,
++            pair: saved.pair,
++            itemsXml: saved.itemsXml,
+             repoDir: library.repoDir,
+             openMap: Backend.otbmReader.loaded ? Backend.otbmReader.filePath : ""
+         };
+@@ -150,6 +155,15 @@ DmeDialog {
+             dialog.refresh();
+         }
+     }
++    FileDialog {
++        id: itemsXmlPicker
++        title: "items.xml for the beds of the houses (items.xml para as camas das casas)"
++        nameFilters: ["items.xml (*.xml)"]
++        onAccepted: {
++            saved.itemsXml = Backend.fileTools.toLocalFile(selectedFile);
++            dialog.refresh();
++        }
++    }
+     FileDialog {
+         id: pythonPicker
+         title: "Python program (Programa Python)"
+@@ -276,6 +290,47 @@ DmeDialog {
+                 }
+                 DmeButton { text: "Clear"; onClicked: { saved.profile = ""; dialog.refresh(); } }
+             }
++            // O861: the client pair (the Sky continent's ruined heaven art needs 97) and the items.xml (beds in the houses)
++            Row {
++                spacing: 6
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Client pair (Par do cliente)"; color: "#c9d1d9" }
++                DmeSpinBox {
++                    width: 90
++                    from: 0
++                    to: 999
++                    value: saved.pair
++                    onValueModified: { saved.pair = value; dialog.refresh(); }
++                }
++                Text {
++                    width: 230
++                    anchors.verticalCenter: parent.verticalCenter
++                    wrapMode: Text.WordWrap
++                    text: "0 = from the items (dos itens). " + (dialog.info.pairText || "")
++                    color: "#8b949e"
++                    font.pixelSize: 10
++                }
++            }
++            Row {
++                spacing: 6
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "items.xml"; color: "#c9d1d9" }
++                Text {
++                    width: 190
++                    anchors.verticalCenter: parent.verticalCenter
++                    elide: Text.ElideMiddle
++                    text: dialog.info.itemsXml ? dialog.info.itemsXml : "None: no beds (Nenhum: sem camas)"
++                    color: dialog.info.itemsXml ? "#8b949e" : "#d29922"
++                }
++                DmeButton { text: "Pick..."; onClicked: itemsXmlPicker.open() }
++                DmeButton { text: "Editor's"; enabled: saved.itemsXml !== ""; onClicked: { saved.itemsXml = ""; dialog.refresh(); } }
++            }
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                visible: text !== ""
++                font.pixelSize: 10
++                color: "#d29922"
++                text: (dialog.info.notes || []).join("\n")
++            }
+             CheckBox {
+                 text: "Open the world when it is ready (Abrir o mundo quando ficar pronto)"
+                 checked: saved.openWhenDone

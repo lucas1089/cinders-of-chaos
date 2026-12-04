@@ -1,0 +1,290 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:28:00 +0000
+Subject: [PATCH 1/1] Show only: the minimap follows the filter
+
+View > Show only (patch 0092) changed the map only; the minimap kept
+every item. Now the minimap and its preview window follow the same
+filter: a tile takes the colour of its topmost item of a shown kind
+that has a minimap colour, and is left blank when its shown items have
+none. Show everything gives the plain minimap again. The rules are in a
+new core without Qt, editor/core/cindersshowmini.h, tested by
+mapeditor/tools/showmini_core_test.cpp.
+
+MapMinimapService gets an item filter with a key (0: none); a new key
+draws the bitmap again. The map view hands the filter of the mask to
+its minimap and to the preview's cache before each image. The status
+line of Show only says the minimap follows. Export Minimap keeps the
+plain colours.
+---
+ CMakeLists.txt                         |  1 +
+ editor/core/cindersshowmini.h          | 49 ++++++++++++++++++++++++++
+ editor/map/mapminimapservice.h         |  9 +++++
+ editor/map/mapservices.cpp             | 29 +++++++++++++--
+ editor/map/mapview.cpp                 |  1 +
+ editor/map/mapview.h                   |  4 ++-
+ editor/map/mapview_cinders_p.h         |  1 +
+ editor/map/mapview_cindersshowonly.cpp | 31 ++++++++++++++--
+ 8 files changed, 120 insertions(+), 5 deletions(-)
+ create mode 100644 editor/core/cindersshowmini.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5115116..40f6c03 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -282,6 +282,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersworldgen.h
+     editor/core/cindersworldrun.h
+     editor/core/cinderslockguard.h
++    editor/core/cindersshowmini.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersshowmini.h b/editor/core/cindersshowmini.h
+new file mode 100644
+index 0000000..162cddb
+--- /dev/null
++++ b/editor/core/cindersshowmini.h
+@@ -0,0 +1,49 @@
++#ifndef CINDERSSHOWMINI_H
++#define CINDERSSHOWMINI_H
++
++// View > "Show only (Mostrar só)" on the minimap of the map editor (Cinders of Chaos, O861; the filter is patch 0092,
++// editor/core/cindersshowonly.h). The minimap colours a tile by its topmost item that has a minimap colour. With Show
++// only on, it takes the topmost item of a kind that is shown instead; a tile whose shown items have no colour is left
++// blank. Show everything gives the plain minimap. The minimap and its preview window are drawn again when the mask
++// changes (the mask is the cache key).
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/showmini_core_test.cpp.
++
++#include "cindersshowonly.h"
++
++#include <cstddef>
++#include <cstdint>
++#include <functional>
++#include <string>
++
++namespace cinders_showmini {
++
++// the minimap colour of a tile of `count` items (index 0 the ground): the topmost item that is shown and has a colour
++// (1-255); 0 when none. An empty `shown` shows every item.
++inline int colorIndex(size_t count, const std::function<int(size_t)> &colorOf, const std::function<bool(size_t)> &shown)
++{
++    if (!colorOf) return 0;
++    for (size_t i = count; i-- > 0;) {
++        const int c = colorOf(i);
++        if (c <= 0 || c > 255) continue;
++        if (shown && !shown(i)) continue;
++        return c;
++    }
++    return 0;
++}
++
++// the key the minimap is cached under: 0 for the plain minimap, else the mask itself (never 0 while filtering)
++inline uint32_t cacheKey(uint32_t mask)
++{
++    return cinders_showonly::filtering(mask) ? cinders_showonly::clean(mask) | 0x100u : 0u;
++}
++
++inline std::string noteText(uint32_t mask, bool pt)
++{
++    if (!cinders_showonly::filtering(mask)) return std::string();
++    return pt ? "O minimapa também mostra só esses tipos." : "The minimap shows only these kinds too.";
++}
++
++} // namespace cinders_showmini
++
++#endif
+diff --git a/editor/map/mapminimapservice.h b/editor/map/mapminimapservice.h
+index 9396e38..cf0fc9e 100644
+--- a/editor/map/mapminimapservice.h
++++ b/editor/map/mapminimapservice.h
+@@ -5,6 +5,8 @@
+ 
+ #include <QImage>
+ #include <climits>
++#include <cstddef>
++#include <functional>
+ 
+ class DatReader;
+ class OtbReader;
+@@ -25,6 +27,11 @@ public:
+     static int colorIndexForTile(const OtbmTile *tile, const OtbReader *otb,
+                                  const DatReader *dat);
+     static QRgb paletteColor(int index);
++    // Cinders of Chaos (O861, patch 0099): View > Show only also on the minimap. The filter says whether item `index`
++    // of a tile is drawn; the key names the filter (0: none) and a new key draws the bitmap again.
++    using ItemFilter = std::function<bool(const OtbmTile &, size_t index)>;
++    void setItemFilter(ItemFilter filter, quint32 key);
++    int colorIndexFiltered(const OtbmTile *tile, const OtbReader *otb, const DatReader *dat) const;
+     int originX() const { return m_originX; }
+     int originY() const { return m_originY; }
+     quint32 version() const { return m_version; }
+@@ -43,6 +50,8 @@ private:
+     int m_originX = 0;
+     int m_originY = 0;
+     quint32 m_version = 0;
++    ItemFilter m_itemFilter;
++    quint32 m_filterKey = 0;
+ };
+ 
+ #endif
+diff --git a/editor/map/mapservices.cpp b/editor/map/mapservices.cpp
+index 601a04b..0f03d50 100644
+--- a/editor/map/mapservices.cpp
++++ b/editor/map/mapservices.cpp
+@@ -5,6 +5,7 @@
+ #include "otbreader.h"
+ #include "sprreader.h"
+ #include "creaturestore.h"
++#include "cindersshowmini.h"
+ 
+ #include <QColor>
+ #include <QPainter>
+@@ -533,6 +534,30 @@ int MapMinimapService::colorIndexForTile(const OtbmTile *tile, const OtbReader *
+     return 0;
+ }
+ 
++void MapMinimapService::setItemFilter(ItemFilter filter, quint32 key)
++{
++    if (key == m_filterKey) return;
++    m_filterKey = key;
++    m_itemFilter = key ? std::move(filter) : ItemFilter();
++    invalidate();
++}
++
++// the colour of a tile under the Show only filter (cindersshowmini.h): its topmost shown item with a minimap colour
++int MapMinimapService::colorIndexFiltered(const OtbmTile *tile, const OtbReader *otb, const DatReader *dat) const
++{
++    if (!m_itemFilter) return colorIndexForTile(tile, otb, dat);
++    if (!tile || !otb || !dat) return 0;
++    return cinders_showmini::colorIndex(
++        tile->items.size(),
++        [&](size_t i) {
++            const int clientId = otb->clientIdForServerId(tile->items[i].server_id);
++            if (clientId <= 0) return 0;
++            const ClientItem *item = dat->itemByClientId(static_cast<uint16_t>(clientId));
++            return item && item->has(ClientProperty::Minimap) ? static_cast<int>(item->minimap_color) : 0;
++        },
++        [&](size_t i) { return m_itemFilter(*tile, i); });
++}
++
+ QRgb MapMinimapService::paletteColor(int index)
+ {
+     return static_cast<QRgb>(minimapPalette(index));
+@@ -594,7 +619,7 @@ void MapMinimapService::rebuild(int floor, const MapFloorTileIndex &tiles,
+             const int px = tile->x - originX;
+             const int py = tile->y - originY;
+             if (px < 0 || px >= width || py < 0 || py >= height) continue;
+-            const int colorIndex = colorIndexForTile(tile, otb, dat);
++            const int colorIndex = colorIndexFiltered(tile, otb, dat);
+             if (colorIndex > 0 && colorIndex < 256)
+                 m_image.scanLine(py)[px] = static_cast<uchar>(colorIndex);
+         }
+@@ -638,7 +663,7 @@ void MapMinimapService::updateTile(int x, int y, int z, const OtbmTile *tile,
+         invalidate();
+         return;
+     }
+-    const int colorIndex = colorIndexForTile(tile, otb, dat);
++    const int colorIndex = colorIndexFiltered(tile, otb, dat);
+     m_image.scanLine(py)[px] = colorIndex > 0 && colorIndex < 256
+                                    ? static_cast<uchar>(colorIndex)
+                                    : static_cast<uchar>(0);
+diff --git a/editor/map/mapview.cpp b/editor/map/mapview.cpp
+index 3056de6..5096fd0 100644
+--- a/editor/map/mapview.cpp
++++ b/editor/map/mapview.cpp
+@@ -108,6 +108,7 @@ bool MapView::restoreViewPosition()
+ 
+ const QImage &MapView::minimapImage(int focusX, int focusY)
+ {
++    cindersSyncMinimapFilter(m_minimapService);
+     return m_minimapService.image(m_navigationController.floor(), m_chunkStore.tiles(), m_otb, m_dat,
+                                   focusX, focusY);
+ }
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 0420c05..2a35b7e 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -615,7 +615,9 @@ public:
+     // The focus tile is the one the minimap is centred on: a floor wider than the
+     // minimap bitmap is cut as a window around it (MapMinimapService::image).
+     const QImage &minimapImage(int focusX = MapMinimapService::kNoFocus, int focusY = MapMinimapService::kNoFocus);
+-    const QImage &minimapImageForFloor(int z, MapMinimapService &cache, int focusX = MapMinimapService::kNoFocus, int focusY = MapMinimapService::kNoFocus) { return cache.image(z,m_chunkStore.tiles(),m_otb,m_dat,focusX,focusY); }
++    const QImage &minimapImageForFloor(int z, MapMinimapService &cache, int focusX = MapMinimapService::kNoFocus, int focusY = MapMinimapService::kNoFocus) { cindersSyncMinimapFilter(cache); return cache.image(z,m_chunkStore.tiles(),m_otb,m_dat,focusX,focusY); }
++    // Cinders of Chaos (O861, patch 0099): View > Show only also on the minimap and its preview (cindersshowmini.h)
++    void cindersSyncMinimapFilter(MapMinimapService &cache) const;
+     int minimapOriginX() const { return m_minimapService.originX(); }
+     int minimapOriginY() const { return m_minimapService.originY(); }
+     quint32 minimapVersion() const { return m_minimapService.version(); }
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 00c34e5..8e31e86 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -56,6 +56,7 @@
+ #include "cindersvariety.h"
+ #include "cinderswallfix.h"
+ #include "cinderslockguard.h"
++#include "cindersshowmini.h"
+ #include "cindersworldgen.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+diff --git a/editor/map/mapview_cindersshowonly.cpp b/editor/map/mapview_cindersshowonly.cpp
+index 68ddbd0..b629249 100644
+--- a/editor/map/mapview_cindersshowonly.cpp
++++ b/editor/map/mapview_cindersshowonly.cpp
+@@ -3,6 +3,9 @@
+ // cindersItemShown() for each item, the creature, spawn and zone layers ask their own question; the others are not
+ // drawn. Nothing on the map changes, and editing, selection and the tools still see every item. The kinds, the
+ // classification, the presets and the mask text are editor/core/cindersshowonly.h.
++//
++// O861 (patch 0099, editor/core/cindersshowmini.h): the minimap and its preview window follow the same filter; a tile
++// takes the colour of its topmost shown item.
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "mapview_cinders_p.h"
+@@ -28,6 +31,26 @@ bool MapView::cindersItemShown(const OtbmMapItem &item, const ClientItem *ci, bo
+     return cso::shows(m_cindersShowMask, cso::classify(f));
+ }
+ 
++// the minimap cache gets the filter of the mask; a new mask draws it again
++void MapView::cindersSyncMinimapFilter(MapMinimapService &cache) const
++{
++    const uint32_t key = cinders_showmini::cacheKey(m_cindersShowMask);
++    if (!key) {
++        cache.setItemFilter({}, 0);
++        return;
++    }
++    cache.setItemFilter(
++        [this](const OtbmTile &tile, size_t index) {
++            if (index >= tile.items.size() || !m_otb || !m_dat) return true;
++            const OtbmMapItem &item = tile.items[index];
++            const int clientId = m_otb->clientIdForServerId(item.server_id);
++            const ClientItem *ci = clientId > 0 ? m_dat->itemByClientId(static_cast<uint16_t>(clientId)) : nullptr;
++            const bool isGround = item.is_ground || m_otb->isClientGroundForServerId(item.server_id);
++            return cindersItemShown(item, ci, isGround);
++        },
++        key);
++}
++
+ bool MapView::cindersCreaturesDrawn() const { return m_showCreatures && cso::shows(m_cindersShowMask, cso::Creatures); }
+ bool MapView::cindersSpawnsDrawn() const { return m_showSpawns && cso::shows(m_cindersShowMask, cso::Spawns); }
+ bool MapView::cindersZonesDrawn() const { return m_showZones && cso::shows(m_cindersShowMask, cso::Zones); }
+@@ -39,11 +62,15 @@ void MapView::setCindersShowOnly(const QString &text)
+     const uint32_t mask = cso::fromText(text.toStdString());
+     if (mask == m_cindersShowMask) return;
+     m_cindersShowMask = mask;
++    cindersSyncMinimapFilter(m_minimapService);
+     clearChunkQuadCache();
+     ++m_metadataOverlayVersion;
+     ++m_dataVersion;
+-    setCindersStatus(QString::fromStdString(cso::summary(mask, false)) + QStringLiteral(" (")
+-                     + QString::fromStdString(cso::summary(mask, true)) + QStringLiteral(")"));
++    const std::string mini = cinders_showmini::noteText(mask, false);
++    setCindersStatus(QString::fromStdString(cso::summary(mask, false)) + (mini.empty() ? QString() : QStringLiteral(" ") + QString::fromStdString(mini))
++                     + QStringLiteral(" (") + QString::fromStdString(cso::summary(mask, true))
++                     + (mini.empty() ? QString() : QStringLiteral(" ") + QString::fromStdString(cinders_showmini::noteText(mask, true)))
++                     + QStringLiteral(")"));
+     emit cindersViewChanged();
+     emit viewFlagsChanged();
+     emit contentUpdated();
