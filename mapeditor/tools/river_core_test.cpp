@@ -172,7 +172,7 @@ static void testBridges()
     bool ns = true;
     for (const V::Crossing &b : f.fords) ns = ns && b.flow == V::FlowNS && b.y == 30 && f.at(b.x, b.y) == V::Ford;
     CHECK(ns, "a north-south river: flow NS, fords on the road");
-    CHECK(V::summary(f).find("3 fords") != std::string::npos || V::summary(f).find(" fords") != std::string::npos, "summary: " + V::summary(f));
+    CHECK(V::summary(f).find(std::to_string(f.fords.size()) + " fords") != std::string::npos, "summary: " + V::summary(f));
     CHECK(V::summary(c, true).find(" pontes") != std::string::npos, "summary pt-BR: " + V::summary(c, true));
 }
 
