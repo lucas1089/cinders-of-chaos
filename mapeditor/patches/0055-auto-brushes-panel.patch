@@ -1,0 +1,1412 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 07:00:00 +0000
+Subject: [PATCH 2/2] Auto brushes panel: scan a map, import grounds, walls and
+ doodads
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Tools > "Auto brushes (Brushes automáticos)" shows a panel that runs
+the auto brushes core of 0054 (editor/core/cindersautodoodad.h, O848)
+over the selection, the floor shown or the whole map. A map of more
+than 3,000,000 tiles is read in blocks of 128 x 128 with a stride;
+the status line says so. The proposals are listed in four tabs with
+their counts at or above the Auto-import threshold (100, 90 or 75 %)
+and below it: grounds with their 12 border pieces (N E S W, the
+corners and the diagonals, each with its picture and id), doodads and
+composites (category, singles, composites, footprint), walls (pole,
+corner, horizontal, vertical and any other slot), and every proposal
+under the threshold. A row shows its confidence (green at 100 %,
+amber below), a name that can be edited before import and the
+tileset it goes to; a filter by name or id, a sort by confidence or
+name, "Missing in brushes only" and "Pickupable items" narrow it.
+Import or Update writes one row, Import selected the checked rows,
+Scan and import every row at or above the threshold that adds ids.
+
+The item facts come from items.xml and items.otb (ground, border by
+the brushes' border sets or top order 1, wall by the wall brushes or
+a blocking, fixed item named wall / fence / railing / palisade, doors,
+teleports and floor changes left out, pickupable); what is known comes
+from the brush store. Import goes through the brush store only:
+saveGroundBrush() with an outer border to any ground, saveAdvancedBrush()
+for walls and doodads with the core's drafts; an existing brush keeps
+its look, its slots and alternates and gets only the ids it lacks.
+The look is then added to the chosen tileset (grounds to terrain
+"Nature", walls to terrain "Walls", doodads by their category).
+
+MapView gains cindersAutoBrushScan() and cindersAutoBrushImport()
+(editor/map/mapview_cindersautobrush.cpp); the last scan is kept in
+the session state of mapview_cinders_p.h. One new hotkey command,
+unbound.
+
+Result: the panel is hidden until it is switched on and changes no
+map; only Import writes brushes.json and tilesets.json.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   8 +
+ editor/map/mapview_cinders_p.h                |   7 +-
+ editor/map/mapview_cindersautobrush.cpp       | 570 ++++++++++++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  37 ++
+ .../qml/components/CindersAutoBrushPanel.qml  | 570 ++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml         |  10 +
+ 10 files changed, 1206 insertions(+), 1 deletion(-)
+ create mode 100644 editor/map/mapview_cindersautobrush.cpp
+ create mode 100644 editor/qml/components/CindersAutoBrushPanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 032b0e0..b46ee4b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -188,6 +188,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersfill.cpp
+     editor/map/mapview_cinderssketch.cpp
+     editor/map/mapview_cinderslint.cpp
++    editor/map/mapview_cindersautobrush.cpp
+     editor/map/mapview_cindersroad.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+@@ -204,6 +205,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersfurnish.h
+     editor/core/cinderspath.h
+     editor/core/cindershunt.h
++    editor/core/cindersautodoodad.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index cbff2bb..a429e17 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -87,6 +87,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSketchDialog.qml
+     editor/qml/dialogs/CindersPlanExportDialog.qml
+     editor/qml/components/CindersMapErrorsPanel.qml
++    editor/qml/components/CindersAutoBrushPanel.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+     editor/qml/dialogs/ItemPickerDialog.qml
+     editor/qml/dialogs/ItemPropertiesDialog.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index e4b6614..142cf76 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -74,6 +74,7 @@ const Command commands[] = {
+     {"fill_selection_example", "Fill Selection by Example", "Tools", "", "editor"},
+     {"furnish_room", "Furnish Room", "Tools", "", "editor"},
+     {"map_errors", "Map Errors", "Tools", "", "editor"},
++    {"auto_brushes", "Auto Brushes", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 41ee5e0..682f4d1 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -933,6 +933,14 @@ public:
+     // Map errors (O839, mapview_cinderslint.cpp, editor/core/cindersmaplint.h): the tile and house rules of the map
+     // audits over the selection ("selection") or the whole map ("map"); rows of code, label, x, y, z, detail, fix.
+     Q_INVOKABLE QVariantMap lintMap(const QString &scope);
++    // Auto brushes (O848, mapview_cindersautobrush.cpp, editor/core/cindersautodoodad.h): cindersAutoBrushScan()
++    // reads the selection ("selection"), the floor shown ("floor") or the whole map ("map") and returns the proposed
++    // ground, wall and doodad brushes as rows (key, kind, name, existing, missing, conf, ids, slots, composites, ...);
++    // nothing changes. cindersAutoBrushImport() writes the rows passed back (with their edited name, category and
++    // tileset) to brushes.json through the brush store and adds each look to its tileset (tilesetStore: the
++    // editor's TilesetStore, may be null); the map is never touched.
++    Q_INVOKABLE QVariantMap cindersAutoBrushScan(const QString &scope, bool pickupable);
++    Q_INVOKABLE QVariantMap cindersAutoBrushImport(const QVariantList &rows, QObject *tilesetStore);
+     // Road brush and area plan export (O839, mapview_cindersroad.cpp, editor/core/cinderspath.h): with the road brush
+     // on, a left click adds a road point; layRoad() routes, widens (1-3) and lays the road ground in one undo step and
+     // keeps the road for exportAreaPlan(), which writes the region, its zones and the roads as chaos-area-plan/1.
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 25603e7..bb0cf61 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -4,7 +4,8 @@
+ // Cinders of Chaos (O839): what the editor keeps for the rule cores of O837 (editor/core/cinders*.h) between calls:
+ // the auto rules, the learned sample of Fill by Example, the ground table and the decoration kits, the road brush's
+ // points and strokes. Shared by mapview_cindersrules.cpp, mapview_cinderssketch.cpp, mapview_cinderslint.cpp and
+-// mapview_cindersroad.cpp; only those files include it.
++// mapview_cindersroad.cpp; only those files include it. The auto brushes panel (O848, mapview_cindersautobrush.cpp)
++// keeps its last scan here too.
+ 
+ // Qt defines `slots` as a macro; the plain C++ cores name a member so (cinders_tile::GroundDef::slots). The macro is
+ // set aside while they are read and comes back after.
+@@ -21,6 +22,7 @@
+ #include "cinderspath.h"
+ #include "cinderssketch.h"
+ #include "cindersmaplint.h"
++#include "cindersautodoodad.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -62,6 +64,9 @@ struct CindersRuleState {
+     std::vector<cinders_path::Pt> roadPoints;
+     int roadZ = 7;
+     std::vector<Stroke> roads;
++    // the auto brushes panel: the proposals of the last scan; a row names one by "scan:kind:index"
++    int autoBrushScan = 0;
++    cinders_autodoodad::Result autoBrush;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersautobrush.cpp b/editor/map/mapview_cindersautobrush.cpp
+new file mode 100644
+index 0000000..9fc73ce
+--- /dev/null
++++ b/editor/map/mapview_cindersautobrush.cpp
+@@ -0,0 +1,570 @@
++// Cinders of Chaos (O848): the "Auto brushes" panel. The auto brushes core (editor/core/cindersautodoodad.h) reads the
++// painted tiles of the selection, the floor shown or the whole map and proposes ground brushes with their 12 border
++// pieces, wall brushes and doodad brushes (singles and composites), each with a confidence. The item facts come from
++// items.xml, items.otb and the editor's brushes; what the brushes already hold comes from the brush store. Import
++// writes a proposal through the brush store (brushes.json) and adds its look to a tileset (tilesets.json); the map is
++// never changed.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "tilesetstore.h"
++
++#include <QElapsedTimer>
++#include <QHash>
++#include <QJsonDocument>
++#include <QRegularExpression>
++#include <QSet>
++#include <algorithm>
++#include <map>
++#include <set>
++#include <vector>
++
++// the core's proposals have a member named `slots`, which Qt defines as a macro; nothing below declares Qt slots
++#ifdef slots
++#undef slots
++#endif
++
++namespace ca = cinders_autodoodad;
++namespace ct = cinders_tile;
++
++namespace {
++
++constexpr int kBlock = 128;           // the map is read in blocks of 128 x 128 tiles, one Grid each
++constexpr long kStrideTiles = 3000000; // above this many tiles every n-th block is read
++
++// items.otb flag bits (the editor's otb reader keeps them raw)
++constexpr uint32_t kPickupable = 1u << 5;
++constexpr uint32_t kNotMoveable = 1u << 6;
++constexpr uint32_t kAlwaysOnTop = 1u << 13;
++
++// what the core needs to know of an item id, from items.xml, items.otb and the brush store
++ca::ItemFact factOf(const OtbReader *otb, const BrushStore *store, int id)
++{
++    ca::ItemFact f;
++    if (!otb || id <= 0 || otb->clientIdForServerId(id) <= 0) {
++        f.skip = true; // no items.otb entry: never proposed
++        return f;
++    }
++    static const QRegularExpression wallWord(QStringLiteral("\\b(wall|fence|railing|palisade)"),
++                                             QRegularExpression::CaseInsensitiveOption);
++    const QString name = otb->nameForServerId(id);
++    const uint32_t raw = otb->rawFlagsForServerId(id);
++    const int group = otb->groupForServerId(id);
++    f.name = name.toStdString();
++    f.ground = otb->isClientGroundForServerId(id) || group == static_cast<int>(OtbItemGroup::Ground)
++               || (store && store->isGroundBrushItem(id));
++    f.border = (store && store->isManagedBorderItem(id))
++               || ((raw & kAlwaysOnTop) != 0 && otb->topOrderForServerId(id) == 1);
++    f.wall = (store && store->isWallBrushItem(id))
++             || (otb->isUnpassableForServerId(id) && (raw & kNotMoveable) != 0 && wallWord.match(name).hasMatch());
++    f.skip = group == static_cast<int>(OtbItemGroup::Door) || (store && store->isDoorItem(id)) || otb->isTeleportItem(id)
++             || otb->floorChangeFlagsForServerId(id) != 0;
++    f.pickupable = (raw & kPickupable) != 0;
++    return f;
++}
++
++QString both(const ct::Label &l) { return cindersBoth(l); }
++
++QVariantMap idEntry(const OtbReader *otb, int id, int weight)
++{
++    return QVariantMap{{QStringLiteral("id"), id},
++                       {QStringLiteral("cid"), otb ? otb->clientIdForServerId(id) : 0},
++                       {QStringLiteral("weight"), weight}};
++}
++
++QVariantList variantList(const OtbReader *otb, const std::vector<ca::Variant> &v)
++{
++    QVariantList out;
++    for (const ca::Variant &e : v) out.append(idEntry(otb, e.id, e.weight));
++    return out;
++}
++
++// the wall slot names: the half slots by their piece, the others by the wall neighbours (bits n 1, w 2, e 4, s 8)
++QString wallSlotLabel(int slot)
++{
++    switch (slot) {
++    case 0: return QStringLiteral("pole");
++    case 3: return QStringLiteral("corner");
++    case 6: return QStringLiteral("horizontal");
++    case 9: return QStringLiteral("vertical");
++    default: break;
++    }
++    QStringList parts;
++    if (slot & 1) parts << QStringLiteral("n");
++    if (slot & 2) parts << QStringLiteral("w");
++    if (slot & 4) parts << QStringLiteral("e");
++    if (slot & 8) parts << QStringLiteral("s");
++    return QStringLiteral("#%1 %2").arg(slot).arg(parts.join(QLatin1Char('+')));
++}
++
++// a draft of the core as the brush store's QVariantMap
++QVariantMap toVariant(const cinders_json::Value &v)
++{
++    return QJsonDocument::fromJson(QByteArray::fromStdString(cinders_json::dump(v))).toVariant().toMap();
++}
++
++// the ids of a stored doodad brush, so an update adds only what is new
++QSet<int> doodadIds(const QVariantMap &brush)
++{
++    QSet<int> ids;
++    for (const QVariant &alt : brush.value(QStringLiteral("alternates")).toList()) {
++        const QVariantMap a = alt.toMap();
++        for (const QVariant &s : a.value(QStringLiteral("singles")).toList()) {
++            const QVariantList pair = s.toList();
++            if (!pair.isEmpty()) ids.insert(pair.first().toInt());
++        }
++        for (const QVariant &c : a.value(QStringLiteral("composites")).toList())
++            for (const QVariant &t : c.toMap().value(QStringLiteral("tiles")).toList())
++                for (const QVariant &id : t.toMap().value(QStringLiteral("items")).toList()) ids.insert(id.toInt());
++    }
++    return ids;
++}
++
++QSet<int> compositeIds(const QVariantMap &composite)
++{
++    QSet<int> ids;
++    for (const QVariant &t : composite.value(QStringLiteral("tiles")).toList())
++        for (const QVariant &id : t.toMap().value(QStringLiteral("items")).toList()) ids.insert(id.toInt());
++    return ids;
++}
++
++} // namespace
++
++// scope "selection" (the selected tiles), "floor" (every tile of the floor shown) or "map" (every floor)
++QVariantMap MapView::cindersAutoBrushScan(const QString &scope, bool pickupable)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    if (!m_otb || !m_otb->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load items.otb first."));
++        return result;
++    }
++    const bool selection = scope == QLatin1String("selection");
++    const bool floorOnly = scope == QLatin1String("floor");
++    const int shownFloor = m_navigationController.floor();
++    const BrushStore *store = m_brushController.store();
++
++    QElapsedTimer timer;
++    timer.start();
++    ca::Facts facts;
++    ca::Options opts;
++    opts.pickupable = pickupable;
++    ca::Scanner scanner(facts, opts);
++    long sourceTiles = 0;
++    long stride = 1;
++    int blocksRead = 0;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const QSet<quint64> &selected = m_selectionController.selected();
++        if (selection && selected.isEmpty()) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Auto brushes: select an area first, or read a floor or the whole map."));
++            return result;
++        }
++        // the blocks that hold tiles of the scope: z 4 bits, block x and y 16 bits each
++        std::set<quint64> blocks;
++        auto noteBlock = [&](int x, int y, int z) {
++            blocks.insert((static_cast<quint64>(z & 0xf) << 32) | (static_cast<quint64>((x / kBlock) & 0xffff) << 16)
++                          | static_cast<quint64>((y / kBlock) & 0xffff));
++            ++sourceTiles;
++        };
++        if (selection) {
++            for (quint64 key : selected) noteBlock(selX(key), selY(key), selZ(key));
++        } else {
++            for (const OtbmTile &tile : m_otbm->tiles())
++                if (!floorOnly || tile.z == shownFloor) noteBlock(tile.x, tile.y, tile.z);
++        }
++        if (sourceTiles == 0) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Auto brushes: no painted tile there."));
++            return result;
++        }
++        if (sourceTiles > kStrideTiles) stride = (sourceTiles + kStrideTiles - 1) / kStrideTiles;
++
++        long index = 0;
++        for (quint64 b : blocks) {
++            if (index++ % stride != 0) continue;
++            const int z = static_cast<int>((b >> 32) & 0xf);
++            const int x0 = static_cast<int>((b >> 16) & 0xffff) * kBlock, y0 = static_cast<int>(b & 0xffff) * kBlock;
++            ct::Grid grid(kBlock, kBlock);
++            m_otbm->forEachTileInRegion(x0, y0, x0 + kBlock - 1, y0 + kBlock - 1, z, [&](const OtbmTile &tile) {
++                const int gx = tile.x - x0, gy = tile.y - y0;
++                if (!grid.in(gx, gy)) return;
++                if (selection && !selected.contains(selKey(tile.x, tile.y, tile.z))) return;
++                ct::Tile &t = grid.at(gx, gy);
++                bool first = true;
++                for (const OtbmMapItem &mi : tile.items) {
++                    const int id = mi.server_id;
++                    auto it = facts.by.find(id);
++                    if (it == facts.by.end()) it = facts.by.emplace(id, factOf(m_otb, store, id)).first;
++                    if (first && it->second.ground) t.ground = id;
++                    else t.items.push_back(id);
++                    first = false;
++                }
++            });
++            scanner.add(grid);
++            ++blocksRead;
++        }
++    }
++
++    // what the brushes already hold, for the ids met
++    ca::Known known;
++    if (store) {
++        for (const auto &kv : facts.by) {
++            const int id = kv.first;
++            const QString ground = store->groundBrushForServerId(id);
++            if (!ground.isEmpty()) {
++                known.groundBrush[id] = ground.toStdString();
++                if (!known.groundZ.count(ground.toStdString()))
++                    known.groundZ[ground.toStdString()] =
++                        store->groundBrushEdit(ground).value(QStringLiteral("zorder")).toInt();
++            }
++            const QString wall = store->wallBrushForServerId(id);
++            if (!wall.isEmpty()) known.wallBrush[id] = wall.toStdString();
++            const QString doodad = store->doodadBrushForServerId(id);
++            if (!doodad.isEmpty()) known.doodadBrush[id] = doodad.toStdString();
++            if (store->isManagedBorderItem(id)) known.borderItems.insert(id);
++        }
++    }
++    CindersRuleState &st = cindersState();
++    st.autoBrush = scanner.finish(known);
++    const int scan = ++st.autoBrushScan;
++    const ca::Result &r = st.autoBrush;
++
++    auto keyOf = [&](const char *kind, size_t i) { return QStringLiteral("%1:%2:%3").arg(scan).arg(QLatin1String(kind)).arg(i); };
++    QVariantList rows;
++    const auto &slotNames = ct::slotNames();
++    for (size_t i = 0; i < r.grounds.size(); ++i) {
++        const ca::GroundProposal &p = r.grounds[i];
++        QVariantList slotRows;
++        for (int s = 1; s < 13; ++s)
++            slotRows.append(QVariantMap{{QStringLiteral("slot"), QString::fromLatin1(slotNames[static_cast<size_t>(s)]).toUpper()},
++                                     {QStringLiteral("conf"), p.slotConf[static_cast<size_t>(s)]},
++                                     {QStringLiteral("ids"), variantList(m_otb, p.slots[static_cast<size_t>(s)])}});
++        rows.append(QVariantMap{{QStringLiteral("key"), keyOf("g", i)},
++                                {QStringLiteral("kind"), QStringLiteral("ground")},
++                                {QStringLiteral("name"), QString::fromStdString(p.name)},
++                                {QStringLiteral("existing"), p.existing},
++                                {QStringLiteral("missing"), p.missing},
++                                {QStringLiteral("conf"), p.conf},
++                                {QStringLiteral("lookId"), p.lookId},
++                                {QStringLiteral("lookCid"), m_otb->clientIdForServerId(p.lookId)},
++                                {QStringLiteral("ids"), variantList(m_otb, p.items)},
++                                {QStringLiteral("slots"), slotRows},
++                                {QStringLiteral("filled"), p.filled},
++                                {QStringLiteral("zorder"), p.zorder},
++                                {QStringLiteral("count"), p.tiles},
++                                {QStringLiteral("tilesetCategory"), QStringLiteral("terrain")},
++                                {QStringLiteral("tileset"), QStringLiteral("Nature")}});
++    }
++    for (size_t i = 0; i < r.walls.size(); ++i) {
++        const ca::WallProposal &p = r.walls[i];
++        QVariantList slotRows;
++        for (const auto &s : p.slots)
++            slotRows.append(QVariantMap{{QStringLiteral("slot"), wallSlotLabel(s.first)},
++                                     {QStringLiteral("index"), s.first},
++                                     {QStringLiteral("ids"), variantList(m_otb, s.second)}});
++        rows.append(QVariantMap{{QStringLiteral("key"), keyOf("w", i)},
++                                {QStringLiteral("kind"), QStringLiteral("wall")},
++                                {QStringLiteral("name"), QString::fromStdString(p.name)},
++                                {QStringLiteral("existing"), p.existing},
++                                {QStringLiteral("missing"), p.missing},
++                                {QStringLiteral("conf"), p.conf},
++                                {QStringLiteral("lookId"), p.lookId},
++                                {QStringLiteral("lookCid"), m_otb->clientIdForServerId(p.lookId)},
++                                {QStringLiteral("slots"), slotRows},
++                                {QStringLiteral("count"), p.tiles},
++                                {QStringLiteral("tilesetCategory"), QStringLiteral("terrain")},
++                                {QStringLiteral("tileset"), QStringLiteral("Walls")}});
++    }
++    for (size_t i = 0; i < r.doodads.size(); ++i) {
++        const ca::DoodadProposal &p = r.doodads[i];
++        QVariantList composites;
++        for (const auto &alt : p.alternates)
++            for (const ca::Composite &c : alt) {
++                QVariantList tiles, ids;
++                QSet<int> seen;
++                for (const ca::CompositeTile &t : c.tiles) {
++                    QVariantList items;
++                    for (int id : t.items) {
++                        items.append(idEntry(m_otb, id, 1));
++                        if (!seen.contains(id)) {
++                            seen.insert(id);
++                            ids.append(idEntry(m_otb, id, 1));
++                        }
++                    }
++                    tiles.append(QVariantMap{{QStringLiteral("dx"), t.dx}, {QStringLiteral("dy"), t.dy},
++                                             {QStringLiteral("items"), items}});
++                }
++                composites.append(QVariantMap{{QStringLiteral("w"), c.w},
++                                              {QStringLiteral("h"), c.h},
++                                              {QStringLiteral("count"), c.count},
++                                              {QStringLiteral("conf"), c.conf},
++                                              {QStringLiteral("tiles"), tiles},
++                                              {QStringLiteral("ids"), ids}});
++            }
++        rows.append(QVariantMap{{QStringLiteral("key"), keyOf("d", i)},
++                                {QStringLiteral("kind"), QStringLiteral("doodad")},
++                                {QStringLiteral("name"), QString::fromStdString(p.name)},
++                                {QStringLiteral("existing"), p.existing},
++                                {QStringLiteral("missing"), p.missing},
++                                {QStringLiteral("conf"), p.conf},
++                                {QStringLiteral("lookId"), p.lookId},
++                                {QStringLiteral("lookCid"), m_otb->clientIdForServerId(p.lookId)},
++                                {QStringLiteral("ids"), variantList(m_otb, p.singles)},
++                                {QStringLiteral("composites"), composites},
++                                {QStringLiteral("footprint"), QStringLiteral("%1x%2 SQM").arg(p.w).arg(p.h)},
++                                {QStringLiteral("category"), QString::fromStdString(p.category)},
++                                {QStringLiteral("count"), p.count},
++                                {QStringLiteral("tilesetCategory"), QStringLiteral("doodad")},
++                                {QStringLiteral("tileset"), QString::fromStdString(p.tileset)}});
++    }
++    // the categories of the core and the tileset each one suggests
++    QVariantList categories;
++    QSet<QString> seenCategory;
++    for (const ca::CategoryRule &c : ca::categoryRules()) {
++        const QString name = QString::fromLatin1(c.category);
++        if (seenCategory.contains(name)) continue;
++        seenCategory.insert(name);
++        categories.append(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("tileset"), QString::fromLatin1(c.tileset)}});
++    }
++    categories.append(QVariantMap{{QStringLiteral("name"), QStringLiteral("Other")}, {QStringLiteral("tileset"), QStringLiteral("Exterior")}});
++
++    const QString where = selection ? QStringLiteral("selection") : floorOnly ? QStringLiteral("floor %1").arg(shownFloor)
++                                                                              : QStringLiteral("whole map");
++    const QString log = QStringLiteral("Auto brushes (%1): %2 grounds, %3 walls, %4 doodads from %5 tiles in %6 ms%7.")
++                            .arg(where)
++                            .arg(r.grounds.size())
++                            .arg(r.walls.size())
++                            .arg(r.doodads.size())
++                            .arg(r.tiles)
++                            .arg(timer.elapsed())
++                            .arg(stride > 1 ? QStringLiteral(", every %1th block of %2 tiles read (over 3,000,000)")
++                                                  .arg(stride)
++                                                  .arg(sourceTiles)
++                                            : QString());
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("rows"), rows);
++    result.insert(QStringLiteral("categories"), categories);
++    result.insert(QStringLiteral("stride"), static_cast<int>(stride));
++    result.insert(QStringLiteral("blocks"), blocksRead);
++    result.insert(QStringLiteral("tiles"), static_cast<double>(r.tiles));
++    result.insert(QStringLiteral("log"), log);
++    result.insert(QStringLiteral("labels"),
++                  QVariantMap{{QStringLiteral("title"), both(ca::panelTitle())},
++                              {QStringLiteral("grounds"), both(ca::tabGrounds())},
++                              {QStringLiteral("doodads"), both(ca::tabDoodads())},
++                              {QStringLiteral("walls"), both(ca::tabWalls())},
++                              {QStringLiteral("pending"), both(ca::tabPending())}});
++    return result;
++}
++
++// rows of the last scan, as the panel passes them back: key, name, and for doodads category and tileset
++QVariantMap MapView::cindersAutoBrushImport(const QVariantList &rows, QObject *tilesetStore)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    BrushStore *store = m_brushController.store();
++    if (!store || !store->hasData()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Auto brushes: load the brushes (brushes.json) first."));
++        return result;
++    }
++    TilesetStore *tilesets = qobject_cast<TilesetStore *>(tilesetStore);
++    CindersRuleState &st = cindersState();
++    ca::Result &r = st.autoBrush;
++    QStringList errors;
++    QVariantList done;
++    int imported = 0, updated = 0;
++
++    for (const QVariant &value : rows) {
++        const QVariantMap row = value.toMap();
++        const QStringList key = row.value(QStringLiteral("key")).toString().split(QLatin1Char(':'));
++        const QString name = row.value(QStringLiteral("name")).toString().trimmed();
++        auto fail = [&](const QString &why) { errors << QStringLiteral("%1: %2").arg(name.isEmpty() ? QStringLiteral("?") : name, why); };
++        if (key.size() != 3 || key[0].toInt() != st.autoBrushScan) {
++            fail(QStringLiteral("scan again, the map was read again since"));
++            continue;
++        }
++        if (name.isEmpty()) {
++            fail(QStringLiteral("enter a name"));
++            continue;
++        }
++        const size_t index = static_cast<size_t>(key[2].toInt());
++        const QString kind = key[1];
++        QString tileset = row.value(QStringLiteral("tileset")).toString();
++        QString category;
++        int look = 0;
++        bool wasExisting = false;
++
++        if (kind == QLatin1String("g") && index < r.grounds.size()) {
++            ca::GroundProposal &p = r.grounds[index];
++            category = QStringLiteral("terrain");
++            wasExisting = p.existing;
++            const QString original = p.existing ? QString::fromStdString(p.name) : QString();
++            if (!p.existing && store->isGroundBrush(name)) {
++                fail(QStringLiteral("a ground brush of that name exists"));
++                continue;
++            }
++            const QVariantMap edit = p.existing ? store->groundBrushEdit(original) : QVariantMap();
++            // items: the brush's own first, then the ids it lacks (at its lowest chance)
++            QVariantList items = edit.value(QStringLiteral("items")).toList();
++            QSet<int> have;
++            int lowest = 0;
++            for (const QVariant &v : items) {
++                const QVariantMap m = v.toMap();
++                have.insert(m.value(QStringLiteral("id")).toInt());
++                const int c = m.value(QStringLiteral("chance")).toInt();
++                if (c > 0 && (lowest == 0 || c < lowest)) lowest = c;
++            }
++            for (const ca::Variant &v : p.items)
++                if (!have.contains(v.id))
++                    items.append(QVariantMap{{QStringLiteral("id"), v.id},
++                                             {QStringLiteral("chance"), p.existing && lowest > 0 ? lowest : std::max(1, v.weight)}});
++            // borders: the brush's own blocks; the outer block to any ground ("*") takes the pieces of its empty slots
++            QVariantList blocks = edit.value(QStringLiteral("borders")).toList();
++            int outer = -1;
++            for (int b = 0; b < blocks.size(); ++b) {
++                const QVariantMap m = blocks[b].toMap();
++                if (m.value(QStringLiteral("to")).toString() == QLatin1String("*")
++                    && m.value(QStringLiteral("align")).toString() == QLatin1String("outer"))
++                    outer = b;
++            }
++            if (p.filled > 0) {
++                QVariantList tiles;
++                if (outer >= 0) tiles = blocks[outer].toMap().value(QStringLiteral("tiles")).toList();
++                while (tiles.size() < 13) tiles.append(QVariant::fromValue(QVariantList()));
++                for (int s = 1; s < 13; ++s) {
++                    if (!tiles[s].toList().isEmpty()) continue;
++                    QVariantList variants;
++                    for (const ca::Variant &v : p.slots[static_cast<size_t>(s)])
++                        variants.append(QVariantMap{{QStringLiteral("id"), v.id}, {QStringLiteral("chance"), std::max(1, v.weight)}});
++                    tiles[s] = QVariant::fromValue(variants);
++                }
++                const QVariantMap block{{QStringLiteral("to"), QStringLiteral("*")},
++                                        {QStringLiteral("align"), QStringLiteral("outer")},
++                                        {QStringLiteral("tiles"), tiles}};
++                if (outer >= 0) blocks[outer] = block;
++                else blocks.append(block);
++            }
++            QVariantList optional = edit.value(QStringLiteral("optionalTiles")).toList();
++            while (optional.size() < 13) optional.append(QVariant::fromValue(QVariantList()));
++            const int zorder = row.value(QStringLiteral("zorder"), p.zorder).toInt();
++            if (!store->saveGroundBrush(name, zorder, items, blocks, optional, original)) {
++                fail(QStringLiteral("the brush store refused it (name or brushes.json)"));
++                continue;
++            }
++            look = store->groundBrushLookId(name);
++            p.existing = true;
++            p.missing = false;
++            p.name = name.toStdString();
++            if (tileset.isEmpty()) tileset = QStringLiteral("Nature");
++        } else if (kind == QLatin1String("w") && index < r.walls.size()) {
++            ca::WallProposal &p = r.walls[index];
++            category = QStringLiteral("terrain");
++            wasExisting = p.existing;
++            const QString original = p.existing ? QString::fromStdString(p.name) : QString();
++            QVariantMap draft = toVariant(ca::wallDraft(p));
++            if (p.existing) {
++                // keep the brush's look and its own slots; the proposal fills the slots it lacks
++                const QVariantMap old = store->advancedBrushEdit(QStringLiteral("walls"), original);
++                QVariantMap items = old.value(QStringLiteral("items")).toMap();
++                const QVariantMap add = draft.value(QStringLiteral("items")).toMap();
++                for (auto it = add.cbegin(); it != add.cend(); ++it)
++                    if (!items.contains(it.key())) items.insert(it.key(), it.value());
++                draft.insert(QStringLiteral("items"), items);
++                if (old.value(QStringLiteral("lookid")).toInt() > 0) draft.remove(QStringLiteral("lookid"));
++            }
++            const QVariantMap saved = store->saveAdvancedBrush(QStringLiteral("walls"), name, original, draft);
++            if (!saved.value(QStringLiteral("success")).toBool()) {
++                fail(saved.value(QStringLiteral("error")).toString());
++                continue;
++            }
++            look = store->advancedBrushEdit(QStringLiteral("walls"), name).value(QStringLiteral("lookid")).toInt();
++            p.existing = true;
++            p.missing = false;
++            p.name = name.toStdString();
++            if (tileset.isEmpty()) tileset = QStringLiteral("Walls");
++        } else if (kind == QLatin1String("d") && index < r.doodads.size()) {
++            ca::DoodadProposal &p = r.doodads[index];
++            category = QStringLiteral("doodad");
++            wasExisting = p.existing;
++            const QString original = p.existing ? QString::fromStdString(p.name) : QString();
++            QVariantMap draft = toVariant(ca::doodadDraft(p));
++            if (p.existing) {
++                // keep the brush's alternates; the singles and composites it lacks join them, by orientation
++                const QVariantMap old = store->advancedBrushEdit(QStringLiteral("doodads"), original);
++                const QSet<int> have = doodadIds(old);
++                QVariantList alts = old.value(QStringLiteral("alternates")).toList();
++                const QVariantList add = draft.value(QStringLiteral("alternates")).toList();
++                for (int a = 0; a < add.size(); ++a) {
++                    const QVariantMap na = add[a].toMap();
++                    while (alts.size() <= a) alts.append(QVariantMap{{QStringLiteral("singles"), QVariantList()},
++                                                                     {QStringLiteral("composites"), QVariantList()}});
++                    QVariantMap oa = alts[a].toMap();
++                    QVariantList singles = oa.value(QStringLiteral("singles")).toList();
++                    for (const QVariant &s : na.value(QStringLiteral("singles")).toList()) {
++                        const QVariantList pair = s.toList();
++                        if (!pair.isEmpty() && !have.contains(pair.first().toInt())) singles.append(s);
++                    }
++                    QVariantList comps = oa.value(QStringLiteral("composites")).toList();
++                    for (const QVariant &c : na.value(QStringLiteral("composites")).toList()) {
++                        const QSet<int> ids = compositeIds(c.toMap());
++                        bool fresh = false;
++                        for (int id : ids)
++                            if (!have.contains(id)) fresh = true;
++                        if (fresh) comps.append(c);
++                    }
++                    oa.insert(QStringLiteral("singles"), singles);
++                    oa.insert(QStringLiteral("composites"), comps);
++                    alts[a] = oa;
++                }
++                draft.insert(QStringLiteral("alternates"), alts);
++                if (old.value(QStringLiteral("lookid")).toInt() > 0) draft.remove(QStringLiteral("lookid"));
++            }
++            const QVariantMap saved = store->saveAdvancedBrush(QStringLiteral("doodads"), name, original, draft);
++            if (!saved.value(QStringLiteral("success")).toBool()) {
++                fail(saved.value(QStringLiteral("error")).toString());
++                continue;
++            }
++            look = store->advancedBrushEdit(QStringLiteral("doodads"), name).value(QStringLiteral("lookid")).toInt();
++            p.existing = true;
++            p.missing = false;
++            p.name = name.toStdString();
++            const QString chosen = row.value(QStringLiteral("category")).toString();
++            if (!chosen.isEmpty()) p.category = chosen.toStdString();
++            if (tileset.isEmpty()) tileset = QString::fromStdString(p.tileset);
++        } else {
++            fail(QStringLiteral("scan again, the row is gone"));
++            continue;
++        }
++
++        if (wasExisting) ++updated;
++        else ++imported;
++        bool inTileset = false;
++        if (tilesets && look > 0 && !tileset.isEmpty()) {
++            inTileset = tilesets->addItem(category, tileset, look);
++            if (!inTileset) errors << QStringLiteral("%1: saved, but not added to the %2 tileset %3").arg(name, category, tileset);
++        }
++        done.append(QVariantMap{{QStringLiteral("key"), row.value(QStringLiteral("key"))},
++                                {QStringLiteral("name"), name},
++                                {QStringLiteral("lookId"), look},
++                                {QStringLiteral("tileset"), inTileset ? tileset : QString()}});
++    }
++
++    const QString log = QStringLiteral("Auto brushes: %1 imported, %2 updated%3.")
++                            .arg(imported)
++                            .arg(updated)
++                            .arg(errors.isEmpty() ? QString() : QStringLiteral(", %1 errors: %2").arg(errors.size()).arg(errors.join(QStringLiteral("; "))));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), errors.isEmpty() || !done.isEmpty());
++    result.insert(QStringLiteral("done"), done);
++    result.insert(QStringLiteral("errors"), errors);
++    result.insert(QStringLiteral("imported"), imported);
++    result.insert(QStringLiteral("updated"), updated);
++    result.insert(QStringLiteral("log"), log);
++    if (!errors.isEmpty() && done.isEmpty()) result.insert(QStringLiteral("error"), log);
++    return result;
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 6da7dce..a32597e 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -33,6 +33,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("export")) return {"Export", "Exportar"};
+     if (key == QLatin1String("colourSketch")) return {"Colour sketch...", "Desenho de cores..."};
+     if (key == QLatin1String("mapErrors")) return {"Map errors", "Erros do mapa"};
++    if (key == QLatin1String("autoBrushes")) return {"Auto brushes", "Brushes automáticos"};
+     if (key == QLatin1String("furnish")) return {"Furnish room...", "Mobiliar sala..."};
+     if (key == QLatin1String("roadBrush")) return {"Road brush", "Pincel de estrada"};
+     if (key == QLatin1String("exportPlan")) return {"Export area plan...", "Exportar plano de área..."};
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 74bb104..fdabc4a 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -404,6 +404,7 @@ DmeWindow {
+         cindersFurnishDialog: cindersFurnishDialog
+         cindersSketchDialog: cindersSketchDialog
+         cindersMapErrorsPrefs: cindersMapErrorsPrefs
++        cindersAutoBrushPrefs: cindersAutoBrushPrefs
+         cindersPlanExportDialog: cindersPlanExportDialog
+         themeDialog: themeDialog
+         borderizeConfirm: borderizeMapConfirm
+@@ -536,10 +537,27 @@ DmeWindow {
+     }
+     readonly property bool cindersMapErrorsDocked: cindersMapErrorsPrefs.shown && app.started && cindersMapErrorsPrefs.side !== "float"
+     readonly property real cindersMapErrorsWidth: Math.min(Math.max(260, cindersMapErrorsPrefs.width), Math.max(260, root.width / 3))
++    // Cinders of Chaos (O848): the Auto brushes panel, docked left or right of the map (after the Map errors panel) or floating
++    Settings {
++        id: cindersAutoBrushPrefs
++        category: "cindersAutoBrushes"
++        property bool shown: false
++        property string side: "right"
++        property int width: 460
++        property int floatX: 120
++        property int floatY: 140
++        property int threshold: 90
++        property bool missingOnly: false
++        property bool pickupable: false
++    }
++    readonly property bool cindersAutoBrushDocked: cindersAutoBrushPrefs.shown && app.started && cindersAutoBrushPrefs.side !== "float"
++    readonly property real cindersAutoBrushWidth: Math.min(Math.max(360, cindersAutoBrushPrefs.width), Math.max(360, root.width / 2.5))
+     readonly property real mapLeft: baseMapLeft+(previewDocked && prefs.ingamePreviewDockSide==="left" ? previewDockWidth+6 : 0)
+                                     +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="left" ? cindersMapErrorsWidth+6 : 0)
++                                    +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="left" ? cindersAutoBrushWidth+6 : 0)
+     readonly property real mapRight: baseMapRight+(previewDocked && prefs.ingamePreviewDockSide==="right" ? previewDockWidth+6 : 0)
+                                      +(cindersMapErrorsDocked && cindersMapErrorsPrefs.side==="right" ? cindersMapErrorsWidth+6 : 0)
++                                     +(cindersAutoBrushDocked && cindersAutoBrushPrefs.side==="right" ? cindersAutoBrushWidth+6 : 0)
+     CindersMapErrorsPanel {
+         id: cindersMapErrorsPanel
+         objectName: "cindersMapErrorsPanel"
+@@ -556,6 +574,25 @@ DmeWindow {
+                       : root.width - root.baseMapRight - (root.previewDocked && prefs.ingamePreviewDockSide === "right" ? root.previewDockWidth + 6 : 0) - width
+         y: floating ? Math.min(cindersMapErrorsPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersAutoBrushPanel {
++        id: cindersAutoBrushPanel
++        objectName: "cindersAutoBrushPanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersAutoBrushPrefs
++        visible: cindersAutoBrushPrefs.shown && app.started
++        z: floating ? 21 : 3
++        width: floating ? 480 : root.cindersAutoBrushWidth
++        height: floating ? Math.min(640, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersAutoBrushPrefs.floatX, root.width - 120)
++                    : cindersAutoBrushPrefs.side === "left"
++                      ? root.baseMapLeft + (root.previewDocked && prefs.ingamePreviewDockSide === "left" ? root.previewDockWidth + 6 : 0)
++                        + (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "left" ? root.cindersMapErrorsWidth + 6 : 0)
++                      : root.width - root.baseMapRight - (root.previewDocked && prefs.ingamePreviewDockSide === "right" ? root.previewDockWidth + 6 : 0)
++                        - (root.cindersMapErrorsDocked && cindersMapErrorsPrefs.side === "right" ? root.cindersMapErrorsWidth + 6 : 0) - width
++        y: floating ? Math.min(cindersAutoBrushPrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+diff --git a/editor/qml/components/CindersAutoBrushPanel.qml b/editor/qml/components/CindersAutoBrushPanel.qml
+new file mode 100644
+index 0000000..7648bd0
+--- /dev/null
++++ b/editor/qml/components/CindersAutoBrushPanel.qml
+@@ -0,0 +1,570 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O848): the "Auto brushes" panel. Scan reads the selection, the floor shown or the whole map with
++// the auto brushes core (editor/core/cindersautodoodad.h) and lists the proposed ground brushes with their 12 border
++// pieces, doodads and composites, and walls, each with its confidence. A row can be renamed and given a tileset before
++// Import; Import writes it through the brush store (brushes.json) and adds its look to the tileset (tilesets.json).
++// Nothing here changes the map. Docked left or right of the map, or floating over it (kept in the settings).
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var rows: []
++    property var categories: []
++    property var labels: ({})
++    property var picked: ({})
++    property var edits: ({})
++    property string tab: "grounds"
++    property string filterText: ""
++    property int sortMode: 0
++    property string logText: ""
++    readonly property bool floating: prefs.side === "float"
++    readonly property real threshold: prefs.threshold / 100
++    readonly property var thresholds: [100, 90, 75]
++    readonly property var tabKinds: ({
++            "grounds": "ground",
++            "doodads": "doodad",
++            "walls": "wall"
++        })
++    readonly property var slotOrder: ["N", "E", "S", "W", "CNW", "CNE", "CSW", "CSE", "DNW", "DNE", "DSE", "DSW"]
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function sure(row) {
++        return row.conf >= panel.threshold - 1e-9;
++    }
++    function listed(row) {
++        return !panel.prefs.missingOnly || row.missing;
++    }
++    function tabCount(t) {
++        let ok = 0, below = 0;
++        for (const row of panel.rows) {
++            if (!panel.listed(row))
++                continue;
++            if (t !== "pending" && row.kind !== panel.tabKinds[t])
++                continue;
++            if (panel.sure(row))
++                ok += 1;
++            else
++                below += 1;
++        }
++        return t === "pending" ? below + "?" : ok + "✓ / " + below + "?";
++    }
++    function tabLabel(t) {
++        const words = {
++            "grounds": panel.labels.grounds || "Grounds + 12 borders",
++            "doodads": panel.labels.doodads || "Doodads & composites",
++            "walls": panel.labels.walls || "Walls",
++            "pending": (panel.labels.pending || "Pending") + " (< " + panel.prefs.threshold + " %)"
++        };
++        return words[t] + "  " + panel.tabCount(t);
++    }
++    function shownRows() {
++        const needle = panel.filterText.trim().toLowerCase();
++        const out = panel.rows.filter(row => {
++            if (!panel.listed(row))
++                return false;
++            if (panel.tab === "pending" ? panel.sure(row) : row.kind !== panel.tabKinds[panel.tab])
++                return false;
++            return needle === "" || row.search.indexOf(needle) >= 0;
++        });
++        // by the scanned name: an edit while typing must not rebuild the list
++        if (panel.sortMode === 0)
++            out.sort((a, b) => b.conf - a.conf || a.name.localeCompare(b.name));
++        else
++            out.sort((a, b) => a.name.localeCompare(b.name));
++        return out;
++    }
++    function edit(row, field, fallback) {
++        const e = panel.edits[row.key];
++        return e && e[field] !== undefined ? e[field] : fallback;
++    }
++    function nameOf(row) {
++        return panel.edit(row, "name", row.name);
++    }
++    function setEdit(key, field, value) {
++        const all = Object.assign({}, panel.edits);
++        all[key] = Object.assign({}, all[key] || {});
++        all[key][field] = value;
++        panel.edits = all;
++    }
++    function setPicked(keys, on) {
++        const all = on ? Object.assign({}, panel.picked) : ({});
++        for (const k of keys)
++            all[k] = true;
++        panel.picked = all;
++    }
++    function togglePicked(key) {
++        const all = Object.assign({}, panel.picked);
++        if (all[key])
++            delete all[key];
++        else
++            all[key] = true;
++        panel.picked = all;
++    }
++    function image(cid) {
++        return cid > 0 ? "image://paletteitem/" + cid + "/" + Backend.sprReader.itemImagesRevision : "";
++    }
++    function searchText(row) {
++        const ids = [row.lookId];
++        for (const e of (row.ids || []))
++            ids.push(e.id);
++        for (const s of (row.slots || []))
++            for (const e of s.ids)
++                ids.push(e.id);
++        for (const c of (row.composites || []))
++            for (const e of c.ids)
++                ids.push(e.id);
++        return (row.name + " " + ids.join(" ")).toLowerCase();
++    }
++    function scan(andImport) {
++        const scope = ["selection", "floor", "map"][scopeCombo.currentIndex];
++        const r = panel.mapCtrl.cindersAutoBrushScan(scope, panel.prefs.pickupable);
++        if (!r.success) {
++            panel.logText = "Error: " + r.error;
++            return;
++        }
++        const list = r.rows;
++        for (const row of list)
++            row.search = panel.searchText(row);
++        panel.rows = list;
++        panel.categories = r.categories;
++        panel.labels = r.labels;
++        panel.edits = ({});
++        panel.picked = ({});
++        panel.logText = r.log;
++        if (andImport)
++            panel.importRows(list.filter(row => panel.sure(row) && row.missing));
++    }
++    function payload(row) {
++        return {
++            "key": row.key,
++            "name": panel.nameOf(row),
++            "category": panel.edit(row, "category", row.category || ""),
++            "tileset": panel.edit(row, "tileset", row.tileset),
++            "zorder": row.zorder || 0
++        };
++    }
++    function importRows(list) {
++        if (list.length === 0) {
++            panel.logText = "Auto brushes: nothing to import.";
++            return;
++        }
++        const r = panel.mapCtrl.cindersAutoBrushImport(list.map(row => panel.payload(row)), Backend.tilesetStore);
++        const done = {};
++        for (const d of (r.done || []))
++            done[d.key] = d;
++        for (const row of panel.rows) {
++            const d = done[row.key];
++            if (!d)
++                continue;
++            row.existing = true;
++            row.missing = false;
++            row.name = d.name;
++            row.search = panel.searchText(row);
++        }
++        panel.rows = panel.rows.slice();
++        const left = Object.assign({}, panel.picked);
++        for (const k in done)
++            delete left[k];
++        panel.picked = left;
++        panel.logText = r.log || ("Error: " + r.error);
++        if (panel.appCtrl)
++            panel.appCtrl.showToast(panel.logText);
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                text: panel.mapCtrl.cindersRuleLabel("autoBrushes")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "x"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        Flow {
++            width: parent.width
++            spacing: 6
++            DmeComboBox {
++                id: scopeCombo
++                width: 130
++                model: ["Selection", "Visible floor", "Whole map"]
++                currentIndex: panel.mapCtrl.selectionCount > 0 ? 0 : 1
++            }
++            Text {
++                height: 24
++                verticalAlignment: Text.AlignVCenter
++                text: "Auto-import at"
++                color: "#8b949e"
++                font.pixelSize: 11
++            }
++            DmeComboBox {
++                width: 80
++                model: panel.thresholds.map(t => t + " %")
++                currentIndex: Math.max(0, panel.thresholds.indexOf(panel.prefs.threshold))
++                onActivated: index => panel.prefs.threshold = panel.thresholds[index]
++            }
++        }
++        Flow {
++            width: parent.width
++            spacing: 10
++            DmeCheckBox {
++                text: "Missing in brushes only (Só o que falta nos brushes)"
++                checked: panel.prefs.missingOnly
++                onClicked: panel.prefs.missingOnly = !panel.prefs.missingOnly
++            }
++            DmeCheckBox {
++                text: "Pickupable items (Itens pegáveis)"
++                checked: panel.prefs.pickupable
++                onClicked: panel.prefs.pickupable = !panel.prefs.pickupable
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersAutoBrushScan"
++                text: "Scan (Ler)"
++                enabled: Backend.otbmReader.loaded
++                onClicked: panel.scan(false)
++            }
++            DmeButton {
++                objectName: "cindersAutoBrushScanImport"
++                text: "Scan and import (Ler e importar)"
++                enabled: Backend.otbmReader.loaded
++                onClicked: panel.scan(true)
++            }
++        }
++        Flow {
++            width: parent.width
++            spacing: 4
++            Repeater {
++                model: ["grounds", "doodads", "walls", "pending"]
++                delegate: DmeButton {
++                    required property string modelData
++                    text: panel.tabLabel(modelData)
++                    checked: panel.tab === modelData
++                    onClicked: panel.tab = modelData
++                }
++            }
++        }
++        Row {
++            spacing: 6
++            width: parent.width
++            DmeTextField {
++                width: parent.width - sortCombo.width - 6
++                placeholderText: "Filter by name or id (Filtrar por nome ou id)"
++                onTextChanged: panel.filterText = text
++            }
++            DmeComboBox {
++                id: sortCombo
++                width: 150
++                model: ["Confidence first", "Name"]
++                currentIndex: panel.sortMode
++                onActivated: index => panel.sortMode = index
++            }
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: panel.logText === "" ? "Scan lists the brushes the map shows. Import writes brushes.json and tilesets.json; the map is not changed." : panel.logText
++        }
++        ListView {
++            id: list
++            width: parent.width
++            height: parent.height - y - bottomRow.height - 6
++            clip: true
++            spacing: 2
++            model: panel.shownRows()
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: rowItem
++                required property var modelData
++                required property int index
++                readonly property var row: modelData
++                width: list.width
++                height: body.implicitHeight + 8
++                color: index % 2 ? "#161b22" : "transparent"
++                border.color: panel.picked[row.key] ? "#1f6feb" : "transparent"
++
++                Column {
++                    id: body
++                    x: 4
++                    y: 4
++                    width: parent.width - 8
++                    spacing: 4
++
++                    Row {
++                        spacing: 6
++                        width: parent.width
++                        DmeCheckBox {
++                            anchors.verticalCenter: parent.verticalCenter
++                            checked: panel.picked[rowItem.row.key] === true
++                            onClicked: panel.togglePicked(rowItem.row.key)
++                        }
++                        Rectangle {
++                            anchors.verticalCenter: parent.verticalCenter
++                            width: 44
++                            height: 18
++                            radius: 9
++                            color: rowItem.row.conf >= 0.9999 ? "#238636" : "#9e6a03"
++                            Text {
++                                anchors.centerIn: parent
++                                text: Math.round(rowItem.row.conf * 100) + " %"
++                                color: "#ffffff"
++                                font.pixelSize: 10
++                            }
++                        }
++                        Image {
++                            anchors.verticalCenter: parent.verticalCenter
++                            width: 32
++                            height: 32
++                            source: panel.image(rowItem.row.lookCid)
++                            fillMode: Image.PreserveAspectFit
++                        }
++                        DmeTextField {
++                            anchors.verticalCenter: parent.verticalCenter
++                            width: Math.max(80, body.width - 44 - 32 - 24 - actionButton.width - 5 * 6)
++                            visible: !rowItem.row.existing
++                            text: panel.nameOf(rowItem.row)
++                            onTextChanged: {
++                                if (text !== panel.nameOf(rowItem.row))
++                                    panel.setEdit(rowItem.row.key, "name", text);
++                            }
++                        }
++                        Text {
++                            anchors.verticalCenter: parent.verticalCenter
++                            width: Math.max(80, body.width - 44 - 32 - 24 - actionButton.width - 5 * 6)
++                            visible: rowItem.row.existing
++                            elide: Text.ElideRight
++                            text: rowItem.row.name + (rowItem.row.missing ? "  (adds new ids)" : "  (in brushes)")
++                            color: "#e6edf3"
++                            font.pixelSize: 11
++                        }
++                        DmeButton {
++                            id: actionButton
++                            anchors.verticalCenter: parent.verticalCenter
++                            width: 70
++                            text: rowItem.row.existing ? "Update" : "Import"
++                            onClicked: panel.importRows([rowItem.row])
++                        }
++                    }
++                    Flow {
++                        width: parent.width
++                        spacing: 6
++                        Text {
++                            height: 22
++                            verticalAlignment: Text.AlignVCenter
++                            color: "#8b949e"
++                            font.pixelSize: 10
++                            text: rowItem.row.kind === "ground"
++                                  ? rowItem.row.filled + "/12 borders · z " + rowItem.row.zorder + " · " + rowItem.row.count + " tiles"
++                                  : rowItem.row.kind === "doodad"
++                                    ? rowItem.row.footprint + " · seen " + rowItem.row.count + " times"
++                                    : rowItem.row.count + " pieces"
++                        }
++                        DmeComboBox {
++                            width: 120
++                            visible: rowItem.row.kind === "doodad"
++                            model: panel.categories.map(c => c.name)
++                            currentIndex: panel.categories.map(c => c.name).indexOf(panel.edit(rowItem.row, "category", rowItem.row.category))
++                            onActivated: index => {
++                                panel.setEdit(rowItem.row.key, "category", panel.categories[index].name);
++                                panel.setEdit(rowItem.row.key, "tileset", panel.categories[index].tileset);
++                            }
++                        }
++                        DmeComboBox {
++                            id: tilesetCombo
++                            readonly property var names: Backend.tilesetStore.namesFor(rowItem.row.tilesetCategory)
++                            width: 130
++                            model: names
++                            currentIndex: names.indexOf(panel.edit(rowItem.row, "tileset", rowItem.row.tileset))
++                            onActivated: index => panel.setEdit(rowItem.row.key, "tileset", tilesetCombo.names[index])
++                        }
++                    }
++                    // the ground ids, the singles of a doodad
++                    Flow {
++                        width: parent.width
++                        spacing: 4
++                        visible: (rowItem.row.ids || []).length > 0
++                        Repeater {
++                            model: rowItem.row.ids || []
++                            delegate: Column {
++                                required property var modelData
++                                Image {
++                                    width: 32
++                                    height: 32
++                                    source: panel.image(parent.modelData.cid)
++                                    fillMode: Image.PreserveAspectFit
++                                }
++                                Text {
++                                    text: parent.modelData.id
++                                    color: "#8b949e"
++                                    font.pixelSize: 9
++                                }
++                            }
++                        }
++                    }
++                    // the 12 border slots of a ground, the slots of a wall
++                    Grid {
++                        visible: rowItem.row.kind !== "doodad"
++                        columns: rowItem.row.kind === "ground" ? 6 : 4
++                        spacing: 3
++                        Repeater {
++                            model: rowItem.row.slots || []
++                            delegate: Rectangle {
++                                required property var modelData
++                                readonly property var first: modelData.ids.length > 0 ? modelData.ids[0] : null
++                                width: 54
++                                height: 58
++                                color: "#0d1117"
++                                border.color: first ? "#30363d" : "#21262d"
++                                Text {
++                                    x: 3
++                                    y: 1
++                                    text: parent.modelData.slot
++                                    color: "#8b949e"
++                                    font.pixelSize: 9
++                                }
++                                Image {
++                                    anchors.horizontalCenter: parent.horizontalCenter
++                                    y: 12
++                                    width: 32
++                                    height: 32
++                                    source: parent.first ? panel.image(parent.first.cid) : ""
++                                    fillMode: Image.PreserveAspectFit
++                                }
++                                Text {
++                                    anchors.horizontalCenter: parent.horizontalCenter
++                                    y: 45
++                                    text: parent.first ? parent.first.id + (parent.modelData.ids.length > 1 ? " +" + (parent.modelData.ids.length - 1) : "") : ""
++                                    color: "#e6edf3"
++                                    font.pixelSize: 9
++                                }
++                            }
++                        }
++                    }
++                    // the composites of a doodad: the first four, then "+N comp"
++                    Flow {
++                        width: parent.width
++                        spacing: 8
++                        visible: rowItem.row.kind === "doodad" && (rowItem.row.composites || []).length > 0
++                        Repeater {
++                            model: (rowItem.row.composites || []).slice(0, 4)
++                            delegate: Rectangle {
++                                id: compBox
++                                required property var modelData
++                                width: compositeIds.implicitWidth + 8
++                                height: compositeIds.implicitHeight + 8
++                                color: "#0d1117"
++                                border.color: "#30363d"
++                                Row {
++                                    id: compositeIds
++                                    x: 4
++                                    y: 4
++                                    spacing: 2
++                                    Repeater {
++                                        model: compBox.modelData.ids
++                                        delegate: Column {
++                                            required property var modelData
++                                            Image {
++                                                width: 32
++                                                height: 32
++                                                source: panel.image(parent.modelData.cid)
++                                                fillMode: Image.PreserveAspectFit
++                                            }
++                                            Text {
++                                                text: parent.modelData.id
++                                                color: "#8b949e"
++                                                font.pixelSize: 9
++                                            }
++                                        }
++                                    }
++                                    Text {
++                                        anchors.verticalCenter: parent.verticalCenter
++                                        text: compBox.modelData.w + "x" + compBox.modelData.h
++                                        color: "#8b949e"
++                                        font.pixelSize: 9
++                                    }
++                                }
++                            }
++                        }
++                        Text {
++                            visible: (rowItem.row.composites || []).length > 4
++                            text: "+" + ((rowItem.row.composites || []).length - 4) + " comp"
++                            color: "#8b949e"
++                            font.pixelSize: 10
++                        }
++                    }
++                }
++            }
++        }
++        Flow {
++            id: bottomRow
++            width: parent.width
++            spacing: 6
++            DmeButton {
++                text: "Select all"
++                onClicked: panel.setPicked(panel.shownRows().map(row => row.key), true)
++            }
++            DmeButton {
++                text: "Select pending"
++                onClicked: panel.setPicked(panel.shownRows().filter(row => !panel.sure(row)).map(row => row.key), true)
++            }
++            DmeButton {
++                text: "Clear"
++                onClicked: panel.picked = ({})
++            }
++            DmeButton {
++                objectName: "cindersAutoBrushImportSelected"
++                text: "Import selected (" + Object.keys(panel.picked).length + ")"
++                enabled: Object.keys(panel.picked).length > 0
++                onClicked: panel.importRows(panel.rows.filter(row => panel.picked[row.key] === true))
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index b39ad70..bf6c253 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -44,6 +44,7 @@ DmeMenuBar {
+     property var cindersFurnishDialog
+     property var cindersSketchDialog
+     property var cindersMapErrorsPrefs
++    property var cindersAutoBrushPrefs
+     property var cindersPlanExportDialog
+     required property var themeDialog
+     required property var borderizeConfirm
+@@ -786,6 +787,15 @@ DmeMenuBar {
+             enabled: menuBar.cindersMapErrorsPrefs !== null && menuBar.cindersMapErrorsPrefs !== undefined
+             onTriggered: menuBar.cindersMapErrorsPrefs.shown = !menuBar.cindersMapErrorsPrefs.shown
+         }
++        Action {
++            id: hotkeyAction_auto_brushes
++            shortcut: menuBar.commandShortcut("auto_brushes")
++            text: menuBar.mapView.cindersRuleLabel("autoBrushes")
++            checkable: true
++            checked: menuBar.cindersAutoBrushPrefs ? menuBar.cindersAutoBrushPrefs.shown : false
++            enabled: menuBar.cindersAutoBrushPrefs !== null && menuBar.cindersAutoBrushPrefs !== undefined
++            onTriggered: menuBar.cindersAutoBrushPrefs.shown = !menuBar.cindersAutoBrushPrefs.shown
++        }
+         MenuSeparator {}
+ 
+ 

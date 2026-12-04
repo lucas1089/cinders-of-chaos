@@ -777,7 +777,31 @@ all 12 pieces back at 100 %; rooms laid by the wall rule; beds, 2 x 2 tables, tr
 headers out of the patches ("Map editor auto brushes (O848)"), with `-Werror` and under the address and undefined
 behaviour sanitizers.
 
-**Panel, patch 0055.** In progress.
+**Panel, patch 0055.** Tools > "Auto brushes (Brushes automáticos)", a panel docked left or right of the map or
+floating, like Map errors. Scope: the selection, the floor shown (all of it, not only the screen) or the whole map;
+the tiles are read in blocks of 128 x 128, every n-th block when the map is over 3,000,000 tiles (the status line
+says so; neighbours across a block edge are not seen). Auto-import threshold 100, 90 or 75 %, "Missing in brushes
+only", "Pickupable items", Scan, and Scan and import (every row at or above the threshold that adds ids). Four tabs
+with their counts at or above / below the threshold: Grounds + 12 borders (each slot with its picture and id, the
+filled count, the z order), Doodads & composites (category, singles, composites, footprint), Walls, Pending. A filter
+by name or id and a sort by confidence or name; Select all, Select pending, Clear, Import selected; Import or Update
+per row. A new name can be edited before import; a known brush keeps its name.
+
+Import goes through the editor's brush store only: `saveGroundBrush()` with an outer border to any ground,
+`saveAdvancedBrush()` with the core's wall and doodad drafts. Update never takes anything away: a ground gets pieces
+in its empty slots of the outer border and its missing ids at its lowest chance, a wall the slots it lacks, a doodad
+the singles and composites with new ids. The look goes to a tileset: grounds to terrain "Nature", walls to terrain
+"Walls", doodads by their category (a combo per row). Nothing changes the map. MapView gains
+`cindersAutoBrushScan(scope, pickupable)` and `cindersAutoBrushImport(rows, tilesetStore)`
+(`editor/map/mapview_cindersautobrush.cpp`); new QML `components/CindersAutoBrushPanel.qml`; one hotkey command,
+unbound.
+
+**Checked here.** The series applies with `check_patches.sh`. The changed C++ files pass `g++ -std=c++20
+-fsyntax-only -Wall -Wextra` against the Qt 6 headers of a Linux machine; the QML parses with `qmlformat`. The core
+test passes under the sanitizers. Not built or run yet: it needs a `mapeditor-build.yml` run and a try on a map.
+
+Left: a resize handle on the docked panel, overlap between the read blocks, filling an empty border slot from a
+picture that looks alike.
 
 ## Findings without a patch yet
 
