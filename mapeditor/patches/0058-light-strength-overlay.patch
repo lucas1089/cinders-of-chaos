@@ -1,0 +1,405 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 08:02:00 +0000
+Subject: [PATCH 3/5] Light strength overlay: the radius of every light on the
+ map
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+View > "Show light strength (Força da luz)" draws, on every tile of
+the floor shown that holds an item with light, and on those tiles
+only, a soft disc of the light's radius (its level in tiles, held to
+1-12) in the light's colour: strongest at the source, fading to
+nothing at the edge, with a thin ring at the edge, and the level as a
+number on the tile. "Light strength shows" picks the ring and the
+number, the ring only or the number only. Colour index 0 is drawn
+white.
+
+Upstream "Show light sources" already marks these tiles with a white
+frame and a badge of the level in the light's colour; this extends
+the same overlay data: mapOverlayData() lists the light tiles when
+either option is on, and each light entry gains the ring fields
+(radius, alpha at the source and at the edge, colour, label). Both
+options can be on together; the discs are drawn under the other
+marks. Lights whose source is outside the view by more than the
+canvas margin draw no disc.
+
+The rules (the colour of a cube index, the radius and its clamp, the
+alpha at the source and along the radius, the styles) are a plain
+C++17 header without Qt: editor/core/cinderslightring.h.
+
+MapView gains cindersLightStrength and cindersLightStrengthStyle
+(setCindersLightStrengthStyle() in editor/map/mapview_query.cpp).
+One new hotkey command, unbound.
+
+Result: nothing changes until "Show light strength" is switched on.
+---
+ CMakeLists.txt                        |  1 +
+ editor/core/cinderslightring.h        | 78 +++++++++++++++++++++++++++
+ editor/core/hotkeysettings.cpp        |  1 +
+ editor/map/mapview.h                  | 15 ++++++
+ editor/map/mapview_query.cpp          | 20 +++++++
+ editor/qml/components/MainMenuBar.qml | 41 ++++++++++++++
+ editor/qml/components/MapOverlay.qml  | 58 ++++++++++++++++++--
+ 7 files changed, 210 insertions(+), 4 deletions(-)
+ create mode 100644 editor/core/cinderslightring.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ae2b175..04064ac 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -210,6 +210,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersautodoodad.h
+     editor/core/cindersspawnedit.h
+     editor/core/cindersfloorshade.h
++    editor/core/cinderslightring.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cinderslightring.h b/editor/core/cinderslightring.h
+new file mode 100644
+index 0000000..889da19
+--- /dev/null
++++ b/editor/core/cinderslightring.h
+@@ -0,0 +1,78 @@
++#ifndef CINDERSLIGHTRING_H
++#define CINDERSLIGHTRING_H
++
++// Cinders of Chaos: the rules of View > "Show light strength". Plain C++17, no Qt; the overlay data of MapView
++// (editor/map/mapview_query.cpp) asks these functions for every tile that holds an item with light.
++//
++// An item's light has a level (how far it reaches, in tiles) and a colour index of the client's 6 x 6 x 6 cube
++// (index = 36 r + 6 g + b, each step 0-5 worth 51). The overlay draws, on such a tile only, a soft disc of the
++// light's radius in its colour: strongest at the source, fading to nothing at the edge, with a thin ring at the
++// edge, and / or the level as a number. Colour index 0 (black: no colour given) is drawn white, like the client
++// lights it. The radius is held to 1-kMaxRadius tiles so one strong light cannot cover the whole view.
++
++#include <algorithm>
++#include <string>
++
++namespace cinders_lightring {
++
++constexpr int kMaxRadius = 12;  // tiles
++constexpr int kColourSteps = 6; // per channel
++constexpr int kStyleBoth = 0, kStyleRing = 1, kStyleNumber = 2;
++
++struct Rgb {
++    int r = 255, g = 255, b = 255;
++};
++
++// the colour of a cube index; 0 and out of range indices are white
++inline Rgb colour(int index)
++{
++    Rgb c;
++    if (index <= 0 || index >= kColourSteps * kColourSteps * kColourSteps) return c;
++    c.r = ((index / 36) % 6) * 51;
++    c.g = ((index / 6) % 6) * 51;
++    c.b = (index % 6) * 51;
++    return c;
++}
++
++inline int clampStyle(int style) { return (style < kStyleBoth || style > kStyleNumber) ? kStyleBoth : style; }
++
++struct Ring {
++    bool ok = false;
++    int level = 0;          // the light's own level, shown as the number
++    int radiusTiles = 0;    // the disc's radius, 1-kMaxRadius
++    double centreAlpha = 0; // alpha at the source, 0.20-0.55
++    double edgeAlpha = 0;   // alpha of the ring line at the edge
++    Rgb rgb;
++    std::string label;
++};
++
++// the ring of a light; level 0 or less gives none
++inline Ring ring(int level, int colourIndex)
++{
++    Ring r;
++    if (level <= 0) return r;
++    r.ok = true;
++    r.level = level;
++    r.radiusTiles = std::clamp(level, 1, kMaxRadius);
++    r.centreAlpha = std::min(0.55, 0.20 + 0.035 * static_cast<double>(std::min(level, 10)));
++    r.edgeAlpha = 0.75;
++    r.rgb = colour(colourIndex);
++    r.label = std::to_string(level);
++    return r;
++}
++
++// the alpha of the disc at a distance (in tiles) from the source: linear from centreAlpha to 0 at the radius
++inline double alphaAt(const Ring &r, double distanceTiles)
++{
++    if (!r.ok || distanceTiles < 0) return 0;
++    const double radius = static_cast<double>(r.radiusTiles) + 0.5;
++    if (distanceTiles >= radius) return 0;
++    return r.centreAlpha * (1.0 - distanceTiles / radius);
++}
++
++inline bool drawsDisc(int style) { return clampStyle(style) != kStyleNumber; }
++inline bool drawsNumber(int style) { return clampStyle(style) != kStyleRing; }
++
++} // namespace cinders_lightring
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 80107d3..2e38533 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -93,6 +93,7 @@ const Command commands[] = {
+     {"show_shade", "Show shade", "View", "Q", "editor"},
+     {"show_lower_floors", "Show lower floors", "View", "Ctrl+W", "editor"},
+     {"shade_floors_above", "Shade floors above", "View", "", "editor"},
++    {"show_light_strength", "Show light strength", "View", "", "editor"},
+     {"placement_effect", "Placement effect", "View", "", "editor"},
+     {"show_grid", "Show grid", "View", "Shift+G", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 9143019..8be27af 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -87,6 +87,8 @@ class MapView : public QQuickItem
+     Q_PROPERTY(QString cindersStatus READ cindersStatus NOTIFY cindersStatusChanged)
+     Q_PROPERTY(bool cindersShadeAbove READ cindersShadeAbove WRITE setCindersShadeAbove NOTIFY cindersViewChanged)
+     Q_PROPERTY(int cindersShadeAbovePercent READ cindersShadeAbovePercent WRITE setCindersShadeAbovePercent NOTIFY cindersViewChanged)
++    Q_PROPERTY(bool cindersLightStrength READ cindersLightStrength WRITE setCindersLightStrength NOTIFY cindersViewChanged)
++    Q_PROPERTY(int cindersLightStrengthStyle READ cindersLightStrengthStyle WRITE setCindersLightStrengthStyle NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersDrawBelow READ cindersDrawBelow WRITE setCindersDrawBelow NOTIFY brushParamsChanged)
+     Q_PROPERTY(int cindersDrawBelowOffsetX READ cindersDrawBelowOffsetX WRITE setCindersDrawBelowOffsetX NOTIFY brushParamsChanged)
+     Q_PROPERTY(int cindersDrawBelowOffsetY READ cindersDrawBelowOffsetY WRITE setCindersDrawBelowOffsetY NOTIFY brushParamsChanged)
+@@ -504,6 +506,17 @@ public:
+     void setCindersDrawBelowOffsetX(int tiles);
+     int cindersDrawBelowOffsetY() const { return m_cindersDrawBelowOffsetY; }
+     void setCindersDrawBelowOffsetY(int tiles);
++    // Cinders of Chaos: View > "Show light strength" (editor/core/cinderslightring.h). mapOverlayData() then lists
++    // the tiles with a light item (also with "Show light sources" off) and each entry carries its ring: radius in
++    // tiles, alpha at the source, colour and label. Style 0 draws the disc and the number, 1 the disc, 2 the number.
++    bool cindersLightStrength() const { return m_cindersLightStrength; }
++    void setCindersLightStrength(bool on) {
++        if (m_cindersLightStrength == on) return;
++        m_cindersLightStrength = on;
++        emit cindersViewChanged();
++    }
++    int cindersLightStrengthStyle() const { return m_cindersLightStrengthStyle; }
++    void setCindersLightStrengthStyle(int style); // mapview_query.cpp
+     bool placeEffect() const { return m_placeEffect; }
+     void setPlaceEffect(bool on) { if (m_placeEffect != on) { m_placeEffect = on; emit placeEffectChanged(); } }
+     int brushSize() const { return m_brushController.size(); }
+@@ -1430,6 +1443,8 @@ private:
+                               QString *error);
+     bool m_cindersShadeAbove = false;
+     int m_cindersShadeAbovePercent = 50;
++    bool m_cindersLightStrength = false;
++    int m_cindersLightStrengthStyle = 0;
+     bool m_cindersDrawBelow = false;
+     int m_cindersDrawBelowOffsetX = 0, m_cindersDrawBelowOffsetY = 0;
+     bool m_cindersPaintingBelow = false;
+diff --git a/editor/map/mapview_query.cpp b/editor/map/mapview_query.cpp
+index cfb1709..6dd7cf8 100644
+--- a/editor/map/mapview_query.cpp
++++ b/editor/map/mapview_query.cpp
+@@ -26,6 +26,7 @@
+ #include <limits>
+ #include <vector>
+ #include <unordered_map>
++#include "cinderslightring.h"
+ 
+ int MapView::previewStepDurationAt(int x, int y, int z, int speed, bool diagonal) const
+ {
+@@ -776,6 +777,14 @@ void MapView::cancelMapQuery()
+     if (m_queryBusy) m_queryCancel.store(true, std::memory_order_relaxed);
+ }
+ 
++void MapView::setCindersLightStrengthStyle(int style)
++{
++    style = cinders_lightring::clampStyle(style);
++    if (m_cindersLightStrengthStyle == style) return;
++    m_cindersLightStrengthStyle = style;
++    emit cindersViewChanged();
++}
++
+ QVariantList MapView::mapOverlayData(bool includeTooltips,
+                                      bool includeWaypoints, bool includeHouses,
+                                      bool includeLightSources) const
+@@ -860,6 +869,17 @@ QVariantList MapView::mapOverlayData(bool includeTooltips,
+                             entry.insert(QStringLiteral("red"), ((lightColor / 36) % 6) * 51);
+                             entry.insert(QStringLiteral("green"), ((lightColor / 6) % 6) * 51);
+                             entry.insert(QStringLiteral("blue"), (lightColor % 6) * 51);
++                            // Cinders of Chaos: "Show light strength" (editor/core/cinderslightring.h)
++                            const cinders_lightring::Ring ring =
++                                cinders_lightring::ring(static_cast<int>(client->light_level), lightColor);
++                            const cinders_lightring::Rgb &rgb = ring.rgb;
++                            entry.insert(QStringLiteral("ringRadius"), ring.radiusTiles);
++                            entry.insert(QStringLiteral("ringAlpha"), ring.centreAlpha);
++                            entry.insert(QStringLiteral("ringEdgeAlpha"), ring.edgeAlpha);
++                            entry.insert(QStringLiteral("ringRed"), rgb.r);
++                            entry.insert(QStringLiteral("ringGreen"), rgb.g);
++                            entry.insert(QStringLiteral("ringBlue"), rgb.b);
++                            entry.insert(QStringLiteral("ringLabel"), QString::fromStdString(ring.label));
+                             output.append(entry);
+                             if (output.size() >= kOverlayLimit) return output;
+                         }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 72e462e..023b116 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -69,6 +69,18 @@ DmeMenuBar {
+         category: "cindersView"
+         property bool shadeAbove: false
+         property int shadeAbovePercent: 50
++        property bool lightStrength: false
++        property int lightStrengthStyle: 0
++    }
++    Binding {
++        target: menuBar.mapView
++        property: "cindersLightStrength"
++        value: cindersViewSettings.lightStrength
++    }
++    Binding {
++        target: menuBar.mapView
++        property: "cindersLightStrengthStyle"
++        value: cindersViewSettings.lightStrengthStyle
+     }
+     Binding {
+         target: menuBar.mapView
+@@ -922,6 +934,35 @@ DmeMenuBar {
+             onTriggered: menuBar.settings.showLightSources =
+                          !menuBar.settings.showLightSources
+         }
++        Action {
++            id: hotkeyAction_show_light_strength
++            text: "Show light strength (Força da luz)"
++            shortcut: menuBar.commandShortcut("show_light_strength")
++            checkable: true
++            checked: cindersViewSettings.lightStrength
++            onTriggered: cindersViewSettings.lightStrength = !cindersViewSettings.lightStrength
++        }
++        DmeMenu {
++            title: "Light strength shows"
++            Action {
++                text: "Ring and number"
++                checkable: true
++                checked: cindersViewSettings.lightStrengthStyle === 0
++                onTriggered: cindersViewSettings.lightStrengthStyle = 0
++            }
++            Action {
++                text: "Ring only"
++                checkable: true
++                checked: cindersViewSettings.lightStrengthStyle === 1
++                onTriggered: cindersViewSettings.lightStrengthStyle = 1
++            }
++            Action {
++                text: "Number only"
++                checkable: true
++                checked: cindersViewSettings.lightStrengthStyle === 2
++                onTriggered: cindersViewSettings.lightStrengthStyle = 2
++            }
++        }
+         Action {
+             id: hotkeyAction_show_minimap
+             text: "Show minimap"
+diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index b2c3a93..e4711ff 100644
+--- a/editor/qml/components/MapOverlay.qml
++++ b/editor/qml/components/MapOverlay.qml
+@@ -32,10 +32,17 @@ Item {
+     readonly property bool creaturesVisible: !!mapCtrl && mapCtrl.showCreatures === true
+         && currentTileSize / 32 * 100 >= creatureNamesMinimumZoom
+     readonly property real canvasMargin: 64
++    // Cinders of Chaos: View > "Show light strength" (MapView.cindersLightStrength, editor/core/cinderslightring.h)
++    readonly property bool lightStrengthVisible: !!mapCtrl && mapCtrl.cindersLightStrength === true
++    readonly property int lightStrengthStyle: mapCtrl && typeof mapCtrl.cindersLightStrengthStyle === "number"
++        ? mapCtrl.cindersLightStrengthStyle : 0
++    readonly property bool lightsWanted: settings.showLightSources || lightStrengthVisible
++    onLightsWantedChanged: scheduleRefresh(true)
++    onLightStrengthStyleChanged: worldCanvas.requestPaint()
+ 
+     clip: true
+     visible: settings.showClientBox || settings.showTooltips || settings.showWaypoints
+-             || settings.showHouses || settings.showLightSources || creaturesVisible
++             || settings.showHouses || lightsWanted || creaturesVisible
+ 
+     function refreshData(force) {
+         if (!mapCtrl)
+@@ -52,14 +59,14 @@ Item {
+                 + Math.ceil(height / currentTileSize) + ":"
+                 + currentTileSize + ":" + tooltipsVisible + ":"
+                 + settings.showWaypoints + ":" + settings.showHouses + ":"
+-                + settings.showLightSources;
++                + lightsWanted;
+         if (!force && key === dataKey)
+             return;
+ 
+         dataKey = key;
+         const next = mapCtrl.mapOverlayData(tooltipsVisible,
+                                          settings.showWaypoints, settings.showHouses,
+-                                         settings.showLightSources);
++                                         lightsWanted);
+         const nextKey = JSON.stringify(next);
+         const moved = Math.abs(originX - paintedOriginX) * currentTileSize > canvasMargin / 2
+                    || Math.abs(originY - paintedOriginY) * currentTileSize > canvasMargin / 2;
+@@ -138,6 +145,40 @@ Item {
+                      badgeY + badgeSize / 2 + 0.5);
+     }
+ 
++    // a soft disc of the light's radius in its colour, strongest at the source, a thin ring at its edge, and / or
++    // the level as a number on the tile
++    function drawLightStrength(ctx, centerX, centerY, entry) {
++        const tileSize = currentTileSize;
++        const r = entry.ringRed / 255, g = entry.ringGreen / 255, b = entry.ringBlue / 255;
++        const style = lightStrengthStyle;
++        if (style !== 2) {
++            const radius = Math.max(tileSize * 0.5, (entry.ringRadius + 0.5) * tileSize);
++            const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
++            gradient.addColorStop(0, Qt.rgba(r, g, b, entry.ringAlpha));
++            gradient.addColorStop(0.6, Qt.rgba(r, g, b, entry.ringAlpha * 0.4));
++            gradient.addColorStop(1, Qt.rgba(r, g, b, 0));
++            ctx.fillStyle = gradient;
++            ctx.beginPath();
++            ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
++            ctx.fill();
++            ctx.lineWidth = Math.max(1, Math.round(tileSize / 24));
++            ctx.strokeStyle = Qt.rgba(r, g, b, entry.ringEdgeAlpha);
++            ctx.beginPath();
++            ctx.arc(centerX, centerY, radius - ctx.lineWidth / 2, 0, Math.PI * 2);
++            ctx.stroke();
++        }
++        if (style !== 1) {
++            ctx.font = "bold " + Math.max(8, Math.min(16, Math.round(tileSize * 0.42))) + "px sans-serif";
++            ctx.textAlign = "center";
++            ctx.textBaseline = "middle";
++            ctx.lineWidth = 3;
++            ctx.strokeStyle = "#101010";
++            ctx.strokeText(entry.ringLabel, centerX, centerY + 0.5);
++            ctx.fillStyle = Qt.rgba(r, g, b, 1.0);
++            ctx.fillText(entry.ringLabel, centerX, centerY + 0.5);
++        }
++    }
++
+     function containerImageSource(item) {
+         if (!item || !item.spriteIds || item.spriteIds.length === 0)
+             return "";
+@@ -161,7 +202,7 @@ Item {
+         y: -overlay.canvasMargin
+            + (overlay.paintedOriginY - overlay.currentOriginY) * overlay.currentTileSize
+         visible: overlay.settings.showTooltips || overlay.settings.showWaypoints
+-                 || overlay.settings.showHouses || overlay.settings.showLightSources
++                 || overlay.settings.showHouses || overlay.lightsWanted
+ 
+         onPaint: {
+             const ctx = getContext("2d");
+@@ -170,6 +211,15 @@ Item {
+ 
+             const tileSize = overlay.currentTileSize;
+             const margin = overlay.canvasMargin;
++            // the light discs first, so the other marks stay on top of them
++            if (overlay.lightStrengthVisible) {
++                for (let j = 0; j < overlay.entries.length; ++j) {
++                    const light = overlay.entries[j];
++                    if (light.kind !== "light_source" || typeof light.ringRadius !== "number") continue;
++                    overlay.drawLightStrength(ctx, (light.x + 0.5 - overlay.paintedOriginX) * tileSize + margin,
++                                              (light.y + 0.5 - overlay.paintedOriginY) * tileSize + margin, light);
++                }
++            }
+             for (let i = 0; i < overlay.entries.length; ++i) {
+                 const entry = overlay.entries[i];
+                 const centerX = (entry.x + 0.5 - overlay.paintedOriginX) * tileSize + margin;

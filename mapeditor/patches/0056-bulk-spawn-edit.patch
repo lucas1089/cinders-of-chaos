@@ -1,0 +1,685 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 08:00:00 +0000
+Subject: [PATCH 1/5] Bulk spawn edit: radius and respawn time of a selection
+ at once
+
+The map's right-click menu and Tools > "Edit Spawns in Selection..."
+open a small dialog (dialogs/CindersSpawnEditDialog.qml) that changes,
+in one undo step, the radius (spawn size, 1-10) of every spawn whose
+centre lies in the selection and the respawn time (1-3600 s) of every
+monster in it, or of one monster name only (a combo of "all" and the
+monster names found in the selection). Either part can be left as it
+is. NPCs are never changed. The selection may span floors. The status
+line and a toast say "N spawns, M creatures changed".
+
+Upstream already changes one spawn in the item properties dialog of
+the clicked tile (the radius of that spawn, the spawn time of one
+creature or of the creatures of that spawn); this extends the same
+editing to a selection and writes through the same OtbmReader calls,
+setSpawnAt() and setCreatureAt(), inside one undo group. The spawn index is built
+again when a radius changed.
+
+The rule (which spawns and creatures change, to what, the clamps, the
+name filter without regard to case, the monster list, the status line)
+is a plain C++17 header without Qt: editor/core/cindersspawnedit.h.
+
+MapView gains cindersSpawnSelectionInfo() and cindersBulkSpawnEdit()
+(editor/map/mapview_cindersspawns.cpp). One new hotkey command,
+unbound.
+
+Result: nothing changes until the dialog's Apply is pressed.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cindersspawnedit.h                | 124 +++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   6 +
+ editor/map/mapview_cindersspawns.cpp          | 135 ++++++++++++++
+ editor/qml/EditorScene.qml                    |  18 +-
+ editor/qml/components/MainMenuBar.qml         |  10 ++
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ editor/qml/dialogs/CindersSpawnEditDialog.qml | 170 ++++++++++++++++++
+ .../qml/tools/CindersSpawnEditDialogTool.qml  |  11 ++
+ 11 files changed, 485 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersspawnedit.h
+ create mode 100644 editor/map/mapview_cindersspawns.cpp
+ create mode 100644 editor/qml/dialogs/CindersSpawnEditDialog.qml
+ create mode 100644 editor/qml/tools/CindersSpawnEditDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b46ee4b..6ef0b83 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -190,6 +190,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderslint.cpp
+     editor/map/mapview_cindersautobrush.cpp
+     editor/map/mapview_cindersroad.cpp
++    editor/map/mapview_cindersspawns.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -206,6 +207,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderspath.h
+     editor/core/cindershunt.h
+     editor/core/cindersautodoodad.h
++    editor/core/cindersspawnedit.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index a429e17..b218fd4 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -86,6 +86,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersFurnishDialog.qml
+     editor/qml/dialogs/CindersSketchDialog.qml
+     editor/qml/dialogs/CindersPlanExportDialog.qml
++    editor/qml/dialogs/CindersSpawnEditDialog.qml
+     editor/qml/components/CindersMapErrorsPanel.qml
+     editor/qml/components/CindersAutoBrushPanel.qml
+     editor/qml/dialogs/ImportMapDialog.qml
+@@ -190,6 +191,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersFurnishDialogTool.qml
+     editor/qml/tools/CindersSketchDialogTool.qml
+     editor/qml/tools/CindersPlanExportDialogTool.qml
++    editor/qml/tools/CindersSpawnEditDialogTool.qml
+     editor/qml/tools/ImportMapDialogTool.qml
+     editor/qml/tools/ItemPropertiesDialogTool.qml
+     editor/qml/tools/LuaGeneratorDialogTool.qml
+diff --git a/editor/core/cindersspawnedit.h b/editor/core/cindersspawnedit.h
+new file mode 100644
+index 0000000..0b0fdf2
+--- /dev/null
++++ b/editor/core/cindersspawnedit.h
+@@ -0,0 +1,124 @@
++#ifndef CINDERSSPAWNEDIT_H
++#define CINDERSSPAWNEDIT_H
++
++// Cinders of Chaos: bulk spawn edit. On a selection, the radius (spawn size) of every spawn whose centre lies in it
++// and the respawn time of every creature in it (or of one chosen monster name only) change at once. Plain C++17, no
++// Qt: the editor reads the spawns and creatures of the selected tiles, this file says which of them change and to
++// what, and the editor writes them in one undo step (editor/map/mapview_cindersspawns.cpp).
++//
++// Rules:
++// - a radius of 0 keeps every radius, else it is clamped to 1-10; a spawn already of that radius is left alone;
++// - a respawn time of 0 keeps every time, else it is clamped to 1-3600 seconds; a creature already at that time is
++//   left alone;
++// - NPCs are never changed and never listed (their spawn time means nothing to the server);
++// - the monster filter ("" = all) matches a creature name without regard to case; it narrows the respawn times
++//   only, the radius goes to every spawn of the selection;
++// - the monster list of the dialog: the monster names found in the selection, one entry per name (the first
++//   spelling seen), sorted without regard to case.
++
++#include <algorithm>
++#include <cctype>
++#include <string>
++#include <vector>
++
++namespace cinders_spawnedit {
++
++constexpr int kMinRadius = 1, kMaxRadius = 10;
++constexpr int kMinTime = 1, kMaxTime = 3600;
++
++struct Spawn {
++    int x = 0, y = 0, z = 0;
++    int radius = 0;
++};
++
++struct Creature {
++    int x = 0, y = 0, z = 0;
++    std::string name;
++    int spawntime = 60;
++    bool npc = false;
++};
++
++struct Request {
++    int radius = 0;      // 0 = keep
++    int spawntime = 0;   // 0 = keep
++    std::string monster; // "" = every monster
++};
++
++struct Change {
++    int x = 0, y = 0, z = 0;
++    int from = 0, to = 0;
++};
++
++struct Plan {
++    std::vector<Change> spawns;    // radius changes
++    std::vector<Change> creatures; // respawn time changes
++    int spawnsSeen = 0;            // spawns whose centre is in the selection
++    int creaturesSeen = 0;         // monsters the filter takes
++};
++
++inline int clampRadius(int r) { return std::clamp(r, kMinRadius, kMaxRadius); }
++inline int clampTime(int s) { return std::clamp(s, kMinTime, kMaxTime); }
++
++inline std::string lower(const std::string &s)
++{
++    std::string out = s;
++    for (char &c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return out;
++}
++
++inline bool sameName(const std::string &a, const std::string &b) { return lower(a) == lower(b); }
++
++inline std::vector<std::string> monsterNames(const std::vector<Creature> &creatures)
++{
++    std::vector<std::string> out;
++    std::vector<std::string> keys;
++    for (const Creature &c : creatures) {
++        if (c.npc || c.name.empty()) continue;
++        const std::string key = lower(c.name);
++        if (std::find(keys.begin(), keys.end(), key) != keys.end()) continue;
++        keys.push_back(key);
++        out.push_back(c.name);
++    }
++    std::stable_sort(out.begin(), out.end(), [](const std::string &a, const std::string &b) {
++        const std::string la = lower(a), lb = lower(b);
++        return la != lb ? la < lb : a < b;
++    });
++    return out;
++}
++
++inline Plan plan(const std::vector<Spawn> &spawns, const std::vector<Creature> &creatures, const Request &req)
++{
++    Plan p;
++    const bool setRadius = req.radius != 0;
++    const bool setTime = req.spawntime != 0;
++    const int radius = setRadius ? clampRadius(req.radius) : 0;
++    const int time = setTime ? clampTime(req.spawntime) : 0;
++    for (const Spawn &s : spawns) {
++        if (s.radius <= 0) continue;
++        ++p.spawnsSeen;
++        if (setRadius && s.radius != radius) p.spawns.push_back({s.x, s.y, s.z, s.radius, radius});
++    }
++    for (const Creature &c : creatures) {
++        if (c.npc || c.name.empty()) continue;
++        if (!req.monster.empty() && !sameName(c.name, req.monster)) continue;
++        ++p.creaturesSeen;
++        if (setTime && c.spawntime != time) p.creatures.push_back({c.x, c.y, c.z, c.spawntime, time});
++    }
++    return p;
++}
++
++// "N spawns, M creatures changed", singular for one
++inline std::string statusLine(int spawns, int creatures)
++{
++    return std::to_string(spawns) + (spawns == 1 ? " spawn, " : " spawns, ") + std::to_string(creatures)
++           + (creatures == 1 ? " creature changed" : " creatures changed");
++}
++
++inline std::string statusLine(const Plan &p)
++{
++    return statusLine(static_cast<int>(p.spawns.size()), static_cast<int>(p.creatures.size()));
++}
++
++} // namespace cinders_spawnedit
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 142cf76..2d8789c 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -75,6 +75,7 @@ const Command commands[] = {
+     {"furnish_room", "Furnish Room", "Tools", "", "editor"},
+     {"map_errors", "Map Errors", "Tools", "", "editor"},
+     {"auto_brushes", "Auto Brushes", "Tools", "", "editor"},
++    {"edit_spawns_selection", "Edit Spawns in Selection", "Tools", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+     {"tileset_brush_manager", "Tileset & Brush Manager", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 682f4d1..0958edf 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -941,6 +941,12 @@ public:
+     // editor's TilesetStore, may be null); the map is never touched.
+     Q_INVOKABLE QVariantMap cindersAutoBrushScan(const QString &scope, bool pickupable);
+     Q_INVOKABLE QVariantMap cindersAutoBrushImport(const QVariantList &rows, QObject *tilesetStore);
++    // Bulk spawn edit (mapview_cindersspawns.cpp, editor/core/cindersspawnedit.h): cindersSpawnSelectionInfo() counts
++    // the spawns and monsters of the selection and lists the monster names; cindersBulkSpawnEdit() sets the radius
++    // (1-10, 0 keeps) of every spawn whose centre is selected and the respawn time (1-3600 s, 0 keeps) of every
++    // monster selected, or of options.monster only, in one undo step; the status line says what changed.
++    Q_INVOKABLE QVariantMap cindersSpawnSelectionInfo() const;
++    Q_INVOKABLE QVariantMap cindersBulkSpawnEdit(const QVariantMap &options);
+     // Road brush and area plan export (O839, mapview_cindersroad.cpp, editor/core/cinderspath.h): with the road brush
+     // on, a left click adds a road point; layRoad() routes, widens (1-3) and lays the road ground in one undo step and
+     // keeps the road for exportAreaPlan(), which writes the region, its zones and the roads as chaos-area-plan/1.
+diff --git a/editor/map/mapview_cindersspawns.cpp b/editor/map/mapview_cindersspawns.cpp
+new file mode 100644
+index 0000000..9f89a1c
+--- /dev/null
++++ b/editor/map/mapview_cindersspawns.cpp
+@@ -0,0 +1,135 @@
++// Cinders of Chaos: bulk spawn edit (editor/core/cindersspawnedit.h). The right-click menu and Tools > "Edit Spawns
++// in Selection..." open a small dialog: the radius of every spawn whose centre is in the selection and the respawn
++// time of every monster in it (or of one monster name only) change at once, in one undo step. It extends what the
++// upstream item properties dialog does for one spawn (setContextSpawnRadius, setContextSpawnCreatureSpawntime) to a
++// selection.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "cindersspawnedit.h"
++
++#include <QStringList>
++#include <QVariantList>
++#include <vector>
++
++namespace cse = cinders_spawnedit;
++
++namespace {
++
++// the spawns and creatures of the selected tiles (any floor of the selection)
++void readSelection(const OtbmReader *otbm, const QSet<quint64> &selected, std::vector<cse::Spawn> &spawns,
++                   std::vector<cse::Creature> &creatures, int (*sx)(quint64), int (*sy)(quint64), int (*sz)(quint64))
++{
++    for (quint64 key : selected) {
++        const int x = sx(key), y = sy(key), z = sz(key);
++        const OtbmTile *tile = otbm->tileAt(x, y, z);
++        if (!tile) continue;
++        if (tile->spawn_radius > 0) spawns.push_back({x, y, z, tile->spawn_radius});
++        if (!tile->creature_name.isEmpty()) {
++            cse::Creature c;
++            c.x = x;
++            c.y = y;
++            c.z = z;
++            c.name = tile->creature_name.value().toStdString();
++            c.spawntime = tile->creature_spawntime;
++            c.npc = tile->creature_is_npc;
++            creatures.push_back(std::move(c));
++        }
++    }
++}
++
++} // namespace
++
++QVariantMap MapView::cindersSpawnSelectionInfo() const
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    std::vector<cse::Spawn> spawns;
++    std::vector<cse::Creature> creatures;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        readSelection(m_otbm, m_selectionController.selected(), spawns, creatures, &MapView::selX, &MapView::selY,
++                      &MapView::selZ);
++    }
++    QStringList names;
++    for (const std::string &name : cse::monsterNames(creatures)) names << QString::fromStdString(name);
++    const cse::Plan all = cse::plan(spawns, creatures, cse::Request{});
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("spawns"), all.spawnsSeen);
++    result.insert(QStringLiteral("creatures"), all.creaturesSeen);
++    result.insert(QStringLiteral("monsters"), names);
++    result.insert(QStringLiteral("minRadius"), cse::kMinRadius);
++    result.insert(QStringLiteral("maxRadius"), cse::kMaxRadius);
++    result.insert(QStringLiteral("minTime"), cse::kMinTime);
++    result.insert(QStringLiteral("maxTime"), cse::kMaxTime);
++    return result;
++}
++
++QVariantMap MapView::cindersBulkSpawnEdit(const QVariantMap &options)
++{
++    QVariantMap result;
++    result.insert(QStringLiteral("success"), false);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    if (m_selectionController.selected().isEmpty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Edit spawns: select the spawns and creatures first."));
++        return result;
++    }
++    cse::Request req;
++    req.radius = options.value(QStringLiteral("radius")).toInt();
++    req.spawntime = options.value(QStringLiteral("spawntime")).toInt();
++    req.monster = options.value(QStringLiteral("monster")).toString().trimmed().toStdString();
++    if (req.radius == 0 && req.spawntime == 0) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Edit spawns: tick the radius or the respawn time."));
++        return result;
++    }
++
++    cse::Plan plan;
++    bool radiusChanged = false, timeChanged = false;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        std::vector<cse::Spawn> spawns;
++        std::vector<cse::Creature> creatures;
++        readSelection(m_otbm, m_selectionController.selected(), spawns, creatures, &MapView::selX, &MapView::selY,
++                      &MapView::selZ);
++        plan = cse::plan(spawns, creatures, req);
++        if (!plan.spawns.empty() || !plan.creatures.empty()) {
++            m_otbm->beginUndoGroup();
++            for (const cse::Change &c : plan.spawns) {
++                if (m_otbm->setSpawnAt(c.x, c.y, c.z, c.to)) {
++                    radiusChanged = true;
++                    onTileEdited(c.x, c.y, c.z);
++                }
++            }
++            for (const cse::Change &c : plan.creatures) {
++                const OtbmTile *tile = m_otbm->tileAt(c.x, c.y, c.z);
++                if (!tile || tile->creature_name.isEmpty()) continue;
++                const QString name = tile->creature_name.value();
++                if (m_otbm->setCreatureAt(c.x, c.y, c.z, name, c.to, tile->creature_is_npc)) {
++                    timeChanged = true;
++                    onTileEdited(c.x, c.y, c.z);
++                }
++            }
++            m_otbm->endUndoGroup();
++            // the spawn index holds one floor; a selection may hold several
++            if (radiusChanged) invalidateSpawnIndex();
++            if (radiusChanged || timeChanged) flushEditedChunksLocked();
++        }
++    }
++    if (radiusChanged || timeChanged) refreshAfterEdit(0);
++
++    const QString log = QString::fromStdString(cse::statusLine(plan));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("spawns"), static_cast<int>(plan.spawns.size()));
++    result.insert(QStringLiteral("creatures"), static_cast<int>(plan.creatures.size()));
++    result.insert(QStringLiteral("spawnsSeen"), plan.spawnsSeen);
++    result.insert(QStringLiteral("creaturesSeen"), plan.creaturesSeen);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index fdabc4a..bb97726 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -406,6 +406,7 @@ DmeWindow {
+         cindersMapErrorsPrefs: cindersMapErrorsPrefs
+         cindersAutoBrushPrefs: cindersAutoBrushPrefs
+         cindersPlanExportDialog: cindersPlanExportDialog
++        cindersSpawnEditDialog: cindersSpawnEditDialog
+         themeDialog: themeDialog
+         borderizeConfirm: borderizeMapConfirm
+         randomizeConfirm: randomizeMapConfirm
+@@ -967,6 +968,7 @@ DmeWindow {
+         browseFieldDialog: browseFieldDialog
+         paletteNavigator: palette
+         onLearnFromMapRequested: scenarioDialog.openLearn()
++        onCindersSpawnEditRequested: cindersSpawnEditDialog.open()
+     }
+ 
+     DmeStatusBar {
+@@ -1234,6 +1236,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: Tools > Edit spawns in selection... and the map's right-click menu
++    QtObject {
++        id: cindersSpawnEditDialog
++        function open() {
++            if (!cindersSpawnEditLoader.ensureLoaded()) return false;
++            cindersSpawnEditLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersSpawnEditLoader
++        toolSource: Qt.resolvedUrl("tools/CindersSpawnEditDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     LazyToolHost {
+         id: dungeonGeneratorLoader
+         toolSource: Qt.resolvedUrl("tools/DungeonGeneratorDialogTool.qml")
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index bf6c253..93bcc45 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -46,6 +46,7 @@ DmeMenuBar {
+     property var cindersMapErrorsPrefs
+     property var cindersAutoBrushPrefs
+     property var cindersPlanExportDialog
++    property var cindersSpawnEditDialog
+     required property var themeDialog
+     required property var borderizeConfirm
+     required property var randomizeConfirm
+@@ -796,6 +797,15 @@ DmeMenuBar {
+             enabled: menuBar.cindersAutoBrushPrefs !== null && menuBar.cindersAutoBrushPrefs !== undefined
+             onTriggered: menuBar.cindersAutoBrushPrefs.shown = !menuBar.cindersAutoBrushPrefs.shown
+         }
++        // Cinders of Chaos: the radius of the selected spawns and the respawn time of their monsters at once
++        Action {
++            id: hotkeyAction_edit_spawns_selection
++            shortcut: menuBar.commandShortcut("edit_spawns_selection")
++            text: "Edit Spawns in Selection..."
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                     && menuBar.cindersSpawnEditDialog !== null && menuBar.cindersSpawnEditDialog !== undefined
++            onTriggered: menuBar.cindersSpawnEditDialog.open()
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 618942e..3dc9215 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -18,6 +18,7 @@ Item {
+     required property var paletteNavigator
+     // Cinders of Chaos (O824): the right-click menu's Learn from Map opens the scenario panel
+     signal learnFromMapRequested()
++    signal cindersSpawnEditRequested()
+     readonly property bool githubUi: Backend.uiTheme.style !== "classic"
+                                      && Backend.uiTheme.style !== "windows-classic"
+                                      && Backend.uiTheme.style !== "fluent-dark" && Backend.uiTheme.style !== "tibia-ui"
+@@ -383,6 +384,12 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.learnFromMapRequested()
+             }
++            // Cinders of Chaos: the radius of the selected spawns and the respawn time of their monsters at once
++            Action {
++                text: "Edit Spawns in Selection..."
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersSpawnEditRequested()
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: "Select Same"
+diff --git a/editor/qml/dialogs/CindersSpawnEditDialog.qml b/editor/qml/dialogs/CindersSpawnEditDialog.qml
+new file mode 100644
+index 0000000..5fbb82e
+--- /dev/null
++++ b/editor/qml/dialogs/CindersSpawnEditDialog.qml
+@@ -0,0 +1,170 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: Tools > Edit spawns in selection... (and the map's right-click menu). The radius of every spawn
++// whose centre is in the selection and the respawn time of every monster in it, or of one monster name only, change
++// at once (editor/core/cindersspawnedit.h). One undo step; the status line and a toast say what changed.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var monsters: []
++    property int spawnCount: 0
++    property int creatureCount: 0
++    property string logText: ""
++
++    title: "Edit Spawns in Selection"
++    width: 420
++    height: 330
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersSpawnEdit"
++        property bool setRadius: true
++        property int radius: 3
++        property bool setTime: true
++        property int spawntime: 60
++    }
++
++    function load() {
++        const r = mapCtrl.cindersSpawnSelectionInfo();
++        if (!r.success) {
++            monsters = [];
++            spawnCount = 0;
++            creatureCount = 0;
++            logText = "Error: " + r.error;
++            return;
++        }
++        monsters = r.monsters;
++        spawnCount = r.spawns;
++        creatureCount = r.creatures;
++        monsterCombo.currentIndex = 0;
++        logText = "";
++    }
++    function apply() {
++        const r = mapCtrl.cindersBulkSpawnEdit({
++            radius: saved.setRadius ? saved.radius : 0,
++            spawntime: saved.setTime ? saved.spawntime : 0,
++            monster: monsterCombo.currentIndex > 0 ? dialog.monsters[monsterCombo.currentIndex - 1] : ""
++        });
++        const message = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl)
++            appCtrl.showToast(message);
++        load();
++        logText = message;
++    }
++
++    onOpened: load()
++
++    contentItem: Column {
++        spacing: 10
++        padding: 12
++
++        Text {
++            width: 390
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.spawnCount + " spawns and " + dialog.creatureCount + " monsters in the selection."
++        }
++        Row {
++            spacing: 8
++            DmeCheckBox {
++                id: radiusCheck
++                objectName: "cindersSpawnEditRadiusOn"
++                width: 150
++                text: "Spawn radius"
++                checked: saved.setRadius
++                onClicked: saved.setRadius = !saved.setRadius
++            }
++            DmeSpinBox {
++                objectName: "cindersSpawnEditRadius"
++                width: 90
++                enabled: radiusCheck.checked
++                from: 1
++                to: 10
++                value: saved.radius
++                onValueModified: saved.radius = value
++            }
++        }
++        Row {
++            spacing: 8
++            DmeCheckBox {
++                id: timeCheck
++                objectName: "cindersSpawnEditTimeOn"
++                width: 150
++                text: "Respawn time (s)"
++                checked: saved.setTime
++                onClicked: saved.setTime = !saved.setTime
++            }
++            DmeSpinBox {
++                objectName: "cindersSpawnEditTime"
++                width: 90
++                enabled: timeCheck.checked
++                from: 1
++                to: 3600
++                stepSize: 10
++                value: saved.spawntime
++                onValueModified: saved.spawntime = value
++            }
++        }
++        Row {
++            spacing: 8
++            Text {
++                text: "Monster"
++                color: "#c9d1d9"
++                width: 150
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeComboBox {
++                id: monsterCombo
++                objectName: "cindersSpawnEditMonster"
++                width: 220
++                enabled: timeCheck.checked
++                model: ["all"].concat(dialog.monsters)
++            }
++        }
++        Text {
++            width: 390
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: "The radius goes to every spawn whose centre is selected; the respawn time to every selected "
++                  + "monster, or to the chosen one only. NPCs are left alone. Ctrl+Z undoes it all."
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersSpawnEditApply"
++                text: "Apply"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                         && (radiusCheck.checked || timeCheck.checked)
++                onClicked: dialog.apply()
++            }
++            DmeButton {
++                text: "Refresh"
++                onClicked: dialog.load()
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 390
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersSpawnEditDialogTool.qml b/editor/qml/tools/CindersSpawnEditDialogTool.qml
+new file mode 100644
+index 0000000..c0a4ca1
+--- /dev/null
++++ b/editor/qml/tools/CindersSpawnEditDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersSpawnEditDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersSpawnEditLoader.active = false)
++}

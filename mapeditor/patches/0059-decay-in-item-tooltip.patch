@@ -1,0 +1,413 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 08:03:00 +0000
+Subject: [PATCH 4/5] Decay in the item card and tooltip: read decayTo and
+ duration
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+items.xml is now read for decay too: the attributes decayTo (the item
+it turns into, 0 when it disappears) and duration (seconds; a min /
+max pair gives the larger) are kept per server id beside name, type,
+rotateTo and floor change (ItemsXmlReader::decayToForServerId() and
+decayDurationForServerId(), passed through by OtbReader).
+
+The palette item card (O825) gains a line under the properties and
+the plain palette tooltip a last line:
+  Decays to: Burnt Torch (101) after 600 s → disappears after 120 s
+The chain follows decayTo from item to item, at most 6 steps ("→ …"
+past that), and stops at an item that does not decay, at
+"disappears" and at an item already in the chain ("(loops)"). A step
+with no duration leaves "after N s" out; an id with no name is
+"Item N". A palette cell whose item decays shows a small hourglass in
+its top left corner.
+
+This changes what mapeditor/README.md says of the card ("Left out
+because the editor reads no such data: decay ... items.xml is read
+for name, type, rotateTo and floor change only" and "decay data (not
+read by the editor)"): the editor reads decay data now, and the card
+shows "Decays to".
+
+The rules (when an item decays, the chain, the loop and the cap, the
+line) are a plain C++17 header without Qt: editor/core/cindersdecay.h.
+
+Backend gains itemDecayText() and paletteCard() a "decay" field. No
+MapView change.
+
+Result: nothing changes for an item without decayTo or duration in
+items.xml.
+---
+ CMakeLists.txt                            |   1 +
+ editor/core/backend.cpp                   |  20 +++++
+ editor/core/backend.h                     |   3 +
+ editor/core/cindersdecay.h                | 105 ++++++++++++++++++++++
+ editor/qml/components/PaletteItemCard.qml |  19 ++++
+ editor/qml/components/PaletteItemGrid.qml |  17 +++-
+ libs/otformats/itemsxmlreader.cpp         |  27 ++++++
+ libs/otformats/itemsxmlreader.h           |   5 ++
+ libs/otformats/otbreader.cpp              |  10 +++
+ libs/otformats/otbreader.h                |   2 +
+ 10 files changed, 208 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersdecay.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 04064ac..e11d749 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -211,6 +211,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersspawnedit.h
+     editor/core/cindersfloorshade.h
+     editor/core/cinderslightring.h
++    editor/core/cindersdecay.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/backend.cpp b/editor/core/backend.cpp
+index 88b10e4..eb18b96 100644
+--- a/editor/core/backend.cpp
++++ b/editor/core/backend.cpp
+@@ -4,6 +4,7 @@
+ #include "brushpngexport.h"
+ #include "obdexport.h"
+ #include "cinderspalettecard.h"
++#include "cindersdecay.h"
+ 
+ #include <QDir>
+ #include <QImageWriter>
+@@ -197,6 +198,16 @@ pc::ItemFacts paletteFacts(const OtbReader &otb, const DatReader &dat, int serve
+     return f;
+ }
+ 
++// the decay facts items.xml gives an item (cindersdecay.h)
++cinders_decay::Info decayInfo(const OtbReader &otb, int serverId)
++{
++    cinders_decay::Info info;
++    info.decayTo = otb.decayToForServerId(serverId);
++    info.duration = otb.decayDurationForServerId(serverId);
++    if (otb.rowForServerId(serverId) >= 0) info.name = otb.nameForServerId(serverId).toStdString();
++    return info;
++}
++
+ QVariantMap paletteThumb(const OtbReader &otb, int serverId, const QString &label = QString())
+ {
+     return {{QStringLiteral("serverId"), serverId},
+@@ -219,6 +230,7 @@ QVariantMap Backend::paletteCard(int serverId) const
+     card.insert(QStringLiteral("brush"), brush.name);
+     card.insert(QStringLiteral("kind"), QString::fromStdString(pc::kindName(f.kind)));
+     card.insert(QStringLiteral("kindLine"), QString::fromStdString(pc::kindLine(f.kind, serverId, f.clientId)));
++    card.insert(QStringLiteral("decay"), itemDecayText(serverId));
+ 
+     QVariantList props;
+     for (const pc::Property &p : pc::properties(f))
+@@ -298,6 +310,14 @@ QVariantMap Backend::paletteCard(int serverId) const
+     return card;
+ }
+ 
++QString Backend::itemDecayText(int serverId) const
++{
++    if (serverId <= 0 || !cinders_decay::decays(decayInfo(m_otbReader, serverId))) return QString();
++    const OtbReader &otb = m_otbReader;
++    return QString::fromStdString(
++        cinders_decay::text(serverId, [&otb](int id) { return decayInfo(otb, id); }));
++}
++
+ QVariantMap Backend::paletteArrange(const QVariantList &serverIds, const QVariantMap &options) const
+ {
+     pc::Options o;
+diff --git a/editor/core/backend.h b/editor/core/backend.h
+index 282dafc..4215520 100644
+--- a/editor/core/backend.h
++++ b/editor/core/backend.h
+@@ -121,6 +121,9 @@ public:
+     // grouped by the palette toolbar (options: sort, kind, tag, grouped, searching).
+     Q_INVOKABLE QVariantMap paletteCard(int serverId) const;
+     Q_INVOKABLE QVariantMap paletteArrange(const QVariantList &serverIds, const QVariantMap &options) const;
++    // Cinders of Chaos: "Decays to: NAME (ID) after N s → ..." from items.xml, empty when the item does not decay
++    // (editor/core/cindersdecay.h)
++    Q_INVOKABLE QString itemDecayText(int serverId) const;
+ 
+ signals:
+     void otbmReaderChanged();
+diff --git a/editor/core/cindersdecay.h b/editor/core/cindersdecay.h
+new file mode 100644
+index 0000000..f8f505c
+--- /dev/null
++++ b/editor/core/cindersdecay.h
+@@ -0,0 +1,105 @@
++#ifndef CINDERSDECAY_H
++#define CINDERSDECAY_H
++
++// Cinders of Chaos: the decay line of the palette item card and tooltip. Plain C++17, no Qt; Backend
++// (editor/core/backend.cpp) asks these functions with the facts items.xml gives (libs/otformats/itemsxmlreader.cpp:
++// the attributes decayTo and duration).
++//
++// An item decays when items.xml gives it a decayTo above 0 or a duration (an item with a duration and no decayTo
++// disappears when the time is up). The chain follows decayTo from item to item, at most kMaxSteps steps; it stops
++// at an item that does not decay, at "disappears" and at an item already in the chain (a loop). The line reads
++//   Decays to: Burning Ember (2135) after 120 s → Ash Pile (2136) after 60 s → disappears after 300 s
++// A step whose item has no duration leaves "after N s" out; an id items.xml has no name for is "Item N".
++
++#include <functional>
++#include <string>
++#include <vector>
++
++namespace cinders_decay {
++
++constexpr int kMaxSteps = 6;
++
++struct Info {
++    std::string name;  // empty: the editor knows no name
++    int decayTo = 0;   // 0: none or disappears
++    int duration = 0;  // seconds, 0: none given
++};
++
++inline bool decays(const Info &info) { return info.decayTo > 0 || info.duration > 0; }
++
++struct Step {
++    int from = 0;
++    int to = 0; // 0: disappears
++    std::string name;
++    int seconds = 0;
++};
++
++struct Chain {
++    std::vector<Step> steps;
++    bool loops = false; // the last step leads back to an item of the chain
++    bool more = false;  // cut at kMaxSteps
++};
++
++inline std::string nameOf(int id, const std::string &name) { return name.empty() ? "Item " + std::to_string(id) : name; }
++
++inline Chain chain(int start, const std::function<Info(int)> &lookup, int maxSteps = kMaxSteps)
++{
++    Chain c;
++    std::vector<int> seen{start};
++    int id = start;
++    Info info = lookup(id);
++    while (decays(info)) {
++        if (static_cast<int>(c.steps.size()) >= maxSteps) {
++            c.more = true;
++            break;
++        }
++        Step s;
++        s.from = id;
++        s.to = info.decayTo;
++        s.seconds = info.duration;
++        if (s.to <= 0) {
++            c.steps.push_back(s);
++            break;
++        }
++        const Info next = lookup(s.to);
++        s.name = nameOf(s.to, next.name);
++        c.steps.push_back(s);
++        bool again = false;
++        for (int was : seen) again = again || was == s.to;
++        if (again) {
++            c.loops = true;
++            break;
++        }
++        seen.push_back(s.to);
++        id = s.to;
++        info = next;
++    }
++    return c;
++}
++
++inline std::string stepText(const Step &s)
++{
++    std::string out = s.to > 0 ? s.name + " (" + std::to_string(s.to) + ")" : std::string("disappears");
++    if (s.seconds > 0) out += " after " + std::to_string(s.seconds) + " s";
++    return out;
++}
++
++// the whole line; empty when the item does not decay
++inline std::string text(const Chain &c)
++{
++    if (c.steps.empty()) return {};
++    std::string out = "Decays to: ";
++    for (size_t i = 0; i < c.steps.size(); ++i) {
++        if (i) out += " → ";
++        out += stepText(c.steps[i]);
++    }
++    if (c.loops) out += " (loops)";
++    if (c.more) out += " → …";
++    return out;
++}
++
++inline std::string text(int start, const std::function<Info(int)> &lookup) { return text(chain(start, lookup)); }
++
++} // namespace cinders_decay
++
++#endif
+diff --git a/editor/qml/components/PaletteItemCard.qml b/editor/qml/components/PaletteItemCard.qml
+index 4fcb5bd..fe59fc8 100644
+--- a/editor/qml/components/PaletteItemCard.qml
++++ b/editor/qml/components/PaletteItemCard.qml
+@@ -189,6 +189,25 @@ Item {
+                 }
+             }
+ 
++            // Cinders of Chaos: the decay chain from items.xml (Backend.itemDecayText, editor/core/cindersdecay.h)
++            Row {
++                objectName: "paletteCardDecay"
++                visible: (root.card.decay || "") !== ""
++                spacing: 6
++                Text {
++                    text: "\u231B"
++                    color: "#e3b341"
++                    font.pixelSize: 11
++                }
++                Text {
++                    width: 250
++                    wrapMode: Text.Wrap
++                    text: root.card.decay || ""
++                    color: "#c9d1d9"
++                    font.pixelSize: 11
++                }
++            }
++
+             Heading {
+                 visible: (root.card.attributes || []).length > 0
+                 text: "Attributes"
+diff --git a/editor/qml/components/PaletteItemGrid.qml b/editor/qml/components/PaletteItemGrid.qml
+index d53ad83..6a1e7e1 100644
+--- a/editor/qml/components/PaletteItemGrid.qml
++++ b/editor/qml/components/PaletteItemGrid.qml
+@@ -221,6 +221,20 @@ Item {
+                 border.color: "#1b1f24"
+             }
+ 
++            // Cinders of Chaos: a small hourglass on a cell whose item decays (items.xml decayTo / duration,
++            // Backend.itemDecayText, editor/core/cindersdecay.h)
++            readonly property string decayText: typeof serverId !== "undefined" ? Backend.itemDecayText(serverId) : ""
++            Text {
++                objectName: "paletteDecayBadge"
++                visible: paletteCell.decayText !== ""
++                anchors.top: parent.top
++                anchors.left: parent.left
++                anchors.margins: 2
++                text: "\u231B"
++                color: "#e3b341"
++                font.pixelSize: 10
++            }
++
+             Text {
+                 visible: !root.listView && !root.fluentUi
+                 anchors.bottom: parent.bottom
+@@ -281,7 +295,8 @@ Item {
+                     if (typeof clientId !== "undefined" && clientId > 0) ids.push("Client ID: " + clientId);
+                     if (!ids.length && typeof itemId !== "undefined") ids.push("Item ID: " + itemId);
+                     if (!ids.length && typeof spriteId !== "undefined") ids.push("Sprite ID: " + spriteId);
+-                    return (name || "Unnamed item") + (ids.length ? "\n" + ids.join("  ") : "");
++                    return (name || "Unnamed item") + (ids.length ? "\n" + ids.join("  ") : "")
++                        + (paletteCell.decayText !== "" ? "\n" + paletteCell.decayText : "");
+                 }
+                 ToolTip.visible: !root.cardsEnabled && !root.githubUi && !root.fluentUi && containsMouse
+                 ToolTip.text: itemTooltip
+diff --git a/libs/otformats/itemsxmlreader.cpp b/libs/otformats/itemsxmlreader.cpp
+index bc9d54b..a29043d 100644
+--- a/libs/otformats/itemsxmlreader.cpp
++++ b/libs/otformats/itemsxmlreader.cpp
+@@ -6,6 +6,7 @@
+ #include <QDir>
+ #include <QFile>
+ #include <QXmlStreamReader>
++#include <algorithm>
+ 
+ ItemsXmlReader::ItemsXmlReader(QObject *parent)
+     : QObject(parent)
+@@ -88,6 +89,20 @@ bool ItemsXmlReader::loadFile(const QString &path)
+                     const int direction = directions.indexOf(value);
+                     if (direction >= 0)
+                         for (int id : currentIds) m_items[id].floorChangeFlags |= 1u << (8 + direction);
++                } else if (key == QLatin1String("decayto")) {
++                    // Cinders of Chaos: the decay chain of the palette card (editor/core/cindersdecay.h)
++                    const int decayTo = a.value(QLatin1String("value")).toInt();
++                    if (decayTo >= 0 && decayTo <= 65535)
++                        for (int id : currentIds) m_items[id].decayTo = decayTo;
++                } else if (key == QLatin1String("duration")) {
++                    const QString value = a.value(QLatin1String("value")).toString();
++                    // a value, or else the larger of a min / max pair
++                    int duration = value.toInt();
++                    if (value.isEmpty())
++                        duration = std::max(a.value(QLatin1String("min")).toInt(),
++                                            a.value(QLatin1String("max")).toInt());
++                    if (duration > 0)
++                        for (int id : currentIds) m_items[id].duration = duration;
+                 } else if (key == QLatin1String("rotateto")) {
+                     const int rotateTo =
+                         a.value(QLatin1String("value")).toInt();
+@@ -134,3 +149,15 @@ uint32_t ItemsXmlReader::floorChangeFlagsForServerId(int serverId) const
+ {
+     return m_items.value(serverId).floorChangeFlags;
+ }
++
++int ItemsXmlReader::decayToForServerId(int serverId) const
++{
++    auto it = m_items.constFind(serverId);
++    return it == m_items.cend() ? 0 : it->decayTo;
++}
++
++int ItemsXmlReader::decayDurationForServerId(int serverId) const
++{
++    auto it = m_items.constFind(serverId);
++    return it == m_items.cend() ? 0 : it->duration;
++}
+diff --git a/libs/otformats/itemsxmlreader.h b/libs/otformats/itemsxmlreader.h
+index 3d31d5e..188c16f 100644
+--- a/libs/otformats/itemsxmlreader.h
++++ b/libs/otformats/itemsxmlreader.h
+@@ -31,6 +31,9 @@ public:
+     int rotateToForServerId(int serverId) const;
+     bool isTeleport(int serverId) const;
+     uint32_t floorChangeFlagsForServerId(int serverId) const;
++    // Cinders of Chaos: the attributes decayTo (0: none or disappears) and duration (seconds, 0: none given)
++    int decayToForServerId(int serverId) const;
++    int decayDurationForServerId(int serverId) const;
+ 
+ signals:
+     void loadedChanged();
+@@ -43,6 +46,8 @@ private:
+         QString type;
+         int rotateTo = 0;
+         uint32_t floorChangeFlags = 0;
++        int decayTo = 0;
++        int duration = 0;
+     };
+ 
+     QHash<int, Entry> m_items;
+diff --git a/libs/otformats/otbreader.cpp b/libs/otformats/otbreader.cpp
+index a4b3f4d..1717540 100644
+--- a/libs/otformats/otbreader.cpp
++++ b/libs/otformats/otbreader.cpp
+@@ -480,6 +480,16 @@ int OtbReader::rotateToForServerId(int serverId) const
+     return m_itemsXml ? m_itemsXml->rotateToForServerId(serverId) : 0;
+ }
+ 
++int OtbReader::decayToForServerId(int serverId) const
++{
++    return m_itemsXml ? m_itemsXml->decayToForServerId(serverId) : 0;
++}
++
++int OtbReader::decayDurationForServerId(int serverId) const
++{
++    return m_itemsXml ? m_itemsXml->decayDurationForServerId(serverId) : 0;
++}
++
+ QString OtbReader::nameForServerId(int serverId) const
+ {
+ 
+diff --git a/libs/otformats/otbreader.h b/libs/otformats/otbreader.h
+index 91a5bab..496ad67 100644
+--- a/libs/otformats/otbreader.h
++++ b/libs/otformats/otbreader.h
+@@ -130,6 +130,8 @@ public:
+     bool isClientUnpassableForServerId(int serverId) const;
+     bool isClientGroundForServerId(int serverId) const;
+     Q_INVOKABLE int rotateToForServerId(int serverId) const;
++    int decayToForServerId(int serverId) const;       // Cinders of Chaos: items.xml decayTo, 0 when none
++    int decayDurationForServerId(int serverId) const; // items.xml duration in seconds, 0 when none
+     Q_INVOKABLE QVariantMap detailsAt(int row) const;
+     Q_INVOKABLE QVariantMap findItems(const QVariantMap &query) const;
+ 
