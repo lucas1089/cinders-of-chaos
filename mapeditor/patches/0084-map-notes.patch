@@ -1,0 +1,1190 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:03:00 +0000
+Subject: [PATCH 4/8] Map notes: a text and a colour pinned to a tile, open or
+ done
+
+The right-click menu of the map gains "Add note here... (Adicionar
+nota...)": a text (line breaks kept) and one of seven colours. The
+pins of the floor shown are drawn in the top right corner of their
+tile in the note's colour, a done note faded; the text shows when the
+mouse rests on a pin, clicks go through to the map. View > "Show notes
+(Mostrar notas)" turns the pins on and off.
+
+View > "Notes (Notas)" opens a dock with the list: Go (or a
+double-click), Edit, Done / Undone and Delete, the open and done
+counts, and Hide done.
+
+The notes follow the open map: <map name>.notes.json next to the .otbm
+is read when the map loads and written each time the list changes, the
+way the bookmarks of 0083 are.
+
+The rules (texts cleaned with their line breaks kept and cut at 500
+bytes on a UTF-8 boundary, colours "#rrggbb" or the default, done,
+the notes of a floor in the view, the counts, the file written and
+read back with bad entries skipped) are a plain C++17 header without
+Qt: editor/core/cindersnotes.h, on cindersbookmarks.h (0083: the
+position, cut, delete and move rules) and cindersjson.h (0040).
+
+MapView gains cindersNotes(), cindersNoteColours(), cindersNotePins(),
+cindersNoteAdd(), cindersNoteEdit(), cindersNoteSetDone(),
+cindersNoteDelete(), cindersNoteGoTo(), cindersNotesFollowMap(), the
+property cindersNotesShown and the signal cindersNotesChanged()
+(editor/map/mapview_cindersnotes.cpp). New hotkey commands, unbound:
+cinders_notes and show_notes. The tools hub (0082) lists the dock.
+
+Result: nothing on the map changes; only the notes file is written.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/cindersnotes.h                    | 221 +++++++++++++
+ editor/core/hotkeysettings.cpp                |   2 +
+ editor/map/mapview.h                          |  18 ++
+ editor/map/mapview_cinders_p.h                |   5 +
+ editor/map/mapview_cindersnotes.cpp           | 176 ++++++++++
+ editor/map/mapview_cindersrules.cpp           |   3 +
+ editor/qml/EditorScene.qml                    |  44 ++-
+ editor/qml/components/CindersNotesPanel.qml   | 306 ++++++++++++++++++
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |  20 ++
+ editor/qml/components/MapOverlay.qml          |  69 +++-
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ 14 files changed, 873 insertions(+), 2 deletions(-)
+ create mode 100644 editor/core/cindersnotes.h
+ create mode 100644 editor/map/mapview_cindersnotes.cpp
+ create mode 100644 editor/qml/components/CindersNotesPanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fe7dead..668a279 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -215,6 +215,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderstowncheck.cpp
+     editor/map/mapview_cinderscommands.cpp
+     editor/map/mapview_cindersbookmarks.cpp
++    editor/map/mapview_cindersnotes.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -258,6 +259,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderstowncheck.h
+     editor/core/cinderspalette.h
+     editor/core/cindersbookmarks.h
++    editor/core/cindersnotes.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index a8f8a2a..e2bb95f 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -98,6 +98,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersCommandPalette.qml
+     editor/qml/components/CindersToolsHubPanel.qml
+     editor/qml/components/CindersBookmarksPanel.qml
++    editor/qml/components/CindersNotesPanel.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cindersnotes.h b/editor/core/cindersnotes.h
+new file mode 100644
+index 0000000..63c903f
+--- /dev/null
++++ b/editor/core/cindersnotes.h
+@@ -0,0 +1,221 @@
++#ifndef CINDERSNOTES_H
++#define CINDERSNOTES_H
++
++// Notes on a map in the map editor (Cinders of Chaos): a text and a colour pinned to a tile, open or done, kept next
++// to the map in <map name>.notes.json, read when the map loads and written when the list changes.
++//
++//  - a text keeps its line breaks ("\r\n" and "\r" become "\n"); other control characters become spaces; each line
++//    loses its trailing spaces, more than one empty line in a row becomes one, the whole text is trimmed and cut to
++//    kTextMax bytes at a UTF-8 letter boundary; an empty text is refused
++//  - a colour is "#rrggbb" (lower case); anything else becomes kDefaultColour
++//  - a position follows the bookmark rule (cindersbookmarks.h: x and y 0-65535, z 0-15); a list holds at most kListMax
++//  - the first line of a text, cut to a length, is what the dock and the pin's title show
++//  - the file: {"version": 1, "notes": [{"text": "...", "colour": "#f0c040", "x": 1000, "y": 1000, "z": 7,
++//    "done": false}, ...]}; reading skips an entry with no good position or no text and counts it
++//
++// Header only, plain C++17, no Qt; the JSON reader and writer are cindersjson.h (0040), the position, cut, delete and
++// move rules cindersbookmarks.h (0083). Tested by mapeditor/tools/notes_core_test.cpp.
++
++#include "cindersbookmarks.h"
++#include "cindersjson.h"
++
++#include <cstddef>
++#include <string>
++#include <vector>
++
++namespace cinders_notes {
++
++constexpr size_t kTextMax = 500;
++constexpr size_t kListMax = 1000;
++constexpr const char *kDefaultColour = "#f0c040";
++
++// the colours the dock offers (yellow, red, orange, green, blue, purple, grey)
++inline const std::vector<std::string> &palette()
++{
++    static const std::vector<std::string> p = {"#f0c040", "#f85149", "#f0883e", "#3fb950", "#58a6ff", "#a371f7", "#8b949e"};
++    return p;
++}
++
++struct Note {
++    std::string text;
++    std::string colour = kDefaultColour;
++    int x = 0;
++    int y = 0;
++    int z = 7;
++    bool done = false;
++};
++
++struct Counts {
++    int open = 0;
++    int done = 0;
++};
++
++inline bool hexDigit(char c)
++{
++    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
++}
++
++inline std::string cleanColour(const std::string &colour)
++{
++    if (colour.size() != 7 || colour[0] != '#') return kDefaultColour;
++    std::string out = "#";
++    for (size_t i = 1; i < 7; ++i) {
++        if (!hexDigit(colour[i])) return kDefaultColour;
++        out.push_back(colour[i] >= 'A' && colour[i] <= 'F' ? static_cast<char>(colour[i] - 'A' + 'a') : colour[i]);
++    }
++    return out;
++}
++
++inline std::string cleanNoteText(const std::string &text)
++{
++    // line breaks first, other control characters as spaces
++    std::vector<std::string> lines(1);
++    for (size_t i = 0; i < text.size(); ++i) {
++        const unsigned char c = static_cast<unsigned char>(text[i]);
++        if (c == '\r') {
++            if (i + 1 < text.size() && text[i + 1] == '\n') ++i;
++            lines.emplace_back();
++        } else if (c == '\n') {
++            lines.emplace_back();
++        } else if (c < 0x20 || c == 0x7F) {
++            lines.back().push_back(' ');
++        } else {
++            lines.back().push_back(static_cast<char>(c));
++        }
++    }
++    std::string out;
++    bool blank = false;
++    for (std::string &line : lines) {
++        while (!line.empty() && line.back() == ' ') line.pop_back();
++        if (line.empty()) {
++            blank = !out.empty();
++            continue;
++        }
++        if (!out.empty()) out += blank ? "\n\n" : "\n";
++        blank = false;
++        out += line;
++    }
++    size_t a = 0;
++    while (a < out.size() && out[a] == ' ') ++a;
++    out = cinders_bookmarks::cutUtf8(out.substr(a), kTextMax);
++    while (!out.empty() && (out.back() == ' ' || out.back() == '\n')) out.pop_back();
++    return out;
++}
++
++// the first line, cut to `max` bytes with "..." when longer (or when more lines follow)
++inline std::string firstLine(const std::string &text, size_t max)
++{
++    const size_t nl = text.find('\n');
++    std::string line = nl == std::string::npos ? text : text.substr(0, nl);
++    const bool more = nl != std::string::npos;
++    if (line.size() > max) return cinders_bookmarks::cutUtf8(line, max > 3 ? max - 3 : max) + "...";
++    return more ? line + " ..." : line;
++}
++
++// adds a note at the end; its index, or -1 for an empty text, a bad position or a full list
++inline int add(std::vector<Note> &list, const std::string &text, const std::string &colour, int x, int y, int z)
++{
++    const std::string t = cleanNoteText(text);
++    if (t.empty() || !cinders_bookmarks::validPos(x, y, z) || list.size() >= kListMax) return -1;
++    Note n;
++    n.text = t;
++    n.colour = cleanColour(colour);
++    n.x = x;
++    n.y = y;
++    n.z = z;
++    list.push_back(n);
++    return static_cast<int>(list.size()) - 1;
++}
++
++// new text and colour; false when out of range, the text is empty or nothing changed
++inline bool edit(std::vector<Note> &list, int index, const std::string &text, const std::string &colour)
++{
++    if (index < 0 || index >= static_cast<int>(list.size())) return false;
++    const std::string t = cleanNoteText(text);
++    if (t.empty()) return false;
++    Note &n = list[static_cast<size_t>(index)];
++    const std::string c = cleanColour(colour);
++    if (n.text == t && n.colour == c) return false;
++    n.text = t;
++    n.colour = c;
++    return true;
++}
++
++inline bool setDone(std::vector<Note> &list, int index, bool done)
++{
++    if (index < 0 || index >= static_cast<int>(list.size())) return false;
++    Note &n = list[static_cast<size_t>(index)];
++    if (n.done == done) return false;
++    n.done = done;
++    return true;
++}
++
++inline Counts counts(const std::vector<Note> &list)
++{
++    Counts c;
++    for (const Note &n : list) (n.done ? c.done : c.open) += 1;
++    return c;
++}
++
++// the notes of floor z inside the box (inclusive), in list order; done ones only when asked
++inline std::vector<int> inBox(const std::vector<Note> &list, int x0, int y0, int x1, int y1, int z, bool withDone)
++{
++    std::vector<int> out;
++    for (size_t i = 0; i < list.size(); ++i) {
++        const Note &n = list[i];
++        if (n.z == z && n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1 && (withDone || !n.done)) out.push_back(static_cast<int>(i));
++    }
++    return out;
++}
++
++inline std::string toJson(const std::vector<Note> &list)
++{
++    cinders_json::Value root = cinders_json::Value::object();
++    root.set("version", cinders_json::Value::number(1));
++    cinders_json::Value arr = cinders_json::Value::array();
++    for (const Note &n : list) {
++        cinders_json::Value o = cinders_json::Value::object();
++        o.set("text", cinders_json::Value::string(n.text));
++        o.set("colour", cinders_json::Value::string(n.colour));
++        o.set("x", cinders_json::Value::number(n.x));
++        o.set("y", cinders_json::Value::number(n.y));
++        o.set("z", cinders_json::Value::number(n.z));
++        o.set("done", cinders_json::Value::boolean(n.done));
++        arr.push(o);
++    }
++    root.set("notes", arr);
++    return cinders_json::dump(root, 2) + "\n";
++}
++
++inline cinders_bookmarks::ReadResult fromJson(const std::string &text, std::vector<Note> &out)
++{
++    cinders_bookmarks::ReadResult r;
++    out.clear();
++    cinders_json::Value root;
++    if (!cinders_json::parse(text, root, &r.error)) return r;
++    const cinders_json::Value *arr = root.isObject() ? root.get("notes") : nullptr;
++    if (!arr || !arr->isArray()) {
++        r.error = "no \"notes\" list";
++        return r;
++    }
++    for (const cinders_json::Value &o : arr->arr) {
++        int x = 0, y = 0, z = 0;
++        if (!o.isObject() || !cinders_bookmarks::wholeField(o, "x", x) || !cinders_bookmarks::wholeField(o, "y", y)
++            || !cinders_bookmarks::wholeField(o, "z", z)) {
++            ++r.skipped;
++            continue;
++        }
++        const int index = add(out, o.stringOr("text", ""), o.stringOr("colour", kDefaultColour), x, y, z);
++        if (index < 0) {
++            ++r.skipped;
++            continue;
++        }
++        out[static_cast<size_t>(index)].done = o.boolOr("done", false);
++    }
++    r.ok = true;
++    return r;
++}
++
++} // namespace cinders_notes
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 2174315..f793f8d 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -130,6 +130,8 @@ const Command commands[] = {
+     {"bookmark_7", "Go to Bookmark 7", "View", "Ctrl+7", "editor"},
+     {"bookmark_8", "Go to Bookmark 8", "View", "Ctrl+8", "editor"},
+     {"bookmark_9", "Go to Bookmark 9", "View", "Ctrl+9", "editor"},
++    {"cinders_notes", "Notes", "View", "", "window"},
++    {"show_notes", "Show Notes", "View", "", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 1eac1c7..73ac054 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -94,6 +94,7 @@ class MapView : public QQuickItem
+     Q_PROPERTY(int cindersLightStrengthStyle READ cindersLightStrengthStyle WRITE setCindersLightStrengthStyle NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersAnimateCreatures READ cindersAnimateCreatures WRITE setCindersAnimateCreatures NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
++    Q_PROPERTY(bool cindersNotesShown READ cindersNotesShown WRITE setCindersNotesShown NOTIFY cindersNotesChanged)
+     Q_PROPERTY(bool cindersDrawBelow READ cindersDrawBelow WRITE setCindersDrawBelow NOTIFY brushParamsChanged)
+     Q_PROPERTY(int cindersDrawBelowOffsetX READ cindersDrawBelowOffsetX WRITE setCindersDrawBelowOffsetX NOTIFY brushParamsChanged)
+     Q_PROPERTY(int cindersDrawBelowOffsetY READ cindersDrawBelowOffsetY WRITE setCindersDrawBelowOffsetY NOTIFY brushParamsChanged)
+@@ -1168,6 +1169,19 @@ public:
+     Q_INVOKABLE bool cindersBookmarkGoTo(int index);
+     Q_INVOKABLE bool cindersBookmarkSlot(int slot);
+     Q_INVOKABLE void cindersBookmarksFollowMap(bool newMap);
++    // Cinders of Chaos: notes on the map (editor/core/cindersnotes.h), kept in <map>.notes.json next to the map, read
++    // when it loads and written on every change; the pins of the floor shown are drawn by the overlay
++    Q_INVOKABLE QVariantList cindersNotes();
++    Q_INVOKABLE QStringList cindersNoteColours() const;
++    Q_INVOKABLE QVariantList cindersNotePins(int x0, int y0, int x1, int y1);
++    Q_INVOKABLE QVariantMap cindersNoteAdd(const QString &text, const QString &colour, int x, int y, int z);
++    Q_INVOKABLE bool cindersNoteEdit(int index, const QString &text, const QString &colour);
++    Q_INVOKABLE bool cindersNoteSetDone(int index, bool done);
++    Q_INVOKABLE bool cindersNoteDelete(int index);
++    Q_INVOKABLE bool cindersNoteGoTo(int index);
++    Q_INVOKABLE void cindersNotesFollowMap(bool newMap);
++    bool cindersNotesShown() const { return m_cindersNotesShown; }
++    void setCindersNotesShown(bool on);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1217,6 +1231,7 @@ signals:
+     void cindersLinkChanged();
+     void cindersZonesUpdated();
+     void cindersBookmarksChanged();
++    void cindersNotesChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+     void generationStrokeFinished();
+@@ -1600,6 +1615,9 @@ private:
+     CindersRuleState &cindersState();
+     bool cindersBookmarksWrite();
+     void cindersBookmarksChangedNow();
++    bool cindersNotesWrite();
++    void cindersNotesChangedNow();
++    bool m_cindersNotesShown = true;
+     std::shared_ptr<CindersRuleState> m_cindersState;
+     bool m_autoRulesWhilePainting = false;
+     QString m_cindersStatus;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 369fa47..0a67486 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -44,6 +44,7 @@
+ #include "cindershuntroute.h"
+ #include "cinderstowncheck.h"
+ #include "cindersbookmarks.h"
++#include "cindersnotes.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -133,6 +134,10 @@ struct CindersRuleState {
+     std::vector<cinders_bookmarks::Bookmark> bookmarks;
+     QString bookmarksMap;
+     bool bookmarksDirty = false;
++    // the notes of the map (<map>.notes.json), the map they belong to, not written yet
++    std::vector<cinders_notes::Note> notes;
++    QString notesMap;
++    bool notesDirty = false;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersnotes.cpp b/editor/map/mapview_cindersnotes.cpp
+new file mode 100644
+index 0000000..0ca61b4
+--- /dev/null
++++ b/editor/map/mapview_cindersnotes.cpp
+@@ -0,0 +1,176 @@
++// Cinders of Chaos: notes on the map (right-click "Add note here (Adicionar nota)", the Notes dock, the pins of
++// View > "Show notes (Mostrar notas)"). The list follows the open map: <map name>.notes.json next to the .otbm is
++// read when the map loads and written each time the list changes. The rules (texts, colours, done, the view box, the
++// file) are editor/core/cindersnotes.h. Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QFile>
++#include <QFileInfo>
++#include <QSaveFile>
++
++namespace cnt = cinders_notes;
++
++namespace {
++
++QString notesPath(const QString &mapPath)
++{
++    const QFileInfo info(mapPath);
++    return info.dir().filePath(info.completeBaseName() + QStringLiteral(".notes.json"));
++}
++
++QVariantMap noteRow(const cnt::Note &n, int index)
++{
++    return {{QStringLiteral("index"), index},
++            {QStringLiteral("text"), QString::fromStdString(n.text)},
++            {QStringLiteral("title"), QString::fromStdString(cnt::firstLine(n.text, 60))},
++            {QStringLiteral("colour"), QString::fromStdString(n.colour)},
++            {QStringLiteral("x"), n.x},
++            {QStringLiteral("y"), n.y},
++            {QStringLiteral("z"), n.z},
++            {QStringLiteral("done"), n.done}};
++}
++
++} // namespace
++
++QVariantList MapView::cindersNotes()
++{
++    QVariantList out;
++    if (!m_cindersState) return out;
++    const std::vector<cnt::Note> &list = m_cindersState->notes;
++    for (size_t i = 0; i < list.size(); ++i) out.append(noteRow(list[i], static_cast<int>(i)));
++    return out;
++}
++
++QStringList MapView::cindersNoteColours() const
++{
++    QStringList out;
++    for (const std::string &c : cnt::palette()) out << QString::fromStdString(c);
++    return out;
++}
++
++// the pins of the floor shown inside the box (done ones too: the overlay draws them faded)
++QVariantList MapView::cindersNotePins(int x0, int y0, int x1, int y1)
++{
++    QVariantList out;
++    if (!m_cindersState || !m_cindersNotesShown) return out;
++    const std::vector<cnt::Note> &list = m_cindersState->notes;
++    for (int i : cnt::inBox(list, x0, y0, x1, y1, m_navigationController.floor(), true)) out.append(noteRow(list[static_cast<size_t>(i)], i));
++    return out;
++}
++
++void MapView::setCindersNotesShown(bool on)
++{
++    if (m_cindersNotesShown == on) return;
++    m_cindersNotesShown = on;
++    emit cindersNotesChanged();
++}
++
++bool MapView::cindersNotesWrite()
++{
++    CindersRuleState &st = cindersState();
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++    if (mapPath.isEmpty()) {
++        st.notesDirty = true;
++        return false;
++    }
++    const QString target = notesPath(mapPath);
++    if (st.notes.empty() && !QFile::exists(target)) {
++        st.notesDirty = false;
++        return true;
++    }
++    QSaveFile file(target);
++    if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(cnt::toJson(st.notes))) < 0 || !file.commit()) {
++        st.notesDirty = true;
++        setCindersStatus(QStringLiteral("Notes: cannot write %1.").arg(target));
++        return false;
++    }
++    st.notesDirty = false;
++    return true;
++}
++
++void MapView::cindersNotesChangedNow()
++{
++    cindersNotesWrite();
++    emit cindersNotesChanged();
++}
++
++QVariantMap MapView::cindersNoteAdd(const QString &text, const QString &colour, int x, int y, int z)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    CindersRuleState &st = cindersState();
++    const int index = cnt::add(st.notes, text.toStdString(), colour.toStdString(), x, y, z);
++    if (index < 0) {
++        result.insert(QStringLiteral("error"), cnt::cleanNoteText(text.toStdString()).empty() ? QStringLiteral("Write a text first (Escreva um texto).")
++                                               : !cinders_bookmarks::validPos(x, y, z)      ? QStringLiteral("Not a map position.")
++                                                                                            : QStringLiteral("The list is full (%1 notes).").arg(cnt::kListMax));
++        return result;
++    }
++    cindersNotesChangedNow();
++    setCindersStatus(QStringLiteral("Note at %1, %2, %3.").arg(x).arg(y).arg(z));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("index"), index);
++    return result;
++}
++
++bool MapView::cindersNoteEdit(int index, const QString &text, const QString &colour)
++{
++    if (!m_cindersState || !cnt::edit(m_cindersState->notes, index, text.toStdString(), colour.toStdString())) return false;
++    cindersNotesChangedNow();
++    return true;
++}
++
++bool MapView::cindersNoteSetDone(int index, bool done)
++{
++    if (!m_cindersState || !cnt::setDone(m_cindersState->notes, index, done)) return false;
++    cindersNotesChangedNow();
++    return true;
++}
++
++bool MapView::cindersNoteDelete(int index)
++{
++    if (!m_cindersState || !cinders_bookmarks::removeAt(m_cindersState->notes, index)) return false;
++    cindersNotesChangedNow();
++    return true;
++}
++
++bool MapView::cindersNoteGoTo(int index)
++{
++    if (!m_cindersState || index < 0 || index >= static_cast<int>(m_cindersState->notes.size())) return false;
++    const cnt::Note &n = m_cindersState->notes[static_cast<size_t>(index)];
++    centerOnPosition(n.x, n.y, n.z);
++    return true;
++}
++
++// newMap: a map was loaded, its own notes are read; else the map got a file (Save As): the notes stay and are written
++void MapView::cindersNotesFollowMap(bool newMap)
++{
++    CindersRuleState &st = cindersState();
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++    if (!newMap) {
++        if (mapPath == st.notesMap) return;
++        st.notesMap = mapPath;
++        if (!st.notes.empty() || st.notesDirty) cindersNotesWrite();
++        return;
++    }
++    st.notes.clear();
++    st.notesDirty = false;
++    st.notesMap = mapPath;
++    const QString path = mapPath.isEmpty() ? QString() : notesPath(mapPath);
++    if (!path.isEmpty() && QFile::exists(path)) {
++        QFile file(path);
++        if (!file.open(QIODevice::ReadOnly)) {
++            setCindersStatus(QStringLiteral("Notes: cannot read %1.").arg(path));
++        } else {
++            const cinders_bookmarks::ReadResult r = cnt::fromJson(file.readAll().toStdString(), st.notes);
++            if (!r.ok) setCindersStatus(QStringLiteral("Notes: %1 is not a notes file (%2).").arg(path, QString::fromStdString(r.error)));
++            else if (r.skipped > 0) setCindersStatus(QStringLiteral("Notes: %1 entries without a text or a good position skipped.").arg(r.skipped));
++        }
++    }
++    emit cindersNotesChanged();
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index c118ecf..53e4d0e 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -85,6 +85,9 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("bookmarks")) return {"Bookmarks", "Marcadores"};
+     if (key == QLatin1String("bookmarkHere")) return {"Bookmark this position...", "Marcar posição..."};
+     if (key == QLatin1String("bookmarkGo")) return {"Go to bookmark", "Ir para marcador"};
++    if (key == QLatin1String("notes")) return {"Notes", "Notas"};
++    if (key == QLatin1String("noteHere")) return {"Add note here...", "Adicionar nota..."};
++    if (key == QLatin1String("showNotes")) return {"Show notes", "Mostrar notas"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index ff20085..28b65f3 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -417,6 +417,7 @@ DmeWindow {
+         cindersCommandPalette: cindersCommandPalette
+         cindersToolsHubPrefs: cindersToolsHubPrefs
+         cindersBookmarksPrefs: cindersBookmarksPrefs
++        cindersNotesPrefs: cindersNotesPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -685,16 +686,38 @@ DmeWindow {
+     }
+     readonly property bool cindersBookmarksDocked: cindersBookmarksPrefs.shown && app.started && cindersBookmarksPrefs.side !== "float"
+     readonly property real cindersBookmarksWidth: Math.min(Math.max(260, cindersBookmarksPrefs.width), Math.max(260, root.width / 3))
++    // Cinders of Chaos: the Notes dock; showPins is View > "Show notes", lastColour the colour of the last note
++    Settings {
++        id: cindersNotesPrefs
++        category: "cindersNotes"
++        property bool shown: false
++        property string side: "right"
++        property int width: 320
++        property int floatX: 200
++        property int floatY: 150
++        property bool showPins: true
++        property bool hideDone: false
++        property string lastColour: "#f0c040"
++    }
++    readonly property bool cindersNotesDocked: cindersNotesPrefs.shown && app.started && cindersNotesPrefs.side !== "float"
++    readonly property real cindersNotesWidth: Math.min(Math.max(260, cindersNotesPrefs.width), Math.max(260, root.width / 3))
++    Binding {
++        target: workspace.mapView
++        property: "cindersNotesShown"
++        value: cindersNotesPrefs.showPins
++    }
+     // the zones of a map are read when it loads (<map>.zones.json) and written when it is saved by hand and they changed
+     Connections {
+         target: Backend.otbmReader
+         function onLoadedChanged() {
+             workspace.mapView.cindersZonesFollowMap(true);
+             workspace.mapView.cindersBookmarksFollowMap(true);
++            workspace.mapView.cindersNotesFollowMap(true);
+         }
+         function onFilePathChanged() {
+             workspace.mapView.cindersZonesFollowMap(false);
+             workspace.mapView.cindersBookmarksFollowMap(false);
++            workspace.mapView.cindersNotesFollowMap(false);
+         }
+         function onActivitySave(automatic, success) {
+             if (!automatic && success)
+@@ -722,7 +745,8 @@ DmeWindow {
+     // Cinders of Chaos: the docks from the tools hub on sit after the ones above, in this order: [docked, side, width]
+     readonly property var cindersLaterDocks: [
+         [cindersToolsHubDocked, cindersToolsHubPrefs.side, cindersToolsHubWidth],
+-        [cindersBookmarksDocked, cindersBookmarksPrefs.side, cindersBookmarksWidth]
++        [cindersBookmarksDocked, cindersBookmarksPrefs.side, cindersBookmarksWidth],
++        [cindersNotesDocked, cindersNotesPrefs.side, cindersNotesWidth]
+     ]
+     // the width the first `count` later docks take on one side
+     function cindersLaterOffset(side, count) {
+@@ -962,6 +986,23 @@ DmeWindow {
+                       : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 1) - width
+         y: floating ? Math.min(cindersBookmarksPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersNotesPanel {
++        id: cindersNotesPanel
++        objectName: "cindersNotesPanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersNotesPrefs
++        visible: cindersNotesPrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 340 : root.cindersNotesWidth
++        height: floating ? Math.min(500, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersNotesPrefs.floatX, root.width - 120)
++                    : cindersNotesPrefs.side === "left"
++                      ? root.cindersMapLeft80 + root.cindersLaterOffset("left", 2)
++                      : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 2) - width
++        y: floating ? Math.min(cindersNotesPrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+@@ -1351,6 +1392,7 @@ DmeWindow {
+             cindersReachPanel.runFrom(x, y);
+         }
+         onCindersBookmarkRequested: (x, y, z) => cindersBookmarksPanel.addAt(x, y, z)
++        onCindersNoteRequested: (x, y, z) => cindersNotesPanel.addAt(x, y, z)
+         onCindersRouteEntranceRequested: (x, y) => {
+             cindersHuntRoutePrefs.entranceX = x;
+             cindersHuntRoutePrefs.entranceY = y;
+diff --git a/editor/qml/components/CindersNotesPanel.qml b/editor/qml/components/CindersNotesPanel.qml
+new file mode 100644
+index 0000000..5b01ba7
+--- /dev/null
++++ b/editor/qml/components/CindersNotesPanel.qml
+@@ -0,0 +1,306 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the Notes dock (View > "Notes (Notas)"). A text and a colour pinned to a tile, open or done, kept in
++// <map>.notes.json next to the map (editor/core/cindersnotes.h). Go (or a double-click), Edit, Done / Undone and Delete;
++// the list is written at once. The right-click menu of the map adds one ("Add note here (Adicionar nota)"); the pins of
++// the floor shown are drawn on the map while View > "Show notes (Mostrar notas)" is on. Docked or floating.
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var rows: []
++    property int current: -1
++    readonly property bool floating: prefs.side === "float"
++    readonly property var shownRows: prefs.hideDone ? rows.filter(r => !r.done) : rows
++    readonly property var currentRow: current >= 0 && current < rows.length ? rows[current] : null
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function reload() {
++        rows = mapCtrl.cindersNotes();
++        if (current >= rows.length)
++            current = rows.length - 1;
++    }
++    // the right-click menu: a new note at the tile
++    function addAt(x, y, z) {
++        editor.index = -1;
++        editor.px = x;
++        editor.py = y;
++        editor.pz = z;
++        editor.colour = prefs.lastColour;
++        noteText.text = "";
++        editor.open();
++        noteText.forceActiveFocus();
++    }
++    function editAt(index) {
++        const r = rows[index];
++        if (!r)
++            return;
++        editor.index = index;
++        editor.px = r.x;
++        editor.py = r.y;
++        editor.pz = r.z;
++        editor.colour = r.colour;
++        noteText.text = r.text;
++        editor.open();
++        noteText.forceActiveFocus();
++    }
++    function finishEdit() {
++        prefs.lastColour = editor.colour;
++        if (editor.index < 0) {
++            const r = mapCtrl.cindersNoteAdd(noteText.text, editor.colour, editor.px, editor.py, editor.pz);
++            if (!r.success) {
++                if (appCtrl)
++                    appCtrl.showToast("Note: " + r.error);
++                return;
++            }
++            current = r.index;
++        } else {
++            mapCtrl.cindersNoteEdit(editor.index, noteText.text, editor.colour);
++        }
++        editor.close();
++    }
++
++    Connections {
++        target: panel.mapCtrl
++        function onCindersNotesChanged() {
++            panel.reload();
++        }
++    }
++    Component.onCompleted: reload()
++
++    Popup {
++        id: editor
++        property int index: -1
++        property int px: 0
++        property int py: 0
++        property int pz: 7
++        property string colour: "#f0c040"
++        parent: Overlay.overlay
++        x: Math.round(((parent ? parent.width : 800) - width) / 2)
++        y: 110
++        width: 380
++        modal: true
++        focus: true
++        padding: 10
++        background: Rectangle {
++            color: "#0d1117"
++            border.color: "#30363d"
++            radius: 6
++        }
++        contentItem: Column {
++            spacing: 8
++            Text {
++                width: parent.width
++                wrapMode: Text.Wrap
++                text: (editor.index < 0 ? "Add note here (Adicionar nota): " : "Edit note (Editar nota): ") + editor.px + ", " + editor.py + ", " + editor.pz
++                color: "#e6edf3"
++                font.bold: true
++            }
++            ScrollView {
++                width: parent.width
++                height: 110
++                TextArea {
++                    id: noteText
++                    wrapMode: TextArea.Wrap
++                    placeholderText: "What to do here (O que fazer aqui)"
++                    color: "#e6edf3"
++                    placeholderTextColor: "#6e7681"
++                    background: Rectangle {
++                        color: "#161b22"
++                        border.color: noteText.activeFocus ? "#1f6feb" : "#30363d"
++                        radius: 4
++                    }
++                }
++            }
++            Row {
++                spacing: 6
++                Text {
++                    text: "Colour (Cor)"
++                    color: "#8b949e"
++                    font.pixelSize: 10
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                Repeater {
++                    model: panel.mapCtrl.cindersNoteColours()
++                    delegate: Rectangle {
++                        id: swatch
++                        required property string modelData
++                        width: 20
++                        height: 20
++                        radius: 10
++                        color: modelData
++                        border.width: editor.colour === modelData ? 2 : 1
++                        border.color: editor.colour === modelData ? "#ffffff" : "#30363d"
++                        MouseArea {
++                            anchors.fill: parent
++                            onClicked: editor.colour = swatch.modelData
++                        }
++                    }
++                }
++            }
++            Row {
++                spacing: 6
++                DmeButton {
++                    text: editor.index < 0 ? "Add (Adicionar)" : "Save (Salvar)"
++                    onClicked: panel.finishEdit()
++                }
++                DmeButton {
++                    text: "Cancel"
++                    onClicked: editor.close()
++                }
++            }
++        }
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                width: parent.width - 130
++                elide: Text.ElideRight
++                text: panel.mapCtrl.cindersRuleLabel("notes")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "x"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        Flow {
++            width: parent.width
++            spacing: 4
++            DmeButton {
++                text: "Go (Ir)"
++                enabled: panel.currentRow !== null
++                onClicked: panel.mapCtrl.cindersNoteGoTo(panel.current)
++            }
++            DmeButton {
++                text: "Edit (Editar)"
++                enabled: panel.currentRow !== null
++                onClicked: panel.editAt(panel.current)
++            }
++            DmeButton {
++                text: panel.currentRow && panel.currentRow.done ? "Undone (Reabrir)" : "Done (Feito)"
++                enabled: panel.currentRow !== null
++                onClicked: panel.mapCtrl.cindersNoteSetDone(panel.current, !panel.currentRow.done)
++            }
++            DmeButton {
++                text: "Delete (Excluir)"
++                enabled: panel.currentRow !== null
++                onClicked: panel.mapCtrl.cindersNoteDelete(panel.current)
++            }
++        }
++        Row {
++            spacing: 8
++            DmeCheckBox {
++                text: "Hide done (Ocultar feitas)"
++                checked: panel.prefs.hideDone
++                onClicked: panel.prefs.hideDone = !panel.prefs.hideDone
++            }
++            DmeCheckBox {
++                text: "Pins on the map"
++                checked: panel.mapCtrl.cindersNotesShown
++                onClicked: panel.prefs.showPins = !panel.prefs.showPins
++            }
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.Wrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: panel.rows.length === 0 ? "No notes. Right-click the map: Add note here (Adicionar nota)."
++                                          : panel.rows.filter(r => !r.done).length + " open, " + panel.rows.filter(r => r.done).length + " done."
++        }
++        ListView {
++            id: list_
++            width: parent.width
++            height: parent.height - y
++            clip: true
++            model: panel.shownRows
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: row
++                required property var modelData
++                width: list_.width
++                height: 40
++                color: panel.current === modelData.index ? "#1f6feb55" : (modelData.index % 2 ? "#161b22" : "transparent")
++                opacity: modelData.done ? 0.55 : 1
++                Rectangle {
++                    x: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    width: 12
++                    height: 12
++                    radius: 6
++                    color: row.modelData.colour
++                }
++                Column {
++                    x: 24
++                    y: 4
++                    width: parent.width - 30
++                    Text {
++                        width: parent.width
++                        elide: Text.ElideRight
++                        text: (row.modelData.done ? "[done] " : "") + row.modelData.title
++                        color: "#e6edf3"
++                        font.pixelSize: 12
++                        font.strikeout: row.modelData.done
++                    }
++                    Text {
++                        text: row.modelData.x + ", " + row.modelData.y + ", " + row.modelData.z
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: panel.current = row.modelData.index
++                    onDoubleClicked: {
++                        panel.current = row.modelData.index;
++                        panel.mapCtrl.cindersNoteGoTo(row.modelData.index);
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index 824e145..c02f44f 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -74,6 +74,7 @@ Rectangle {
+         ListElement { group: "Data (Dados)"; en: "Action and unique IDs"; pt: "IDs de ação e únicos"; help: "Every action and unique id of the map against the server data and the reserved ranges."; cmd: "action_unique_ids"; open: "Action and unique IDs"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Export area plan"; pt: "Exportar plano de área"; help: "The selection written as an area plan for the area planner (File > Export)."; cmd: "export_area_plan"; open: "Export area plan"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Bookmarks"; pt: "Marcadores"; help: "Named positions of the map, kept next to it; Ctrl+1 .. Ctrl+9 go to the first nine."; cmd: "cinders_bookmarks"; open: "Bookmarks"; toggle: ""; where: "" }
++        ListElement { group: "Data (Dados)"; en: "Notes"; pt: "Notas"; help: "A text and a colour pinned to a tile, open or done, kept next to the map; pins on the map."; cmd: "cinders_notes"; open: "Notes"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Auto rule groups"; pt: "Grupos de regras automáticas"; help: "Turn groups of auto rules on or off, reload them from the files."; cmd: ""; open: ""; toggle: ""; where: "Tools > Auto rule groups" }
+         ListElement { group: "Data (Dados)"; en: "Item cards"; pt: "Cartões de item"; help: "Kind, properties, minimap colour and decay chain of an item in the palette."; cmd: ""; open: ""; toggle: ""; where: "Brush palette: hover an item" }
+         ListElement { group: "Data (Dados)"; en: "Shade floors above"; pt: "Andares acima escurecidos"; help: "Floors above drawn darkened over the current one."; cmd: "shade_floors_above"; open: "Shade floors above"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a343a17..27169e2 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -62,6 +62,7 @@ DmeMenuBar {
+     property var cindersCommandPalette
+     property var cindersToolsHubPrefs
+     property var cindersBookmarksPrefs
++    property var cindersNotesPrefs
+     // the bookmarks of the map for the Go to bookmark menu, read again when they change
+     property var cindersBookmarkRows: []
+     function cindersBookmarkText(slot) {
+@@ -1121,6 +1122,25 @@ DmeMenuBar {
+             enabled: menuBar.cindersBookmarksPrefs !== null && menuBar.cindersBookmarksPrefs !== undefined
+             onTriggered: menuBar.cindersBookmarksPrefs.shown = !menuBar.cindersBookmarksPrefs.shown
+         }
++        // Cinders of Chaos: notes pinned to tiles (<map>.notes.json), the dock and the pins on the map
++        Action {
++            id: hotkeyAction_cinders_notes
++            shortcut: menuBar.commandShortcut("cinders_notes")
++            text: menuBar.mapView.cindersRuleLabel("notes")
++            checkable: true
++            checked: menuBar.cindersNotesPrefs ? menuBar.cindersNotesPrefs.shown : false
++            enabled: menuBar.cindersNotesPrefs !== null && menuBar.cindersNotesPrefs !== undefined
++            onTriggered: menuBar.cindersNotesPrefs.shown = !menuBar.cindersNotesPrefs.shown
++        }
++        Action {
++            id: hotkeyAction_show_notes
++            shortcut: menuBar.commandShortcut("show_notes")
++            text: menuBar.mapView.cindersRuleLabel("showNotes")
++            checkable: true
++            checked: menuBar.cindersNotesPrefs ? menuBar.cindersNotesPrefs.showPins : true
++            enabled: menuBar.cindersNotesPrefs !== null && menuBar.cindersNotesPrefs !== undefined
++            onTriggered: menuBar.cindersNotesPrefs.showPins = !menuBar.cindersNotesPrefs.showPins
++        }
+         DmeMenu {
+             title: menuBar.mapView.cindersRuleLabel("bookmarkGo")
+             Action {
+diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index 903ee28..8233bce 100644
+--- a/editor/qml/components/MapOverlay.qml
++++ b/editor/qml/components/MapOverlay.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+ 
+ import QtQuick
++import QtQuick.Controls
+ import Tibia 1.0
+ import "../style"
+ import "../themes/fluent/Colors.js" as Colors
+@@ -47,6 +48,30 @@ Item {
+     readonly property bool cindersMarksOn: !!mapCtrl && mapCtrl.cindersMarksShown === true
+     property var cindersMarks: []
+     property var cindersZoneNames: []
++    // Cinders of Chaos: the note pins (View > "Show notes (Mostrar notas)"): MapView.cindersNotePins() gives the notes
++    // of the floor shown in view; each gets its place among the notes of its tile (slot) so two pins do not cover
++    property int cindersNoteCount: 0
++    readonly property bool cindersNotesOn: !!mapCtrl && mapCtrl.cindersNotesShown === true && cindersNoteCount > 0
++    property var cindersNotePins: []
++    onCindersNotesOnChanged: refreshCindersNotes()
++    function refreshCindersNotes() {
++        if (!mapCtrl || !cindersNotesOn) {
++            if (cindersNotePins.length > 0)
++                cindersNotePins = [];
++            return;
++        }
++        const ox = mapCtrl.renderOriginX(), oy = mapCtrl.renderOriginY();
++        const x0 = Math.floor(ox) - 1, y0 = Math.floor(oy) - 1;
++        const pins = mapCtrl.cindersNotePins(x0, y0, x0 + Math.ceil(width / currentTileSize) + 2,
++                                             y0 + Math.ceil(height / currentTileSize) + 2);
++        const seen = {};
++        for (const p of pins) {
++            const key = p.x + ":" + p.y;
++            p.slot = seen[key] || 0;
++            seen[key] = p.slot + 1;
++        }
++        cindersNotePins = pins;
++    }
+     property real marksOriginX: 0
+     property real marksOriginY: 0
+     onCindersMarksOnChanged: refreshCindersMarks()
+@@ -72,12 +97,13 @@ Item {
+ 
+     clip: true
+     visible: settings.showClientBox || settings.showTooltips || settings.showWaypoints
+-             || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible || cindersMarksOn
++             || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible || cindersMarksOn || cindersNotesOn
+ 
+     function refreshData(force) {
+         if (!mapCtrl)
+             return;
+         refreshCindersMarks();
++        refreshCindersNotes();
+ 
+         const originX = mapCtrl.renderOriginX();
+         const originY = mapCtrl.renderOriginY();
+@@ -544,6 +570,43 @@ Item {
+         }
+     }
+ 
++    // the note pins: a dot in the top right corner of the tile in the note's colour, a done note faded; the text shows
++    // when the mouse rests on the pin (clicks go through to the map)
++    Repeater {
++        model: overlay.cindersNotesOn ? overlay.cindersNotePins : []
++        delegate: Rectangle {
++            id: pin
++            required property var modelData
++            readonly property real size: Math.max(8, Math.min(14, overlay.currentTileSize * 0.4))
++            x: (modelData.x + 1 - overlay.currentOriginX) * overlay.currentTileSize - size - 1 - modelData.slot * (size * 0.6)
++            y: (modelData.y - overlay.currentOriginY) * overlay.currentTileSize + 1
++            z: 6
++            width: size
++            height: size
++            radius: size / 2
++            color: modelData.colour
++            opacity: modelData.done ? 0.45 : 1
++            border.width: 1
++            border.color: "#000000"
++            Text {
++                anchors.centerIn: parent
++                text: pin.modelData.done ? "\u2713" : "!"
++                color: "#000000"
++                font.pixelSize: Math.max(6, pin.size - 4)
++                font.bold: true
++            }
++            MouseArea {
++                id: pinHover
++                anchors.fill: parent
++                hoverEnabled: true
++                acceptedButtons: Qt.NoButton
++            }
++            ToolTip.visible: pinHover.containsMouse
++            ToolTip.delay: 250
++            ToolTip.text: (pin.modelData.done ? "[done] " : "") + pin.modelData.text + "\n" + pin.modelData.x + ", " + pin.modelData.y + ", " + pin.modelData.z
++        }
++    }
++
+     onWidthChanged: scheduleRefresh(false)
+     onHeightChanged: scheduleRefresh(false)
+ 
+@@ -555,6 +618,10 @@ Item {
+             overlay.scheduleRefresh(false);
+         }
+         function onCindersMarksChanged() { overlay.refreshCindersMarks(); }
++        function onCindersNotesChanged() {
++            overlay.cindersNoteCount = overlay.mapCtrl.cindersNotes().length;
++            overlay.refreshCindersNotes();
++        }
+         function onFloorChanged() { overlay.refreshData(true); }
+         function onTileSizeChanged() { overlay.refreshData(true); }
+     }
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index a0c4492..df1cb77 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -31,6 +31,7 @@ Item {
+     signal cindersSpawnFillRequested()
+     signal cindersRouteEntranceRequested(int x, int y)
+     signal cindersBookmarkRequested(int x, int y, int z)
++    signal cindersNoteRequested(int x, int y, int z)
+     readonly property bool githubUi: Backend.uiTheme.style !== "classic"
+                                      && Backend.uiTheme.style !== "windows-classic"
+                                      && Backend.uiTheme.style !== "fluent-dark" && Backend.uiTheme.style !== "tibia-ui"
+@@ -416,6 +417,12 @@ Item {
+                 enabled: Backend.otbmReader.loaded
+                 onTriggered: workspace.cindersBookmarkRequested(mapArea.ctx.x, mapArea.ctx.y, mapArea.ctx.z)
+             }
++            // Cinders of Chaos: a note pinned to this tile (the Notes dock asks the text and colour)
++            Action {
++                text: mapView.cindersRuleLabel("noteHere")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: workspace.cindersNoteRequested(mapArea.ctx.x, mapArea.ctx.y, mapArea.ctx.z)
++            }
+             // Cinders of Chaos: the entrance of Plan hunt route
+             Action {
+                 text: mapView.cindersRuleLabel("routeEntranceHere")

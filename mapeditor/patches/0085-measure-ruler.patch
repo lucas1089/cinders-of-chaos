@@ -1,0 +1,606 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:04:00 +0000
+Subject: [PATCH 5/8] Measure: distances, walking steps and the floor delta
+ from A to B
+
+Tools > "Measure (Medir)" (or its hotkey) turns the ruler on: a left
+click picks tile A, the next one tile B, on the floor shown when each
+is clicked; a third click starts again from a new A. Esc, a right click
+or the menu entry again ends it.
+
+The ruler gives the Chebyshev and Manhattan distances, the floor delta
+(up or down), and the walking steps over the walkable tiles of a box
+round A and B (32 tiles of margin, at most 512 a side): once with
+diagonal steps, once with straight steps only, by the walk rule of
+Check reach (0061: a tile that is not blocked can be stood on, stairs
+and teleports included). The diagonal walk is marked on the map (A
+green, B red, the steps cyan); the overlay draws a line from A to B,
+dashed between two floors, with the numbers in a box next to B. The
+status line gives the numbers in English and pt-BR.
+
+The rules (the two distances, the box clamped to the map and cut round
+the middle of A and B, the shortest walk by a breadth-first search
+with a fixed neighbour order, the line in both languages) are a plain
+C++17 header without Qt: editor/core/cindersmeasure.h, on the grid of
+editor/core/cindersreach.h (0061).
+
+MapView gains the properties cindersMeasuring and cindersMeasureLine,
+cindersMeasureStop(), cindersMeasureResult() and the signal
+cindersMeasureChanged() (editor/map/mapview_cindersmeasure.cpp); the
+mouse press and key press of the map view ask it first while it is on.
+One new hotkey command, cinders_measure, unbound. The tools hub (0082)
+lists it.
+
+Result: nothing on the map changes; the marks and the line go when the
+ruler ends.
+---
+ CMakeLists.txt                                |   2 +
+ editor/core/cindersmeasure.h                  | 154 +++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  14 ++
+ editor/map/mapview_cinders_p.h                |   8 +
+ editor/map/mapview_cindersmeasure.cpp         | 175 ++++++++++++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/map/mapview_input.cpp                  |   7 +
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |  10 +
+ editor/qml/components/MapOverlay.qml          |  28 ++-
+ 11 files changed, 400 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersmeasure.h
+ create mode 100644 editor/map/mapview_cindersmeasure.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 668a279..d420a70 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -216,6 +216,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderscommands.cpp
+     editor/map/mapview_cindersbookmarks.cpp
+     editor/map/mapview_cindersnotes.cpp
++    editor/map/mapview_cindersmeasure.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -260,6 +261,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderspalette.h
+     editor/core/cindersbookmarks.h
+     editor/core/cindersnotes.h
++    editor/core/cindersmeasure.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersmeasure.h b/editor/core/cindersmeasure.h
+new file mode 100644
+index 0000000..a957187
+--- /dev/null
++++ b/editor/core/cindersmeasure.h
+@@ -0,0 +1,154 @@
++#ifndef CINDERSMEASURE_H
++#define CINDERSMEASURE_H
++
++// The measuring ruler of the map editor (Cinders of Chaos): Tools > "Measure (Medir)". The mapper clicks a tile A, then
++// a tile B (on the same floor or another one); the ruler gives
++//  - the straight distances: Chebyshev (the larger of |dx| and |dy|, the steps of a free walk with diagonals) and
++//    Manhattan (|dx| + |dy|, the steps without diagonals), and the floor delta (B's floor less A's: negative is up)
++//  - the walking steps: the shortest walk from A to B over the walkable tiles of a box round the two (the walk rule of
++//    Check reach, 0061: a cell that is not Blocked can be stood on), once with diagonal steps (a diagonal step needs
++//    its target walkable, the corner tiles may be blocked) and once with straight steps only; -1 when B cannot be
++//    reached in the box or the two are on different floors
++//  - the path of the diagonal walk, cell by cell, for the overlay; ties take the first neighbour in the order
++//    east, south, west, north, then the diagonals south east, south west, north west, north east
++//  - a line in English and pt-BR with the numbers
++// The box is A and B with `margin` tiles round them, clamped to the map (0-65535) and cut to `maxSide` tiles a side
++// round the middle of A and B; a cut box is named in the line.
++//
++// Header only, plain C++17, no Qt; the grid is cinders_reach::Grid of cindersreach.h (0061). Tested by
++// mapeditor/tools/measure_core_test.cpp.
++
++#include "cindersreach.h"
++
++#include <algorithm>
++#include <cstdlib>
++#include <deque>
++#include <string>
++#include <vector>
++
++namespace cinders_measure {
++
++struct Box {
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++    bool cut = false;  // smaller than A and B with the margin
++    int width() const { return x1 - x0 + 1; }
++    int height() const { return y1 - y0 + 1; }
++};
++
++struct Result {
++    int chebyshev = 0;
++    int manhattan = 0;
++    int dz = 0;
++    int steps = -1;          // with diagonal steps; -1: no walk
++    int straightSteps = -1;  // straight steps only
++    std::vector<cinders_reach::Pt> path;  // map positions from A to B (diagonal walk), empty when none
++    bool boxCut = false;
++};
++
++inline int chebyshev(int ax, int ay, int bx, int by) { return std::max(std::abs(bx - ax), std::abs(by - ay)); }
++inline int manhattan(int ax, int ay, int bx, int by) { return std::abs(bx - ax) + std::abs(by - ay); }
++
++inline Box boxFor(int ax, int ay, int bx, int by, int margin, int maxSide)
++{
++    margin = std::max(0, margin);
++    maxSide = std::max(1, maxSide);
++    Box b;
++    b.x0 = std::max(0, std::min(ax, bx) - margin);
++    b.y0 = std::max(0, std::min(ay, by) - margin);
++    b.x1 = std::min(65535, std::max(ax, bx) + margin);
++    b.y1 = std::min(65535, std::max(ay, by) + margin);
++    const auto cutAxis = [&](int &lo, int &hi, int a, int c) {
++        if (hi - lo + 1 <= maxSide) return;
++        b.cut = true;
++        const int mid = (a + c) / 2;
++        lo = std::max(lo, mid - maxSide / 2);
++        hi = lo + maxSide - 1;
++        if (hi > 65535) {
++            hi = 65535;
++            lo = hi - maxSide + 1;
++        }
++    };
++    cutAxis(b.x0, b.x1, ax, bx);
++    cutAxis(b.y0, b.y1, ay, by);
++    return b;
++}
++
++// the shortest walk from a to b in grid cells (both inside the grid); empty when none. diagonal: 8 neighbours
++inline std::vector<cinders_reach::Pt> walkPath(const cinders_reach::Grid &g, cinders_reach::Pt a, cinders_reach::Pt b, bool diagonal)
++{
++    std::vector<cinders_reach::Pt> out;
++    if (!g.in(a.x, a.y) || !g.in(b.x, b.y) || !g.walk(a.x, a.y) || !g.walk(b.x, b.y)) return out;
++    const size_t n = static_cast<size_t>(g.w) * static_cast<size_t>(g.h);
++    std::vector<int> from(n, -2);
++    const auto idx = [&](int x, int y) { return static_cast<size_t>(y) * static_cast<size_t>(g.w) + static_cast<size_t>(x); };
++    static const int dx[8] = {1, 0, -1, 0, 1, -1, -1, 1};
++    static const int dy[8] = {0, 1, 0, -1, 1, 1, -1, -1};
++    const int dirs = diagonal ? 8 : 4;
++    std::deque<cinders_reach::Pt> queue;
++    from[idx(a.x, a.y)] = -1;
++    queue.push_back(a);
++    while (!queue.empty()) {
++        const cinders_reach::Pt p = queue.front();
++        queue.pop_front();
++        if (p == b) break;
++        for (int d = 0; d < dirs; ++d) {
++            const int nx = p.x + dx[d], ny = p.y + dy[d];
++            if (!g.in(nx, ny) || !g.walk(nx, ny) || from[idx(nx, ny)] != -2) continue;
++            from[idx(nx, ny)] = static_cast<int>(idx(p.x, p.y));
++            queue.push_back({nx, ny});
++        }
++    }
++    if (from[idx(b.x, b.y)] == -2) return out;
++    for (int at = static_cast<int>(idx(b.x, b.y)); at != -1; at = from[static_cast<size_t>(at)])
++        out.push_back({at % g.w, at / g.w});
++    std::reverse(out.begin(), out.end());
++    return out;
++}
++
++// the whole measure: the grid holds the box (grid cell 0, 0 is box.x0, box.y0) of A's floor
++inline Result measure(const cinders_reach::Grid &g, const Box &box, int ax, int ay, int az, int bx, int by, int bz)
++{
++    Result r;
++    r.chebyshev = chebyshev(ax, ay, bx, by);
++    r.manhattan = manhattan(ax, ay, bx, by);
++    r.dz = bz - az;
++    r.boxCut = box.cut;
++    if (az != bz) return r;
++    const cinders_reach::Pt a{ax - box.x0, ay - box.y0}, b{bx - box.x0, by - box.y0};
++    const std::vector<cinders_reach::Pt> diag = walkPath(g, a, b, true);
++    if (!diag.empty()) {
++        r.steps = static_cast<int>(diag.size()) - 1;
++        for (const cinders_reach::Pt &p : diag) r.path.push_back({p.x + box.x0, p.y + box.y0});
++    }
++    const std::vector<cinders_reach::Pt> straight = walkPath(g, a, b, false);
++    if (!straight.empty()) r.straightSteps = static_cast<int>(straight.size()) - 1;
++    return r;
++}
++
++inline std::string floorText(int dz, bool pt)
++{
++    if (dz == 0) return pt ? "mesmo andar" : "same floor";
++    const int n = std::abs(dz);
++    if (dz < 0) return std::to_string(n) + (pt ? (n == 1 ? " andar acima" : " andares acima") : (n == 1 ? " floor up" : " floors up"));
++    return std::to_string(n) + (pt ? (n == 1 ? " andar abaixo" : " andares abaixo") : (n == 1 ? " floor down" : " floors down"));
++}
++
++// "Chebyshev 12, Manhattan 17, walk 14 steps (20 straight), same floor"
++inline std::string line(const Result &r, bool pt)
++{
++    std::string s = "Chebyshev " + std::to_string(r.chebyshev) + ", Manhattan " + std::to_string(r.manhattan) + ", ";
++    if (r.dz != 0) s += pt ? "sem caminhada entre andares" : "no walk between floors";
++    else if (r.steps < 0) s += pt ? "sem caminho a pé" : "no walk";
++    else {
++        s += (pt ? "a pé " : "walk ") + std::to_string(r.steps) + (pt ? " passos" : " steps");
++        if (r.straightSteps >= 0) s += " (" + std::to_string(r.straightSteps) + (pt ? " retos)" : " straight)");
++        else s += pt ? " (sem caminho reto)" : " (no straight walk)";
++    }
++    s += ", " + floorText(r.dz, pt);
++    if (r.boxCut && r.dz == 0) s += pt ? " (caminhada lida numa caixa cortada)" : " (walk read in a cut box)";
++    return s;
++}
++
++} // namespace cinders_measure
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index f793f8d..c805e70 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -95,6 +95,7 @@ const Command commands[] = {
+     {"portal_graph", "Teleports and Stairs Graph", "Tools", "", "editor"},
+     {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
+     {"check_towns", "Check Towns", "Tools", "", "editor"},
++    {"cinders_measure", "Measure", "Tools", "", "editor"},
+     {"check_before_saving", "Check Before Saving", "File", "", "editor"},
+     {"import_colour_sketch", "Import Colour Sketch", "File", "", "editor"},
+     {"export_area_plan", "Export Area Plan", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 73ac054..6e82899 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -95,6 +95,8 @@ class MapView : public QQuickItem
+     Q_PROPERTY(bool cindersAnimateCreatures READ cindersAnimateCreatures WRITE setCindersAnimateCreatures NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersNotesShown READ cindersNotesShown WRITE setCindersNotesShown NOTIFY cindersNotesChanged)
++    Q_PROPERTY(bool cindersMeasuring READ cindersMeasuring WRITE setCindersMeasuring NOTIFY cindersMeasureChanged)
++    Q_PROPERTY(QVariantMap cindersMeasureLine READ cindersMeasureLine NOTIFY cindersMarksChanged)
+     Q_PROPERTY(bool cindersDrawBelow READ cindersDrawBelow WRITE setCindersDrawBelow NOTIFY brushParamsChanged)
+     Q_PROPERTY(int cindersDrawBelowOffsetX READ cindersDrawBelowOffsetX WRITE setCindersDrawBelowOffsetX NOTIFY brushParamsChanged)
+     Q_PROPERTY(int cindersDrawBelowOffsetY READ cindersDrawBelowOffsetY WRITE setCindersDrawBelowOffsetY NOTIFY brushParamsChanged)
+@@ -1182,6 +1184,14 @@ public:
+     Q_INVOKABLE void cindersNotesFollowMap(bool newMap);
+     bool cindersNotesShown() const { return m_cindersNotesShown; }
+     void setCindersNotesShown(bool on);
++    // Cinders of Chaos: Tools > "Measure (Medir)" (editor/core/cindersmeasure.h): while on, a left click picks A, the
++    // next one B; Esc or a right click ends it. The last result: {chebyshev, manhattan, dz, steps, straightSteps, text,
++    // textPt}
++    bool cindersMeasuring() const;
++    void setCindersMeasuring(bool on);
++    Q_INVOKABLE void cindersMeasureStop();
++    Q_INVOKABLE QVariantMap cindersMeasureResult() const;
++    QVariantMap cindersMeasureLine() const;
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1232,6 +1242,7 @@ signals:
+     void cindersZonesUpdated();
+     void cindersBookmarksChanged();
+     void cindersNotesChanged();
++    void cindersMeasureChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+     void generationStrokeFinished();
+@@ -1687,6 +1698,9 @@ private:
+     // Cinders of Chaos: hunt zones (mapview_cindershuntzone.cpp): a click adds a polygon corner while one is drawn,
+     // Enter / Esc / Backspace close, drop or take back; the zones' cells on the overlay
+     bool cindersZonePress(QMouseEvent *event);
++    bool cindersMeasurePress(QMouseEvent *event);
++    bool cindersMeasureKey(QKeyEvent *event);
++    void cindersMeasureRun();
+     bool cindersZoneKey(QKeyEvent *event);
+     void cindersZonesChanged(bool dirty);
+     void cindersZoneMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 0a67486..16e2e18 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -45,6 +45,7 @@
+ #include "cinderstowncheck.h"
+ #include "cindersbookmarks.h"
+ #include "cindersnotes.h"
++#include "cindersmeasure.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -138,6 +139,13 @@ struct CindersRuleState {
+     std::vector<cinders_notes::Note> notes;
+     QString notesMap;
+     bool notesDirty = false;
++    // Measure: on, A and B (x, y, z) and the last result
++    bool measuring = false;
++    bool measureHasA = false;
++    bool measureHasB = false;
++    std::array<int, 3> measureA{{0, 0, 7}};
++    std::array<int, 3> measureB{{0, 0, 7}};
++    QVariantMap measureResult;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersmeasure.cpp b/editor/map/mapview_cindersmeasure.cpp
+new file mode 100644
+index 0000000..8df3610
+--- /dev/null
++++ b/editor/map/mapview_cindersmeasure.cpp
+@@ -0,0 +1,175 @@
++// Cinders of Chaos: Tools > "Measure (Medir)". A left click picks tile A, a second one tile B (the floor shown when
++// clicked; a third click starts again from a new A). The ruler gives the Chebyshev and Manhattan distances, the
++// walking steps over the walkable tiles (with and without diagonal steps, the walk rule of Check reach) and the floor
++// delta; the walk is marked on the map, the overlay draws a line from A to B with the numbers. Esc or a right click
++// ends it. The rules are editor/core/cindersmeasure.h. Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QKeyEvent>
++#include <QMouseEvent>
++
++namespace cms = cinders_measure;
++
++namespace {
++
++constexpr int kMeasureMargin = 32;
++constexpr int kMeasureSide = 512;
++constexpr uint32_t kMarkA = 0xe03fb950u;    // green
++constexpr uint32_t kMarkB = 0xe0f85149u;    // red
++constexpr uint32_t kMarkPath = 0x7000c8ffu; // cyan
++
++} // namespace
++
++bool MapView::cindersMeasuring() const
++{
++    return m_cindersState && m_cindersState->measuring;
++}
++
++void MapView::setCindersMeasuring(bool on)
++{
++    if (cindersMeasuring() == on) return;
++    if (!on) {
++        cindersMeasureStop();
++        return;
++    }
++    CindersRuleState &st = cindersState();
++    st.measuring = true;
++    st.measureHasA = st.measureHasB = false;
++    st.measureResult.clear();
++    setCindersStatus(QStringLiteral("Measure: click tile A, then tile B. Esc or a right click ends (Medir: clique A e B)."));
++    emit cindersMeasureChanged();
++}
++
++void MapView::cindersMeasureStop()
++{
++    if (!m_cindersState) return;
++    CindersRuleState &st = *m_cindersState;
++    const bool was = st.measuring || st.measureHasA;
++    st.measuring = false;
++    st.measureHasA = st.measureHasB = false;
++    st.measureResult.clear();
++    st.marks.erase("measure");
++    st.marks.erase("measureB");
++    if (!was) return;
++    setCindersStatus(QStringLiteral("Measure ended (Medição encerrada)."));
++    emit cindersMarksChanged();
++    emit cindersMeasureChanged();
++}
++
++// A, B and the line of the last measure for the overlay: {on, hasA, hasB, ax, ay, az, bx, by, bz, text, textPt}
++QVariantMap MapView::cindersMeasureLine() const
++{
++    QVariantMap out{{QStringLiteral("on"), cindersMeasuring()}};
++    if (!m_cindersState || !m_cindersState->measureHasA) return out;
++    const CindersRuleState &st = *m_cindersState;
++    out.insert(QStringLiteral("hasA"), true);
++    out.insert(QStringLiteral("ax"), st.measureA[0]);
++    out.insert(QStringLiteral("ay"), st.measureA[1]);
++    out.insert(QStringLiteral("az"), st.measureA[2]);
++    out.insert(QStringLiteral("hasB"), st.measureHasB);
++    if (st.measureHasB) {
++        out.insert(QStringLiteral("bx"), st.measureB[0]);
++        out.insert(QStringLiteral("by"), st.measureB[1]);
++        out.insert(QStringLiteral("bz"), st.measureB[2]);
++        out.insert(QStringLiteral("text"), st.measureResult.value(QStringLiteral("text")));
++        out.insert(QStringLiteral("textPt"), st.measureResult.value(QStringLiteral("textPt")));
++    }
++    return out;
++}
++
++QVariantMap MapView::cindersMeasureResult() const
++{
++    return m_cindersState ? m_cindersState->measureResult : QVariantMap();
++}
++
++// the measure from A to B: the grid of A's floor round the two, the result, the marks
++void MapView::cindersMeasureRun()
++{
++    CindersRuleState &st = cindersState();
++    const int ax = st.measureA[0], ay = st.measureA[1], az = st.measureA[2];
++    const int bx = st.measureB[0], by = st.measureB[1], bz = st.measureB[2];
++    const cms::Box box = cms::boxFor(ax, ay, bx, by, kMeasureMargin, kMeasureSide);
++    cinders_reach::Grid grid(box.width(), box.height());
++    if (az == bz && m_otbm && m_otbm->isLoaded())
++        m_otbm->forEachTileInRegion(box.x0, box.y0, box.x1, box.y1, az, [&](const OtbmTile &tile) {
++            grid.set(tile.x - box.x0, tile.y - box.y0, static_cast<uint8_t>(cindersWalkKind(&tile)));
++        });
++    // A or B outside a cut box: no walk is read
++    const bool inBox = ax >= box.x0 && ax <= box.x1 && ay >= box.y0 && ay <= box.y1 && bx >= box.x0 && bx <= box.x1 && by >= box.y0 && by <= box.y1;
++    cms::Result shown;
++    if (inBox) {
++        shown = cms::measure(grid, box, ax, ay, az, bx, by, bz);
++    } else {
++        shown.chebyshev = cms::chebyshev(ax, ay, bx, by);
++        shown.manhattan = cms::manhattan(ax, ay, bx, by);
++        shown.dz = bz - az;
++        shown.boxCut = true;
++    }
++    const QString en = QString::fromStdString(cms::line(shown, false)), pt = QString::fromStdString(cms::line(shown, true));
++    st.measureResult = {{QStringLiteral("chebyshev"), shown.chebyshev},
++                        {QStringLiteral("manhattan"), shown.manhattan},
++                        {QStringLiteral("dz"), shown.dz},
++                        {QStringLiteral("steps"), shown.steps},
++                        {QStringLiteral("straightSteps"), shown.straightSteps},
++                        {QStringLiteral("text"), en},
++                        {QStringLiteral("textPt"), pt}};
++    // the marks: the walk and A on A's floor, B on its own floor
++    int mx0 = std::min(ax, bx), my0 = std::min(ay, by), mx1 = std::max(ax, bx), my1 = std::max(ay, by);
++    for (const cinders_reach::Pt &p : shown.path) {
++        mx0 = std::min(mx0, p.x);
++        my0 = std::min(my0, p.y);
++        mx1 = std::max(mx1, p.x);
++        my1 = std::max(my1, p.y);
++    }
++    if (az == bz) {
++        const int w = mx1 - mx0 + 1, h = my1 - my0 + 1;
++        std::vector<uint32_t> argb(static_cast<size_t>(w) * static_cast<size_t>(h), 0u);
++        const auto put = [&](int x, int y, uint32_t c) { argb[static_cast<size_t>(y - my0) * static_cast<size_t>(w) + static_cast<size_t>(x - mx0)] = c; };
++        for (const cinders_reach::Pt &p : shown.path) put(p.x, p.y, kMarkPath);
++        put(ax, ay, kMarkA);
++        put(bx, by, kMarkB);
++        st.marks.erase("measureB");
++        cindersSetMarks("measure", mx0, my0, az, w, h, std::move(argb));
++    } else {
++        cindersSetMarks("measure", ax, ay, az, 1, 1, {kMarkA});
++        cindersSetMarks("measureB", bx, by, bz, 1, 1, {kMarkB});
++    }
++    setCindersStatus(QStringLiteral("Measure: %1 (%2).").arg(en, pt));
++}
++
++bool MapView::cindersMeasurePress(QMouseEvent *event)
++{
++    if (!cindersMeasuring()) return false;
++    if (event->button() == Qt::RightButton) {
++        cindersMeasureStop();
++        return true;
++    }
++    if (event->button() != Qt::LeftButton) return false;
++    const QPoint tile = tileAtScreen(event->position());
++    const int z = m_navigationController.floor();
++    CindersRuleState &st = cindersState();
++    if (!st.measureHasA || st.measureHasB) {
++        st.measureHasA = true;
++        st.measureHasB = false;
++        st.measureA = {tile.x(), tile.y(), z};
++        st.measureResult.clear();
++        st.marks.erase("measureB");
++        cindersSetMarks("measure", tile.x(), tile.y(), z, 1, 1, {kMarkA});
++        setCindersStatus(QStringLiteral("Measure: A at %1, %2, %3. Click tile B (clique o tile B).").arg(tile.x()).arg(tile.y()).arg(z));
++    } else {
++        st.measureHasB = true;
++        st.measureB = {tile.x(), tile.y(), z};
++        cindersMeasureRun();
++    }
++    emit cindersMeasureChanged();
++    return true;
++}
++
++bool MapView::cindersMeasureKey(QKeyEvent *event)
++{
++    if (!cindersMeasuring() || event->key() != Qt::Key_Escape) return false;
++    cindersMeasureStop();
++    return true;
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 53e4d0e..f8168f0 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -88,6 +88,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("notes")) return {"Notes", "Notas"};
+     if (key == QLatin1String("noteHere")) return {"Add note here...", "Adicionar nota..."};
+     if (key == QLatin1String("showNotes")) return {"Show notes", "Mostrar notas"};
++    if (key == QLatin1String("measure")) return {"Measure", "Medir"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+index a9ce667..319cab1 100644
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -353,6 +353,12 @@ void MapView::mousePressEvent(QMouseEvent *event)
+         return;
+     }
+ 
++    // Cinders of Chaos: while Measure is on, a left click picks A or B, a right click ends it
++    if (cindersMeasurePress(event)) {
++        event->accept();
++        return;
++    }
++
+     // Cinders of Chaos: while "Link teleports" waits for its second tile, a left click picks it
+     if (cindersLinkPress(event)) {
+         event->accept();
+@@ -910,6 +916,7 @@ void MapView::keyPressEvent(QKeyEvent *event)
+ {
+     if (cindersWaterKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter lays the river, Esc drops its points
+     if (cindersZoneKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter closes a hunt zone polygon, Esc drops it
++    if (cindersMeasureKey(event)) { event->accept(); return; } // Cinders of Chaos: Esc ends Measure
+     if (m_generationPaintMode && event->key()==Qt::Key_Escape) {m_generationPaintMode=0;m_generationDrawing=false;emit generationMaskChanged();emit generationBrushStopped();event->accept();return;}
+ 
+     const auto matches = [this, event](const char *id, const char *defaultShortcut) {
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index c02f44f..42285be 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -61,6 +61,7 @@ Rectangle {
+         ListElement { group: "Check (Verificar)"; en: "Teleports and stairs graph"; pt: "Grafo de teleports e escadas"; help: "What a player reaches from the temples, and what is cut off."; cmd: "portal_graph"; open: "Teleports and stairs graph"; toggle: ""; where: "" }
+         ListElement { group: "Check (Verificar)"; en: "Plan hunt route"; pt: "Planejar rota da hunt"; help: "A loop over the spawns of a hunt and its experience an hour."; cmd: "plan_hunt_route"; open: "Plan hunt route"; toggle: ""; where: "" }
+         ListElement { group: "Check (Verificar)"; en: "Check towns"; pt: "Verificar cidades"; help: "Temple, depots, NPCs, houses and exits of every town with a score."; cmd: "check_towns"; open: "Check towns"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Measure"; pt: "Medir"; help: "Click A, then B: Chebyshev and Manhattan distances, walking steps and the floor delta."; cmd: "cinders_measure"; open: "Measure"; toggle: ""; where: "" }
+         // Fix
+         ListElement { group: "Fix (Corrigir)"; en: "Auto-complete selection"; pt: "Auto-completar seleção"; help: "Grounds for the empty tiles of the selection and their borders."; cmd: "auto_complete_selection"; open: "Auto-complete Selection"; toggle: ""; where: "" }
+         ListElement { group: "Fix (Corrigir)"; en: "Auto-organize selection"; pt: "Auto-organizar seleção"; help: "The item stacks of the selection put in their drawing order."; cmd: "auto_organize_selection"; open: "Auto-organize Selection"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 27169e2..c4d2c5f 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -1080,6 +1080,16 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded && menuBar.cindersTownCheckDialog !== null && menuBar.cindersTownCheckDialog !== undefined
+             onTriggered: menuBar.cindersTownCheckDialog.open()
+         }
++        // Cinders of Chaos: click A, then B: distances, walking steps and the floor delta, a line on the map
++        Action {
++            id: hotkeyAction_cinders_measure
++            shortcut: menuBar.commandShortcut("cinders_measure")
++            text: menuBar.mapView.cindersRuleLabel("measure")
++            checkable: true
++            checked: menuBar.mapView.cindersMeasuring
++            enabled: Backend.otbmReader.loaded
++            onTriggered: menuBar.mapView.cindersMeasuring = !menuBar.mapView.cindersMeasuring
++        }
+         MenuSeparator {}
+ 
+ 
+diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index 8233bce..6403d02 100644
+--- a/editor/qml/components/MapOverlay.qml
++++ b/editor/qml/components/MapOverlay.qml
+@@ -332,7 +332,33 @@ Item {
+                     ctx.fillText(n.text, nx, ny);
+                 }
+             }
+-            // symmetry painting: a thin guide through the centre (doubled coordinates: x2 / 2 + 0.5 is the map position)
++            // Measure: a line from the centre of A to the centre of B on their floor, the numbers in a box next to B
++            const ruler = overlay.mapCtrl ? overlay.mapCtrl.cindersMeasureLine : null;
++            if (ruler && ruler.hasA && ruler.hasB) {
++                const floorNow = overlay.mapCtrl.floor;
++                const rax = (ruler.ax + 0.5 - overlay.marksOriginX) * tileSize, ray = (ruler.ay + 0.5 - overlay.marksOriginY) * tileSize;
++                const rbx = (ruler.bx + 0.5 - overlay.marksOriginX) * tileSize, rby = (ruler.by + 0.5 - overlay.marksOriginY) * tileSize;
++                if (floorNow === ruler.az || floorNow === ruler.bz) {
++                    ctx.strokeStyle = ruler.az === ruler.bz ? "#f0ffffff" : "#a0ffffff";
++                    ctx.lineWidth = 2;
++                    if (ruler.az !== ruler.bz)
++                        ctx.setLineDash([6, 4]);
++                    ctx.beginPath();
++                    ctx.moveTo(rax, ray);
++                    ctx.lineTo(rbx, rby);
++                    ctx.stroke();
++                    ctx.setLineDash([]);
++                    ctx.font = "bold 11px sans-serif";
++                    ctx.textBaseline = "top";
++                    const label = String(ruler.text);
++                    const lw = ctx.measureText(label).width + 8;
++                    const lx = Math.min(Math.max(2, rbx + tileSize / 2), width - lw - 2), ly = Math.min(Math.max(2, rby + tileSize / 2), height - 18);
++                    ctx.fillStyle = "#d0000000";
++                    ctx.fillRect(lx, ly, lw, 16);
++                    ctx.fillStyle = "#ffffff";
++                    ctx.fillText(label, lx + 4, ly + 2);
++                }
++            }
+             const guide = overlay.mapCtrl ? overlay.mapCtrl.cindersMirrorGuide : null;
+             if (guide && guide.on) {
+                 const gx = (guide.x2 / 2 + 0.5 - overlay.marksOriginX) * tileSize;

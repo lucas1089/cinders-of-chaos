@@ -1,0 +1,1832 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:05:00 +0000
+Subject: [PATCH 6/8] Room library: the imported rooms and hunts of the
+ repository, placed as a paste
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+View > "Room and area library (Biblioteca de salas e áreas)" (or its
+hotkey) opens a dock, left or right of the map or floating. Folder...
+picks the repository folder; the dock lists the JSON files of its
+server/tools/areaplan: import_rooms/ (imported rooms), plans/
+(imported hunts and area plans), examples/ and rooms/ (area plans).
+Search filters by name, id, biome or folder; a check keeps only the
+entries with tiles.
+
+An imported room or hunt has its tiles in a chunk of imports/
+(.otbm.xz), an overlay chunk on top when it has one (the wings of a
+hunt, the arena of a room). The selected entry shows a minimap preview
+of its main floor, one pixel a tile, with its size, floors, tiles,
+items, teleports, tiles with flags and items this item list does not
+know. Turn left and Turn right turn it by quarter turns. Place hands
+its tiles to the editor's own paste preview: the middle of the box
+under the cursor, the main floor on the floor shown; walls, borders
+and paths turn as Rotate Selection turns them. The click on the map
+places it in one undo step; Esc cancels. A double-click on a row is
+Place. An area plan has no tiles until the area planner compiles it:
+it is listed, not placed.
+
+The rules are a plain C++17 header without Qt:
+editor/core/cindersroomlib.h. It holds the entry fields (on the JSON
+reader of 0040), an xz decoder of our own (stream and block headers,
+LZMA2 chunks stored and compressed with every reset mode, the LZMA
+range decoder and models, CRC32 and CRC64 checks, several blocks and
+streams, a 64 MiB output cap), the reader of the area planner's OTBM
+(tiles, flags, ground, items with action id, unique id and teleport
+destination; anything else refused with its byte offset), the
+overlay, the turn and the preview grid.
+
+MapView gains cindersRoomList(), cindersRoomPreview() and
+cindersRoomPlace() (editor/map/mapview_cindersroomlib.cpp). One new
+hotkey command, cinders_room_library, unbound. The tools hub (0082)
+lists it.
+
+Result: nothing on the map changes until the paste click. The paste
+carries no tile flags (protection zone, no logout), and teleports keep
+their destinations in the original area.
+---
+ CMakeLists.txt                                |   1 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/cindersroomlib.h                  | 947 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |   7 +
+ editor/map/mapview_cinders_p.h                |   6 +
+ editor/map/mapview_cindersroomlib.cpp         | 307 ++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  34 +-
+ .../components/CindersRoomLibraryPanel.qml    | 290 ++++++
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |  11 +
+ 12 files changed, 1606 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersroomlib.h
+ create mode 100644 editor/map/mapview_cindersroomlib.cpp
+ create mode 100644 editor/qml/components/CindersRoomLibraryPanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d420a70..18d32ca 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -217,6 +217,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersbookmarks.cpp
+     editor/map/mapview_cindersnotes.cpp
+     editor/map/mapview_cindersmeasure.cpp
++    editor/map/mapview_cindersroomlib.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index e2bb95f..77627ae 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -99,6 +99,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersToolsHubPanel.qml
+     editor/qml/components/CindersBookmarksPanel.qml
+     editor/qml/components/CindersNotesPanel.qml
++    editor/qml/components/CindersRoomLibraryPanel.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cindersroomlib.h b/editor/core/cindersroomlib.h
+new file mode 100644
+index 0000000..82e26a2
+--- /dev/null
++++ b/editor/core/cindersroomlib.h
+@@ -0,0 +1,947 @@
++#ifndef CINDERSROOMLIB_H
++#define CINDERSROOMLIB_H
++
++// The room and area library of the map editor (Cinders of Chaos): View > "Room and area library (Biblioteca de salas e
++// áreas)". It lists the files of the repository's area planner folder (server/tools/areaplan): the imported rooms
++// (import_rooms/*.json, "kind": "room"), the imported hunts (plans/*.json with a "chunk") and the area plans without
++// tiles (plans/*.json, examples/*.json, rooms/*.json: they are compiled by the area planner first). An entry with a
++// chunk can be placed: its tiles become the editor's paste preview, turned by quarter turns.
++//
++// This header holds what has no Qt in it:
++//  - entryFromJson(): the fields of one library file (id, name, kind, biome, level, size, floors, origin, chunk,
++//    overlay chunk); a file that is not a planner file is refused with the reason
++//  - xzDecode(): the chunks are .otbm.xz files: an xz stream of LZMA2 blocks. Our own decoder: the stream and block
++//    headers (CRC32 checked), the LZMA2 chunks (stored and LZMA, every reset mode), the LZMA range decoder and
++//    models, the block check (none, CRC32 or CRC64 checked; SHA-256 refused), several blocks and streams. A filter
++//    other than LZMA2 alone is refused. The output is capped (kMaxOut).
++//  - readChunk(): the planner's OTBM: root, map data, tile areas, tiles with their flags and ground, items with their
++//    action id, unique id and teleport destination; towns and waypoints nodes are empty. Anything else is refused
++//    with the byte offset (a strict reader: these files come from our tools only)
++//  - overlay(): an overlay chunk's tiles replace the base tiles at the same place (the wings of a hunt, an arena)
++//  - turned(): the tiles relative to the top left corner of the box, turned clockwise by quarter turns (the box is
++//    w x h before the turn); placeOffsets(): the paste offsets with the middle of the box under the cursor
++//  - topIds(): for the preview, the item ids of a cell from the top down, one floor
++//
++// Header only, plain C++17, no Qt; the JSON reader is cindersjson.h (0040). Tested by
++// mapeditor/tools/roomlib_core_test.cpp.
++
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <tuple>
++#include <vector>
++
++namespace cinders_roomlib {
++
++constexpr size_t kMaxOut = 64u * 1024u * 1024u;  // a chunk never decodes to more
++constexpr int kMaxSide = 1024;                    // a placed entry is at most this many tiles a side
++
++// ------------------------------------------------------------------------------------------------ entries
++
++enum class Kind { Room, Hunt, Plan };
++
++struct Entry {
++    std::string id;
++    std::string name;
++    Kind kind = Kind::Plan;
++    std::string biome;
++    int levelMin = 0, levelMax = 0;
++    int w = 0, h = 0, floors = 1;
++    int ox = 0, oy = 0, oz = 7;
++    std::string chunk;         // "<id>.otbm.xz" in imports/, empty for a plan without tiles
++    std::string overlayChunk;  // the wings or arena chunk, may be empty
++    bool placeable() const { return !chunk.empty(); }
++};
++
++inline const char *kindText(Kind k, bool pt)
++{
++    switch (k) {
++    case Kind::Room: return pt ? "sala importada" : "imported room";
++    case Kind::Hunt: return pt ? "hunt importada" : "imported hunt";
++    case Kind::Plan: return pt ? "plano de área (sem tiles)" : "area plan (no tiles)";
++    }
++    return "";
++}
++
++// a chunk name is a plain file name ending in .otbm.xz (no folder, no "..")
++inline bool chunkName(const std::string &s)
++{
++    const std::string tail = ".otbm.xz";
++    if (s.size() <= tail.size() || s.compare(s.size() - tail.size(), tail.size(), tail) != 0) return false;
++    for (char c : s)
++        if (c == '/' || c == '\\' || c == ':') return false;
++    return s.find("..") == std::string::npos;
++}
++
++inline bool entryFromJson(const std::string &text, Entry &e, std::string &error)
++{
++    namespace J = cinders_json;
++    J::Value root;
++    if (!J::parse(text, root, &error)) return false;
++    if (!root.isObject()) {
++        error = "not a JSON object";
++        return false;
++    }
++    const std::string schema = root.stringOr("schema", "");
++    if (schema != "chaos-area-import/1" && schema != "chaos-area-plan/1") {
++        error = "not an area planner file (schema " + (schema.empty() ? std::string("missing") : schema) + ")";
++        return false;
++    }
++    e = Entry();
++    e.id = root.stringOr("id", "");
++    e.name = root.stringOr("name", e.id);
++    e.biome = root.stringOr("biome", "");
++    if (e.id.empty()) {
++        error = "no id";
++        return false;
++    }
++    if (const J::Value *size = root.get("size"); size && size->isArray() && size->arr.size() >= 2) {
++        e.w = size->arr[0].asInt();
++        e.h = size->arr[1].asInt();
++    }
++    e.floors = std::max(1, root.intOr("floors", 1));
++    if (const J::Value *o = root.get("origin"); o && o->isObject()) {
++        e.ox = o->intOr("x", 0);
++        e.oy = o->intOr("y", 0);
++        e.oz = o->intOr("z", 7);
++    }
++    if (const J::Value *lv = root.get("level"); lv && lv->isArray() && lv->arr.size() >= 2) {
++        e.levelMin = lv->arr[0].asInt();
++        e.levelMax = lv->arr[1].asInt();
++    } else if (lv && lv->isNumber()) {
++        e.levelMin = e.levelMax = lv->asInt();
++    }
++    if (schema == "chaos-area-import/1") {
++        e.chunk = root.stringOr("chunk", "");
++        if (!chunkName(e.chunk)) {
++            error = "the chunk is not a file name ending in .otbm.xz";
++            return false;
++        }
++        e.kind = root.stringOr("kind", "") == "room" ? Kind::Room : Kind::Hunt;
++        if (const J::Value *ov = root.get("overlay"); ov && ov->isObject()) {
++            e.overlayChunk = ov->stringOr("chunk", "");
++            if (!e.overlayChunk.empty() && !chunkName(e.overlayChunk)) {
++                error = "the overlay chunk is not a file name ending in .otbm.xz";
++                return false;
++            }
++        }
++    } else {
++        e.kind = Kind::Plan;
++    }
++    return true;
++}
++
++// ------------------------------------------------------------------------------------------------ checksums
++
++inline uint32_t crc32(const uint8_t *p, size_t n, uint32_t crc = 0)
++{
++    static const std::array<uint32_t, 256> table = [] {
++        std::array<uint32_t, 256> t{};
++        for (uint32_t i = 0; i < 256; ++i) {
++            uint32_t c = i;
++            for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
++            t[i] = c;
++        }
++        return t;
++    }();
++    crc = ~crc;
++    for (size_t i = 0; i < n; ++i) crc = table[(crc ^ p[i]) & 0xFF] ^ (crc >> 8);
++    return ~crc;
++}
++
++inline uint64_t crc64(const uint8_t *p, size_t n, uint64_t crc = 0)
++{
++    static const std::array<uint64_t, 256> table = [] {
++        std::array<uint64_t, 256> t{};
++        for (uint64_t i = 0; i < 256; ++i) {
++            uint64_t c = i;
++            for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xC96C5795D7870F42ull ^ (c >> 1) : c >> 1;
++            t[static_cast<size_t>(i)] = c;
++        }
++        return t;
++    }();
++    crc = ~crc;
++    for (size_t i = 0; i < n; ++i) crc = table[(crc ^ p[i]) & 0xFF] ^ (crc >> 8);
++    return ~crc;
++}
++
++// ------------------------------------------------------------------------------------------------ LZMA
++
++namespace detail {
++
++constexpr int kProbInit = 1024;  // half of 2048: a bit is 0 or 1 alike
++
++// the range decoder over one LZMA2 chunk's compressed bytes
++struct Range {
++    const uint8_t *p = nullptr;
++    size_t n = 0, at = 0;
++    uint32_t range = 0xFFFFFFFFu, code = 0;
++    bool bad = false;
++
++    bool init(const uint8_t *data, size_t size)
++    {
++        p = data;
++        n = size;
++        at = 0;
++        range = 0xFFFFFFFFu;
++        code = 0;
++        bad = false;
++        if (size < 5 || data[0] != 0) return false;
++        for (int i = 1; i < 5; ++i) code = (code << 8) | data[i];
++        at = 5;
++        return code != range;
++    }
++    uint8_t next()
++    {
++        if (at >= n) {
++            bad = true;
++            return 0;
++        }
++        return p[at++];
++    }
++    void normalize()
++    {
++        if (range < (1u << 24)) {
++            range <<= 8;
++            code = (code << 8) | next();
++        }
++    }
++    int bit(uint16_t &prob)
++    {
++        const uint32_t bound = (range >> 11) * prob;
++        int b;
++        if (code < bound) {
++            range = bound;
++            prob = static_cast<uint16_t>(prob + ((2048 - prob) >> 5));
++            b = 0;
++        } else {
++            range -= bound;
++            code -= bound;
++            prob = static_cast<uint16_t>(prob - (prob >> 5));
++            b = 1;
++        }
++        normalize();
++        return b;
++    }
++    uint32_t direct(int count)
++    {
++        uint32_t out = 0;
++        while (count-- > 0) {
++            range >>= 1;
++            uint32_t b = 0;
++            if (code >= range) {
++                code -= range;
++                b = 1;
++            }
++            out = (out << 1) | b;
++            normalize();
++        }
++        return out;
++    }
++    // a tree of `bits` bits, most significant first; probs[1 .. 2^bits - 1]
++    uint32_t tree(uint16_t *probs, int bits)
++    {
++        uint32_t m = 1;
++        for (int i = 0; i < bits; ++i) m = (m << 1) | static_cast<uint32_t>(bit(probs[m]));
++        return m - (1u << bits);
++    }
++    uint32_t reverseTree(uint16_t *probs, int bits)
++    {
++        uint32_t m = 1, out = 0;
++        for (int i = 0; i < bits; ++i) {
++            const uint32_t b = static_cast<uint32_t>(bit(probs[m]));
++            m = (m << 1) | b;
++            out |= b << i;
++        }
++        return out;
++    }
++};
++
++struct LenModel {
++    uint16_t choice = kProbInit, choice2 = kProbInit;
++    uint16_t low[16][8], mid[16][8], high[256];
++    void reset()
++    {
++        choice = choice2 = kProbInit;
++        std::fill(&low[0][0], &low[0][0] + 16 * 8, static_cast<uint16_t>(kProbInit));
++        std::fill(&mid[0][0], &mid[0][0] + 16 * 8, static_cast<uint16_t>(kProbInit));
++        std::fill(high, high + 256, static_cast<uint16_t>(kProbInit));
++    }
++    // 0 .. 271 (add 2 for the match length)
++    uint32_t decode(Range &rc, uint32_t posState)
++    {
++        if (rc.bit(choice) == 0) return rc.tree(low[posState], 3);
++        if (rc.bit(choice2) == 0) return 8 + rc.tree(mid[posState], 3);
++        return 16 + rc.tree(high, 8);
++    }
++};
++
++// the LZMA models and state of an LZMA2 stream; the output is the dictionary
++struct Lzma {
++    int lc = 3, lp = 0, pb = 2;
++    uint32_t state = 0;
++    uint32_t rep[4] = {0, 0, 0, 0};
++    std::vector<uint16_t> literal;
++    uint16_t isMatch[12][16], isRep[12], isRepG0[12], isRepG1[12], isRepG2[12], isRep0Long[12][16];
++    uint16_t posSlot[4][64], posSpecial[115], align[16];
++    LenModel len, repLen;
++    bool propsSet = false;
++
++    bool setProps(uint8_t props)
++    {
++        if (props >= 9 * 5 * 5) return false;
++        lc = props % 9;
++        lp = (props / 9) % 5;
++        pb = props / 45;
++        if (lc + lp > 4) return false;  // LZMA2 allows at most 4
++        propsSet = true;
++        return true;
++    }
++    void reset()
++    {
++        state = 0;
++        rep[0] = rep[1] = rep[2] = rep[3] = 0;
++        literal.assign(static_cast<size_t>(0x300) << (lc + lp), static_cast<uint16_t>(kProbInit));
++        std::fill(&isMatch[0][0], &isMatch[0][0] + 12 * 16, static_cast<uint16_t>(kProbInit));
++        std::fill(isRep, isRep + 12, static_cast<uint16_t>(kProbInit));
++        std::fill(isRepG0, isRepG0 + 12, static_cast<uint16_t>(kProbInit));
++        std::fill(isRepG1, isRepG1 + 12, static_cast<uint16_t>(kProbInit));
++        std::fill(isRepG2, isRepG2 + 12, static_cast<uint16_t>(kProbInit));
++        std::fill(&isRep0Long[0][0], &isRep0Long[0][0] + 12 * 16, static_cast<uint16_t>(kProbInit));
++        std::fill(&posSlot[0][0], &posSlot[0][0] + 4 * 64, static_cast<uint16_t>(kProbInit));
++        std::fill(posSpecial, posSpecial + 115, static_cast<uint16_t>(kProbInit));
++        std::fill(align, align + 16, static_cast<uint16_t>(kProbInit));
++        len.reset();
++        repLen.reset();
++    }
++
++    // decodes `want` bytes onto out from rc; dictStart: the first byte a match may reach (the last dictionary reset)
++    bool run(Range &rc, std::vector<uint8_t> &out, size_t want, size_t dictStart, std::string &error)
++    {
++        const size_t end = out.size() + want;
++        const uint32_t pbMask = (1u << pb) - 1, lpMask = (1u << lp) - 1;
++        while (out.size() < end) {
++            const size_t pos = out.size();
++            const uint32_t posState = static_cast<uint32_t>(pos) & pbMask;
++            if (rc.bit(isMatch[state][posState]) == 0) {
++                const uint8_t prev = pos > dictStart ? out[pos - 1] : 0;
++                uint16_t *probs = &literal[static_cast<size_t>(0x300)
++                                           * (((static_cast<uint32_t>(pos) & lpMask) << lc) + (static_cast<uint32_t>(prev) >> (8 - lc)))];
++                uint32_t symbol = 1;
++                if (state >= 7) {
++                    if (pos - dictStart <= rep[0]) {
++                        error = "a match reaches before the dictionary";
++                        return false;
++                    }
++                    uint32_t matchByte = out[pos - rep[0] - 1];
++                    while (symbol < 0x100) {
++                        const uint32_t matchBit = (matchByte >> 7) & 1;
++                        matchByte <<= 1;
++                        const uint32_t b = static_cast<uint32_t>(rc.bit(probs[0x100 + (matchBit << 8) + symbol]));
++                        symbol = (symbol << 1) | b;
++                        if (matchBit != b) break;
++                    }
++                }
++                while (symbol < 0x100) symbol = (symbol << 1) | static_cast<uint32_t>(rc.bit(probs[symbol]));
++                out.push_back(static_cast<uint8_t>(symbol));
++                state = state < 4 ? 0 : state < 10 ? state - 3 : state - 6;
++            } else {
++                uint32_t length;
++                if (rc.bit(isRep[state]) == 0) {
++                    rep[3] = rep[2];
++                    rep[2] = rep[1];
++                    rep[1] = rep[0];
++                    length = len.decode(rc, posState);
++                    state = state < 7 ? 7 : 10;
++                    const uint32_t lenState = std::min<uint32_t>(length, 3);
++                    const uint32_t slot = rc.tree(posSlot[lenState], 6);
++                    uint32_t dist;
++                    if (slot < 4) {
++                        dist = slot;
++                    } else {
++                        const int direct = static_cast<int>(slot >> 1) - 1;
++                        dist = (2u | (slot & 1u)) << direct;
++                        if (slot < 14) {
++                            dist += rc.reverseTree(posSpecial + dist - slot, direct);
++                        } else {
++                            dist += rc.direct(direct - 4) << 4;
++                            dist += rc.reverseTree(align, 4);
++                        }
++                    }
++                    if (dist == 0xFFFFFFFFu) {
++                        error = "an end marker inside an LZMA2 chunk";
++                        return false;
++                    }
++                    rep[0] = dist;
++                } else {
++                    if (rc.bit(isRepG0[state]) == 0) {
++                        if (rc.bit(isRep0Long[state][posState]) == 0) {
++                            // one byte at rep0
++                            if (pos - dictStart <= rep[0]) {
++                                error = "a match reaches before the dictionary";
++                                return false;
++                            }
++                            state = state < 7 ? 9 : 11;
++                            out.push_back(out[pos - rep[0] - 1]);
++                            if (rc.bad) break;
++                            continue;
++                        }
++                    } else {
++                        uint32_t dist;
++                        if (rc.bit(isRepG1[state]) == 0) {
++                            dist = rep[1];
++                        } else {
++                            if (rc.bit(isRepG2[state]) == 0) {
++                                dist = rep[2];
++                            } else {
++                                dist = rep[3];
++                                rep[3] = rep[2];
++                            }
++                            rep[2] = rep[1];
++                        }
++                        rep[1] = rep[0];
++                        rep[0] = dist;
++                    }
++                    length = repLen.decode(rc, posState);
++                    state = state < 7 ? 8 : 11;
++                }
++                length += 2;
++                if (pos - dictStart <= rep[0]) {
++                    error = "a match reaches before the dictionary";
++                    return false;
++                }
++                if (out.size() + length > end) {
++                    error = "a match runs past the chunk";
++                    return false;
++                }
++                size_t from = pos - rep[0] - 1;
++                for (uint32_t i = 0; i < length; ++i) out.push_back(out[from++]);
++            }
++            if (rc.bad) break;
++        }
++        if (rc.bad) {
++            error = "the compressed data ends early";
++            return false;
++        }
++        return true;
++    }
++};
++
++inline bool lzma2(const uint8_t *p, size_t n, std::vector<uint8_t> &out, size_t &used, std::string &error)
++{
++    Lzma lz;
++    size_t at = 0;
++    size_t dictStart = out.size();
++    bool needDictReset = true, needProps = true, needState = true;
++    while (true) {
++        if (at >= n) {
++            error = "the LZMA2 data ends without its end byte";
++            return false;
++        }
++        const uint8_t c = p[at++];
++        if (c == 0x00) break;
++        if (c == 0x01 || c == 0x02) {
++            if (at + 2 > n) {
++                error = "a stored LZMA2 chunk is cut";
++                return false;
++            }
++            const size_t size = ((static_cast<size_t>(p[at]) << 8) | p[at + 1]) + 1;
++            at += 2;
++            if (c == 0x01) {
++                dictStart = out.size();
++                needDictReset = false;
++            } else if (needDictReset) {
++                error = "the first LZMA2 chunk does not reset the dictionary";
++                return false;
++            }
++            if (at + size > n || out.size() + size > kMaxOut) {
++                error = at + size > n ? "a stored LZMA2 chunk is cut" : "the chunk decodes to more than the cap";
++                return false;
++            }
++            out.insert(out.end(), p + at, p + at + size);
++            at += size;
++            needState = true;  // the next LZMA chunk must reset its state
++            continue;
++        }
++        if (c < 0x80) {
++            error = "an unknown LZMA2 control byte";
++            return false;
++        }
++        if (at + 4 > n) {
++            error = "an LZMA2 chunk header is cut";
++            return false;
++        }
++        const size_t unpacked = ((static_cast<size_t>(c & 0x1F) << 16) | (static_cast<size_t>(p[at]) << 8) | p[at + 1]) + 1;
++        const size_t packed = ((static_cast<size_t>(p[at + 2]) << 8) | p[at + 3]) + 1;
++        at += 4;
++        const int reset = (c >> 5) & 3;
++        if (reset == 3) {
++            dictStart = out.size();
++            needDictReset = false;
++        } else if (needDictReset) {
++            error = "the first LZMA2 chunk does not reset the dictionary";
++            return false;
++        }
++        if (reset >= 2) {
++            if (at >= n || !lz.setProps(p[at])) {
++                error = "bad LZMA properties";
++                return false;
++            }
++            ++at;
++            needProps = false;
++        } else if (needProps) {
++            error = "an LZMA2 chunk before its properties";
++            return false;
++        }
++        if (reset >= 1) {
++            lz.reset();
++            needState = false;
++        } else if (needState) {
++            error = "an LZMA2 chunk that does not reset its state after a stored one";
++            return false;
++        }
++        if (at + packed > n || out.size() + unpacked > kMaxOut) {
++            error = at + packed > n ? "an LZMA2 chunk is cut" : "the chunk decodes to more than the cap";
++            return false;
++        }
++        Range rc;
++        if (!rc.init(p + at, packed)) {
++            error = "a bad range coder start";
++            return false;
++        }
++        if (!lz.run(rc, out, unpacked, dictStart, error)) return false;
++        at += packed;
++    }
++    used = at;
++    return true;
++}
++
++// an xz variable length number; false when cut or too long
++inline bool varint(const uint8_t *p, size_t n, size_t &at, uint64_t &out)
++{
++    out = 0;
++    for (int i = 0; i < 9; ++i) {
++        if (at >= n) return false;
++        const uint8_t b = p[at++];
++        out |= static_cast<uint64_t>(b & 0x7F) << (7 * i);
++        if (!(b & 0x80)) return i == 0 || b != 0;
++    }
++    return false;
++}
++
++inline uint32_t le32(const uint8_t *p)
++{
++    return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) | (static_cast<uint32_t>(p[2]) << 16)
++           | (static_cast<uint32_t>(p[3]) << 24);
++}
++
++} // namespace detail
++
++// the bytes of an .xz file; false with the reason when it is not a stream we can read
++inline bool xzDecode(const std::vector<uint8_t> &in, std::vector<uint8_t> &out, std::string &error)
++{
++    using detail::le32;
++    static const uint8_t magic[6] = {0xFD, '7', 'z', 'X', 'Z', 0x00};
++    out.clear();
++    const uint8_t *p = in.data();
++    const size_t n = in.size();
++    size_t at = 0;
++    int streams = 0;
++    while (at < n) {
++        // stream padding between streams: zero bytes in groups of four
++        if (streams > 0 && p[at] == 0) {
++            if (at + 4 > n || le32(p + at) != 0) {
++                error = "bad stream padding";
++                return false;
++            }
++            at += 4;
++            continue;
++        }
++        if (at + 12 > n || !std::equal(magic, magic + 6, p + at)) {
++            error = streams == 0 ? "not an xz file" : "bytes after the xz stream";
++            return false;
++        }
++        if (crc32(p + at + 6, 2) != le32(p + at + 8) || p[at + 6] != 0 || (p[at + 7] & 0xF0)) {
++            error = "a bad xz stream header";
++            return false;
++        }
++        const int check = p[at + 7] & 0x0F;
++        const size_t checkSize = check == 0 ? 0 : check == 1 ? 4 : check == 4 ? 8 : check == 10 ? 32 : 999;
++        if (check != 0 && check != 1 && check != 4) {
++            error = check == 10 ? "a SHA-256 check is not supported" : "an unknown xz check";
++            return false;
++        }
++        at += 12;
++        // blocks until the index
++        while (true) {
++            if (at >= n) {
++                error = "the xz stream ends inside its blocks";
++                return false;
++            }
++            if (p[at] == 0) break;  // the index
++            const size_t headerSize = (static_cast<size_t>(p[at]) + 1) * 4;
++            if (at + headerSize > n || crc32(p + at, headerSize - 4) != le32(p + at + headerSize - 4)) {
++                error = "a bad xz block header";
++                return false;
++            }
++            const uint8_t flags = p[at + 1];
++            if (flags & 0x3C) {
++                error = "unknown xz block flags";
++                return false;
++            }
++            size_t h = at + 2;
++            uint64_t v = 0, compressed = 0, uncompressed = 0;
++            const bool hasCompressed = flags & 0x40, hasUncompressed = flags & 0x80;
++            if (hasCompressed && !detail::varint(p, at + headerSize - 4, h, compressed)) {
++                error = "a bad xz block size";
++                return false;
++            }
++            if (hasUncompressed && !detail::varint(p, at + headerSize - 4, h, uncompressed)) {
++                error = "a bad xz block size";
++                return false;
++            }
++            const int filters = (flags & 0x03) + 1;
++            if (filters != 1) {
++                error = "an xz filter chain other than LZMA2 alone";
++                return false;
++            }
++            uint64_t id = 0, propSize = 0;
++            if (!detail::varint(p, at + headerSize - 4, h, id) || !detail::varint(p, at + headerSize - 4, h, propSize) || id != 0x21
++                || propSize != 1 || h + 1 > at + headerSize - 4 || (p[h] & 0xC0) || p[h] > 40) {
++                error = "an xz filter other than LZMA2";
++                return false;
++            }
++            ++h;
++            for (; h < at + headerSize - 4; ++h)
++                if (p[h] != 0) {
++                    error = "bad xz block header padding";
++                    return false;
++                }
++            (void)v;
++            at += headerSize;
++            const size_t before = out.size();
++            size_t used = 0;
++            if (!detail::lzma2(p + at, n - at, out, used, error)) return false;
++            if ((hasCompressed && used != compressed) || (hasUncompressed && out.size() - before != uncompressed)) {
++                error = "an xz block size does not match";
++                return false;
++            }
++            at += used;
++            while (used % 4) {
++                if (at >= n || p[at] != 0) {
++                    error = "bad xz block padding";
++                    return false;
++                }
++                ++at;
++                ++used;
++            }
++            if (at + checkSize > n) {
++                error = "the xz block check is cut";
++                return false;
++            }
++            if (check == 1 && crc32(out.data() + before, out.size() - before) != le32(p + at)) {
++                error = "the CRC32 of the data does not match";
++                return false;
++            }
++            if (check == 4) {
++                const uint64_t want = static_cast<uint64_t>(le32(p + at)) | (static_cast<uint64_t>(le32(p + at + 4)) << 32);
++                if (crc64(out.data() + before, out.size() - before) != want) {
++                    error = "the CRC64 of the data does not match";
++                    return false;
++                }
++            }
++            at += checkSize;
++        }
++        // the index: its size is in the footer's backward size; checked by its CRC32
++        const size_t indexStart = at;
++        ++at;
++        uint64_t records = 0;
++        if (!detail::varint(p, n, at, records) || records > (1u << 20)) {
++            error = "a bad xz index";
++            return false;
++        }
++        for (uint64_t r = 0; r < records * 2; ++r) {
++            uint64_t skip = 0;
++            if (!detail::varint(p, n, at, skip)) {
++                error = "a bad xz index";
++                return false;
++            }
++        }
++        while ((at - indexStart) % 4) {
++            if (at >= n || p[at] != 0) {
++                error = "bad xz index padding";
++                return false;
++            }
++            ++at;
++        }
++        if (at + 4 > n || crc32(p + indexStart, at - indexStart) != le32(p + at)) {
++            error = "a bad xz index";
++            return false;
++        }
++        at += 4;
++        // the footer
++        if (at + 12 > n || p[at + 10] != 'Y' || p[at + 11] != 'Z' || crc32(p + at + 4, 6) != le32(p + at)
++            || (static_cast<size_t>(le32(p + at + 4)) + 1) * 4 != at - indexStart) {
++            error = "a bad xz stream footer";
++            return false;
++        }
++        at += 12;
++        ++streams;
++    }
++    if (streams == 0) {
++        error = "not an xz file";
++        return false;
++    }
++    return true;
++}
++
++// ------------------------------------------------------------------------------------------------ the planner OTBM
++
++struct Item {
++    uint16_t id = 0;
++    uint16_t aid = 0, uid = 0;
++    bool tele = false;
++    uint16_t tx = 0, ty = 0;
++    uint8_t tz = 0;
++};
++
++struct Tile {
++    int x = 0, y = 0, z = 0;
++    uint32_t flags = 0;
++    uint16_t ground = 0;
++    std::vector<Item> items;  // bottom to top, the ground not among them
++};
++
++namespace detail {
++
++struct Node {
++    uint8_t type = 0;
++    std::vector<uint8_t> props;
++    size_t offset = 0;
++};
++
++inline uint16_t le16(const std::vector<uint8_t> &b, size_t at)
++{
++    return static_cast<uint16_t>(b[at] | (b[at + 1] << 8));
++}
++
++} // namespace detail
++
++// tiles in file order; false with the reason and byte offset on anything the planner does not write
++inline bool readChunk(const std::vector<uint8_t> &data, std::vector<Tile> &tiles, std::string &error)
++{
++    using detail::le16;
++    tiles.clear();
++    if (data.size() < 6 || data[0] || data[1] || data[2] || data[3]) {
++        error = "not an OTBM file";
++        return false;
++    }
++    std::vector<uint8_t> stack;
++    int areaX = -1, areaY = -1, areaZ = -1;
++    size_t i = 4;
++    const size_t n = data.size();
++    const auto fail = [&](const std::string &what, size_t at) {
++        error = what + " at byte " + std::to_string(at);
++        return false;
++    };
++    while (i < n) {
++        const uint8_t c = data[i];
++        if (c == 0xFF) {
++            if (stack.empty()) return fail("a node end with no node open", i);
++            stack.pop_back();
++            ++i;
++            if (stack.empty()) {
++                if (i != n) return fail("bytes after the root node", i);
++                return true;
++            }
++            continue;
++        }
++        if (c != 0xFE) return fail("bytes outside a node", i);
++        if (i + 1 >= n) return fail("a cut node", i);
++        detail::Node node;
++        node.type = data[i + 1];
++        node.offset = i;
++        i += 2;
++        while (i < n && data[i] != 0xFE && data[i] != 0xFF) {
++            if (data[i] == 0xFD) {
++                ++i;
++                if (i >= n) return fail("a cut escape", i);
++            }
++            node.props.push_back(data[i]);
++            ++i;
++        }
++        const int parent = stack.empty() ? -1 : stack.back();
++        const std::vector<uint8_t> &b = node.props;
++        switch (node.type) {
++        case 0:
++            if (parent != -1) return fail("a root node inside another node", node.offset);
++            if (b.size() != 16) return fail("a root node of the wrong size", node.offset);
++            break;
++        case 2:
++            if (parent != 0) return fail("map data outside the root", node.offset);
++            break;  // the description, spawn and house file names
++        case 4:
++            if (parent != 2) return fail("a tile area outside the map data", node.offset);
++            if (b.size() != 5) return fail("a tile area of the wrong size", node.offset);
++            areaX = le16(b, 0);
++            areaY = le16(b, 2);
++            areaZ = b[4];
++            if (areaZ > 15) return fail("a tile area below floor 15", node.offset);
++            break;
++        case 5: {
++            if (parent != 4) return fail("a tile outside a tile area", node.offset);
++            if (b.size() < 2) return fail("a cut tile", node.offset);
++            Tile t;
++            t.x = areaX + b[0];
++            t.y = areaY + b[1];
++            t.z = areaZ;
++            size_t k = 2;
++            while (k < b.size()) {
++                const uint8_t a = b[k];
++                if (a == 3 && k + 5 <= b.size()) {
++                    t.flags = static_cast<uint32_t>(b[k + 1]) | (static_cast<uint32_t>(b[k + 2]) << 8) | (static_cast<uint32_t>(b[k + 3]) << 16)
++                              | (static_cast<uint32_t>(b[k + 4]) << 24);
++                    k += 5;
++                } else if (a == 9 && k + 3 <= b.size()) {
++                    t.ground = le16(b, k + 1);
++                    k += 3;
++                } else {
++                    return fail("an unknown tile attribute " + std::to_string(a), node.offset);
++                }
++            }
++            tiles.push_back(t);
++            break;
++        }
++        case 6: {
++            if (parent != 5 || tiles.empty()) return fail("an item outside a tile", node.offset);
++            if (b.size() < 2) return fail("a cut item", node.offset);
++            Item it;
++            it.id = le16(b, 0);
++            size_t k = 2;
++            while (k < b.size()) {
++                const uint8_t a = b[k];
++                if (a == 4 && k + 3 <= b.size()) {
++                    it.aid = le16(b, k + 1);
++                    k += 3;
++                } else if (a == 5 && k + 3 <= b.size()) {
++                    it.uid = le16(b, k + 1);
++                    k += 3;
++                } else if (a == 8 && k + 6 <= b.size()) {
++                    it.tele = true;
++                    it.tx = le16(b, k + 1);
++                    it.ty = le16(b, k + 3);
++                    it.tz = b[k + 5];
++                    k += 6;
++                } else {
++                    return fail("an unknown item attribute " + std::to_string(a), node.offset);
++                }
++            }
++            tiles.back().items.push_back(it);
++            break;
++        }
++        case 12:
++        case 15:
++            if (parent != 2) return fail("a towns or waypoints node outside the map data", node.offset);
++            if (!b.empty()) return fail("a towns or waypoints node that is not empty", node.offset);
++            break;
++        default:
++            return fail("an unknown node type " + std::to_string(node.type), node.offset);
++        }
++        stack.push_back(node.type);
++    }
++    return fail("the root node is not closed", n);
++}
++
++// the overlay's tiles replace the base tiles at the same place; the others are added; the order is by floor, row, column
++inline std::vector<Tile> overlay(const std::vector<Tile> &base, const std::vector<Tile> &over)
++{
++    std::map<std::tuple<int, int, int>, Tile> all;
++    for (const Tile &t : base) all[{t.z, t.y, t.x}] = t;
++    for (const Tile &t : over) all[{t.z, t.y, t.x}] = t;
++    std::vector<Tile> out;
++    out.reserve(all.size());
++    for (auto &kv : all) out.push_back(kv.second);
++    return out;
++}
++
++struct Bounds {
++    int x0 = 0, y0 = 0, z0 = 0, x1 = -1, y1 = -1, z1 = -1;
++    bool empty() const { return x1 < x0; }
++    int width() const { return x1 - x0 + 1; }
++    int height() const { return y1 - y0 + 1; }
++};
++
++inline Bounds bounds(const std::vector<Tile> &tiles)
++{
++    Bounds b;
++    if (tiles.empty()) return b;
++    b.x0 = b.y0 = b.z0 = 1 << 30;
++    b.x1 = b.y1 = b.z1 = -(1 << 30);
++    for (const Tile &t : tiles) {
++        b.x0 = std::min(b.x0, t.x);
++        b.y0 = std::min(b.y0, t.y);
++        b.z0 = std::min(b.z0, t.z);
++        b.x1 = std::max(b.x1, t.x);
++        b.y1 = std::max(b.y1, t.y);
++        b.z1 = std::max(b.z1, t.z);
++    }
++    return b;
++}
++
++// a tile's place after `turns` clockwise quarter turns inside a box of w x h (positions relative to its top left)
++inline void turn(int dx, int dy, int w, int h, int turns, int &ox, int &oy)
++{
++    turns = ((turns % 4) + 4) % 4;
++    switch (turns) {
++    case 1: ox = h - 1 - dy; oy = dx; break;
++    case 2: ox = w - 1 - dx; oy = h - 1 - dy; break;
++    case 3: ox = dy; oy = w - 1 - dx; break;
++    default: ox = dx; oy = dy; break;
++    }
++}
++
++// the tiles relative to the top left corner of their box (z relative to the lowest floor number), turned clockwise
++inline std::vector<Tile> turned(const std::vector<Tile> &tiles, int turns)
++{
++    const Bounds b = bounds(tiles);
++    std::vector<Tile> out;
++    out.reserve(tiles.size());
++    for (const Tile &t : tiles) {
++        Tile r = t;
++        turn(t.x - b.x0, t.y - b.y0, b.width(), b.height(), turns, r.x, r.y);
++        r.z = t.z - b.z0;
++        out.push_back(r);
++    }
++    return out;
++}
++
++// the paste offsets: the middle of the turned box under the cursor (w, h after the turn)
++inline void placeOffsets(int w, int h, int &offX, int &offY)
++{
++    offX = -(w / 2);
++    offY = -(h / 2);
++}
++
++// the item ids of the tiles of one floor as a w x h grid from the top down (the ground last), for the preview: cell
++// (x - b.x0, y - b.y0); an empty cell has no ids
++inline std::vector<std::vector<uint16_t>> topIds(const std::vector<Tile> &tiles, const Bounds &b, int z)
++{
++    std::vector<std::vector<uint16_t>> grid(b.empty() ? 0 : static_cast<size_t>(b.width()) * static_cast<size_t>(b.height()));
++    for (const Tile &t : tiles) {
++        if (t.z != z || t.x < b.x0 || t.x > b.x1 || t.y < b.y0 || t.y > b.y1) continue;
++        std::vector<uint16_t> &cell = grid[static_cast<size_t>(t.y - b.y0) * static_cast<size_t>(b.width()) + static_cast<size_t>(t.x - b.x0)];
++        cell.clear();
++        for (auto it = t.items.rbegin(); it != t.items.rend(); ++it) cell.push_back(it->id);
++        if (t.ground) cell.push_back(t.ground);
++    }
++    return grid;
++}
++
++} // namespace cinders_roomlib
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index c805e70..5f8158c 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -133,6 +133,7 @@ const Command commands[] = {
+     {"bookmark_9", "Go to Bookmark 9", "View", "Ctrl+9", "editor"},
+     {"cinders_notes", "Notes", "View", "", "window"},
+     {"show_notes", "Show Notes", "View", "", "editor"},
++    {"cinders_room_library", "Room and area library", "View", "", "window"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 6e82899..52f3eb5 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1192,6 +1192,12 @@ public:
+     Q_INVOKABLE void cindersMeasureStop();
+     Q_INVOKABLE QVariantMap cindersMeasureResult() const;
+     QVariantMap cindersMeasureLine() const;
++    // Cinders of Chaos: View > "Room and area library (Biblioteca de salas e áreas)" (editor/core/cindersroomlib.h):
++    // the entries of <repository>/server/tools/areaplan, a preview of one, and Place: its tiles as the paste preview at
++    // the cursor, turned by quarter turns clockwise; nothing changes until the paste is clicked
++    Q_INVOKABLE QVariantList cindersRoomList(const QString &repoDir);
++    Q_INVOKABLE QVariantMap cindersRoomPreview(const QString &file, int turns);
++    Q_INVOKABLE QString cindersRoomPlace(const QString &file, int turns);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1701,6 +1707,7 @@ private:
+     bool cindersMeasurePress(QMouseEvent *event);
+     bool cindersMeasureKey(QKeyEvent *event);
+     void cindersMeasureRun();
++    bool cindersRoomLoad(const QString &file, QString &error);
+     bool cindersZoneKey(QKeyEvent *event);
+     void cindersZonesChanged(bool dirty);
+     void cindersZoneMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 16e2e18..2049538 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -46,6 +46,7 @@
+ #include "cindersbookmarks.h"
+ #include "cindersnotes.h"
+ #include "cindersmeasure.h"
++#include "cindersroomlib.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -146,6 +147,11 @@ struct CindersRuleState {
+     std::array<int, 3> measureA{{0, 0, 7}};
+     std::array<int, 3> measureB{{0, 0, 7}};
+     QVariantMap measureResult;
++    // Room and area library: the entry file loaded last and its tiles (base and overlay merged), so a turn or a
++    // second place does not decode the chunks again
++    QString roomFile;
++    cinders_roomlib::Entry roomEntry;
++    std::vector<cinders_roomlib::Tile> roomTiles;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersroomlib.cpp b/editor/map/mapview_cindersroomlib.cpp
+new file mode 100644
+index 0000000..19806c5
+--- /dev/null
++++ b/editor/map/mapview_cindersroomlib.cpp
+@@ -0,0 +1,307 @@
++// Cinders of Chaos: View > "Room and area library (Biblioteca de salas e áreas)". The dock
++// (components/CindersRoomLibraryPanel.qml) lists the files of <repository>/server/tools/areaplan: the imported rooms
++// (import_rooms/), the imported hunts and the area plans (plans/, examples/, rooms/). An imported room or hunt has its
++// tiles in a chunk of imports/ (.otbm.xz, an overlay chunk on top): Place turns them and hands them to the editor's
++// own paste preview at the cursor, centred; the click that commits the paste is the edit, one undo step. An area plan
++// has no tiles until the area planner compiles it: it is listed, not placed. The decoder, the chunk reader, the
++// turn and the preview grid are editor/core/cindersroomlib.h. Nothing on the map changes before the paste click.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "datreader.h"
++#include "otbreader.h"
++
++#include <QBuffer>
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QImage>
++#include <algorithm>
++#include <map>
++
++namespace crl = cinders_roomlib;
++
++namespace {
++
++const char *const kFolders[] = {"import_rooms", "plans", "examples", "rooms"};
++constexpr qint64 kMaxFile = 64 * 1024 * 1024;
++
++bool readBytes(const QString &path, std::vector<uint8_t> &out, QString &error)
++{
++    QFile f(path);
++    if (!f.open(QIODevice::ReadOnly)) {
++        error = QStringLiteral("cannot read %1").arg(path);
++        return false;
++    }
++    if (f.size() > kMaxFile) {
++        error = QStringLiteral("%1 is larger than 64 MB").arg(path);
++        return false;
++    }
++    const QByteArray data = f.readAll();
++    out.assign(reinterpret_cast<const uint8_t *>(data.constData()), reinterpret_cast<const uint8_t *>(data.constData()) + data.size());
++    return true;
++}
++
++bool readChunkFile(const QString &path, std::vector<crl::Tile> &tiles, QString &error)
++{
++    std::vector<uint8_t> packed, raw;
++    if (!readBytes(path, packed, error)) return false;
++    std::string why;
++    if (!crl::xzDecode(packed, raw, why) || !crl::readChunk(raw, tiles, why)) {
++        error = QStringLiteral("%1: %2").arg(QFileInfo(path).fileName(), QString::fromStdString(why));
++        return false;
++    }
++    return true;
++}
++
++// the floor most tiles are on; the entry's own floor when it has tiles
++int mainFloor(const std::vector<crl::Tile> &tiles, int preferred)
++{
++    std::map<int, int> count;
++    for (const crl::Tile &t : tiles) ++count[t.z];
++    if (count.count(preferred)) return preferred;
++    int best = 7, most = -1;
++    for (const auto &kv : count)
++        if (kv.second > most) {
++            most = kv.second;
++            best = kv.first;
++        }
++    return best;
++}
++
++} // namespace
++
++// [{file, folder, id, name, kind, kindText, kindTextPt, biome, level, w, h, floors, placeable, error}] sorted by
++// folder then name; files that are not area planner files are left out, a planner file that cannot be read is listed
++// with its error
++QVariantList MapView::cindersRoomList(const QString &repoDir)
++{
++    QVariantList out;
++    const QDir base(QDir(repoDir).filePath(QStringLiteral("server/tools/areaplan")));
++    if (repoDir.isEmpty() || !base.exists()) return out;
++    for (const char *folder : kFolders) {
++        const QDir dir(base.filePath(QLatin1String(folder)));
++        for (const QString &name : dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
++            const QString path = dir.filePath(name);
++            QFile f(path);
++            if (!f.open(QIODevice::ReadOnly) || f.size() > kMaxFile) continue;
++            crl::Entry e;
++            std::string error;
++            const bool ok = crl::entryFromJson(f.readAll().toStdString(), e, error);
++            if (!ok && error.rfind("not an area planner file", 0) == 0) continue;
++            QVariantMap row{{QStringLiteral("file"), path},
++                            {QStringLiteral("folder"), QLatin1String(folder)},
++                            {QStringLiteral("id"), ok ? QString::fromStdString(e.id) : QFileInfo(name).completeBaseName()},
++                            {QStringLiteral("name"), ok ? QString::fromStdString(e.name) : name},
++                            {QStringLiteral("placeable"), ok && e.placeable()},
++                            {QStringLiteral("error"), ok ? QString() : QString::fromStdString(error)}};
++            if (ok) {
++                row.insert(QStringLiteral("kind"), e.kind == crl::Kind::Room ? QStringLiteral("room")
++                                                   : e.kind == crl::Kind::Hunt ? QStringLiteral("hunt")
++                                                                               : QStringLiteral("plan"));
++                row.insert(QStringLiteral("kindText"), QString::fromUtf8(crl::kindText(e.kind, false)));
++                row.insert(QStringLiteral("kindTextPt"), QString::fromUtf8(crl::kindText(e.kind, true)));
++                row.insert(QStringLiteral("biome"), QString::fromStdString(e.biome));
++                row.insert(QStringLiteral("level"), e.levelMax > 0 ? QStringLiteral("%1-%2").arg(e.levelMin).arg(e.levelMax) : QString());
++                row.insert(QStringLiteral("w"), e.w);
++                row.insert(QStringLiteral("h"), e.h);
++                row.insert(QStringLiteral("floors"), e.floors);
++            }
++            out.append(row);
++        }
++    }
++    return out;
++}
++
++// reads an entry and its chunks once; the tiles stay in the state until another entry is loaded
++bool MapView::cindersRoomLoad(const QString &file, QString &error)
++{
++    CindersRuleState &st = cindersState();
++    if (st.roomFile == file && !st.roomTiles.empty()) return true;
++    st.roomFile.clear();
++    st.roomTiles.clear();
++    QFile f(file);
++    if (!f.open(QIODevice::ReadOnly) || f.size() > kMaxFile) {
++        error = QStringLiteral("cannot read %1").arg(file);
++        return false;
++    }
++    crl::Entry e;
++    std::string why;
++    if (!crl::entryFromJson(f.readAll().toStdString(), e, why)) {
++        error = QString::fromStdString(why);
++        return false;
++    }
++    if (!e.placeable()) {
++        error = QStringLiteral("an area plan has no tiles until the area planner compiles it (um plano de área não tem tiles antes de "
++                               "compilado)");
++        return false;
++    }
++    QDir imports = QFileInfo(file).dir();
++    imports.cdUp();
++    imports.setPath(imports.filePath(QStringLiteral("imports")));
++    std::vector<crl::Tile> tiles, over;
++    if (!readChunkFile(imports.filePath(QString::fromStdString(e.chunk)), tiles, error)) return false;
++    if (!e.overlayChunk.empty()) {
++        if (!readChunkFile(imports.filePath(QString::fromStdString(e.overlayChunk)), over, error)) return false;
++        tiles = crl::overlay(tiles, over);
++    }
++    const crl::Bounds b = crl::bounds(tiles);
++    if (b.empty()) {
++        error = QStringLiteral("the chunk has no tiles");
++        return false;
++    }
++    if (b.width() > crl::kMaxSide || b.height() > crl::kMaxSide) {
++        error = QStringLiteral("the area is %1 x %2 tiles, more than %3 a side").arg(b.width()).arg(b.height()).arg(crl::kMaxSide);
++        return false;
++    }
++    st.roomFile = file;
++    st.roomEntry = e;
++    st.roomTiles = std::move(tiles);
++    return true;
++}
++
++// {ok, error, image (a data URL, one pixel a tile, minimap colours of the main floor), w, h, floors, tiles, items,
++// teleports, flagged, unknown}
++QVariantMap MapView::cindersRoomPreview(const QString &file, int turns)
++{
++    QString error;
++    if (!cindersRoomLoad(file, error)) return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), error}};
++    const CindersRuleState &st = cindersState();
++    const std::vector<crl::Tile> turned = crl::turned(st.roomTiles, turns);
++    const crl::Bounds b = crl::bounds(turned);
++    const int floor = mainFloor(st.roomTiles, st.roomEntry.oz) - crl::bounds(st.roomTiles).z0;
++    QImage image(b.width(), b.height(), QImage::Format_ARGB32);
++    image.fill(Qt::transparent);
++    const auto grid = crl::topIds(turned, b, floor);
++    std::map<uint16_t, QRgb> colours;
++    const auto colourOf = [&](uint16_t id) -> int {
++        const auto hit = colours.find(id);
++        if (hit != colours.end()) return static_cast<int>(hit->second);
++        int out = -1;
++        if (m_otb && m_dat) {
++            const int clientId = m_otb->clientIdForServerId(id);
++            const ClientItem *item = clientId > 0 ? m_dat->itemByClientId(static_cast<uint16_t>(clientId)) : nullptr;
++            if (item && item->has(ClientProperty::Minimap) && item->minimap_color != 0)
++                out = static_cast<int>(MapMinimapService::paletteColor(static_cast<int>(item->minimap_color)));
++        }
++        colours[id] = static_cast<QRgb>(out);
++        return out;
++    };
++    for (int y = 0; y < b.height(); ++y)
++        for (int x = 0; x < b.width(); ++x) {
++            const std::vector<uint16_t> &cell = grid[static_cast<size_t>(y) * static_cast<size_t>(b.width()) + static_cast<size_t>(x)];
++            if (cell.empty()) continue;
++            QRgb c = qRgb(0x50, 0x50, 0x50);  // a tile whose items have no minimap colour
++            for (uint16_t id : cell) {
++                const int found = colourOf(id);
++                if (found != -1) {
++                    c = static_cast<QRgb>(found) | 0xFF000000u;
++                    break;
++                }
++            }
++            image.setPixel(x, y, c);
++        }
++    int items = 0, teleports = 0, flagged = 0, unknown = 0;
++    for (const crl::Tile &t : st.roomTiles) {
++        items += static_cast<int>(t.items.size()) + (t.ground ? 1 : 0);
++        if (t.flags) ++flagged;
++        if (t.ground && m_otb && m_otb->rowForServerId(t.ground) < 0) ++unknown;
++        for (const crl::Item &it : t.items) {
++            if (it.tele) ++teleports;
++            if (m_otb && m_otb->rowForServerId(it.id) < 0) ++unknown;
++        }
++    }
++    QByteArray png;
++    QBuffer buffer(&png);
++    buffer.open(QIODevice::WriteOnly);
++    image.save(&buffer, "PNG");
++    return {{QStringLiteral("ok"), true},
++            {QStringLiteral("error"), QString()},
++            {QStringLiteral("image"), QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.toBase64())},
++            {QStringLiteral("w"), b.width()},
++            {QStringLiteral("h"), b.height()},
++            {QStringLiteral("floors"), b.z1 - b.z0 + 1},
++            {QStringLiteral("tiles"), static_cast<int>(st.roomTiles.size())},
++            {QStringLiteral("items"), items},
++            {QStringLiteral("teleports"), teleports},
++            {QStringLiteral("flagged"), flagged},
++            {QStringLiteral("unknown"), unknown}};
++}
++
++// the tiles become the clipboard and the paste preview starts: the middle of the box under the cursor, the main
++// floor on the floor shown; walls, borders and paths turn with the box like Rotate Selection turns them; items this
++// item list does not know are left out. Returns "" or the reason.
++QString MapView::cindersRoomPlace(const QString &file, int turns)
++{
++    if (!m_otbm || !m_otbm->isLoaded()) return QStringLiteral("open a map first (abra um mapa primeiro)");
++    QString error;
++    if (!cindersRoomLoad(file, error)) return error;
++    const CindersRuleState &st = cindersState();
++    const int q = ((turns % 4) + 4) % 4;
++    const std::vector<crl::Tile> turned = crl::turned(st.roomTiles, q);
++    const crl::Bounds b = crl::bounds(turned);
++    const int floor = mainFloor(st.roomTiles, st.roomEntry.oz) - crl::bounds(st.roomTiles).z0;
++    int offX = 0, offY = 0;
++    crl::placeOffsets(b.width(), b.height(), offX, offY);
++    const auto *store = m_brushController.store();
++    const auto turnId = [&](int id) {
++        if (q == 0) return id;
++        int rotated = id;
++        if (store && store->isManagedBorderItem(id)) rotated = store->rotatedSelectionBorderItem(id, q);
++        else if (store && store->isWallBrushItem(id)) rotated = store->rotatedSelectionWallItem(id, q);
++        if (rotated == id) rotated = rotatedPathItemId(id, q);
++        if (rotated > 0 && rotated <= 65535 && (!m_otb || m_otb->rowForServerId(rotated) >= 0)) return rotated;
++        return id;
++    };
++    const auto known = [&](int id) { return id > 0 && (!m_otb || m_otb->rowForServerId(id) >= 0); };
++    int unknown = 0;
++    std::vector<MapClipboardTile> clip;
++    clip.reserve(turned.size());
++    for (const crl::Tile &t : turned) {
++        MapClipboardTile ct;
++        ct.dx = t.x + offX;
++        ct.dy = t.y + offY;
++        ct.dz = t.z - floor;
++        if (t.ground) {
++            if (known(t.ground)) {
++                OtbmMapItem g;
++                g.server_id = static_cast<uint16_t>(turnId(t.ground));
++                g.is_ground = true;
++                ct.items.push_back(std::move(g));
++            } else {
++                ++unknown;
++            }
++        }
++        for (const crl::Item &it : t.items) {
++            if (!known(it.id)) {
++                ++unknown;
++                continue;
++            }
++            OtbmMapItem item;
++            item.server_id = static_cast<uint16_t>(turnId(it.id));
++            item.setActionId(it.aid);
++            item.setUniqueId(it.uid);
++            if (it.tele) {
++                OtbmItemExtra &x = item.ensureExtra();
++                x.has_teleport = true;
++                x.tele_x = it.tx;
++                x.tele_y = it.ty;
++                x.tele_z = it.tz;
++            }
++            ct.items.push_back(std::move(item));
++        }
++        if (!ct.items.empty()) clip.push_back(std::move(ct));
++    }
++    if (clip.empty()) return QStringLiteral("no item of the entry is in this item list (nenhum item da entrada está nesta lista)");
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        m_selectionController.clipboard() = std::move(clip);
++    }
++    emit clipboardChanged();
++    startPasting();
++    setCindersStatus(unknown > 0 ? QStringLiteral("%1: click to place, Esc cancels; %2 unknown items left out.")
++                                       .arg(QString::fromStdString(st.roomEntry.name))
++                                       .arg(unknown)
++                                 : QStringLiteral("%1: click to place, Esc cancels.").arg(QString::fromStdString(st.roomEntry.name)));
++    return QString();
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index f8168f0..23debb7 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -89,6 +89,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("noteHere")) return {"Add note here...", "Adicionar nota..."};
+     if (key == QLatin1String("showNotes")) return {"Show notes", "Mostrar notas"};
+     if (key == QLatin1String("measure")) return {"Measure", "Medir"};
++    if (key == QLatin1String("roomLibrary")) return {"Room and area library", "Biblioteca de salas e áreas"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 28b65f3..add8bc5 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -418,6 +418,7 @@ DmeWindow {
+         cindersToolsHubPrefs: cindersToolsHubPrefs
+         cindersBookmarksPrefs: cindersBookmarksPrefs
+         cindersNotesPrefs: cindersNotesPrefs
++        cindersRoomLibraryPrefs: cindersRoomLibraryPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -701,6 +702,19 @@ DmeWindow {
+     }
+     readonly property bool cindersNotesDocked: cindersNotesPrefs.shown && app.started && cindersNotesPrefs.side !== "float"
+     readonly property real cindersNotesWidth: Math.min(Math.max(260, cindersNotesPrefs.width), Math.max(260, root.width / 3))
++    // Cinders of Chaos: the Room and area library dock; repoDir is the repository folder whose server/tools/areaplan it lists
++    Settings {
++        id: cindersRoomLibraryPrefs
++        category: "cindersRoomLibrary"
++        property bool shown: false
++        property string side: "right"
++        property int width: 340
++        property int floatX: 220
++        property int floatY: 140
++        property string repoDir: ""
++    }
++    readonly property bool cindersRoomLibraryDocked: cindersRoomLibraryPrefs.shown && app.started && cindersRoomLibraryPrefs.side !== "float"
++    readonly property real cindersRoomLibraryWidth: Math.min(Math.max(280, cindersRoomLibraryPrefs.width), Math.max(280, root.width / 3))
+     Binding {
+         target: workspace.mapView
+         property: "cindersNotesShown"
+@@ -746,7 +760,8 @@ DmeWindow {
+     readonly property var cindersLaterDocks: [
+         [cindersToolsHubDocked, cindersToolsHubPrefs.side, cindersToolsHubWidth],
+         [cindersBookmarksDocked, cindersBookmarksPrefs.side, cindersBookmarksWidth],
+-        [cindersNotesDocked, cindersNotesPrefs.side, cindersNotesWidth]
++        [cindersNotesDocked, cindersNotesPrefs.side, cindersNotesWidth],
++        [cindersRoomLibraryDocked, cindersRoomLibraryPrefs.side, cindersRoomLibraryWidth]
+     ]
+     // the width the first `count` later docks take on one side
+     function cindersLaterOffset(side, count) {
+@@ -1003,6 +1018,23 @@ DmeWindow {
+                       : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 2) - width
+         y: floating ? Math.min(cindersNotesPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersRoomLibraryPanel {
++        id: cindersRoomLibraryPanel
++        objectName: "cindersRoomLibraryPanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersRoomLibraryPrefs
++        visible: cindersRoomLibraryPrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 360 : root.cindersRoomLibraryWidth
++        height: floating ? Math.min(620, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersRoomLibraryPrefs.floatX, root.width - 120)
++                    : cindersRoomLibraryPrefs.side === "left"
++                      ? root.cindersMapLeft80 + root.cindersLaterOffset("left", 3)
++                      : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 3) - width
++        y: floating ? Math.min(cindersRoomLibraryPrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+diff --git a/editor/qml/components/CindersRoomLibraryPanel.qml b/editor/qml/components/CindersRoomLibraryPanel.qml
+new file mode 100644
+index 0000000..3b7fcc4
+--- /dev/null
++++ b/editor/qml/components/CindersRoomLibraryPanel.qml
+@@ -0,0 +1,290 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the Room and area library dock (View > "Room and area library (Biblioteca de salas e áreas)").
++// It lists the area planner files of the repository folder picked here (server/tools/areaplan): imported rooms,
++// imported hunts and area plans. A row shows a minimap preview of its tiles (editor/core/cindersroomlib.h); Turn
++// left / Turn right turn it; Place hands the tiles to the editor's paste preview at the cursor, the main floor on the
++// floor shown, and the click on the map places them (one undo step, Esc cancels). An area plan has no tiles until the
++// area planner compiles it: it is listed but cannot be placed. Docked left or right of the map, or floating.
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var rows: []
++    property var shown: []
++    property int current: -1
++    property int turns: 0
++    property var preview: ({})
++    readonly property bool floating: prefs.side === "float"
++    readonly property var entry: current >= 0 && current < shown.length ? shown[current] : null
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function reload() {
++        rows = prefs.repoDir ? mapCtrl.cindersRoomList(prefs.repoDir) : [];
++        filter();
++    }
++    function filter() {
++        const q = search.text.toLowerCase();
++        const keep = [];
++        for (const r of rows) {
++            if (onlyPlaceable.checked && !r.placeable)
++                continue;
++            if (q !== "" && (r.name + " " + r.id + " " + (r.biome || "") + " " + r.folder).toLowerCase().indexOf(q) < 0)
++                continue;
++            keep.push(r);
++        }
++        shown = keep;
++        current = shown.length > 0 ? 0 : -1;
++        turns = 0;
++        refreshPreview();
++    }
++    function refreshPreview() {
++        preview = entry && entry.placeable ? mapCtrl.cindersRoomPreview(entry.file, turns) : ({});
++    }
++    function place() {
++        if (!entry)
++            return;
++        const error = mapCtrl.cindersRoomPlace(entry.file, turns);
++        if (error !== "" && appCtrl)
++            appCtrl.showToast("Room library (Biblioteca): " + error);
++    }
++
++    onTurnsChanged: refreshPreview()
++    onCurrentChanged: {
++        turns = 0;
++        refreshPreview();
++    }
++    Component.onCompleted: reload()
++
++    FolderDialog {
++        id: folderDialog
++        title: "Repository folder (Pasta do repositório)"
++        onAccepted: {
++            panel.prefs.repoDir = Backend.fileTools.toLocalFile(selectedFolder);
++            panel.reload();
++        }
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                width: parent.width - 130
++                elide: Text.ElideRight
++                text: panel.mapCtrl.cindersRuleLabel("roomLibrary")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "x"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        Row {
++            width: parent.width
++            spacing: 4
++            Text {
++                width: parent.width - pickButton.width - reloadButton.width - 8
++                anchors.verticalCenter: parent.verticalCenter
++                elide: Text.ElideLeft
++                text: panel.prefs.repoDir ? panel.prefs.repoDir : "No repository folder (Nenhuma pasta do repositório)"
++                color: panel.prefs.repoDir ? "#8b949e" : "#d29922"
++                font.pixelSize: 10
++            }
++            DmeButton {
++                id: pickButton
++                text: "Folder... (Pasta...)"
++                onClicked: folderDialog.open()
++            }
++            DmeButton {
++                id: reloadButton
++                text: "Reload"
++                enabled: panel.prefs.repoDir !== ""
++                onClicked: panel.reload()
++            }
++        }
++        TextField {
++            id: search
++            width: parent.width
++            placeholderText: "Search (Buscar)"
++            color: "#e6edf3"
++            placeholderTextColor: "#6e7681"
++            background: Rectangle {
++                color: "#161b22"
++                border.color: search.activeFocus ? "#1f6feb" : "#30363d"
++                radius: 4
++            }
++            onTextChanged: panel.filter()
++        }
++        CheckBox {
++            id: onlyPlaceable
++            text: "Only entries with tiles (Só entradas com tiles)"
++            checked: false
++            onToggled: panel.filter()
++        }
++        Rectangle {
++            width: parent.width
++            height: 170
++            color: "#161b22"
++            border.color: "#30363d"
++            radius: 4
++            Image {
++                id: previewImage
++                anchors.centerIn: parent
++                width: Math.min(parent.width - 8, (parent.height - 8) * aspect)
++                height: width / aspect
++                readonly property real aspect: panel.preview.ok ? panel.preview.w / Math.max(1, panel.preview.h) : 1
++                visible: panel.preview.ok === true
++                source: panel.preview.ok ? panel.preview.image : ""
++                smooth: false
++                fillMode: Image.PreserveAspectFit
++            }
++            Text {
++                anchors.fill: parent
++                anchors.margins: 8
++                visible: panel.preview.ok !== true
++                wrapMode: Text.Wrap
++                horizontalAlignment: Text.AlignHCenter
++                verticalAlignment: Text.AlignVCenter
++                color: "#8b949e"
++                font.pixelSize: 11
++                text: !panel.entry ? "Pick an entry (Escolha uma entrada)."
++                      : panel.entry.error ? panel.entry.error
++                      : !panel.entry.placeable ? "An area plan has no tiles until the area planner compiles it (Plano de área: sem tiles antes de compilar)."
++                      : (panel.preview.error || "")
++            }
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.Wrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            visible: panel.preview.ok === true
++            text: panel.preview.ok ? panel.preview.w + " x " + panel.preview.h + ", " + panel.preview.floors + " floor(s) (andares), "
++                                     + panel.preview.tiles + " tiles, " + panel.preview.items + " items"
++                                     + (panel.preview.teleports > 0 ? ", " + panel.preview.teleports + " teleports keep their destinations (destinos mantidos)" : "")
++                                     + (panel.preview.flagged > 0 ? ", " + panel.preview.flagged + " tiles with flags: paste does not carry them (bandeiras não vão)" : "")
++                                     + (panel.preview.unknown > 0 ? ", " + panel.preview.unknown + " unknown items left out (itens desconhecidos)" : "")
++                                   : ""
++        }
++        Flow {
++            width: parent.width
++            spacing: 4
++            DmeButton {
++                text: "Turn left (Girar esq.)"
++                enabled: panel.preview.ok === true
++                onClicked: panel.turns = (panel.turns + 3) % 4
++            }
++            DmeButton {
++                text: "Turn right (Girar dir.)"
++                enabled: panel.preview.ok === true
++                onClicked: panel.turns = (panel.turns + 1) % 4
++            }
++            DmeButton {
++                text: "Place (Colocar)"
++                enabled: panel.preview.ok === true
++                onClicked: panel.place()
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                text: panel.turns * 90 + "°"
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.Wrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: panel.rows.length === 0 ? "Pick the repository folder: its server/tools/areaplan is listed (Escolha a pasta do repositório)."
++                                          : panel.shown.length + " of " + panel.rows.length + " entries. Place, then click the map; Esc cancels."
++        }
++        ListView {
++            id: list_
++            width: parent.width
++            height: parent.height - y
++            clip: true
++            model: panel.shown
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: row
++                required property var modelData
++                required property int index
++                width: list_.width
++                height: 34
++                color: panel.current === index ? "#1f6feb55" : (index % 2 ? "#161b22" : "transparent")
++                Column {
++                    x: 6
++                    y: 3
++                    width: parent.width - 12
++                    Text {
++                        width: parent.width
++                        elide: Text.ElideRight
++                        text: row.modelData.name + (row.modelData.level ? "  (" + row.modelData.level + ")" : "")
++                        color: row.modelData.placeable ? "#e6edf3" : "#6e7681"
++                        font.pixelSize: 12
++                    }
++                    Text {
++                        width: parent.width
++                        elide: Text.ElideRight
++                        text: row.modelData.folder + "/  " + (row.modelData.error ? row.modelData.error
++                                                                                   : row.modelData.kindText + " (" + row.modelData.kindTextPt + ")"
++                                                                                     + (row.modelData.biome ? ", " + row.modelData.biome : ""))
++                        color: row.modelData.error ? "#f85149" : "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: panel.current = row.index
++                    onDoubleClicked: {
++                        panel.current = row.index;
++                        panel.place();
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index 42285be..45dab4d 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -76,6 +76,7 @@ Rectangle {
+         ListElement { group: "Data (Dados)"; en: "Export area plan"; pt: "Exportar plano de área"; help: "The selection written as an area plan for the area planner (File > Export)."; cmd: "export_area_plan"; open: "Export area plan"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Bookmarks"; pt: "Marcadores"; help: "Named positions of the map, kept next to it; Ctrl+1 .. Ctrl+9 go to the first nine."; cmd: "cinders_bookmarks"; open: "Bookmarks"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Notes"; pt: "Notas"; help: "A text and a colour pinned to a tile, open or done, kept next to the map; pins on the map."; cmd: "cinders_notes"; open: "Notes"; toggle: ""; where: "" }
++        ListElement { group: "Data (Dados)"; en: "Room and area library"; pt: "Biblioteca de salas e áreas"; help: "The imported rooms and hunts of the repository's area planner folder: a preview, turned, placed as a paste."; cmd: "cinders_room_library"; open: "Room and area library"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Auto rule groups"; pt: "Grupos de regras automáticas"; help: "Turn groups of auto rules on or off, reload them from the files."; cmd: ""; open: ""; toggle: ""; where: "Tools > Auto rule groups" }
+         ListElement { group: "Data (Dados)"; en: "Item cards"; pt: "Cartões de item"; help: "Kind, properties, minimap colour and decay chain of an item in the palette."; cmd: ""; open: ""; toggle: ""; where: "Brush palette: hover an item" }
+         ListElement { group: "Data (Dados)"; en: "Shade floors above"; pt: "Andares acima escurecidos"; help: "Floors above drawn darkened over the current one."; cmd: "shade_floors_above"; open: "Shade floors above"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index c4d2c5f..5fa1093 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -63,6 +63,7 @@ DmeMenuBar {
+     property var cindersToolsHubPrefs
+     property var cindersBookmarksPrefs
+     property var cindersNotesPrefs
++    property var cindersRoomLibraryPrefs
+     // the bookmarks of the map for the Go to bookmark menu, read again when they change
+     property var cindersBookmarkRows: []
+     function cindersBookmarkText(slot) {
+@@ -1151,6 +1152,16 @@ DmeMenuBar {
+             enabled: menuBar.cindersNotesPrefs !== null && menuBar.cindersNotesPrefs !== undefined
+             onTriggered: menuBar.cindersNotesPrefs.showPins = !menuBar.cindersNotesPrefs.showPins
+         }
++        // Cinders of Chaos: the rooms and areas of the repository's area planner folder, placed as a paste
++        Action {
++            id: hotkeyAction_cinders_room_library
++            shortcut: menuBar.commandShortcut("cinders_room_library")
++            text: menuBar.mapView.cindersRuleLabel("roomLibrary")
++            checkable: true
++            checked: menuBar.cindersRoomLibraryPrefs ? menuBar.cindersRoomLibraryPrefs.shown : false
++            enabled: menuBar.cindersRoomLibraryPrefs !== null && menuBar.cindersRoomLibraryPrefs !== undefined
++            onTriggered: menuBar.cindersRoomLibraryPrefs.shown = !menuBar.cindersRoomLibraryPrefs.shown
++        }
+         DmeMenu {
+             title: menuBar.mapView.cindersRuleLabel("bookmarkGo")
+             Action {

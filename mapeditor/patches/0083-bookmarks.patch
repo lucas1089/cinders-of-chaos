@@ -1,0 +1,1098 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:02:00 +0000
+Subject: [PATCH 3/8] Bookmarks: named positions of the map, Ctrl+1 .. Ctrl+9
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The right-click menu of the map gains "Bookmark this position...
+(Marcar posição...)": a name is asked (empty: the position) and the
+tile is kept. View > "Bookmarks (Marcadores)" opens a dock with the
+list: Go (or a double-click), Rename in place, Up / Down and Delete.
+The first nine are the slots of Ctrl+1 .. Ctrl+9, also listed under
+View > "Go to bookmark (Ir para marcador)"; moving a row moves its slot.
+
+The list follows the open map: <map name>.bookmarks.json next to the
+.otbm is read when the map loads and written each time the list
+changes. A map with no file yet keeps the list until Save As gives it
+one.
+
+The rules (names trimmed, cut at 60 bytes on a UTF-8 boundary and kept
+unique with " (2)", positions checked, a cap of 500, the order, the
+slots, the file written and read back with bad entries skipped) are a
+plain C++17 header without Qt: editor/core/cindersbookmarks.h, on the
+JSON reader and writer of editor/core/cindersjson.h (0040).
+
+MapView gains cindersBookmarks(), cindersBookmarkAdd(),
+cindersBookmarkRename(), cindersBookmarkDelete(), cindersBookmarkMove(),
+cindersBookmarkGoTo(), cindersBookmarkSlot(),
+cindersBookmarksFollowMap() and the signal cindersBookmarksChanged()
+(editor/map/mapview_cindersbookmarks.cpp). New hotkey commands:
+cinders_bookmarks, unbound, and bookmark_1 .. bookmark_9 on
+Ctrl+1 .. Ctrl+9. The tools hub (0082) lists the dock.
+
+Result: nothing on the map changes; only the bookmarks file is written.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/core/cindersbookmarks.h                | 215 +++++++++++++
+ editor/core/hotkeysettings.cpp                |  10 +
+ editor/map/mapview.h                          |  13 +
+ editor/map/mapview_cinders_p.h                |   5 +
+ editor/map/mapview_cindersbookmarks.cpp       | 163 ++++++++++
+ editor/map/mapview_cindersrules.cpp           |   3 +
+ editor/qml/EditorScene.qml                    |  44 ++-
+ .../qml/components/CindersBookmarksPanel.qml  | 290 ++++++++++++++++++
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |  89 ++++++
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ 13 files changed, 840 insertions(+), 3 deletions(-)
+ create mode 100644 editor/core/cindersbookmarks.h
+ create mode 100644 editor/map/mapview_cindersbookmarks.cpp
+ create mode 100644 editor/qml/components/CindersBookmarksPanel.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 426ada1..fe7dead 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -214,6 +214,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindershuntroute.cpp
+     editor/map/mapview_cinderstowncheck.cpp
+     editor/map/mapview_cinderscommands.cpp
++    editor/map/mapview_cindersbookmarks.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -256,6 +257,7 @@ add_executable(DewralMapEditor
+     editor/core/cindershuntroute.h
+     editor/core/cinderstowncheck.h
+     editor/core/cinderspalette.h
++    editor/core/cindersbookmarks.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 225aceb..a8f8a2a 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -97,6 +97,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersMapDiffPanel.qml
+     editor/qml/components/CindersCommandPalette.qml
+     editor/qml/components/CindersToolsHubPanel.qml
++    editor/qml/components/CindersBookmarksPanel.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cindersbookmarks.h b/editor/core/cindersbookmarks.h
+new file mode 100644
+index 0000000..e5ce252
+--- /dev/null
++++ b/editor/core/cindersbookmarks.h
+@@ -0,0 +1,215 @@
++#ifndef CINDERSBOOKMARKS_H
++#define CINDERSBOOKMARKS_H
++
++// Bookmarks of a map in the map editor (Cinders of Chaos): named positions kept next to the map in
++// <map name>.bookmarks.json, read when the map loads and written when the list changes.
++//
++//  - a name is trimmed, its control characters become spaces, runs of spaces become one, and it is cut to kNameMax
++//    bytes at a UTF-8 letter boundary; an empty name becomes "x, y, z" of the position
++//  - two bookmarks never share a name: a taken name gets " (2)", " (3)"... (the case of ASCII letters ignored)
++//  - a position is x and y 0-65535, z 0-15; a list holds at most kListMax bookmarks
++//  - the first nine are the slots of Ctrl+1 .. Ctrl+9, in the order of the list; moving a row moves its slot
++//  - the file: {"version": 1, "bookmarks": [{"name": "...", "x": 1000, "y": 1000, "z": 7}, ...]}; reading skips an
++//    entry with no good position and counts it, cleans the names the same way and gives a repeated name its " (N)"
++//
++// Header only, plain C++17, no Qt; the JSON reader and writer are cindersjson.h (0040). Tested by
++// mapeditor/tools/bookmarks_core_test.cpp. The notes of 0084 reuse the name, position and move rules.
++
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cstddef>
++#include <string>
++#include <vector>
++
++namespace cinders_bookmarks {
++
++constexpr size_t kNameMax = 60;
++constexpr size_t kListMax = 500;
++constexpr int kSlots = 9;
++
++struct Bookmark {
++    std::string name;
++    int x = 0;
++    int y = 0;
++    int z = 7;
++};
++
++inline bool validPos(int x, int y, int z)
++{
++    return x >= 0 && x <= 65535 && y >= 0 && y <= 65535 && z >= 0 && z <= 15;
++}
++
++inline std::string posText(int x, int y, int z)
++{
++    return std::to_string(x) + ", " + std::to_string(y) + ", " + std::to_string(z);
++}
++
++// cut to at most `max` bytes without splitting a UTF-8 letter
++inline std::string cutUtf8(const std::string &s, size_t max)
++{
++    if (s.size() <= max) return s;
++    size_t n = max;
++    while (n > 0 && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) --n;
++    return s.substr(0, n);
++}
++
++// trimmed, control characters as spaces, one space between words, at most `max` bytes
++inline std::string cleanText(const std::string &text, size_t max)
++{
++    std::string out;
++    bool space = false;
++    for (char ch : text) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if (c < 0x20 || c == 0x7F || c == ' ') {
++            space = !out.empty();
++            continue;
++        }
++        if (space) out.push_back(' ');
++        space = false;
++        out.push_back(ch);
++    }
++    out = cutUtf8(out, max);
++    while (!out.empty() && out.back() == ' ') out.pop_back();
++    return out;
++}
++
++inline std::string cleanName(const std::string &name) { return cleanText(name, kNameMax); }
++
++inline std::string lowerAscii(std::string s)
++{
++    for (char &c : s)
++        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
++    return s;
++}
++
++// is the name taken by another bookmark than `skip`
++inline bool taken(const std::vector<Bookmark> &list, const std::string &name, int skip = -1)
++{
++    const std::string want = lowerAscii(name);
++    for (size_t i = 0; i < list.size(); ++i)
++        if (static_cast<int>(i) != skip && lowerAscii(list[i].name) == want) return true;
++    return false;
++}
++
++// the name a bookmark gets: cleaned, the position when empty, " (N)" when taken
++inline std::string uniqueName(const std::vector<Bookmark> &list, const std::string &wanted, int x, int y, int z, int skip = -1)
++{
++    std::string base = cleanName(wanted);
++    if (base.empty()) base = posText(x, y, z);
++    if (!taken(list, base, skip)) return base;
++    for (int n = 2;; ++n) {
++        const std::string tail = " (" + std::to_string(n) + ")";
++        const std::string name = cutUtf8(base, kNameMax - tail.size()) + tail;
++        if (!taken(list, name, skip)) return name;
++    }
++}
++
++// adds a bookmark at the end; its index, or -1 for a bad position or a full list
++inline int add(std::vector<Bookmark> &list, const std::string &name, int x, int y, int z)
++{
++    if (!validPos(x, y, z) || list.size() >= kListMax) return -1;
++    list.push_back({uniqueName(list, name, x, y, z), x, y, z});
++    return static_cast<int>(list.size()) - 1;
++}
++
++inline bool rename(std::vector<Bookmark> &list, int index, const std::string &name)
++{
++    if (index < 0 || index >= static_cast<int>(list.size())) return false;
++    Bookmark &b = list[static_cast<size_t>(index)];
++    const std::string next = uniqueName(list, name, b.x, b.y, b.z, index);
++    if (next == b.name) return false;
++    b.name = next;
++    return true;
++}
++
++template <typename T>
++inline bool removeAt(std::vector<T> &list, int index)
++{
++    if (index < 0 || index >= static_cast<int>(list.size())) return false;
++    list.erase(list.begin() + index);
++    return true;
++}
++
++// moves the row at `from` to `to` (both clamped into the list); true when the order changed
++template <typename T>
++inline bool moveRow(std::vector<T> &list, int from, int to)
++{
++    const int n = static_cast<int>(list.size());
++    if (from < 0 || from >= n || n == 0) return false;
++    to = std::max(0, std::min(n - 1, to));
++    if (from == to) return false;
++    T row = list[static_cast<size_t>(from)];
++    list.erase(list.begin() + from);
++    list.insert(list.begin() + to, row);
++    return true;
++}
++
++// the index of slot 1 .. 9 (Ctrl+1 .. Ctrl+9), -1 when the list is shorter or the slot is out of range
++inline int slotIndex(const std::vector<Bookmark> &list, int slot)
++{
++    if (slot < 1 || slot > kSlots || slot > static_cast<int>(list.size())) return -1;
++    return slot - 1;
++}
++
++inline std::string toJson(const std::vector<Bookmark> &list)
++{
++    cinders_json::Value root = cinders_json::Value::object();
++    root.set("version", cinders_json::Value::number(1));
++    cinders_json::Value arr = cinders_json::Value::array();
++    for (const Bookmark &b : list) {
++        cinders_json::Value o = cinders_json::Value::object();
++        o.set("name", cinders_json::Value::string(b.name));
++        o.set("x", cinders_json::Value::number(b.x));
++        o.set("y", cinders_json::Value::number(b.y));
++        o.set("z", cinders_json::Value::number(b.z));
++        arr.push(o);
++    }
++    root.set("bookmarks", arr);
++    return cinders_json::dump(root, 2) + "\n";
++}
++
++// a whole number field of an object, false when missing or not whole
++inline bool wholeField(const cinders_json::Value &o, const char *key, int &out)
++{
++    const cinders_json::Value *v = o.get(key);
++    if (!v || !v->isNumber() || v->num != static_cast<double>(static_cast<long long>(v->num))) return false;
++    if (v->num < -1e9 || v->num > 1e9) return false;
++    out = static_cast<int>(v->num);
++    return true;
++}
++
++struct ReadResult {
++    bool ok = false;
++    std::string error;
++    int skipped = 0;  // entries without a good position, repeats over the cap
++};
++
++inline ReadResult fromJson(const std::string &text, std::vector<Bookmark> &out)
++{
++    ReadResult r;
++    out.clear();
++    cinders_json::Value root;
++    if (!cinders_json::parse(text, root, &r.error)) return r;
++    const cinders_json::Value *arr = root.isObject() ? root.get("bookmarks") : nullptr;
++    if (!arr || !arr->isArray()) {
++        r.error = "no \"bookmarks\" list";
++        return r;
++    }
++    for (const cinders_json::Value &o : arr->arr) {
++        int x = 0, y = 0, z = 0;
++        if (!o.isObject() || !wholeField(o, "x", x) || !wholeField(o, "y", y) || !wholeField(o, "z", z) || !validPos(x, y, z)
++            || out.size() >= kListMax) {
++            ++r.skipped;
++            continue;
++        }
++        add(out, o.stringOr("name", ""), x, y, z);
++    }
++    r.ok = true;
++    return r;
++}
++
++} // namespace cinders_bookmarks
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index cb655af..2174315 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -120,6 +120,16 @@ const Command commands[] = {
+     {"show_grid", "Show grid", "View", "Shift+G", "editor"},
+     {"command_palette", "Command Palette", "View", "Ctrl+Shift+P", "window"},
+     {"cinders_tools", "Cinders Tools", "View", "", "window"},
++    {"cinders_bookmarks", "Bookmarks", "View", "", "window"},
++    {"bookmark_1", "Go to Bookmark 1", "View", "Ctrl+1", "editor"},
++    {"bookmark_2", "Go to Bookmark 2", "View", "Ctrl+2", "editor"},
++    {"bookmark_3", "Go to Bookmark 3", "View", "Ctrl+3", "editor"},
++    {"bookmark_4", "Go to Bookmark 4", "View", "Ctrl+4", "editor"},
++    {"bookmark_5", "Go to Bookmark 5", "View", "Ctrl+5", "editor"},
++    {"bookmark_6", "Go to Bookmark 6", "View", "Ctrl+6", "editor"},
++    {"bookmark_7", "Go to Bookmark 7", "View", "Ctrl+7", "editor"},
++    {"bookmark_8", "Go to Bookmark 8", "View", "Ctrl+8", "editor"},
++    {"bookmark_9", "Go to Bookmark 9", "View", "Ctrl+9", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index c707593..1eac1c7 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1158,6 +1158,16 @@ public:
+     Q_INVOKABLE QVariantList cindersCommandMatch(const QString &query, const QVariantList &entries, const QStringList &recent, int limit);
+     Q_INVOKABLE QStringList cindersCommandRecent(const QStringList &recent, const QString &key);
+     Q_INVOKABLE QVariantMap cindersSplitLabel(const QString &text) const;
++    // Cinders of Chaos: bookmarks of the map (editor/core/cindersbookmarks.h), kept in <map>.bookmarks.json next to the
++    // map, read when it loads and written on every change; slots 1-9 are the first nine (Ctrl+1 .. Ctrl+9)
++    Q_INVOKABLE QVariantList cindersBookmarks();
++    Q_INVOKABLE QVariantMap cindersBookmarkAdd(const QString &name, int x, int y, int z);
++    Q_INVOKABLE bool cindersBookmarkRename(int index, const QString &name);
++    Q_INVOKABLE bool cindersBookmarkDelete(int index);
++    Q_INVOKABLE bool cindersBookmarkMove(int from, int to);
++    Q_INVOKABLE bool cindersBookmarkGoTo(int index);
++    Q_INVOKABLE bool cindersBookmarkSlot(int slot);
++    Q_INVOKABLE void cindersBookmarksFollowMap(bool newMap);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1206,6 +1216,7 @@ signals:
+     void cindersWaterChanged();
+     void cindersLinkChanged();
+     void cindersZonesUpdated();
++    void cindersBookmarksChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+     void generationStrokeFinished();
+@@ -1587,6 +1598,8 @@ private:
+     // the rule cores (O839, mapview_cinders*.cpp): their state, the box of the running stroke for the auto rules, the
+     // grid of a box of the map as the cores see it, and one undo step round a rule edit
+     CindersRuleState &cindersState();
++    bool cindersBookmarksWrite();
++    void cindersBookmarksChangedNow();
+     std::shared_ptr<CindersRuleState> m_cindersState;
+     bool m_autoRulesWhilePainting = false;
+     QString m_cindersStatus;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 028696a..369fa47 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -43,6 +43,7 @@
+ #include "cindersportalgraph.h"
+ #include "cindershuntroute.h"
+ #include "cinderstowncheck.h"
++#include "cindersbookmarks.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -128,6 +129,10 @@ struct CindersRuleState {
+     QString idCsv;
+     // the marks layers of the last map compare, one a floor
+     std::vector<std::string> mapDiffLayers;
++    // the bookmarks of the map (<map>.bookmarks.json), the map they belong to, not written yet (a map with no file)
++    std::vector<cinders_bookmarks::Bookmark> bookmarks;
++    QString bookmarksMap;
++    bool bookmarksDirty = false;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersbookmarks.cpp b/editor/map/mapview_cindersbookmarks.cpp
+new file mode 100644
+index 0000000..766f92f
+--- /dev/null
++++ b/editor/map/mapview_cindersbookmarks.cpp
+@@ -0,0 +1,163 @@
++// Cinders of Chaos: bookmarks of the map (right-click "Bookmark this position (Marcar posição)", the Bookmarks dock,
++// Ctrl+1 .. Ctrl+9). The list follows the open map: <map name>.bookmarks.json next to the .otbm is read when the map
++// loads and written each time the list changes. The rules (names, positions, order, slots, the file) are
++// editor/core/cindersbookmarks.h. Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QFile>
++#include <QFileInfo>
++#include <QSaveFile>
++
++namespace cbm = cinders_bookmarks;
++
++namespace {
++
++QString bookmarksPath(const QString &mapPath)
++{
++    const QFileInfo info(mapPath);
++    return info.dir().filePath(info.completeBaseName() + QStringLiteral(".bookmarks.json"));
++}
++
++} // namespace
++
++// the list as rows for the dock: [{name, x, y, z, slot}] (slot 1-9 for the first nine, else 0)
++QVariantList MapView::cindersBookmarks()
++{
++    QVariantList out;
++    if (!m_cindersState) return out;
++    const std::vector<cbm::Bookmark> &list = m_cindersState->bookmarks;
++    for (size_t i = 0; i < list.size(); ++i) {
++        const cbm::Bookmark &b = list[i];
++        out.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(b.name)},
++                               {QStringLiteral("x"), b.x},
++                               {QStringLiteral("y"), b.y},
++                               {QStringLiteral("z"), b.z},
++                               {QStringLiteral("slot"), i < static_cast<size_t>(cbm::kSlots) ? static_cast<int>(i) + 1 : 0}});
++    }
++    return out;
++}
++
++// writes the list next to the map; a map not saved yet keeps it until it has a file
++bool MapView::cindersBookmarksWrite()
++{
++    CindersRuleState &st = cindersState();
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++    if (mapPath.isEmpty()) {
++        st.bookmarksDirty = true;
++        return false;
++    }
++    const QString target = bookmarksPath(mapPath);
++    if (st.bookmarks.empty() && !QFile::exists(target)) {
++        st.bookmarksDirty = false;
++        return true;
++    }
++    QSaveFile file(target);
++    if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(cbm::toJson(st.bookmarks))) < 0 || !file.commit()) {
++        st.bookmarksDirty = true;
++        setCindersStatus(QStringLiteral("Bookmarks: cannot write %1.").arg(target));
++        return false;
++    }
++    st.bookmarksDirty = false;
++    return true;
++}
++
++void MapView::cindersBookmarksChangedNow()
++{
++    cindersBookmarksWrite();
++    emit cindersBookmarksChanged();
++}
++
++QVariantMap MapView::cindersBookmarkAdd(const QString &name, int x, int y, int z)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    CindersRuleState &st = cindersState();
++    const int index = cbm::add(st.bookmarks, name.toStdString(), x, y, z);
++    if (index < 0) {
++        result.insert(QStringLiteral("error"), cbm::validPos(x, y, z) ? QStringLiteral("The list is full (%1 bookmarks).").arg(cbm::kListMax)
++                                                                       : QStringLiteral("Not a map position."));
++        return result;
++    }
++    cindersBookmarksChangedNow();
++    const QString saved = QString::fromStdString(st.bookmarks[static_cast<size_t>(index)].name);
++    setCindersStatus(QStringLiteral("Bookmark \"%1\" at %2, %3, %4.").arg(saved).arg(x).arg(y).arg(z));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("index"), index);
++    result.insert(QStringLiteral("name"), saved);
++    return result;
++}
++
++bool MapView::cindersBookmarkRename(int index, const QString &name)
++{
++    if (!m_cindersState || !cbm::rename(m_cindersState->bookmarks, index, name.toStdString())) return false;
++    cindersBookmarksChangedNow();
++    return true;
++}
++
++bool MapView::cindersBookmarkDelete(int index)
++{
++    if (!m_cindersState || !cbm::removeAt(m_cindersState->bookmarks, index)) return false;
++    cindersBookmarksChangedNow();
++    return true;
++}
++
++bool MapView::cindersBookmarkMove(int from, int to)
++{
++    if (!m_cindersState || !cbm::moveRow(m_cindersState->bookmarks, from, to)) return false;
++    cindersBookmarksChangedNow();
++    return true;
++}
++
++bool MapView::cindersBookmarkGoTo(int index)
++{
++    if (!m_cindersState || index < 0 || index >= static_cast<int>(m_cindersState->bookmarks.size())) return false;
++    const cbm::Bookmark &b = m_cindersState->bookmarks[static_cast<size_t>(index)];
++    centerOnPosition(b.x, b.y, b.z);
++    return true;
++}
++
++// Ctrl+1 .. Ctrl+9
++bool MapView::cindersBookmarkSlot(int slot)
++{
++    if (!m_cindersState) return false;
++    const int index = cbm::slotIndex(m_cindersState->bookmarks, slot);
++    if (index < 0) {
++        setCindersStatus(QStringLiteral("No bookmark %1 (Nenhum marcador %1).").arg(slot));
++        return false;
++    }
++    return cindersBookmarkGoTo(index);
++}
++
++// newMap: a map was loaded, its own list is read (an empty list when it has none); else the map got a file (Save As):
++// the list stays and is written next to it
++void MapView::cindersBookmarksFollowMap(bool newMap)
++{
++    CindersRuleState &st = cindersState();
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++    if (!newMap) {
++        if (mapPath == st.bookmarksMap) return;
++        st.bookmarksMap = mapPath;
++        if (!st.bookmarks.empty() || st.bookmarksDirty) cindersBookmarksWrite();
++        return;
++    }
++    st.bookmarks.clear();
++    st.bookmarksDirty = false;
++    st.bookmarksMap = mapPath;
++    const QString path = mapPath.isEmpty() ? QString() : bookmarksPath(mapPath);
++    if (!path.isEmpty() && QFile::exists(path)) {
++        QFile file(path);
++        if (!file.open(QIODevice::ReadOnly)) {
++            setCindersStatus(QStringLiteral("Bookmarks: cannot read %1.").arg(path));
++        } else {
++            const cbm::ReadResult r = cbm::fromJson(file.readAll().toStdString(), st.bookmarks);
++            if (!r.ok) setCindersStatus(QStringLiteral("Bookmarks: %1 is not a bookmarks file (%2).").arg(path, QString::fromStdString(r.error)));
++            else if (r.skipped > 0) setCindersStatus(QStringLiteral("Bookmarks: %1 entries without a good position skipped.").arg(r.skipped));
++        }
++    }
++    emit cindersBookmarksChanged();
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 2645efe..c118ecf 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -82,6 +82,9 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("townCheck")) return {"Check towns", "Verificar cidades"};
+     if (key == QLatin1String("commandPalette")) return {"Command palette", "Paleta de comandos"};
+     if (key == QLatin1String("toolsHub")) return {"Cinders tools", "Ferramentas Cinders"};
++    if (key == QLatin1String("bookmarks")) return {"Bookmarks", "Marcadores"};
++    if (key == QLatin1String("bookmarkHere")) return {"Bookmark this position...", "Marcar posição..."};
++    if (key == QLatin1String("bookmarkGo")) return {"Go to bookmark", "Ir para marcador"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index bc2daa0..ff20085 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -416,6 +416,7 @@ DmeWindow {
+         cindersTownCheckDialog: cindersTownCheckDialog
+         cindersCommandPalette: cindersCommandPalette
+         cindersToolsHubPrefs: cindersToolsHubPrefs
++        cindersBookmarksPrefs: cindersBookmarksPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+         cindersMapStatsDialog: cindersMapStatsDialog
+@@ -672,11 +673,29 @@ DmeWindow {
+     }
+     readonly property bool cindersToolsHubDocked: cindersToolsHubPrefs.shown && app.started && cindersToolsHubPrefs.side !== "float"
+     readonly property real cindersToolsHubWidth: Math.min(Math.max(320, cindersToolsHubPrefs.width), Math.max(320, root.width / 3))
++    // Cinders of Chaos: the Bookmarks dock
++    Settings {
++        id: cindersBookmarksPrefs
++        category: "cindersBookmarks"
++        property bool shown: false
++        property string side: "right"
++        property int width: 300
++        property int floatX: 180
++        property int floatY: 140
++    }
++    readonly property bool cindersBookmarksDocked: cindersBookmarksPrefs.shown && app.started && cindersBookmarksPrefs.side !== "float"
++    readonly property real cindersBookmarksWidth: Math.min(Math.max(260, cindersBookmarksPrefs.width), Math.max(260, root.width / 3))
+     // the zones of a map are read when it loads (<map>.zones.json) and written when it is saved by hand and they changed
+     Connections {
+         target: Backend.otbmReader
+-        function onLoadedChanged() { workspace.mapView.cindersZonesFollowMap(true); }
+-        function onFilePathChanged() { workspace.mapView.cindersZonesFollowMap(false); }
++        function onLoadedChanged() {
++            workspace.mapView.cindersZonesFollowMap(true);
++            workspace.mapView.cindersBookmarksFollowMap(true);
++        }
++        function onFilePathChanged() {
++            workspace.mapView.cindersZonesFollowMap(false);
++            workspace.mapView.cindersBookmarksFollowMap(false);
++        }
+         function onActivitySave(automatic, success) {
+             if (!automatic && success)
+                 workspace.mapView.cindersZonesSaveIfChanged();
+@@ -702,7 +721,8 @@ DmeWindow {
+                                      +(cindersMapDiffDocked && cindersMapDiffPrefs.side==="right" ? cindersMapDiffWidth+6 : 0)
+     // Cinders of Chaos: the docks from the tools hub on sit after the ones above, in this order: [docked, side, width]
+     readonly property var cindersLaterDocks: [
+-        [cindersToolsHubDocked, cindersToolsHubPrefs.side, cindersToolsHubWidth]
++        [cindersToolsHubDocked, cindersToolsHubPrefs.side, cindersToolsHubWidth],
++        [cindersBookmarksDocked, cindersBookmarksPrefs.side, cindersBookmarksWidth]
+     ]
+     // the width the first `count` later docks take on one side
+     function cindersLaterOffset(side, count) {
+@@ -925,6 +945,23 @@ DmeWindow {
+                       : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 0) - width
+         y: floating ? Math.min(cindersToolsHubPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersBookmarksPanel {
++        id: cindersBookmarksPanel
++        objectName: "cindersBookmarksPanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersBookmarksPrefs
++        visible: cindersBookmarksPrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 320 : root.cindersBookmarksWidth
++        height: floating ? Math.min(480, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersBookmarksPrefs.floatX, root.width - 120)
++                    : cindersBookmarksPrefs.side === "left"
++                      ? root.cindersMapLeft80 + root.cindersLaterOffset("left", 1)
++                      : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 1) - width
++        y: floating ? Math.min(cindersBookmarksPrefs.floatY, root.height - 80) : root.paletteTop
++    }
+     Item {
+         id:previewDockHost
+         objectName:"previewDockHost"
+@@ -1313,6 +1350,7 @@ DmeWindow {
+             cindersReachPrefs.shown = true;
+             cindersReachPanel.runFrom(x, y);
+         }
++        onCindersBookmarkRequested: (x, y, z) => cindersBookmarksPanel.addAt(x, y, z)
+         onCindersRouteEntranceRequested: (x, y) => {
+             cindersHuntRoutePrefs.entranceX = x;
+             cindersHuntRoutePrefs.entranceY = y;
+diff --git a/editor/qml/components/CindersBookmarksPanel.qml b/editor/qml/components/CindersBookmarksPanel.qml
+new file mode 100644
+index 0000000..68c7402
+--- /dev/null
++++ b/editor/qml/components/CindersBookmarksPanel.qml
+@@ -0,0 +1,290 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: the Bookmarks dock (View > "Bookmarks (Marcadores)"). Named positions of the map, kept in
++// <map>.bookmarks.json next to it (editor/core/cindersbookmarks.h). A double-click or Go goes to a bookmark; Rename,
++// the arrows and Delete change the list, which is written at once. The first nine are Ctrl+1 .. Ctrl+9. The right-click
++// menu of the map adds one ("Bookmark this position (Marcar posição)"). Docked left or right of the map, or floating.
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var rows: []
++    property int current: -1
++    property int editing: -1
++    readonly property bool floating: prefs.side === "float"
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    function reload() {
++        rows = mapCtrl.cindersBookmarks();
++        if (current >= rows.length)
++            current = rows.length - 1;
++    }
++    // the right-click menu: ask a name for a new bookmark at the tile
++    function addAt(x, y, z) {
++        namePopup.px = x;
++        namePopup.py = y;
++        namePopup.pz = z;
++        nameField.text = "";
++        namePopup.open();
++        nameField.forceActiveFocus();
++    }
++    function finishAdd() {
++        const r = mapCtrl.cindersBookmarkAdd(nameField.text, namePopup.px, namePopup.py, namePopup.pz);
++        namePopup.close();
++        if (!r.success && appCtrl)
++            appCtrl.showToast("Bookmark: " + r.error);
++        else if (r.success)
++            current = r.index;
++    }
++    function move(delta) {
++        if (current < 0)
++            return;
++        const to = current + delta;
++        if (mapCtrl.cindersBookmarkMove(current, to))
++            current = Math.max(0, Math.min(rows.length - 1, to));
++    }
++
++    Connections {
++        target: panel.mapCtrl
++        function onCindersBookmarksChanged() {
++            panel.reload();
++        }
++    }
++    Component.onCompleted: reload()
++
++    Popup {
++        id: namePopup
++        property int px: 0
++        property int py: 0
++        property int pz: 7
++        parent: Overlay.overlay
++        x: Math.round(((parent ? parent.width : 800) - width) / 2)
++        y: 120
++        width: 340
++        modal: true
++        focus: true
++        padding: 10
++        background: Rectangle {
++            color: "#0d1117"
++            border.color: "#30363d"
++            radius: 6
++        }
++        contentItem: Column {
++            spacing: 8
++            Text {
++                text: "Bookmark this position (Marcar posição): " + namePopup.px + ", " + namePopup.py + ", " + namePopup.pz
++                color: "#e6edf3"
++                font.bold: true
++                width: parent.width
++                wrapMode: Text.Wrap
++            }
++            TextField {
++                id: nameField
++                width: parent.width
++                placeholderText: "Name (Nome), empty: the position"
++                color: "#e6edf3"
++                placeholderTextColor: "#6e7681"
++                maximumLength: 60
++                background: Rectangle {
++                    color: "#161b22"
++                    border.color: nameField.activeFocus ? "#1f6feb" : "#30363d"
++                    radius: 4
++                }
++                Keys.onReturnPressed: panel.finishAdd()
++                Keys.onEnterPressed: panel.finishAdd()
++            }
++            Row {
++                spacing: 6
++                DmeButton {
++                    text: "Add (Adicionar)"
++                    onClicked: panel.finishAdd()
++                }
++                DmeButton {
++                    text: "Cancel"
++                    onClicked: namePopup.close()
++                }
++            }
++        }
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                width: parent.width - 130
++                elide: Text.ElideRight
++                text: panel.mapCtrl.cindersRuleLabel("bookmarks")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "x"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        Flow {
++            width: parent.width
++            spacing: 4
++            DmeButton {
++                text: "Go (Ir)"
++                enabled: panel.current >= 0
++                onClicked: panel.mapCtrl.cindersBookmarkGoTo(panel.current)
++            }
++            DmeButton {
++                text: "Rename (Renomear)"
++                enabled: panel.current >= 0
++                onClicked: panel.editing = panel.current
++            }
++            DmeButton {
++                text: "Up"
++                width: 40
++                enabled: panel.current > 0
++                onClicked: panel.move(-1)
++            }
++            DmeButton {
++                text: "Down"
++                width: 52
++                enabled: panel.current >= 0 && panel.current < panel.rows.length - 1
++                onClicked: panel.move(1)
++            }
++            DmeButton {
++                text: "Delete (Excluir)"
++                enabled: panel.current >= 0
++                onClicked: panel.mapCtrl.cindersBookmarkDelete(panel.current)
++            }
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.Wrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: panel.rows.length === 0 ? "No bookmarks. Right-click the map: Bookmark this position (Marcar posição)."
++                                          : panel.rows.length + " bookmarks. Ctrl+1 .. Ctrl+9 go to the first nine."
++        }
++        ListView {
++            id: list_
++            width: parent.width
++            height: parent.height - y
++            clip: true
++            model: panel.rows
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: row
++                required property var modelData
++                required property int index
++                width: list_.width
++                height: 30
++                color: panel.current === index ? "#1f6feb55" : (index % 2 ? "#161b22" : "transparent")
++                Text {
++                    id: slotText
++                    x: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    width: 46
++                    text: row.modelData.slot > 0 ? "Ctrl+" + row.modelData.slot : ""
++                    color: "#58a6ff"
++                    font.pixelSize: 10
++                }
++                Text {
++                    visible: panel.editing !== row.index
++                    anchors.left: slotText.right
++                    anchors.right: posText.left
++                    anchors.rightMargin: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    elide: Text.ElideRight
++                    text: row.modelData.name
++                    color: "#e6edf3"
++                    font.pixelSize: 12
++                }
++                TextField {
++                    id: renameField
++                    visible: panel.editing === row.index
++                    anchors.left: slotText.right
++                    anchors.right: posText.left
++                    anchors.rightMargin: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    height: 24
++                    maximumLength: 60
++                    text: row.modelData.name
++                    color: "#e6edf3"
++                    background: Rectangle {
++                        color: "#161b22"
++                        border.color: "#1f6feb"
++                        radius: 3
++                    }
++                    onVisibleChanged: if (visible) {
++                        text = row.modelData.name;
++                        forceActiveFocus();
++                        selectAll();
++                    }
++                    Keys.onReturnPressed: {
++                        panel.editing = -1;
++                        panel.mapCtrl.cindersBookmarkRename(row.index, text);
++                    }
++                    Keys.onEnterPressed: {
++                        panel.editing = -1;
++                        panel.mapCtrl.cindersBookmarkRename(row.index, text);
++                    }
++                    Keys.onEscapePressed: panel.editing = -1
++                }
++                Text {
++                    id: posText
++                    anchors.right: parent.right
++                    anchors.rightMargin: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: row.modelData.x + ", " + row.modelData.y + ", " + row.modelData.z
++                    color: "#8b949e"
++                    font.pixelSize: 10
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    enabled: panel.editing !== row.index
++                    onClicked: panel.current = row.index
++                    onDoubleClicked: {
++                        panel.current = row.index;
++                        panel.mapCtrl.cindersBookmarkGoTo(row.index);
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index b5932dd..824e145 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -73,6 +73,7 @@ Rectangle {
+         // Data
+         ListElement { group: "Data (Dados)"; en: "Action and unique IDs"; pt: "IDs de ação e únicos"; help: "Every action and unique id of the map against the server data and the reserved ranges."; cmd: "action_unique_ids"; open: "Action and unique IDs"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Export area plan"; pt: "Exportar plano de área"; help: "The selection written as an area plan for the area planner (File > Export)."; cmd: "export_area_plan"; open: "Export area plan"; toggle: ""; where: "" }
++        ListElement { group: "Data (Dados)"; en: "Bookmarks"; pt: "Marcadores"; help: "Named positions of the map, kept next to it; Ctrl+1 .. Ctrl+9 go to the first nine."; cmd: "cinders_bookmarks"; open: "Bookmarks"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Auto rule groups"; pt: "Grupos de regras automáticas"; help: "Turn groups of auto rules on or off, reload them from the files."; cmd: ""; open: ""; toggle: ""; where: "Tools > Auto rule groups" }
+         ListElement { group: "Data (Dados)"; en: "Item cards"; pt: "Cartões de item"; help: "Kind, properties, minimap colour and decay chain of an item in the palette."; cmd: ""; open: ""; toggle: ""; where: "Brush palette: hover an item" }
+         ListElement { group: "Data (Dados)"; en: "Shade floors above"; pt: "Andares acima escurecidos"; help: "Floors above drawn darkened over the current one."; cmd: "shade_floors_above"; open: "Shade floors above"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 212d7cb..a343a17 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -61,6 +61,19 @@ DmeMenuBar {
+     property var cindersTownCheckDialog
+     property var cindersCommandPalette
+     property var cindersToolsHubPrefs
++    property var cindersBookmarksPrefs
++    // the bookmarks of the map for the Go to bookmark menu, read again when they change
++    property var cindersBookmarkRows: []
++    function cindersBookmarkText(slot) {
++        const row = cindersBookmarkRows[slot - 1];
++        return slot + ": " + (row ? row.name : "-");
++    }
++    Connections {
++        target: menuBar.mapView
++        function onCindersBookmarksChanged() {
++            menuBar.cindersBookmarkRows = menuBar.mapView.cindersBookmarks();
++        }
++    }
+     property var cindersPresaveDialog
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+@@ -1098,6 +1111,82 @@ DmeMenuBar {
+             enabled: menuBar.cindersToolsHubPrefs !== null && menuBar.cindersToolsHubPrefs !== undefined
+             onTriggered: menuBar.cindersToolsHubPrefs.shown = !menuBar.cindersToolsHubPrefs.shown
+         }
++        // Cinders of Chaos: named positions of the map (<map>.bookmarks.json); the first nine are Ctrl+1 .. Ctrl+9
++        Action {
++            id: hotkeyAction_cinders_bookmarks
++            shortcut: menuBar.commandShortcut("cinders_bookmarks")
++            text: menuBar.mapView.cindersRuleLabel("bookmarks")
++            checkable: true
++            checked: menuBar.cindersBookmarksPrefs ? menuBar.cindersBookmarksPrefs.shown : false
++            enabled: menuBar.cindersBookmarksPrefs !== null && menuBar.cindersBookmarksPrefs !== undefined
++            onTriggered: menuBar.cindersBookmarksPrefs.shown = !menuBar.cindersBookmarksPrefs.shown
++        }
++        DmeMenu {
++            title: menuBar.mapView.cindersRuleLabel("bookmarkGo")
++            Action {
++                id: hotkeyAction_bookmark_1
++                shortcut: menuBar.commandShortcut("bookmark_1")
++                text: menuBar.cindersBookmarkText(1)
++                enabled: menuBar.cindersBookmarkRows.length >= 1
++                onTriggered: menuBar.mapView.cindersBookmarkSlot(1)
++            }
++            Action {
++                id: hotkeyAction_bookmark_2
++                shortcut: menuBar.commandShortcut("bookmark_2")
++                text: menuBar.cindersBookmarkText(2)
++                enabled: menuBar.cindersBookmarkRows.length >= 2
++                onTriggered: menuBar.mapView.cindersBookmarkSlot(2)
++            }
++            Action {
++                id: hotkeyAction_bookmark_3
++                shortcut: menuBar.commandShortcut("bookmark_3")
++                text: menuBar.cindersBookmarkText(3)
++                enabled: menuBar.cindersBookmarkRows.length >= 3
++                onTriggered: menuBar.mapView.cindersBookmarkSlot(3)
++            }
++            Action {
++                id: hotkeyAction_bookmark_4
++                shortcut: menuBar.commandShortcut("bookmark_4")
++                text: menuBar.cindersBookmarkText(4)
++                enabled: menuBar.cindersBookmarkRows.length >= 4
++                onTriggered: menuBar.mapView.cindersBookmarkSlot(4)
++            }
++            Action {
++                id: hotkeyAction_bookmark_5
++                shortcut: menuBar.commandShortcut("bookmark_5")
++                text: menuBar.cindersBookmarkText(5)
++                enabled: menuBar.cindersBookmarkRows.length >= 5
++                onTriggered: menuBar.mapView.cindersBookmarkSlot(5)
++            }
++            Action {
++                id: hotkeyAction_bookmark_6
++                shortcut: menuBar.commandShortcut("bookmark_6")
++                text: menuBar.cindersBookmarkText(6)
++                enabled: menuBar.cindersBookmarkRows.length >= 6
++                onTriggered: menuBar.mapView.cindersBookmarkSlot(6)
++            }
++            Action {
++                id: hotkeyAction_bookmark_7
++                shortcut: menuBar.commandShortcut("bookmark_7")
++                text: menuBar.cindersBookmarkText(7)
++                enabled: menuBar.cindersBookmarkRows.length >= 7
++                onTriggered: menuBar.mapView.cindersBookmarkSlot(7)
++            }
++            Action {
++                id: hotkeyAction_bookmark_8
++                shortcut: menuBar.commandShortcut("bookmark_8")
++                text: menuBar.cindersBookmarkText(8)
++                enabled: menuBar.cindersBookmarkRows.length >= 8
++                onTriggered: menuBar.mapView.cindersBookmarkSlot(8)
++            }
++            Action {
++                id: hotkeyAction_bookmark_9
++                shortcut: menuBar.commandShortcut("bookmark_9")
++                text: menuBar.cindersBookmarkText(9)
++                enabled: menuBar.cindersBookmarkRows.length >= 9
++                onTriggered: menuBar.mapView.cindersBookmarkSlot(9)
++            }
++        }
+         MenuSeparator {}
+         Action {
+             text: "Weather preview"
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 6420fb9..a0c4492 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -30,6 +30,7 @@ Item {
+     signal cindersPlateauRequested()
+     signal cindersSpawnFillRequested()
+     signal cindersRouteEntranceRequested(int x, int y)
++    signal cindersBookmarkRequested(int x, int y, int z)
+     readonly property bool githubUi: Backend.uiTheme.style !== "classic"
+                                      && Backend.uiTheme.style !== "windows-classic"
+                                      && Backend.uiTheme.style !== "fluent-dark" && Backend.uiTheme.style !== "tibia-ui"
+@@ -409,6 +410,12 @@ Item {
+                 enabled: Backend.otbmReader.loaded
+                 onTriggered: workspace.cindersReachFromRequested(mapArea.ctx.x, mapArea.ctx.y)
+             }
++            // Cinders of Chaos: a named bookmark of this tile (the Bookmarks dock asks the name)
++            Action {
++                text: mapView.cindersRuleLabel("bookmarkHere")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: workspace.cindersBookmarkRequested(mapArea.ctx.x, mapArea.ctx.y, mapArea.ctx.z)
++            }
+             // Cinders of Chaos: the entrance of Plan hunt route
+             Action {
+                 text: mapView.cindersRuleLabel("routeEntranceHere")
