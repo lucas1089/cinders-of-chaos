@@ -54,6 +54,77 @@ return {
 		corridorBonus = 25 -- score added to a run with no end on a plan path (lower wins; 10 per water tile)
 	},
 
+	-- the Sky continent, a ruined heaven (O857, owner 2026-12-04 "um céu em ruínas ... onde o Céu perdeu"): the grounds,
+	-- borders, void edge faces, decoration and walls of client pair 97 (client/tools/sprites/gen_ruined_heaven.py; ids:
+	-- data/lib/chaos_ruined_heaven_ids.lua, server id = client id + 4000). areagen_core.lua "sky (O857)": the parts below
+	-- join cfg only when a def asks for a theme of `themes` here, and only with opts.clientPair at least `pair`; a def of
+	-- another theme never touches cfg, so every held plan keeps its bytes. z: the void under everything (the floors' faces
+	-- hang on it), then cloud, marble, ash, rot and blood (the higher family draws its lip over the lower one).
+	sky = {
+		pair = 97,
+		families = {
+			sky_void = {z = 40, grounds = {{49279, 3}, {49280, 1}}, walk = false},
+			sky_cloud = {z = 3100, grounds = {{49273, 2}, {49274, 2}, {49275, 1}}},
+			sky_marble = {z = 3200, grounds = {{49264, 3}, {49265, 1}, {49266, 2}}},
+			sky_ash = {z = 3300, grounds = {{49276, 2}, {49277, 2}, {49278, 1}}},
+			sky_rot = {z = 3400, grounds = {{49267, 2}, {49268, 2}, {49269, 1}}},
+			sky_blood = {z = 3500, grounds = {{49270, 1}, {49271, 2}, {49272, 2}}}
+		},
+		-- borders[over][under]: a floor's lip over a lower sky floor; over the void the broken edge of the floor hangs
+		borders = {
+			sky_cloud = {sky_void = "sky_void_face", ["*"] = "sky_cloud_lip"},
+			sky_marble = {sky_void = "sky_void_face", ["*"] = "sky_marble_lip"},
+			sky_ash = {sky_void = "sky_void_face", ["*"] = "sky_ash_lip"},
+			sky_rot = {sky_void = "sky_void_face", ["*"] = "sky_rot_lip"},
+			sky_blood = {sky_void = "sky_void_face", ["*"] = "sky_blood_lip"}
+		},
+		pieces = {
+			sky_marble_lip = {n = 49281, e = 49282, s = 49283, w = 49284, cnw = 49285, cne = 49286, csw = 49287, cse = 49288,
+				dnw = 49289, dne = 49290, dse = 49291, dsw = 49292},
+			sky_rot_lip = {n = 49293, e = 49294, s = 49295, w = 49296, cnw = 49297, cne = 49298, csw = 49299, cse = 49300,
+				dnw = 49301, dne = 49302, dse = 49303, dsw = 49304},
+			sky_blood_lip = {n = 49305, e = 49306, s = 49307, w = 49308, cnw = 49309, cne = 49310, csw = 49311, cse = 49312,
+				dnw = 49313, dne = 49314, dse = 49315, dsw = 49316},
+			sky_cloud_lip = {n = 49317, e = 49318, s = 49319, w = 49320, cnw = 49321, cne = 49322, csw = 49323, cse = 49324,
+				dnw = 49325, dne = 49326, dse = 49327, dsw = 49328},
+			sky_ash_lip = {n = 49329, e = 49330, s = 49331, w = 49332, cnw = 49333, cne = 49334, csw = 49335, cse = 49336,
+				dnw = 49337, dne = 49338, dse = 49339, dsw = 49340},
+			-- the faces hang only south and east of a floor: a floor north (n, and dne with the east side) gives the south
+			-- face, a floor west (w, and dsw with the south side) the east face, both the inner bend, only the north-west
+			-- the outer corner; the other pieces stay empty (gen_ruined_heaven.py void_edge_piece)
+			sky_void_face = {n = 49341, dne = 49342, w = 49344, dsw = 49345, dnw = 49347, cnw = 49348}
+		},
+		walls = {
+			sky = {horizontal = {{49363, 3}, {49364, 2}}, vertical = {{49365, 1}}, corner = {{49366, 1}}, pole = {{49367, 1}}}
+		},
+		themes = {
+			-- the ruined heaven (biome sky_ruin of the world generator): cracked sky marble over the void, blood-soaked and
+			-- rotting gilded floors, ash and a grey sickly cloud in patches; feathers, blood, gold rubble, glass and chains
+			-- on the floor, broken pillars and a headless angel in the way, the broken halo and the burnt altar flicker
+			sky_ruin = {
+				floor = "sky_marble", rock = "sky_void", rimWidth = 2, wall = "sky",
+				roomFloors = {"sky_marble", "sky_blood", "sky_rot"}, bossFloor = "sky_blood",
+				patches = {
+					{family = "sky_blood", share = 0.07, radius = {2, 3}},
+					{family = "sky_rot", share = 0.05, radius = {2, 4}},
+					{family = "sky_ash", share = 0.05, radius = {2, 3}},
+					{family = "sky_cloud", share = 0.04, radius = {2, 4}}
+				},
+				decor = {
+					share = 0.09,
+					scatter = {{49352, 4}, {49355, 3}, {49356, 2}, {49353, 2}, {49361, 1}, {49362, 1}, {49354, 1}},
+					clusters = {
+						{per1000 = 5, size = {3, 5}, radius = 1, items = {{49352, 3}, {49355, 2}, {49354, 1}}},
+						{per1000 = 4, size = {2, 4}, radius = 1, items = {{49353, 2}, {49361, 1}, {49362, 1}}}
+					}
+				},
+				obstacles = {share = 0.008, items = {{49349, 3}, {49350, 2}, {49351, 1}}},
+				lights = {per100 = 2, spacing = 7, items = {{49357, 3}, {49359, 1}}},
+				props = {per100 = 2, spacing = 4, items = {{49358, 2}, {49360, 1}}}
+			}
+		}
+	},
+
 	items = {
 		hole = 8972, -- large hole (floor change down, an item over the ground)
 		ladder = 1386, -- ladder (stock "other/teleport.lua" action: up to the tile south of the hole)
