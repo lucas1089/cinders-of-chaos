@@ -9131,6 +9131,31 @@ Owner 2026-12-03 (pt-BR): "Podemos usar essas runas e pots", with a free pack of
   (`chaos-ctl.sh client-pair set 95`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `runepotionwire`.
   Below 95 nothing changes.
 
+## Oblique monsters (O847, `tools/sprites/gen_oblique_monsters.py`, `art_import/oblique_monsters.csv`; pair 96; owner 2026-12-04)
+Owner 2026-12-04 (pt-BR): "coloque os novos monstros no jogo". Eleven outfits 3748-3758 after the 3,747 of pair 95, drawn by the
+monster art rules of CLAUDE.md (owner 2026-12-03): PixelLab `create_character` mode standard, view oblique, 4 directions, from our
+words only (`art_import/oblique_monsters_words.csv`); idle 4 and walk 8 in mode v3 with the held weapon or the wings named in every
+frame. The pictures are committed (`art_import/oblique_monsters/<key>/`, the standing picture of a direction is its idle frame 0) and
+never sheared. Nine hunt monsters 3x3 (Fury, Elite Ice Witch, Greater Death Minion, Cobra Assassin, Lizard Magistrate, Ironbound Troll,
+Ghoul Shaman, Ice Lich, Plague Warbringer) and two world bosses 4x4 (Kaelgor the Infernal Warlord, Nyxareth the Void Archon): `TILES_OF`.
+Four keys whose staff, orb or wings move the O728 lean measure are `AS_DRAWN` (lizard, icelich, warlord, voidwitch). The owner's
+Ghoul Shaman 3747 stays in the pair; 3754 is its redraw at the same height. The server map is `server/data/monster/monster_oblique_looks.csv`,
+the step `obliquemonsters` (server/README.md "Oblique monster looks (O847)").
+
+## Pair 96 (O847; 2026-12-04, on windows-assets b6591ff3, `PAIR_ASSETS` 96)
+- **What it holds**: pair 95 (windows-assets d4d0d897, dat 970cf168... / spr ad23da57...) + the eleven outfits 3748-3758 of
+  "Oblique monsters (O847)". Nothing else changed.
+- **Build**: `gen_oblique_monsters.py build P95/Tibia.dat P95/Tibia.spr P96`: 11 outfits, 5,424 sprite slots and 528 frames read
+  back as drawn, 3,547 sprite records appended (1,718,146 -> 1,721,693), every old outfit, item, effect, missile and 3,000 sampled
+  old sprites unchanged; the append-only guard of check_pair passed (0 warnings).
+- **Pair 96**: dat md5 5f2ce4ff1d6f78aaf940b8f73d597bec (15,307,258 bytes), spr md5 97691bb793a302517b6b58ba78da8280 (1,902,839,460 bytes).
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-04 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T2`, `split -b 99614720 -d -a 2`: sha256 35b6d9220257e74d2bf80d90f61b7fe0f75e22ed6880b9db3b0bd74837ff3c21. Parts `things-1098.tar.xz.part00` 99,614,720 bytes 1e50fd83d8fdddea90ad529b7b0b392f1f25bf2fb2a2e6717fcd8920758ff28e, `part01` 99,614,720 bytes 4201346ce9058f683dc3351154f76a95e434423914d3d6d7324f2c679f73321d, `part02` 22,215,140 bytes 0014895bd5a72491a41d3066d704b8612f8f633cf9effcb9e177f11b498d37cd. The parts unpack to the md5s above.
+- **windows-assets**: the three parts and their `SHA256SUMS.parts` lines are on windows-assets b6591ff3 (parent d4d0d897). Nothing else changed.
+- **Switch on (done)**: `PAIR_ASSETS` 96 and its dat md5 in `server/tools/client_pair.py`, `check_content.py` `PAIR_NAME` 'pair 96'.
+- **Owner steps**: a client package with pair 96, then admin app Comandos > "Par do cliente" > Gravar 96
+  (`chaos-ctl.sh client-pair set 96`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `obliquemonsters`.
+  Below 96 nothing changes.
+
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos
 os nossos efeitos em HD, depois a gente corrige os que estiverem pior."

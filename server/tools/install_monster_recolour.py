@@ -109,6 +109,16 @@ def swap_looks(path=None):
         return {r['monster']: int(r['new_look']) for r in csv.DictReader(f)}
 
 
+def oblique_looks(path=None):
+    """{monster: outfit of pair 96} of the O847 map (monster_oblique_looks.csv): the Ironbound Troll leaves its copy for it once step
+    `obliquemonsters` has run, which is past this step, so a second run meets that look and counts it as done"""
+    path = os.path.join(os.path.dirname(MAP), 'monster_oblique_looks.csv') if path is None else path
+    if not os.path.exists(path):
+        return {}
+    with open(path, newline='', encoding='utf-8') as f:
+        return {r['monster']: int(r['new_look']) for r in csv.DictReader(f)}
+
+
 def write(path, text):
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8', errors='surrogateescape', newline='') as f:
@@ -134,7 +144,7 @@ def main(argv=None):
     if not ok:
         return 0
     rows = read_map(path)
-    beyond = dict(swap_looks(), **creature_looks())
+    beyond = dict(oblique_looks(), **dict(swap_looks(), **creature_looks()))
     files = monster_files(os.path.join(data_dir, OURS))
     bad, moved, done, writes = [], 0, 0, []
     for name, old, new in rows:
@@ -147,7 +157,7 @@ def main(argv=None):
         out, state = retype_xml(text, old, new)
         m = LOOK_TAG.search(text)
         if state == 'other' and m and int(m.group(2)) == beyond.get(name):
-            done += 1   # the creature pack look (pair 73, O605) is already on the monster: nothing to move
+            done += 1   # a later step's look (pair 73 O605 / O619, pair 96 O847) is already on the monster: nothing to move
         elif state == 'other':
             bad.append('%s: %s has look %s, the map knows %d and %d' % (
                 name, os.path.relpath(p, data_dir), m.group(2) if m else 'none', old, new))

@@ -147,8 +147,11 @@ PAIR_RUNE_POTION = 95   # pair 94 with 36 runes and the 12 Everfull potions anim
                     # 2026-12-03 "Podemos usar essas runas e pots"; client/tools/sprites/gen_rune_potion_art.py build): same client ids,
                     # more than one phase, so their server nodes need FLAG_ANIMATION from this pair only
                     # (data/items/item_wire_runes.csv, install_idle_loops.py --table, step `runepotionwire`).
-PAIR_ASSETS = 95
-PAIR_ASSETS_DAT_MD5 = '970cf16805fb93251831a763cc1369c8'
+PAIR_OBLIQUE_MONSTERS = 96   # pair 95 plus eleven monster outfits drawn at the game's angle, 3748-3758 (O847, owner 2026-12-04 "coloque os novos
+                    # monstros no jogo"; client/tools/sprites/gen_oblique_monsters.py build): nine hunt monsters and two world bosses wear
+                    # them only from this pair (data/monster/monster_oblique_looks.csv, install_monster_oblique_looks.py, step `obliquemonsters`).
+PAIR_ASSETS = 96
+PAIR_ASSETS_DAT_MD5 = '5f2ce4ff1d6f78aaf940b8f73d597bec'
 
 
 def parse(text):

@@ -25,7 +25,9 @@ The repository files keep the old look, so a server whose client is on an older 
     DATA_DIR/scripts/chaos/ascension_quest_config.lua and trials_config.lua: the Warden of Ascension and the Risen Bones / Tithed Dead
     adds) get the new look of the map row that has that old look; the look of such a table row the map does not know is left alone.
 A monster with no file, or whose look is none of the old one, its copy and the new one, stops the step (exit 1). Below pair 73 the step
-prints a WARNING line and changes nothing; a second run changes nothing. --dry-run writes nothing.
+prints a WARNING line and changes nothing; a second run changes nothing. --dry-run writes nothing. A later step may move a monster of
+this map on (`obliquemonsters`, monster_oblique_looks.csv, pair 96: Kaelgor 3345 -> 3757, Nyxareth 3296 -> 3758); this step meets that
+look as done.
 """
 import csv
 import os
@@ -45,6 +47,7 @@ MAP = os.path.join(REPO, 'server', 'data', 'monster', 'monster_o619_looks.csv')
 POOL = R.POOL
 MONSTERS = os.path.join('monster')
 EARLIER = (R.MAP, D.MAP, P.MAP, C.MAP)   # the maps of the pairs before: a monster of one of them wears that look when this step meets it
+LATER_MAP = os.path.join(REPO, 'server', 'data', 'monster', 'monster_oblique_looks.csv')   # step `obliquemonsters` runs after this one
 CONFIGS = (os.path.join('scripts', 'chaos', 'ascension_quest_config.lua'), os.path.join('scripts', 'chaos', 'trials_config.lua'))
 
 
@@ -137,6 +140,7 @@ def main(argv=None):
         return 0
     rows = read_map(path)
     earlier = earlier_looks()
+    later = P.later_looks(LATER_MAP)
     files = D.definitions(os.path.join(data_dir, MONSTERS), {r[0] for r in rows})
     bad, moved, done, writes = [], 0, 0, []
     for name, old, new in rows:
@@ -148,8 +152,10 @@ def main(argv=None):
             with open(p, encoding='utf-8', errors='surrogateescape', newline='') as f:
                 text = f.read()
             out, state = (P.retype_xml if kind == 'xml' else P.retype_lua)(text, olds, new)
-            if state == 'other':
-                m = (R.LOOK_TAG if kind == 'xml' else D.LUA_OUTFIT).search(text)
+            m = (R.LOOK_TAG if kind == 'xml' else D.LUA_OUTFIT).search(text)
+            if state == 'other' and m and int(m.group(2)) == later.get(name):
+                done += 1   # step `obliquemonsters` (pair 96, O847) moved it on: a second run of install_all.py
+            elif state == 'other':
                 bad.append('%s: %s has look %s, the map knows %d and %d' % (name, os.path.relpath(p, data_dir), m.group(2), old, new))
             elif state == 'moved':
                 moved += 1

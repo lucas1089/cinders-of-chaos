@@ -41699,6 +41699,52 @@ Owner 2026-12-02 (pt-BR): the ghoul shaman, "Arte nossa", a new hunt monster wit
 - Tests: `tools/install_owner_monsters_test.py` (the committed swaps and map, the gate, a synthetic server below and at 94, dry
   run, idempotence, the rerun, refusals, the step order); `client/tools/sprites/gen_owner_monsters_test.py`.
 
+## Oblique monster looks (O847) (`data/monster/monster_oblique_looks.csv`, install step `obliquemonsters`, client pair 96)
+
+Owner 2026-12-04 (pt-BR): "coloque os novos monstros no jogo". Eleven monsters drawn at the game's angle (the monster art rules of
+CLAUDE.md, owner 2026-12-03); not seen in a client yet:
+
+| monster | committed look | look today | from pair 96 | size |
+|---|---|---|---|---|
+| Fury | 149 | 149 | 3748 | 3x3 |
+| Elite Ice Witch | 149 | 149 | 3749 | 3x3 |
+| Greater Death Minion | 65 | 65 | 3750 | 3x3 |
+| Cobra Assassin | 1007 | 1007 | 3751 | 3x3 |
+| Lizard Magistrate | 115 | 115 | 3752 | 3x3 |
+| Ironbound Troll | 1495 | 3390 (recolour, pair 69) | 3753 | 3x3 |
+| Ghoul Shaman | 3234 (stand-in) | 3747 (owner, pair 94) | 3754 | 3x3 |
+| Ice Lich | 3204 | 3204 | 3755 | 3x3 |
+| Plague Warbringer | 1421 | 1421 | 3756 | 3x3 |
+| Kaelgor the Infernal Warlord | 1536 | 3345 (look swap, pair 73) | 3757 | 4x4 (world boss) |
+| Nyxareth the Void Archon | 1538 | 3296 (look swap, pair 73) | 3758 | 4x4 (world boss) |
+
+- **Art.** Outfits 3748-3758 of client pair 96 (`client/tools/sprites/gen_oblique_monsters.py`, client/MANIFEST.md "Oblique
+  monsters (O847)"): PixelLab drawings from our words only, mode standard, view oblique, never sheared; idle 4, walk 8.
+- **Map.** `data/monster/monster_oblique_looks.csv` (monster, look, new_look; written by `gen_oblique_monsters.py looks`): the old
+  look is the one of the monster file of ours, else the committed bounty pool's. Five share a look today (Fury and Elite Ice Witch
+  on 149, Greater Death Minion on 65, Cobra Assassin on 1007, Lizard Magistrate on 115, Ironbound Troll's 1495 family); from pair
+  96 they wear a look of their own. The allow rows of these groups (`shared_looks_allow.csv`, `crowded_looks_allow.csv`,
+  `no_idle_allow.csv`) stay: they hold the committed state below pair 96, and a row that names more monsters than share the look
+  still passes.
+- **Step `obliquemonsters`** (`tools/install_monster_oblique_looks.py`, right after `ownermonsters`: the last step that sets a look
+  of these monsters, it gives the Ghoul Shaman 3747 and its pool row). Guard `client_pair.PAIR_OBLIQUE_MONSTERS` = 96: below it a
+  WARNING and nothing written. At 96: the `<look type>` of the XML file or the `lookType` of the Lua file under `data/monster`,
+  and the row of the installed bounty pool, move from the old look or an earlier pair's look (recolour, donor, purchased,
+  creature, swap, PixelLab, Drive, O768, apex and owner maps) to the new one; colour fields stay. A missing pool row (a world boss,
+  the Ghoul Shaman before `ownermonsters`) is passed over. Idempotent; another look or a missing file stops it.
+- **Earlier steps on a second run.** `monsterrecolour`, `monsterswaplooks` and `ownermonsters` meet the pair 96 look of their
+  monster as done (`ownermonsters` keeps it in the pool row too), so `--only STEP` after this step stops nothing.
+- **Audits.** `audit_shared_looks.look_at_pair` and `audit_idle_looks.donor_rows` read the O841 map from pair 94 and this map from
+  pair 96 (last in the chain); `gen_bounty_pool.committed_look` turns a new look back. `check_content.py` holds the map (old look
+  = the file's or the pool's, the same committed look in an earlier map, new outfits 3748-3758 worn once, no player look, no look
+  worn by another monster, an idle row) and checks no shared look at pairs 95 and 96, the idle rule and the crowd rule at pair 96.
+  look_idle.csv: 3748-3758 idle group of 4 (`audit_idle_looks.py --write-idle` on pair 96).
+- **Owner step**: pair 96 to windows-assets, a client package with it, then admin app Comandos > "Par do cliente" > Gravar 96
+  (`chaos-ctl.sh client-pair set 96`), then Painel > Atualizar servidor. Below 96 nothing changes.
+- Tests: `tools/install_monster_oblique_looks_test.py` (the map, the earlier looks, the guard end to end on a synthetic server, a
+  missing pool row, the owner step's row, idempotence, errors, the earlier steps' second run, the audits at pairs 95 and 96, the
+  pool generator, the step order); `client/tools/sprites/gen_oblique_monsters_test.py`.
+
 ## Caster early damage (O764) (`spell_factor_config.lua` `early`, `spell_factor_core.lua`, `passivetree_effects.lua`, `tests/caster_early_test.lua`)
 
 Owner 2026-11-25 (pt-BR, translated): "Mage spell damage is too low early on. Maybe raise the spells' base damage a little and lower
