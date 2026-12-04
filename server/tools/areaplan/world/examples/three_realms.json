@@ -1,0 +1,120 @@
+{
+  "schema": "chaos-world/1",
+  "id": "three_realms",
+  "name": "The Three Realms",
+  "seed": 855,
+  "origin": [
+    2000,
+    2000
+  ],
+  "sea": 60,
+  "notes": "Example world (O855): Terra, the ruined heaven Ceu and Inferno, each a land mass with its city, sewer and hunts.",
+  "continents": [
+    {
+      "id": "terra",
+      "name": "Terra",
+      "theme": "earth",
+      "z": 7,
+      "city": {
+        "name": "Terra Hold",
+        "size": [
+          130,
+          100
+        ],
+        "plaza": [
+          40,
+          40
+        ],
+        "shops": 2,
+        "houses": 6
+      },
+      "hunts": {
+        "count": 10,
+        "size": [
+          90,
+          76
+        ],
+        "level": [
+          8,
+          300
+        ],
+        "floors": 1
+      }
+    },
+    {
+      "id": "ceu",
+      "name": "Ceu",
+      "theme": "sky",
+      "z": 7,
+      "art": {
+        "pair": 97,
+        "biome": "sky_ruin",
+        "families": [
+          "sky_marble",
+          "sky_rot",
+          "sky_blood",
+          "sky_cloud",
+          "sky_ash",
+          "sky_void"
+        ],
+        "fallback_ground": 407
+      },
+      "city": {
+        "name": "Fallen Aureate",
+        "size": [
+          130,
+          100
+        ],
+        "plaza": [
+          40,
+          40
+        ],
+        "shops": 2,
+        "houses": 5
+      },
+      "hunts": {
+        "count": 9,
+        "size": [
+          90,
+          76
+        ],
+        "level": [
+          250,
+          1200
+        ],
+        "floors": 1
+      }
+    },
+    {
+      "id": "inferno",
+      "name": "Inferno",
+      "theme": "hell",
+      "z": 7,
+      "city": {
+        "name": "Brimgate",
+        "size": [
+          130,
+          100
+        ],
+        "plaza": [
+          40,
+          40
+        ],
+        "shops": 2,
+        "houses": 5
+      },
+      "hunts": {
+        "count": 12,
+        "size": [
+          90,
+          76
+        ],
+        "level": [
+          600,
+          2500
+        ],
+        "floors": 1
+      }
+    }
+  ]
+}

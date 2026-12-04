@@ -1,0 +1,306 @@
+{
+  "$id": "chaos-world/1",
+  "title": "Cinders of Chaos world spec, version 1",
+  "description": "A whole world map in one spec (O855, server/README.md \"World generator (O855)\"). server/tools/world_gen.py lays out the continents (land masses separated by open sea), and in each one a city (temple, depot, shops, houses, teleport room), a sewer under it, and its hunts as compiled area plans joined on foot by caves one floor down. It never names an item id; the biomes and monsters come from our catalogues.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "continents"
+  ],
+  "properties": {
+    "schema": {
+      "const": "chaos-world/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{2,39}$",
+      "description": "file name of the outputs"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 60
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2000000000,
+      "description": "the same spec and seed give the same bytes (default 1; --seed overrides)"
+    },
+    "origin": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 100,
+        "maximum": 60000
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "top-left tile of the first continent (default 1000, 1000)"
+    },
+    "sea": {
+      "type": "integer",
+      "minimum": 8,
+      "maximum": 400,
+      "description": "tiles of open sea (void) between two continents (default 40)"
+    },
+    "land": {
+      "enum": [
+        "fill",
+        "none"
+      ],
+      "description": "fill: the rest of each continent's noise outline on its surface floor is rock (default); none: only the areas"
+    },
+    "house_rent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000,
+      "description": "gold per house tile a month (default 25)"
+    },
+    "client_pair": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 999,
+      "description": "the client pair the world is drawn for (default client_pair.py PAIR_ASSETS); gates theme art such as the Sky's O857 pair"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "continents": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "theme",
+          "city",
+          "hunts"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]{2,11}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 30
+          },
+          "theme": {
+            "enum": [
+              "earth",
+              "sky",
+              "hell"
+            ],
+            "description": "the biome lists, monster words, water and plateau shares of world_gen.py THEMES"
+          },
+          "z": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 8,
+            "description": "the surface floor of the city and the hunts (default 7); the sewer and the link caves lie below"
+          },
+          "coast": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 120,
+            "description": "tiles of land round the slots; the noise outline bites into it (default 24)"
+          },
+          "link_biome": {
+            "type": "string",
+            "description": "a biome of `area_planner.py catalogue`"
+          },
+          "art": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pair",
+              "biome"
+            ],
+            "description": "theme art behind a client pair gate: from that pair on (and once the biome is in our catalogue) the city and hunts use `biome`; before it the theme's stock biomes stand in and the notes list the gap",
+            "properties": {
+              "pair": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999
+              },
+              "biome": {
+                "type": "string"
+              },
+              "families": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "fallback_ground": {
+                "type": "integer"
+              }
+            }
+          },
+          "city": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "size"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 60
+              },
+              "size": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 50,
+                  "maximum": 200
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "width and height of the city area"
+              },
+              "plaza": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 20,
+                  "maximum": 40
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "the protection-zone plaza where the buildings stand (default size - 16, size - 26, at most 40)"
+              },
+              "shops": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4
+              },
+              "houses": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "biome": {
+                "type": "string",
+                "description": "a biome of `area_planner.py catalogue`"
+              }
+            }
+          },
+          "sewer": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "size": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 30,
+                  "maximum": 120
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "the sewer area under the plaza (default 48, 36)"
+              },
+              "biome": {
+                "type": "string",
+                "description": "a biome of `area_planner.py catalogue`"
+              }
+            }
+          },
+          "hunts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "size",
+              "level"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 16
+              },
+              "size": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 36,
+                  "maximum": 200
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "width and height of each hunt area"
+              },
+              "floors": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2,
+                "description": "floors of each hunt; the link holes lie on the deepest (default 1)"
+              },
+              "level": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 8,
+                  "maximum": 2500
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "lowest and highest hunting level of the continent; the bands rise with the distance from the city"
+              },
+              "gap": {
+                "type": "integer",
+                "minimum": 6,
+                "maximum": 80,
+                "description": "tiles between two slots (default 16, a profile's link spacing)"
+              },
+              "loops": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "share of the extra graph edges past the spanning tree (default 0.3)"
+              },
+              "water": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "share of hunts with a lake (default by theme)"
+              },
+              "plateaus": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "share of hunts with a plateau (default by theme)"
+              },
+              "biomes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "description": "a biome of `area_planner.py catalogue`"
+                },
+                "minItems": 1
+              },
+              "words": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "monster name words picked first"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
