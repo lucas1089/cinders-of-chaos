@@ -184,6 +184,14 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0078 portal-graph | Teleports and stairs graph: broken links, one-way traps, orphan areas, hops from a temple (O850, below). | None (feature) | n/a |
 | 0079 hunt-route | Plan hunt route: a loop over the spawns, minutes a loop and exp an hour (O850, below). | None (feature) | n/a |
 | 0080 town-check | Check towns: temple, depot, NPCs, houses, travels and a hunt exit, a score per town (O850, below). | None (feature) | n/a |
+| 0081 command-palette | Ctrl+Shift+P / View > Command palette: every action and hotkey command by English or pt-BR words (O851, below). | None (feature) | n/a |
+| 0082 tools-hub | Cinders tools dock: every Cinders tool grouped, with help, hotkey and Open (O851, below). | None (feature) | n/a |
+| 0083 bookmarks | Bookmarks dock and right-click Bookmark this position; Ctrl+1..9; <map>.bookmarks.json (O851, below). | None (feature) | n/a |
+| 0084 map-notes | Map notes: pins with text and a colour, View > Show notes, a dock; <map>.notes.json (O851, below). | None (feature) | n/a |
+| 0085 measure-ruler | Tools > Measure: straight, Manhattan and walking steps between two tiles (O851, below). | None (feature) | n/a |
+| 0086 room-library | Room and area library dock: committed room chunks with a minimap preview, placed as a paste (O851, below). | None (feature) | n/a |
+| 0087 learn-classes-review | Learn from Map asks Review grounds first: the class of every ground id can be changed (O851, below). | None (feature) | n/a |
+| 0088 fill-empty-only | Tools > Place only on empty tiles for the generators; N tiles kept in the status line (O851, below). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -891,6 +899,26 @@ reach (24 tiles) fixed; Esc does not cancel the teleport B pick (right-click doe
 against items.otb; the house record of Make house is made before the undo step; a changed ground of Replace is
 re-bordered on the floor shown only; the safe spot check is not a pre-save row yet; the map compare
 blocks the editor while the other map loads.
+
+## Usability (O851)
+
+Owner 2026-12-04 (pt-BR): "Seja criativo e pense na usabilidade. Quero o map editor mais completo possível." The tools
+are written from our own words; where a rule is worth a test it is a core without Qt under `editor/core/` with a g++
+test in `mapeditor/tools/` (CI step "Map editor usability (O851)").
+
+| Patch | Core and test | What it does |
+|---|---|---|
+| 0081 | `cinderspalette.h`, `palette_core_test.cpp` | Ctrl+Shift+P or View > "Command palette (Paleta de comandos)": every menu action and hotkey command, matched in English and pt-BR (subsequence score, accents folded), its hotkey and menu path, recent ones first; Enter runs it. |
+| 0082 | none | Dock "Cinders tools (Ferramentas Cinders)": every Cinders tool grouped Generate, Paint, Check, Fix, Data, with a one-line help, its hotkey and Open; a search field. |
+| 0083 | `cindersbookmarks.h`, `bookmarks_core_test.cpp` | Right-click "Bookmark this position (Marcar posição)"; a dock to go, rename, delete and reorder; Ctrl+1..9 go to the first nine; kept in `<map>.bookmarks.json`. |
+| 0084 | `cindersnotes.h`, `notes_core_test.cpp` | Right-click "Add note here (Adicionar nota)": text and a colour, pins on the map with a tooltip (View > "Show notes"), a dock with go to, edit, done and delete; kept in `<map>.notes.json`. |
+| 0085 | `cindersmeasure.h`, `measure_core_test.cpp` | Tools "Measure (Medir)": click A and B; straight (Chebyshev) and Manhattan steps, the floor delta and the walking steps with and without diagonals (search box of 32 tiles margin, at most 512 a side); a line with the numbers; Esc or a right-click ends it. |
+| 0086 | `cindersroomlib.h`, `roomlib_core_test.cpp` | Dock "Room and area library (Biblioteca de salas e áreas)": the repository folder picked once; the room chunks of `server/tools/areaplan/` read by our own xz (LZMA2) and OTBM chunk reader, a minimap preview, Place as a paste at the cursor that can be turned. Tile flags are not carried by the paste (counted), teleport destinations keep their coordinates, area plans are listed but need the planner first. The test also reads the 14 committed chunks from the repository root. |
+| 0087 | `cinderslearnreview.h`, `learnreview_core_test.cpp` | Learn from Map opens "Review grounds (Revisar chãos)" first: every ground id of the box with its sprite, count and the learner's class, changeable to another class, a ground brush or "leave out"; the profile is learned from the reviewed tiles. |
+| 0088 | `cindersemptytile.h`, `emptytile_core_test.cpp` | Tools "Place only on empty tiles (Só em tiles vazios)": scenario panel, full hunts, Lua noise ground and caves, spawn fill, river / lake, plateau and furnish skip a tile that already holds what they would write (a ground, items above the ground, a creature or spawn; a house tile never counts as empty), judged on the map before the run; "N tiles kept" in the status line. |
+
+**Checked here.** The series 0001-0088 applies with `check_patches.sh`. The changed C++ passes `-fsyntax-only` against
+the Qt 6.4 headers and the QML parses with `qmlformat`. Not built or run yet.
 
 ## Findings without a patch yet
 
