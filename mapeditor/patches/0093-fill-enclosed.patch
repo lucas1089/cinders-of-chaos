@@ -1,0 +1,472 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:16:00 +0000
+Subject: [PATCH 4/6] Fill enclosed area: a closed region filled with the
+ ground brush
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The base editor has no fill of a closed area: a room floor or a lake
+bed is painted by hand or by a selection. Now the region round a tile
+is found and filled in one step. The rules are in a new core without
+Qt, editor/core/cindersfloodfill.h, tested by
+mapeditor/tools/floodfill_core_test.cpp.
+
+The region: the tiles joined to the clicked one by north, south, east
+and west steps with the same ground (or no ground at all), with no
+wall, door or item that blocks the way. Walls, doors, blocking items
+and another ground close it. The order of the tiles is row by row.
+
+A region that reaches the edge of a 512 x 512 window round the click
+or of the map is open: nothing changes and the status line says "the
+area is open: it leaks (a área não é fechada: vaza)" with the number
+of tiles searched. A search stops after 65536 tiles. A wall or a
+blocking tile as the start is refused.
+
+Fill enclosed area (Preencher área fechada): each tile of the region
+gets a ground of the ground brush picked in the palette, the borders
+round it are laid again, one undo step. An area that already has that
+brush's ground is refused. Select enclosed area (Selecionar área
+fechada) selects the region instead, for the other tools.
+
+The right-click menu of the map, Tools at the tile under the cursor
+(hotkeys cinders_fill_enclosed and cinders_select_enclosed), a card
+on the tools hub (Paint) and the command palette.
+
+Result: a room or a closed field gets its floor with one click.
+---
+ CMakeLists.txt                                |   2 +
+ editor/core/cindersfloodfill.h                | 137 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   2 +
+ editor/map/mapview.h                          |   6 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersfloodfill.cpp       | 109 ++++++++++++++
+ editor/map/mapview_cindersrules.cpp           |   2 +
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |  21 +++
+ editor/qml/components/MapWorkspace.qml        |  18 +++
+ 10 files changed, 299 insertions(+)
+ create mode 100644 editor/core/cindersfloodfill.h
+ create mode 100644 editor/map/mapview_cindersfloodfill.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 17f1015..5cf7994 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -223,6 +223,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersroomsave.cpp
+     editor/map/mapview_cinderslocks.cpp
+     editor/map/mapview_cindersshowonly.cpp
++    editor/map/mapview_cindersfloodfill.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -272,6 +273,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersroomsave.h
+     editor/core/cinderslocks.h
+     editor/core/cindersshowonly.h
++    editor/core/cindersfloodfill.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersfloodfill.h b/editor/core/cindersfloodfill.h
+new file mode 100644
+index 0000000..e89ce69
+--- /dev/null
++++ b/editor/core/cindersfloodfill.h
+@@ -0,0 +1,137 @@
++#ifndef CINDERSFLOODFILL_H
++#define CINDERSFLOODFILL_H
++
++// "Fill enclosed area (Preencher área fechada)" of the map editor (Cinders of Chaos): the region round a clicked tile
++// that has the same ground (or no ground at all), closed by walls, blocking items or another ground, filled with the
++// ground brush or selected.
++//
++//  - the region: the tiles joined to the start by north, south, east and west steps, each with the start's ground id
++//    (0: no tile or no ground) and nothing that blocks (a wall, a door, an item that blocks the way); a blocked start
++//    is refused
++//  - the region must be closed: when it reaches the edge of the window (kMaxSide x kMaxSide round the start) or of the
++//    map, nothing is filled and the refusal says "open: it leaks"; past kMaxTiles tiles the search stops, and the
++//    refusal is the leak when one was seen, else the size; the tiles reached so far are kept for a preview
++//  - the order of the tiles is row by row, so a fill is the same every time
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/floodfill_core_test.cpp.
++
++#include <algorithm>
++#include <cstdint>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_floodfill {
++
++constexpr int kMaxSide = 512;
++constexpr size_t kMaxTiles = 65536;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label menuLabel() { return {"Fill enclosed area", "Preencher área fechada"}; }
++inline Label selectLabel() { return {"Select enclosed area", "Selecionar área fechada"}; }
++
++struct Cell {
++    int ground = 0;      // the ground item id, 0 for no tile or no ground
++    bool block = false;  // a wall, a door or an item that blocks the way
++};
++
++enum class Why { None, Blocked, Leak, TooBig, NoMap };
++
++struct Result {
++    std::vector<std::pair<int, int>> tiles;  // row by row
++    int ground = 0;
++    Why why = Why::None;
++    int x0 = 0, y0 = 0, x1 = -1, y1 = -1;   // the box of the tiles
++    bool ok() const { return why == Why::None && !tiles.empty(); }
++};
++
++inline std::string whyText(Why w, bool pt)
++{
++    switch (w) {
++    case Why::None: return "";
++    case Why::Blocked: return pt ? "o tile clicado é parede ou bloqueia" : "the clicked tile is a wall or blocks";
++    case Why::Leak: return pt ? "a área não é fechada: vaza" : "the area is open: it leaks";
++    case Why::TooBig: return pt ? "a área passa de 65536 tiles" : "the area holds more than 65536 tiles";
++    case Why::NoMap: return pt ? "fora do mapa" : "not on the map";
++    }
++    return "";
++}
++
++// cellAt(x, y) -> Cell for any x, y of the window
++template <typename CellAt>
++Result region(int sx, int sy, CellAt cellAt, int maxSide = kMaxSide, size_t maxTiles = kMaxTiles)
++{
++    Result r;
++    if (sx < 0 || sy < 0 || sx > 65535 || sy > 65535 || maxSide < 3) {
++        r.why = Why::NoMap;
++        return r;
++    }
++    const Cell start = cellAt(sx, sy);
++    if (start.block) {
++        r.why = Why::Blocked;
++        return r;
++    }
++    r.ground = start.ground;
++    const int half = maxSide / 2;
++    const int wx0 = sx - half, wy0 = sy - half;
++    const int side = maxSide;
++    std::vector<uint8_t> seen(static_cast<size_t>(side) * static_cast<size_t>(side), 0);
++    auto at = [&](int x, int y) -> uint8_t & { return seen[static_cast<size_t>(y - wy0) * side + static_cast<size_t>(x - wx0)]; };
++    std::vector<std::pair<int, int>> stack{{sx, sy}};
++    at(sx, sy) = 1;
++    bool leak = false, big = false;
++    while (!stack.empty()) {
++        const auto [x, y] = stack.back();
++        stack.pop_back();
++        r.tiles.push_back({x, y});
++        if (r.tiles.size() > maxTiles) {
++            big = true;
++            break;
++        }
++        // a region tile on the window's edge or the map's edge is open
++        if (x <= wx0 || y <= wy0 || x >= wx0 + side - 1 || y >= wy0 + side - 1 || x <= 0 || y <= 0 || x >= 65535 || y >= 65535)
++            leak = true;
++        static const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
++        for (int k = 0; k < 4; ++k) {
++            const int nx = x + dx[k], ny = y + dy[k];
++            if (nx < wx0 || ny < wy0 || nx >= wx0 + side || ny >= wy0 + side || nx < 0 || ny < 0 || nx > 65535 || ny > 65535) continue;
++            uint8_t &s = at(nx, ny);
++            if (s) continue;
++            s = 1;
++            const Cell c = cellAt(nx, ny);
++            if (c.block || c.ground != start.ground) continue;
++            stack.push_back({nx, ny});
++        }
++    }
++    std::sort(r.tiles.begin(), r.tiles.end(), [](const std::pair<int, int> &a, const std::pair<int, int> &b) {
++        return a.second != b.second ? a.second < b.second : a.first < b.first;
++    });
++    for (const auto &[x, y] : r.tiles) {
++        if (r.x1 < r.x0) {
++            r.x0 = r.x1 = x;
++            r.y0 = r.y1 = y;
++        }
++        r.x0 = std::min(r.x0, x);
++        r.x1 = std::max(r.x1, x);
++        r.y0 = std::min(r.y0, y);
++        r.y1 = std::max(r.y1, y);
++    }
++    if (leak) r.why = Why::Leak;
++    else if (big) r.why = Why::TooBig;
++    return r;
++}
++
++// the status line of a fill: "Filled 42 tiles with grass (42 tiles preenchidos)."
++inline std::string summary(size_t tiles, const std::string &brush, bool selected, bool pt)
++{
++    const std::string n = std::to_string(tiles);
++    if (selected) return pt ? n + " tiles selecionados." : n + " tiles selected.";
++    return pt ? n + " tiles preenchidos com " + brush + "." : "Filled " + n + " tiles with " + brush + ".";
++}
++
++} // namespace cinders_floodfill
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index aa5b8b2..525a31a 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -139,6 +139,8 @@ const Command commands[] = {
+     {"cinders_region_locks", "Region locks", "View", "", "window"},
+     {"cinders_lock_selection", "Lock the selection", "Select", "", "editor"},
+     {"cinders_show_all", "Show everything (Show only off)", "View", "", "editor"},
++    {"cinders_fill_enclosed", "Fill enclosed area", "Tools", "", "editor"},
++    {"cinders_select_enclosed", "Select enclosed area", "Tools", "", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 3e43633..0d0cf14 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -56,6 +56,7 @@ namespace cinders_followup { struct ItemFacts; struct BridgePick; }
+ namespace cinders_presave { struct Report; }
+ namespace cinders_safespot { struct Input; }
+ namespace cinders_roomsave { struct Built; }
++namespace cinders_floodfill { struct Cell; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ 
+@@ -1214,6 +1215,10 @@ public:
+     Q_INVOKABLE bool cindersLockDelete(int index);
+     Q_INVOKABLE bool cindersLockGoTo(int index);
+     Q_INVOKABLE void cindersLocksFollowMap(bool newMap);
++    // Cinders of Chaos: "Fill enclosed area (Preencher área fechada)" (editor/core/cindersfloodfill.h): the closed
++    // region of one ground round the tile filled with the palette's ground brush and bordered, one undo step, or
++    // selected; an open region is refused
++    Q_INVOKABLE QVariantMap cindersFillEnclosed(int x, int y, int z, bool selectOnly);
+     bool cindersLocksShown() const;
+     void setCindersLocksShown(bool on);
+     bool cindersNotesShown() const { return m_cindersNotesShown; }
+@@ -1685,6 +1690,7 @@ private:
+     void cindersLocksApplyGuard();
+     void cindersLocksRefused(int tiles);
+     void cindersLockMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
++    cinders_floodfill::Cell cindersFillCell(int x, int y, int z) const;
+     bool m_cindersNotesShown = true;
+     bool m_cindersEmptyOnly = false;
+     std::shared_ptr<CindersRuleState> m_cindersState;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index a679226..25ec348 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -52,6 +52,7 @@
+ #include "cindersroomsave.h"
+ #include "cinderslocks.h"
+ #include "cindersshowonly.h"
++#include "cindersfloodfill.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersfloodfill.cpp b/editor/map/mapview_cindersfloodfill.cpp
+new file mode 100644
+index 0000000..64622ca
+--- /dev/null
++++ b/editor/map/mapview_cindersfloodfill.cpp
+@@ -0,0 +1,109 @@
++// Cinders of Chaos: "Fill enclosed area (Preencher área fechada)" and "Select enclosed area (Selecionar área
++// fechada)", from the right-click menu of the map and Tools at the tile under the cursor. The region round the tile
++// with the same ground (or no ground), closed by walls, doors, items that block the way or another ground, is filled
++// with the ground brush picked in the palette and bordered again in one undo step, or selected. An open region (it
++// reaches the edge of a 512 x 512 window or of the map) is refused and nothing changes. The rules are
++// editor/core/cindersfloodfill.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++namespace cff = cinders_floodfill;
++
++namespace {
++
++QString both(const std::string &en, const std::string &pt)
++{
++    return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")");
++}
++
++} // namespace
++
++cff::Cell MapView::cindersFillCell(int x, int y, int z) const
++{
++    cff::Cell c;
++    const OtbmTile *tile = m_otbm ? m_otbm->tileAt(x, y, z) : nullptr;
++    if (!tile) return c;
++    const BrushStore *bs = m_brushController.store();
++    for (size_t i = 0; i < tile->items.size(); ++i) {
++        const OtbmMapItem &it = tile->items[i];
++        const bool ground = it.is_ground || (m_otb && m_otb->isClientGroundForServerId(it.server_id));
++        if (i == 0 && ground) {
++            c.ground = it.server_id;
++            continue;
++        }
++        if (bs && (bs->isWallBrushItem(it.server_id) || bs->isDoorItem(it.server_id))) {
++            c.block = true;
++            break;
++        }
++        const int cid = m_otb ? m_otb->clientIdForServerId(it.server_id) : 0;
++        const ClientItem *ci = m_dat && cid > 0 ? m_dat->itemByClientId(static_cast<uint16_t>(cid)) : nullptr;
++        if (ci && ci->has(ClientProperty::Solid)) {
++            c.block = true;
++            break;
++        }
++    }
++    return c;
++}
++
++// x, y, z: the clicked tile; selectOnly: select the region instead of filling it. {success, error, tiles, log}
++QVariantMap MapView::cindersFillEnclosed(int x, int y, int z, bool selectOnly)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        const cff::Label l = selectOnly ? cff::selectLabel() : cff::menuLabel();
++        setCindersStatus(both(l.en, l.pt) + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    BrushStore *bs = m_brushController.store();
++    const QString brush = m_brushController.groundBrush();
++    if (!selectOnly && (!bs || brush.isEmpty() || !bs->isGroundBrush(brush)))
++        return fail(QStringLiteral("Pick a ground brush in the palette first (Escolha um pincel de chão)."));
++
++    cff::Result r;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        r = cff::region(x, y, [&](int cx, int cy) { return cindersFillCell(cx, cy, z); });
++    }
++    if (!r.ok()) {
++        const QString why = both(cff::whyText(r.why, false), cff::whyText(r.why, true));
++        if (r.why == cff::Why::Leak || r.why == cff::Why::TooBig)
++            return fail(why + QStringLiteral(", %1 tiles searched round %2, %3, nothing changed.").arg(r.tiles.size()).arg(x).arg(y));
++        return fail(why + QStringLiteral("."));
++    }
++
++    if (selectOnly) {
++        m_selectionController.selected().clear();
++        m_selectionController.entities.clear();
++        for (const auto &[tx, ty] : r.tiles) m_selectionController.selected().insert(selKey(tx, ty, z));
++        notifySelectionChanged();
++        emit contentUpdated();
++        update();
++    } else {
++        if (bs->groundBrushForServerId(r.ground) == brush && r.ground != 0)
++            return fail(QStringLiteral("The area already has the ground \"%1\" (já tem esse chão).").arg(brush));
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (const auto &[tx, ty] : r.tiles) {
++            const int id = bs->pickGroundItem(brush);
++            if (id <= 0) continue;
++            placeItemOnFloor(tx, ty, z, id);
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(tx + dx, ty + dy));
++        }
++        cindersEndEdit(save, borderAt);
++        refreshAfterEdit(0);
++    }
++    const QString log = both(cff::summary(r.tiles.size(), brush.toStdString(), selectOnly, false),
++                             cff::summary(r.tiles.size(), brush.toStdString(), selectOnly, true))
++                        + (selectOnly ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("tiles"), static_cast<int>(r.tiles.size()));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index f20e177..4defe82 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -97,6 +97,8 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("showLocks")) return {"Show region locks", "Mostrar travas de região"};
+     if (key == QLatin1String("showOnly")) return {"Show only", "Mostrar só"};
+     if (key == QLatin1String("showAll")) return {"Show everything", "Mostrar tudo"};
++    if (key == QLatin1String("fillEnclosed")) return {cinders_floodfill::menuLabel().en, cinders_floodfill::menuLabel().pt};
++    if (key == QLatin1String("selectEnclosed")) return {cinders_floodfill::selectLabel().en, cinders_floodfill::selectLabel().pt};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index 4e754b2..c1a93a9 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -38,6 +38,7 @@ Rectangle {
+         ListElement { group: "Generate (Gerar)"; en: "Auto brushes from map"; pt: "Brushes automáticos do mapa"; help: "Ground, wall and doodad brushes proposed from a painted map, each with a confidence."; cmd: "auto_brushes"; open: "Auto brushes"; toggle: ""; where: "" }
+         // Paint
+         ListElement { group: "Paint (Pintar)"; en: "Organic shape"; pt: "Forma orgânica"; help: "A click paints a blob with a noisy edge of the brush size, then borders it."; cmd: ""; open: ""; toggle: "organicBrush"; where: "Brush palette, under the brush size" }
++        ListElement { group: "Paint (Pintar)"; en: "Fill enclosed area"; pt: "Preencher área fechada"; help: "The closed area of one ground under the cursor filled with the ground brush of the palette and bordered; an open area is refused. Select enclosed area selects it."; cmd: ""; open: ""; toggle: ""; where: "Right-click the map on the area, or Tools > Fill enclosed area with the cursor on it" }
+         ListElement { group: "Paint (Pintar)"; en: "Scatter brush"; pt: "Pincel de espalhar"; help: "A drag spreads the items of an item brush over the brush area at a density."; cmd: ""; open: ""; toggle: "scatterBrush"; where: "Brush palette, under the brush size" }
+         ListElement { group: "Paint (Pintar)"; en: "Stamps"; pt: "Carimbos"; help: "Groups of items kept with weighted variants, painted in one click."; cmd: ""; open: ""; toggle: ""; where: "Brush palette, Stamps group" }
+         ListElement { group: "Paint (Pintar)"; en: "Usage palettes and Used together"; pt: "Paletas de uso e Usados juntos"; help: "The items used most on this map, and the items found next to the one picked."; cmd: ""; open: ""; toggle: ""; where: "Brush palette, Usage group" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index e553bfa..38fec21 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -1007,6 +1007,27 @@ DmeMenuBar {
+                      && menuBar.cindersThinDialog !== null && menuBar.cindersThinDialog !== undefined
+             onTriggered: menuBar.cindersThinDialog.open()
+         }
++        // Cinders of Chaos: the closed region of one ground under the cursor, filled with the palette's ground brush
++        Action {
++            id: hotkeyAction_cinders_fill_enclosed
++            shortcut: menuBar.commandShortcut("cinders_fill_enclosed")
++            text: menuBar.mapView.cindersRuleLabel("fillEnclosed")
++            enabled: Backend.otbmReader.loaded
++            onTriggered: {
++                const r = menuBar.mapView.cindersFillEnclosed(menuBar.mapView.hoverX, menuBar.mapView.hoverY, menuBar.mapView.floor, false);
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
++        Action {
++            id: hotkeyAction_cinders_select_enclosed
++            shortcut: menuBar.commandShortcut("cinders_select_enclosed")
++            text: menuBar.mapView.cindersRuleLabel("selectEnclosed")
++            enabled: Backend.otbmReader.loaded
++            onTriggered: {
++                const r = menuBar.mapView.cindersFillEnclosed(menuBar.mapView.hoverX, menuBar.mapView.hoverY, menuBar.mapView.floor, true);
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
+         // Cinders of Chaos: floor links: stairs to the floor above, teleports, a hole and its ladder
+         Action {
+             id: hotkeyAction_floor_links
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index bb68ff0..24a5d4a 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -464,6 +464,24 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersRoomSaveRequested()
+             }
++            // Cinders of Chaos: the closed region of one ground round the tile, filled with the palette's ground brush
++            // and bordered, or selected; an open region is refused
++            Action {
++                text: mapView.cindersRuleLabel("fillEnclosed")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const r = mapView.cindersFillEnclosed(mapArea.ctx.x, mapArea.ctx.y, mapArea.ctx.z, false);
++                    workspace.app.showToast(r.success ? r.log : r.error);
++                }
++            }
++            Action {
++                text: mapView.cindersRuleLabel("selectEnclosed")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const r = mapView.cindersFillEnclosed(mapArea.ctx.x, mapArea.ctx.y, mapArea.ctx.z, true);
++                    workspace.app.showToast(r.success ? r.log : r.error);
++                }
++            }
+             // Cinders of Chaos: the selection locked, one rectangle a floor; a lock refuses every edit of its tiles
+             Action {
+                 text: mapView.cindersRuleLabel("lockSelection")

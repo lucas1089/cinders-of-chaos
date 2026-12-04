@@ -1,0 +1,1209 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:10:00 +0000
+Subject: [PATCH 1/6] Room library: save the selection as a room next to the
+ map
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The room library of 0086 only read the repository's area planner
+rooms. Now the selected tiles can be saved as a library entry of
+their own. The rules are in a new core without Qt,
+editor/core/cindersroomsave.h, tested by
+mapeditor/tools/roomsave_core_test.cpp.
+
+Where: next to the open map, <map>.rooms/entries/<id>.json and
+<map>.rooms/imports/<id>.otbm.xz, the folder layout the library
+already reads. A map inside the repository folder is refused: rooms
+are never written there. A map with no file yet is refused too.
+
+What: every selected tile of every floor, cut to its box: ground and
+items with action id, unique id and teleport destination, the tile
+flags. Creatures, spawns, house ids and item attributes the chunk
+format cannot hold (text, containers, counts, other attributes) are
+left out and counted in the popup and the status line. Empty tiles
+are skipped. At most 250000 tiles and 1024 a side.
+
+The chunk is our own OTBM chunk, packed in a plain xz stream (stored
+LZMA2 blocks, CRC64), read back by the 0086 reader and by any xz
+tool. The entry (chaos-area-import/1, kind room) holds the name,
+tags, size, floors, origin and the map it came from. The id is the
+name made safe, unique in the folder.
+
+The dock: "Save selection... (Salvar seleção...)" asks a name and
+tags. Saved rooms come first in the list, with their tags (searched
+too), and are previewed, turned and placed like the others; Delete
+removes a saved room and its chunk, only inside its own folder. The
+list follows the open map.
+
+MapView: cindersRoomSaveInfo, cindersRoomSave, cindersRoomListSaved,
+cindersRoomDeleteSaved.
+
+Menu Select > "Save selection to room library...", the right-click
+menu, hotkey cinders_room_save, a card on the tools hub (Data) and
+the command palette.
+
+Result: a part of a map is kept as a room of the library and placed
+again on this map or another one opened next to it.
+---
+ CMakeLists.txt                                |   2 +
+ editor/core/cindersroomsave.h                 | 505 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  11 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersroomsave.cpp        | 241 +++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  10 +
+ .../components/CindersRoomLibraryPanel.qml    | 141 ++++-
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |   9 +
+ editor/qml/components/MapWorkspace.qml        |   7 +
+ 12 files changed, 926 insertions(+), 4 deletions(-)
+ create mode 100644 editor/core/cindersroomsave.h
+ create mode 100644 editor/map/mapview_cindersroomsave.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 924db25..6c194c0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -220,6 +220,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersfollowup.cpp
+     editor/map/mapview_cindersroomlib.cpp
+     editor/map/mapview_cindersemptyonly.cpp
++    editor/map/mapview_cindersroomsave.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -266,6 +267,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersnotes.h
+     editor/core/cindersmeasure.h
+     editor/core/cindersfollowup.h
++    editor/core/cindersroomsave.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersroomsave.h b/editor/core/cindersroomsave.h
+new file mode 100644
+index 0000000..aa4c224
+--- /dev/null
++++ b/editor/core/cindersroomsave.h
+@@ -0,0 +1,505 @@
++#ifndef CINDERSROOMSAVE_H
++#define CINDERSROOMSAVE_H
++
++// "Save selection to room library (Salvar seleção na biblioteca)" of the map editor (Cinders of Chaos). The selected
++// tiles become an entry of the room and area library of 0086, written next to the map and never into the repository:
++//
++//   <map folder>/<map name>.rooms/entries/<id>.json      the entry, schema chaos-area-import/1, kind "room"
++//   <map folder>/<map name>.rooms/imports/<id>.otbm.xz   its tiles, in the chunk format the library reads
++//
++// The library finds a chunk in the "imports" folder beside the entry's folder, so these entries load with the reader
++// of 0086 unchanged and are listed beside the repository rooms.
++//
++//  - build(): the map tiles of the selection as chunk tiles: the ground, then the items bottom to top with their
++//    action id, unique id and teleport destination; the tile flags kept. What the chunk cannot hold is counted and
++//    left out: creatures, spawns, the house id of a house tile, other item attributes (text, count, contents...)
++//  - writeChunk(): the planner's OTBM (root, map data with a description, tile areas of 256 x 256, tiles, items,
++//    empty towns and waypoints), the bytes 0xFD, 0xFE and 0xFF escaped
++//  - xzEncode(): an xz stream with one block of stored LZMA2 chunks (no compression, 64 KiB a chunk) and a CRC64
++//    check; any xz reader takes it, and so does the decoder of 0086
++//  - entryJson(): the entry file with id, name, tags, size, floors, origin, chunk and a "saved" mark
++//  - cleanName(), slugId(), cleanTags(): the name (trimmed, at most 60 bytes), the id (a-z, 0-9 and "_", unique among
++//    the ids given) and the tags (split at commas, lower case, unique, at most 12 of 24 bytes)
++//  - pathInside(): the guard: the save folder must not be inside the repository folder
++//  - tagsOf(): the tags of an entry file, for the list
++//
++// Header only, plain C++17, no Qt; the chunk reader and the JSON reader / writer are cindersroomlib.h (0086) and
++// cindersjson.h (0040). Tested by mapeditor/tools/roomsave_core_test.cpp.
++
++#include "cindersjson.h"
++#include "cindersroomlib.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <map>
++#include <set>
++#include <string>
++#include <tuple>
++#include <vector>
++
++namespace cinders_roomsave {
++
++namespace crl = cinders_roomlib;
++
++constexpr size_t kNameMax = 60;
++constexpr size_t kIdMax = 48;
++constexpr size_t kTagMax = 24;
++constexpr size_t kTagsMax = 12;
++constexpr size_t kTilesMax = 250000;
++constexpr size_t kStoredChunk = 65536;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline Label menuLabel() { return {"Save selection to room library...", "Salvar seleção na biblioteca..."}; }
++
++// ------------------------------------------------------------------------------------------------ names and tags
++
++inline std::string trimSpaces(const std::string &text)
++{
++    std::string out;
++    bool space = false;
++    for (char ch : text) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if (c < 0x20 || c == 0x7F || c == ' ') {
++            space = !out.empty();
++            continue;
++        }
++        if (space) out.push_back(' ');
++        space = false;
++        out.push_back(ch);
++    }
++    return out;
++}
++
++inline std::string cutUtf8(const std::string &s, size_t max)
++{
++    if (s.size() <= max) return s;
++    size_t n = max;
++    while (n > 0 && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) --n;
++    std::string out = s.substr(0, n);
++    while (!out.empty() && out.back() == ' ') out.pop_back();
++    return out;
++}
++
++inline std::string cleanName(const std::string &name) { return cutUtf8(trimSpaces(name), kNameMax); }
++
++// a-z, 0-9 and "_" from the name (other letters become "_", runs of "_" one), cut to kIdMax; "room" when nothing is
++// left; unique among `taken` with "_2", "_3"...
++inline std::string slugId(const std::string &name, const std::set<std::string> &taken)
++{
++    std::string base;
++    for (char ch : name) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if (std::isalnum(c) && c < 0x80) base.push_back(static_cast<char>(std::tolower(c)));
++        else if (!base.empty() && base.back() != '_') base.push_back('_');
++    }
++    while (!base.empty() && base.back() == '_') base.pop_back();
++    if (base.size() > kIdMax) base.resize(kIdMax);
++    while (!base.empty() && base.back() == '_') base.pop_back();
++    if (base.empty()) base = "room";
++    if (!taken.count(base)) return base;
++    for (int n = 2;; ++n) {
++        const std::string tail = "_" + std::to_string(n);
++        std::string id = base.substr(0, std::min(base.size(), kIdMax - tail.size())) + tail;
++        if (!taken.count(id)) return id;
++    }
++}
++
++// "Crypt, boss , crypt" -> ["crypt", "boss"]
++inline std::vector<std::string> cleanTags(const std::string &text)
++{
++    std::vector<std::string> out;
++    std::string cur;
++    const auto flush = [&]() {
++        std::string t = trimSpaces(cur);
++        cur.clear();
++        for (char &c : t)
++            if (static_cast<unsigned char>(c) < 0x80) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++        t = cutUtf8(t, kTagMax);
++        if (t.empty() || out.size() >= kTagsMax || std::find(out.begin(), out.end(), t) != out.end()) return;
++        out.push_back(t);
++    };
++    for (char ch : text) {
++        if (ch == ',' || ch == ';') flush();
++        else cur.push_back(ch);
++    }
++    flush();
++    return out;
++}
++
++// true when `path` is `dir` or lies inside it ("\" read as "/", a trailing "/" ignored, ASCII case folded when
++// `foldCase`: Windows paths)
++inline bool pathInside(const std::string &path, const std::string &dir, bool foldCase)
++{
++    const auto norm = [&](std::string s) {
++        for (char &c : s) {
++            if (c == '\\') c = '/';
++            if (foldCase && static_cast<unsigned char>(c) < 0x80) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++        }
++        while (s.size() > 1 && s.back() == '/') s.pop_back();
++        return s;
++    };
++    const std::string p = norm(path), d = norm(dir);
++    if (d.empty()) return false;
++    if (p == d) return true;
++    return p.size() > d.size() && p.compare(0, d.size(), d) == 0 && (p[d.size()] == '/' || d.back() == '/');
++}
++
++// ------------------------------------------------------------------------------------------------ selection -> tiles
++
++struct SrcItem {
++    uint16_t id = 0;
++    uint16_t aid = 0, uid = 0;
++    bool tele = false;
++    uint16_t tx = 0, ty = 0;
++    uint8_t tz = 0;
++    int otherAttributes = 0;  // text, count, contents, ... that the chunk does not carry
++};
++
++struct SrcTile {
++    int x = 0, y = 0, z = 7;
++    uint32_t flags = 0;
++    bool house = false;
++    bool creature = false;
++    bool spawn = false;
++    bool firstIsGround = false;  // items[0] is the ground
++    std::vector<SrcItem> items;  // bottom to top
++};
++
++struct Dropped {
++    int creatures = 0;
++    int spawns = 0;
++    int houseTiles = 0;
++    int attributes = 0;
++    int emptyTiles = 0;
++    int total() const { return creatures + spawns + houseTiles + attributes; }
++};
++
++struct Built {
++    std::vector<crl::Tile> tiles;
++    Dropped dropped;
++    crl::Bounds box;
++    int mainZ = 7;
++    std::string error;
++    bool ok() const { return error.empty(); }
++};
++
++inline Built build(const std::vector<SrcTile> &src)
++{
++    Built out;
++    std::map<std::tuple<int, int, int>, crl::Tile> byPos;  // floor, row, column: one tile a place, the first kept
++    std::map<int, int> perFloor;
++    for (const SrcTile &s : src) {
++        if (s.x < 0 || s.x > 65535 || s.y < 0 || s.y > 65535 || s.z < 0 || s.z > 15) continue;
++        if (s.creature) ++out.dropped.creatures;
++        if (s.spawn) ++out.dropped.spawns;
++        if (s.house) ++out.dropped.houseTiles;
++        crl::Tile t;
++        t.x = s.x;
++        t.y = s.y;
++        t.z = s.z;
++        t.flags = s.flags;
++        for (size_t i = 0; i < s.items.size(); ++i) {
++            const SrcItem &it = s.items[i];
++            out.dropped.attributes += it.otherAttributes;
++            if (it.id == 0) continue;
++            if (i == 0 && s.firstIsGround) {
++                t.ground = it.id;
++                out.dropped.attributes += (it.aid || it.uid || it.tele) ? 1 : 0;  // the chunk's ground is an id only
++                continue;
++            }
++            crl::Item c;
++            c.id = it.id;
++            c.aid = it.aid;
++            c.uid = it.uid;
++            c.tele = it.tele;
++            c.tx = it.tx;
++            c.ty = it.ty;
++            c.tz = it.tz;
++            t.items.push_back(c);
++        }
++        if (!t.ground && t.items.empty() && !t.flags) {
++            ++out.dropped.emptyTiles;
++            continue;
++        }
++        if (byPos.emplace(std::make_tuple(t.z, t.y, t.x), t).second) ++perFloor[t.z];
++    }
++    if (byPos.empty()) {
++        out.error = "the selection has no tiles with items";
++        return out;
++    }
++    if (byPos.size() > kTilesMax) {
++        out.error = "more than " + std::to_string(kTilesMax) + " tiles";
++        return out;
++    }
++    for (auto &kv : byPos) out.tiles.push_back(kv.second);
++    out.box = crl::bounds(out.tiles);
++    if (out.box.width() > crl::kMaxSide || out.box.height() > crl::kMaxSide) {
++        out.error = "the box is " + std::to_string(out.box.width()) + " x " + std::to_string(out.box.height()) + " tiles, more than " +
++                    std::to_string(crl::kMaxSide) + " a side";
++        out.tiles.clear();
++        return out;
++    }
++    int most = -1;
++    for (const auto &kv : perFloor)
++        if (kv.second > most) {
++            most = kv.second;
++            out.mainZ = kv.first;
++        }
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ the OTBM chunk
++
++namespace detail {
++
++inline void escByte(std::vector<uint8_t> &out, uint8_t b)
++{
++    if (b == 0xFD || b == 0xFE || b == 0xFF) out.push_back(0xFD);
++    out.push_back(b);
++}
++inline void esc16(std::vector<uint8_t> &out, uint16_t v)
++{
++    escByte(out, static_cast<uint8_t>(v & 0xFF));
++    escByte(out, static_cast<uint8_t>(v >> 8));
++}
++inline void esc32(std::vector<uint8_t> &out, uint32_t v)
++{
++    for (int i = 0; i < 4; ++i) escByte(out, static_cast<uint8_t>((v >> (8 * i)) & 0xFF));
++}
++
++} // namespace detail
++
++// tiles in any order; the output is the chunk the reader of 0086 reads back to the same tiles (by floor, row, column)
++inline std::vector<uint8_t> writeChunk(const std::vector<crl::Tile> &tiles, const std::string &description)
++{
++    using namespace detail;
++    std::vector<crl::Tile> sorted = tiles;
++    std::stable_sort(sorted.begin(), sorted.end(), [](const crl::Tile &a, const crl::Tile &b) {
++        const int aa[5] = {a.z, a.y & ~0xFF, a.x & ~0xFF, a.y, a.x}, bb[5] = {b.z, b.y & ~0xFF, b.x & ~0xFF, b.y, b.x};
++        return std::lexicographical_compare(aa, aa + 5, bb, bb + 5);
++    });
++    const crl::Bounds box = crl::bounds(sorted);
++    std::vector<uint8_t> out{0, 0, 0, 0};
++    // root: version 2, width, height, items major 3, minor 57
++    out.push_back(0xFE);
++    out.push_back(0);
++    esc32(out, 2);
++    esc16(out, static_cast<uint16_t>(box.empty() ? 0 : std::min(65535, box.x1 + 1)));
++    esc16(out, static_cast<uint16_t>(box.empty() ? 0 : std::min(65535, box.y1 + 1)));
++    esc32(out, 3);
++    esc32(out, 57);
++    // map data with the description attribute
++    out.push_back(0xFE);
++    out.push_back(2);
++    const std::string desc = description.substr(0, 1000);
++    escByte(out, 1);
++    esc16(out, static_cast<uint16_t>(desc.size()));
++    for (char c : desc) escByte(out, static_cast<uint8_t>(c));
++    bool areaOpen = false;
++    int ax = -1, ay = -1, az = -1;
++    for (const crl::Tile &t : sorted) {
++        const int bx = t.x & ~0xFF, by = t.y & ~0xFF;
++        if (!areaOpen || bx != ax || by != ay || t.z != az) {
++            if (areaOpen) out.push_back(0xFF);
++            out.push_back(0xFE);
++            out.push_back(4);
++            esc16(out, static_cast<uint16_t>(bx));
++            esc16(out, static_cast<uint16_t>(by));
++            escByte(out, static_cast<uint8_t>(t.z));
++            areaOpen = true;
++            ax = bx;
++            ay = by;
++            az = t.z;
++        }
++        out.push_back(0xFE);
++        out.push_back(5);
++        escByte(out, static_cast<uint8_t>(t.x - bx));
++        escByte(out, static_cast<uint8_t>(t.y - by));
++        if (t.flags) {
++            escByte(out, 3);
++            esc32(out, t.flags);
++        }
++        if (t.ground) {
++            escByte(out, 9);
++            esc16(out, t.ground);
++        }
++        for (const crl::Item &it : t.items) {
++            out.push_back(0xFE);
++            out.push_back(6);
++            esc16(out, it.id);
++            if (it.aid) {
++                escByte(out, 4);
++                esc16(out, it.aid);
++            }
++            if (it.uid) {
++                escByte(out, 5);
++                esc16(out, it.uid);
++            }
++            if (it.tele) {
++                escByte(out, 8);
++                esc16(out, it.tx);
++                esc16(out, it.ty);
++                escByte(out, it.tz);
++            }
++            out.push_back(0xFF);
++        }
++        out.push_back(0xFF);
++    }
++    if (areaOpen) out.push_back(0xFF);
++    // towns and waypoints, empty
++    out.push_back(0xFE);
++    out.push_back(12);
++    out.push_back(0xFF);
++    out.push_back(0xFE);
++    out.push_back(15);
++    out.push_back(0xFF);
++    out.push_back(0xFF);  // map data
++    out.push_back(0xFF);  // root
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ the xz stream
++
++namespace detail {
++
++inline void put32(std::vector<uint8_t> &out, uint32_t v)
++{
++    for (int i = 0; i < 4; ++i) out.push_back(static_cast<uint8_t>((v >> (8 * i)) & 0xFF));
++}
++inline void putVarint(std::vector<uint8_t> &out, uint64_t v)
++{
++    while (v >= 0x80) {
++        out.push_back(static_cast<uint8_t>(v | 0x80));
++        v >>= 7;
++    }
++    out.push_back(static_cast<uint8_t>(v));
++}
++
++} // namespace detail
++
++// one stream, one block, LZMA2 stored chunks, CRC64; the dictionary is 64 KiB (no chunk is larger)
++inline std::vector<uint8_t> xzEncode(const std::vector<uint8_t> &data)
++{
++    using namespace detail;
++    std::vector<uint8_t> out{0xFD, '7', 'z', 'X', 'Z', 0x00, 0x00, 0x04};
++    put32(out, crl::crc32(out.data() + 6, 2));
++    // block header: size byte, flags (one filter, no sizes), filter LZMA2 (0x21), one property byte, padding, CRC32
++    const size_t headerAt = out.size();
++    std::vector<uint8_t> header{0, 0x00, 0x21, 0x01, 8};
++    while ((header.size() + 4) % 4) header.push_back(0);
++    header[0] = static_cast<uint8_t>((header.size() + 4) / 4 - 1);
++    out.insert(out.end(), header.begin(), header.end());
++    put32(out, crl::crc32(out.data() + headerAt, header.size()));
++    const size_t headerSize = out.size() - headerAt;
++    // the LZMA2 data: stored chunks, the first resets the dictionary
++    const size_t dataAt = out.size();
++    for (size_t at = 0; at < data.size(); at += kStoredChunk) {
++        const size_t n = std::min(kStoredChunk, data.size() - at);
++        out.push_back(at == 0 ? 0x01 : 0x02);
++        out.push_back(static_cast<uint8_t>((n - 1) >> 8));
++        out.push_back(static_cast<uint8_t>((n - 1) & 0xFF));
++        out.insert(out.end(), data.begin() + static_cast<std::ptrdiff_t>(at), data.begin() + static_cast<std::ptrdiff_t>(at + n));
++    }
++    out.push_back(0x00);
++    const size_t compressed = out.size() - dataAt;
++    while ((out.size() - headerAt) % 4) out.push_back(0);
++    const uint64_t check = crl::crc64(data.data(), data.size());
++    put32(out, static_cast<uint32_t>(check & 0xFFFFFFFFu));
++    put32(out, static_cast<uint32_t>(check >> 32));
++    // the index: one record (unpadded size, uncompressed size), padding, CRC32
++    const size_t indexAt = out.size();
++    out.push_back(0x00);
++    putVarint(out, 1);
++    putVarint(out, headerSize + compressed + 8);
++    putVarint(out, data.size());
++    while ((out.size() - indexAt) % 4) out.push_back(0);
++    put32(out, crl::crc32(out.data() + indexAt, out.size() - indexAt));
++    // the footer: CRC32, backward size, flags, magic
++    const size_t indexSize = out.size() - indexAt;
++    std::vector<uint8_t> tail;
++    put32(tail, static_cast<uint32_t>(indexSize / 4 - 1));
++    tail.push_back(0x00);
++    tail.push_back(0x04);
++    put32(out, crl::crc32(tail.data(), tail.size()));
++    out.insert(out.end(), tail.begin(), tail.end());
++    out.push_back('Y');
++    out.push_back('Z');
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ the entry file
++
++struct EntryFields {
++    std::string id;
++    std::string name;
++    std::vector<std::string> tags;
++    std::string mapName;  // the map it was saved from, a file name only
++};
++
++inline std::string entryJson(const EntryFields &f, const Built &b)
++{
++    namespace J = cinders_json;
++    J::Value root = J::Value::object();
++    root.set("schema", J::Value::string("chaos-area-import/1"));
++    root.set("kind", J::Value::string("room"));
++    root.set("id", J::Value::string(f.id));
++    root.set("name", J::Value::string(f.name.empty() ? f.id : f.name));
++    J::Value tags = J::Value::array();
++    for (const std::string &t : f.tags) tags.push(J::Value::string(t));
++    root.set("tags", tags);
++    J::Value size = J::Value::array();
++    size.push(J::Value::number(b.box.width()));
++    size.push(J::Value::number(b.box.height()));
++    root.set("size", size);
++    root.set("floors", J::Value::number(b.box.z1 - b.box.z0 + 1));
++    J::Value origin = J::Value::object();
++    origin.set("x", J::Value::number(b.box.x0));
++    origin.set("y", J::Value::number(b.box.y0));
++    origin.set("z", J::Value::number(b.mainZ));
++    root.set("origin", origin);
++    root.set("chunk", J::Value::string(f.id + ".otbm.xz"));
++    J::Value saved = J::Value::object();
++    saved.set("by", J::Value::string("map editor"));
++    saved.set("map", J::Value::string(f.mapName));
++    saved.set("tiles", J::Value::number(static_cast<double>(b.tiles.size())));
++    root.set("saved", saved);
++    return J::dump(root, 1) + "\n";
++}
++
++// the tags of an entry file ("tags": [...] of strings), empty when none
++inline std::vector<std::string> tagsOf(const std::string &text)
++{
++    std::vector<std::string> out;
++    cinders_json::Value root;
++    if (!cinders_json::parse(text, root, nullptr) || !root.isObject()) return out;
++    const cinders_json::Value *tags = root.get("tags");
++    if (!tags || !tags->isArray()) return out;
++    for (const cinders_json::Value &t : tags->arr)
++        if (t.isString() && !t.str.empty() && out.size() < kTagsMax) out.push_back(cutUtf8(t.str, kTagMax));
++    return out;
++}
++
++// "saved 120 tiles (120 tiles salvos)" plus what was left out, both languages
++inline std::string summary(const Built &b, bool pt)
++{
++    std::string s = pt ? std::to_string(b.tiles.size()) + " tiles salvos" : std::to_string(b.tiles.size()) + " tiles saved";
++    std::vector<std::string> parts;
++    if (b.dropped.creatures) parts.push_back(std::to_string(b.dropped.creatures) + (pt ? " criaturas" : " creatures"));
++    if (b.dropped.spawns) parts.push_back(std::to_string(b.dropped.spawns) + (pt ? " spawns" : " spawns"));
++    if (b.dropped.houseTiles) parts.push_back(std::to_string(b.dropped.houseTiles) + (pt ? " ids de casa" : " house ids"));
++    if (b.dropped.attributes) parts.push_back(std::to_string(b.dropped.attributes) + (pt ? " atributos de item" : " item attributes"));
++    if (!parts.empty()) {
++        s += pt ? "; deixados de fora: " : "; left out: ";
++        for (size_t i = 0; i < parts.size(); ++i) s += (i ? ", " : "") + parts[i];
++    }
++    return s;
++}
++
++} // namespace cinders_roomsave
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index da36e1b..cfa320c 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -135,6 +135,7 @@ const Command commands[] = {
+     {"cinders_notes", "Notes", "View", "", "window"},
+     {"show_notes", "Show Notes", "View", "", "editor"},
+     {"cinders_room_library", "Room and area library", "View", "", "window"},
++    {"cinders_room_save", "Save selection to room library", "Select", "", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index d7a61c2..0c93399 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -55,6 +55,7 @@ namespace cinders_link { struct Floors; }
+ namespace cinders_followup { struct ItemFacts; struct BridgePick; }
+ namespace cinders_presave { struct Report; }
+ namespace cinders_safespot { struct Input; }
++namespace cinders_roomsave { struct Built; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ 
+@@ -1210,6 +1211,14 @@ public:
+     Q_INVOKABLE QVariantList cindersRoomList(const QString &repoDir);
+     Q_INVOKABLE QVariantMap cindersRoomPreview(const QString &file, int turns);
+     Q_INVOKABLE QString cindersRoomPlace(const QString &file, int turns);
++    // Cinders of Chaos: "Save selection to room library (Salvar seleção na biblioteca)" (editor/core/cindersroomsave.h):
++    // the selected tiles written as a library entry next to the map, <map>.rooms/entries/<id>.json and
++    // <map>.rooms/imports/<id>.otbm.xz, never inside the repository folder; the saved entries are listed beside the
++    // repository rooms and placed the same way
++    Q_INVOKABLE QVariantMap cindersRoomSaveInfo(const QString &repoDir);
++    Q_INVOKABLE QVariantMap cindersRoomSave(const QString &name, const QString &tags, const QString &repoDir);
++    Q_INVOKABLE QVariantList cindersRoomListSaved();
++    Q_INVOKABLE bool cindersRoomDeleteSaved(const QString &file);
+     int usageRevision() const { return m_usageRevision; }
+     QString usageScope() const { return m_usageScope; }
+     // the tiles of the last Select Same that are still selected get the current brush in place of what matched
+@@ -1730,6 +1739,8 @@ private:
+     bool cindersMeasureKey(QKeyEvent *event);
+     void cindersMeasureRun();
+     bool cindersRoomLoad(const QString &file, QString &error);
++    QString cindersRoomsDir() const;
++    cinders_roomsave::Built cindersRoomFromSelection() const;
+     // Place only on empty tiles: a run starts with cindersKeptBegin(); each place is asked once (layer 0 ground,
+     // 1 items, 2 creature); the kept count and its status words at the end
+     void cindersKeptBegin();
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 02a0cb8..d229366 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -49,6 +49,7 @@
+ #include "cindersroomlib.h"
+ #include "cindersemptytile.h"
+ #include "cindersfollowup.h"
++#include "cindersroomsave.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersroomsave.cpp b/editor/map/mapview_cindersroomsave.cpp
+new file mode 100644
+index 0000000..00c9eec
+--- /dev/null
++++ b/editor/map/mapview_cindersroomsave.cpp
+@@ -0,0 +1,241 @@
++// Cinders of Chaos: "Save selection to room library (Salvar seleção na biblioteca)". The selected tiles (every floor
++// of the selection) are written as a library entry next to the map, never inside the repository folder:
++// <map>.rooms/entries/<id>.json and <map>.rooms/imports/<id>.otbm.xz, in the chunk format the room library of 0086
++// reads. The dock lists these entries beside the repository rooms, and Place works on them the same way. The rules
++// (names, ids, tags, the chunk, the xz stream, the entry file, the guard) are editor/core/cindersroomsave.h.
++// Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QSaveFile>
++#include <set>
++
++namespace crs = cinders_roomsave;
++namespace crl = cinders_roomlib;
++
++namespace {
++
++constexpr qint64 kMaxEntryFile = 4 * 1024 * 1024;
++
++QString roomsDir(const QString &mapPath)
++{
++    const QFileInfo info(mapPath);
++    return info.dir().filePath(info.completeBaseName() + QStringLiteral(".rooms"));
++}
++
++bool foldCase()
++{
++#ifdef Q_OS_WIN
++    return true;
++#else
++    return false;
++#endif
++}
++
++bool writeFile(const QString &path, const QByteArray &data)
++{
++    QSaveFile f(path);
++    return f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit();
++}
++
++} // namespace
++
++// the save folder of the open map, "" when the map has no file yet
++QString MapView::cindersRoomsDir() const
++{
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++    return mapPath.isEmpty() ? QString() : roomsDir(mapPath);
++}
++
++// the selection read as chunk tiles (every selected floor)
++crs::Built MapView::cindersRoomFromSelection() const
++{
++    std::vector<crs::SrcTile> src;
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    src.reserve(static_cast<size_t>(m_selectionController.selected().size()));
++    for (quint64 key : m_selectionController.selected()) {
++        const OtbmTile *tile = m_otbm->tileAt(selX(key), selY(key), selZ(key));
++        if (!tile) continue;
++        crs::SrcTile s;
++        s.x = tile->x;
++        s.y = tile->y;
++        s.z = tile->z;
++        s.flags = tile->flags;
++        s.house = tile->is_house;
++        s.creature = !tile->creature_name.isEmpty();
++        s.spawn = tile->spawn_radius > 0;
++        for (size_t i = 0; i < tile->items.size(); ++i) {
++            const OtbmMapItem &mi = tile->items[i];
++            if (i == 0) s.firstIsGround = mi.is_ground || itemCategory(mi.server_id) == 0;
++            crs::SrcItem it;
++            it.id = mi.server_id;
++            const uint32_t aid = mi.actionId(), uid = mi.uniqueId();
++            it.aid = aid <= 0xFFFF ? static_cast<uint16_t>(aid) : 0;
++            it.uid = uid <= 0xFFFF ? static_cast<uint16_t>(uid) : 0;
++            it.otherAttributes += (aid > 0xFFFF ? 1 : 0) + (uid > 0xFFFF ? 1 : 0);
++            if (mi.has_subtype_attribute && mi.count > 1) ++it.otherAttributes;
++            if (mi.extra) {
++                const OtbmItemExtra &x = *mi.extra;
++                if (x.has_teleport) {
++                    it.tele = true;
++                    it.tx = x.tele_x;
++                    it.ty = x.tele_y;
++                    it.tz = x.tele_z;
++                }
++                if (!x.text.isEmpty()) ++it.otherAttributes;
++                if (!x.description.isEmpty()) ++it.otherAttributes;
++                if (x.depot_id || x.door_id || x.tier) ++it.otherAttributes;
++                if (x.has_attribute_map && !x.attribute_map.empty()) ++it.otherAttributes;
++                if (!x.podium_raw.isEmpty()) ++it.otherAttributes;
++            }
++            if (const std::vector<OtbmMapItem> *kids = mi.children(); kids && !kids->empty())
++                it.otherAttributes += static_cast<int>(kids->size());
++            s.items.push_back(it);
++        }
++        src.push_back(std::move(s));
++    }
++    return crs::build(src);
++}
++
++// {ok, error, tiles, w, h, floors, folder, dropped} for the save popup
++QVariantMap MapView::cindersRoomSaveInfo(const QString &repoDir)
++{
++    QVariantMap r{{QStringLiteral("ok"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        r.insert(QStringLiteral("error"), QStringLiteral("Open a map first (Abra um mapa primeiro)."));
++        return r;
++    }
++    const QString dir = cindersRoomsDir();
++    if (dir.isEmpty()) {
++        r.insert(QStringLiteral("error"), QStringLiteral("Save the map once first: the rooms are kept next to it (Salve o mapa antes)."));
++        return r;
++    }
++    if (!repoDir.isEmpty() && crs::pathInside(QDir::cleanPath(dir).toStdString(), QDir::cleanPath(repoDir).toStdString(), foldCase())) {
++        r.insert(QStringLiteral("error"), QStringLiteral("The map is inside the repository folder; rooms are never saved there (nunca dentro do repositório)."));
++        return r;
++    }
++    if (m_selectionController.selected().isEmpty()) {
++        r.insert(QStringLiteral("error"), QStringLiteral("Select the area first (Selecione a área primeiro)."));
++        return r;
++    }
++    const crs::Built b = cindersRoomFromSelection();
++    if (!b.ok()) {
++        r.insert(QStringLiteral("error"), QString::fromStdString(b.error));
++        return r;
++    }
++    r.insert(QStringLiteral("ok"), true);
++    r.insert(QStringLiteral("tiles"), static_cast<int>(b.tiles.size()));
++    r.insert(QStringLiteral("w"), b.box.width());
++    r.insert(QStringLiteral("h"), b.box.height());
++    r.insert(QStringLiteral("floors"), b.box.z1 - b.box.z0 + 1);
++    r.insert(QStringLiteral("folder"), dir);
++    r.insert(QStringLiteral("dropped"), QString::fromStdString(crs::summary(b, false)) + QStringLiteral(" (") +
++                                            QString::fromStdString(crs::summary(b, true)) + QStringLiteral(")"));
++    return r;
++}
++
++// writes the entry and its chunk; {success, error, file, id, log}
++QVariantMap MapView::cindersRoomSave(const QString &name, const QString &tags, const QString &repoDir)
++{
++    QVariantMap result = cindersRoomSaveInfo(repoDir);
++    result.insert(QStringLiteral("success"), false);
++    if (!result.value(QStringLiteral("ok")).toBool()) return result;
++    const QString dir = cindersRoomsDir();
++    const QDir base(dir);
++    if (!base.mkpath(QStringLiteral("entries")) || !base.mkpath(QStringLiteral("imports"))) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Cannot make the folder %1.").arg(dir));
++        return result;
++    }
++    const QDir entries(base.filePath(QStringLiteral("entries"))), imports(base.filePath(QStringLiteral("imports")));
++    std::set<std::string> taken;
++    for (const QString &f : entries.entryList({QStringLiteral("*.json")}, QDir::Files)) taken.insert(QFileInfo(f).completeBaseName().toStdString());
++    for (const QString &f : imports.entryList({QStringLiteral("*.otbm.xz")}, QDir::Files)) taken.insert(f.left(f.size() - 8).toStdString());
++    crs::EntryFields fields;
++    fields.name = crs::cleanName(name.toStdString());
++    fields.id = crs::slugId(fields.name, taken);
++    if (fields.name.empty()) fields.name = fields.id;
++    fields.tags = crs::cleanTags(tags.toStdString());
++    fields.mapName = QFileInfo(m_otbm->filePath()).fileName().toStdString();
++    const crs::Built b = cindersRoomFromSelection();
++    const std::vector<uint8_t> raw = crs::writeChunk(b.tiles, "Cinders of Chaos saved room: " + fields.name);
++    const std::vector<uint8_t> xz = crs::xzEncode(raw);
++    const QString chunkPath = imports.filePath(QString::fromStdString(fields.id) + QStringLiteral(".otbm.xz"));
++    const QString entryPath = entries.filePath(QString::fromStdString(fields.id) + QStringLiteral(".json"));
++    if (!writeFile(chunkPath, QByteArray(reinterpret_cast<const char *>(xz.data()), static_cast<qsizetype>(xz.size())))
++        || !writeFile(entryPath, QByteArray::fromStdString(crs::entryJson(fields, b)))) {
++        QFile::remove(chunkPath);
++        result.insert(QStringLiteral("error"), QStringLiteral("Cannot write in %1.").arg(dir));
++        return result;
++    }
++    const QString log = QStringLiteral("Room \"%1\" saved: %2 (%3).")
++                            .arg(QString::fromStdString(fields.name), QString::fromStdString(crs::summary(b, false)),
++                                 QString::fromStdString(crs::summary(b, true)));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("file"), entryPath);
++    result.insert(QStringLiteral("id"), QString::fromStdString(fields.id));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the entries saved next to the open map, rows like cindersRoomList() with folder "map", saved true and the tags
++QVariantList MapView::cindersRoomListSaved()
++{
++    QVariantList out;
++    const QString dir = cindersRoomsDir();
++    if (dir.isEmpty()) return out;
++    const QDir entries(QDir(dir).filePath(QStringLiteral("entries")));
++    for (const QString &name : entries.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
++        const QString path = entries.filePath(name);
++        QFile f(path);
++        if (!f.open(QIODevice::ReadOnly) || f.size() > kMaxEntryFile) continue;
++        const std::string text = f.readAll().toStdString();
++        crl::Entry e;
++        std::string error;
++        const bool ok = crl::entryFromJson(text, e, error);
++        QStringList tags;
++        for (const std::string &t : crs::tagsOf(text)) tags << QString::fromStdString(t);
++        QVariantMap row{{QStringLiteral("file"), path},
++                        {QStringLiteral("folder"), QStringLiteral("map")},
++                        {QStringLiteral("saved"), true},
++                        {QStringLiteral("tags"), tags.join(QStringLiteral(", "))},
++                        {QStringLiteral("id"), ok ? QString::fromStdString(e.id) : QFileInfo(name).completeBaseName()},
++                        {QStringLiteral("name"), ok ? QString::fromStdString(e.name) : name},
++                        {QStringLiteral("placeable"), ok && e.placeable()},
++                        {QStringLiteral("error"), ok ? QString() : QString::fromStdString(error)},
++                        {QStringLiteral("kind"), QStringLiteral("room")},
++                        {QStringLiteral("kindText"), QStringLiteral("saved from this map")},
++                        {QStringLiteral("kindTextPt"), QStringLiteral("salva deste mapa")},
++                        {QStringLiteral("biome"), QString()},
++                        {QStringLiteral("level"), QString()},
++                        {QStringLiteral("w"), e.w},
++                        {QStringLiteral("h"), e.h},
++                        {QStringLiteral("floors"), e.floors}};
++        out.append(row);
++    }
++    return out;
++}
++
++// deletes a saved entry and its chunk; only files of the open map's rooms folder
++bool MapView::cindersRoomDeleteSaved(const QString &file)
++{
++    const QString dir = cindersRoomsDir();
++    if (dir.isEmpty()) return false;
++    const QString entries = QDir::cleanPath(QDir(dir).filePath(QStringLiteral("entries")));
++    const QFileInfo info(file);
++    if (QDir::cleanPath(info.absolutePath()) != entries || info.suffix() != QLatin1String("json")) return false;
++    const QString chunk = QDir(dir).filePath(QStringLiteral("imports/") + info.completeBaseName() + QStringLiteral(".otbm.xz"));
++    const bool ok = QFile::remove(info.absoluteFilePath());
++    QFile::remove(chunk);
++    CindersRuleState &st = cindersState();
++    if (st.roomFile == info.absoluteFilePath() || st.roomFile == file) {
++        st.roomFile.clear();
++        st.roomTiles.clear();
++    }
++    if (ok) setCindersStatus(QStringLiteral("Room %1 deleted (sala excluída).").arg(info.completeBaseName()));
++    return ok;
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 1158351..c71e99b 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -91,6 +91,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("measure")) return {"Measure", "Medir"};
+     if (key == QLatin1String("emptyOnly")) return {"Place only on empty tiles", "Só em tiles vazios"};
+     if (key == QLatin1String("roomLibrary")) return {"Room and area library", "Biblioteca de salas e áreas"};
++    if (key == QLatin1String("roomSave")) return {cinders_roomsave::menuLabel().en, cinders_roomsave::menuLabel().pt};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index e5c194d..c68dbba 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -419,6 +419,7 @@ DmeWindow {
+         cindersBookmarksPrefs: cindersBookmarksPrefs
+         cindersNotesPrefs: cindersNotesPrefs
+         cindersRoomLibraryPrefs: cindersRoomLibraryPrefs
++        cindersRoomSave: cindersRoomSave
+         cindersEmptyOnlyPrefs: cindersEmptyOnlyPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+@@ -1030,6 +1031,14 @@ DmeWindow {
+                       : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 2) - width
+         y: floating ? Math.min(cindersNotesPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    // Cinders of Chaos: the selection saved as a room next to the map, through the room library dock
++    QtObject {
++        id: cindersRoomSave
++        function open() {
++            cindersRoomLibraryPrefs.shown = true;
++            cindersRoomLibraryPanel.openSave();
++        }
++    }
+     CindersRoomLibraryPanel {
+         id: cindersRoomLibraryPanel
+         objectName: "cindersRoomLibraryPanel"
+@@ -1425,6 +1434,7 @@ DmeWindow {
+         onCindersSpawnFillRequested: cindersSpawnFillDialog.open()
+         onCindersPlateauRequested: cindersPlateauDialog.open()
+         onCindersSmoothRequested: cindersSmoothDialog.open()
++        onCindersRoomSaveRequested: cindersRoomSave.open()
+         onCindersLightFillRequested: cindersLightFillDialog.open()
+         onCindersThinRequested: cindersThinDialog.open()
+         onCindersAddDecorRequested: cindersThinDialog.openAdd()
+diff --git a/editor/qml/components/CindersRoomLibraryPanel.qml b/editor/qml/components/CindersRoomLibraryPanel.qml
+index 3b7fcc4..e231294 100644
+--- a/editor/qml/components/CindersRoomLibraryPanel.qml
++++ b/editor/qml/components/CindersRoomLibraryPanel.qml
+@@ -10,6 +10,9 @@ import "../style"
+ // left / Turn right turn it; Place hands the tiles to the editor's paste preview at the cursor, the main floor on the
+ // floor shown, and the click on the map places them (one undo step, Esc cancels). An area plan has no tiles until the
+ // area planner compiles it: it is listed but cannot be placed. Docked left or right of the map, or floating.
++// "Save selection... (Salvar seleção...)" writes the selected tiles as an entry next to the map
++// (<map>.rooms/, editor/core/cindersroomsave.h); those entries come first in the list, with their tags, and can be
++// placed or deleted. Nothing is ever written inside the repository folder.
+ Rectangle {
+     id: panel
+     required property var mapCtrl
+@@ -28,16 +31,46 @@ Rectangle {
+     radius: floating ? 6 : 0
+ 
+     function reload() {
+-        rows = prefs.repoDir ? mapCtrl.cindersRoomList(prefs.repoDir) : [];
++        const saved = mapCtrl.cindersRoomListSaved();
++        rows = saved.concat(prefs.repoDir ? mapCtrl.cindersRoomList(prefs.repoDir) : []);
+         filter();
+     }
++    // the menu, the right-click menu and the button: ask a name and tags, then save the selection
++    function openSave() {
++        const info = mapCtrl.cindersRoomSaveInfo(prefs.repoDir);
++        if (!info.ok) {
++            if (appCtrl)
++                appCtrl.showToast(mapCtrl.cindersRuleLabel("roomSave") + " " + info.error);
++            return;
++        }
++        savePopup.info = info;
++        saveName.text = "";
++        saveTags.text = "";
++        savePopup.open();
++        saveName.forceActiveFocus();
++    }
++    function finishSave() {
++        const r = mapCtrl.cindersRoomSave(saveName.text, saveTags.text, prefs.repoDir);
++        savePopup.close();
++        if (appCtrl)
++            appCtrl.showToast(r.success ? r.log : "Error: " + r.error);
++        if (!r.success)
++            return;
++        search.text = "";
++        reload();
++        for (let i = 0; i < shown.length; ++i)
++            if (shown[i].file === r.file) {
++                current = i;
++                break;
++            }
++    }
+     function filter() {
+         const q = search.text.toLowerCase();
+         const keep = [];
+         for (const r of rows) {
+             if (onlyPlaceable.checked && !r.placeable)
+                 continue;
+-            if (q !== "" && (r.name + " " + r.id + " " + (r.biome || "") + " " + r.folder).toLowerCase().indexOf(q) < 0)
++            if (q !== "" && (r.name + " " + r.id + " " + (r.biome || "") + " " + r.folder + " " + (r.tags || "")).toLowerCase().indexOf(q) < 0)
+                 continue;
+             keep.push(r);
+         }
+@@ -63,6 +96,92 @@ Rectangle {
+         refreshPreview();
+     }
+     Component.onCompleted: reload()
++    // the saved entries follow the open map
++    Connections {
++        target: Backend.otbmReader
++        function onLoadedChanged() {
++            panel.reload();
++        }
++        function onFilePathChanged() {
++            panel.reload();
++        }
++    }
++
++    Popup {
++        id: savePopup
++        property var info: ({})
++        parent: Overlay.overlay
++        x: Math.round(((parent ? parent.width : 800) - width) / 2)
++        y: 120
++        width: 380
++        modal: true
++        focus: true
++        padding: 10
++        background: Rectangle {
++            color: "#0d1117"
++            border.color: "#30363d"
++            radius: 6
++        }
++        contentItem: Column {
++            spacing: 8
++            Text {
++                width: parent.width
++                wrapMode: Text.Wrap
++                text: panel.mapCtrl.cindersRuleLabel("roomSave")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            Text {
++                width: parent.width
++                wrapMode: Text.Wrap
++                color: "#8b949e"
++                font.pixelSize: 10
++                text: savePopup.info.ok ? savePopup.info.w + " x " + savePopup.info.h + ", " + savePopup.info.floors + " floor(s) (andares). "
++                                          + savePopup.info.dropped + ". Folder (Pasta): " + savePopup.info.folder : ""
++            }
++            TextField {
++                id: saveName
++                width: parent.width
++                placeholderText: "Name (Nome)"
++                color: "#e6edf3"
++                placeholderTextColor: "#6e7681"
++                maximumLength: 60
++                background: Rectangle {
++                    color: "#161b22"
++                    border.color: saveName.activeFocus ? "#1f6feb" : "#30363d"
++                    radius: 4
++                }
++                Keys.onReturnPressed: saveTags.forceActiveFocus()
++                Keys.onEnterPressed: saveTags.forceActiveFocus()
++            }
++            TextField {
++                id: saveTags
++                width: parent.width
++                placeholderText: "Tags, split by commas (Tags, separadas por vírgula)"
++                color: "#e6edf3"
++                placeholderTextColor: "#6e7681"
++                maximumLength: 300
++                background: Rectangle {
++                    color: "#161b22"
++                    border.color: saveTags.activeFocus ? "#1f6feb" : "#30363d"
++                    radius: 4
++                }
++                Keys.onReturnPressed: panel.finishSave()
++                Keys.onEnterPressed: panel.finishSave()
++            }
++            Row {
++                spacing: 6
++                DmeButton {
++                    text: "Save (Salvar)"
++                    onClicked: panel.finishSave()
++                }
++                DmeButton {
++                    text: "Cancel"
++                    onClicked: savePopup.close()
++                }
++            }
++        }
++    }
+ 
+     FolderDialog {
+         id: folderDialog
+@@ -226,6 +345,19 @@ Rectangle {
+                 enabled: panel.preview.ok === true
+                 onClicked: panel.place()
+             }
++            DmeButton {
++                text: "Save selection... (Salvar seleção...)"
++                enabled: Backend.otbmReader.loaded && panel.mapCtrl.selectionCount > 0
++                onClicked: panel.openSave()
++            }
++            DmeButton {
++                text: "Delete (Excluir)"
++                visible: !!panel.entry && panel.entry.saved === true
++                onClicked: {
++                    if (panel.mapCtrl.cindersRoomDeleteSaved(panel.entry.file))
++                        panel.reload();
++                }
++            }
+             Text {
+                 anchors.verticalCenter: parent.verticalCenter
+                 text: panel.turns * 90 + "°"
+@@ -238,7 +370,7 @@ Rectangle {
+             wrapMode: Text.Wrap
+             color: "#8b949e"
+             font.pixelSize: 10
+-            text: panel.rows.length === 0 ? "Pick the repository folder: its server/tools/areaplan is listed (Escolha a pasta do repositório)."
++            text: panel.rows.length === 0 ? "Pick the repository folder: its server/tools/areaplan is listed (Escolha a pasta do repositório). Rooms saved from this map come first."
+                                           : panel.shown.length + " of " + panel.rows.length + " entries. Place, then click the map; Esc cancels."
+         }
+         ListView {
+@@ -271,7 +403,8 @@ Rectangle {
+                         elide: Text.ElideRight
+                         text: row.modelData.folder + "/  " + (row.modelData.error ? row.modelData.error
+                                                                                    : row.modelData.kindText + " (" + row.modelData.kindTextPt + ")"
+-                                                                                     + (row.modelData.biome ? ", " + row.modelData.biome : ""))
++                                                                                     + (row.modelData.biome ? ", " + row.modelData.biome : "")
++                                                                                     + (row.modelData.tags ? ", " + row.modelData.tags : ""))
+                         color: row.modelData.error ? "#f85149" : "#8b949e"
+                         font.pixelSize: 10
+                     }
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index 4c2bc13..89cbf35 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -78,6 +78,7 @@ Rectangle {
+         ListElement { group: "Data (Dados)"; en: "Bookmarks"; pt: "Marcadores"; help: "Named positions of the map, kept next to it; Ctrl+1 .. Ctrl+9 go to the first nine."; cmd: "cinders_bookmarks"; open: "Bookmarks"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Notes"; pt: "Notas"; help: "A text and a colour pinned to a tile, open or done, kept next to the map; pins on the map."; cmd: "cinders_notes"; open: "Notes"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Room and area library"; pt: "Biblioteca de salas e áreas"; help: "The imported rooms and hunts of the repository's area planner folder: a preview, turned, placed as a paste."; cmd: "cinders_room_library"; open: "Room and area library"; toggle: ""; where: "" }
++        ListElement { group: "Data (Dados)"; en: "Save selection to room library"; pt: "Salvar seleção na biblioteca"; help: "The selected tiles written as a room next to the map (<map>.rooms/), with a name and tags; listed first in the room library."; cmd: "cinders_room_save"; open: "Save selection to room library..."; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Auto rule groups"; pt: "Grupos de regras automáticas"; help: "Turn groups of auto rules on or off, reload them from the files."; cmd: ""; open: ""; toggle: ""; where: "Tools > Auto rule groups" }
+         ListElement { group: "Data (Dados)"; en: "Item cards"; pt: "Cartões de item"; help: "Kind, properties, minimap colour and decay chain of an item in the palette."; cmd: ""; open: ""; toggle: ""; where: "Brush palette: hover an item" }
+         ListElement { group: "Data (Dados)"; en: "Shade floors above"; pt: "Andares acima escurecidos"; help: "Floors above drawn darkened over the current one."; cmd: "shade_floors_above"; open: "Shade floors above"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 1055edf..60be2e7 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -64,6 +64,7 @@ DmeMenuBar {
+     property var cindersBookmarksPrefs
+     property var cindersNotesPrefs
+     property var cindersRoomLibraryPrefs
++    property var cindersRoomSave
+     property var cindersEmptyOnlyPrefs
+     // the bookmarks of the map for the Go to bookmark menu, read again when they change
+     property var cindersBookmarkRows: []
+@@ -703,6 +704,14 @@ DmeMenuBar {
+         DmeMenuItem { action: hotkeyAction_randomize_selection }
+         DmeMenuItem { action: hotkeyAction_select_same }
+         DmeMenuItem { action: hotkeyAction_replace_same }
++        // Cinders of Chaos: the selected tiles saved as a room library entry next to the map (<map>.rooms/)
++        Action {
++            id: hotkeyAction_cinders_room_save
++            shortcut: menuBar.commandShortcut("cinders_room_save")
++            text: menuBar.mapView.cindersRuleLabel("roomSave")
++            enabled: menuBar.mapView.selectionCount > 0 && menuBar.cindersRoomSave !== null && menuBar.cindersRoomSave !== undefined
++            onTriggered: menuBar.cindersRoomSave.open()
++        }
+         MenuSeparator {}
+         Action {
+             id: hotkeyAction_clear_selection
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index df1cb77..2cbb2c5 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -27,6 +27,7 @@ Item {
+     signal cindersAddDecorRequested()
+     signal cindersLightFillRequested()
+     signal cindersSmoothRequested()
++    signal cindersRoomSaveRequested()
+     signal cindersPlateauRequested()
+     signal cindersSpawnFillRequested()
+     signal cindersRouteEntranceRequested(int x, int y)
+@@ -456,6 +457,12 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersSmoothRequested()
+             }
++            // Cinders of Chaos: the selected tiles saved as a room next to the map (<map>.rooms/)
++            Action {
++                text: mapView.cindersRuleLabel("roomSave")
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersRoomSaveRequested()
++            }
+             // Cinders of Chaos: the fewest lights of a kit that lift the selection's dark tiles
+             Action {
+                 text: mapView.cindersRuleLabel("lightFill")

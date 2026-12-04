@@ -1542,6 +1542,21 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/followup_core_test.cpp -o "$d/t.asan"
           "$d/t.asan"
 
+      - name: Map editor more tools (O853; the cores cut from mapeditor patches 0090-0095 with 0040, 0083 and 0086)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0083-bookmarks:cindersbookmarks.h 0086-room-library:cindersroomlib.h 0090-room-save:cindersroomsave.h 0091-region-lock:cinderslocks.h 0092-show-only:cindersshowonly.h 0093-fill-enclosed:cindersfloodfill.h 0094-variety-pass:cindersvariety.h 0095-wall-fix:cinderswallfix.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in roomsave locks showonly floodfill variety wallfix; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

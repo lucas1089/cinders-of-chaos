@@ -1,0 +1,612 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Fri, 4 Dec 2026 13:14:00 +0000
+Subject: [PATCH 3/6] View: Show only, the map drawn with some kinds of things
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A view filter by kind. The rules are in a new core without Qt,
+editor/core/cindersshowonly.h, tested by
+mapeditor/tools/showonly_core_test.cpp.
+
+The kinds: ground, borders (the items of a ground brush's borders),
+walls (the items of a wall brush and the doors, else a "bottom" item
+that cannot be picked up), decoration (the rest that cannot be picked
+up), items (what can be picked up), creatures, spawns and zones. An
+item is put in one kind from what the editor knows of it: the
+items.otb and client ground flags, brushes.json, the client bottom
+and pickupable flags.
+
+View > "Show only (Mostrar só)" lists the kinds, each on or off, and
+the presets: Show everything, Terrain (ground, borders, walls),
+Structure (and decoration), Decoration only, Loot and items,
+Creatures and spawns, Ground only. "Show everything (Mostrar tudo)"
+ends the filter (hotkey cinders_show_all). The last kind that is on
+stays on. The choice is kept across runs; the status line says what
+is shown, both languages.
+
+How: the item loop of the chunk builder skips an item of a hidden
+kind (its elevation still counts, so what stays is drawn where it
+was); the creature, the creature labels, the spawn marks and the zone
+and house tints ask their own kind. The chunk cache is dropped when
+the choice changes. Nothing on the map changes; editing, selection,
+the minimap and the tools still see every item.
+
+A card on the tools hub (Check) and the command palette.
+
+Result: walls, loot or decoration can be looked at alone.
+---
+ CMakeLists.txt                                |   2 +
+ editor/core/cindersshowonly.h                 | 184 ++++++++++++++++++
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  16 ++
+ editor/map/mapview_chunks.cpp                 |   9 +-
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersrules.cpp           |   2 +
+ editor/map/mapview_cindersshowonly.cpp        |  89 +++++++++
+ editor/map/mapview_query.cpp                  |   2 +-
+ editor/map/mapview_render.cpp                 |  10 +-
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |  48 +++++
+ 12 files changed, 357 insertions(+), 8 deletions(-)
+ create mode 100644 editor/core/cindersshowonly.h
+ create mode 100644 editor/map/mapview_cindersshowonly.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9a628b6..17f1015 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -222,6 +222,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersemptyonly.cpp
+     editor/map/mapview_cindersroomsave.cpp
+     editor/map/mapview_cinderslocks.cpp
++    editor/map/mapview_cindersshowonly.cpp
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+     editor/core/cinderspalettecard.h
+@@ -270,6 +271,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersfollowup.h
+     editor/core/cindersroomsave.h
+     editor/core/cinderslocks.h
++    editor/core/cindersshowonly.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersshowonly.h b/editor/core/cindersshowonly.h
+new file mode 100644
+index 0000000..909e54b
+--- /dev/null
++++ b/editor/core/cindersshowonly.h
+@@ -0,0 +1,184 @@
++#ifndef CINDERSSHOWONLY_H
++#define CINDERSSHOWONLY_H
++
++// "Show only (Mostrar só)" of the map editor (Cinders of Chaos): a view filter by kind. The map is drawn with the
++// kinds that are on and without the others; nothing on the map changes, and editing still sees every item.
++//
++// The kinds, one bit each:
++//   ground      the ground item of a tile (the items.otb ground flag, or the client's ground flag)
++//   borders     an item of a ground brush's borders (brushes.json)
++//   walls       an item of a wall brush or a door, else a client "bottom" item that is not pickupable
++//   decoration  every other item that cannot be picked up
++//   items       an item that can be picked up
++//   creatures   the creature or NPC of a tile
++//   spawns      the spawn marks (when View > Show spawns is on)
++//   zones       the zone and house tints (when View > Show zones / Show houses is on)
++// A tile's first item is ground only when it is a ground; a ground is never a border, a wall or an item.
++//
++// The presets: All, Terrain (ground, borders, walls), Structure (ground, borders, walls, decoration), Decoration
++// (decoration only), Loot and items (items only), Creatures and spawns, Ground only. The mask is written as the list of
++// kind keys, "ground,walls"; an unknown key is skipped, an empty or unknown list is All.
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/showonly_core_test.cpp.
++
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace cinders_showonly {
++
++enum Kind : uint32_t {
++    Ground = 1u << 0,
++    Borders = 1u << 1,
++    Walls = 1u << 2,
++    Decoration = 1u << 3,
++    Items = 1u << 4,
++    Creatures = 1u << 5,
++    Spawns = 1u << 6,
++    Zones = 1u << 7,
++};
++
++constexpr uint32_t kAll = 0xFFu;
++
++struct KindInfo {
++    Kind kind;
++    const char *key;
++    const char *en;
++    const char *pt;
++};
++
++inline const std::vector<KindInfo> &kinds()
++{
++    static const std::vector<KindInfo> list = {
++        {Ground, "ground", "Ground", "Chão"},
++        {Borders, "borders", "Borders", "Bordas"},
++        {Walls, "walls", "Walls", "Paredes"},
++        {Decoration, "decoration", "Decoration", "Decoração"},
++        {Items, "items", "Items", "Itens"},
++        {Creatures, "creatures", "Creatures", "Criaturas"},
++        {Spawns, "spawns", "Spawns", "Spawns"},
++        {Zones, "zones", "Zones", "Zonas"},
++    };
++    return list;
++}
++
++struct Preset {
++    const char *key;
++    const char *en;
++    const char *pt;
++    uint32_t mask;
++};
++
++inline const std::vector<Preset> &presets()
++{
++    static const std::vector<Preset> list = {
++        {"all", "Show everything", "Mostrar tudo", kAll},
++        {"terrain", "Terrain", "Terreno", Ground | Borders | Walls},
++        {"structure", "Structure", "Estrutura", Ground | Borders | Walls | Decoration},
++        {"decoration", "Decoration only", "Só decoração", Decoration},
++        {"items", "Loot and items", "Itens soltos", Items},
++        {"creatures", "Creatures and spawns", "Criaturas e spawns", Creatures | Spawns},
++        {"ground", "Ground only", "Só chão", Ground},
++    };
++    return list;
++}
++
++inline uint32_t clean(uint32_t mask)
++{
++    mask &= kAll;
++    return mask ? mask : kAll;
++}
++
++inline bool shows(uint32_t mask, Kind k) { return (clean(mask) & k) != 0; }
++inline bool filtering(uint32_t mask) { return clean(mask) != kAll; }
++
++// what the editor knows of one item
++struct Facts {
++    bool ground = false;     // items.otb or client ground
++    bool border = false;     // an item of a ground brush's borders
++    bool wallBrush = false;  // an item of a wall brush, or a door
++    bool bottom = false;     // client "bottom" (drawn under the other items)
++    bool pickup = false;     // client "pickupable"
++};
++
++inline Kind classify(const Facts &f)
++{
++    if (f.ground) return Ground;
++    if (f.border) return Borders;
++    if (f.wallBrush) return Walls;
++    if (f.pickup) return Items;
++    if (f.bottom) return Walls;
++    return Decoration;
++}
++
++inline std::string toText(uint32_t mask)
++{
++    mask = clean(mask);
++    if (mask == kAll) return "all";
++    std::string out;
++    for (const KindInfo &k : kinds())
++        if (mask & k.kind) {
++            if (!out.empty()) out += ",";
++            out += k.key;
++        }
++    return out;
++}
++
++inline uint32_t fromText(const std::string &text)
++{
++    uint32_t mask = 0;
++    size_t i = 0;
++    while (i <= text.size()) {
++        size_t j = text.find(',', i);
++        if (j == std::string::npos) j = text.size();
++        std::string key = text.substr(i, j - i);
++        while (!key.empty() && key.front() == ' ') key.erase(key.begin());
++        while (!key.empty() && key.back() == ' ') key.pop_back();
++        for (const KindInfo &k : kinds())
++            if (key == k.key) mask |= k.kind;
++        if (key == "all") mask |= kAll;
++        i = j + 1;
++    }
++    return clean(mask);
++}
++
++// the key of the preset with exactly this mask, "" when none
++inline std::string presetOf(uint32_t mask)
++{
++    mask = clean(mask);
++    for (const Preset &p : presets())
++        if (p.mask == mask) return p.key;
++    return "";
++}
++
++inline uint32_t presetMask(const std::string &key)
++{
++    for (const Preset &p : presets())
++        if (key == p.key) return p.mask;
++    return kAll;
++}
++
++// one kind on or off; the last kind that is on stays on (an empty view is never asked for)
++inline uint32_t toggle(uint32_t mask, Kind k)
++{
++    const uint32_t next = (clean(mask) ^ k) & kAll;
++    return next ? next : clean(mask);
++}
++
++// the status line: "Show only: Ground, Walls (Mostrar só: Chão, Paredes)", or everything
++inline std::string summary(uint32_t mask, bool pt)
++{
++    mask = clean(mask);
++    if (mask == kAll) return pt ? "Mostrando tudo." : "Showing everything.";
++    std::string names;
++    for (const KindInfo &k : kinds())
++        if (mask & k.kind) {
++            if (!names.empty()) names += ", ";
++            names += pt ? k.pt : k.en;
++        }
++    return (pt ? "Mostrar só: " : "Show only: ") + names + ".";
++}
++
++} // namespace cinders_showonly
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index d338716..aa5b8b2 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -138,6 +138,7 @@ const Command commands[] = {
+     {"cinders_room_save", "Save selection to room library", "Select", "", "editor"},
+     {"cinders_region_locks", "Region locks", "View", "", "window"},
+     {"cinders_lock_selection", "Lock the selection", "Select", "", "editor"},
++    {"cinders_show_all", "Show everything (Show only off)", "View", "", "editor"},
+     {"show_client_box", "Show client box", "View", "Shift+I", "editor"},
+     {"show_tooltips", "Show tooltips", "View", "Y", "editor"},
+     {"show_waypoints", "Show waypoints", "View", "Shift+W", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 930ce5f..3e43633 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -98,6 +98,9 @@ class MapView : public QQuickItem
+     Q_PROPERTY(int cindersLightStrengthStyle READ cindersLightStrengthStyle WRITE setCindersLightStrengthStyle NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersAnimateCreatures READ cindersAnimateCreatures WRITE setCindersAnimateCreatures NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
++    // Cinders of Chaos: View > "Show only (Mostrar só)" (editor/core/cindersshowonly.h): the kinds drawn, as text
++    // ("all", or "ground,walls"...); the others are not drawn, nothing on the map changes
++    Q_PROPERTY(QString cindersShowOnly READ cindersShowOnly WRITE setCindersShowOnly NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersNotesShown READ cindersNotesShown WRITE setCindersNotesShown NOTIFY cindersNotesChanged)
+     // Cinders of Chaos: View > "Region locks (Travas de região)": the overlay of the locks that are on
+     Q_PROPERTY(bool cindersLocksShown READ cindersLocksShown WRITE setCindersLocksShown NOTIFY cindersLocksChanged)
+@@ -549,6 +552,12 @@ public:
+     void setCindersAnimateCreatures(bool on);
+     bool cindersCreatureNames() const { return m_cindersCreatureNames; }
+     void setCindersCreatureNames(bool on);
++    QString cindersShowOnly() const;
++    void setCindersShowOnly(const QString &text);
++    Q_INVOKABLE QVariantList cindersShowOnlyKinds() const;
++    Q_INVOKABLE QVariantList cindersShowOnlyPresets() const;
++    Q_INVOKABLE QString cindersShowOnlyToggled(const QString &key) const;
++    Q_INVOKABLE QString cindersShowOnlyPresetText(const QString &key) const;
+     bool placeEffect() const { return m_placeEffect; }
+     void setPlaceEffect(bool on) { if (m_placeEffect != on) { m_placeEffect = on; emit placeEffectChanged(); } }
+     int brushSize() const { return m_brushController.size(); }
+@@ -1702,6 +1711,13 @@ private:
+     int m_cindersLightStrengthStyle = 0;
+     bool m_cindersAnimateCreatures = false;
+     bool m_cindersCreatureNames = false;
++    // Show only: the kinds drawn (cinders_showonly::Kind bits, 0xFF all)
++    uint32_t m_cindersShowMask = 0xFFu;
++    bool cindersShowFiltering() const;
++    bool cindersItemShown(const OtbmMapItem &item, const ClientItem *ci, bool isGround) const;
++    bool cindersCreaturesDrawn() const;
++    bool cindersSpawnsDrawn() const;
++    bool cindersZonesDrawn() const;
+     QHash<int, QHash<quint64, QSet<int>>> m_cindersCreatureChunks; // floor -> built chunk -> look keys (m_dataMutex)
+     QHash<int, int> m_cindersCreaturePhases;                       // look key -> idle phase of the last tick
+     const ClientItem *cindersCreatureLook(const OtbmTile *tile, bool &isOutfit, int &key) const;
+diff --git a/editor/map/mapview_chunks.cpp b/editor/map/mapview_chunks.cpp
+index 81b841f..951e442 100644
+--- a/editor/map/mapview_chunks.cpp
++++ b/editor/map/mapview_chunks.cpp
+@@ -116,6 +116,11 @@ void MapView::appendItemQuads(const OtbmTile *tile, std::vector<QuadRef> &out,
+         const int layers = std::max<int>(1, ci->layers);
+         const bool isGround = item.is_ground
+                            || m_otb->isClientGroundForServerId(item.server_id);
++        // Cinders of Chaos: View > Show only; an item of a hidden kind is not drawn, the elevation it gives stays
++        if (cindersShowFiltering() && !cindersItemShown(item, ci, isGround)) {
++            if (ci->has(ClientProperty::Elevation)) elevation += ci->elevation;
++            continue;
++        }
+ 
+         const bool isTop = (idx == topIdx) && tile->creature_name.isEmpty();
+ 
+@@ -141,7 +146,7 @@ void MapView::appendItemQuads(const OtbmTile *tile, std::vector<QuadRef> &out,
+                         (tile->y - hh) * kSprite - oy - elevation,
+                         as, isGround, tile->x, tile->y, isTop,
+ 
+-                        idx == 0 ? ((m_showZones && !m_modernZones ? static_cast<int>(tile->flags) : 0)
++                        idx == 0 ? ((cindersZonesDrawn() && !m_modernZones ? static_cast<int>(tile->flags) : 0)
+                                    | ((m_showHouses && !m_modernZones && tile->is_house) ? 64 : 0))
+                                  : 0, idx });
+                 }
+@@ -149,7 +154,7 @@ void MapView::appendItemQuads(const OtbmTile *tile, std::vector<QuadRef> &out,
+         if (ci->has(ClientProperty::Elevation)) elevation += ci->elevation;
+     }
+ 
+-    if (m_showCreatures && !tile->creature_name.isEmpty() && m_creatureStore && m_dat) {
++    if (cindersCreaturesDrawn() && !tile->creature_name.isEmpty() && m_creatureStore && m_dat) {
+         const CreatureStore::CreatureType *ct = m_creatureStore->byName(tile->creature_name);
+         const bool isOutfit = ct && ct->lookType > 0;
+         const ClientItem *of = isOutfit
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 18e5f28..a679226 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -51,6 +51,7 @@
+ #include "cindersfollowup.h"
+ #include "cindersroomsave.h"
+ #include "cinderslocks.h"
++#include "cindersshowonly.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 6d48873..f20e177 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -95,6 +95,8 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("regionLocks")) return {cinders_locks::menuLabel().en, cinders_locks::menuLabel().pt};
+     if (key == QLatin1String("lockSelection")) return {cinders_locks::lockSelectionLabel().en, cinders_locks::lockSelectionLabel().pt};
+     if (key == QLatin1String("showLocks")) return {"Show region locks", "Mostrar travas de região"};
++    if (key == QLatin1String("showOnly")) return {"Show only", "Mostrar só"};
++    if (key == QLatin1String("showAll")) return {"Show everything", "Mostrar tudo"};
+     return {"", ""};
+ }
+ 
+diff --git a/editor/map/mapview_cindersshowonly.cpp b/editor/map/mapview_cindersshowonly.cpp
+new file mode 100644
+index 0000000..68ddbd0
+--- /dev/null
++++ b/editor/map/mapview_cindersshowonly.cpp
+@@ -0,0 +1,89 @@
++// Cinders of Chaos: View > "Show only (Mostrar só)": the map drawn with some kinds only (ground, borders, walls,
++// decoration, items, creatures, spawns, zones) and quick presets. The item loop of the chunk builder asks
++// cindersItemShown() for each item, the creature, spawn and zone layers ask their own question; the others are not
++// drawn. Nothing on the map changes, and editing, selection and the tools still see every item. The kinds, the
++// classification, the presets and the mask text are editor/core/cindersshowonly.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++namespace cso = cinders_showonly;
++
++bool MapView::cindersShowFiltering() const { return cso::filtering(m_cindersShowMask); }
++
++bool MapView::cindersItemShown(const OtbmMapItem &item, const ClientItem *ci, bool isGround) const
++{
++    if (!cso::filtering(m_cindersShowMask)) return true;
++    cso::Facts f;
++    f.ground = isGround;
++    const BrushStore *bs = m_brushController.store();
++    if (bs && !isGround) {
++        f.border = bs->isManagedBorderItem(item.server_id) || bs->isOptionalBorderItem(item.server_id);
++        f.wallBrush = bs->isWallBrushItem(item.server_id) || bs->isDoorItem(item.server_id);
++    }
++    if (ci) {
++        f.bottom = ci->has(ClientProperty::Bottom);
++        f.pickup = ci->has(ClientProperty::Pickup);
++    }
++    return cso::shows(m_cindersShowMask, cso::classify(f));
++}
++
++bool MapView::cindersCreaturesDrawn() const { return m_showCreatures && cso::shows(m_cindersShowMask, cso::Creatures); }
++bool MapView::cindersSpawnsDrawn() const { return m_showSpawns && cso::shows(m_cindersShowMask, cso::Spawns); }
++bool MapView::cindersZonesDrawn() const { return m_showZones && cso::shows(m_cindersShowMask, cso::Zones); }
++
++QString MapView::cindersShowOnly() const { return QString::fromStdString(cso::toText(m_cindersShowMask)); }
++
++void MapView::setCindersShowOnly(const QString &text)
++{
++    const uint32_t mask = cso::fromText(text.toStdString());
++    if (mask == m_cindersShowMask) return;
++    m_cindersShowMask = mask;
++    clearChunkQuadCache();
++    ++m_metadataOverlayVersion;
++    ++m_dataVersion;
++    setCindersStatus(QString::fromStdString(cso::summary(mask, false)) + QStringLiteral(" (")
++                     + QString::fromStdString(cso::summary(mask, true)) + QStringLiteral(")"));
++    emit cindersViewChanged();
++    emit viewFlagsChanged();
++    emit contentUpdated();
++    update();
++}
++
++// [{key, en, pt, on}] for the View menu
++QVariantList MapView::cindersShowOnlyKinds() const
++{
++    QVariantList out;
++    for (const cso::KindInfo &k : cso::kinds())
++        out.append(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(k.key)},
++                               {QStringLiteral("en"), QString::fromUtf8(k.en)},
++                               {QStringLiteral("pt"), QString::fromUtf8(k.pt)},
++                               {QStringLiteral("on"), cso::shows(m_cindersShowMask, k.kind)}});
++    return out;
++}
++
++// [{key, en, pt, on}]: on is the preset that matches the mask
++QVariantList MapView::cindersShowOnlyPresets() const
++{
++    QVariantList out;
++    const std::string now = cso::presetOf(m_cindersShowMask);
++    for (const cso::Preset &p : cso::presets())
++        out.append(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(p.key)},
++                               {QStringLiteral("en"), QString::fromUtf8(p.en)},
++                               {QStringLiteral("pt"), QString::fromUtf8(p.pt)},
++                               {QStringLiteral("on"), now == p.key}});
++    return out;
++}
++
++// the text of the mask with one kind turned on or off (the last kind that is on stays on)
++QString MapView::cindersShowOnlyToggled(const QString &key) const
++{
++    for (const cso::KindInfo &k : cso::kinds())
++        if (key == QLatin1String(k.key)) return QString::fromStdString(cso::toText(cso::toggle(m_cindersShowMask, k.kind)));
++    return cindersShowOnly();
++}
++
++QString MapView::cindersShowOnlyPresetText(const QString &key) const
++{
++    return QString::fromStdString(cso::toText(cso::presetMask(key.toStdString())));
++}
+diff --git a/editor/map/mapview_query.cpp b/editor/map/mapview_query.cpp
+index c4e3650..4a52ed2 100644
+--- a/editor/map/mapview_query.cpp
++++ b/editor/map/mapview_query.cpp
+@@ -1003,7 +1003,7 @@ QVariantList MapView::previewMonsterLabels(int centerX, int centerY, int z, int
+ {
+     QVariantList result;
+     std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
+-    if (!m_otbm || !m_showCreatures || !m_creatureStore || !m_dat) return result;
++    if (!m_otbm || !cindersCreaturesDrawn() || !m_creatureStore || !m_dat) return result;
+     const int halfX = std::clamp(columns, 1, 512) / 2 + 2;
+     const int halfY = std::clamp(rows, 1, 512) / 2 + 2;
+     const auto floorIt = m_chunkStore.tiles().constFind(z);
+diff --git a/editor/map/mapview_render.cpp b/editor/map/mapview_render.cpp
+index 2c66763..64a54cf 100644
+--- a/editor/map/mapview_render.cpp
++++ b/editor/map/mapview_render.cpp
+@@ -343,7 +343,7 @@ void MapView::renderCollectSpawnMarkInstances(std::vector<float> &out, std::vect
+     out.clear();
+     outSel.clear();
+     if (fill) fill->clear();
+-    if (!m_showSpawns || m_navigationController.tileSize() < 4) return;
++    if (!cindersSpawnsDrawn() || m_navigationController.tileSize() < 4) return;
+     m_spawnIndex.ensure(m_navigationController.floor(), m_chunkStore.tiles());
+ 
+     const double ts = std::max(1, m_navigationController.tileSize());
+@@ -737,7 +737,7 @@ QVariantList MapView::visibleZoneLabels() const
+                     visible.insert(key(tile->x, tile->y), tile);
+         }
+     auto flagsFor = [this, showFlags, showHouses](const OtbmTile *tile) {
+-        uint32_t flags = (showFlags && m_showZones) ? (tile->flags & m_visibleZoneMask) : 0;
++        uint32_t flags = (showFlags && cindersZonesDrawn()) ? (tile->flags & m_visibleZoneMask) : 0;
+         if (showHouses && (tile->is_house || tile->house_id > 0)) flags &= ~1u;
+         constexpr uint32_t bits[] {1,4,8,16};
+         for (int i = 0; i < 4; ++i) if (m_zoneOpacities[i].toDouble() <= 0) flags &= ~bits[i];
+@@ -859,7 +859,7 @@ void MapView::renderCollectZoneMarkInstances(std::vector<float> &outHouse,
+     outPvp.clear();
+ 
+     if (!m_otbm || m_navigationController.tileSize() < 4 || !m_showZonesAlways
+-        || (!m_showZones && !m_showHouses)) return;
++        || (!cindersZonesDrawn() && !m_showHouses)) return;
+ 
+     const double ts = std::max(1, m_navigationController.tileSize());
+     const int padding = overlayPadding(ts);
+@@ -883,7 +883,7 @@ void MapView::renderCollectZoneMarkInstances(std::vector<float> &outHouse,
+             for (const OtbmTile *t : cit.value()) {
+                 if (!t) continue;
+                 if (t->x < tx0 || t->x > tx1 || t->y < ty0 || t->y > ty1) continue;
+-                if (m_modernZones && m_showZones && t->flags) {
++                if (m_modernZones && cindersZonesDrawn() && t->flags) {
+                     const uint32_t flags = t->flags & m_visibleZoneMask
+                         & ((m_showHouses && (t->is_house || t->house_id > 0)) ? ~1u : ~0u);
+                     constexpr uint32_t bits[] {1, 4, 8, 16};
+@@ -936,7 +936,7 @@ void MapView::renderCollectZoneMarkInstances(std::vector<float> &outHouse,
+                 } else if (m_showHouses && (t->is_house || t->house_id > 0)) {
+                     outHouse.insert(outHouse.end(),
+                                     { t->x * 32.0f, t->y * 32.0f, 32.0f, 32.0f });
+-                } else if (!m_modernZones && m_showZones && t->flags != 0) {
++                } else if (!m_modernZones && cindersZonesDrawn() && t->flags != 0) {
+                     const std::initializer_list<float> rect {
+                         t->x * 32.0f, t->y * 32.0f, 32.0f, 32.0f
+                     };
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index b12d234..4e754b2 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -63,6 +63,7 @@ Rectangle {
+         ListElement { group: "Check (Verificar)"; en: "Plan hunt route"; pt: "Planejar rota da hunt"; help: "A loop over the spawns of a hunt and its experience an hour."; cmd: "plan_hunt_route"; open: "Plan hunt route"; toggle: ""; where: "" }
+         ListElement { group: "Check (Verificar)"; en: "Check towns"; pt: "Verificar cidades"; help: "Temple, depots, NPCs, houses and exits of every town with a score."; cmd: "check_towns"; open: "Check towns"; toggle: ""; where: "" }
+         ListElement { group: "Check (Verificar)"; en: "Measure"; pt: "Medir"; help: "Click A, then B: Chebyshev and Manhattan distances, walking steps and the floor delta."; cmd: "cinders_measure"; open: "Measure"; toggle: ""; where: "" }
++        ListElement { group: "Check (Verificar)"; en: "Show only"; pt: "Mostrar só"; help: "The map drawn with some kinds only: ground, borders, walls, decoration, items, creatures, spawns, zones; presets; Show everything ends it."; cmd: ""; open: ""; toggle: ""; where: "View > Show only" }
+         // Fix
+         ListElement { group: "Fix (Corrigir)"; en: "Auto-complete selection"; pt: "Auto-completar seleção"; help: "Grounds for the empty tiles of the selection and their borders."; cmd: "auto_complete_selection"; open: "Auto-complete Selection"; toggle: ""; where: "" }
+         ListElement { group: "Fix (Corrigir)"; en: "Auto-organize selection"; pt: "Auto-organizar seleção"; help: "The item stacks of the selection put in their drawing order."; cmd: "auto_organize_selection"; open: "Auto-organize Selection"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index faebe2e..e553bfa 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -117,6 +117,13 @@ DmeMenuBar {
+         property real spawnHeatLow: 2
+         property real spawnHeatHigh: 8
+         property int lightStrengthStyle: 0
++        property string showOnly: "all"
++    }
++    // Cinders of Chaos: View > Show only (Mostrar só), the kinds drawn
++    Binding {
++        target: menuBar.mapView
++        property: "cindersShowOnly"
++        value: cindersViewSettings.showOnly
+     }
+     Binding {
+         target: menuBar.mapView
+@@ -1368,6 +1375,47 @@ DmeMenuBar {
+             checked: cindersViewSettings.lightStrength
+             onTriggered: cindersViewSettings.lightStrength = !cindersViewSettings.lightStrength
+         }
++        // Cinders of Chaos: the map drawn with some kinds only, quick presets; nothing on the map changes
++        DmeMenu {
++            id: cindersShowOnlyMenu
++            title: menuBar.mapView.cindersRuleLabel("showOnly")
++            Instantiator {
++                model: (menuBar.mapView.cindersShowOnly, menuBar.mapView.cindersShowOnlyKinds())
++                delegate: DmeMenuItem {
++                    required property var modelData
++                    text: modelData.en + " (" + modelData.pt + ")"
++                    checkable: true
++                    checked: modelData.on
++                    onTriggered: cindersViewSettings.showOnly = menuBar.mapView.cindersShowOnlyToggled(modelData.key)
++                }
++                onObjectAdded: (index, object) => cindersShowOnlyMenu.insertItem(index, object)
++                onObjectRemoved: (index, object) => cindersShowOnlyMenu.removeItem(object)
++            }
++            MenuSeparator {}
++            DmeMenu {
++                id: cindersShowOnlyPresetMenu
++                title: "Presets (Predefinições)"
++                Instantiator {
++                    model: (menuBar.mapView.cindersShowOnly, menuBar.mapView.cindersShowOnlyPresets())
++                    delegate: DmeMenuItem {
++                        required property var modelData
++                        text: modelData.en + " (" + modelData.pt + ")"
++                        checkable: true
++                        checked: modelData.on
++                        onTriggered: cindersViewSettings.showOnly = menuBar.mapView.cindersShowOnlyPresetText(modelData.key)
++                    }
++                    onObjectAdded: (index, object) => cindersShowOnlyPresetMenu.insertItem(index, object)
++                    onObjectRemoved: (index, object) => cindersShowOnlyPresetMenu.removeItem(object)
++                }
++            }
++            Action {
++                id: hotkeyAction_cinders_show_all
++                shortcut: menuBar.commandShortcut("cinders_show_all")
++                text: menuBar.mapView.cindersRuleLabel("showAll")
++                enabled: menuBar.mapView.cindersShowOnly !== "all"
++                onTriggered: cindersViewSettings.showOnly = "all"
++            }
++        }
+         DmeMenu {
+             title: "Light strength shows"
+             Action {
