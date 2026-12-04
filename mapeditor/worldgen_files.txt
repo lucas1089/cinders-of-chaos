@@ -31,6 +31,7 @@ server/tools/areaplan/prefabs/*.json
 server/tools/areaplan/styles/*.json
 server/tools/areaplan/world/schema.json
 server/tools/areaplan/world/examples/*.json
+server/tools/areaplan/world/lua/*.lua
 server/tools/areaplan/world_profiles/*.json
 server/tools/areaplan/world_profiles/README.md
 
@@ -54,6 +55,7 @@ server/data/items/base_item_names.csv
 server/data/items/chaos_items.xml
 server/data/scripts/chaos/bounty_config.lua
 server/data/scripts/chaos/bounty_pool.lua
+server/data/scripts/chaos/apothecary_config.lua
 server/data/monster/monsters/chaos/**/*.xml
 server/data/npc/*.xml
 server/data/npc/base_npc_names.csv

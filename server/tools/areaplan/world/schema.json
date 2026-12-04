@@ -142,6 +142,30 @@
               },
               "fallback_ground": {
                 "type": "integer"
+              },
+              "city": {
+                "type": "string"
+              },
+              "sewer": {
+                "type": "string"
+              },
+              "link": {
+                "type": "string"
+              },
+              "hall": {
+                "type": "string"
+              },
+              "quest": {
+                "type": "string"
+              },
+              "road": {
+                "type": "string"
+              },
+              "hunts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -298,9 +322,155 @@
                 "description": "monster name words picked first"
               }
             }
+          },
+          "quest": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "the continent's quest (O860): its name and reward; left out, the theme's (server/tools/world_gen.py QUESTS). Item names of our item tables or the Apothecary's goods, never ids",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 60
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "message_pt": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "reward": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "gold": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "experience": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000000
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "items": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "npcs": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "temple": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 40
+              },
+              "banker": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 40
+              },
+              "travel": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 40
+              },
+              "tproom": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 40
+              },
+              "guide": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 40
+              },
+              "supplier": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 40
+              },
+              "shop": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 40
+                }
+              }
+            },
+            "description": "the NPC names of the continent by role (O860); left out, the theme's (world_gen.py NPC_NAMES)"
           }
         }
       }
+    },
+    "features": {
+      "description": "phase 2 (O860): what the world adds over the O855 one, every part on unless named false here; false turns them all off (the O855 world byte for byte). npcs: the NPCs of each city, the teleport room and the NPC hall (XML, Lua and the NPC spawns); quests: one quest room per continent with a reward chest; npc_hall: the NPC hall under the city; roads: surface roads from the city to its nearest hunts and between neighbouring hunts; blend: the land between the areas takes the ground of the nearest area, with winding seams and border pieces",
+      "oneOf": [
+        {
+          "type": "boolean",
+          "enum": [
+            false
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "npcs": {
+              "type": "boolean"
+            },
+            "quests": {
+              "type": "boolean"
+            },
+            "npc_hall": {
+              "type": "boolean"
+            },
+            "roads": {
+              "type": "boolean"
+            },
+            "blend": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "travel_cost": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000,
+      "description": "gold the travel NPC asks for a passage between temples (O860, default 0; the travel portals stay free)"
     }
   }
 }

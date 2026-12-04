@@ -133,7 +133,7 @@ def style_of(plan, cat, pair24, dark):
     return prof, ST.job_style(prof, C.biome_of(plan, cat)['kind'], C.materials(pair24, dark))
 
 
-def run_build(plan, cat, lay, pair24, dark, style=None):
+def run_build(plan, cat, lay, pair24, dark, style=None, client_pair=None):
     job = dict(def_=job_def(plan, cat, lay), biome=plan['biome'], decoration=plan.get('decoration', 'normal'))
     if plan.get('light'):
         job['light'] = plan['light']
@@ -144,7 +144,8 @@ def run_build(plan, cat, lay, pair24, dark, style=None):
     try:
         with os.fdopen(fd, 'w') as f:
             f.write(text)
-        args = [C.lua_bin(), 'tools/areaplan_build.lua', 'build', path] + (['pair24'] if pair24 else []) + (['dark'] if dark else [])
+        args = [C.lua_bin(), 'tools/areaplan_build.lua', 'build', path] + (['pair24'] if pair24 else []) + (['dark'] if dark else []) \
+            + C.pair_args(client_pair)
         res = subprocess.run(args, cwd=C.SERVER, capture_output=True, text=True)
     finally:
         os.unlink(path)
@@ -326,10 +327,11 @@ def _simple(walk, t):
 def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pair=None):
     """the compiled area: dict(otbm, spawn_xml, manifest, tiles, walk, ...); raises CompileError with the plan's
     errors when it does not validate. client_pair: the client pair the area is drawn for (O746: 83 or more draws the
-    plateaus with our cliff pieces, over the plan's plateaus.pair; None leaves the plan's choice)"""
+    plateaus with our cliff pieces, over the plan's plateaus.pair; None leaves the plan's choice; O860: from the Sky's
+    pair 97 on the sky biomes sky_ruin, sky_hall and sky_rift compile)"""
     if pair24 is None:
         pair24 = C.pair24_switch()
-    cat = cat or C.catalogue(pair24, dark)
+    cat = cat or C.catalogue(pair24, dark, client_pair)
     issues = C.validate(plan, cat)
     if C.errors(issues):
         raise CompileError('the plan has errors:\n' + '\n'.join(str(i) for i in C.errors(issues)))
@@ -345,7 +347,7 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
         lay = C.layout(plan, cat)
     except C.LayoutError as e:
         raise CompileError(str(e))
-    area, meta = run_build(plan, cat, lay, pair24, dark, style_job)
+    area, meta = run_build(plan, cat, lay, pair24, dark, style_job, client_pair)
     biome = C.biome_of(plan, cat)
     ox, oy, oz = origin_of(plan, biome)
     seed = lay['seed']
@@ -484,7 +486,7 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
     # buildings (O515): temple, depot, shop, house stamped on the generated tiles before anything else picks a tile
     bres, mats = None, None
     if plan.get('buildings'):
-        mats = C.materials(pair24, dark)
+        mats = C.materials(pair24, dark, client_pair)
         link_edges = [e for l in link_out for e in l['edges']]
         border_ids = {i for s_ in (meta['sets'].values() if isinstance(meta['sets'], dict) else []) for i in s_}
         bres = BLD.place_all(plan, zrect, walk, tiles, special, corridor_cells(), arrival, (ox, oy, oz), mats, kit,
@@ -496,7 +498,7 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
         for rec in bres['records']:
             special.update(rec['door'])
     if PL.spec(plan):   # O744: plateaus and cliffs with ramps, off the routes, buildings and water
-        mats = mats or C.materials(pair24, dark)
+        mats = mats or C.materials(pair24, dark, client_pair)
         avoid = corridor_cells() | bprot | crossing | (bres['foot'] if bres else set())
         pres = PL.place_all(plan, zrect, walk, tiles, special, avoid, arrival, meta, mats, kit, seed, E, Wn,
                             lambda w_, e_: C.tile_reach(w_, arrival, (), e_),
@@ -841,8 +843,16 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
             if g is not None:
                 fam_of.setdefault(g, f)
     rules = {}
+    partial = {}    # O860: a set drawn on some sides only (the Sky's void faces hang south and east of a floor): its names
+    pieces_by_set = None
     for r in meta['borders']:
         rules[(r['over'], r['under'])] = set(meta['sets'][r['set']])
+        if len(meta['sets'][r['set']]) < 12:
+            if pieces_by_set is None:
+                pieces_by_set = C.materials(pair24, dark, client_pair).get('pieces', {})
+            names = pieces_by_set.get(r['set'])
+            if names:
+                partial[(r['over'], r['under'])] = set(names)
     open_edges, unbordered, transitions = 0, 0, 0
     art_lip = set(pres['cliff'].get('lip_ids', ())) if pres else set()
     for k, t in back.items():
@@ -866,6 +876,13 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
             g = fam_of.get(nt['ground'])
             if g and g != f and meta['families'][g]['z'] > zf:
                 s = rules.get((g, f)) or rules.get((g, '*'))
+                part = partial.get((g, f)) if (g, f) in rules else partial.get((g, '*'))
+                if s and part is not None:
+                    side = lambda ddx, ddy: fam_of.get((back.get((k[0] + ddx, k[1] + ddy, k[2])) or {}).get('ground')) == g
+                    names = MR.border_pieces(side(0, -1), side(1, 0), side(0, 1), side(-1, 0), side(1, -1), side(-1, -1),
+                                             side(1, 1), side(-1, 1))
+                    if not part & set(names):
+                        s = None    # no piece of the set stands for these sides: by design no border here
                 if s:
                     if art_lip and g == pres['cliff']['family'] and k in pres['extra']:
                         s = s | art_lip     # O746: on a plateau's top the lip is our cliff art's own set

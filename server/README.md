@@ -973,6 +973,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103170 - 7103179 | star inlay clean-up (`star_inlay_clean.lua` `ChaosStarInlayClean.STORAGE`, O181, owner 2026-11-26): +0 the version of the login walk this character had (1); +1..9 free |
 | 7103180 - 7103189 | Christmas decor of Cinderhold, GLOBAL storages (`Game.setStorageValue`, `xmas_decor_config.lua` `globalStorage`, O792): +0 the forced state (0 = the window decides, 1 = on, 2 = off; `/natal`, admin panel Events > Christmas decor); +1..9 free; no player storage |
 | 7103190 - 7103199 | Christmas event (`xmas_event_config.lua` `storage`, O795): +0 the Brasilia day (YYYYMMDD) of the character's last gift at the town tree; +1..9 free |
+| 7103200 - 7103209 | quests of a generated world (`tools/world_gen.py` `QUEST_STORAGE_BLOCK`, O860): +n is 1 once the character took the reward chest of continent n (0-9); the chest of continent n has action id 47100 + n (block 47100-47109); only in a world `world_gen.py` wrote, never in ours |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
 | 7110000 - 7111999 | spell supports: sockets per spell id (base + spell id * 4 + 0..3) |
@@ -42318,17 +42319,79 @@ The world profile of O854 (`tools/areaplan/world_profiles/*.json`) is optional a
 street width, house size and link spacing. Odd or missing values keep the defaults.
 
 Sky art (O857): the Sky theme names the areagen families `sky_marble`, `sky_rot`, `sky_blood`, `sky_cloud`, `sky_ash` and
-`sky_void` of biome `sky_ruin` behind pair 97. Until the pair is live and the biome is in our tables, the Sky uses the
-stock biomes with marble 407, and the notes list the gap.
+`sky_void` of biome `sky_ruin` behind pair 97. Before that pair the Sky uses the stock biomes with marble 407, and the
+notes list the gap. From `--client-pair 97` on every Sky area takes a ruined heaven biome (O860, below).
 
 QA, printed and in the manifest: every walkable tile of a continent reached from its temple with the travel portals
 off, no tile of another continent reached, the hunts joined on foot without the teleport room, degrees, portal
 destinations walkable, temples joined over travel, the map tile audit (`audit_map_tiles.py`) and the house audit
 (`audit_houses.py`) clean, hunt bands and monsters per hunt.
 
-Gaps, listed in the notes: NPCs and quests are spots only. There are no NPC files and no chests, so no action or storage
-id clash. The land between areas is a noise fill of the city ground. Links are caves only. Beds need `--items-xml`. The
-Sky art waits for O857. One click in the map editor is O856.
+Gaps of O855: NPCs and quests were spots only, the land between areas a noise fill of the city ground, the Sky art
+waiting for O857. Phase 2 (O860, next section) closes them. Links are still caves only; beds still need `--items-xml`.
 
-Tests: `tools/world_gen_test.py`, a two-continent world in about 12 s: QA, audits, separation, links, portals, house XML
-against the OTBM, towns, beds, determinism, the art gate, the spec checks, the profile knobs, the example.
+Tests: `tools/world_gen_test.py`: QA, audits, separation, links, portals, house XML against the OTBM, towns, beds,
+determinism, the art gate, the spec checks, the profile knobs, the example, and the phase 2 cases below.
+
+## World generator phase 2 (O860) (`tools/world_gen.py`, `tools/areaplan/world/lua/`)
+
+Owner, 2026-12-04: "um mapa todo completo com cidades, casas e hunts em um clique... salas de tp pra hunts, quests e
+npc... mundo todo conectado". Phase 2 adds what a world needs to be played, not only walked. Each part is on by
+default. The spec's `features` turns parts off: `{"roads": false}`, or `false` for all. With all off the world is the
+O855 one byte for byte (the test holds the OTBM sha256 of its small world).
+
+- **NPCs** (`npcs`). Every city gets a priest in the temple (heals out of a fight, tells of the town), a shopkeeper per
+  shop, a banker in the depot (opens the bank window of the service NPCs, `service_npcs_run.lua` key `banker`), a
+  travel NPC in the temple when there is more than one continent, and the keeper of the teleport room (names every hunt
+  and its level, the quest, the hall). The NPC hall holds a guide and a supplier. Names are the theme's, in our words
+  (`NPC_NAMES`), never one of our NPC lists; the spec's continent `npcs` overrides them. Each stands on a bare walkable
+  tile whose loss keeps its neighbours joined.
+  - Files, in DIR: `npc/<Name>.xml` (TFS NPC XML, look and colours of the theme, `shop_buyable` for the shops),
+    `npc/scripts/world_<name>.lua` (sets `WORLD_NPC` and runs the shared talk) and `npc/scripts/chaos_world_npc.lua`
+    (a copy of `tools/areaplan/world/lua/world_npc.lua`). The NPCs are in `<id>-spawn.xml`.
+  - The talk answers in English and pt-BR by the player's language storage (7101830). The shops sell the Apothecary's
+    goods at its prices (`apothecary_config.lua`), potions up to the continent's lowest hunting level, so no gold loop.
+  - Travel goes only between temples. `travel_cost` (default 0) is the fare; never while the player is in a fight.
+- **NPC hall** (`npc_hall`). One protection-zone hall per continent (28 x 24), one floor under everything else of the
+  continent (surface + hunt floors + 1), under the city. A portal of the teleport room leads there; its exit portal back.
+- **Quest rooms** (`quests`). One per continent on the same floor: an entry room (the portal lands there), a guarded
+  room with two spawns of the first band, and the vault with the reward chest. The chest has action id **47100 + n**
+  (block 47100-47109, continent n) and the reward is given once per character with storage **7103200 + n** (block
+  7103200-7103209, "Storage keys"). Name and reward per theme (`QUESTS`) or the continent's `quest` (item names of our
+  tables or the Apothecary's goods, never ids; an unknown name is refused). The script is
+  `scripts/chaos_world/<id>_quests.lua` in DIR (a revscript: one Action per action id; from `world_quest.lua`). A heavy
+  reward is refused until the player has the capacity.
+- **Teleport room.** It now holds, beside the hunts and the sewer, a portal to the quest room and one to the NPC hall
+  (manifest `tp_portals` kinds `quest`, `npc_hall`).
+- **Roads** (`roads`). On the surface: from the city to every hunt next to it on the grid and along every edge of the
+  hunt graph, 2 tiles wide, of the theme's road family (earth `mud`, sky `marble`, hell `rockfloor`; the Sky's art
+  `sky_marble`). The cheapest way through the land (Dijkstra, the rock of an area costs 4). It carves only tiles that
+  are not walkable, with nothing that is not a border piece or a tree, no water or lava and no walkable tile above. A
+  walled hunt (a cave) is met at its rim (manifest `joined`); two walled areas get no road. The border pieces of the
+  area tiles round a carved rock tile that lost their ground are dropped (the audit's own fix).
+- **Land between areas** (`blend`). Each land tile takes a ground (and the trees) of the nearest area's view frame,
+  the distance moved by a smooth noise of each area, so the seams wind. Then every land, frame and road tile gets
+  the border pieces of each higher family round it, by the borders of `areagen_config.lua`. The map tile audit stays
+  clean.
+- **Sky art.** `areaplan_build.lua` takes `clientpair=N`. From pair 97 it merges the `sky` parts of
+  `areagen_config.lua` (families, borders, pieces, walls, themes) and offers the biomes `sky_ruin` (waste), `sky_hall`
+  (dungeon) and `sky_rift` (cave). `area_plan_core.catalogue()` / `materials()` and `area_plan_compile.compile_plan()`
+  pass `client_pair`. Below pair 97 the catalogue is the same bytes as before. The Sky theme then takes them for the
+  city, hunts, sewer, links, hall and quest room. Its void faces are a partial border set; the planner's border QA
+  wants a piece only where the set has one. The audits read the sky parts at that pair too.
+
+Progress lines: the hall and the quest room are steps of the `sewer` stage (`k=2/3`, `k=3/3`), so the editor's
+parser (patch 0096) needs no change.
+
+Manifest: per continent `quest`, `hall`, `roads`; top level `npcs`, `features`, `client_pair`. Notes: one line per NPC,
+the hall, the quest (chest, action id, storage, level) and each road.
+
+Tests: `tools/world_gen_test.py` (the roles of every city, names, tiles, files and spawns, shop prices, the quest chest
+and its ids, the quest script, a bad reward refused, the portals to the quest room and the hall, roads from the city,
+several land grounds, the features off against the O855 bytes, a Sky world at pair 97 with no QA error or audit
+finding); `tests/world_npc_test.lua` and `tests/world_quest_test.lua` in the server loop. The example builds at
+`--client-pair 97` in about a minute with no QA error and a clean audit.
+
+Limits: the NPC talk is our own small one, not the stock shop or travel modules. The shops sell only; they buy
+nothing. The quest guards are two spawns of the continent's first band. Roads join hunts that touch the land; a road
+to a walled hunt ends at its rim. Houses and beds as in O855.
