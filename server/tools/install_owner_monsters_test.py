@@ -152,6 +152,20 @@ def main():
               'a second run changes nothing')
         open(spf, 'w', encoding='latin-1').write(before)
         check(X.main([data, '--swaps', sw, '--map', mp]) == 0 and read(spf) == t1, 'the same blocks move again after contentareas')
+        # ---- a later step (obliquemonsters, O847) moved the new monster on: a rerun counts it as done and keeps that look in the pool
+        lp = os.path.join(tmp, 'later.csv')
+        with open(lp, 'w', newline='') as f:
+            f.write('monster,look,new_look\nNew One,900,3800\n')
+        g0 = read(g)
+        open(g, 'w').write(g0.replace('type="3747"', 'type="3800"'))
+        open(pool, 'w', encoding='utf-8').write(p1.replace('look = 3747', 'look = 3800'))
+        gt, p2 = read(g), open(pool, encoding='utf-8').read()
+        check(X.main([data, '--swaps', sw, '--map', mp, '--later', lp]) == 0 and read(g) == gt
+              and open(pool, encoding='utf-8').read() == p2 and read(spf) == t1, 'a later look counts as done, file and pool kept')
+        check(X.main([data, '--swaps', sw, '--map', mp, '--later', mp]) == 1, 'without that later map the look stops the step')
+        check(X.read_later().get('Ghoul Shaman') == 3754, 'the committed later map: the Ghoul Shaman on 3754 at pair 96 (%s)' % X.read_later())
+        open(g, 'w').write(gt.replace('type="3800"', 'type="3747"'))
+        open(pool, 'w', encoding='utf-8').write(p1)
         # ---- refusals
         with open(sw, 'a') as f:
             f.write('p9,Old A,New One,1\n')

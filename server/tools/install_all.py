@@ -434,6 +434,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                the packs of data/monster/owner_hunt_swaps.csv (the Rimeshroud Revenant's in Hushbone Barrows; the plans' spawn blocks,
                names only), wear their outfit and get their rows and spawn counts in the installed bounty pool; waits for config.lua
                chaosClientPair >= 94, README "Client pair guard" and "Ghoul Shaman (O841)"; right after apexhunts
+  obliquemonsters tools/install_monster_oblique_looks.py  eleven monsters (Fury, Elite Ice Witch, ... Plague Warbringer and the world bosses
+               Kaelgor and Nyxareth) wear their outfits drawn at the game's angle (O847; client pair 96, outfits 3748-3758, data/monster/
+               monster_oblique_looks.csv) over every earlier look (recolour, look swap, the owner's 3747); the installed files and the
+               installed bounty pool get the new look; waits for config.lua chaosClientPair >= 96, README "Client pair guard" and
+               "Oblique monster looks (O847)"; right after ownermonsters
   importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
                room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
@@ -1820,6 +1825,15 @@ def step_ownermonsters(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('apexhunts') + 1, 'ownermonsters')  # the owner's monsters (O841, pair 94), after the apex swaps, before importrooms
+
+
+def step_obliquemonsters(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 96) is in the tool; its warning reaches the report
+    args = [tool('install_monster_oblique_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_monster_oblique_looks.py'))
+
+
+STEPS.insert(STEPS.index('ownermonsters') + 1, 'obliquemonsters')  # O847 (pair 96), after every step that sets a look of its monsters
 
 
 def step_questshowcase(server, data, ctx):

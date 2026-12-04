@@ -86,6 +86,8 @@ SWAP = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_o619_lo
 PIXELLAB = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_pixellab_looks.csv'))   # O640, client pair 74: the same shape
 DRIVE = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_drive_looks.csv'))   # O726, client pair 81: the same shape
 RELOOK = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_relook_looks.csv'))   # O768, client pair 86: the same shape
+OWNER = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_owner_looks.csv'))   # O841, client pair 94: the same shape
+OBLIQUE = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_oblique_looks.csv'))   # O847, client pair 96: the same shape
 
 
 def committed_look(name, look):
@@ -114,7 +116,13 @@ def committed_look(name, look):
     if v and look == v[1]:
         return v[0]
     o = RELOOK.get(name)        # O768: from client pair 86 the step `monsterrelooklooks` writes its look the same way
-    return o[0] if o and look == o[1] else look
+    if o and look == o[1]:
+        return o[0]
+    g = OWNER.get(name)         # O841: from client pair 94 the step `ownermonsters` writes the owner's look the same way
+    if g and look == g[1]:
+        return g[0]
+    q = OBLIQUE.get(name)       # O847: from client pair 96 the step `obliquemonsters` writes its look (over any look above) the same way
+    return q[0] if q and look == q[1] else look
 
 
 def attr(tag, name):

@@ -2,7 +2,7 @@
 """The owner's own hunt monsters (O841: the Ghoul Shaman) join their hunts once the client has pair 94.
 install_all.py step `ownermonsters`.
 
-usage: python3 -I install_owner_monsters.py DATA_DIR [--dry-run] [--swaps CSV] [--map CSV] [--spawn PATH]
+usage: python3 -I install_owner_monsters.py DATA_DIR [--dry-run] [--swaps CSV] [--map CSV] [--spawn PATH] [--later CSV]
 
 Client pair 94 holds their outfits from 3747 (client/tools/sprites/gen_owner_monsters.py, README "Ghoul Shaman (O841)"). Their monster
 files are ours (data/monster/monsters/chaos, registered by the `monsters` step) and keep a stand-in look of pair 93 in the repository
@@ -24,8 +24,12 @@ writes each plan's spawn blocks, marked chaoscontent="PLAN") and does, only when
     new look), a row of a new monster gets its new look, in the order of the pool (level, then name).
 A swap whose plan has no block in the spawn file, or a new monster without a file or with a look that is neither of its map row, stops
 the step (exit 1). Below pair 94 the step prints a WARNING line and changes nothing; a second run changes nothing. --dry-run writes nothing.
+
+A later step may move a new monster on (`obliquemonsters`, monster_oblique_looks.csv, pair 96: the Ghoul Shaman 3747 -> 3754). A run that
+meets that look counts the file as done and keeps the look in the pool row (--later CSV names another later map).
 """
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,8 +40,16 @@ import install_apex_hunts as X  # noqa: E402
 REPO = X.REPO
 SWAPS = os.path.join(REPO, 'server', 'data', 'monster', 'owner_hunt_swaps.csv')
 MAP = os.path.join(REPO, 'server', 'data', 'monster', 'monster_owner_looks.csv')
+LATER_MAP = os.path.join(REPO, 'server', 'data', 'monster', 'monster_oblique_looks.csv')   # step `obliquemonsters` runs after this one
 MARK = 'chaosowner'
 STEP = 'ownermonsters'
+
+
+def read_later(path=LATER_MAP):
+    """{monster: the look a later step gives it} (empty when the map is missing)"""
+    if not path or not os.path.exists(path):
+        return {}
+    return {name: nl for name, (_o, nl) in X.read_map(path).items()}
 
 
 def read_swaps(path=SWAPS):
@@ -54,7 +66,7 @@ def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     dry = '--dry-run' in args
     opts = {}
-    for k in ('--swaps', '--spawn', '--map'):
+    for k in ('--swaps', '--spawn', '--map', '--later'):
         if k in args:
             i = args.index(k)
             opts[k] = args[i + 1]
@@ -77,7 +89,8 @@ def main(argv=None):
         text = f.read()
     new_text, counts, bad = X.swap_text(text, swaps, MARK)
     looks = read_map(opts.get('--map', MAP))
-    stats, writes, moved = {}, [], 0
+    later = read_later(opts.get('--later', LATER_MAP))
+    stats, wears, writes, moved = {}, {}, [], 0
     for new in sorted({n for _p, _o, n, _s in swaps}):
         p = X.monster_path(data_dir, new)
         if p is None or new not in looks:
@@ -86,13 +99,19 @@ def main(argv=None):
         with open(p, encoding='utf-8', newline='') as f:
             mt = f.read()
         out, state = X.retype(mt, {looks[new][0]}, looks[new][1])
+        cur = re.search(r'<look\s+type="(\d+)"', mt)
+        wear = looks[new][1]
+        if state == 'other' and cur and int(cur.group(1)) == later.get(new):
+            wear = later[new]   # step `obliquemonsters` (pair 96, O847) moved it on: a second run keeps that look, in the pool too
+            state = 'done'
         if state == 'other':
             bad.append('%s: %s has a look that is neither %d nor %d' % (new, os.path.relpath(p, data_dir), looks[new][0], looks[new][1]))
         elif state == 'moved':
             moved += 1
             writes.append((p, out))
         st = X.monster_file(data_dir, new)
-        stats[new] = st and st[:3] + (looks[new][1],)
+        stats[new] = st and st[:3] + (wear,)
+        wears[new] = wear
     for line in bad:
         print('ERROR', line)
     if bad:
@@ -107,7 +126,7 @@ def main(argv=None):
         with open(pool, encoding='utf-8', newline='') as f:
             ptext = f.read()
         names = {o for _p, o, _n, _s in swaps} | {n for _p, _o, n, _s in swaps}
-        out, set_, added = X.pool_text(ptext, names, X.spawn_counts(new_text), stats, {n: looks[n][1] for n in stats})
+        out, set_, added = X.pool_text(ptext, names, X.spawn_counts(new_text), stats, wears)
         print('bounty_pool.lua: %d spawn counts set, %d rows added' % (set_, added))
         if out != ptext:
             writes.append((pool, out))
