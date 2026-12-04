@@ -158,7 +158,8 @@ static void testPillar()
     at(in2, 14, 5).blocksMonster = 1;
     const S::Report r2 = S::analyze(in2);
     const S::Finding *f2 = first(r2, S::Kind::Pillar);
-    CHECK(f2 && f2->x == 14, "a field tip is a pillar too");
+    CHECK(f2 && f2->x == 13 && f2->tiles == 2, "the field tip and the tile before it form one pillar group");
+    CHECK(r2.pillar[size_t(5 * 16 + 14)] == 1 && r2.pillar[size_t(5 * 16 + 12)] == 0, "pillar mask");
 }
 
 static void testDiagonal()
@@ -290,7 +291,7 @@ static void testCapAndOrder()
             for (int dy = -1; dy <= 1; ++dy)
                 for (int dx = -1; dx <= 1; ++dx)
                     if (dx || dy) at(in, cx + dx, cy + dy).blocksMonster = 1;
-    in.spawns.push_back({30, 30, 40});
+    in.spawns.push_back({32, 32, 40});
     S::Options o;
     o.maxListed = 5;
     const S::Report r = S::analyze(in, o);
