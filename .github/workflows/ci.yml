@@ -1472,6 +1472,19 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/hunt_core_test.cpp -o "$d/hunt_core_asan"
           "$d/hunt_core_asan"
 
+      - name: Map editor auto brushes (O848; the core cut from mapeditor patch 0054 with the tile core of 0040)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0054-auto-brushes-core:cindersautodoodad.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" mapeditor/tools/autodoodad_core_test.cpp -o "$d/autodoodad_core_test"
+          "$d/autodoodad_core_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/autodoodad_core_test.cpp -o "$d/autodoodad_core_asan"
+          "$d/autodoodad_core_asan"
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

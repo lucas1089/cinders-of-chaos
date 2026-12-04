@@ -157,6 +157,8 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0051 road-brush-plan-export | Road brush under the brush size (width 1-3, road ground); File > Export > Export area plan... (O839, below). | None (feature) | n/a |
 | 0052 full-hunt-core | Full hunt generator, `editor/core/cindershunt.h` (O845, below). New file only, on top of the scenario core of 0017. | None (rules) | n/a |
 | 0053 full-hunt-panel | Scenario panel: full hunts with spawns, the word map, recipe chips, Reformulate prompt, Save to Template, monster counts, the staged animation (O845, below). | None (feature) | n/a |
+| 0054 auto-brushes-core | Auto brushes from a map, `editor/core/cindersautodoodad.h` (O848, below). New file only, on top of the tile core of 0040. | None (rules) | n/a |
+| 0055 auto-brushes-panel | Tools > Auto brushes: scan the selection, the floor or the map and import ground, wall and doodad brushes with their confidence (O848, below). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -740,6 +742,42 @@ Patch 0053 wires it into `editor/map/mapview_scenario.cpp` and `editor/qml/dialo
 undefined sanitizers. `mapview_scenario.cpp` passes `g++ -std=c++17 -fsyntax-only -Wall -Wextra` against the Qt 6
 headers of a Linux machine; the QML parses with `qmlformat`. Not built or run yet: it needs a `mapeditor-build.yml`
 run and a try on a map. Not done: roofs (no building in a hunt), a floor below the mountain.
+
+## Auto brushes from a map (O848)
+
+Owner 2026-12-04 (pt-BR): "Consegue colocar auto reconhecimento de objetos simples e compostos?", with pictures of
+another editor's panel that scans a map and proposes brushes. Written from the pictures and the idea only: no code,
+text or art of another editor.
+
+**Core, patch 0054.** `editor/core/cindersautodoodad.h`, plain C++17 on the tile core of 0040, no Qt. A `Scanner`
+reads one `cinders_tile::Grid` per floor region (ground, then the items bottom first) and `finish()` gives proposals,
+each with a confidence 0-1 and `missing` (an id no brush of `brushes.json` holds yet).
+
+- Grounds and their 12 border pieces. Ground ids join into families: an existing ground brush, else one item name
+  seen side by side at least `minCount` times; a name two families share gets " (look id)". A border piece (a piece
+  of a border set, or an always-on-top item of order 1) votes, for each higher ground round its tile, for the slots
+  the editor's border rule gives (`cinders_tile::borderPieces`); ids of one name count as one ground there. The piece
+  takes the ground and slot with the most votes; its confidence is the share of its tiles that allow that slot. A
+  family's confidence is filled slots / 12 times the mean piece confidence ("12/12"). The z order: a known brush keeps
+  its own; a new one goes above the grounds it borders and below the grounds that border it.
+- Walls. Pieces of one name stem ("stone wall (vertical)" is "stone wall") vote for the slot their wall neighbours of
+  the same stem give, by the bits of the editor's `computeWallItem` (n 1, w 2, e 4, s 8). The half slots 0 pole,
+  3 corner, 6 horizontal and 9 vertical are always written; a full slot only when its own winner differs.
+- Doodads. Two items seen at one offset (up to 3 tiles, the same tile too) in at least 90 % of the times of each, at
+  least twice, are one composite: the links joined, the offsets from a spanning tree, the top-left tile first; links
+  that disagree halve the confidence. The rest are singles; a partner at 50-90 % lowers a single's confidence to
+  1 minus that share, so it lands in the pending tab. One proposal per item name; composites wider than tall, taller
+  than wide and square are three alternates; a category and the editor's doodad tileset come from words of the name
+  (bed, table, tree, stone, statue, sign, torch...). Pickupable items only when asked.
+- `groundDraft`, `borderSet`, `wallDraft` and `doodadDraft` give the objects in the format of the editor's
+  `brushes.json`; the order of the regions never changes the result.
+
+Test: `mapeditor/tools/autodoodad_core_test.cpp` on synthetic maps (grass blobs bordered by the editor's border rule:
+all 12 pieces back at 100 %; rooms laid by the wall rule; beds, 2 x 2 tables, trees, a weak pair, coins). CI cuts the
+headers out of the patches ("Map editor auto brushes (O848)"), with `-Werror` and under the address and undefined
+behaviour sanitizers.
+
+**Panel, patch 0055.** In progress.
 
 ## Findings without a patch yet
 
