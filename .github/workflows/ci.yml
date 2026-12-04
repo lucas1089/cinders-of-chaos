@@ -1485,6 +1485,20 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/autodoodad_core_test.cpp -o "$d/autodoodad_core_asan"
           "$d/autodoodad_core_asan"
 
+      - name: Map editor spawns, floors, light, decay and creatures (O849; the cores cut from mapeditor patches 0056-0060)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0056-bulk-spawn-edit:spawnedit 0057-floors-above-shaded-draw-below:floorshade 0058-light-strength-overlay:lightring 0059-decay-in-item-tooltip:decay 0060-creature-animation-on-map:creatureanim; do
+            n="${h#*:}"
+            awk -v f="cinders$n.h" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/cinders$n.h"
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${n}_core_test.cpp" -o "$d/$n"
+            "$d/$n"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${n}_core_test.cpp" -o "$d/$n.asan"
+            "$d/$n.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

@@ -159,6 +159,11 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0053 full-hunt-panel | Scenario panel: full hunts with spawns, the word map, recipe chips, Reformulate prompt, Save to Template, monster counts, the staged animation (O845, below). | None (feature) | n/a |
 | 0054 auto-brushes-core | Auto brushes from a map, `editor/core/cindersautodoodad.h` (O848, below). New file only, on top of the tile core of 0040. | None (rules) | n/a |
 | 0055 auto-brushes-panel | Tools > Auto brushes: scan the selection, the floor or the map and import ground, wall and doodad brushes with their confidence (O848, below). | None (feature) | n/a |
+| 0056 bulk-spawn-edit | Edit Spawns in Selection: radius of every spawn and respawn time of every creature (or one monster) at once (O849, below). | None (feature) | n/a |
+| 0057 floors-above-shaded-draw-below | View > Shade floors above (0-90 %); brush option Draw on floor below with an X / Y offset (O849, below). | None (feature, off by default) | n/a |
+| 0058 light-strength-overlay | View > Show light strength: a ring in the light's colour and its level on lit tiles only (O849, below). | None (feature, off by default) | n/a |
+| 0059 decay-in-item-tooltip | items.xml `decayTo` and `duration` read; the item card and tooltip show the decay chain, an hourglass on palette cells (O849, below). | None (feature) | n/a |
+| 0060 creature-animation-on-map | View > Animate creatures (idle frames of the dat) and Show creature names with the spawn time (O849, below). | None (feature, off by default) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -489,8 +494,8 @@ missiles, pickupable, stackable, hangable, rotatable, light) and a right column 
 thumbs, then "N+"), Composite (the first multi-tile composite at its offsets), Wall Pieces (Pole, H, V, NW, NE,
 SW, SE, the ends, the T pieces, Cross, labelled), Carpet Layout (3 x 3: CNW N CNE / W center E / CSW S CSE),
 Table Pieces, or the door's other state ("Opens to" / "Closes to").
-Left out because the editor reads no such data: decay ("Decays", "Decays to"); items.xml is read for name, type,
-`rotateTo` and floor change only. A field with no value is not shown.
+Decay ("Decays to") came with patch 0059 (O849, below): items.xml is read for name, type, `rotateTo`, floor change
+and, since 0059, `decayTo` and `duration`. A field with no value is not shown.
 
 The card is an Item on the window's content item like `GithubToolTip` (the editor window is not an
 ApplicationWindow); the member picker is a Popup like the palette's menus.
@@ -515,7 +520,7 @@ the header out of patch 0019). The editor side: `Backend::paletteCard`, `Backend
 toolbar and the card on a palette.
 
 Left: the card and the badges on the Doodad palette's own grid (`DoodadPaletteGrid.qml`), a drag to reorder
-cells, user tags of their own (the tag filter reads item flags only), decay data (not read by the editor).
+cells, user tags of their own (the tag filter reads item flags only).
 
 ## Look groups and duplicate sprites (O838)
 
@@ -802,6 +807,29 @@ test passes under the sanitizers. Not built or run yet: it needs a `mapeditor-bu
 
 Left: a resize handle on the docked panel, overlap between the read blocks, filling an empty border slot from a
 picture that looks alike.
+
+## Ideas of another editor, part 2 (O849)
+
+Owner 2026-12-04 (pt-BR): "Pode fazer todos", after the list of what a newer release of another editor added. Written
+from word descriptions only; that editor's code was never read. Each patch keeps a small rule core without Qt under
+`editor/core/`, tested by a g++ test in `mapeditor/tools/` (CI step "Map editor spawns, floors, light, decay and
+creatures (O849)" cuts the headers out of the patches, `-Werror` and the sanitizers).
+
+| Patch | Core and test | What it does |
+|---|---|---|
+| 0056 | `cindersspawnedit.h`, `spawnedit_core_test.cpp` | Right-click or Tools > "Edit Spawns in Selection...": radius 1-10 of every spawn whose centre is in the selection, respawn time 1-3600 s of every creature in it, or of one monster picked from the names found there. NPCs never change. One undo step; the selection may span floors. The upstream item properties dialog still edits one spawn. |
+| 0057 | `cindersfloorshade.h`, `floorshade_core_test.cpp` | View > "Shade floors above" with a darkness of 0-90 %: up to two floors above (within the same floor group) drawn opaque and darkened. Brush option "Draw on floor below" with an X / Y offset of -2..2: a stroke paints the floor below through the editor's own brush, so grounds are bordered as usual. The offsets are kept; the switch is not. |
+| 0058 | `cinderslightring.h`, `lightring_core_test.cpp` | View > "Show light strength" (ring and number, ring only, number only): a soft disc and ring of the light's radius (its level, 1-12 tiles) in the light's colour, only on tiles with a light. Works beside the upstream "Show light sources". |
+| 0059 | `cindersdecay.h`, `decay_core_test.cpp` | items.xml `decayTo` and `duration` (the larger of a min / max pair). The palette item card and tooltip show "Decays to: NAME (ID) after N s", the chain up to 6 steps ("→ …" when cut, "(loops)" on a loop, "disappears" with no target); an hourglass badge on palette cells of items that decay. |
+| 0060 | `cinderscreatureanim.h`, `creatureanim_core_test.cpp` | View > "Animate creatures": the idle frame group of each placed creature plays with the dat timing (500 ms a frame when none); old-format outfits stand still. View > "Show creature names": the name small above the creature (NPCs blue) and the spawn time below, from 40 % zoom up. Only built chunks are rebuilt. |
+
+**Checked here.** The series 0001-0060 applies with `check_patches.sh`. The changed C++ files pass `g++ -std=c++20
+-fsyntax-only -Wall -Wextra` against the Qt 6.4 headers of a Linux machine, except `maprhiview.cpp` (0057, 0060):
+Qt 6.4 has no QQuickRhiItem, so its small diff waits for the Windows build. The QML parses with `qmlformat`. Not built
+or run yet.
+
+Left: Draw on floor below for the drag-rectangle fill and the cursor preview; a light disc whose source lies more than
+64 px outside the view; the hourglass on palette cells shown before items.xml loads.
 
 ## Findings without a patch yet
 
