@@ -6,6 +6,8 @@
 
 # the generator, the area planner and the audits
 server/tools/world_gen.py
+server/tools/area_planner.py
+server/tools/area_import.py
 server/tools/area_plan_buildings.py
 server/tools/area_plan_compile.py
 server/tools/area_plan_core.py

@@ -65,8 +65,9 @@ return {
 		families = {
 			sky_void = {z = 40, grounds = {{49279, 3}, {49280, 1}}, walk = false},
 			sky_cloud = {z = 3100, grounds = {{49273, 2}, {49274, 2}, {49275, 1}}},
-			-- six marble variants (O858: d, e, f appended at 49370-49372): plain, a stone gone, struck, rot, old blood, chipped
-			sky_marble = {z = 3200, grounds = {{49264, 3}, {49265, 1}, {49266, 1}, {49370, 2}, {49371, 1}, {49372, 2}}},
+			-- six marble variants (O858: d, e, f appended at 49370-49372; O859: near clean a, d, f common, the marked b (a stone gone),
+			-- c (struck and scorched) and e (old blood dragged) rare)
+			sky_marble = {z = 3200, grounds = {{49264, 10}, {49265, 1}, {49266, 1}, {49370, 6}, {49371, 1}, {49372, 6}}},
 			sky_ash = {z = 3300, grounds = {{49276, 2}, {49277, 2}, {49278, 1}}},
 			sky_rot = {z = 3400, grounds = {{49267, 2}, {49268, 2}, {49269, 1}}},
 			sky_blood = {z = 3500, grounds = {{49270, 1}, {49271, 2}, {49272, 2}}}
