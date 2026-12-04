@@ -47,9 +47,6 @@ mapview_input.cpp hands it the clicks, the double-click and Enter while
 the brush is on. One new hotkey command, unbound.
 
 Result: nothing changes until a river or lake is laid.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WHWmB5BBQcgggKkXbJNDqe
 ---
  CMakeLists.txt                                |   2 +
  editor/core/cindersriver.h                    | 430 ++++++++++++++++++

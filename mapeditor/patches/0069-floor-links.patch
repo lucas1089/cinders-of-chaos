@@ -44,9 +44,6 @@ cindersLinkTeleports(), cindersHoleAndLadder() and cindersClearLink()
 
 Result: nothing changes until a spot is laid, Link is pressed or the
 hole and ladder entry is chosen.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WHWmB5BBQcgggKkXbJNDqe
 ---
  CMakeLists.txt                             |   2 +
  cmake/QmlFiles.cmake                       |   2 +

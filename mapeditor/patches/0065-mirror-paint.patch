@@ -43,9 +43,6 @@ commitPasteAt() hand their tiles to it while it is on. One new hotkey
 command, unbound.
 
 Result: nothing changes until symmetry painting is turned on.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WHWmB5BBQcgggKkXbJNDqe
 ---
  CMakeLists.txt                                |   2 +
  editor/core/cindersmirror.h                   | 385 ++++++++++++++++++

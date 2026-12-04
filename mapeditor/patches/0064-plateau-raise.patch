@@ -38,9 +38,6 @@ cindersClearTileItems() for the later tools
 unbound.
 
 Result: nothing changes until Raise is pressed.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WHWmB5BBQcgggKkXbJNDqe
 ---
  CMakeLists.txt                                |   2 +
  cmake/QmlFiles.cmake                          |   2 +

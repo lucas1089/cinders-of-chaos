@@ -44,9 +44,6 @@ One new hotkey command, unbound.
 
 Result: nothing changes until Fill is pressed or the density map is
 turned on; the map changes only on Fill.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WHWmB5BBQcgggKkXbJNDqe
 ---
  CMakeLists.txt                                |   2 +
  cmake/QmlFiles.cmake                          |   2 +

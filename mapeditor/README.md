@@ -164,6 +164,15 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0058 light-strength-overlay | View > Show light strength: a ring in the light's colour and its level on lit tiles only (O849, below). | None (feature, off by default) | n/a |
 | 0059 decay-in-item-tooltip | items.xml `decayTo` and `duration` read; the item card and tooltip show the decay chain, an hourglass on palette cells (O849, below). | None (feature) | n/a |
 | 0060 creature-animation-on-map | View > Animate creatures (idle frames of the dat) and Show creature names with the spawn time (O849, below). | None (feature, off by default) | n/a |
+| 0061 reach-overlay | Tools > Check reach: unreached pockets, dead ends and chokepoints on the map (O850, below). | None (feature) | n/a |
+| 0062 spawn-fill | Fill with spawns on a selection; View > Spawn Density Map (O850, below). | None (feature) | n/a |
+| 0063 river-lake-brush | River brush and Lake tool beside the road brush (O850, below). | None (feature) | n/a |
+| 0064 plateau-raise | Raise as plateau: a selection one floor up with cliff, lip and ramps (O850, below). | None (feature) | n/a |
+| 0065 mirror-paint | Brush option Mirror painting (X, Y, both, turn 2, turn 4) with a centre on the map (O850, below). | None (feature) | n/a |
+| 0066 smooth-edges | Smooth ground edges of a selection (O850, below). | None (feature) | n/a |
+| 0067 light-fill | Light this area with a decor kit; View > Light coverage (O850, below). | None (feature) | n/a |
+| 0068 thin-density | Thin decoration / Add decoration to a density (O850, below). | None (feature) | n/a |
+| 0069 floor-links | Stairs to the floor above, linked teleports, a hole and its ladder (O850, below). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -830,6 +839,34 @@ or run yet.
 
 Left: Draw on floor below for the drag-rectangle fill and the cursor preview; a light disc whose source lies more than
 64 px outside the view; the hourglass on palette cells shown before items.xml loads.
+
+## Rule tools for map building (O850)
+
+Owner 2026-12-04 (pt-BR): "Coloque mais coisas pra simplificar e ajudar a geração de mapas" and "Quero o map editor
+mais completo possível". Each patch adds a rule core without Qt under `editor/core/` with a g++ test in
+`mapeditor/tools/` (CI step "Map editor rule tools for map building (O850)" cuts the headers out of the patches,
+`-Werror` and the sanitizers), its dialog or panel, one unbound hotkey and English / pt-BR words. Every tool is one
+undo step; nothing changes until a tool is used.
+
+| Patch | Core and test | What it does |
+|---|---|---|
+| 0061 | `cindersreach.h`, `reach_core_test.cpp` | Tools > "Check reach" or right-click "Check reach from here": walkable tiles reached from the click or from every stairs / teleport of the floor; unreached pockets red, dead-end tips amber, chokepoints yellow on the map; a list panel with double-click to go. |
+| 0062 | `cindersspawnfill.h`, `spawnfill_core_test.cpp` | Right-click on a selection "Fill with spawns...": level, density, spacing, radius, creatures a spawn, respawn, seed and the hunt monster list (none ticked: by level window); floor changes, water and house tiles kept free. View > "Spawn Density Map" with band thresholds. |
+| 0063 | `cindersriver.h`, `river_core_test.cpp` | River brush (clicks, Enter or double-click lays it; width 1-6, meander 0-3, ford or bridge) and Lake (selection or click and radius, roughness, islands); grounds bordered by the editor's own logic. |
+| 0064 | `cindersplateau.h`, `plateau_core_test.cpp` | Right-click "Raise as plateau...": ramps 1-3 (stairs 3687 north / 3688 west, ground 411 above), cliff ground 919, top ground kept or chosen, seed; a preview of the ramps. |
+| 0065 | `cindersmirror.h`, `mirror_core_test.cpp` | Brush option "Mirror painting" (X, Y, both, turn 2, turn 4), centre by right-click "Set mirror centre here" (tile or edge), a guide line; strokes and pastes laid again mirrored with border, wall and `rotateTo` pieces turned. |
+| 0066 | `cinderssmooth.h`, `smooth_core_test.cpp` | Right-click "Smooth ground edges...": iterations, smallest island, jitter, seed; changed cells re-laid with borders. |
+| 0067 | `cinderslightfill.h`, `lightfill_core_test.cpp` | Right-click "Light this area...": the fewest lights of a decor kit for the dark tiles (target level, spacing, cap, seed), dark before / after. View > "Light coverage". |
+| 0068 | `cindersthin.h`, `thin_core_test.cpp` | Right-click "Thin decoration..." (target per 100 tiles, keep clusters) and "Add decoration to density..." (palette selection or a My Palette group); doors, floor changes, teleports, containers and house items never removed. |
+| 0069 | `cinderslink.h`, `link_core_test.cpp` | Right-click "Add stairs to floor above here..." (the best three spots, then stairs, notch and top tile), "Link teleports from here..." (pick B, two-way or one-way, item 1387 with destinations), "Hole and ladder here". A refusal shows the reason. |
+
+**Checked here.** The series 0001-0069 applies with `check_patches.sh`. The changed C++ files pass `g++ -std=c++20
+-fsyntax-only -Wall -Wextra` against the Qt 6.4 headers; `maprhiview.cpp` is untouched. The QML parses with
+`qmlformat`. Not built or run yet.
+
+Left: cliff face pieces on a raised plateau; creatures in a mirrored paste; bridge ids picked by name; the stairs search
+reach (24 tiles) fixed; Esc does not cancel the teleport B pick (right-click does); hole and ladder ids not checked
+against items.otb.
 
 ## Findings without a patch yet
 

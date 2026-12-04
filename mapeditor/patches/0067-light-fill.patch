@@ -45,9 +45,6 @@ unbound.
 
 Result: nothing changes until Light is pressed or the coverage is
 turned on; the map changes only on Light.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WHWmB5BBQcgggKkXbJNDqe
 ---
  CMakeLists.txt                                |   2 +
  cmake/QmlFiles.cmake                          |   2 +
