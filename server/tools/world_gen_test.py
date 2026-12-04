@@ -7,7 +7,7 @@ portals, the hunts of a continent joined on foot by their link caves (holes and 
 the teleport room portals pointing at the hunts' arrivals, the map tile audit and the house audit clean, the house XML
 valid and held to the house tiles and doors of the OTBM, the towns read back, beds from a synthetic items.xml, the same
 bytes for the same seed and other bytes for another, the continents apart, the Sky's art gate, the spec checks, the
-profile knobs and the example spec. Needs luajit (the area generator) and numpy (the audits); under a minute.
+profile knobs, the example spec and the progress lines of the editor's New world (O856). Needs luajit (the area generator) and numpy (the audits); under a minute.
 """
 import json
 import os
@@ -193,9 +193,17 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok('temple position' in notes and 'NPC spot' in notes and 'quest spot' in notes and 'teleport ' in notes
        and 'travel portal' in notes, 'the notes list the NPC spots, quest spots and teleport targets')
     # the same seed: the same bytes; another seed: others
-    w2 = WG.build_world(SMALL, items_xml=xml_path, log=log)
-    _p2, data2 = WG.write_world(w2, os.path.join(tmp, 'b'), audit=False, log=log)
-    ok(data2 == data, 'the same spec and seed give the same OTBM bytes')
+    steps = []
+    w2 = WG.build_world(SMALL, items_xml=xml_path, log=log, progress=lambda *a: steps.append(a))
+    _p2, data2 = WG.write_world(w2, os.path.join(tmp, 'b'), audit=False, log=log, progress=lambda *a: steps.append(a))
+    ok(data2 == data, 'the same spec and seed give the same OTBM bytes (with the progress lines of O856 on)')
+    want = []
+    for ci, rec in enumerate(w['conts']):
+        want += [(ci, 2, 'city', 1, 1, rec['id'] + '_city'), (ci, 2, 'sewer', 1, 1, rec['id'] + '_sewer')]
+        want += [(ci, 2, 'hunt', k + 1, len(rec['hunts']), h['id']) for k, h in enumerate(rec['hunts'])]
+        want += [(ci, 2, 'link', k + 1, len(rec['links']), l['id']) for k, l in enumerate(rec['links'])]
+    want += [(2, 2, 'merge', 1, 1, 'small_world'), (2, 2, 'write', 1, 1, 'small_world')]
+    ok(steps == want, 'progress: one step before each area, then merge and write: %s' % steps[:4])
     ok(open(os.path.join(tmp, 'b', 'small_world-house.xml')).read() == open(paths['house']).read()
        and open(os.path.join(tmp, 'b', 'small_world-spawn.xml')).read() == open(paths['spawn']).read(),
        'and the same house and spawn files')

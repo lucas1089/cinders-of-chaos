@@ -1560,6 +1560,17 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor new world (O856; the core cut from mapeditor patch 0096; its spec vectors are checked by world_form_test.py)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/editor/core/cindersworldgen.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0096-new-world.patch > "$d/cindersworldgen.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" mapeditor/tools/worldgen_core_test.cpp -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/worldgen_core_test.cpp -o "$d/t.asan"
+          "$d/t.asan"
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |
@@ -1889,6 +1900,8 @@ jobs:
           python3 -I server/tools/area_plan_water_test.py   # rivers, lakes, bridges and fords (O739): plan rules, the river example, chokepoints
           python3 -I server/tools/area_plan_buildings2_test.py   # buildings phase 2 (O740): floors above, ruins, camps, cellars, the ruined hamlet example
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
+          python3 -I mapeditor/tools/world_form_test.py   # the map editor's New world specs (O856, worldgen_core_test.cpp vectors) taken by the generator; the small form builds clean
+          python3 -I mapeditor/tools/pack_worldgen_test.py   # the generator files the editor package ships (O856): a world built from the pack alone, the runtime unpack and pins
           python3 -I server/tools/area_plan_rank_test.py   # candidate ranking and reach numbers (O738)
           python3 -I server/tools/area_style_learn_test.py   # style profiles (O743): the learner on a synthetic map, the copy guard, the shipped profile, the hollowgate vault example
           python3 -I server/tools/world_learn_test.py   # world learner (O854): region classes, links, hunts, cities on a synthetic world, the copy guard, the default profile
