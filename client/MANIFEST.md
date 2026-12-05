@@ -9078,8 +9078,9 @@ gen_cliff_art.py), so the bytes are the same on every machine.
   on a stain border), the cloud seams, the border sides repeat, a stain border runs on from its ground, the faces join. `sheets OUT_DIR` and `preview OUT_DIR` (a sample island on the void, PNG and a
   panning MP4 through the four phases) are never committed.
 - **Pair.** `build DAT SPR OUT` takes pair 96 only (dat md5 5f2ce4ff...) and appends the items with import_art_things.py; `live
-  DAT SPR` holds a built pair (pending while `PAIR_ASSETS` < 97). Not built yet. Server side: server/README.md "Ruined heaven
-  (O857)". Test: `gen_ruined_heaven_test.py` (fx venv).
+  DAT SPR` holds a built pair (pending while `PAIR_ASSETS` < 97). Pair 97 (dat md5 dd2e417b2d939804f61adf1480388e97) was built
+  on 2026-12-05 and is inside pair 99, on windows-assets d3b390cf, `PAIR_ASSETS` 99 ("Pair 99" below); `live` on pair 99: 115
+  pieces OK. Server side: server/README.md "Ruined heaven (O857)". Test: `gen_ruined_heaven_test.py` (fx venv).
 
 ## Library realms (O863, `tools/sprites/gen_library_realms.py`, `art_import/library_realms.csv`; pair 98; owner 2026-12-04 "Aprovado")
 
@@ -9110,7 +9111,7 @@ gen_cliff_art.py), so the bytes are the same on every machine.
   import_art_things.py; `live DAT SPR [--src DIR ...]` holds a built pair (pending while `PAIR_ASSETS` < 98). Built here on
   2026-12-05 from pair 97 (itself built from pair 96 by `gen_ruined_heaven.py build`, dat md5 dd2e417b2d939804f61adf1480388e97):
   - **Pair 98**: dat md5 d73c0e29f4962fdea116e77ec8c9815f (15,317,172 bytes), spr md5 6810c9e01c3da53aa1db751ed50e4ec5
-    (1,904,948,841 bytes); `live --src` passes (118 items pixel for pixel). Not on windows-assets yet: `PAIR_ASSETS` stays 96.
+    (1,904,948,841 bytes); `live --src` passes (118 items pixel for pixel). Inside pair 99, on windows-assets d3b390cf, `PAIR_ASSETS` 99 ("Pair 99" below).
   Server side: server/README.md "Library realms (O863)".
 
 ## Pair 93 (O792; 2026-11-28, on windows-assets 8bc75a60, `PAIR_ASSETS` 93)
@@ -9265,13 +9266,27 @@ Owner 2026-12-05 (pt-BR): "Faça a arte dos dois bosses da guerra", then "coloca
 The O728 lean band of the drawn two is measured on the pictures halved (`DRAWN_AT`). Their pictures are committed (`art_import/realm_bosses/<key>/`, standing picture = idle frame 0); the build never shears. The server
 map is `server/data/monster/monster_realmwar_looks.csv`, the step `realmwarbosses` (server/README.md "Realm War bosses (O864)").
 
-## Pair 99 (O864; 2026-12-05, built, not on windows-assets yet)
-- **What it holds**: pair 98 (dat d73c0e29f4962fdea116e77ec8c9815f) + the three outfits 3759-3761 of "Realm War bosses (O864)".
+## Pair 99 (O857 / O863 / O864; 2026-12-05, on windows-assets d3b390cf, `PAIR_ASSETS` 99)
+- **What it holds**: pair 96 (windows-assets b6591ff3, dat 5f2ce4ff... / spr 97691bb7...) + pair 97 (the 115 ruined heaven items
+  45264-45378 of "Ruined heaven (O857)", dat dd2e417b...) + pair 98 (the 118 library realms items 45379-45496 of "Library realms
+  (O863)", dat d73c0e29f4962fdea116e77ec8c9815f) + the three outfits 3759-3761 of "Realm War bosses (O864)". Pairs 97 and 98 were
+  never on windows-assets on their own.
 - **Build**: `gen_realm_bosses.py build P98/Tibia.dat P98/Tibia.spr P99 --src LIBRARY_DIR ...`: 3 outfits of 7x7, 7,448 sprite slots and 152 frames read
   back as drawn, 4,081 sprite records appended (1,722,762 -> 1,726,843), every old outfit, item, effect, missile and 3,000 sampled old
   sprites unchanged; the append-only guard of check_pair passed (0 warnings); `live`: 0 problems.
-- **Pair 99**: dat md5 07f3b7b8c25f90b464dd7a69090e2032, spr md5 df63351907d94f750c90aa89243b4e7a (rebuilt with the Chaos Angel, outfit 3761, and the library Fallen Seraph, outfit 3759).
-- **Pending**: the archive parts on windows-assets and `PAIR_ASSETS` 99 (owner side). Until then `live` reads pending.
+- **Pair 99**: dat md5 07f3b7b8c25f90b464dd7a69090e2032 (15,347,379 bytes), spr md5 df63351907d94f750c90aa89243b4e7a (1,913,441,758 bytes; rebuilt with the Chaos Angel, outfit 3761, and the library Fallen Seraph, outfit 3759).
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-05 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T2`, `split -b 99614720 -d -a 2`: sha256 9a7469880e0f92fe4a0caffa4d558e2bb53f5c0dc974512b508a8a675cb28cbc. Parts `things-1098.tar.xz.part00` 99,614,720 bytes 1e87907e54175452c831c55cd7f3c9f7c19687d51cbf02823a7106ea991e0b33, `part01` 99,614,720 bytes dd7bf0babfce246739b6d7077f7118a7269be2264feea8c607612ec6afe5e569, `part02` 23,343,432 bytes dd59f9c04a4ac0b861dffc73f16c78d8f1290b9d734e95f3b40decf4b3e949c3. The parts unpack to the md5s above.
+- **windows-assets**: the three parts and their `SHA256SUMS.parts` lines are on windows-assets d3b390cf (parent b6591ff3, pair 96). Nothing else changed.
+- **Held**: every step of the CI job "Live sprite pair" on it with `PAIR_ASSETS` 99 (49 steps, 0 errors), the new steps `gen_ruined_heaven.py live` (115
+  pieces), `gen_library_realms.py live` (118 items against the sums; with `--src` pixel for pixel against the library) and
+  `gen_realm_bosses.py live` (3 outfits, 0 problems) included.
+- **Switch on (done)**: `PAIR_ASSETS` 99 and its dat md5 in `server/tools/client_pair.py`. Tables regenerated from pair 99:
+  `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`, `head_centres.lua`, `foot_marks.lua`.
+  `check_content.py` `PAIR_NAME` 'pair 99', `PAIR_OUTFITS` 3761 (735 blank, unchanged).
+- **Owner steps**: a client package with pair 99, then admin app Comandos > "Par do cliente" > Gravar 99
+  (`chaos-ctl.sh client-pair set 99`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the steps `ruinedheaven`,
+  `libraryrealms` and `realmwarbosses` (the Realm War itself stays off: `realmwar_config.lua` `enabled = false`).
+  Below 97 nothing changes.
 
 ## Item packs (O866, `tools/sprites/gen_item_packs.py`, `art_import/item_packs.csv`; pair 100; owner 2026-12-05)
 Owner 2026-12-05 (pt-BR): "Pode começar o par 100, usa tudo", with 21 purchased packs of animated 32 x 32 item icons (docs/CREDITS.md).
