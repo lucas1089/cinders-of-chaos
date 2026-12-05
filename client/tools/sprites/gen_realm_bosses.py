@@ -14,12 +14,18 @@ Art. Words only: each boss is drawn by PixelLab from a description of ours, neve
 monster, PixelLab character id, the description). Recipe of CLAUDE.md "Monster art": create_character mode standard, view oblique, 4
 directions, size 112 (a boss). Motion: animate_character mode v3 with the halo, the wings and the horns named in every frame: walk 8 and
 idle 4 a direction. The committed pictures are those results with hard alpha and specks under 1% of the figure dropped; the standing
-picture of a direction is its idle frame 0. Two fixes by code at import, none in the build (lean 0.00): the seraph's washed-out halo
-pixels put back to the halo gold, and walk north frame 3 given the halo of frame 2; the Lord of the Pit came out lying across the
+picture of a direction is its idle frame 0. The seraph is the second drawing (owner 2026-12-05: the first lay across the canvas as a
+dark blob with no sword): its north and west views were given the sword by edit_image_pro_flash and the south and east the same
+broad blade, so the four standing pictures match before any motion. Fixes by code at import, none in the build (lean 0.00): the
+seraph's drawn halo wandered and broke between frames, so it is cleared and one gold ring is drawn above the head by code (an effect
+layer, CLAUDE.md), bobbing with the head; its idle south loops 0 1 2 1 and its idle west is a breathing of the upper body by code
+(the drawn one raised a wing in one frame); the Lord of the Pit came out lying across the
 canvas (lean 52 px south), so every picture of a direction was sheared back by k -0.3 on its standing feet line (oblique_lean.shear):
-east 15 px, inside the O728 band. The seraph's spread wings keep it outside the band as drawn (AS_DRAWN, as the warlord of O847).
+east 15 px, inside the O728 band. The seraph's east view leans 24 px (in the band); its long sword moves the south measure out of it
+(AS_DRAWN, as the warlord of O847).
 
-The Fallen Seraph (Serafim Caido): a headless giant angel, rotting feather wings, a cracked halo, one gold accent. The Lord of the Pit
+The Fallen Seraph (Serafim Caido): a giant angel in near-black plate, dark feather wings with gold bones, a broad gold sword point
+down, a gold halo, one gold accent. The Lord of the Pit
 (Senhor do Poco): a horned demon king of charcoal bone plates with lava red cracks (the throne of the words did not come out; the
 second drawing, the first was a shapeless bone mass), one lava red accent. Both 4x4. Everything else is
 gen_realm_bosses.py's and gen_drive_monsters.py's (standing point, hard alpha, idle 4 of 300 ms, walk 8 of 100 ms, the append of
@@ -57,9 +63,9 @@ MONSTERS = (
 POOLED_BY_STEP = {}
 BOSSES = ('seraph', 'pitlord')      # both 4x4 (CLAUDE.md: a boss)
 TILES_OF = {k: (4 if k in BOSSES else 3) for k, _m in MONSTERS}
-# keys whose lean measure misses the O728 band as drawn at the oblique view: the seraph's wings spread on both sides move the measure
+# keys whose lean measure misses the O728 band as drawn at the oblique view: the seraph's long sword held point down moves the south measure
 # (as the warlord of O847)
-AS_DRAWN = {'seraph': 'wings spread to both sides'}
+AS_DRAWN = {'seraph': 'the long sword held point down moves the south measure'}
 ROWS = tuple((None, k, 'redraw') for k, _m in MONSTERS)
 KEYS = tuple(k for k, _m in MONSTERS)
 HEADER = D.HEADER
