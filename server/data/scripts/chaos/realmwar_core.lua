@@ -23,6 +23,11 @@
 --   K.matchContract(c, ev) / K.advance(e, slot, c, n)
 --   K.rewardKind(cfg, winner, side, points) / K.chest(cfg, kind, goldPerHour) / K.huntGold(curve, level)
 --   K.seasonAwards(cfg, rec)                frame, title and wings of a war season
+--   K.seasonEnd(cfg, season)                unix time of a war season's last week turn (Monday dayHour)
+--   K.seasonResults(cfg, weeks, mine, current)   the awards of every finished season of a character (O864 phase 5)
+--   K.seasonTitles(cfg, results)            the ChaosTitles rows of those awards (title or frame title, plate frame)
+--   K.seasonExclusives(cfg, results)        the exclusives (exclusives_config.lua source "realmwar") they unlock
+--   K.fieldEntry(cfg, ctx)                  may a character queue for the Frontier Field: side or nil, why
 --   K.top(rows, n)                          top list without testers
 --   K.payload(cfg, ctx)                     the window's state (realmwar.lua fills ctx)
 
@@ -143,6 +148,27 @@ function K.validate(cfg)
 	end
 	if cfg.loserBonus < 0 or cfg.loserBonus > 0.25 then
 		bad("loserBonus")
+	end
+	local se = cfg.rewards.season or {}
+	for _, s in ipairs({"sky", "hell"}) do
+		if type((se.titles or {})[s]) ~= "string" or #se.titles[s] > 24 then
+			bad("season title of %s (a name plate title, 24 characters at most)", s)
+		end
+		if type((se.exclusives or {})[s]) ~= "string" then
+			bad("season wings exclusive of %s", s)
+		end
+	end
+	for _, f in ipairs(se.frames or {}) do
+		if type((se.plates or {})[f.key]) ~= "string" then
+			bad("season frame %s has no name plate frame", tostring(f.key))
+		end
+		local t = (se.frameTitles or {})[f.key]
+		if type(t) ~= "string" or #t > 24 then
+			bad("season frame %s title (24 characters at most)", tostring(f.key))
+		end
+	end
+	if type(cfg.field) ~= "table" or (cfg.field.size or 0) < (cfg.field.minSize or 1) then
+		bad("field.size below field.minSize")
 	end
 	return out
 end
@@ -678,6 +704,114 @@ function K.seasonAwards(cfg, rec)
 	end
 	out.best = best
 	return out
+end
+
+-- unix time of the week turn that ends war season `season` (Monday cfg.dayHour after its last week)
+function K.seasonEnd(cfg, season)
+	local d = os.date("*t", timeOfKey(cfg.epoch))
+	return os.time({year = d.year, month = d.month, day = d.day + 7 * cfg.seasonWeeks * (tonumber(season) or 1),
+		hour = cfg.dayHour or 0, min = 0, sec = 0})
+end
+
+-- the awards of the finished war seasons (season < current) of one character.
+-- weeks = settled weeks {{week, season, winner}}; mine = the character's weeks {{week, side, reward}} (reward ~= "": it
+-- qualified that week). The side of a season is the side of the character's last qualified week in it (else its last
+-- week). Returns a list by season: {season, side, title, wings, frame, best, joined, weeks}
+function K.seasonResults(cfg, weeks, mine, current)
+	current = tonumber(current) or 1
+	local seasons, order = {}, {}
+	for _, w in ipairs(weeks or {}) do
+		local sn = tonumber(w.season) or K.season(cfg, w.week)
+		if sn < current then
+			local r = seasons[sn]
+			if not r then
+				r = {won = {sky = 0, hell = 0}, weeks = 0, joined = 0, set = {}, lastQ = 0, last = 0}
+				seasons[sn] = r
+				order[#order + 1] = sn
+			end
+			r.weeks = r.weeks + 1
+			if r.won[w.winner or ""] then
+				r.won[w.winner] = r.won[w.winner] + 1
+			end
+			r.set[tonumber(w.week) or 0] = true
+		end
+	end
+	for _, m in ipairs(mine or {}) do
+		local wk = tonumber(m.week) or 0
+		local r = seasons[K.season(cfg, wk)]
+		if r and r.set[wk] and K.SIDES[m.side or ""] then
+			if wk >= r.last then
+				r.last, r.lastSide = wk, m.side
+			end
+			if (m.reward or "") ~= "" then
+				r.joined = r.joined + 1
+				if wk >= r.lastQ then
+					r.lastQ, r.side = wk, m.side
+				end
+			end
+		end
+	end
+	table.sort(order)
+	local out = {}
+	for _, sn in ipairs(order) do
+		local r = seasons[sn]
+		local side = r.side or r.lastSide
+		if side then
+			local a = K.seasonAwards(cfg, {won = r.won, joined = r.joined, weeks = r.weeks, side = side})
+			if a.frame ~= "" or a.title ~= "" then
+				out[#out + 1] = {season = sn, side = side, title = a.title, wings = a.wings, frame = a.frame, best = a.best,
+					joined = r.joined, weeks = r.weeks}
+			end
+		end
+	end
+	return out
+end
+
+-- the name plate titles of the season results: the side's title (with the frame's plate) when earned, else the frame's
+-- own title. {key, text, frame, color, at}
+function K.seasonTitles(cfg, results)
+	local se = cfg.rewards.season
+	local out = {}
+	for _, r in ipairs(results or {}) do
+		local text = r.title ~= "" and r.title or (se.frameTitles or {})[r.frame]
+		if text and text ~= "" then
+			out[#out + 1] = {key = "realmwar:" .. tostring(r.season), text = text, frame = (se.plates or {})[r.frame],
+				color = r.title ~= "" and (se.colors or {})[r.side] or nil, at = K.seasonEnd(cfg, r.season)}
+		end
+	end
+	return out
+end
+
+-- the exclusives the season results unlock (keys of exclusives_config.lua, source "realmwar"), each once
+function K.seasonExclusives(cfg, results)
+	local se = cfg.rewards.season
+	local out, seen = {}, {}
+	for _, r in ipairs(results or {}) do
+		local key = r.wings ~= "" and (se.exclusives or {})[r.wings] or nil
+		if key and not seen[key] then
+			seen[key] = true
+			out[#out + 1] = key
+		end
+	end
+	return out
+end
+
+-- the Frontier Field queue (O864 phase 6): ctx = {on, level, side, tester, closed}. Returns side or nil, why:
+-- "off" (the war is off), "level", "side" (no side yet), "tester" (a tester outside the closed test mode)
+function K.fieldEntry(cfg, ctx)
+	if not ctx.on then
+		return nil, "off"
+	end
+	if (tonumber(ctx.level) or 0) < cfg.minLevel then
+		return nil, "level"
+	end
+	if not K.SIDES[ctx.side or ""] then
+		return nil, "side"
+	end
+	if ctx.tester and not ctx.closed then
+		return nil, "tester"
+	end
+	return ctx.side
 end
 
 -- rows = {{name, points, side, tester}}: the top n without testers, by points then name

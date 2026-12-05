@@ -315,7 +315,7 @@ def zone_version(origin, side, w=8, h=6):
     return tiles
 
 
-def make_frontier(root, origins=((3000, 3000, 7), (3100, 3000, 7)), first='sky', tamper=None):
+def make_frontier(root, origins=((3000, 3000, 7), (3100, 3000, 7)), first='sky', tamper=None, tele_rows=None):
     folder = os.path.join(root, 'frontier')
     os.makedirs(folder, exist_ok=True)
     zones = []
@@ -331,7 +331,7 @@ def make_frontier(root, origins=((3000, 3000, 7), (3100, 3000, 7)), first='sky',
                 dict(at=[o[0] + 5, o[1] + 3, o[2]], monster='%s Beast' % side.title(), cells=[[0, 0], [1, 0]])])
         zones.append(row)
     man = dict(schema=R.SCHEMA, pair=98, stateFile='chaos_realmwar_frontier.json', firstSide=first, spawntime=75,
-               teleports=dict(placed=False, rows=[]), zones=zones)
+               teleports=dict(placed=False, item=1387, rows=tele_rows or []), zones=zones)
     json.dump(man, open(os.path.join(folder, 'manifest.json'), 'w'), indent=1)
     return folder
 
@@ -478,6 +478,63 @@ def test_install():
         shutil.rmtree(root, ignore_errors=True)
 
 
+def test_teleports():
+    """O864 phase 6: the temple teleports are laid by a run of the step only, on the tiles the rows name"""
+    root = tempfile.mkdtemp(prefix='frontier_tele_')
+    try:
+        o1, o2 = (3000, 3000, 7), (3100, 3000, 7)
+        t_sky, t_hell, t_both = (1001, 1003, 7), (1003, 1003, 7), (1005, 1003, 7)
+        temple = {p: IC.tile_node_bytes(p, dict(ground=100, items=[], flags=0)) for p in (t_sky, t_hell, t_both)}
+        a1, a2 = [o1[0] + 1, o1[1] + 2, 7], [o2[0] + 1, o2[1] + 2, 7]
+        rows = [dict(zone='zone1', **{'from': 'sky'}, to=a1, at={'sky': list(t_sky)}),
+                dict(zone='zone2', **{'from': 'both'}, to=a2, at={'sky': list(t_both)})]
+        folder = make_frontier(os.path.join(root, 'f'), tele_rows=rows)
+        data = os.path.join(root, 'data')
+        mp = make_world(data, temple)
+        before = read(mp)
+        logs = []
+        st = R.run(data, map_path=mp, folder=folder, log=logs.append)
+        check(read(mp) == before and st.get('teleports') == 'todo', 'teleports: the dry run plans them, writes nothing (%s)' % st)
+        check(any('zone2 from hell: no temple tile set' in l for l in logs), 'teleports: a side without its tile is named and skipped')
+        logs = []
+        R.run(data, map_path=mp, folder=folder, write=True, log=logs.append)
+        got = placed(mp, {t_sky: 0, t_both: 0, t_hell: 0})
+        for pos, to in ((t_sky, a1), (t_both, a2)):
+            tl = IC.read_tile_lossless(got[pos], pos)
+            check(R._teles(tl['items'], 1387) == [tuple(to)] and tl['ground'] == 100,
+                  'teleports: %s holds the teleport to the arrival %s' % (pos, to))
+        check(got[t_hell] == temple[t_hell], 'teleports: a tile no row names stays byte for byte')
+        check(any('teleports: 2 placed' in l for l in logs), 'teleports: the count is logged (%s)' % logs[-4:])
+        after = read(mp)
+        st = R.run(data, map_path=mp, folder=folder, write=True, log=quiet)
+        check(read(mp) == after and 'teleports' not in st, 'teleports: a second run is done and writes nothing (%s)' % st)
+        # refusals: a tile holding a teleport elsewhere, a missing tile, a tile inside a zone
+        wrong = [dict(rows[0], at={'sky': list(t_sky)}, to=a2)]
+        try:
+            R.run(data, map_path=mp, folder=make_frontier(os.path.join(root, 'w'), tele_rows=wrong), write=True, log=quiet)
+            check(False, 'teleports: a tile with another teleport is refused')
+        except R.FrontierError as e:
+            check('already holds a teleport' in str(e) and read(mp) == after, 'teleports: a tile with another teleport is refused (%s)' % e)
+        for name, at, word in (('a tile not on the map', [1200, 1200, 7], 'not on the map'),
+                               ('a tile inside a zone', [o1[0] + 4, o1[1] + 4, 7], 'inside a Frontier zone')):
+            bad = [dict(rows[0], at={'sky': at})]
+            try:
+                R.run(data, map_path=mp, folder=make_frontier(os.path.join(root, name.replace(' ', '_')), tele_rows=bad), write=True, log=quiet)
+                check(False, 'teleports: %s is refused' % name)
+            except R.FrontierError as e:
+                check(word in str(e) and read(mp) == after, 'teleports: %s is refused (%s)' % (name, e))
+        # the shipped config: no tile set, so a run of the step places none
+        cfg = F.config()
+        check(not any(r.get('at') for r in cfg['teleports']['rows']), 'teleports: no temple tile shipped (OWNER)')
+        check(cfg['teleports']['item'] == 1387 and F.load_manifest()['teleports']['item'] == 1387, 'teleports: the item in the manifest')
+        # the gate: switch off, the step never runs (so never places a teleport)
+        srv, d4 = server_dir(root, 98, 'false')
+        ok, why = R.gates(d4)
+        check(not ok and 'off' in why, 'teleports: the step is gated on the war switch (%s)' % why)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 # ================================================================================================= gates and install_all
 def server_dir(root, pair, switch):
     srv = os.path.join(root, 'srv_%s_%s' % (pair, switch))
@@ -542,6 +599,7 @@ def main():
     test_committed(cfg, pal, side_sets)
     test_build()
     test_install()
+    test_teleports()
     test_gates()
     print('realm_frontier_test: %s' % ('ok' if not FAILED else '%d failed' % len(FAILED)))
     return 1 if FAILED else 0

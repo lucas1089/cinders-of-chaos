@@ -125,7 +125,7 @@ end
 
 -- ---------------------------------------------------------------- every visual kind has never-sold options
 -- kinds of the store and where their exclusives live (this file, or the kind's own catalogue)
-local ach, boss, founder = {}, {}, {}
+local ach, boss, founder, realmwar = {}, {}, {}, {}
 for _, e in ipairs(cfg.exclusives) do
 	local kind = e.kind
 	if kind == "cosmetic" then
@@ -139,6 +139,8 @@ for _, e in ipairs(cfg.exclusives) do
 		ach[kind] = (ach[kind] or 0) + 1
 	elseif e.source == "founder" then
 		founder[kind] = (founder[kind] or 0) + 1 -- the Founder Pack (O322): sold for a limited time, never dropped
+	elseif e.source == "realmwar" then
+		realmwar[kind] = (realmwar[kind] or 0) + 1 -- a Realm War season reward (O864), granted only by realmwar.lua
 	else
 		boss[kind] = (boss[kind] or 0) + 1
 	end
@@ -176,6 +178,21 @@ local P33 = dofile("data/lib/chaos_pack33.lua")
 eq(boss.wings, P33.PAIR33 and 8 or 5, "wings: five boss exclusives (eight with pair 33)")
 eq(ach.wings, 3, "wings: three achievement exclusives")
 eq(founder.wings, P33.PAIR33 and 2 or nil, "wings: two Founder Pack exclusives with pair 33")
+-- the two Realm War season wings (O864): one a side, existing looks, granted only by the war's season result
+eq(realmwar.wings, 2, "wings: two Realm War season exclusives")
+do
+	local rw = dofile("data/scripts/chaos/realmwar_config.lua")
+	local rwe = rw.rewards.season.exclusives
+	eq(K.byKey(cfg, rwe.sky).look, 2402, "realmwar: Heaven wears the Dawn Seraph look")
+	eq(K.byKey(cfg, rwe.hell).look, 2396, "realmwar: Hell wears the Burning Chain look")
+	eq(#K.validate(cfg, {realmwar = rw}), #K.validate(cfg, {}), "realmwar: the season rewards match the exclusives")
+	local broken = {rewards = {season = {exclusives = {sky = "rw_wings_heaven", hell = "wings_riftglass"}}}}
+	local errs = K.validate(cfg, {realmwar = broken})
+	local seen = false
+	for _, e in ipairs(errs) do if e:find("not a Realm War exclusive", 1, true) then seen = true end end
+	eq(seen, true, "realmwar: a side naming a non war exclusive is refused")
+	eq(K.how(cfg, K.byKey(cfg, "rw_wings_hell")):find("Realm War", 1, true) ~= nil, true, "realmwar: the how line names the war")
+end
 local picks = readFile("../client/tools/sprites/monster_looks/picks.csv")
 for _, e in ipairs(cfg.exclusives) do
 	if e.kind == "wings" then

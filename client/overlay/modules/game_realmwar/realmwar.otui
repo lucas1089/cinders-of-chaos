@@ -492,6 +492,16 @@ ChaosMainWindow
         !text: tr('Claim')
         @onClick: modules.game_realmwar.claim()
 
+      ChaosButton
+        id: fieldButton
+        anchors.bottom: parent.bottom
+        anchors.left: claimButton.right
+        margin-left: 8
+        width: 190
+        !text: tr('Join the Frontier Field')
+        !tooltip: tr('Queue for a 10 against 10 battleground of your side against the other. A win is worth 200 war points, 3 a week.')
+        @onClick: modules.game_realmwar.joinField()
+
     RealmWarPage
       id: pageSide
 

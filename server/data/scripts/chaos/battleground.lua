@@ -19,6 +19,9 @@
 --      endDelaySeconds everyone goes back to where they stood, healed
 --   leaving early (leave, logout, lost connection, AFK) = a deserter: a loss, no rewards, no queue for a while.
 -- Damage and healing between players are scaled to the bracket's reference level (normalise in the config).
+-- O864 the Frontier Field (Realm War, realmwar_config.lua field): `queue` with mode "field" puts the player (or the party, all
+-- of one side) in a queue of its own that teams by war side (battleground_core.lua K.findFieldMatches), field.size a side;
+-- the match is an ordinary battleground match and its finish calls ChaosRealmWar.onFieldMatch. Off while the war is off.
 
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
@@ -481,12 +484,48 @@ local function membersOf(player)
 	return list
 end
 
-function B.join(player, role)
+-- O864: the war side of a Frontier Field queue join (nil + the reason shown, while the war is off or the player may not)
+local function fieldSide(player)
+	local RW = ChaosRealmWar
+	if not (RW and RW.fieldSide) then
+		return nil, "Battleground: the Realm War is not open."
+	end
+	local ok, side, why = pcall(RW.fieldSide, player)
+	if not ok or not side then
+		if why == "off" or why == "tester" or not ok then
+			return nil, "Battleground: the Realm War is not open."
+		end
+		return nil, ChaosI18n.msg("Battleground: the Frontier Field is for characters of level %d with a Realm War side.",
+			RW.cfg and RW.cfg.minLevel or 1500)
+	end
+	return side
+end
+B.fieldSide = fieldSide
+
+function B.join(player, role, mode)
 	local cfg = C()
 	local members, err = membersOf(player)
 	if not members then
 		player:sendCancelMessage(Chaos.tx(player, err))
 		return false
+	end
+	local side
+	if mode == "field" then
+		local why
+		side, why = fieldSide(player)
+		for _, m in ipairs(members) do
+			if side and m ~= player then
+				local s2 = fieldSide(m)
+				if s2 ~= side then
+					side, why = nil, "Battleground: a party of the Frontier Field fights for one side."
+				end
+			end
+		end
+		if not side then
+			player:sendCancelMessage(Chaos.tx(player, why))
+			msg(player, why)
+			return false
+		end
 	end
 	local bracket = K.bracketOf(cfg, player:getLevel())
 	local realm = realmOf(player)
@@ -517,6 +556,9 @@ function B.join(player, role)
 	B.seq = B.seq + 1
 	local entry = {id = B.seq, joined = now, bracket = bracket.key, realm = realm, group = groupKey(realm, bracket),
 		members = {}, leader = player:getId()}
+	if side then -- O864: a queue of its own (the group never meets the ordinary queue)
+		entry.side, entry.field, entry.group = side, true, entry.group .. ":field"
+	end
 	local sum = 0
 	for _, m in ipairs(members) do
 		local guid = m:getGuid()
@@ -532,6 +574,11 @@ function B.join(player, role)
 		B.queued[m.cid] = entry
 		local p = Player(m.cid)
 		if p then
+			if side then
+				local RW = ChaosRealmWar
+				msg(p, ChaosI18n.msg("Battleground: you joined the Frontier Field queue for %s.",
+					RW and RW.cfg and RW.cfg.sides[side] and RW.cfg.sides[side].name or side))
+			end
 			msg(p, ChaosI18n.msg("Battleground: you joined the queue as %s (%s). Stay in a protection zone.", m.role, bracket.name))
 			stateLater(m.cid)
 		end
@@ -1085,7 +1132,7 @@ local function startMatch(found)
 	local bracket = K.bracketByKey(cfg, all[1].bracket)
 	local L = K.layout(cfg, slot)
 	local m = {id = B.seq, slot = slot, group = found.group, bracket = bracket.key, ref = bracket.ref, realm = all[1].realm,
-		size = found.size, phase = "prep", startedAt = now, fightAt = now + cfg.prepSeconds,
+		size = found.size, field = found.field or nil, phase = "prep", startedAt = now, fightAt = now + cfg.prepSeconds,
 		endAt = now + cfg.prepSeconds + cfg.matchSeconds, score = {0, 0}, players = {}, order = {}, graveUsed = {},
 		braziers = {}, nextTick = now + cfg.prepSeconds + cfg.tickSeconds, nextWave = now + cfg.prepSeconds + cfg.waveSeconds,
 		lastBoard = 0}
@@ -1327,10 +1374,24 @@ local function matchmake()
 			end
 		end
 	end
+	local fieldEntries = {}
 	for _, e in ipairs(B.queue) do
-		entries[#entries + 1] = e
+		if e.field then
+			fieldEntries[#fieldEntries + 1] = e
+		else
+			entries[#entries + 1] = e
+		end
 	end
-	for _, found in ipairs(K.findMatches(cfg, entries, now)) do
+	local list = K.findMatches(cfg, entries, now)
+	-- O864 the Frontier Field: side against side, only while the war is on (the entries wait otherwise)
+	local RW = ChaosRealmWar
+	if #fieldEntries > 0 and RW and RW.on and RW.on() and K.findFieldMatches then
+		local size = math.min(C().teamMax, (RW.cfg.field and (RW.cfg.field.size or RW.cfg.field.minSize)) or 10)
+		for _, f in ipairs(K.findFieldMatches(fieldEntries, size, now)) do
+			list[#list + 1] = f
+		end
+	end
+	for _, found in ipairs(list) do
 		if not startMatch(found) and not freeSlot() then
 			-- every field in use: the found teams hear it once (instance limits), with the wait, and stay queued
 			if ChaosInstanceLimits then
@@ -1559,7 +1620,7 @@ function B.stateOf(player)
 		local waited = now - q.joined
 		local n = queueSize(q.group)
 		data.queue = {waited = waited, players = n, size = #q.members, leader = q.leader == player:getId(),
-			est = K.estimateWait(MC(), B.samples[q.group], n, waited)}
+			est = K.estimateWait(MC(), B.samples[q.group], n, waited), field = q.field or nil, side = q.side}
 	elseif bracket then
 		local group = groupKey(data.realm, bracket)
 		data.waiting = queueSize(group)
@@ -1577,6 +1638,13 @@ function B.stateOf(player)
 			decay = cfg.season.decay, weeks = cfg.season.weeks}
 	end
 	data.vendor = vendorView(player, row)
+	-- O864: the Frontier Field mode only while the Realm War is on (the client shows its button then)
+	local RW = ChaosRealmWar
+	if RW and RW.on and RW.on() then
+		local side = fieldSide(player)
+		data.field = {open = side ~= nil, side = side or "", size = RW.cfg.field.size or RW.cfg.field.minSize,
+			minLevel = RW.cfg.minLevel}
+	end
 	return data
 end
 
@@ -1708,7 +1776,7 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 	elseif m.action == "query" then
 		B.sendState(player, false)
 	elseif m.action == "queue" then
-		B.join(player, K.parseRole(data.role))
+		B.join(player, K.parseRole(data.role), data.mode == "field" and "field" or nil)
 		B.sendState(player, false)
 	elseif m.action == "role" then
 		local role = K.parseRole(data.role)

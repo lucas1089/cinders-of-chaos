@@ -427,6 +427,116 @@ do
 	end
 end
 
+-- ---------------------------------------------------------------- season rewards and the Field queue (O864 phases 5-6)
+do
+	-- season 1: 12 weeks from 20261207; Heaven wins 7, Hell 5
+	local weeks, wk = {}, 20261207
+	for i = 1, 12 do
+		weeks[#weeks + 1] = {week = wk, season = 1, winner = i <= 7 and "sky" or "hell"}
+		wk = tonumber(os.date("%Y%m%d", os.time({year = math.floor(wk / 10000),
+			month = math.floor(wk / 100) % 100, day = wk % 100 + 7, hour = 12})))
+	end
+	eq(K.season(cfg, weeks[12].week), 1, "week 12 is season 1")
+	eq(K.season(cfg, wk), 2, "the next week opens season 2")
+	eq(K.seasonWeek(cfg, weeks[12].week), cfg.seasonWeeks, "the last week of the season")
+	local function mineOf(side, n, from)
+		local out = {}
+		for i = from or 1, (from or 1) + n - 1 do
+			out[#out + 1] = {week = weeks[i].week, side = side, reward = "x"}
+		end
+		return out
+	end
+	-- the season still runs: nothing yet
+	eq(#K.seasonResults(cfg, weeks, mineOf("sky", 12), 1), 0, "a running season gives nothing")
+	-- Heaven, 10 of 12 qualified weeks: gold frame, the title and the wings
+	local r = K.seasonResults(cfg, weeks, mineOf("sky", 10), 2)
+	eq(#r, 1, "one finished season")
+	eq(r[1].frame, "gold", "10 of 12: gold")
+	eq(r[1].title, "Herald of Heaven", "the winning side's title")
+	eq(r[1].wings, "sky", "the winning side's wings")
+	eq(r[1].joined, 10, "joined weeks")
+	eq(r[1].weeks, 12, "settled weeks")
+	-- Hell (the loser), 4 of 12: bronze only
+	r = K.seasonResults(cfg, weeks, mineOf("hell", 4, 3), 2)
+	eq(r[1].frame, "bronze", "4 of 12: bronze")
+	eq(r[1].title, "", "a losing side earns no title")
+	eq(r[1].wings, "", "nor wings")
+	-- 2 of 12: under every frame, nothing listed
+	eq(#K.seasonResults(cfg, weeks, mineOf("sky", 2), 2), 0, "2 of 12: nothing")
+	-- weeks without a reward count for the side only
+	local mixed = mineOf("hell", 3)
+	for i = 4, 12 do mixed[#mixed + 1] = {week = weeks[i].week, side = "sky", reward = i <= 8 and "x" or ""} end
+	r = K.seasonResults(cfg, weeks, mixed, 2)
+	eq(r[1].side, "sky", "the side of the last qualified week")
+	eq(r[1].joined, 8, "every qualified week counts")
+	eq(r[1].frame, "silver", "8 of 12: silver")
+	eq(r[1].title, "Herald of Heaven", "half the weeks or more with the winner: the title")
+	-- a week not settled (no row of the weeks table) is not counted
+	local few = {weeks[1], weeks[2]}
+	r = K.seasonResults(cfg, few, mineOf("sky", 12), 2)
+	eq(r[1].weeks, 2, "only settled weeks")
+	eq(r[1].joined, 2, "only the settled weeks of the character")
+	-- titles: the side's title with the frame's plate; else the frame's own title
+	local res = K.seasonResults(cfg, weeks, mineOf("sky", 10), 2)
+	local t = K.seasonTitles(cfg, res)
+	eq(#t, 1, "one title")
+	eq(t[1].key, "realmwar:1", "title key per season")
+	eq(t[1].text, "Herald of Heaven", "title text")
+	eq(t[1].frame, "gold", "the gold plate")
+	eq(t[1].color, cfg.rewards.season.colors.sky, "the side's colour")
+	eq(t[1].at, K.seasonEnd(cfg, 1), "dated at the season's end")
+	eq(os.date("%Y%m%d", t[1].at), "20270301", "season 1 ends on the Monday after 12 weeks")
+	t = K.seasonTitles(cfg, K.seasonResults(cfg, weeks, mineOf("hell", 6, 3), 2))
+	eq(t[1].text, "Frontier Veteran", "a loser's silver: the frame's own title")
+	eq(t[1].frame, "ashen", "the silver plate")
+	eq(t[1].color, nil, "no side colour without the side's title")
+	-- exclusives: the side's wings key, once over several seasons
+	local ex = K.seasonExclusives(cfg, {{wings = "sky"}, {wings = "sky"}, {wings = ""}, {wings = "hell"}})
+	eq(#ex, 2, "each wings once")
+	eq(ex[1], "rw_wings_heaven", "Heaven's wings key")
+	eq(ex[2], "rw_wings_hell", "Hell's wings key")
+	eq(#K.seasonExclusives(cfg, {}), 0, "no result, no wings")
+	-- every plate is a frame of the name plates; titles fit the plate
+	dofile("data/scripts/chaos/nameplate_core.lua")
+	local N = ChaosNameplate or ChaosNameplateCore
+	for frame, plate in pairs(cfg.rewards.season.plates) do
+		check(N and N.FRAMES and N.FRAMES[plate] ~= nil, "plate " .. plate .. " of " .. frame .. " is a name plate frame")
+		check(#cfg.rewards.season.frameTitles[frame] <= 24, "frame title fits")
+	end
+	-- the validator refuses a missing plate and a Field smaller than its minimum
+	local function copyCfg()
+		local c = {}
+		for k, v in pairs(cfg) do c[k] = v end
+		c.rewards = {}
+		for k, v in pairs(cfg.rewards) do c.rewards[k] = v end
+		c.rewards.season = {}
+		for k, v in pairs(cfg.rewards.season) do c.rewards.season[k] = v end
+		return c
+	end
+	local c = copyCfg()
+	c.rewards.season.plates = {gold = "gold", silver = "ashen"}
+	check(#K.validate(c) > 0, "a frame without a plate is refused")
+	c = copyCfg()
+	c.field = {minSize = 10, size = 8}
+	check(#K.validate(c) > 0, "a Field below its minimum size is refused")
+	-- the Field queue
+	local side, why = K.fieldEntry(cfg, {on = false, level = 2000, side = "sky"})
+	eq(side, nil, "off: no Field")
+	eq(why, "off", "why: off")
+	side, why = K.fieldEntry(cfg, {on = true, level = cfg.minLevel - 1, side = "sky"})
+	eq(why, "level", "why: level")
+	side, why = K.fieldEntry(cfg, {on = true, level = cfg.minLevel, side = nil})
+	eq(why, "side", "why: no side")
+	side, why = K.fieldEntry(cfg, {on = true, level = cfg.minLevel, side = "hell", tester = true})
+	eq(why, "tester", "a tester outside the closed mode")
+	eq((K.fieldEntry(cfg, {on = true, level = cfg.minLevel, side = "hell", tester = true, closed = true})), "hell",
+		"a tester in the closed mode")
+	eq((K.fieldEntry(cfg, {on = true, level = 2500, side = "sky"})), "sky", "the side")
+	eq(cfg.field.size, 10, "10 a side")
+	eq(cfg.points.field, 200, "a win is worth 200")
+	eq(cfg.fieldWinsPerWeek, 3, "3 wins a week count")
+end
+
 print(string.format("realmwar_test: %s (%d checks)", failures == 0 and "OK" or (failures .. " FAILED"), count))
 if failures > 0 then
 	os.exit(1)

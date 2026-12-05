@@ -139,6 +139,21 @@ local granted = {}
 ChaosConquest = {balance = function() return 500 end, grantGuid = function(guid, amt) granted[#granted + 1] = {guid, amt} return amt end}
 ChaosLootConfig = {rateMult = function() return 1 end}
 ChaosTierOf = function(c) return c.tier or "normal" end
+-- the season pass and the exclusives (O864 phases 5-6): record what the war sends them
+local passCalls = {}
+ChaosSeasonPass = {progress = function(p, stat, n) passCalls[#passCalls + 1] = {p = p, stat = stat, n = n} end}
+local function passCount(stat)
+	local c = 0
+	for _, e in ipairs(passCalls) do if e.stat == stat then c = c + 1 end end
+	return c
+end
+local grants, owned = {}, {}
+ChaosExclusives = {grant = function(acc, key, source) if owned[acc .. key] then return false end
+	owned[acc .. key] = true grants[#grants + 1] = {acc = acc, key = key, source = source} return true end,
+	owns = function(acc, key) return owned[acc .. key] == true end}
+local titleSources = {}
+ChaosTitles = {register = function(name, fn) titleSources[name] = fn end}
+Chaos.t = Chaos.t or function(_, text, ...) return string.format(text, ...) end
 
 local function lastSent(action)
 	for i = #sent, 1, -1 do
@@ -176,6 +191,17 @@ globals.ChaosRealmWarZones.onThink(2000)
 for _, e in ipairs(queue) do e.fn((table.unpack or unpack)(e.args)) end
 eq(#sent, 0, "off: the zone watch and the login push send nothing")
 eq(callbacks.onGainExperience(hero, mkMonster("x", Position(1, 1, 7)), 100, 100), 100, "off: no xp buff")
+do
+	local side, why = W.fieldSide(hero)
+	eq(side, nil, "off: no Field side")
+	eq(why, "off", "off: the Field says off")
+	eq(W.titlesOf(hero), nil, "off: no season title")
+	eq(W.syncSeason(hero), 0, "off: no season wings")
+	eq(W.registerTitles(), false, "off: no title source")
+	eq(titleSources.realmwar, nil, "off: nothing registered")
+	eq(#passCalls, 0, "off: nothing sent to the season pass")
+	eq(#grants, 0, "off: nothing granted")
+end
 eq(#queries, 0, "off: still no query")
 check(talks["/realmwar"], "staff command")
 hero.group = 5
@@ -189,6 +215,7 @@ cfg.zones[5].box = {200, 200, 240, 240, 7, 7}
 W.frontierPath = os.tmpname()
 globals.ChaosRealmWarStartup.onStartup()
 check(queryHas("CREATE TABLE IF NOT EXISTS `chaos_realmwar_side`"), "tables created when on")
+check(type(titleSources.realmwar) == "function", "on: the season titles registered at startup")
 check(type(ChaosLootConfig.rateMult) == "function" and ChaosLootConfig.rateMult == W.lootWrapped, "loot wrapped")
 registry.ChaosRealmWarLogin.onLogin(hero)
 check(hero.events.ChaosRealmWarExtended, "events on the player")
@@ -350,13 +377,30 @@ do
 		W.stateOf(b).rec.side = "hell"
 		hell[i] = b
 	end
+	-- the Field queue side
+	eq((W.fieldSide(sky[1])), "sky", "Field side of a Heaven character")
+	eq((W.fieldSide(hell[1])), "hell", "Field side of a Hell character")
+	local low = mkPlayer("Low", 3900, 390, 1000)
+	eq(select(2, W.fieldSide(low)), "level", "under the war level")
+	local none = mkPlayer("None", 3901, 391, 1600)
+	eq(select(2, W.fieldSide(none)), "side", "no side yet")
+	none.storage[Chaos.storage.tester] = 1
+	W.stateOf(none).rec.side = "sky"
+	eq(select(2, W.fieldSide(none)), "tester", "a tester outside the closed mode")
+	ChaosTesters = {closed = function() return true end}
+	eq((W.fieldSide(none)), "sky", "a tester in the closed mode")
+	ChaosTesters = nil
+	local before = passCount("rw_field")
 	eq(W.onFieldMatch({sky, hell}, 1), 10, "ten winners scored")
+	eq(passCount("rw_field") - before, 10, "season pass: a Field win for each winner")
+	check(passCount("rw_points") > 0, "season pass: the war points of the win")
 	eq(W.players[2001].e.points, 200, "field win 200")
 	eq(W.players[3001].e.points, 0, "loser nothing")
 	W.onFieldMatch({sky, hell}, 1)
 	W.onFieldMatch({sky, hell}, 1)
 	W.onFieldMatch({sky, hell}, 1)
 	eq(W.players[2001].e.points, 600, "three wins a week")
+	eq(passCount("rw_field") - before, 30, "season pass: only the counted wins")
 	eq(W.onFieldMatch({{sky[1]}, {hell[1]}}, 1), 0, "too small")
 	local mixed = {}
 	for i = 1, 10 do mixed[i] = sky[i] end
@@ -434,6 +478,40 @@ do
 	local P = W.stateOf(hero)
 	eq(P.e.week, 20261214, "new week entry")
 	eq(P.e.points, 0, "new week points")
+end
+
+-- ---------------------------------------------------------------- season rewards (O864 phase 5)
+do
+	-- season 1 settled (12 weeks, Heaven won 8); the hero qualified 10 weeks for Heaven
+	local wrows, mrows, wk = {}, {}, 20261207
+	for i = 1, 12 do
+		wrows[#wrows + 1] = {week = wk, season = 1, winner = i <= 8 and "sky" or "hell"}
+		if i <= 10 then mrows[#mrows + 1] = {week = wk, side = "sky", reward = "victory"} end
+		wk = tonumber(os.date("%Y%m%d", os.time({year = math.floor(wk / 10000), month = math.floor(wk / 100) % 100, day = wk % 100 + 7, hour = 12})))
+	end
+	clock = os.time({year = 2027, month = 3, day = 3, hour = 12, min = 0, sec = 0}) -- season 2, week 1
+	responses[#responses + 1] = {"SELECT `week`, `season`, `winner` FROM `chaos_realmwar_weeks`", wrows}
+	responses[#responses + 1] = {"SELECT `week`, `side`, `reward` FROM `chaos_realmwar_points`", mrows}
+	W.seasonCache = {}
+	local res = W.seasonResultsOf(hero)
+	eq(#res, 1, "one finished season")
+	eq(res[1].frame, "gold", "gold frame")
+	local titles = titleSources.realmwar(hero)
+	eq(titles[1].text, "Herald of Heaven", "the season title through ChaosTitles")
+	eq(titles[1].frame, "gold", "with the gold plate")
+	eq(W.syncSeason(hero), 1, "the wings unlocked")
+	eq(grants[1].key, "rw_wings_heaven", "Heaven's wings")
+	eq(grants[1].source, "realmwar", "source realmwar")
+	eq(grants[1].acc, 7, "for the hero's account")
+	check(hero.msgs[#hero.msgs]:find("unlocked for your account", 1, true) ~= nil, "the player is told")
+	eq(W.syncSeason(hero), 0, "a second sync grants nothing")
+	eq(#grants, 1, "granted once")
+	-- the Field action of the window joins the Field queue
+	local joined
+	ChaosBattleground = {join = function(p, role, mode) joined = {p = p, role = role, mode = mode} return true end}
+	op(hero, "field")
+	check(joined and joined.p == hero and joined.mode == "field", "the window's Field button joins the Field queue")
+	ChaosBattleground = nil
 end
 
 -- staff

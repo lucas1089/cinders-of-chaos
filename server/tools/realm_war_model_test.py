@@ -49,6 +49,35 @@ def main():
     check(round(M.per_capita(cfg, 1000, 10, 'sky', 'sky'), 6) == 110 and M.per_capita(cfg, 1000, 0, 'hell', 'sky') == 1000,
           'per capita with the loser bonus and no active player')
 
+    # one source's credit (O864 phase 7: tester_checks.py closed_realmwar holds the live gain to it)
+    lvl = cfg['minContentLevel']
+    wk = {'week': 20261214, 'day': 20261216}
+    fresh = dict(wk, dayAct=0, carry=0, capPts=0)
+    rift15 = M.content_points(cfg, 'rift', 15)
+    check(M.expected_gain(cfg, 'rift', 15, lvl, fresh, wk) == rift15, 'a fresh day pays the full source')
+    check(M.expected_gain(cfg, 'rift', 15, lvl - 1, fresh, wk) == 0, 'under the content level nothing')
+    check(M.expected_gain(cfg, 'waystone', 15, lvl, fresh, wk) == 0, 'a waystone below its range nothing')
+    check(M.expected_gain(cfg, 'invasion', 0.5, lvl, fresh, wk) == int(cfg['points']['invasion'] * 0.5 + 0.5), 'an invasion share')
+    late = dict(wk, dayAct=2400, carry=0.9, capPts=0)
+    check(M.expected_gain(cfg, 'rift', 15, lvl, late, wk) == int(rift15 * 0.2 + 0.9 + 1e-9), 'the last band with the carry')
+    check(M.expected_gain(cfg, 'rift', 15, lvl, dict(late, day=20261215), wk) == int(rift15 + 0.9 + 1e-9), 'a new war day clears the activity')
+    check(M.expected_gain(cfg, 'rift', 15, lvl, dict(late, week=20261207), wk) == rift15, 'a new week clears everything')
+    check(M.expected_gain(cfg, 'rift', 15, lvl, dict(fresh, capPts=cfg['weekCap'] - 7), wk) == 7, 'the weekly cap')
+    check(M.expected_gain(cfg, 'rift', 15, lvl, dict(fresh, capPts=cfg['weekCap']), wk) == 0, 'at the cap nothing')
+    lua = shutil.which('luajit') or shutil.which('lua5.3')
+    if lua:
+        import subprocess
+        code = ('dofile("data/scripts/chaos/realmwar_core.lua") local K = ChaosRealmWarCore '
+                'local cfg = dofile("data/scripts/chaos/realmwar_config.lua") local out = {} '
+                'for _, c in ipairs({{0, 0, 0}, {1100, 0.4, 0}, {2500, 0.95, 0}, {0, 0, 8990}, {1300, 0.5, 100}}) do '
+                'local e = K.newEntry() e.week, e.day, e.dayAct, e.carry, e.capPts = 20261214, 20261216, c[1], c[2], c[3] '
+                'local r = K.gain(cfg, e, K.contentPoints(cfg, "rift", 15), {week = 20261214, day = 20261216, kind = "activity"}) '
+                'out[#out + 1] = tostring(r.gained) end io.write(table.concat(out, ","))')
+        got = subprocess.run([lua, '-e', code], cwd=M.SERVER, capture_output=True, text=True, timeout=60).stdout.strip()
+        mine = ','.join(str(M.expected_gain(cfg, 'rift', 15, lvl, dict(wk, dayAct=a, carry=b, capPts=c), wk))
+                        for a, b, c in ((0, 0, 0), (1100, 0.4, 0), (2500, 0.95, 0), (0, 0, 8990), (1300, 0.5, 100)))
+        check(got == mine, 'expected_gain equals the core K.gain: lua %s, model %s' % (got, mine))
+
     # rates: hunting follows the kills; the week caps
     r = M.rates(n, 2000)
     check(set(r) == set(M.MAIN + M.EXTRA), 'every source has a rate')

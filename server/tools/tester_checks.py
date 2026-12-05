@@ -9997,6 +9997,79 @@ async def check_closed_greater(io, name, cls, level):
     return Result(key, name, cls, status, text)
 
 
+# ------------------------------------------------------------------------------------------------ the Realm War (O864 phase 7)
+# closed_realmwar: one content source credited to the bot (TEST ONLY `!tester realmwar source`, the call the content itself makes:
+# ChaosRealmWar.onSource) gains exactly what realm_war_model.py says from the bot's war week before it: the source's points by its level,
+# the daily falloff on the war day's activity, the carry, the weekly cap. The bot's row is a tester row (never in the score). While
+# realmwar_config.lua enabled = false every answer is "realm war off" and the check says SKIP with that reason.
+REALMWAR_OFF = 'realm war off'
+REALMWAR_SOURCE = ('rift', 15)   # a rift of tier 15: the top of points.rift, a source every war level plays
+
+
+def realmwar_model_cfg():
+    """the config numbers of realm_war_model.py (luajit or lua5.3 through realm_war_numbers.lua), or None"""
+    import importlib
+    import sys
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        M = importlib.import_module('realm_war_model')
+        return M, M.load()['cfg']
+    except (SystemExit, Exception):   # no interpreter, an old copy: the check cannot compare
+        return None, None
+
+
+def realmwar_gain_verdict(a, M, cfg):
+    """(status, text) of one `!tester realmwar source` answer against realm_war_model.expected_gain"""
+    if not isinstance(a, dict):
+        return SKIP, 'no answer to !tester realmwar (old helper file)'
+    if a.get('err') == REALMWAR_OFF or a.get('on') is False:
+        return SKIP, REALMWAR_OFF
+    if a.get('err'):
+        return SKIP, str(a['err'])[:80]
+    before, after, now = a.get('before') or {}, a.get('state') or {}, a.get('now') or {}
+    if before.get('side') not in ('sky', 'hell'):
+        return SKIP, 'the bot has no war side (it picks one in the Realm War window first)'
+    if now.get('frozen'):
+        return SKIP, 'the week is frozen for its result (Sunday night): no source pays'
+    if a.get('multiClient'):
+        return SKIP, 'a multi-client character earns contract points only'
+    if M is None or cfg is None:
+        return SKIP, 'realm_war_model.py could not run here (luajit or lua5.3)'
+    want = M.expected_gain(cfg, str(a.get('kind')), float(a.get('arg') or 0), int(a.get('level') or 0), before, now)
+    got = int(a.get('gained') or 0)
+    moved = int(after.get('points') or 0) - int(before.get('points') or 0)
+    if got != want:
+        return FAIL, '%s %s gained %d war points, realm_war_model.py says %d (activity %s, carry %s, under the cap %s)' % (
+            a.get('kind'), a.get('arg'), got, want, before.get('dayAct'), before.get('carry'), before.get('capPts'))
+    if moved < got:
+        return FAIL, 'the source said +%d but the week holds +%d points' % (got, moved)
+    return PASS, '%s %s: +%d war points as realm_war_model.py says (activity %s, under the cap %s)' % (
+        a.get('kind'), a.get('arg'), got, before.get('dayAct'), before.get('capPts'))
+
+
+async def check_closed_realmwar(io, name, cls, level):
+    """one content source's war points against realm_war_model.py (closed mode; SKIP "realm war off" while the war is off)"""
+    key = 'closed_realmwar'
+    a = await io.helper('realmwar state', 'realmwar', ANSWER)
+    if not isinstance(a, dict):
+        return Result(key, name, cls, SKIP, 'no answer to !tester realmwar (old helper file)')
+    if a.get('err') == REALMWAR_OFF or a.get('on') is False:
+        return Result(key, name, cls, SKIP, REALMWAR_OFF)
+    need = int(a.get('minContentLevel') or 0)
+    if int(a.get('level') or level or 0) < need:
+        return Result(key, name, cls, SKIP, 'level %d: a content source counts from level %d' % (int(a.get('level') or level or 0), need))
+    if (a.get('state') or {}).get('side') not in ('sky', 'hell'):
+        await io.request('realmWar', 'chooseSide', {'side': 'sky' if sum(map(ord, name)) % 2 == 0 else 'hell'}, ['msg'], ANSWER)
+        await io.sleep(0.5)
+    fb = ['realmwar source (TEST ONLY: ChaosRealmWar.onSource, the call the content makes; the bot\'s row is a tester row)']
+    r = await io.helper('realmwar source %s %d' % REALMWAR_SOURCE, 'realmwar', ANSWER)
+    M, cfg = realmwar_model_cfg()
+    status, text = realmwar_gain_verdict(r, M, cfg)
+    return Result(key, name, cls, status, text, fb)
+
+
 # ------------------------------------------------------------------------------------------------ the spell upgrades, live (O686 phase 8)
 # The live pass of the ranks, Forms, combos and awakening (docs/SPELL_UPGRADES.md, server/README.md "Spell upgrades live pass (O686 phase 8)"):
 # four closed checks that run on a server whose installed spell_ranks_config.lua has `enabled = true`, `track = true` and `testersEarn = true`
@@ -11763,6 +11836,7 @@ CLOSED_CHECKS = [
     ('closed_pvp_fight', check_closed_pvp_fight, lambda c: True),   # O652: two testers fight in the Marches, only testers inside
     ('closed_battleground_match', check_closed_battleground_match, lambda c: True),   # O652: a match of testers only when 10 queue
     ('closed_greater', check_closed_greater, lambda c: True),   # O668: the Greater Rift boards exist and hold no tester bot
+    ('closed_realmwar', check_closed_realmwar, lambda c: True),   # O864 phase 7: one source's war points against realm_war_model.py; SKIP "realm war off"
     ('closed_spell_ranks', check_closed_spell_ranks, lambda c: True),   # O686 phase 8: SP and ranks of a hunt against the model's pace, the state message, H live
     ('closed_spell_forms', check_closed_spell_forms, lambda c: True),   # O686 phase 8: Form picks on a TEST ONLY rank, the price and the free window, a fight with them
     ('closed_spell_combos', check_closed_spell_combos, lambda c: True),   # O686 phase 8: the element reactions cast, the procs, the band, the repeat guard

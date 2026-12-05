@@ -225,6 +225,8 @@ ROWS = [
     C('rift_walk', A_END, 'walks a rift on foot to its guardian', 'the guardian falls or the floor is reached'),
     C('greater_rift', A_END, 'opens, seals and fails a Greater Rift Key', 'the key climbs, then drops one'),
     C('closed_greater', A_END, 'reads the Greater Rift boards', 'no tester bot on them', closed=True, systems=('greater_ladder',)),
+    # O864 phase 7: the Realm War; while realmwar_config.lua enabled = false the check says SKIP "realm war off"
+    C('closed_realmwar', A_END, 'credits one rift of tier 15 to its Realm War side', 'the war points as realm_war_model.py', closed=True),
     C('waystone', A_END, 'opens a waystone of its band', 'the atlas answer'),
     C('waystone_run', A_END, 'runs a waystone map', 'its tier\'s monsters, the clear'),
     C('content_rewards', A_END, 'reads the rewards of content it cleared', 'the rewards as the configs'),

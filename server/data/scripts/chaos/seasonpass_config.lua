@@ -117,9 +117,14 @@ return {
 	-- the season id and the day), each week (Monday, server midnight) one of every weekly slot. Progress counts from
 	-- any character of the account. stat: kill (a monster slain), exp (1% of a level, as above), bounty, rift, rift8
 	-- (a rift of tier 8 or higher), boss, goblin, invasion.
+	-- realmwar: the "Realm War" weekly set (O864), one challenge of every slot a week like `weekly`, counted only while
+	-- realmwar_config.lua has enabled = true (seasonpass.lua asks ChaosRealmWar.on()); stats sent by realmwar.lua:
+	-- rw_points (war points gained, after the falloff and the cap), rw_contract (a weekly contract done), rw_field (a
+	-- counted Frontier Field win), rw_boss (a realm boss kill with a share). Off: no row, no progress, no XP.
 	challenges = {
 		dailyXp = 250,
 		weeklyXp = 1200,
+		realmwarXp = 900,
 		daily = {
 			{ -- slot 1
 				{key = "d_kill300", stat = "kill", target = 300, text = "Slay 300 monsters"},
@@ -151,6 +156,17 @@ return {
 				{key = "w_boss3", stat = "boss", target = 3, text = "Defeat 3 bosses"},
 				{key = "w_invasion1", stat = "invasion", target = 1, text = "Defend against an invasion"},
 				{key = "w_goblin1", stat = "goblin", target = 1, text = "Slay a treasure goblin"}
+			}
+		},
+		realmwar = {
+			{ -- slot 1: war points (a week of the design's 20-80 an activity, under the 9000 cap)
+				{key = "rw_points1500", stat = "rw_points", target = 1500, text = "Realm War: earn 1500 war points"},
+				{key = "rw_points2500", stat = "rw_points", target = 2500, text = "Realm War: earn 2500 war points"}
+			},
+			{ -- slot 2: the war's own goals (contracts are 3 a week, Field wins count 3 a week)
+				{key = "rw_contract2", stat = "rw_contract", target = 2, text = "Realm War: complete 2 war contracts"},
+				{key = "rw_field1", stat = "rw_field", target = 1, text = "Realm War: win a Frontier Field match"},
+				{key = "rw_boss1", stat = "rw_boss", target = 1, text = "Realm War: defeat a realm boss"}
 			}
 		}
 	},

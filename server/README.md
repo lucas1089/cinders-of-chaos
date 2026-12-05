@@ -42499,5 +42499,28 @@ false the opcode answers nothing, no query runs, no hook gives points, no NPC is
   chest gold and tokens capped, boss health. No flag prints the table. Limits: `realmwar_config.lua` `model`.
 - **Tests.** `tests/realmwar_test.lua` (core), `tests/realmwar_engine_test.lua` (the engine file on a mock, off and on),
   `tools/realm_war_model_test.py`, `tools/install_realmwar_test.py`, `chaos_ctl_test.py` `test_realmwar_swap`.
-- **Not done yet.** Frontier Field matchmaking by side (only the counting rule is here), the title / wings / frame
-  registration in the cosmetics, the website ranking, the season pass track, teleports to the zones.
+- **Frontier Field (phase 5).** A battleground queue mode, group suffix `:field`, role `field`
+  (`ChaosBattleground.join(player, role, "field")`, the window button "Join the Frontier Field" sends `field` on
+  opcode 158). `K.findFieldMatches` takes 10 a side, teams by war side, never a party of both sides, never a character
+  without a side or a tester outside closed mode. Matchmake runs only while `ChaosRealmWar.on()`. A win pays 200 points,
+  3 wins a week (`fieldWins` of the week state). Tests: `tests/battleground_test.lua`, `tests/battleground_flow_test.lua`.
+- **Season rewards (phase 5).** No new table: `W.seasonResultsOf` reads the settled weeks. The side that won most weeks
+  of a season gets its title (`W.registerTitles` at startup), a portrait frame by weeks won (silver, gold) worn with the
+  title, and the side wings, exclusives `rw_wings_heaven` (wings id 129, look 2402) and `rw_wings_hell` (130, look 2396),
+  source `realmwar` (`exclusives_core.lua`, existing pair 33 art, appended only while `ChaosPack33.PAIR33`). Granted
+  once by `W.syncSeason` at login under a pcall. Off: nothing registered or granted.
+- **Season pass (phase 5).** Challenge kind `realmwar` in `seasonpass_config.lua` (weekly, 900 XP, stats `rw_points`,
+  `rw_contract`, `rw_field`, `rw_boss` from `W.passProgress`). `P.challengeKinds(cfg, warOn)` lists it only while the war
+  is on; the client merges it into the weekly list (`PassView.weeklyRows`). Test: `tests/seasonpass_test.lua`.
+- **Website (phase 6).** `page?plugin=chaos&p=realmwar` (`realmwar_lib.php`): the week's score of both sides as
+  `K.score` (points per active player, loser bonus) and the top 10 of each zone. Testers never count (row flag and
+  `chaos_tester_sql`). While `realmwar_config.lua` does not say `enabled = true` the page says "The Realm War is not open
+  yet." and reads no table. No menu entry yet. Test: `website/tests/chaos_realmwar_page_test.php`.
+- **Teleports (phase 6).** Only the install step `realmfrontier` places them (`install_realm_frontier.py`
+  `teleport_plan`, item 1387), from the optional row `teleports.at = {sky = {x, y, z}, hell = {...}}` of
+  `realmwar_frontier_config.lua`. No row is set (OWNER): none placed, the log says so. Refused: no tile, a house tile,
+  no ground, a teleport already there, a tile inside a zone. Through the map write guard. Test: `tools/realm_frontier_test.py`.
+- **Tester bots (phase 7).** Helper v57 `!tester realmwar [state | SOURCE LEVEL]` (closed mode for a source; off answers
+  `realm war off`). Closed check `closed_realmwar`: one rift of tier 15, the gain against `realm_war_model.py`
+  `expected_gain` (day / week roll, cap). Guided row of the same name, SKIP "realm war off" while off. Tests:
+  `tools/tester_checks_test.py` (RealmWarClosed), `tools/tester_guided_test.py`, `tests/tester_helper_test.lua`.

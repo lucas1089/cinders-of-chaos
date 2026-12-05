@@ -7890,6 +7890,9 @@ ChaosLocaleStrings['pt-BR'] = {
   ["The Frontier: Heaven above, Hell below"] = "A Fronteira: Céu em cima, Inferno embaixo",
   ["The Realm War opens at level %d."] = "A Guerra dos Reinos abre no nível %d.",
   ["The Realm War opens at level %d. You can watch it until then."] = "A Guerra dos Reinos abre no nível %d. Até lá você pode acompanhar.",
+  ["Join the Frontier Field"] = "Entrar no Campo da Fronteira",
+  ["Queue for a 10 against 10 battleground of your side against the other. A win is worth 200 war points, 3 a week."] =
+    "Fila de um battleground de 10 contra 10, seu lado contra o outro. Uma vitória vale 200 pontos de guerra, 3 por semana.",
   ["The change applies on Monday 06:00 and costs %d Conquest Tokens then."] = "A troca vale na segunda às 06:00 e custa %d Conquest Tokens nessa hora.",
   ["The first choice is free and counts at once for every character of your account."] = "A primeira escolha é grátis e vale na hora para todos os personagens da sua conta.",
   ["The side holds for every character of your account. The side that lost last week gets a catch-up bonus, and the score is the average per active player, so a small side can win."] = "O lado vale para todos os personagens da sua conta. O lado que perdeu a semana passada ganha um bônus de recuperação, e o placar é a média por jogador ativo, então um lado pequeno pode vencer.",

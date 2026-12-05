@@ -84,6 +84,35 @@ def dr(cfg, day_act, amount):
     return out
 
 
+def source_points(cfg, kind, level, char_level):
+    """the points one content source offers before the falloff (realmwar.lua W.onSource): an invasion pays its share (0..1) of
+    points.invasion, a waystone below its `from` pays nothing, a character under minContentLevel nothing"""
+    if char_level < cfg.get('minContentLevel', 0):
+        return 0
+    if kind == 'invasion':
+        share = max(0.0, min(1.0, float(level)))
+        return math.floor(cfg['points']['invasion'] * share + 0.5)
+    if kind == 'waystone' and level < cfg['points']['waystone']['from']:
+        return 0
+    return content_points(cfg, kind, level)
+
+
+def expected_gain(cfg, kind, level, char_level, before, now):
+    """the war points one source credits (realmwar_core.lua K.gain of kind activity): the week and day roll of K.roll, the daily
+    falloff on the war day's activity, the carry, the weekly cap. before = {week, day, dayAct, carry, capPts}, now = {week, day}"""
+    pts = source_points(cfg, kind, level, char_level)
+    if pts <= 0:
+        return 0
+    day_act, carry, cap = float(before.get('dayAct') or 0), float(before.get('carry') or 0), float(before.get('capPts') or 0)
+    if before.get('week') != now.get('week'):
+        day_act, carry, cap = 0.0, 0.0, 0.0
+    elif before.get('day') != now.get('day'):
+        day_act = 0.0
+    value = dr(cfg, day_act, pts) + carry
+    whole = math.floor(value + 1e-9)
+    return int(min(whole, max(0, cfg['weekCap'] - cap)))
+
+
 def bar_move(cfg, s, h):
     b = cfg['bar']
     move = b['gain'] * (s - h) / max(s + h, b['ref'])

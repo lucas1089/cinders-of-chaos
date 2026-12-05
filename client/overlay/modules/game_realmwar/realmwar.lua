@@ -452,6 +452,11 @@ function cancelChange()
   send('cancelChange')
 end
 
+-- O864: the Frontier Field queue of the battleground (the server answers in the battleground's messages)
+function joinField()
+  send('field')
+end
+
 -- a side button asks for a second click: the first choice binds the whole account, a change costs tokens
 function pickSide(side)
   side = L.side(side)

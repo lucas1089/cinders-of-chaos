@@ -3516,4 +3516,26 @@ function H.parseAuction(arg)
 	return {what = what, kind = kind, id = id}
 end
 
+-- ---------------------------------------------------------------- O864 phase 7 `!tester realmwar` (TEST ONLY, the Realm War)
+-- state | source KIND LEVEL: the bot's war week as realmwar.lua holds it (side, points, the activity of the war day, the carry, the points under
+-- the weekly cap) and, in the closed test mode only, one content source credited through ChaosRealmWar.onSource as the content itself calls it,
+-- with the state before and after (tester_checks.py closed_realmwar holds the gain to realm_war_model.py). A tester's row has tester = 1: never in
+-- the score, a board or the website. While realmwar_config.lua enabled = false the answer is {err = "realm war off"} and nothing runs.
+H.COMMANDS.realmwar = true
+H.REALMWAR_USAGE = "usage: realmwar [state | source rift|greater|descent|waystone|pinnacle|invasion LEVEL]"
+H.REALMWAR_SOURCES = {rift = true, greater = true, descent = true, waystone = true, pinnacle = true, invasion = true}
+
+function H.parseRealmwar(arg)
+	local s = tostring(arg or ""):lower()
+	if s:match("^%s*$") or s:match("^%s*state%s*$") then
+		return {what = "state"}
+	end
+	local kind, level = s:match("^%s*source%s+(%a+)%s+([%d%.]+)%s*$")
+	level = tonumber(level)
+	if kind and H.REALMWAR_SOURCES[kind] and level and level >= 0 and level <= 3000 then
+		return {what = "source", kind = kind, level = level}
+	end
+	return nil, H.REALMWAR_USAGE
+end
+
 return H

@@ -529,6 +529,67 @@ function K.findMatches(cfg, entries, now)
 	return out
 end
 
+-- O864 the Frontier Field (realmwar_config.lua field): entries = {id, joined, group, side = "sky" | "hell", members}.
+-- Groups never mix; inside a group the two war sides meet: each team is `size` players of one side, whole parties, oldest
+-- first (an entry that does not fit is skipped, not split). No rating window and no role balance: the side is the team.
+-- Team 1 is the sky side. Returns a list of {teams = {sky entries, hell entries}, size, group, cost = 0, field = true}.
+function K.findFieldMatches(entries, size, now)
+	local groups, order = {}, {}
+	for _, e in ipairs(entries) do
+		if e.side == "sky" or e.side == "hell" then
+			local g = e.group or ""
+			if not groups[g] then
+				groups[g] = {sky = {}, hell = {}}
+				order[#order + 1] = g
+			end
+			table.insert(groups[g][e.side], e)
+		end
+	end
+	table.sort(order)
+	local function oldest(a, b)
+		if a.joined ~= b.joined then
+			return a.joined < b.joined
+		end
+		return (a.id or 0) < (b.id or 0)
+	end
+	-- the oldest entries of `list` not used yet that make exactly n players, or nil
+	local function fill(list, used, n)
+		local pick, sum = {}, 0
+		for i, e in ipairs(list) do
+			if not used[e] and sum + entrySize(e) <= n then
+				pick[#pick + 1] = e
+				sum = sum + entrySize(e)
+				if sum == n then
+					return pick
+				end
+			end
+		end
+		return nil
+	end
+	local out = {}
+	for _, g in ipairs(order) do
+		local sides = groups[g]
+		table.sort(sides.sky, oldest)
+		table.sort(sides.hell, oldest)
+		local used = {}
+		while true do
+			local a = fill(sides.sky, used, size)
+			local b = a and fill(sides.hell, used, size)
+			if not (a and b) then
+				break
+			end
+			for _, e in ipairs(a) do
+				used[e] = true
+			end
+			for _, e in ipairs(b) do
+				used[e] = true
+			end
+			out[#out + 1] = {teams = {a, b}, size = size, group = g, cost = 0, field = true}
+		end
+	end
+	return out
+end
+
 -- estimated wait in seconds: soon when enough are queued, else the average of the recent waits (or the default)
 function K.estimateWait(cfg, samples, queued, waited)
 	waited = waited or 0

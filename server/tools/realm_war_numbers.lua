@@ -121,7 +121,7 @@ io.write(enc({
 		holdPerHour = cfg.boss.holdPerHour, fullShares = cfg.boss.fullShares, level = cfg.boss.level,
 		monsters = cfg.boss.monsters}, rewards = {victory = cfg.rewards.victory, consolation = cfg.rewards.consolation,
 		qualify = cfg.rewards.qualify}, model = cfg.model, zones = #cfg.zones, bossZones = bossZones,
-		minLevel = cfg.minLevel, enabled = cfg.enabled},
+		minLevel = cfg.minLevel, minContentLevel = cfg.minContentLevel, multiClientPoints = cfg.multiClientPoints, enabled = cfg.enabled},
 	huntKills = gf.huntKills, greaterReach = gf.rift.greaterReach, riftAround = gf.rift.around,
 	descent = {depth = gf.descent.depth, minutes = gf.descent.minutes}, invasionMinutes = gf.invasion.minutes,
 	zoneList = zones, hunting = hg.hunting, riftClearCap = cq.sources.rift_clear.cap, pinnacle = pinnacle, vectors = vectors

@@ -13,6 +13,10 @@
 --                                                 (depth), "waystone" (tier, counted from XVI), "pinnacle", "invasion"
 --                                                 (level = the player's share 0..1)
 --   ChaosRealmWar.onFieldMatch(teams, winner)     battleground.lua finish: teams = {{player...}, {player...}}, winner 1 / 2
+--   ChaosRealmWar.fieldSide(player)               battleground.lua: the side of a Frontier Field queue join (nil, why)
+--   ChaosRealmWar.titlesOf(player)                ChaosTitles source "realmwar": the season titles with their plate frames
+-- Season pass (seasonpass.lua O818): the "Realm War" weekly challenges count ChaosSeasonPass.progress(player, "rw_points" |
+-- "rw_contract" | "rw_field" | "rw_boss", n) sent from here; seasonpass.lua shows that set only while the war is on.
 -- Own events: death of a monster spawned in a Frontier zone box (kills), the realm bosses (spawn, hold, death), the
 -- week turn (score, chests, bars, owners, queued side changes), the XP and loot buff of last week's winners.
 --
@@ -105,6 +109,18 @@ end
 local function q(sql)
 	return db.query(sql)
 end
+
+-- the season pass's Realm War challenges (seasonpass_config.lua challenges.realmwar; a no-op without the pass)
+local function passProgress(player, stat, n)
+	local SP = ChaosSeasonPass
+	if SP and SP.progress and n and n > 0 then
+		local ok, err = pcall(SP.progress, player, stat, n)
+		if not ok then
+			log("season pass: " .. tostring(err))
+		end
+	end
+end
+W.passProgress = passProgress
 
 -- ---------------------------------------------------------------- tables
 local tablesReady = false
@@ -449,6 +465,7 @@ function W.gain(player, amount, kind, zone)
 	if res.gained > 0 then
 		P.weekSide = P.weekSide or side
 		P.dirty = true
+		passProgress(player, "rw_points", res.gained)
 		local z = zone and zoneState(zone)
 		if z and not P.tester then
 			local s = P.weekSide
@@ -469,6 +486,7 @@ local function contractEvent(player, ev, n)
 			P.dirty = true
 			local got = W.gain(player, c.points, "contract", c.zone)
 			if got > 0 then
+				passProgress(player, "rw_contract", 1)
 				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Realm War contract done: +%d points for %s.", got,
 					Chaos.t(player, cfg.zones[c.zone].name)))
 			end
@@ -642,6 +660,7 @@ function W.onBossDeath(creature, zid)
 		local s = W.stateOf(p).rec.side
 		if got > 0 then
 			bySide[s] = true
+			passProgress(p, "rw_boss", 1)
 		end
 	end
 	for s in pairs(bySide) do
@@ -683,9 +702,87 @@ function W.onFieldMatch(teams, winner)
 		if K.fieldOk(cfg, P.e) and W.gain(p, cfg.points.field, "field", P.support) > 0 then
 			P.e.fieldWins = (P.e.fieldWins or 0) + 1
 			n = n + 1
+			passProgress(p, "rw_field", 1)
 		end
 	end
 	return n
+end
+
+-- the side a Frontier Field queue join fights for: side, or nil and why ("off", "level", "side"; K.fieldEntry)
+function W.fieldSide(player)
+	if not on() or not isPlayer(player) then
+		return nil, "off"
+	end
+	local P = W.stateOf(player)
+	-- a tester bot queues only in the closed test mode (the minievents rule); it never counts in the score anyway
+	local closed = ChaosTesters and ChaosTesters.closed and ChaosTesters.closed() or false
+	return K.fieldEntry(cfg, {on = true, level = player:getLevel(), side = P.rec.side,
+		tester = Chaos.isTester and Chaos.isTester(player) or false, closed = closed})
+end
+
+-- ---------------------------------------------------------------- season rewards (O864 phase 5)
+-- The awards of the finished war seasons, read from the settled weeks and the character's own weeks (no table of its
+-- own): the season title or the frame's title with its name plate frame (ChaosTitles source "realmwar") and the side's
+-- wings (exclusives_config.lua source "realmwar", unlocked for the account). Cached per character and week.
+W.seasonCache = W.seasonCache or {}
+function W.seasonResultsOf(player)
+	if not on() then
+		return {}
+	end
+	local guid, wk = player:getGuid(), week()
+	local c = W.seasonCache[guid]
+	if c and c.week == wk then
+		return c.list
+	end
+	local current = K.season(cfg, wk)
+	local weeks = Chaos.select(string.format("SELECT `week`, `season`, `winner` FROM `%s` WHERE `season` < %d", T.weeks, current),
+		{{"week", "n"}, {"season", "n"}, {"winner", "s"}})
+	local mine = {}
+	if #weeks > 0 then
+		mine = Chaos.select(string.format("SELECT `week`, `side`, `reward` FROM `%s` WHERE `player_id` = %d AND `week` < %d",
+			T.points, guid, wk), {{"week", "n"}, {"side", "s"}, {"reward", "s"}})
+	end
+	local list = K.seasonResults(cfg, weeks, mine, current)
+	W.seasonCache[guid] = {week = wk, list = list}
+	return list
+end
+
+function W.titlesOf(player)
+	if not on() then
+		return nil
+	end
+	return K.seasonTitles(cfg, W.seasonResultsOf(player))
+end
+
+-- the season wings the character earned, unlocked for its account (once; ChaosExclusives.grant skips an owned one)
+function W.syncSeason(player)
+	if not on() or not ChaosExclusives or not ChaosExclusives.grant then
+		return 0
+	end
+	local n = 0
+	for _, key in ipairs(K.seasonExclusives(cfg, W.seasonResultsOf(player))) do
+		if not (ChaosExclusives.owns and ChaosExclusives.owns(player:getAccountId(), key)) then
+			local ok, got = pcall(ChaosExclusives.grant, player:getAccountId(), key, "realmwar", player)
+			if ok and got then
+				n = n + 1
+				local e = ChaosExclusivesCore and ChaosExclusivesCore.byKey and ChaosExclusives.config and
+					ChaosExclusivesCore.byKey(ChaosExclusives.config, key)
+				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Realm War season: %s unlocked for your account.",
+					e and e.name or key))
+			end
+		end
+	end
+	return n
+end
+
+function W.registerTitles()
+	if not on() or not ChaosTitles or not ChaosTitles.register then
+		return false
+	end
+	ChaosTitles.register("realmwar", function(player)
+		return W.titlesOf(player)
+	end)
+	return true
 end
 
 -- ---------------------------------------------------------------- the week turn
@@ -752,6 +849,13 @@ function W.settle(wk)
 	W.last = {week = wk, winner = winner}
 	W.lastLoser = winner ~= "" and K.other(winner) or ""
 	W.applyChanges()
+	-- the last week of a war season: the season's titles and wings for the characters online now (the rest at login)
+	if K.seasonWeek(cfg, wk) == cfg.seasonWeeks then
+		W.seasonCache = {}
+		for _, p in ipairs(Game.getPlayers()) do
+			try("season", W.syncSeason, p)
+		end
+	end
 	W.totals = {sky = {points = 0, active = 0}, hell = {points = 0, active = 0}}
 	if W.announced ~= wk then
 		W.announce(winner)
@@ -954,6 +1058,11 @@ function W.handle(player, m)
 		end
 	elseif a == "claim" then
 		try("claim", W.claim, player)
+	elseif a == "field" then
+		-- the Frontier Field queue from the war window (the battleground's own window has the same mode)
+		if ChaosBattleground and ChaosBattleground.join then
+			try("field", ChaosBattleground.join, player, nil, "field")
+		end
 	elseif a == "board" then
 		return try("board", W.board, player, d.zone)
 	else
@@ -1087,6 +1196,7 @@ function startup.onStartup()
 	W.readTotals()
 	W.updateBars(true)
 	W.wrapLoot()
+	W.registerTitles()
 	addEvent(function()
 		log(W.placeNpcs() .. " Herald NPC(s) placed")
 	end, 1500)
@@ -1108,6 +1218,7 @@ function login.onLogin(player)
 		local p = Player(guid)
 		if p and on() then
 			try("login state", W.sendState, p)
+			try("season", W.syncSeason, p)
 			local here = W.hereOf(p)
 			W.here[guid] = here
 			W.send(p, "bars", {zones = W.barsList(), here = here})
@@ -1127,6 +1238,7 @@ function logout.onLogout(player)
 		W.players[guid] = nil
 	end
 	W.here[guid] = nil
+	W.seasonCache[guid] = nil
 	return true
 end
 logout:type("logout")

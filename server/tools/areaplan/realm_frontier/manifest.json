@@ -6,6 +6,7 @@
  "spawntime": 75,
  "stateFile": "chaos_realmwar_frontier.json",
  "teleports": {
+  "item": 1387,
   "placed": false,
   "rows": [
    {

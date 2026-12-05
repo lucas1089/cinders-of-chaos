@@ -150,8 +150,16 @@ return {
 		season = {
 			titleShare = 0.5,
 			titles = {sky = "Herald of Heaven", hell = "Herald of Hell"},
-			wings = {sky = "sky", hell = "hell"}, -- cosmetic keys for the season reward (phase 5: the art)
-			frames = {{share = 0.75, key = "gold"}, {share = 0.5, key = "silver"}, {share = 0.25, key = "bronze"}}
+			wings = {sky = "sky", hell = "hell"}, -- the side whose wings the season gives (exclusives below)
+			frames = {{share = 0.75, key = "gold"}, {share = 0.5, key = "silver"}, {share = 0.25, key = "bronze"}},
+			-- O864 phase 5, existing art only (no new sprite): the wings are exclusives of exclusives_config.lua with source
+			-- "realmwar" (wings.xml ids 129 / 130 on the pair 33 looks 2402 Dawn Seraph and 2396 Burning Chain), unlocked for the
+			-- account at the season's end; the portrait frame is a name plate frame of nameplate_core.lua N.FRAMES worn with a
+			-- season title (ChaosTitles source "realmwar"): the side's title when earned, else the frame's own title
+			exclusives = {sky = "rw_wings_heaven", hell = "rw_wings_hell"},
+			plates = {gold = "gold", silver = "ashen", bronze = "copper"},
+			frameTitles = {gold = "Frontier Champion", silver = "Frontier Veteran", bronze = "Frontier Recruit"},
+			colors = {sky = "#f2d16b", hell = "#d9442b"}
 		},
 		topSize = 10
 	},
@@ -159,7 +167,11 @@ return {
 	-- ================================================================== the Frontier Field (design section 10)
 	-- a battleground match counts as a Frontier Field match when it is at least minSize a team and each team is all of
 	-- one war side (battleground.lua finish calls ChaosRealmWar.onFieldMatch)
-	field = {minSize = 10},
+	-- The Field queue (O864 phase 6): Adventure > Battleground, mode "field" (battleground.lua join with mode "field", or the
+	-- Realm War window's `field` action): only characters of the war level with a side, matched `size` against `size` by
+	-- side (battleground_core.lua K.findFieldMatches; whole parties of one side, oldest first). The match itself is the
+	-- battleground's: the PvP heal rule and the half rule of the spell upgrades as it already applies them
+	field = {minSize = 10, size = 10},
 
 	-- ================================================================== the side NPC
 	-- towns = the town ids whose temple gets the NPC (OWNER: design section 4 puts one in each realm temple; the realms are
@@ -248,7 +260,11 @@ return {
 		["the level"] = "o nível",
 		["once a season"] = "uma vez por temporada",
 		["not enough Conquest Tokens"] = "Conquest Tokens insuficientes",
-		["no side yet"] = "ainda sem lado"
+		["no side yet"] = "ainda sem lado",
+		["Frontier Champion"] = "Campeão da Fronteira",
+		["Frontier Veteran"] = "Veterano da Fronteira",
+		["Frontier Recruit"] = "Recruta da Fronteira",
+		["Realm War season: %s unlocked for your account."] = "Temporada da Guerra dos Reinos: %s liberado para sua conta."
 	}),
 	-- the zone owner file of the Frontier swap (realmwar_frontier_config.lua stateFile): written at the week turn
 	frontierStateFile = F.stateFile

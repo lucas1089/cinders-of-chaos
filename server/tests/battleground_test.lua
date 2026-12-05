@@ -668,6 +668,55 @@ end
 eq(K.slotOfPos(cfg, {x = 11264 + 80, y = 11264, z = 7}), nil, "the gap between slots")
 eq(K.allocSlot(cfg, {[0] = true}, {[1] = "bad"}), 2, "allocSlot skips busy and bad")
 
+-- ---------------------------------------------------------------- the Frontier Field queue (O864): teams by side
+do
+  local function solo(id, side, joined, group)
+    return { id = id, side = side, joined = joined or id, group = group or "g:field", members = { id } }
+  end
+  local function party(id, side, n, joined)
+    local m = {}
+    for i = 1, n do m[i] = id * 100 + i end
+    return { id = id, side = side, joined = joined or id, group = "g:field", members = m }
+  end
+  local es = {}
+  for i = 1, 10 do es[#es + 1] = solo(i, "sky") end
+  for i = 11, 19 do es[#es + 1] = solo(i, "hell") end
+  eq(#K.findFieldMatches(es, 10, 100), 0, "nine for Hell: no Field match")
+  es[#es + 1] = solo(20, "hell")
+  local f = K.findFieldMatches(es, 10, 100)
+  eq(#f, 1, "ten a side: one match")
+  eq(f[1].size, 10, "10v10")
+  eq(f[1].field, true, "marked a Field match")
+  eq(f[1].cost, 0, "a Field match has no rating cost")
+  local sides = { {}, {} }
+  for t = 1, 2 do
+    for _, e in ipairs(f[1].teams[t]) do sides[t][e.side] = true end
+  end
+  check(sides[1].sky and not sides[1].hell, "team 1 is all Heaven")
+  check(sides[2].hell and not sides[2].sky, "team 2 is all Hell")
+  -- whole parties, oldest first, exactly ten a side
+  local ps = { party(1, "sky", 5, 1), party(2, "sky", 4, 2), solo(3, "sky", 3), solo(4, "sky", 4),
+    party(5, "hell", 5, 1), party(6, "hell", 5, 2) }
+  f = K.findFieldMatches(ps, 10, 100)
+  eq(#f, 1, "parties fill a side")
+  local n = 0
+  for _, e in ipairs(f[1].teams[1]) do n = n + #e.members end
+  eq(n, 10, "exactly ten for Heaven")
+  local usedSolo4 = false
+  for _, e in ipairs(f[1].teams[1]) do usedSolo4 = usedSolo4 or e.id == 4 end
+  eq(usedSolo4, false, "the youngest solo waits")
+  -- entries without a side or in another group never mix
+  local mix = {}
+  for i = 1, 10 do mix[#mix + 1] = solo(i, "sky", i, "a:field") end
+  for i = 11, 20 do mix[#mix + 1] = solo(i, "hell", i, "b:field") end
+  mix[#mix + 1] = solo(30, nil)
+  eq(#K.findFieldMatches(mix, 10, 100), 0, "sides of different groups do not meet")
+  -- twenty a side: two matches
+  local big = {}
+  for i = 1, 20 do big[#big + 1] = solo(i, "sky") big[#big + 1] = solo(100 + i, "hell") end
+  eq(#K.findFieldMatches(big, 10, 100), 2, "twenty a side: two matches")
+end
+
 print(string.format("battleground_test: %d checks, %d failed", count, fails))
 if fails > 0 then
   os.exit(1)

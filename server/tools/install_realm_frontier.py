@@ -26,8 +26,13 @@ writes nothing. Idempotent: a second run finds every zone done and writes nothin
 
 Gates of the command line (the Python run() has none): realmwar_config.lua `enabled = true` in DATA_DIR/scripts/chaos (a
 missing file is off) and the recorded client pair at least client_pair.PAIR_LIBRARY_REALMS (98); else it says why and
-exits 0 with nothing done. The teleport rows of the manifest (temples to the zones' arrivals) are data only: nothing
-places them. Step `realmfrontier` of install_all.py: only with --only realmfrontier. Exit 0 on success, 1 on a refusal.
+exits 0 with nothing done. The teleports (O864 phase 6): a teleport row of the manifest (realmwar_frontier_config.lua
+`teleports`) that carries `at` = {side: [x, y, z]} gets the teleport item (manifest `item`, the magic forcefield 1387)
+on that temple tile with the zone's arrival as destination, in the same guarded write as the zones. A row without the
+tile of a side it starts from is logged and skipped; a tile already holding that teleport is done; a tile that holds
+another teleport, a house tile, a tile without ground or the arrival is refused. So a teleport is only ever placed by a
+run of this step, and the step runs only while the war is on. Step `realmfrontier` of install_all.py: only with --only
+realmfrontier. Exit 0 on success, 1 on a refusal.
 """
 import hashlib
 import json
@@ -35,6 +40,7 @@ import lzma
 import os
 import re
 import shutil
+import struct
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -194,6 +200,78 @@ def merge_spawns(text, wanted):
     return text, notes
 
 
+# ------------------------------------------------------------------------------------------------ teleports
+PORTAL_ID = 1387  # the magic forcefield, when the manifest names no item
+
+
+def teleport_plan(data, tp, log=print):
+    """the temple teleports of the manifest's rows: ({pos: tile} to write again, [notes]). Each wanted tile is read from the
+    map byte for byte (read_tile_lossless) and gets the teleport item on top with the row's arrival; refused (FrontierError)
+    when the tile is missing, a house tile, has no ground, or holds a teleport to somewhere else"""
+    item = int(tp.get('item') or PORTAL_ID)
+    want = {}
+    for r in tp.get('rows') or []:
+        sides = SIDES if r.get('from') == 'both' else (r.get('from'),)
+        at = r.get('at') or {}
+        for side in sides:
+            pos = at.get(side)
+            if not pos:
+                log('teleports: %s from %s: no temple tile set (realmwar_frontier_config.lua teleports, OWNER); skipped' % (r['zone'], side))
+                continue
+            if not r.get('to'):
+                raise FrontierError('teleport %s: the zone has no arrival in the manifest' % r['zone'])
+            pos, to = tuple(int(v) for v in pos), tuple(int(v) for v in r['to'])
+            if pos in want and want[pos][1] != to:
+                raise FrontierError('teleport %s: tile %d,%d,%d is the temple tile of two zones' % ((r['zone'],) + pos))
+            want[pos] = (r['zone'], to)
+    if not want:
+        return {}, []
+    houses, missing = set(), set()
+    ranges = I.tile_ranges(data, sorted(want), houses=houses, missing=missing)
+    if houses:
+        raise FrontierError('teleport tile %d,%d,%d is a house tile' % sorted(houses)[0])
+    if missing:
+        raise FrontierError('teleport tile %d,%d,%d is not on the map (a temple tile with ground is needed)' % sorted(missing)[0])
+    out, notes = {}, []
+    for pos in sorted(want):
+        zid, to = want[pos]
+        s, e = ranges[pos]
+        t = I.read_tile_lossless(data[s:e + 1], pos)
+        if not t.get('ground'):
+            raise FrontierError('teleport tile %d,%d,%d has no ground' % pos)
+        dest = _teles(t['items'], item)
+        if dest == [to]:
+            notes.append('%s: teleport at %d,%d,%d done' % ((zid,) + pos))
+            continue
+        if dest:
+            raise FrontierError('teleport tile %d,%d,%d already holds a teleport to %s; pick a free tile' % (pos + (dest[0],)))
+        t = dict(t, items=list(t['items']) + [(item, {'tele': to})])
+        out[pos] = t
+        notes.append('%s: teleport at %d,%d,%d to %d,%d,%d' % ((zid,) + pos + to))
+    return out, notes
+
+
+def _teles(items, item):
+    """the destinations of the teleport items `item` on a tile read by read_tile_lossless (raw item nodes)"""
+    out = []
+    for iid, attrs in items:
+        if iid != item:
+            continue
+        pay, _ = I._split_node(attrs.get('node') or b'')
+        k, dest = 3, None
+        while k < len(pay):  # the attributes we know the size of: action id, unique id, teleport destination
+            a = pay[k]
+            if a == I.ATTR_TELE and k + 6 <= len(pay):
+                dest = struct.unpack_from('<HHB', pay, k + 1)
+                break
+            if a in (I.ATTR_ACTION, 5) and k + 3 <= len(pay):
+                k += 3
+                continue
+            break
+        out.append(tuple(dest) if dest else None)
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ run
 def default_map(data_dir):
     import patch_base_towns
@@ -235,7 +313,19 @@ def run(data_dir, write=False, swap=False, map_path=None, folder=DIR, state_path
                                        ', %d tile(s) to write' % len(tiles) if tiles else ''))
         if action == 'kept':
             log('WARNING: %s: the map holds neither version byte for byte (edited by hand?); left as it is' % zid)
+    tp = man.get('teleports', {})
+    tele_tiles, tele_notes = teleport_plan(data, tp, log=log)
+    for p in tele_tiles:
+        if p in claimed:
+            raise FrontierError('teleport tile %d,%d,%d is inside a Frontier zone; it belongs in a temple' % p)
+    for n in tele_notes:
+        log('teleports: ' + n)
+    if tele_tiles:
+        new_tiles.update(tele_tiles)
+        remove.extend(sorted(tele_tiles))
+        actions['teleports'] = 'todo'
     del data
+    tele_new = len(tele_tiles)
     if new_tiles and write:
         bak = map_path + '.bak'
         if not os.path.exists(bak):
@@ -245,6 +335,8 @@ def run(data_dir, write=False, swap=False, map_path=None, folder=DIR, state_path
         I.write_map(map_path, tmp_map, remove, new_tiles, log=log)  # the guard refuses: the map stays, the .tmp too
         os.replace(tmp_map, map_path)
         log('map: %d tile(s) added, %d replaced' % (len(new_tiles) - len(remove), len(remove)))
+        if tele_new:
+            log('teleports: %d placed' % tele_new)
     elif new_tiles:
         log('map: would add %d tile(s), replace %d (dry run: --write writes)' % (len(new_tiles) - len(remove), len(remove)))
     sp = I.spawn_path(map_path)
@@ -261,9 +353,8 @@ def run(data_dir, write=False, swap=False, map_path=None, folder=DIR, state_path
             log('spawns: %s %s' % ('written' if write else 'would write', sp))
     else:
         log('spawns: no spawn file next to the map; skipped')
-    tp = man.get('teleports', {})
-    if not tp.get('placed'):
-        log('teleports: %d row(s) in the manifest, not placed (data only)' % len(tp.get('rows', [])))
+    if not any((r.get('at') or {}) for r in tp.get('rows', [])):
+        log('teleports: %d row(s) in the manifest, no temple tile set: none placed' % len(tp.get('rows', [])))
     return actions
 
 

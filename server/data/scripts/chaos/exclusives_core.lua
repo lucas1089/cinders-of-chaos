@@ -19,7 +19,8 @@ local K = ChaosExclusivesCore
 
 K.KINDS = {outfit = true, addons = true, mount = true, wings = true, aura = true, shader = true, frame = true,
 	portal = true, transmog = true, pet = true, cosmetic = true}
-K.SOURCES = {achievement = true, boss = true, founder = true}
+-- realmwar: a war season reward (realmwar_config.lua rewards.season.exclusives, granted by realmwar.lua; O864)
+K.SOURCES = {achievement = true, boss = true, founder = true, realmwar = true}
 -- the fields each kind needs: number, string
 local FIELDS = {
 	outfit = {n = {"male", "female"}}, addons = {n = {"male", "female"}}, mount = {n = {"id", "look"}},
@@ -155,6 +156,9 @@ function K.how(cfg, e, data, owned)
 	if e.source == "founder" then
 		return cfg.founderHow or "Founder Pack, sold for a limited time only"
 	end
+	if e.source == "realmwar" then
+		return cfg.realmWarHow or "Realm War: a season reward of the side that won most weeks"
+	end
 	local a = K.achievementOf(data, e.key)
 	if not a then
 		return "Achievement"
@@ -207,6 +211,8 @@ end
 --   pets          pets_config.lua (kind pet: source.boss there)
 --   portal        townportal_config.lua (kind portal: route "boss" there)
 --   frames        {[frame] = true} the frames the client has (nameplate_core.lua N.FRAMES)
+--   realmwar      realmwar_config.lua: every source "realmwar" exclusive is a season reward of exactly one side there, and
+--                 every reward named there exists with that source
 function K.validate(cfg, opts)
 	opts = opts or {}
 	local problems = {}
@@ -293,13 +299,15 @@ function K.validate(cfg, opts)
 			ids[idKey] = e.key
 		end
 		if not K.SOURCES[e.source] then
-			bad("%s: source must be achievement, boss or founder", w)
+			bad("%s: source must be achievement, boss, founder or realmwar", w)
 		elseif e.source == "boss" and not inGroups[e.key] then
 			bad("%s: a boss exclusive needs a boss group that drops it", w)
 		elseif e.source == "achievement" and inGroups[e.key] then
 			bad("%s: an achievement exclusive is not a boss drop", w)
 		elseif e.source == "founder" and inGroups[e.key] then
 			bad("%s: a founder exclusive is not a boss drop", w)
+		elseif e.source == "realmwar" and inGroups[e.key] then
+			bad("%s: a Realm War exclusive is not a boss drop", w)
 		end
 	end
 	for key, g in pairs(inGroups) do
@@ -352,6 +360,25 @@ function K.validate(cfg, opts)
 		for _, e in ipairs(cfg.exclusives or {}) do
 			if e.source == "founder" and (given[e.key] or 0) ~= 1 then
 				bad("exclusive %s: needs exactly one Founder Pack tier that gives it, has %d", e.key, given[e.key] or 0)
+			end
+		end
+	end
+	-- the Realm War season rewards (realmwar_config.lua rewards.season.exclusives)
+	if opts.realmwar then
+		local named = {}
+		local se = ((opts.realmwar.rewards or {}).season or {}).exclusives or {}
+		for side, key in pairs(se) do
+			local e = K.byKey(cfg, key)
+			if not e then
+				bad("realmwar side %s: exclusive %s does not exist", tostring(side), tostring(key))
+			elseif e.source ~= "realmwar" then
+				bad("realmwar side %s: %s is not a Realm War exclusive", tostring(side), key)
+			end
+			named[key] = (named[key] or 0) + 1
+		end
+		for _, e in ipairs(cfg.exclusives or {}) do
+			if e.source == "realmwar" and (named[e.key] or 0) ~= 1 then
+				bad("exclusive %s: needs exactly one side of realmwar_config.lua rewards.season.exclusives, has %d", e.key, named[e.key] or 0)
 			end
 		end
 	end

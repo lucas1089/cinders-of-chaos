@@ -11343,6 +11343,84 @@ class PinnacleRead(unittest.TestCase):
         self.assertIn(7490, __import__('testers').MODAL_IDS, 'the modal parser knows the window')
 
 
+class RealmWarClosed(unittest.TestCase):
+    """O864 phase 7: one source's war points against realm_war_model.py; SKIP "realm war off" while the war is off"""
+    NOW = {'week': 20261214, 'day': 20261216, 'frozen': False}
+
+    def state(self, **kw):
+        st = dict(side='sky', week=20261214, day=20261216, points=100, capPts=100, dayAct=100, carry=0.25)
+        st.update(kw)
+        return st
+
+    def answer(self, gained, before=None, after_points=None, **kw):
+        b = before or self.state()
+        a = dict(on=True, closed=True, level=1600, minContentLevel=1500, now=self.NOW, kind='rift', arg=15, before=b,
+                 state=dict(b, points=(after_points if after_points is not None else b['points'] + gained)), gained=gained)
+        a.update(kw)
+        return a
+
+    def play(self, src, state=None):
+        st = state or {'on': True, 'level': 1600, 'minContentLevel': 1500, 'state': self.state()}
+        io = FakeIO(answers={'realmwar state': st, 'realmwar source rift 15': src})
+        return run(TX.check_closed_realmwar(io, 'Tester Aaa', 'Warrior', 1600)), io
+
+    def test_registered_in_closed_mode_only(self):
+        self.assertIn('closed_realmwar', TX.CLOSED_KEYS)
+        self.assertNotIn('closed_realmwar', TX.KEYS)
+        self.assertEqual(TX.CLOSED_KEYS[-1], 'closed_raid')
+        self.assertNotIn('closed_realmwar', TX.LEVEL_GATES, 'no gear-up: the level gate is the helper\'s minContentLevel')
+
+    def test_off_skips_with_the_reason(self):
+        r, io = self.play(None, state={'err': 'realm war off', 'on': False})
+        self.assertEqual(r.status, TX.SKIP)
+        self.assertEqual(r.detail, 'realm war off')
+        self.assertEqual(io.asked, [], 'nothing asked of the game while the war is off')
+        status, text = TX.realmwar_gain_verdict({'err': 'realm war off', 'on': False}, None, None)
+        self.assertEqual((status, text), (TX.SKIP, 'realm war off'))
+        r, _ = self.play(None, state={'on': True, 'level': 1200, 'minContentLevel': 1500, 'state': self.state()})
+        self.assertEqual(r.status, TX.SKIP)
+        self.assertIn('counts from level 1500', r.detail)
+
+    def test_the_model_gain_passes_and_a_wrong_one_fails(self):
+        M, cfg = TX.realmwar_model_cfg()
+        if M is None:
+            self.skipTest('no luajit or lua5.3')
+        b = self.state()
+        want = M.expected_gain(cfg, 'rift', 15, 1600, b, self.NOW)
+        self.assertGreater(want, 0)
+        r, _ = self.play(self.answer(want, b))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('as realm_war_model.py says', r.detail)
+        self.assertTrue(r.fallbacks, 'the TEST ONLY source is counted')
+        r, _ = self.play(self.answer(want + 7, b))
+        self.assertEqual(r.status, TX.FAIL)
+        self.assertIn('realm_war_model.py says %d' % want, r.detail)
+        r, _ = self.play(self.answer(want, b, after_points=b['points']))
+        self.assertEqual(r.status, TX.FAIL, 'the week did not take the points')
+        # late in the war day and at the cap
+        late = self.state(dayAct=2500, carry=0.9)
+        self.assertEqual(self.play(self.answer(M.expected_gain(cfg, 'rift', 15, 1600, late, self.NOW), late))[0].status, TX.PASS)
+        cap = self.state(capPts=cfg['weekCap'])
+        self.assertEqual(M.expected_gain(cfg, 'rift', 15, 1600, cap, self.NOW), 0)
+        self.assertEqual(self.play(self.answer(0, cap))[0].status, TX.PASS)
+
+    def test_skips(self):
+        M, cfg = TX.realmwar_model_cfg()
+        for a, word in ((self.answer(10, self.state(side='')), 'no war side'),
+                        (self.answer(10, now=dict(self.NOW, frozen=True)), 'frozen'),
+                        (self.answer(10, multiClient=True), 'multi-client'),
+                        (dict(err='closed test mode is off', on=True), 'closed test mode'),
+                        (None, 'old helper')):
+            status, text = TX.realmwar_gain_verdict(a, M, cfg)
+            self.assertEqual(status, TX.SKIP, text)
+            self.assertIn(word, text)
+
+    def test_a_bot_without_a_side_picks_one_first(self):
+        st = {'on': True, 'level': 1600, 'minContentLevel': 1500, 'state': self.state(side='')}
+        _, io = self.play(None, state=st)
+        self.assertEqual([(o, a) for o, a, _ in io.asked], [('realmWar', 'chooseSide')])
+
+
 class GreaterRiftClosed(unittest.TestCase):
     """O668: the Greater Rift boards exist and hold no tester bot (closed mode)"""
     META = {'data': {'boards': [{'key': 'rift'}, {'key': 'greater_solo'}, {'key': 'greater_party'}]}}

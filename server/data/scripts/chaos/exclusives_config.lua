@@ -16,6 +16,8 @@
 --            "achievement": achievements_data.lua names it in one achievement's reward.exclusives (key and shown name);
 --            the account owns it once any character has that achievement (also for older unlocks)
 --            "boss": one group of `bosses` below lists it; a rare personal roll at that boss's kill
+--            "realmwar": a Realm War season reward (realmwar_config.lua rewards.season.exclusives, O864), unlocked by
+--            realmwar.lua for the accounts of the side that won most weeks of a war season; nothing while the war is off
 -- Kinds and their fields (every look is existing art of the client pair, sold nowhere; exclusives_test.lua checks the
 -- store, the generated store list and the other reward sources):
 --   outfit   male, female        look types (outfits.xml via server/tools/install_outfits.py, block "Chaos exclusive
@@ -197,6 +199,15 @@ end
 local okPack33, pack33 = pcall(dofile, "data/lib/chaos_pack33.lua")
 if okPack33 and type(pack33) == "table" then
 	pack33.addExclusives(cfg)
+	-- the Realm War season wings (O864 phase 5): existing art, the pair 33 looks 2402 (Dawn Seraph) and 2396 (Burning Chain)
+	-- under wings.xml ids of their own (129, 130), so a store copy of those looks and the war reward never share an id; only
+	-- with pair 33 on (a client without it has no such look), realmwar.lua grants under a pcall and skips a missing key
+	if pack33.PAIR33 then
+		cfg.exclusives[#cfg.exclusives + 1] = {key = "rw_wings_heaven", kind = "wings", id = 129, look = 2402, icon = 2145,
+			source = "realmwar", name = "Herald of Heaven Wings", desc = "Gilded seraph wings of a Realm War season won for Heaven."}
+		cfg.exclusives[#cfg.exclusives + 1] = {key = "rw_wings_hell", kind = "wings", id = 130, look = 2396, icon = 2353,
+			source = "realmwar", name = "Herald of Hell Wings", desc = "Burning chained wings of a Realm War season won for Hell."}
+	end
 end
 
 return cfg

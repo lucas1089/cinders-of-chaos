@@ -109,6 +109,9 @@
 --   * "!tester wager [state | path AID | go AID | piece ID]" (O816, v53): the roulette levers (a wide scan round the temple, kept), the tokens the
 --     bot carries, the spins recorded by the wrap of ChaosPrizes.rouletteReward (testers only: the prize shown on the tile, the gives, the gold
 --     and items before and after), the way to a lever, the TEST ONLY step next to it (`go`, logged) and a Gambler piece's item levels read back
+--   * "!tester realmwar [state | source KIND LEVEL]" (O864, v57, TEST ONLY): the bot's Realm War week and, in the closed test mode, one content
+--     source credited through ChaosRealmWar.onSource with the state before and after (tester_checks.py closed_realmwar); "realm war off" while
+--     realmwar_config.lua enabled = false
 --   * v54 (O823): `mount give` writes no storage key of the engine's reserved range (the current mount, 10002011: the engine refused
 --     it with a log line each time); it tames the mount and names its client id (`look`) for the bot's outfit packet
 --   * once a minute it counts the testers in game; the server console gets "[tester-helper] testers online: N" when
@@ -140,7 +143,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 56
+HELPER_VERSION = 57
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -6959,6 +6962,51 @@ function T.o749Run(player, mode, done)
 		end, 3500)
 	end
 	addEvent(read, KILL_READ_MS)
+end
+
+-- "!tester realmwar [state | source KIND LEVEL]" (O864 phase 7, helper v57, TEST ONLY): the bot's Realm War week (realmwar.lua W.stateOf) and,
+-- in the closed test mode, one content source credited through ChaosRealmWar.onSource (the call a rift, Greater Rift, Descent, waystone,
+-- pinnacle or invasion makes), with the state before and after and the war day and week of now. A tester row is never in the score.
+-- While realmwar_config.lua enabled = false: {err = "realm war off"} and nothing runs.
+local function rwState(W, player)
+	local P = W.stateOf(player)
+	local e = P.e or {}
+	return {side = P.rec and P.rec.side or "", week = e.week, day = e.day, points = e.points, capPts = e.capPts, dayAct = e.dayAct,
+		carry = e.carry, fieldWins = e.fieldWins, tester = P.tester and true or false}
+end
+
+function commands.realmwar(player, arg)
+	local w, usage = H.parseRealmwar(arg)
+	if not w then
+		tell(player, "realmwar", {err = usage})
+		return
+	end
+	local W = rawget(_G, "ChaosRealmWar")
+	if not (W and W.on and W.stateOf and W.cfg) or not W.on() then
+		tell(player, "realmwar", {err = "realm war off", on = false, v = HELPER_VERSION})
+		return
+	end
+	local K, cfg = ChaosRealmWarCore, W.cfg
+	local t = os.time()
+	local now = {day = K.day(t, cfg), week = K.week(t, cfg), frozen = K.frozen(t, cfg) and true or false}
+	local out = {v = HELPER_VERSION, on = true, closed = closedOn(), level = player:getLevel(), minLevel = cfg.minLevel,
+		minContentLevel = cfg.minContentLevel, now = now}
+	local okMc, mc = pcall(function() return Chaos.isMultiClient and Chaos.isMultiClient(player) end)
+	out.multiClient = okMc and mc and true or false
+	out.state = rwState(W, player)
+	if w.what == "source" then
+		if not out.closed then
+			out.err = "closed test mode is off"
+		else
+			out.kind, out.arg = w.kind, w.level
+			out.before = out.state
+			out.gained = W.onSource(player, w.kind, w.level)
+			out.state = rwState(W, player)
+			print(string.format("[tester-helper] realmwar source %s %s for %s: +%d (TEST ONLY)", w.kind, tostring(w.level), player:getName(),
+				out.gained or 0))
+		end
+	end
+	tell(player, "realmwar", H.cutAnswer(out))
 end
 
 T.FILE = "data/scripts/zz_tester_helper.lua"

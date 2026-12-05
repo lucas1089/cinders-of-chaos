@@ -98,12 +98,17 @@ ChaosRealmFrontierConfig = {
 	stateFile = "chaos_realmwar_frontier.json",
 	firstSide = "sky",
 
-	-- the way in (owner decision 1 of the design: a new continent linked to the temples by teleports). Data only: no
-	-- install step places these. Each zone's arrival is in the manifest (server/tools/areaplan/realm_frontier/
-	-- manifest.json); a row names the temple side it starts from. Every zone has its own exit portal (areagen aid exit:
-	-- back to the player's temple).
+	-- the way in (owner decision 1 of the design: a new continent linked to the temples by teleports). Each zone's
+	-- arrival is in the manifest (server/tools/areaplan/realm_frontier/manifest.json); a row names the temple side it
+	-- starts from. Every zone has its own exit portal (areagen aid exit: back to the player's temple).
+	-- Placing (O864 phase 6): a row may carry `at = {sky = {x, y, z}, hell = {x, y, z}}`, the temple tile of each side it
+	-- starts from (OWNER: a free tile in the temple; none is set yet). The install step realmfrontier lays the teleport
+	-- `item` there with the row's arrival as its destination, through the map write guard, only when it runs: the step
+	-- runs only with realmwar_config.lua enabled = true and pair 98, so nothing is placed while the war is off. A row
+	-- without its tile is logged and skipped. `placed` stays false: the manifest never claims a teleport the map lacks.
 	teleports = {
 		placed = false,
+		item = 1387, -- the magic forcefield (hunt_teleports_config.lua items.portal)
 		rows = {
 			{zone = "broken_bridge", from = "sky"}, {zone = "ashen_stair", from = "sky"}, {zone = "pale_gate", from = "sky"},
 			{zone = "weeping_field", from = "sky"}, {zone = "sundered_heart", from = "both"},
