@@ -453,6 +453,12 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
                (README "Imported rooms (O791)"; after apexhunts, before mapfixes; with --dry-run it reads the real map and
                writes nothing)
+  realmfrontier tools/install_realm_frontier.py  the 9 Realm War Frontier zones (O864, tools/areaplan/realm_frontier/: each zone in a sky and
+               a hell version of one layout) into the map, the version of the zone owner state (data/chaos_realmwar_frontier.json),
+               through the map write guard, their spawn blocks tagged chaosfrontier. SKIPPED unless asked by --only
+               realmfrontier; the tool then also needs realmwar_config.lua enabled = true and chaosClientPair >= 98 (right
+               after importrooms; with --dry-run it reads the real map and writes nothing; the weekly swap is
+               install_realm_frontier.py DATA_DIR --swap --write)
   mapfixes     tools/patch_map_fixes.py          the owner's map report of 2026-10-21 (README "Map fixes"): the broken
                teleports of tools/teleport_fixes.csv get their destination or go, the black void round the teleport
                hall becomes deep water with its shore borders and ground under its walls, and the portal gallery at
@@ -1842,6 +1848,23 @@ def step_importrooms(server, data, ctx):
 STEPS.insert(STEPS.index('apexhunts') + 1, 'importrooms')  # the imported rooms (O791), after the content areas, before mapfixes
 
 
+def step_realmfrontier(server, data, ctx):
+    # the Realm War Frontier (O864): only when --only names it; the tool's own gates (realmwar_config.lua enabled = true,
+    # config.lua chaosClientPair >= 98) say why they skip, the pair's warning reaches the report. Dry run: the real map, no --write
+    if 'realmfrontier' not in ctx.get('only', ()):
+        return True, ['skipped: runs only with --only realmfrontier (Realm War Frontier, O864)'], []
+    if ctx['dry']:
+        real = os.path.join(ctx['server'], 'data')
+        mp = ctx.get('dry_map') or tool_map_path(real)
+        if not mp:
+            return tool_result((False, ['no map in %s/world' % real]))
+        return tool_result_warn(run_tool([tool('install_realm_frontier.py'), real, '--map', mp], 'install_realm_frontier.py'))
+    return tool_result_warn(run_tool([tool('install_realm_frontier.py'), data, '--write'], 'install_realm_frontier.py'))
+
+
+STEPS.insert(STEPS.index('importrooms') + 1, 'realmfrontier')  # the Realm War Frontier (O864), only with --only realmfrontier
+
+
 def step_ownermonsters(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 94) is in the tool; its warning reaches the report. The dry copy has no
     # spawn file: read the real one, write nothing
@@ -2445,13 +2468,14 @@ def main(argv):
             if bad:
                 sys.exit('unknown step(s) %s; steps: %s' % (', '.join(bad), ', '.join(STEPS)))
             steps = [s for s in steps if (s not in names) == (opt == '--skip')]
+    only = {s.strip() for s in (args.get('--only') or '').split(',') if s.strip()}
 
     tmp = tempfile.mkdtemp(prefix='chaos_install_')
     try:
         target = make_dry_copy(server, tmp) if dry else server
         data = os.path.join(target, 'data')
         ctx = {'dry': dry, 'server': server, 'no_sql': bool(args.get('--no-sql')), 'tmp': tmp, 'mysql': args.get('--mysql', 'mysql'),
-               'db': db_settings(server, args)}
+               'db': db_settings(server, args), 'only': only}
         say('Cinders of Chaos install%s' % (' (DRY RUN on a temporary copy; nothing is changed)' if dry else ''))
         say('  server:   %s' % server)
         say('  repo:     %s' % REPO_SERVER)

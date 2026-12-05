@@ -1,0 +1,94 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "ashen_stair",
+  "name": "The Ashen Stair",
+  "biome": "sky_heaven",
+  "size": [
+    112,
+    92
+  ],
+  "floors": 2,
+  "level": [
+    1500,
+    1700
+  ],
+  "seed": 86602,
+  "decoration": "normal",
+  "origin": {
+    "x": 14490,
+    "y": 16200,
+    "z": 7
+  },
+  "zones": [
+    {
+      "id": "gate",
+      "floor": 1,
+      "size": "small",
+      "place": "north",
+      "role": "camp"
+    },
+    {
+      "id": "landing",
+      "floor": 1,
+      "size": "large",
+      "place": "center"
+    },
+    {
+      "id": "west_steps",
+      "floor": 1,
+      "size": "medium",
+      "place": "west"
+    },
+    {
+      "id": "stairhead",
+      "floor": 1,
+      "size": "medium",
+      "place": "south"
+    },
+    {
+      "id": "undercroft",
+      "floor": 2,
+      "size": "large"
+    },
+    {
+      "id": "ash_vault",
+      "floor": 2,
+      "size": "medium",
+      "place": "east"
+    }
+  ],
+  "paths": [
+    {
+      "from": "gate",
+      "to": "landing",
+      "width": 4
+    },
+    {
+      "from": "landing",
+      "to": "west_steps",
+      "width": 3
+    },
+    {
+      "from": "landing",
+      "to": "stairhead",
+      "width": 3
+    },
+    {
+      "from": "undercroft",
+      "to": "ash_vault",
+      "width": 4
+    }
+  ],
+  "connections": [
+    {
+      "type": "ladder",
+      "from": "stairhead",
+      "to": "undercroft"
+    }
+  ],
+  "entry": {
+    "zone": "gate"
+  },
+  "repair_reach": true,
+  "notes": "Realm War Frontier zone (O864). The layout of both versions: realm_frontier.py compiles it in the sky skin and the hell skin (realmwar_frontier_config.lua). A stair cut down into the rift: an open landing above, an undercroft one floor below by a ladder."
+}

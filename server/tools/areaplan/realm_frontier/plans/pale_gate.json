@@ -1,0 +1,87 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "pale_gate",
+  "name": "The Pale Gate",
+  "biome": "sky_heaven",
+  "size": [
+    124,
+    90
+  ],
+  "floors": 1,
+  "level": [
+    1700,
+    1900
+  ],
+  "seed": 86703,
+  "decoration": "normal",
+  "origin": {
+    "x": 14640,
+    "y": 16200,
+    "z": 7
+  },
+  "zones": [
+    {
+      "id": "gate",
+      "floor": 1,
+      "size": "small",
+      "place": "southwest",
+      "role": "camp"
+    },
+    {
+      "id": "outer_court",
+      "floor": 1,
+      "size": "large",
+      "place": "west"
+    },
+    {
+      "id": "gatehouse",
+      "floor": 1,
+      "size": "medium",
+      "place": "center"
+    },
+    {
+      "id": "inner_court",
+      "floor": 1,
+      "size": "huge",
+      "place": "east"
+    },
+    {
+      "id": "watch",
+      "floor": 1,
+      "size": "medium",
+      "place": "north"
+    }
+  ],
+  "paths": [
+    {
+      "from": "gate",
+      "to": "outer_court",
+      "width": 3
+    },
+    {
+      "from": "outer_court",
+      "to": "gatehouse",
+      "width": 4
+    },
+    {
+      "from": "gatehouse",
+      "to": "inner_court",
+      "width": 4
+    },
+    {
+      "from": "gatehouse",
+      "to": "watch",
+      "width": 3
+    },
+    {
+      "from": "watch",
+      "to": "inner_court",
+      "width": 3
+    }
+  ],
+  "entry": {
+    "zone": "gate"
+  },
+  "repair_reach": true,
+  "notes": "Realm War Frontier zone (O864). The layout of both versions: realm_frontier.py compiles it in the sky skin and the hell skin (realmwar_frontier_config.lua). A gate in the wall of the realms: an outer court, the gatehouse and a wide inner court behind it."
+}

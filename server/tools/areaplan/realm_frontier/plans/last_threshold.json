@@ -1,0 +1,94 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "last_threshold",
+  "name": "The Last Threshold",
+  "biome": "sky_heaven",
+  "size": [
+    130,
+    98
+  ],
+  "floors": 2,
+  "level": [
+    2300,
+    2500
+  ],
+  "seed": 87309,
+  "decoration": "normal",
+  "origin": {
+    "x": 15540,
+    "y": 16200,
+    "z": 7
+  },
+  "zones": [
+    {
+      "id": "gate",
+      "floor": 1,
+      "size": "small",
+      "place": "west",
+      "role": "camp"
+    },
+    {
+      "id": "approach",
+      "floor": 1,
+      "size": "large",
+      "place": "center"
+    },
+    {
+      "id": "north_hall",
+      "floor": 1,
+      "size": "large",
+      "place": "north"
+    },
+    {
+      "id": "brink",
+      "floor": 1,
+      "size": "medium",
+      "place": "east"
+    },
+    {
+      "id": "deep_hall",
+      "floor": 2,
+      "size": "huge"
+    },
+    {
+      "id": "abyss_edge",
+      "floor": 2,
+      "size": "medium",
+      "place": "south"
+    }
+  ],
+  "paths": [
+    {
+      "from": "gate",
+      "to": "approach",
+      "width": 4
+    },
+    {
+      "from": "approach",
+      "to": "north_hall",
+      "width": 3
+    },
+    {
+      "from": "approach",
+      "to": "brink",
+      "width": 4
+    },
+    {
+      "from": "deep_hall",
+      "to": "abyss_edge",
+      "width": 4
+    }
+  ],
+  "connections": [
+    {
+      "type": "ladder",
+      "from": "brink",
+      "to": "deep_hall"
+    }
+  ],
+  "entry": {
+    "zone": "gate"
+  },
+  "repair_reach": true,
+  "notes": "Realm War Frontier zone (O864). The layout of both versions: realm_frontier.py compiles it in the sky skin and the hell skin (realmwar_frontier_config.lua). The edge of the other realm: an approach and a north hall above, the deep hall one floor below by a ladder."
+}

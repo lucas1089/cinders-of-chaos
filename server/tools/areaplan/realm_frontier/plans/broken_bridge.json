@@ -1,0 +1,87 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "broken_bridge",
+  "name": "The Broken Bridge",
+  "biome": "sky_heaven",
+  "size": [
+    120,
+    88
+  ],
+  "floors": 1,
+  "level": [
+    1500,
+    1700
+  ],
+  "seed": 86501,
+  "decoration": "normal",
+  "origin": {
+    "x": 14340,
+    "y": 16200,
+    "z": 7
+  },
+  "zones": [
+    {
+      "id": "gate",
+      "floor": 1,
+      "size": "small",
+      "place": "west",
+      "role": "camp"
+    },
+    {
+      "id": "span",
+      "floor": 1,
+      "size": "large",
+      "place": "center"
+    },
+    {
+      "id": "north_pier",
+      "floor": 1,
+      "size": "medium",
+      "place": "north"
+    },
+    {
+      "id": "south_pier",
+      "floor": 1,
+      "size": "medium",
+      "place": "south"
+    },
+    {
+      "id": "far_bank",
+      "floor": 1,
+      "size": "large",
+      "place": "east"
+    }
+  ],
+  "paths": [
+    {
+      "from": "gate",
+      "to": "span",
+      "width": 4
+    },
+    {
+      "from": "span",
+      "to": "north_pier",
+      "width": 3
+    },
+    {
+      "from": "span",
+      "to": "south_pier",
+      "width": 3
+    },
+    {
+      "from": "span",
+      "to": "far_bank",
+      "width": 4
+    },
+    {
+      "from": "north_pier",
+      "to": "far_bank",
+      "width": 3
+    }
+  ],
+  "entry": {
+    "zone": "gate"
+  },
+  "repair_reach": true,
+  "notes": "Realm War Frontier zone (O864). The layout of both versions: realm_frontier.py compiles it in the sky skin and the hell skin (realmwar_frontier_config.lua). A shattered bridge between the realms: a narrow span with piers north and south and the far bank to the east."
+}
