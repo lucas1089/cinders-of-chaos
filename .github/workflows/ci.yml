@@ -2604,6 +2604,9 @@ jobs:
       - name: Base item fusion takes only plain copies (patch_base_fusion_plain.py, stock excerpt, Lua run with the real core)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_fusion_plain_test.py
+      - name: Essences and socket runes in items.otb / items.xml (install_craftlayer.py, synthetic otb, O870)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_craftlayer_test.py
 
       - name: Gateway and backend firewall scripts (render and check, no changes)
         if: env.CI_ALL == 'true'

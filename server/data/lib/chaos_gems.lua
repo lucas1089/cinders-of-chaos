@@ -93,9 +93,38 @@ end
 
 G.lastId = G.gemId(G.TYPES, G.TIERS)
 
--- {type = <type table>, tier = n} of a gem server id, or nil
+-- socket runes (O870, data/lib/chaos_craftlayer_config.lua `runes`): one fixed effect in every kind of gear. Each rune is a
+-- gem type of its own with the same value at every tier index and is read as a gem at the top tier (so nothing offers to
+-- combine it); `rune = true` tells it apart. G.runeById: server id -> type.
+G.runeById, G.runeList = {}, {}
+do
+	local okR, layer = pcall(dofile, "data/lib/chaos_craftlayer_config.lua")
+	local runes = okR and type(layer) == "table" and layer.runes or nil
+	G.runeRemoveCost = runes and runes.removeCost or 0
+	for i, r in ipairs(runes and runes.list or {}) do
+		local values = {}
+		for tier = 1, G.TIERS do
+			values[tier] = r.value
+		end
+		local e = {effect = r.effect, values = values}
+		local t = {key = "rune_" .. r.key, name = r.name, plural = r.name:gsub("^Rune", "Runes"), rune = true,
+			id = layer.firstRune + i - 1, color = "#c8b4ff", weapon = e, armour = e, jewel = e}
+		G.runeById[t.id] = t
+		G.runeList[#G.runeList + 1] = t
+	end
+end
+
+function G.isRune(id)
+	return G.runeById[tonumber(id) or 0] ~= nil
+end
+
+-- {type = <type table>, tier = n} of a gem server id (a socket rune: {type, tier = top, rune = true}), or nil
 function G.gemOf(id)
 	id = tonumber(id)
+	local rune = id and G.runeById[id]
+	if rune then
+		return {type = rune, tier = G.TIERS, rune = true}
+	end
 	if not id or id < cfg.firstId or id > G.lastId then
 		return nil
 	end
@@ -123,6 +152,9 @@ function G.gemName(id)
 	local g = G.gemOf(id)
 	if not g then
 		return "unknown gem"
+	end
+	if g.rune then
+		return g.type.name -- the rune's own name
 	end
 	return cfg.tiers[g.tier] .. " " .. capital(g.type.name)
 end
@@ -291,7 +323,8 @@ function G.maxSockets(item)
 		return 0
 	end
 	if isUnique(item) then
-		return cfg.uniqueSockets
+		-- the Recipe Cube's unique recipe (O870) gives a unique more sockets than config.uniqueSockets
+		return math.max(cfg.uniqueSockets, clamp(customNumber(item, G.ATTR_SOCKETS), 0, G.MAX_SOCKETS))
 	end
 	local kind = M.kindOf(item)
 	if not kind then
@@ -652,7 +685,8 @@ G.reasons = {
 	perfect = "Perfect gems are the best there are; they cannot be combined.",
 	needThree = "You need three gems of the same kind and quality to combine them.",
 	notYours = "Combine gems you own: in your backpack, your purse or your depot.",
-	locked = "This gem is locked. Unlock it at the crafting bench to combine it."
+	locked = "This gem is locked. Unlock it at the crafting bench to combine it.",
+	rune = "Socket runes do not combine: each keeps its one effect."
 }
 
 function G.orbRange(item)
@@ -712,6 +746,9 @@ function G.combineResult(id)
 	if not g then
 		return nil, "notGem"
 	end
+	if g.rune then
+		return nil, "rune"
+	end
 	if g.tier >= G.TIERS then
 		return nil, "perfect"
 	end
@@ -720,6 +757,9 @@ end
 
 function G.removeCost(id)
 	local g = G.gemOf(id)
+	if g and g.rune then
+		return G.runeRemoveCost -- one price for every socket rune (O870)
+	end
 	return g and (cfg.removeCost[g.tier] or 0) or 0
 end
 

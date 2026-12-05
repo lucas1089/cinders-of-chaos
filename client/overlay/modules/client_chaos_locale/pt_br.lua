@@ -7322,6 +7322,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Break gear into shards"] = "Quebre itens em fragmentos",
   ["Gather and sell materials"] = "Colete e venda materiais",
   ["Trade orbs with players"] = "Troque orbes com jogadores",
+  ["Essences and recipes for gear"] = "Essências e receitas para itens",
   ["Where an item drops or sells"] = "Onde um item cai ou é vendido",
   ["Spend ancestral points"] = "Gaste pontos ancestrais",
   ["Characters for sale"] = "Personagens à venda",
@@ -7953,5 +7954,36 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Your points here this week: %s"] = "Seus pontos aqui nesta semana: %s",
   ["Your side"] = "Seu lado",
   ["Zone %d"] = "Zona %d",
+  -- game_craftcube (O870, the Recipe Cube). Run-time keys: the recipe names and lines, the elements, the preview and tier lines
+  -- of craftcubeview.lua
+  ["Recipe Cube"] = "Recipe Cube",
+  ["Recipe"] = "Receita",
+  ["Combine"] = "Combinar",
+  ["Essences"] = "Essências",
+  ["In the cube (click to take out)"] = "No cubo (clique para tirar)",
+  ["Nothing in your backpack fits this recipe."] = "Nada na sua mochila serve para esta receita.",
+  ["Socket runes: use one with a free socket; taking it out costs %d gold."] =
+    "Runas de socket: use uma num socket livre; tirar custa %d de ouro.",
+  ["Imbue"] = "Imbuir",
+  ["One piece of gear and one essence: the piece becomes Magic or Rare with the essence's modifier."] =
+    "Um item e uma essência: o item vira Magic ou Rare com o modificador da essência.",
+  ["Refine essences"] = "Refinar essências",
+  ["Three essences of one kind: one essence of the next quality."] = "Três essências do mesmo tipo: uma essência da próxima qualidade.",
+  ["Elemental rare"] = "Rare elemental",
+  ["Three Rare items of one kind and an element: a Rare with that element's modifier."] =
+    "Três itens Rare do mesmo tipo e um elemento: um Rare com o modificador desse elemento.",
+  ["Socket a unique"] = "Socket num único",
+  ["Three copies of one unique: one copy with an extra socket."] = "Três cópias do mesmo único: uma cópia com um socket a mais.",
+  ["Upgrade pack items"] = "Melhorar itens de pacote",
+  ["Three pack items of one kind and tier: one of the next tier."] = "Três itens de pacote do mesmo tipo e faixa: um da próxima faixa.",
+  ["Complete a set"] = "Completar um conjunto",
+  ["Three pieces of one pack set: the piece of the set you lack."] = "Três peças do mesmo conjunto de pacote: a peça que falta.",
+  ["Flame"] = "Chama",
+  ["Frost"] = "Gelo",
+  ["Storm"] = "Tempestade",
+  ["Ready: %s for %d gold."] = "Pronto: %s por %d de ouro.",
+  ["Ready: %s."] = "Pronto: %s.",
+  ["Put items in the cube."] = "Coloque itens no cubo.",
+  ["%s: %s, modifier tier %d, monsters of level %d+, %d gold"] = "%s: %s, modificador tier %d, monstros de nível %d+, %d de ouro",
 }
 return ChaosLocaleStrings['pt-BR']

@@ -97,6 +97,7 @@ C.CARDS = {
   ['Salvage'] = { 'salvage', 'Break gear into shards' },
   ['Professions'] = { 'pick', 'Gather and sell materials' },
   ['Orb Exchange'] = { 'orbs', 'Trade orbs with players' },
+  ['Recipe Cube'] = { 'gem', 'Essences and recipes for gear' },
   -- Trade > Finder
   ['Item Finder'] = { 'magnifier', 'Where an item drops or sells' },
   ['Ancestral Store'] = { 'stall', 'Spend ancestral points' },

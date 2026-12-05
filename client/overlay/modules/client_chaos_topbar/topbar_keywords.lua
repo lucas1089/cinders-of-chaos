@@ -97,6 +97,7 @@ K.WORDS = {
   ['Salvage'] = 'shards break gear desmontar fragmentos',
   ['Professions'] = 'gather mining herbs materials profissoes',
   ['Orb Exchange'] = 'orbs trade exchange troca',
+  ['Recipe Cube'] = 'cube recipe essence rune craft cubo receita essencia runa',
   -- Trade > Finder
   ['Item Finder'] = 'drop where sells locate find item procurar item',
   ['Ancestral Store'] = 'ancestral points shop loja ancestral',

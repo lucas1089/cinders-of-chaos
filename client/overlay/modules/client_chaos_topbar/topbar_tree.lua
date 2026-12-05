@@ -31,7 +31,7 @@ T.HUBS = {
   } },
   { id = 'trade', name = 'Trade', glyph = 'coins', tabs = {
     { id = 'shop', name = 'Shop', cards = { 'Market', 'Bank', 'Supply Stash', 'Crafting Bench' } },
-    { id = 'craft', name = 'Craft', cards = { 'Salvage', 'Professions', 'Orb Exchange' } },
+    { id = 'craft', name = 'Craft', cards = { 'Salvage', 'Professions', 'Orb Exchange', 'Recipe Cube' } },
     { id = 'finder', name = 'Finder', cards = { 'Item Finder', 'Ancestral Store', 'Character Bazaar' } },
   } },
   { id = 'social', name = 'Social', glyph = 'heads', tabs = {

@@ -328,6 +328,7 @@ local REASONS = {
 	["class_looks_core.lua"] = {" Class$"}, ["class_looks.lua"] = {}, ["goals_core.lua"] = {}, ["goals.lua"] = {},
 	["raid_core.lua"] = {"^Hex Effigy$"}, ["raid.lua"] = {"^Game%.createTile", "^No open raid", "^Bone Bloom$", "^Crushing Verdict$", "^Bought with ", "^Raid "},
 	["guildboss_core.lua"] = {},
+	["craftcube_core.lua"] = {"^%%s Essence of %%s$", "^unknown essence$"}, ["craftcube.lua"] = {"^Recipe Cube$"},
 	-- round 5: party frames, inspect, class locks and ascension, respec, Paragon, atlas, gems and supports, casting
 	["partyframes_core.lua"] = {}, ["inspect_core.lua"] = {"^That player$"}, ["respec_core.lua"] = {}, ["itemlink_core.lua"] = {},
 	["store_food_core.lua"] = {}, ["necro_core.lua"] = {}, ["monk_chi_core.lua"] = {},

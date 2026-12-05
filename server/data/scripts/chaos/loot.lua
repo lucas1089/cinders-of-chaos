@@ -1707,6 +1707,14 @@ local function processKill(monster, corpse)
 			bonus[#bonus + 1] = name
 		end
 	end
+	-- 3d. essences and socket runes (O870, data/lib/chaos_craftlayer_config.lua; craftcube_core.lua): like the gems, by the
+	-- monster's level as the orb gate reads it
+	if ChaosCraftCube and ChaosCraftCube.lootDrop then
+		for _, name in ipairs(ChaosCraftCube.lootDrop(corpse, tier, math.max(level, ctx.orbLevel or 0),
+				rateMult(ctx) * ctx.itemFind * pace, rnd)) do
+			bonus[#bonus + 1] = name
+		end
+	end
 
 	-- 4. uniques
 	local u = c.unique
