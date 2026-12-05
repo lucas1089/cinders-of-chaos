@@ -108,4 +108,18 @@ function H.offset(plan, now)
   return round(plan.dx * plan.px * f), round(plan.dy * plan.px * f), false
 end
 
+-- the engine's hold of one creature's picture (client base patch 0231: g_client.holdCreatureAnimation, the walk frame and
+-- the idle animation stand still for ms). client = g_client or a fake. -> true when the engine holds it; false without the
+-- patch (an older client): the caller keeps the Lua-only stop (held flash, scale pop)
+function H.engineHold(client, creatureId, ms)
+  if type(client) ~= 'table' and type(client) ~= 'userdata' then return false end
+  local ok, fn = pcall(function() return client.holdCreatureAnimation end)
+  if not ok or type(fn) ~= 'function' then return false end
+  local id = tonumber(creatureId)
+  ms = tonumber(ms)
+  if not id or id <= 0 or not ms or ms <= 0 then return false end
+  local okCall, held = pcall(fn, math.floor(id), math.floor(ms))
+  return okCall and held == true
+end
+
 return H

@@ -61,6 +61,23 @@ eq(x, 0, 'back') eq(y, 0, 'back y') eq(done, true, 'done')
 x, y, done = H.offset(nil, 0)
 eq(done, true, 'no plan: done')
 
+-- the engine hold of base patch 0231, when the client has it
+do
+  local calls = {}
+  local client = { holdCreatureAnimation = function(id, ms) calls[#calls + 1] = { id, ms }; return true end }
+  eq(H.engineHold(client, 77, 45), true, 'the engine holds the creature')
+  eq(#calls, 1, 'one call') eq(calls[1][1], 77, 'by creature id') eq(calls[1][2], 45, 'for the hold')
+  eq(H.engineHold(client, 77, 45.7), true, 'ms floored') eq(calls[2][2], 45, 'whole ms')
+  eq(H.engineHold({}, 77, 45), false, 'an older client: no engine hold, the Lua stop stays')
+  eq(H.engineHold(nil, 77, 45), false, 'no client')
+  eq(H.engineHold(client, 0, 45), false, 'no creature id 0') eq(H.engineHold(client, 77, 0), false, 'no zero hold')
+  eq(#calls, 2, 'no call for a refused hold')
+  local refuse = { holdCreatureAnimation = function() return false end }
+  eq(H.engineHold(refuse, 5, 40), false, 'the engine refused (full table)')
+  local broken = { holdCreatureAnimation = function() error('boom') end }
+  eq(H.engineHold(broken, 5, 40), false, 'an error is caught')
+end
+
 -- the glue reads the option and never touches the game: no walk, no attack, no packet in the hit stop code
 do
   local f = io.open(dir .. 'visualfx.lua'); local src = f:read('*a'); f:close()
@@ -74,6 +91,8 @@ do
   end
   eq(src:find("name == 'hitStopIntensity'", 1, true) ~= nil, true, 'onOption takes the slider')
   eq(src:find('function onKillStop', 1, true) ~= nil, true, 'game_killdissolve can ask for a kill stop')
+  eq(block:find('HS.engineHold(g_client, creature:getId(), plan.hold)', 1, true) ~= nil, true, 'a crit asks the engine hold')
+  eq(block:find('HS.engineHold(g_client, creatureId, hold)', 1, true) ~= nil, true, 'a kill asks the engine hold')
 end
 
 print(string.format('hitstop_test: %d checks, %d failed', checks, fails))

@@ -119,7 +119,9 @@ end
 -- picture nudges a few pixels toward it and eases back (UIMap.setShake of base patch 0126; a shake of a hit taken wins). On a
 -- kill game_killdissolve asks onKillStop for the hold and keeps the dying sprite's first frame for it. Timing and sizes:
 -- hitstop_logic.lua. Option hitStop (default on) and the slider hitStopIntensity (Options > Graphics > Effects, base patch
--- 0230). Visual only: nothing here touches the game.
+-- 0230). With client base patch 0231 the engine holds the struck creature's walk frame and idle animation for the hold
+-- (g_client.holdCreatureAnimation, HS.engineHold); without it the Lua-only stop above stays. Visual only: nothing here
+-- touches the game.
 local HS = HitStopLogic
 local stopState = HS.newState()
 local stopEvent = nil
@@ -182,7 +184,9 @@ local function hitStop(kind, creature, pos)
     from = player and player:getPosition() or nil, to = pos })
   if not plan then return 0 end
   if creature then
-    if creature.flashHit and not optionValue('hitFlash') then pcall(creature.flashHit, creature, L.FLASH.white, plan.hold) end
+    -- base patch 0231: the engine holds the creature's walk frame and idle animation; without it the held flash marks the stop
+    local frozen = HS.engineHold(g_client, creature:getId(), plan.hold)
+    if not frozen and creature.flashHit and not optionValue('hitFlash') then pcall(creature.flashHit, creature, L.FLASH.white, plan.hold) end
     pcall(popCreature, creature, plan)
   end
   if plan.px > 0 and UIMap and UIMap.setShake and not shakeEvent then
@@ -196,7 +200,10 @@ end
 -- game_killdissolve: the local player's killing blow (the server's kill message names the killer, O872) -> the hold in ms
 function onKillStop(creatureId, pos, overkill)
   local ok, hold = pcall(hitStop, overkill and 'overkill' or 'kill', nil, pos)
-  return ok and tonumber(hold) or 0
+  hold = ok and tonumber(hold) or 0
+  -- base patch 0231: the dying creature's own picture stands still too while it is still on the map
+  if hold > 0 then HS.engineHold(g_client, creatureId, hold) end
+  return hold
 end
 
 local function hitStopOnImpact(mode, typeId, creatureId, pos)
