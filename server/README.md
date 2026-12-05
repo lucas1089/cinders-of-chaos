@@ -734,6 +734,7 @@ collision check") and be added here.
 | 154 | `deathRecap` | `deathrecap.lua` (fed by `combatlog.lua`) | `game_deathrecap` | history and recaps through `Chaos.sendChunked` |
 | 156 | `tileBars` | `tilebars.lua` (bars set by `battleground.lua`, `professions.lua`, `invasion.lua`) | `game_tileoverlays` | server -> client bars over map positions, client -> server `hello` |
 | 157 | `displayScale` | `display_scale.lua`, `i18n.lua` | `game_chaosscale`, `client_chaos_locale` | server -> client `scale {level, f}`, client -> server `hello` (with `lang` from `client_chaos_locale`: the language of the server texts; see "Display scale" and "Server texts in pt-BR (Chaos.t)") |
+| 158 | `realmWar` | `realmwar.lua` | `game_realmwar` | client -> server `open` / `close` / `chooseSide {side, confirm}` / `cancelChange` / `support {zone}` / `contracts` / `claim` / `board {zone}`, server -> client `state` through `Chaos.sendChunked`, `board`, `msg`, `toast`, `bars {zones, here}`, `npc` (see "Realm War (O864)") |
 | 159 | `waystoneAtlas` | `waystone_atlas.lua` | `game_riftatlas` (waystone mode) | client -> server `open` / `alloc {id}` / `refund {id, pay}` / `reset {pay}`, server -> client `tree` through `Chaos.sendChunked`, `state`, `credit {cells, points}` (see "Waystone Atlas") |
 | 160 | `groupQueue` | `groupqueue.lua` (the gate called by `arena.lua`, `battleground.lua`, `dungeons.lua`) | `game_groupqueue` | client -> server `open` / `query` / `join {arena?, bg?, role?, dungeon? {id, difficulty}}` / `leave` / `accept` / `decline` / `raid`, server -> client `state`, `check {key, label, left, accepted, total, mine}`, `checkEnd`, `msg {text}` (see "Group Queue (O407)") |
 | 167 | `conquest` | `conquest.lua`, the Conquest vendor's NPC script | `game_conquest` | `state` through `Chaos.sendChunked`; client -> server `open` / `close` / `buy {k}` (see "Conquest Tokens, the Conquest vendor and bad-luck protection") |
@@ -889,6 +890,7 @@ constant. Opcodes in use there: 1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 2
 `ServerOpcodes` 125/126 in `global.lua` were first read as game-protocol opcodes, a different number space. They are not:
 the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the monster bar's. O189 moved them to 126 / 127
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
+No other Chaos opcode collides. The Realm War (O864) took **158**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.realmWar`; `tests/realmwar_test.lua` checks the number against `chaos_constants.lua` and that no other `ChaosOpcodes` value is 158).
 No other Chaos opcode collides. The bot detection (O722) took **169**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/botdet_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that the constants file names it once); 168 is the spell ranks and 172 the retired card border. The status layer (O597) took **165**, the next number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/status_vfx_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The effect owner marks (O567) took **164**, a number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/fx_owner_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
 No other Chaos opcode collides. The trainer DPS panel (O573) took **147**, free in the reference server, the base client's `ExtendedIds`, every Chaos script and every client module (`tests/trainer_meter_test.lua` checks it, and that no two `ChaosOpcodes` share a number); it could not share 204 with the DPS meter because a client module that registers an opcode replaces the earlier one. The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
 `ExtendedIds` 144-146, 210, 212, 213, 230, 246 and 0x8C = 140): 145 was taken there by the skill wheel. 110 was chosen for the stash because
@@ -42442,3 +42444,60 @@ on a desktop, never on the VPS.
   take the plan's seed, then seed + 7919 k (at most `--tries`, default 6), the first with no compile or QA error; the
   seed kept is printed and `<id>-plan-used.json` holds the plan as compiled. Test:
   `mapeditor/tools/generate_here_test.py`.
+
+## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
+
+Design: docs/GUERRA_DOS_REINOS.md. Heaven (`sky`) against Hell (`hell`) for the nine Frontier zones, week by week.
+Ships OFF: `realmwar_config.lua` `enabled = false` (owner: "deixe tudo pronto, mas ainda não coloque no live"). While it is
+false the opcode answers nothing, no query runs, no hook gives points, no NPC is placed, no state file is written and
+`chaos-ctl.sh realmwar-swap` refuses.
+
+- **Sides.** Account-wide (owner decision, `accountWide`). The first choice is free and at once. A change is queued for the
+  next week turn, paid then in Conquest Tokens (`change.tokens`, 300, owner number) by a conditional UPDATE, at most
+  once a season. Season characters (`ChaosSeason.realmOf`) keep their own side. Testers never count. Level 1500 and up
+  (`minLevel`, owner number).
+- **Week.** Monday 06:00 to Monday 06:00, server clock (Brasília), as factions. The score freezes Sunday 22:00
+  (`freezeHours`); the result is announced then, chests and the map come at the turn. Seasons of 12 weeks from
+  `epoch` 2026-12-07.
+- **Points.** `K.gain`: kills in a Frontier zone (1, elites and bosses 5), rift tier 10-15, Greater Rift, Ember Descent,
+  waystone XVI-XXV, pinnacle, invasion (by share), realm boss, Frontier Field wins (3 a week), contracts. Each content
+  source is scaled so an hour of it pays about the same (`realm_war_model.py`). Daily falloff on activity points
+  (1200 at 1.0, to 2400 at 0.5, then 0.2), weekly cap 9000; contracts, field and boss points skip both. A multi-client
+  character earns contract points only. Points earned outside the Frontier go to the supported zone (`support`).
+- **Score.** Points per active player of each side; last week's loser x1.10 (`loserBonus`, never stacks).
+- **Zones.** From `realmwar_frontier_config.lua` (ids, names, bands); boxes and the boss point in `realmwar_config.lua`
+  are held to `tools/areaplan/realm_frontier/manifest.json` by `realm_war_model_test.py`. Bar -100 (Hell) .. +100
+  (Heaven); a week moves it `gain x (s - h) / max(s + h, ref)`, at most 80; a zone flips at +-60 and keeps its owner
+  inside (hysteresis). Near flip and flip toasts.
+- **Realm boss.** The central zone holds the boss of the side losing its bar (Fallen Seraph / Lord of the Pit,
+  `data/monster/monsters/chaos/realmwar/`, stand-in looks; health = the pinnacle health for five at level 2000, held by
+  the model). While it lives its side gets 60 bar points an hour; killed, 400 points to each of the first five, respawn
+  6 h.
+- **Contracts.** Three a week per character, deterministic by (character, week, slot): kill N in a zone, finish N of a
+  source, kill the realm boss. 120 zone points each, no falloff.
+- **Rewards.** Winners: +5% experience and loot for the week (owner number); a chest (60 tokens, one hour of hunting gold,
+  orbs) to every character with 800 points or more; the losers a chest of about half. Claimed from the window. Season:
+  title (half the weeks won), wings, frame by share of weeks joined. Top 10 per zone on the board (testers never).
+- **Week turn.** `W.settle`: points flushed, the week row, chests, bars to owners, `data/chaos_realmwar_frontier.json`
+  (`{"zones": {"<id>": "sky" | "hell" | "neutral"}}`, written only when on), zone sums reset, queued side changes paid.
+  Then the map: Admin app Comandos > Ações rápidas > Mapa e conteúdo > Guerra dos Reinos > "Trocar a Fronteira" (new
+  APK needed). Shell: `chaos-ctl.sh realmwar-swap --write` (`install_realm_frontier.py DATA_DIR --swap --write`; stops and
+  starts the server only when a zone changed; dry run without the flag).
+- **Hooks.** One guarded `pcall(ChaosRealmWar.onSource, ...)` each in `rift.lua`, `descent.lua`, `pinnacle.lua`,
+  `invasion.lua`, `waystone_endgame.lua`; `ChaosRealmWar.onFieldMatch` in `battleground.lua`. Kills: a death event on
+  monsters spawned inside a Frontier box.
+- **Protocol.** Opcode 158 (`ChaosOpcodes.realmWar`), JSON, see the opcode table. `state` through `Chaos.sendChunked`.
+  `bars {zones, here}` once after login, when a player enters or leaves a Frontier zone (watch every 2 s) and every
+  5 minutes. Storage 7103210 (+0 week, +1 supported zone, +2 multi-client). Tables `chaos_realmwar_side`, `_points`,
+  `_zones`, `_weeks`.
+- **NPC.** Herald of the Frontier (`data/npc/Herald of the Frontier.xml`, `scripts/realmwar_herald.lua`), copied by
+  `tools/install_realmwar.py DATA_DIR [--dry-run]`, placed by the script near the temple only when on.
+- **Staff.** `/realmwar` (status, `settle`, `Name, side`).
+- **Model.** `python3 -I tools/realm_war_model.py --check`: points an hour per source at 1500 / 2000 / 2500 (none above
+  1.5x the mean of the others), a typical week moves a contested zone 30-70, `bar.ref` within 10% of 2 x the typical
+  week / 9, one night alone does not flip, a seeded simulation of 30/70 .. 70/30 sides (the smaller wins 35-65%),
+  chest gold and tokens capped, boss health. No flag prints the table. Limits: `realmwar_config.lua` `model`.
+- **Tests.** `tests/realmwar_test.lua` (core), `tests/realmwar_engine_test.lua` (the engine file on a mock, off and on),
+  `tools/realm_war_model_test.py`, `tools/install_realmwar_test.py`, `chaos_ctl_test.py` `test_realmwar_swap`.
+- **Not done yet.** Frontier Field matchmaking by side (only the counting rule is here), the title / wings / frame
+  registration in the cosmetics, the website ranking, the season pass track, teleports to the zones.

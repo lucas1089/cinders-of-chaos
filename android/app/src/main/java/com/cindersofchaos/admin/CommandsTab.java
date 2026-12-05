@@ -270,6 +270,7 @@ final class CommandsTab {
         buildMapInbox();
         buildHouseFix();
         buildSpawnData();
+        buildRealmSwap();
         buildReloadFile();
         layoutQuick();
     }
@@ -2084,6 +2085,41 @@ final class CommandsTab {
             HouseFixInfo.Result r = HouseFixInfo.parse(f.raw);
             Friendly shown = r == null ? f
                     : new Friendly(f.ok, f.ok ? what + ": feito" : what + ": não foi", HouseFixInfo.summary(r), f.raw);
+            result.show(what, shown);
+            a.snack(what + ": " + (f.ok ? "feito" : f.title), f.ok);
+        });
+    }
+
+    // O864: the weekly Frontier swap of the Realm War (chaos-ctl.sh realmwar-swap): the zones whose owner changed at the
+    // week turn take the other side's version; the dry run reads the map, the swap stops the server, keeps a dated copy of
+    // the map, writes the zone tiles (map_write_guard.py) and starts the server again. Refused while the war is off.
+    private void buildRealmSwap() {
+        MaterialCardView c = ui.titledCard("Guerra dos Reinos");
+        LinearLayout b = Ui.body(c);
+        MaterialButton dry = ui.secondary("Ver troca da Fronteira", 0);
+        dry.setOnClickListener(v -> realmSwap("Ver troca da Fronteira", RealmSwapInfo.DRY_RUN, 600));
+        MaterialButton swap = ui.primary("Trocar a Fronteira", 0);
+        swap.setOnClickListener(v -> a.confirm("Trocar as zonas da Fronteira?", "As zonas que mudaram de dono na virada da "
+                + "semana ganham a versão do outro lado. Se alguma mudou, o servidor para (os jogadores caem, tudo é salvo), "
+                + "o mapa ganha uma cópia datada ao lado, só os tiles das zonas mudam e o servidor liga de novo. Sem zona "
+                + "para trocar, nada para. Veja antes em Ver troca da Fronteira.", "Trocar", true,
+                () -> realmSwap("Trocar a Fronteira", RealmSwapInfo.WRITE, 900)));
+        b.addView(ui.evenRow(dry, swap));
+        b.addView(ui.help("Toda segunda depois das 06:00 (virada da semana). Só funciona com a Guerra dos Reinos ligada "
+                + "(realmwar_config.lua enabled = true); desligada, o botão só avisa e não faz nada."), ui.gap(8));
+        add(c, 0);
+    }
+
+    private void realmSwap(String what, String args, int timeout) {
+        if (!a.store.configured()) {
+            a.snack("Configure o servidor na aba Config.", false);
+            return;
+        }
+        result.running(what);
+        a.ctlAction(args, timeout, f -> {
+            RealmSwapInfo.Result r = RealmSwapInfo.parse(f.raw);
+            Friendly shown = r == null ? f
+                    : new Friendly(f.ok, f.ok ? what + ": feito" : what + ": não foi", RealmSwapInfo.summary(r), f.raw);
             result.show(what, shown);
             a.snack(what + ": " + (f.ok ? "feito" : f.title), f.ok);
         });

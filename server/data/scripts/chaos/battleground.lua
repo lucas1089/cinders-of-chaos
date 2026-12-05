@@ -954,6 +954,11 @@ finish = function(m, winner, reason)
 			end
 		end
 	end
+	if rated and ChaosRealmWar and ChaosRealmWar.onFieldMatch then -- O864 the Frontier Field: side against side (a no-op while it is off)
+		local rw = {{}, {}}
+		eachOnline(m, function(p, e) if not e.left then table.insert(rw[e.team], p) end end)
+		pcall(ChaosRealmWar.onFieldMatch, rw, winner)
+	end
 	if rated then
 		db.query(string.format("INSERT INTO `%s` (`realm`, `bracket`, `size`, `slot`, `winner`, `score1`, `score2`, `reason`, `started_at`, " ..
 			"`ended_at`) VALUES (%d, %s, %d, %d, %d, %d, %d, %s, %d, %d)", T("matches"), m.realm, db.escapeString(m.bracket), m.size,

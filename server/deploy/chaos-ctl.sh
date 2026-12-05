@@ -270,6 +270,16 @@
 #                               house_fix=dry-run|written|nothing|refused, map=, backup= (--write), server=started|start-failed
 #                               (--write); then the fixer's own lines. Exit 1 when the fixer refused (the map is unchanged) or
 #                               the server did not start again
+#   realmwar-swap [--write]     the weekly Frontier swap of the Realm War (O864; server/README.md "Realm War (O864)"):
+#                               server/tools/install_realm_frontier.py of the repo with --swap on SERVER/data. Refused
+#                               (realmwar_swap=off, exit 1) unless SERVER/data/scripts/chaos/realmwar_config.lua says
+#                               enabled = true. No flag: the dry run, the zones whose owner changed, nothing written.
+#                               --write: when a zone has to change, stops the server (it saves), copies the map to
+#                               <map>.realmwar-swap-YYYYmmdd-HHMMSS, runs the tool with --swap --write (map_write_guard.py:
+#                               only the zone tiles may differ), gives the map the old owner and mode and starts the server
+#                               again; with nothing to swap the server keeps running. key=value lines first:
+#                               realmwar_swap=off|skipped|dry-run|written|nothing|refused, zones= (zones to swap), map=,
+#                               backup= and server=started|start-failed (--write after a stop); then the tool's own lines
 #   spawn-data [--write]        the spawn data of the map that is really loaded (O765, server/README.md "Spawn data from the
 #                               loaded map (O765)"): the bounty pool (server/tools/gen_bounty_pool.py) and the bestiary spawns
 #                               (gen_bestiary_spawns.py) of the repo, made from SERVER/data; then the map markers (gen_poi.py).
@@ -3927,6 +3937,78 @@ PY
     printf '%s\n' "$hout"
     if [ "$hsrv" != started ] && [ "$hrc" -eq 0 ]; then hrc=1; fi
     exit "$hrc"
+    ;;
+  realmwar-swap)
+    # O864: the Realm War Frontier zones follow their owners. The server writes data/chaos_realmwar_frontier.json at the
+    # week turn (only while realmwar_config.lua says enabled = true); this swaps the zones whose owner changed. The map
+    # file is replaced, so --write stops the server first, keeps a dated copy and starts it again.
+    rwrite=0
+    for a in "$@"; do
+      case $a in
+        --write) rwrite=1 ;;
+        *) die "realmwar-swap [--write]" ;;
+      esac
+    done
+    [ -d "$REPO" ] || die "no repo $REPO (CHAOS_REPO)"
+    rtool="$REPO/server/tools/install_realm_frontier.py"
+    [ -f "$rtool" ] || die "no $rtool (CHAOS_REPO): update the server's repo first (update-apply)"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    rcfg="$SERVER/data/scripts/chaos/realmwar_config.lua"
+    if ! grep -q -E '^[[:space:]]*enabled[[:space:]]*=[[:space:]]*true\b' "$rcfg" 2>/dev/null; then
+      echo "realmwar_swap=off"
+      echo "chaos-ctl: realmwar-swap: the Realm War is off ($rcfg does not say enabled = true); nothing done" >&2
+      exit 1
+    fi
+    # the map as the tool finds it (install_content_areas default_map): config.lua mapName, else the one .otbm of data/world
+    rmap=""
+    rname=$(sed -n -E 's/^[[:space:]]*mapName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$SERVER/config.lua" 2>/dev/null | head -n 1)
+    if [ -n "$rname" ] && [ -f "$SERVER/data/world/$rname.otbm" ]; then
+      rmap="$SERVER/data/world/$rname.otbm"
+    else
+      rmaps=$(find "$SERVER/data/world" -maxdepth 1 -name '*.otbm' 2>/dev/null)
+      [ -n "$rmaps" ] && [ "$(printf '%s\n' "$rmaps" | wc -l)" -eq 1 ] && rmap=$rmaps
+    fi
+    [ -n "$rmap" ] || die "realmwar-swap: no world map in $SERVER/data/world (config.lua mapName)"
+    rrc=0
+    rout=$(python3 -I "$rtool" "$SERVER/data" --swap 2>&1) || rrc=$?
+    rzones=$(printf '%s\n' "$rout" | grep -c -E '^[a-z0-9_]+: swap ' || true)
+    if [ "$rrc" -ne 0 ]; then
+      rstate=refused
+    elif printf '%s\n' "$rout" | grep -q '^realmfrontier: skipped'; then
+      rstate=skipped
+    elif [ "$rzones" -eq 0 ]; then
+      rstate=nothing
+    else
+      rstate=dry-run
+    fi
+    if [ "$rwrite" -eq 0 ] || [ "$rstate" != dry-run ]; then
+      echo "realmwar_swap=$rstate"
+      echo "zones=$rzones"
+      echo "map=$rmap"
+      printf '%s\n' "$rout"
+      exit "$rrc"
+    fi
+    need_unit
+    systemctl stop "$UNIT" || die "realmwar-swap: the server did not stop; nothing changed"
+    rbak="$rmap.realmwar-swap-$(date +%Y%m%d-%H%M%S)"
+    if ! cp -p "$rmap" "$rbak"; then
+      systemctl start "$UNIT" || true
+      die "realmwar-swap: cannot copy the map to $rbak; nothing changed, the server was started again"
+    fi
+    rrc=0
+    rout=$(python3 -I "$rtool" "$SERVER/data" --swap --write 2>&1) || rrc=$?
+    chown --reference="$rbak" "$rmap" 2>/dev/null || true
+    chmod --reference="$rbak" "$rmap" 2>/dev/null || true
+    rsrv=started
+    systemctl start "$UNIT" || rsrv=start-failed
+    if [ "$rrc" -ne 0 ]; then echo "realmwar_swap=refused"; else echo "realmwar_swap=written"; fi
+    echo "zones=$rzones"
+    echo "map=$rmap"
+    echo "backup=$rbak"
+    echo "server=$rsrv"
+    printf '%s\n' "$rout"
+    if [ "$rsrv" != started ] && [ "$rrc" -eq 0 ]; then rrc=1; fi
+    exit "$rrc"
     ;;
   spawn-data)
     # O765 (owner 2026-11-25: the VPS steps of the docs get a button): the spawn data generated from the map that is really

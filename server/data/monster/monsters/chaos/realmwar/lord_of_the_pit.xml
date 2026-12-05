@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Lord of the Pit (O864, Realm War, realmwar_config.lua boss; pt-BR Senhor do Poço): a mass of bone and lava with a throne on its back. The realm boss of Hell: it stands in the central zone of the Frontier when Hell is losing the zone's bar (realmwar.lua). An open world fight for five, the size of a pinnacle boss: health is the five player health of pinnacle_config.lua at level 2000 (tools/realm_war_model.py holds it in its check). Stand-in look of the current pair until its art (design section 8: oblique, 4x4, dark body, lava red accent). No loot of its own: the war points are given by the script. Ships off with the war (enabled = false). -->
+<monster name="Lord of the Pit" nameDescription="the Lord of the Pit" race="fire" experience="0" speed="240" manacost="0">
+	<health now="15997000" max="15997000" />
+	<look type="1536" corpse="6068" />
+	<targetchange interval="5000" chance="10" />
+	<flags>
+		<flag isboss="1" />
+		<flag summonable="0" />
+		<flag attackable="1" />
+		<flag hostile="1" />
+		<flag illusionable="0" />
+		<flag convinceable="0" />
+		<flag pushable="0" />
+		<flag canpushitems="1" />
+		<flag canpushcreatures="1" />
+		<flag targetdistance="1" />
+		<flag staticattack="90" />
+		<flag runonhealth="0" />
+		<flag canwalkonfire="1" />
+		<flag canwalkonenergy="1" />
+		<flag canwalkonpoison="1" />
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-6400" max="-12800" />
+		<attack name="fire" interval="2000" chance="20" length="6" spread="2" min="-7200" max="-12800">
+			<attribute key="areaEffect" value="firearea" />
+		</attack>
+		<attack name="fire" interval="2000" chance="15" range="7" target="1" min="-6400" max="-11900">
+			<attribute key="shootEffect" value="fire" />
+			<attribute key="areaEffect" value="firearea" />
+		</attack>
+		<attack name="death" interval="2000" chance="12" radius="5" target="0" min="-5900" max="-11000">
+			<attribute key="areaEffect" value="mortarea" />
+		</attack>
+	</attacks>
+	<defenses armor="3" defense="3">
+		<defense name="healing" interval="2000" chance="10" min="4000" max="6000">
+			<attribute key="areaEffect" value="redshimmer" />
+		</defense>
+	</defenses>
+	<elements>
+		<element physicalPercent="15" />
+		<element firePercent="40" />
+		<element energyPercent="10" />
+		<element earthPercent="10" />
+		<element icePercent="-20" />
+		<element holyPercent="-10" />
+		<element deathPercent="10" />
+	</elements>
+	<immunities>
+		<immunity paralyze="1" />
+		<immunity invisible="1" />
+		<immunity outfit="1" />
+		<immunity drunk="1" />
+		<immunity lifedrain="1" />
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="The pit remembers every name." yell="1" />
+		<voice sentence="Sit on my throne of bones." yell="1" />
+	</voices>
+</monster>

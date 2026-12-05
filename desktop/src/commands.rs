@@ -413,6 +413,8 @@ pub static ACTIONS: &[Action] = &[
     act(Game, "Mapa", "Publicar áreas com imagens", "areas-publish --pictures").ask().t(600).h("Também uma imagem de cada área: precisa de numpy, Pillow e dos sprites na VPS (O765)."),
     act(Game, "Mapa", "Ver dados de spawn", "spawn-data").t(300).h("Só compara (O765): o quadro de caçadas (bounty) e o bestiário refeitos do mapa carregado contra os instalados. Nada é gravado."),
     act(Game, "Mapa", "Gravar dados de spawn", "spawn-data --write").ask().live(Live::Restart).t(600).h("Grava o quadro de caçadas, o bestiário e os marcadores do mapa feitos do mapa carregado (O765). Vale no próximo reinício; Atualizar servidor volta à cópia do repositório."),
+    act(Game, "Mapa", "Ver troca da Fronteira", "realmwar-swap").t(600).h("Só lê o mapa (O864): as zonas da Fronteira da Guerra dos Reinos que mudaram de dono na virada da semana. Recusa com a guerra desligada."),
+    act(Game, "Mapa", "Trocar a Fronteira", "realmwar-swap --write").ask().live(Live::Restarts).t(900).h("Toda segunda depois das 06:00 (O864): se uma zona mudou de dono, para o servidor, guarda uma cópia datada do mapa, grava só os tiles das zonas e liga o servidor de novo. Sem zona para trocar, nada para."),
     // ---- Painel do jogo
     // the card with the choice and the button is drawn by the window (reload-file ACTOR NAME)
     act(GamePanel, "Recarregar um arquivo", "Listar tabelas de configuração", "reload-files").t(30).h("Recarregar uma delas: Painel do jogo > Recarregar um arquivo."),
@@ -661,6 +663,7 @@ mod tests {
             "testers stop",
             "vps reboot {mins}",
             "house-fix --write",
+            "realmwar-swap --write",
         ] {
             let a = ACTIONS
                 .iter()

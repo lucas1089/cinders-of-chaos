@@ -459,6 +459,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                realmfrontier; the tool then also needs realmwar_config.lua enabled = true and chaosClientPair >= 98 (right
                after importrooms; with --dry-run it reads the real map and writes nothing; the weekly swap is
                install_realm_frontier.py DATA_DIR --swap --write)
+  realmwar     tools/install_realmwar.py        the Herald of the Frontier NPC files of the Realm War (O864); inert while realmwar_config.lua says enabled = false
   mapfixes     tools/patch_map_fixes.py          the owner's map report of 2026-10-21 (README "Map fixes"): the broken
                teleports of tools/teleport_fixes.csv get their destination or go, the black void round the teleport
                hall becomes deep water with its shore borders and ground under its walls, and the portal gallery at
@@ -1863,6 +1864,16 @@ def step_realmfrontier(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('importrooms') + 1, 'realmfrontier')  # the Realm War Frontier (O864), only with --only realmfrontier
+
+
+def step_realmwar(server, data, ctx):
+    # the Realm War NPC files (O864): inert while realmwar_config.lua says enabled = false (the Herald is placed only when on)
+    if ctx['dry']:
+        return tool_result(run_tool([tool('install_realmwar.py'), data, '--dry-run'], 'install_realmwar.py'))
+    return tool_result(run_tool([tool('install_realmwar.py'), data], 'install_realmwar.py'))
+
+
+STEPS.insert(STEPS.index('realmfrontier') + 1, 'realmwar')  # the Realm War NPC files (O864), inert while the war is off
 
 
 def step_ownermonsters(server, data, ctx):

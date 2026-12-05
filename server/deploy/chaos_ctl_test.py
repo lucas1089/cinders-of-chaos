@@ -719,6 +719,7 @@ def main():
     test_timezone()
     test_launch_check()
     test_house_fix()
+    test_realmwar_swap()
     test_spawn_data()
     test_auto_update()
     test_cf_tunnel()
@@ -4650,6 +4651,179 @@ def test_house_fix():
         os.unlink(tool)
         r = run('house-fix')
         check(r.returncode != 0 and 'fix_houses.py' in r.stderr, 'house-fix: a missing tool is named: ' + r.stderr)
+
+
+REALM_FRONTIER = r"""#!/usr/bin/env python3
+# stub of server/tools/install_realm_frontier.py: records its arguments, prints like the real one
+import os
+import sys
+stub = os.environ['STUB']
+with open(os.path.join(stub, 'calls'), 'a') as f:
+    f.write('realm_frontier ' + ' '.join(sys.argv[1:]) + '\n')
+mode = os.environ.get('STUB_RF', 'swap')
+if mode == 'pair':
+    print('realmfrontier: skipped, the recorded client pair is 97, needs 98')
+    sys.exit(0)
+print('realmfrontier: the Realm War is on, client pair 98')
+if mode == 'refuse':
+    print('refused: map write guard: a far tile changed')
+    sys.exit(1)
+if mode == 'nothing':
+    print('broken_bridge: done sky (owner sky)')
+    print('sundered_heart: done hell (owner neutral)')
+    sys.exit(0)
+print('broken_bridge: swap hell (owner hell, 120 tile(s) to write)')
+print('ashen_stair: done sky (owner sky)')
+print('sundered_heart: swap sky (owner sky, 300 tile(s) to write)')
+if '--write' in sys.argv:
+    m = os.path.join(sys.argv[1], 'world', 'chaos.otbm')
+    with open(m + '.tmp', 'wb') as f:
+        f.write(b'OTBM-swapped')
+    os.replace(m + '.tmp', m)
+    print('map: 0 tile(s) added, 420 replaced')
+else:
+    print('map: would add 0 tile(s), replace 420 (dry run: --write writes)')
+"""
+
+
+def test_realmwar_swap():
+    """chaos-ctl.sh realmwar-swap [--write] (O864): the weekly Frontier swap, with a stub install_realm_frontier.py and
+    systemctl. Off unless the installed realmwar_config.lua says enabled = true; the dry run never stops the server;
+    --write stops it only when a zone has to change, keeps a dated copy and starts it again (also after a refusal)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        repo = os.path.join(tmp, 'repo')
+        server = os.path.join(tmp, 'server')
+        world = os.path.join(server, 'data', 'world')
+        chaos = os.path.join(server, 'data', 'scripts', 'chaos')
+        tools = os.path.join(repo, 'server', 'tools')
+        for d in (stub, tools, world, chaos):
+            os.makedirs(d)
+        p = os.path.join(stub, 'systemctl')
+        with open(p, 'w') as f:
+            f.write(SYSTEMCTL.replace('exit 0\n', '[ -n "${STUB_STARTFAIL:-}" ] && [ "$1" = start ] && exit 1\nexit 0\n'))
+        os.chmod(p, 0o755)
+        tool = os.path.join(tools, 'install_realm_frontier.py')
+        with open(tool, 'w') as f:
+            f.write(REALM_FRONTIER)
+        with open(os.path.join(server, 'config.lua'), 'w') as f:
+            f.write('mapName = "chaos"\n')
+        cfg = os.path.join(chaos, 'realmwar_config.lua')
+        mp = os.path.join(world, 'chaos.otbm')
+        with open(mp, 'wb') as f:
+            f.write(b'OTBM-original')
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_SERVER_DIR=server, CHAOS_ENV=os.path.join(tmp, 'none.env'), CHAOS_REPO=repo,
+                   CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'), CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'),
+                   CHAOS_LOG=os.path.join(tmp, 'no.log'))
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR', 'STUB_RF', 'STUB_NOUNIT', 'STUB_STARTFAIL'):
+            env.pop(k, None)
+
+        def run(*args, extra=None):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=dict(env, **(extra or {})), capture_output=True,
+                                  text=True, timeout=60)
+
+        def calls():
+            c = os.path.join(stub, 'calls')
+            return open(c).read() if os.path.exists(c) else ''
+
+        def reset():
+            c = os.path.join(stub, 'calls')
+            if os.path.exists(c):
+                os.unlink(c)
+
+        def kv(r):
+            return dict(line.split('=', 1) for line in r.stdout.splitlines() if '=' in line and ' ' not in line.split('=', 1)[0])
+
+        def backups():
+            return sorted(n for n in os.listdir(world) if '.realmwar-swap-' in n)
+
+        def clean():
+            for n in backups():
+                os.unlink(os.path.join(world, n))
+            reset()
+
+        # off: no config file, then enabled = false; nothing runs
+        for text in (None, 'local C = {\n  enabled = false, -- OWNER\n}\n'):
+            if text is not None:
+                with open(cfg, 'w') as f:
+                    f.write(text)
+            r = run('realmwar-swap', '--write')
+            check(r.returncode == 1 and kv(r).get('realmwar_swap') == 'off' and 'Realm War is off' in r.stderr
+                  and calls() == '', 'realmwar-swap: off refuses and runs nothing: ' + r.stdout + r.stderr)
+        with open(cfg, 'w') as f:
+            f.write('local C = {\n  enabled = true,\n}\n')
+
+        # the dry run: the zones to swap, nothing stopped or written
+        r = run('realmwar-swap')
+        k = kv(r)
+        c = calls()
+        check(r.returncode == 0 and k.get('realmwar_swap') == 'dry-run' and k.get('zones') == '2' and k.get('map') == mp
+              and 'broken_bridge: swap hell' in r.stdout, 'realmwar-swap: the dry run: ' + r.stdout + r.stderr)
+        check('realm_frontier %s --swap\n' % os.path.join(server, 'data') in c and 'stop' not in c and 'start' not in c
+              and open(mp, 'rb').read() == b'OTBM-original' and backups() == [],
+              'realmwar-swap: the dry run passes --swap only and never stops the server: ' + c)
+        reset()
+        r = run('realmwar-swap', '--write', extra={'STUB_RF': 'nothing'})
+        check(r.returncode == 0 and kv(r).get('realmwar_swap') == 'nothing' and kv(r).get('zones') == '0'
+              and 'systemctl' not in calls() and backups() == [],
+              'realmwar-swap --write: nothing to swap keeps the server running: ' + r.stdout + calls())
+        reset()
+        r = run('realmwar-swap', '--write', extra={'STUB_RF': 'pair'})
+        check(r.returncode == 0 and kv(r).get('realmwar_swap') == 'skipped' and 'systemctl' not in calls(),
+              'realmwar-swap: the pair gate of the tool is a skip: ' + r.stdout)
+        reset()
+        r = run('realmwar-swap', extra={'STUB_RF': 'refuse'})
+        check(r.returncode == 1 and kv(r).get('realmwar_swap') == 'refused' and 'refused:' in r.stdout,
+              'realmwar-swap: a refusal in the dry run, exit 1: ' + r.stdout)
+        reset()
+
+        # --write: the dry run, stop, a dated copy, the tool with --swap --write, start
+        r = run('realmwar-swap', '--write')
+        k = kv(r)
+        lines = calls().splitlines()
+        stop = next((i for i, x in enumerate(lines) if x.startswith('systemctl stop')), -1)
+        tw = next((i for i, x in enumerate(lines) if x.startswith('realm_frontier') and '--write' in x), -1)
+        start = next((i for i, x in enumerate(lines) if x.startswith('systemctl start')), -1)
+        check(r.returncode == 0 and k.get('realmwar_swap') == 'written' and k.get('server') == 'started'
+              and k.get('zones') == '2' and 'map: 0 tile(s) added, 420 replaced' in r.stdout,
+              'realmwar-swap --write: written, the server started: ' + r.stdout + r.stderr)
+        check(lines and lines[0].startswith('realm_frontier') and '--write' not in lines[0] and 0 < stop < tw < start
+              and lines[tw].endswith('--swap --write'), 'realmwar-swap --write: dry run, stop, write, start: %r' % lines)
+        b = backups()
+        check(len(b) == 1 and k.get('backup') == os.path.join(world, b[0])
+              and open(os.path.join(world, b[0]), 'rb').read() == b'OTBM-original' and open(mp, 'rb').read() == b'OTBM-swapped',
+              'realmwar-swap --write: a dated copy of the map before the swap: %r %r' % (b, k))
+        clean()
+
+        # failures of the write: refusal starts the server again; a failed start is exit 1; no unit runs nothing
+        with open(mp, 'wb') as f:
+            f.write(b'OTBM-original')
+        with open(tool, 'w') as f:
+            f.write(REALM_FRONTIER.replace("mode = os.environ.get('STUB_RF', 'swap')",
+                                           "mode = 'refuse' if '--write' in sys.argv else 'swap'"))
+        r = run('realmwar-swap', '--write')
+        k = kv(r)
+        check(r.returncode == 1 and k.get('realmwar_swap') == 'refused' and k.get('server') == 'started'
+              and open(mp, 'rb').read() == b'OTBM-original', 'realmwar-swap --write: a refusal starts the server again: ' + r.stdout)
+        clean()
+        with open(tool, 'w') as f:
+            f.write(REALM_FRONTIER)
+        r = run('realmwar-swap', '--write', extra={'STUB_STARTFAIL': '1'})
+        check(r.returncode == 1 and kv(r).get('server') == 'start-failed', 'realmwar-swap --write: a failed start is exit 1: ' + r.stdout)
+        clean()
+        r = run('realmwar-swap', '--write', extra={'STUB_NOUNIT': '1'})
+        check(r.returncode == 5 and '--write' not in calls() and backups() == [],
+              'realmwar-swap --write: no unit, nothing written: ' + r.stderr)
+        reset()
+
+        # refusals: bad arguments, no tool
+        for bad in (('realmwar-swap', 'x'), ('realmwar-swap', '--write', '--yes'), ('realmwar-swap', '$(id)')):
+            check(run(*bad).returncode != 0, 'realmwar-swap refuses %r' % (bad,))
+        check(calls() == '', 'realmwar-swap: a refused call runs nothing')
+        os.unlink(tool)
+        r = run('realmwar-swap')
+        check(r.returncode != 0 and 'install_realm_frontier.py' in r.stderr, 'realmwar-swap: a missing tool is named: ' + r.stderr)
 
 
 SPAWN_GEN = r"""#!/usr/bin/env python3

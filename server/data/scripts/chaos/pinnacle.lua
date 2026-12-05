@@ -758,6 +758,9 @@ local function deliver(run, player)
 	if r.tokens > 0 and ChaosConquest and ChaosConquest.grant then
 		pcall(ChaosConquest.grant, player, "pinnacle", r.tokens, boss.key)
 	end
+	if ChaosRealmWar and ChaosRealmWar.onSource then -- O864 Realm War (a no-op while it is off)
+		pcall(ChaosRealmWar.onSource, player, "pinnacle")
+	end
 	inbox = giveStack(player, cfg.orbs.chaos, r.chaos) or inbox
 	inbox = giveStack(player, cfg.orbs.divine, r.divine) or inbox
 	inbox = giveStack(player, cfg.orbs.exalted, r.exalted) or inbox
