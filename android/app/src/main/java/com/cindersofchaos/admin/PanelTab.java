@@ -1,5 +1,6 @@
 package com.cindersofchaos.admin;
 
+import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -67,6 +68,8 @@ final class PanelTab {
             value.setTextSize(20);
             value.setTypeface(Ui.MEDIUM);
             value.setFontFeatureSettings("tnum");
+            value.setMaxLines(2);
+            value.setEllipsize(TextUtils.TruncateAt.END);
             value.setText("·");
             b.addView(value);
             sub = ui.hint("");
@@ -339,9 +342,7 @@ final class PanelTab {
         mem.set(s.memText(), null, s.memPercent());
         disk.set(s.diskText(), null, s.diskPercent());
         load.set(s.loadText(), null, -1);
-        load.value.setTextSize(16);
         backup.set(s.backupText(), null, -1);
-        backup.value.setTextSize(16);
     }
 
     /** "activating" -> "Activating": a raw systemd word in sentence case. */

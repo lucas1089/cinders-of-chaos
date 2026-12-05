@@ -205,6 +205,8 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0099 show-only-minimap | View > Show only also filters the minimap (O861). | None (feature) | n/a |
 | 0100 wall-fix-joins | Select > Fix walls and doors: joins of related wall brushes, doors and poles; doors out of line turned after a confirm (O861). | None (feature) | n/a |
 | 0101 generate-here | File > Generate here: an area planner hunt compiled for the selection's box and imported there (O861). | None (feature) | n/a |
+| 0109 ui-polish | Spacing on the 4 px grid, one warning amber, quiet confidence text, window titles without the menu ellipsis, sentence case in our docks and dialogs (below, UI polish). | None (look) | n/a |
+| 0110 qml-load-fixes | New world and the scenario panel load in Qt 6.4: no `opened` property over Popup's FINAL one, no `onTextEdited` on a DmeTextField, no `checkable` on a DmeButton (below, UI polish). | None (fix) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1127,7 +1129,7 @@ room and Generate here phase 2 (O862)", `-Werror` and the address and undefined 
   between any two; the arrival (the walkable lane tile nearest the middle) and its neighbours stay free; the teleport
   back takes the southmost place nearest the middle and goes to a bookmark or a typed position; the rest take the
   destinations in reading order. Each teleport can get a map note with its destination's name (O851). Refused when the
-  room has fewer places than teleports. Lay the teleports is one undo step; the notes are not part of it.
+  room has fewer places than teleports. Lay the teleports is one undo step; the notes go with it since O865.
 - **Generate here phase 2 (0104, `cindersgenhere.h`).** The form adds: monsters of the pool (two bounty pool monsters
   of the level band, themed by the biome with the world generator's words, on every hunt zone as `world_gen` spreads
   them: max(2, zone tiles / 45) a zone, packs of 2 from 4 on, respawn 90 s), a lake in the last hunt zone (O739, radius
@@ -1139,7 +1141,7 @@ room and Generate here phase 2 (O862)", `-Werror` and the address and undefined 
   needs 40 x 40, two buildings or a shop 70 x 56; floors above stay below the top floor (underground, below the ground
   floor); a second floor not on floor 15. `server/tools/generate_here.py` runs in place of `area_planner.py compile`:
   it adds the spawns (`--spawns`), tries the plan's seed and then seed + 7919 k as `world_gen.compile_or_fail` (at
-  most 6 in all, the seed kept is printed) and writes the planner's files and `<id>-plan-used.json`. The editor empties
+  most 12 in all since O865, the seed kept is printed) and writes the planner's files and `<id>-plan-used.json`. The editor empties
   the floor below too with a second floor, and imports the spawn file with monsters and the house file with buildings.
   With every option off the plan is the O861 one byte for byte. `genhere_core_test.cpp --write` adds a "phase2" row to
   `generate_here_vectors.json` (each option alone, then all of them); `generate_here_test.py` compiles each through
@@ -1147,14 +1149,89 @@ room and Generate here phase 2 (O862)", `-Werror` and the address and undefined 
 
 `mapeditor/worldgen_files.txt` ships `generate_here.py` and `link_hunts.py` with the generator.
 
-**Left.** A plateau only in the Open layout and only one of height 1. The lake is one, in the last hunt zone.
-Buildings stand in the camp only. The teleport room's notes are not undone with its teleports. Link hunts joins two
-areas a run; a chain of hunts is several runs.
+**Left.** Done in O865 (section "Follow-ups 3 (O865)"): plateaus of height 2 in every layout, 1-3 lakes, a village
+in a hunt zone, the teleport room's notes in its undo step, a chain of hunts in one run.
 
 **Checked here.** The series applies in order (each patch is one commit of the editor tree on 0001-0101). The three
 core tests pass with `-Werror`; `link_hunts_test.py` and `generate_here_test.py` pass with the real tools;
 `pack_worldgen_test.py` passes. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and the QML passes
 `qmllint` with no syntax error. Not built on Windows yet; not tried on a map yet.
+
+## Follow-ups 3 (O865)
+
+Four patches, 0105-0108: what O862 left, and one fill for every hunt zone. Each has a pure core in `editor/core/` (no
+Qt) and a g++ test in `mapeditor/tools/`. Generate here and Link hunts run in the O862 CI step (the header parts of
+0105 and 0107 applied on the 0101 and 0102 headers); the two new cores in "Map editor follow-ups 3 (O865)". Both
+steps use `-Werror` and the address and undefined sanitizers. Text is English and pt-BR.
+
+- **Generate here phase 3 (0105, `cindersgenhere.h`).** Three more options. A plateau in every layout: the Loop's
+  ridge, the Chain's far end or the Open field grows to a ragged room for it, of height 1 or 2 (a second tier on top,
+  the planner's 17 x 19 footprint). Lakes 1-3: each in a hunt zone of its own where one is free (plain zones first,
+  then the village's, then the plateau's); lakes that share a zone take its diagonals (NE, SW, NW, SE, a quarter off
+  the middle) so they stay apart. A village of 2-4 houses (6 x 6, no floor above) inside a hunt zone, out of the camp:
+  the Loop's hollow, the Chain's middle, the Open field, its zone grown round them (10 a house, 2 x 2 for four).
+  The box sides each option takes were measured with the real planner and the seed retries: a plateau 44 / 64 / 40
+  (Loop / Chain / Open), of height 2 60 / 80 / 50 and never on floors 0, 1, 8 or 9; a village 64 / 56 / 46; two lakes
+  in one zone 12 x 12, three 16 x 16; the Open field holding two of plateau, village and lakes 60 a side. Refused:
+  lakes, plateau and village together outside the Loop; an Open plateau of height 2 with water, a village or a second
+  floor. The stairs of a second floor go down from a hunt zone without the plateau and the village. One lake, the Open
+  plateau of height 1 and every option off keep the O862 plan byte for byte. `generate_here.py` tries 12 seeds (a
+  plateau of height 2 needs a clear middle some routes cross). `genhere_core_test.cpp --write` adds the "phase3" row of
+  `generate_here_vectors.json` (11 plans); `generate_here_test.py` compiles each with no QA error and checks the
+  plateau's floors and ramps, the lakes (count, 8 apart), the houses in their zone and the floor below.
+- **Teleport room undo (0106, `cindersnoteundo.h`).** Ctrl+Z on the Teleport room's step takes its notes off the
+  list with the teleports; Ctrl+Y puts both back. The notes (`<map>.notes.json`) are no map data, so a ledger records
+  which undo step wrote which notes and reads only the map's undo, redo and edit operation counts: a step pushed since
+  it last looked clears the redo stack (the undone notes are forgotten), the oldest steps trimmed at the undo limit
+  shift it, a map loaded clears it. An undo takes off the newest copy of each note (text, colour, place); a note the
+  mapper deleted is skipped. `noteundo_core_test.cpp` drives it with a fake undo stack of the editor's rules.
+- **Link hunts chain (0107, `cinderslinkhunts.h`).** Two more sources: "A chain of hunt zones" (the numbers of the zone
+  list in the order typed, "1, 3, 4") and "A chain of the selection's parts" (from the part farthest from the middle,
+  each next the nearest). 2-8 areas, one floor; each area and the next get a hole, a cave one floor below and the
+  ladders, the way one link joins two. Errors: the form's once, each link's named "Link k:". The floor below is read
+  round every cave. `link_hunts.py` takes the request (schema `cinders-link-hunts-chain/1`) and compiles the links in
+  turn (seed + 7919 k, id `<id>_<k>`): the cave tiles of the links before are busy (their view frames are not), a
+  spot within 2 tiles of a hole made before is dropped, so a middle area gets two holes apart; two caves need about
+  17 tiles between the holes of a middle area. One OTBM, one undo step; a link refused refuses the chain, named.
+  The vectors add three rooms in a row, four in a bend, and a chain blocked under its second link.
+- **Fill all hunts (0108, `cindersfillhunts.h`).** Tools > "Fill all hunts with monsters (Preencher todas as hunts com
+  monstros)", next to "Fill with spawns...". Every hunt zone of `<map>.zones.json` gets the spawn fill of O850 on each
+  of its floors, only on its own walkable tiles, with the monster menu's bounty pool monsters of its level band (the
+  spawn fill's rule round the band's middle when fewer than 3 lie in it), at density 2.5, one undo step. Skipped and
+  named: no level band, over 512 a side, creatures in it already, no area. Each zone and floor gets its seed from the
+  run's seed, its name and the floor, so a zone added later leaves the others as they were.
+
+**Left.** The fill takes the spawn fill's defaults (no form: the Fill with spawns dialog sets them per selection).
+A chain is one floor. The village's houses have no floor above.
+
+**Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0108). The core tests pass with
+`-Werror` and the sanitizers; `generate_here_test.py`, `link_hunts_test.py` and `pack_worldgen_test.py` pass with the
+real tools. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and the QML passes `qmllint` with no
+syntax error. Not built on Windows yet; not tried on a map yet.
+
+## UI polish (unslop)
+
+Patch 0109 is a polish pass over our own docks and dialogs (`Cinders*.qml`). No feature, layout or core changes.
+
+- **Spacing.** Every gap and padding sits on the 4 px grid: gaps of 6 are 8, 10 are 12, 3 are 4, 1 is 2. Paddings
+  of 10 are 12, row margins of 6 are 8. A dialog with a fixed height grows by what its columns gained.
+- **Colour.** One warning amber `#f0a020` and one positive green `#3fb950` for text and marks. Before, three ambers and
+  three greens were mixed. The map overlay legends keep the colours the map draws. Small boxes use one radius, 4.
+- **Quiet chrome.** The auto brush confidence is plain text ("90%", amber below 100%), not a filled pill. Percent
+  reads "N%" everywhere. Close buttons draw "×" like the host editor.
+- **Copy.** Window titles drop the menu ellipsis in both languages. The old replace left it in the pt-BR half.
+  "Floor links" and "Edit spawns in selection" are sentence case. That title, the spawn edit buttons, the thin seed and
+  the monster search read in English and pt-BR like the other dialogs.
+
+Kept on purpose: menu entries and buttons keep "..." because the host editor writes it in all its own menus. The
+command palette matcher and the core labels key on it too. Host menu entries next to ours keep their title case, and
+so do the hotkey names. Checked: `check_patches.sh` (0001-0109) and `qmlformat` parse every changed QML file. Not
+built on Windows yet.
+
+Patch 0110 fixes three QML load errors a Qt 6.4 render found. New world declared `opened`, which is FINAL on Popup:
+now `worldOpened`. Its name field used `onTextEdited`, which DmeTextField does not have: now `onTextChanged`. The
+scenario panel set `checkable` on a DmeButton, which has none. Checked: every `Cinders*.qml` dialog, panel and tool,
+and `ScenarioDialog.qml`, load and create with the `qml` runtime on stubs (0001-0110).
 
 ## Findings without a patch yet
 

@@ -128,7 +128,7 @@ $waiting = $order && in_array($order['status'], array('pending', 'open', 'paid')
 	<div class="chaos-box">
 		<h1 class="chaos-heading"><?= chaos_h(chaos_t('Donate - Chaos Coins')) ?></h1>
 		<p class="chaos-muted chaos-lang-row"><?= chaos_lang_link($self) ?></p>
-		<div class="chaos-notice" id="chaos-donation-notice" style="border:1px solid #c89a3c;padding:10px 14px;margin:0 0 14px 0;">
+		<div class="chaos-notice chaos-msg chaos-msg--notice" id="chaos-donation-notice">
 			<p class="chaos-gold" style="margin:0 0 4px 0;"><strong><?= chaos_h(ChaosPayService::NOTICE_EN) ?></strong></p>
 			<p style="margin:0;" lang="pt-BR"><?= chaos_h(ChaosPayService::NOTICE_PT) ?></p>
 			<p class="chaos-terms-note" id="chaos-donation-terms"><?= chaos_h(CHAOS_LEGAL_DONATION_BEFORE_EN) ?>

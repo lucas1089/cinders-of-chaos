@@ -36,7 +36,7 @@ final class AutoUpdateCard {
         b.addView(ui.help("Uma atualização por dia, no server save: as builds que mudaram começam 3 horas antes, a "
                 + "instalação entra no próprio save (sem reinício extra). CI vermelho pula o dia; falha volta a versão "
                 + "anterior e avisa no Discord."));
-        headline = ui.title("Toque em Ver estado.");
+        headline = ui.title("Toque em Ver estado");
         headline.setTextSize(14);
         headline.setPadding(0, ui.dp(8), 0, 0);
         b.addView(headline);

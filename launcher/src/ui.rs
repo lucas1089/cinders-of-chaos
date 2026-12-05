@@ -80,11 +80,11 @@ pub struct App {
     warm_stop: Arc<AtomicBool>,
 }
 
+/// One quiet chip for every tag; ember only for the tags that ask the player to look (maintenance, notice).
 fn tag_color(t: feed::Tag) -> (Color32, Color32) {
     match t {
-        feed::Tag::Update => (theme::GOLD, Color32::from_rgb(34, 18, 6)),
         feed::Tag::Maintenance | feed::Tag::Notice => (theme::EMBER, Color32::from_rgb(255, 240, 220)),
-        _ => (theme::BLOOD, Color32::from_rgb(255, 232, 210)),
+        _ => (theme::RAISED, theme::MUTED),
     }
 }
 
@@ -336,7 +336,7 @@ fn small_button(ui: &egui::Ui, art: &Art, cv: Cv, rect: Rect, label: &str, id: &
         rect.center(),
         Align2::CENTER_CENTER,
         label,
-        cv.font(14.5),
+        cv.font(14.0),
         if enabled { theme::TEXT } else { theme::MUTED },
     );
     if enabled {
@@ -369,19 +369,12 @@ impl App {
         if drag.drag_started() {
             ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
         }
-        theme::glow(
-            &p,
-            Rect::from_center_size(cv.pt(38.0, 34.0), Vec2::splat(cv.px(6.0))),
-            cv.px(3.0),
-            Color32::from_rgba_unmultiplied(224, 78, 26, 160),
-            cv.px(12.0),
-        );
-        self.art.draw_icon(&p, cv.pt(38.0, 34.0), cv.k);
+        self.art.draw_icon(&p, cv.pt(40.0, 36.0), cv.k);
         let tfont = cv.title(16.0);
         let name = i18n::title(lang);
-        let r = p.text(cv.pt(56.0, 34.0), Align2::LEFT_CENTER, name, tfont, theme::TEXT);
+        let r = p.text(cv.pt(60.0, 36.0), Align2::LEFT_CENTER, name, tfont, theme::TEXT);
         p.text(
-            Pos2::new(r.right() + cv.px(14.0), cv.pt(0.0, 35.0).y),
+            Pos2::new(r.right() + cv.px(12.0), cv.pt(0.0, 36.0).y),
             Align2::LEFT_CENTER,
             format!("v{}", self.version),
             cv.font(14.0),
@@ -396,15 +389,15 @@ impl App {
         );
         // language pill
         let pill = cv.rect(l.lang);
-        p.rect_filled(pill, Rounding::same(cv.px(15.0)), Color32::from_rgb(20, 16, 14));
-        p.rect_stroke(pill, Rounding::same(cv.px(15.0)), Stroke::new(1.0_f32, theme::EDGE));
+        p.rect_filled(pill, Rounding::same(cv.px(14.0)), Color32::from_rgb(20, 16, 14));
+        p.rect_stroke(pill, Rounding::same(cv.px(14.0)), Stroke::new(1.0_f32, theme::EDGE));
         for (i, lg) in [Lang::Pt, Lang::En].into_iter().enumerate() {
             let half = Rect::from_min_size(
                 Pos2::new(
                     pill.min.x + cv.px(3.0) + i as f32 * cv.px(47.0),
                     pill.min.y + cv.px(3.0),
                 ),
-                Vec2::new(cv.px(46.0), cv.px(24.0)),
+                Vec2::new(cv.px(46.0), cv.px(22.0)),
             );
             let resp = ui.interact(
                 half,
@@ -413,13 +406,13 @@ impl App {
             );
             let on = lang == lg;
             if on {
-                p.rect_filled(half, Rounding::same(cv.px(12.0)), theme::GOLD);
+                p.rect_filled(half, Rounding::same(cv.px(11.0)), theme::GOLD);
             }
             p.text(
                 half.center(),
                 Align2::CENTER_CENTER,
                 lg.tag().to_uppercase(),
-                cv.title(13.0),
+                cv.title(14.0),
                 if on { Color32::from_rgb(30, 18, 8) } else { theme::MUTED },
             );
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !on {
@@ -454,7 +447,7 @@ impl App {
             self.chip_open = false;
         }
         p.line_segment(
-            [cv.pt(1158.0, 21.0), cv.pt(1158.0, 47.0)],
+            [cv.pt(1166.0, 22.0), cv.pt(1166.0, 46.0)],
             Stroke::new(1.0_f32, theme::EDGE),
         );
         let (m, c) = icon_btn(ui, l.minimize, "minb", i18n::ui(Ui::Minimize, lang));
@@ -468,15 +461,8 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
 
-        // the logo, with its warm halo
+        // the logo
         let logo = cv.rect(l.logo);
-        theme::glow(
-            &p,
-            logo.shrink(cv.px(120.0)),
-            cv.px(60.0),
-            Color32::from_rgba_unmultiplied(224, 78, 26, 40),
-            cv.px(90.0),
-        );
         p.image(
             self.art.logo.id(),
             logo,
@@ -486,7 +472,7 @@ impl App {
 
         // the rail: Discord, Site, Wiki, Account
         let rail = [
-            (&self.links.discord, Ui::Discord, Color32::from_rgb(140, 150, 226), 0),
+            (&self.links.discord, Ui::Discord, theme::GOLD, 0),
             (&self.links.site, Ui::Site, theme::GOLD, 1),
             (&self.links.wiki, Ui::Wiki, theme::GOLD, 2),
             (&self.links.signup, Ui::Signup, theme::GOLD, 3),
@@ -502,15 +488,6 @@ impl App {
                 if modal { Sense::hover() } else { Sense::click() },
             );
             let hot = resp.hovered() && !modal;
-            if hot {
-                theme::glow(
-                    &p,
-                    rect,
-                    cv.px(6.0),
-                    Color32::from_rgba_unmultiplied(232, 190, 110, 70),
-                    cv.px(14.0),
-                );
-            }
             theme::button_plate(
                 &p,
                 &self.art,
@@ -534,7 +511,7 @@ impl App {
                 Pos2::new(rect.center().x, rect.min.y + cv.px(54.0)),
                 Align2::CENTER_CENTER,
                 i18n::ui(label, lang),
-                cv.font(12.5),
+                cv.font(12.0),
                 theme::TEXT,
             );
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
@@ -560,7 +537,7 @@ impl App {
         );
         p.rect_stroke(
             screen.shrink(cv.px(10.0)),
-            Rounding::same(cv.px(8.0)),
+            Rounding::same(cv.px(5.0)),
             Stroke::new(cv.px(1.0), Color32::from_rgba_unmultiplied(150, 112, 52, 200)),
         );
         for (i, pos) in corners {
@@ -602,16 +579,16 @@ impl App {
             theme::TEXT,
         );
         p.text(
-            Pos2::new(title.right() + cv.px(14.0), title.center().y + cv.px(1.0)),
+            Pos2::new(title.right() + cv.px(12.0), title.center().y + cv.px(1.0)),
             Align2::LEFT_CENTER,
             i18n::ui(Ui::NewsSub, lang),
-            cv.font(14.5),
+            cv.font(14.0),
             theme::MUTED,
         );
         match &self.panel {
             Panel::Loading => {
                 p.text(
-                    cv.pt(34.0, 560.0),
+                    cv.pt(32.0, 560.0),
                     Align2::LEFT_CENTER,
                     i18n::feed_text(i18n::FeedText::Loading, lang),
                     cv.font(16.0),
@@ -621,7 +598,7 @@ impl App {
             }
             Panel::Unavailable => {
                 p.text(
-                    cv.pt(34.0, 560.0),
+                    cv.pt(32.0, 560.0),
                     Align2::LEFT_CENTER,
                     i18n::feed_text(i18n::FeedText::Unavailable, lang),
                     cv.font(16.0),
@@ -632,10 +609,10 @@ impl App {
             Panel::Ready { cached, .. } => {
                 if *cached {
                     p.text(
-                        cv.pt(34.0, 650.0),
+                        cv.pt(32.0, 650.0),
                         Align2::LEFT_CENTER,
                         i18n::feed_text(i18n::FeedText::SavedCopy, lang),
-                        cv.font(12.5),
+                        cv.font(12.0),
                         theme::MUTED,
                     );
                 }
@@ -643,7 +620,7 @@ impl App {
         }
         if self.cards.is_empty() {
             p.text(
-                cv.pt(34.0, 560.0),
+                cv.pt(32.0, 560.0),
                 Align2::LEFT_CENTER,
                 i18n::ui(Ui::NoCards, lang),
                 cv.font(16.0),
@@ -679,8 +656,8 @@ impl App {
         p.text(
             cv.rect(l.strip_counter).center(),
             Align2::CENTER_CENTER,
-            self.carousel.counter(),
-            cv.font(15.0),
+            self.carousel.counter(lang),
+            cv.font(16.0),
             theme::TEXT,
         );
         if prev.clicked() {
@@ -724,15 +701,6 @@ impl App {
             hover_any |= resp.hovered() && !modal;
             let sel = i == self.carousel.selected();
             let c = self.cards[i].clone();
-            if sel {
-                theme::glow(
-                    &p,
-                    rect,
-                    cv.px(10.0),
-                    Color32::from_rgba_unmultiplied(224, 78, 26, 34),
-                    cv.px(30.0),
-                );
-            }
             p.rect_filled(rect, Rounding::same(cv.px(10.0)), theme::card());
             p.rect_stroke(
                 rect,
@@ -747,8 +715,8 @@ impl App {
                 ),
             );
             let img = Rect::from_min_size(
-                rect.min + Vec2::splat(cv.px(6.0)),
-                Vec2::new(rect.width() - cv.px(12.0), cv.px(70.0)),
+                rect.min + Vec2::splat(cv.px(8.0)),
+                Vec2::new(rect.width() - cv.px(16.0), cv.px(68.0)),
             );
             theme::cover(&p, self.card_picture(&c), img, Color32::WHITE);
             theme::gradient_v(
@@ -760,41 +728,41 @@ impl App {
             // tag chip
             let (fill, ink) = tag_color(c.tag);
             let label = c.tag.label(lang);
-            let tf = cv.title(10.5);
-            let tw = theme::text_width(&p, label, tf.clone()) + cv.px(1.4) * label.chars().count() as f32 + cv.px(18.0);
+            let tf = cv.font(12.0);
+            let tw = theme::text_width(&p, label, tf.clone()) + cv.px(16.0);
             let chip = Rect::from_min_size(
-                rect.min + Vec2::new(cv.px(12.0), cv.px(12.0)),
+                rect.min + Vec2::new(cv.px(16.0), cv.px(16.0)),
                 Vec2::new(tw, cv.px(20.0)),
             );
-            p.rect_filled(chip, Rounding::same(cv.px(10.0)), fill);
-            theme::tracked(&p, chip.center(), label, tf, ink, cv.px(1.4), Align2::CENTER_CENTER);
+            p.rect_filled(chip, Rounding::same(cv.px(6.0)), fill);
+            p.text(chip.center(), Align2::CENTER_CENTER, label, tf, ink);
             // title, build and date, two lines of the text
-            let inner = rect.width() - cv.px(28.0);
-            let tfont = cv.title(12.5);
+            let inner = rect.width() - cv.px(32.0);
+            let tfont = cv.title(12.0);
             let t = fit(&p, &c.title, &tfont, inner);
             p.text(
-                rect.min + Vec2::new(cv.px(14.0), cv.px(88.0)),
+                rect.min + Vec2::new(cv.px(16.0), cv.px(88.0)),
                 Align2::LEFT_CENTER,
                 t,
                 tfont,
-                Color32::from_rgb(255, 240, 214),
+                theme::TEXT,
             );
             let when = fmt::relative(&c.date, fmt::today(), lang);
             let meta = if c.build.is_empty() {
                 when
             } else {
-                format!("Build {} · {}", c.build, when)
+                format!("{} · {}", i18n::build(&c.build, lang), when)
             };
             p.text(
-                rect.min + Vec2::new(cv.px(14.0), cv.px(106.0)),
+                rect.min + Vec2::new(cv.px(16.0), cv.px(106.0)),
                 Align2::LEFT_CENTER,
                 meta,
-                cv.font(13.5),
-                theme::GOLD,
+                cv.font(14.0),
+                theme::MUTED,
             );
             if let Some(first) = c.body.first() {
-                let g = wrapped(&p, first, cv.font(13.5), Color32::from_rgb(200, 188, 174), inner, 2);
-                p.galley(rect.min + Vec2::new(cv.px(14.0), cv.px(118.0)), g, Color32::WHITE);
+                let g = wrapped(&p, first, cv.font(14.0), theme::TEXT_2, inner, 2);
+                p.galley(rect.min + Vec2::new(cv.px(16.0), cv.px(118.0)), g, Color32::WHITE);
             }
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 clicked = Some(i);
@@ -832,8 +800,8 @@ impl App {
             Stroke::new(cv.px(1.6), theme::GOLD_LINE),
         );
         let img = Rect::from_min_size(
-            rect.min + Vec2::splat(cv.px(14.0)),
-            Vec2::new(rect.width() - cv.px(28.0), cv.px(180.0)),
+            rect.min + Vec2::splat(cv.px(16.0)),
+            Vec2::new(rect.width() - cv.px(32.0), cv.px(180.0)),
         );
         theme::cover(&p, self.card_picture(&c), img, Color32::WHITE);
         theme::gradient_v(
@@ -844,50 +812,50 @@ impl App {
         );
         let (fill, ink) = tag_color(c.tag);
         let label = c.tag.label(lang);
-        let tf = cv.title(12.0);
-        let tw = theme::text_width(&p, label, tf.clone()) + cv.px(1.6) * label.chars().count() as f32 + cv.px(24.0);
-        let chip = Rect::from_min_size(img.min + Vec2::splat(cv.px(14.0)), Vec2::new(tw, cv.px(24.0)));
-        p.rect_filled(chip, Rounding::same(cv.px(12.0)), fill);
-        theme::tracked(&p, chip.center(), label, tf, ink, cv.px(1.6), Align2::CENTER_CENTER);
-        let tfont = cv.title(22.0);
-        let title = fit(&p, &c.title, &tfont, img.width() - cv.px(40.0));
+        let tf = cv.font(12.0);
+        let tw = theme::text_width(&p, label, tf.clone()) + cv.px(24.0);
+        let chip = Rect::from_min_size(img.min + Vec2::splat(cv.px(16.0)), Vec2::new(tw, cv.px(24.0)));
+        p.rect_filled(chip, Rounding::same(cv.px(6.0)), fill);
+        p.text(chip.center(), Align2::CENTER_CENTER, label, tf, ink);
+        let tfont = cv.title(24.0);
+        let title = fit(&p, &c.title, &tfont, img.width() - cv.px(48.0));
         p.text(
-            Pos2::new(img.min.x + cv.px(18.0), img.max.y - cv.px(40.0)),
+            Pos2::new(img.min.x + cv.px(24.0), img.max.y - cv.px(40.0)),
             Align2::LEFT_CENTER,
             title,
             tfont,
-            Color32::from_rgb(255, 240, 214),
+            theme::TEXT,
         );
         let when = fmt::relative(&c.date, fmt::today(), lang);
         let meta = if c.build.is_empty() {
             when
         } else {
-            format!("Build {} · {}", c.build, when)
+            format!("{} · {}", i18n::build(&c.build, lang), when)
         };
         p.text(
-            Pos2::new(img.min.x + cv.px(18.0), img.max.y - cv.px(16.0)),
+            Pos2::new(img.min.x + cv.px(24.0), img.max.y - cv.px(16.0)),
             Align2::LEFT_CENTER,
             meta,
-            cv.font(15.0),
-            theme::GOLD,
+            cv.font(16.0),
+            theme::MUTED,
         );
 
         let body = Rect::from_min_max(
-            Pos2::new(rect.min.x + cv.px(24.0), img.max.y + cv.px(14.0)),
-            Pos2::new(rect.max.x - cv.px(24.0), rect.max.y - cv.px(64.0)),
+            Pos2::new(rect.min.x + cv.px(24.0), img.max.y + cv.px(16.0)),
+            Pos2::new(rect.max.x - cv.px(24.0), rect.max.y - cv.px(80.0)),
         );
         ui.allocate_new_ui(egui::UiBuilder::new().max_rect(body), |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                ui.set_width(body.width() - cv.px(14.0));
+                ui.set_width(body.width() - cv.px(16.0));
                 let changelog = c.tag == feed::Tag::Update || c.body.len() > 1;
                 for line in &c.body {
                     ui.horizontal_top(|ui| {
                         if changelog {
-                            ui.label(egui::RichText::new("\u{25C6}").size(cv.px(13.0)).color(theme::EMBER));
+                            ui.label(egui::RichText::new("\u{25C6}").size(cv.px(14.0)).color(theme::MUTED));
                         }
-                        ui.add(egui::Label::new(egui::RichText::new(line).size(cv.px(15.5)).color(theme::TEXT)).wrap());
+                        ui.add(egui::Label::new(egui::RichText::new(line).size(cv.px(16.0)).color(theme::TEXT)).wrap());
                     });
-                    ui.add_space(cv.px(6.0));
+                    ui.add_space(cv.px(8.0));
                 }
                 if c.body.is_empty() {
                     ui.label(egui::RichText::new(i18n::ui(Ui::NoCards, lang)).color(theme::MUTED));
@@ -895,18 +863,18 @@ impl App {
             });
         });
         // buttons: open on the website, back
-        let by = rect.max.y - cv.px(52.0);
+        let by = rect.max.y - cv.px(64.0);
         let back = Rect::from_min_size(
-            Pos2::new(rect.max.x - cv.px(24.0 + 170.0), by),
-            Vec2::new(cv.px(170.0), cv.px(38.0)),
+            Pos2::new(rect.max.x - cv.px(24.0 + 168.0), by),
+            Vec2::new(cv.px(168.0), cv.px(40.0)),
         );
         if small_button(ui, &self.art, cv, back, i18n::ui(Ui::Back, lang), "detail_back", true) {
             self.detail = false;
         }
         if let Some(u) = c.url.as_deref().and_then(feed::safe_link) {
             let open = Rect::from_min_size(
-                Pos2::new(back.min.x - cv.px(190.0), by),
-                Vec2::new(cv.px(180.0), cv.px(38.0)),
+                Pos2::new(back.min.x - cv.px(196.0), by),
+                Vec2::new(cv.px(184.0), cv.px(40.0)),
             );
             if small_button(
                 ui,
@@ -945,7 +913,7 @@ impl App {
             Stroke::new(cv.px(1.6), theme::GOLD_LINE),
         );
         p.text(
-            cv.pt(card.x + 26.0, card.y + 34.0),
+            cv.pt(card.x + 24.0, card.y + 32.0),
             Align2::LEFT_CENTER,
             i18n::ui(Ui::Settings, lang),
             cv.title(20.0),
@@ -954,23 +922,23 @@ impl App {
         let row = |y: f32| card.y + y;
         // game folder
         p.text(
-            cv.pt(card.x + 26.0, row(78.0)),
+            cv.pt(card.x + 24.0, row(80.0)),
             Align2::LEFT_CENTER,
             i18n::ui(Ui::InstallFolder, lang),
-            cv.font(14.5),
+            cv.font(14.0),
             theme::MUTED,
         );
         let dir = self.cfg.dir.display().to_string();
         let tf = cv.font(14.0);
         let shown = fit(&p, &dir, &tf, cv.px(310.0));
         p.text(
-            cv.pt(card.x + 26.0, row(102.0)),
+            cv.pt(card.x + 24.0, row(104.0)),
             Align2::LEFT_CENTER,
             shown,
             tf,
             theme::TEXT,
         );
-        let open = cv.rect(R::new(card.x + 350.0, row(84.0), 124.0, 34.0));
+        let open = cv.rect(R::new(card.x + 352.0, row(80.0), 124.0, 40.0));
         if small_button(
             ui,
             &self.art,
@@ -983,7 +951,7 @@ impl App {
             act.open_folder = true;
         }
         // close on play
-        let cb = cv.rect(R::new(card.x + 26.0, row(142.0), 24.0, 24.0));
+        let cb = cv.rect(R::new(card.x + 24.0, row(140.0), 24.0, 24.0));
         let resp = ui.interact(cb.expand(cv.px(4.0)), egui::Id::new("set_close"), Sense::click());
         p.rect_stroke(
             cb,
@@ -991,19 +959,13 @@ impl App {
             Stroke::new(cv.px(1.4), theme::GOLD_LINE),
         );
         if self.settings.close_on_play {
-            theme::ico_chev(
-                &p,
-                cb.center() + Vec2::new(0.0, cv.px(-2.0)),
-                cv.px(6.0),
-                theme::GOLD,
-                'd',
-            );
+            theme::ico_check(&p, cb.center(), cv.px(6.0), theme::GOLD);
         }
         p.text(
-            cv.pt(card.x + 62.0, row(154.0)),
+            cv.pt(card.x + 60.0, row(152.0)),
             Align2::LEFT_CENTER,
             i18n::ui(Ui::CloseOnPlay, lang),
-            cv.font(14.5),
+            cv.font(14.0),
             theme::TEXT,
         );
         if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
@@ -1011,14 +973,14 @@ impl App {
         }
         // language
         p.text(
-            cv.pt(card.x + 26.0, row(198.0)),
+            cv.pt(card.x + 24.0, row(196.0)),
             Align2::LEFT_CENTER,
             i18n::ui(Ui::Language, lang),
-            cv.font(14.5),
+            cv.font(14.0),
             theme::MUTED,
         );
         for (i, lg) in [Lang::Pt, Lang::En].into_iter().enumerate() {
-            let r = cv.rect(R::new(card.x + 26.0 + i as f32 * 130.0, row(214.0), 120.0, 34.0));
+            let r = cv.rect(R::new(card.x + 24.0 + i as f32 * 128.0, row(212.0), 120.0, 40.0));
             let on = lang == lg;
             let resp = ui.interact(r, egui::Id::new(("set_lang", i)), Sense::click());
             p.rect_filled(
@@ -1031,7 +993,7 @@ impl App {
                 r.center(),
                 Align2::CENTER_CENTER,
                 if lg == Lang::Pt { "Português" } else { "English" },
-                cv.font(15.0),
+                cv.font(16.0),
                 if on { Color32::from_rgb(30, 18, 8) } else { theme::TEXT },
             );
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !on {
@@ -1040,11 +1002,11 @@ impl App {
         }
         // repair and cache: not while an update runs
         let idle = !matches!(self.phase, Phase::Working);
-        let vb = cv.rect(R::new(card.x + 26.0, row(268.0), 220.0, 38.0));
+        let vb = cv.rect(R::new(card.x + 24.0, row(268.0), 220.0, 40.0));
         if small_button(ui, &self.art, cv, vb, i18n::ui(Ui::Verify, lang), "set_verify", idle) {
             act.verify = true;
         }
-        let cb2 = cv.rect(R::new(card.x + 258.0, row(268.0), 216.0, 38.0));
+        let cb2 = cv.rect(R::new(card.x + 256.0, row(268.0), 220.0, 40.0));
         if small_button(
             ui,
             &self.art,
@@ -1056,27 +1018,27 @@ impl App {
         ) {
             act.clear_cache = true;
         }
-        let hint = fit(&p, i18n::ui(Ui::VerifyHint, lang), &cv.font(13.0), cv.px(448.0));
+        let hint = fit(&p, i18n::ui(Ui::VerifyHint, lang), &cv.font(14.0), cv.px(452.0));
         p.text(
-            cv.pt(card.x + 26.0, row(322.0)),
+            cv.pt(card.x + 24.0, row(324.0)),
             Align2::LEFT_CENTER,
             hint,
-            cv.font(13.0),
+            cv.font(14.0),
             theme::MUTED,
         );
         // version
         p.text(
-            cv.pt(card.x + 26.0, row(352.0)),
+            cv.pt(card.x + 24.0, row(356.0)),
             Align2::LEFT_CENTER,
-            format!("{}: {}", i18n::ui(Ui::Version, lang), self.version),
-            cv.font(13.5),
+            format!("{}: v{}", i18n::ui(Ui::Version, lang), self.version),
+            cv.font(14.0),
             theme::MUTED,
         );
         let done = cv.rect(R::new(
-            card.x + card.w - 26.0 - 150.0,
-            card.y + card.h - 56.0,
-            150.0,
-            38.0,
+            card.x + card.w - 24.0 - 152.0,
+            card.y + card.h - 24.0 - 40.0,
+            152.0,
+            40.0,
         ));
         if small_button(ui, &self.art, cv, done, i18n::ui(Ui::Back, lang), "set_back", true) {
             self.settings_open = false;
@@ -1108,7 +1070,7 @@ impl App {
         p.rect_stroke(bar, Rounding::same(cv.px(10.0)), Stroke::new(cv.px(1.6), edge));
         p.rect_stroke(
             bar.shrink(cv.px(5.0)),
-            Rounding::same(cv.px(7.0)),
+            Rounding::same(cv.px(5.0)),
             Stroke::new(cv.px(1.0), Color32::from_rgb(70, 52, 30)),
         );
         for (sx, sy) in [(7.0, 7.0), (1233.0, 7.0), (7.0, 113.0), (1233.0, 113.0)] {
@@ -1119,7 +1081,7 @@ impl App {
             );
         }
         // status dot and line
-        let dot = cv.pt(l.bar.x + 36.0, l.status.y + 14.0);
+        let dot = cv.pt(l.bar.x + 36.0, l.status.y + 16.0);
         let dc = if failed {
             theme::ERROR
         } else if ready {
@@ -1127,30 +1089,19 @@ impl App {
         } else {
             theme::EMBER_HI
         };
-        theme::glow(
-            &p,
-            Rect::from_center_size(dot, Vec2::splat(cv.px(6.0))),
-            cv.px(3.0),
-            Color32::from_rgba_unmultiplied(dc.r(), dc.g(), dc.b(), 150),
-            cv.px(10.0),
-        );
         p.circle_filled(dot, cv.px(6.0), dc);
         let status_text: String = match &self.phase {
             Phase::Working => i18n::status(self.status, lang).to_string(),
             Phase::Ready(_) => i18n::ui(Ui::Ready, lang).to_string(),
             Phase::Failed(e) => e.text(lang),
         };
-        let sfont = if failed { cv.font(15.0) } else { cv.title(17.0) };
+        let sfont = cv.font(16.0);
         let maxw = cv.px(if failed { 1120.0 } else { 600.0 });
         let galley = wrapped(
             &p,
             &status_text,
             sfont,
-            if failed {
-                theme::ERROR
-            } else {
-                Color32::from_rgb(240, 230, 216)
-            },
+            if failed { theme::ERROR } else { theme::TEXT },
             maxw,
             if failed { 2 } else { 1 },
         );
@@ -1188,14 +1139,14 @@ impl App {
                     },
                 ),
             );
-            let cf = cv.font(14.5);
+            let cf = cv.font(14.0);
             let shown = fit(&p, &label, &cf, chip.width() - cv.px(48.0));
             p.text(
                 chip.min + Vec2::new(cv.px(16.0), chip.height() / 2.0),
                 Align2::LEFT_CENTER,
                 shown,
                 cf,
-                Color32::from_rgb(200, 188, 174),
+                theme::TEXT_2,
             );
             if self.cfg.unity_manifest.is_some() {
                 theme::ico_chev(
@@ -1248,7 +1199,7 @@ impl App {
                     r.min + Vec2::new(cv.px(16.0), h / 2.0),
                     Align2::LEFT_CENTER,
                     i18n::client_name(*c, lang),
-                    cv.font(14.5),
+                    cv.font(14.0),
                     if on { theme::GOLD } else { theme::TEXT },
                 );
                 if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
@@ -1261,15 +1212,6 @@ impl App {
             if outside.clicked() && !menu.contains(outside.interact_pointer_pos().unwrap_or(Pos2::ZERO)) {
                 self.chip_open = false;
             }
-            if self.client == Client::Unity {
-                p.text(
-                    Pos2::new(menu.min.x, menu.min.y - cv.px(14.0)),
-                    Align2::LEFT_CENTER,
-                    "",
-                    cv.font(12.0),
-                    theme::MUTED,
-                );
-            }
         }
 
         // progress, or the error buttons
@@ -1279,17 +1221,17 @@ impl App {
             let mut x = l.progress.x;
             let y = l.progress.y - 4.0;
             let mut put = |ui: &egui::Ui, art: &Art, label: &str, id: &str, w: f32| -> bool {
-                let r = cv.rect(R::new(x, y + 6.0, w, 38.0));
+                let r = cv.rect(R::new(x, y + 4.0, w, 40.0));
                 x += w + 12.0;
                 small_button(ui, art, cv, r, label, id, !modal)
             };
-            if b.use_main && put(ui, &self.art, i18n::use_main_client(lang), "e_main", 230.0) {
+            if b.use_main && put(ui, &self.art, i18n::use_main_client(lang), "e_main", 232.0) {
                 act.pick = Some(Client::Main);
             }
-            if b.retry && put(ui, &self.art, i18n::retry(lang), "e_retry", 190.0) {
+            if b.retry && put(ui, &self.art, i18n::retry(lang), "e_retry", 192.0) {
                 act.retry = true;
             }
-            if b.play_anyway && put(ui, &self.art, i18n::play_anyway(lang), "e_play", 210.0) {
+            if b.play_anyway && put(ui, &self.art, i18n::play_anyway(lang), "e_play", 212.0) {
                 act.play = Some(self.active().game);
             }
         } else {
@@ -1322,34 +1264,20 @@ impl App {
             } else if self.shown > 0.0 {
                 let w = (pr.width() * self.shown).max(cv.px(6.0));
                 let fill = Rect::from_min_size(pr.min, Vec2::new(w, pr.height()));
-                if busy {
-                    theme::glow(
-                        &p,
-                        Rect::from_center_size(
-                            Pos2::new(fill.max.x, fill.center().y),
-                            Vec2::new(cv.px(4.0), pr.height()),
-                        ),
-                        cv.px(2.0),
-                        Color32::from_rgba_unmultiplied(224, 78, 26, 150),
-                        cv.px(12.0),
-                    );
-                }
                 theme::gradient_h(&p, fill, theme::EMBER_LO, theme::GOLD);
             }
             // numbers under the bar
-            let sf = cv.font(15.0);
+            let sf = cv.font(16.0);
             let sy = cv.pt(0.0, l.stats.y + 12.0).y;
-            let right_col = Color32::from_rgb(214, 196, 164);
+            let right_col = theme::TEXT_2;
             match &self.phase {
                 Phase::Working if self.total > 0 => {
                     let of = if lang == Lang::Pt { "de" } else { "of" };
                     let left = format!(
-                        "{} {of} {}  ·  {}/{} {}",
+                        "{} {of} {}  ·  {}",
                         fmt::bytes(self.done, lang),
                         fmt::bytes(self.total, lang),
-                        self.files_done,
-                        self.files_total,
-                        i18n::ui(Ui::Files, lang)
+                        i18n::files_progress(self.files_done as u64, self.files_total as u64, lang)
                     );
                     p.text(
                         Pos2::new(pr.min.x, sy),
@@ -1367,7 +1295,7 @@ impl App {
                     }
                 }
                 Phase::Ready(o) => {
-                    let left = o.package.map(|n| format!("Build {n}")).unwrap_or_default();
+                    let left = o.package.map(|n| i18n::build(n, lang)).unwrap_or_default();
                     p.text(
                         Pos2::new(pr.min.x, sy),
                         Align2::LEFT_CENTER,
@@ -1401,8 +1329,8 @@ impl App {
                     &p,
                     play,
                     cv.px(14.0),
-                    Color32::from_rgba_unmultiplied(235, 80, 20, if resp.hovered() { 150 } else { 100 }),
-                    cv.px(if resp.hovered() { 30.0 } else { 20.0 }),
+                    Color32::from_rgba_unmultiplied(235, 80, 20, 100),
+                    cv.px(20.0),
                 );
                 let look = if resp.is_pointer_button_down_on() {
                     theme::BigBtn::Pressed
@@ -1420,26 +1348,26 @@ impl App {
             } else {
                 Color32::from_rgb(118, 104, 94)
             };
-            let label = i18n::play(lang).to_uppercase();
-            let tf = cv.title(30.0);
+            let label = i18n::play(lang);
+            let tf = cv.title(32.0);
             if ready {
                 theme::tracked(
                     &p,
                     play.center() + Vec2::new(cv.px(18.0 + 1.0), cv.px(1.5)),
-                    &label,
+                    label,
                     tf.clone(),
                     Color32::from_black_alpha(150),
-                    cv.px(4.0),
+                    cv.px(2.0),
                     Align2::CENTER_CENTER,
                 );
             }
             let r = theme::tracked(
                 &p,
                 play.center() + Vec2::new(cv.px(18.0), 0.0),
-                &label,
+                label,
                 tf,
                 ink,
-                cv.px(4.0),
+                cv.px(2.0),
                 Align2::CENTER_CENTER,
             );
             theme::ico_play(&p, Pos2::new(r.min.x - cv.px(26.0), play.center().y), cv.px(12.0), ink);
@@ -1457,7 +1385,7 @@ impl App {
                 cv.pt(56.0, 640.0 + 14.0),
                 Align2::LEFT_CENTER,
                 e.text(lang),
-                cv.font(13.0),
+                cv.font(14.0),
                 theme::ERROR,
             );
         }

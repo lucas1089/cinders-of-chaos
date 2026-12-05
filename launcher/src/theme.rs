@@ -21,9 +21,12 @@ pub const EMBER_HI: Color32 = Color32::from_rgb(250, 118, 44);
 pub const EMBER_LO: Color32 = Color32::from_rgb(160, 48, 14);
 pub const GOLD: Color32 = Color32::from_rgb(232, 190, 110);
 pub const TEXT: Color32 = Color32::from_rgb(226, 216, 204);
+/// Secondary text: card bodies, the client chip, the numbers under the bar.
+pub const TEXT_2: Color32 = Color32::from_rgb(200, 188, 174);
 pub const MUTED: Color32 = Color32::from_rgb(156, 142, 130);
+/// The quiet tag chip of the news cards.
+pub const RAISED: Color32 = Color32::from_rgb(40, 32, 28);
 pub const ERROR: Color32 = Color32::from_rgb(240, 98, 84);
-pub const BLOOD: Color32 = Color32::from_rgb(150, 36, 24);
 
 pub const ICON_SIZE: u32 = 128;
 /// The title bar icon's size in canvas points.
@@ -642,6 +645,16 @@ pub fn ico_chev(p: &Painter, c: Pos2, s: f32, col: Color32, dir: char) {
         ],
     };
     p.add(egui::Shape::line(pts, w));
+}
+
+/// A check mark for a ticked box: a short stroke down to the bottom left third, a long one up to the right.
+pub fn ico_check(p: &Painter, c: Pos2, s: f32, col: Color32) {
+    let pts = vec![
+        Pos2::new(c.x - s, c.y),
+        Pos2::new(c.x - s * 0.3, c.y + s * 0.7),
+        Pos2::new(c.x + s, c.y - s * 0.7),
+    ];
+    p.add(egui::Shape::line(pts, st((s * 0.32).max(1.4), col)));
 }
 
 pub fn ico_close(p: &Painter, c: Pos2, s: f32, col: Color32) {

@@ -68,31 +68,31 @@ pub fn layout() -> Layout {
     let card_w = 292.0;
     let mut cards = [R::new(0.0, 0.0, 0.0, 0.0); CARDS];
     for (i, c) in cards.iter_mut().enumerate() {
-        *c = R::new(34.0 + i as f32 * (card_w + 14.0), 490.0, card_w, 154.0);
+        *c = R::new(32.0 + i as f32 * (card_w + 16.0), 488.0, card_w, 156.0);
     }
     Layout {
         canvas: R::new(0.0, 0.0, W, H),
-        title_bar: R::new(14.0, 14.0, 1252.0, 40.0),
-        lang: R::new(1006.0, 19.0, 100.0, 30.0),
-        gear: R::new(1120.0, 20.0, 28.0, 28.0),
-        minimize: R::new(1170.0, 20.0, 28.0, 28.0),
-        close: R::new(1214.0, 20.0, 28.0, 28.0),
+        title_bar: R::new(16.0, 16.0, 1248.0, 40.0),
+        lang: R::new(1020.0, 20.0, 100.0, 28.0),
+        gear: R::new(1132.0, 20.0, 28.0, 28.0),
+        minimize: R::new(1172.0, 20.0, 28.0, 28.0),
+        close: R::new(1212.0, 20.0, 28.0, 28.0),
         crest: R::new(574.0, 4.0, 132.0, 47.0),
-        logo: R::new(360.0, 62.0, 560.0, 373.0),
-        rail: rail_y.map(|y| R::new(34.0, y, 68.0, 68.0)),
-        strip_title: R::new(34.0, 456.0, 600.0, 24.0),
-        strip_prev: R::new(1008.0, 456.0, 28.0, 24.0),
-        strip_counter: R::new(1038.0, 456.0, 76.0, 24.0),
-        strip_next: R::new(1116.0, 456.0, 28.0, 24.0),
-        strip_dots: R::new(1150.0, 456.0, 110.0, 24.0),
+        logo: R::new(360.0, 64.0, 560.0, 372.0),
+        rail: rail_y.map(|y| R::new(32.0, y, 68.0, 68.0)),
+        strip_title: R::new(32.0, 456.0, 600.0, 24.0),
+        strip_prev: R::new(984.0, 456.0, 28.0, 24.0),
+        strip_counter: R::new(1016.0, 456.0, 80.0, 24.0),
+        strip_next: R::new(1100.0, 456.0, 28.0, 24.0),
+        strip_dots: R::new(1136.0, 456.0, 112.0, 24.0),
         cards,
         bar: R::new(20.0, 660.0, 1240.0, 120.0),
-        status: R::new(56.0, 676.0, 560.0, 30.0),
+        status: R::new(56.0, 676.0, 560.0, 32.0),
         chip: R::new(680.0, 676.0, 220.0, 32.0),
-        progress: R::new(56.0, 722.0, 820.0, 12.0),
+        progress: R::new(56.0, 724.0, 820.0, 12.0),
         stats: R::new(56.0, 744.0, 820.0, 24.0),
         play: R::new(930.0, 676.0, 296.0, 88.0),
-        detail: R::new(34.0, 70.0, 1212.0, 570.0),
+        detail: R::new(32.0, 72.0, 1216.0, 568.0),
     }
 }
 
@@ -184,10 +184,11 @@ mod tests {
         let l = layout();
         for w in l.cards.windows(2) {
             assert_eq!(w[0].y, w[1].y);
-            assert_eq!(w[1].x - w[0].right(), 14.0);
+            assert_eq!(w[1].x - w[0].right(), 16.0);
         }
         // the row ends at the same margin as the window frame on the left
-        assert_eq!(l.cards[3].right(), 34.0 + 4.0 * 292.0 + 3.0 * 14.0);
+        assert_eq!(l.cards[3].right(), 32.0 + 4.0 * 292.0 + 3.0 * 16.0);
+        assert_eq!(W - l.cards[3].right(), 32.0);
         assert!(l.cards[3].right() <= l.bar.right());
     }
 

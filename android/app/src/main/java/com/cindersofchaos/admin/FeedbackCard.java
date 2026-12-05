@@ -53,7 +53,7 @@ final class FeedbackCard {
         copy.setEnabled(false);
         copy.setOnClickListener(v -> a.copy(FeedbackInfo.copyAll(items), "Copiado: cole no Claude."));
         b.addView(ui.evenRow(load, copy), ui.gap(8));
-        summary = ui.text("Toque em Atualizar.");
+        summary = ui.text("Toque em Atualizar");
         summary.setPadding(0, ui.dp(8), 0, 0);
         b.addView(summary);
         out = ui.column();

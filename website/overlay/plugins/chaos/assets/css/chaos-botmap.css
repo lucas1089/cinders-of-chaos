@@ -85,9 +85,9 @@
 .chaos-bm-tag.is-stale { color: var(--c-muted); box-shadow: inset 0 0 0 1px var(--c-iron4); }
 #chaos-botmap .chaos-bm__fields { margin: 0; }
 #chaos-botmap .chaos-bm-f { margin: 0 0 8px; }
-#chaos-botmap .chaos-bm-f dt { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--c-muted); }
+#chaos-botmap .chaos-bm-f dt { font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--c-muted); }
 #chaos-botmap .chaos-bm-f dd { margin: 0; overflow-wrap: anywhere; }
-#chaos-botmap .chaos-bm__panel h3 { margin: 12px 0 4px; font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: var(--c-gold2); }
+#chaos-botmap .chaos-bm__panel h3 { margin: 12px 0 4px; font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--c-gold2); }
 #chaos-botmap .chaos-bm__plan { margin: 0; padding-left: 22px; color: var(--c-text2); }
 #chaos-botmap .chaos-bm__plan li { margin: 0 0 2px; overflow-wrap: anywhere; }
 #chaos-botmap .chaos-bm__note { margin: 0; font-size: 14px; color: var(--c-muted); }

@@ -112,13 +112,27 @@ final class StatusInfo {
         int p = d.indexOf(" (");
         String used = p > 0 ? d.substring(0, p) : d;
         String[] parts = used.split("/");
-        return parts.length == 2 ? parts[0] + " de " + parts[1] : dash(d);
+        return parts.length == 2 ? size(parts[0]) + " de " + size(parts[1]) : dash(d);
+    }
+
+    /** A df size ("3.1G", "40G", "512M") in pt-BR: "3,1 GB", "40 GB", "512 MB"; anything else as it came. */
+    static String size(String s) {
+        Matcher m = Pattern.compile("(\\d+(?:[.,]\\d+)?)([KMGTP])i?B?").matcher(s.trim());
+        if (!m.matches()) {
+            return s.trim();
+        }
+        return m.group(1).replace('.', ',') + " " + m.group(2) + "B";
     }
 
     /** The 1-minute load and the 5 / 15 minute ones. */
     String loadText() {
         String[] l = get("load").split("\\s+");
-        return l.length >= 3 ? l[0] + "  ·  " + l[1] + "  ·  " + l[2] : dash(get("load"));
+        return l.length >= 3 ? comma(l[0]) + "  ·  " + comma(l[1]) + "  ·  " + comma(l[2]) : dash(comma(get("load")));
+    }
+
+    /** A decimal number in pt-BR: "0.42" -> "0,42". */
+    static String comma(String s) {
+        return s.matches("\\d+\\.\\d+") ? s.replace('.', ',') : s;
     }
 
     String playersText() {
@@ -139,9 +153,11 @@ final class StatusInfo {
         }
     }
 
+    private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
+
     private static String gb(long mb) {
         if (mb >= 1024) {
-            return String.format(Locale.US, "%.1f GB", mb / 1024.0);
+            return String.format(PT_BR, "%.1f GB", mb / 1024.0);
         }
         return mb + " MB";
     }

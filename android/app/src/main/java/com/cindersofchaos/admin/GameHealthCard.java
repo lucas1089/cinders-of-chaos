@@ -102,7 +102,7 @@ final class GameHealthCard {
         load = ui.secondary("Atualizar saúde do jogo", R.drawable.ic_refresh);
         load.setOnClickListener(v -> load());
         b.addView(load, ui.gap(8));
-        summary = ui.text("Toque em Atualizar.");
+        summary = ui.text("Toque em Atualizar");
         summary.setPadding(0, ui.dp(8), 0, 0);
         b.addView(summary);
         out = ui.column();
@@ -136,7 +136,7 @@ final class GameHealthCard {
         bCopy.setEnabled(false);
         bCopy.setOnClickListener(v -> a.copy(bText, "Copiado: cole no Claude."));
         bb.addView(bCopy, ui.gap(4));
-        bSummary = ui.text("Toque em Últimos dias ou Season atual.");
+        bSummary = ui.text("Toque em Últimos dias ou Season atual");
         bSummary.setPadding(0, ui.dp(8), 0, 0);
         bb.addView(bSummary);
         bOut = ui.text("");
@@ -214,7 +214,7 @@ final class GameHealthCard {
         section("Hunts mais usadas (" + g.huntsKnown + " conhecidas, " + g.huntsUnvisited + " sem visita)");
         hunts(g.top, "Ainda sem amostras de caça: a tabela se enche a partir desta atualização.");
         section("Hunts menos usadas");
-        hunts(g.low, "Sem dados.");
+        hunts(g.low, "Sem dados");
 
         section("Ouro: entrou " + GameHealthInfo.gold(g.goldIn) + ", saiu " + GameHealthInfo.gold(g.goldOut)
                 + ", saldo " + GameHealthInfo.gold(g.goldNet));
@@ -227,7 +227,7 @@ final class GameHealthCard {
                     ui.gold);
         }
         if (g.gold.isEmpty()) {
-            note("Sem movimento de ouro registrado.");
+            note("Sem movimento de ouro registrado");
         }
 
         section("Novos jogadores (últimos " + g.funnelDays + " dias): " + g.funnelCharacters + " personagens");
@@ -330,7 +330,7 @@ final class GameHealthCard {
         Bars bars = new Bars(a, color, ui.edge);
         bars.set(values, max);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(72));
-        lp.topMargin = ui.dp(6);
+        lp.topMargin = ui.dp(8);
         out.addView(bars, lp);
     }
 

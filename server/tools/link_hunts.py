@@ -19,12 +19,22 @@ It writes OUT_DIR/<id>.otbm at the map's own positions (import with no offset an
 tiles are new tiles, a hole tile has no ground and only adds the hole to the hunt tile), OUT_DIR/<id>-plan.json and
 OUT_DIR/result.json (holes, ladders, the cave's box, counts; "ok": false with "error" when refused).
 
+A chain (O865, map editor patch 0107; mapeditor/README.md "Follow-ups 3 (O865)"): 2-8 areas linked in one run, a cave
+between each area and the next. Each link is the pair above (its seed the request's + 7919 k, its id <id>_<k>). The
+cave tiles of the links before it are busy for it (their view frames are not: a later cave takes a frame tile's
+place), and a spot within 2 tiles of a hole made before it is dropped, so a middle area gets two holes apart; two
+caves need about 17 tiles between the holes of a middle area. One OTBM holds every link; result.json lists the holes
+and ladders link by link ("links": the count, "caves": each cave's box) and the plans are <id>_<k>-plan.json. A link
+that fails refuses the whole chain, named.
+
 usage: python3 -I server/tools/link_hunts.py REQUEST.json OUT_DIR
 
 REQUEST (schema cinders-link-hunts/1, written by the editor's core editor/core/cinderslinkhunts.h):
   id, name, biome, level [lo, hi], seed, z (the hunts' floor), client_pair (optional),
   a, b: [[x, y], ...] the hole spots of each area on z, best first (at most 400),
   busy: {x0, y0, w, h, rows: ["0110...", ...]} the floor z + 1 round the cave, 1 = a tile the cave may not cover
+REQUEST of a chain (schema cinders-link-hunts-chain/1): the same keys with links: [{a: [...], b: [...]}, ...] (1-7, in
+  chain order: link k joins area k and area k + 1) in place of a and b; busy round every cave
 """
 import json
 import os
@@ -40,6 +50,9 @@ import areagen_export as AX  # noqa: E402
 import world_gen as W  # noqa: E402
 
 SCHEMA = 'cinders-link-hunts/1'
+CHAIN_SCHEMA = 'cinders-link-hunts-chain/1'
+MAX_LINKS = 7
+HOLE_GAP = 3  # a spot nearer than this (the larger axis distance) to a hole made before it is dropped
 RESULT_SCHEMA = 'cinders-link-hunts-result/1'
 MAX_SPOTS = 400
 
@@ -170,7 +183,7 @@ def link(req, log=print):
     frame = 0
     for kk, t in sorted(res['frame'].items()):
         if kk not in tiles and not busy.busy(kk[0], kk[1]):
-            tiles[kk] = dict(ground=t['ground'], items=list(t['items']), flags=t.get('flags', 0))
+            tiles[kk] = dict(ground=t['ground'], items=list(t['items']), flags=t.get('flags', 0), frame=True)
             frame += 1
     for h, bt in ends:
         tiles[bt]['items'].append((ladder, {}))
@@ -181,6 +194,74 @@ def link(req, log=print):
                   tiles=len(res['tiles']), frame=frame, hole_id=hole, ladder_id=ladder,
                   otbm='%s.otbm' % req['id'], error='')
     return result, tiles, p
+
+
+def chain_errors(req):
+    if req.get('schema') != CHAIN_SCHEMA:
+        return ['schema must be %s' % CHAIN_SCHEMA]
+    links = req.get('links')
+    pair = dict(req, schema=SCHEMA, a=[[0, 0]], b=[[0, 0]])
+    pair.pop('links', None)
+    out = request_errors(pair)
+    if not (isinstance(links, list) and 1 <= len(links) <= MAX_LINKS):
+        out.append('links must list 1-%d links (a chain of 2-%d areas)' % (MAX_LINKS, MAX_LINKS + 1))
+        return out
+    for k, ln in enumerate(links):
+        for side in ('a', 'b'):
+            v = ln.get(side) if isinstance(ln, dict) else None
+            if not (isinstance(v, list) and v and all(isinstance(p, list) and len(p) == 2 for p in v)):
+                out.append('link %d: %s must list the hole spots [x, y]' % (k + 1, side))
+    return out
+
+
+def link_seed(seed, k):
+    return (seed - 1 + 7919 * k) % 2000000000 + 1
+
+
+def link_chain(req, log=print):
+    """-> (result dict, tiles to write, the compiled plans); raises LinkError when a link is refused"""
+    errs = chain_errors(req)
+    if errs:
+        raise LinkError('; '.join(errs))
+    z, zc = req['z'], req['z'] + 1
+    b0 = req['busy']
+    rows = [list(r) for r in b0['rows']]
+    tiles, results, plans, holes = {}, [], [], []
+
+    def apart(p):
+        return all(max(abs(p[0] - h[0]), abs(p[1] - h[1])) >= HOLE_GAP for h in holes)
+
+    for k, ln in enumerate(req['links']):
+        n = k + 1
+        a = [p for p in ln['a'] if apart(p)]
+        b = [p for p in ln['b'] if apart(p)]
+        if not a or not b:
+            raise LinkError('link %d: no hole spot of area %s lies apart from the holes made before it'
+                            % (n, 'A' if not a else 'B'))
+        busy = dict(b0, rows=[''.join(r) for r in rows])
+        sub = dict(req, schema=SCHEMA, id='%s_%d' % (req['id'], n), name='%s %d' % (req['name'], n),
+                   seed=link_seed(req['seed'], k), a=a, b=b, busy=busy)
+        sub.pop('links', None)
+        try:
+            res, t, plan = link(sub, log)
+        except LinkError as e:
+            raise LinkError('link %d: %s' % (n, e))
+        for kk, tile in t.items():
+            tiles[kk] = tile
+            # a cave tile is busy for the links after it; a frame tile is not (a later cave takes its place)
+            if not tile.get('frame') and kk[2] == zc and b0['x0'] <= kk[0] < b0['x0'] + b0['w'] \
+                    and b0['y0'] <= kk[1] < b0['y0'] + b0['h']:
+                rows[kk[1] - b0['y0']][kk[0] - b0['x0']] = '1'
+        holes.extend(res['holes'])
+        results.append(res)
+        plans.append(plan)
+    first = results[0]
+    result = dict(schema=RESULT_SCHEMA, ok=True, id=req['id'], seed=first['seed'], z=z, links=len(results),
+                  holes=[h for r in results for h in r['holes']], ladders=[b for r in results for b in r['ladders']],
+                  cave=first['cave'], caves=[r['cave'] for r in results], seeds=[r['seed'] for r in results],
+                  tiles=sum(r['tiles'] for r in results), frame=sum(r['frame'] for r in results),
+                  hole_id=first['hole_id'], ladder_id=first['ladder_id'], otbm='%s.otbm' % req['id'], error='')
+    return result, tiles, plans
 
 
 def main(argv):
@@ -197,9 +278,10 @@ def main(argv):
     else:
         err = ''
     result = None
+    chain = isinstance(req, dict) and req.get('schema') == CHAIN_SCHEMA
     if not err:
         try:
-            result, tiles, plan = link(req)
+            result, tiles, plan = link_chain(req) if chain else link(req)
         except LinkError as e:
             err = str(e)
     if err:
@@ -208,8 +290,12 @@ def main(argv):
     else:
         with open(os.path.join(out, result['otbm']), 'wb') as f:
             f.write(otbm_with_holes(req['name'], req['id'], tiles))
-        with open(os.path.join(out, '%s-plan.json' % req['id']), 'w', encoding='utf-8') as f:
-            json.dump(plan, f, indent=1, sort_keys=True)
+        for k, p in enumerate(plan if chain else [plan]):
+            name = '%s_%d-plan.json' % (req['id'], k + 1) if chain else '%s-plan.json' % req['id']
+            with open(os.path.join(out, name), 'w', encoding='utf-8') as f:
+                json.dump(p, f, indent=1, sort_keys=True)
+        if chain:
+            print('%d links' % result['links'])
         print('holes %s, ladders %s; cave %d x %d at %d, %d, %d (%d tiles, %d frame), seed %d'
               % (' '.join('%d,%d,%d' % tuple(h) for h in result['holes']),
                  ' '.join('%d,%d,%d' % tuple(b) for b in result['ladders']),

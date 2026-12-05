@@ -49,13 +49,14 @@ impl Carousel {
         self.first..(self.first + VISIBLE).min(self.len)
     }
 
-    /// `1 - 4 / 12` for the strip header: the visible range and the total.
-    pub fn counter(&self) -> String {
+    /// `1–4 de 12` for the strip header: the visible range and the total.
+    pub fn counter(&self, lang: crate::i18n::Lang) -> String {
         if self.len == 0 {
             return String::new();
         }
         let v = self.visible();
-        format!("{} - {} / {}", v.start + 1, v.end, self.len)
+        let of = if lang == crate::i18n::Lang::Pt { "de" } else { "of" };
+        format!("{}–{} {of} {}", v.start + 1, v.end, self.len)
     }
 
     fn follow(&mut self) {
@@ -129,6 +130,7 @@ impl Carousel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::Lang;
 
     #[test]
     fn next_and_prev_wrap() {
@@ -147,11 +149,12 @@ mod tests {
     #[test]
     fn counter_text() {
         let mut c = Carousel::new(12, 0.0);
-        assert_eq!(c.counter(), "1 - 4 / 12");
+        assert_eq!(c.counter(Lang::Pt), "1–4 de 12");
+        assert_eq!(c.counter(Lang::En), "1–4 of 12");
         c.select(11, 0.0);
-        assert_eq!(c.counter(), "9 - 12 / 12");
-        assert_eq!(Carousel::new(2, 0.0).counter(), "1 - 2 / 2");
-        assert_eq!(Carousel::new(0, 0.0).counter(), "");
+        assert_eq!(c.counter(Lang::Pt), "9–12 de 12");
+        assert_eq!(Carousel::new(2, 0.0).counter(Lang::En), "1–2 of 2");
+        assert_eq!(Carousel::new(0, 0.0).counter(Lang::Pt), "");
     }
 
     #[test]

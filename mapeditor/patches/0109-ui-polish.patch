@@ -1,0 +1,2260 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sat, 5 Dec 2026 15:00:00 +0000
+Subject: [PATCH 1/1] UI polish of our docks and dialogs
+
+A redline pass over the Cinders docks and dialogs, no feature change:
+
+- spacing on the 4 px grid: gaps of 6 become 8, 10 become 12, 3 become
+  4, 1 becomes 2, paddings of 10 become 12, row margins of 6 become 8;
+  the fixed dialog heights grow by the extra rhythm
+- one corner radius of 4 for small boxes (3 was mixed in)
+- one warning amber (#f0a020) and one positive green (#3fb950) for text
+  and marks; the map overlay legend colours stay as they are drawn
+- the auto brush confidence is quiet text ("90%", amber below 100%),
+  not a filled pill with white text; percent written "N%" everywhere
+- close buttons draw the multiplication sign, like the host editor
+- window titles drop the menu ellipsis in both languages (the old
+  replace left "..." in the pt-BR half)
+- sentence case: "Floor links", "Edit spawns in selection"; that title,
+  the spawn edit buttons, the thin seed and the monster search read in
+  English and pt-BR like the rest
+
+---
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 3af63a2..d82d8d7 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -68,7 +68,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("linkTeleports")) return {"Link teleports from here...", "Ligar teleportes daqui..."};
+     if (key == QLatin1String("holeLadder")) return {"Hole and ladder here", "Buraco e escada de mão aqui"};
+     if (key == QLatin1String("linkOneWay")) return cinders_link::oneWayLabel();
+-    if (key == QLatin1String("floorLinks")) return {"Floor Links", "Ligações de andares"};
++    if (key == QLatin1String("floorLinks")) return {"Floor links", "Ligações de andares"};
+     if (key == QLatin1String("makeHouse")) return {"Make house from selection...", "Criar casa da seleção..."};
+     if (key == QLatin1String("replaceItems")) return {"Replace and swap items...", "Trocar e substituir itens..."};
+     if (key == QLatin1String("mapStats")) return {"Map statistics...", "Estatísticas do mapa..."};
+diff --git a/editor/qml/components/CindersAutoBrushPanel.qml b/editor/qml/components/CindersAutoBrushPanel.qml
+index 7648bd0..740cd09 100644
+--- a/editor/qml/components/CindersAutoBrushPanel.qml
++++ b/editor/qml/components/CindersAutoBrushPanel.qml
+@@ -61,7 +61,7 @@ Rectangle {
+             "grounds": panel.labels.grounds || "Grounds + 12 borders",
+             "doodads": panel.labels.doodads || "Doodads & composites",
+             "walls": panel.labels.walls || "Walls",
+-            "pending": (panel.labels.pending || "Pending") + " (< " + panel.prefs.threshold + " %)"
++            "pending": (panel.labels.pending || "Pending") + " (< " + panel.prefs.threshold + "%)"
+         };
+         return words[t] + "  " + panel.tabCount(t);
+     }
+@@ -182,7 +182,7 @@ Rectangle {
+     Column {
+         anchors.fill: parent
+         anchors.margins: 8
+-        spacing: 6
++        spacing: 8
+ 
+         Rectangle {
+             width: parent.width
+@@ -219,7 +219,7 @@ Rectangle {
+                     onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                 }
+                 DmeButton {
+-                    text: "x"
++                    text: "×"
+                     width: 26
+                     onClicked: panel.prefs.shown = false
+                 }
+@@ -227,7 +227,7 @@ Rectangle {
+         }
+         Flow {
+             width: parent.width
+-            spacing: 6
++            spacing: 8
+             DmeComboBox {
+                 id: scopeCombo
+                 width: 130
+@@ -243,14 +243,14 @@ Rectangle {
+             }
+             DmeComboBox {
+                 width: 80
+-                model: panel.thresholds.map(t => t + " %")
++                model: panel.thresholds.map(t => t + "%")
+                 currentIndex: Math.max(0, panel.thresholds.indexOf(panel.prefs.threshold))
+                 onActivated: index => panel.prefs.threshold = panel.thresholds[index]
+             }
+         }
+         Flow {
+             width: parent.width
+-            spacing: 10
++            spacing: 12
+             DmeCheckBox {
+                 text: "Missing in brushes only (Só o que falta nos brushes)"
+                 checked: panel.prefs.missingOnly
+@@ -263,7 +263,7 @@ Rectangle {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersAutoBrushScan"
+                 text: "Scan (Ler)"
+@@ -291,7 +291,7 @@ Rectangle {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             width: parent.width
+             DmeTextField {
+                 width: parent.width - sortCombo.width - 6
+@@ -339,25 +339,21 @@ Rectangle {
+                     spacing: 4
+ 
+                     Row {
+-                        spacing: 6
++                        spacing: 8
+                         width: parent.width
+                         DmeCheckBox {
+                             anchors.verticalCenter: parent.verticalCenter
+                             checked: panel.picked[rowItem.row.key] === true
+                             onClicked: panel.togglePicked(rowItem.row.key)
+                         }
+-                        Rectangle {
++                        // confidence as quiet text: amber below 100%
++                        Text {
+                             anchors.verticalCenter: parent.verticalCenter
+                             width: 44
+-                            height: 18
+-                            radius: 9
+-                            color: rowItem.row.conf >= 0.9999 ? "#238636" : "#9e6a03"
+-                            Text {
+-                                anchors.centerIn: parent
+-                                text: Math.round(rowItem.row.conf * 100) + " %"
+-                                color: "#ffffff"
+-                                font.pixelSize: 10
+-                            }
++                            horizontalAlignment: Text.AlignRight
++                            text: Math.round(rowItem.row.conf * 100) + "%"
++                            color: rowItem.row.conf >= 0.9999 ? "#c9d1d9" : "#f0a020"
++                            font.pixelSize: 10
+                         }
+                         Image {
+                             anchors.verticalCenter: parent.verticalCenter
+@@ -395,7 +391,7 @@ Rectangle {
+                     }
+                     Flow {
+                         width: parent.width
+-                        spacing: 6
++                        spacing: 8
+                         Text {
+                             height: 22
+                             verticalAlignment: Text.AlignVCenter
+@@ -453,7 +449,7 @@ Rectangle {
+                     Grid {
+                         visible: rowItem.row.kind !== "doodad"
+                         columns: rowItem.row.kind === "ground" ? 6 : 4
+-                        spacing: 3
++                        spacing: 4
+                         Repeater {
+                             model: rowItem.row.slots || []
+                             delegate: Rectangle {
+@@ -546,7 +542,7 @@ Rectangle {
+         Flow {
+             id: bottomRow
+             width: parent.width
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Select all"
+                 onClicked: panel.setPicked(panel.shownRows().map(row => row.key), true)
+diff --git a/editor/qml/components/CindersBookmarksPanel.qml b/editor/qml/components/CindersBookmarksPanel.qml
+index 68c7402..ebf7341 100644
+--- a/editor/qml/components/CindersBookmarksPanel.qml
++++ b/editor/qml/components/CindersBookmarksPanel.qml
+@@ -70,7 +70,7 @@ Rectangle {
+         width: 340
+         modal: true
+         focus: true
+-        padding: 10
++        padding: 12
+         background: Rectangle {
+             color: "#0d1117"
+             border.color: "#30363d"
+@@ -101,7 +101,7 @@ Rectangle {
+                 Keys.onEnterPressed: panel.finishAdd()
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 DmeButton {
+                     text: "Add (Adicionar)"
+                     onClicked: panel.finishAdd()
+@@ -117,7 +117,7 @@ Rectangle {
+     Column {
+         anchors.fill: parent
+         anchors.margins: 8
+-        spacing: 6
++        spacing: 8
+ 
+         Rectangle {
+             width: parent.width
+@@ -156,7 +156,7 @@ Rectangle {
+                     onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                 }
+                 DmeButton {
+-                    text: "x"
++                    text: "×"
+                     width: 26
+                     onClicked: panel.prefs.shown = false
+                 }
+@@ -228,7 +228,7 @@ Rectangle {
+                     visible: panel.editing !== row.index
+                     anchors.left: slotText.right
+                     anchors.right: posText.left
+-                    anchors.rightMargin: 6
++                    anchors.rightMargin: 8
+                     anchors.verticalCenter: parent.verticalCenter
+                     elide: Text.ElideRight
+                     text: row.modelData.name
+@@ -240,7 +240,7 @@ Rectangle {
+                     visible: panel.editing === row.index
+                     anchors.left: slotText.right
+                     anchors.right: posText.left
+-                    anchors.rightMargin: 6
++                    anchors.rightMargin: 8
+                     anchors.verticalCenter: parent.verticalCenter
+                     height: 24
+                     maximumLength: 60
+@@ -249,7 +249,7 @@ Rectangle {
+                     background: Rectangle {
+                         color: "#161b22"
+                         border.color: "#1f6feb"
+-                        radius: 3
++                        radius: 4
+                     }
+                     onVisibleChanged: if (visible) {
+                         text = row.modelData.name;
+@@ -269,7 +269,7 @@ Rectangle {
+                 Text {
+                     id: posText
+                     anchors.right: parent.right
+-                    anchors.rightMargin: 6
++                    anchors.rightMargin: 8
+                     anchors.verticalCenter: parent.verticalCenter
+                     text: row.modelData.x + ", " + row.modelData.y + ", " + row.modelData.z
+                     color: "#8b949e"
+diff --git a/editor/qml/components/CindersCommandPalette.qml b/editor/qml/components/CindersCommandPalette.qml
+index b5ff963..51ca380 100644
+--- a/editor/qml/components/CindersCommandPalette.qml
++++ b/editor/qml/components/CindersCommandPalette.qml
+@@ -216,7 +216,7 @@ Popup {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         TextField {
+             id: field
+             width: parent.width
+@@ -292,7 +292,7 @@ Popup {
+                     visible: row.modelData.shortcut !== ""
+                     width: shortcutText.implicitWidth + 10
+                     height: 18
+-                    radius: 3
++                    radius: 4
+                     color: "#21262d"
+                     border.color: "#30363d"
+                     Text {
+diff --git a/editor/qml/components/CindersHuntZonePanel.qml b/editor/qml/components/CindersHuntZonePanel.qml
+index f91c608..d1daabc 100644
+--- a/editor/qml/components/CindersHuntZonePanel.qml
++++ b/editor/qml/components/CindersHuntZonePanel.qml
+@@ -100,7 +100,7 @@ Rectangle {
+         Column {
+             id: body
+             width: parent.width
+-            spacing: 6
++            spacing: 8
+ 
+             Rectangle {
+                 width: parent.width
+@@ -137,7 +137,7 @@ Rectangle {
+                         onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                     }
+                     DmeButton {
+-                        text: "x"
++                        text: "×"
+                         width: 26
+                         onClicked: {
+                             panel.mapCtrl.cindersZoneDrawCancel();
+diff --git a/editor/qml/components/CindersIdRegistryPanel.qml b/editor/qml/components/CindersIdRegistryPanel.qml
+index 8a3ed24..9d936f0 100644
+--- a/editor/qml/components/CindersIdRegistryPanel.qml
++++ b/editor/qml/components/CindersIdRegistryPanel.qml
+@@ -64,7 +64,7 @@ Rectangle {
+     Column {
+         anchors.fill: parent
+         anchors.margins: 8
+-        spacing: 6
++        spacing: 8
+ 
+         Rectangle {
+             width: parent.width
+@@ -103,14 +103,14 @@ Rectangle {
+                     onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                 }
+                 DmeButton {
+-                    text: "x"
++                    text: "×"
+                     width: 26
+                     onClicked: panel.prefs.shown = false
+                 }
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Data folder..."
+                 onClicked: folderDialog.open()
+@@ -144,7 +144,7 @@ Rectangle {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersIdScan"
+                 text: "Scan (Verificar)"
+@@ -191,7 +191,7 @@ Rectangle {
+             selectByMouse: true
+             visible: panel.suggestText !== ""
+             text: panel.suggestText
+-            color: "#7ee787"
++            color: "#3fb950"
+         }
+         DmeComboBox {
+             width: parent.width
+@@ -226,7 +226,7 @@ Rectangle {
+                     y: 6
+                     width: 6
+                     height: 6
+-                    radius: 3
++                    radius: 4
+                     color: rowItem.modelData.severity === 0 ? "#f85149" : rowItem.modelData.severity === 1 ? "#f0a020" : "#58a6ff"
+                 }
+                 Column {
+diff --git a/editor/qml/components/CindersLearnReviewPopup.qml b/editor/qml/components/CindersLearnReviewPopup.qml
+index d1bc0a0..aa9f50b 100644
+--- a/editor/qml/components/CindersLearnReviewPopup.qml
++++ b/editor/qml/components/CindersLearnReviewPopup.qml
+@@ -22,7 +22,7 @@ Popup {
+     height: Math.min(520, (parent ? parent.height : 600) - 100)
+     modal: true
+     focus: true
+-    padding: 10
++    padding: 12
+     closePolicy: Popup.CloseOnEscape
+ 
+     background: Rectangle {
+@@ -65,7 +65,7 @@ Popup {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         Text {
+             width: parent.width
+             text: "Review grounds (Revisar chãos)"
+@@ -93,7 +93,7 @@ Popup {
+                 required property int index
+                 width: list_.width
+                 height: 40
+-                color: review.choice[row.modelData.id] !== row.modelData.learned ? "#d2992233" : (index % 2 ? "#161b22" : "transparent")
++                color: review.choice[row.modelData.id] !== row.modelData.learned ? "#f0a02033" : (index % 2 ? "#161b22" : "transparent")
+                 Image {
+                     id: sprite
+                     x: 4
+@@ -138,7 +138,7 @@ Popup {
+         }
+         Row {
+             id: buttons
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Save profile (Salvar perfil)"
+                 onClicked: review.finish()
+diff --git a/editor/qml/components/CindersLocksPanel.qml b/editor/qml/components/CindersLocksPanel.qml
+index 110e306..6c0fd4c 100644
+--- a/editor/qml/components/CindersLocksPanel.qml
++++ b/editor/qml/components/CindersLocksPanel.qml
+@@ -63,7 +63,7 @@ Rectangle {
+         width: 340
+         modal: true
+         focus: true
+-        padding: 10
++        padding: 12
+         background: Rectangle {
+             color: "#0d1117"
+             border.color: "#30363d"
+@@ -94,7 +94,7 @@ Rectangle {
+                 Keys.onEnterPressed: panel.finishAdd()
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 DmeButton {
+                     text: "Lock (Travar)"
+                     onClicked: panel.finishAdd()
+@@ -110,7 +110,7 @@ Rectangle {
+     Column {
+         anchors.fill: parent
+         anchors.margins: 8
+-        spacing: 6
++        spacing: 8
+ 
+         Rectangle {
+             width: parent.width
+@@ -149,7 +149,7 @@ Rectangle {
+                     onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                 }
+                 DmeButton {
+-                    text: "x"
++                    text: "×"
+                     width: 26
+                     onClicked: panel.prefs.shown = false
+                 }
+@@ -213,7 +213,7 @@ Rectangle {
+                     visible: panel.editing !== row.index
+                     anchors.left: slotText.right
+                     anchors.right: posText.left
+-                    anchors.rightMargin: 6
++                    anchors.rightMargin: 8
+                     anchors.verticalCenter: parent.verticalCenter
+                     elide: Text.ElideRight
+                     text: row.modelData.name
+@@ -225,7 +225,7 @@ Rectangle {
+                     visible: panel.editing === row.index
+                     anchors.left: slotText.right
+                     anchors.right: posText.left
+-                    anchors.rightMargin: 6
++                    anchors.rightMargin: 8
+                     anchors.verticalCenter: parent.verticalCenter
+                     height: 24
+                     maximumLength: 60
+@@ -234,7 +234,7 @@ Rectangle {
+                     background: Rectangle {
+                         color: "#161b22"
+                         border.color: "#1f6feb"
+-                        radius: 3
++                        radius: 4
+                     }
+                     onVisibleChanged: if (visible) {
+                         text = row.modelData.name;
+@@ -254,7 +254,7 @@ Rectangle {
+                 Text {
+                     id: posText
+                     anchors.right: parent.right
+-                    anchors.rightMargin: 6
++                    anchors.rightMargin: 8
+                     anchors.verticalCenter: parent.verticalCenter
+                     text: row.modelData.w + " x " + row.modelData.h + " @ " + row.modelData.x0 + ", " + row.modelData.y0 + ", " + row.modelData.z
+                     color: row.modelData.on ? "#f0883e" : "#8b949e"
+diff --git a/editor/qml/components/CindersMapDiffPanel.qml b/editor/qml/components/CindersMapDiffPanel.qml
+index 317afee..5aed6ea 100644
+--- a/editor/qml/components/CindersMapDiffPanel.qml
++++ b/editor/qml/components/CindersMapDiffPanel.qml
+@@ -49,7 +49,7 @@ Rectangle {
+     Column {
+         anchors.fill: parent
+         anchors.margins: 8
+-        spacing: 6
++        spacing: 8
+ 
+         Rectangle {
+             width: parent.width
+@@ -88,14 +88,14 @@ Rectangle {
+                     onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                 }
+                 DmeButton {
+-                    text: "x"
++                    text: "×"
+                     width: 26
+                     onClicked: panel.prefs.shown = false
+                 }
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Map file..."
+                 onClicked: fileDialog.open()
+@@ -143,7 +143,7 @@ Rectangle {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersMapCompare"
+                 text: "Compare (Comparar)"
+diff --git a/editor/qml/components/CindersMapErrorsPanel.qml b/editor/qml/components/CindersMapErrorsPanel.qml
+index 9e3c077..439bd6f 100644
+--- a/editor/qml/components/CindersMapErrorsPanel.qml
++++ b/editor/qml/components/CindersMapErrorsPanel.qml
+@@ -33,7 +33,7 @@ Rectangle {
+     Column {
+         anchors.fill: parent
+         anchors.margins: 8
+-        spacing: 6
++        spacing: 8
+ 
+         Rectangle {
+             width: parent.width
+@@ -70,14 +70,14 @@ Rectangle {
+                     onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                 }
+                 DmeButton {
+-                    text: "x"
++                    text: "×"
+                     width: 26
+                     onClicked: panel.prefs.shown = false
+                 }
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeComboBox {
+                 id: scopeCombo
+                 width: 150
+diff --git a/editor/qml/components/CindersNotesPanel.qml b/editor/qml/components/CindersNotesPanel.qml
+index 5b01ba7..abec16d 100644
+--- a/editor/qml/components/CindersNotesPanel.qml
++++ b/editor/qml/components/CindersNotesPanel.qml
+@@ -88,7 +88,7 @@ Rectangle {
+         width: 380
+         modal: true
+         focus: true
+-        padding: 10
++        padding: 12
+         background: Rectangle {
+             color: "#0d1117"
+             border.color: "#30363d"
+@@ -120,7 +120,7 @@ Rectangle {
+                 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text {
+                     text: "Colour (Cor)"
+                     color: "#8b949e"
+@@ -146,7 +146,7 @@ Rectangle {
+                 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 DmeButton {
+                     text: editor.index < 0 ? "Add (Adicionar)" : "Save (Salvar)"
+                     onClicked: panel.finishEdit()
+@@ -162,7 +162,7 @@ Rectangle {
+     Column {
+         anchors.fill: parent
+         anchors.margins: 8
+-        spacing: 6
++        spacing: 8
+ 
+         Rectangle {
+             width: parent.width
+@@ -201,7 +201,7 @@ Rectangle {
+                     onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                 }
+                 DmeButton {
+-                    text: "x"
++                    text: "×"
+                     width: 26
+                     onClicked: panel.prefs.shown = false
+                 }
+diff --git a/editor/qml/components/CindersReachPanel.qml b/editor/qml/components/CindersReachPanel.qml
+index e4b5219..16ac4ce 100644
+--- a/editor/qml/components/CindersReachPanel.qml
++++ b/editor/qml/components/CindersReachPanel.qml
+@@ -54,7 +54,7 @@ Rectangle {
+     Column {
+         anchors.fill: parent
+         anchors.margins: 8
+-        spacing: 6
++        spacing: 8
+ 
+         Rectangle {
+             width: parent.width
+@@ -91,14 +91,14 @@ Rectangle {
+                     onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                 }
+                 DmeButton {
+-                    text: "x"
++                    text: "×"
+                     width: 26
+                     onClicked: panel.prefs.shown = false
+                 }
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeComboBox {
+                 id: scopeCombo
+                 width: 150
+@@ -120,7 +120,7 @@ Rectangle {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersReachCheck"
+                 text: "Check from stairs and teleports"
+@@ -178,7 +178,7 @@ Rectangle {
+                     y: 6
+                     width: 6
+                     height: 6
+-                    radius: 3
++                    radius: 4
+                     color: rowItem.modelData.kind === "pocket" ? "#f85149" : rowItem.modelData.kind === "deadEnd" ? "#f0a020" : "#ffe14d"
+                 }
+                 Column {
+diff --git a/editor/qml/components/CindersReplacePanel.qml b/editor/qml/components/CindersReplacePanel.qml
+index a79a5c6..f552f15 100644
+--- a/editor/qml/components/CindersReplacePanel.qml
++++ b/editor/qml/components/CindersReplacePanel.qml
+@@ -171,7 +171,7 @@ Rectangle {
+         Column {
+             id: body
+             width: parent.width
+-            spacing: 6
++            spacing: 8
+ 
+             Rectangle {
+                 width: parent.width
+@@ -208,7 +208,7 @@ Rectangle {
+                         onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                     }
+                     DmeButton {
+-                        text: "x"
++                        text: "×"
+                         width: 26
+                         onClicked: {
+                             panel.mapCtrl.cindersClearReplace();
+diff --git a/editor/qml/components/CindersRoomLibraryPanel.qml b/editor/qml/components/CindersRoomLibraryPanel.qml
+index e231294..dfa5cf8 100644
+--- a/editor/qml/components/CindersRoomLibraryPanel.qml
++++ b/editor/qml/components/CindersRoomLibraryPanel.qml
+@@ -116,7 +116,7 @@ Rectangle {
+         width: 380
+         modal: true
+         focus: true
+-        padding: 10
++        padding: 12
+         background: Rectangle {
+             color: "#0d1117"
+             border.color: "#30363d"
+@@ -170,7 +170,7 @@ Rectangle {
+                 Keys.onEnterPressed: panel.finishSave()
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 DmeButton {
+                     text: "Save (Salvar)"
+                     onClicked: panel.finishSave()
+@@ -195,7 +195,7 @@ Rectangle {
+     Column {
+         anchors.fill: parent
+         anchors.margins: 8
+-        spacing: 6
++        spacing: 8
+ 
+         Rectangle {
+             width: parent.width
+@@ -234,7 +234,7 @@ Rectangle {
+                     onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                 }
+                 DmeButton {
+-                    text: "x"
++                    text: "×"
+                     width: 26
+                     onClicked: panel.prefs.shown = false
+                 }
+@@ -248,7 +248,7 @@ Rectangle {
+                 anchors.verticalCenter: parent.verticalCenter
+                 elide: Text.ElideLeft
+                 text: panel.prefs.repoDir ? panel.prefs.repoDir : "No repository folder (Nenhuma pasta do repositório)"
+-                color: panel.prefs.repoDir ? "#8b949e" : "#d29922"
++                color: panel.prefs.repoDir ? "#8b949e" : "#f0a020"
+                 font.pixelSize: 10
+             }
+             DmeButton {
+diff --git a/editor/qml/components/CindersSafeSpotPanel.qml b/editor/qml/components/CindersSafeSpotPanel.qml
+index 1c19f48..bac3365 100644
+--- a/editor/qml/components/CindersSafeSpotPanel.qml
++++ b/editor/qml/components/CindersSafeSpotPanel.qml
+@@ -60,7 +60,7 @@ Rectangle {
+     Column {
+         anchors.fill: parent
+         anchors.margins: 8
+-        spacing: 6
++        spacing: 8
+ 
+         Rectangle {
+             width: parent.width
+@@ -99,14 +99,14 @@ Rectangle {
+                     onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                 }
+                 DmeButton {
+-                    text: "x"
++                    text: "×"
+                     width: 26
+                     onClicked: panel.prefs.shown = false
+                 }
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeComboBox {
+                 id: scopeCombo
+                 width: 200
+@@ -166,7 +166,7 @@ Rectangle {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersSafeSpotFind"
+                 text: "Find (Achar)"
+@@ -225,7 +225,7 @@ Rectangle {
+                     y: 6
+                     width: 6
+                     height: 6
+-                    radius: 3
++                    radius: 4
+                     color: panel.colourOf(rowItem.modelData.kind)
+                 }
+                 Column {
+@@ -251,7 +251,7 @@ Rectangle {
+                         width: parent.width
+                         wrapMode: Text.WordWrap
+                         text: "Fix: " + rowItem.modelData.fix
+-                        color: "#7ee787"
++                        color: "#3fb950"
+                         font.pixelSize: 10
+                     }
+                 }
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index d559032..1fc8032 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -52,7 +52,7 @@ Rectangle {
+         ListElement { group: "Paint (Pintar)"; en: "Symmetry painting"; pt: "Pintura simétrica"; help: "Every stroke is painted again mirrored round a centre you set."; cmd: "mirror_painting"; open: "Symmetry Painting"; toggle: ""; where: "" }
+         ListElement { group: "Paint (Pintar)"; en: "Auto rules while painting"; pt: "Regras automáticas ao pintar"; help: "The auto rules run on every tile you paint."; cmd: "auto_rules_while_painting"; open: "Auto rules while painting"; toggle: ""; where: "" }
+         ListElement { group: "Paint (Pintar)"; en: "Light this area"; pt: "Iluminar esta área"; help: "Light sources placed until the dark corners of the selection are lit."; cmd: "light_area"; open: "Light this area"; toggle: ""; where: "" }
+-        ListElement { group: "Paint (Pintar)"; en: "Floor links"; pt: "Ligações de andares"; help: "Stairs, holes with ladders and linked teleports between floors."; cmd: "floor_links"; open: "Floor Links"; toggle: ""; where: "" }
++        ListElement { group: "Paint (Pintar)"; en: "Floor links"; pt: "Ligações de andares"; help: "Stairs, holes with ladders and linked teleports between floors."; cmd: "floor_links"; open: "Floor links"; toggle: ""; where: "" }
+         ListElement { group: "Paint (Pintar)"; en: "Make house from selection"; pt: "Criar casa da seleção"; help: "A house with its tiles, door and entry from the selected room."; cmd: "make_house"; open: "Make house from selection"; toggle: ""; where: "" }
+         // Check
+         ListElement { group: "Check (Verificar)"; en: "Map errors"; pt: "Erros do mapa"; help: "Tile lint and house audit of the map, each error with a go to."; cmd: "map_errors"; open: "Map errors"; toggle: ""; where: "" }
+@@ -76,7 +76,7 @@ Rectangle {
+         ListElement { group: "Fix (Corrigir)"; en: "Smooth ground edges"; pt: "Suavizar bordas do chão"; help: "Jagged ground edges rounded, small islands removed."; cmd: "smooth_ground_edges"; open: "Smooth Ground Edges"; toggle: ""; where: "" }
+         ListElement { group: "Fix (Corrigir)"; en: "Thin decoration"; pt: "Rarear decoração"; help: "Decoration brought to a density, clusters broken up or filled."; cmd: "thin_decoration"; open: "Thin Decoration"; toggle: ""; where: "" }
+         ListElement { group: "Fix (Corrigir)"; en: "Replace and swap items"; pt: "Trocar e substituir itens"; help: "Item rules (one for another, a swap, a share) over the map or the selection."; cmd: "replace_swap_items"; open: "Replace and swap items"; toggle: ""; where: "" }
+-        ListElement { group: "Fix (Corrigir)"; en: "Edit spawns in selection"; pt: "Editar spawns na seleção"; help: "Radius, time and monsters of every spawn of the selection at once."; cmd: "edit_spawns_selection"; open: "Edit Spawns in Selection"; toggle: ""; where: "" }
++        ListElement { group: "Fix (Corrigir)"; en: "Edit spawns in selection"; pt: "Editar spawns na seleção"; help: "Radius, time and monsters of every spawn of the selection at once."; cmd: "edit_spawns_selection"; open: "Edit spawns in selection"; toggle: ""; where: "" }
+         ListElement { group: "Fix (Corrigir)"; en: "Select same"; pt: "Selecionar iguais"; help: "Tiles of the same brush or group as the one clicked."; cmd: ""; open: ""; toggle: ""; where: "Right-click on the map > Select Same" }
+         ListElement { group: "Fix (Corrigir)"; en: "Variety pass"; pt: "Passada de variedade"; help: "A seeded share of the selected grounds and decoration swapped for other variants of their brush; borders kept. Preview first."; cmd: "cinders_variety"; open: "Variety pass..."; toggle: ""; where: "" }
+         ListElement { group: "Fix (Corrigir)"; en: "Fix walls in selection"; pt: "Corrigir paredes na seleção"; help: "The wall pieces of the selection laid again from the wall brushes: corners, ends and lines; windows and doors kept."; cmd: "cinders_fix_walls"; open: "Fix walls in selection"; toggle: ""; where: "" }
+@@ -128,7 +128,7 @@ Rectangle {
+     Column {
+         anchors.fill: parent
+         anchors.margins: 8
+-        spacing: 6
++        spacing: 8
+ 
+         Rectangle {
+             width: parent.width
+@@ -167,7 +167,7 @@ Rectangle {
+                     onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
+                 }
+                 DmeButton {
+-                    text: "x"
++                    text: "×"
+                     width: 26
+                     onClicked: panel.prefs.shown = false
+                 }
+@@ -224,9 +224,9 @@ Rectangle {
+                     x: 6
+                     y: 4
+                     width: parent.width - openButton.width - 18
+-                    spacing: 1
++                    spacing: 2
+                     Row {
+-                        spacing: 6
++                        spacing: 8
+                         width: parent.width
+                         Text {
+                             width: Math.min(implicitWidth, parent.width - (keyBox.visible ? keyBox.width + 6 : 0))
+@@ -240,7 +240,7 @@ Rectangle {
+                             visible: row.hotkey !== ""
+                             width: keyText.implicitWidth + 8
+                             height: 16
+-                            radius: 3
++                            radius: 4
+                             color: "#21262d"
+                             border.color: "#30363d"
+                             Text {
+@@ -279,7 +279,7 @@ Rectangle {
+                 DmeButton {
+                     id: openButton
+                     anchors.right: parent.right
+-                    anchors.rightMargin: 6
++                    anchors.rightMargin: 8
+                     anchors.verticalCenter: parent.verticalCenter
+                     text: "Open"
+                     width: 56
+diff --git a/editor/qml/dialogs/CindersFurnishDialog.qml b/editor/qml/dialogs/CindersFurnishDialog.qml
+index 5ff9f5e..e99b901 100644
+--- a/editor/qml/dialogs/CindersFurnishDialog.qml
++++ b/editor/qml/dialogs/CindersFurnishDialog.qml
+@@ -13,9 +13,9 @@ DmeDialog {
+     property var themes: []
+     property string logText: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("furnish").replace("...", "")
++    title: mapCtrl.cindersRuleLabel("furnish").replace(/\.\.\./g, "")
+     width: 460
+-    height: 420
++    height: 432
+     movable: true
+     modal: false
+     dim: false
+@@ -55,7 +55,7 @@ DmeDialog {
+     onOpened: load()
+ 
+     contentItem: Column {
+-        spacing: 10
++        spacing: 12
+         padding: 12
+ 
+         Row {
+@@ -133,7 +133,7 @@ DmeDialog {
+                   + "left alone. Ctrl+Z undoes the whole room."
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersFurnishApply"
+                 text: "Furnish selection"
+diff --git a/editor/qml/dialogs/CindersGenHereDialog.qml b/editor/qml/dialogs/CindersGenHereDialog.qml
+index 267184d..370511a 100644
+--- a/editor/qml/dialogs/CindersGenHereDialog.qml
++++ b/editor/qml/dialogs/CindersGenHereDialog.qml
+@@ -17,9 +17,9 @@ DmeDialog {
+     property var poll: ({})
+     property var lists: ({biomes: [], layouts: []})
+ 
+-    title: mapCtrl.cindersRuleLabel("generateHere")
++    title: mapCtrl.cindersRuleLabel("generateHere").replace(/\.\.\./g, "")
+     width: 540
+-    height: 740
++    height: 772
+     movable: true
+     modal: false
+     dim: false
+@@ -116,7 +116,7 @@ DmeDialog {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Text {
+@@ -127,7 +127,7 @@ DmeDialog {
+             text: "Select a box on one floor (24 x 24 to 200 x 200). The area planner makes a hunt there: a camp (protection zone) and hunt zones joined by paths. Add monsters of the pool, lakes, a plateau, buildings, a village or a floor below if you like. (Selecione uma caixa em um andar; o planejador faz uma hunt ali, com monstros, lagos, planalto, construções, vila ou um andar abaixo se quiser.)"
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Biome (Bioma)"; color: "#c9d1d9" }
+             DmeComboBox {
+                 width: 360
+@@ -137,7 +137,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Layout (Formato)"; color: "#c9d1d9" }
+             DmeComboBox {
+                 width: 360
+@@ -147,7 +147,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Levels (Níveis)"; color: "#c9d1d9" }
+             SpinBox {
+                 from: 1
+@@ -165,7 +165,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Seed (Semente)"; color: "#c9d1d9" }
+             SpinBox {
+                 from: 1
+@@ -180,7 +180,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Name (Nome)"; color: "#c9d1d9" }
+             TextField {
+                 width: 360
+@@ -189,7 +189,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             CheckBox {
+                 text: "Monsters of the pool (Monstros do pool)"
+                 checked: saved.spawns
+@@ -207,7 +207,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Buildings (Construções)"; color: "#c9d1d9" }
+             SpinBox {
+                 from: 0
+@@ -225,7 +225,7 @@ DmeDialog {
+         }
+         // phase 3 (O865): the plateau's height, the lakes and a village in a hunt zone
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Plateau height (Altura)"; color: "#c9d1d9" }
+             SpinBox {
+                 from: 1
+@@ -244,7 +244,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Village (Vila)"; color: "#c9d1d9" }
+             SpinBox {
+                 from: 0
+@@ -275,11 +275,11 @@ DmeDialog {
+             width: 510
+             wrapMode: Text.WordWrap
+             visible: (dialog.info.missing || []).length > 0
+-            color: "#e3b341"
++            color: "#f0a020"
+             text: (dialog.info.missing || []).join("\n") + "\n(New world's Python and the room library's repository folder are used here too.)"
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersGenHereStart"
+                 text: "Generate (Gerar)"
+diff --git a/editor/qml/dialogs/CindersHouseMakeDialog.qml b/editor/qml/dialogs/CindersHouseMakeDialog.qml
+index 560f79f..8e82055 100644
+--- a/editor/qml/dialogs/CindersHouseMakeDialog.qml
++++ b/editor/qml/dialogs/CindersHouseMakeDialog.qml
+@@ -17,9 +17,9 @@ DmeDialog {
+     property string logText: ""
+     property var towns: []
+ 
+-    title: mapCtrl.cindersRuleLabel("makeHouse")
++    title: mapCtrl.cindersRuleLabel("makeHouse").replace(/\.\.\./g, "")
+     width: 520
+-    height: 560
++    height: 588
+     movable: true
+     modal: false
+     dim: false
+@@ -99,10 +99,10 @@ DmeDialog {
+             x: 12
+             y: 12
+             width: dialog.width - 48
+-            spacing: 6
++            spacing: 8
+ 
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text {
+                     width: 140
+                     anchors.verticalCenter: parent.verticalCenter
+@@ -122,7 +122,7 @@ DmeDialog {
+                 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 DmeCheckBox {
+                     id: streetPoint
+                     text: "Main door nearest"
+@@ -181,7 +181,7 @@ DmeDialog {
+                       + (dialog.info.entry ? ", entry " + dialog.info.entry.x + ", " + dialog.info.entry.y + ", " + dialog.info.entry.z : "")
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text {
+                     width: 140
+                     anchors.verticalCenter: parent.verticalCenter
+@@ -194,7 +194,7 @@ DmeDialog {
+                 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text {
+                     width: 140
+                     anchors.verticalCenter: parent.verticalCenter
+@@ -220,7 +220,7 @@ DmeDialog {
+                 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 visible: dialog.towns.length > 0
+                 Text {
+                     width: 140
+@@ -265,7 +265,7 @@ DmeDialog {
+                 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 DmeButton {
+                     text: "Go to gap"
+                     visible: !!dialog.info.hasGap
+diff --git a/editor/qml/dialogs/CindersHuntRouteDialog.qml b/editor/qml/dialogs/CindersHuntRouteDialog.qml
+index 31402f8..e0aadce 100644
+--- a/editor/qml/dialogs/CindersHuntRouteDialog.qml
++++ b/editor/qml/dialogs/CindersHuntRouteDialog.qml
+@@ -21,9 +21,9 @@ DmeDialog {
+     property var stops: []
+     property string logText: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("huntRoute")
++    title: mapCtrl.cindersRuleLabel("huntRoute").replace(/\.\.\./g, "")
+     width: 640
+-    height: 660
++    height: 676
+     movable: true
+     modal: false
+     dim: false
+@@ -98,11 +98,11 @@ DmeDialog {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text {
+                 anchors.verticalCenter: parent.verticalCenter
+                 text: "Scope (Área)"
+@@ -115,7 +115,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text {
+                 anchors.verticalCenter: parent.verticalCenter
+                 width: 420
+@@ -174,7 +174,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersHuntRouteRun"
+                 text: "Plan (Planejar)"
+@@ -225,7 +225,7 @@ DmeDialog {
+             delegate: Row {
+                 id: monsterRow
+                 required property var modelData
+-                spacing: 6
++                spacing: 8
+                 Text {
+                     anchors.verticalCenter: parent.verticalCenter
+                     width: 220
+diff --git a/editor/qml/dialogs/CindersLightFillDialog.qml b/editor/qml/dialogs/CindersLightFillDialog.qml
+index 83222b4..46d5fe7 100644
+--- a/editor/qml/dialogs/CindersLightFillDialog.qml
++++ b/editor/qml/dialogs/CindersLightFillDialog.qml
+@@ -16,9 +16,9 @@ DmeDialog {
+     property string logText: ""
+     property string counts: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("lightFill")
++    title: mapCtrl.cindersRuleLabel("lightFill").replace(/\.\.\./g, "")
+     width: 440
+-    height: 420
++    height: 436
+     movable: true
+     modal: false
+     dim: false
+@@ -65,7 +65,7 @@ DmeDialog {
+         property alias to: spin.to
+         property alias value: spin.value
+         signal edited(int value)
+-        spacing: 6
++        spacing: 8
+         Text {
+             width: 170
+             anchors.verticalCenter: parent.verticalCenter
+@@ -80,11 +80,11 @@ DmeDialog {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text {
+                 width: 170
+                 anchors.verticalCenter: parent.verticalCenter
+@@ -103,7 +103,7 @@ DmeDialog {
+         Field { label: "Spacing (tiles)"; from: 0; to: 32; value: saved.spacing; onEdited: v => saved.spacing = v }
+         Field { label: "Lights at most"; from: 0; to: 500; value: saved.cap; onEdited: v => saved.cap = v }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Field { label: "Seed"; from: 1; to: 999999; value: saved.seed; onEdited: v => saved.seed = v }
+             DmeButton {
+                 text: "New"
+@@ -118,7 +118,7 @@ DmeDialog {
+             text: dialog.counts
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Preview"
+                 enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0 && dialog.kits.length > 0
+diff --git a/editor/qml/dialogs/CindersLinkDialog.qml b/editor/qml/dialogs/CindersLinkDialog.qml
+index fdd5fdd..e13f2a8 100644
+--- a/editor/qml/dialogs/CindersLinkDialog.qml
++++ b/editor/qml/dialogs/CindersLinkDialog.qml
+@@ -19,9 +19,9 @@ DmeDialog {
+     property string logText: ""
+     readonly property var link: mapCtrl.cindersLinkState
+ 
+-    title: mapCtrl.cindersRuleLabel("floorLinks")
++    title: mapCtrl.cindersRuleLabel("floorLinks").replace(/\.\.\./g, "")
+     width: 460
+-    height: 380
++    height: 400
+     movable: true
+     modal: false
+     dim: false
+@@ -57,11 +57,11 @@ DmeDialog {
+     onClosed: mapCtrl.cindersClearLink()
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Stairs"
+                 checked: dialog.page === 0
+@@ -77,14 +77,14 @@ DmeDialog {
+         // stairs
+         Column {
+             visible: dialog.page === 0
+-            spacing: 6
++            spacing: 8
+             Repeater {
+                 model: dialog.spots
+                 delegate: Row {
+                     id: spotRow
+                     required property var modelData
+                     required property int index
+-                    spacing: 6
++                    spacing: 8
+                     DmeButton {
+                         width: 360
+                         checked: dialog.chosen === spotRow.index
+@@ -107,7 +107,7 @@ DmeDialog {
+                 text: "Stone stairs lead up north into a south edge of the floor above, or up west into an east edge. The notch beside them is opened below and cleared above; the stairs ground goes on top."
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 DmeButton {
+                     objectName: "cindersLinkStairs"
+                     text: "Lay stairs"
+@@ -134,7 +134,7 @@ DmeDialog {
+         // teleports
+         Column {
+             visible: dialog.page === 1
+-            spacing: 6
++            spacing: 8
+             Text {
+                 color: "#c9d1d9"
+                 text: "A: " + dialog.link.ax + ", " + dialog.link.ay + ", " + dialog.link.az
+@@ -156,7 +156,7 @@ DmeDialog {
+                 text: "Each teleport lands one tile in front of the other end (south first, then east, west, north). One way lays a teleport on A only, landing on B. Go to another floor before picking B to link floors."
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 DmeButton {
+                     text: dialog.link.picking ? "Cancel pick" : "Pick B"
+                     enabled: Backend.otbmReader.loaded
+diff --git a/editor/qml/dialogs/CindersLinkHuntsDialog.qml b/editor/qml/dialogs/CindersLinkHuntsDialog.qml
+index 239a979..cd8f47d 100644
+--- a/editor/qml/dialogs/CindersLinkHuntsDialog.qml
++++ b/editor/qml/dialogs/CindersLinkHuntsDialog.qml
+@@ -19,9 +19,9 @@ DmeDialog {
+     property var poll: ({})
+     property var lists: ({biomes: [], zones: []})
+ 
+-    title: mapCtrl.cindersRuleLabel("linkHunts")
++    title: mapCtrl.cindersRuleLabel("linkHunts").replace(/\.\.\./g, "")
+     width: 540
+-    height: 520
++    height: 544
+     movable: true
+     modal: false
+     dim: false
+@@ -102,7 +102,7 @@ DmeDialog {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Text {
+@@ -113,7 +113,7 @@ DmeDialog {
+             text: "Two areas on one floor get a hole each and a cave one floor below joining them, with a ladder under each hole. A hole goes on a walkable tile whose eight neighbours are walkable, off the protection zone, spawns, floor changes and locks, nearest the other area. (Duas áreas ganham um buraco cada e uma caverna no andar de baixo, com escadas sob os buracos.)"
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Areas (Áreas)"; color: "#c9d1d9" }
+             DmeComboBox {
+                 width: 360
+@@ -125,7 +125,7 @@ DmeDialog {
+         }
+         // a chain of hunt zones (O865): their numbers in the zone list, in the order the caves join them
+         Row {
+-            spacing: 6
++            spacing: 8
+             visible: saved.source === 2
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Zones in order (Zonas)"; color: "#c9d1d9" }
+             TextField {
+@@ -144,7 +144,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             visible: saved.source === 0
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Zones A, B (Zonas)"; color: "#c9d1d9" }
+             DmeComboBox {
+@@ -161,7 +161,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Cave (Caverna)"; color: "#c9d1d9" }
+             DmeComboBox {
+                 width: 360
+@@ -171,7 +171,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Levels (Níveis)"; color: "#c9d1d9" }
+             SpinBox {
+                 from: 1
+@@ -189,7 +189,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Seed (Semente)"; color: "#c9d1d9" }
+             SpinBox {
+                 from: 1
+@@ -204,7 +204,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Name (Nome)"; color: "#c9d1d9" }
+             TextField {
+                 width: 360
+@@ -222,11 +222,11 @@ DmeDialog {
+             width: 510
+             wrapMode: Text.WordWrap
+             visible: (dialog.info.missing || []).length > 0
+-            color: "#e3b341"
++            color: "#f0a020"
+             text: (dialog.info.missing || []).join("\n") + "\n(New world's Python and the room library's repository folder are used here too.)"
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersLinkHuntsStart"
+                 text: "Link (Ligar)"
+diff --git a/editor/qml/dialogs/CindersMapStatsDialog.qml b/editor/qml/dialogs/CindersMapStatsDialog.qml
+index 69d0e7b..48bc4ab 100644
+--- a/editor/qml/dialogs/CindersMapStatsDialog.qml
++++ b/editor/qml/dialogs/CindersMapStatsDialog.qml
+@@ -17,9 +17,9 @@ DmeDialog {
+     property int tab: 0
+     readonly property var scopes: ["map", "selection", "floor"]
+ 
+-    title: mapCtrl.cindersRuleLabel("mapStats")
++    title: mapCtrl.cindersRuleLabel("mapStats").replace(/\.\.\./g, "")
+     width: 620
+-    height: 600
++    height: 608
+     movable: true
+     modal: false
+     dim: false
+@@ -67,11 +67,11 @@ DmeDialog {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text {
+                 anchors.verticalCenter: parent.verticalCenter
+                 text: "Scope (Área)"
+diff --git a/editor/qml/dialogs/CindersNewWorldDialog.qml b/editor/qml/dialogs/CindersNewWorldDialog.qml
+index 1d6afec..9ec0de3 100644
+--- a/editor/qml/dialogs/CindersNewWorldDialog.qml
++++ b/editor/qml/dialogs/CindersNewWorldDialog.qml
+@@ -22,9 +22,9 @@ DmeDialog {
+     property string commandText: ""
+     property bool opened: false
+ 
+-    title: mapCtrl.cindersRuleLabel("newWorld")
++    title: mapCtrl.cindersRuleLabel("newWorld").replace(/\.\.\./g, "")
+     width: 560
+-    height: 620
++    height: 660
+     movable: true
+     modal: false
+     dim: false
+@@ -181,11 +181,11 @@ DmeDialog {
+             x: 12
+             y: 12
+             width: dialog.width - 48
+-            spacing: 6
++            spacing: 8
+             enabled: !dialog.job.running
+ 
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Preset (Predefinição)"; color: "#c9d1d9" }
+                 DmeComboBox {
+                     width: 330
+@@ -195,7 +195,7 @@ DmeDialog {
+                 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Size (Tamanho)"; color: "#c9d1d9" }
+                 DmeComboBox {
+                     width: 160
+@@ -205,7 +205,7 @@ DmeDialog {
+                 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Seed (Semente)"; color: "#c9d1d9" }
+                 DmeSpinBox {
+                     width: 140
+@@ -228,7 +228,7 @@ DmeDialog {
+                 CheckBox { text: "Inferno"; checked: saved.inferno; onToggled: { saved.inferno = checked; dialog.refresh(); } }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Hunts per continent (Hunts por continente)"; color: "#c9d1d9"; wrapMode: Text.WordWrap }
+                 DmeSpinBox {
+                     width: 90
+@@ -240,7 +240,7 @@ DmeDialog {
+                 Text { anchors.verticalCenter: parent.verticalCenter; text: "0 = by realm and size (pelo reino e tamanho)"; color: "#8b949e"; font.pixelSize: 10 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Houses per city (Casas por cidade)"; color: "#c9d1d9"; wrapMode: Text.WordWrap }
+                 DmeSpinBox {
+                     width: 90
+@@ -252,7 +252,7 @@ DmeDialog {
+                 Text { anchors.verticalCenter: parent.verticalCenter; text: "0 = by realm (pelo reino)"; color: "#8b949e"; font.pixelSize: 10 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Name (Nome)"; color: "#c9d1d9" }
+                 DmeTextField {
+                     id: nameField
+@@ -261,19 +261,19 @@ DmeDialog {
+                 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Folder (Pasta)"; color: "#c9d1d9" }
+                 Text {
+                     width: 250
+                     anchors.verticalCenter: parent.verticalCenter
+                     elide: Text.ElideMiddle
+                     text: dialog.info.folder ? dialog.info.folder : "Pick a folder (Escolha uma pasta)"
+-                    color: dialog.info.folderError ? "#d29922" : "#8b949e"
++                    color: dialog.info.folderError ? "#f0a020" : "#8b949e"
+                 }
+                 DmeButton { text: "Pick... (Escolher)"; onClicked: parentPicker.open() }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Profile (Perfil)"; color: "#c9d1d9" }
+                 Text {
+                     width: 190
+@@ -292,7 +292,7 @@ DmeDialog {
+             }
+             // O861: the client pair (the Sky continent's ruined heaven art needs 97) and the items.xml (beds in the houses)
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "Client pair (Par do cliente)"; color: "#c9d1d9" }
+                 DmeSpinBox {
+                     width: 90
+@@ -311,14 +311,14 @@ DmeDialog {
+                 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: "items.xml"; color: "#c9d1d9" }
+                 Text {
+                     width: 190
+                     anchors.verticalCenter: parent.verticalCenter
+                     elide: Text.ElideMiddle
+                     text: dialog.info.itemsXml ? dialog.info.itemsXml : "None: no beds (Nenhum: sem camas)"
+-                    color: dialog.info.itemsXml ? "#8b949e" : "#d29922"
++                    color: dialog.info.itemsXml ? "#8b949e" : "#f0a020"
+                 }
+                 DmeButton { text: "Pick..."; onClicked: itemsXmlPicker.open() }
+                 DmeButton { text: "Editor's"; enabled: saved.itemsXml !== ""; onClicked: { saved.itemsXml = ""; dialog.refresh(); } }
+@@ -328,7 +328,7 @@ DmeDialog {
+                 wrapMode: Text.WordWrap
+                 visible: text !== ""
+                 font.pixelSize: 10
+-                color: "#d29922"
++                color: "#f0a020"
+                 text: (dialog.info.notes || []).join("\n")
+             }
+             CheckBox {
+@@ -346,20 +346,20 @@ DmeDialog {
+                 width: parent.width
+                 wrapMode: Text.WordWrap
+                 visible: text !== ""
+-                color: "#d29922"
++                color: "#f0a020"
+                 text: (dialog.info.errors || []).concat(dialog.info.folderError ? [dialog.info.folderError] : []).join("\n")
+             }
+             Text {
+                 width: parent.width
+                 wrapMode: Text.WordWrap
+                 font.pixelSize: 10
+-                color: dialog.info.runtime && dialog.info.runtime.ready ? "#8b949e" : "#d29922"
++                color: dialog.info.runtime && dialog.info.runtime.ready ? "#8b949e" : "#f0a020"
+                 text: !dialog.info.runtime ? "" : dialog.info.runtime.ready
+                       ? "Generator (Gerador): " + dialog.info.runtime.source + ", " + dialog.info.runtime.python
+                       : dialog.info.runtime.missing.join("\n") + "\nStart writes the spec and the command to the folder (Iniciar grava a especificação e o comando na pasta)."
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 visible: !!(dialog.info.runtime && !dialog.info.runtime.ready)
+                 DmeButton { text: "Python... (python.exe)"; onClicked: pythonPicker.open() }
+                 DmeButton { text: "Forget Python"; enabled: saved.python !== ""; onClicked: { saved.python = ""; dialog.refresh(); } }
+@@ -369,7 +369,7 @@ DmeDialog {
+ 
+     footer: Column {
+         padding: 12
+-        spacing: 6
++        spacing: 8
+         ProgressBar {
+             width: dialog.width - 24
+             visible: !!(dialog.job.running || dialog.job.done)
+@@ -380,7 +380,7 @@ DmeDialog {
+         Text {
+             width: dialog.width - 24
+             wrapMode: Text.WordWrap
+-            color: dialog.job.done && !dialog.job.ok ? "#d29922" : "#c9d1d9"
++            color: dialog.job.done && !dialog.job.ok ? "#f0a020" : "#c9d1d9"
+             text: dialog.message !== "" ? dialog.message : (dialog.job.text || "")
+         }
+         TextArea {
+@@ -395,7 +395,7 @@ DmeDialog {
+                   : ((dialog.job.errors || []).length ? dialog.job.errors.join("\n") + "\n" : "") + (dialog.job.running || dialog.job.done ? (dialog.job.log || "").split("\n").slice(-6).join("\n") : "")
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersNewWorldStart"
+                 text: "Start (Iniciar)"
+diff --git a/editor/qml/dialogs/CindersPlanExportDialog.qml b/editor/qml/dialogs/CindersPlanExportDialog.qml
+index 6c35bd3..2f39d13 100644
+--- a/editor/qml/dialogs/CindersPlanExportDialog.qml
++++ b/editor/qml/dialogs/CindersPlanExportDialog.qml
+@@ -17,7 +17,7 @@ DmeDialog {
+     property string logText: ""
+     property string planText: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("exportPlan").replace("...", "")
++    title: mapCtrl.cindersRuleLabel("exportPlan").replace(/\.\.\./g, "")
+     width: 600
+     height: Math.min(760, Math.max(440, Overlay.overlay ? Overlay.overlay.height - 40 : 760))
+     movable: true
+@@ -203,7 +203,7 @@ DmeDialog {
+                 font.pixelSize: 10
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 DmeTextField {
+                     id: zoneId
+                     width: 110
+@@ -258,7 +258,7 @@ DmeDialog {
+                 delegate: Row {
+                     required property var modelData
+                     required property int index
+-                    spacing: 6
++                    spacing: 8
+                     Text {
+                         anchors.verticalCenter: parent.verticalCenter
+                         color: "#c9d1d9"
+@@ -279,7 +279,7 @@ DmeDialog {
+             }
+ 
+             Row {
+-                spacing: 6
++                spacing: 8
+                 DmeButton {
+                     text: "Preview"
+                     onClicked: dialog.preview()
+diff --git a/editor/qml/dialogs/CindersPlateauDialog.qml b/editor/qml/dialogs/CindersPlateauDialog.qml
+index c93a07a..6afc033 100644
+--- a/editor/qml/dialogs/CindersPlateauDialog.qml
++++ b/editor/qml/dialogs/CindersPlateauDialog.qml
+@@ -15,9 +15,9 @@ DmeDialog {
+     property var groundNames: []
+     property string logText: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("raisePlateau")
++    title: mapCtrl.cindersRuleLabel("raisePlateau").replace(/\.\.\./g, "")
+     width: 440
+-    height: 400
++    height: 416
+     movable: true
+     modal: false
+     dim: false
+@@ -59,7 +59,7 @@ DmeDialog {
+         property alias to: spin.to
+         property alias value: spin.value
+         signal edited(int value)
+-        spacing: 6
++        spacing: 8
+         Text {
+             width: 150
+             anchors.verticalCenter: parent.verticalCenter
+@@ -74,14 +74,14 @@ DmeDialog {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Field { label: dialog.mapCtrl.cindersRuleLabel("plateauRamps"); from: 1; to: 3; value: saved.ramps; onEdited: v => saved.ramps = v }
+         Field { label: "Min. walkable on top"; from: 1; to: 10000; value: saved.minTop; onEdited: v => saved.minTop = v }
+         Field { label: "Cliff ground (id)"; from: 1; to: 65535; value: saved.cliffGround; onEdited: v => saved.cliffGround = v }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text {
+                 width: 150
+                 anchors.verticalCenter: parent.verticalCenter
+@@ -96,7 +96,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Field { label: "Seed"; from: 1; to: 999999; value: saved.seed; onEdited: v => saved.seed = v }
+             DmeButton {
+                 text: "New"
+@@ -113,7 +113,7 @@ DmeDialog {
+                   + "over 5 tiles. Preview marks this floor and the one above (go up a floor to see the top)."
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Preview"
+                 enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
+diff --git a/editor/qml/dialogs/CindersPortalGraphDialog.qml b/editor/qml/dialogs/CindersPortalGraphDialog.qml
+index 52d4df4..e840911 100644
+--- a/editor/qml/dialogs/CindersPortalGraphDialog.qml
++++ b/editor/qml/dialogs/CindersPortalGraphDialog.qml
+@@ -20,9 +20,9 @@ DmeDialog {
+     property string logText: ""
+     property int tab: 0
+ 
+-    title: mapCtrl.cindersRuleLabel("portalGraph")
++    title: mapCtrl.cindersRuleLabel("portalGraph").replace(/\.\.\./g, "")
+     width: 640
+-    height: 620
++    height: 628
+     movable: true
+     modal: false
+     dim: false
+@@ -50,7 +50,7 @@ DmeDialog {
+             return row.severity === 0 ? "#f85149" : row.severity === 1 ? "#f0a020" : "#58a6ff";
+         if (!row.reachable)
+             return "#8b949e";
+-        return row.canReturn ? "#7ee787" : "#f85149";
++        return row.canReturn ? "#3fb950" : "#f85149";
+     }
+     function rowTitle(row) {
+         if (tab === 0)
+@@ -65,11 +65,11 @@ DmeDialog {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text {
+                 anchors.verticalCenter: parent.verticalCenter
+                 text: "Town radius (Raio da cidade)"
+@@ -101,7 +101,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersPortalGraphRun"
+                 text: "Build (Montar)"
+@@ -163,7 +163,7 @@ DmeDialog {
+                     y: 6
+                     width: 6
+                     height: 6
+-                    radius: 3
++                    radius: 4
+                     color: dialog.rowColour(rowItem.modelData)
+                 }
+                 Column {
+diff --git a/editor/qml/dialogs/CindersPresaveDialog.qml b/editor/qml/dialogs/CindersPresaveDialog.qml
+index daff78b..555ec5b 100644
+--- a/editor/qml/dialogs/CindersPresaveDialog.qml
++++ b/editor/qml/dialogs/CindersPresaveDialog.qml
+@@ -18,9 +18,9 @@ DmeDialog {
+     property bool fromSave: false
+     property string logText: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("presave")
++    title: mapCtrl.cindersRuleLabel("presave").replace(/\.\.\./g, "")
+     width: 600
+-    height: 560
++    height: 568
+     movable: true
+     modal: false
+     dim: false
+@@ -48,11 +48,11 @@ DmeDialog {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersPresaveCheck"
+                 text: "Check"
+diff --git a/editor/qml/dialogs/CindersSketchDialog.qml b/editor/qml/dialogs/CindersSketchDialog.qml
+index 63ba232..be5ffb5 100644
+--- a/editor/qml/dialogs/CindersSketchDialog.qml
++++ b/editor/qml/dialogs/CindersSketchDialog.qml
+@@ -17,7 +17,7 @@ DmeDialog {
+     property string previewSource: ""
+     property string logText: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("colourSketch").replace("...", "")
++    title: mapCtrl.cindersRuleLabel("colourSketch").replace(/\.\.\./g, "")
+     width: 600
+     height: Math.min(720, Math.max(420, Overlay.overlay ? Overlay.overlay.height - 40 : 720))
+     movable: true
+@@ -127,7 +127,7 @@ DmeDialog {
+             }
+             Flow {
+                 width: body.width
+-                spacing: 6
++                spacing: 8
+                 Repeater {
+                     model: dialog.paletteColours
+                     delegate: Row {
+@@ -207,7 +207,7 @@ DmeDialog {
+                 }
+             }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 DmeButton {
+                     text: "Preview"
+                     enabled: dialog.picture !== ""
+@@ -230,7 +230,7 @@ DmeDialog {
+                 }
+             }
+             Row {
+-                spacing: 10
++                spacing: 12
+                 width: body.width
+                 Rectangle {
+                     width: 260
+@@ -259,7 +259,7 @@ DmeDialog {
+                         model: dialog.lastResult && dialog.lastResult.counts ? dialog.lastResult.counts : []
+                         delegate: Row {
+                             required property var modelData
+-                            spacing: 6
++                            spacing: 8
+                             Rectangle {
+                                 width: 12
+                                 height: 12
+@@ -283,7 +283,7 @@ DmeDialog {
+                         model: dialog.lastResult && dialog.lastResult.unknown ? dialog.lastResult.unknown.slice(0, 12) : []
+                         delegate: Row {
+                             required property var modelData
+-                            spacing: 6
++                            spacing: 8
+                             Rectangle {
+                                 width: 12
+                                 height: 12
+diff --git a/editor/qml/dialogs/CindersSmoothDialog.qml b/editor/qml/dialogs/CindersSmoothDialog.qml
+index f255fd3..ec21636 100644
+--- a/editor/qml/dialogs/CindersSmoothDialog.qml
++++ b/editor/qml/dialogs/CindersSmoothDialog.qml
+@@ -13,9 +13,9 @@ DmeDialog {
+     property var appCtrl: null
+     property string logText: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("smoothEdges")
++    title: mapCtrl.cindersRuleLabel("smoothEdges").replace(/\.\.\./g, "")
+     width: 440
+-    height: 360
++    height: 372
+     movable: true
+     modal: false
+     dim: false
+@@ -51,7 +51,7 @@ DmeDialog {
+         property alias to: spin.to
+         property alias value: spin.value
+         signal edited(int value)
+-        spacing: 6
++        spacing: 8
+         Text {
+             width: 230
+             anchors.verticalCenter: parent.verticalCenter
+@@ -66,14 +66,14 @@ DmeDialog {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Field { label: dialog.mapCtrl.cindersRuleLabel("smoothRounds"); from: 0; to: 8; value: saved.iterations; onEdited: v => saved.iterations = v }
+         Field { label: dialog.mapCtrl.cindersRuleLabel("smoothIsland"); from: 0; to: 500; value: saved.minIsland; onEdited: v => saved.minIsland = v }
+         Field { label: dialog.mapCtrl.cindersRuleLabel("smoothJitter") + " (x10)"; from: 0; to: 20; value: saved.jitter; onEdited: v => saved.jitter = v }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Field { label: "Seed"; from: 1; to: 999999; value: saved.seed; onEdited: v => saved.seed = v }
+             DmeButton {
+                 text: "New"
+@@ -89,7 +89,7 @@ DmeDialog {
+             text: "Only grounds of a ground brush change; house tiles and tiles with a door stay. The changed tiles are bordered again."
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Preview"
+                 enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
+diff --git a/editor/qml/dialogs/CindersSpawnEditDialog.qml b/editor/qml/dialogs/CindersSpawnEditDialog.qml
+index 5fbb82e..00fa48f 100644
+--- a/editor/qml/dialogs/CindersSpawnEditDialog.qml
++++ b/editor/qml/dialogs/CindersSpawnEditDialog.qml
+@@ -16,9 +16,9 @@ DmeDialog {
+     property int creatureCount: 0
+     property string logText: ""
+ 
+-    title: "Edit Spawns in Selection"
++    title: "Edit spawns in selection (Editar spawns na seleção)"
+     width: 420
+-    height: 330
++    height: 344
+     movable: true
+     modal: false
+     dim: false
+@@ -63,7 +63,7 @@ DmeDialog {
+     onOpened: load()
+ 
+     contentItem: Column {
+-        spacing: 10
++        spacing: 12
+         padding: 12
+ 
+         Text {
+@@ -138,16 +138,16 @@ DmeDialog {
+                   + "monster, or to the chosen one only. NPCs are left alone. Ctrl+Z undoes it all."
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersSpawnEditApply"
+-                text: "Apply"
++                text: "Apply (Aplicar)"
+                 enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
+                          && (radiusCheck.checked || timeCheck.checked)
+                 onClicked: dialog.apply()
+             }
+             DmeButton {
+-                text: "Refresh"
++                text: "Refresh (Atualizar)"
+                 onClicked: dialog.load()
+             }
+             DmeButton {
+diff --git a/editor/qml/dialogs/CindersSpawnFillDialog.qml b/editor/qml/dialogs/CindersSpawnFillDialog.qml
+index 152a426..a288a2d 100644
+--- a/editor/qml/dialogs/CindersSpawnFillDialog.qml
++++ b/editor/qml/dialogs/CindersSpawnFillDialog.qml
+@@ -19,9 +19,9 @@ DmeDialog {
+     property string search: ""
+     property string logText: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("spawnFill")
++    title: mapCtrl.cindersRuleLabel("spawnFill").replace(/\.\.\./g, "")
+     width: 470
+-    height: 640
++    height: 652
+     movable: true
+     modal: false
+     dim: false
+@@ -89,7 +89,7 @@ DmeDialog {
+         property alias value: spin.value
+         property alias stepSize: spin.stepSize
+         signal edited(int value)
+-        spacing: 6
++        spacing: 8
+         Text {
+             width: 120
+             anchors.verticalCenter: parent.verticalCenter
+@@ -104,7 +104,7 @@ DmeDialog {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Grid {
+@@ -119,7 +119,7 @@ DmeDialog {
+             Field { label: "Creatures, max"; from: 1; to: 20; value: saved.perSpawnMax; onEdited: v => saved.perSpawnMax = v }
+             Field { label: "Respawn (s)"; from: 1; to: 3600; stepSize: 10; value: saved.respawn; onEdited: v => saved.respawn = v }
+             Row {
+-                spacing: 6
++                spacing: 8
+                 Field { label: "Seed"; from: 1; to: 999999; value: saved.seed; onEdited: v => saved.seed = v }
+                 DmeButton {
+                     text: "New"
+@@ -129,10 +129,10 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeTextField {
+                 width: 260
+-                placeholderText: "Search monsters"
++                placeholderText: "Search monsters (Buscar monstros)"
+                 onTextChanged: dialog.search = text
+             }
+             Text {
+@@ -175,7 +175,7 @@ DmeDialog {
+                   + "violet. Fill lays them in one undo step."
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersSpawnFillPreview"
+                 text: "Preview"
+diff --git a/editor/qml/dialogs/CindersTeleRoomDialog.qml b/editor/qml/dialogs/CindersTeleRoomDialog.qml
+index 8b66ef6..4ca2163 100644
+--- a/editor/qml/dialogs/CindersTeleRoomDialog.qml
++++ b/editor/qml/dialogs/CindersTeleRoomDialog.qml
+@@ -19,9 +19,9 @@ DmeDialog {
+     property var zonesOn: []
+     property var bookmarksOn: []
+ 
+-    title: mapCtrl.cindersRuleLabel("teleportRoom")
++    title: mapCtrl.cindersRuleLabel("teleportRoom").replace(/\.\.\./g, "")
+     width: 560
+-    height: 600
++    height: 616
+     movable: true
+     modal: false
+     dim: false
+@@ -60,7 +60,7 @@ DmeDialog {
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Text {
+@@ -71,7 +71,7 @@ DmeDialog {
+             text: "Select the room (5 x 5 to 64 x 64, one floor). Teleports go on its odd rows and columns, a lane between them; the middle stays free as the arrival; the way back takes the southmost place. (Selecione a sala; um teleporte por destino e um de volta.)"
+         }
+         Row {
+-            spacing: 10
++            spacing: 12
+             Column {
+                 spacing: 2
+                 Text { text: "Hunt zones (Zonas de caça)"; color: "#c9d1d9" }
+@@ -121,7 +121,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 130; anchors.verticalCenter: parent.verticalCenter; text: "Way back (Volta)"; color: "#c9d1d9" }
+             DmeComboBox {
+                 width: 200
+@@ -160,7 +160,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersTeleRoomApply"
+                 text: "Lay the teleports (Colocar)"
+diff --git a/editor/qml/dialogs/CindersThinDialog.qml b/editor/qml/dialogs/CindersThinDialog.qml
+index bf5879a..d630b77 100644
+--- a/editor/qml/dialogs/CindersThinDialog.qml
++++ b/editor/qml/dialogs/CindersThinDialog.qml
+@@ -18,9 +18,9 @@ DmeDialog {
+     property string densityText: ""
+     readonly property var groupNames: appCtrl && appCtrl.customPalettes ? Object.keys(appCtrl.customPalettes).sort() : []
+ 
+-    title: addMode ? mapCtrl.cindersRuleLabel("addDecor") : mapCtrl.cindersRuleLabel("thinDecor")
++    title: (addMode ? mapCtrl.cindersRuleLabel("addDecor") : mapCtrl.cindersRuleLabel("thinDecor")).replace(/\.\.\./g, "")
+     width: 460
+-    height: 400
++    height: 416
+     movable: true
+     modal: false
+     dim: false
+@@ -75,11 +75,11 @@ DmeDialog {
+     onClosed: mapCtrl.cindersClearThin()
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Thin"
+                 checked: !dialog.addMode
+@@ -98,7 +98,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text {
+                 width: 200
+                 anchors.verticalCenter: parent.verticalCenter
+@@ -132,7 +132,7 @@ DmeDialog {
+         }
+         Row {
+             visible: dialog.addMode
+-            spacing: 6
++            spacing: 8
+             Text {
+                 width: 200
+                 anchors.verticalCenter: parent.verticalCenter
+@@ -148,7 +148,7 @@ DmeDialog {
+         }
+         Row {
+             visible: dialog.addMode
+-            spacing: 6
++            spacing: 8
+             Text {
+                 width: 200
+                 anchors.verticalCenter: parent.verticalCenter
+@@ -164,11 +164,11 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text {
+                 width: 200
+                 anchors.verticalCenter: parent.verticalCenter
+-                text: "Seed"
++                text: "Seed (Semente)"
+                 color: "#c9d1d9"
+             }
+             DmeSpinBox {
+@@ -185,7 +185,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Preview"
+                 enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
+diff --git a/editor/qml/dialogs/CindersTownCheckDialog.qml b/editor/qml/dialogs/CindersTownCheckDialog.qml
+index a0a6f08..21eed19 100644
+--- a/editor/qml/dialogs/CindersTownCheckDialog.qml
++++ b/editor/qml/dialogs/CindersTownCheckDialog.qml
+@@ -19,9 +19,9 @@ DmeDialog {
+     property string logText: ""
+     property string townFilter: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("townCheck")
++    title: mapCtrl.cindersRuleLabel("townCheck").replace(/\.\.\./g, "")
+     width: 660
+-    height: 660
++    height: 676
+     movable: true
+     modal: false
+     dim: false
+@@ -47,15 +47,15 @@ DmeDialog {
+         return townFilter === "" ? findings : findings.filter(f => f.town === townFilter);
+     }
+     function scoreColour(score) {
+-        return score >= 90 ? "#7ee787" : score >= 60 ? "#f0a020" : "#f85149";
++        return score >= 90 ? "#3fb950" : score >= 60 ? "#f0a020" : "#f85149";
+     }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text {
+                 anchors.verticalCenter: parent.verticalCenter
+                 text: "Search radius (Raio)"
+@@ -101,7 +101,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 objectName: "cindersTownCheckRun"
+                 text: "Check (Verificar)"
+@@ -178,7 +178,7 @@ DmeDialog {
+                     y: 6
+                     width: 6
+                     height: 6
+-                    radius: 3
++                    radius: 4
+                     color: rowItem.modelData.severity === 0 ? "#f85149" : rowItem.modelData.severity === 1 ? "#f0a020" : "#58a6ff"
+                 }
+                 Column {
+diff --git a/editor/qml/dialogs/CindersVarietyDialog.qml b/editor/qml/dialogs/CindersVarietyDialog.qml
+index c6048c8..8833310 100644
+--- a/editor/qml/dialogs/CindersVarietyDialog.qml
++++ b/editor/qml/dialogs/CindersVarietyDialog.qml
+@@ -14,9 +14,9 @@ DmeDialog {
+     property var appCtrl: null
+     property string logText: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("variety")
++    title: mapCtrl.cindersRuleLabel("variety").replace(/\.\.\./g, "")
+     width: 440
+-    height: 340
++    height: 352
+     movable: true
+     modal: false
+     dim: false
+@@ -46,11 +46,11 @@ DmeDialog {
+     onClosed: mapCtrl.cindersClearVariety()
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text {
+                 width: 150
+                 anchors.verticalCenter: parent.verticalCenter
+@@ -67,7 +67,7 @@ DmeDialog {
+             }
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text {
+                 width: 150
+                 anchors.verticalCenter: parent.verticalCenter
+@@ -108,7 +108,7 @@ DmeDialog {
+             text: "Variants come from brushes.json: the items of a ground brush, the singles of one doodad alternate. Borders, walls and other items stay. The same seed gives the same result."
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Preview"
+                 enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
+diff --git a/editor/qml/dialogs/CindersWallFixDialog.qml b/editor/qml/dialogs/CindersWallFixDialog.qml
+index 44f1f33..3e48ff3 100644
+--- a/editor/qml/dialogs/CindersWallFixDialog.qml
++++ b/editor/qml/dialogs/CindersWallFixDialog.qml
+@@ -15,9 +15,9 @@ DmeDialog {
+     property string logText: ""
+     property string confirmText: ""
+ 
+-    title: mapCtrl.cindersRuleLabel("fixWallsDoors")
++    title: mapCtrl.cindersRuleLabel("fixWallsDoors").replace(/\.\.\./g, "")
+     width: 470
+-    height: 330
++    height: 344
+     movable: true
+     modal: false
+     dim: false
+@@ -49,11 +49,11 @@ DmeDialog {
+     onOpened: { logText = ""; confirmText = ""; }
+ 
+     contentItem: Column {
+-        spacing: 6
++        spacing: 8
+         padding: 12
+ 
+         Row {
+-            spacing: 6
++            spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Joins (Uniões)"; color: "#c9d1d9" }
+             DmeComboBox {
+                 width: 310
+@@ -75,7 +75,7 @@ DmeDialog {
+             text: "Related: a door or a pole (pillar) of any wall, and walls of the same family (\"damaged stone wall\", \"stone wall2\" and \"stone wall\"). A door's line comes from its neighbours: west or east, north or south. Windows and variants that fit stay."
+         }
+         Row {
+-            spacing: 6
++            spacing: 8
+             DmeButton {
+                 text: "Preview"
+                 enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
+@@ -103,16 +103,16 @@ DmeDialog {
+             width: 440
+             height: confirmColumn.implicitHeight + 12
+             color: "#2d2a1e"
+-            border.color: "#d29922"
+-            radius: 3
++            border.color: "#f0a020"
++            radius: 4
+             Column {
+                 id: confirmColumn
+                 x: 6
+                 y: 6
+-                spacing: 6
+-                Text { width: 428; wrapMode: Text.WordWrap; color: "#e3b341"; text: dialog.confirmText }
++                spacing: 8
++                Text { width: 428; wrapMode: Text.WordWrap; color: "#f0a020"; text: dialog.confirmText }
+                 Row {
+-                    spacing: 6
++                    spacing: 8
+                     DmeButton { objectName: "cindersWallFixTurn"; text: "Turn them (Virar)"; onClicked: dialog.run(true, true) }
+                     DmeButton {
+                         text: "Walls only (Só paredes)"

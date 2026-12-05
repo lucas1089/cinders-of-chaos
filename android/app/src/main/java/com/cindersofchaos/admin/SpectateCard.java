@@ -171,7 +171,7 @@ final class SpectateCard {
         lastHealth = "";
         live.setVisibility(View.VISIBLE);
         live.animate(true);
-        say("Conectando a " + n + "...");
+        say("Conectando a " + n + "…");
         final Ssh.Stream s = new Ssh.Stream();
         stream = s;
         final String cmd = a.ctl("cast " + Ssh.sq(n));
@@ -256,14 +256,14 @@ final class SpectateCard {
             switch (t) {
                 case "wait":
                     say("port".equals(j.optString("why"))
-                            ? "A porta de cast não respondeu: o servidor está ligado? Tentando de novo..."
-                            : who + " não está online (ou outro personagem está no cast). Esperando...");
+                            ? "A porta de cast não respondeu: o servidor está ligado? Tentando de novo…"
+                            : who + " não está online (ou outro personagem está no cast). Esperando…");
                     break;
                 case "hello":
-                    say("Ao vivo.");
+                    say("Ao vivo");
                     break;
                 case "resync":
-                    say("Recomeçando a visão (" + j.optString("why") + ")...");
+                    say("Recomeçando a visão (" + j.optString("why") + ")…");
                     break;
                 case "full":
                 case "d":
@@ -286,7 +286,7 @@ final class SpectateCard {
     private void health() {
         String p = live.problem();
         String text = p != null ? "Sprites: " + p
-                : live.dark() ? "Escuro como no jogo (noite ou subsolo). Toque em Luz clara para ver o mapa." : "Ao vivo.";
+                : live.dark() ? "Escuro como no jogo (noite ou subsolo). Toque em Luz clara para ver o mapa." : "Ao vivo";
         if (!text.equals(lastHealth)) {
             lastHealth = text;
             say(text);
@@ -362,7 +362,7 @@ final class SpectateCard {
             return;
         }
         who = n;
-        say("Pedindo a foto de " + n + "...");
+        say("Pedindo a foto de " + n + "…");
         photoB.setEnabled(false);
         a.remote(a.ctl("spectate " + Ssh.sq(n)), 40, (r, e) -> {
             photoB.setEnabled(!running);
@@ -447,7 +447,7 @@ final class SpectateCard {
         info.setText(s.toString());
         info.setVisibility(View.VISIBLE);
         int age = j.optInt("age");
-        say(age > 2 ? String.format(Locale.ROOT, "Foto (de %d s atrás).", age) : "Foto.");
+        say(age > 2 ? String.format(Locale.ROOT, "Foto (de %d s atrás)", age) : "Foto");
         return true;
     }
 

@@ -92,7 +92,7 @@ final class ServerUserInfo {
                 break;
             case VERDICT_RESTART:
                 s.append("A unidade está pronta, mas o motor ainda roda como ").append(engine.isEmpty() ? "root" : engine)
-                        .append(". Falta reiniciar o servidor (Corrigir e reiniciar, ou Painel > Reiniciar em...).");
+                        .append(". Falta reiniciar o servidor (Corrigir e reiniciar, ou Painel > Reiniciar em…).");
                 break;
             case VERDICT_BLOCKED:
                 s.append("Corrigir recusa até o repositório voltar a ser só do root (chown root:root e sem escrita para grupo e outros).");
@@ -121,7 +121,7 @@ final class ServerUserInfo {
                 s.append("A unidade já tinha o usuário.\n");
             } else if (t.startsWith("restart: needed")) {
                 s.append("Falta reiniciar: o motor segue como root até a unidade reiniciar. Use Corrigir e reiniciar, ou "
-                        + "Painel > Reiniciar em... (o salvamento diário não basta).\n");
+                        + "Painel > Reiniciar em… (o salvamento diário não basta).\n");
             } else if (t.startsWith("restart: in ")) {
                 s.append("Reinício marcado, os jogadores foram avisados. Depois toque em Ver e em Log do reinício.\n");
             } else if (t.startsWith("restart: not needed")) {

@@ -280,7 +280,7 @@ impl App {
                 }
                 egui::Grid::new("status_grid")
                     .num_columns(2)
-                    .spacing([28.0, 8.0])
+                    .spacing([24.0, 8.0])
                     .show(ui, |ui| {
                         ui.label(theme::caption("Jogadores"));
                         ui.horizontal(|ui| {
@@ -345,7 +345,7 @@ impl App {
         ui.label(h.headline());
         let online: Vec<Option<f64>> = h.hours.iter().map(|x| x.mean).collect();
         sub_block(ui, "Online por hora (média de cada hora; vazio = sem amostra)", |ui| {
-            bars(ui, &online, h.max_online(), theme::EMBER, 80.0);
+            bars(ui, &online, h.max_online(), theme::TEXT_2, 80.0);
             if let (Some(a), Some(b)) = (h.hours.first(), h.hours.last()) {
                 ui.weak(format!(
                     "{} a {}, hora do servidor. Pico {} em {}.",
@@ -373,7 +373,7 @@ impl App {
                 h.deaths_total,
                 h.deaths_per_play_hour.replace('.', ",")
             ),
-            |ui| bars(ui, &deaths, dmax, theme::WARN, 60.0),
+            |ui| bars(ui, &deaths, dmax, theme::TEXT_2, 60.0),
         );
         let hunt_rows = |v: &[health::Hunt]| -> Vec<Vec<String>> {
             v.iter()
@@ -470,10 +470,10 @@ impl App {
         ));
         let table = |ui: &mut egui::Ui, id: &str, head: &[&str], rows: Vec<Vec<String>>| {
             if rows.is_empty() {
-                ui.weak("Sem linhas.");
+                ui.weak("Sem linhas");
                 return;
             }
-            egui::Grid::new(id).striped(true).spacing([18.0, 2.0]).show(ui, |ui| {
+            egui::Grid::new(id).striped(true).spacing([16.0, 4.0]).show(ui, |ui| {
                 for h in head {
                     ui.strong(*h);
                 }
@@ -633,7 +633,7 @@ impl App {
     fn check_update(&mut self) {
         let tx = self.tx.clone();
         let cfg = self.cfg.clone();
-        self.update_note = "Procurando versão nova...".into();
+        self.update_note = "Procurando versão nova…".into();
         std::thread::spawn(move || {
             let _ = tx.send(Msg::Update(update::check(&cfg, VERSION)));
         });
@@ -836,7 +836,7 @@ impl App {
     fn group_card(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, group: &str, indices: &[usize]) {
         theme::card_full(ui, |ui| {
             ui.label(theme::card_title(group));
-            ui.add_space(2.0);
+            ui.add_space(4.0);
             self.group_rows(ui, ctx, indices);
             match group {
                 "Atualizar servidor" => self.update_card_ui(ui),
@@ -946,7 +946,7 @@ impl App {
         }
         for h in hits {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(h.section.title()).size(18.0).color(theme::GOLD));
+                ui.label(theme::card_title(h.section.title()));
                 if ui.button("Abrir").clicked() {
                     self.go(h.section);
                 }
@@ -984,15 +984,15 @@ impl App {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 let find = ui.add(
                     egui::TextEdit::singleline(&mut self.search)
-                        .hint_text("Buscar (ex.: webhook)")
-                        .margin(egui::vec2(8.0, 6.0))
+                        .hint_text("Buscar")
+                        .margin(egui::vec2(8.0, 8.0))
                         .desired_width(ui.available_width() - 48.0),
                 );
                 let searching = !self.search.trim().is_empty();
                 clear = ui
                     .add_enabled(
                         searching,
-                        egui::Button::new("x").min_size(egui::vec2(28.0, find.rect.height())),
+                        egui::Button::new("×").min_size(egui::vec2(28.0, find.rect.height())),
                     )
                     .on_hover_text("Limpar a busca (Esc)")
                     .clicked();
@@ -1165,8 +1165,8 @@ impl App {
             egui::CentralPanel::default()
                 .frame(
                     egui::Frame::none()
-                        .fill(egui::Color32::from_rgb(19, 15, 13))
-                        .inner_margin(egui::Margin::symmetric(12.0, 10.0)),
+                        .fill(theme::PANEL)
+                        .inner_margin(egui::Margin::symmetric(12.0, 12.0)),
                 )
                 .show(vctx, |ui| self.output_ui(ui, vctx, true));
             if vctx.input(|i| i.viewport().close_requested()) {
@@ -1339,7 +1339,7 @@ impl App {
                 if self.cfg.actor.is_empty() {
                     self.status = "Defina o personagem admin em Config.".into();
                 } else {
-                    self.catalog_note = "Pedindo a lista ao jogo (até 15 s)...".into();
+                    self.catalog_note = "Pedindo a lista ao jogo (até 15 s)…".into();
                     let (cfg, tx, c) = (self.cfg.clone(), self.tx.clone(), ctx.clone());
                     std::thread::spawn(move || {
                         let o = ssh::exec(
@@ -1541,7 +1541,7 @@ impl App {
             }
         });
         if self.poller.paused {
-            ui.colored_label(gold, "Pausado: nada é pedido ao servidor.");
+            ui.colored_label(gold, "Pausado: nada é pedido ao servidor");
         }
         if !self.live_note.is_empty() {
             ui.colored_label(red, &self.live_note);
@@ -1610,7 +1610,7 @@ impl App {
                 .stick_to_bottom(self.live_follow)
                 .show(ui, |ui| {
                     if lines.is_empty() {
-                        ui.weak("Sem linhas.");
+                        ui.weak("Sem linhas");
                     }
                     ui.spacing_mut().item_spacing.y = 2.0;
                     for l in &lines {
@@ -1636,7 +1636,7 @@ impl App {
         );
         ui.horizontal_wrapped(|ui| {
             if ui.button("Listar arquivos").clicked() {
-                self.reload_note = "Pedindo a lista...".into();
+                self.reload_note = "Pedindo a lista…".into();
                 let (cfg, tx, c) = (self.cfg.clone(), self.tx.clone(), ctx.clone());
                 std::thread::spawn(move || {
                     let o = ssh::exec(&cfg, &ssh::ctl_line(&cfg, "reload-files"), 40, None);
@@ -1690,14 +1690,10 @@ impl App {
                 let k = reload::kind(&name);
                 ui.label(reload::note(k));
                 if ui
-                    .add_enabled(
-                        k == reload::Kind::Config,
-                        egui::Button::new(
-                            egui::RichText::new(format!("Recarregar {name}"))
-                                .color(egui::Color32::from_rgb(255, 240, 215)),
-                        )
-                        .fill(theme::EMBER_LO),
-                    )
+                    .add_enabled_ui(k == reload::Kind::Config, |ui| {
+                        theme::primary_button(ui, &format!("Recarregar {name}"))
+                    })
+                    .inner
                     .clicked()
                 {
                     self.reload_start(ctx, &name);
@@ -1742,11 +1738,11 @@ impl App {
     fn settings_ui(&mut self, ui: &mut egui::Ui) {
         theme::card_full(ui, |ui| {
             ui.label(theme::card_title("Servidor"));
-            ui.add_space(2.0);
+            ui.add_space(4.0);
             let w = (ui.available_width() - 250.0).clamp(240.0, 520.0);
             egui::Grid::new("cfg")
                 .num_columns(2)
-                .spacing([20.0, 9.0])
+                .spacing([20.0, 8.0])
                 .min_col_width(210.0)
                 .show(ui, |ui| {
                     let row = |ui: &mut egui::Ui, label: &str, v: &mut String, mono: bool| {
@@ -1970,7 +1966,7 @@ impl eframe::App for App {
                                 ui.colored_label(theme::WARN, format!("Versão nova {} disponível", f.tag));
                                 if theme::primary_button(ui, "Atualizar e reiniciar o app").clicked() {
                                     let (tx, c, cfg) = (self.tx.clone(), ctx.clone(), self.cfg.clone());
-                                    self.update_note = "Baixando...".into();
+                                    self.update_note = "Baixando…".into();
                                     std::thread::spawn(move || {
                                         let _ = tx.send(Msg::Installed(update::install(&cfg, &f, VERSION).map(|_| ())));
                                         c.request_repaint();
@@ -1986,7 +1982,7 @@ impl eframe::App for App {
             .exact_width(236.0)
             .frame(
                 egui::Frame::none()
-                    .fill(egui::Color32::from_rgb(19, 15, 13))
+                    .fill(theme::PANEL)
                     .stroke(egui::Stroke::new(1.0_f32, theme::CARD_EDGE))
                     .inner_margin(egui::Margin::symmetric(12.0, 12.0)),
             )
@@ -1995,13 +1991,13 @@ impl eframe::App for App {
         // edge. While the output has its own window, only the status line stays here.
         let screen_h = ctx.screen_rect().height();
         let out_frame = egui::Frame::none()
-            .fill(egui::Color32::from_rgb(19, 15, 13))
+            .fill(theme::PANEL)
             .stroke(egui::Stroke::new(1.0_f32, theme::CARD_EDGE))
             .inner_margin(egui::Margin {
                 left: 16.0,
                 right: 16.0,
-                top: 10.0,
-                bottom: 10.0,
+                top: 12.0,
+                bottom: 12.0,
             });
         if self.out_window {
             egui::TopBottomPanel::bottom("out_bar")
@@ -2052,7 +2048,7 @@ impl eframe::App for App {
                         ui.label(theme::caption(&format!("{} rodando", self.busy)));
                     }
                 });
-                ui.add_space(6.0);
+                ui.add_space(8.0);
                 egui::ScrollArea::vertical()
                     .id_salt(("main", searching, self.section.key()))
                     .auto_shrink([false, false])
@@ -2076,7 +2072,7 @@ impl eframe::App for App {
                 .show(ctx, |ui| {
                     ui.label(&p.warn);
                     ui.horizontal(|ui| {
-                        go = theme::primary_button(ui, "Executar").clicked();
+                        go = theme::danger_button(ui, "Executar").clicked();
                         if go || ui.button("Cancelar").clicked() {
                             keep = false;
                         }
@@ -2106,7 +2102,7 @@ fn status_label(ui: &mut egui::Ui, status: &str) {
 }
 
 fn sub_block(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
-    ui.add_space(6.0);
+    ui.add_space(8.0);
     ui.label(egui::RichText::new(title).strong().color(theme::TEXT_2));
     add(ui);
 }
@@ -2138,10 +2134,10 @@ fn bars(ui: &mut egui::Ui, values: &[Option<f64>], max: f64, colour: egui::Color
 /// A striped table with a header row.
 fn grid(ui: &mut egui::Ui, id: &str, head: &[&str], rows: Vec<Vec<String>>) {
     if rows.is_empty() {
-        ui.weak("Sem linhas.");
+        ui.weak("Sem linhas");
         return;
     }
-    egui::Grid::new(id).striped(true).spacing([18.0, 2.0]).show(ui, |ui| {
+    egui::Grid::new(id).striped(true).spacing([16.0, 4.0]).show(ui, |ui| {
         for h in head {
             ui.strong(*h);
         }
@@ -2157,7 +2153,7 @@ fn grid(ui: &mut egui::Ui, id: &str, head: &[&str], rows: Vec<Vec<String>>) {
 
 fn players_list(ui: &mut egui::Ui, p: &[Player]) {
     if p.is_empty() {
-        ui.label("Ninguém online.");
+        ui.label("Ninguém online");
     }
     for x in p {
         ui.label(format!("{}  nível {}  {}", x.name, x.level, x.vocation));

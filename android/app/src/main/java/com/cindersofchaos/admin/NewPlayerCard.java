@@ -48,7 +48,7 @@ final class NewPlayerCard {
         copy.setEnabled(false);
         copy.setOnClickListener(v -> a.copy(last, "Copiado: cole no Claude."));
         b.addView(copy, ui.gap(4));
-        summary = ui.text("Toque em Funil ou Pesquisa.");
+        summary = ui.text("Toque em Funil ou Pesquisa");
         summary.setPadding(0, ui.dp(8), 0, 0);
         b.addView(summary);
         out = ui.text("");

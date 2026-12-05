@@ -73,8 +73,8 @@ $card = $data(array($feat('p', '2026-11-20', 5, array('clip' => 'pinnacle', 'tar
 	$feat('n', '2026-11-20', 7, array('headline' => array('en' => 'A <b>"bold"</b> & more', 'pt-BR' => 'Em <i>negrito</i>')))));
 $en = chaos_news_banner_html($card, 'en', $TODAY, $files);
 $pt = chaos_news_banner_html($card, 'pt-BR', $TODAY, $files);
-check(strpos($en, 'id="novidade"') !== false && strpos($en, 'New in the game') !== false && strpos($en, '>NEW<') !== false, 'en: heading and badge');
-check(strpos($pt, 'Novidade no jogo') !== false && strpos($pt, '>NOVO<') !== false && strpos($pt, 'Linha p') !== false && strpos($pt, 'Leia mais') !== false, 'pt-BR: heading, badge, pitch, link');
+check(strpos($en, 'id="novidade"') !== false && strpos($en, 'New in the game') !== false && strpos($en, 'chaos-newbadge">New<') !== false, 'en: heading and badge');
+check(strpos($pt, 'Novidade no jogo') !== false && preg_match('/chaos-newbadge[^"]*">Novo</', $pt) === 1 && strpos($pt, 'Linha p') !== false && strpos($pt, 'Leia mais') !== false, 'pt-BR: heading, badge, pitch, link');
 check(strpos($en, 'plugins/chaos/assets/media/clip-pinnacle.jpg') !== false, 'a recorded clip poster is the picture');
 check(strpos($en, 'plugins/chaos/assets/media/shot-rift.jpg') !== false, 'a clip not recorded shows the still of its slot');
 check(substr_count($en, '<img ') === 2 && substr_count($en, 'loading="lazy"') === 2 && substr_count($en, 'alt=""') === 2, 'a card with no picture has no image; pictures lazy, decorative');
@@ -135,7 +135,7 @@ $newIds = array('e1' => true);
 $weekHtml = chaos_news_week_html($regroup['weeks'][0], 'en', $newIds);
 check(substr_count($weekHtml, 'chaos-newbadge') === 1 && strpos($weekHtml, 'chaos-newsitem--new') !== false, 'the news page: the badge on the entry in the set, not on the other');
 check(strpos(chaos_news_week_html($regroup['weeks'][0], 'en'), 'chaos-newbadge') === false, 'no set: no badge');
-check(strpos(chaos_news_entry_html($regroup['weeks'][0]['entries'][0], 'pt-BR', true, true), '>NOVO<') !== false, 'pt-BR badge');
+check(preg_match('/chaos-newbadge[^"]*">Novo</', chaos_news_entry_html($regroup['weeks'][0]['entries'][0], 'pt-BR', true, true)) === 1, 'pt-BR badge');
 $home = chaos_news_home_html($regroup, 'en', 3, $newIds);
 check(substr_count($home, 'chaos-newbadge') === 1 && strpos($home, 'chaos-newshome__item') !== false, 'the front page block: the badge on the fresh entry');
 check(strpos(chaos_news_home_html($regroup, 'en', 3), 'chaos-newbadge') === false, 'the block: no set, no badge');
@@ -147,10 +147,10 @@ $nav = '<ul class="sh-nav-list"><li><a href="page?plugin=chaos&amp;p=news"><i cl
 	. '<h3><a href="page?plugin=chaos&amp;p=news#news-x">Entry</a></h3><a href="page?plugin=chaos&amp;p=newsletter">other</a>';
 $freshLive = $data(array($feat('a', '2026-11-20')));
 $out = chaos_news_menu_badge($nav, 'en', $freshLive, $TODAY);
-check(substr_count($out, '<span class="chaos-newbadge') === 2 && strpos($out, 'What is New <span class="chaos-newbadge chaos-newbadge--menu">NEW</span></a>') !== false, 'the menu items that lead to the news page get the badge');
+check(substr_count($out, '<span class="chaos-newbadge') === 2 && strpos($out, 'What is New <span class="chaos-newbadge chaos-newbadge--menu">New</span></a>') !== false, 'the menu items that lead to the news page get the badge');
 check(strpos($out, 'All the news</a>') !== false && strpos($out, 'Entry</a>') !== false && strpos($out, 'other</a>') !== false && strpos($out, 'Patch Notes</a>') !== false, 'our buttons, the entry link and other pages stay as they were');
 check(chaos_news_menu_badge($out, 'en', $freshLive, $TODAY) === $out, 'no second badge');
-check(strpos(chaos_news_menu_badge($nav, 'pt-BR', $freshLive, $TODAY), '>NOVO<') !== false, 'pt-BR menu badge');
+check(preg_match('/chaos-newbadge[^"]*">Novo</', chaos_news_menu_badge($nav, 'pt-BR', $freshLive, $TODAY)) === 1, 'pt-BR menu badge');
 check(chaos_news_menu_badge($nav, 'en', $data(array($feat('a', '2026-09-01'))), $TODAY) === $nav, 'nothing fresh: the page is untouched');
 check(chaos_news_menu_badge($nav, 'en', chaos_news_live($data(array($gated('g', 'flag:nope'))), $TODAY, array()), $TODAY) === $nav, 'a gated entry gives no badge');
 check(chaos_news_menu_badge('<html>no link</html>', 'en', $freshLive, $TODAY) === '<html>no link</html>', 'a page with no link is untouched');
@@ -159,7 +159,7 @@ check(chaos_news_menu_badge('<html>no link</html>', 'en', $freshLive, $TODAY) ==
 $targets = chaos_news_fresh_targets($data(array($feat('a', '2026-11-20', 5, array('target' => 'guide:bosses')), $feat('b', '2026-09-01', 5, array('target' => 'guide:rift')), $feat('c', '2026-11-20', 5, array('target' => 'serverinfo:endgame')))), $TODAY);
 check($targets === array('guide:bosses' => true, 'serverinfo:endgame' => true), 'the targets of the fresh entries only');
 $cardHtml = chaos_guide_card_html('bosses', array('title' => array('en' => 'Bosses'), 'rows' => array()), null, array('rows' => array()), 'en', true);
-check(strpos($cardHtml, 'chaos-guide-card--new') !== false && strpos($cardHtml, '>NEW<') !== false && strpos(chaos_guide_card_html('bosses', array('title' => array('en' => 'Bosses'), 'rows' => array()), null, array('rows' => array()), 'en'), 'chaos-newbadge') === false, 'a guide card: the tag only when asked');
+check(strpos($cardHtml, 'chaos-guide-card--new') !== false && preg_match('/chaos-newbadge[^"]*">New</', $cardHtml) === 1 && strpos(chaos_guide_card_html('bosses', array('title' => array('en' => 'Bosses'), 'rows' => array()), null, array('rows' => array()), 'en'), 'chaos-newbadge') === false, 'a guide card: the tag only when asked');
 
 // ---------------------------------------------------------------- the pages, with the clock and the flags set
 function render(string $kind, string $lang, string $today, array $live = array()): string {
@@ -188,7 +188,7 @@ $homePt = render('home', 'pt-BR', $T);
 check(strpos($home, 'id="novidade"') !== false && substr_count($home, 'chaos-novelty__card') === 3, 'the front page shows the banner with three cards today');
 check(strpos($home, 'Loot bursts out of every kill') < strpos($home, 'Four Ascended pinnacle bosses') && strpos($home, 'Four Ascended pinnacle bosses') < strpos($home, 'The Greater Rift has no end') && strpos($home, 'Waystone tiers XVI to XXV') === false, 'shipped data: loot explosion, pinnacle bosses, Greater Rift (the ranks), the fourth waits');
 check(strpos($home, 'chaos-hero') < strpos($home, 'id="novidade"') && strpos($home, 'id="novidade"') < strpos($home, 'id="trailer"') && strpos($home, 'id="novidade"') < strpos($home, 'id="novidades"'), 'order: hero, banner, trailer, the news block');
-check(strpos($homePt, 'Novidade no jogo') !== false && strpos($homePt, 'O loot explode de cada abate') !== false && strpos($homePt, '>NOVO<') !== false, 'pt-BR front page');
+check(strpos($homePt, 'Novidade no jogo') !== false && strpos($homePt, 'O loot explode de cada abate') !== false && preg_match('/chaos-newbadge[^"]*">Novo</', $homePt) === 1, 'pt-BR front page');
 check(strpos($home, 'Spells now have ranks') === false && strpos($home, 'Spell combos') === false && strpos($home, 'Combos de magia') === false, 'the spell entries are not shown while the system is off');
 check(strpos($home, 'Warning') === false && strpos($home, 'Fatal') === false && strpos($home, 'Notice') === false, 'no PHP message on the front page');
 check(strpos(render('home', 'en', '2026-12-25'), 'id="novidade"') === false, 'a month on the banner is gone');
@@ -206,12 +206,12 @@ check(substr_count($newsOn, 'chaos-newbadge') === 6, 'the badge on the two featu
 check(strpos(render('news', 'en', '2026-12-25'), 'chaos-newbadge') === false, 'a month on no badge');
 
 $guide = render('guide', 'en', $T);
-check(strpos($guide, 'id="card-bosses"') !== false && preg_match('/id="card-bosses">\s*<h3[^>]*>[^<]*<span class="chaos-newbadge chaos-newbadge--tag">NEW<\/span>/', $guide) === 1 && substr_count($guide, '<span class="chaos-newbadge') === 3, 'the guide: a NEW tag on the cards the fresh entries point at (autoloot, bosses, rift)');
-check(strpos(render('guide', 'pt-BR', $T), '>NOVO<') !== false && strpos(render('guide', 'en', '2026-12-25'), 'chaos-newbadge') === false, 'the guide: NOVO in Portuguese, no tag a month on');
+check(strpos($guide, 'id="card-bosses"') !== false && preg_match('/id="card-bosses">\s*<h3[^>]*>[^<]*<span class="chaos-newbadge chaos-newbadge--tag">New<\/span>/', $guide) === 1 && substr_count($guide, '<span class="chaos-newbadge') === 3, 'the guide: a NEW tag on the cards the fresh entries point at (autoloot, bosses, rift)');
+check(preg_match('/chaos-newbadge[^"]*">Novo</', render('guide', 'pt-BR', $T)) === 1 && strpos(render('guide', 'en', '2026-12-25'), 'chaos-newbadge') === false, 'the guide: Novo in Portuguese, no tag a month on');
 check(preg_match('/id="card-spellbook">\s*<h3[^>]*>[^<]*<span class="chaos-newbadge/', render('guide', 'en', $T, array('spell_upgrades' => true))) === 1, 'the spellbook card is tagged once the spell entries are live');
 check(preg_match('/id="card-spellbook">\s*<h3[^>]*>[^<]*<span class="chaos-newbadge/', $guide) === 0, 'and not before');
 $info = render('serverinfo', 'en', $T);
-check(preg_match('/id="endgame">\s*<h2[^>]*>Endgame <span class="chaos-newbadge chaos-newbadge--tag">NEW<\/span>/', $info) === 1 && substr_count($info, '<span class="chaos-newbadge') === 1, 'the server info page: a tag on the Endgame section');
+check(preg_match('/id="endgame">\s*<h2[^>]*>Endgame <span class="chaos-newbadge chaos-newbadge--tag">New<\/span>/', $info) === 1 && substr_count($info, '<span class="chaos-newbadge') === 1, 'the server info page: a tag on the Endgame section');
 check(strpos(render('serverinfo', 'en', '2026-12-25'), 'chaos-newbadge') === false, 'the server info page: no tag a month on');
 
 // ---------------------------------------------------------------- the shipped data
@@ -259,11 +259,11 @@ foreach (array('.chaos-newbadge', '.chaos-novelty', '.chaos-novelty__grid', '.ch
 	check(strpos($css, $sel) !== false, "css rule $sel");
 }
 check(preg_match('/@media \(max-width: 900px\) \{ \.chaos-novelty__grid/', $css) === 1, 'the banner is one column on a phone');
-check(preg_match('/prefers-reduced-motion: reduce\) \{\s*\.chaos-newbadge \{ animation: none/', $css) === 1 && preg_match('/prefers-reduced-motion: no-preference\) \{\s*\.chaos-newbadge \{ animation/', $css) === 1, 'the pulse only without reduced motion');
+check(strpos($css, 'chaos-newbadge-glow') === false && preg_match('/\.chaos-newbadge[^{]*\{[^}]*animation/', $css) === 0, 'the badge does not pulse');
 $new = substr($css, strpos($css, 'featured news (O688'));
 check(strpos($new, 'http') === false && strpos($new, '@import') === false, 'the new css loads nothing external');
 $table = require $plugin . '/i18n/pt-BR.php';
-foreach (array('NEW', 'New in the game', 'In the guide', 'On the server info page', 'Read more') as $k) {
+foreach (array('New', 'New in the game', 'In the guide', 'On the server info page', 'Read more') as $k) {
 	check(isset($table[$k]) && $table[$k] !== '' && chaos_no_dashes($table[$k]), "pt-BR text for '$k'");
 }
 check(chaos_no_dashes((string)file_get_contents($plugin . '/news_lib.php')) && chaos_no_dashes((string)file_get_contents($plugin . '/news/news_data.json')), 'no em or en dash in the library and the data');

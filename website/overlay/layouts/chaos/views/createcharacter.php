@@ -51,7 +51,7 @@ foreach ($lines as $base => $line) {
 						$img = ($line['icon'] !== '' && function_exists('znote_plugin_asset')) ? znote_plugin_asset('chaos', 'img/class-' . $line['icon'] . '.png') : ''; ?>
 						<label class="chaos-pick">
 							<input type="radio" name="selected_vocation" value="<?= (int)$id ?>"<?= ($posted === $id || ($i === 0 && !in_array($posted, $offered, true))) ? ' checked' : '' ?>>
-							<div class="chaos-class<?= $line['lock'] !== '' ? ' is-unlocked' : '' ?>">
+							<div class="chaos-class<?= $line['lock'] !== '' ? ' is-unlocked' : '' ?>"<?= $line['lock'] !== '' ? ' data-label="' . $h(function_exists('chaos_t') ? chaos_t('Unlocked') : 'Unlocked') . '"' : '' ?>>
 								<?php if ($img !== ''): ?><img src="<?= $h($img) ?>" alt=""><?php endif; ?>
 								<div class="chaos-class__name"><?= $h($line['name']) ?></div>
 								<div class="chaos-class__plays"><?= $h($line['plays']) ?></div>
