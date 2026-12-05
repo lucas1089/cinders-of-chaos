@@ -42556,3 +42556,23 @@ false the opcode answers nothing, no query runs, no hook gives points, no NPC is
   `realm war off`). Closed check `closed_realmwar`: one rift of tier 15, the gain against `realm_war_model.py`
   `expected_gain` (day / week roll, cap). Guided row of the same name, SKIP "realm war off" while off. Tests:
   `tools/tester_checks_test.py` (RealmWarClosed), `tools/tester_guided_test.py`, `tests/tester_helper_test.lua`.
+
+## Combat feel (O872) (`data/scripts/chaos/combat_feel_core.lua`, `combat_feel_config.lua`, `combat_feel.lua`)
+
+Owner decision 2026-12-05. The server part of the combat feel; the client part is in client/MANIFEST.md "Combat feel (O872)".
+
+- **Killing element and overkill.** `combat_fx.lua`'s read-only health change event notes each monster's last hit
+  (`ChaosCombatFeel.noteHit`: attacker, element of the bigger damage part, damage, health before; 3 s, at most 4000 notes).
+  `cosmetics.lua` takes the note at the death. The kill message `kdis` of the cosmetics opcode 225 gets `e` (element), `k` = 1
+  when the hit went past the remaining health by at least half the maximum health (monsters of 50 health or more) and `b`, the
+  burst effect of the element (`ChaosVfx`). No new opcode: the existing message grows, the opcode collision check is unchanged.
+- **Free death for every monster.** When no paid dissolve plays, the killer gets a free one (`f` = 1, no tint, no overlay,
+  speed 0.75) whose mode follows the element: fire burn, ice frost, energy pixels, earth melt (sand below pair 73), death vapour
+  (void below pair 73), holy gold, physical ash, drains void. Only modes the server knows are sent. The paid O563 dissolve keeps
+  its tint, overlay and plain effect and also carries `e`, `k`, `b`. Switch: `combat_feel_config.lua` `enabled`.
+- **Movement step of every class.** Flickerdash (spell 232, `data/spells/chaos/shared/blink_dash.lua`) is the step: all 21
+  vocations, up to 4 tiles in the facing direction, cooldown 6 s, no damage, not aggressive (no PvP fight, no skull). It stops at
+  walls, creatures, floor changes, teleports, fields and protection zones (`ChaosSpell.isFreeTile`) and is refused while rooted
+  (O872). No new spell, so the attack counts, the class access, the spell icons and the PvP model are unchanged.
+
+Tests: `tests/combat_feel_test.lua`, `tests/cosmetics_test.lua` (section O872), `tests/dash_test.lua`, all in the server loop.

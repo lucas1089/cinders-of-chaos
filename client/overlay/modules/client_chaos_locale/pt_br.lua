@@ -4333,6 +4333,13 @@ ChaosLocaleStrings['pt-BR'] = {
   -- HD effects (O801, base patch 0220, game_hdfx)
   ["HD effects"] = "Efeitos em HD",
   ["Spell effects and missiles are drawn from smooth HD animations instead of their pixel pictures.\nOff draws the original effects."] = "Os efeitos de magia e os projéteis são desenhados com animações suaves em HD no lugar das imagens em pixel.\nDesligado desenha os efeitos originais.",
+  -- combat feel (O872, base patch 0230, game_visualfx and game_killdissolve)
+  ["Hit stop"] = "Pausa no impacto",
+  ["Your critical hits and killing blows hold the monster for a split second and nudge the view toward it.\nOnly the picture pauses: the game never waits for it."] = "Seus golpes críticos e golpes finais seguram o monstro por uma fração de segundo e empurram a visão na direção dele.\nSó a imagem pausa: o jogo nunca espera por isso.",
+  ["How long the hold lasts (30 to 60 thousandths of a second) and how far the view moves."] = "Quanto tempo a pausa dura (30 a 60 milésimos de segundo) e quanto a visão se move.",
+  ["Hit stop strength: %s%%"] = "Força da pausa no impacto: %s%%",
+  ["Element deaths"] = "Mortes por elemento",
+  ["A monster you finish dies by the element of the blow: fire burns it to ash, ice shatters it, energy\ntears it apart, poison melts it and death turns it to smoke. A huge blow also bursts. A kill effect\nyou wear from the store or an achievement still shows instead."] = "Um monstro que você finaliza morre pelo elemento do golpe: o fogo o reduz a cinzas, o gelo o estilhaça, a energia\no desfaz em pedaços, o veneno o derrete e a morte o transforma em fumaça. Um golpe enorme também explode. Um efeito\nde abate que você usa da loja ou de uma conquista continua aparecendo no lugar.",
   ["HD minimap"] = "Minimapa em HD",
   ["The explored map is drawn from small pictures of the real ground, walls and trees, with shadows and moving water and lava.\nThis shows from 2 pixels per tile up (zoom in once). The flat colours come back when this is off."] = "O mapa explorado é desenhado com pequenas imagens do chão, das paredes e das árvores de verdade, com sombras e água e lava em movimento.\nIsto aparece a partir de 2 pixels por tile (aproxime o zoom uma vez). As cores chapadas voltam quando isto está desligado.",
   ["Monsters on the minimap"] = "Monstros no minimapa",

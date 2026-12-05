@@ -113,8 +113,101 @@ local function startShake(amp)
   if not shakeEvent then shakeEvent = cycleEvent(shakeStep, 16) end
 end
 
+-- ---------------------------------------------------------------- hit stop (O872)
+-- The local player's critical hits and killing blows: the struck creature is held for 30-60 ms (a white flash held when the
+-- hit flash option is off, a small scale pop by Creature:setDrawScale of base patch 0020, restored after the hold) and the map
+-- picture nudges a few pixels toward it and eases back (UIMap.setShake of base patch 0126; a shake of a hit taken wins). On a
+-- kill game_killdissolve asks onKillStop for the hold and keeps the dying sprite's first frame for it. Timing and sizes:
+-- hitstop_logic.lua. Option hitStop (default on) and the slider hitStopIntensity (Options > Graphics > Effects, base patch
+-- 0230). Visual only: nothing here touches the game.
+local HS = HitStopLogic
+local stopState = HS.newState()
+local stopEvent = nil
+local stopPlan = nil
+local stopIntensity = nil   -- the slider, read once and kept; onOption refreshes it
+local popRestore = {}       -- creature id -> {scale, event}
+
+local function intensityValue()
+  if stopIntensity == nil then
+    local ok, v = pcall(function()
+      local cs = modules.client_settings
+      return cs and cs.getOption and cs.getOption('hitStopIntensity') or nil
+    end)
+    stopIntensity = HS.intensity(ok and v or nil)
+  end
+  return stopIntensity
+end
+
+local function endNudge()
+  if stopEvent then removeEvent(stopEvent); stopEvent = nil end
+  stopPlan = nil
+  if not shakeEvent then setShake(0, 0) end
+end
+
+local function nudgeStep()
+  if shakeEvent or not stopPlan then endNudge() return end
+  local x, y, done = HS.offset(stopPlan, now())
+  setShake(x, y)
+  if done then endNudge() end
+end
+
+local function popCreature(creature, plan)
+  if not creature.setDrawScale or not creature.getDrawScale or plan.pop <= 1 then return end
+  local id = creature:getId()
+  local held = popRestore[id]
+  local base = held and held.scale or creature:getDrawScale()
+  if held and held.event then removeEvent(held.event) end
+  creature:setDrawScale(base * plan.pop)
+  local entry = { scale = base }
+  entry.event = scheduleEvent(function()
+    popRestore[id] = nil
+    pcall(creature.setDrawScale, creature, base)
+  end, plan.hold)
+  popRestore[id] = entry
+end
+
+local function clearPops()
+  for _, e in pairs(popRestore) do
+    if e.event then removeEvent(e.event) end
+  end
+  popRestore = {}
+end
+
+-- kind 'crit' | 'kill' | 'overkill'; creature = the struck creature (nil on a kill: the dying sprite is game_killdissolve's);
+-- pos = its tile. -> the hold in ms (0: no stop)
+local function hitStop(kind, creature, pos)
+  if not optionValue('hitStop') then return 0 end
+  local player = g_game.getLocalPlayer()
+  local plan = HS.start(stopState, now(), kind, { intensity = intensityValue(),
+    from = player and player:getPosition() or nil, to = pos })
+  if not plan then return 0 end
+  if creature then
+    if creature.flashHit and not optionValue('hitFlash') then pcall(creature.flashHit, creature, L.FLASH.white, plan.hold) end
+    pcall(popCreature, creature, plan)
+  end
+  if plan.px > 0 and UIMap and UIMap.setShake and not shakeEvent then
+    stopPlan = plan
+    if not stopEvent then stopEvent = cycleEvent(nudgeStep, 16) end
+    nudgeStep()
+  end
+  return plan.hold
+end
+
+-- game_killdissolve: the local player's killing blow (the server's kill message names the killer, O872) -> the hold in ms
+function onKillStop(creatureId, pos, overkill)
+  local ok, hold = pcall(hitStop, overkill and 'overkill' or 'kill', nil, pos)
+  return ok and tonumber(hold) or 0
+end
+
+local function hitStopOnImpact(mode, typeId, creatureId, pos)
+  if mode ~= L.MODE.DAMAGE_DEALT or typeId ~= L.TYPE.CRITICAL then return end
+  local creature = creatureId and creatureId ~= 0 and g_map.getCreatureById(creatureId) or nil
+  hitStop('crit', creature, pos or (creature and creature:getPosition()) or nil)
+end
+
 -- ---------------------------------------------------------------- hit flash and shake: one hook
 local function onImpactText(thing, text, mode, typeId, value, percent, creatureId, pos)
+  pcall(hitStopOnImpact, mode, typeId, creatureId, pos)
   local flashOn = optionValue('hitFlash')
   local shakeOn = optionValue('screenShake')
   if not flashOn and not shakeOn then return false end
@@ -615,6 +708,11 @@ function onOption(name, value)
     applyCooldownPulse()
   elseif name == 'screenShake' and value == false then
     stopShake()
+  elseif name == 'hitStopIntensity' then
+    stopIntensity = HS.intensity(value)
+  elseif name == 'hitStop' and value == false then
+    endNudge()
+    clearPops()
   end
 end
 
@@ -650,6 +748,9 @@ local function onGameStart()
 end
 
 local function onGameEnd()
+  endNudge()
+  clearPops()
+  stopState = HS.newState()
   if ChaosCooldownPulse then ChaosCooldownPulse.clear() end
   moodClear()
   stopShake()
@@ -702,6 +803,8 @@ function init()
 end
 
 function terminate()
+  endNudge()
+  clearPops()
   if ChaosCooldownPulse then ChaosCooldownPulse.terminate() end
   if handlers.game then disconnect(g_game, handlers.game) end
   if handlers.map then disconnect(g_map, handlers.map) end

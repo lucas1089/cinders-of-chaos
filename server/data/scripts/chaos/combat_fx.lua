@@ -305,6 +305,10 @@ function M.onHit(creature, attacker, primaryDamage, primaryType, secondaryDamage
 	if (primaryDamage or 0) == 0 and (secondaryDamage or 0) == 0 then
 		return
 	end
+	-- O872: the killing hit of the free element death (combat_feel.lua; read only, nothing changes the hit)
+	if ChaosCombatFeel and ChaosCombatFeel.noteHit then
+		pcall(ChaosCombatFeel.noteHit, creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+	end
 	local pos = creature:getPosition()
 	local src = attacker:getId()
 	if ChaosStatusFx and ChaosStatusFx.STATUS_FX then

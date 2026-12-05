@@ -45,7 +45,9 @@
 --                     kdis {i = creature id, x, y, z, m = dissolve mode, t = tint (absent 0), o = {l = look type, h, b, g, f = colours,
 --                     a = addons}, d = direction, v = {id, dx, dy} the plain effect, p = {id, dx, dy} the mode's ground
 --                     overlay of client pair 73 (O597, absent below it)}  (a dissolve kill near the player, O563;
---                     client game_killdissolve; an old client ignores it)
+--                     client game_killdissolve; an old client ignores it). O872 adds w = the killer's creature id (its client
+--                     plays the hit stop), e = the killing element, k = 1 overkill with b = {id, dx, dy} its burst, and for the
+--                     free element death of every monster f = 1, s = the speed share (no v, p or t: those are the paid look's)
 --                     result {ok, text}
 -- Staff: /cosmetic <character>, <key | all>[, revoke]   /cosmetic <character>, sync   (achievement cosmetics and the
 -- reward track of achievements.lua: granted at login, when the window opens and after new achievement unlocks)
@@ -68,6 +70,10 @@ if ChaosVfx and not ChaosVfx.bone_burst then
 end
 if not ChaosFx then
 	pcall(dofile, "data/lib/chaos_fx.lua")
+end
+-- O872: the killing element and the overkill of the free element death (combat_feel.lua, no event of its own)
+if not ChaosCombatFeel then
+	pcall(dofile, "data/scripts/chaos/combat_feel.lua")
 end
 
 ChaosCosmeticsConfig = dofile("data/scripts/chaos/cosmetics_config.lua")
@@ -791,16 +797,23 @@ end
 -- cfg.dissolve.maxViewers viewers; false (the caller plays the plain effect) when over those, when the monster has no
 -- creature look or when nobody can be told.
 local dissolveRate = {} -- killer id -> {sec, n}
-function M.dissolve(creature, killer, a)
-	local dis = a and a.killdis
+-- dis = {mode, tint}; free = the free element death of O872 (no paid dissolve worn: no plain effect, no ground overlay, no
+-- tint, a shorter play); note = the killing hit of combat_feel.lua (element, overkill) or nil
+function M.dissolve(creature, killer, a, note, free)
+	local dis
+	if free then
+		dis = {mode = ChaosCombatFeel and ChaosCombatFeel.modeOf(note) or nil, tint = 0}
+	else
+		dis = a and a.killdis
+	end
 	local d = cfg.dissolve
-	if not dis or not d or not creature or not killer then
+	if not dis or not dis.mode or not d or not creature or not killer then
 		return false
 	end
 	local pos = creature:getPosition()
 	local okOutfit, outfit = pcall(function() return creature:getOutfit() end)
-	local entry = ChaosVfx and a.killfx and ChaosVfx[a.killfx] or nil
-	local over = ChaosStatusVfxIds and ChaosStatusVfxIds.on and ChaosStatusVfxIds.kill[dis.mode] or nil
+	local entry = not free and ChaosVfx and a.killfx and ChaosVfx[a.killfx] or nil
+	local over = not free and ChaosStatusVfxIds and ChaosStatusVfxIds.on and ChaosStatusVfxIds.kill[dis.mode] or nil
 	local msg = okOutfit and K.dissolvePayload(cfg, creature:getId(), pos, dis.mode, dis.tint, outfit,
 		creature.getDirection and creature:getDirection() or 2, entry, over)
 	if not msg then
@@ -808,6 +821,10 @@ function M.dissolve(creature, killer, a)
 	end
 	if not K.dissolveAllowed(cfg, dissolveRate, killer:getId(), os.time()) then
 		return false
+	end
+	-- O872: the element, the overkill burst and the killer (its client plays the hit stop) ride on the same message
+	if ChaosCombatFeel and ChaosCombatFeel.decorate then
+		ChaosCombatFeel.decorate(msg, note, killer:getId(), free)
 	end
 	local near = {}
 	local list = Game.getSpectators and Game.getSpectators(pos, false, true, d.range.x, d.range.x, d.range.y, d.range.y) or {killer}
@@ -836,13 +853,24 @@ function death.onDeath(creature, corpse, killer, mostDamageKiller, lastHitUnjust
 		return true
 	end
 	local a = M.active[killer:getId()]
+	-- O872: the killing hit (element, overkill) of the free element death; nil when it is not known
+	local note = ChaosCombatFeel and ChaosCombatFeel.take and ChaosCombatFeel.take(creature, killer) or nil
+	local paid = false
 	if a and a.killfx and Vfx then
-		local okD, sentD = pcall(M.dissolve, creature, killer, a)
+		local okD, sentD = pcall(M.dissolve, creature, killer, a, note, false)
 		if not okD then
 			print("[Chaos cosmetics] dissolve failed: " .. tostring(sentD))
 		end
-		if not (okD and sentD) then
+		paid = okD and sentD
+		if not paid then
 			Vfx(creature:getPosition(), a.killfx)
+		end
+	end
+	-- the free element death of every monster (O872): the paid dissolve above is the premium look on top of it
+	if not paid and ChaosCombatFeel and ChaosCombatFeel.config and ChaosCombatFeel.config.enabled then
+		local okF, errF = pcall(M.dissolve, creature, killer, a, note, true)
+		if not okF then
+			print("[Chaos cosmetics] element death failed: " .. tostring(errF))
 		end
 	end
 	return true

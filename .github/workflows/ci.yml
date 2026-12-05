@@ -1212,6 +1212,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/tooltip_clamp_patch_test.py
 
+      - name: Combat feel options (base patch 0230, O872)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/combat_feel_patch_test.py
+
       - name: HD sprite overlay maths (C++; header from base patch 0196)
         if: env.CI_ALL == 'true'
         run: |
@@ -1817,6 +1821,10 @@ jobs:
       - name: Combo chimes match their generator (gen_combo_sounds.py, game_spellranks, O686 phase 6)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/gen_combo_sounds.py --check
+
+      - name: Heavy hit sounds match their generator (gen_heavy_hit_sounds.py, game_chaossound, O872)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/gen_heavy_hit_sounds.py --check
 
       - name: Liquid orb art is up to date (gen_orb_art.py, one ring and mask per orb size at 2x)
         if: env.CI_ALL == 'true'
