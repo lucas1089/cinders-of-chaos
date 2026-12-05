@@ -82,6 +82,9 @@ function X.validate(cfg, corpseCfg)
 	if type(cfg.clientAnim) ~= "boolean" then
 		out[#out + 1] = "clientAnim must be true or false"
 	end
+	if cfg.lean ~= nil and type(cfg.lean) ~= "boolean" then
+		out[#out + 1] = "lean must be true, false or absent" -- O869
+	end
 	if type(cfg.flightMul) ~= "table" then
 		out[#out + 1] = "flightMul must be a table"
 	else

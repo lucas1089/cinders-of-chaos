@@ -1447,15 +1447,22 @@ ok(lf:find("function F.onExploded", 1, true) and lf:find("function F.killOf", 1,
 ok(lf:find("kill.exploded", 1, true), "an exploded kill draws no kill beam (the client beams the ground rows)")
 -- O749: every auto step asks the one rule (the glue of each is tested in its own file: pouches_test, autosell_test, lootfilter_test)
 do
+	-- O869 (the lean loot chain): the one decision (decideItem) asks the rule first, the snapshot holds every item that is not
+	-- autolooted (explode, show, hide) back from the pouches and the base autoloot list, the pickup takes only "loot"
+	local decide = lf:match("local function decideItem%(.-\nend\n")
+	ok(decide and decide:find("LX.mustExplodeItem(item, corpse)", 1, true) and decide:find("F.decide(info, s.routes", 1, true),
+		"the decision asks the explosion rule, then the routes")
 	local snap = lf:match("local function snapshot%(.-\nend\n")
-	ok(snap and snap:find("LX.mustExplodeItem(item, corpse)", 1, true) and snap:find("explode or F.autoloot", 1, true),
-		"the loot filter snapshot (2.5) holds every item that must fly back from the pouches, the base autoloot list and the Rarity Autoloot")
+	ok(snap and snap:find("decideItem(item, info, s, c, corpse)", 1, true) and snap:find('elseif a ~= "loot" then', 1, true),
+		"the loot filter snapshot (2.5) holds every item that is not autolooted back from the pouches and the base autoloot list")
+	ok(snap and snap:find("ChaosAutoSell.sellItems(owner, sell)", 1, true), "the snapshot sells the items routed to sell")
 	ok(snap and snap:find("bag:getSize() >= bag:getCapacity()", 1, true), "a full hold bag gets another one")
 	local pick = lf:match("local function pickup%(.-\nend\n")
-	ok(pick and pick:find("info.explode = LX", 1, true), "the Rarity Autoloot (3.5) asks the rule too")
+	ok(pick and pick:find('decideItem(item, info, current.s, c, corpse) == "loot"', 1, true), "the autoloot (3.5) takes only loot items")
+	ok(lf:find("function F.flies(item, corpse)", 1, true), "the explosion asks the filter what flies")
 	ok(lf:find("ChaosCardsCore.isCard(id)", 1, true) and lf:find("info.power = true", 1, true), "a card glows and beams as a legendary power")
 	ok(readFile("data/scripts/chaos/pouches.lua"):find("ChaosLootExplosion.mustExplodeItem(item, corpse)", 1, true), "the pouch step asks it")
-	ok(readFile("data/scripts/chaos/autosell.lua"):find("ChaosLootExplosion.mustExplodeItem(item, corpse)", 1, true), "the kill sale asks it")
+	ok(not readFile("data/scripts/chaos/autosell.lua"):find("sellCb:register", 1, true), "O869: no kill sale step of its own")
 end
 -- the ground labels
 local gl = readFile("data/scripts/chaos/groundloot.lua")
@@ -1718,6 +1725,62 @@ do
 	ok(not T.cardLeft, "but the card flew")
 	ChaosCardsCore = T.savedCards
 	X.setAnim(T.killer, false)
+end
+
+-- 9. O869 (owner 2026-12-05, the lean loot chain): only what the loot filter routes to "explode" (Rare by default) and the
+-- alwaysExplode items fly; everything else left in the bag stays there (the fallback container). X.explodesFor tells the filter
+-- where the explosion runs. lean = false: everything flies as before.
+do
+	reset()
+	openGround(100, 100, 4)
+	load()
+	newPlayer(1, 100, 101)
+	local L = {saved = ChaosLootFilter.flies, asked = 0}
+	eq(Chaos.lootExplosionConfig.lean, true, "the lean chain is on")
+	-- the filter's answer: Rare flies (its default route), nothing else
+	ChaosLootFilter.flies = function(item)
+		L.asked = L.asked + 1
+		return item.attrs and item.attrs.rarity == 4
+	end
+	L.bag = makeBag(100, 100, 1, {{id = 2400, attrs = {rarity = 1}}, {id = 2401, attrs = {rarity = 4}}, {id = 2402, attrs = {rarity = 5}},
+		{id = 3976, count = 5, stackable = true}})
+	ok(X.explodesFor(L.bag), "the explosion runs for this bag")
+	runDrop(L.bag)
+	runEvents(clock.ms + 3000)
+	L.left = {}
+	for slot = 0, L.bag:getSize() - 1 do
+		L.left[L.bag:getItem(slot).id] = true
+	end
+	ok(L.asked >= 1, "the explosion asks the filter")
+	ok(L.left[2400] and L.left[3976], "the Common item and the junk stay in the bag (the fallback)")
+	ok(not L.left[2401], "the Rare flew (the filter said explode)")
+	ok(not L.left[2402], "the Legendary flew (alwaysExplode, the filter is not asked for it)")
+	-- everything taken but the junk: the bag is no explosion of plain items
+	L.bag2 = makeBag(100, 100, 1, {{id = 3976, count = 2, stackable = true}})
+	runDrop(L.bag2)
+	runEvents(clock.ms + 3000)
+	eq(L.bag2:getSize(), 1, "only junk: nothing flies, the bag keeps it")
+	-- lean off: everything flies as before O869
+	Chaos.lootExplosionConfig.lean = false
+	L.bag3 = makeBag(100, 100, 1, {{id = 2400, attrs = {rarity = 1}}, {id = 3976, count = 2, stackable = true}})
+	runDrop(L.bag3)
+	runEvents(clock.ms + 3000)
+	eq(L.bag3:getSize(), 0, "lean = false: all of it flies")
+	Chaos.lootExplosionConfig.lean = true
+	ok(#X.validate(Chaos.lootExplosionConfig, Chaos.corpseConfig) == 0, "the config with lean is valid")
+	Chaos.lootExplosionConfig.lean = "yes"
+	ok(#X.validate(Chaos.lootExplosionConfig, Chaos.corpseConfig) > 0, "lean must be a boolean")
+	Chaos.lootExplosionConfig.lean = true
+	-- where the explosion runs (the filter loots an "explode" item elsewhere)
+	world.instance = true
+	ok(not X.explodesFor(L.bag), "not in an instance")
+	world.instance = nil
+	ok(not X.explodesFor(newItem(3058, 1, {container = true, owner = 1})), "not for a corpse that is not a loot bag")
+	Chaos.lootExplosionConfig.enabled = false
+	ok(not X.explodesFor(L.bag), "not with the explosion off")
+	Chaos.lootExplosionConfig.enabled = true
+	ok(not X.explodesFor(nil), "not without a corpse")
+	ChaosLootFilter.flies = L.saved
 end
 
 -- the files

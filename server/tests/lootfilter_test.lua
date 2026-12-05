@@ -1,6 +1,6 @@
 -- Run from the server/ folder: luajit tests/lootfilter_test.lua (and lua5.3; CI runs both)
 -- Pure logic of the loot filter (lootfilter_core.lua): settings packing and sanitizing, presets, the highlight / dim
--- rules, the Rarity Autoloot decisions, the ray choice with the real lootfilter_config.lua, the corpse reconcile used
+-- rules, the routes of the lean loot chain and the filter code (O869), the ray choice with the real lootfilter_config.lua, the corpse reconcile used
 -- to grey the loot channel, the reach rule and the labels.
 dofile("data/scripts/chaos/lootfilter_core.lua")
 local F = ChaosLootFilter
@@ -96,35 +96,102 @@ eq(F.color({unique = true, rarity = 5}), F.UNIQUE_COLOR, "unique colour wins")
 eq(F.color({orb = true}), F.ORB_COLOR, "orb colour")
 eq(F.color(gear(0)), nil, "no colour without rarity")
 
--- ---------------------------------------------------------------- Rarity Autoloot (store unlock)
-eq(F.autoloot(gear(1), strict, true, false), nil, "locked: never changes the stock autoloot")
-eq(F.autoloot(gear(9), strict, false, false), nil, "locked: no pickup")
-eq(F.autoloot(gear(1), strict, true, true), "keep", "on the list but below lootMin 4: stays in the corpse")
-eq(F.autoloot(gear(0), strict, true, true), "keep", "no rarity counts as below")
-eq(F.autoloot(gear(4), strict, true, true), nil, "on the list at lootMin: the stock autoloot takes it")
-eq(F.autoloot({id = 2148, category = "currency"}, strict, true, true), nil, "list coins are never held back")
-eq(F.autoloot({id = 9, unique = true, category = "equipment"}, strict, true, true), nil, "list uniques are never held back")
--- O749 (owner 2026-11-24, "Híbrido"): the Rarity Autoloot takes gear up to Rare; Legendary and up fly (loot_explosion_config.lua)
-eq(strict.lootFrom, 4, "strict picks up Rare (no floor above Rare)")
-eq(F.LOOT_FROM_MAX, 4, "the floor cap is Rare")
-eq(F.sanitize({lootFrom = 5}).lootFrom, 4, "a Legendary floor saved before is Rare")
-eq(F.sanitize({lootFrom = 10}).lootFrom, 4, "a Divine floor saved before is Rare")
-eq(F.unpack(F.pack({highlight = 3, dim = 0, lootMin = 0, lootFrom = 10, show = {}})).lootFrom, 4, "a stored Divine floor reads as Rare")
-eq(F.autoloot(gear(4), strict, false, true), "take", "off the list, Rare >= lootFrom 4: picked up")
-eq(F.autoloot(gear(3), strict, false, true), nil, "off the list below lootFrom: left")
-eq(F.autoloot(gear(5), strict, false, true), nil, "Legendary is never picked up: it flies")
-eq(F.autoloot(gear(10), strict, false, true), nil, "Divine is never picked up: it flies")
-local magicUp = F.sanitize({lootFrom = 3})
-eq(F.autoloot(gear(3), magicUp, false, true), "take", "Magic floor: Magic taken")
-eq(F.autoloot(gear(4), magicUp, false, true), "take", "Magic floor: Rare taken")
-eq(F.autoloot(gear(5), magicUp, false, true), nil, "Magic floor: Legendary left to fly")
-eq(F.autoloot({id = 9, rarity = 4, category = "equipment", explode = true}, strict, false, true), nil,
-	"an item the explosion rule names (a set piece) is never picked up")
-eq(F.autoloot({id = 9, rarity = 1, category = "equipment", explode = true}, strict, true, true), nil,
-	"an item that must fly is not held for the list rule either (the snapshot holds it)")
-eq(F.autoloot({id = 9, unique = true, category = "equipment", explode = true}, strict, false, true), nil, "a unique flies")
-eq(F.autoloot({id = 7618, category = "supplies"}, strict, false, true), nil, "pickup is for gear only")
-eq(F.autoloot(gear(9), F.defaults(), false, true), nil, "lootFrom 0 = off")
+-- ---------------------------------------------------------------- O869: routes, the one decision of the lean loot chain
+-- (the Rarity Autoloot of before is gone: the whole rule set is free, the filter decides per item)
+eq(F.autoloot, nil, "the old Rarity Autoloot decision is gone")
+local R = F.routeDefaults()
+eq(R.supplies .. R.materials .. R.orbs, "lootlootloot", "the basics are autolooted by default")
+eq(R.common .. R.uncommon .. R.magic, "lootlootloot", "gear below Rare is autolooted by default")
+eq(R.rare, "explode", "Rare explodes by default")
+eq(R.other, "show", "other loot stays in the bag by default (the fallback)")
+eq(#F.ROUTE_ROWS, 8, "eight rows")
+local function info(t) t.id = t.id or 1 return t end
+-- the rows
+eq(F.routeRow(info({gold = true, category = "currency"})), "gold", "a coin")
+eq(F.routeRow(info({orb = true, category = "currency"})), "orbs", "an orb")
+eq(F.routeRow(info({material = true, category = "other"})), "materials", "a material")
+eq(F.routeRow(info({category = "supplies"})), "supplies", "a potion")
+eq(F.routeRow(info({category = "other"})), "other", "junk")
+eq(F.routeRow(gear(0)), "common", "gear without a rarity is with Common")
+eq(F.routeRow(gear(1)), "common") eq(F.routeRow(gear(2)), "uncommon") eq(F.routeRow(gear(3)), "magic") eq(F.routeRow(gear(4)), "rare")
+eq(F.routeRow(gear(5)), "fixed", "Legendary always explodes") eq(F.routeRow(gear(10)), "fixed", "Divine always explodes")
+eq(F.routeRow(gear(8)), "fixed", "an old Chaos id is Legendary")
+eq(F.routeRow(info({unique = true, rarity = 2, category = "equipment"})), "fixed", "a unique")
+eq(F.routeRow(info({set = true, rarity = 1, category = "equipment"})), "fixed", "a set piece")
+eq(F.routeRow(info({card = true, category = "other"})), "fixed", "a card")
+eq(F.routeRow(nil), "other", "no info")
+-- the decision
+local here = {explodes = true}
+eq(F.decide(gear(1), R, here), "loot", "Common: loot")
+eq(F.decide(gear(4), R, here), "explode", "Rare: explode")
+eq(F.decide(gear(5), R, here), "explode", "Legendary: explode")
+eq(F.decide(gear(4), R, {explodes = false}), "loot", "Rare in an instance (nothing flies): looted")
+eq(F.decide(gear(10), R, {explodes = false}), "loot", "Divine in an instance: looted (O756)")
+eq(F.decide(info({gold = true, category = "currency"}), F.sanitizeRoutes({}), here), "loot", "gold is always taken")
+eq(F.decide(info({category = "other"}), R, here), "show", "junk stays in the bag")
+local sellAll = F.sanitizeRoutes({other = "sell", common = "sell", orbs = "sell", rare = "sell"})
+eq(sellAll.orbs, "loot", "an orb row cannot sell: its default")
+eq(F.decide(info({category = "other"}), sellAll, here), "sell", "junk sold")
+eq(F.decide(info({category = "other"}), sellAll, {explodes = true, sellable = false}), "loot", "no NPC buys it: looted")
+eq(F.decide(gear(4), sellAll, here), "sell", "a Rare sold when the player says so")
+eq(F.decide(gear(5), sellAll, here), "explode", "a Legendary is never sold")
+eq(F.decide(gear(1), sellAll, {explodes = true, onLootList = true}), "loot", "the autoloot list wins over sell")
+eq(F.decide(gear(1), R, {explodes = true, onSellList = true}), "sell", "the Auto Seller list sells")
+eq(F.decide(gear(1), R, {explodes = true, onLootList = true, onSellList = true}), "loot", "both lists: never destroy a listed item")
+eq(F.decide(gear(5), R, {explodes = true, onLootList = true}), "explode", "the list cannot pull a Legendary off the ground")
+eq(F.decide(info({orb = true, category = "currency"}), R, {explodes = true, onSellList = true}), "loot", "an orb is never sold")
+local hideAll = F.sanitizeRoutes({common = "hide", magic = "explode", supplies = "show", rare = "loot", bogus = "sell"})
+eq(F.decide(gear(1), hideAll, here), "hide") eq(F.decide(gear(3), hideAll, here), "explode") eq(F.decide(gear(4), hideAll, here), "loot")
+eq(F.decide(info({category = "supplies"}), hideAll, here), "show")
+eq(hideAll.bogus, nil, "unknown rows dropped")
+eq(F.sanitizeRoutes({common = "burn"}).common, "loot", "unknown action: the default")
+eq(F.sanitizeRoutes({common = 5}).common, "sell", "a number is the action's place")
+eq(F.sanitizeRoutes({common = 0/0}).common, "loot", "NaN: the default")
+-- the display: a hidden row is dimmed
+local hs = F.defaults(); hs.routes = hideAll
+eq(F.classify(gear(1), hs), "dim", "a hidden row is dimmed")
+eq(F.classify(gear(5), hs), "highlight", "Legendary still glows")
+-- packing of the routes
+eq(F.unpackRoutes(-1).rare, "explode", "unset storage = defaults")
+local rt = F.unpackRoutes(F.packRoutes(hideAll))
+for _, r in ipairs(F.ROUTE_ROWS) do
+	eq(rt[r.key], hideAll[r.key], "routes round trip " .. r.key)
+end
+assert(F.packRoutes(sellAll) < 2 ^ 24, "24 bits")
+eq(F.unpackRoutes(7).supplies, "loot", "a code 7 (no action) is the default")
+-- the presets set the routes
+eq(F.applyPreset("leveling").routes.common, "sell", "leveling sells Common gear")
+eq(F.applyPreset("leveling").routes.magic, "loot", "leveling loots Magic")
+eq(F.applyPreset("endgame").routes.magic, "sell", "endgame sells Magic")
+eq(F.applyPreset("hunter").routes.magic, "sell", "the old key hunter is endgame")
+eq(F.applyPreset("strict").routes.uncommon, "hide", "strict hides Uncommon")
+eq(F.applyPreset("all").routes.supplies, "show", "show all takes only gold")
+for _, p in ipairs(F.PRESETS) do
+	eq(F.applyPreset(p.key).routes.rare, "explode", "every preset lets Rare fly: " .. p.key)
+end
+eq(#F.PRESETS, 4, "four presets: leveling, endgame, strict, show all")
+-- the filter code
+local code = F.encodeCode(F.applyPreset("strict"))
+eq(code:sub(1, 4), "LF1-", "the prefix")
+eq(#code, 19, "4 + 15 characters")
+local back = assert(F.decodeCode("my filter: " .. code .. " enjoy"))
+sameSettings(back, F.applyPreset("strict"), "code round trip")
+for _, r in ipairs(F.ROUTE_ROWS) do
+	eq(back.routes[r.key], F.applyPreset("strict").routes[r.key], "code routes " .. r.key)
+end
+eq(F.extractCode("nothing here"), nil, "no code in the text")
+local bad, why = F.decodeCode(code:sub(1, 18) .. (code:sub(19) == "A" and "B" or "A"))
+eq(bad, nil, "a changed character fails the checksum") eq(why, "That loot filter code is damaged.")
+eq(select(2, F.decodeCode("LF1-AAA")), "That loot filter code is damaged.", "too short")
+eq(select(2, F.decodeCode(42)), "That is not a loot filter code.", "not a string")
+for _, p in ipairs(F.PRESETS) do
+	local c2 = F.encodeCode(F.applyPreset(p.key))
+	eq(F.encodeCode(assert(F.decodeCode(c2))), c2, "stable code " .. p.key)
+end
+eq(F.encodeCode(F.defaults()) ~= F.encodeCode(F.applyPreset("endgame")), true, "different filters, different codes")
+-- the retired fields still sanitize as before (a value saved then reads back), but nothing reads them
+eq(F.LOOT_FROM_MAX, 4, "the old floor cap")
+eq(F.sanitize({lootFrom = 10}).lootFrom, 4, "a Divine floor saved before reads as Rare")
 
 -- ---------------------------------------------------------------- rays (real config)
 eq(cfg.rayMinRarity, 5, "rays from Legendary")
@@ -269,6 +336,8 @@ eq(F.resetPlan("all", "bogus"), nil, "unknown rule")
 eq(cfg.soundStorage >= 7100500 and cfg.soundStorage <= 7100509 and cfg.totalStorageBase + #F.RULES - 1 <= 7100509, true,
 	"storages inside the loot filter's reserved range")
 eq(cfg.totalStorageBase > cfg.soundStorage, true, "no overlap")
+eq(cfg.routeStorage > cfg.totalStorageBase + #F.RULES - 1 and cfg.routeStorage <= 7100509, true,
+	"O869: the routes storage is in the reserved range, after the counters")
 
 -- ---------------------------------------------------------------- the monster icon of a loot row
 local shaders = F.parseShaders('<shaders>\n <shader id="1" name="blue_loohs" premium="no" />\n'

@@ -260,41 +260,44 @@ do
 	eq(rolled2.removed, false, "Magic not ticked: kept, whatever its price")
 	ChaosItemPrices = nil
 
-	-- O749 (owner 2026-11-24, "Híbrido"): the kill sale (onDropLoot 2) never sells an item that must fly (Legendary and up, a set
-	-- piece, a unique, a card: ChaosLootExplosion.mustExplodeItem), even with its tier ticked; the basics are still sold
+	-- O869 (the lean loot chain): the kill sale is a loot filter action. autosell.lua registers no onDropLoot of its own any more;
+	-- the filter's snapshot calls A.sellItems with the items it routes to "sell" (free for everyone, no unlock, no rarity tiers:
+	-- the row decides), A.sellable says what may be sold at all, A.listSet is the list the filter reads (an id on it is sold)
 	do
-		local sellDrop = EventCallback.onDropLoot
-		check(type(sellDrop) == "function", "the kill sale is an onDropLoot callback")
+		check(EventCallback.onDropLoot == nil, "O869: no kill sale step of the Auto Seller (the loot filter sells)")
+		check(type(A.sellItems) == "function" and type(A.sellable) == "function" and type(A.listSet) == "function",
+			"the filter's sale helpers")
 		pl.st[Chaos.storage.autosellBase + 1] = 2400
-		pl.st[Chaos.storage.autosellPaused] = nil
-		pl.st[Chaos.storage.autosellRarity] = K.packTiers({common = true, uncommon = true, magic = true, rare = true, legendary = true,
-			divine = true})
-		online[1] = pl
-		local function typed(it)
-			it.getType = function() return {isContainer = function() return false end, getName = function() return "dagger" end} end
+		check(A.listSet(pl)[2400] == true, "the list as a set")
+		pl.st[Chaos.storage.shopAutoSeller] = nil -- no unlock: the filter's sale works for everyone
+		local function typed(it, container)
+			it.getType = function() return {isContainer = function() return container == true end, getName = function() return "dagger" end} end
 			return it
 		end
-		local legend, basic = typed(item(2400, {attrs = {rarity = 5, o749fly = 1}})), typed(item(2400, {attrs = {rarity = 1}}))
-		local corpseO749 = {getType = function() return {isContainer = function() return true end} end,
-			getCorpseOwner = function() return 1 end, getItems = function() return {legend, basic} end}
-		local askedO749 = 0
-		ChaosLootExplosion = {mustExplodeItem = function(it, c)
-			askedO749 = askedO749 + 1
-			return c == corpseO749 and it.attrs.o749fly == 1
-		end}
-		ChaosItemPrices = {sellPrice = function(_, c) return 50 * (c or 1) end}
+		local magic, plain, locked, bagItem = typed(item(2400, {attrs = {rarity = 3}})), typed(item(2400, {attrs = {rarity = 1}})),
+			typed(item(2400, {attrs = {chaos_locked = 1}})), typed(item(1987), true)
+		local uniq = typed(item(2400, {attrs = {chaos_unique = "x", rarity = 4}}))
 		local savedSS = ChaosShopServices
-		ChaosShopServices = {sellBlocked = function() return nil end} -- every tier ticked: nothing is kept for its rarity
-		local bankO749 = pl.bank
-		sellDrop(nil, corpseO749)
-		eq(legend.removed, false, "O749: a Legendary that must fly is not sold, Legendary ticked or not")
-		eq(basic.removed, true, "O749: the Common copy on the list is sold")
-		eq(pl.bank - bankO749, 50, "only the basic copy is paid")
+		-- the store services' rule (shop_services.lua S.sellBlocked, covered by shop_services_test.lua): locked, unique, named
+		ChaosShopServices = {sellBlocked = function(i) return (i.locked and "locked") or (i.unique and "unique") or nil end,
+			sellPrice = function() return 0 end}
+		ChaosItemPrices = {sellPrice = function(_, c) return 50 * (c or 1) end}
+		check(A.sellable(magic), "a Magic copy may be sold (the row decided, no tier choice)")
+		check(not A.sellable(locked), "a locked item never")
+		check(not A.sellable(uniq), "a unique never")
+		check(not A.sellable(bagItem), "a container never")
+		local bank0 = pl.bank
+		local gold, left = A.sellItems(pl, {magic, plain, locked, uniq})
+		eq(gold, 100, "two copies sold")
+		eq(pl.bank - bank0, 100, "the gold to the bank")
+		eq(magic.removed, true, "the Magic copy is gone") eq(plain.removed, true, "the plain copy is gone")
+		eq(locked.removed, false, "the locked item stays") eq(uniq.removed, false, "the unique stays")
+		eq(#left, 2, "the two unsold items come back (the filter loots them)")
+		ChaosItemPrices = {sellPrice = function() return 0 end}
+		local junk = typed(item(2401, {}))
+		check(not A.sellable(junk), "no NPC buys it: not sellable")
 		ChaosItemPrices, ChaosShopServices = nil, savedSS
-		check(askedO749 >= 1, "the kill sale asks the explosion rule")
-		ChaosLootExplosion = nil
 		pl.st[Chaos.storage.autosellBase + 1] = nil
-		online[1] = nil
 	end
 
 	-- sell every X minutes (owner 2026-10-17)

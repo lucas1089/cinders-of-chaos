@@ -22700,14 +22700,51 @@ Bastion, Iron Tithe; and four flags without a visible effect (`observe = false` 
   corpse is gone (all icons of the row grey with a check mark). Records are dropped on logout, when nothing is left or the
   corpse decayed.
 
-### Rarity Autoloot (store unlock)
-Store -> Convenience -> "Rarity Autoloot", 300 Chaos Coins, `kind = "unlock"`, `unlock = "rarityAutoloot"`, storage
-`Chaos.storage.shopRarityAutoloot` (7100106), handled by `S.unlocks` in `shop_services.lua`. Without it the two Rarity
-Autoloot selectors are greyed in the window with a store hint and the server ignores them (`F.autoloot` returns nil);
-glow, dim, rare-drop lines, rays and the loot channel are free. Checked in game: before buying, an Exotic sword off the list
-stayed in the corpse; after buying (Strict) it was picked up and a Common list sword stayed. Since O749 the floor goes up to
-Rare (`F.LOOT_FROM_MAX` 4, client `L.LOOT_FROM_MAX`, the selector lists Common to Rare); a Legendary or Divine floor saved
-before reads as Rare, so such a player now also picks up Rares. Legendary and up fly to the ground.
+### Rarity Autoloot (store unlock), retired by O869
+The two Rarity Autoloot selectors are gone. Their job is the free route rows of the lean loot chain (next section). The
+store offer and its storage `Chaos.storage.shopRarityAutoloot` (7100106) are untouched (O868 owns the store); nothing reads
+the storage any more. `lootMin` and `lootFrom` stay in the packed filter value, read by nothing.
+
+## Lean loot chain (O869)
+Owner 2026-12-05: one clear path per drop. The loot filter decides, per item, one of hide / show / autoloot / explode /
+sell. The whole filter is free (the premium and store gates are gone from the logic; config keys kept).
+
+The chain of a kill (onDropLoot callbacks by index):
+1. 2.5 filter snapshot (`lootfilter.lua` `snapshot`): each item gets its decision (`F.decide` through `decideItem`).
+   "sell" is sold at once (`ChaosAutoSell.sellItems`, gold to the bank); hide / show / explode items are held aside.
+2. 2.6 gold to the bank, 2.7 the store pouches, 3 the base autoloot list (an id on it is looted: it wins over the row).
+3. 3.5 pickup: the "loot" items go into the backpack; no room or capacity leaves them in the loot bag, one message.
+4. 4.5 finish puts the held items back; 98 the explosion flies only `mustExplode` items and the "explode" rows.
+5. What neither autoloot nor the explosion took stays in the loot bag: the fallback (full backpack, caps).
+
+Rows (`F.ROUTE_ROWS`, client mirror `LootFilterLogic.ROUTE_ROWS`) and defaults: supplies, crafting materials (gems,
+keys, Omen pieces, profession materials), orbs, Common / Uncommon / Magic gear: Autoloot; other loot (junk): Show;
+Rare gear: Explode. Gold is always taken. Legendary and better, set pieces, uniques and cards always explode
+(`loot_explosion_config.lua` `alwaysExplode`). Orbs cannot be sold. A "sell" item no NPC buys is looted. The Auto
+Seller list (an id on it is sold) and the base autoloot list (looted) override the row. Inside an instance, or with
+the explosion off, "explode" becomes "loot" (O756). A hidden row stays in the bag, dimmed in the window and the feed.
+`loot_explosion_config.lua` `lean = false` brings back the old explosion of everything left.
+
+Storage: the routes are 3 bits per row in `lootfilter_config.lua` `routeStorage` 7100507 (block 7100500-7100509).
+
+Presets (set the display rules and the routes): Leveling (junk and Common gear sold), Endgame (junk and gear up to
+Magic sold, Rare+ glows; the old key "hunter" maps here), Strict (junk and gear up to Magic hidden, Legendary+ glows),
+Show all (only gold taken). Rare and better fly in every preset.
+
+Filter code: opcode 238 `export` answers `code {code}`, `import {code}` sets the settings (rate limited, icons and
+notify kept). Format `LF1-` + base64url of 11 bytes: 4 bytes of the display rules (`F.pack`), 4 of the routes
+(`F.packRoutes`), a 3-byte checksum. A bad code answers "That is not a loot filter code." or "That loot filter code is
+damaged.". Client: Loot Filter window, Export (copies to the clipboard) and Import.
+
+What happened to the old systems:
+- Loot bag: the fallback only. Explosion: Rare through the filter, plus the fixed Legendary+, sets, uniques, cards.
+- Rarity Autoloot: folded into the free rows. Auto Seller: its kill sale step (index 2) is gone, the "sell" action does
+  it; its list is a sell override; the Loot Bag sale, the timer and the tiers stay behind the unlock (`autosell.lua`).
+- Smart loot (`smartloot*.lua`): unchanged, it shapes what drops, not where it goes. Pouches: unchanged.
+
+Tests: `tests/lootfilter_test.lua` (rows, decisions, packing, presets, codes), `tests/lootchain_test.lua` (the engine
+file on a mocked engine), `tests/autosell_test.lua` (sellItems), `tests/loot_explosion_test.lua` section 9 (lean),
+client `game_lootfilter/lootfilter_test.lua`, `tester_checks_test.py` LootExplosionPouch (`!tester explode`).
 
 ### Loot beams
 - Owner request: the old rays (below) read as a red splash over the corpse that covered the next tiles and the
