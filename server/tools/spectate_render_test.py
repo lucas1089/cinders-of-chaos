@@ -163,8 +163,9 @@ def test_snapshot_checks(tmp):
         with open(p, 'w') as f:
             f.write(obj if isinstance(obj, str) else json.dumps(obj))
 
-    write(snapshot())
-    s = sr.read_snapshot(p, 'Bob', 5)
+    good = snapshot()
+    write(good)
+    s = sr.read_snapshot(p, 'Bob', 5, now=good['t'])  # read at the snapshot's own second: a slow runner is no stale file
     expect(s['online'] is True and s['w'] == 18, 'a good snapshot')
     for bad, what in ((snapshot(watch='Alice'), 'another watch'), (snapshot(t=int(time.time()) - 60), 'too old')):
         write(bad)
@@ -173,11 +174,12 @@ def test_snapshot_checks(tmp):
             expect(False, what + ' is refused')
         except sr.BadSnapshot as e:
             expect(str(e).startswith('stale'), what + ': stale')
-    write({'v': 1, 'watch': 'Bob', 't': int(time.time()), 'online': False})
-    expect(sr.read_snapshot(p, 'Bob', 5)['online'] is False, 'offline')
+    off = {'v': 1, 'watch': 'Bob', 't': int(time.time()), 'online': False}
+    write(off)
+    expect(sr.read_snapshot(p, 'Bob', 5, now=off['t'])['online'] is False, 'offline')
     s = snapshot(creatures={})
     write(s)
-    expect(sr.read_snapshot(p, 'Bob', 5)['creatures'] == [], 'an empty creature table ({}) is an empty list')
+    expect(sr.read_snapshot(p, 'Bob', 5, now=s['t'])['creatures'] == [], 'an empty creature table ({}) is an empty list')
     bads = [('{"v": 1', 'not JSON'), ('[1]', 'not an object'), (snapshot(v=2), 'another version'),
             (snapshot(w=99), 'too wide'), (snapshot(tiles=None, w=17), 'tile count'),
             (snapshot(creatures=[{'x': 1}]), 'creature without look'),
