@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """python3 -I server/tools/install_item_packs_test.py : install_item_packs.py on the committed table and on synthetic server files
-(535 rows: ids, kinds, names, otb flags by kind, FLAG_ANIMATION from item_wire_packs.csv exactly on the animated rows; the nodes
+(535 rows: ids, kinds, names, otb flags by kind, O867 the game numbers (the sets' curves and class rules, containers,
+tools, the generated Lua data, the equip and weapon blocks), FLAG_ANIMATION from item_wire_packs.csv exactly on the animated rows; the nodes
 added and verified, idempotent; the items.xml block with article, slot, weapon type and placeholder numbers, kept, rewritten on a
 change, refused when an id or a name is taken outside it; a wire table off the rule refused; the client pair guard end to end,
 PAIR_ITEM_PACKS = 100, not switched on yet; the install_all wiring). No base server needed (O866)."""
@@ -52,7 +53,7 @@ check(all(bool(r['otb_flags'] & T.USEABLE) == (r['kind'] in ('sword', 'greatswor
       'melee weapons and tools multi-use, nothing else')
 check(all(bool(r['otb_flags'] & T.ANIM) == (r['phases'] > 1) for r in rows), 'FLAG_ANIMATION exactly when more than one phase')
 check(sum(r['phases'] > 1 for r in rows) == 512, '512 animated, 23 still')
-check(all(r['kind'] in T.KIND_XML for r in rows) and set(T.KIND_XML) == set(T.KIND_OTB), 'every kind has its otb and xml rule')
+check(all(r['kind'] in T.KIND_OTB for r in rows), 'every kind has its otb rule')
 check(len({r['name'].lower() for r in rows}) == N, 'no name twice')
 
 # a wire table off the rule is refused
@@ -106,8 +107,35 @@ try:
 except (SystemExit, AssertionError):
     pass
 
+# O867: the game numbers
+G = T.gear_rows()
+check([g['server_id'] for g in G] == [r['server_id'] for r in rows], 'gear: one row per icon, in order')
+check(all(g['stats'] == T.GS.stats_of(dict(g)) for g in G if g['kind'] in T.GEAR_KINDS), 'gear: the sets\' numbers at the level')
+check(all(g['classes'] == T.STAFF_CLASSES for g in G if g['kind'] == 'wand'), 'gear: every caster wields a staff')
+check(all(g['classes'] == T.GS.classes_of(g) for g in G if g['kind'] in T.GEAR_KINDS and g['kind'] != 'wand'), 'gear: the sets\' class rules')
+check(sum(g['tier'] == 'unique' for g in G) == 44, 'gear: 44 uniques')
+check(all(dict(g['stats'])['containerSize'] in (8, 12, 20, 24) for g in G if g['kind'] == 'container'), 'gear: container sizes')
+check(all(not g['stats'] and not g['classes'] for g in G if g['kind'] in ('tool', 'light')), 'gear: tools and lights no numbers')
+rc_lua = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'install_item_packs.py'), '--lua', '--check'],
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+check(rc_lua.returncode == 0, 'chaos_item_packs_gear.lua up to date (%s)' % rc_lua.stdout.strip())
+mv, note = T.patch_moves('<movements>\n</movements>\n', G)
+n_eq = sum(g['kind'] in T.GEAR_KINDS for g in G)
+check(mv.count('event="Equip"') == n_eq and mv.count('event="DeEquip"') == n_eq and 'vocation name="Elementalist"' in mv,
+      'moves: an Equip / DeEquip pair per gear piece with the class lists')
+check(T.patch_moves(mv, G)[0] == mv, 'moves: a second run keeps the block')
+wp, note = T.patch_weapons('<weapons>\n</weapons>\n', G)
+n_w = sum(g['kind'] in ('sword', 'axe', 'club', 'bow', 'crossbow', 'wand') for g in G)
+check(wp.count('<melee ') + wp.count('<distance ') + wp.count('<wand ') == n_w, 'weapons: an entry per weapon')
+try:
+    T.patch_weapons('<weapons>\n\t<melee id="%d" />\n</weapons>\n' % [g for g in G if g['kind'] == 'sword'][0]['server_id'], G)
+    check(False, 'weapons: a taken id stops the script')
+except SystemExit:
+    pass
+
 # items.xml
 by = {r['key']: r for r in rows}
+rows_icons, rows = rows, G
 xml = '<?xml version="1.0"?>\n<items>\n\t<item id="2671" name="ham" />\n</items>\n'
 x1, note = T.patch_xml(xml, rows)
 check('added' in note and x1.count('<item id="49') + x1.count('<item id="50') == N and T.XML_NOTE in x1, 'xml: block with 535 items and the note')
@@ -120,6 +148,7 @@ check('key="slotType" value="two-handed"' in x1 and 'key="slotType" value="ring"
       and 'key="weaponType" value="wand"' in x1, 'xml: slots, two-handed weapons, the pack size, staffs as wands')
 x2, note2 = T.patch_xml(x1, rows)
 check(x2 == x1 and 'up to date' in note2, 'xml: a second run keeps the block')
+check('key="attack"' in x1 and 'key="armor"' in x1 and 'key="absorbPercent' in x1, 'xml: the real numbers')
 renamed = [dict(r, name='Renamed Thing') if r is sw else r for r in rows]
 x3, note3 = T.patch_xml(x1, renamed)
 check('rewritten' in note3 and x3.count('Renamed Thing') == 1 and x3.count(T.XML_BEGIN) == 1, 'xml: block rewritten')
@@ -142,6 +171,9 @@ def server(config):
     os.makedirs(os.path.join(d, 'data', 'items'))
     open(os.path.join(d, 'data', 'items', 'items.otb'), 'wb').write(otb([item_node(2400, 2400)]))
     open(os.path.join(d, 'data', 'items', 'items.xml'), 'w').write('<?xml version="1.0"?>\n<items>\n</items>\n')
+    for sub, root in (('movements', 'movements'), ('weapons', 'weapons')):
+        os.makedirs(os.path.join(d, 'data', sub))
+        open(os.path.join(d, 'data', sub, sub + '.xml'), 'w').write('<%s>\n</%s>\n' % (root, root))
     return d
 
 
@@ -174,11 +206,13 @@ rc, out = run(d)
 after = snap(d)
 kids, _ = scan(after[os.path.join(d, 'data', 'items', 'items.otb')])
 ids = {k[2]: k[3] for k in kids}
-check(rc == 0 and all(ids.get(r['server_id']) == r['client_id'] for r in rows) and 2400 in ids,
+check(rc == 0 and all(ids.get(r['server_id']) == r['client_id'] for r in rows_icons) and 2400 in ids,
       'pair 100: 535 nodes with their client ids, the stock node kept (%s)' % out.strip()[-80:])
 check(os.path.exists(os.path.join(d, 'data', 'items', 'items.otb.bak')), 'items.otb.bak kept')
 xmlb = after[os.path.join(d, 'data', 'items', 'items.xml')]
 check(b'id="50031"' in xmlb and by[rows[-1]['key']]['name'].encode() in xmlb, 'pair 100: items.xml written')
+check(b'event="Equip"' in after[os.path.join(d, 'data', 'movements', 'movements.xml')] and
+      b'<wand id="' in after[os.path.join(d, 'data', 'weapons', 'weapons.xml')], 'pair 100: movements.xml and weapons.xml written')
 rc, out = run(d)
 check(rc == 0 and snap(d) == after, 'pair 100: a second run changes nothing')
 

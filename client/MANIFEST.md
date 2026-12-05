@@ -9294,8 +9294,8 @@ Owner 2026-12-05 (pt-BR): "Pode começar o par 100, usa tudo", with 21 purchased
   items; any other refused), `live DAT SPR` (pending while `PAIR_ASSETS` < 100; job live-pair), `preview OUT.mp4 --dat D --spr S`
   (never committed). Test `gen_item_packs_test.py` (synthetic packs of both layouts and a synthetic pair).
 - **Server.** `server/data/lib/chaos_item_packs_ids.lua`, `server/data/items/item_wire_packs.csv`, step `itempacks` behind
-  `client_pair.PAIR_ITEM_PACKS` = 100 (server/README.md "Item packs (O866)"). The items have placeholder numbers and are in no
-  loot, shop or unique yet: that is the next step.
+  `client_pair.PAIR_ITEM_PACKS` = 100 (server/README.md "Item packs (O866)"). The gear numbers, the loot by level band and the 44
+  pack uniques are server/README.md "Pack items in loot and uniques (O867)".
 
 ## Pair 100 (O866; 2026-12-05, built, not on windows-assets yet)
 - **What it holds**: pair 99 + the 535 items 45497-46031 of "Item packs (O866)". Nothing else changed.

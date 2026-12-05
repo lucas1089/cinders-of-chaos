@@ -41980,10 +41980,55 @@ scripts: `data/lib/chaos_item_packs_ids.lua` (key -> server id, category, kind, 
 - **Guard.** Nothing is written unless `config.lua chaosClientPair` is 100 or more (`client_pair.PAIR_ITEM_PACKS`); below it the
   step prints a warning. `check_item_wire.py --table-check DAT` reads this table too (`--packs CSV`): pending on pair 99 while
   `PAIR_ASSETS` is below 100; `--write-table` leaves these ids out of `item_wire.csv`.
-- **Not yet.** The numbers are placeholders and no loot, shop, unique or quest gives these items: the loot and unique pass is
-  the next step (ROADMAP O866).
+- **Numbers and loot.** The gear numbers, the loot and the 44 pack uniques are in "Pack items in loot and uniques (O867)".
 - **Owner steps.** A client package with pair 100, then admin app Comandos > "Par do cliente" > Gravar 100 (shell:
   `chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step.
+
+## Pack items in loot and uniques (O867) (`item_packs_gear.py`, `data/items/item_packs_gear.csv`, `chaos_item_packs.lua`, `item_packs.lua`, client pair 100)
+
+Owner 2026-12-05 ("Depois coloca os itens novos no loot e nos uniques"): the 535 items of "Item packs (O866)" get real numbers,
+drop by level band, and 44 of them are uniques. Everything waits for `config.lua chaosClientPair` 100 or more.
+
+- **Gear numbers.** `server/tools/item_packs_gear.py --write` writes `data/items/item_packs_gear.csv` (key, server id, name,
+  gear, fit, level, element, tier, use) from the pack table. Gear by kind (a greatsword or maul two-handed, axes and clubs by
+  name; helmets, hats, armour and legs heavy / medium / cloth by name, the set fits H / M / C). Each gear and fit track is
+  sorted by a look score of the name words and spread on a log scale over levels 8-2400; containers, tools and lights 8-600.
+  The step `itempacks` (`install_item_packs.py`) takes the set numbers of `install_gear_sets.py` for that level and fit:
+  the classes, armour, attack, defence, wand damage (a staff is a wand of the Mystic and Necromancer lines), the O472 growth
+  and the O673 physical share of the melee weapons, through pseudo sets `packs_<element>`; the movements.xml and weapons.xml
+  rows go into one marker block each. `install_item_packs.py --lua` writes `data/lib/chaos_item_packs_gear.lua` (the same
+  rows for the scripts).
+- **Containers and tools.** A pouch holds 8, a plain bag 12, a pack or duffel 20, saddlebags 24 (stock sizes, slot
+  backpack). The 12 tools (2 each of rope, shovel, pickaxe, machete, scythe, crowbar) call the base `onUseRope` and the
+  others from `item_packs.lua` actions, so they work like the stock tools. A tool that is none of these, and the lights,
+  are decor. Spellbooks take the spellbook (shield) slot like the stock and set spellbooks.
+- **Tiers.** Per gear track, leaving the uniques out: the best looking 15 % are boss loot, the next 20 % Cursed Chest loot,
+  the rest hunt loot. Containers, tools and lights are hunt loot. Counts: hunt 342 (59 of them containers, tools and
+  lights), boss 62, chest 87, unique 44; no shop sells them.
+- **Loot.** `data/lib/chaos_item_packs.lua` (pure, tested) builds the rows; `data/scripts/chaos/item_packs.lua` adds them at
+  startup with `MonsterType:addLoot`, as `gear_sets.lua` does. A hunt monster of `bounty_pool.lua` shares 400 per 100000
+  over the hunt pieces it is near (its level 0.75-1.5 x the piece's, +20), at least 10 each; a crowded band gives the pieces
+  placed least so far first, so every hunt piece drops somewhere. A boss (bounty pool bosses and the gear set boss sources)
+  shares 6000 over the boss pieces it is near (its level 0.6-1.6 x the piece's; the two closest bosses when fewer). The
+  Cursed Chest (`cursedchest.lua`) rolls one chest piece 25 % of the time (the chest level 0.7-1.2 x the piece's), forged
+  with the chest's rarity.
+- **Uniques.** 44 legendary looking pieces (the `UNIQUES` table of `item_packs_gear.py`: name, passive name, English and pt-BR
+  flavour) spread over levels 250-2400. Each one is the base piece's numbers raised about 25 % plus the mods of the nearest
+  existing unique of its slot, an existing passive of the same model band whose lines fit (no nova, per-level or low-life
+  passive: those are sized to their own piece) and a `ChaosUniqueItems` entry `minTier = "boss"`, `bossOnly = true`,
+  `pair = 100`, dropping from the bosses near its level. The blocks between markers in `chaos_items.xml`,
+  `chaos_unique_items.lua`, `unique_passives_config.lua` and `unique_flavor_pt.tsv` are the tool's; then `gen_unique_specs.py`.
+- **Gate.** `ChaosItemPacks.pairAllows(pair)` reads `chaosClientPair` from config.lua once. `loot.lua` `uniqueList`, the Conquest
+  catalog (`conquest_core.lua`), the world boss pool and the Cursed Chest leave pair 100 entries out below it, and the loot rows
+  and tool actions are not added. `weapon_coverage.lua` and `gear_coverage.lua` do not count the pack items, so their README
+  tables hold what every pair has; the models see no pack unique with the repository's default (no config.lua).
+- **Not done.** No fishing rod or profession tool among the pack tools is wired (none of the 12 is one); no shop sells the
+  items; the codex and wiki list the pack uniques at every pair.
+- **Checks.** `item_packs_gear.py --check`, `item_packs_gear_test.py`, `install_item_packs.py --lua --check`,
+  `install_item_packs_test.py`, `tests/item_packs_test.lua` (gate, rows, chest, tools, the uniques behind the gate in
+  `loot.lua`; server loop), `unique_passives_model.lua --check`, `conquest_test.lua`.
+- **Owner steps.** A client package with pair 100, then admin app Comandos > "Par do cliente" > Gravar 100 (shell:
+  `chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step and loads the loot.
 
 ## Animated runes and potions (pair 95) (step `runepotionwire`, `data/items/item_wire_runes.csv`, O846)
 

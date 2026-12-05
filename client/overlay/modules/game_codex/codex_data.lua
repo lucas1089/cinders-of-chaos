@@ -5825,6 +5825,50 @@ CodexData = {
 			name = "Uniques",
 			entries = {
 				{
+					id = "unique:49589",
+					name = "Abyss-Stalker's Bow",
+					color = "#ff9c3a",
+					sub = "Distance weapon, level 2160. Attack 306, Hit Chance 98, Range 6, Ranged +6, Attack Speed +14%, Elemental Penetration +18%, Damage over Time +40%, Echo Shot: 20% chance on a ranged hit to shoot again",
+					f = {class = {"ranger"}, kind = {"weapon"}, level = 2160, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"It was found at the bottom of the deep, still hunting. Deep Hunt: Against targets at 95% health or more you deal +10% increased damage (at most 10 for one unique power, 40 for all). Targets at 50% or less take 3% less. For: Ranger. (Requires level 2160.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 306", "Hit Chance 98", "Range 6", "Ranged +6", "Attack Speed +14%", "Elemental Penetration +18%", "Damage over Time +40%", "Echo Shot: 20% chance on a ranged hit to shoot again"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Distance weapon"},
+								{"Required level", "2160"},
+								{"Power works for", "Ranger"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Forgewarden Kharzun, Ul'thazmor, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49589}
+				},
+				{
 					id = "unique:2466",
 					name = "Aetherbound Plate",
 					color = "#ff9c3a",
@@ -5867,6 +5911,94 @@ CodexData = {
 						}
 					},
 					items = {2466}
+				},
+				{
+					id = "unique:49708",
+					name = "Almanac of Ten Storms",
+					color = "#ff9c3a",
+					sub = "Shield, level 250. Defense 24, Energy Absorb +4%, Physical Absorb +3%, Shielding +2",
+					f = {class = {"mystic", "necromancer"}, kind = {"shield"}, level = 250, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Nine storms are written in it; the tenth is waiting for you. Ten Storms: At 70% mana or more you deal +10% increased damage (at most 10 for one unique power, 40 for all). At 30% mana or less you deal 9% less. For: Mystic, Necromancer. (Requires level 250.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Defense 24", "Energy Absorb +4%", "Physical Absorb +3%", "Shielding +2"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Shield"},
+								{"Required level", "250"},
+								{"Power works for", "Mystic, Necromancer"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Asmorel, Ghorzuul, Hollow Rider, Kharnoth, Maldrith, Morgashal, Morvatan, Obliterath, Sludgebrass Fairy, Velgoroth."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49708}
+				},
+				{
+					id = "unique:49953",
+					name = "Anchor of the Drifting Soul",
+					color = "#ff9c3a",
+					sub = "Amulet, level 980. Armor 5, Ranged +5, Energy Absorb +12%, Ice Absorb +10%, Magic Level +4, Chance to Shock +22%, Elemental Penetration +18%, Experience +6%, Arc Lightning: 22% chance on hit to arc to 3 monsters nearby",
+					f = {class = {"thief"}, kind = {"jewel"}, level = 980, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"It holds the soul down when the body would let it go. Soul Anchor: A monster that dies with your poison damage on it passes it to 4 monsters within 3 tiles: 94% of the last tick for 5 ticks. Your direct hits deal 14% less. For: Thief. (Requires level 980.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 5", "Ranged +5", "Energy Absorb +12%", "Ice Absorb +10%", "Magic Level +4", "Chance to Shock +22%", "Elemental Penetration +18%", "Experience +6%", "Arc Lightning: 22% chance on hit to arc to 3 monsters nearby"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Amulet"},
+								{"Required level", "980"},
+								{"Power works for", "Thief"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Forgewarden Kharzun, Malvorn the Hollow King, Ossivane the Gravecage, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49953}
 				},
 				{
 					id = "unique:10292",
@@ -6597,6 +6729,99 @@ CodexData = {
 					items = {18403}
 				},
 				{
+					id = "unique:49557",
+					name = "Brand of the Unbanked Fire",
+					color = "#ff9c3a",
+					sub = "Sword, level 2050. Attack 161, Defense 48, Melee +6, Attack Speed +14%, Health on Hit +45, Physical Penetration +18%, Bloodrush: each kill adds 4% damage (5 stacks, 6 s)",
+					f = {
+						class = {"warrior", "thief", "monk", "templar"},
+						kind = {"weapon"},
+						level = 2050,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"Its flame was never banked, not even in its sheath. Fire Kept Fed: You deal 9% increased damage per other monster within 3 tiles, up to 6, +10% increased damage (at most 10 for one unique power, 40 for all). Alone you deal 18% less. For: Warrior, Thief, Monk, Templar. (Requires level 2050.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 161", "Defense 48", "Melee +6", "Attack Speed +14%", "Health on Hit +45", "Physical Penetration +18%", "Bloodrush: each kill adds 4% damage (5 stacks, 6 s)"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Sword"},
+								{"Required level", "2050"},
+								{"Power works for", "Warrior, Thief, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Forgewarden Kharzun, Ul'thazmor, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49557}
+				},
+				{
+					id = "unique:49839",
+					name = "Bulwark of the Dark Lord",
+					color = "#ff9c3a",
+					sub = "Shield, level 1150. Defense 60, Death Absorb +5%, Shielding +3, Health on Hit +38, Physical Penetration +11%",
+					f = {class = {"warrior", "templar"}, kind = {"shield"}, level = 1150, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"It held the throne room alone for a hundred years. Dark Bulwark: A single hit from a monster takes at most 15% of your maximum health. Healing on you is 25% lower. For: Warrior, Templar. (Requires level 1150.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Defense 60", "Death Absorb +5%", "Shielding +3", "Health on Hit +38", "Physical Penetration +11%"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Shield"},
+								{"Required level", "1150"},
+								{"Power works for", "Warrior, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Forgewarden Kharzun, Ossivane the Gravecage, Vaelith the Fallen Seraph, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49839}
+				},
+				{
 					id = "unique:11374",
 					name = "Carrion Scarab Amulet",
 					color = "#ff9c3a",
@@ -6787,6 +7012,47 @@ CodexData = {
 						}
 					},
 					items = {27667}
+				},
+				{
+					id = "unique:49502",
+					name = "Chronomancer's Lost Hour",
+					color = "#ff9c3a",
+					sub = "Wand / rod, level 680. Range 6, Death Absorb +8%, Mana Leech: chance +7%, amount +8%",
+					f = {class = {"mystic", "necromancer"}, kind = {"weapon"}, level = 680, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"It keeps the hour its maker lost, and spends it for you. Lost Hour: Each hit in a row on one target adds 4% increased damage, up to 5 hits, +10% increased damage (at most 10 for one unique power, 40 for all). The first hit on a new target deals 10% less. For: Mystic, Necromancer. (Requires level 680.)"}
+						},
+						{h = "Stats", p = {"Range 6", "Death Absorb +8%", "Mana Leech: chance +7%, amount +8%"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Wand / rod"},
+								{"Required level", "680"},
+								{"Power works for", "Mystic, Necromancer"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Malvorn the Hollow King, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49502}
 				},
 				{
 					id = "unique:26185",
@@ -7320,6 +7586,47 @@ CodexData = {
 					items = {27666}
 				},
 				{
+					id = "unique:49903",
+					name = "Circlet of the Seventh Sky",
+					color = "#ff9c3a",
+					sub = "Helmet, level 610. Armor 11, Earth Absorb +6%, Energy Absorb +4%, Melee +2",
+					f = {class = {"necromancer"}, kind = {"helmet"}, level = 610, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Seven stars are set in it, and they still move. Seventh Sky: 8% of the damage you deal and 4% of your health per kill become a ward, up to 22% of your health. It absorbs damage and fades after 6 s. Healing on you is 30% lower. For: Necromancer. (Requires level 610.)"}
+						},
+						{h = "Stats", p = {"Armor 11", "Earth Absorb +6%", "Energy Absorb +4%", "Melee +2"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Helmet"},
+								{"Required level", "610"},
+								{"Power works for", "Necromancer"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Hollow Rider, Malvorn the Hollow King, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49903}
+				},
+				{
 					id = "unique:29572",
 					name = "Codex of the Unwritten End",
 					color = "#ff9c3a",
@@ -7407,6 +7714,50 @@ CodexData = {
 						}
 					},
 					items = {12630}
+				},
+				{
+					id = "unique:49596",
+					name = "Crescent of the Dark Noon",
+					color = "#ff9c3a",
+					sub = "Distance weapon, level 400. Attack 129, Hit Chance 96, Range 6, Death Absorb +6%, Ranged +3",
+					f = {class = {"ranger"}, kind = {"weapon"}, level = 400, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Drawn at noon, it brings the night down on its mark. Dark Noon: Your ranged hits send 55% of their damage at 2 more monsters within 3 tiles of the target. Costs 0.6% health, never below 35%. For: Ranger. (Requires level 400.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 129", "Hit Chance 96", "Range 6", "Death Absorb +6%", "Ranged +3"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Distance weapon"},
+								{"Required level", "400"},
+								{"Power works for", "Ranger"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Asmorel, Ghorzuul, Hollow Rider, Kharnoth, Maldrith, Morgashal, Morvatan, Obliterath, Sludgebrass Fairy, Velgoroth."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49596}
 				},
 				{
 					id = "unique:7462",
@@ -7499,6 +7850,47 @@ CodexData = {
 						}
 					},
 					items = {15408}
+				},
+				{
+					id = "unique:49499",
+					name = "Crown of the First Archmage",
+					color = "#ff9c3a",
+					sub = "Wand / rod, level 1750. Range 6, Mana Leech: chance +8%, amount +10%, Physical Absorb +8%",
+					f = {class = {"mystic", "necromancer"}, kind = {"weapon"}, level = 1750, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"The first archmage crowned a staff and not his head. First Crown: At 75% mana or more you deal +10% increased damage (at most 10 for one unique power, 40 for all). At 40% mana or less you deal 9% less. For: Mystic, Necromancer. (Requires level 1750.)"}
+						},
+						{h = "Stats", p = {"Range 6", "Mana Leech: chance +8%, amount +10%", "Physical Absorb +8%"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Wand / rod"},
+								{"Required level", "1750"},
+								{"Power works for", "Mystic, Necromancer"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Forgewarden Kharzun, Ossivane the Gravecage, Ul'thazmor, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49499}
 				},
 				{
 					id = "unique:26804",
@@ -8171,6 +8563,91 @@ CodexData = {
 					items = {27687}
 				},
 				{
+					id = "unique:49791",
+					name = "Eclipse Aegis",
+					color = "#ff9c3a",
+					sub = "Body armour, level 755. Armor 29, Melee +3, Melee +3, Death Absorb +9%, Holy Absorb -4%, Ice Absorb +6%, Magic Level +3, Melee +3",
+					f = {class = {"warrior", "templar"}, kind = {"armor"}, level = 755, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"A black sun on the chest, and light bends round it. Corona: 8% of the damage you deal and 5% of your health per kill become a ward, up to 28% of your health. It absorbs damage and fades after 6 s. 50% of what it absorbs is dealt back. Healing on you is 30% lower. For: Warrior, Templar. (Requires level 755.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 29", "Melee +3", "Melee +3", "Death Absorb +9%", "Holy Absorb -4%", "Ice Absorb +6%", "Magic Level +3", "Melee +3"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Body armour"},
+								{"Required level", "755"},
+								{"Power works for", "Warrior, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Malvorn the Hollow King, Ossivane the Gravecage, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49791}
+				},
+				{
+					id = "unique:49630",
+					name = "Eclipse Reaper",
+					color = "#ff9c3a",
+					sub = "Axe, level 520. Attack 66, Defense 39, Melee +4",
+					f = {class = {"warrior", "monk", "templar"}, kind = {"weapon"}, level = 520, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"It swings when the sun goes out, and the sun goes out when it swings. Moon Over Sun: Your melee hits deal 1% increased damage per 15 shielding skill, up to 40%: +10% increased damage (at most 10 for one unique power, 40 for all). For: Warrior, Templar, Monk. (Requires level 520.)"}
+						},
+						{h = "Stats", p = {"Attack 66", "Defense 39", "Melee +4"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Axe"},
+								{"Required level", "520"},
+								{"Power works for", "Warrior, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Hollow Rider, Malvorn the Hollow King, Sludgebrass Fairy, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49630}
+				},
+				{
 					id = "unique:22423",
 					name = "Effigy Carver's Idol",
 					color = "#ff9c3a",
@@ -8480,6 +8957,52 @@ CodexData = {
 						}
 					},
 					items = {2440}
+				},
+				{
+					id = "unique:49995",
+					name = "Eye of the Tempest",
+					color = "#ff9c3a",
+					sub = "Ring, level 470. Armor 3, Physical Absorb +3%",
+					f = {
+						class = {"mystic", "monk", "necromancer", "templar"},
+						kind = {"jewel"},
+						level = 470,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"At the centre of the storm it is very quiet. Calm Centre: While you fight, you and your party within 4 tiles heal 2.9% of their health every 2.5 s. Other healing on you is 15% lower. For: Mystic, Templar, Monk, Necromancer. (Requires level 470.)"}
+						},
+						{h = "Stats", p = {"Armor 3", "Physical Absorb +3%"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Ring"},
+								{"Required level", "470"},
+								{"Power works for", "Mystic, Monk, Necromancer, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Hollow Rider, Malvorn the Hollow King, Obliterath, Sludgebrass Fairy, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49995}
 				},
 				{
 					id = "unique:2171",
@@ -8924,6 +9447,55 @@ CodexData = {
 					items = {8849}
 				},
 				{
+					id = "unique:49724",
+					name = "Glacier's Patience",
+					color = "#ff9c3a",
+					sub = "Club, level 1420. Attack 134, Defense 45, Melee +5, Chance to Shock +24%, Executes Monsters below 8% Health, Damage Taken from Monsters -6%, Arc Lightning: 22% chance on hit to arc to 3 monsters nearby",
+					f = {
+						class = {"warrior", "thief", "monk", "templar"},
+						kind = {"weapon"},
+						level = 1420,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"A glacier moves an inch a year, and it never stops. Slow Ice: Against targets at 30% health or less you deal +10% increased damage (at most 10 for one unique power, 40 for all). For: Warrior, Thief, Monk, Templar. (Requires level 1420.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 134", "Defense 45", "Melee +5", "Chance to Shock +24%", "Executes Monsters below 8% Health", "Damage Taken from Monsters -6%", "Arc Lightning: 22% chance on hit to arc to 3 monsters nearby"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Club"},
+								{"Required level", "1420"},
+								{"Power works for", "Warrior, Thief, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Forgewarden Kharzun, Ossivane the Gravecage, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49724}
+				},
+				{
 					id = "unique:11426",
 					name = "Gorecleaver",
 					color = "#ff9c3a",
@@ -9147,6 +9719,47 @@ CodexData = {
 					items = {25886}
 				},
 				{
+					id = "unique:49828",
+					name = "Gravewalker Wraps",
+					color = "#ff9c3a",
+					sub = "Legs, level 580. Armor 11, Death Absorb +4%, Fire Absorb +5%, Melee +1",
+					f = {class = {"mystic", "necromancer"}, kind = {"legs"}, level = 580, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"They were sewn for a walk among the dead. Grave Walk: Your spells send 30% of their damage at 1 more monsters within 3 tiles of the target. Costs 1% mana. For: Mystic, Necromancer. (Requires level 580.)"}
+						},
+						{h = "Stats", p = {"Armor 11", "Death Absorb +4%", "Fire Absorb +5%", "Melee +1"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Legs"},
+								{"Required level", "580"},
+								{"Power works for", "Mystic, Necromancer"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Hollow Rider, Malvorn the Hollow King, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49828}
+				},
+				{
 					id = "unique:2404",
 					name = "Gravewhisper Stiletto",
 					color = "#ff9c3a",
@@ -9286,6 +9899,47 @@ CodexData = {
 					items = {40011}
 				},
 				{
+					id = "unique:49833",
+					name = "Greaves of the Blood Knight",
+					color = "#ff9c3a",
+					sub = "Legs, level 715. Armor 15, Death Absorb +5%, Energy Absorb +6%, Magic Level +2",
+					f = {class = {"warrior", "templar"}, kind = {"legs"}, level = 715, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"The knight marched on blood, and the greaves drank it. Crimson March: A single hit from a monster takes at most 15% of your maximum health. Healing on you is 25% lower. For: Warrior, Templar. (Requires level 715.)"}
+						},
+						{h = "Stats", p = {"Armor 15", "Death Absorb +5%", "Energy Absorb +6%", "Magic Level +2"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Legs"},
+								{"Required level", "715"},
+								{"Power works for", "Warrior, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Malvorn the Hollow King, Ossivane the Gravecage, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49833}
+				},
+				{
 					id = "unique:2646",
 					name = "Greaves of the Endless Road",
 					color = "#ff9c3a",
@@ -9378,6 +10032,55 @@ CodexData = {
 						}
 					},
 					items = {28708}
+				},
+				{
+					id = "unique:49568",
+					name = "Greensworn Colossus Blade",
+					color = "#ff9c3a",
+					sub = "Sword, level 2400. Attack 164, Defense 53, Melee +6, Attack Speed +12%, Damage to Elites and Bosses +20%, Physical Penetration +18%, Bloodrush: each kill adds 4% damage (5 stacks, 6 s)",
+					f = {
+						class = {"warrior", "thief", "monk", "templar"},
+						kind = {"weapon"},
+						level = 2400,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"Carved from one stone, and the stone remembers. Green Oath: Against targets at 30% health or less you deal +10% increased damage (at most 10 for one unique power, 40 for all). For: Warrior, Thief, Monk, Templar. (Requires level 2400.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 164", "Defense 53", "Melee +6", "Attack Speed +12%", "Damage to Elites and Bosses +20%", "Physical Penetration +18%", "Bloodrush: each kill adds 4% damage (5 stacks, 6 s)"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Sword"},
+								{"Required level", "2400"},
+								{"Power works for", "Warrior, Thief, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Ul'thazmor, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49568}
 				},
 				{
 					id = "unique:21692",
@@ -9565,6 +10268,55 @@ CodexData = {
 					items = {41641}
 				},
 				{
+					id = "unique:49933",
+					name = "Heart of the Wandering Comet",
+					color = "#ff9c3a",
+					sub = "Amulet, level 325. Armor 4, Fire Absorb +8%, Holy Absorb +8%, Magic Level +2, Physical Absorb +3%",
+					f = {
+						class = {"mystic", "monk", "necromancer", "templar"},
+						kind = {"jewel"},
+						level = 325,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"It returns to the sky every hundred years; not yet. Wanderer's Heart: A single hit from a monster takes at most 15% of your maximum health. Healing on you is 25% lower. For: Mystic, Necromancer, Monk, Templar. (Requires level 325.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 4", "Fire Absorb +8%", "Holy Absorb +8%", "Magic Level +2", "Physical Absorb +3%"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Amulet"},
+								{"Required level", "325"},
+								{"Power works for", "Mystic, Monk, Necromancer, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Asmorel, Ghorzuul, Hollow Rider, Kharnoth, Maldrith, Morgashal, Morvatan, Obliterath, Sludgebrass Fairy, Velgoroth."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49933}
+				},
+				{
 					id = "unique:41642",
 					name = "Heartbleed Pendant",
 					color = "#ff9c3a",
@@ -9612,6 +10364,138 @@ CodexData = {
 						}
 					},
 					items = {41642}
+				},
+				{
+					id = "unique:49975",
+					name = "Hearthless Ember Ring",
+					color = "#ff9c3a",
+					sub = "Ring, level 1090. Armor 4, Melee +3, Melee +3, Ranged +3, Fire Absorb +12%, Fist +3, Life Leech: chance +6%, amount +6%, Magic Level +3, Physical Absorb +4%, Melee +3, Damage to Elites and Bosses +20%, Chance to Ignite +22%, Life on Kill +200, Death Blast: 20% chance on kill to explode",
+					f = {class = {"monk"}, kind = {"jewel"}, level = 1090, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"An ember that outlived every hearth it warmed. Ember Kept: Critical hits deal 66% more damage. Other hits deal 12% less. A critical hit heals 4% of its damage. For: Monk. (Requires level 1090.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 4", "Melee +3", "Melee +3", "Ranged +3", "Fire Absorb +12%", "Fist +3", "Life Leech: chance +6%, amount +6%", "Magic Level +3", "Physical Absorb +4%", "Melee +3", "Damage to Elites and Bosses +20%", "Chance to Ignite +22%", "Life on Kill +200", "Death Blast: 20% chance on kill to explode"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Ring"},
+								{"Required level", "1090"},
+								{"Power works for", "Monk"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Forgewarden Kharzun, Ossivane the Gravecage, Vaelith the Fallen Seraph, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49975}
+				},
+				{
+					id = "unique:49796",
+					name = "Hellforged Carapace",
+					color = "#ff9c3a",
+					sub = "Body armour, level 1660. Armor 36, Melee +4, Melee +4, Fire Absorb +11%, Ice Absorb -5%, Physical Absorb +5%, Melee +4",
+					f = {class = {"warrior", "templar"}, kind = {"armor"}, level = 1660, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Forged in the pit, it still smells of the forge. Hell's Hide: 70% of your physical damage is dealt as fire and deals 35% more. Other elements deal 15% less. For: Warrior, Templar. (Requires level 1660.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 36", "Melee +4", "Melee +4", "Fire Absorb +11%", "Ice Absorb -5%", "Physical Absorb +5%", "Melee +4"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Body armour"},
+								{"Required level", "1660"},
+								{"Power works for", "Warrior, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Forgewarden Kharzun, Ossivane the Gravecage, Ul'thazmor, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49796}
+				},
+				{
+					id = "unique:49638",
+					name = "Hellhorn Headsman",
+					color = "#ff9c3a",
+					sub = "Axe, level 445. Attack 66, Defense 43, Melee +3, Chance to Chill +12%, Health on Hit +6",
+					f = {class = {"warrior", "templar"}, kind = {"weapon"}, level = 445, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"The horn was the last thing its owner raised. Horned Verdict: A single hit from a monster takes at most 15% of your maximum health. Healing on you is 25% lower. For: Warrior, Templar. (Requires level 445.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 66", "Defense 43", "Melee +3", "Chance to Chill +12%", "Health on Hit +6"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Axe"},
+								{"Required level", "445"},
+								{"Power works for", "Warrior, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Hollow Rider, Malvorn the Hollow King, Obliterath, Sludgebrass Fairy, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49638}
 				},
 				{
 					id = "unique:19390",
@@ -9700,6 +10584,52 @@ CodexData = {
 						}
 					},
 					items = {16111}
+				},
+				{
+					id = "unique:50002",
+					name = "Helm of the Drowned Cathedral",
+					color = "#ff9c3a",
+					sub = "Helmet, level 425. Armor 13, Death Absorb +4%, Magic Level +3",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"helmet"},
+						level = 425,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"Under the water the bells still ring for matins. Bells Below: A hit that leaves you under 25% health makes you take 50% less damage for 5 s, but blocks your healing meanwhile. Once per 60 s. (Requires level 425.)"}
+						},
+						{h = "Stats", p = {"Armor 13", "Death Absorb +4%", "Magic Level +3"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Helmet"},
+								{"Required level", "425"},
+								{"Power works for", "Every class"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Hollow Rider, Malvorn the Hollow King, Obliterath, Sludgebrass Fairy."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {50002}
 				},
 				{
 					id = "unique:5461",
@@ -10383,6 +11313,47 @@ CodexData = {
 					items = {2496}
 				},
 				{
+					id = "unique:49626",
+					name = "Hungering Void Axe",
+					color = "#ff9c3a",
+					sub = "Axe, level 550. Attack 69, Defense 39, Melee +4, Fire Absorb +10%",
+					f = {class = {"warrior", "monk", "templar"}, kind = {"weapon"}, level = 550, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"It cuts a hole in the air and the air does not close. Void Hunger: A monster hit of 3% of your health or more is answered with 70% of it as holy damage, every 2 s. For: Warrior, Templar, Monk. (Requires level 550.)"}
+						},
+						{h = "Stats", p = {"Attack 69", "Defense 39", "Melee +4", "Fire Absorb +10%"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Axe"},
+								{"Required level", "550"},
+								{"Power works for", "Warrior, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Hollow Rider, Malvorn the Hollow King, Sludgebrass Fairy, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49626}
+				},
+				{
 					id = "unique:28023",
 					name = "Knuckles of the Unbound",
 					color = "#ff9c3a",
@@ -10427,6 +11398,50 @@ CodexData = {
 					items = {28023}
 				},
 				{
+					id = "unique:49845",
+					name = "Kraken's Embrace",
+					color = "#ff9c3a",
+					sub = "Shield, level 295. Defense 46, Death Absorb +5%, Ice Absorb +4%, Magic Level +4, Shielding +2",
+					f = {class = {"warrior", "templar"}, kind = {"shield"}, level = 295, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Eight arms hold it, and none of them let go. Eight Arms: Against targets at 30% health or less you deal +10% increased damage (at most 10 for one unique power, 40 for all). For: Warrior, Templar. (Requires level 295.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Defense 46", "Death Absorb +5%", "Ice Absorb +4%", "Magic Level +4", "Shielding +2"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Shield"},
+								{"Required level", "295"},
+								{"Power works for", "Warrior, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Asmorel, Ghorzuul, Hollow Rider, Kharnoth, Maldrith, Morgashal, Morvatan, Obliterath, Sludgebrass Fairy, Velgoroth."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49845}
+				},
+				{
 					id = "unique:10294",
 					name = "Lantern-Ward Buckler",
 					color = "#ff9c3a",
@@ -10469,6 +11484,55 @@ CodexData = {
 						}
 					},
 					items = {10294}
+				},
+				{
+					id = "unique:49560",
+					name = "Last Edge of Winter",
+					color = "#ff9c3a",
+					sub = "Sword, level 885. Attack 101, Defense 41, Life Leech: chance +10%, amount +8%, Melee +4, Attack Speed +12%, Health on Hit +60, Damage to Elites and Bosses +18%, Crimson Burst: 20% chance on hit to heal 4% of your health",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"weapon"},
+						level = 885,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"Winter ended everywhere but on this blade. Edge of Winter: A hit that leaves you under 25% health makes you take 50% less damage for 5 s, but blocks your healing meanwhile. Once per 60 s. (Requires level 885.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 101", "Defense 41", "Life Leech: chance +10%, amount +8%", "Melee +4", "Attack Speed +12%", "Health on Hit +60", "Damage to Elites and Bosses +18%", "Crimson Burst: 20% chance on hit to heal 4% of your health"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Sword"},
+								{"Required level", "885"},
+								{"Power works for", "Every class"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Forgewarden Kharzun, Malvorn the Hollow King, Ossivane the Gravecage, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49560}
 				},
 				{
 					id = "unique:25411",
@@ -10566,6 +11630,50 @@ CodexData = {
 					items = {2495}
 				},
 				{
+					id = "unique:49660",
+					name = "Lich-King's Arbalest",
+					color = "#ff9c3a",
+					sub = "Distance weapon, level 1210. Attack 254, Hit Chance 97, Range 6, Ranged +5, Attack Speed +12%, Physical Penetration +14%, Chance to Bleed +18%, Echo Shot: 18% chance on a ranged hit to shoot again",
+					f = {class = {"ranger"}, kind = {"weapon"}, level = 1210, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Its string is a dead man's vein, and it never tires. Cold Hands: Each critical hit adds a stack for 5 s, up to 6: 11% increased damage dealt per stack, +10% increased damage (at most 10 for one unique power, 40 for all). Each stack also adds 3% damage taken. For: Ranger. (Requires level 1210.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 254", "Hit Chance 97", "Range 6", "Ranged +5", "Attack Speed +12%", "Physical Penetration +14%", "Chance to Bleed +18%", "Echo Shot: 18% chance on a ranged hit to shoot again"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Distance weapon"},
+								{"Required level", "1210"},
+								{"Power works for", "Ranger"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Forgewarden Kharzun, Ossivane the Gravecage, Vaelith the Fallen Seraph, Vhalkareth Mortal Shell."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49660}
+				},
+				{
 					id = "unique:3961",
 					name = "Lichfang Staff",
 					color = "#ff9c3a",
@@ -10655,6 +11763,91 @@ CodexData = {
 						}
 					},
 					items = {6433}
+				},
+				{
+					id = "unique:49709",
+					name = "Liturgy of the Noon Sun",
+					color = "#ff9c3a",
+					sub = "Shield, level 345. Defense 25, Death Absorb +4%, Physical Absorb +4%, Shielding +3",
+					f = {class = {"mystic", "necromancer"}, kind = {"shield"}, level = 345, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Read at noon, it casts no shadow. Noon Liturgy: Your spells send 50% of their damage at 2 more monsters within 3 tiles of the target. Costs 3% mana. For: Mystic, Necromancer. (Requires level 345.)"}
+						},
+						{h = "Stats", p = {"Defense 25", "Death Absorb +4%", "Physical Absorb +4%", "Shielding +3"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Shield"},
+								{"Required level", "345"},
+								{"Power works for", "Mystic, Necromancer"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Asmorel, Ghorzuul, Hollow Rider, Kharnoth, Maldrith, Morgashal, Morvatan, Obliterath, Sludgebrass Fairy, Velgoroth."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49709}
+				},
+				{
+					id = "unique:49742",
+					name = "Maul of Captive Souls",
+					color = "#ff9c3a",
+					sub = "Club, level 840. Attack 96, Defense 46, Melee +4, Life Leech: chance +7%, amount +6%",
+					f = {class = {"warrior", "templar"}, kind = {"weapon"}, level = 840, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"The souls inside it hum when it is about to strike. Captive Chorus: Against targets at 30% health or less you deal +10% increased damage (at most 10 for one unique power, 40 for all). For: Warrior, Templar. (Requires level 840.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 96", "Defense 46", "Melee +4", "Life Leech: chance +7%, amount +6%"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Club"},
+								{"Required level", "840"},
+								{"Power works for", "Warrior, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Malvorn the Hollow King, Ossivane the Gravecage, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49742}
 				},
 				{
 					id = "unique:14334",
@@ -11105,6 +12298,94 @@ CodexData = {
 					items = {7408}
 				},
 				{
+					id = "unique:49643",
+					name = "Molten Crescent",
+					color = "#ff9c3a",
+					sub = "Axe, level 1845. Attack 154, Defense 46, Melee +6, Life Leech: chance +10%, amount +8%, Chance to Bleed +24%, Damage over Time +42%, Health on Hit +50, Crimson Burst: 20% chance on hit to heal 4% of your health",
+					f = {class = {"warrior", "thief", "monk"}, kind = {"weapon"}, level = 1845, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Poured, not forged, and still not set. Crescent Pour: Your melee hits deal 1% increased damage per 6 speed above 200, up to 40%: +10% increased damage (at most 10 for one unique power, 40 for all). For: Warrior, Thief, Monk. (Requires level 1845.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 154", "Defense 46", "Melee +6", "Life Leech: chance +10%, amount +8%", "Chance to Bleed +24%", "Damage over Time +42%", "Health on Hit +50", "Crimson Burst: 20% chance on hit to heal 4% of your health"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Axe"},
+								{"Required level", "1845"},
+								{"Power works for", "Warrior, Thief, Monk"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Forgewarden Kharzun, Ul'thazmor, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49643}
+				},
+				{
+					id = "unique:49800",
+					name = "Monsoon Vestments",
+					color = "#ff9c3a",
+					sub = "Body armour, level 645. Armor 21, Fire Absorb -3%, Ice Absorb +9%, Physical Absorb +6%, Melee +2",
+					f = {class = {"mystic", "necromancer"}, kind = {"armor"}, level = 645, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"The rain follows the wearer and asks nothing. Season of Rain: A monster that dies with your death damage on it passes it to 4 monsters within 3 tiles: 80% of the last tick for 5 ticks. Your direct hits deal 6% less. For: Mystic, Necromancer. (Requires level 645.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 21", "Fire Absorb -3%", "Ice Absorb +9%", "Physical Absorb +6%", "Melee +2"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Body armour"},
+								{"Required level", "645"},
+								{"Power works for", "Mystic, Necromancer"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Hollow Rider, Malvorn the Hollow King, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49800}
+				},
+				{
 					id = "unique:26765",
 					name = "Moonlit Gallows Bow",
 					color = "#ff9c3a",
@@ -11469,6 +12750,55 @@ CodexData = {
 					items = {27686}
 				},
 				{
+					id = "unique:49571",
+					name = "Nightshade Communion",
+					color = "#ff9c3a",
+					sub = "Sword, level 1495. Attack 136, Defense 45, Melee +5, Attack Speed +15%, Damage to Elites and Bosses +20%, Physical Penetration +20%, Critical Echo: 22% chance on a critical hit to strike again",
+					f = {
+						class = {"warrior", "thief", "monk", "templar"},
+						kind = {"weapon"},
+						level = 1495,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"One taste of its edge and the poison does the rest. Bitter Sacrament: A monster that dies with your bleeding damage on it passes it to 4 monsters within 3 tiles: 80% of the last tick for 5 ticks. Your direct hits deal 6% less. For: Warrior, Thief, Monk, Templar. (Requires level 1495.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 136", "Defense 45", "Melee +5", "Attack Speed +15%", "Damage to Elites and Bosses +20%", "Physical Penetration +20%", "Critical Echo: 22% chance on a critical hit to strike again"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Sword"},
+								{"Required level", "1495"},
+								{"Power works for", "Warrior, Thief, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Forgewarden Kharzun, Ossivane the Gravecage, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49571}
+				},
+				{
 					id = "unique:27693",
 					name = "Nightshade Leggings",
 					color = "#ff9c3a",
@@ -11511,6 +12841,50 @@ CodexData = {
 						}
 					},
 					items = {27693}
+				},
+				{
+					id = "unique:49573",
+					name = "Oathbreaker's Due",
+					color = "#ff9c3a",
+					sub = "Sword, level 1945. Attack 159, Defense 48, Melee +6, Attack Speed +15%, Chance to Poison +24%, Physical Penetration +18%, Critical Echo: 20% chance on a critical hit to strike again",
+					f = {class = {"warrior", "monk", "templar"}, kind = {"weapon"}, level = 1945, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Every oath it broke left a notch, and it has no edge left. Broken Word: While you fight, you and your party within 4 tiles heal 3% of their health every 2.5 s. Other healing on you is 15% lower. For: Warrior, Templar, Monk. (Requires level 1945.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 159", "Defense 48", "Melee +6", "Attack Speed +15%", "Chance to Poison +24%", "Physical Penetration +18%", "Critical Echo: 20% chance on a critical hit to strike again"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Sword"},
+								{"Required level", "1945"},
+								{"Power works for", "Warrior, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Forgewarden Kharzun, Ul'thazmor, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49573}
 				},
 				{
 					id = "unique:15453",
@@ -12250,6 +13624,55 @@ CodexData = {
 					items = {13760}
 				},
 				{
+					id = "unique:49949",
+					name = "Rimeheart Pendant",
+					color = "#ff9c3a",
+					sub = "Amulet, level 495. Armor 4, Death Absorb +7%, Ice Absorb +8%, Magic Level +2, Physical Absorb +4%",
+					f = {
+						class = {"warrior", "ranger", "thief", "monk", "templar"},
+						kind = {"jewel"},
+						level = 495,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"A heart of rime, and it beats once a winter. Rimeheart: Immune to burning. Direct fire damage you take is 12% higher. For: Warrior, Templar, Monk, Thief, Ranger. (Requires level 495.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 4", "Death Absorb +7%", "Ice Absorb +8%", "Magic Level +2", "Physical Absorb +4%"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Amulet"},
+								{"Required level", "495"},
+								{"Power works for", "Warrior, Ranger, Thief, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Hollow Rider, Malvorn the Hollow King, Sludgebrass Fairy, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49949}
+				},
+				{
 					id = "unique:41640",
 					name = "Ring of the Last Ember",
 					color = "#ff9c3a",
@@ -12350,6 +13773,47 @@ CodexData = {
 					items = {7708}
 				},
 				{
+					id = "unique:49981",
+					name = "Ring of the Unspoken Oath",
+					color = "#ff9c3a",
+					sub = "Ring, level 265. Armor 2, Fist +6, Physical Absorb +2%",
+					f = {class = {"warrior", "ranger", "thief", "monk"}, kind = {"jewel"}, level = 265, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"The oath was never said aloud, and it still binds. Unspoken: Each kill adds a stack for 6 s, up to 9: 6% increased damage dealt per stack, +10% increased damage (at most 10 for one unique power, 40 for all). Each stack also adds 2% damage taken. For: Warrior, Thief, Monk, Ranger. (Requires level 265.)"}
+						},
+						{h = "Stats", p = {"Armor 2", "Fist +6", "Physical Absorb +2%"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Ring"},
+								{"Required level", "265"},
+								{"Power works for", "Warrior, Ranger, Thief, Monk"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Asmorel, Ghorzuul, Hollow Rider, Kharnoth, Maldrith, Morgashal, Morvatan, Obliterath, Sludgebrass Fairy, Velgoroth."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49981}
+				},
+				{
 					id = "unique:21691",
 					name = "Rotbloom Phial",
 					color = "#ff9c3a",
@@ -12392,6 +13856,50 @@ CodexData = {
 						}
 					},
 					items = {21691}
+				},
+				{
+					id = "unique:49581",
+					name = "Runeblade of the Ninth Seal",
+					color = "#ff9c3a",
+					sub = "Sword, level 380. Attack 59, Defense 38, Mana Leech: chance +7%, amount +6%, Melee +3",
+					f = {class = {"warrior", "monk", "templar"}, kind = {"weapon"}, level = 380, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Eight seals were broken to forge it; the ninth is the blade. Ninth Seal: Your hits deal 1% increased damage per 8 magic level, up to 40%: +10% increased damage (at most 10 for one unique power, 40 for all). For: Warrior, Monk, Templar. (Requires level 380.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 59", "Defense 38", "Mana Leech: chance +7%, amount +6%", "Melee +3"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Sword"},
+								{"Required level", "380"},
+								{"Power works for", "Warrior, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Asmorel, Ghorzuul, Hollow Rider, Kharnoth, Maldrith, Morgashal, Morvatan, Obliterath, Sludgebrass Fairy, Velgoroth."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49581}
 				},
 				{
 					id = "unique:2408",
@@ -12671,6 +14179,55 @@ CodexData = {
 					items = {2216}
 				},
 				{
+					id = "unique:49729",
+					name = "Skyfall Maul of Ruin",
+					color = "#ff9c3a",
+					sub = "Club, level 1575. Attack 140, Defense 45, Melee +5, Chance to Shock +22%, Executes Monsters below 8% Health, Damage Taken from Monsters -6%, Arc Lightning: 20% chance on hit to arc to 3 monsters nearby",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"weapon"},
+						level = 1575,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"A falling star, caught and given a handle. Skyfall: 14% of the damage you deal and 5% of your health per kill become a ward, up to 30% of your health. It absorbs damage and fades after 6 s. Healing on you is 45% lower. (Requires level 1575.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 140", "Defense 45", "Melee +5", "Chance to Shock +22%", "Executes Monsters below 8% Health", "Damage Taken from Monsters -6%", "Arc Lightning: 20% chance on hit to arc to 3 monsters nearby"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Club"},
+								{"Required level", "1575"},
+								{"Power works for", "Every class"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Forgewarden Kharzun, Ossivane the Gravecage, Ul'thazmor, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49729}
+				},
+				{
 					id = "unique:27695",
 					name = "Sleeve of Ashen Gales",
 					color = "#ff9c3a",
@@ -12947,6 +14504,52 @@ CodexData = {
 					items = {28049}
 				},
 				{
+					id = "unique:49533",
+					name = "Staff of the Hollow Between",
+					color = "#ff9c3a",
+					sub = "Wand / rod, level 1345. Range 6, Chance to Ignite +12%, Mana on Kill +15",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"weapon"},
+						level = 1345,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"It points at the space between the stars and draws from it. Hollow Between: A hit that leaves you under 22% health makes you take 55% less damage for 5 s, but blocks your healing meanwhile. Once per 55 s. (Requires level 1345.)"}
+						},
+						{h = "Stats", p = {"Range 6", "Chance to Ignite +12%", "Mana on Kill +15"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Wand / rod"},
+								{"Required level", "1345"},
+								{"Power works for", "Every class"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Forgewarden Kharzun, Ossivane the Gravecage, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49533}
+				},
+				{
 					id = "unique:27390",
 					name = "Stillheart Robe",
 					color = "#ff9c3a",
@@ -13041,6 +14644,52 @@ CodexData = {
 					items = {8858}
 				},
 				{
+					id = "unique:49529",
+					name = "Stormherald Rod",
+					color = "#ff9c3a",
+					sub = "Wand / rod, level 2275. Range 6, Ice Absorb +6%, Mana Leech: chance +4%, amount +4%",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"weapon"},
+						level = 2275,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"The sky answers it before it is raised. Herald's Call: Each kill restores 7.8% of your maximum health, at most 23% per second. Healing on you is 50% lower. (Requires level 2275.)"}
+						},
+						{h = "Stats", p = {"Range 6", "Ice Absorb +6%", "Mana Leech: chance +4%, amount +4%"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Wand / rod"},
+								{"Required level", "2275"},
+								{"Power works for", "Every class"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Azhkarrath the Chained Wyrm, Forgewarden Kharzun, Ul'thazmor, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49529}
+				},
+				{
 					id = "unique:22417",
 					name = "Stormherald's Recurve",
 					color = "#ff9c3a",
@@ -13086,6 +14735,104 @@ CodexData = {
 						}
 					},
 					items = {22417}
+				},
+				{
+					id = "unique:49892",
+					name = "Strides of the Gale",
+					color = "#ff9c3a",
+					sub = "Boots, level 1035. Armor 6, Movement Speed +12%, Dodge +7%, Life on Kill +220, Hunter's Rush: 24% chance on kill for haste (4 s)",
+					f = {
+						class = {"warrior", "ranger", "thief", "monk"},
+						kind = {"boots"},
+						level = 1035,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"One step and the wind is already behind you. Gale Stride: Your hits deal 1% increased damage per 6 speed above 200, up to 40%: +10% increased damage (at most 10 for one unique power, 40 for all). For: Warrior, Ranger, Thief, Monk. (Requires level 1035.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Armor 6", "Movement Speed +12%", "Dodge +7%", "Life on Kill +220", "Hunter's Rush: 24% chance on kill for haste (4 s)"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Boots"},
+								{"Required level", "1035"},
+								{"Power works for", "Warrior, Ranger, Thief, Monk"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Forgewarden Kharzun, Malvorn the Hollow King, Ossivane the Gravecage, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49892}
+				},
+				{
+					id = "unique:49548",
+					name = "Tail of the Falling Star",
+					color = "#ff9c3a",
+					sub = "Sword, level 280. Attack 53, Defense 36, Life Leech: chance +10%, amount +8%, Melee +3",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"weapon"},
+						level = 280,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"It fell burning and it never cooled. Starfall: 12% of the damage you deal and 4% of your health per kill become a ward, up to 28% of your health. It absorbs damage and fades after 6 s. Healing on you is 40% lower. (Requires level 280.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 53", "Defense 36", "Life Leech: chance +10%, amount +8%", "Melee +3"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Sword"},
+								{"Required level", "280"},
+								{"Power works for", "Every class"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Asmorel, Ghorzuul, Hollow Rider, Kharnoth, Maldrith, Morgashal, Morvatan, Obliterath, Sludgebrass Fairy, Velgoroth."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49548}
 				},
 				{
 					id = "unique:10302",
@@ -13355,6 +15102,47 @@ CodexData = {
 					items = {18406}
 				},
 				{
+					id = "unique:49744",
+					name = "Thundercall Mace",
+					color = "#ff9c3a",
+					sub = "Club, level 360. Attack 59, Defense 38, Melee +3",
+					f = {class = {"warrior", "thief", "monk"}, kind = {"weapon"}, level = 360, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Each blow is a clap you feel in your teeth. Rolling Thunder: Each hit in a row on one target adds 8% increased damage, up to 6 hits, +10% increased damage (at most 10 for one unique power, 40 for all). The first hit on a new target deals 10% less. For: Monk, Thief, Warrior. (Requires level 360.)"}
+						},
+						{h = "Stats", p = {"Attack 59", "Defense 38", "Melee +3"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Club"},
+								{"Required level", "360"},
+								{"Power works for", "Warrior, Thief, Monk"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Asmorel, Ghorzuul, Hollow Rider, Kharnoth, Maldrith, Morgashal, Morvatan, Obliterath, Sludgebrass Fairy, Velgoroth."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49744}
+				},
+				{
 					id = "unique:15489",
 					name = "Tidewrack Mantle",
 					color = "#ff9c3a",
@@ -13441,6 +15229,50 @@ CodexData = {
 						}
 					},
 					items = {22474}
+				},
+				{
+					id = "unique:49664",
+					name = "Tyrant's Decree",
+					color = "#ff9c3a",
+					sub = "Distance weapon, level 310. Attack 123, Hit Chance 96, Range 6, Ranged +3, Energy Absorb +4%",
+					f = {class = {"ranger"}, kind = {"weapon"}, level = 310, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Every bolt carries a law, and the law is final. Decree: Your hits mark the target for 6 s, up to 3 at once. Against marked monsters you deal +10% increased damage (at most 10 for one unique power, 40 for all). Others take 10% less. For: Ranger. (Requires level 310.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 123", "Hit Chance 96", "Range 6", "Ranged +3", "Energy Absorb +4%"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Distance weapon"},
+								{"Required level", "310"},
+								{"Power works for", "Ranger"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Apocalypse, Asmorel, Ghorzuul, Hollow Rider, Kharnoth, Maldrith, Morgashal, Morvatan, Obliterath, Sludgebrass Fairy, Velgoroth."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49664}
 				},
 				{
 					id = "unique:27196",
@@ -13629,6 +15461,50 @@ CodexData = {
 						}
 					},
 					items = {2656}
+				},
+				{
+					id = "unique:49566",
+					name = "Vigil of the Last Knight",
+					color = "#ff9c3a",
+					sub = "Sword, level 795. Attack 91, Defense 46, Melee +4, Attack Speed +10%, Chance to Poison +16%, Health on Hit +30",
+					f = {class = {"warrior", "monk", "templar"}, kind = {"weapon"}, level = 795, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"The last knight kept watch until the watch kept him. Last Vigil: A single hit from a monster takes at most 15% of your maximum health. Healing on you is 25% lower. For: Warrior, Templar, Monk. (Requires level 795.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 91", "Defense 46", "Melee +4", "Attack Speed +10%", "Chance to Poison +16%", "Health on Hit +30"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Sword"},
+								{"Required level", "795"},
+								{"Power works for", "Warrior, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Malvorn the Hollow King, Ossivane the Gravecage, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49566}
 				},
 				{
 					id = "unique:40009",
@@ -14095,6 +15971,91 @@ CodexData = {
 						}
 					},
 					items = {25881}
+				},
+				{
+					id = "unique:49897",
+					name = "Wyrmhide Treads",
+					color = "#ff9c3a",
+					sub = "Boots, level 930. Armor 6, Ice Absorb +6%",
+					f = {class = {"mystic", "necromancer"}, kind = {"boots"}, level = 930, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"The wyrm walked a thousand miles in its hide; now you do. Scaled Step: At 75% mana or more you deal +10% increased damage (at most 10 for one unique power, 40 for all). At 40% mana or less you deal 9% less. For: Mystic, Necromancer. (Requires level 930.)"}
+						},
+						{h = "Stats", p = {"Armor 6", "Ice Absorb +6%"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Boots"},
+								{"Required level", "930"},
+								{"Power works for", "Mystic, Necromancer"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Forgewarden Kharzun, Malvorn the Hollow King, Ossivane the Gravecage, Vhalkareth Mortal Shell, Vharzul the Verdant Eye."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49897}
+				},
+				{
+					id = "unique:49594",
+					name = "Wyrmsinew Longbow",
+					color = "#ff9c3a",
+					sub = "Distance weapon, level 1275. Attack 254, Hit Chance 97, Range 6, Ranged +5, Attack Speed +14%, Elemental Penetration +20%, Chance to Chill +20%, Echo Shot: 22% chance on a ranged hit to shoot again",
+					f = {class = {"ranger"}, kind = {"weapon"}, level = 1275, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Strung with the sinew of a wyrm that still wants it back. Wyrm Draw: Your ranged hits send 54% of their damage at 3 more monsters within 3 tiles of the target. Costs 0.7% health, never below 35%. For: Ranger. (Requires level 1275.)"}
+						},
+						{
+							h = "Stats",
+							p = {"Attack 254", "Hit Chance 97", "Range 6", "Ranged +5", "Attack Speed +14%", "Elemental Penetration +20%", "Chance to Chill +20%", "Echo Shot: 22% chance on a ranged hit to shoot again"}
+						},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Distance weapon"},
+								{"Required level", "1275"},
+								{"Power works for", "Ranger"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.6% (x item find)."},
+								{"Bosses", "Forgewarden Kharzun, Ossivane the Gravecage, Vaelith the Fallen Seraph."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it and it is never salvaged.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {49594}
 				}
 			},
 			filters = {
@@ -14135,13 +16096,13 @@ CodexData = {
 					match = "max",
 					options = {
 						{"", "Any level"},
-						{"40", "Level 40 or lower"},
-						{"90", "Level 90 or lower"},
-						{"150", "Level 150 or lower"},
-						{"250", "Level 250 or lower"},
-						{"400", "Level 400 or lower"},
-						{"800", "Level 800 or lower"},
-						{"1600", "Level 1600 or lower"},
+						{"60", "Level 60 or lower"},
+						{"100", "Level 100 or lower"},
+						{"200", "Level 200 or lower"},
+						{"300", "Level 300 or lower"},
+						{"600", "Level 600 or lower"},
+						{"1000", "Level 1000 or lower"},
+						{"1800", "Level 1800 or lower"},
 						{"2500", "Level 2500 or lower"}
 					}
 				},

@@ -2061,6 +2061,9 @@ jobs:
           python3 -I server/tools/install_ruined_heaven_test.py
           python3 -I server/tools/install_library_realms_test.py
           python3 -I server/tools/install_item_packs_test.py
+          python3 -I server/tools/install_item_packs.py --lua --check
+          python3 -I server/tools/item_packs_gear.py --check
+          python3 -I server/tools/item_packs_gear_test.py
 
       - name: Base NPC script names (patch_base_npcs.py step 5, the letter case of the script file)
         if: env.CI_ALL == 'true'
