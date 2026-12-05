@@ -42039,6 +42039,33 @@ six variants (O858: 49370-49372; O859 weights a 10, b 1, c 1, d 6, e 1, f 6: the
 Nothing in the catalogue uses the theme yet. Test: `tests/areagen_sky_test.lua` (server loop), `install_ruined_heaven_test.py`.
 Left: the Python area planner and the editor brushes do not know the sky families.
 
+## Library realms (O863) (`install_library_realms.py` step `libraryrealms`, areagen_config.lua `realms`, client pair 98)
+
+The Sky and Hell floors and decoration the owner approved (2026-12-04 "Aprovado", area previews v7), chosen from the owner's
+sprite library (client/MANIFEST.md "Library realms (O863)"): 118 items appended to pair 98 after the 45,378 items of pair 97,
+client ids 45379 to 45496, server ids 49379 to 49496 (client id + 4000). No picture is in git: the table
+`client/tools/sprites/art_import/library_realms.csv` and its sums hold the choice.
+
+- **Install.** Step `libraryrealms` (`tools/install_library_realms.py`, right after `ruinedheaven`) writes the items.otb nodes
+  (group, flags, top order, ground speed, light from the table: ground, void = the lava that blocks, border = ONTOP order 1,
+  solid = SOLID | PATH, flat = walkable) and an items.xml block between markers ("heaven realm ..." / "hell realm ..."; decor,
+  not loot). Behind `client_pair.PAIR_LIBRARY_REALMS` = 98: below it the step warns and writes nothing. Idempotent; a taken id
+  stops it.
+- **Area generator.** areagen_config.lua `realms` (pair 98): families heaven_* and hell_*, the lava cobble edge
+  `hell_base_edge`, themes `sky_heaven` (over the O857 void with the O857 walls, faces, pillars, feathers, halo and altar) and
+  `hell_pit` (lava cobble round a lava sea, lava pools, stock darkstone walls in halls). areagen_core.lua `skyPart` merges the
+  sky parts and then the realms parts only for a def of a realms theme and asserts `opts.clientPair` >= 98; any other def,
+  sky_ruin included, keeps its bytes. areaplan_build.lua `clientpair=98` adds the biomes sky_heaven, sky_heaven_hall, hell_pit,
+  hell_pit_cave and hell_hall.
+- **World generator.** world_gen.py THEMES `art` is a list of gates by pair: the Sky takes heaven at pair 98 (the ruined heaven
+  stays among its hunts and rift links) and the ruined heaven at 97; Hell takes hell at pair 98 and has no art and no note
+  before. `audit_cfg` merges the realms parts from 98 on.
+- **Owner steps.** None yet: pair 98 is built (md5s in client/MANIFEST.md) but not on windows-assets. Once a client with pair 98
+  is published: admin app Comandos > "Par do cliente" > Gravar 98 (fallback `chaos-ctl.sh client-pair set 98`), then the
+  update installs the step.
+- **Tests.** `client/tools/sprites/gen_library_realms_test.py`, `tools/install_library_realms_test.py`,
+  `tests/areagen_realms_test.lua` (server loop), `tools/world_gen_test.py` (the realms world at pair 98).
+
 ## Christmas event (O795) (`xmas_event.lua`, `xmas_event_core.lua`, `xmas_event_config.lua`, table `chaos_xmas_gifts`)
 
 A playable Christmas on top of the decor of O792, in the same window: open exactly while the decor is wanted

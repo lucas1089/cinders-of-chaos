@@ -104,6 +104,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                their border pieces, the void edge, broken pillars, a headless angel, blood, walls; O857; client pair 97, client ids
                45264-45378, server ids 49264-49378) in items.otb / items.xml for the area generator and the map editor (README
                "Ruined heaven (O857)"; waits for config.lua chaosClientPair >= 97)
+  libraryrealms tools/install_library_realms.py  the 118 Sky and Hell floors and decoration chosen from the owner's sprite
+               library (sky marble, gold, cloud floors, ivory walls, a fountain; lava, its cobble edges, bone, gore, dead trees,
+               tombs, pyres; O863; client pair 98, client ids 45379-45496, server ids 49379-49496) in items.otb / items.xml for the
+               area generator's themes sky_heaven and hell_pit and the map editor (README "Library realms (O863)"; waits for
+               config.lua chaosClientPair >= 98)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -1037,6 +1042,15 @@ def step_ruinedheaven(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('xmasdecor') + 1, 'ruinedheaven')  # right after the Christmas decor (client ids 45264-45378 appended to pair 97)
+
+
+def step_libraryrealms(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 98) is in the tool; its warning reaches the report
+    args = [tool('install_library_realms.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_library_realms.py'))
+
+
+STEPS.insert(STEPS.index('ruinedheaven') + 1, 'libraryrealms')  # right after the ruined heaven (client ids 45379-45496 appended to pair 98)
 
 
 def step_ownerdecor(server, data, ctx):

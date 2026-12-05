@@ -2392,20 +2392,35 @@ end
 
 -- sky (O857): the ruined heaven of client pair 97 (cfg.sky). A def whose theme is one of cfg.sky.themes gets the sky
 -- families, borders, pieces, walls and its theme added to cfg on first use; it needs opts.clientPair >= cfg.sky.pair
--- (the items are not in an older client). A def of any other theme never touches cfg.
-local function skyPart(cfg, def, opts)
-	local S = cfg.sky
-	if not (S and def and def.theme and S.themes[def.theme]) then
-		return
-	end
-	local have = opts and opts.clientPair or 0
-	assert(have >= S.pair, string.format("theme %s needs client pair %d (opts.clientPair %d)", def.theme, S.pair, have))
+-- (the items are not in an older client). The realms of O863 (cfg.realms, pair 98): a def of one of cfg.realms.themes
+-- gets the sky parts and then the realms parts (it lays the O857 void, faces, walls and decor too) and needs
+-- opts.clientPair >= cfg.realms.pair. A def of any other theme never touches cfg.
+local function mergeParts(cfg, P)
 	for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
-		for name, d in pairs(S[part]) do
+		for name, d in pairs(P[part] or {}) do
 			if not cfg[part][name] then
 				cfg[part][name] = d
 			end
 		end
+	end
+end
+
+local function skyPart(cfg, def, opts)
+	local S, R = cfg.sky, cfg.realms
+	local theme = def and def.theme
+	local isSky = S and theme and S.themes[theme]
+	local isRealm = R and theme and R.themes[theme]
+	if not (isSky or isRealm) then
+		return
+	end
+	local have = opts and opts.clientPair or 0
+	local need = isRealm and math.max(R.pair, S and S.pair or 0) or S.pair
+	assert(have >= need, string.format("theme %s needs client pair %d (opts.clientPair %d)", theme, need, have))
+	if S then
+		mergeParts(cfg, S)
+	end
+	if isRealm then
+		mergeParts(cfg, R)
 	end
 end
 

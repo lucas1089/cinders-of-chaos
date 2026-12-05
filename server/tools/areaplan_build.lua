@@ -6,6 +6,8 @@
 -- Each mode also takes clientpair=N (O860: the client pair the area is drawn for). From the Sky's pair on
 -- (areagen_config.lua sky.pair, 97) the sky families, borders, pieces, walls and the theme sky_ruin join cfg and the
 -- biomes sky_ruin, sky_hall and sky_rift join the catalogue; without it, or with a lower pair, nothing changes.
+-- From the library realms' pair on (areagen_config.lua realms.pair, 98, O863) the realms parts join too, and the biomes
+-- sky_heaven, sky_heaven_hall, hell_pit, hell_pit_cave and hell_hall.
 --
 -- A plan never holds an item id. Every id comes from our own tables, read here:
 --   data/scripts/chaos/areagen_config.lua   families, border pieces, walls, themes, hole / ladder / portal
@@ -451,6 +453,32 @@ if cfg.sky and (flags.clientPair or 0) >= cfg.sky.pair then
 		desc = "torn heaven: ash and cloud over cracked marble with the void all round",
 		override = {patches = {{family = "sky_ash", share = 0.10, radius = {2, 4}}, {family = "sky_cloud", share = 0.08,
 			radius = {2, 4}}, {family = "sky_blood", share = 0.04, radius = {2, 3}}}}}
+end
+
+-- the Sky and Hell of the owner's sprite library (O863): only from the client pair of cfg.realms on. The sky parts and the
+-- realms parts join cfg here (as areagen_core.lua skyPart does for a def of a realms theme); a lower pair or none leaves
+-- cfg and BIOMES as they were, so the catalogue of pair 97 keeps its biomes and bytes.
+if cfg.realms and cfg.sky and (flags.clientPair or 0) >= math.max(cfg.realms.pair, cfg.sky.pair) then
+	for _, P in ipairs({cfg.sky, cfg.realms}) do
+		for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
+			for name, d in pairs(P[part] or {}) do
+				if not cfg[part][name] then
+					cfg[part][name] = d
+				end
+			end
+		end
+	end
+	local needs = "client pair " .. cfg.realms.pair .. " (install steps ruinedheaven and libraryrealms)"
+	BIOMES.sky_heaven = {kind = "waste", theme = "sky_heaven", z = 7, light = "bright", needs = needs,
+		desc = "heaven over the void: misted marble, the temple's gold filigree, holy mosaic, cloud stone, columns and banners"}
+	BIOMES.sky_heaven_hall = {kind = "dungeon", theme = "sky_heaven", z = 8, light = "normal", needs = needs,
+		desc = "halls of heaven: marble rooms in the walls of heaven, gold and holy floors, fountains and reliefs"}
+	BIOMES.hell_pit = {kind = "waste", theme = "hell_pit", z = 10, light = "dim", needs = needs,
+		desc = "hell: lava cobble round a lava sea, cracked rock, bone, gore and thorns, dead trees, tombs and pyres"}
+	BIOMES.hell_pit_cave = {kind = "cave", theme = "hell_pit", z = 11, light = "dim", needs = needs,
+		desc = "hell's caverns: lava cobble and obsidian between lava, bones, skull piles, flames"}
+	BIOMES.hell_hall = {kind = "dungeon", theme = "hell_pit", z = 11, light = "dim", needs = needs,
+		desc = "hell's halls: dark stone rooms on lava cobble and obsidian, coffins, a blood altar and the demon seal"}
 end
 
 local LIGHT = {dark = 0.5, dim = 0.75, normal = 1.0, bright = 1.5}

@@ -1,0 +1,119 @@
+key,role,kind,family,piece,vol,src_id,at,end,fmt,client_id,server_id,name,w,h,px,py,phases,ms,flags,otb_group,otb_flags,top_order,speed,light_level,light_color,src
+heaven_marble_a,sky,ground,heaven_marble,a,004,43189,3947115,3947137,new-a1-u1-g0,45379,49379,heaven realm misted marble a,1,1,1,1,1,0,ground:160 fullground minimap:24,1,0,0,160,0,0,0bb4de5cdf1e
+heaven_marble_b,sky,ground,heaven_marble,b,004,43212,3947621,3947643,new-a1-u1-g0,45380,49380,heaven realm misted marble b,1,1,1,1,1,0,ground:160 fullground minimap:24,1,0,0,160,0,0,79448688edf0
+heaven_plaza_a,sky,ground,heaven_plaza,a,005,8241,1556728,1556776,old-a1-u1-g0,45381,49381,heaven realm cracked plaza stone a,1,1,4,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,cf9ac2cb76a0
+heaven_temple_a,sky,ground,heaven_temple,a,001,16391,772665,772685,new-a1-u1-g0,45382,49382,heaven realm gilded marble a,1,1,1,1,1,0,ground:100 fullground minimap:102,1,0,0,100,0,0,644ac7cc5aaa
+heaven_temple_b,sky,ground,heaven_temple,b,001,16392,772685,772705,new-a1-u1-g0,45383,49383,heaven realm gilded marble b,1,1,1,1,1,0,ground:100 fullground minimap:102,1,0,0,100,0,0,eb7d248a45b4
+heaven_temple_c,sky,ground,heaven_temple,c,001,16398,772805,772825,new-a1-u1-g0,45384,49384,heaven realm gilded marble c,1,1,1,1,1,0,ground:100 fullground minimap:102,1,0,0,100,0,0,9c8fcc32ae97
+heaven_holy_a,sky,ground,heaven_holy,a,010,4709,289046,289080,new-a1-u1-g1,45385,49385,heaven realm holy mosaic a,1,1,2,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,5146428c474d
+heaven_holy_b,sky,ground,heaven_holy,b,010,4711,289102,289124,new-a1-u1-g1,45386,49386,heaven realm holy mosaic b,1,1,1,1,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,2ab9538029d0
+heaven_light_a,sky,ground,heaven_light,a,004,45900,4028135,4028155,new-a1-u1-g0,45387,49387,heaven realm radiant gold block a,1,1,1,1,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,92daa346590f
+heaven_light_b,sky,ground,heaven_light,b,004,45901,4028155,4028175,new-a1-u1-g0,45388,49388,heaven realm radiant gold block b,1,1,1,1,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,00c60bef67a6
+heaven_light_c,sky,ground,heaven_light,c,004,45903,4028195,4028215,new-a1-u1-g0,45389,49389,heaven realm radiant gold block c,1,1,1,1,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,f4052c7483af
+heaven_blood_a,sky,ground,heaven_blood,a,001,22685,977800,977832,new-a1-u1-g0,45390,49390,heaven realm blood veined marble a,1,1,2,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,628a649185ee
+heaven_blood_b,sky,ground,heaven_blood,b,001,22683,977736,977768,new-a1-u1-g0,45391,49391,heaven realm blood veined marble b,1,1,2,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,7cff9db0a23a
+heaven_fissure_a,sky,ground,heaven_fissure,a,001,22554,973608,973640,new-a1-u1-g0,45392,49392,heaven realm torn floor a,1,1,2,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,5f7ecdb2552f
+heaven_gold_a,sky,ground,heaven_gold,a,008,320,13957,13979,new-a1-u1-g1,45393,49393,heaven realm gold plate a,1,1,1,1,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,591470a38646
+heaven_cloud_a,sky,ground,heaven_cloud,a,004,43200,3947357,3947379,new-a1-u1-g0,45394,49394,heaven realm cloud stone a,1,1,1,1,1,0,ground:160 fullground minimap:24,1,0,0,160,0,0,108b21977e74
+heaven_mwall_a,sky,solid,heaven_mwall,a,004,35110,3667864,3667896,new-a1-u1-g0,45395,49395,heaven realm ruined marble wall a,2,2,1,1,1,0,bottom blockmissile notmoveable notwalkable blockpath minimap:186,0,8199,2,0,0,0,1a1a5e77bb23
+heaven_mwall_b,sky,solid,heaven_mwall,b,004,35139,3668747,3668779,new-a1-u1-g0,45396,49396,heaven realm ruined marble wall b,2,2,1,1,1,0,bottom blockmissile notmoveable notwalkable blockpath minimap:186,0,8199,2,0,0,0,aa67c3901203
+heaven_mwall_c,sky,solid,heaven_mwall,c,004,35138,3668715,3668747,new-a1-u1-g0,45397,49397,heaven realm ruined marble wall c,2,2,1,1,1,0,bottom blockmissile notmoveable notwalkable blockpath minimap:186,0,8199,2,0,0,0,9fe9177405b1
+heaven_mwall_d,sky,solid,heaven_mwall,d,004,35136,3668650,3668682,new-a1-u1-g0,45398,49398,heaven realm ruined marble wall d,2,2,1,1,1,0,bottom blockmissile notmoveable notwalkable blockpath minimap:186,0,8199,2,0,0,0,ffb4353fb220
+heaven_ornwall_a,sky,solid,heaven_ornwall,a,003,10035,1195066,1195091,new-a1-u1-g0,45399,49399,heaven realm carved ivory wall a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,ff11539ea73a
+heaven_ornwall_b,sky,solid,heaven_ornwall,b,003,10038,1195141,1195166,new-a1-u1-g0,45400,49400,heaven realm carved ivory wall b,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,7b65a1036b1c
+heaven_ornwall_c,sky,solid,heaven_ornwall,c,003,10026,1194841,1194866,new-a1-u1-g0,45401,49401,heaven realm carved ivory wall c,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,ea33c62a4835
+heaven_column_a,sky,solid,heaven_column,a,003,28895,2271828,2271858,old-a1-u1-g0,45402,49402,heaven realm fallen white column a,2,2,1,1,1,0,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,83c85a40e029
+heaven_blocks_a,sky,solid,heaven_blocks,a,004,39397,3821002,3821028,new-a1-u1-g0,45403,49403,heaven realm marble blocks a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,542c0b99f12e
+heaven_blocks_b,sky,solid,heaven_blocks,b,004,39399,3821041,3821067,new-a1-u1-g0,45404,49404,heaven realm marble blocks b,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,e46b3f8d9f65
+heaven_goldpile_a,sky,solid,heaven_goldpile,a,004,45017,3999748,3999776,new-a1-u1-g0,45405,49405,heaven realm gold pile a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,2624f9b18b26
+heaven_goldpile_b,sky,solid,heaven_goldpile,b,004,45019,3999804,3999832,new-a1-u1-g0,45406,49406,heaven realm gold pile b,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,0d858f6cdb8e
+heaven_fountain_a,sky,solid,heaven_fountain,a,001,13879,646898,647270,new-a1-u1-g0,45407,49407,heaven realm holy fountain a,3,3,1,1,8,100,notmoveable notwalkable blockpath minimap:180,0,16777221,0,0,0,0,f356692ee186
+heaven_banner_a,sky,solid,heaven_banner,a,004,17557,2388629,2388654,new-a1-u1-g0,45408,49408,heaven realm banner a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,358bbbca0b0d
+heaven_banner_b,sky,solid,heaven_banner,b,004,17560,2388704,2388729,new-a1-u1-g0,45409,49409,heaven realm banner b,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,1c3b182b0519
+heaven_obelisk_a,sky,solid,heaven_obelisk,a,004,1856,63235,63280,new-a1-u1-g0,45410,49410,heaven realm gold obelisk a,3,3,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,8698c40f93ef
+heaven_sun_a,sky,solid,heaven_sun,a,004,15423,1881443,1881468,new-a1-u1-g0,45411,49411,heaven realm sun idol a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,052b275e83b3
+heaven_relief_a,sky,solid,heaven_relief,a,004,50052,4158418,4158446,new-a1-u1-g0,45412,49412,heaven realm angel relief a,2,2,1,1,1,0,blockmissile notmoveable notwalkable blockpath,0,7,0,0,0,0,96047919b342
+heaven_relief_b,sky,solid,heaven_relief,b,004,50053,4158446,4158474,new-a1-u1-g0,45413,49413,heaven realm angel relief b,2,2,1,1,1,0,blockmissile notmoveable notwalkable blockpath,0,7,0,0,0,0,10128b0b7899
+heaven_disc_a,sky,solid,heaven_disc,a,004,50070,4158864,4158891,new-a1-u1-g0,45414,49414,heaven realm gold disc a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,9386ed0daefa
+heaven_feather_a,sky,flat,heaven_feather,a,009,5929,390731,390750,old-a1-u1-g1,45415,49415,heaven realm great white feather a,2,1,1,1,1,0,notmoveable,0,0,0,0,0,0,928e395233a0
+heaven_feather_b,sky,flat,heaven_feather,b,009,5930,390750,390769,old-a1-u1-g1,45416,49416,heaven realm great white feather b,1,2,1,1,1,0,notmoveable,0,0,0,0,0,0,eaaf317976f2
+heaven_cloudpuff_a,sky,flat,heaven_cloudpuff,a,004,32904,3528208,3528238,new-a1-u1-g0,45417,49417,heaven realm cloud puff a,2,2,1,1,1,0,bottom notmoveable minimap:86,0,8192,2,0,0,0,7975108acd68
+heaven_cloudpuff_b,sky,flat,heaven_cloudpuff,b,004,32905,3528238,3528268,new-a1-u1-g0,45418,49418,heaven realm cloud puff b,2,2,1,1,1,0,bottom notmoveable minimap:86,0,8192,2,0,0,0,91c64979b1cc
+heaven_cloudpuff_c,sky,flat,heaven_cloudpuff,c,003,13270,1378021,1378046,new-a1-u1-g0,45419,49419,heaven realm cloud puff c,2,2,1,1,1,0,notmoveable,0,0,0,0,0,0,ba7bd5da16ca
+heaven_wisp_a,sky,flat,heaven_wisp,a,004,37175,3732243,3732409,new-a1-u1-g0,45420,49420,heaven realm holy wisp a,2,2,1,1,6,100,clip notmoveable light:3:214,0,16777216,0,0,3,214,d821d7cc2ba8
+hell_lava_a,hell,void,hell_lava,a,001,24120,1028789,1028937,new-a1-u1-g0,45421,49421,hell realm lava a,1,1,4,2,3,100,ground:150 blockmissile fullground notwalkable light:4:193 minimap:192,1,16777219,0,150,4,193,ec2aa3569888
+hell_base_a,hell,ground,hell_base,a,004,34102,3628750,3628868,new-a1-u1-g0,45422,49422,hell realm lava cobble a,1,1,2,2,4,100,ground:140 fullground minimap:121,1,16777216,0,140,0,0,59c3755030ce
+hell_base_edge_n,hell,border,hell_base,edge_n,004,34103,3628868,3628894,new-a1-u1-g0,45423,49423,hell realm lava cobble edge n,1,1,1,4,1,0,clip notmoveable,0,8192,1,0,0,0,faad60ea5b5a
+hell_base_edge_e,hell,border,hell_base,edge_e,004,34090,3628456,3628474,new-a1-u1-g0,45424,49424,hell realm lava cobble edge e,1,1,1,2,1,0,clip notmoveable,0,8192,1,0,0,0,77d5b7621d8d
+hell_base_edge_s,hell,border,hell_base,edge_s,004,34089,3628438,3628456,new-a1-u1-g0,45425,49425,hell realm lava cobble edge s,1,1,2,1,1,0,clip notmoveable,0,8192,1,0,0,0,29aad906cb87
+hell_base_edge_w,hell,border,hell_base,edge_w,004,34106,3628946,3628972,new-a1-u1-g0,45426,49426,hell realm lava cobble edge w,1,1,1,4,1,0,clip notmoveable,0,8192,1,0,0,0,595fff9c9e70
+hell_base_edge_cnw,hell,border,hell_base,edge_cnw,004,34098,3628576,3628590,new-a1-u1-g0,45427,49427,hell realm lava cobble edge cnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,0ad244ec2aa3
+hell_base_edge_cne,hell,border,hell_base,edge_cne,004,34099,3628590,3628604,new-a1-u1-g0,45428,49428,hell realm lava cobble edge cne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,5db62e1a6dd9
+hell_base_edge_csw,hell,border,hell_base,edge_csw,004,34097,3628562,3628576,new-a1-u1-g0,45429,49429,hell realm lava cobble edge csw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,129850babe1b
+hell_base_edge_cse,hell,border,hell_base,edge_cse,004,34096,3628548,3628562,new-a1-u1-g0,45430,49430,hell realm lava cobble edge cse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,7724c64a5cf1
+hell_base_edge_dnw,hell,border,hell_base,edge_dnw,004,34095,3628534,3628548,new-a1-u1-g0,45431,49431,hell realm lava cobble edge dnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,bd2f63bdf80b
+hell_base_edge_dne,hell,border,hell_base,edge_dne,004,34113,3629132,3629158,new-a1-u1-g0,45432,49432,hell realm lava cobble edge dne,1,1,1,4,1,0,clip notmoveable,0,8192,1,0,0,0,de60e1f0126d
+hell_base_edge_dse,hell,border,hell_base,edge_dse,004,34092,3628492,3628506,new-a1-u1-g0,45433,49433,hell realm lava cobble edge dse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,51c9b16228d5
+hell_base_edge_dsw,hell,border,hell_base,edge_dsw,004,34093,3628506,3628520,new-a1-u1-g0,45434,49434,hell realm lava cobble edge dsw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,fcff107dd7fd
+hell_crack_a,hell,ground,hell_crack,a,001,22557,973704,973736,new-a1-u1-g0,45435,49435,hell realm cracked rock a,1,1,2,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,8fce96b812ea
+hell_net_a,hell,ground,hell_net,a,001,22592,974824,974856,new-a1-u1-g0,45436,49436,hell realm vein web a,1,1,2,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,4aa35fe517ea
+hell_obsidian_a,hell,ground,hell_obsidian,a,010,4654,285050,285132,new-a1-u1-g1,45437,49437,hell realm red obsidian a,1,1,4,4,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,e72d71ea1bb7
+hell_bone_a,hell,ground,hell_bone,a,001,22699,978248,978280,new-a1-u1-g0,45438,49438,hell realm bone floor a,1,1,2,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,4a33eb5c99f4
+hell_gore_a,hell,ground,hell_gore,a,001,22731,979272,979304,new-a1-u1-g0,45439,49439,hell realm gore floor a,1,1,2,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,14615c421850
+hell_lotus_a,hell,ground,hell_lotus,a,001,22763,980296,980328,new-a1-u1-g0,45440,49440,hell realm blood lotus floor a,1,1,2,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,9abe690400e5
+hell_forge_a,hell,ground,hell_forge,a,001,22611,975432,975464,new-a1-u1-g0,45441,49441,hell realm forge grate a,1,1,2,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,776bc913157b
+hell_thorn_a,hell,ground,hell_thorn,a,001,22853,983176,983208,new-a1-u1-g0,45442,49442,hell realm thorn floor a,1,1,2,2,1,0,ground:100 fullground minimap:129,1,0,0,100,0,0,57beeeeb0cf9
+hell_tree_a,hell,solid,hell_tree,a,001,13317,614243,614274,new-a1-u1-g0,45443,49443,hell realm dead tree a,2,2,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:12,0,8197,2,0,0,0,c911b3518f3c
+hell_tree_b,hell,solid,hell_tree,b,001,13318,614274,614325,new-a1-u1-g0,45444,49444,hell realm dead tree b,3,3,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:12,0,8197,2,0,0,0,88e226b195b3
+hell_tree_c,hell,solid,hell_tree,c,001,13319,614325,614376,new-a1-u1-g0,45445,49445,hell realm dead tree c,3,3,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:12,0,8197,2,0,0,0,210b4bf61a5e
+hell_tree_d,hell,solid,hell_tree,d,001,13320,614376,614427,new-a1-u1-g0,45446,49446,hell realm dead tree d,3,3,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:12,0,8197,2,0,0,0,034e76cfd9de
+hell_tree_e,hell,solid,hell_tree,e,001,13321,614427,614458,new-a1-u1-g0,45447,49447,hell realm dead tree e,2,2,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:12,0,8197,2,0,0,0,9fe9e61f8e20
+hell_tree_f,hell,solid,hell_tree,f,001,13322,614458,614509,new-a1-u1-g0,45448,49448,hell realm dead tree f,3,3,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:12,0,8197,2,0,0,0,fcb8ee2e2ea7
+hell_tree_g,hell,solid,hell_tree,g,001,13323,614509,614540,new-a1-u1-g0,45449,49449,hell realm dead tree g,2,2,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:12,0,8197,2,0,0,0,3887383a0202
+hell_spike_a,hell,solid,hell_spike,a,001,13512,629201,629254,new-a1-u1-g0,45450,49450,hell realm rock spike a,2,2,2,1,1,0,bottom blockmissile notmoveable notwalkable blockpath light:2:62 minimap:186,0,8199,2,0,2,62,f0a1329049a5
+hell_spike_b,hell,solid,hell_spike,b,001,13513,629254,629334,new-a1-u1-g0,45451,49451,hell realm rock spike b,2,2,2,2,1,0,bottom blockmissile notmoveable notwalkable blockpath minimap:186,0,8199,2,0,0,0,eb6179846722
+hell_spike_c,hell,solid,hell_spike,c,001,13514,629334,629414,new-a1-u1-g0,45452,49452,hell realm rock spike c,2,2,2,2,1,0,bottom blockmissile notmoveable notwalkable blockpath minimap:186,0,8199,2,0,0,0,7f529ec7c995
+hell_spike_d,hell,solid,hell_spike,d,001,13515,629414,629499,new-a1-u1-g0,45453,49453,hell realm rock spike d,2,2,2,2,1,0,bottom blockmissile notmoveable notwalkable blockpath light:3:62 minimap:186,0,8199,2,0,3,62,5ab642ad6c5a
+hell_spike_e,hell,solid,hell_spike,e,001,13516,629499,629579,new-a1-u1-g0,45454,49454,hell realm rock spike e,2,2,1,4,1,0,bottom blockmissile notmoveable notwalkable blockpath minimap:186,0,8199,2,0,0,0,e8dffd82607b
+hell_boulder_a,hell,solid,hell_boulder,a,009,3643,260057,260272,old-a1-u1-g1,45455,49455,hell realm smouldering boulder a,2,2,1,1,8,100,bottom notmoveable notwalkable blockpath minimap:186,0,16785413,2,0,0,0,98fc2e47184d
+hell_boulder_b,hell,solid,hell_boulder,b,009,3644,260272,260305,old-a1-u1-g1,45456,49456,hell realm smouldering boulder b,2,2,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:186,0,8197,2,0,0,0,0ac90a717460
+hell_bones_a,hell,solid,hell_bones,a,009,3621,258517,258534,old-a1-u1-g1,45457,49457,hell realm bone heap a,1,1,1,1,1,0,bottom notmoveable notwalkable blockpath,0,8197,2,0,0,0,f2a2d35a64f5
+hell_bones_b,hell,solid,hell_bones,b,009,3622,258534,258551,old-a1-u1-g1,45458,49458,hell realm bone heap b,1,1,1,1,1,0,bottom notmoveable notwalkable blockpath,0,8197,2,0,0,0,fcf50bbd7e6d
+hell_bones_c,hell,solid,hell_bones,c,009,3623,258551,258573,old-a1-u1-g1,45459,49459,hell realm bone heap c,2,1,1,1,1,0,bottom notmoveable notwalkable blockpath,0,8197,2,0,0,0,5d06a8fb4300
+hell_bones_d,hell,solid,hell_bones,d,009,3624,258573,258595,old-a1-u1-g1,45460,49460,hell realm bone heap d,1,2,1,1,1,0,bottom notmoveable notwalkable blockpath,0,8197,2,0,0,0,af2bbd184f76
+hell_bones_e,hell,solid,hell_bones,e,009,3625,258595,258617,old-a1-u1-g1,45461,49461,hell realm bone heap e,2,1,1,1,1,0,bottom notmoveable notwalkable blockpath,0,8197,2,0,0,0,7a0e41a5078c
+hell_bones_f,hell,solid,hell_bones,f,009,3626,258617,258639,old-a1-u1-g1,45462,49462,hell realm bone heap f,1,2,1,1,1,0,bottom notmoveable notwalkable blockpath,0,8197,2,0,0,0,f698b7f9caed
+hell_tomb_a,hell,solid,hell_tomb,a,009,3630,258686,258711,old-a1-u1-g1,45463,49463,hell realm tomb a,2,1,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:186,0,8197,2,0,0,0,a13192e3cb7c
+hell_tomb_b,hell,solid,hell_tomb,b,009,3631,258711,258736,old-a1-u1-g1,45464,49464,hell realm tomb b,2,1,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:186,0,8197,2,0,0,0,53bbdbcefc41
+hell_tomb_c,hell,solid,hell_tomb,c,009,3634,258768,258793,old-a1-u1-g1,45465,49465,hell realm tomb c,1,2,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:186,0,8197,2,0,0,0,f69a52108394
+hell_tomb_d,hell,solid,hell_tomb,d,009,3636,258818,258843,old-a1-u1-g1,45466,49466,hell realm tomb d,2,1,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:186,0,8197,2,0,0,0,9cca51a55ed6
+hell_tomb_e,hell,solid,hell_tomb,e,009,3638,258868,258893,old-a1-u1-g1,45467,49467,hell realm tomb e,1,2,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:186,0,8197,2,0,0,0,94e3187b5923
+hell_wheel_a,hell,solid,hell_wheel,a,009,3641,259036,260024,old-a1-u1-g1,45468,49468,hell realm torture wheel a,3,2,1,1,30,100,bottom notmoveable notwalkable blockpath light:6:187 minimap:186,0,16785413,2,0,6,187,a1b627ea3e36
+hell_thornbush_a,hell,solid,hell_thornbush,a,009,3642,260024,260057,old-a1-u1-g1,45469,49469,hell realm thorn bush a,2,2,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:186,0,8197,2,0,0,0,43c6edbcfbfd
+hell_pyre_a,hell,solid,hell_pyre,a,009,3657,260489,260957,old-a1-u1-g1,45470,49470,hell realm burning pyre a,3,3,1,1,10,100,bottom notmoveable notwalkable blockpath light:5:205 minimap:186,0,16785413,2,0,5,205,7502258e9b57
+hell_pyre_b,hell,solid,hell_pyre,b,009,3658,260957,261425,old-a1-u1-g1,45471,49471,hell realm burning pyre b,3,3,1,1,10,100,bottom notmoveable notwalkable blockpath light:5:205 minimap:186,0,16785413,2,0,5,205,7044e21b5bdb
+hell_root_a,hell,solid,hell_root,a,009,3659,261425,261502,old-a1-u1-g1,45472,49472,hell realm root a,3,5,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:186,0,8197,2,0,0,0,d6a233c03f80
+hell_root_b,hell,solid,hell_root,b,009,3665,262458,262499,old-a1-u1-g1,45473,49473,hell realm root b,2,3,1,1,1,0,bottom notmoveable notwalkable blockpath minimap:186,0,8197,2,0,0,0,6f685e4096af
+hell_caltrop_a,hell,solid,hell_caltrop,a,009,3698,263425,263457,old-a1-u1-g1,45474,49474,hell realm iron caltrops a,2,2,1,1,1,0,notmoveable notwalkable blockpath minimap:186,0,5,0,0,0,0,f506e6ebba02
+hell_caltrop_b,hell,solid,hell_caltrop,b,009,3699,263457,263489,old-a1-u1-g1,45475,49475,hell realm iron caltrops b,2,2,1,1,1,0,notmoveable notwalkable blockpath minimap:186,0,5,0,0,0,0,0db3099131c5
+hell_caltrop_c,hell,solid,hell_caltrop,c,009,3700,263489,263521,old-a1-u1-g1,45476,49476,hell realm iron caltrops c,2,2,1,1,1,0,notmoveable notwalkable blockpath minimap:186,0,5,0,0,0,0,eb4df74d6872
+hell_dragon_a,hell,solid,hell_dragon,a,003,16017,1436309,1436334,new-a1-u1-g0,45477,49477,hell realm dragon skeleton a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,15c6d1bfe9a6
+hell_spire_a,hell,solid,hell_spire,a,004,33493,3609193,3609284,new-a1-u1-g0,45478,49478,hell realm blood spire a,2,2,1,1,3,100,blockmissile notmoveable notwalkable blockpath,0,16777223,0,0,0,0,07020cabd443
+hell_crystal_a,hell,solid,hell_crystal,a,003,9703,1183706,1183731,new-a1-u1-g0,45479,49479,hell realm blood crystal a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,edc5ed68fc22
+hell_tspike_a,hell,solid,hell_tspike,a,003,12961,1367840,1367865,new-a1-u1-g0,45480,49480,hell realm thorn spike a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,114d37b24ba3
+hell_splash_a,hell,solid,hell_splash,a,004,31368,3399660,3399899,new-a1-u1-g0,45481,49481,hell realm lava splash a,2,2,1,1,9,100,notmoveable notwalkable blockpath light:3:198,0,16777221,0,0,3,198,ba27dcdf7ffd
+hell_skull_a,hell,solid,hell_skull,a,006,1775,115306,115331,new-a1-u1-g0,45482,49482,hell realm skull pile a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,938ad8b8a937
+hell_coffin_a,hell,solid,hell_coffin,a,006,442,83835,83860,new-a1-u1-g0,45483,49483,hell realm coffin a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,d64716997953
+hell_altar_a,hell,solid,hell_altar,a,006,562,87567,87592,new-a1-u1-g0,45484,49484,hell realm blood altar a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,af3c73af55c5
+hell_blood_a,hell,flat,hell_blood,a,009,3608,258182,258197,old-a1-u1-g1,45485,49485,hell realm blood pool a,1,1,1,1,1,0,notmoveable,0,0,0,0,0,0,77739044edab
+hell_blood_b,hell,flat,hell_blood,b,009,3609,258197,258212,old-a1-u1-g1,45486,49486,hell realm blood pool b,1,1,1,1,1,0,notmoveable,0,0,0,0,0,0,37b1616ab68a
+hell_blood_c,hell,flat,hell_blood,c,009,3610,258212,258227,old-a1-u1-g1,45487,49487,hell realm blood pool c,1,1,1,1,1,0,notmoveable,0,0,0,0,0,0,637a068e9819
+hell_vine_a,hell,flat,hell_vine,a,009,3611,258227,258255,old-a1-u1-g1,45488,49488,hell realm blood vine a,2,1,2,1,1,0,notmoveable,0,0,0,0,0,0,c2cb0de71f9b
+hell_vine_b,hell,flat,hell_vine,b,009,3612,258255,258283,old-a1-u1-g1,45489,49489,hell realm blood vine b,1,2,1,2,1,0,notmoveable,0,0,0,0,0,0,6c372db5582f
+hell_gate_a,hell,flat,hell_gate,a,009,3660,261502,261850,old-a1-u1-g1,45490,49490,hell realm gate glow a,3,2,1,1,10,100,bottom notmoveable blockpath light:5:180 minimap:210,0,16785412,2,0,5,180,b9ae8b42f4d2
+hell_flame_a,hell,flat,hell_flame,a,009,3666,262499,262767,old-a1-u1-g1,45491,49491,hell realm flame a,2,2,1,1,10,100,bottom notmoveable blockpath light:5:180 minimap:210,0,16785412,2,0,5,180,96a224cfd988
+hell_flame_b,hell,flat,hell_flame,b,009,3667,262767,262805,old-a1-u1-g1,45492,49492,hell realm flame b,2,2,1,1,1,0,bottom notmoveable blockpath light:3:180 minimap:210,0,8196,2,0,3,180,7098c751774e
+hell_smoke_a,hell,flat,hell_smoke,a,009,3701,263521,263899,old-a1-u1-g1,45493,49493,hell realm sulphur smoke a,2,2,1,1,15,100,notmoveable,0,16777216,0,0,0,0,daf3606e4e10
+hell_smoke_b,hell,flat,hell_smoke,b,009,3702,263899,264277,old-a1-u1-g1,45494,49494,hell realm sulphur smoke b,2,2,1,1,15,100,notmoveable,0,16777216,0,0,0,0,d0556aca5d0a
+hell_orb_a,hell,flat,hell_orb,a,005,5847,1223346,1223440,new-a1-u1-g0,45495,49495,hell realm tormented orb a,2,2,1,1,3,100,notmoveable blockpath light:4:137,0,16777220,0,0,4,137,263441220ee0
+hell_seal_a,hell,flat,hell_seal,a,001,17757,829553,829599,new-a1-u1-g0,45496,49496,hell realm demon seal a,3,3,1,1,1,0,notmoveable,0,0,0,0,0,0,2c34d796a4ec
