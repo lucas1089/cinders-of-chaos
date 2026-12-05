@@ -2479,4 +2479,148 @@
 		<attribute key="description" value="The Sovereign passed his last verdict, and it was this. (Requires level 2500.)" />
 		<attribute key="showattributes" value="1" />
 	</item>
+	<!-- O875 "Items with story" (server/README.md): the rule uniques; the power is the passive line of unique_passives_config.lua -->
+	<!-- 23535: stock "sludgebrass cape", unique at level 180; O875 rule unique -->
+	<item id="23535" article="a" name="Shroud of the Merciful Pyre">
+		<attribute key="weight" value="2400" />
+		<attribute key="slotType" value="body" />
+		<attribute key="armor" value="12" />
+		<attribute key="absorbPercentFire" value="6" />
+		<attribute key="maxHitPoints" value="350" />
+		<attribute key="magicPoints" value="1" />
+		<attribute key="description" value="The pyre-priests wore it to burn the sick they could not save. It still cannot tell mercy from fire. (Requires level 180.)" />
+		<attribute key="equipLevel" value="180" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 26132: stock feet piece, unique at level 220; O875 rule unique -->
+	<item id="26132" article="a" name="Rimewake Treads">
+		<attribute key="weight" value="900" />
+		<attribute key="slotType" value="feet" />
+		<attribute key="armor" value="4" />
+		<attribute key="absorbPercentIce" value="6" />
+		<attribute key="maxHitPoints" value="300" />
+		<attribute key="description" value="A courier walked them across a frozen lake that was never frozen. Every step since has left the cold behind. (Requires level 220.)" />
+		<attribute key="equipLevel" value="220" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 26184: stock necklace piece, unique at level 260; O875 rule unique -->
+	<item id="26184" article="a" name="Censer of the Hollow Legion">
+		<attribute key="weight" value="600" />
+		<attribute key="slotType" value="necklace" />
+		<attribute key="armor" value="2" />
+		<attribute key="magicPoints" value="3" />
+		<attribute key="absorbPercentDeath" value="6" />
+		<attribute key="maxManaPoints" value="400" />
+		<attribute key="description" value="It swung before an army of the dead. When the last of them fell, the smoke went with it, burning. (Requires level 260.)" />
+		<attribute key="equipLevel" value="260" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 13877: stock ring piece, unique at level 300; O875 rule unique -->
+	<item id="13877" article="a" name="Ring of the Inverted Thirst">
+		<attribute key="weight" value="90" />
+		<attribute key="slotType" value="ring" />
+		<attribute key="magicPoints" value="2" />
+		<attribute key="absorbPercentDeath" value="5" />
+		<attribute key="maxManaPoints" value="450" />
+		<attribute key="description" value="A blood mage cut the thirst out of herself and sealed it in silver. It still drinks, only the other way round. (Requires level 300.)" />
+		<attribute key="equipLevel" value="300" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 23537: stock "hornsworn plate", unique at level 340; O875 rule unique -->
+	<item id="23537" article="a" name="Gravespill Cuirass">
+		<attribute key="weight" value="6000" />
+		<attribute key="slotType" value="body" />
+		<attribute key="armor" value="15" />
+		<attribute key="absorbPercentPhysical" value="6" />
+		<attribute key="maxHitPoints" value="650" />
+		<attribute key="skillSword" value="1" />
+		<attribute key="skillAxe" value="1" />
+		<attribute key="skillClub" value="1" />
+		<attribute key="description" value="Forged for a butcher of a general. Whatever his blows had left over, the plate passed on to the next man in line. (Requires level 340.)" />
+		<attribute key="equipLevel" value="340" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 9933: stock feet piece, unique at level 400; O875 rule unique -->
+	<item id="9933" article="a" name="Treads of the Twice-Told">
+		<attribute key="weight" value="800" />
+		<attribute key="slotType" value="feet" />
+		<attribute key="armor" value="4" />
+		<attribute key="magicPoints" value="2" />
+		<attribute key="maxManaPoints" value="450" />
+		<attribute key="description" value="A storyteller who never ended a tale wore these. Everything he said, the road said again. (Requires level 400.)" />
+		<attribute key="equipLevel" value="400" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 23554: stock "sludgebrass amulet", unique at level 450; O875 rule unique -->
+	<item id="23554" article="a" name="Amulet of the Burning Dead">
+		<attribute key="weight" value="550" />
+		<attribute key="slotType" value="necklace" />
+		<attribute key="armor" value="2" />
+		<attribute key="absorbPercentFire" value="7" />
+		<attribute key="magicPoints" value="2" />
+		<attribute key="maxHitPoints" value="500" />
+		<attribute key="description" value="Taken from a plague pit that would not stop burning. The dead inside it still pass the flame along. (Requires level 450.)" />
+		<attribute key="equipLevel" value="450" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 24261: stock head piece, unique at level 520; O875 rule unique -->
+	<item id="24261" article="a" name="Helm of the Second Grave">
+		<attribute key="weight" value="3500" />
+		<attribute key="slotType" value="head" />
+		<attribute key="armor" value="12" />
+		<attribute key="absorbPercentDeath" value="7" />
+		<attribute key="absorbPercentPhysical" value="5" />
+		<attribute key="maxHitPoints" value="700" />
+		<attribute key="description" value="Its first owner was buried in it. The second grave had to be dug a week later, and he climbed out of that one too. (Requires level 520.)" />
+		<attribute key="equipLevel" value="520" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 11329: stock necklace piece, unique at level 600; O875 rule unique -->
+	<item id="11329" article="a" name="Chalice-Heart Pendant">
+		<attribute key="weight" value="500" />
+		<attribute key="slotType" value="necklace" />
+		<attribute key="armor" value="2" />
+		<attribute key="absorbPercentHoly" value="6" />
+		<attribute key="maxHitPoints" value="800" />
+		<attribute key="magicPoints" value="1" />
+		<attribute key="description" value="A healer filled a cup until it ran over, and kept pouring. What spilled hardened into this. (Requires level 600.)" />
+		<attribute key="equipLevel" value="600" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 9928: stock legs piece, unique at level 700; O875 rule unique -->
+	<item id="9928" article="a" name="Legplates of the Patient Wound">
+		<attribute key="weight" value="3500" />
+		<attribute key="slotType" value="legs" />
+		<attribute key="armor" value="10" />
+		<attribute key="absorbPercentPhysical" value="6" />
+		<attribute key="maxHitPoints" value="950" />
+		<attribute key="skillShield" value="2" />
+		<attribute key="description" value="A siege knight learned to take a blow slowly. He bled for forty years and died of old age. (Requires level 700.)" />
+		<attribute key="equipLevel" value="700" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 27286: stock legs piece, unique at level 850; O875 rule unique -->
+	<item id="27286" article="a" name="Oathbound Greaves">
+		<attribute key="weight" value="3800" />
+		<attribute key="slotType" value="legs" />
+		<attribute key="armor" value="11" />
+		<attribute key="absorbPercentPhysical" value="6" />
+		<attribute key="maxHitPoints" value="1150" />
+		<attribute key="skillShield" value="3" />
+		<attribute key="description" value="Sworn to a company of ten. Nine came home, and the greaves carried the wounds of every one of them. (Requires level 850.)" />
+		<attribute key="equipLevel" value="850" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 10309: stock "claw of the Bilespawn", unique at level 1000; O875 rule unique -->
+	<item id="10309" article="a" name="Ring of the Frozen Pyre">
+		<attribute key="weight" value="90" />
+		<attribute key="slotType" value="ring" />
+		<attribute key="magicPoints" value="3" />
+		<attribute key="absorbPercentFire" value="6" />
+		<attribute key="absorbPercentIce" value="6" />
+		<attribute key="maxManaPoints" value="900" />
+		<attribute key="description" value="Cut from a funeral fire that froze the night the old witch died. It burns cold and slows whatever it touches. (Requires level 1000.)" />
+		<attribute key="equipLevel" value="1000" />
+		<attribute key="showattributes" value="1" />
+	</item>
 </items>

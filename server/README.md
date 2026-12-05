@@ -4557,6 +4557,56 @@ power, the class lines or the limit of active powers, and the Item Finder did no
   `tests/itemfinder_test.lua` (the unique by its own name, the window line), client `tooltiplogic_test.lua`,
   `itemhelp_test.lua`, `itemfinderlogic_test.lua`. Install: Lua only, no new opcode, no engine patch.
 
+## Items with story (O875)
+(`story_items_core.lua` rules, `story_items_config.lua` numbers, `story_items.lua` engine, `tests/story_items_test.lua`)
+
+Three parts: twelve uniques whose power changes a rule of play, a two-word name for rare items, and the market median in
+the tooltip. Everything is Lua: no engine patch was needed.
+
+**The rule uniques.** Each is a normal unique (`chaos_items.xml`, a lore line in English and in `unique_flavor_pt.tsv`,
+the pt-BR item name in `story_items_config.lua` `names`) with a passive of a new family of `unique_passives_config.lua`.
+So the passive line, the Codex text, the one-per-family and five-at-once limits and `tools/unique_passives_model.lua
+--check` hold them like every other unique power. They are boss-only drops of the twelve dungeon bosses (chance 12, boss
+tier), so the leveling pace (`unique_pace_model.lua`) does not move.
+
+| Item (pt-BR) | Level | Power | Rule |
+| --- | --- | --- | --- |
+| Shroud of the Merciful Pyre (Mortalha da Pira Piedosa) | 180 | Mercy Burns | a heal on you burns monsters near you for a share of what it restored |
+| Rimewake Treads (Passadas do Rastro de Geada) | 220 | Rime Wake | the tiles you leave while fighting hold frost: ice damage and a slow |
+| Censer of the Hollow Legion (Turíbulo da Legião Oca) | 260 | Graveborn Fuse | a minion that dies explodes |
+| Ring of the Inverted Thirst (Anel da Sede Invertida) | 300 | Inverted Thirst | the scripted life leech of your item modifiers restores mana instead |
+| Gravespill Cuirass (Couraça do Transbordo) | 340 | Carrion Echo | the damage of a killing hit beyond the monster's health jumps to the nearest monster |
+| Treads of the Twice-Told (Passos do Duas Vezes Contado) | 400 | Twice-Told | every 4th spell strikes its target again |
+| Amulet of the Burning Dead (Amuleto dos Mortos em Chamas) | 450 | Pyre of the Fallen | a monster you kill bursts into fire |
+| Helm of the Second Grave (Elmo da Segunda Cova) | 520 | Second Grave | a lethal monster hit leaves you at 1 health and drains your mana, once in 120 s |
+| Chalice-Heart Pendant (Pingente do Coração-Cálice) | 600 | Brimming Cup | healing beyond full becomes a barrier against monster damage |
+| Legplates of the Patient Wound (Grevas da Ferida Paciente) | 700 | Patient Wound | part of every monster hit is taken over 4 s |
+| Oathbound Greaves (Grevas do Juramento) | 850 | Bound Pack | you take a share of the monster damage of party members near you and take less yourself |
+| Ring of the Frozen Pyre (Anel da Pira Congelada) | 1000 | Frostburn | your fire hits slow |
+
+Hooks (all guarded by `if ChaosStoryItems`, so the file can be missing): `unique_passives.lua` calls `onDealt` after a
+direct hit lands, `partyShare` / `onHeal` / `onTaken` in the damage-taken event (the guardian's share first, Second Grave
+last) and `onKill`; `item_mods.lua` calls `leech` before its scripted leech. A tick of `rules.tickMs` runs the frost
+trail, the barrier fade and registers the minion death event. Every strike is a proc of the unique passives
+(`ChaosUniquePassives.strike`): wild monsters only, no other power reacts. The defensive rules answer monster damage
+only (never PvP). Caps on top of each family's own cooldown (`story_items_config.lua` `rules`): 10 rule strikes a second
+per character, 6 monsters a frost pulse, 4 minion bursts a second, 4 echoes waiting, delayed damage at most 60% of the
+maximum health (more lands at once), the barrier at most 30% whatever an entry says. The PvP and class damage models do
+not read uniques, so the class bands do not move.
+
+**Rare names.** A rare item (ChaosRarity key `rare`) gets a two-word name in the tooltip, `tip.rname`: English prefix +
+suffix ("Gloom Reaver"), pt-BR suffix + adjective agreeing in gender ("Ceifador Sombrio"). 24 prefixes and 24 suffixes in
+`story_items_config.lua` `rareNames`. The seed is `ChaosCrafting.signature(item)` hashed by `S.seed` (the same number in
+LuaJIT and Lua 5.3): the same item keeps its name, an orb that changes it gives a new one. Nothing is stored on the item.
+
+**Market median.** The tooltip of a tradeable item (`ChaosMarketCore.itemRefusal` is nil) gets `tip.mkt = {p, n, d}`:
+the median gold price of the last `statsDays` (7) of its market key (item, rarity, item level band, the viewer's realm:
+season, standard or the testers' book), shown when at least 3 sales exist. It rides on the tooltip answer (opcode 242,
+`Chaos.send` splits answers over 8192 bytes), so no new opcode. `story_items.lua` `SI.decorate` returns each item's key and
+`SI.market` reads all keys of one answer with one `ChaosMarketHistory.statsMany` call (cached `cacheSeconds` there).
+Free for everyone. Client: `game_itemtooltip` `L.rareNameText` (first flag of the card, the title colour) and
+`L.marketText` (a gold foot row), tested in `tooltiplogic_test.lua`.
+
 ## Thief dual wield, attack speed and daggers (2026-10-23)
 Owner: "thief deveriam ser criados já com dual wield de daggers. devem atacar mais rápido que a outras classes, empatado com o monk"
 and "adicione também mais daggers pros thiefs". Class rules: docs/CLASSES.md; balance numbers: `data/spells/README.md` "Thief dual wield
@@ -20149,37 +20199,37 @@ above does the weapons. This audit does the rest of the slots and adds a fairnes
 
 | Slot | Classes | 1-20 | 20-50 | 50-100 | 100-200 | 200-400 | 400-700 | 700-1000 | 1000-1300 | 1300-1700 | 1700-2400+ |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Helmet | Warrior, Juggernaut, Berserker | 25/100 | 20/187 | 13/243 | 11/215 | 27/133 | 11/127 | 6/100 | 13/114 | 7/105 | 9/111 |
-| Helmet | Ranger, Deadeye, Beastmaster | 25/100 | 20/207 | 13/255 | 11/250 | 26/150 | 11/133 | 6/100 | 13/123 | 7/119 | 9/125 |
-| Helmet | Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord | 25/100 | 20/255 | 12/295 | 10/255 | 27/171 | 11/171 | 5/100 | 11/145 | 6/117 | 8/129 |
-| Helmet | Thief, Ninja, Samurai | 25/100 | 20/207 | 13/255 | 11/250 | 26/150 | 12/160 | 6/100 | 13/123 | 7/119 | 9/125 |
-| Helmet | Monk, Shadowfist, Iron Sage | 25/100 | 20/207 | 13/255 | 11/250 | 28/150 | 11/133 | 6/100 | 13/123 | 7/119 | 9/125 |
-| Helmet | Templar, Inquisitor, Sentinel | 25/100 | 20/187 | 13/243 | 11/215 | 28/133 | 11/127 | 6/100 | 13/114 | 7/105 | 9/111 |
-| Armor | Warrior, Juggernaut, Berserker | 26/100 | 13/126 | 23/144 | 19/185 | 31/106 | 13/100 | 19/100 | 9/100 | 7/100 | 8/106 |
-| Armor | Ranger, Deadeye, Beastmaster | 26/100 | 13/141 | 23/160 | 19/209 | 31/119 | 13/100 | 19/100 | 9/100 | 7/109 | 7/100 |
-| Armor | Mystic, Elementalist, Illusionist | 26/100 | 13/156 | 22/182 | 18/234 | 31/136 | 12/100 | 19/114 | 7/100 | 5/109 | 7/112 |
-| Armor | Thief, Ninja, Samurai | 26/100 | 13/141 | 23/160 | 19/209 | 31/119 | 13/100 | 20/100 | 9/100 | 7/109 | 7/100 |
-| Armor | Necromancer, Lich, Bone Lord | 26/100 | 13/156 | 22/182 | 18/234 | 31/136 | 12/100 | 19/105 | 7/100 | 5/109 | 7/112 |
-| Armor | Monk, Shadowfist, Iron Sage | 26/100 | 13/141 | 23/160 | 19/209 | 32/119 | 13/100 | 19/100 | 9/100 | 7/109 | 7/100 |
-| Armor | Templar, Inquisitor, Sentinel | 26/100 | 13/126 | 23/144 | 19/185 | 32/106 | 13/100 | 19/100 | 9/100 | 7/100 | 8/106 |
-| Legs | Warrior, Juggernaut, Berserker, Templar, Inquisitor, Sentinel | 15/166 | 8/100 | 8/186 | 7/257 | 18/122 | 7/100 | 6/100 | 10/100 | 8/107 | 7/107 |
-| Legs | Ranger, Deadeye, Beastmaster, Monk, Shadowfist, Iron Sage | 15/166 | 8/100 | 8/217 | 7/257 | 18/138 | 6/104 | 5/100 | 9/100 | 8/107 | 7/107 |
-| Legs | Mystic, Elementalist, Illusionist | 15/229 | 8/100 | 7/260 | 6/300 | 18/157 | 6/117 | 6/132 | 9/100 | 7/107 | 7/107 |
-| Legs | Thief, Ninja, Samurai | 15/166 | 8/100 | 8/217 | 7/257 | 18/138 | 7/131 | 5/100 | 9/100 | 8/107 | 7/107 |
-| Legs | Necromancer, Lich, Bone Lord | 15/229 | 8/100 | 7/260 | 6/300 | 18/157 | 6/117 | 5/100 | 9/100 | 7/107 | 7/107 |
-| Boots | Warrior, Juggernaut, Berserker, Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 6 | 8/150 | 8/200 | 8/200 | 14/100 | 12/100 | 7/100 | 12/120 | 7/100 | 12/100 |
-| Boots | Ranger, Deadeye, Beastmaster | 6 | 8/150 | 8/200 | 9/200 | 14/100 | 12/100 | 7/100 | 12/120 | 7/100 | 12/100 |
-| Boots | Thief, Ninja, Samurai | 6 | 8/150 | 8/200 | 9/200 | 14/100 | 13/133 | 7/100 | 12/120 | 7/100 | 12/100 |
+| Helmet | Warrior, Juggernaut, Berserker | 25/100 | 20/187 | 13/243 | 11/215 | 27/133 | 12/127 | 6/100 | 13/114 | 7/105 | 9/111 |
+| Helmet | Ranger, Deadeye, Beastmaster | 25/100 | 20/207 | 13/255 | 11/250 | 26/150 | 12/133 | 6/100 | 13/123 | 7/119 | 9/125 |
+| Helmet | Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord | 25/100 | 20/255 | 12/295 | 10/255 | 27/171 | 12/171 | 5/100 | 11/145 | 6/117 | 8/129 |
+| Helmet | Thief, Ninja, Samurai | 25/100 | 20/207 | 13/255 | 11/250 | 26/150 | 13/160 | 6/100 | 13/123 | 7/119 | 9/125 |
+| Helmet | Monk, Shadowfist, Iron Sage | 25/100 | 20/207 | 13/255 | 11/250 | 28/150 | 12/133 | 6/100 | 13/123 | 7/119 | 9/125 |
+| Helmet | Templar, Inquisitor, Sentinel | 25/100 | 20/187 | 13/243 | 11/215 | 28/133 | 12/127 | 6/100 | 13/114 | 7/105 | 9/111 |
+| Armor | Warrior, Juggernaut, Berserker | 26/100 | 13/126 | 23/144 | 20/185 | 32/106 | 13/100 | 19/100 | 9/100 | 7/100 | 8/106 |
+| Armor | Ranger, Deadeye, Beastmaster | 26/100 | 13/141 | 23/160 | 20/209 | 32/119 | 13/100 | 19/100 | 9/100 | 7/109 | 7/100 |
+| Armor | Mystic, Elementalist, Illusionist | 26/100 | 13/156 | 22/182 | 19/234 | 32/136 | 12/100 | 19/114 | 7/100 | 5/109 | 7/112 |
+| Armor | Thief, Ninja, Samurai | 26/100 | 13/141 | 23/160 | 20/209 | 32/119 | 13/100 | 20/100 | 9/100 | 7/109 | 7/100 |
+| Armor | Necromancer, Lich, Bone Lord | 26/100 | 13/156 | 22/182 | 19/234 | 32/136 | 12/100 | 19/105 | 7/100 | 5/109 | 7/112 |
+| Armor | Monk, Shadowfist, Iron Sage | 26/100 | 13/141 | 23/160 | 20/209 | 33/119 | 13/100 | 19/100 | 9/100 | 7/109 | 7/100 |
+| Armor | Templar, Inquisitor, Sentinel | 26/100 | 13/126 | 23/144 | 20/185 | 33/106 | 13/100 | 19/100 | 9/100 | 7/100 | 8/106 |
+| Legs | Warrior, Juggernaut, Berserker, Templar, Inquisitor, Sentinel | 15/166 | 8/100 | 8/186 | 7/257 | 18/122 | 7/100 | 8/100 | 10/100 | 8/107 | 7/107 |
+| Legs | Ranger, Deadeye, Beastmaster, Monk, Shadowfist, Iron Sage | 15/166 | 8/100 | 8/217 | 7/257 | 18/138 | 6/104 | 7/100 | 9/100 | 8/107 | 7/107 |
+| Legs | Mystic, Elementalist, Illusionist | 15/229 | 8/100 | 7/260 | 6/300 | 18/157 | 6/117 | 8/132 | 9/100 | 7/107 | 7/107 |
+| Legs | Thief, Ninja, Samurai | 15/166 | 8/100 | 8/217 | 7/257 | 18/138 | 7/131 | 7/100 | 9/100 | 8/107 | 7/107 |
+| Legs | Necromancer, Lich, Bone Lord | 15/229 | 8/100 | 7/260 | 6/300 | 18/157 | 6/117 | 7/100 | 9/100 | 7/107 | 7/107 |
+| Boots | Warrior, Juggernaut, Berserker, Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 6 | 8/150 | 8/200 | 8/200 | 15/138 | 13/133 | 7/100 | 12/120 | 7/100 | 12/100 |
+| Boots | Ranger, Deadeye, Beastmaster | 6 | 8/150 | 8/200 | 9/200 | 15/138 | 13/133 | 7/100 | 12/120 | 7/100 | 12/100 |
+| Boots | Thief, Ninja, Samurai | 6 | 8/150 | 8/200 | 9/200 | 15/138 | 14/133 | 7/100 | 12/120 | 7/100 | 12/100 |
 | Shield | Warrior, Juggernaut, Templar, Inquisitor, Sentinel | 23/100 | 13/142 | 5/118 | 15/125 | 11/100 | 9/100 | 10/100 | 11/100 | 9/113 | 11/100 |
 | Spellbook | Mystic, Elementalist, Illusionist | 3/107 | 3/100 | 5/100 | 10/125 | 7/125 | 6/100 | 7/100 | 7/100 | 8/106 | 7/100 |
 | Spellbook | Necromancer, Lich, Bone Lord | 3/107 | 3/100 | 5/100 | 10/125 | 7/125 | 6/100 | 8/100 | 7/100 | 8/106 | 7/100 |
 | Quiver | Ranger, Deadeye, Beastmaster | 2 | 2 | 2 | 2 | 4 | 2 | 2 | 2 | 2 | 2 |
-| Amulet | Warrior, Juggernaut, Berserker, Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 16 | 8 | 15 | 14 | 10 | 7 | 7 | 10 | 7 | 11 |
-| Amulet | Ranger, Deadeye, Beastmaster | 16 | 8 | 15 | 15 | 10 | 7 | 7 | 10 | 7 | 11 |
-| Amulet | Thief, Ninja, Samurai | 16 | 8 | 15 | 15 | 10 | 7 | 8 | 10 | 7 | 11 |
-| Amulet | Necromancer, Lich, Bone Lord | 16 | 8 | 15 | 14 | 10 | 8 | 7 | 10 | 7 | 11 |
-| Ring | Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 21 | 5 | 7 | 13 | 8 | 8 | 7 | 11 | 7 | 12 |
-| Ring | Necromancer, Lich, Bone Lord | 21 | 5 | 7 | 13 | 8 | 8 | 8 | 11 | 7 | 12 |
+| Amulet | Warrior, Juggernaut, Berserker, Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 16 | 8 | 15 | 14 | 11 | 9 | 7 | 10 | 7 | 11 |
+| Amulet | Ranger, Deadeye, Beastmaster | 16 | 8 | 15 | 15 | 11 | 9 | 7 | 10 | 7 | 11 |
+| Amulet | Thief, Ninja, Samurai | 16 | 8 | 15 | 15 | 11 | 9 | 8 | 10 | 7 | 11 |
+| Amulet | Necromancer, Lich, Bone Lord | 16 | 8 | 15 | 14 | 11 | 10 | 7 | 10 | 7 | 11 |
+| Ring | Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 21 | 5 | 7 | 13 | 9 | 8 | 7 | 12 | 7 | 12 |
+| Ring | Necromancer, Lich, Bone Lord | 21 | 5 | 7 | 13 | 9 | 8 | 8 | 12 | 7 | 12 |
 
 <!-- gear-coverage:end -->
 
