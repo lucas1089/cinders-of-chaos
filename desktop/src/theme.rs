@@ -11,11 +11,15 @@ use eframe::egui::{
 /// Window colour. `desktop/tools/gen_admin_art.py` fades the header strip into the same value.
 pub const BG: Color32 = Color32::from_rgb(14, 11, 10);
 pub const CARD: Color32 = Color32::from_rgb(25, 20, 18);
+/// Side panels and the output window, a step under the cards.
+pub const PANEL: Color32 = Color32::from_rgb(19, 15, 13);
+/// The selected and the hovered sidebar row.
+pub const NAV_SEL: Color32 = Color32::from_rgb(36, 28, 23);
+pub const NAV_HOVER: Color32 = Color32::from_rgb(30, 24, 21);
 pub const CARD_EDGE: Color32 = Color32::from_rgb(56, 42, 34);
 pub const INPUT: Color32 = Color32::from_rgb(10, 8, 7);
 pub const EMBER: Color32 = Color32::from_rgb(224, 78, 26);
 pub const EMBER_HI: Color32 = Color32::from_rgb(250, 118, 44);
-pub const EMBER_LO: Color32 = Color32::from_rgb(160, 48, 14);
 pub const GOLD: Color32 = Color32::from_rgb(232, 190, 110);
 pub const TEXT: Color32 = Color32::from_rgb(222, 212, 200);
 /// Secondary text and bars: between TEXT and MUTED.
@@ -153,7 +157,7 @@ pub fn state_word(ui: &mut Ui, word: &str, colour: Color32, live: bool) {
     ui.colored_label(colour, word);
 }
 
-/// A usage bar (memory, disk): neutral, warning from 80 %, error from 90 %.
+/// A usage bar (memory, disk): neutral, warning from 80%, error from 90%.
 pub fn usage_bar(ui: &mut Ui, percent: u32) {
     let fill = match percent {
         90.. => ERROR,
@@ -234,22 +238,15 @@ pub fn header_bar(ui: &mut Ui, strip: &egui::TextureHandle, icon: &egui::Texture
         Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
         Color32::WHITE,
     );
-    let ir = Rect::from_min_size(rect.min + Vec2::new(14.0, 8.0), Vec2::splat(h - 16.0));
+    let ir = Rect::from_min_size(rect.min + Vec2::new(12.0, 8.0), Vec2::splat(h - 16.0));
     p.image(
         icon.id(),
         ir,
         Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
         Color32::WHITE,
     );
-    let font = FontId::new(21.0, FontFamily::Proportional);
+    let font = FontId::new(20.0, FontFamily::Proportional);
     let at = Pos2::new(ir.max.x + 12.0, rect.center().y);
-    p.text(
-        at + Vec2::new(0.0, 1.0),
-        egui::Align2::LEFT_CENTER,
-        title,
-        font.clone(),
-        Color32::from_black_alpha(140),
-    );
     p.text(at, egui::Align2::LEFT_CENTER, title, font, GOLD);
 }
 
@@ -268,24 +265,24 @@ pub fn nav_item(ui: &mut Ui, selected: bool, label: &str) -> Response {
     };
     let p = ui.painter();
     if selected {
-        p.rect_filled(rect, 8.0, Color32::from_rgb(36, 28, 23));
+        p.rect_filled(rect, 8.0, NAV_SEL);
         p.rect_filled(
-            Rect::from_min_size(rect.min + Vec2::new(0.0, 6.0), Vec2::new(3.0, h - 12.0)),
+            Rect::from_min_size(rect.min + Vec2::new(0.0, 8.0), Vec2::new(4.0, h - 16.0)),
             2.0,
             GOLD,
         );
     } else if resp.hovered() {
-        p.rect_filled(rect, 8.0, Color32::from_rgb(30, 24, 21));
+        p.rect_filled(rect, 8.0, NAV_HOVER);
     }
     let galley = p.layout_no_wrap(label.to_owned(), font, color);
-    let at = Pos2::new(rect.min.x + 14.0, rect.center().y - galley.size().y / 2.0);
+    let at = Pos2::new(rect.min.x + 12.0, rect.center().y - galley.size().y / 2.0);
     p.with_clip_rect(rect).galley(at, galley, color);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// A short bar at the top centre of a resizable panel: the place to drag it (the whole top edge drags).
 pub fn grip(ui: &mut Ui) {
-    let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 6.0), Sense::hover());
+    let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 8.0), Sense::hover());
     ui.painter().rect_filled(
         Rect::from_center_size(Pos2::new(r.center().x, r.min.y), Vec2::new(48.0, 4.0)),
         2.0,

@@ -163,7 +163,7 @@ fn two_numbers(s: &str) -> Option<(u64, u64)> {
 
 fn mb_text(mb: u64) -> String {
     if mb >= 1024 {
-        format!("{:.1} GB", mb as f64 / 1024.0)
+        format!("{:.1} GB", mb as f64 / 1024.0).replace('.', ",")
     } else {
         format!("{mb} MB")
     }
@@ -564,7 +564,7 @@ mod tests {
         assert_eq!(s.players_text(), "7");
         assert_eq!(s.errors(), Some(3));
         assert_eq!(s.mem_percent(), Some(25));
-        assert_eq!(s.mem_text(), "2.0 GB de 8.0 GB");
+        assert_eq!(s.mem_text(), "2,0 GB de 8,0 GB");
         assert_eq!(s.disk_percent(), Some(8));
         assert_eq!(s.disk_text(), "3.1G de 40G");
         assert_eq!(s.load_text(), "0.10  0.20  0.30");

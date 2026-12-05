@@ -44,7 +44,7 @@ fn small_btn(ui: &egui::Ui, art: &Art, cv: Cv, rect: Rect, label: &str, id: &str
         rect.center(),
         Align2::CENTER_CENTER,
         label,
-        cv.font(14.5),
+        cv.font(14.0),
         if on { theme::TEXT } else { theme::MUTED },
     );
     on && resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
@@ -207,9 +207,9 @@ impl SetupApp {
         if ui.interact(bar, egui::Id::new("drag"), Sense::drag()).drag_started() {
             ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
         }
-        self.art.draw_icon(&p, cv.pt(38.0, 34.0), cv.k);
+        self.art.draw_icon(&p, cv.pt(40.0, 36.0), cv.k);
         p.text(
-            cv.pt(56.0, 34.0),
+            cv.pt(60.0, 36.0),
             Align2::LEFT_CENTER,
             i18n::title(lang),
             cv.title(16.0),
@@ -255,21 +255,21 @@ impl SetupApp {
             Stroke::new(cv.px(1.6), theme::GOLD_LINE),
         );
         p.text(
-            cv.pt(card.x + 28.0, card.y + 34.0),
+            cv.pt(card.x + 24.0, card.y + 32.0),
             Align2::LEFT_CENTER,
             i18n::setup_text(SetupText::Title, lang),
             cv.title(20.0),
             theme::TEXT,
         );
         p.text(
-            cv.pt(card.x + 28.0, card.y + 74.0),
+            cv.pt(card.x + 24.0, card.y + 72.0),
             Align2::LEFT_CENTER,
             i18n::ui(Ui::InstallFolder, lang),
-            cv.font(14.5),
+            cv.font(14.0),
             theme::MUTED,
         );
         // the folder field and "Choose folder"
-        let field = cv.rect(R::new(card.x + 28.0, card.y + 90.0, 470.0, 38.0));
+        let field = cv.rect(R::new(card.x + 24.0, card.y + 88.0, 480.0, 40.0));
         p.rect_filled(field, Rounding::same(cv.px(6.0)), Color32::from_rgb(10, 8, 7));
         p.rect_stroke(
             field,
@@ -277,13 +277,13 @@ impl SetupApp {
             Stroke::new(1.0_f32, theme::GOLD_LINE),
         );
         let edit = egui::TextEdit::singleline(&mut self.path)
-            .font(cv.font(14.5))
+            .font(cv.font(14.0))
             .text_color(theme::TEXT)
             .frame(false)
             .margin(Vec2::new(cv.px(10.0), cv.px(8.0)))
             .desired_width(field.width());
         ui.put(field, edit);
-        let choose = cv.rect(R::new(card.x + 512.0, card.y + 90.0, 160.0, 38.0));
+        let choose = cv.rect(R::new(card.x + 516.0, card.y + 88.0, 160.0, 40.0));
         if small_btn(
             ui,
             &self.art,
@@ -306,8 +306,8 @@ impl SetupApp {
         let (line, bad) = self.status_line();
         let col = if bad { theme::ERROR } else { theme::MUTED };
         let font = cv.font(14.0);
-        let g = p.layout(line, font, col, cv.px(640.0));
-        p.galley(cv.pt(card.x + 28.0, card.y + 140.0), g, col);
+        let g = p.layout(line, font, col, cv.px(652.0));
+        p.galley(cv.pt(card.x + 24.0, card.y + 140.0), g, col);
         // the two shortcuts
         for (i, (label, flag)) in [
             (SetupText::DesktopLink, self.choices.desktop),
@@ -316,8 +316,8 @@ impl SetupApp {
         .into_iter()
         .enumerate()
         {
-            let y = card.y + 196.0 + i as f32 * 38.0;
-            let cb = cv.rect(R::new(card.x + 28.0, y, 24.0, 24.0));
+            let y = card.y + 196.0 + i as f32 * 40.0;
+            let cb = cv.rect(R::new(card.x + 24.0, y, 24.0, 24.0));
             let resp = ui.interact(cb.expand(cv.px(4.0)), egui::Id::new(("cb", i)), Sense::click());
             p.rect_stroke(
                 cb,
@@ -325,19 +325,13 @@ impl SetupApp {
                 Stroke::new(cv.px(1.4), theme::GOLD_LINE),
             );
             if flag {
-                theme::ico_chev(
-                    &p,
-                    cb.center() + Vec2::new(0.0, cv.px(-2.0)),
-                    cv.px(6.0),
-                    theme::GOLD,
-                    'd',
-                );
+                theme::ico_check(&p, cb.center(), cv.px(6.0), theme::GOLD);
             }
             p.text(
-                cv.pt(card.x + 64.0, y + 12.0),
+                cv.pt(card.x + 60.0, y + 12.0),
                 Align2::LEFT_CENTER,
                 i18n::setup_text(label, lang),
-                cv.font(14.5),
+                cv.font(14.0),
                 theme::TEXT,
             );
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
@@ -349,14 +343,14 @@ impl SetupApp {
             }
         }
         if let Some(e) = &self.error {
-            let g = p.layout(e.clone(), cv.font(13.5), theme::ERROR, cv.px(430.0));
-            p.galley(cv.pt(card.x + 28.0, card.y + 280.0), g, theme::ERROR);
+            let g = p.layout(e.clone(), cv.font(14.0), theme::ERROR, cv.px(430.0));
+            p.galley(cv.pt(card.x + 24.0, card.y + 280.0), g, theme::ERROR);
         }
         // Install: the game's red octagon button
         let play = cv.rect(R::new(
-            card.x + card.w - 28.0 - 230.0,
+            card.x + card.w - 24.0 - 232.0,
             card.y + card.h - 24.0 - 76.0,
-            230.0,
+            232.0,
             76.0,
         ));
         let on = self.can_install();
@@ -370,8 +364,8 @@ impl SetupApp {
                 &p,
                 play,
                 cv.px(14.0),
-                Color32::from_rgba_unmultiplied(235, 80, 20, if resp.hovered() { 150 } else { 100 }),
-                cv.px(22.0),
+                Color32::from_rgba_unmultiplied(235, 80, 20, 100),
+                cv.px(20.0),
             );
             let look = if resp.is_pointer_button_down_on() {
                 theme::BigBtn::Pressed
@@ -388,8 +382,7 @@ impl SetupApp {
             i18n::setup_text(SetupText::Installing, lang)
         } else {
             i18n::setup_text(SetupText::Install, lang)
-        }
-        .to_uppercase();
+        };
         let ink = if on {
             Color32::from_rgb(255, 243, 222)
         } else {
@@ -398,10 +391,10 @@ impl SetupApp {
         theme::tracked(
             &p,
             play.center(),
-            &label,
-            cv.title(26.0),
+            label,
+            cv.title(24.0),
             ink,
-            cv.px(3.0),
+            cv.px(2.0),
             Align2::CENTER_CENTER,
         );
         if on && resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {

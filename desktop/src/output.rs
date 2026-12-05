@@ -55,9 +55,9 @@ impl Entry {
     /// The line for the history list and the panel heading.
     pub fn heading(&self) -> String {
         let s = match self.state {
-            State::Running => "...",
+            State::Running => "…",
             State::Ok => "OK",
-            State::Failed => "ERRO",
+            State::Failed => "Erro",
         };
         format!("{s} {}", self.title)
     }
@@ -229,12 +229,12 @@ mod tests {
         l.append(id, "a\n");
         l.append(id, "b\n");
         assert_eq!(l.shown().unwrap().text, "a\nb\n");
-        assert_eq!(l.shown().unwrap().heading(), "... Painel > Backup");
+        assert_eq!(l.shown().unwrap().heading(), "… Painel > Backup");
         l.finish(id, "a\nb\n[código de saída 1]\n", false);
         let e = l.shown().unwrap();
         assert_eq!(e.state, State::Failed);
         assert!(e.text.ends_with("[código de saída 1]\n"));
-        assert_eq!(e.heading(), "ERRO Painel > Backup");
+        assert_eq!(e.heading(), "Erro Painel > Backup");
         // chunks after the end are ignored
         l.append(id, "late");
         assert!(!l.shown().unwrap().text.contains("late"));
