@@ -5,7 +5,7 @@ The committed table, sums, words, pictures, monsters and map against the rules (
 other outfits, rows out of order, a sheared row, a size other than TILES_OF, words off the keys, a monster the repository does not know,
 a boss key on a hunt monster, a committed look above pair 98); the committed pictures build as the table and the sums say (every frame
 rule, the O728 lean but for AS_DRAWN); the size and lean swaps of tiles() are undone after the block; `build` / `live` on a small
-synthetic input pair (first id 3) with the committed pictures of both bosses: two 4x4 outfits, idle 4 of 300 ms and walk 8 of 100 ms,
+synthetic input pair (first id 3) with the committed pictures of both bosses: two 7x7 outfits, idle 4 of 300 ms and walk 8 of 100 ms,
 the same bytes twice, `live` pending below pair 99 and a problem from it, an input pair of another outfit count or another dat md5 and an
 existing output folder refused. Needs numpy and Pillow (the fx venv of CI)."""
 import csv
@@ -49,7 +49,7 @@ def main():
     t = A.rows()
     check([int(r['new']) for r in t] == [3759, 3760], 'outfits 3759..3760 after the 3,758 of pair 98')
     check(A.FIRST_NEW == 3759 and A.PAIR == 99, 'pair 99 from outfit 3759')
-    check(all(r['tiles'] == '4x4' for r in t), 'both bosses 4x4')
+    check(all(r['tiles'] == '7x7' for r in t), 'both bosses 7x7')
     check(all(r['lean'] == '0.00' and (r['idle'], r['walk']) == ('4', '8') and (r['idle_ms'], r['walk_ms']) == ('300', '100') for r in t),
           'never sheared by the build, idle 4 of 300 ms and walk 8 of 100 ms')
     check(set(A.AS_DRAWN) <= set(A.KEYS) and set(A.BOSSES) == set(A.KEYS), 'AS_DRAWN names keys, every key a boss')
@@ -60,8 +60,8 @@ def main():
 
     # ---- tiles(): the drive module's size and lean rule come back after the block
     before = (A.D.TILES, A.D.lean_problems)
-    with A.tiles(4):
-        check(A.D.TILES == 4 and A.D.lean_problems is A.lean_problems, 'inside tiles(4): 4x4 and the O864 lean rule')
+    with A.tiles(7):
+        check(A.D.TILES == 7 and A.D.lean_problems is A.lean_problems, 'inside tiles(7): 7x7 and the O864 lean rule')
     check((A.D.TILES, A.D.lean_problems) == before, 'after tiles(): the drive values are back')
     check(A.lean_problems({'key': 'seraph'}, None) == [], 'a key of AS_DRAWN skips the lean band')
 
@@ -84,7 +84,7 @@ def main():
         lv = A.D.P.pool_levels()
         check(any('no row of the bounty pool' in x for x in A.monster_problems({k: v for k, v in old.items() if k != 'Fallen Seraph'}, lv)),
               'a monster the repository does not know')
-        check(any('a 4x4 look goes to a boss' in x for x in A.monster_problems(old, dict(lv, **{'Lord of the Pit': 1}))),
+        check(any('a 7x7 look goes to a boss' in x for x in A.monster_problems(old, dict(lv, **{'Lord of the Pit': 1}))),
               'a boss key on a hunt monster')
         check(any('a look of pair 98' in x for x in A.monster_problems(dict(old, **{'Fallen Seraph': 3800}), lv)),
               'a committed look above pair 98')
@@ -93,8 +93,8 @@ def main():
         want = ((None, 'seraph', 'redraw'), (None, 'pitlord', 'redraw'))
         ms = A.measured(None, want, first=3)
         tbl = [r for r, _p in ms]
-        sums = A.D.pack_sums(ms)
-        check([(r['new'], r['tiles'], r['idle'], r['walk']) for r in tbl] == [('3', '4x4', '4', '8'), ('4', '4x4', '4', '8')],
+        sums = A.pack_sums(ms)
+        check([(r['new'], r['tiles'], r['idle'], r['walk']) for r in tbl] == [('3', '7x7', '4', '8'), ('4', '7x7', '4', '8')],
               'the rows: %s' % [(r['new'], r['tiles']) for r in tbl])
         odat, ospr = WT.input_pair(tmp)
         out = os.path.join(tmp, 'out')
@@ -103,7 +103,7 @@ def main():
         paths = (os.path.join(out, 'Tibia.dat'), os.path.join(out, 'Tibia.spr'))
         d = Dat(paths[0])
         check(len(d.outfits) == 4, 'two old outfits and two new')
-        for oid, n in ((3, 4), (4, 4)):
+        for oid, n in ((3, 7), (4, 7)):
             g0, g1 = parse_body(d, d.outfit(oid))
             check((g0.phases, g1.phases, (g0.w, g0.h)) == (4, 8, (n, n)), 'outfit %d: idle 4, walk 8, %dx%d' % (oid, n, n))
             check(g0.anim == (0, 0, 0, (300, 300) * 4) and g1.anim == (0, 0, 0, (100, 100) * 8), 'outfit %d: durations' % oid)

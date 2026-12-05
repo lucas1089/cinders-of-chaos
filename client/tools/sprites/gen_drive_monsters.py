@@ -993,7 +993,8 @@ def preview(out_mp4, dat_path, spr_path, table=None, log=print, with_look=SCALE_
         n = P.tiles_of_text(r['tiles'])
         frames, _gs = P.outfit_frames(d, sp, int(nid), n)
         data.append((nid, key, r, n, P.disp_of_text(r['disp']), frames))
-    fps, cell, X0, LAB = 20, 128, 64, 22
+    fps, X0, LAB = 20, 64, 22
+    cell = max([128] + [32 * x[3] + 32 for x in data])         # a cell holds the biggest look (a 7x7 boss: 256 px)
     W_, H_ = X0 + cell * len(data), LAB + cell * 4
     W_ += W_ % 2
     H_ += H_ % 2
@@ -1014,7 +1015,7 @@ def preview(out_mp4, dat_path, spr_path, table=None, log=print, with_look=SCALE_
                 lst = frames[(kind, dd)]
                 a = lst[(ms // max(1, int(r[kind + '_ms']))) % len(lst)]
                 img = Image.fromarray(a, 'RGBA')
-                tx, ty = X0 + c * cell + 32, LAB + row * cell + 96          # the creature's tile
+                tx, ty = X0 + c * cell + cell - 96, LAB + row * cell + cell - 32          # the creature's tile
                 im.paste(img, (tx - (n - 1) * 32 - disp[0], ty - (n - 1) * 32 - disp[1]), img)
         im.save(os.path.join(tmp, 'f%05d.png' % count))
         count += 1

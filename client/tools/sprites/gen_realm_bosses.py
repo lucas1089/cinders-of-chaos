@@ -10,24 +10,27 @@
     python3 -I gen_realm_bosses.py quality DAT SPR            # sprite_quality.py check --kind creature of every outfit
     python3 -I gen_realm_bosses.py preview OUT.mp4 --dat D --spr S   # the looks in game at true size (never committed)
 
-Art. Words only: each boss is drawn by PixelLab from a description of ours, never from a picture (art_import/realm_bosses_words.csv: key,
-monster, PixelLab character id, the description). Recipe of CLAUDE.md "Monster art": create_character mode standard, view oblique, 4
-directions, size 112 (a boss). Motion: animate_character mode v3 with the halo, the wings and the horns named in every frame: walk 8 and
-idle 4 a direction. The committed pictures are those results with hard alpha and specks under 1% of the figure dropped; the standing
-picture of a direction is its idle frame 0. The seraph is the second drawing (owner 2026-12-05: the first lay across the canvas as a
-dark blob with no sword): its north and west views were given the sword by edit_image_pro_flash and the south and east the same
-broad blade, so the four standing pictures match before any motion. Fixes by code at import, none in the build (lean 0.00): the
-seraph's drawn halo wandered and broke between frames, so it is cleared and one gold ring is drawn above the head by code (an effect
-layer, CLAUDE.md), bobbing with the head; its idle south loops 0 1 2 1 and its idle west is a breathing of the upper body by code
-(the drawn one raised a wing in one frame); the Lord of the Pit came out lying across the
-canvas (lean 52 px south), so every picture of a direction was sheared back by k -0.3 on its standing feet line (oblique_lean.shear):
-east 15 px, inside the O728 band. The seraph's east view leans 24 px (in the band); its long sword moves the south measure out of it
-(AS_DRAWN, as the warlord of O847).
+Art. Words only: each boss is drawn by PixelLab from a description of ours, never from a picture of anyone else's (art_import/
+realm_bosses_words.csv: key, monster, PixelLab character id, the description). Recipe of CLAUDE.md "Monster art": create_character mode
+standard, view oblique, 4 directions, size 112 (a boss). Big (owner 2026-12-05 "esses 3 são bosses, então faça eles grandes"): the four
+standing pictures of each boss were drawn again at twice that size by edit_image_pro_flash on a 256 px canvas, our own 112 px picture
+as the reference (new detail, not doubled pixels), so each outfit is 7x7 (224 px, Malgrath's size and the most a dat holds:
+its exact size is one byte); the seraph's four views together are 234 px tall, so it alone is fitted at scale 0.95 by the block
+filter (SCALED). The seraph's sword (owner
+"só corrije agora a espada do seraphim"): one long blade, the hilt gripped in the right hand, the crossguard above the fist, the
+point down, the same in all four views. Motion: animate_character mode v3 from those pictures (custom start frame), the halo, the
+wings, the sword and the horns named in every frame: walk 8 and idle 4 a direction. The committed pictures are those results with
+hard alpha and specks dropped; the standing picture of a direction is its idle frame 0. Fixes by code at import, none in the build
+(lean 0.00): the seraph's drawn halo wandered between frames, so it is cleared and one gold ring is drawn above the head by code (an
+effect layer, CLAUDE.md), bobbing with the head; the Lord of the Pit's motion added fire, smoke and pale patches round the body, so a
+pixel far from the colours of its standing picture or outside its grown outline is dropped. The O728 lean band is measured on the
+pictures halved (DRAWN_AT): the Lord of the Pit keeps the shear back of its first drawing (k -0.3), inside the band; the seraph's
+long sword moves the south measure out of it (AS_DRAWN, as the warlord of O847).
 
 The Fallen Seraph (Serafim Caido): a giant angel in near-black plate, dark feather wings with gold bones, a broad gold sword point
 down, a gold halo, one gold accent. The Lord of the Pit
 (Senhor do Poco): a horned demon king of charcoal bone plates with lava red cracks (the throne of the words did not come out; the
-second drawing, the first was a shapeless bone mass), one lava red accent. Both 4x4. Everything else is
+second drawing, the first was a shapeless bone mass), one lava red accent. Both 7x7. Everything else is
 gen_realm_bosses.py's and gen_drive_monsters.py's (standing point, hard alpha, idle 4 of 300 ms, walk 8 of 100 ms, the append of
 gen_wst_outfits.build). The outfits go after the 3,758 outfits of pair 98 (O864 ends at 3758; O857 and O863 added items only). The
 monster files keep their stand-in looks; the install step `realmwarbosses` (server/tools/install_monster_realmwar_looks.py) moves them
@@ -61,8 +64,12 @@ MONSTERS = (
     ('pitlord', 'Lord of the Pit'),
 )
 POOLED_BY_STEP = {}
-BOSSES = ('seraph', 'pitlord')      # both 4x4 (CLAUDE.md: a boss)
-TILES_OF = {k: (4 if k in BOSSES else 3) for k, _m in MONSTERS}
+BOSSES = ('seraph', 'pitlord')      # both 7x7 (owner 2026-12-05 "esses 3 são bosses, então faça eles grandes"; Malgrath's size)
+BOSS_TILES = 7      # 224 px, the largest outfit a dat holds (its exact size is one byte), Malgrath's size
+SCALED = {'seraph': 'its four views together are 234 px tall (the west wing tips over the head, the south sword point under the feet): '
+                    'the block filter brings it to 224 px'}
+SCALE_RULE = 'a redraw is drawn at game size'
+TILES_OF = {k: (BOSS_TILES if k in BOSSES else 3) for k, _m in MONSTERS}
 # keys whose lean measure misses the O728 band as drawn at the oblique view: the seraph's long sword held point down moves the south measure
 # (as the warlord of O847)
 AS_DRAWN = {'seraph': 'the long sword held point down moves the south measure'}
@@ -88,26 +95,40 @@ def _here(x):
 _DRIVE_LEAN = D.lean_problems
 
 
+DRAWN_AT = 2      # the bosses are drawn at twice the 112 size of a 4x4 boss (7x7 outfit): the O728 band in px is measured at that size
+
+
 def lean_problems(r, placed):
-    """the O728 lean rule, but not for a key of AS_DRAWN"""
-    return [] if r['key'] in AS_DRAWN else _DRIVE_LEAN(r, placed)
+    """the O728 lean rule, but not for a key of AS_DRAWN; a boss is measured on its frames shrunk by DRAWN_AT (the band is in px of
+    the art size the rule was set for)"""
+    if r['key'] in AS_DRAWN:
+        return []
+    if r['key'] in BOSSES:
+        placed = {g: [D.shrink(a, DRAWN_AT) for a in lst] for g, lst in placed.items()}
+    return _DRIVE_LEAN(r, placed)
 
 
 @contextlib.contextmanager
 def tiles(n):
     """gen_drive_monsters' outfit size set to n x n and its lean rule swapped for this one (AS_DRAWN) while the block runs (fit,
     scale and the size rule read D.TILES)"""
-    old = D.TILES
+    old, old_max, had_ty = D.TILES, D.P.MAX_TILES, n in D.P.TY
     D.TILES = n
+    D.P.MAX_TILES = max(old_max, n)
+    D.P.TY.setdefault(n, D.P.TY[4])     # a big boss stands where a 4x4 one does on its tile
     D.lean_problems = lean_problems
     try:
         yield
     finally:
         D.TILES = old
+        D.P.MAX_TILES = old_max
+        if not had_ty:
+            del D.P.TY[n]
         D.lean_problems = _DRIVE_LEAN
 
 
 SIZE_RULE = 'every outfit of O864 is'
+DISP_RULE = 'a negative x and |y| of 64 at most are wanted'
 
 
 def problems(table=None, sums=None, root=None):
@@ -115,11 +136,17 @@ def problems(table=None, sums=None, root=None):
     (TILES_OF), the pictures (redraw_problems), the sums naming the same outfits"""
     t = rows() if table is None else table
     s = read_sums() if sums is None else sums
-    out = [x for x in (_here(y) for y in D.problems(t, s, FIRST_NEW, ROWS)) if SIZE_RULE not in x]
-    for r in t:
-        n = TILES_OF.get(r['key'], 3)
-        if D.P.tiles_of_text(r['tiles']) != n:
-            out.append('%s: size %s, TILES_OF gives %dx%d' % (r['key'], r['tiles'], n, n))
+    with tiles(BOSS_TILES):             # the size range reaches the bosses' size while the rules read it
+        out = [x for x in (_here(y) for y in D.problems(t, s, FIRST_NEW, ROWS)) if SIZE_RULE not in x and DISP_RULE not in x
+               and not (SCALE_RULE in x and x.split(':')[0] in SCALED)]
+        for r in t:                     # the displacement of a big outfit: x from 0 to -(32 n - 32), |y| of 64 at most
+            n, d = D.P.tiles_of_text(r['tiles']), D.P.disp_of_text(r['disp'])
+            if d is None or not (n and -(32 * n - 32) <= d[0] <= 0) or abs(d[1]) > 64:
+                out.append('%s: displacement %s, x from 0 to -%d and |y| of 64 at most are wanted' % (r['key'], r['disp'], 32 * (n or 1) - 32))
+        for r in t:
+            n = TILES_OF.get(r['key'], 3)
+            if D.P.tiles_of_text(r['tiles']) != n:
+                out.append('%s: size %s, TILES_OF gives %dx%d' % (r['key'], r['tiles'], n, n))
     out += [_here(x) for x in D.redraw_problems(t, ROOT if root is None else root)]
     return out
 
@@ -171,7 +198,7 @@ def monster_problems(old=None, levels=None):
         elif not 1 <= int(have[m]) <= OUTFITS_BEFORE:
             out.append('%s: committed look %s, a look of pair 98 (1-%d)' % (m, have[m], OUTFITS_BEFORE))
         if k in BOSSES and m in lv:
-            out.append('%s is a hunt monster of the bounty pool: a 4x4 look goes to a boss' % m)
+            out.append('%s is a hunt monster of the bounty pool: a 7x7 look goes to a boss' % m)
         if k not in BOSSES and m not in lv and m not in POOLED_BY_STEP:
             out.append('%s is not a hunt monster of the bounty pool' % m)
     return out
@@ -232,8 +259,15 @@ def build(dat, spr, out_dir, root=None, want=ROWS, first=FIRST_NEW, dat_md5=PAIR
         raise SystemExit('refused: the input dat md5 is %s, pair 98 is %s' % (_md5(dat), dat_md5))
     ms = measured(root, want, first)
     by = {r['new']: (r, placed) for r, placed in ms}
-    return W.build(dat, spr, out_dir, None, table=[r for r, _p in ms], first=first, log=log,
-                   specs_of=lambda r: D.groups_of(*by[r['new']]), flags_of=D.P.flags_of)
+    with tiles(BOSS_TILES):
+        return W.build(dat, spr, out_dir, None, table=[r for r, _p in ms], first=first, log=log,
+                       specs_of=lambda r: D.groups_of(*by[r['new']]), flags_of=D.P.flags_of)
+
+
+def pack_sums(ms):
+    """gen_drive_monsters.pack_sums with the size range reaching the bosses' size"""
+    with tiles(BOSS_TILES):
+        return D.pack_sums(ms)
 
 
 def pair_assets():
@@ -286,7 +320,7 @@ def main(argv):
         print(table_text(rs), end='')
         if '--write' in a:
             open(TABLE, 'w', encoding='utf-8', newline='').write(table_text(rs))
-            open(SUMS, 'w', encoding='utf-8', newline='').write(sums_text(D.pack_sums(ms)))
+            open(SUMS, 'w', encoding='utf-8', newline='').write(sums_text(pack_sums(ms)))
             print('wrote %s and %s' % (TABLE, SUMS))
         return 0
     if cmd == 'build' and len(a) == 3:
@@ -314,7 +348,8 @@ def main(argv):
         if not (dat and spr and len(a) == 1):
             print(__doc__)
             return 2
-        D.preview(a[0], dat, spr, table=rows(), with_look=None)
+        with tiles(BOSS_TILES):
+            D.preview(a[0], dat, spr, table=rows(), with_look=None)
         return 0
     print(__doc__)
     return 2

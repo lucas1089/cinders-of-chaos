@@ -4,7 +4,7 @@ install_all.py step `realmwarbosses`.
 
 usage: python3 -I install_monster_realmwar_looks.py DATA_DIR [--dry-run] [--map CSV]
 
-Owner 2026-12-05: "Faça a arte dos dois bosses da guerra". Client pair 99 holds two 4x4 outfits of our own PixelLab drawings from words,
+Owner 2026-12-05: "Faça a arte dos dois bosses da guerra". Client pair 99 holds two 7x7 outfits of our own PixelLab drawings from words,
 drawn at the oblique view (client/tools/sprites/gen_realm_bosses.py, README "Realm War (O864)"). server/data/monster/
 monster_realmwar_looks.csv names, for each, its stand-in look (the one its file in the repository has) and its new look. The repository
 files keep the stand-in, so a server whose client is on an older pair draws what it always did. Only when config.lua chaosClientPair is

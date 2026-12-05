@@ -103,7 +103,7 @@ Todo ponto passa por uma função só, `ChaosRealmWarCore.gain`, como as facçõ
 - O boss que aparece é o do **lado que está perdendo** naquela zona. O lado que ganha precisa matá-lo para manter a vantagem.
 - Formato dos pinnacles para 5 jogadores, mesmo tamanho de luta (`pinnacle_model.py` mede).
 - Renasce a cada 6 horas.
-- A arte segue as regras de monstro do CLAUDE.md: ângulo oblíquo, boss 4x4, corpo escuro com um acento só.
+- A arte segue as regras de monstro do CLAUDE.md: ângulo oblíquo, boss 7x7 (desenhado no dobro do tamanho), corpo escuro com um acento só.
   Dourado no Serafim, vermelho lava no Senhor do Poço.
 
 ## 9. Prêmios
