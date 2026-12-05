@@ -1,0 +1,13 @@
+Module
+  name: game_realmwar
+  description: Realm War window - Heaven against Hell for the nine Frontier zones, weekly score, contracts, rewards, side choice, toasts and the zone particles (server realmwar.lua, extended opcode 158; hidden while the server keeps the war off)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ realmwarlogic, realmwar ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+  autoload: true
+  autoload-priority: 1002
+  @onLoad: init()
+  @onUnload: terminate()

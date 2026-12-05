@@ -86,6 +86,7 @@ C.CARDS = {
   ['Scorched Marches'] = { 'rift', 'Open zone, players hunt players' },
   ['Guild Siege'] = { 'tower', 'Guilds fight for an arena' },
   ['Guild Wars'] = { 'horns', 'Declare war on a guild' },
+  ['Realm War'] = { 'scales', 'Heaven or Hell, every week' },
   -- Trade > Shop
   ['Store'] = { 'pouch', 'Chaos Coins and boosts' },
   ['Market'] = { 'scales', 'Sell and buy with players' },

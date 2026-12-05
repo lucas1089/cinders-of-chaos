@@ -86,6 +86,7 @@ K.WORDS = {
   ['Scorched Marches'] = 'pvp open world zone marchas',
   ['Guild Siege'] = 'guild arena pvp cerco',
   ['Guild Wars'] = 'guild war declare guerra',
+  ['Realm War'] = 'realm war heaven hell frontier guerra dos reinos ceu inferno fronteira',
   -- Trade > Shop
   ['Store'] = 'coins premium boost buy shop loja moedas comprar',
   ['Market'] = 'sell buy players trade auction mercado comprar vender leilao',

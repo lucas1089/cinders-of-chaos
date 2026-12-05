@@ -140,6 +140,16 @@ local NOTIFICATION_TYPES = {
         borderColor = "#6a5632",
         duration = 9000,
     },
+    -- Realm War (server data/scripts/chaos/realmwar.lua, O864; game_realmwar): a zone near its flip, a flip, a realm
+    -- boss, the week's result
+    REALM_WAR = {
+        icon = "images/toast/announce.png",
+        title = tr("REALM WAR"),
+        titleColor = "#f2d16b",
+        backgroundColor = "#ccbebb",
+        borderColor = "#7a3a12",
+        duration = 9000,
+    },
     -- Cursed Chest (server data/scripts/chaos/cursedchest.lua, O244): the chest rises, the hordes, the loot
     CURSED_CHEST = {
         icon = "images/toast/invasion.png",
