@@ -4,7 +4,7 @@
 tools, the generated Lua data, the equip and weapon blocks), FLAG_ANIMATION from item_wire_packs.csv exactly on the animated rows; the nodes
 added and verified, idempotent; the items.xml block with article, slot, weapon type and placeholder numbers, kept, rewritten on a
 change, refused when an id or a name is taken outside it; a wire table off the rule refused; the client pair guard end to end,
-PAIR_ITEM_PACKS = 100, not switched on yet; the install_all wiring). No base server needed (O866)."""
+PAIR_ITEM_PACKS = 100, on windows-assets; the install_all wiring). No base server needed (O866)."""
 import csv, os, shutil, struct, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -46,7 +46,7 @@ rows = T.rows_of()
 N = 535
 check(len(rows) == N and [r['client_id'] for r in rows] == list(range(45497, 45497 + N)), 'table: client ids 45497..46031 in order')
 check([r['server_id'] for r in rows] == list(range(49497, 49497 + N)), 'table: server ids 49497..50031 in order')
-check(C.PAIR_ITEM_PACKS == 100 and C.PAIR_ASSETS < C.PAIR_ITEM_PACKS, 'the guard needs pair 100, not switched on yet')
+check(C.PAIR_ITEM_PACKS == 100 and C.PAIR_ASSETS >= C.PAIR_ITEM_PACKS, 'the guard needs pair 100, on windows-assets')
 check(all(r['otb_flags'] & T.PICKUP and r['otb_flags'] & T.MOVE for r in rows), 'every item pickupable and moveable')
 check(all((r['otb_group'] == T.GROUP_CONTAINER) == (r['kind'] == 'container') for r in rows), 'the packs and only they are containers')
 check(all(bool(r['otb_flags'] & T.USEABLE) == (r['kind'] in ('sword', 'greatsword', 'axe', 'club', 'maul', 'tool')) for r in rows),

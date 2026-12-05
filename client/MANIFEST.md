@@ -9312,14 +9312,23 @@ Owner 2026-12-05 (pt-BR): "Pode começar o par 100, usa tudo", with 21 purchased
   `client_pair.PAIR_ITEM_PACKS` = 100 (server/README.md "Item packs (O866)"). The gear numbers, the loot by level band and the 44
   pack uniques are server/README.md "Pack items in loot and uniques (O867)".
 
-## Pair 100 (O866; 2026-12-05, built, not on windows-assets yet)
-- **What it holds**: pair 99 + the 535 items 45497-46031 of "Item packs (O866)". Nothing else changed.
-- **Base**: the pair 99 given for this build has dat md5 07f3b7b8c25f90b464dd7a69090e2032 and 1,726,843 sprite records, not the
-  d72299ce... / 1,726,325 written under "Pair 99" above. Settle which pair 99 goes to windows-assets before pair 100 does.
+## Pair 100 (O866; 2026-12-05, on windows-assets 04494d52, `PAIR_ASSETS` 100)
+- **What it holds**: pair 99 (windows-assets d3b390cf, dat 07f3b7b8c25f90b464dd7a69090e2032, "Pair 99" above) + the 535 items
+  45497-46031 of "Item packs (O866)". Nothing else changed.
 - **Build**: `gen_item_packs.py build P99/Tibia.dat P99/Tibia.spr P100 --src CAT=DIR ...`: 535 items, 6,723 sprite records appended
   (1,726,843 -> 1,733,566), 57,727 old entries byte-identical; the append-only guard of check_pair: 0 errors, 0 warnings; `live`: 0 problems.
 - **Pair 100**: dat md5 9c7c03cba29631fa91b636ed4c1cdf77 (15,470,536 bytes), spr md5 c1dbbcbe3c2f6dde2a88e8d9a5119e17 (1,926,105,117 bytes).
-- **Pending**: the archive parts on windows-assets and `PAIR_ASSETS` 100 (owner side). Until then `live` reads pending.
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-05 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T2`, `split -b 99614720 -d -a 2`: sha256 69545a5c5175ebd23cb27b1f537cbf56b6a826e11730a44a4f19447c777bb4b4. Parts `things-1098.tar.xz.part00` 99,614,720 bytes d09d069d9e604c6dbce49f742dd19f8a3dc65a2c1b6e690fb3859122c66c18f7, `part01` 99,614,720 bytes 5e3e00f980dffb497db69373c9bb829b75ca91e2f5c8d138a3ba4906c5bec377, `part02` 24,060,336 bytes f12783e6a1f2b971296c7aa0b4cf82d0b6b68891412b3a52f0dec2a6102de275. The parts unpack to the md5s above.
+- **windows-assets**: the three parts and their `SHA256SUMS.parts` lines are on windows-assets 04494d52 (parent d3b390cf, pair 99). Nothing else changed.
+- **Held**: every step of the CI job "Live sprite pair" on it with `PAIR_ASSETS` 100 (51 steps, 0 errors; check_pair 0 errors), `gen_item_packs.py live` (535 items, 0
+  problems) and `check_item_wire.py --table-check` (512 gated rows of item_wire_packs.csv, 0 stale; 4,996 manifest rows, 0 disagree) included.
+- **Switch on (done)**: `PAIR_ASSETS` 100 and its dat md5 in `server/tools/client_pair.py`. Tables regenerated from pair 100 (only
+  the dat md5 line moves, outfits are those of pair 99): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`,
+  `wing_centres.lua`, `head_centres.lua`, `foot_marks.lua`. The HD minimap atlas holds as committed (`gen_minimap_swatches.py
+  build --check`: 16,921 items). `check_content.py` `PAIR_NAME` 'pair 100', `PAIR_OUTFITS` 3761 (unchanged).
+- **Owner steps**: a client package with pair 100, then admin app Comandos > "Par do cliente" > Gravar 100
+  (`chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `itempacks`; the
+  loot and uniques of O867 follow the same gate (server/README.md "Pack items in loot and uniques (O867)"). Below 100 nothing changes.
 
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos

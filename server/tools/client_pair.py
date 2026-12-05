@@ -163,9 +163,9 @@ PAIR_REALM_BOSSES = 99   # pair 98 plus the three Realm War bosses drawn at the 
 PAIR_ITEM_PACKS = 100   # pair 99 plus the 535 animated 32 x 32 item icons of 21 purchased item packs (O866, owner 2026-12-05 "Pode
                     # começar o par 100, usa tudo"; client/tools/sprites/gen_item_packs.py build): client ids 45497-46031, server ids
                     # 49497-50031 (install_item_packs.py, step `itempacks`; the phase byte of the 512 animated ones follows
-                    # data/items/item_wire_packs.csv). No loot, shop or craft names them yet.
-PAIR_ASSETS = 99
-PAIR_ASSETS_DAT_MD5 = '07f3b7b8c25f90b464dd7a69090e2032'
+                    # data/items/item_wire_packs.csv); loot and uniques: O867 (data/lib/chaos_item_packs.lua).
+PAIR_ASSETS = 100
+PAIR_ASSETS_DAT_MD5 = '9c7c03cba29631fa91b636ed4c1cdf77'
 
 
 def parse(text):

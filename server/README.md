@@ -41978,11 +41978,12 @@ scripts: `data/lib/chaos_item_packs_ids.lua` (key -> server id, category, kind, 
   kind (weight, attack, defense, armor, weaponType, slotType, ammoType, range, containerSize). The step refuses an id or a name
   that items.xml has outside its block. Idempotent; a changed table rewrites the block.
 - **Guard.** Nothing is written unless `config.lua chaosClientPair` is 100 or more (`client_pair.PAIR_ITEM_PACKS`); below it the
-  step prints a warning. `check_item_wire.py --table-check DAT` reads this table too (`--packs CSV`): pending on pair 99 while
-  `PAIR_ASSETS` is below 100; `--write-table` leaves these ids out of `item_wire.csv`.
+  step prints a warning. `check_item_wire.py --table-check DAT` reads this table too (`--packs CSV`; pending on an older pair while
+  `PAIR_ASSETS` is below 100): on pair 100, 512 rows, 0 stale. `--write-table` leaves these ids out of `item_wire.csv`.
 - **Numbers and loot.** The gear numbers, the loot and the 44 pack uniques are in "Pack items in loot and uniques (O867)".
-- **Owner steps.** A client package with pair 100, then admin app Comandos > "Par do cliente" > Gravar 100 (shell:
-  `chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step.
+- **Owner steps.** Pair 100 is on windows-assets 04494d52 (`PAIR_ASSETS` 100). A client package with pair 100, then admin app
+  Comandos > "Par do cliente" > Gravar 100 (shell: `chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor >
+  Aplicar e reiniciar runs the step.
 
 ## Pack items in loot and uniques (O867) (`item_packs_gear.py`, `data/items/item_packs_gear.csv`, `chaos_item_packs.lua`, `item_packs.lua`, client pair 100)
 
@@ -42027,8 +42028,9 @@ drop by level band, and 44 of them are uniques. Everything waits for `config.lua
 - **Checks.** `item_packs_gear.py --check`, `item_packs_gear_test.py`, `install_item_packs.py --lua --check`,
   `install_item_packs_test.py`, `tests/item_packs_test.lua` (gate, rows, chest, tools, the uniques behind the gate in
   `loot.lua`; server loop), `unique_passives_model.lua --check`, `conquest_test.lua`.
-- **Owner steps.** A client package with pair 100, then admin app Comandos > "Par do cliente" > Gravar 100 (shell:
-  `chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step and loads the loot.
+- **Owner steps.** Pair 100 is on windows-assets 04494d52 (`PAIR_ASSETS` 100). A client package with pair 100, then admin app
+  Comandos > "Par do cliente" > Gravar 100 (shell: `chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor >
+  Aplicar e reiniciar runs the step and loads the loot.
 
 ## Animated runes and potions (pair 95) (step `runepotionwire`, `data/items/item_wire_runes.csv`, O846)
 
