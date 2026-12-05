@@ -264,7 +264,7 @@ jobs:
           # eleven monster outfits 3748-3758 drawn at the game's angle (O847, joins pair 96): nine hunt monsters 3x3 and two world bosses 4x4, our PixelLab drawings from words (art_import/oblique_monsters), table, sums, words and the look map; the test builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_oblique_monsters.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_oblique_monsters_test.py
-          # the three Realm War bosses, outfits 3759-3761 (O864, joins pair 99): the Fallen Seraph, the Lord of the Pit and the Chaos Angel, 7x7, our PixelLab drawings from words (art_import/realm_bosses), table, sums, words and the look map; the test builds / checks a synthetic pair
+          # the three Realm War bosses, outfits 3759-3761 (O864, joins pair 99): the Fallen Seraph (an outfit of the owner's sprite library, its row only: no picture in git), the Lord of the Pit and the Chaos Angel (our PixelLab drawings from words, art_import/realm_bosses), 7x7, table, sums, words and the look map; the test builds / checks a synthetic pair and the treatment of the library seraph
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_realm_bosses.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_realm_bosses_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair

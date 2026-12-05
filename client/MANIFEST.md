@@ -9240,37 +9240,37 @@ the step `obliquemonsters` (server/README.md "Oblique monster looks (O847)").
   Below 96 nothing changes.
 
 ## Realm War bosses (O864, `tools/sprites/gen_realm_bosses.py`, `art_import/realm_bosses.csv`; pair 99; owner 2026-12-05)
-Owner 2026-12-05 (pt-BR): "Faça a arte dos dois bosses da guerra", then "coloca o anjo como terceiro boss da guerra". Three outfits 3759-3761 after the 3,758 of pair 98, drawn by the
-monster art rules of CLAUDE.md: PixelLab `create_character` mode standard, view oblique, 4 directions, size 112, from our words only
-(`art_import/realm_bosses_words.csv`); idle 4 and walk 8 in mode v3 with the halo, wings and horns named in every frame. Big (owner 2026-12-05 "esses 3 são bosses, então
-faça eles grandes"): the four standing pictures drawn again at twice the size by edit_image_pro_flash on a 256 px canvas, our 112 px
-picture as the reference (new detail, not doubled pixels), then the motion again from them. Both 7x7 (224 px, Malgrath's size and the
-most a dat holds: its exact size is one byte); the seraph's four views together are 234 px tall, so it alone is fitted at scale 0.95
-by the block filter (`SCALED`). The O728 lean band is measured on the pictures halved (`DRAWN_AT`).
-- **Fallen Seraph** (3759): the second drawing (owner 2026-12-05: "somente o senhor do poço ficou bom"; the first lay
-  across the canvas as a dark blob with no sword). A giant angel in near-black plate with gold trim, dark wings with gold bones and a
-  long gold sword: one blade, the hilt gripped in the right hand, the crossguard above the fist, the point down, the same in all four
-  views (owner "só corrije agora a espada do seraphim"). The drawn halo wandered and broke between frames, so the import clears it
-  and draws one gold ring above the head by code, bobbing with the head; idle south loops 0 1 2 1, idle west is a breathing of the
-  upper body by code. The sword moves the south lean measure out of the band (`AS_DRAWN`).
-- **Lord of the Pit** (3760): horned demon king of charcoal bone plates, lava red cracks and claws. The first drawing was a shapeless
+Owner 2026-12-05 (pt-BR): "Faça a arte dos dois bosses da guerra", then "coloca o anjo como terceiro boss da guerra". Three outfits 3759-3761 after the 3,758 of pair 98, all
+7x7 (224 px, Malgrath's size and the most a dat holds: its exact size is one byte).
+- **Fallen Seraph** (3759): from the owner's sprite library (owner 2026-12-05: "tire a espada", then "veja na biblioteca se temos
+  algo que possamos colocar no lugar desse anjo", choice A, "pode fazer o import com os efeitos"): outfit 974 of volume 050, a fallen
+  angel with spread wings, a hooded cloak and a scythe, 6 phases. No picture of it is in git: `art_import/realm_bosses_library.csv`
+  (volume, outfit, the span of the thing in its dat, the format, src = 12 hex of the sha256 of its sprite records); `table` and
+  `build` read it with `--src DIR` (gen_library_realms.py's reader). Treatment by code (owner "tire esse outline branco e coloque um
+  preto, e veja o que mais ele precisa pra ficar mais com a cara do jogo"): the pale outline black, the tan wings a dark plum ash,
+  the teal cloak navy, the crimson scythe and eyes the one accent, one palette of 48 colours. Effect layers by code: the accent
+  pulses over the loop, a dark crimson rim on the wing edges, embers rising round the body (alpha 0 or 255). Idle 6 phases of 200 ms,
+  walk 8 of 100 ms on the same flap; kept at its own oblique view (`AS_DRAWN`). The earlier PixelLab seraph and its sword are gone.
+- **Lord of the Pit** (3760): drawn by PixelLab from our words (`art_import/realm_bosses_words.csv`; `create_character` mode standard,
+  view oblique, 4 directions, size 112), the standing pictures drawn again at twice the size by edit_image_pro_flash on a 256 px
+  canvas, motion in mode v3 (idle 4, walk 8). Horned demon king of charcoal bone plates, lava red cracks and claws. The first drawing was a shapeless
   bone mass and was drawn again; the throne of the words did not come out. It lay across the canvas (lean 52 px south), so every
   picture of a direction was sheared back by k -0.3 on its standing feet line at import (east 15 px, inside the band). Its big motion added fire,
   smoke and pale patches round the body: a pixel far from the colours of its standing picture or outside its grown outline is dropped.
-- **Chaos Angel** (3761, owner 2026-12-05 "coloca o anjo como terceiro boss da guerra"): an angel taken by chaos, split down the
+- **Chaos Angel** (3761, owner 2026-12-05 "coloca o anjo como terceiro boss da guerra"): drawn as the Lord of the Pit. An angel taken by chaos, split down the
   middle, the left half pale grey with one grey feathered wing, the right half charcoal demon with a horn, a claw and a torn wing
-  stump, violet cracks on the split, one violet accent. Drawn big like the others; its motion added lightning, smoke and a loose
+  stump, violet cracks on the split, one violet accent; its motion added lightning, smoke and a loose
   feather, dropped by colour and outline as the Lord of the Pit's; its idle is the four frames after v3's start frame (the start
   frame drew the wing smaller).
-The pictures are committed (`art_import/realm_bosses/<key>/`, standing picture = idle frame 0); the build never shears. The server
+The O728 lean band of the drawn two is measured on the pictures halved (`DRAWN_AT`). Their pictures are committed (`art_import/realm_bosses/<key>/`, standing picture = idle frame 0); the build never shears. The server
 map is `server/data/monster/monster_realmwar_looks.csv`, the step `realmwarbosses` (server/README.md "Realm War bosses (O864)").
 
 ## Pair 99 (O864; 2026-12-05, built, not on windows-assets yet)
 - **What it holds**: pair 98 (dat d73c0e29f4962fdea116e77ec8c9815f) + the three outfits 3759-3761 of "Realm War bosses (O864)".
-- **Build**: `gen_realm_bosses.py build P98/Tibia.dat P98/Tibia.spr P99`: 3 outfits of 7x7, 7,056 sprite slots and 144 frames read
-  back as drawn, 3,527 sprite records appended (1,722,762 -> 1,726,289), every old outfit, item, effect, missile and 3,000 sampled old
+- **Build**: `gen_realm_bosses.py build P98/Tibia.dat P98/Tibia.spr P99 --src LIBRARY_DIR ...`: 3 outfits of 7x7, 7,448 sprite slots and 152 frames read
+  back as drawn, 4,081 sprite records appended (1,722,762 -> 1,726,843), every old outfit, item, effect, missile and 3,000 sampled old
   sprites unchanged; the append-only guard of check_pair passed (0 warnings); `live`: 0 problems.
-- **Pair 99**: dat md5 a1685ae2d5d62eac0296998839fdafdb, spr md5 6eff09de18fff6b40bcdc4b03b6c972a (rebuilt with the Chaos Angel, outfit 3761, and the seraph sword redrawn: steel, held in the hand, turned with the facing, swinging with the walk).
+- **Pair 99**: dat md5 07f3b7b8c25f90b464dd7a69090e2032, spr md5 df63351907d94f750c90aa89243b4e7a (rebuilt with the Chaos Angel, outfit 3761, and the library Fallen Seraph, outfit 3759).
 - **Pending**: the archive parts on windows-assets and `PAIR_ASSETS` 99 (owner side). Until then `live` reads pending.
 
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
