@@ -1576,10 +1576,11 @@ All three are in the menu The World, the sitemap and the SEO descriptions.
 
 ### Fair play
 - `page?plugin=chaos&p=fairplay`: "What the store never sells" (`fairplay_lib.php`, `pages/fairplay.php`). Never sold:
-  gear, luck orbs and finished items, random-result items, stats and levels, classes, combat advantage. Sold: cosmetics,
-  convenience, time savers with weekly limits, supplies near their gold value, services, subscriptions. A table lists
-  the time savers and their limits, the gray areas in the open: Pact +10% experience, Premium x1.5 on green stamina,
-  Double Experience Potion (14 hours a week), world buffs, exercise weapons, three crafting tools without luck.
+  gear, orbs, whetstones and finished items, random-result items, experience and stats, classes, combat advantage,
+  characters and coins for gold. Sold: cosmetics, convenience, a few time savers with limits, supplies near their gold
+  value, services, subscriptions (comfort only). A table lists the gray areas in the open: the Pact and Premium with no
+  experience since O868, the Double Experience Potion, the world buffs and the three crafting tools no longer sold
+  (O868, free to play), exercise weapons, Everfull tiers, pets.
 - One source: `fairplay/fairplay_data.json`. Each entry has `verify` rules (a repository file and a text it must contain).
   `tests/chaos_fairplay_page_test.php` checks them against docs/PRICES.md and the shop configs, so a changed rule or limit
   fails the test until the page follows. The page names no prices on purpose: they are in the Store.

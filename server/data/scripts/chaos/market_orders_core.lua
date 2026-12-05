@@ -53,8 +53,12 @@ function O.checkOrder(cfg, d, known)
 	d = type(d) == "table" and d or {}
 	local oc = ordersCfg(cfg)
 	local cur = d.cur == "coins" and "coins" or (d.cur == "gold" and "gold" or nil)
+	local goldOnly = MC.coinsRefusal and MC.coinsRefusal(cfg)
+	if cur == "coins" and goldOnly then
+		return nil, goldOnly -- O868: no coins orders
+	end
 	if not cur then
-		return nil, "Choose gold or Chaos Coins."
+		return nil, goldOnly and "Choose gold." or "Choose gold or Chaos Coins."
 	end
 	local qty = int(d.quantity)
 	if not qty or qty < 1 then

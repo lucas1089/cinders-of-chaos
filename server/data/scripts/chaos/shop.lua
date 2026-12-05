@@ -1466,6 +1466,28 @@ local function orderCount(accountId, where)
 	return rows[1] and rows[1].n or 0
 end
 
+-- O868: the first donation doubling and the Starter pack once per payer, not only per account. The donation service
+-- writes the payer of every paid order as a salted hash into chaos_pay_payers (pay/Service.php recordPayer: the
+-- provider's document, payer id or e-mail) before the order is credited here; this counts the credited orders of OTHER
+-- accounts with the same payer hash. Without the table (creator codes not installed) or without a hash for the order it
+-- counts 0, and the rule is per account as before.
+local PAYERS = coinsCfg.payersTable or "chaos_pay_payers"
+local hasPayers
+local function payerOrderCount(orderId, accountId, where)
+	if not hasPayers then -- looked up again until found: the table can be installed while the server runs
+		hasPayers = #Chaos.select("SELECT `table_name` AS `t` FROM `information_schema`.`tables` WHERE `table_schema` = DATABASE() " ..
+			"AND `table_name` = " .. db.escapeString(PAYERS), {{"t", "s"}}) > 0
+	end
+	if not hasPayers then
+		return 0
+	end
+	local rows = Chaos.select("SELECT COUNT(DISTINCT o.`id`) AS `n` FROM `" .. T_ORDERS .. "` o JOIN `" .. PAYERS .. "` p ON p.`order_id` = o.`id` " ..
+		"WHERE o.`status` = 'credited' AND o.`account_id` <> " .. accountId .. " AND p.`payer_hash` IN (SELECT `payer_hash` FROM `" ..
+		PAYERS .. "` WHERE `order_id` = " .. orderId .. ") AND " .. where, {{"n", "n"}})
+	return rows[1] and rows[1].n or 0
+end
+Shop.payerOrderCount = payerOrderCount
+
 -- credits every paid order (one transaction each: coins and status together)
 function Shop.processOrders()
 	local rows = Chaos.select("SELECT `id`, `account_id`, `pack_key` FROM `" .. T_ORDERS .. "` WHERE `status` = 'paid' ORDER BY `id` LIMIT 50",
@@ -1489,8 +1511,14 @@ function Shop.processOrders()
 					starters[#starters + 1] = db.escapeString(key)
 				end
 			end
-			local first = orderCount(r.account_id, #starters > 0 and ("`pack_key` NOT IN (" .. table.concat(starters, ",") .. ")") or "1") == 0
-			local credit = K.packCredit(pack, first, coinsCfg)
+			local notStarter = #starters > 0 and ("`pack_key` NOT IN (" .. table.concat(starters, ",") .. ")") or "1"
+			local first = orderCount(r.account_id, notStarter) == 0 and payerOrderCount(r.id, r.account_id, notStarter) == 0
+			local starterUsed = pack.starter and #starters > 0 and
+				payerOrderCount(r.id, r.account_id, "`pack_key` IN (" .. table.concat(starters, ",") .. ")") > 0
+			local credit = K.packCredit(pack, first, coinsCfg, starterUsed)
+			if starterUsed then
+				log("coin order " .. r.id .. ": the payer had a Starter pack on another account, base coins only")
+			end
 			db.query("START TRANSACTION")
 			-- the row again, locked: the website may have marked it refunded since the SELECT above
 			local still = Chaos.select("SELECT `status` FROM `" .. T_ORDERS .. "` WHERE `id` = " .. r.id .. " FOR UPDATE", {{"status", "s"}})[1]
@@ -1550,10 +1578,34 @@ function Shop.syncShaders(player)
 	return #ids
 end
 
+-- retired store unlocks (O868, shop_config.lua retiredUnlocks): a character that bought one gets its price back once.
+-- The storage is set to -2 before the coins go in, so a second login (or a crash in between) never pays twice.
+function Shop.refundRetired(player)
+	local paid = 0
+	for _, e in ipairs(cfg.retiredUnlocks or {}) do
+		local key = S[e.storage]
+		local value = key and player:getStorageValue(key)
+		if key and tonumber(value) == 1 then
+			player:setStorageValue(key, -2)
+			local rows = Chaos.select("SELECT `price` FROM `" .. T_PURCHASES .. "` WHERE `player_id` = " .. player:getGuid() ..
+				" AND `offer_key` = " .. db.escapeString(e.offerKey) .. " ORDER BY `created` DESC LIMIT 1", {{"price", "n"}})
+			local amount = K.retiredRefund(e, value, rows[1] and rows[1].price)
+			if amount and amount > 0 then
+				Shop.addCoins(player:getAccountId(), amount)
+				paid = paid + amount
+				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s is no longer sold: %d Chaos Coins were refunded to your account.", Chaos.t(player, e.name), amount))
+				print(string.format("[Chaos store] %s: %s retired, %d coins refunded to account %d", player:getName(), e.name, amount, player:getAccountId()))
+			end
+		end
+	end
+	return paid
+end
+
 function login.onLogin(player)
 	player:registerEvent("ChaosShopExtended")
 	registerFrames()
 	Shop.syncShaders(player)
+	Shop.refundRetired(player)
 	addEvent(function(cid)
 		local p = Player(cid)
 		if p then

@@ -47,14 +47,15 @@ foreach (array('never', 'sold', 'timesavers') as $list) {
 check(chaos_bi($d['never'][0]['title'], 'en') === 'Gear' && chaos_bi($d['never'][0]['title'], 'pt-BR') === 'Equipamento', 'chaos_bi picks the language');
 check(chaos_bi(array('en' => 'x'), 'pt-BR') === 'x', 'chaos_bi falls back');
 
-// Double Experience: 4 singles + 2 packs of 5 = 14 hours a week, as the page says
+// O868 (free to play): the store sells no experience. No Double Experience Potion (28095) and no world buff offer is
+// left in shop_config.lua, and the page says so (the old weekly limit, 14 hours, is quoted as history)
 $shop = (string)file_get_contents(CHAOS_TEST_REPO . '/server/data/scripts/chaos/shop_config.lua');
-preg_match('/count = 1, cost = 50, weeklyLimit = (\d+)[^\n]*Double Experience Potion/', $shop, $a);
-preg_match('/count = 5, cost = 225, weeklyLimit = (\d+)/', $shop, $b);
-check(isset($a[1], $b[1]) && (int)$a[1] + 5 * (int)$b[1] === 14, 'Double Experience Potion: 4 + 2 x 5 = 14 hours a week');
+check(!preg_match('/id = 28095,|item:28095x/', $shop), 'the store sells no Double Experience Potion');
+check(!preg_match('/service = "worldBuff"/', $shop), 'the store sells no world buff');
+check(!preg_match('/name = "(10 Whetstones|Orb of Excision|Orb of Binding)"/', $shop), 'the store sells no whetstone, Excision or Binding');
 $dx = '';
-foreach ($d['timesavers'] as $e) { if ($e['id'] === 'doublexp') { $dx = $e['limit']['en'] . $e['limit']['pt-BR']; } }
-check(strpos($dx, '14') !== false, 'the page quotes 14 hours');
+foreach ($d['timesavers'] as $e) { if ($e['id'] === 'doublexp') { $dx = $e['title']['en'] . $e['what']['en'] . $e['what']['pt-BR']; } }
+check(strpos($dx, 'no longer sold') !== false && strpos($dx, '14') !== false, 'the page says the potion is no longer sold (14 hours a week until then)');
 
 // the page
 foreach (array('en' => array('What the store never sells', 'Never sold', 'What time savers exist and their limits', 'Double Experience Potion'),

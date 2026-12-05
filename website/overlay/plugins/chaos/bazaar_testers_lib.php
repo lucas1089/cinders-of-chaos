@@ -89,6 +89,9 @@ function chaos_bazaar_testers_run(ChaosBazaar $bz, ChaosPayDb $db, bool $closed,
 	if (!$closed) {
 		return array('ok' => false, 'refused' => 'closed test mode is off (data/chaos_testers_closed)');
 	}
+	if (empty($bz->config()['enabled'])) {
+		return array('ok' => false, 'refused' => 'the Character Bazaar is closed (bazaar_config.lua enabled = false, O868)');
+	}
 	$bz->setTesterGate(function (int $a, int $b) use ($t): bool {
 		return $t->accountIdOk($a) && $t->accountIdOk($b);
 	});

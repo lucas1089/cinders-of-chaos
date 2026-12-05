@@ -39,6 +39,8 @@ function M.load(launchOverride)
 	env.apo = dofile("data/scripts/chaos/apothecary_config.lua")
 	env.runes = dofile("data/lib/chaos_rune_supply.lua")
 	env.potions = dofile("data/scripts/chaos/potions_config.lua")
+	env.pets = dofile("data/scripts/chaos/pets_config.lua")        -- O868: no economy stat on a pet
+	env.pouches = dofile("data/scripts/chaos/pouches_config.lua")  -- O868: the crafting orbs (orbIds) are never sold
 	ChaosLaunch.override = nil
 	dofile("data/lib/chaos_item_prices.lua")
 	env.prices = ChaosItemPrices
@@ -208,43 +210,55 @@ function M.problems(env)
 		end
 	end
 
-	-- boosts
+	-- no power for coins (O868, owner 2026-12-05: free to play; only customization and quality of life are paid). No store
+	-- offer, Starter or Founder pack part, bundle part or Pact may sell experience, drop rate, gear power or an item that
+	-- rolls or changes stats; pets bought or earned carry no economy stat.
 	local bo = R.boosts
-	local hours, seen = 0, 0
-	for _, o in ipairs(env.offers) do
-		if o.kind == "item" and o.id == bo.xpPotion.itemId then
-			seen = seen + 1
-			if not o.weeklyLimit then
-				bad("%s has no weekly limit", o.name)
-			else
-				hours = hours + o.weeklyLimit * (o.count or 1)
+	local forbiddenIds = {}
+	for id, name in pairs(bo.forbiddenItems) do forbiddenIds[id] = name end
+	if bo.forbidOrbsPouchItems then
+		for _, id in ipairs(env.pouches.orbIds or {}) do forbiddenIds[id] = forbiddenIds[id] or "a crafting orb (pouches_config.lua orbIds)" end
+	end
+	local function partOf(p)
+		if type(p) == "table" then return p end
+		if type(p) ~= "string" then return nil end
+		if env.byKey[p] then return env.byKey[p] end
+		local id, n = p:match("^item:(%d+)x(%d+)$")
+		if not id then id = p:match("^item:(%d+)$") end
+		if id then return {kind = "item", id = tonumber(id), count = tonumber(n) or 1} end
+		local svc, rest = p:match("^service:(%w+):?(.*)$")
+		if svc then return {kind = "service", service = svc, buff = rest} end
+		return nil
+	end
+	local function judge(o, where, depth)
+		if not o or depth > 4 then return end
+		if o.kind == "item" and o.id and forbiddenIds[o.id] then
+			bad("%s sells %s (item %d): no experience, drop rate or gear power for coins (O868)", where, forbiddenIds[o.id], o.id)
+		end
+		if o.service and bo.forbiddenServices[o.service] then
+			bad("%s sells the %s service: %s (O868)", where, o.service, bo.forbiddenServices[o.service])
+		end
+		if o.kind == "bundle" then
+			for _, p in ipairs(o.parts or {}) do judge(partOf(p), where .. " part " .. tostring(type(p) == "table" and (p.name or p.kind) or p), depth + 1) end
+		end
+	end
+	for _, o in ipairs(env.offers) do judge(o, o.name or o.key or "an offer", 0) end
+	local pactXp = tonumber(env.pact.perks and env.pact.perks.expBonus) or 0
+	if pactXp > bo.pactExpBonusMax then bad("the Chaos Pact gives +%.0f%% experience (limit %.0f%%: no experience for coins, O868)", 100 * pactXp, 100 * bo.pactExpBonusMax) end
+	for _, p in ipairs(env.pact.store.pact.offers or {}) do
+		if tostring(p.description or ""):find("XP", 1, true) then bad("%s: the text still promises XP", p.name or p.key) end
+	end
+	local pets = env.pets
+	for _, a in ipairs(bo.petEconomyAbilities) do
+		if pets.abilities and pets.abilities[a] then bad("pets: the %s ability exists (no economy stat on a pet, O868)", a) end
+		for _, s in ipairs(pets.species or {}) do
+			for _, b in ipairs(s.abilities or {}) do
+				if b == a then bad("pet %s carries %s (no economy stat on a pet, O868)", tostring(s.key), a) end
 			end
 		end
 	end
-	if seen == 0 then bad("no Double Experience Potion offer found") end
-	if hours > bo.xpPotion.maxHoursPerWeek then bad("Double Experience Potions: %d hours of x2 a week (limit %d)", hours, bo.xpPotion.maxHoursPerWeek) end
-	local single, pack
-	for _, o in ipairs(env.offers) do
-		if o.id == bo.xpPotion.itemId then
-			if (o.count or 1) == 1 then single = o else pack = o end
-		end
-	end
-	if single and pack then
-		local disc = 100 * (1 - pack.cost / pack.count / single.cost)
-		if disc > bo.xpPackMaxDiscountPct then bad("5 potions are %.0f%% off the single (limit %d%%)", disc, bo.xpPackMaxDiscountPct) end
-	end
-	for id, w in pairs(env.worldBuffs) do
-		if w.bonus > (bo.worldBuffMaxBonus[id] or 0) then bad("world buff %s: bonus %.2f above %.2f", id, w.bonus, bo.worldBuffMaxBonus[id] or 0) end
-		if w.cap > bo.worldBuffMaxCapMinutes then bad("world buff %s: cap %d minutes above %d", id, w.cap, bo.worldBuffMaxCapMinutes) end
-	end
-	local lo, hi = math.huge, 0
-	for _, o in ipairs(env.offers) do
-		if o.service == "worldBuff" and (o.buff == "xp" or o.buff == "loot" or o.buff == "skill") then
-			lo, hi = math.min(lo, o.cost), math.max(hi, o.cost)
-		end
-	end
-	if hi > lo * (1 + bo.worldBuffMaxSpreadPct / 100) then bad("world buffs xp / loot / skill cost %d to %d coins", lo, hi) end
 	if env.xpcap.cap > bo.xpCapMax then bad("xp cap %.1f above %.1f", env.xpcap.cap, bo.xpCapMax) end
+
 
 	-- services against their gold way
 	local sv = R.services
@@ -420,13 +434,13 @@ function M.problems(env)
 				end
 			end
 		end
-		-- every per-character convenience offer carries it: the pouches, the ration, the two unlocks, the ten Everfull tiers
+		-- every per-character convenience offer carries it: the pouches, the ration, the Auto Seller, the ten Everfull tiers
 		for _, o in ipairs(env.offers) do
 			local isConv = (env.catOf[o] == "Convenience" and (o.service == "pouch" or o.service == "storeFood" or
-				(o.kind == "unlock" and (o.unlock == "autoSeller" or o.unlock == "rarityAutoloot")))) or o.service == "everfullUpgrade"
+				(o.kind == "unlock" and o.unlock == "autoSeller"))) or o.service == "everfullUpgrade"
 			if isConv and not o.accountDiscount then bad("%s: a per-character convenience without the account discount", o.name or o.key) end
 		end
-		if n ~= 18 then bad("%d offers carry the account discount (want 18: 5 pouches, the ration, 2 unlocks, 10 Everfull tiers)", n) end
+		if n ~= 17 then bad("%d offers carry the account discount (want 17: 5 pouches, the ration, the Auto Seller, 10 Everfull tiers; Rarity Autoloot retired, O868)", n) end
 	end
 
 	-- Pact Marks (O317): cosmetics of the shelf only, a Mark worth about a coin
@@ -576,16 +590,16 @@ function M.problems(env)
 		end
 	end
 
-	-- exercise weapons: coins per hunting hour saved (skill_model.lua) between half of Premium's and the Double Experience Potion's
+	-- exercise weapons: coins per hunting hour saved (skill_model.lua) between half of Premium's and the ceiling of
+	-- store_balance_config.lua boosts.exerciseCeilingPerHour (the Double Experience Potion's 50 coins an hour while it sold, O868)
 	do
 		ChaosSkillModelLib = true
 		local SM = dofile("tools/skill_model.lua")
 		local senv = SM.load()
 		local training = find(env, function(o) return o.kind == "item" and env.catOf[o] == "Training" end)
 		local p30 = find(env, function(o) return o.kind == "premium" and o.days == 30 end)[1]
-		local xp1 = find(env, function(o) return o.id == R.boosts.xpPotion.itemId and (o.count or 1) == 1 end)[1]
-		if p30 and xp1 then
-			for _, p in ipairs(SM.exerciseProblems(senv, training, p30.cost / 30, xp1.cost)) do bad("%s", p) end
+		if p30 then
+			for _, p in ipairs(SM.exerciseProblems(senv, training, p30.cost / 30, R.boosts.exerciseCeilingPerHour)) do bad("%s", p) end
 		end
 	end
 
@@ -621,7 +635,7 @@ function M.problems(env)
 				end
 			end
 		end
-		if sl.free ~= 30 or env.stash.generalTabs ~= 1 then bad("stash: the free room must be one tab of 30 (owner, O316)") end
+		if sl.free < St.freeSlots or env.stash.generalTabs ~= 1 then bad("stash: the free room must be one tab of at least %d (owner, O316; 75 since O868)", St.freeSlots) end
 	end
 
 	-- season packs
@@ -685,23 +699,14 @@ function M.report(env)
 	print("\nTime and gold value of the offers that give play time (coins per hour of benefit)")
 	print("| Offer | Coins | About | Gives | Coins per hour of benefit |")
 	print("|---|---|---|---|---|")
-	local xp = find(env, function(o) return o.id == R.boosts.xpPotion.itemId end)
-	for _, o in ipairs(xp) do
-		line("| %s | %d | %s | %d h of x2 experience (+1 h of progress each) | %.0f |", o.name, o.cost, real(o.cost), o.count or 1, o.cost / (o.count or 1))
-	end
+	-- O868: no experience is sold (the Double Experience Potion, the world buffs and the Pact's +10% are gone, Premium's
+	-- x1.5 on green stamina is off by install step premiumxp); Premium and the Pact are comfort, priced per day
 	local pact = find(env, function(o) return o.service == "pact" end)[1]
-	for _, d in ipairs({30, 60, 120}) do
-		line("| Chaos Pact, %d played hours a month | %d | %s | +10%% experience = %.0f h of progress, plus the perks | %.0f |", d, pact.cost, real(pact.cost), d * 0.1, pact.cost / (d * 0.1))
-	end
-	for _, w in ipairs({"xp", "loot", "skill", "hunt"}) do
-		local o = find(env, function(x) return x.service == "worldBuff" and x.buff == w end)[1]
-		local b = env.worldBuffs[w]
-		for _, n in ipairs({10, 30}) do
-			line("| World %s, %d players online | %d | %s | +%d%% for 1 h for everybody = %.1f player hours | %.0f |", w, n, o.cost, real(o.cost), 100 * b.bonus, n * b.bonus, o.cost / (n * b.bonus))
-		end
+	if pact then
+		line("| %s | %d | %s | comfort only: stamina x1.5, remote stash, +25 slots, Auto Seller, Marks; no experience | %.1f a day |", pact.name, pact.cost, real(pact.cost), pact.cost / 30)
 	end
 	for _, o in ipairs(find(env, function(x) return x.kind == "premium" end)) do
-		line("| %s | %d | %s | green stamina x1.5 experience, about 1 h of progress a day | %.0f |", o.name, o.cost, real(o.cost), o.cost / o.days)
+		line("| %s | %d | %s | comfort only: outfits, mounts, houses, offline training; no experience | %.1f a day |", o.name, o.cost, real(o.cost), o.cost / o.days)
 	end
 	for _, o in ipairs(find(env, function(x) return env.catOf[x] == "Training" end)) do
 		local ch = tonumber(o.name:match("%((%d+)%)")) or 0

@@ -100,7 +100,6 @@ C.CARDS = {
   -- Trade > Finder
   ['Item Finder'] = { 'magnifier', 'Where an item drops or sells' },
   ['Ancestral Store'] = { 'stall', 'Spend ancestral points' },
-  ['Character Bazaar'] = { 'heads', 'Characters for sale' },
   -- Social > People
   ['Guild'] = { 'tower', 'Your guild, bank and hall' },
   ['VIP List'] = { 'list', 'Friends and who is online' },

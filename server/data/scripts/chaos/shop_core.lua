@@ -731,9 +731,14 @@ end
 
 -- ------------------------------------------------------------------ coin packs
 -- pack = {coins, bonusPct?, bonusCoins?}; first = true for the first credited pack of the account (not the starter)
-function C.packCredit(pack, first, cfg)
+-- starterUsed (O868): the payer of this order already had a Starter pack credited on another account: the Starter's
+-- bonus coins are not given again (the base coins are: the donation is never kept without coins)
+function C.packCredit(pack, first, cfg, starterUsed)
 	local coins = math.floor(tonumber(pack.coins) or 0)
 	local bonus = math.floor(coins * (tonumber(pack.bonusPct) or 0) / 100) + math.floor(tonumber(pack.bonusCoins) or 0)
+	if starterUsed and pack.starter then
+		bonus = math.floor(coins * (tonumber(pack.bonusPct) or 0) / 100)
+	end
 	local firstBonus = 0
 	if first and not pack.starter and cfg and cfg.firstPurchase then
 		firstBonus = math.floor(coins * (tonumber(cfg.firstPurchase.bonusPct) or 0) / 100)
@@ -1017,6 +1022,19 @@ function C.cosmeticOffers(cats, parent)
 		end
 	end
 	return out
+end
+
+-- a retired store unlock (shop_config.lua retiredUnlocks, O868): the coins to refund for a character whose unlock storage
+-- is `value`, or nil. Only a bought one (1) is paid; the price the purchase log holds, else the entry's `refund`.
+function C.retiredRefund(entry, value, loggedPrice)
+	if not entry or tonumber(value) ~= 1 then
+		return nil
+	end
+	local p = math.floor(tonumber(loggedPrice) or 0)
+	if p > 0 then
+		return p
+	end
+	return math.max(0, math.floor(tonumber(entry.refund) or 0))
 end
 
 return C

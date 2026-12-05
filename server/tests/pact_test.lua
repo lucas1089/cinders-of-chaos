@@ -47,9 +47,10 @@ check(P.extraCheck(cfg, free, "depotTabs") ~= nil, "Extra Depot Tab is not sold 
 check(P.extraCheck(cfg, free, "depotTabs", 4) ~= nil, "4 Depot Tabs are not sold any more")
 eq(cfg.extras.stashTabs.retired, true, "stashTabs kept as a name only") eq(cfg.extras.depotTabs.retired, true, "depotTabs kept as a name only")
 eq(P.limit(cfg, free, "nope", NOW), 0, "unknown limit")
--- premium alone gives the loot rule bonus (the base autoloot callback does too), not the other perks
+-- O868: the full loot rule set is free; premium alone gives no limit bonus (loot rules nor the other perks)
 local prem = {pactEnds = 0, extras = {}, premium = true}
-eq(P.limit(cfg, prem, "lootRules", NOW), L.lootRules.free + L.lootRules.pact, "premium counts for loot rules")
+eq(P.limit(cfg, prem, "lootRules", NOW), L.lootRules.free, "O868: premium adds nothing to the loot rules")
+eq(P.limit(cfg, free, "lootRules", NOW), 20, "O868: the full loot rule set for free")
 eq(P.limit(cfg, prem, "stashSlots", NOW), L.stashSlots.free, "premium does not count for stash slots")
 check(L.lootRules.free + L.lootRules.pact <= 20, "loot rules within the base callback's 20 storages")
 -- character slots: bought (capped) + legacy (not capped)
@@ -285,7 +286,7 @@ local function offer(key)
 		end
 	end
 end
-eq(scfg.slots.free, 30, "FREE: one tab of 30 slots") eq(scfg.generalTabs, 1, "FREE: exactly one general tab")
+eq(scfg.slots.free, 75, "FREE: one tab of 75 slots (O868)") eq(scfg.generalTabs, 1, "FREE: exactly one general tab")
 eq(scfg.slots.perPack, 25, "an expansion adds 25 slots") eq(L.stashSlots.maxExtra, 20, "at most 20 expansions")
 eq(offer("service:pactExtra:stashSlots").cost, 50, "expansion price") eq(offer("service:pactExtra:stashSlots:4").cost, 180, "4 expansions price")
 eq(offer("service:pactExtra:stashSlots:4").amount, 4, "the pack adds 4")

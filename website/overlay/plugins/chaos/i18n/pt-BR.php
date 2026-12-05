@@ -35,6 +35,9 @@ return array(
 	'+%d%% extra Chaos Coins' => '+%d%% de Chaos Coins extras',
 	'up to %d extra' => 'até %d extras',
 	'as an extra thank-you, once per account (not on the Starter Coins)' => 'como agradecimento extra, uma vez por conta (não vale para as Starter Coins)',
+	// O868: once per payer, whatever the account
+	'as an extra thank-you, once per person, whatever the account (not on the Starter Coins)' => 'como agradecimento extra, uma vez por pessoa, em qualquer conta (não vale para as Starter Coins)',
+	'once per person: a second account gets its base coins' => 'uma vez por pessoa: uma segunda conta recebe só as coins base',
 	'(already used on your account)' => '(já usado na sua conta)',
 	'Creator code (optional):' => 'Código de criador (opcional):',
 	'Save' => 'Salvar',

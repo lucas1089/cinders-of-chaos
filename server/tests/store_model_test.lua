@@ -49,7 +49,9 @@ breaks("a pack with too deep a discount", "% off", function() local v = slotPack
 local orbsTab = env.byKey["service:pactExtra:stashOrbs"]
 breaks("an affinity tab dearer than the expansion per entry", "per entry", function() local v = orbsTab.cost; orbsTab.cost = 300; return function() orbsTab.cost = v end end)
 breaks("an old tab worth more than it cost", "old tab converts", function() local v = env.stash.slots.legacyPacksPerTab; env.stash.slots.legacyPacksPerTab = 5; return function() env.stash.slots.legacyPacksPerTab = v end end)
-breaks("a bigger free room", "one tab of 30", function() local v = env.stash.slots.free; env.stash.slots.free = 100; return function() env.stash.slots.free = v end end)
+check(env.stash.slots.free == 75, "O868: the free tab is 75 entries")
+breaks("a smaller free room", "one tab of at least 75", function() local v = env.stash.slots.free; env.stash.slots.free = 30; return function() env.stash.slots.free = v end end)
+breaks("two free tabs", "one tab of at least", function() local v = env.stash.generalTabs; env.stash.generalTabs = 2; return function() env.stash.generalTabs = v end end)
 
 -- coin packs
 local pack = env.coins.packs[3]
@@ -66,17 +68,45 @@ local pot = offer(function(o) return o.kind == "item" and o.id == 26031 and o.co
 breaks("a potion pack far below its gold", "gold per coin", function() local v = pot.cost; pot.cost = 10; return function() pot.cost = v end end)
 breaks("a potion pack far above its gold", "gold per coin", function() local v = pot.cost; pot.cost = 300; return function() pot.cost = v end end)
 
--- boosts
-local xpOffers = {}
+-- no power for coins (O868, owner 2026-12-05: free to play)
+local forbidden = {[28095] = true, [32256] = true, [32253] = true, [32252] = true}
+local worldBuffs = 0
 for _, o in ipairs(env.offers) do
-	if o.kind == "item" and o.id == 28095 then xpOffers[#xpOffers + 1] = o end
+	check(not (o.kind == "item" and forbidden[o.id]), "O868: no offer sells item " .. tostring(o.id))
+	if o.service == "worldBuff" then worldBuffs = worldBuffs + 1 end
 end
-check(#xpOffers == 2, "two Double Experience Potion offers")
-for _, o in ipairs(xpOffers) do check(o.weeklyLimit and o.weeklyLimit > 0, o.name .. " has a weekly limit") end
-breaks("no weekly limit on the potion", "no weekly limit", function() local v = xpOffers[1].weeklyLimit; xpOffers[1].weeklyLimit = nil; return function() xpOffers[1].weeklyLimit = v end end)
-breaks("too many potion hours a week", "hours of x2 a week", function() local v = xpOffers[2].weeklyLimit; xpOffers[2].weeklyLimit = 6; return function() xpOffers[2].weeklyLimit = v end end)
-breaks("a deep pack discount", "off the single", function() local v = xpOffers[2].cost; xpOffers[2].cost = 150; return function() xpOffers[2].cost = v end end)
-breaks("a bigger world buff", "bonus", function() local v = env.worldBuffs.xp.bonus; env.worldBuffs.xp.bonus = 0.5; return function() env.worldBuffs.xp.bonus = v end end)
+check(worldBuffs == 0, "O868: no world buff is sold")
+check(env.pact.perks.expBonus == 0, "O868: the Pact gives no experience")
+-- an offer appended to the store and taken away again
+local function sells(label, text, o)
+	breaks(label, text, function()
+		env.offers[#env.offers + 1] = o
+		if o.key then env.byKey[o.key] = o end
+		return function() env.offers[#env.offers] = nil if o.key then env.byKey[o.key] = nil end end
+	end)
+end
+sells("a Double Experience Potion offer", "Double Experience Potion", {kind = "item", id = 28095, count = 1, cost = 50, name = "Double Experience Potion"})
+sells("a Whetstone offer", "Whetstone", {kind = "item", id = 32256, count = 1, cost = 30, name = "Whetstone"})
+sells("an Orb of Excision offer", "Orb of Excision", {kind = "item", id = 32253, count = 1, cost = 30, name = "Orb of Excision"})
+sells("an Orb of Binding offer", "Orb of Binding", {kind = "item", id = 32252, count = 1, cost = 30, name = "Orb of Binding"})
+sells("another crafting orb", "crafting orb", {kind = "item", id = 29857, count = 1, cost = 30, name = "Orb of Fate"})
+sells("a world buff", "worldBuff service", {kind = "service", service = "worldBuff", buff = "xp", cost = 60, name = "World Experience"})
+sells("a bundle with a potion part", "part item:28095x5", {kind = "bundle", key = "bundle:o868test", cost = 100, name = "Test Bundle",
+	parts = {"aura:17", "item:28095x5"}})
+sells("a bundle with an orb part table", "Orb of Binding", {kind = "bundle", cost = 100, name = "Test Bundle 2",
+	parts = {{kind = "item", id = 32252, count = 2, cost = 40, name = "2 Orbs of Binding"}}})
+do
+	local nov = offer(function(o) return o.key == "starter:novice" end)
+	breaks("a starter pack with a Whetstone", "Whetstone", function()
+		local n = #nov.parts
+		nov.parts[n + 1] = "item:32256x10"
+		return function() nov.parts[n + 1] = nil end
+	end)
+end
+breaks("a Pact with experience", "Chaos Pact gives +10%", function() local v = env.pact.perks.expBonus; env.pact.perks.expBonus = 0.10; return function() env.pact.perks.expBonus = v end end)
+breaks("a Pact text that promises XP", "promises XP", function() local o = env.pact.store.pact.offers[1]; local v = o.description; o.description = "30 days: +10% XP."; return function() o.description = v end end)
+breaks("a pet species with gold find", "carries goldFind", function() local s = env.pets.species[1]; local v = s.abilities; s.abilities = {"goldFind", "mend"}; return function() s.abilities = v end end)
+breaks("the item find ability back", "itemFind ability exists", function() env.pets.abilities.itemFind = {name = "Treasure Sense", kind = "utility", base = 1, perLevel = 0.1}; return function() env.pets.abilities.itemFind = nil end end)
 breaks("a bigger experience cap", "xp cap", function() local v = env.xpcap.cap; env.xpcap.cap = 8; return function() env.xpcap.cap = v end end)
 
 -- services
@@ -212,7 +242,7 @@ breaks("a Founder piece that is not a cosmetic", "not a cosmetic", function()
 -- the real numbers of O140
 check(reset.cost == 100, "Passive Tree Reset is 100 coins")
 check(frame.cost == 200, "plate frames are 200 coins")
-check(xpOffers[1].weeklyLimit == 4 and xpOffers[2].weeklyLimit == 2, "4 singles and 2 packs of 5 a week")
+check(env.rules.boosts.exerciseCeilingPerHour == 50, "O868: the exercise ceiling is the potion's old 50 coins an hour")
 
 -- V15 (seen in a client 2026-11-26): the first donation bonus of the model is the one the server credits (C.packCredit,
 -- shown in the Donate window): a share of the base coins, the pack's own bonus not counted. The 525 coin pack showed

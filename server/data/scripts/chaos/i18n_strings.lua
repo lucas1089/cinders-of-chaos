@@ -660,6 +660,8 @@ return {
 			"%s não tem espaço na bolsa, na caixa de entrada do depot nem na mochila.",
 		["%s does not have enough room or capacity."] = "%s não tem espaço ou capacidade suficiente.",
 		["%s gave you %s from the Chaos store."] = "%s te deu %s da loja Chaos.",
+		["%s is no longer sold: %d Chaos Coins were refunded to your account."] =
+			"%s não é mais vendido: %d Chaos Coins foram devolvidas para a sua conta.",
 		["%s sent you %s, but %s; the coins went back to them."] =
 			"%s te enviou %s, mas %s; as coins voltaram para quem enviou.",
 		["You need %s Chaos Coins for %s."] = "Você precisa de %s Chaos Coins para %s.",
@@ -5002,6 +5004,13 @@ return {
 			"Os preços não podem ser negativos.",
 		["Set a price in gold, in Chaos Coins or in both."] =
 			"Defina um preço em ouro, em Chaos Coins ou em ambos.",
+		-- O868: the market trades in gold only
+		["The market trades in gold only."] =
+			"O mercado negocia só em ouro.",
+		["Set a price in gold."] =
+			"Defina um preço em ouro.",
+		["Choose gold."] =
+			"Escolha ouro.",
 		["Choose one of the offer durations."] =
 			"Escolha uma das durações de oferta.",
 		["That item is no longer where it was."] =
@@ -8715,8 +8724,8 @@ return {
 			"Os dois addons do outfit Wizard, visual masculino e feminino",
 		["Both addons, male and female look"] =
 			"Os dois addons, visual masculino e feminino",
-		["Bottomless, store-bound: the basics of your loot go in, %d slots, no weight"] =
-			"Sem fundo, preso à loja: o básico do seu loot entra, %d espaços, sem peso",
+		["Store-bound, no weight: holds the loot when your backpack is full, %d slots"] =
+			"Preso à loja, sem peso: guarda o loot quando a sua mochila está cheia, %d espaços",
 		["Legendary and better, set pieces, uniques and cards always fly to the ground"] =
 			"Lendário ou melhor, peças de set, únicos e cartas sempre voam para o chão",
 		["In an instance it takes them too"] =
@@ -8904,10 +8913,8 @@ return {
 			"Permanente, para toda a conta: uma aba do stash para colecionáveis",
 		["Permanent, account-wide: one more saved passive tree build"] =
 			"Permanente, para toda a conta: mais uma build salva da árvore passiva",
-		["Permanent: autoloot by rarity in the Loot Filter, up to Rare: take good gear, leave junk"] =
-			"Permanente: autoloot por raridade no Loot Filter, até Raro: pegue o equipamento bom, deixe o lixo",
-		["Permanent: loot on your auto-sell list (Economy > Auto Seller) is sold at NPC prices, gold to your bank"] =
-			"Permanente: o loot da sua lista de venda automática (Economy > Auto Seller) é vendido pelo preço dos NPCs, com o ouro indo para o seu banco",
+		["Permanent: sells the Loot Bag on a timer, by the rarity tiers you pick, at NPC prices, gold to your bank"] =
+			"Permanente: vende a Loot Bag de tempos em tempos, pelas faixas de raridade que você escolher, pelo preço dos NPCs, com o ouro indo para o seu banco",
 		["Permanent: one more character on your account, created on the website"] =
 			"Permanente: mais um personagem na sua conta, criado no site",
 		["Pink petals fall where you step"] =
@@ -9274,12 +9281,12 @@ return {
 		["Your Chaos Pact and your Premium end within 24 hours. The Pacto Completo renews both: Store > Premium & Services."] =
 			"Seu Chaos Pact e seu Premium terminam em menos de 24 horas. O Pacto Completo renova os dois: Store > Premium & Services.",
 		-- store descriptions, sentence by sentence (shop.lua localDescription)
-		["Chaos Pact: +10% XP, stamina x1.5, remote stash, +25 slots, Auto Seller, 5 Marks a day"] =
-			"Chaos Pact: +10% XP, stamina x1,5, guardar de qualquer lugar, +25 vagas, Auto Seller, 5 Marks por dia",
-		["Premium: x1.5 XP on green stamina, premium outfits, mounts, houses, offline training"] =
-			"Premium: XP x1,5 com stamina verde, outfits e mounts premium, casas, treino offline",
-		["30 days: +10% XP, stamina x1.5, remote stash, +25 slots, Auto Seller, cosmetics"] =
-			"30 dias: +10% XP, stamina x1,5, guardar de qualquer lugar, +25 vagas, Auto Seller, cosméticos",
+		["Chaos Pact: stamina x1.5, remote stash, +25 slots, Auto Seller, 5 Marks a day"] =
+			"Chaos Pact: stamina x1,5, guardar de qualquer lugar, +25 vagas, Auto Seller, 5 Marks por dia",
+		["Premium: premium outfits, mounts, houses, offline training"] =
+			"Premium: outfits e mounts premium, casas, treino offline",
+		["30 days: stamina x1.5, remote stash, +25 slots, Auto Seller, cosmetics"] =
+			"30 dias: stamina x1,5, guardar de qualquer lugar, +25 vagas, Auto Seller, cosméticos",
 		["60 coins up to level 200, 100 up to level 500, 150 above"] =
 			"60 coins até o level 200, 100 até o level 500, 150 acima",
 		["300 coins up to level 200, 500 up to level 500, 750 above"] =

@@ -2211,7 +2211,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Chaos Pact ended"] = "Chaos Pact encerrado",
   ["Ended %s. Nothing is lost: extra tabs are withdraw-only, extra builds read-only."] = "Encerrado %s. Nada se perde: abas extras ficam só para retirada, builds extras só para leitura.",
   ["No Chaos Pact"] = "Sem Chaos Pact",
-  ["Perks for 30 days: +10%% XP, stamina x1.5, remote stash deposit, room, slots, %s Pact Marks a day and a title."] = "Vantagens por 30 dias: +10%% de XP, stamina x1,5, guardar no stash de qualquer lugar, espaço, vagas, %s Pact Marks por dia e um título.",
+  ["Perks for 30 days: stamina x1.5, remote stash deposit, room, slots, %s Pact Marks a day and a title."] = "Vantagens por 30 dias: stamina x1,5, guardar no stash de qualquer lugar, espaço, vagas, %s Pact Marks por dia e um título.",
   ["Claimed today"] = "Resgatado hoje",
   -- game_pact (O317): Pact Marks, the shelf, the month's experience
   ["Claim %d Pact Marks"] = "Pegar %d Pact Marks",

@@ -9254,6 +9254,12 @@ class TesterBot(LT.Bot):
     # -- the bazaar
     async def auction_bazaar(self):
         h = self.ahub()
+        if h.rules.get('enabled') is False:
+            # O868: characters are not sold, the bazaar is closed (bazaar_config.lua enabled = false): no ring, no listing
+            why = 'the Character Bazaar is closed (bazaar_config.lua enabled = false, O868)'
+            h.stats['site'], h.stats['site_why'] = False, why
+            h.ring_failed = why
+            return None
         site = getattr(self.args, 'site', '') or ''
         path, why = bazaar_cli(site)
         if path is None:

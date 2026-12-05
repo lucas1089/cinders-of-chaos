@@ -12,8 +12,8 @@
 -- the Chaos Pact for 30 days costs this many Chaos Coins (O317: 300 -> 299; the Pacto Completo lists it as a part)
 local PACT_PRICE = 299
 -- what the Pacto Completo gives, both lists (the store shows about three lines of an offer's text)
-local COMPLETE_TEXT = "Chaos Pact: +10% XP, stamina x1.5, remote stash, +25 slots, Auto Seller, 5 Marks a day. " ..
-	"Premium: x1.5 XP on green stamina, premium outfits, mounts, houses, offline training."
+local COMPLETE_TEXT = "Chaos Pact: stamina x1.5, remote stash, +25 slots, Auto Seller, 5 Marks a day. " ..
+	"Premium: premium outfits, mounts, houses, offline training."
 
 return {
 	-- DB tables (server/sql/chaos_pact.sql; pact.lua creates them at startup too)
@@ -52,9 +52,10 @@ return {
 	-- The Pact is the server's VIP. Owner approval 2026-10-13 ("Pode fazer todas as mudanças recomendadas"): comfort
 	-- and cosmetics; owner 2026-10-13: "Vip ganha +10% de exp e restaura stamina mais rápido. Retire o loot bag e
 	-- autoloot." While the Pact is active:
-	--   expBonus      +10% experience from monsters (an onGainExperience callback in pact_perks.lua, index `expIndex`,
-	--                 multiplied like every Chaos bonus and counted against the experience cap at index 85, xpcap.lua);
-	--                 not for season characters (no account-wide boost reaches them, as World Experience)
+	--   expBonus      experience from monsters while active (an onGainExperience callback in pact_perks.lua, index
+	--                 `expIndex`, counted against the experience cap at index 85, xpcap.lua; never for season characters).
+	--                 0 since O868 (owner 2026-12-05: free to play, no experience sold): the Pact was +10% from
+	--                 2026-10-13. The callback stays and multiplies by 1; store_model.lua --check holds it at 0
 	--   staminaRegen  stamina comes back this many times faster: offline (the base login script regeneratestamina.lua)
 	--                 and on the stamina trainer tile (trainer_tile_stamina.lua); both patched by
 	--                 tools/patch_base_events.py to ask ChaosPactPerks
@@ -71,7 +72,7 @@ return {
 	-- The Loot Bag is a store item of its own (pouches_config.lua), never a Pact perk.
 	-- No login queue exists on this server (the engine has none), so there is no priority login perk.
 	perks = {
-		expBonus = 0.10,
+		expBonus = 0, -- O868: no experience sold (was 0.10)
 		expIndex = 7, -- after the store's World Experience (5) and the blessing (6), before the cap (85)
 		staminaRegen = 1.5,
 		loadoutSlots = 1,
@@ -134,7 +135,7 @@ return {
 		-- the autoloot list (Hunt > Auto Loot). premiumCounts: premium alone also gives the bonus, as the base
 		-- server's own autoloot callback (data/scripts/creaturescripts/autoloot.lua, 10 free / 20 premium) does.
 		-- Keep free + pact at most 20, or raise that callback's premium limit too.
-		lootRules = {label = "Loot rules (autoloot list)", free = 10, pact = 10, maxExtra = 0, premiumCounts = true},
+		lootRules = {label = "Loot rules (autoloot list)", free = 20, pact = 0, maxExtra = 0, premiumCounts = false}, -- O868: the full set free
 		charSlots = {label = "Character slots", free = 5, pact = 0, maxExtra = 10},
 		-- remote stash deposit (owner 2026-10-15; stash_config.lua remoteDeposit): deposit from anywhere while > 0;
 		-- the Pact lends it, the store sells it once (withdraw stays in town for everybody)
@@ -186,7 +187,7 @@ return {
 			name = "Chaos Pact", icon = {item = 16101},
 			offers = {
 				{kind = "service", service = "pact", key = "service:pact:30", icon = 16101, cost = PACT_PRICE, name = "Chaos Pact (30 days)",
-					description = "30 days: +10% XP, stamina x1.5, remote stash, +25 slots, Auto Seller, cosmetics."}
+					description = "30 days: stamina x1.5, remote stash, +25 slots, Auto Seller, cosmetics."}
 			}
 		},
 		-- Pacto Completo (O317, owner 2026-10-29): the Pact and Premium together, the best way to buy both. A bundle of a

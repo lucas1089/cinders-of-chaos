@@ -197,7 +197,7 @@ $waiting = $order && in_array($order['status'], array('pending', 'open', 'paid')
 		<?php endif; ?>
 
 		<?php if ($settings['first_bonus_pct'] > 0): ?>
-			<p><?= chaos_h(chaos_t('Your first donation brings')) ?> <span class="chaos-gold"><?= chaos_h(chaos_coin_first_text((int)$settings['first_bonus_pct'], (int)($settings['first_bonus_max'] ?? 0))) ?></span> <?= chaos_h(chaos_t('as an extra thank-you, once per account (not on the Starter Coins)')) ?><?php if ($accountId > 0 && !$state['first']): ?> <span class="chaos-muted"><?= chaos_h(chaos_t('(already used on your account)')) ?></span><?php endif; ?>.</p>
+			<p><?= chaos_h(chaos_t('Your first donation brings')) ?> <span class="chaos-gold"><?= chaos_h(chaos_coin_first_text((int)$settings['first_bonus_pct'], (int)($settings['first_bonus_max'] ?? 0))) ?></span> <?= chaos_h(chaos_t('as an extra thank-you, once per person, whatever the account (not on the Starter Coins)')) ?><?php if ($accountId > 0 && !$state['first']): ?> <span class="chaos-muted"><?= chaos_h(chaos_t('(already used on your account)')) ?></span><?php endif; ?>.</p>
 		<?php endif; ?>
 		<?php if ($accountId > 0 && $creatorOn): $support = chaos_creator_support_of($accountId); ?>
 			<form method="post" action="<?= chaos_h($self) ?>" class="chaos-creator-pick" id="chaos-creator-pick">
@@ -217,7 +217,7 @@ $waiting = $order && in_array($order['status'], array('pending', 'open', 'paid')
 				<tbody>
 				<?php foreach ($packs as $p): ?>
 					<tr>
-						<td><?= chaos_h($p['name']) ?><?php if ($p['once']): ?> <span class="chaos-muted">(<?= chaos_h(chaos_t('once per account')) ?><?= ($accountId > 0 && $p['starter'] && !$state['starter']) ? chaos_h(chaos_t(', already received')) : '' ?>)</span><?php endif; ?></td>
+						<td><?= chaos_h($p['name']) ?><?php if ($p['once']): ?> <span class="chaos-muted">(<?= chaos_h(chaos_t('once per person: a second account gets its base coins')) ?><?= ($accountId > 0 && $p['starter'] && !$state['starter']) ? chaos_h(chaos_t(', already received')) : '' ?>)</span><?php endif; ?></td>
 						<td class="num"><?= (int)$p['coins'] ?></td>
 						<td class="num"><?= $p['bonus_pct'] > 0 ? '+' . (int)$p['bonus_pct'] . '%' : '' ?><?= $p['bonus_coins'] > 0 ? '+' . (int)$p['bonus_coins'] : '' ?></td>
 						<td class="num chaos-gold"><?= (int)$p['total'] ?></td>
