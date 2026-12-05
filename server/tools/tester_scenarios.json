@@ -8,7 +8,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 79,
+  "opcode": 80,
   "out": 25,
   "passive": 119,
   "place": 15,
@@ -8814,6 +8814,13 @@
   },
   {
    "keywords": [
+    "war",
+    "side"
+   ],
+   "npc": "Herald of the Frontier"
+  },
+  {
+   "keywords": [
     "wares",
     "tokens",
     "luck"
@@ -11120,6 +11127,35 @@
    },
    "systems": [
     "raid"
+   ]
+  },
+  "realmWar": {
+   "actions": [
+    "close",
+    "open",
+    "board",
+    "support",
+    "claim",
+    "cancelChange",
+    "chooseSide"
+   ],
+   "client": [
+    "game_realmwar"
+   ],
+   "dataKeys": [
+    "confirm",
+    "side",
+    "zone"
+   ],
+   "files": [
+    "realmwar.lua"
+   ],
+   "opcode": 158,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "realmwar"
    ]
   },
   "referral": {
@@ -13697,6 +13733,19 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "realmwar": {
+   "files": [
+    "chaos_constants.lua",
+    "realmwar.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "realmWar"
+   ],
+   "talkactions": [
+    "/realmwar"
+   ]
   },
   "records": {
    "files": [
