@@ -27,7 +27,9 @@ install step `idleloops` applies it only once the client has pair 92, so `--tabl
 thing of one phase is pending while client_pair.PAIR_ASSETS is older than PAIR_IDLE_LOOPS), applies it with the main table
 to the manifest rows, and `--write-table` leaves its server ids out of item_wire.csv. The runes and Everfull potions
 animated in pair 95 (O846) are a second gated table, data/items/item_wire_runes.csv (`--runes CSV`, gate PAIR_RUNE_POTION,
-install step `runepotionwire`), held the same way.
+install step `runepotionwire`), held the same way, and the 512 animated item pack icons appended in pair 100 (O866) a
+third, data/items/item_wire_packs.csv (`--packs CSV`, gate PAIR_ITEM_PACKS, applied by install_item_packs.py, step
+`itempacks`): on an older pair their client things do not exist yet, which is pending, not stale.
 A missing row is not stale, so `--table-check` also checks the `new` rows of our item manifests (data/items/*.csv with
 client_id, server_id, otb_group, otb_flags, mode and extra: what install_temple_art.py, install_decor_flames.py and the
 other item installers write) with the table applied, as the installers apply it (V43, 2026-11-27: the temple torch
@@ -49,6 +51,7 @@ from item_wire_table import FLAG_ANIMATION, GROUP_SPLASH, GROUP_FLUID, TABLE, ad
 MANIFEST_DIR = os.path.join(os.path.dirname(HERE), 'data', 'items')
 IDLE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_idle.csv')   # the nodes of the idle loops (O787), gated by PAIR_IDLE_LOOPS
 RUNE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_runes.csv')  # the runes and Everfull potions of pair 95 (O846), PAIR_RUNE_POTION
+PACK_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_packs.csv')  # the animated item pack icons of pair 100 (O866), PAIR_ITEM_PACKS
 MANIFEST_COLUMNS = ('client_id', 'server_id', 'otb_group', 'otb_flags', 'mode', 'extra')
 
 FLAG_STACKABLE = 1 << 7
@@ -127,6 +130,8 @@ def table_check(rows, things, pending=False):
     for sid, cid, anim, grp in rows:
         t = things.get(cid)
         if t is None:
+            if pending:   # a gated table of new items (item_wire_packs.csv) on a pair older than its gate
+                continue
             bad.append('server %d / client %d: no client thing' % (sid, cid))
         elif pending and wanted(t) == (0, grp) and anim == 1:
             continue
@@ -201,6 +206,7 @@ def main(argv=None):
     ap.add_argument('--manifests', default=MANIFEST_DIR, metavar='DIR', help='with --table-check: the folder of the item manifests')
     ap.add_argument('--idle', default=IDLE_TABLE, metavar='CSV', help='the idle loop table of pair 92 (O787); "" for none')
     ap.add_argument('--runes', default=RUNE_TABLE, metavar='CSV', help='the rune and potion table of pair 95 (O846); "" for none')
+    ap.add_argument('--packs', default=PACK_TABLE, metavar='CSV', help='the item pack table of pair 100 (O866); "" for none')
     a = ap.parse_args(argv)
     if a.table_check:
         if not 1 <= len(a.files) <= 2:
@@ -214,7 +220,7 @@ def main(argv=None):
         print('check_item_wire --table-check: %d rows, %d stale' % (len(table), len(bad)))
         import client_pair
         seen = set(table)
-        for gpath, gate in ((a.idle, 'PAIR_IDLE_LOOPS'), (a.runes, 'PAIR_RUNE_POTION')):
+        for gpath, gate in ((a.idle, 'PAIR_IDLE_LOOPS'), (a.runes, 'PAIR_RUNE_POTION'), (a.packs, 'PAIR_ITEM_PACKS')):
             gated = read_table(gpath) if gpath else {}
             if not gated:
                 continue
@@ -246,6 +252,7 @@ def main(argv=None):
         old = read_table(a.write_table)
         idle = read_table(a.idle) if a.idle else {}
         idle.update(read_table(a.runes) if a.runes else {})
+        idle.update(read_table(a.packs) if a.packs else {})
         nodes = [nd for nd in nodes if nd[0] not in idle]   # the idle loop, rune and potion nodes follow their own gated tables
         rows, stuck = make_table(nodes, things, old)
         for sid, cid, what in stuck[:a.examples]:

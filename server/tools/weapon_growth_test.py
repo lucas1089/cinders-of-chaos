@@ -120,6 +120,12 @@ for sid, (o, n) in types.items():
         check(by_level[sid] > 100, 'set weapon %d: level %d above 100' % (sid, by_level[sid]))
 # the uniques: new = old x a(level) (the equip level or the "Requires level" of the description)
 text = open(os.path.join(SERVER, 'data', 'items', 'chaos_items.xml'), encoding='utf-8').read()
+# the pack uniques of pair 100 (O867) are written by item_packs_gear.py from the numbers of a unique that already grew (scaled
+# to their own level), between its markers; the growth rule below is for the uniques of before O472, so it skips that block
+PACK = re.search(r'<!-- BEGIN pack uniques of pair 100.*?<!-- END pack uniques of pair 100 -->', text, re.S)
+check(PACK is not None, 'the pack uniques block of pair 100 is in chaos_items.xml')
+if PACK:
+    text = text[:PACK.start()] + text[PACK.end():]
 for m in re.finditer(r'<item id="(\d+)"[^>]*>(.*?)</item>', text, re.S):
     uid, body = int(m.group(1)), m.group(2)
     a = re.search(r'key="attack" value="(\d+)"', body)

@@ -254,6 +254,10 @@ function K.catalog(cfg, src)
 	end
 	for _, e in ipairs(src.uniques or {}) do
 		local id = tonumber(e.id)
+		-- O867: a unique of a later client pair (pair = N) is offered only where it drops (src.pairAllows, loot.lua)
+		if id and e.pair and not (src.pairAllows and src.pairAllows(e.pair)) then
+			id = nil
+		end
 		if id then
 			local group
 			if raidIds[id] then

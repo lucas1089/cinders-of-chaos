@@ -319,7 +319,7 @@ function X.catalog()
 			raidCfg = ok and t or nil
 		end
 		X.offers = K.catalog(cfg, {uniques = ChaosUniqueItems, sets = ChaosItemSets and ChaosItemSets.sets,
-			raid = raidCfg and raidCfg.uniques, specs = ChaosUniqueSpecs})
+			raid = raidCfg and raidCfg.uniques, specs = ChaosUniqueSpecs, pairAllows = ChaosLoot and ChaosLoot.pairAllows})
 		X.offerByKey = K.byKey(X.offers)
 	end
 	return X.offers

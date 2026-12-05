@@ -640,6 +640,22 @@ end
 -- ---------------------------------------------------------------------------
 -- 4. unique items
 -- ---------------------------------------------------------------------------
+-- O867: an entry with `pair = N` (the pack uniques of client pair 100) drops only when config.lua chaosClientPair is N or more
+-- (data/lib/chaos_item_packs.lua pairAllows): an older client would draw a blank item
+function L.pairAllows(pair)
+	if pair == nil then
+		return true
+	end
+	if not ChaosItemPacks then
+		local ok, m = pcall(dofile, "data/lib/chaos_item_packs.lua")
+		if not ok or type(m) ~= "table" then
+			return false
+		end
+		ChaosItemPacks = m
+	end
+	return ChaosItemPacks.pairAllows(pair)
+end
+
 -- flat, name-sorted list of valid entries from ChaosUniqueItems (array or name-keyed map)
 function L.uniqueList(source)
 	source = source or ChaosUniqueItems
@@ -648,7 +664,7 @@ function L.uniqueList(source)
 		return list
 	end
 	for k, e in pairs(source) do
-		if type(e) == "table" and tonumber(e.id) and tonumber(e.id) > 0 then
+		if type(e) == "table" and tonumber(e.id) and tonumber(e.id) > 0 and L.pairAllows(e.pair) then
 			list[#list + 1] = {
 				name = e.name or (type(k) == "string" and k) or ("item " .. tostring(e.id)),
 				id = tonumber(e.id),

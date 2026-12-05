@@ -9288,6 +9288,48 @@ map is `server/data/monster/monster_realmwar_looks.csv`, the step `realmwarbosse
   `libraryrealms` and `realmwarbosses` (the Realm War itself stays off: `realmwar_config.lua` `enabled = false`).
   Below 97 nothing changes.
 
+## Item packs (O866, `tools/sprites/gen_item_packs.py`, `art_import/item_packs.csv`; pair 100; owner 2026-12-05)
+Owner 2026-12-05 (pt-BR): "Pode começar o par 100, usa tudo", with 21 purchased packs of animated 32 x 32 item icons (docs/CREDITS.md).
+- **Licence and git.** No picture of the packs is committed or sent to a service. The table names each source by `src` (the first
+  12 hex of the sha256 of its spritesheet or GIF file, no file or pack name); `item_packs.sums` holds the digest of every icon's
+  frames as placed. The packs are read by the local script only (`python3 -I`, data only).
+- **Picks.** Every icon: 565 read, 30 that the mixed packs (mage, knight, axes and maces) repeat pixel for pixel are left out,
+  so 535 items, client ids 45497-46031 after the 45,496 of pair 98, server ids 49497-50031 (client id + 4000). Per category:
+  staffs 39, swords 53, bows 29, axes 31, crossbows 18, containers 23, spellbooks 21, maces 34, tools 36, armor 38, legs 16,
+  shields 23, boots 40, hats 31, necklaces 32, rings 40, helmets 15, sets 16. Names come from the file names in title case;
+  23 that a stock or Chaos item already has are renamed (`NAME_CLASH`, e.g. Rope -> Coiled Rope).
+- **Frames.** The spritesheet row is canonical; where its frame count differs from the pack's own timing list the GIF is read
+  instead (the GIF merges held frames, the list matches it). 512 icons animate (async, loop, start 0, the pack's durations,
+  20-5000 ms), 23 are still (6 of them drew identical frames and become one phase). Alpha cut at 128: hard alpha only.
+- **Entries.** One 1x1 item per icon, flags copied from a stock item of its kind (column `stock`: sword 3264, axe 3274, club 3270,
+  bow 3350, crossbow 3349, staff 3066, spellbook 3059, shield 3409, helmet 3351, armor 3357, legs 3557, boots 3552, amulet 3572,
+  ring 3063, container 2854, light 2920, tools by their tool) with the market data dropped.
+- **Commands.** `table --src CAT=DIR ... [--write]` (the table, sums, wire table and ids file), `check [--src ...]` (CI: table,
+  sums, wire rows, ids file), `ids [--check]`, `build DAT SPR OUT --src CAT=DIR ...` (pair 99 only, dat md5 07f3b7b8..., 45,496
+  items; any other refused), `live DAT SPR` (pending while `PAIR_ASSETS` < 100; job live-pair), `preview OUT.mp4 --dat D --spr S`
+  (never committed). Test `gen_item_packs_test.py` (synthetic packs of both layouts and a synthetic pair).
+- **Server.** `server/data/lib/chaos_item_packs_ids.lua`, `server/data/items/item_wire_packs.csv`, step `itempacks` behind
+  `client_pair.PAIR_ITEM_PACKS` = 100 (server/README.md "Item packs (O866)"). The gear numbers, the loot by level band and the 44
+  pack uniques are server/README.md "Pack items in loot and uniques (O867)".
+
+## Pair 100 (O866; 2026-12-05, on windows-assets 04494d52, `PAIR_ASSETS` 100)
+- **What it holds**: pair 99 (windows-assets d3b390cf, dat 07f3b7b8c25f90b464dd7a69090e2032, "Pair 99" above) + the 535 items
+  45497-46031 of "Item packs (O866)". Nothing else changed.
+- **Build**: `gen_item_packs.py build P99/Tibia.dat P99/Tibia.spr P100 --src CAT=DIR ...`: 535 items, 6,723 sprite records appended
+  (1,726,843 -> 1,733,566), 57,727 old entries byte-identical; the append-only guard of check_pair: 0 errors, 0 warnings; `live`: 0 problems.
+- **Pair 100**: dat md5 9c7c03cba29631fa91b636ed4c1cdf77 (15,470,536 bytes), spr md5 c1dbbcbe3c2f6dde2a88e8d9a5119e17 (1,926,105,117 bytes).
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-05 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T2`, `split -b 99614720 -d -a 2`: sha256 69545a5c5175ebd23cb27b1f537cbf56b6a826e11730a44a4f19447c777bb4b4. Parts `things-1098.tar.xz.part00` 99,614,720 bytes d09d069d9e604c6dbce49f742dd19f8a3dc65a2c1b6e690fb3859122c66c18f7, `part01` 99,614,720 bytes 5e3e00f980dffb497db69373c9bb829b75ca91e2f5c8d138a3ba4906c5bec377, `part02` 24,060,336 bytes f12783e6a1f2b971296c7aa0b4cf82d0b6b68891412b3a52f0dec2a6102de275. The parts unpack to the md5s above.
+- **windows-assets**: the three parts and their `SHA256SUMS.parts` lines are on windows-assets 04494d52 (parent d3b390cf, pair 99). Nothing else changed.
+- **Held**: every step of the CI job "Live sprite pair" on it with `PAIR_ASSETS` 100 (51 steps, 0 errors; check_pair 0 errors), `gen_item_packs.py live` (535 items, 0
+  problems) and `check_item_wire.py --table-check` (512 gated rows of item_wire_packs.csv, 0 stale; 4,996 manifest rows, 0 disagree) included.
+- **Switch on (done)**: `PAIR_ASSETS` 100 and its dat md5 in `server/tools/client_pair.py`. Tables regenerated from pair 100 (only
+  the dat md5 line moves, outfits are those of pair 99): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`,
+  `wing_centres.lua`, `head_centres.lua`, `foot_marks.lua`. The HD minimap atlas holds as committed (`gen_minimap_swatches.py
+  build --check`: 16,921 items). `check_content.py` `PAIR_NAME` 'pair 100', `PAIR_OUTFITS` 3761 (unchanged).
+- **Owner steps**: a client package with pair 100, then admin app Comandos > "Par do cliente" > Gravar 100
+  (`chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `itempacks`; the
+  loot and uniques of O867 follow the same gate (server/README.md "Pack items in loot and uniques (O867)"). Below 100 nothing changes.
+
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos
 os nossos efeitos em HD, depois a gente corrige os que estiverem pior."

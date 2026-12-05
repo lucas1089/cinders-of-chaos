@@ -37,7 +37,7 @@ def test_table():
     ok(len(rows) == 115 and [r['client_id'] for r in rows] == list(range(45264, 45379)), '115 pieces at 45264..45378')
     ok(G.FIRST == G.EXPECT_ITEMS + 1 == 45264 and G.PAIR == 97, 'appended after the 45,263 items of pair 96, joins pair 97')
     ok(G.PAIR96_DAT_MD5 == '5f2ce4ff1d6f78aaf940b8f73d597bec' and client_pair.PAIR_ASSETS >= G.PAIR,
-       'build takes the pair 96 dat only; the built pair is on windows-assets (PAIR_ASSETS 99)')
+       'build takes the pair 96 dat only; the built pair is on windows-assets (PAIR_ASSETS 100)')
     ok(client_pair.PAIR_RUINED_HEAVEN == G.PAIR, 'the server guard names the same pair')
     ok(all(r['server_id'] == r['client_id'] + 4000 for r in rows), 'server id = client id + 4000')
     import gen_editor_brushes as GE
