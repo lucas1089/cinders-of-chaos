@@ -9268,9 +9268,9 @@ map is `server/data/monster/monster_realmwar_looks.csv`, the step `realmwarbosse
 ## Pair 99 (O864; 2026-12-05, built, not on windows-assets yet)
 - **What it holds**: pair 98 (dat d73c0e29f4962fdea116e77ec8c9815f) + the three outfits 3759-3761 of "Realm War bosses (O864)".
 - **Build**: `gen_realm_bosses.py build P98/Tibia.dat P98/Tibia.spr P99`: 3 outfits of 7x7, 7,056 sprite slots and 144 frames read
-  back as drawn, 3,563 sprite records appended (1,722,762 -> 1,726,325), every old outfit, item, effect, missile and 3,000 sampled old
+  back as drawn, 3,527 sprite records appended (1,722,762 -> 1,726,289), every old outfit, item, effect, missile and 3,000 sampled old
   sprites unchanged; the append-only guard of check_pair passed (0 warnings); `live`: 0 problems.
-- **Pair 99**: dat md5 d72299ceb8030453c5638be15378f438, spr md5 1e98f23d07b2dfd63568cda62039704d (rebuilt with the Chaos Angel, outfit 3761, and the seraph sword in steel).
+- **Pair 99**: dat md5 a1685ae2d5d62eac0296998839fdafdb, spr md5 6eff09de18fff6b40bcdc4b03b6c972a (rebuilt with the Chaos Angel, outfit 3761, and the seraph sword redrawn: steel, held in the hand, turned with the facing, swinging with the walk).
 - **Pending**: the archive parts on windows-assets and `PAIR_ASSETS` 99 (owner side). Until then `live` reads pending.
 
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
