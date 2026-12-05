@@ -2,7 +2,7 @@
 """python3 -I server/tools/install_library_realms_test.py : install_library_realms.py on the committed table and on synthetic server
 files (118 rows: ids, kinds, names, flags by kind, the lava, the 12 edges; the nodes added and verified, idempotent; the items.xml
 block added once, kept, rewritten on a change, refused when an id is taken outside it; a row off the rule refused; the client pair
-guard end to end, PAIR_LIBRARY_REALMS = 98, not on windows-assets yet; the install_all wiring). No base server needed (O863)."""
+guard end to end, PAIR_LIBRARY_REALMS = 98, on windows-assets (pair 99); the install_all wiring). No base server needed (O863)."""
 import csv, os, struct, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,7 +37,7 @@ rows = T.rows_of()
 N = 118
 check(len(rows) == N and [r['client_id'] for r in rows] == list(range(45379, 45379 + N)), 'table: client ids 45379..45496 in order')
 check([r['server_id'] for r in rows] == list(range(49379, 49379 + N)), 'table: server ids 49379..49496 in order')
-check(C.PAIR_LIBRARY_REALMS == 98 and C.PAIR_ASSETS < C.PAIR_LIBRARY_REALMS, 'the guard needs pair 98, not built on windows-assets yet')
+check(C.PAIR_LIBRARY_REALMS == 98 and C.PAIR_ASSETS >= C.PAIR_LIBRARY_REALMS, 'the guard needs pair 98, on windows-assets')
 kinds = {}
 for r in rows:
     kinds[r['kind']] = kinds.get(r['kind'], 0) + 1

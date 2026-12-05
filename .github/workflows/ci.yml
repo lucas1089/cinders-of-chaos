@@ -3345,6 +3345,16 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_oblique_monsters.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
+      - name: Ruined heaven pieces sit at their ids (gen_ruined_heaven.py live, pair 97, O857; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_ruined_heaven.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Library realms sit at their ids (gen_library_realms.py live, pair 98, O863; the pictures against the sums, no library in CI)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_library_realms.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_realm_bosses.py live \

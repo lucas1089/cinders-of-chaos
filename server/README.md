@@ -41814,7 +41814,7 @@ still OFF) get looks of their own at client pair 99:
   `client_pair.PAIR_REALM_BOSSES` = 99: below it a WARNING and nothing written. At 99 the `<look type>` of the three files moves to the
   new outfit; a base monster on the same stand-in (Kaelgor's old 1536) keeps its look. Neither boss is in the bounty pool. Idempotent;
   another look or a missing file stops it. The step moves looks only: the war itself stays off (`realmwar_config.lua` `enabled`).
-- **Owner step**: pair 99 to windows-assets, a client package with it, then admin app Comandos > "Par do cliente" > Gravar 99
+- **Owner step**: pair 99 is on windows-assets d3b390cf (`PAIR_ASSETS` 99); a client package with it, then admin app Comandos > "Par do cliente" > Gravar 99
   (`chaos-ctl.sh client-pair set 99`), then Painel > Atualizar servidor. Below 99 nothing changes.
 - Tests: `tools/install_monster_realmwar_looks_test.py` (the map, the guard end to end on a synthetic server, idempotence, errors,
   the step order); `client/tools/sprites/gen_realm_bosses_test.py`.
@@ -42059,7 +42059,7 @@ angel, the banner, the altar, the reliquary, the walls, and from O858 the fallen
 throne, the broken spears and the shattered bell). The halo and the altar are animated and give a light of level 2.
 items.xml names them `ruined heaven ...` (block between marker comments). Same node rules and items.otb.bak as `cliffart`.
 
-Waits for `chaosClientPair >= 97` (`client_pair.PAIR_RUINED_HEAVEN`; `PAIR_ASSETS` stays 96 until the pair is built). Below it
+Waits for `chaosClientPair >= 97` (`client_pair.PAIR_RUINED_HEAVEN`; the pieces are in pair 99, on windows-assets d3b390cf, `PAIR_ASSETS` 99). Below it
 a WARN line and nothing written.
 
 **Area generator.** areagen_config.lua `sky` holds the six families (`sky_void` z 40 and not walkable, `sky_cloud` 3100,
@@ -42094,8 +42094,8 @@ client ids 45379 to 45496, server ids 49379 to 49496 (client id + 4000). No pict
 - **World generator.** world_gen.py THEMES `art` is a list of gates by pair: the Sky takes heaven at pair 98 (the ruined heaven
   stays among its hunts and rift links) and the ruined heaven at 97; Hell takes hell at pair 98 and has no art and no note
   before. `audit_cfg` merges the realms parts from 98 on.
-- **Owner steps.** None yet: pair 98 is built (md5s in client/MANIFEST.md) but not on windows-assets. Once a client with pair 98
-  is published: admin app Comandos > "Par do cliente" > Gravar 98 (fallback `chaos-ctl.sh client-pair set 98`), then the
+- **Owner steps.** The items are in pair 99, on windows-assets d3b390cf (`PAIR_ASSETS` 99). Once a client with pair 99 is
+  published: admin app Comandos > "Par do cliente" > Gravar 99 (fallback `chaos-ctl.sh client-pair set 99`), then the
   update installs the step.
 - **Tests.** `client/tools/sprites/gen_library_realms_test.py`, `tools/install_library_realms_test.py`,
   `tests/areagen_realms_test.lua` (server loop), `tools/world_gen_test.py` (the realms world at pair 98).
