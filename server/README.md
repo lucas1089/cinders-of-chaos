@@ -41790,21 +41790,26 @@ CLAUDE.md, owner 2026-12-03); not seen in a client yet:
 
 ## Realm War bosses (O864) (`tools/install_monster_realmwar_looks.py`, `data/monster/monster_realmwar_looks.csv`, step `realmwarbosses`)
 
-Owner 2026-12-05 (pt-BR): "Faça a arte dos dois bosses da guerra". The two zone bosses of the Realm War (see "Realm War (O864)",
+Owner 2026-12-05 (pt-BR): "Faça a arte dos dois bosses da guerra", then "coloca o anjo como terceiro boss da guerra". The three zone bosses of the Realm War (see "Realm War (O864)",
 still OFF) get looks of their own at client pair 99:
 
 | Monster | Stand-in look (files of ours) | Pair 99 | Size |
 |---|---|---|---|
 | Fallen Seraph | 1488 | 3759 | 7x7 |
 | Lord of the Pit | 1536 | 3760 | 7x7 |
+| Chaos Angel | 1488 (the seraph's) | 3761 | 7x7 |
 
-- **Art.** Outfits 3759-3760 of client pair 99 (`client/tools/sprites/gen_realm_bosses.py`, client/MANIFEST.md "Realm War bosses
+- **Third boss.** The Chaos Angel stands in the central zone while its bar is within `boss.chaos.within` (10) of 0, instead
+  of either side's boss (`ChaosRealmWarCore.bossSide(bar, cfg)`); it holds the zone for no one (no hold points) and its kill pays
+  each participant for their own side, so a tied zone goes to who kills it. `boss_side` is varchar(8) for its key `chaos`
+  (realmwar.lua widens an older table). Health as the other two (realm_war_model.py holds all three).
+- **Art.** Outfits 3759-3761 of client pair 99 (`client/tools/sprites/gen_realm_bosses.py`, client/MANIFEST.md "Realm War bosses
   (O864)"): PixelLab drawings from our words only, mode standard, view oblique, size 112, drawn again at twice the size for 7x7 outfits
   (owner "esses 3 são bosses, então faça eles grandes"); idle 4, walk 8 in mode v3.
 - **Map.** `data/monster/monster_realmwar_looks.csv` (monster, look, new_look; written by `gen_realm_bosses.py looks`). The files
   `data/monster/monsters/chaos/realmwar/*.xml` keep the stand-in looks, so a server below pair 99 draws what it always did.
 - **Step `realmwarbosses`** (`tools/install_monster_realmwar_looks.py`, right after `obliquemonsters`). Guard
-  `client_pair.PAIR_REALM_BOSSES` = 99: below it a WARNING and nothing written. At 99 the `<look type>` of the two files moves to the
+  `client_pair.PAIR_REALM_BOSSES` = 99: below it a WARNING and nothing written. At 99 the `<look type>` of the three files moves to the
   new outfit; a base monster on the same stand-in (Kaelgor's old 1536) keeps its look. Neither boss is in the bounty pool. Idempotent;
   another look or a missing file stops it. The step moves looks only: the war itself stays off (`realmwar_config.lua` `enabled`).
 - **Owner step**: pair 99 to windows-assets, a client package with it, then admin app Comandos > "Par do cliente" > Gravar 99
@@ -42496,7 +42501,8 @@ false the opcode answers nothing, no query runs, no hook gives points, no NPC is
 - **Realm boss.** The central zone holds the boss of the side losing its bar (Fallen Seraph / Lord of the Pit,
   `data/monster/monsters/chaos/realmwar/`, stand-in looks; health = the pinnacle health for five at level 2000, held by
   the model). While it lives its side gets 60 bar points an hour; killed, 400 points to each of the first five, respawn
-  6 h.
+  6 h. While the bar is within 10 of 0 the third boss, the Chaos Angel, stands instead: no hold points for anyone, its kill
+  pays each participant for their own side ("Realm War bosses (O864)").
 - **Contracts.** Three a week per character, deterministic by (character, week, slot): kill N in a zone, finish N of a
   source, kill the realm boss. 120 zone points each, no falloff.
 - **Rewards.** Winners: +5% experience and loot for the week (owner number); a chest (60 tokens, one hour of hunting gold,

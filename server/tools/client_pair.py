@@ -157,9 +157,9 @@ PAIR_LIBRARY_REALMS = 98   # pair 97 plus the Sky and Hell floors and decoration
                     # 2026-12-04 "Aprovado"; client/tools/sprites/gen_library_realms.py build): items 45379-45496, server ids
                     # 49379-49496 (step `libraryrealms`), and the heaven_* / hell_* families of areagen_config.lua `realms` (themes
                     # sky_heaven and hell_pit: an area plan lays them only from this pair).
-PAIR_REALM_BOSSES = 99   # pair 98 plus the two Realm War bosses drawn at the game's angle, outfits 3759-3760 (O864, owner 2026-12-05
-                    # "Faça a arte dos dois bosses da guerra"; client/tools/sprites/gen_realm_bosses.py build): the Fallen Seraph and the Lord
-                    # of the Pit wear them only from this pair (data/monster/monster_realmwar_looks.csv, step `realmwarbosses`).
+PAIR_REALM_BOSSES = 99   # pair 98 plus the three Realm War bosses drawn at the game's angle, outfits 3759-3761 (O864, owner 2026-12-05
+                    # "Faça a arte dos dois bosses da guerra"; client/tools/sprites/gen_realm_bosses.py build): the Fallen Seraph, the Lord
+                    # of the Pit and the Chaos Angel wear them only from this pair (data/monster/monster_realmwar_looks.csv, step `realmwarbosses`).
 PAIR_ASSETS = 96
 PAIR_ASSETS_DAT_MD5 = '5f2ce4ff1d6f78aaf940b8f73d597bec'
 

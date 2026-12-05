@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""The two Realm War bosses (O864): the Fallen Seraph and the Lord of the Pit move to their outfits 3759-3760 once the client has pair 99.
+"""The three Realm War bosses (O864): the Fallen Seraph, the Lord of the Pit and the Chaos Angel move to their outfits 3759-3761 once the
+client has pair 99.
 install_all.py step `realmwarbosses`.
 
 usage: python3 -I install_monster_realmwar_looks.py DATA_DIR [--dry-run] [--map CSV]
 
-Owner 2026-12-05: "Faça a arte dos dois bosses da guerra". Client pair 99 holds two 7x7 outfits of our own PixelLab drawings from words,
+Owner 2026-12-05: "Faça a arte dos dois bosses da guerra". The third, the Chaos Angel, owner
+"coloca o anjo como terceiro boss da guerra". Client pair 99 holds three 7x7 outfits of our own PixelLab drawings from words,
 drawn at the oblique view (client/tools/sprites/gen_realm_bosses.py, README "Realm War (O864)"). server/data/monster/
 monster_realmwar_looks.csv names, for each, its stand-in look (the one its file in the repository has) and its new look. The repository
 files keep the stand-in, so a server whose client is on an older pair draws what it always did. Only when config.lua chaosClientPair is

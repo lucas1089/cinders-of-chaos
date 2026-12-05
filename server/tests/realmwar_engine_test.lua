@@ -364,6 +364,25 @@ do
 	W.tick(60)
 	check(old.removed, "the old boss removed")
 	eq(spawned[#spawned].name, "Fallen Seraph", "the Seraph when Hell leads")
+	-- a tied bar: the third boss, the Chaos Angel, replaces it and holds for no one
+	z.zp = {sky = 0, hell = 0}
+	z.barStart = 0
+	z.hold = {sky = 0, hell = 0}
+	local seraph = spawned[#spawned]
+	W.tick(60)
+	check(math.abs(z.bar) <= cfg.boss.chaos.within, "the bar is tied (" .. z.bar .. ")")
+	check(seraph.removed, "the seraph removed")
+	eq(z.boss.side, "chaos", "the chaos boss stands")
+	eq(spawned[#spawned].name, "Chaos Angel", "the Chaos Angel spawned")
+	W.tick(3600)
+	check(z.hold.sky == 0 and z.hold.hell == 0, "the Chaos Angel holds for no one")
+	local angel = spawned[#spawned]
+	angel.damage[hero.id] = {total = 100}
+	local p1 = W.players[1001].e.points
+	registry.ChaosRealmWarDeath.onDeath(angel, nil, hero, hero)
+	local gotAngel = W.players[1001].e.points - p1
+	check(gotAngel == 400 or gotAngel == 520, "the Chaos Angel pays the killer's side 400 points: " .. gotAngel)
+	check(lastSent("toast") and lastSent("toast").text:find("Chaos Angel", 1, true), "the death toast names the Chaos Angel")
 end
 
 -- ---------------------------------------------------------------- the Frontier Field

@@ -264,7 +264,7 @@ jobs:
           # eleven monster outfits 3748-3758 drawn at the game's angle (O847, joins pair 96): nine hunt monsters 3x3 and two world bosses 4x4, our PixelLab drawings from words (art_import/oblique_monsters), table, sums, words and the look map; the test builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_oblique_monsters.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_oblique_monsters_test.py
-          # the two Realm War bosses, outfits 3759-3760 (O864, joins pair 99): the Fallen Seraph and the Lord of the Pit, 4x4, our PixelLab drawings from words (art_import/realm_bosses), table, sums, words and the look map; the test builds / checks a synthetic pair
+          # the three Realm War bosses, outfits 3759-3761 (O864, joins pair 99): the Fallen Seraph, the Lord of the Pit and the Chaos Angel, 7x7, our PixelLab drawings from words (art_import/realm_bosses), table, sums, words and the look map; the test builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_realm_bosses.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_realm_bosses_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
@@ -2498,7 +2498,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_monster_oblique_looks_test.py
 
-      - name: The two Realm War bosses take their outfits at pair 99 (install_monster_realmwar_looks.py, realmwarbosses step, O864)
+      - name: The three Realm War bosses take their outfits at pair 99 (install_monster_realmwar_looks.py, realmwarbosses step, O864)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_monster_realmwar_looks_test.py
 

@@ -5,7 +5,7 @@ The committed table, sums, words, pictures, monsters and map against the rules (
 other outfits, rows out of order, a sheared row, a size other than TILES_OF, words off the keys, a monster the repository does not know,
 a boss key on a hunt monster, a committed look above pair 98); the committed pictures build as the table and the sums say (every frame
 rule, the O728 lean but for AS_DRAWN); the size and lean swaps of tiles() are undone after the block; `build` / `live` on a small
-synthetic input pair (first id 3) with the committed pictures of both bosses: two 7x7 outfits, idle 4 of 300 ms and walk 8 of 100 ms,
+synthetic input pair (first id 3) with the committed pictures of two bosses: two 7x7 outfits, idle 4 of 300 ms and walk 8 of 100 ms,
 the same bytes twice, `live` pending below pair 99 and a problem from it, an input pair of another outfit count or another dat md5 and an
 existing output folder refused. Needs numpy and Pillow (the fx venv of CI)."""
 import csv
@@ -45,11 +45,11 @@ def main():
     check(A.monster_problems() == [], 'monsters: %s' % A.monster_problems())
     check(A.write_map(check=True) == [], 'monster_realmwar_looks.csv is current')
     mr = A.map_rows()
-    check(mr == [('Fallen Seraph', 1488, 3759), ('Lord of the Pit', 1536, 3760)], 'the map: %s' % mr)
+    check(mr == [('Fallen Seraph', 1488, 3759), ('Lord of the Pit', 1536, 3760), ('Chaos Angel', 1488, 3761)], 'the map: %s' % mr)
     t = A.rows()
-    check([int(r['new']) for r in t] == [3759, 3760], 'outfits 3759..3760 after the 3,758 of pair 98')
+    check([int(r['new']) for r in t] == [3759, 3760, 3761], 'outfits 3759..3761 after the 3,758 of pair 98')
     check(A.FIRST_NEW == 3759 and A.PAIR == 99, 'pair 99 from outfit 3759')
-    check(all(r['tiles'] == '7x7' for r in t), 'both bosses 7x7')
+    check(all(r['tiles'] == '7x7' for r in t), 'all three bosses 7x7')
     check(all(r['lean'] == '0.00' and (r['idle'], r['walk']) == ('4', '8') and (r['idle_ms'], r['walk_ms']) == ('300', '100') for r in t),
           'never sheared by the build, idle 4 of 300 ms and walk 8 of 100 ms')
     check(set(A.AS_DRAWN) <= set(A.KEYS) and set(A.BOSSES) == set(A.KEYS), 'AS_DRAWN names keys, every key a boss')

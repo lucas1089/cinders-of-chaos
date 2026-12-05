@@ -142,9 +142,11 @@ function W.ensureTables()
 		"ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8") and ok
 	ok = q("CREATE TABLE IF NOT EXISTS `" .. T.zones .. "` (`zone` tinyint(3) unsigned NOT NULL, `week` int(10) unsigned NOT NULL DEFAULT 0, " ..
 		"`bar_start` int(11) NOT NULL DEFAULT 0, `bar` int(11) NOT NULL DEFAULT 0, `owner` varchar(4) NOT NULL DEFAULT '', " ..
-		"`sky_points` int(11) NOT NULL DEFAULT 0, `hell_points` int(11) NOT NULL DEFAULT 0, `boss_side` varchar(4) NOT NULL DEFAULT '', " ..
+		"`sky_points` int(11) NOT NULL DEFAULT 0, `hell_points` int(11) NOT NULL DEFAULT 0, `boss_side` varchar(8) NOT NULL DEFAULT '', " ..
 		"`boss_alive` tinyint(1) NOT NULL DEFAULT 0, `boss_next` int(10) unsigned NOT NULL DEFAULT 0, `hold_sky` int(11) NOT NULL DEFAULT 0, " ..
 		"`hold_hell` int(11) NOT NULL DEFAULT 0, PRIMARY KEY (`zone`)) ENGINE=InnoDB DEFAULT CHARSET=utf8") and ok
+	-- boss_side holds "chaos" (the Chaos Angel): a table made before it had varchar(4)
+	ok = q("ALTER TABLE `" .. T.zones .. "` MODIFY `boss_side` varchar(8) NOT NULL DEFAULT ''") and ok
 	ok = q("CREATE TABLE IF NOT EXISTS `" .. T.weeks .. "` (`week` int(10) unsigned NOT NULL, `season` int(11) NOT NULL DEFAULT 1, " ..
 		"`sky_points` int(11) NOT NULL DEFAULT 0, `hell_points` int(11) NOT NULL DEFAULT 0, `sky_active` int(11) NOT NULL DEFAULT 0, " ..
 		"`hell_active` int(11) NOT NULL DEFAULT 0, `sky_avg` int(11) NOT NULL DEFAULT 0, `hell_avg` int(11) NOT NULL DEFAULT 0, " ..
@@ -614,13 +616,13 @@ function W.bosses(interval)
 	for _, zc in ipairs(cfg.zones) do
 		if zc.boss then
 			local z = zoneState(zc.id)
-			local side = K.bossSide(z.bar)
+			local side = K.bossSide(z.bar, cfg)
 			if z.boss.alive and z.boss.side ~= side then
 				removeBoss(zc.id) -- the bar turned: the other side's boss comes now
 				z.boss.alive = false
 				z.boss.respawnAt = 0
 			end
-			if z.boss.alive and side then
+			if z.boss.alive and side and side ~= "chaos" then -- the Chaos Angel holds the zone for no one
 				z.hold[side] = (z.hold[side] or 0) + cfg.boss.holdPerHour * (interval or 60) / 3600
 			end
 			z.boss.side = side
@@ -631,7 +633,7 @@ function W.bosses(interval)
 					W.bossIds[m:getId()] = zc.id
 					m:registerEvent("ChaosRealmWarDeath")
 					z.boss.alive = true
-					W.toast("boss", zc.id, side, "%s rose in %s.", cfg.sides[side].boss, zc.name)
+					W.toast("boss", zc.id, side, "%s rose in %s.", K.bossName(cfg, side), zc.name)
 				end
 			end
 		end
@@ -664,7 +666,7 @@ function W.onBossDeath(creature, zid)
 		end
 	end
 	for s in pairs(bySide) do
-		W.toast("boss", zid, s, "%s fell in %s: +%d points for %s.", cfg.sides[z.boss.side or K.other(s)].boss, zc.name, share,
+		W.toast("boss", zid, s, "%s fell in %s: +%d points for %s.", K.bossName(cfg, z.boss.side or K.other(s)), zc.name, share,
 			cfg.sides[s].name)
 	end
 end
