@@ -153,6 +153,10 @@ PAIR_OBLIQUE_MONSTERS = 96   # pair 95 plus eleven monster outfits drawn at the 
 PAIR_RUINED_HEAVEN = 97   # pair 96 plus the 115 ruined heaven pieces of the Sky continent drawn by code (O857, owner 2026-12-04 "um céu
                     # em ruínas"; client/tools/sprites/gen_ruined_heaven.py build): items 45264-45378, server ids 49264-49378 (step
                     # `ruinedheaven`), and the sky_* families of areagen_config.lua `sky` (an area plan lays them only from this pair).
+PAIR_LIBRARY_REALMS = 98   # pair 97 plus the Sky and Hell floors and decoration chosen from the owner's sprite library (O863, owner
+                    # 2026-12-04 "Aprovado"; client/tools/sprites/gen_library_realms.py build): items 45379-45496, server ids
+                    # 49379-49496 (step `libraryrealms`), and the heaven_* / hell_* families of areagen_config.lua `realms` (themes
+                    # sky_heaven and hell_pit: an area plan lays them only from this pair).
 PAIR_ASSETS = 96
 PAIR_ASSETS_DAT_MD5 = '5f2ce4ff1d6f78aaf940b8f73d597bec'
 

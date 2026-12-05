@@ -39,7 +39,9 @@ def theme_words(biome):
     """the monster words of the world generator's theme whose hunts use the biome (earth first); [] for none"""
     for key in ('earth', 'hell', 'sky'):
         th = W.THEMES[key]
-        if biome in th['hunts'] or biome in (th.get('art') or {}).get('hunts', ()):
+        arts = th.get('art') or []
+        arts = arts if isinstance(arts, list) else [arts]      # O863: a list of art gates by pair
+        if biome in th['hunts'] or any(biome in a.get('hunts', ()) for a in arts):
             return list(th['words'])
     return []
 

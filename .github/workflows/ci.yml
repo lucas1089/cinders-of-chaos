@@ -271,6 +271,9 @@ jobs:
           # the ruined heaven of the Sky continent drawn by code (O857, joins pair 97): table, sums, ids file, style_check; the test builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_ruined_heaven.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_ruined_heaven_test.py
+          # the Sky and Hell of the owner's sprite library (O863, joins pair 98): table, sums, ids file (no picture in git); the test reads two synthetic volumes and builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms_test.py
           # purchased wings, heads and capes (O747, joins pair 83): table, sums, the generated wear_pieces.lua, chaos_wst_wear_ids.lua and art_by_row.csv (no art in git); the test cuts a synthetic pack and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_wear.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_wear_test.py
@@ -2029,6 +2032,7 @@ jobs:
           python3 -I server/tools/install_decor_flames_test.py
           python3 -I server/tools/install_cliff_art_test.py
           python3 -I server/tools/install_ruined_heaven_test.py
+          python3 -I server/tools/install_library_realms_test.py
 
       - name: Base NPC script names (patch_base_npcs.py step 5, the letter case of the script file)
         if: env.CI_ALL == 'true'

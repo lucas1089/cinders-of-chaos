@@ -81,16 +81,29 @@ THEMES = {
                 water=0.25, plateaus=0.3, hall='townhall', quest='vault', road='marble',
                 words=['seraph', 'celestial', 'fallen', 'wraith', 'gargoyle', 'storm', 'wind', 'spirit', 'ghost', 'holy',
                        'wing', 'gold', 'marble', 'blood', 'ash', 'rot', 'banshee', 'angel'],
-                art=dict(pair=97, biome='sky_ruin', families=['sky_marble', 'sky_rot', 'sky_blood', 'sky_cloud', 'sky_ash',
-                                                              'sky_void'],
-                         fallback_ground=407,
-                         # O860: the biomes of each part from the pair on (areaplan_build.lua clientpair=97)
-                         city='sky_ruin', hunts=['sky_ruin', 'sky_hall', 'sky_rift'], sewer='sky_hall', link='sky_rift',
-                         hall='sky_hall', quest='sky_hall', road='sky_marble')),
+                art=[dict(pair=97, biome='sky_ruin', families=['sky_marble', 'sky_rot', 'sky_blood', 'sky_cloud', 'sky_ash',
+                                                               'sky_void'],
+                          fallback_ground=407,
+                          # O860: the biomes of each part from the pair on (areaplan_build.lua clientpair=97)
+                          city='sky_ruin', hunts=['sky_ruin', 'sky_hall', 'sky_rift'], sewer='sky_hall', link='sky_rift',
+                          hall='sky_hall', quest='sky_hall', road='sky_marble'),
+                     # O863: heaven of the owner's sprite library from pair 98 on (areaplan_build.lua clientpair=98); the
+                     # ruined heaven stays among the hunts and the rift links
+                     dict(pair=98, biome='sky_heaven', families=['heaven_marble', 'heaven_temple', 'heaven_holy',
+                                                                  'heaven_light', 'heaven_cloud', 'heaven_gold', 'sky_void'],
+                          fallback_ground=407,
+                          city='sky_heaven', hunts=['sky_heaven', 'sky_heaven_hall', 'sky_ruin', 'sky_rift'],
+                          sewer='sky_heaven_hall', link='sky_rift', hall='sky_heaven_hall', quest='sky_heaven_hall',
+                          road='heaven_gold')]),
     'hell': dict(city='waste', hunts=['lava', 'waste', 'cave', 'abyss', 'catacomb'], sewer='catacomb', link='lava',
                  water=0.0, plateaus=0.35, hall='hall', quest='catacomb', road='rockfloor',
                  words=['fire', 'demon', 'hell', 'ash', 'ember', 'lava', 'imp', 'brim', 'infernal', 'blaze', 'cinder',
-                        'magma', 'burn', 'flay', 'pyr', 'skeleton', 'bone']),
+                        'magma', 'burn', 'flay', 'pyr', 'skeleton', 'bone'],
+                 # O863: hell of the owner's sprite library from pair 98 on; below it no art and no note (gap=False)
+                 art=[dict(pair=98, gap=False, biome='hell_pit', families=['hell_base', 'hell_lava', 'hell_crack', 'hell_bone',
+                                                                           'hell_gore', 'hell_obsidian'],
+                           city='hell_pit', hunts=['hell_pit', 'hell_pit_cave', 'hell_hall'], sewer='hell_hall',
+                           link='hell_pit_cave', hall='hell_hall', quest='hell_hall', road='hell_obsidian')]),
 }
 
 # ---- phase 2 (O860): the NPCs, the quest of each continent, its NPC hall, the roads and the land between the areas
@@ -323,22 +336,29 @@ def pick_monsters(band, words, rng, k=2, taken=()):
 
 
 # ================================================================================================= plans
-def art_of(theme, cont):
-    """the theme's art gate with the continent's own `art` over it (O860: the biomes of each part from the theme)"""
-    if not cont.get('art') and not theme.get('art'):
+def art_of(theme, cont, client_pair=None):
+    """the theme's art gate with the continent's own `art` over it (O860: the biomes of each part from the theme). A theme's
+    `art` may be a list of gates by pair (O863): the one of the highest pair at most client_pair, else the first that
+    still reports its gap (gap=False: below its pair the theme has no art and says nothing)"""
+    ta = theme.get('art')
+    if isinstance(ta, list):
+        have = -1 if client_pair is None else client_pair
+        on = [a for a in ta if a['pair'] <= have]
+        ta = max(on, key=lambda a: a['pair']) if on else next((a for a in ta if a.get('gap', True)), None)
+    if not cont.get('art') and not ta:
         return None
-    return dict(theme.get('art') or {}, **(cont.get('art') or {}))
+    return dict(ta or {}, **(cont.get('art') or {}))
 
 
 def art_on(theme, cont, cat, client_pair):
-    art = art_of(theme, cont)
+    art = art_of(theme, cont, client_pair)
     return bool(art and client_pair is not None and client_pair >= art['pair'] and art['biome'] in cat['biomes'])
 
 
 def biome_for(theme, cont, cat, client_pair, kind, rng):
     """the biome of a city, hunt, sewer, link, NPC hall or quest room of a continent; the theme's art gate (the Sky's
     O857 pair) first: from that pair on each part takes the art biome named for it (O860)"""
-    art = art_of(theme, cont)
+    art = art_of(theme, cont, client_pair)
     gaps = []
     if art:
         if art_on(theme, cont, cat, client_pair):
@@ -546,24 +566,29 @@ _audit_tables = {}
 
 def audit_cfg(client_pair=None):
     """areagen_config.lua as the audits read it; from the Sky's pair on (O857, O860) with the sky families, borders,
-    pieces, walls and themes in it (as areaplan_build.lua clientpair=97 adds them), so its borders and walls are held"""
+    pieces, walls and themes in it (as areaplan_build.lua clientpair=97 adds them), and from the library realms' pair on
+    (O863, clientpair=98) with the realms parts too, so their borders and walls are held"""
     import audit_map_tiles as A
-    sky_on = False
     if 'cfg' not in _audit_tables:
         _audit_tables['cfg'] = A.read_lua_return_table(A.AREAGEN_CONFIG)
         _audit_tables['tables'] = A.load_tables()
     cfg = _audit_tables['cfg']
-    sky = cfg.get('sky')
-    sky_on = bool(sky and client_pair is not None and client_pair >= sky['pair'])
-    if not sky_on:
+    parts = []
+    for name in ('sky', 'realms'):
+        P = cfg.get(name)
+        if P and client_pair is not None and client_pair >= max(P['pair'], cfg['sky']['pair']):
+            parts.append(name)
+    if not parts:
         return cfg
-    if 'cfg_sky' not in _audit_tables:
+    key = 'cfg_' + '_'.join(parts)
+    if key not in _audit_tables:
         c2 = copy.deepcopy(cfg)
-        for part in ('families', 'borders', 'pieces', 'walls', 'themes'):
-            for name, d in sky[part].items():
-                c2[part].setdefault(name, d)
-        _audit_tables['cfg_sky'] = c2
-    return _audit_tables['cfg_sky']
+        for name in parts:
+            for part in ('families', 'borders', 'pieces', 'walls', 'themes'):
+                for k, d in (cfg[name].get(part) or {}).items():
+                    c2[part].setdefault(k, d)
+        _audit_tables[key] = c2
+    return _audit_tables[key]
 
 
 def area_audit(res, client_pair=None):
@@ -882,7 +907,7 @@ def quest_record(cont, ci, theme, plan, res, chest_item):
 
 
 def road_family(theme, cont, cat, client_pair):
-    art = art_of(theme, cont)
+    art = art_of(theme, cont, client_pair)
     if art and art_on(theme, cont, cat, client_pair) and art.get('road'):
         return art['road']
     return cont.get('road') or theme['road']

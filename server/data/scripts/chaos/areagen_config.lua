@@ -128,6 +128,128 @@ return {
 		}
 	},
 
+	-- the Sky and Hell of the owner's sprite library (O863, owner 2026-12-04 "Aprovado", the area previews v7): the floors,
+	-- the lava cobble edges and the decoration of client pair 98 (client/tools/sprites/gen_library_realms.py; ids:
+	-- data/lib/chaos_library_realms_ids.lua, server id = client id + 4000). areagen_core.lua "sky (O857)" merges these
+	-- parts only for a def of one of `themes` here and only with opts.clientPair at least `pair`; a realms theme also
+	-- takes the O857 `sky` parts (the void, its faces, the walls, the pillars, feathers, the halo and the altar), so it
+	-- needs both pairs. A def of any other theme, sky_ruin included, never touches these parts: every held plan keeps its
+	-- bytes. z: the sky floors over the void of O857 (cloud low, the plaza stone high); in hell the lava lowest, the
+	-- patches, the lava cobble over them (its edge lies on the lava and on the patches), the red obsidian on top.
+	realms = {
+		pair = 98,
+		families = {
+			heaven_cloud = {z = 3110, grounds = {{49394, 1}}},
+			heaven_temple = {z = 3120, grounds = {{49382, 3}, {49383, 2}, {49384, 2}}},
+			heaven_holy = {z = 3130, grounds = {{49385, 2}, {49386, 1}}},
+			heaven_light = {z = 3140, grounds = {{49387, 2}, {49388, 1}, {49389, 1}}},
+			heaven_blood = {z = 3150, grounds = {{49390, 2}, {49391, 1}}},
+			heaven_fissure = {z = 3160, grounds = {{49392, 1}}},
+			heaven_gold = {z = 3170, grounds = {{49393, 1}}},
+			heaven_marble = {z = 3180, grounds = {{49379, 3}, {49380, 2}}},
+			heaven_plaza = {z = 3190, grounds = {{49381, 1}}},
+			hell_lava = {z = 30, grounds = {{49421, 1}}, walk = false},
+			hell_crack = {z = 4010, grounds = {{49435, 1}}},
+			hell_net = {z = 4020, grounds = {{49436, 1}}},
+			hell_bone = {z = 4030, grounds = {{49438, 1}}},
+			hell_gore = {z = 4040, grounds = {{49439, 1}}},
+			hell_lotus = {z = 4050, grounds = {{49440, 1}}},
+			hell_forge = {z = 4060, grounds = {{49441, 1}}},
+			hell_thorn = {z = 4070, grounds = {{49442, 1}}},
+			hell_base = {z = 4100, grounds = {{49422, 1}}},
+			hell_obsidian = {z = 4200, grounds = {{49437, 1}}}
+		},
+		-- over the void every heaven floor hangs the broken face of O857; the lava cobble lays its edge over the lava
+		-- and over the hell patches
+		borders = {
+			heaven_cloud = {sky_void = "sky_void_face"},
+			heaven_temple = {sky_void = "sky_void_face"},
+			heaven_holy = {sky_void = "sky_void_face"},
+			heaven_light = {sky_void = "sky_void_face"},
+			heaven_blood = {sky_void = "sky_void_face"},
+			heaven_fissure = {sky_void = "sky_void_face"},
+			heaven_gold = {sky_void = "sky_void_face"},
+			heaven_marble = {sky_void = "sky_void_face"},
+			heaven_plaza = {sky_void = "sky_void_face"},
+			hell_base = {["*"] = "hell_base_edge"}
+		},
+		pieces = {
+			hell_base_edge = {n = 49423, e = 49424, s = 49425, w = 49426, cnw = 49427, cne = 49428, csw = 49429, cse = 49430,
+				dnw = 49431, dne = 49432, dse = 49433, dsw = 49434}
+		},
+		walls = {},
+		themes = {
+			-- heaven (biomes sky_heaven, sky_heaven_hall): misted white marble over the void, the gold filigree of the
+			-- temple, holy mosaic, radiant gold, cloud stone, gold plate and the plaza in patches, blood and a torn floor
+			-- rare; feathers, cloud puffs and O857 feathers on the floor, fallen columns, marble blocks, gold piles and
+			-- the O857 pillars in the way, banners, the sun idol, a fountain, an obelisk, angel reliefs, a gold disc and
+			-- the ruined marble and ivory walls as props, the holy wisp, the halo and the altar for light
+			sky_heaven = {
+				floor = "heaven_marble", rock = "sky_void", rimWidth = 2, wall = "sky",
+				roomFloors = {"heaven_marble", "heaven_temple", "heaven_holy"}, bossFloor = "heaven_light",
+				patches = {
+					{family = "heaven_temple", share = 0.07, radius = {2, 4}},
+					{family = "heaven_light", share = 0.05, radius = {2, 3}},
+					{family = "heaven_holy", share = 0.04, radius = {2, 3}},
+					{family = "heaven_cloud", share = 0.05, radius = {2, 4}},
+					{family = "heaven_gold", share = 0.03, radius = {1, 3}},
+					{family = "heaven_plaza", share = 0.04, radius = {2, 3}},
+					{family = "heaven_blood", share = 0.02, radius = {1, 2}},
+					{family = "heaven_fissure", share = 0.02, radius = {1, 2}}
+				},
+				decor = {
+					share = 0.07,
+					scatter = {{49415, 3}, {49416, 3}, {49417, 2}, {49418, 2}, {49419, 1}, {49352, 3}, {49353, 1}},
+					clusters = {
+						{per1000 = 4, size = {3, 5}, radius = 1, items = {{49415, 2}, {49416, 2}, {49352, 2}}},
+						{per1000 = 3, size = {2, 4}, radius = 1, items = {{49417, 1}, {49418, 1}, {49419, 1}}}
+					}
+				},
+				obstacles = {share = 0.008, items = {{49402, 2}, {49403, 2}, {49404, 1}, {49405, 1}, {49406, 1}, {49349, 2},
+					{49350, 1}}},
+				lights = {per100 = 2, spacing = 7, items = {{49420, 3}, {49357, 1}, {49359, 1}}},
+				props = {per100 = 2, spacing = 5, items = {{49408, 2}, {49409, 2}, {49411, 1}, {49407, 1}, {49410, 1}, {49412, 1},
+					{49413, 1}, {49414, 1}, {49395, 1}, {49396, 1}, {49397, 1}, {49398, 1}, {49399, 1}, {49400, 1}, {49401, 1}}}
+			},
+			-- hell (biomes hell_pit, hell_pit_cave, hell_hall): lava cobble round a lava sea, cracked rock, the vein web,
+			-- bone, gore, blood lotus, the forge grate, thorns and red obsidian in patches, lava pools; blood, vines and
+			-- smoke on the floor, dead trees, rock spikes, boulders, bones, tombs, roots, caltrops, a dragon skeleton, a
+			-- blood spire, a blood crystal, a thorn spike, a lava splash and skull piles in the way, flames, pyres, a
+			-- tormented orb and a gate glow for light, a torture wheel, coffins, a blood altar and the demon seal as props
+			hell_pit = {
+				floor = "hell_base", rock = "hell_lava", rimWidth = 2, wall = "darkstone",
+				roomFloors = {"hell_base", "hell_obsidian", "hell_bone"}, bossFloor = "hell_gore",
+				patches = {
+					{family = "hell_crack", share = 0.06, radius = {2, 4}},
+					{family = "hell_net", share = 0.04, radius = {2, 3}},
+					{family = "hell_bone", share = 0.04, radius = {2, 3}},
+					{family = "hell_gore", share = 0.03, radius = {1, 3}},
+					{family = "hell_lotus", share = 0.02, radius = {1, 2}},
+					{family = "hell_forge", share = 0.02, radius = {1, 2}},
+					{family = "hell_thorn", share = 0.03, radius = {2, 3}},
+					{family = "hell_obsidian", share = 0.04, radius = {2, 4}}
+				},
+				pools = {{family = "hell_lava", share = 0.03, radius = {1, 3}}},
+				decor = {
+					share = 0.07,
+					scatter = {{49485, 3}, {49486, 3}, {49487, 2}, {49488, 2}, {49489, 2}, {49493, 1}, {49494, 1}},
+					clusters = {
+						{per1000 = 5, size = {3, 5}, radius = 1, items = {{49485, 2}, {49486, 2}, {49487, 1}}},
+						{per1000 = 3, size = {2, 3}, radius = 1, items = {{49488, 1}, {49489, 1}}}
+					}
+				},
+				obstacles = {share = 0.012, items = {{49443, 2}, {49447, 2}, {49449, 2}, {49444, 1}, {49445, 1}, {49446, 1},
+					{49448, 1}, {49450, 1}, {49451, 2}, {49452, 2}, {49453, 1}, {49454, 2}, {49455, 1}, {49456, 2}, {49457, 2},
+					{49458, 2}, {49459, 1}, {49460, 1}, {49461, 1}, {49462, 1}, {49463, 1}, {49464, 1}, {49465, 1}, {49466, 1},
+					{49467, 1}, {49469, 2}, {49472, 1}, {49473, 1}, {49474, 1}, {49475, 1}, {49476, 1}, {49477, 1}, {49478, 1},
+					{49479, 1}, {49480, 1}, {49481, 1}, {49482, 2}}},
+				lights = {per100 = 2.5, spacing = 6, items = {{49491, 3}, {49492, 2}, {49470, 1}, {49471, 1}, {49495, 1},
+					{49490, 1}}},
+				props = {per100 = 1.5, spacing = 5, items = {{49468, 1}, {49483, 2}, {49484, 1}, {49496, 1}}}
+			}
+		}
+	},
+
 	items = {
 		hole = 8972, -- large hole (floor change down, an item over the ground)
 		ladder = 1386, -- ladder (stock "other/teleport.lua" action: up to the tile south of the hole)

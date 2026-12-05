@@ -119,6 +119,25 @@ b, gaps = WG.biome_for(th, cont, fake, 97, 'hunt', random.Random(1))
 ok(b == 'sky_ruin' and not gaps, 'Sky from the art pair on, once the biome is in the catalogue: the art biome')
 b, gaps = WG.biome_for(th, cont, cat, 120, 'hunt', random.Random(1))
 ok(b in th['hunts'] and gaps, 'Sky on a new pair without the biome in our tables: the stock biomes and the gap')
+# O863: the library realms from pair 98 on: heaven for the Sky, hell for Hell; Hell below 98 has no art and no note
+fake98 = dict(cat, biomes=dict(cat['biomes'], **{n: dict(cat['biomes']['hall']) for n in
+                                                ('sky_ruin', 'sky_heaven', 'sky_heaven_hall', 'hell_pit', 'hell_pit_cave',
+                                                 'hell_hall')}))
+b, gaps = WG.biome_for(th, cont, fake98, 98, 'city', random.Random(1))
+ok(b == 'sky_heaven' and not gaps, 'Sky at pair 98: the heaven city (%s)' % b)
+b, gaps = WG.biome_for(th, cont, fake, 97, 'city', random.Random(1))
+ok(b == 'sky_ruin' and not gaps, 'Sky at pair 97 keeps the ruined heaven city (%s)' % b)
+hth = WG.THEMES['hell']
+hcont = {'id': 'inferno', 'theme': 'hell', 'hunts': {}}
+b, gaps = WG.biome_for(hth, hcont, fake98, 98, 'city', random.Random(1))
+ok(b == 'hell_pit' and not gaps, 'Hell at pair 98: the hell city (%s)' % b)
+b, gaps = WG.biome_for(hth, hcont, fake98, 98, 'hunt', random.Random(1))
+ok(b in ('hell_pit', 'hell_pit_cave', 'hell_hall'), 'Hell at pair 98: a hell hunt (%s)' % b)
+for cp in (None, 96, 97):
+    b, gaps = WG.biome_for(hth, hcont, cat, cp, 'city', random.Random(1))
+    ok(b == hth['city'] and not gaps, 'Hell at pair %s: the stock city, no note (%s %s)' % (cp, b, gaps))
+ok(WG.road_family(hth, hcont, fake98, 98) == 'hell_obsidian' and WG.road_family(hth, hcont, cat, 97) == hth['road'],
+   'Hell roads: obsidian at 98, the stock road before')
 
 # ---- the small world
 with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
@@ -330,6 +349,33 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok({a['plan']['biome'] for a in ws['areas']} <= {'sky_ruin', 'sky_hall', 'sky_rift'},
        'every Sky area takes a ruined heaven biome: %s' % sorted({a['plan']['biome'] for a in ws['areas']}))
     ok(not ws['conts'][0]['gaps'], 'no art gap at pair 97')
+
+# ---- 7. the library realms (O863): a Sky and a Hell continent at pair 98 take heaven and hell, the audit holds them
+REALMS = {"schema": "chaos-world/1", "id": "realms_world", "name": "Realms World", "seed": 5, "sea": 20, "client_pair": 98,
+          "continents": [
+              {"id": "ceu", "name": "Ceu", "theme": "sky", "coast": 10,
+               "city": {"size": [64, 72], "plaza": [40, 40], "shops": 1, "houses": 2}, "sewer": {"size": [36, 30]},
+               "hunts": {"count": 2, "size": [48, 44], "level": [200, 600], "gap": 14}},
+              {"id": "inferno", "name": "Inferno", "theme": "hell", "coast": 10,
+               "city": {"size": [64, 72], "plaza": [40, 40], "shops": 1, "houses": 2}, "sewer": {"size": [36, 30]},
+               "hunts": {"count": 2, "size": [48, 44], "level": [600, 1000], "gap": 14}}]}
+ok(WG.spec_errors(REALMS) == [], 'the realms spec is valid')
+cat98 = C.catalogue(client_pair=98)
+ok('hell_pit' in cat98['biomes'] and 'sky_heaven' in cat98['biomes'] and 'hell_pit' not in cat97['biomes'],
+   'the realms biomes only from pair 98 on')
+with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
+    wr = WG.build_world(REALMS, client_pair=98, log=log)
+    WG.write_world(wr, os.path.join(tmp, 'realms'), log=log)
+    errs = [m for l, m in wr['qa'] if l == 'ERROR']
+    ok(not errs and wr['audit'] == {}, 'the realms world at pair 98 is clean: %s %s' % (errs[:3], wr['audit']))
+    by = {}
+    for a in wr['areas']:
+        by.setdefault(a['cont'] if 'cont' in a else a['plan'].get('continent', '?'), set()).add(a['plan']['biome'])
+    allb = {a['plan']['biome'] for a in wr['areas']}
+    ok({'sky_heaven', 'hell_pit'} <= allb and allb <= {'sky_heaven', 'sky_heaven_hall', 'sky_ruin', 'sky_rift', 'hell_pit',
+                                                     'hell_pit_cave', 'hell_hall'},
+       'the areas take heaven and hell biomes: %s' % sorted(allb))
+    ok(not any(c['gaps'] for c in wr['conts']), 'no art gap at pair 98')
 
 if FAILS:
     print('%d FAILED' % len(FAILS))

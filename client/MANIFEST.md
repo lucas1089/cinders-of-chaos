@@ -9080,6 +9080,38 @@ gen_cliff_art.py), so the bytes are the same on every machine.
   DAT SPR` holds a built pair (pending while `PAIR_ASSETS` < 97). Not built yet. Server side: server/README.md "Ruined heaven
   (O857)". Test: `gen_ruined_heaven_test.py` (fx venv).
 
+## Library realms (O863, `tools/sprites/gen_library_realms.py`, `art_import/library_realms.csv`; pair 98; owner 2026-12-04 "Aprovado")
+
+- **What.** The Sky and Hell floors and decoration the owner approved in the area previews v7, chosen from the owner's sprite
+  library (held or donated, owner 2026-12-04): 118 items appended to pair 97. Sky: nine floors (misted white marble, cracked
+  plaza stone, the temple's white marble with gold filigree, holy gold mosaic, radiant gold blocks, blood-veined marble, a torn
+  floor, gold plate, cloud stone) and decoration (ruined marble and carved ivory walls, a fallen column, marble blocks, gold
+  piles, a holy fountain, banners, a gold obelisk, a sun idol, angel reliefs, a gold disc, great feathers, cloud puffs, a holy
+  wisp). Hell: lava (a ground that blocks), lava cobble with its 12 border pieces, cracked rock, a vein web, red obsidian, bone,
+  gore, blood lotus, a forge grate, thorns, and decoration (dead trees, rock spikes, boulders, blood, vines, bone heaps, tombs,
+  a torture wheel, a thorn bush, pyres, roots, a gate glow, flames, caltrops, smoke, a dragon skeleton, a blood spire, a blood
+  crystal, a thorn spike, a lava splash, skull piles, a tormented orb, a coffin, a blood altar, a demon seal). The O857 pieces
+  stay in O857; the pieces the owner dropped from the previews (white crystals, gargoyles, the bell, pews, beams, shrines,
+  stars, fans, the holy flames, the white pillars) are not in the set.
+- **No picture in git.** The repository keeps the table (per row: the choice, the library volume and thing id, where the thing
+  starts and ends in its dat and the flag format it was written with, src = 12 hex of the sha256 of its sprite records, size,
+  patterns, phases, flags) and `library_realms.sums` (the sha256 of the pictures as imported). The library is read from the
+  `--src` folders on the machine that builds the pair, never sent anywhere; nothing in it is run.
+- **Import rules.** Size, every pattern and phase (one duration), light and minimap colour, the dat flags bottom / top / clip /
+  blockmissile / fullground and the ground speed are kept; layers drawn into one, pattern z 0, alpha cut at 128. The walk rule
+  is ours by kind: ground, void (the lava), border (ONTOP order 1), solid (notwalkable, blockpath) and flat decor.
+- **Ids.** Client 45379-45496 after the 45,378 items of pair 97; server id + 4000 (49379-49496); ids file
+  `server/data/lib/chaos_library_realms_ids.lua` (`ids`).
+- **Checks.** `check` (CI, no library): table rules, sums, ids file; `check --src DIR ...` also every thing against the
+  library. `gen_library_realms_test.py` runs the walker, the parse, the pictures, the table, `build` and `live` on two
+  synthetic volumes and a synthetic pair (fx venv).
+- **Pair.** `build DAT SPR OUT --src DIR ...` takes pair 97 only (dat md5 dd2e417b...) and appends the items with
+  import_art_things.py; `live DAT SPR [--src DIR ...]` holds a built pair (pending while `PAIR_ASSETS` < 98). Built here on
+  2026-12-05 from pair 97 (itself built from pair 96 by `gen_ruined_heaven.py build`, dat md5 dd2e417b2d939804f61adf1480388e97):
+  - **Pair 98**: dat md5 d73c0e29f4962fdea116e77ec8c9815f (15,317,172 bytes), spr md5 6810c9e01c3da53aa1db751ed50e4ec5
+    (1,904,948,841 bytes); `live --src` passes (118 items pixel for pixel). Not on windows-assets yet: `PAIR_ASSETS` stays 96.
+  Server side: server/README.md "Library realms (O863)".
+
 ## Pair 93 (O792; 2026-11-28, on windows-assets 8bc75a60, `PAIR_ASSETS` 93)
 - **What it holds**: pair 92 (windows-assets 72ff70d3) + `gen_xmas_decor.py build`: the 658 Christmas decor items appended
   ("Christmas decor (O792)" above). Every other entry byte for byte the same.
