@@ -7909,5 +7909,21 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Your points here this week: %s"] = "Seus pontos aqui nesta semana: %s",
   ["Your side"] = "Seu lado",
   ["Zone %d"] = "Zona %d",
+  -- game_altar (O874: the Altar of Embers, a season mechanic)
+  ["%d s left"] = "faltam %d s",
+  ["A deal of the embers"] = "Um pacto das brasas",
+  ["Altar of Embers"] = "Altar das Brasas",
+  ["An orb on your kills for %d minutes (%s%% a kill)"] = "Um orb nos seus abates por %d minutos (%s%% por abate)",
+  ["Choose a deal. The monsters near the altar grow stronger, and you get the reward."] = "Escolha um pacto. Os monstros perto do altar ficam mais fortes, e você ganha a recompensa.",
+  ["Ember Tithe"] = "Dízimo das Brasas",
+  ["Kindled Gift"] = "Dádiva Acesa",
+  ["Let it burn out"] = "Deixar apagar",
+  ["Long Smolder"] = "Brasa Longa",
+  ["Monsters near the altar: +%d%% health (up to %d of them)"] = "Monstros perto do altar: +%d%% de vida (até %d deles)",
+  ["Orbfire"] = "Fogo dos Orbs",
+  ["Smoldering Hoard"] = "Tesouro em Brasa",
+  ["Take this deal"] = "Aceitar este pacto",
+  ["The last of them drops %s gold"] = "O último deles deixa %s de ouro",
+  ["The last of them drops a Rare item"] = "O último deles deixa um item Rare",
 }
 return ChaosLocaleStrings['pt-BR']
