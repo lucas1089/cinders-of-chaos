@@ -4,7 +4,10 @@
 // the editor reports, the form's errors in English and pt-BR, the request JSON (fixed bytes for a small case), the
 // tool's command line, the result reader (and its refusals) and the texts. With --write it writes
 // mapeditor/tools/link_hunts_vectors.json: requests of synthetic maps, which mapeditor/tools/link_hunts_test.py runs
-// with the real server/tools/link_hunts.py. Run from the repository root.
+// with the real server/tools/link_hunts.py. Run from the repository root. A chain (patch 0107, O865): the zone list
+// typed in order, the nearest-next order of a selection's parts, each link's spots, the errors once for the form and
+// "Link k:" for a link, the floor below round every cave, the chain request, the result of N links and its texts,
+// and chain vectors (three rooms in a row, four in a bend, one blocked under its second link).
 
 #include "cinderslinkhunts.h"
 
@@ -75,6 +78,42 @@ static Vec vectorOf(const std::string &name, const L::Grid &g, const L::Form &f,
         return false;
     });
     return {name, L::requestJson(f, g.z, a, b, busy, rows, 0), !blockUnder};
+}
+
+// rooms of side `side` at the given corners, area k + 1 for the k-th, inside one box on floor 7
+static L::Grid rooms(const std::vector<L::Pos> &at, int side)
+{
+    int x0 = at[0].x, y0 = at[0].y, x1 = x0, y1 = y0;
+    for (const L::Pos &p : at) {
+        x0 = std::min(x0, p.x);
+        y0 = std::min(y0, p.y);
+        x1 = std::max(x1, p.x);
+        y1 = std::max(y1, p.y);
+    }
+    L::Grid g;
+    g.reset(x0 - 4, y0 - 4, x1 + side + 4 - (x0 - 4), y1 + side + 4 - (y0 - 4), 7);
+    for (size_t k = 0; k < at.size(); ++k)
+        for (int y = 0; y < side; ++y)
+            for (int x = 0; x < side; ++x) {
+                g.walk[g.at(at[k].x + x, at[k].y + y)] = 1;
+                g.area[g.at(at[k].x + x, at[k].y + y)] = static_cast<uint8_t>(k + 1);
+            }
+    return g;
+}
+
+// a chain vector: blockLink >= 0 marks the floor below busy midway along that link (from 0)
+static Vec chainVectorOf(const std::string &name, const L::Grid &g, int areas, const L::Form &f, int blockLink)
+{
+    const std::vector<L::ChainLink> links = L::chainLinks(g, areas);
+    CHECK(L::chainErrors(f, areas, true, g.z, links).empty(), name + ": no chain error");
+    const L::Rect busy = L::chainBusyRect(links);
+    const std::vector<std::string> rows = L::busyRows(busy, [&](int x, int y) {
+        if (blockLink < 0) return false;
+        const L::Inputs &in = links[static_cast<size_t>(blockLink)].in;
+        const int mx = (in.bestA.x + in.bestB.x) / 2, my = (in.bestA.y + in.bestB.y) / 2;
+        return std::abs(x - mx) <= 4 && std::abs(y - my) <= 4;
+    });
+    return {name, L::chainRequestJson(f, g.z, links, busy, rows, 0), blockLink < 0};
 }
 
 int main(int argc, char **argv)
@@ -220,6 +259,99 @@ int main(int argc, char **argv)
         CHECK(L::summary(f, in, true).find("andar 8") != std::string::npos, "summary pt");
     }
 
+    // ---- a chain (O865)
+    {
+        CHECK(std::string(L::chainLabel().en) == "A chain of hunts" && L::kMaxChain == 8, "chain label and size");
+        std::string bad;
+        std::vector<int> z = L::parseZoneList("1, 3;4 2", 5, &bad);
+        CHECK(bad.empty() && z == std::vector<int>({0, 2, 3, 1}), "zone list in the order typed, from 1");
+        z = L::parseZoneList("1, 6, 2", 5, &bad);
+        CHECK(bad == "6" && z == std::vector<int>({0, 1}), "a number off the list named");
+        L::parseZoneList("2, 2", 5, &bad);
+        CHECK(bad == "2", "a zone twice named");
+        L::parseZoneList("1, x", 5, &bad);
+        CHECK(bad == "x", "a word named");
+        CHECK(L::parseZoneList("", 5, &bad).empty() && bad.empty(), "nothing typed");
+        L::parseZoneList("00001", 5, &bad);
+        CHECK(bad == "00001", "five digits are no number of the list");
+
+        // the nearest-next order: from the end farthest from the middle
+        std::vector<int> o = L::chainOrder({{100, 0, 7}, {0, 0, 7}, {200, 0, 7}, {50, 0, 7}});
+        CHECK(o == std::vector<int>({2, 0, 3, 1}), "a row: from the end farthest from the middle (east), each next the nearest");
+        o = L::chainOrder({{0, 0, 7}, {0, 40, 7}, {40, 40, 7}});
+        CHECK(o.size() == 3 && o[1] == 1, "a bend: the corner in the middle");
+        CHECK(L::chainOrder({}).empty() && L::chainOrder({{5, 5, 7}}) == std::vector<int>({0}), "none and one");
+
+        // each link's spots: area k toward area k + 1
+        const L::Grid g = rooms({{4000, 4000, 7}, {4040, 4004, 7}, {4080, 4000, 7}}, 12);
+        const std::vector<L::ChainLink> links = L::chainLinks(g, 3);
+        CHECK(links.size() == 2, "two links of three areas");
+        CHECK(links[0].in.bestA.x == 4010 && links[0].in.bestB.x == 4041, "link 1: A's east side, B's west side");
+        CHECK(links[1].in.bestA.x == 4050 && links[1].in.bestB.x == 4081, "link 2: the middle room's east side");
+        L::Form f;
+        CHECK(L::chainErrors(f, 3, true, 7, links).empty(), "a good chain");
+        auto e = L::chainErrors(f, 1, true, 7, links);
+        CHECK(e.size() == 1 && e[0].en == "A chain takes 2-8 areas (it has 1)." && e[0].pt.find("2-8 áreas") != std::string::npos, "too few");
+        CHECK(L::chainErrors(f, 9, true, 7, links).size() == 1, "too many");
+        e = L::chainErrors(f, 3, false, 7, links);
+        CHECK(e.size() == 1 && e[0].en == "The areas must lie on one floor.", "two floors");
+        std::vector<L::ChainLink> broken = links;
+        broken[1].b.clear();
+        broken[1].in.spotsB = 0;
+        f.seed = 0;
+        e = L::chainErrors(f, 3, true, 15, broken);
+        CHECK(e.size() == 3, "the floor and the seed once, link 2's area B");
+        CHECK(e.size() == 3 && e[2].en.rfind("Link 2: Area B has no tile", 0) == 0 && e[2].pt.rfind("Ligação 2: A área B", 0) == 0,
+              "named by its link");
+        f.seed = 1;
+        broken = links;
+        broken[0].in.bestB = {4400, 4004, 7};
+        e = L::chainErrors(f, 3, true, 7, broken);
+        CHECK(e.size() == 1 && e[0].en.rfind("Link 1: The areas are too far apart", 0) == 0, "a link too long");
+
+        // the floor below round every cave: the union of each busyRect
+        const L::Rect u = L::chainBusyRect(links);
+        const L::Rect r1 = L::busyRect(L::caveRect(links[0].in.bestA, links[0].in.bestB));
+        const L::Rect r2 = L::busyRect(L::caveRect(links[1].in.bestA, links[1].in.bestB));
+        CHECK(u.x0 == std::min(r1.x0, r2.x0) && u.y0 == std::min(r1.y0, r2.y0) && u.x0 + u.w == std::max(r1.x0 + r1.w, r2.x0 + r2.w)
+                  && u.y0 + u.h == std::max(r1.y0 + r1.h, r2.y0 + r2.h),
+              "busy union");
+
+        // the request: the pair's keys, links in place of a and b
+        L::Form cf;
+        cf.name = "Bog Chain";
+        cf.seed = 7;
+        std::vector<L::ChainLink> two(2);
+        two[0].a = {{10, 20, 7}};
+        two[0].b = {{60, 25, 7}};
+        two[1].a = {{70, 25, 7}, {71, 25, 7}};
+        two[1].b = {{120, 20, 7}};
+        const std::string req = L::chainRequestJson(cf, 7, two, {1, 2, 3, 1}, {"010"}, 0);
+        const std::string want = "{\n  \"schema\": \"cinders-link-hunts-chain/1\",\n  \"id\": \"bog_chain\",\n  \"name\": \"Bog Chain\",\n"
+                                 "  \"biome\": \"cave\",\n  \"level\": [50, 120],\n  \"seed\": 7,\n  \"z\": 7,\n"
+                                 "  \"links\": [\n    {\"a\": [[10, 20]], \"b\": [[60, 25]]},\n    {\"a\": [[70, 25], [71, 25]], \"b\": [[120, 20]]}\n  ],\n"
+                                 "  \"busy\": {\"x0\": 1, \"y0\": 2, \"w\": 3, \"h\": 1, \"rows\": [\n    \"010\"\n  ]}\n}\n";
+        CHECK(req == want, "chain request bytes");
+        cinders_json::Value v;
+        CHECK(cinders_json::parse(req, v) && v.get("links")->size() == 2, "the chain request is JSON");
+        CHECK(L::chainSummary(cf, links, false) == "A chain of 3 areas: 2 Cave caves on floor 8, a hole and a ladder at each end of each, two holes in the middle areas.",
+              "chain summary");
+        CHECK(L::chainSummary(cf, links, true).find("andar 8") != std::string::npos, "chain summary pt");
+
+        // the result of a chain: two holes and ladders a link
+        const std::string res = "{\"schema\": \"cinders-link-hunts-result/1\", \"ok\": true, \"otbm\": \"c.otbm\", \"links\": 2,"
+                                " \"holes\": [[1,1,7],[50,1,7],[54,1,7],[90,1,7]], \"ladders\": [[1,1,8],[50,1,8],[54,1,8],[90,1,8]],"
+                                " \"cave\": [0, 0, 60, 24, 8], \"tiles\": 1500, \"seed\": 7}";
+        L::Result cr = L::parseResult(res);
+        CHECK(cr.ok && cr.links == 2 && cr.holes.size() == 4, "chain result read");
+        CHECK(L::doneText(cr, false) == "2 caves: holes at 1,1,7 50,1,7 54,1,7 90,1,7, ladders below; 1500 cave tiles (seed 7). Ctrl+Z undoes.",
+              "chain done text");
+        CHECK(L::doneText(cr, true).find("2 cavernas") == 0, "chain done text pt");
+        cr = L::parseResult("{\"schema\": \"cinders-link-hunts-result/1\", \"ok\": true, \"otbm\": \"c.otbm\", \"links\": 2,"
+                            " \"holes\": [[1,1,7],[50,1,7]], \"ladders\": [[1,1,8],[50,1,8]]}");
+        CHECK(!cr.ok && cr.error == "result.json names no hole and ladder at each end of each cave", "two links need four holes");
+    }
+
     // ---- vectors for link_hunts_test.py
     std::vector<Vec> vecs;
     {
@@ -241,6 +373,22 @@ int main(int argc, char **argv)
         h.name = "Blocked Passage";
         h.seed = 31;
         vecs.push_back(vectorOf("blocked_below", twoRooms(3000, 3000, 3040, 3000, 10), h, true));
+        // chains (O865)
+        L::Form c;
+        c.name = "Three Hall Chain";
+        c.seed = 865;
+        vecs.push_back(chainVectorOf("chain_row", rooms({{4000, 4000, 7}, {4050, 4004, 7}, {4100, 4000, 7}}, 22), 3, c, -1));
+        L::Form d;
+        d.name = "Bend Chain";
+        d.biome = 9;  // crypt
+        d.levelLo = 200;
+        d.levelHi = 320;
+        d.seed = 4865;
+        vecs.push_back(chainVectorOf("chain_bend", rooms({{5000, 5000, 7}, {5046, 5000, 7}, {5046, 5046, 7}, {5092, 5046, 7}}, 22), 4, d, -1));
+        L::Form b;
+        b.name = "Blocked Chain";
+        b.seed = 65;
+        vecs.push_back(chainVectorOf("chain_blocked", rooms({{6000, 6000, 7}, {6050, 6000, 7}, {6100, 6000, 7}}, 22), 3, b, 1));
     }
     std::string json = "{\n  \"note\": \"requests of mapeditor/tools/linkhunts_core_test.cpp (--write); link_hunts_test.py runs them with server/tools/link_hunts.py\",\n";
     json += "  \"vectors\": [\n";
