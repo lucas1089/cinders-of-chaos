@@ -55,7 +55,7 @@ $scope = ($f['band'] !== '' ? 'level ' . $f['band'] : 'all levels') . ', ' . ($c
 		<h1 class="chaos-heading">Balance Telemetry</h1>
 		<p class="chaos-lead">Hourly aggregates from the game server: no names, no character ids. Days are UTC. Rates are shown only where at least <?= (int)CHAOS_TELEMETRY_MIN_PLAYERS ?> characters are behind them. Hover a point or bar for its value; each chart has a table below.</p>
 
-		<form method="get" action="page" class="chaos-filter" style="margin:10px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:end;">
+		<form method="get" action="page" class="chaos-filter" style="margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:end;">
 			<input type="hidden" name="plugin" value="chaos">
 			<input type="hidden" name="p" value="telemetry">
 			<label>Band

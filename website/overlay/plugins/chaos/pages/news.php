@@ -21,7 +21,7 @@ $lang = chaos_lang();
 		<p class="chaos-muted chaos-lang-row"><?= chaos_lang_link($self) ?></p>
 		<p class="chaos-lead"><?= chaos_h(chaos_t('What changed in the game, week by week, newest first. The full weekly notes are on the Patch Notes page and in the game (Social > Patch Notes).')) ?></p>
 		<?php if (!$split['recent']): ?>
-			<p class="chaos-empty"><?= chaos_h(chaos_t('No news yet.')) ?></p>
+			<p class="chaos-empty"><?= chaos_h(chaos_t('No news yet')) ?></p>
 		<?php else: ?>
 			<?php foreach ($split['recent'] as $week): ?>
 				<?= chaos_news_week_html($week, $lang, $newIds) ?>

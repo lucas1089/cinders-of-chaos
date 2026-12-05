@@ -59,8 +59,8 @@ $link = static function (array $over) use ($self, $f): string {
 };
 $bar = static function (float $v, string $color): string {
 	$w = max(0, min(100, (int)round($v * 100)));
-	return '<span style="display:inline-block;width:120px;height:9px;background:rgba(255,255,255,0.08);vertical-align:middle;">'
-		. '<span style="display:block;height:9px;width:' . $w . '%;background:' . $color . ';"></span></span>';
+	return '<span style="display:inline-block;width:120px;height:8px;background:rgba(255,255,255,0.08);vertical-align:middle;">'
+		. '<span style="display:block;height:8px;width:' . $w . '%;background:' . $color . ';"></span></span>';
 };
 $row = $detailId > 0 ? chaos_botreview_row($detailId) : null;
 ?>
@@ -106,7 +106,7 @@ $row = $detailId > 0 ? chaos_botreview_row($detailId) : null;
 						<td class="chaos-muted"><?= chaos_h($info[0]) ?></td>
 						<td><?= chaos_h($info[1]) ?></td>
 						<td class="num"><?= number_format($v, 2) ?></td>
-						<td><?= $bar($v, $info[0] === 'automation' ? '#8aa0c8' : '#e0a050') ?></td>
+						<td><?= $bar($v, $info[0] === 'automation' ? 'var(--c-iron4)' : 'var(--c-gold2)') ?></td>
 					</tr>
 				<?php endforeach; ?>
 				</tbody>
@@ -121,10 +121,10 @@ $row = $detailId > 0 ? chaos_botreview_row($detailId) : null;
 			<div id="chaos-botreview-timeline" style="display:flex;align-items:flex-end;gap:2px;height:80px;border-bottom:1px solid rgba(255,255,255,0.2);" aria-label="Score by hour">
 				<?php for ($hour = 0; $hour < 24; $hour++): ?>
 					<?php $s = $timeline[$hour] ?? null; ?>
-					<div title="<?= sprintf('%02d:00', $hour) ?>: <?= $s === null ? 'offline' : (int)$s ?>" style="flex:1;height:<?= $s === null ? 1 : max(2, (int)$s * 0.8) ?>px;background:<?= $s === null ? 'rgba(255,255,255,0.1)' : ($s >= 50 ? '#e0a050' : '#8aa0c8') ?>;"></div>
+					<div title="<?= sprintf('%02d:00', $hour) ?>: <?= $s === null ? 'offline' : (int)$s ?>" style="flex:1;height:<?= $s === null ? 1 : max(2, (int)$s * 0.8) ?>px;background:<?= $s === null ? 'rgba(255,255,255,0.1)' : ($s >= 50 ? 'var(--c-gold2)' : 'var(--c-iron4)') ?>;"></div>
 				<?php endfor; ?>
 			</div>
-			<div class="chaos-muted" style="display:flex;justify-content:space-between;font-size:11px;"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+			<div class="chaos-muted" style="display:flex;justify-content:space-between;font-size:12px;"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
 
 			<h3>Last 30 days</h3>
 			<table class="chaos-table" id="chaos-botreview-history">
@@ -133,7 +133,7 @@ $row = $detailId > 0 ? chaos_botreview_row($detailId) : null;
 				<?php foreach ($history as $h): ?>
 					<tr>
 						<td><a href="<?= chaos_h($self . '&id=' . (int)$h['id']) ?>"><?= chaos_h($dayText($h['day'])) ?></a></td>
-						<td class="num"><?= (int)$h['score'] ?> <?= $bar((int)$h['score'] / 100, (int)$h['flagged'] === 1 ? '#e0a050' : '#8aa0c8') ?></td>
+						<td class="num"><?= (int)$h['score'] ?> <?= $bar((int)$h['score'] / 100, (int)$h['flagged'] === 1 ? 'var(--c-gold2)' : 'var(--c-iron4)') ?></td>
 						<td><?= chaos_h($statuses[$h['status']] ?? ((int)$h['flagged'] === 1 ? (string)$h['status'] : 'not flagged')) ?></td>
 					</tr>
 				<?php endforeach; ?>

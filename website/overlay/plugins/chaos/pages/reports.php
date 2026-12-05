@@ -124,7 +124,7 @@ $time = static function (int $t): string { return $t > 0 ? gmdate('Y-m-d H:i', $
 					</tr>
 					<tr class="chaos-report-detail">
 						<td></td>
-						<td colspan="6" style="font-size:13px;">
+						<td colspan="6" style="font-size:12px;">
 							<div><span class="chaos-muted">Note:</span> <?= $r['note'] !== '' ? chaos_h($r['note']) : '<span class="chaos-muted">-</span>' ?></div>
 							<div class="chaos-muted">Position <?= (int)$r['pos_x'] ?>, <?= (int)$r['pos_y'] ?>, <?= (int)$r['pos_z'] ?> (<?= $r['reason'] === 'bug' ? 'bug report' : ((int)$r['target_online'] === 1 ? 'reported player' : 'reporter; the player was offline') ?>)</div>
 							<?php if ((string)$r['chat'] !== ''): ?>
@@ -135,7 +135,7 @@ $time = static function (int $t): string { return $t > 0 ? gmdate('Y-m-d H:i', $
 							<?php if ($r['status'] === 'closed'): ?>
 								<div class="chaos-muted">Closed <?= chaos_h($time((int)$r['closed_at'])) ?> by <?= chaos_h($r['closed_by']) ?></div>
 							<?php endif; ?>
-							<form method="post" action="<?= chaos_h($link(array('page' => $f['page'] > 1 ? $f['page'] : null))) ?>" style="margin-top:6px;">
+							<form method="post" action="<?= chaos_h($link(array('page' => $f['page'] > 1 ? $f['page'] : null))) ?>" style="margin-top:8px;">
 								<input type="hidden" name="csrf" value="<?= chaos_h($csrf) ?>">
 								<input type="hidden" name="rid" value="<?= (int)$r['id'] ?>">
 								<input type="text" name="note" maxlength="255" size="48" value="<?= chaos_h($r['staff_note']) ?>" placeholder="staff note">

@@ -117,8 +117,10 @@ check(strpos($enS, 'Launch date: to be set') === false && strpos($enS, 'id="chao
 @unlink($setFile);
 
 // "your character is permanent, seasons are optional, the legacy is cosmetic": the page, the home page and the wiki guide
-check(strpos((string)file_get_contents(CHAOS_TEST_REPO . '/website/overlay/layouts/chaos/views/index.php'), 'seu personagem é permanente, as temporadas são opcionais, o legado é cosmético') !== false
-	|| stripos((string)file_get_contents(CHAOS_TEST_REPO . '/website/overlay/layouts/chaos/views/index.php'), 'Seu personagem é permanente, as temporadas são opcionais, o legado é cosmético') !== false, 'the home page says it');
+$homeKey = 'Your character is permanent, seasons are optional, the legacy is cosmetic';
+$homeTable = require $plugin . '/i18n/pt-BR.php';
+check(strpos((string)file_get_contents(CHAOS_TEST_REPO . '/website/overlay/layouts/chaos/views/index.php'), "chaos_t('$homeKey')") !== false
+	&& ($homeTable[$homeKey] ?? '') === 'Seu personagem é permanente, as temporadas são opcionais, o legado é cosmético', 'the home page says it');
 foreach (array('pt-BR' => 'Seu personagem é permanente, as temporadas são opcionais, o legado é cosmético', 'en' => 'Your character is permanent, seasons are optional, the legacy is cosmetic') as $l => $line) {
 	check(strpos((string)file_get_contents($plugin . "/wiki/guides/seasons.$l.md"), $line) !== false, "the wiki season guide ($l) says it");
 }

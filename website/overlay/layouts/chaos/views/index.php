@@ -42,7 +42,7 @@ $features = array(
 	chaos_t('Passive tree and Paragon') => array(chaos_t('Over 600 nodes, and never enough points for all of them'), chaos_t('Class keystones: Cleaving Arc, Ricochet, Arcane Echo, party auras'), chaos_t('Build codes to share; respec priced by your level'), chaos_t('Paragon points for every level after 1000')),
 	chaos_t('Items and loot') => array(chaos_t('7 rarities from Common to Divine, and the uniques'), chaos_t('Item levels and random modifiers; over 180 uniques'), chaos_t('Monsters roll Magic, Rare or Legendary affixes'), chaos_t('Loot bursts out of kills; beams mark the rarest drops')),
 	chaos_t('Crafting orbs') => array(chaos_t('Awakening and Gilding make magic items'), chaos_t('Grafting adds a modifier, Unmaking removes one'), chaos_t('Upheaval and Fate reroll; Erasure starts over'), chaos_t('All at the Crafting Bench (Alt+C)')),
-	chaos_t('Endgame') => array(chaos_t('Five colossal world bosses with phases'), chaos_t('Rifts to tier 15, then the endless Greater Rift'), chaos_t('Infinity Tower, dungeons and the bounty board'), chaos_t('Waystone tiers to XXV and four pinnacle bosses, up to level 2500')),
+	chaos_t('Endgame') => array(chaos_t('Five world bosses with phases'), chaos_t('Rifts to tier 15, then the endless Greater Rift'), chaos_t('Infinity Tower, dungeons and the bounty board'), chaos_t('Waystone tiers to XXV and four pinnacle bosses, up to level 2500')),
 	chaos_t('Seasons and PvP') => array(chaos_t('Fresh season characters with their own ladder'), chaos_t('Season uniques and an account-wide reward track'), chaos_t('Ranked arena 1v1 and 2v2 with Elo ratings'), chaos_t('Weekly Guild Siege for the Chaos Obelisk')),
 	chaos_t('Quality of life') => array(chaos_t('One-click Auto setup and a starter kit per class'), chaos_t('Hunt tracker: experience and profit per hour'), chaos_t('Daily rewards with login streaks and titles'), chaos_t('Patch notes right in the client')),
 );
@@ -58,13 +58,15 @@ $latest = $plugin && function_exists('chaos_patchnotes') ? (chaos_patchnotes()[0
 				<?php if ($mediaTrailer !== ''): ?>
 					<a class="chaos-btn chaos-btn--ghost" href="#trailer"><?= $h(chaos_t('Watch the trailer')) ?></a>
 				<?php endif; ?>
-				<?php if (function_exists('user_logged_in') && user_logged_in()): ?>
-					<a class="chaos-btn chaos-btn--ghost" href="createcharacter"><?= $h(chaos_t('Create a character')) ?></a>
-				<?php else: ?>
-					<a class="chaos-btn chaos-btn--ghost" href="register"><?= $h(chaos_t('Create an account')) ?></a>
-				<?php endif; ?>
-				<a class="chaos-btn chaos-btn--ghost" href="page?plugin=chaos&amp;p=guide"><?= $h(chaos_t('New player? Start here')) ?></a>
 			</div>
+			<p class="chaos-cta-links">
+				<?php if (function_exists('user_logged_in') && user_logged_in()): ?>
+					<a href="createcharacter"><?= $h(chaos_t('Create a character')) ?></a>
+				<?php else: ?>
+					<a href="register"><?= $h(chaos_t('Create an account')) ?></a>
+				<?php endif; ?>
+				<a href="page?plugin=chaos&amp;p=guide"><?= $h(chaos_t('New player? Start here')) ?></a>
+			</p>
 		</div>
 		<dl class="chaos-hero__facts">
 			<div><dt><?= $h(chaos_t('Classes and ascensions')) ?></dt><dd>21</dd></div>
@@ -85,7 +87,7 @@ $latest = $plugin && function_exists('chaos_patchnotes') ? (chaos_patchnotes()[0
 		<p class="chaos-lead"><?= $h(chaos_t('Start as one of seven classes (four free, three unlocked by reaching level 200). At level 100 you ascend into one of two specialisations with the Ascendant Oracle in the market of the teleport room.')) ?></p>
 		<div class="chaos-classes">
 			<?php foreach ($lines as $base => $line): ?>
-				<div class="chaos-class<?= $line['lock'] !== '' ? ' is-locked' : '' ?>">
+				<div class="chaos-class<?= $line['lock'] !== '' ? ' is-locked' : '' ?>"<?= $line['lock'] !== '' ? ' data-label="' . $h(chaos_t('Unlockable')) . '"' : '' ?>>
 					<img src="<?= $h($icon($line['icon'])) ?>" alt="">
 					<div class="chaos-class__name"><?= $h($line['name']) ?></div>
 					<div class="chaos-class__plays"><?= $h($line['plays']) ?></div>
@@ -128,10 +130,9 @@ $latest = $plugin && function_exists('chaos_patchnotes') ? (chaos_patchnotes()[0
 	<?php endif; ?>
 
 	<section class="chaos-box" id="chaos-seasons-optional">
-		<h2 class="chaos-heading">Temporadas opcionais <small>Optional seasons</small></h2>
-		<p class="chaos-lead" lang="pt-BR">Seu personagem é permanente, as temporadas são opcionais, o legado é cosmético. Nenhum personagem normal é apagado por uma temporada. Quem entra joga com um personagem novo e, no fim, ele vira um personagem normal; para a conta vão outfits, montarias e títulos.</p>
-		<p class="chaos-lead">Your character is permanent, seasons are optional, the legacy is cosmetic. A season never wipes a standard character. Whoever joins plays a new character that becomes a standard one at the end; the account keeps outfits, mounts and titles.</p>
-		<a class="chaos-btn chaos-btn--ghost" href="page?plugin=chaos&amp;p=calendar">Calendário / Calendar</a>
+		<h2 class="chaos-heading"><?= $h(chaos_t('Optional seasons')) ?></h2>
+		<p class="chaos-lead"><?= $h(chaos_t('Your character is permanent, seasons are optional, the legacy is cosmetic')) ?>. <?= $h(chaos_t('A season never wipes a standard character. Whoever joins plays a new character that becomes a standard one at the end; the account keeps outfits, mounts and titles.')) ?></p>
+		<a class="chaos-btn chaos-btn--ghost" href="page?plugin=chaos&amp;p=calendar"><?= $h(chaos_t('Calendar')) ?></a>
 	</section>
 
 	<?php if ($latest !== null): ?>
@@ -146,7 +147,7 @@ $latest = $plugin && function_exists('chaos_patchnotes') ? (chaos_patchnotes()[0
 	<section class="chaos-box chaos-news">
 		<h2 class="chaos-heading"><?= $h(chaos_t('News')) ?></h2>
 		<?php if (empty($news)): ?>
-			<p class="chaos-empty"><?= $h(chaos_t('No news yet.')) ?></p>
+			<p class="chaos-empty"><?= $h(chaos_t('No news yet')) ?></p>
 		<?php else: foreach (array_slice($news, 0, (int)($config['news_per_page'] ?? 4)) as $n): ?>
 			<article class="chaos-news__item">
 				<h3><a href="?view=<?= (int)$n['id'] ?>"><?= znote_bbcode_raw((string)$n['title']) ?></a></h3>
