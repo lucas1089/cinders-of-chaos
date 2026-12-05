@@ -246,6 +246,12 @@
      "use": "since pair 95 (O846, owner 2026-12-03) the animated looks of 36 runes and the 12 Everfull potions, four runes recoloured; the art is not in the repository, only in the sprite pair"
     },
     {
+     "name": "32x32 RPG Animated Item Packs",
+     "author": "an independent pixel art seller (21 packs bought by the owner, 2026-12-05)",
+     "licence": "purchased; use and edits in our game allowed, commercial or not; no resale, redistribution or sharing of the sprites, edited or not; no claim of authorship; never machine-learning training data",
+     "use": "since pair 100 (O866, owner 2026-12-05) 535 animated item icons as new items: staffs, swords, bows, axes, crossbows, maces, packs, spellbooks, tools, armour, legs, shields, boots, hats, helmets, necklaces, rings and four matching sets; the art is not in the repository, only in the sprite pair"
+    },
+    {
      "name": "BANE - HD Status Effect VFX",
      "licence": "purchased; commercial use, modified, recoloured and retimed; no credit needed; no redistribution of the image files, no asset store, never AI training data; every frame comes from a procedural generator program whose code was written with AI help (no image-generation model, no stock art)",
      "use": "the status layer of pair 73 (O597): start, loop and end of 14 statuses drawn on a creature (burn, freeze, shock, poison, curse, root, soak, stun, confusion, haste, blessing, regeneration, shield, fury), scaled to game size; the art is only in the sprite pair, not in the repository"
