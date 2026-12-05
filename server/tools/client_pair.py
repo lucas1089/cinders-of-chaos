@@ -164,8 +164,8 @@ PAIR_ITEM_PACKS = 100   # pair 99 plus the 535 animated 32 x 32 item icons of 21
                     # começar o par 100, usa tudo"; client/tools/sprites/gen_item_packs.py build): client ids 45497-46031, server ids
                     # 49497-50031 (install_item_packs.py, step `itempacks`; the phase byte of the 512 animated ones follows
                     # data/items/item_wire_packs.csv). No loot, shop or craft names them yet.
-PAIR_ASSETS = 96
-PAIR_ASSETS_DAT_MD5 = '5f2ce4ff1d6f78aaf940b8f73d597bec'
+PAIR_ASSETS = 99
+PAIR_ASSETS_DAT_MD5 = '07f3b7b8c25f90b464dd7a69090e2032'
 
 
 def parse(text):
