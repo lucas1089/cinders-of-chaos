@@ -51,7 +51,7 @@ final class EngineBuildCard {
         b.addView(ui.help("Manda o GitHub compilar o engine do servidor com todos os patches do código novo (a branch "
                 + "que o Atualizar servidor segue). O jogo segue no ar. Quando terminar, Atualizar servidor instala "
                 + "o engine novo."));
-        headline = ui.title("Toque em Atualizar estado.");
+        headline = ui.title("Toque em Atualizar estado");
         headline.setTextSize(14);
         headline.setPadding(0, ui.dp(8), 0, 0);
         b.addView(headline);
@@ -77,7 +77,7 @@ final class EngineBuildCard {
         b.addView(ui.evenRow(steps, tokenToggle), ui.gap(2));
 
         tokenBox = ui.column();
-        tokenField = ui.field("Token do GitHub", "github_pat_... Vazio + Salvar apaga.", "",
+        tokenField = ui.field("Token do GitHub", "github_pat_… Vazio + Salvar apaga.", "",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         final android.widget.EditText pe = tokenField.getEditText();
         if (pe != null) {

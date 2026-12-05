@@ -2671,6 +2671,8 @@ jobs:
           java -cp /tmp/appjava com.cindersofchaos.admin.AppUpdateInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/FoldInfo.java android/app/src/test/java/com/cindersofchaos/admin/FoldInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.FoldInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/StatusInfo.java android/app/src/test/java/com/cindersofchaos/admin/StatusInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.StatusInfoTest
 
       - name: Kit server update (chaos_kit_update.sh with a fake repo, releases, systemctl and database; rates, rollback)
         if: env.CI_ALL == 'true'

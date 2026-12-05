@@ -98,7 +98,7 @@ final class AppUpdater {
             return;
         }
         if (manual) {
-            say("Procurando no GitHub...");
+            say("Procurando no GitHub…");
         }
         a.pool.execute(() -> {
             String json;
@@ -140,8 +140,8 @@ final class AppUpdater {
             return;
         }
         cancel = new AtomicBoolean(false);
-        say("Baixando " + r.versionName() + "...");
-        a.snack("Baixando o app " + r.versionName() + "...", true);
+        say("Baixando " + r.versionName() + "…");
+        a.snack("Baixando o app " + r.versionName() + "…", true);
         AtomicBoolean stop = cancel;
         a.pool.execute(() -> {
             try {
@@ -172,7 +172,7 @@ final class AppUpdater {
 
                     @Override
                     public void verifying() {
-                        a.main.post(() -> say("Conferindo o SHA-256..."));
+                        a.main.post(() -> say("Conferindo o SHA-256…"));
                     }
                 });
                 a.main.post(() -> {

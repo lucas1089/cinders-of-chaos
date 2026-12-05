@@ -57,7 +57,8 @@ final class ConfigTab {
         sb.addView(fActor, ui.gap(8));
         LinearLayout rr = ui.row();
         rr.addView(ui.text("Atualizar o painel sozinho"), Ui.weight(1f));
-        refreshPick = ui.secondary(refreshLabel(st.refreshSec()) + "  ▾", 0);
+        refreshPick = ui.secondary(refreshLabel(st.refreshSec()), R.drawable.ic_chevron);
+        refreshPick.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_END);
         refreshPick.setOnClickListener(v -> pickRefresh());
         rr.addView(refreshPick);
         sb.addView(rr, ui.gap(12));
@@ -251,7 +252,7 @@ final class ConfigTab {
     }
 
     private void generate() {
-        keyState.setText("Gerando chave (alguns segundos)...");
+        keyState.setText("Gerando chave (alguns segundos)…");
         a.pool.execute(() -> {
             String msg;
             boolean good;
@@ -295,7 +296,7 @@ final class ConfigTab {
         }
         new MaterialAlertDialogBuilder(a).setTitle("Atualizar o painel").setItems(labels, (d, w) -> {
             a.store.put("refresh", String.valueOf(REFRESH[w]));
-            refreshPick.setText(labels[w] + "  ▾");
+            refreshPick.setText(labels[w]);
         }).show();
     }
 

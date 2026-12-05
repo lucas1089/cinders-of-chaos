@@ -808,7 +808,7 @@ final class CastView extends View {
                 continue;
             }
             float x = ((f.x * TILE - ox) + TILE / 2f) * scale, y = ((f.y * TILE - oy) - 14) * scale;
-            String line = f.text.length() > 60 ? f.text.substring(0, 60) + "..." : f.text;
+            String line = f.text.length() > 60 ? f.text.substring(0, 60) + "…" : f.text;
             label(screen, f.name + ":", x, y - size * 1.1f, f.colour);
             label(screen, line, x, y, f.colour);
         }

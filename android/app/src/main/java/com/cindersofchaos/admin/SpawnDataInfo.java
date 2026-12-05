@@ -59,7 +59,7 @@ final class SpawnDataInfo {
                 String poi = value(out, "poi");
                 return "Gravado: " + files + (poi.equals("changed") ? ", marcadores do mapa mudam" : "")
                         + (poi.equals("failed") ? ", marcadores do mapa falharam (veja os detalhes)" : "")
-                        + ". Vale no próximo reinício (Painel > Reiniciar em...)." + repo;
+                        + ". Vale no próximo reinício (Painel > Reiniciar em…)." + repo;
             case "failed":
                 return "Um gerador falhou (o mapa ou o config.lua não foram lidos). Nada foi gravado. Veja os detalhes.";
             default:
