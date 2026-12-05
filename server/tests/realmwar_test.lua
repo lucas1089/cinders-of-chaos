@@ -68,7 +68,8 @@ for _, s in pairs(cfg.sides) do
 end
 -- the boss monster files exist and are named as the config says
 for side, name in pairs(cfg.boss.monsters) do
-	eq(cfg.sides[side].boss, name, "boss of " .. side)
+	eq(K.bossName(cfg, side), name, "boss of " .. side)
+	check(cfg.ptBR[name] ~= nil, "pt-BR boss name " .. name)
 	local f = io.open("data/monster/monsters/chaos/realmwar/" .. name:lower():gsub(" ", "_") .. ".xml")
 	check(f ~= nil, "monster file of " .. name)
 	if f then
@@ -297,6 +298,16 @@ do
 	eq(K.bossSide(30), "hell", "losing side's boss: hell when sky leads")
 	eq(K.bossSide(-1), "sky", "the seraph when hell leads")
 	eq(K.bossSide(0), nil, "no boss at 0")
+	-- the third boss: the Chaos Angel stands while the bar is within boss.chaos.within of 0
+	local within = cfg.boss.chaos.within
+	eq(K.bossSide(0, cfg), "chaos", "the Chaos Angel at 0")
+	eq(K.bossSide(within, cfg), "chaos", "the Chaos Angel at +within")
+	eq(K.bossSide(-within, cfg), "chaos", "the Chaos Angel at -within")
+	eq(K.bossSide(within + 1, cfg), "hell", "past within: the losing side's boss")
+	eq(K.bossSide(-within - 1, cfg), "sky", "past -within: the seraph")
+	eq(K.bossName(cfg, "chaos"), "Chaos Angel", "the third boss's name")
+	eq(K.bossName(cfg, "sky"), "Fallen Seraph", "the seraph's name")
+	eq(K.bossName(cfg, "hell"), "Lord of the Pit", "the pit lord's name")
 	eq(K.bossShare(cfg, 1), 400, "boss 400")
 	eq(K.bossShare(cfg, 5), 400, "five each 400")
 	eq(K.bossShare(cfg, 10), 200, "ten share")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """python3 -I server/tools/install_monster_realmwar_looks_test.py : install_monster_realmwar_looks.py (O864; install step `realmwarbosses`)
-on the shipped map and on a synthetic server folder: the map (the Fallen Seraph and the Lord of the Pit on the outfits 3759-3760 of
+on the shipped map and on a synthetic server folder: the map (the Fallen Seraph, the Lord of the Pit and the Chaos Angel on the outfits 3759-3761 of
 gen_realm_bosses.py, each old look the stand-in its file of ours gives it; no earlier step), the client pair guard end to end (pair 98
 or missing: nothing written and a WARNING line; pair 99: both files move, a base monster on the same stand-in look keeps it),
 idempotent, a file with another look stops the step, a missing file stops it, --dry-run writes nothing, the step runs right after
@@ -90,7 +90,7 @@ def looks(mon):
 
 # ---- the shipped map
 rows = M.read_map()
-check(rows == [('Fallen Seraph', 1488, 3759), ('Lord of the Pit', 1536, 3760)], 'the map: %s' % rows)
+check(rows == [('Fallen Seraph', 1488, 3759), ('Lord of the Pit', 1536, 3760), ('Chaos Angel', 1488, 3761)], 'the map: %s' % rows)
 check(C.PAIR_REALM_BOSSES == 99 and P.PAIR == 99 and P.FIRST_NEW == 3759, 'the step needs pair 99, whose new outfits start at 3759')
 check([int(r['new']) for r in P.rows()] == [r[2] for r in rows], 'the outfits are the table rows of gen_realm_bosses.py')
 check([r[0] for r in rows] == [m for _k, m in P.MONSTERS], 'the map follows MONSTERS of gen_realm_bosses.py')
@@ -99,9 +99,9 @@ for name, old, _new in rows:
     f = os.path.join(HERE, '..', 'data', 'monster', 'monsters', 'chaos', 'realmwar', name.lower().replace(' ', '_') + '.xml')
     check(re.search(r'<look type="%d"' % old, open(f).read()) is not None, 'the repository file of %s keeps the stand-in %d' % (name, old))
 
-# ---- the guard and the step end to end (synthetic server: the two boss files of ours, a base monster on the same stand-in look)
+# ---- the guard and the step end to end (synthetic server: the three boss files of ours, a base monster on the same stand-in look)
 BX = [('Kaelgor the Infernal Warlord', 1536)]
-OURS = [('Fallen Seraph', 1488), ('Lord of the Pit', 1536)]
+OURS = [('Fallen Seraph', 1488), ('Lord of the Pit', 1536), ('Chaos Angel', 1488)]
 for pair in (None, 97, 98):
     d = server(pair, BX, [], OURS)
     before = snapshot(d)
@@ -113,14 +113,14 @@ before = snapshot(d)
 rc, out = run('install_monster_realmwar_looks.py', os.path.join(d, 'data'), '--dry-run')
 check(rc == 0 and 'dry run' in out and snapshot(d) == before, 'pair 99 --dry-run writes nothing')
 rc, out = run('install_monster_realmwar_looks.py', os.path.join(d, 'data'))
-check(rc == 0 and '2 moved to their new look' in out, 'pair 99: both files move (%s)' % out.strip())
+check(rc == 0 and '3 moved to their new look' in out, 'pair 99: the three files move (%s)' % out.strip())
 mon = os.path.join(d, 'data', 'monster')
-check(looks(mon) == {'Fallen Seraph': 3759, 'Lord of the Pit': 3760, 'Kaelgor the Infernal Warlord': 1536},
+check(looks(mon) == {'Fallen Seraph': 3759, 'Lord of the Pit': 3760, 'Chaos Angel': 3761, 'Kaelgor the Infernal Warlord': 1536},
       'the bosses wear their new looks, a base monster on the same stand-in keeps it: %s' % looks(mon))
 after = snapshot(d)
 rc, out = run('install_monster_realmwar_looks.py', os.path.join(d, 'data'))
-check(rc == 0 and '0 moved to their new look, 2 already there' in out and snapshot(d) == after, 'a second run changes nothing')
-d3 = server(99, BX, [], [('Fallen Seraph', 777), ('Lord of the Pit', 1536)])
+check(rc == 0 and '0 moved to their new look, 3 already there' in out and snapshot(d) == after, 'a second run changes nothing')
+d3 = server(99, BX, [], [('Fallen Seraph', 777), ('Lord of the Pit', 1536), ('Chaos Angel', 1488)])
 b3 = snapshot(d3)
 rc, out = run('install_monster_realmwar_looks.py', os.path.join(d3, 'data'))
 check(rc == 1 and 'ERROR Fallen Seraph' in out and 'has look 777' in out and snapshot(d3) == b3, 'a look that is none of the known ones stops the step')

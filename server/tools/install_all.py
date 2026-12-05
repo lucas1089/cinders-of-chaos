@@ -448,7 +448,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                monster_oblique_looks.csv) over every earlier look (recolour, look swap, the owner's 3747); the installed files and the
                installed bounty pool get the new look; waits for config.lua chaosClientPair >= 96, README "Client pair guard" and
                "Oblique monster looks (O847)"; right after ownermonsters
-  realmwarbosses tools/install_monster_realmwar_looks.py  the Fallen Seraph and the Lord of the Pit on outfits 3759-3760 (O864), only at chaosClientPair >= 99
+  realmwarbosses tools/install_monster_realmwar_looks.py  the Fallen Seraph, the Lord of the Pit and the Chaos Angel on outfits 3759-3761 (O864), only at chaosClientPair >= 99
   importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
                room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
@@ -1899,7 +1899,7 @@ STEPS.insert(STEPS.index('ownermonsters') + 1, 'obliquemonsters')  # O847 (pair 
 
 
 def step_realmwarbosses(server, data, ctx):
-    # the two Realm War bosses (O864): the client pair guard (config.lua chaosClientPair >= 99) is in the tool
+    # the three Realm War bosses (O864): the client pair guard (config.lua chaosClientPair >= 99) is in the tool
     args = [tool('install_monster_realmwar_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
     return tool_result_warn(run_tool(args, 'install_monster_realmwar_looks.py'))
 
