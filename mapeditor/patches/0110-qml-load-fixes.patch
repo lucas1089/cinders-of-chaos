@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sat, 5 Dec 2026 21:00:00 +0000
+Subject: [PATCH 1/1] QML load fixes of New world and the scenario panel
+
+Two of our dialogs did not load in Qt 6.4:
+
+- CindersNewWorldDialog.qml declared `property bool opened`. Popup's
+  `opened` is FINAL, so the file failed with "Cannot override FINAL
+  property". Renamed to `worldOpened`.
+- The same dialog used `onTextEdited` on a DmeTextField. DmeTextField
+  has only `accepted` and `editingFinished` and the `text` property.
+  Now `onTextChanged`, guarded so the code's own sets of the field
+  (preset, open) do not refresh twice.
+- ScenarioDialog.qml set `checkable: true` on a DmeButton, which has
+  no such property ("Cannot assign to non-existent property"). The
+  chip's `checked` binding already shows its state; the line is gone.
+
+---
+diff --git a/editor/qml/dialogs/CindersNewWorldDialog.qml b/editor/qml/dialogs/CindersNewWorldDialog.qml
+index 9ec0de3..3217b71 100644
+--- a/editor/qml/dialogs/CindersNewWorldDialog.qml
++++ b/editor/qml/dialogs/CindersNewWorldDialog.qml
+@@ -20,7 +20,7 @@ DmeDialog {
+     property var job: ({})
+     property string message: ""
+     property string commandText: ""
+-    property bool opened: false
++    property bool worldOpened: false
+ 
+     title: mapCtrl.cindersRuleLabel("newWorld").replace(/\.\.\./g, "")
+     width: 560
+@@ -93,7 +93,7 @@ DmeDialog {
+     function start() {
+         message = "";
+         commandText = "";
+-        opened = false;
++        worldOpened = false;
+         const r = mapCtrl.cindersWorldStart(form());
+         if (!r.success) {
+             message = "Error: " + r.error;
+@@ -112,7 +112,7 @@ DmeDialog {
+ 
+     function openWorld() {
+         if (!job.otbm || !startupCtrl) return;
+-        opened = true;
++        worldOpened = true;
+         startupCtrl.beginLoadMap(job.otbm);
+         if (appCtrl) appCtrl.showToast("Opening the new world (Abrindo o novo mundo)");
+     }
+@@ -257,7 +257,7 @@ DmeDialog {
+                 DmeTextField {
+                     id: nameField
+                     width: 330
+-                    onTextEdited: { saved.name = text; dialog.refresh(); }
++                    onTextChanged: { if (text !== saved.name) { saved.name = text; dialog.refresh(); } }
+                 }
+             }
+             Row {
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+index 219638f..e44614e 100644
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -314,7 +314,6 @@ DmeDialog {
+                     delegate: DmeButton {
+                         required property var modelData
+                         text: modelData.chip
+-                        checkable: true
+                         checked: dialog.activeRecipes.indexOf(modelData.key) >= 0
+                         onClicked: dialog.toggleRecipe(modelData)
+                     }

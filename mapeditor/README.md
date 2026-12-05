@@ -206,6 +206,7 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0100 wall-fix-joins | Select > Fix walls and doors: joins of related wall brushes, doors and poles; doors out of line turned after a confirm (O861). | None (feature) | n/a |
 | 0101 generate-here | File > Generate here: an area planner hunt compiled for the selection's box and imported there (O861). | None (feature) | n/a |
 | 0109 ui-polish | Spacing on the 4 px grid, one warning amber, quiet confidence text, window titles without the menu ellipsis, sentence case in our docks and dialogs (below, UI polish). | None (look) | n/a |
+| 0110 qml-load-fixes | New world and the scenario panel load in Qt 6.4: no `opened` property over Popup's FINAL one, no `onTextEdited` on a DmeTextField, no `checkable` on a DmeButton (below, UI polish). | None (fix) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1226,6 +1227,11 @@ Kept on purpose: menu entries and buttons keep "..." because the host editor wri
 command palette matcher and the core labels key on it too. Host menu entries next to ours keep their title case, and
 so do the hotkey names. Checked: `check_patches.sh` (0001-0109) and `qmlformat` parse every changed QML file. Not
 built on Windows yet.
+
+Patch 0110 fixes three QML load errors a Qt 6.4 render found. New world declared `opened`, which is FINAL on Popup:
+now `worldOpened`. Its name field used `onTextEdited`, which DmeTextField does not have: now `onTextChanged`. The
+scenario panel set `checkable` on a DmeButton, which has none. Checked: every `Cinders*.qml` dialog, panel and tool,
+and `ScenarioDialog.qml`, load and create with the `qml` runtime on stubs (0001-0110).
 
 ## Findings without a patch yet
 
