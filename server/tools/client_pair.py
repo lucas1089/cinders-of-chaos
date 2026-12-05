@@ -160,8 +160,8 @@ PAIR_LIBRARY_REALMS = 98   # pair 97 plus the Sky and Hell floors and decoration
 PAIR_REALM_BOSSES = 99   # pair 98 plus the three Realm War bosses drawn at the game's angle, outfits 3759-3761 (O864, owner 2026-12-05
                     # "Faça a arte dos dois bosses da guerra"; client/tools/sprites/gen_realm_bosses.py build): the Fallen Seraph, the Lord
                     # of the Pit and the Chaos Angel wear them only from this pair (data/monster/monster_realmwar_looks.csv, step `realmwarbosses`).
-PAIR_ASSETS = 96
-PAIR_ASSETS_DAT_MD5 = '5f2ce4ff1d6f78aaf940b8f73d597bec'
+PAIR_ASSETS = 99
+PAIR_ASSETS_DAT_MD5 = '07f3b7b8c25f90b464dd7a69090e2032'
 
 
 def parse(text):
