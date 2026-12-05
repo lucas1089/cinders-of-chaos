@@ -41788,6 +41788,29 @@ CLAUDE.md, owner 2026-12-03); not seen in a client yet:
   missing pool row, the owner step's row, idempotence, errors, the earlier steps' second run, the audits at pairs 95 and 96, the
   pool generator, the step order); `client/tools/sprites/gen_oblique_monsters_test.py`.
 
+## Realm War bosses (O864) (`tools/install_monster_realmwar_looks.py`, `data/monster/monster_realmwar_looks.csv`, step `realmwarbosses`)
+
+Owner 2026-12-05 (pt-BR): "Faça a arte dos dois bosses da guerra". The two zone bosses of the Realm War (see "Realm War (O864)",
+still OFF) get looks of their own at client pair 99:
+
+| Monster | Stand-in look (files of ours) | Pair 99 | Size |
+|---|---|---|---|
+| Fallen Seraph | 1488 | 3759 | 4x4 |
+| Lord of the Pit | 1536 | 3760 | 4x4 |
+
+- **Art.** Outfits 3759-3760 of client pair 99 (`client/tools/sprites/gen_realm_bosses.py`, client/MANIFEST.md "Realm War bosses
+  (O864)"): PixelLab drawings from our words only, mode standard, view oblique, size 112; idle 4, walk 8 in mode v3.
+- **Map.** `data/monster/monster_realmwar_looks.csv` (monster, look, new_look; written by `gen_realm_bosses.py looks`). The files
+  `data/monster/monsters/chaos/realmwar/*.xml` keep the stand-in looks, so a server below pair 99 draws what it always did.
+- **Step `realmwarbosses`** (`tools/install_monster_realmwar_looks.py`, right after `obliquemonsters`). Guard
+  `client_pair.PAIR_REALM_BOSSES` = 99: below it a WARNING and nothing written. At 99 the `<look type>` of the two files moves to the
+  new outfit; a base monster on the same stand-in (Kaelgor's old 1536) keeps its look. Neither boss is in the bounty pool. Idempotent;
+  another look or a missing file stops it. The step moves looks only: the war itself stays off (`realmwar_config.lua` `enabled`).
+- **Owner step**: pair 99 to windows-assets, a client package with it, then admin app Comandos > "Par do cliente" > Gravar 99
+  (`chaos-ctl.sh client-pair set 99`), then Painel > Atualizar servidor. Below 99 nothing changes.
+- Tests: `tools/install_monster_realmwar_looks_test.py` (the map, the guard end to end on a synthetic server, idempotence, errors,
+  the step order); `client/tools/sprites/gen_realm_bosses_test.py`.
+
 ## Caster early damage (O764) (`spell_factor_config.lua` `early`, `spell_factor_core.lua`, `passivetree_effects.lua`, `tests/caster_early_test.lua`)
 
 Owner 2026-11-25 (pt-BR, translated): "Mage spell damage is too low early on. Maybe raise the spells' base damage a little and lower

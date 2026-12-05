@@ -1,0 +1,3 @@
+key,src,art,new,tiles,scale,lean,disp,float,idle,idle_ms,walk,walk_ms,walk_src,west,east,idle_frames,walk_frames,colours,pixels
+seraph,dfce4e4fced0,redraw,3759,4x4,1.00,0.00,-48:-4,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,278,183060
+pitlord,1b501edeac9e,redraw,3760,4x4,1.00,0.00,-48:-4,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,343,151376

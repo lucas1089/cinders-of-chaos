@@ -9239,6 +9239,28 @@ the step `obliquemonsters` (server/README.md "Oblique monster looks (O847)").
   (`chaos-ctl.sh client-pair set 96`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `obliquemonsters`.
   Below 96 nothing changes.
 
+## Realm War bosses (O864, `tools/sprites/gen_realm_bosses.py`, `art_import/realm_bosses.csv`; pair 99; owner 2026-12-05)
+Owner 2026-12-05 (pt-BR): "Faça a arte dos dois bosses da guerra". Two outfits 3759-3760 after the 3,758 of pair 98, drawn by the
+monster art rules of CLAUDE.md: PixelLab `create_character` mode standard, view oblique, 4 directions, size 112, from our words only
+(`art_import/realm_bosses_words.csv`); idle 4 and walk 8 in mode v3 with the halo, wings and horns named in every frame. Both 4x4.
+- **Fallen Seraph** (3759): headless angel, rotting dark wings, a cracked gold halo, one gold accent. The halo came out washed out
+  in four frames: the import puts those pixels back to the halo gold, and walk north frame 3 takes the halo of frame 2. Its spread
+  wings keep the O728 lean measure out of the band as drawn (`AS_DRAWN`, as the warlord of O847).
+- **Lord of the Pit** (3760): horned demon king of charcoal bone plates, lava red cracks and claws. The first drawing was a shapeless
+  bone mass and was drawn again; the throne of the words did not come out. It lay across the canvas (lean 52 px south), so every
+  picture of a direction was sheared back by k -0.3 on its standing feet line at import (east 15 px, inside the band). Walk north
+  was drawn a second time (the first turned red in its last two frames); specks under 1% of the figure are dropped.
+The pictures are committed (`art_import/realm_bosses/<key>/`, standing picture = idle frame 0); the build never shears. The server
+map is `server/data/monster/monster_realmwar_looks.csv`, the step `realmwarbosses` (server/README.md "Realm War bosses (O864)").
+
+## Pair 99 (O864; 2026-12-05, built, not on windows-assets yet)
+- **What it holds**: pair 98 (dat d73c0e29f4962fdea116e77ec8c9815f) + the two outfits 3759-3760 of "Realm War bosses (O864)".
+- **Build**: `gen_realm_bosses.py build P98/Tibia.dat P98/Tibia.spr P99`: 2 outfits, 1,536 sprite slots and 96 frames read back as
+  drawn, 1,039 sprite records appended (1,722,762 -> 1,723,801), every old outfit, item, effect, missile and 3,000 sampled old
+  sprites unchanged; the append-only guard of check_pair passed (0 warnings); `live`: 0 problems.
+- **Pair 99**: dat md5 75361e17f5251a9abf3ad4b5f2706379, spr md5 288847dfca2b9dee687dd9c196e19384.
+- **Pending**: the archive parts on windows-assets and `PAIR_ASSETS` 99 (owner side). Until then `live` reads pending.
+
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos
 os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
