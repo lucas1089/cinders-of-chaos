@@ -62,8 +62,23 @@ function A.validate(cfg)
 		end
 	end
 	need(type(cfg.orbKeys) == "table" and #cfg.orbKeys > 0, "orbKeys")
-	need((cfg.rarity or 0) >= 1, "rarity")
+	need(type(cfg.rarityKey) == "string" and cfg.rarityKey ~= "", "rarityKey")
+	need(cfg.rarity == nil, "rarity: name it by rarityKey, not as a stored id")
 	return bad
+end
+
+-- the stored rarity id of the kindle deal's item: ChaosRarity.byKey[cfg.rarityKey].id (data/lib/chaos_rarity.lua), nil
+-- when the rarity table does not know the key
+function A.rarityId(cfg, rarity)
+	local row = rarity and rarity.byKey and rarity.byKey[cfg.rarityKey]
+	return row and row.id or nil
+end
+
+-- what the item level of the kindle deal's item is read from: the monster's own drop level, as the loot layer gives it
+-- to every gear drop of that kill (loot.lua L.dropLevel(monster, owner, tier), tier = the monster's tier). The fallback
+-- (no loot layer) is ChaosItemMods.sourceLevel of the monster's level and its own tier: never the item's rarity as a tier
+function A.itemLevelSource(monsterLevel, monsterTier)
+	return {monsterLevel = monsterLevel, tier = monsterTier or "normal"}
 end
 
 function A.choiceByKey(cfg, key)

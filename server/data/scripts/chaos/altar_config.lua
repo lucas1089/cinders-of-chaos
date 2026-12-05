@@ -59,7 +59,8 @@ return {
 	-- every monster of the pack. reward:
 	--   {kind = "gold", minutes = M}   gold of M minutes of the hunt curve (hunt_gold_config.lua `hunting` at the
 	--                                  character's level) in the corpse of the last monster of the pack
-	--   {kind = "rare"}                one Rare item (rarity >= `rarity`) of the last monster's own gear loot in its corpse
+	--   {kind = "rare"}                one Rare item (the rarity `rarityKey`) of the last monster's own gear loot in its
+	--                                  corpse, at the item level a normal drop of that monster gets (ChaosLoot.dropLevel)
 	--   {kind = "orbs", minutes = M, chance = C}   for M minutes every kill of the character drops one cheap crafting orb
 	--                                  (`orbKeys`) with chance C per 10000; no pack reward
 	choices = {
@@ -69,7 +70,9 @@ return {
 		{key = "orbfire", weight = 20, hp = 25, reward = {kind = "orbs", minutes = 10, chance = 250}},
 		{key = "smolder", weight = 10, hp = 50, reward = {kind = "orbs", minutes = 15, chance = 300}}
 	},
-	rarity = 3, -- Rare (chaos_rarity: 1 common .. 3 rare, 4 legendary)
+	-- the rarity of the kindle deal's item, by its key in data/lib/chaos_rarity.lua (R.byKey): the stored id is read from
+	-- there (altar_core.lua A.rarityId), never written here (stored id 3 is Magic, Rare is 4)
+	rarityKey = "rare",
 	-- cheap crafting orbs only (data/lib/chaos_crafting.lua keys): Awakening, Gilding, Upheaval
 	orbKeys = {"transmutation", "alchemy", "chaos"},
 

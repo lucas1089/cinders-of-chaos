@@ -199,6 +199,33 @@ for _, k in ipairs(cfg.orbKeys) do
 	check(({transmutation = true, alchemy = true, chaos = true})[k], "cheap orb only: " .. k)
 end
 
+-- ---------------------------------------------------------------- the kindle deal: rarity and item level
+dofile("data/lib/chaos_rarity.lua")
+dofile("data/lib/chaos_item_mods.lua")
+local RA, IM = ChaosRarity, ChaosItemMods
+local rareRow
+for _, row in ipairs(RA.list) do
+	if row.name == "Rare" then rareRow = row end
+end
+check(rareRow ~= nil, "chaos_rarity.lua has a rarity named Rare")
+eq(cfg.rarity, nil, "no literal rarity id in the config")
+eq(A.rarityId(cfg, RA), rareRow and rareRow.id, "the kindle item is the rarity named Rare")
+eq(RA.byId[A.rarityId(cfg, RA)].key, "rare", "its key is rare")
+check(A.rarityId(cfg, RA) ~= 3, "not stored id 3 (Magic)")
+eq(A.rarityId(cfg, nil), nil, "no rarity table: no id")
+-- the item level: a normal drop of a level 750 monster of the normal tier (loot.lua L.dropLevel: sourceLevel of the
+-- monster's level and its own tier) is 101; the item's rarity is no monster tier (+4 would make it 105)
+eq(IM.sourceLevel(A.itemLevelSource(750, "normal")), IM.sourceLevel({monsterLevel = 750, tier = "normal"}),
+	"item level source = a normal drop's")
+eq(IM.sourceLevel(A.itemLevelSource(750, "normal")), 101, "level 750, normal tier: item level 101")
+eq(IM.sourceLevel(A.itemLevelSource(750, "magic")), IM.sourceLevel({monsterLevel = 750, tier = "magic"}),
+	"a magic tier monster keeps its own tier bonus")
+eq(IM.sourceLevel(A.itemLevelSource(750)), 101, "no tier: normal")
+bad = {}
+for k, v in pairs(cfg) do bad[k] = v end
+bad.rarity = 4
+check(#A.validate(bad) > 0, "validate refuses a literal rarity id")
+
 -- ---------------------------------------------------------------- no chase drop (chase pity unmoved)
 for _, c in ipairs(cfg.choices) do
 	for _, k in ipairs(cfg.chaseKinds) do
@@ -387,6 +414,50 @@ local oc = newCorpse(150, 150)
 onDrop(newMonster(30, 150, 150, 500), oc)
 eq(#oc.items, 1, "the orb roll drops an orb (rigged roll)")
 eq(oc.items[1].id, 29851, "a cheap orb")
+-- the kindle deal: the Rare item of the last monster, at the item level of a normal drop of that monster
+local created = {}
+ChaosRarity, ChaosItemMods = RA, IM
+ChaosTierOf = function() return "normal" end
+local dropArgs
+ChaosLoot = {isGearId = function(id) return id == 2400 end,
+	monsterLevel = function() return 750 end,
+	dropLevel = function(m, o, tier)
+		dropArgs = {m = m, o = o, tier = tier}
+		return IM.sourceLevel({monsterLevel = 750, tier = tier})
+	end}
+ChaosCrafting.createItem = function(id, rarity, ilvl)
+	created[#created + 1] = {id = id, rarity = rarity, ilvl = ilvl}
+	return {}
+end
+local function gearMonster(id, x)
+	local m = newMonster(id, x, 100, 1000)
+	function m:getType() return {isBoss = function() return false end, getLoot = function() return {{itemId = 2400}} end} end
+	function m:getMonsterLevel() return 0 end -- a base monster has no level of its own (loot.lua reads its hunting level)
+	return m
+end
+local function kindleRun(firstId)
+	for i = 1, 2 do gearMonster(firstId + i, 100 + i) end
+	X.pending[player.id] = {keys = {"kindle"}, pos = {x = 100, y = 100, z = 7}, expires = os.time() + 30}
+	events.ChaosAltarExtended.onExtendedOpcode(player, 161, {action = "pick", data = {k = "kindle"}})
+	for i = 1, 2 do
+		local m = creatures[firstId + i]
+		creatures[firstId + i] = nil
+		onDrop(m, newCorpse(100 + i, 100))
+	end
+end
+kindleRun(40)
+eq(#created, 1, "kindle: one item created")
+eq(created[1] and created[1].rarity, rareRow.id, "kindle: the item is Rare (not Magic)")
+eq(created[1] and created[1].ilvl, 101, "kindle: item level of a normal drop of the monster (101 at level 750)")
+eq(dropArgs and dropArgs.tier, "normal", "kindle: the monster's own tier, not the item's rarity")
+eq(dropArgs and dropArgs.o, player, "kindle: the owner's context (rift, waystone) counts")
+-- without the loot layer's dropLevel: the same rule by hand from the loot layer's monster level
+ChaosLoot.dropLevel = nil
+kindleRun(50)
+eq(#created, 2, "kindle fallback: one item created")
+eq(created[2] and created[2].ilvl, 101, "kindle fallback: item level 101 at level 750")
+eq(created[2] and created[2].rarity, rareRow.id, "kindle fallback: Rare")
+
 -- the switch off: nothing
 ChaosAltarConfig.enabled = false
 local before = #drops

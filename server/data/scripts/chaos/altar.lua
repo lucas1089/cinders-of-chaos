@@ -206,15 +206,44 @@ local function gearOf(monster)
 	return out
 end
 
+-- the item level of a normal gear drop of this monster for this owner (loot.lua L.dropLevel with the monster's tier:
+-- the same level, rift / waystone / tower context included); without the loot layer, the same rule by hand
+function X.rareItemLevel(monster, owner)
+	local tier = "normal"
+	local T = rawget(_G, "ChaosTierOf")
+	if type(T) == "function" then
+		local ok, t = pcall(T, monster)
+		if ok and type(t) == "string" then
+			tier = t
+		end
+	end
+	local L, M = rawget(_G, "ChaosLoot"), rawget(_G, "ChaosItemMods")
+	if L and L.dropLevel then
+		local ok, lv = pcall(L.dropLevel, monster, owner, tier)
+		if ok and tonumber(lv) and tonumber(lv) > 0 then
+			return tonumber(lv)
+		end
+	end
+	local level = 1
+	if L and L.monsterLevel then
+		pcall(function() level = L.monsterLevel(monster) end)
+	else
+		pcall(function() level = monster:getMonsterLevel() end)
+	end
+	if M and M.sourceLevel then
+		return M.sourceLevel(K.itemLevelSource(level, tier))
+	end
+	return level
+end
+
 local function payRare(monster, corpse, player)
 	local gear = gearOf(monster)
 	local C, M = rawget(_G, "ChaosCrafting"), rawget(_G, "ChaosItemMods")
-	if #gear > 0 and C and C.createItem then
+	local rarity = K.rarityId(cfg(), rawget(_G, "ChaosRarity"))
+	if #gear > 0 and rarity and C and C.createItem then
 		local id = gear[rand(1, #gear)]
-		local level = 1
-		pcall(function() level = monster:getMonsterLevel() end)
-		local ilvl = M and M.sourceLevel and M.sourceLevel({monsterLevel = level, tier = "rare"}) or level
-		local item = C.createItem(id, cfg().rarity, ilvl)
+		local ilvl = X.rareItemLevel(monster, player)
+		local item = C.createItem(id, rarity, ilvl)
 		if item then
 			if C.shield then
 				C.shield(item)

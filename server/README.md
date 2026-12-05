@@ -42506,6 +42506,10 @@ the standard realm. Whether it comes back in a later season or graduates is the 
 - A gold deal (`tithe` +30% for 5 minutes of the hunt curve, `hoard` +60% for 8 minutes) pays coins in the corpse of the last
   monster of the pack. A rare deal (`kindle` +40%) pays one Rare item of that monster's own gear loot (a cheap orb when it has
   none). Both pay only within `offer.packSeconds` (300 s); a pack that dies too late or never dies pays nothing.
+- The Rare item's rarity is named by `rarityKey = "rare"`; its stored id comes from `data/lib/chaos_rarity.lua`
+  (`A.rarityId`: Rare is 4, 3 is Magic). Its item level is the one a normal gear drop of that monster gets for that owner:
+  `ChaosLoot.dropLevel(monster, owner, ChaosTierOf(monster))`, with the rift, waystone and tower context. That is 101 for a
+  normal-tier monster of level 750, not 105: the item's rarity is not a monster tier.
 - An orb deal (`orbfire` +25%: 10 minutes at 2.5% a kill; `smolder` +50%: 15 minutes at 3%) gives every kill of the
   character a chance of one cheap crafting orb (Awakening, Gilding, Upheaval). Storages +1 / +2 hold it, so it survives a relog.
 
