@@ -205,6 +205,7 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0099 show-only-minimap | View > Show only also filters the minimap (O861). | None (feature) | n/a |
 | 0100 wall-fix-joins | Select > Fix walls and doors: joins of related wall brushes, doors and poles; doors out of line turned after a confirm (O861). | None (feature) | n/a |
 | 0101 generate-here | File > Generate here: an area planner hunt compiled for the selection's box and imported there (O861). | None (feature) | n/a |
+| 0109 ui-polish | Spacing on the 4 px grid, one warning amber, quiet confidence text, window titles without the menu ellipsis, sentence case in our docks and dialogs (below, UI polish). | None (look) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1206,6 +1207,25 @@ A chain is one floor. The village's houses have no floor above.
 `-Werror` and the sanitizers; `generate_here_test.py`, `link_hunts_test.py` and `pack_worldgen_test.py` pass with the
 real tools. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and the QML passes `qmllint` with no
 syntax error. Not built on Windows yet; not tried on a map yet.
+
+## UI polish (unslop)
+
+Patch 0109 is a polish pass over our own docks and dialogs (`Cinders*.qml`). No feature, layout or core changes.
+
+- **Spacing.** Every gap and padding sits on the 4 px grid: gaps of 6 are 8, 10 are 12, 3 are 4, 1 is 2. Paddings
+  of 10 are 12, row margins of 6 are 8. A dialog with a fixed height grows by what its columns gained.
+- **Colour.** One warning amber `#f0a020` and one positive green `#3fb950` for text and marks. Before, three ambers and
+  three greens were mixed. The map overlay legends keep the colours the map draws. Small boxes use one radius, 4.
+- **Quiet chrome.** The auto brush confidence is plain text ("90%", amber below 100%), not a filled pill. Percent
+  reads "N%" everywhere. Close buttons draw "×" like the host editor.
+- **Copy.** Window titles drop the menu ellipsis in both languages. The old replace left it in the pt-BR half.
+  "Floor links" and "Edit spawns in selection" are sentence case. That title, the spawn edit buttons, the thin seed and
+  the monster search read in English and pt-BR like the other dialogs.
+
+Kept on purpose: menu entries and buttons keep "..." because the host editor writes it in all its own menus. The
+command palette matcher and the core labels key on it too. Host menu entries next to ours keep their title case, and
+so do the hotkey names. Checked: `check_patches.sh` (0001-0109) and `qmlformat` parse every changed QML file. Not
+built on Windows yet.
 
 ## Findings without a patch yet
 
