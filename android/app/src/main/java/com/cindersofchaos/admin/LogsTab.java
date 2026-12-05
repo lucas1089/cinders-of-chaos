@@ -557,7 +557,7 @@ final class LogsTab {
                 }
             }
             if (o.length() > 20000) {
-                o = "..." + o.substring(o.length() - 20000);
+                o = "…" + o.substring(o.length() - 20000);
             }
             term.append(o).append("\n[").append(cwd).append("]\n");
             if (term.length() > 60000) {

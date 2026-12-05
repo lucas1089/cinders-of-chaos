@@ -5,10 +5,14 @@ import android.content.Intent;
 import android.net.Uri;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -412,7 +416,7 @@ final class CommandsTab {
     private void buildXp() {
         MaterialCardView c = ui.titledCard("Taxa de XP");
         LinearLayout b = Ui.body(c);
-        TextView now = ui.text("Toque em Ver para ler o config.lua.");
+        TextView now = ui.text("Toque em Ver para ler o config.lua");
         b.addView(now);
         TextInputLayout mult = ui.field("Multiplicador", "1 a 100. x10 = os estágios de XP da release vezes 10. "
                 + "Atualizar servidor mantém o valor.", "", InputType.TYPE_CLASS_NUMBER);
@@ -466,7 +470,7 @@ final class CommandsTab {
     private void buildClientPair() {
         MaterialCardView c = ui.titledCard("Par do cliente");
         LinearLayout b = Ui.body(c);
-        TextView now = ui.text("Toque em Ver para ler o config.lua.");
+        TextView now = ui.text("Toque em Ver para ler o config.lua");
         b.addView(now);
         b.addView(ui.help("O par de sprites (dat/spr) do cliente que os jogadores baixam. Itens que precisam de um par "
                 + "mais novo esperam: Atualizar servidor os pula com um aviso até este número chegar lá. Grave só "
@@ -564,7 +568,7 @@ final class CommandsTab {
     private void buildBeta() {
         MaterialCardView c = ui.titledCard("Modo beta (testes)");
         LinearLayout b = Ui.body(c);
-        TextView now = ui.text("Toque em Ver para ler o estado.");
+        TextView now = ui.text("Toque em Ver para ler o estado");
         b.addView(now);
         b.addView(ui.help("Ligado: sem os limites semanais e diários do jogo (trava do raide e do chefe da guilda, "
                 + "tarefas de caça, ofertas semanais do Candlemarks e das facções, teto de honra e da comunidade, "
@@ -576,7 +580,7 @@ final class CommandsTab {
                 result.show("Modo beta", f);
                 return;
             }
-            String state = f.raw.contains("beta_mode=on") ? "LIGADO" : f.raw.contains("beta_mode=off") ? "desligado" : "?";
+            String state = f.raw.contains("beta_mode=on") ? "ligado" : f.raw.contains("beta_mode=off") ? "desligado" : "?";
             now.setText("Agora (arquivo do servidor): " + state);
         }));
         MaterialButton on = ui.secondary("Ligar (próximo reinício)", 0);
@@ -602,7 +606,7 @@ final class CommandsTab {
     private void buildClientServicesImpl() {
         MaterialCardView c = ui.titledCard("Serviços da tela de login (Rust)");
         LinearLayout b = Ui.body(c);
-        TextView now = ui.text("Toque em Ver para ler o estado.");
+        TextView now = ui.text("Toque em Ver para ler o estado");
         b.addView(now);
         b.addView(ui.help("Quem responde a porta 8090 da tela de login (criatura do dia, eventos, jogadores online): "
                 + "o programa em Python (padrão) ou a versão em Rust. Ligar o Rust compila no servidor (precisa do "
@@ -615,7 +619,7 @@ final class CommandsTab {
                 result.show("Serviços da tela de login", f);
                 return;
             }
-            String state = f.raw.contains("clientservices_impl=rust") ? "RUST" : f.raw.contains(
+            String state = f.raw.contains("clientservices_impl=rust") ? "Rust" : f.raw.contains(
                     "clientservices_impl=python") ? "Python (padrão)" : "?";
             now.setText("Agora: " + state + (f.raw.contains("binary=present") ? " (binário instalado)" : ""));
         }));
@@ -641,7 +645,7 @@ final class CommandsTab {
     private void buildCfTunnel() {
         MaterialCardView c = ui.titledCard("Túnel Cloudflare");
         LinearLayout b = Ui.body(c);
-        TextView now = ui.text("Toque em Ver para ler o estado.");
+        TextView now = ui.text("Toque em Ver para ler o estado");
         b.addView(now);
         b.addView(ui.help("O jogo pela Cloudflare (WebSocket): o IP da VPS fica escondido. Na Cloudflare: Zero Trust > "
                 + "Networks > Tunnels > crie o túnel, copie o token (o texto longo que começa com eyJ) e, em Public "
@@ -1162,9 +1166,9 @@ final class CommandsTab {
                 + "o Secret e o Webhook ID salvos precisam ser os do app Live (os do Sandbox não funcionam em Live).",
                 "Live", true, () -> paySet("CHAOS_PAYPAL_ENV", "PayPal live", "live", null, refresh)));
         b.addView(ui.evenRow(sandbox, live), ui.gap(4));
-        MaterialButton donation = ui.secondary("Categoria DONATION", 0);
+        MaterialButton donation = ui.secondary("Doação (DONATION)", 0);
         donation.setOnClickListener(v -> paySet("CHAOS_PAYPAL_CATEGORY", "Categoria", "DONATION", null, refresh));
-        MaterialButton digital = ui.secondary("DIGITAL_GOODS", 0);
+        MaterialButton digital = ui.secondary("Bens digitais (DIGITAL_GOODS)", 0);
         digital.setOnClickListener(v -> paySet("CHAOS_PAYPAL_CATEGORY", "Categoria", "DIGITAL_GOODS", null, refresh));
         b.addView(ui.evenRow(donation, digital), ui.gap(4));
         TextView digitalHint = ui.hint("DIGITAL_GOODS só se o PayPal recusar a categoria de doação na sua conta.");
@@ -1178,7 +1182,7 @@ final class CommandsTab {
             final String label = psp[i][1];
             TextView hookLabel = ui.hint(label + ":");
             b.addView(hookLabel, ui.gap(12));
-            hooks[i] = ui.text("Toque em Estado para ver o endereço.");
+            hooks[i] = ui.text("Toque em Estado para ver o endereço");
             hooks[i].setTextIsSelectable(true);
             b.addView(hooks[i]);
             setup.add(hookLabel);
@@ -1371,7 +1375,7 @@ final class CommandsTab {
                 + "Compartilhar manda o log como arquivo .txt."), ui.gap(4));
         // closed test mode (O582): the bots play PvP, arena, battleground, guild, guild war, market, the bazaar lock and the raid only among
         // themselves, never with players (chaos-ctl.sh testers closed, server/README.md "Closed test mode")
-        TextView closedNow = ui.text("Modo fechado (bots entre si): toque em Status.");
+        TextView closedNow = ui.text("Modo fechado (bots entre si): toque em Status");
         b.addView(closedNow, ui.gap(12));
         MaterialButton closedStatus = ui.secondary("Status", R.drawable.ic_refresh);
         closedStatus.setOnClickListener(v -> a.ctlAction("testers closed status", 30, f -> {
@@ -1380,7 +1384,7 @@ final class CommandsTab {
                 return;
             }
             closedNow.setText("Modo fechado (bots entre si): "
-                    + (f.raw.contains("closed=on") ? "LIGADO" : f.raw.contains("closed=off") ? "desligado" : "?"));
+                    + (f.raw.contains("closed=on") ? "ligado" : f.raw.contains("closed=off") ? "desligado" : "?"));
         }));
         MaterialButton closedOn = ui.secondary("Ligar", 0);
         closedOn.setOnClickListener(v -> a.confirm("Ligar o modo fechado?", "Os testers passam a jogar PvP, arena, "
@@ -1393,7 +1397,7 @@ final class CommandsTab {
         b.addView(closedStatus, ui.gap(8));
         // O797: testers count as players, a timed switch (chaos-ctl.sh testers counted, server/README.md "Tester bots"): while on, the bots
         // count as players online (status, site, this app); the record, the waiting list and the metrics never. It ends by itself
-        TextView countedNow = ui.text("Contar como jogadores: toque em Status.");
+        TextView countedNow = ui.text("Contar como jogadores: toque em Status");
         b.addView(countedNow, ui.gap(12));
         b.addView(ui.help("Desligado por padrão. Ligado, os testers contam como jogadores online no app, no site e na lista do "
                 + "servidor, para acompanhar a rodada. Nunca contam no recorde de jogadores, na fila de entrada, nas métricas nem "
@@ -1662,7 +1666,7 @@ final class CommandsTab {
     private void buildServices() {
         MaterialCardView c = ui.titledCard("Serviços");
         LinearLayout b = Ui.body(c);
-        b.addView(ui.help("Os serviços do jogo na VPS (servidor, backup, ajuda, Discord, pagamentos...). Toque em "
+        b.addView(ui.help("Os serviços do jogo na VPS (servidor, backup, ajuda, Discord, pagamentos…). Toque em "
                 + "Ver serviços e escolha um para ligar, desligar, reiniciar ou ver o log."));
         MaterialButton list = ui.secondary("Ver serviços", R.drawable.ic_search);
         list.setOnClickListener(v -> a.ctlAction("services", 30, f -> {
@@ -1671,7 +1675,7 @@ final class CommandsTab {
                 return;
             }
             List<String> names = new ArrayList<>();
-            List<String> labels = new ArrayList<>();
+            List<CharSequence> labels = new ArrayList<>();
             for (String line : f.raw.split("\n")) {
                 String[] p = line.trim().split("\\s+");
                 if (p.length < 3 || !p[0].startsWith("chaos-")) {
@@ -1679,15 +1683,23 @@ final class CommandsTab {
                 }
                 names.add(p[0]);
                 String state = p[1].equals("active") ? "ligado" : p[1].equals("inactive") ? "desligado"
-                        : p[1].equals("failed") ? "FALHOU" : p[1];
-                labels.add(p[0].replace(".service", "") + "  ·  " + state);
+                        : p[1].equals("failed") ? "falhou" : p[1];
+                String item = p[0].replace(".service", "") + "  ·  " + state;
+                if (p[1].equals("failed")) {
+                    SpannableString red = new SpannableString(item);
+                    red.setSpan(new ForegroundColorSpan(ui.error), item.length() - state.length(), item.length(),
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    labels.add(red);
+                } else {
+                    labels.add(item);
+                }
             }
             if (names.isEmpty()) {
                 result.show("Serviços", Friendly.ok("Feito", "Nenhum serviço chaos-* nesta VPS.", f.raw));
                 return;
             }
             new MaterialAlertDialogBuilder(a).setTitle("Serviços")
-                    .setItems(labels.toArray(new String[0]), (d, w) -> serviceActions(names.get(w))).show();
+                    .setItems(labels.toArray(new CharSequence[0]), (d, w) -> serviceActions(names.get(w))).show();
         }));
         b.addView(list, ui.gap(8));
         add(c, 0);
@@ -1886,7 +1898,7 @@ final class CommandsTab {
         fix.setOnClickListener(v -> a.confirm("Passar o servidor para o usuário chaos?", "Cria o usuário chaos (se faltar), "
                 + "passa a ele as pastas que o jogo grava e instala a unidade com User=chaos. A unidade antiga fica "
                 + "guardada em /var/lib/chaos/server-user e volta sozinha se algo falhar. O servidor NÃO reinicia agora: "
-                + "ele segue como root até você reiniciar (Corrigir e reiniciar, ou Painel > Reiniciar em...).",
+                + "ele segue como root até você reiniciar (Corrigir e reiniciar, ou Painel > Reiniciar em…).",
                 "Corrigir", false, () -> serverUserFix("server-user fix", now)));
         MaterialButton fixRestart = ui.danger("Corrigir e reiniciar (5 min)", R.drawable.ic_restart);
         fixRestart.setOnClickListener(v -> a.confirm("Corrigir e reiniciar em 5 minutos?", "Faz o Corrigir e avisa os "
@@ -2273,7 +2285,7 @@ final class CommandsTab {
         if (needActor()) {
             return;
         }
-        catInfo.setText("Pedindo a lista ao jogo (até 15 s)...");
+        catInfo.setText("Pedindo a lista ao jogo (até 15 s)…");
         a.remote(a.ctl("catalog " + Ssh.sq(a.store.actor())), 40, (r, e) -> {
             Friendly f = e != null ? Friendly.ofException(e) : Friendly.ofResult(r.out, r.code);
             if (f.ok) {
@@ -2325,8 +2337,17 @@ final class CommandsTab {
             TextView name = ui.title(cat);
             name.setTextSize(14);
             header.addView(name, Ui.weight(1f));
-            TextView count = ui.hint(g.getValue().size() + (expanded ? "  ▾" : "  ▸"));
+            TextView count = ui.hint(String.valueOf(g.getValue().size()));
             header.addView(count);
+            ImageView chev = new ImageView(a);
+            chev.setImageResource(R.drawable.ic_chevron);
+            chev.setColorFilter(ui.muted);
+            chev.setScaleType(ImageView.ScaleType.CENTER);
+            chev.setRotation(expanded ? 180f : 0f);
+            chev.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams chevLp = new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24));
+            chevLp.leftMargin = ui.dp(8);
+            header.addView(chev, chevLp);
             header.setOnClickListener(v -> {
                 if (!open.remove(cat)) {
                     open.add(cat);
@@ -2422,16 +2443,17 @@ final class CommandsTab {
                 }
                 TextView l = ui.hint(lab + (hint.isEmpty() ? "" : " (" + hint + ")"));
                 box.addView(l, ui.gap(12));
-                final MaterialButton pick = ui.secondary("Escolher ▾", 0);
+                final MaterialButton pick = ui.secondary("Escolher", R.drawable.ic_chevron);
+                pick.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_END);
                 for (int k = 0; k < values.length; k++) {
                     if (values[k].equals(picked[i])) {
-                        pick.setText(labels[k] + "  ▾");
+                        pick.setText(labels[k]);
                     }
                 }
                 pick.setOnClickListener(v -> new MaterialAlertDialogBuilder(a).setTitle(lab)
                         .setItems(labels, (d, which) -> {
                             picked[idx] = values[which];
-                            pick.setText(labels[which] + "  ▾");
+                            pick.setText(labels[which]);
                         }).show());
                 inputs[i] = pick;
                 box.addView(pick, Ui.matchWrap());

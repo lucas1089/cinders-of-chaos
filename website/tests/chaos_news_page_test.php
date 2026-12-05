@@ -109,7 +109,7 @@ check(strpos($en, 'Warning') === false && strpos($en, 'Notice') === false && str
 $small = render_news('en', $tmp);
 check(strpos($small, 'id="chaos-news-archive"') !== false && strpos($small, '<summary>Archive') !== false && substr_count($small, '<article ') === 4, 'a small data file: two recent weeks and a two week archive');
 check(strpos($small, '&lt;script&gt;') !== false && strpos($small, '<script>') === false, 'the page escapes the data');
-check(strpos(render_news('en', '/nonexistent/x.json'), 'No news yet.') !== false, 'no data: the empty note');
+check(strpos(render_news('en', '/nonexistent/x.json'), 'No news yet') !== false, 'no data: the empty note');
 unlink($tmp);
 
 // ---------------------------------------------------------------- wiring and texts
@@ -122,7 +122,7 @@ check(strpos((string)file_get_contents($plugin . '/plugin.php'), "news_lib.php")
 $index = (string)file_get_contents($root . '/overlay/layouts/chaos/views/index.php');
 check(strpos($index, 'chaos_news_home_html') !== false && strpos($index, '$newsHome') !== false, 'the front page shows the block');
 $table = require $plugin . '/i18n/pt-BR.php';
-foreach (array('What is new', 'All the news', 'Archive', 'Week of %s', 'New', 'Change', 'Balance', 'Fix', 'Patch Notes', 'Read the full notes', 'No news yet.',
+foreach (array('What is new', 'All the news', 'Archive', 'Week of %s', 'New', 'Change', 'Balance', 'Fix', 'Patch Notes', 'Read the full notes', 'No news yet',
 	'What changed in the game, week by week, newest first. The full weekly notes are on the Patch Notes page and in the game (Social > Patch Notes).',
 	'What is new in %s: the changes of the game week by week, newest first.') as $k) {
 	check(isset($table[$k]) && $table[$k] !== '' && chaos_no_dashes($k) && chaos_no_dashes($table[$k]), "pt-BR text for '$k'");

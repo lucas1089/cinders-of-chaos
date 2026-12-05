@@ -52,24 +52,24 @@ pub enum Status {
 
 pub fn status(s: Status, l: Lang) -> &'static str {
     match (s, l) {
-        (Status::Checking, Lang::Pt) => "Procurando atualizações...",
-        (Status::Checking, Lang::En) => "Looking for updates...",
-        (Status::Hashing, Lang::Pt) => "Conferindo os arquivos do jogo...",
-        (Status::Hashing, Lang::En) => "Checking the game files...",
-        (Status::Verifying, Lang::Pt) => "Conferindo e consertando os arquivos...",
-        (Status::Verifying, Lang::En) => "Checking and repairing the files...",
-        (Status::Downloading, Lang::Pt) => "Baixando atualização...",
-        (Status::Downloading, Lang::En) => "Downloading the update...",
-        (Status::Applying, Lang::Pt) => "Instalando os arquivos...",
-        (Status::Applying, Lang::En) => "Installing the files...",
+        (Status::Checking, Lang::Pt) => "Procurando atualizações…",
+        (Status::Checking, Lang::En) => "Looking for updates…",
+        (Status::Hashing, Lang::Pt) => "Conferindo os arquivos do jogo…",
+        (Status::Hashing, Lang::En) => "Checking the game files…",
+        (Status::Verifying, Lang::Pt) => "Conferindo e consertando os arquivos…",
+        (Status::Verifying, Lang::En) => "Checking and repairing the files…",
+        (Status::Downloading, Lang::Pt) => "Baixando atualização…",
+        (Status::Downloading, Lang::En) => "Downloading the update…",
+        (Status::Applying, Lang::Pt) => "Instalando os arquivos…",
+        (Status::Applying, Lang::En) => "Installing the files…",
         (Status::LauncherStaged, Lang::Pt) => "Nova versão do launcher pronta. Ela entra na próxima vez que abrir.",
         (Status::LauncherStaged, Lang::En) => "A new launcher version is ready. It starts next time you open it.",
-        (Status::UpToDate, Lang::Pt) => "O jogo está atualizado.",
-        (Status::UpToDate, Lang::En) => "The game is up to date.",
-        (Status::Updated, Lang::Pt) => "Atualização instalada.",
-        (Status::Updated, Lang::En) => "Update installed.",
-        (Status::Launching, Lang::Pt) => "Abrindo o jogo...",
-        (Status::Launching, Lang::En) => "Starting the game...",
+        (Status::UpToDate, Lang::Pt) => "O jogo está atualizado",
+        (Status::UpToDate, Lang::En) => "The game is up to date",
+        (Status::Updated, Lang::Pt) => "Atualização instalada",
+        (Status::Updated, Lang::En) => "Update installed",
+        (Status::Launching, Lang::Pt) => "Abrindo o jogo…",
+        (Status::Launching, Lang::En) => "Starting the game…",
     }
 }
 
@@ -124,7 +124,6 @@ pub enum Ui {
     CloseOnPlay,
     Language,
     Version,
-    Files,
     UpToDateLine,
     ReadMore,
     Back,
@@ -159,8 +158,8 @@ pub fn ui(t: Ui, l: Lang) -> &'static str {
         (Ui::Verify, Lang::En) => "Verify files",
         (Ui::VerifyHint, Lang::Pt) => "Confere cada arquivo do jogo e baixa de novo só o que estiver errado.",
         (Ui::VerifyHint, Lang::En) => "Checks every game file and downloads again only what is wrong.",
-        (Ui::Verifying, Lang::Pt) => "Conferindo e consertando os arquivos...",
-        (Ui::Verifying, Lang::En) => "Checking and repairing the files...",
+        (Ui::Verifying, Lang::Pt) => "Conferindo e consertando os arquivos…",
+        (Ui::Verifying, Lang::En) => "Checking and repairing the files…",
         (Ui::ClearCache, Lang::Pt) => "Limpar cache de download",
         (Ui::ClearCache, Lang::En) => "Clear download cache",
         (Ui::CloseOnPlay, Lang::Pt) => "Fechar o launcher ao jogar",
@@ -169,18 +168,32 @@ pub fn ui(t: Ui, l: Lang) -> &'static str {
         (Ui::Language, Lang::En) => "Language",
         (Ui::Version, Lang::Pt) => "Versão do launcher",
         (Ui::Version, Lang::En) => "Launcher version",
-        (Ui::Files, Lang::Pt) => "arquivos",
-        (Ui::Files, Lang::En) => "files",
         (Ui::UpToDateLine, Lang::Pt) => "Tudo em dia",
         (Ui::UpToDateLine, Lang::En) => "All up to date",
         (Ui::ReadMore, Lang::Pt) => "Abrir no site",
         (Ui::ReadMore, Lang::En) => "Open on the website",
         (Ui::Back, Lang::Pt) => "Voltar",
         (Ui::Back, Lang::En) => "Back",
-        (Ui::NoCards, Lang::Pt) => "Nenhuma novidade por enquanto.",
-        (Ui::NoCards, Lang::En) => "No news yet.",
+        (Ui::NoCards, Lang::Pt) => "Nenhuma notícia por enquanto",
+        (Ui::NoCards, Lang::En) => "No news yet",
         (Ui::NoSpaceHint, Lang::Pt) => "Libere espaço no disco ou escolha outra pasta.",
         (Ui::NoSpaceHint, Lang::En) => "Free some disk space or pick another folder.",
+    }
+}
+
+/// The game package number under the Play button and on a news card: `Versão 12` / `Build 12`.
+pub fn build(n: impl std::fmt::Display, l: Lang) -> String {
+    match l {
+        Lang::Pt => format!("Versão {n}"),
+        Lang::En => format!("Build {n}"),
+    }
+}
+
+/// Files done of the total while an update runs: `120 de 400 arquivos` / `120 of 400 files`.
+pub fn files_progress(done: u64, total: u64, l: Lang) -> String {
+    match l {
+        Lang::Pt => format!("{done} de {total} arquivos"),
+        Lang::En => format!("{done} of {total} files"),
     }
 }
 
@@ -206,16 +219,16 @@ pub fn setup_text(t: SetupText, l: Lang) -> &'static str {
     match (t, l) {
         (SetupText::Title, Lang::Pt) => "Instalar Cinders of Chaos",
         (SetupText::Title, Lang::En) => "Install Cinders of Chaos",
-        (SetupText::Choose, Lang::Pt) => "Escolher pasta...",
-        (SetupText::Choose, Lang::En) => "Choose folder...",
+        (SetupText::Choose, Lang::Pt) => "Escolher pasta…",
+        (SetupText::Choose, Lang::En) => "Choose folder…",
         (SetupText::DesktopLink, Lang::Pt) => "Atalho na área de trabalho",
         (SetupText::DesktopLink, Lang::En) => "Desktop shortcut",
         (SetupText::MenuLink, Lang::Pt) => "Atalho no menu Iniciar",
         (SetupText::MenuLink, Lang::En) => "Start menu shortcut",
         (SetupText::Install, Lang::Pt) => "Instalar",
         (SetupText::Install, Lang::En) => "Install",
-        (SetupText::Installing, Lang::Pt) => "Instalando...",
-        (SetupText::Installing, Lang::En) => "Installing...",
+        (SetupText::Installing, Lang::Pt) => "Instalando…",
+        (SetupText::Installing, Lang::En) => "Installing…",
         (SetupText::WarnProgramFiles, Lang::Pt) => {
             "Esta pasta pode exigir permissão de administrador. Prefira uma pasta sua."
         }
@@ -232,8 +245,8 @@ pub fn setup_text(t: SetupText, l: Lang) -> &'static str {
         (SetupText::NotEmpty, Lang::En) => "That folder already has other files. Choose an empty or new folder.",
         (SetupText::BadFolder, Lang::Pt) => "Escolha uma pasta de verdade, por exemplo uma pasta nova no seu disco.",
         (SetupText::BadFolder, Lang::En) => "Choose a real folder, for example a new folder on your disk.",
-        (SetupText::Checking, Lang::Pt) => "Conferindo o tamanho da instalação...",
-        (SetupText::Checking, Lang::En) => "Checking the size of the install...",
+        (SetupText::Checking, Lang::Pt) => "Conferindo o tamanho da instalação…",
+        (SetupText::Checking, Lang::En) => "Checking the size of the install…",
         (SetupText::UninstallTitle, Lang::Pt) => "Desinstalar Cinders of Chaos",
         (SetupText::UninstallTitle, Lang::En) => "Uninstall Cinders of Chaos",
         (SetupText::UninstallAsk, Lang::Pt) => {
@@ -263,8 +276,8 @@ pub fn website(l: Lang) -> &'static str {
 /// The client choice (ROADMAP O433 phase 16): the label, the two names and the note under the Unity one.
 pub fn client_label(l: Lang) -> &'static str {
     match l {
-        Lang::Pt => "Cliente:",
-        Lang::En => "Client:",
+        Lang::Pt => "Cliente",
+        Lang::En => "Client",
     }
 }
 
@@ -295,7 +308,6 @@ pub enum FeedText {
     Loading,
     Unavailable,
     SavedCopy,
-    NoNews,
     NoChanges,
     ReadMore,
 }
@@ -305,16 +317,14 @@ pub fn feed_text(t: FeedText, l: Lang) -> &'static str {
         (FeedText::TabNews, Lang::Pt) => "Notícias",
         (FeedText::TabNews, Lang::En) => "News",
         (FeedText::TabChangelog, _) => "Changelog",
-        (FeedText::Loading, Lang::Pt) => "Carregando...",
-        (FeedText::Loading, Lang::En) => "Loading...",
+        (FeedText::Loading, Lang::Pt) => "Carregando…",
+        (FeedText::Loading, Lang::En) => "Loading…",
         (FeedText::Unavailable, Lang::Pt) => {
             "Não foi possível carregar as novidades agora. Você pode jogar normalmente."
         }
         (FeedText::Unavailable, Lang::En) => "The latest news could not be loaded now. You can still play.",
         (FeedText::SavedCopy, Lang::Pt) => "Sem conexão com o site. Mostrando a última cópia salva.",
         (FeedText::SavedCopy, Lang::En) => "Cannot reach the website. Showing the last saved copy.",
-        (FeedText::NoNews, Lang::Pt) => "Nenhuma notícia por enquanto.",
-        (FeedText::NoNews, Lang::En) => "No news yet.",
         (FeedText::NoChanges, Lang::Pt) => "Nenhuma mudança publicada ainda.",
         (FeedText::NoChanges, Lang::En) => "No changes published yet.",
         (FeedText::ReadMore, Lang::Pt) => "Abrir no site",
@@ -502,13 +512,20 @@ mod tests {
     }
 
     #[test]
+    fn counted_texts() {
+        assert_eq!(build(12, Lang::Pt), "Versão 12");
+        assert_eq!(build(12, Lang::En), "Build 12");
+        assert_eq!(files_progress(120, 400, Lang::Pt), "120 de 400 arquivos");
+        assert_eq!(files_progress(120, 400, Lang::En), "120 of 400 files");
+    }
+
+    #[test]
     fn feed_texts_have_both_languages() {
         for t in [
             FeedText::TabNews,
             FeedText::Loading,
             FeedText::Unavailable,
             FeedText::SavedCopy,
-            FeedText::NoNews,
             FeedText::NoChanges,
             FeedText::ReadMore,
         ] {
@@ -542,7 +559,6 @@ mod tests {
             Ui::CloseOnPlay,
             Ui::Language,
             Ui::Version,
-            Ui::Files,
             Ui::UpToDateLine,
             Ui::ReadMore,
             Ui::Back,

@@ -37,7 +37,7 @@ final class MetricsCard {
         b.addView(ui.help("Contadores anônimos (sem nomes, contas nem IPs) para ajustar o balanceamento: onde os "
                 + "jogadores param de jogar, onde e por quem morrem, quanto dura a primeira sessão e em quanto tempo "
                 + "chegam aos níveis 10, 25, 50, 100 e 200. Só leitura; testers e GMs ficam de fora."));
-        summary = ui.text("Toque em Atualizar.");
+        summary = ui.text("Toque em Atualizar");
         summary.setPadding(0, ui.dp(8), 0, 0);
         b.addView(summary);
         load = ui.secondary("Atualizar métricas", R.drawable.ic_refresh);
@@ -50,7 +50,7 @@ final class MetricsCard {
         LinearLayout fb = Ui.body(funnelCard);
         fb.addView(ui.help("Volta no dia 1, 3 e 7 por semana de entrada, retenção por dia de criação, quando cada sistema é usado pela primeira vez "
                 + "e onde ficam os personagens que pararam. Contadores anônimos, só leitura; atualize no card de métricas."));
-        funnelNote = ui.text("Toque em Atualizar métricas acima.");
+        funnelNote = ui.text("Toque em Atualizar métricas acima");
         funnelNote.setPadding(0, ui.dp(8), 0, 0);
         fb.addView(funnelNote);
         funnelOut = ui.column();
@@ -127,7 +127,7 @@ final class MetricsCard {
                     x.gonePct >= 60 ? ui.warn : ui.text2);
         }
         if (!any) {
-            note("Sem dados de abandono.");
+            note("Sem dados de abandono");
         }
 
         killers("Onde morrem (10 áreas com mais mortes)", m.areas);
@@ -135,7 +135,7 @@ final class MetricsCard {
 
         section("Primeira sessão de um personagem novo (" + MetricsInfo.n(m.sessionCharacters) + ")");
         if (m.sessions.isEmpty()) {
-            note("Sem dados.");
+            note("Sem dados");
         }
         String prev = "";
         for (MetricsInfo.Bucket x : m.sessions) {
@@ -148,7 +148,7 @@ final class MetricsCard {
 
         section("Tempo mediano jogado até o nível");
         if (m.milestones.isEmpty()) {
-            note("Sem dados.");
+            note("Sem dados");
         }
         for (MetricsInfo.Milestone x : m.milestones) {
             TextView t = ui.text("Nível " + x.level + ":  " + MetricsInfo.minutes(x.medianMinutes) + "   ("
@@ -165,7 +165,7 @@ final class MetricsCard {
                 : "Ainda não há dados do funil. Eles se enchem com o jogo.");
         funnelSection("Volta por semana de entrada (dia 1 / 3 / 7 ou depois)");
         if (m.weeks.isEmpty()) {
-            funnelOut.addView(ui.hint("Sem dados."));
+            funnelOut.addView(ui.hint("Sem dados"));
         }
         String[] days = {"dia 1", "dia 3", "dia 7"};
         for (MetricsInfo.Week w : m.weeks) {
@@ -187,7 +187,7 @@ final class MetricsCard {
         showRetention(m);
         funnelSection("Primeiro uso de cada sistema");
         if (m.firstUses.isEmpty()) {
-            funnelOut.addView(ui.hint("Sem dados."));
+            funnelOut.addView(ui.hint("Sem dados"));
         }
         for (MetricsInfo.FirstUse f : m.firstUses) {
             funnelBar(MetricsInfo.systemName(f.system), f.pct < 0 ? 0 : (int) Math.round(f.pct),
@@ -197,7 +197,7 @@ final class MetricsCard {
         }
         funnelSection("Onde pararam (últimos locais, 10 áreas com mais personagens)");
         if (m.stops.isEmpty()) {
-            funnelOut.addView(ui.hint("Sem dados."));
+            funnelOut.addView(ui.hint("Sem dados"));
             return;
         }
         long max = 0;
@@ -217,7 +217,7 @@ final class MetricsCard {
     private void showRetention(MetricsInfo m) {
         funnelSection("Retenção por dia de criação (dia 1, dias 2-7, dias 8-30)");
         if (m.cohortDays.isEmpty()) {
-            funnelOut.addView(ui.hint("Sem dados."));
+            funnelOut.addView(ui.hint("Sem dados"));
             return;
         }
         funnelOut.addView(ui.hint("Cada personagem conta uma vez por janela. Dia 1 é o dia seguinte à criação; "
@@ -289,7 +289,7 @@ final class MetricsCard {
     private void killers(String title, List<MetricsInfo.Killer> list) {
         section(title);
         if (list.isEmpty()) {
-            note("Sem mortes registradas.");
+            note("Sem mortes registradas");
             return;
         }
         long max = list.get(0).deaths;

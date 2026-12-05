@@ -42,7 +42,7 @@ final class UpdateCard {
         b.addView(ui.help("Busca no GitHub o código novo e a release mais nova (winpkg-N). Se houver, faz backup, "
                 + "instala, reinicia e confere se o servidor ligou; se não ligar, volta sozinho para a versão anterior. "
                 + "As taxas de XP do config.lua são mantidas."));
-        summary = ui.text("Toque em Verificar.");
+        summary = ui.text("Toque em Verificar");
         summary.setPadding(0, ui.dp(8), 0, 0);
         summary.setTextIsSelectable(true);
         b.addView(summary);

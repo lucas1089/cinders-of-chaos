@@ -182,7 +182,7 @@ public class MainActivity extends AppCompatActivity {
         bar.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
         ImageView flame = new ImageView(this);
         flame.setImageResource(R.drawable.ic_flame);
-        bar.addView(flame, new LinearLayout.LayoutParams(ui.dp(28), ui.dp(28)));
+        bar.addView(flame, new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)));
         LinearLayout names = ui.column();
         names.setPadding(ui.dp(12), 0, 0, 0);
         TextView t = new TextView(this);
@@ -501,7 +501,7 @@ public class MainActivity extends AppCompatActivity {
             card.setVisibility(View.VISIBLE);
             card.setStrokeColor(ui.edgeStrong);
             head.setTextColor(ui.text);
-            head.setText(what + "...");
+            head.setText(what + "…");
             detail.setText("Executando na VPS.");
             toggle.setVisibility(View.GONE);
             raw.setVisibility(View.GONE);
@@ -512,7 +512,7 @@ public class MainActivity extends AppCompatActivity {
             card.setVisibility(View.VISIBLE);
             card.setStrokeColor(f.ok ? ui.edge : ui.errorEdge);
             head.setTextColor(f.ok ? ui.ok : ui.error);
-            head.setText((f.ok ? "✓  " : "✕  ") + what + (f.ok ? "" : ": " + f.title));
+            head.setText(what + (f.ok ? "" : ": " + f.title));
             detail.setText(f.detail.isEmpty() ? (f.ok ? "Sem resposta do comando." : "") : f.detail);
             detail.setVisibility(detail.getText().length() == 0 ? View.GONE : View.VISIBLE);
             boolean hasRaw = !f.raw.isEmpty() && !f.raw.equals(f.detail);

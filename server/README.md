@@ -41804,8 +41804,10 @@ still OFF) get looks of their own at client pair 99:
   each participant for their own side, so a tied zone goes to who kills it. `boss_side` is varchar(8) for its key `chaos`
   (realmwar.lua widens an older table). Health as the other two (realm_war_model.py holds all three).
 - **Art.** Outfits 3759-3761 of client pair 99 (`client/tools/sprites/gen_realm_bosses.py`, client/MANIFEST.md "Realm War bosses
-  (O864)"): PixelLab drawings from our words only, mode standard, view oblique, size 112, drawn again at twice the size for 7x7 outfits
-  (owner "esses 3 são bosses, então faça eles grandes"); idle 4, walk 8 in mode v3.
+  (O864)"): the Lord of the Pit and the Chaos Angel are PixelLab drawings from our words only, mode standard, view oblique, size
+  112, drawn again at twice the size for 7x7 outfits (owner "esses 3 são bosses, então faça eles grandes"); idle 4, walk 8 in mode
+  v3. The Fallen Seraph is an outfit of the owner's sprite library (owner "pode fazer o import com os efeitos"), its outline black,
+  its colours dark with one crimson accent, an accent pulse, a wing rim and embers by code; no picture of it in git.
 - **Map.** `data/monster/monster_realmwar_looks.csv` (monster, look, new_look; written by `gen_realm_bosses.py looks`). The files
   `data/monster/monsters/chaos/realmwar/*.xml` keep the stand-in looks, so a server below pair 99 draws what it always did.
 - **Step `realmwarbosses`** (`tools/install_monster_realmwar_looks.py`, right after `obliquemonsters`). Guard

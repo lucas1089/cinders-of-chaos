@@ -1,0 +1,403 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sat, 5 Dec 2026 11:00:00 +0000
+Subject: [PATCH 1/1] Teleport room: undo takes the notes with the teleports
+
+The Teleport room (O862) wrote a map note on each teleport after its
+undo step, so Ctrl+Z took the teleports and left the notes. The notes
+(<map>.notes.json) are no map data, so a small ledger
+(editor/core/cindersnoteundo.h) remembers which undo step wrote which
+notes. Ctrl+Z on that step takes them off the list, Ctrl+Y puts them
+back: one action with the tiles.
+
+The ledger reads the map's undo count, redo count and edit operation
+count only. A step pushed since it last looked clears the redo stack,
+so the undone notes are forgotten; the oldest steps trimmed off the
+stack shift the tags down; a map loaded clears it. MapView::undo and
+redo ask it round the map's own undo.
+---
+ editor/core/cindersnoteundo.h                | 155 +++++++++++++++++++
+ editor/map/mapview.h                         |   6 +
+ editor/map/mapview_cinders_p.h               |   3 +
+ editor/map/mapview_cindersnotes.cpp          |  55 ++++++-
+ editor/map/mapview_cindersteleroom.cpp       |  18 ++-
+ editor/map/mapview_edit.cpp                  |   5 +
+ editor/qml/dialogs/CindersTeleRoomDialog.qml |   3 +-
+ 7 files changed, 238 insertions(+), 7 deletions(-)
+ create mode 100644 editor/core/cindersnoteundo.h
+
+diff --git a/editor/core/cindersnoteundo.h b/editor/core/cindersnoteundo.h
+new file mode 100644
+index 0000000..1207ea5
+--- /dev/null
++++ b/editor/core/cindersnoteundo.h
+@@ -0,0 +1,155 @@
++// Cinders of Chaos: the map notes a tool writes with its edit go with that edit's undo step (O865, patch 0106). The
++// notes (<map>.notes.json) are no map data, so the map's undo stack cannot hold them: this ledger remembers which
++// undo step wrote which notes. Ctrl+Z on that step takes its notes off the list, Ctrl+Y puts them back, as one action
++// with the tiles. The ledger reads only three numbers of the map: the undo count, the redo count and the edit
++// operation count (one more on each step pushed, undone or redone). A step pushed since the last look clears the redo
++// stack (the undone tags go); the oldest steps trimmed off the stack shift the tags down (a tag trimmed off goes); a
++// count that went back (a map loaded) clears everything. The Teleport room (O862) is its first user. No Qt here:
++// mapeditor/tools/noteundo_core_test.cpp tests it.
++#ifndef CINDERS_NOTEUNDO_H
++#define CINDERS_NOTEUNDO_H
++
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace cinders_noteundo {
++
++struct Note {
++    std::string text;
++    std::string colour;
++    int x = 0;
++    int y = 0;
++    int z = 7;
++};
++
++// one undo step that wrote notes: its place on the undo stack (1 = the oldest) while done, its place on the redo
++// stack while undone
++struct Tag {
++    int depth = 0;
++    bool undone = false;
++    int redoDepth = 0;
++    std::vector<Note> notes;
++};
++
++struct Ledger {
++    std::vector<Tag> tags;
++    int undo = 0;
++    int redo = 0;
++    int64_t ops = 0;
++};
++
++constexpr size_t kMaxTags = 256;
++
++inline void clear(Ledger &l)
++{
++    l.tags.clear();
++    l.undo = 0;
++    l.redo = 0;
++    l.ops = 0;
++}
++
++// what happened to the stacks since the ledger last looked (every own undo and redo is looked at after it ran, so the
++// operations counted here are pushes)
++inline void sync(Ledger &l, int undo, int redo, int64_t ops)
++{
++    if (ops < l.ops) {
++        clear(l);
++        l.undo = undo;
++        l.redo = redo;
++        l.ops = ops;
++        return;
++    }
++    const int64_t pushes = ops - l.ops;
++    std::vector<Tag> kept;
++    kept.reserve(l.tags.size());
++    // a push or a smaller redo stack: the redo stack was cleared
++    const bool redoCleared = pushes > 0 || redo < l.redo;
++    const int64_t expected = static_cast<int64_t>(l.undo) + pushes;
++    const int64_t trimmed = expected > undo ? expected - undo : 0;
++    for (Tag &t : l.tags) {
++        if (t.undone) {
++            if (redoCleared) continue;
++            kept.push_back(std::move(t));
++            continue;
++        }
++        const int64_t d = static_cast<int64_t>(t.depth) - trimmed;
++        if (d <= 0 || d > undo) continue;
++        t.depth = static_cast<int>(d);
++        kept.push_back(std::move(t));
++    }
++    l.tags.swap(kept);
++    l.undo = undo;
++    l.redo = redo;
++    l.ops = ops;
++}
++
++// after a tool's edit: the notes it wrote belong to the step on top of the undo stack, when the edit pushed one (the
++// ledger looked before the edit); false when it pushed none or wrote no note
++inline bool record(Ledger &l, int undo, int redo, int64_t ops, std::vector<Note> notes)
++{
++    const int64_t before = l.ops;
++    sync(l, undo, redo, ops);
++    if (ops <= before || undo <= 0 || notes.empty()) return false;
++    Tag t;
++    t.depth = undo;
++    t.notes = std::move(notes);
++    l.tags.push_back(std::move(t));
++    if (l.tags.size() > kMaxTags) l.tags.erase(l.tags.begin());
++    return true;
++}
++
++// the done tag of the step an undo takes now (the top of the undo stack), or -1
++inline int undoTag(const Ledger &l, int undo)
++{
++    for (size_t i = 0; i < l.tags.size(); ++i)
++        if (!l.tags[i].undone && l.tags[i].depth == undo) return static_cast<int>(i);
++    return -1;
++}
++
++// the undone tag of the step a redo takes now (the top of the redo stack), or -1
++inline int redoTag(const Ledger &l, int redo)
++{
++    for (size_t i = 0; i < l.tags.size(); ++i)
++        if (l.tags[i].undone && l.tags[i].redoDepth == redo) return static_cast<int>(i);
++    return -1;
++}
++
++// after an undo or a redo of the map ran (ok: it took a step); tag: undoTag / redoTag of before it
++inline void afterUndo(Ledger &l, int tag, bool ok, int undo, int redo, int64_t ops)
++{
++    if (ok && tag >= 0 && tag < static_cast<int>(l.tags.size())) {
++        l.tags[static_cast<size_t>(tag)].undone = true;
++        l.tags[static_cast<size_t>(tag)].redoDepth = redo;
++    }
++    l.undo = undo;
++    l.redo = redo;
++    l.ops = ops;
++}
++
++inline void afterRedo(Ledger &l, int tag, bool ok, int undo, int redo, int64_t ops)
++{
++    if (ok && tag >= 0 && tag < static_cast<int>(l.tags.size())) {
++        l.tags[static_cast<size_t>(tag)].undone = false;
++        l.tags[static_cast<size_t>(tag)].redoDepth = 0;
++        l.tags[static_cast<size_t>(tag)].depth = undo;
++    }
++    l.undo = undo;
++    l.redo = redo;
++    l.ops = ops;
++}
++
++// the last note of a list (any type with text, colour, x, y, z) that is the given one, or -1: an undo takes off the
++// newest copy, so an older note of the same words stays
++template <typename N> int lastMatch(const std::vector<N> &list, const Note &n)
++{
++    for (int i = static_cast<int>(list.size()) - 1; i >= 0; --i) {
++        const N &o = list[static_cast<size_t>(i)];
++        if (o.text == n.text && o.colour == n.colour && o.x == n.x && o.y == n.y && o.z == n.z) return i;
++    }
++    return -1;
++}
++
++} // namespace cinders_noteundo
++
++#endif
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index a37dba5..1d4133d 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1731,6 +1731,12 @@ private:
+     void cindersBookmarksChangedNow();
+     bool cindersNotesWrite();
+     void cindersNotesChangedNow();
++    // the notes a tool wrote with its undo step (O865): look before the tool's edit, record its notes after it; round
++    // undo / redo: the tag of the step it takes, then its notes off or back
++    void cindersNoteUndoLook();
++    void cindersNoteUndoRecord(const std::vector<int> &noteIndexes);
++    int cindersNoteUndoBefore(bool redo);
++    void cindersNoteUndoAfter(bool redo, int tag, bool ok);
+     bool cindersLocksWrite();
+     void cindersLocksChangedNow();
+     void cindersLocksApplyGuard();
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 946d423..5bdd2b6 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -45,6 +45,7 @@
+ #include "cinderstowncheck.h"
+ #include "cindersbookmarks.h"
+ #include "cindersnotes.h"
++#include "cindersnoteundo.h"
+ #include "cindersmeasure.h"
+ #include "cindersroomlib.h"
+ #include "cindersemptytile.h"
+@@ -164,6 +165,8 @@ struct CindersRuleState {
+     std::vector<cinders_notes::Note> notes;
+     QString notesMap;
+     bool notesDirty = false;
++    // which undo step wrote which notes (the Teleport room's, O865): Ctrl+Z / Ctrl+Y take them off and back
++    cinders_noteundo::Ledger noteUndo;
+     // the region locks of the map (<map>.locks.json), the map they belong to, not written yet, the overlay on
+     std::vector<cinders_locks::Lock> locks;
+     QString locksMap;
+diff --git a/editor/map/mapview_cindersnotes.cpp b/editor/map/mapview_cindersnotes.cpp
+index 0ca61b4..0ca3cca 100644
+--- a/editor/map/mapview_cindersnotes.cpp
++++ b/editor/map/mapview_cindersnotes.cpp
+@@ -1,7 +1,8 @@
+ // Cinders of Chaos: notes on the map (right-click "Add note here (Adicionar nota)", the Notes dock, the pins of
+ // View > "Show notes (Mostrar notas)"). The list follows the open map: <map name>.notes.json next to the .otbm is
+ // read when the map loads and written each time the list changes. The rules (texts, colours, done, the view box, the
+-// file) are editor/core/cindersnotes.h. Nothing on the map changes.
++// file) are editor/core/cindersnotes.h. Nothing on the map changes. The notes a tool writes with its edit (the Teleport
++// room) go with that undo step: editor/core/cindersnoteundo.h (O865).
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "mapview_cinders_p.h"
+@@ -139,6 +140,56 @@ bool MapView::cindersNoteDelete(int index)
+     return true;
+ }
+ 
++void MapView::cindersNoteUndoLook()
++{
++    if (!m_otbm) return;
++    cinders_noteundo::sync(cindersState().noteUndo, m_otbm->undoCount(), m_otbm->redoCount(), m_otbm->editOperationCount());
++}
++
++// the notes at these places of the list belong to the undo step the tool's edit just pushed
++void MapView::cindersNoteUndoRecord(const std::vector<int> &noteIndexes)
++{
++    if (!m_otbm) return;
++    CindersRuleState &st = cindersState();
++    std::vector<cinders_noteundo::Note> wrote;
++    for (int index : noteIndexes) {
++        if (index < 0 || index >= static_cast<int>(st.notes.size())) continue;
++        const cnt::Note &n = st.notes[static_cast<size_t>(index)];
++        wrote.push_back({n.text, n.colour, n.x, n.y, n.z});
++    }
++    cinders_noteundo::record(st.noteUndo, m_otbm->undoCount(), m_otbm->redoCount(), m_otbm->editOperationCount(), std::move(wrote));
++}
++
++int MapView::cindersNoteUndoBefore(bool redo)
++{
++    if (!m_otbm) return -1;
++    CindersRuleState &st = cindersState();
++    cinders_noteundo::sync(st.noteUndo, m_otbm->undoCount(), m_otbm->redoCount(), m_otbm->editOperationCount());
++    return redo ? cinders_noteundo::redoTag(st.noteUndo, m_otbm->redoCount()) : cinders_noteundo::undoTag(st.noteUndo, m_otbm->undoCount());
++}
++
++void MapView::cindersNoteUndoAfter(bool redo, int tag, bool ok)
++{
++    if (!m_otbm) return;
++    CindersRuleState &st = cindersState();
++    bool changed = false;
++    if (ok && tag >= 0 && tag < static_cast<int>(st.noteUndo.tags.size())) {
++        for (const cinders_noteundo::Note &n : st.noteUndo.tags[static_cast<size_t>(tag)].notes) {
++            if (redo) {
++                changed = cnt::add(st.notes, n.text, n.colour, n.x, n.y, n.z) >= 0 || changed;
++            } else {
++                const int index = cinders_noteundo::lastMatch(st.notes, n);
++                changed = cinders_bookmarks::removeAt(st.notes, index) || changed;
++            }
++        }
++    }
++    const int u = m_otbm->undoCount(), r = m_otbm->redoCount();
++    const qint64 ops = m_otbm->editOperationCount();
++    if (redo) cinders_noteundo::afterRedo(st.noteUndo, tag, ok, u, r, ops);
++    else cinders_noteundo::afterUndo(st.noteUndo, tag, ok, u, r, ops);
++    if (changed) cindersNotesChangedNow();
++}
++
+ bool MapView::cindersNoteGoTo(int index)
+ {
+     if (!m_cindersState || index < 0 || index >= static_cast<int>(m_cindersState->notes.size())) return false;
+@@ -161,6 +212,8 @@ void MapView::cindersNotesFollowMap(bool newMap)
+     st.notes.clear();
+     st.notesDirty = false;
+     st.notesMap = mapPath;
++    cinders_noteundo::clear(st.noteUndo);
++    cindersNoteUndoLook();
+     const QString path = mapPath.isEmpty() ? QString() : notesPath(mapPath);
+     if (!path.isEmpty() && QFile::exists(path)) {
+         QFile file(path);
+diff --git a/editor/map/mapview_cindersteleroom.cpp b/editor/map/mapview_cindersteleroom.cpp
+index ec83d51..6581acc 100644
+--- a/editor/map/mapview_cindersteleroom.cpp
++++ b/editor/map/mapview_cindersteleroom.cpp
+@@ -2,7 +2,8 @@
+ // selection's box on one floor is a room; it gets a grid of teleports (the stock teleport item 1387), one to each
+ // destination picked from the hunt zones (the walkable tile nearest the zone's middle on its first floor), the
+ // bookmarks or typed lines "Name; x, y, z", and one teleport back. One undo step; each teleport gets a map note with
+-// its destination's name (<map>.notes.json, not part of the undo).
++// its destination's name (<map>.notes.json); Ctrl+Z takes the notes off with the teleports, Ctrl+Y puts both back
++// (editor/core/cindersnoteundo.h, O865).
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "mapview_cinders_p.h"
+@@ -195,6 +196,8 @@ QVariantMap MapView::cindersTeleRoomApply(const QVariantMap &form)
+     ctr::Message why;
+     const ctr::Plan p = ctr::plan(in.grid, in.dests, in.hasBack ? &in.back : nullptr, &why);
+     if (!why.en.empty()) return fail(both(why.en, why.pt));
++    // the notes go with the teleports' undo step (O865): look at the stacks before the edit
++    cindersNoteUndoLook();
+     {
+         std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
+         CindersEditSave save;
+@@ -211,12 +214,17 @@ QVariantMap MapView::cindersTeleRoomApply(const QVariantMap &form)
+         }
+         cindersEndEdit(save, {});
+     }
+-    // a note on each teleport with its destination (notes are no part of the undo)
++    // a note on each teleport with its destination, recorded with the teleports' undo step (O865)
+     const bool notes = form.value(QStringLiteral("notes"), true).toBool();
+     const QString colour = QString::fromStdString(cinders_notes::palette().front());
+-    if (notes)
+-        for (const ctr::Portal &q : p.portals)
+-            cindersNoteAdd(QString::fromStdString(ctr::noteText(q, false)), colour, q.at.x, q.at.y, q.at.z);
++    if (notes) {
++        std::vector<int> wrote;
++        for (const ctr::Portal &q : p.portals) {
++            const QVariantMap r = cindersNoteAdd(QString::fromStdString(ctr::noteText(q, false)), colour, q.at.x, q.at.y, q.at.z);
++            if (r.value(QStringLiteral("success")).toBool()) wrote.push_back(r.value(QStringLiteral("index")).toInt());
++        }
++        cindersNoteUndoRecord(wrote);
++    }
+     refreshAfterEdit(0);
+     emit contentUpdated();
+     update();
+diff --git a/editor/map/mapview_edit.cpp b/editor/map/mapview_edit.cpp
+index dac7faf..8da842a 100644
+--- a/editor/map/mapview_edit.cpp
++++ b/editor/map/mapview_edit.cpp
+@@ -251,6 +251,8 @@ QVariantMap MapView::exportMinimapImage(const QVariantMap &options)
+ 
+ void MapView::undo()
+ {
++    // Cinders of Chaos (O865): the notes the undone step wrote go with it
++    const int noteTag = cindersNoteUndoBefore(false);
+     bool ok;
+     {
+         std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
+@@ -260,6 +262,7 @@ void MapView::undo()
+             refreshUndoRedoTilesLocked();
+         }
+     }
++    cindersNoteUndoAfter(false, noteTag, ok);
+     if (ok) {
+         if (!m_selectionController.entities.isEmpty()) clearSelection();
+         invalidateSpawnIndex();
+@@ -269,6 +272,7 @@ void MapView::undo()
+ 
+ void MapView::redo()
+ {
++    const int noteTag = cindersNoteUndoBefore(true);
+     bool ok;
+     {
+         std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
+@@ -278,6 +282,7 @@ void MapView::redo()
+             refreshUndoRedoTilesLocked();
+         }
+     }
++    cindersNoteUndoAfter(true, noteTag, ok);
+     if (ok) {
+         if (!m_selectionController.entities.isEmpty()) clearSelection();
+         invalidateSpawnIndex();
+diff --git a/editor/qml/dialogs/CindersTeleRoomDialog.qml b/editor/qml/dialogs/CindersTeleRoomDialog.qml
+index 5ac1c2d..8b66ef6 100644
+--- a/editor/qml/dialogs/CindersTeleRoomDialog.qml
++++ b/editor/qml/dialogs/CindersTeleRoomDialog.qml
+@@ -8,7 +8,8 @@ import "../style"
+ // (editor/core/cindersteleroom.h, O862). The selection's box on one floor is the room: it gets a grid of teleports,
+ // one to each destination (hunt zones, bookmarks, typed lines "Name; x, y, z") on the odd rows and columns so a lane
+ // runs between them, and one teleport back on the southmost place. The arrival tile in the middle stays free. Each
+-// teleport gets a map note with its destination. One undo step; refused when the room has too few places.
++// teleport gets a map note with its destination. One undo step, the notes with it (O865); refused when the room has
++// too few places.
+ DmeDialog {
+     id: dialog
+     required property var mapCtrl

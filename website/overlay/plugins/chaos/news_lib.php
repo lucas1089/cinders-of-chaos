@@ -388,9 +388,9 @@ function chaos_news_fresh_targets(?array $live = null, ?string $today = null): a
 	return $out;
 }
 
-/** The small NEW / NOVO badge. $class adds a modifier ("menu", "tag"). */
+/** The small New / Novo badge. $class adds a modifier ("menu", "tag"). */
 function chaos_news_badge_html(?string $lang = null, string $class = ''): string {
-	return '<span class="chaos-newbadge' . ($class !== '' ? ' chaos-newbadge--' . chaos_news_h($class) : '') . '">' . chaos_news_h(chaos_t_in($lang, 'NEW')) . '</span>';
+	return '<span class="chaos-newbadge' . ($class !== '' ? ' chaos-newbadge--' . chaos_news_h($class) : '') . '">' . chaos_news_h(chaos_t_in($lang, 'New')) . '</span>';
 }
 
 /** The picture of a banner card: the clip's poster, else the still of the clip's slot, else ''. */

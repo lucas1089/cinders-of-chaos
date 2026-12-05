@@ -1,0 +1,440 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sat, 5 Dec 2026 13:00:00 +0000
+Subject: [PATCH 1/1] Fill all hunts with monsters by each hunt zone's level
+ band
+
+A menu entry next to "Fill with spawns..." fills every hunt zone of
+<map>.zones.json at once, in one undo step: the spawn fill of one
+selection (O850) run on each zone and floor, with the monster menu's
+bounty pool monsters of the zone's own level band (the spawn fill's
+rule round the band's middle when fewer than 3 lie in it). Only the
+zone's walkable tiles take spawns.
+
+A zone with no level band, over 512 tiles a side, with creatures in it
+already (unless asked to refill) or with no area is skipped and named.
+Each zone and floor gets its seed from the run's seed, its name and the
+floor, so a zone added later leaves the others as they were. The core
+is editor/core/cindersfillhunts.h.
+---
+ editor/core/cindersfillhunts.h          | 204 ++++++++++++++++++++++++
+ editor/map/mapview.h                    |   4 +
+ editor/map/mapview_cinders_p.h          |   1 +
+ editor/map/mapview_cindersrules.cpp     |   1 +
+ editor/map/mapview_cindersspawnfill.cpp | 121 ++++++++++++++
+ editor/qml/components/MainMenuBar.qml   |   9 ++
+ 6 files changed, 340 insertions(+)
+ create mode 100644 editor/core/cindersfillhunts.h
+
+diff --git a/editor/core/cindersfillhunts.h b/editor/core/cindersfillhunts.h
+new file mode 100644
+index 0000000..928d738
+--- /dev/null
++++ b/editor/core/cindersfillhunts.h
+@@ -0,0 +1,204 @@
++// Cinders of Chaos: "Fill all hunts with monsters (Preencher todas as hunts)" of the map editor (O865, patch 0108).
++// Every hunt zone of <map>.zones.json (O850, cindershuntzone.h) gets spawns of our bounty pool monsters (the monster
++// menu of cinders_scenarios.json, made from bounty_pool.lua) for its own level band, in one undo step: the spawn
++// fill of one selection (cindersspawnfill.h, O850) run on each zone and floor in turn.
++//  - the monsters of a zone: those whose level lies in the zone's band (levelMin-levelMax); when fewer than 3 do,
++//    the spawn fill's rule round the band's middle (0.7-1.3 x, else the 3 nearest by level)
++//  - skipped and named: a zone with no level band, a zone over 512 tiles a side, a zone that holds creatures already
++//    (unless asked to fill those too), a floor with no walkable tile
++//  - the seed of each zone and floor comes from the run's seed, the zone's name and the floor, so adding a zone
++//    leaves the others as they were
++// No Qt here: mapeditor/tools/fillhunts_core_test.cpp tests it.
++#ifndef CINDERS_FILLHUNTS_H
++#define CINDERS_FILLHUNTS_H
++
++#include "cindershuntzone.h"
++#include "cindersspawnfill.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace cinders_fillhunts {
++
++constexpr int kMaxSide = 512;  // the spawn fill's largest selection
++constexpr int kNearest = 3;
++
++inline cinders_tile::Label menuLabel() { return {"Fill all hunts with monsters", "Preencher todas as hunts com monstros"}; }
++
++struct Options {
++    double density = 2.5;   // the spawn fill's numbers
++    int spacing = 8;
++    int radius = 3;
++    int perSpawnMin = 2, perSpawnMax = 3;
++    int respawn = 60;
++    uint32_t seed = 1;
++    bool refill = false;    // fill a zone that holds creatures already
++};
++
++enum Skip { None = 0, NoBand, TooLarge, HasCreatures, NoFloor };
++
++// one zone on one floor
++struct Job {
++    int zone = 0;
++    int z = 7;
++    int x0 = 0, y0 = 0, w = 0, h = 0;
++    int levelMin = 0, levelMax = 0;
++    uint32_t seed = 1;
++    Skip skip = None;
++};
++
++// FNV-1a over the name, then the seed and the floor
++inline uint32_t jobSeed(uint32_t seed, const std::string &name, int z)
++{
++    uint32_t h = 2166136261u;
++    for (unsigned char c : name) {
++        h ^= c;
++        h *= 16777619u;
++    }
++    for (uint32_t v : {seed, static_cast<uint32_t>(z)})
++        for (int i = 0; i < 4; ++i) {
++            h ^= (v >> (8 * i)) & 0xffu;
++            h *= 16777619u;
++        }
++    return h == 0 ? 1u : h;
++}
++
++// the jobs of every zone and floor in zone order, floors in the zone's order; creatures(zone index) = how many
++// creatures stand in the zone now (asked only when refill is off)
++template <class CreatureCount>
++inline std::vector<Job> plan(const std::vector<cinders_huntzone::Zone> &zones, const Options &o, CreatureCount creatures)
++{
++    std::vector<Job> out;
++    for (size_t i = 0; i < zones.size(); ++i) {
++        const cinders_huntzone::Zone &zn = zones[i];
++        Job base;
++        base.zone = static_cast<int>(i);
++        base.levelMin = zn.levelMin;
++        base.levelMax = zn.levelMax;
++        int x1, y1, x2, y2;
++        const bool area = cinders_huntzone::bounds(zn, x1, y1, x2, y2);
++        if (area) {
++            base.x0 = x1;
++            base.y0 = y1;
++            base.w = x2 - x1 + 1;
++            base.h = y2 - y1 + 1;
++        }
++        Skip skip = None;
++        if (zn.levelMin < 1 || zn.levelMax < zn.levelMin) skip = NoBand;
++        else if (!area || zn.floors.empty()) skip = NoFloor;
++        else if (base.w > kMaxSide || base.h > kMaxSide) skip = TooLarge;
++        else if (!o.refill && creatures(static_cast<int>(i)) > 0) skip = HasCreatures;
++        if (skip != None || zn.floors.empty()) {
++            base.skip = skip == None ? NoFloor : skip;
++            base.z = zn.floors.empty() ? 7 : zn.floors.front();
++            out.push_back(base);
++            continue;
++        }
++        for (int z : zn.floors) {
++            Job j = base;
++            j.z = z;
++            j.seed = jobSeed(o.seed, zn.name, z);
++            out.push_back(j);
++        }
++    }
++    return out;
++}
++
++// the bounty pool monsters of a band: the band's own, or the spawn fill's rule round its middle
++inline std::vector<cinders_spawnfill::Monster> bandPool(const std::vector<cinders_spawnfill::Monster> &all, int lo, int hi,
++                                                        std::vector<std::string> *notes = nullptr)
++{
++    std::vector<cinders_spawnfill::Monster> band;
++    for (const cinders_spawnfill::Monster &m : all)
++        if (!m.name.empty() && m.weight >= 1 && m.level >= lo && m.level <= hi) band.push_back(m);
++    std::stable_sort(band.begin(), band.end(), [](const auto &a, const auto &b) { return a.level < b.level; });
++    if (band.size() >= static_cast<size_t>(kNearest)) return band;
++    cinders_spawnfill::Options o;
++    o.targetLevel = std::max(1, (lo + hi) / 2);
++    o.nearest = kNearest;
++    if (notes)
++        notes->push_back(std::to_string(band.size()) + " pool monsters in " + std::to_string(lo) + "-" + std::to_string(hi)
++                         + ": the spawn fill's rule round level " + std::to_string(o.targetLevel));
++    return cinders_spawnfill::pickPool(all, o, notes);
++}
++
++// the spawn fill of one job: walkable / blocked masks of its box (the editor clears the tiles off the zone)
++inline cinders_spawnfill::Result fillJob(const Job &j, const std::vector<uint8_t> &walkable, const std::vector<uint8_t> &blocked,
++                                         const std::vector<cinders_spawnfill::Monster> &pool, const Options &o)
++{
++    cinders_spawnfill::Input in;
++    in.w = j.w;
++    in.h = j.h;
++    in.walkable = walkable;
++    in.blocked = blocked;
++    std::vector<std::string> notes;
++    in.monsters = bandPool(pool, j.levelMin, j.levelMax, &notes);
++    cinders_spawnfill::Options so;
++    so.targetLevel = 0;  // the band's pool is the pool
++    so.density = o.density;
++    so.spacing = o.spacing;
++    so.radius = o.radius;
++    so.perSpawnMin = o.perSpawnMin;
++    so.perSpawnMax = std::max(o.perSpawnMin, o.perSpawnMax);
++    so.respawn = o.respawn;
++    so.seed = j.seed;
++    cinders_spawnfill::Result r = cinders_spawnfill::fill(in, so);
++    r.notes.insert(r.notes.begin(), notes.begin(), notes.end());
++    return r;
++}
++
++inline const char *skipText(Skip s, bool pt)
++{
++    switch (s) {
++    case NoBand: return pt ? "sem faixa de nível" : "no level band";
++    case TooLarge: return pt ? "mais de 512 de lado" : "over 512 tiles a side";
++    case HasCreatures: return pt ? "já tem criaturas" : "holds creatures already";
++    case NoFloor: return pt ? "sem área ou andar" : "no area or floor";
++    default: return "";
++    }
++}
++
++// one line per zone of a run: "Name: 4 spawns, 11 creatures (Ghoul 410, Wight 455)" or "Name: skipped (reason)"
++struct ZoneLine {
++    std::string name;
++    Skip skip = None;
++    int spawns = 0, creatures = 0;
++    std::vector<std::string> pool;  // "Name level"
++};
++
++inline std::string summary(const std::vector<ZoneLine> &lines, bool pt)
++{
++    int filled = 0, skipped = 0, spawns = 0, creatures = 0;
++    for (const ZoneLine &l : lines) {
++        if (l.skip != None) ++skipped;
++        else if (l.spawns > 0) ++filled;
++        spawns += l.spawns;
++        creatures += l.creatures;
++    }
++    std::string o = pt ? std::to_string(filled) + " zonas preenchidas: " + std::to_string(spawns) + " spawns, " + std::to_string(creatures)
++                             + " criaturas; " + std::to_string(skipped) + " puladas."
++                       : std::to_string(filled) + " zones filled: " + std::to_string(spawns) + " spawns, " + std::to_string(creatures)
++                             + " creatures; " + std::to_string(skipped) + " skipped.";
++    for (const ZoneLine &l : lines) {
++        o += " " + l.name + ": ";
++        if (l.skip != None) {
++            o += std::string(pt ? "pulada (" : "skipped (") + skipText(l.skip, pt) + ").";
++            continue;
++        }
++        o += std::to_string(l.spawns) + " spawns, " + std::to_string(l.creatures) + (pt ? " criaturas" : " creatures");
++        if (!l.pool.empty()) {
++            o += " (";
++            for (size_t i = 0; i < l.pool.size() && i < 4; ++i) o += (i ? ", " : "") + l.pool[i];
++            if (l.pool.size() > 4) o += ", ...";
++            o += ")";
++        }
++        o += ".";
++    }
++    return o;
++}
++
++} // namespace cinders_fillhunts
++
++#endif
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 1d4133d..8a7fc96 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1062,6 +1062,10 @@ public:
+     // cindersLiveLayers (View menu) turns on overlays the map is read for live: "heat" with "heatLow" / "heatHigh".
+     Q_INVOKABLE QVariantMap cindersSpawnFill(const QVariantMap &options);
+     Q_INVOKABLE void cindersClearSpawnFill();
++    // Fill all hunts with monsters (O865, editor/core/cindersfillhunts.h): every hunt zone gets spawns of the bounty
++    // pool monsters of its level band in one undo step; options: preview (count only), density, spacing, radius,
++    // perSpawnMin, perSpawnMax, respawn, seed, refill (zones that hold creatures too)
++    Q_INVOKABLE QVariantMap cindersFillHunts(const QVariantMap &options);
+     QVariantMap cindersLiveLayers() const;
+     void setCindersLiveLayers(const QVariantMap &layers);
+     // River and lake brush (mapview_cindersriver.cpp, editor/core/cindersriver.h): cindersWaterTool 0 off, 1 river
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 5bdd2b6..28c198f 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -25,6 +25,7 @@
+ #include "cindersautodoodad.h"
+ #include "cindersreach.h"
+ #include "cindersspawnfill.h"
++#include "cindersfillhunts.h"
+ #include "cindersriver.h"
+ #include "cindersplateau.h"
+ #include "cindersmirror.h"
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 31364c6..3af63a2 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -40,6 +40,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("checkReach")) return cinders_reach::panelTitle();
+     if (key == QLatin1String("reachFromHere")) return {"Check reach from here", "Verificar alcance daqui"};
+     if (key == QLatin1String("spawnFill")) return cinders_spawnfill::panelTitle();
++    if (key == QLatin1String("fillHunts")) return cinders_fillhunts::menuLabel();
+     if (key == QLatin1String("spawnHeat")) return cinders_spawnfill::heatLabel();
+     if (key == QLatin1String("riverBrush")) return cinders_river::riverLabel();
+     if (key == QLatin1String("lakeBrush")) return cinders_river::lakeLabel();
+diff --git a/editor/map/mapview_cindersspawnfill.cpp b/editor/map/mapview_cindersspawnfill.cpp
+index 35d48d4..82404e5 100644
+--- a/editor/map/mapview_cindersspawnfill.cpp
++++ b/editor/map/mapview_cindersspawnfill.cpp
+@@ -6,10 +6,13 @@
+ // density asked. Preview marks the centres orange and the creatures violet; Fill writes them in one undo step.
+ // The density map paints every walkable tile in view by the creatures round it per 100 walkable tiles: low blue,
+ // ok green, high red, against the two thresholds of the View menu. It reads the map live; it changes nothing.
++// "Fill all hunts with monsters" (O865, editor/core/cindersfillhunts.h) runs the same fill on every hunt zone of
++// <map>.zones.json with the monster menu's monsters of the zone's level band, all in one undo step.
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "mapview_cinders_p.h"
+ #include "cindershunt.h"
++#include "cindersfillhunts.h"
+ 
+ #include <algorithm>
+ 
+@@ -182,6 +185,124 @@ QVariantMap MapView::cindersSpawnFill(const QVariantMap &options)
+     return result;
+ }
+ 
++QVariantMap MapView::cindersFillHunts(const QVariantMap &options)
++{
++    namespace cfh = cinders_fillhunts;
++    namespace chz = cinders_huntzone;
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    const QString title = cindersBoth(cfh::menuLabel());
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(title + QStringLiteral(": load a map first."));
++    CindersRuleState &st = cindersState();
++    if (st.zones.empty()) return fail(title + QStringLiteral(": the map has no hunt zones (o mapa não tem zonas de caça)."));
++    if (!loadScenarioTable() || !m_huntTable || m_huntTable->menu.empty())
++        return fail(title + QStringLiteral(": the monster menu of cinders_scenarios.json is not there."));
++    std::vector<csf::Monster> pool;
++    for (const auto &m : m_huntTable->menu) pool.push_back({m.name, m.level, 1});
++    cfh::Options o;
++    o.density = std::clamp(options.value(QStringLiteral("density"), 2.5).toDouble(), 0.1, 30.0);
++    o.spacing = std::clamp(options.value(QStringLiteral("spacing"), 8).toInt(), 1, 40);
++    o.radius = std::clamp(options.value(QStringLiteral("radius"), 3).toInt(), 1, 10);
++    o.perSpawnMin = std::clamp(options.value(QStringLiteral("perSpawnMin"), 2).toInt(), 1, 20);
++    o.perSpawnMax = std::clamp(options.value(QStringLiteral("perSpawnMax"), 3).toInt(), o.perSpawnMin, 20);
++    o.respawn = std::clamp(options.value(QStringLiteral("respawn"), 60).toInt(), 1, 3600);
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    o.refill = options.value(QStringLiteral("refill")).toBool();
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++
++    std::vector<cfh::ZoneLine> lines(st.zones.size());
++    for (size_t i = 0; i < st.zones.size(); ++i) lines[i].name = st.zones[i].name;
++    int spawns = 0, creatures = 0;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        // the creatures in each zone now (a zone that holds some is skipped unless refill)
++        auto inZone = [&](int index) {
++            const chz::Zone &zn = st.zones[static_cast<size_t>(index)];
++            int x1, y1, x2, y2, n = 0;
++            if (!chz::bounds(zn, x1, y1, x2, y2) || x2 - x1 >= cfh::kMaxSide || y2 - y1 >= cfh::kMaxSide) return 0;
++            for (int z : zn.floors)
++                m_otbm->forEachTileInRegion(x1, y1, x2, y2, z, [&](const OtbmTile &tile) {
++                    if (!tile.creature_name.isEmpty() && !tile.creature_is_npc && chz::contains(zn, tile.x, tile.y, z)) ++n;
++                });
++            return n;
++        };
++        const std::vector<cfh::Job> jobs = cfh::plan(st.zones, o, inZone);
++        if (!preview) {
++            cindersDropMarks("spawnfill");
++            cindersKeptBegin();
++            m_otbm->beginUndoGroup();
++        }
++        for (const cfh::Job &j : jobs) {
++            cfh::ZoneLine &line = lines[static_cast<size_t>(j.zone)];
++            if (j.skip != cfh::None) {
++                line.skip = j.skip;
++                continue;
++            }
++            const chz::Zone &zn = st.zones[static_cast<size_t>(j.zone)];
++            std::vector<uint8_t> walk, blocked;
++            cindersSpawnRegion(j.z, j.x0, j.y0, j.w, j.h, false, walk, blocked, nullptr);
++            for (int y = 0; y < j.h; ++y)
++                for (int x = 0; x < j.w; ++x)
++                    if (!chz::contains(zn, j.x0 + x, j.y0 + y, j.z)) walk[static_cast<size_t>(y) * j.w + x] = 0;
++            const csf::Result r = cfh::fillJob(j, walk, blocked, pool, o);
++            for (const csf::Monster &m : r.pool) {
++                const std::string label = m.name + " " + std::to_string(m.level);
++                if (std::find(line.pool.begin(), line.pool.end(), label) == line.pool.end()) line.pool.push_back(label);
++            }
++            if (preview) {
++                line.spawns += static_cast<int>(r.spawns.size());
++                line.creatures += r.creatures;
++                continue;
++            }
++            for (const csf::Spawn &s : r.spawns) {
++                const int sx = j.x0 + s.x, sy = j.y0 + s.y;
++                if (!cindersMayWrite(sx, sy, j.z, 2)) continue;  // Place only on empty tiles
++                if (m_otbm->setSpawnAt(sx, sy, j.z, s.radius)) {
++                    ++line.spawns;
++                    onTileEdited(sx, sy, j.z);
++                }
++                for (const csf::Creature &c : s.creatures) {
++                    const int cx = sx + c.dx, cy = sy + c.dy;
++                    if (!cindersMayWrite(cx, cy, j.z, 2)) continue;
++                    if (m_otbm->setCreatureAt(cx, cy, j.z, QString::fromStdString(c.name), s.respawn, false)) {
++                        ++line.creatures;
++                        onTileEdited(cx, cy, j.z);
++                    }
++                }
++            }
++        }
++        for (const cfh::ZoneLine &l : lines) {
++            spawns += l.spawns;
++            creatures += l.creatures;
++        }
++        if (!preview) {
++            m_otbm->endUndoGroup();
++            if (spawns > 0) {
++                invalidateSpawnIndex();
++                flushEditedChunksLocked();
++            }
++        }
++    }
++    if (!preview && spawns > 0) {
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    const QString log = title + (preview ? QStringLiteral(" (preview): ") : QStringLiteral(": ")) + QString::fromStdString(cfh::summary(lines, false))
++                        + QStringLiteral(" (") + QString::fromStdString(cfh::summary(lines, true)) + QLatin1Char(')')
++                        + (preview || spawns == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes.") + cindersKeptLine());
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("spawns"), spawns);
++    result.insert(QStringLiteral("creatures"), creatures);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
+ void MapView::cindersClearSpawnFill()
+ {
+     cindersDropMarks("spawnfill");
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 449fe28..a9f3608 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -1021,6 +1021,15 @@ DmeMenuBar {
+                      && menuBar.cindersSpawnFillDialog !== null && menuBar.cindersSpawnFillDialog !== undefined
+             onTriggered: menuBar.cindersSpawnFillDialog.open()
+         }
++        // Cinders of Chaos (O865): every hunt zone gets spawns of the bounty pool monsters of its level band, one undo step
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("fillHunts")
++            enabled: Backend.otbmReader.loaded
++            onTriggered: {
++                const r = menuBar.mapView.cindersFillHunts({});
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
+         // Cinders of Chaos: the river brush of the brush size box (clicks add points, Enter lays the river)
+         Action {
+             id: hotkeyAction_water_brush

@@ -41,7 +41,7 @@ final class LaunchCheckCard {
         copy.setEnabled(false);
         copy.setOnClickListener(v -> a.copy(last, "Copiado."));
         b.addView(copy, ui.gap(4));
-        summary = ui.text("Toque em Conferir.");
+        summary = ui.text("Toque em Conferir");
         summary.setPadding(0, ui.dp(8), 0, 0);
         b.addView(summary);
         out = ui.text("");

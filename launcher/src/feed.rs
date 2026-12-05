@@ -73,16 +73,16 @@ impl Tag {
 
     pub fn label(self, lang: Lang) -> &'static str {
         match (self, lang) {
-            (Tag::Update, Lang::Pt) => "ATUALIZAÇÃO",
-            (Tag::Update, Lang::En) => "UPDATE",
-            (Tag::News, Lang::Pt) => "NOTÍCIA",
-            (Tag::News, Lang::En) => "NEWS",
-            (Tag::Event, Lang::Pt) => "EVENTO",
-            (Tag::Event, Lang::En) => "EVENT",
-            (Tag::Maintenance, Lang::Pt) => "MANUTENÇÃO",
-            (Tag::Maintenance, Lang::En) => "MAINTENANCE",
-            (Tag::Notice, Lang::Pt) => "AVISO",
-            (Tag::Notice, Lang::En) => "NOTICE",
+            (Tag::Update, Lang::Pt) => "Atualização",
+            (Tag::Update, Lang::En) => "Update",
+            (Tag::News, Lang::Pt) => "Notícia",
+            (Tag::News, Lang::En) => "News",
+            (Tag::Event, Lang::Pt) => "Evento",
+            (Tag::Event, Lang::En) => "Event",
+            (Tag::Maintenance, Lang::Pt) => "Manutenção",
+            (Tag::Maintenance, Lang::En) => "Maintenance",
+            (Tag::Notice, Lang::Pt) => "Aviso",
+            (Tag::Notice, Lang::En) => "Notice",
         }
     }
 
@@ -192,8 +192,8 @@ pub fn clean(s: &str, max: usize) -> String {
     }
     let out = out.trim_end().to_string();
     if out.chars().count() > max {
-        let cut: String = out.chars().take(max.saturating_sub(3)).collect();
-        format!("{}...", cut.trim_end())
+        let cut: String = out.chars().take(max.saturating_sub(1)).collect();
+        format!("{}…", cut.trim_end())
     } else {
         out
     }
@@ -222,7 +222,7 @@ pub fn safe_link(url: &str) -> Option<String> {
     Some(url.to_string())
 }
 
-/// `2026-10-29` -> `29/10/2026` in Portuguese, as it is in English; anything else is shown cleaned and short.
+/// `2026-10-29` -> `29/10/2026` in Portuguese, `29 Oct 2026` in English; anything else is shown cleaned and short.
 pub fn show_date(d: &str, lang: Lang) -> String {
     let b = d.as_bytes();
     let shaped = b.len() == 10
@@ -233,8 +233,15 @@ pub fn show_date(d: &str, lang: Lang) -> String {
                 c.is_ascii_digit()
             }
         });
+    let month: usize = if shaped { d[5..7].parse().unwrap_or(0) } else { 0 };
     if shaped && lang == Lang::Pt {
         format!("{}/{}/{}", &d[8..10], &d[5..7], &d[0..4])
+    } else if (1..=12).contains(&month) {
+        const MONTHS: [&str; 12] = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ];
+        let day = d[8..10].trim_start_matches('0');
+        format!("{day} {} {}", MONTHS[month - 1], &d[0..4])
     } else {
         clean(d, 10)
     }
@@ -516,11 +523,11 @@ mod tests {
             "<b>bold</b> &amp; [url]x[/url]"
         ); // shown as typed
         assert_eq!(clean("", 5), "");
-        assert_eq!(clean("ação ação ação", 8), "ação...");
+        assert_eq!(clean("ação ação ação", 8), "ação aç…");
         let long = "é".repeat(500);
         let c = clean(&long, 100);
         assert_eq!(c.chars().count(), 100);
-        assert!(c.ends_with("..."));
+        assert!(c.ends_with('…'));
         assert_eq!(clean("abcdef", 6), "abcdef");
     }
 
@@ -556,8 +563,9 @@ mod tests {
     #[test]
     fn dates() {
         assert_eq!(show_date("2026-10-29", Lang::Pt), "29/10/2026");
-        assert_eq!(show_date("2026-10-29", Lang::En), "2026-10-29");
-        assert_eq!(show_date("tomorrow-ish!!", Lang::Pt), "tomorro...");
+        assert_eq!(show_date("2026-10-29", Lang::En), "29 Oct 2026");
+        assert_eq!(show_date("2027-01-01", Lang::En), "1 Jan 2027");
+        assert_eq!(show_date("tomorrow-ish!!", Lang::Pt), "tomorrow-…");
         assert_eq!(show_date("", Lang::Pt), "");
     }
 
@@ -691,7 +699,7 @@ mod tests {
                 "{t:?}"
             );
         }
-        assert_eq!(Tag::Update.label(Lang::Pt), "ATUALIZAÇÃO");
+        assert_eq!(Tag::Update.label(Lang::Pt), "Atualização");
         assert_eq!(Tag::from_feed(" Maintenance "), Some(Tag::Maintenance));
         assert_eq!(Tag::from_feed(""), None);
     }
