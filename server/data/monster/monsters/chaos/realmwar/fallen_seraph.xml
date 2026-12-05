@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fallen Seraph (O864, Realm War, realmwar_config.lua boss; pt-BR Serafim Caído): a giant headless angel, wings of rotten feathers and a cracked halo. The realm boss of Heaven: it stands in the central zone of the Frontier when Heaven is losing the zone's bar (realmwar.lua). An open world fight for five, the size of a pinnacle boss: health is the five player health of pinnacle_config.lua at level 2000 (tools/realm_war_model.py holds it in its check). Stand-in look of the current pair until its art (design section 8: oblique, 4x4, dark body, gold accent). No loot of its own: the war points are given by the script. Ships off with the war (enabled = false). -->
+<monster name="Fallen Seraph" nameDescription="the Fallen Seraph" race="undead" experience="0" speed="260" manacost="0">
+	<health now="15997000" max="15997000" />
+	<look type="1488" corpse="6068" />
+	<targetchange interval="5000" chance="10" />
+	<flags>
+		<flag isboss="1" />
+		<flag summonable="0" />
+		<flag attackable="1" />
+		<flag hostile="1" />
+		<flag illusionable="0" />
+		<flag convinceable="0" />
+		<flag pushable="0" />
+		<flag canpushitems="1" />
+		<flag canpushcreatures="1" />
+		<flag targetdistance="1" />
+		<flag staticattack="90" />
+		<flag runonhealth="0" />
+		<flag canwalkonfire="1" />
+		<flag canwalkonenergy="1" />
+		<flag canwalkonpoison="1" />
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-6400" max="-12800" />
+		<attack name="holy" interval="2000" chance="20" length="6" spread="2" min="-7200" max="-12800">
+			<attribute key="areaEffect" value="holyarea" />
+		</attack>
+		<attack name="holy" interval="2000" chance="15" range="7" target="1" min="-6400" max="-11900">
+			<attribute key="shootEffect" value="holy" />
+			<attribute key="areaEffect" value="holydamage" />
+		</attack>
+		<attack name="death" interval="2000" chance="12" radius="5" target="0" min="-5900" max="-11000">
+			<attribute key="areaEffect" value="mortarea" />
+		</attack>
+	</attacks>
+	<defenses armor="3" defense="3">
+		<defense name="healing" interval="2000" chance="10" min="4000" max="6000">
+			<attribute key="areaEffect" value="holydamage" />
+		</defense>
+	</defenses>
+	<elements>
+		<element physicalPercent="15" />
+		<element firePercent="10" />
+		<element energyPercent="-10" />
+		<element earthPercent="10" />
+		<element icePercent="-10" />
+		<element holyPercent="40" />
+		<element deathPercent="-20" />
+	</elements>
+	<immunities>
+		<immunity paralyze="1" />
+		<immunity invisible="1" />
+		<immunity outfit="1" />
+		<immunity drunk="1" />
+		<immunity lifedrain="1" />
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Heaven fell. So will you." yell="1" />
+		<voice sentence="Kneel before the broken halo." yell="1" />
+	</voices>
+</monster>

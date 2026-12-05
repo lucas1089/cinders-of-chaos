@@ -5,6 +5,7 @@
 --   server -> client  state {open, season = {id, name, tag, status, pass, endsIn, startsIn, claimEndsIn}, tier, maxTier,
 --                            xp, into, need, premium, claimed = {free "0101..", premium "..."}, coins,
 --                            daily / weekly = {resetIn, list = [{key, text, progress, target, done, xp}]},
+--                            realmwar = the same, the Realm War weekly set, only while the war is on (O864),
 --                            sources = [{key, name, today, cap}],
 --                            offers = [{what, name, price, why, owned, full, look, contents, text}], frame = {name, on}}
 --                     tiers {season, first, last, total, rows = [{tier, cost, free, premium}]}
@@ -209,7 +210,7 @@ local function showChallenges()
   end
   if not running then return end
   fillChallenges(cp.dailyList, state.daily)
-  fillChallenges(cp.weeklyList, state.weekly)
+  fillChallenges(cp.weeklyList, PassView.weeklyRows(state))
   local parts = {}
   for _, s in ipairs(list(state.sources)) do parts[#parts + 1] = PassView.sourceLine(s) end
   cp.sourcesLabel:setText(table.concat(parts, '    '))
@@ -322,7 +323,7 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   if msg.action == 'state' then
     local first = state == nil
     -- the parts the window indexes must be tables (game_chaosguard/opcode_fuzz_test.lua)
-    for _, k in ipairs({ 'season', 'daily', 'weekly' }) do
+    for _, k in ipairs({ 'season', 'daily', 'weekly', 'realmwar' }) do
       if type(data[k]) ~= 'table' then data[k] = nil end
     end
     state = data

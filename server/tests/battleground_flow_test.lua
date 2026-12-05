@@ -608,5 +608,78 @@ do
   advance(cfg.endDelaySeconds * 1000)
 end
 
+-- ---------------------------------------------------------------- the Frontier Field (O864): a queue that teams by war side
+do
+  local function said(p, text) for _, t in ipairs(p.msgs) do if t:find(text, 1, true) then return true end end return false end
+  local warOn, fieldWins = false, {}
+  ChaosRealmWar = {
+    cfg = {minLevel = 1500, field = {minSize = 10, size = 10}, sides = {sky = {name = "Heaven"}, hell = {name = "Hell"}}},
+    on = function() return warOn end,
+    fieldSide = function(p)
+      if not warOn then return nil, "off" end
+      if p:getLevel() < 1500 then return nil, "level" end
+      if not p.rwside then return nil, "side" end
+      return p.rwside
+    end,
+    onFieldMatch = function(teams, winner) fieldWins[#fieldWins + 1] = {teams = teams, winner = winner} return 0 end
+  }
+  local sky, hell = {}, {}
+  for i = 1, 10 do
+    sky[i] = newPlayer("FieldS" .. i, 1600, i % 3 == 0 and 8 or 5); sky[i].rwside = "sky"
+    hell[i] = newPlayer("FieldH" .. i, 1600, i % 3 == 0 and 8 or 5); hell[i].rwside = "hell"
+  end
+  -- off: the Field queue refuses, the ordinary queue is untouched
+  check(not B.join(sky[1], nil, "field"), "Field: refused while the war is off")
+  check(said(sky[1], "Battleground: the Realm War is not open."), "Field: told it is not open")
+  eq(B.queued[sky[1]:getId()], nil, "Field: nothing queued while off")
+  warOn = true
+  -- a party with both sides is refused
+  makeParty(sky[1], hell[1])
+  check(not B.join(sky[1], nil, "field"), "Field: a party of two sides is refused")
+  check(said(sky[1], "Battleground: a party of the Frontier Field fights for one side."), "Field: told why")
+  sky[1].party, hell[1].party = nil, nil
+  -- no side: refused with the level and side line
+  local loner = newPlayer("FieldNone", 1600, 5)
+  check(not B.join(loner, nil, "field"), "Field: no side, refused")
+  check(said(loner, "Frontier Field is for characters of level 1500"), "Field: the level and side line")
+  -- ten a side queue; nine of Hell are not enough
+  for i = 1, 10 do check(B.join(sky[i], nil, "field"), "Field: Heaven " .. i .. " queues") end
+  for i = 1, 9 do check(B.join(hell[i], nil, "field"), "Field: Hell " .. i .. " queues") end
+  check(said(sky[1], "Frontier Field queue for Heaven"), "Field: the queue line names the side")
+  eq(B.queued[sky[1]:getId()].side, "sky", "Field: the entry carries the side")
+  check(B.queued[sky[1]:getId()].group:find(":field", 1, true) ~= nil, "Field: a queue group of its own")
+  advance((cfg.fillSeconds + cfg.matchmakeSeconds) * 1000)
+  eq(B.matchOf[sky[1]:getId()], nil, "Field: nine for Hell, no match")
+  check(B.join(hell[10], nil, "field"), "Field: the tenth of Hell queues")
+  advance((cfg.matchmakeSeconds + 1) * 1000)
+  local fm = B.matchOf[sky[1]:getId()]
+  check(fm ~= nil, "Field: ten a side start a match")
+  if fm then
+    eq(fm.field, true, "Field: the match is a Field match")
+    eq(fm.size, 10, "Field: 10v10")
+    local skyTeam = fm.players[sky[1]:getId()].team
+    for i = 1, 10 do
+      eq(fm.players[sky[i]:getId()].team, skyTeam, "Field: Heaven " .. i .. " on one team")
+      check(fm.players[hell[i]:getId()].team ~= skyTeam, "Field: Hell " .. i .. " on the other")
+    end
+  end
+  -- war turned off while queued: the entries wait, no match starts
+  B.stopAll()
+  advance(cfg.endDelaySeconds * 1000)
+  warOn = false
+  local late = {}
+  for i = 1, 10 do
+    late[#late + 1] = newPlayer("FieldLS" .. i, 1600, 5); late[#late].rwside = "sky"
+    late[#late + 1] = newPlayer("FieldLH" .. i, 1600, 5); late[#late].rwside = "hell"
+  end
+  warOn = true
+  for _, p in ipairs(late) do B.join(p, nil, "field") end
+  warOn = false
+  advance((cfg.fillSeconds + cfg.matchmakeSeconds) * 1000)
+  eq(B.matchOf[late[1]:getId()], nil, "Field: no match while the war is off")
+  for _, p in ipairs(late) do B.leaveQueue(p, true) end
+  ChaosRealmWar = nil
+end
+
 print(string.format("battleground_flow_test: %d checks, %d failed", count, fails))
 if fails > 0 then os.exit(1) end

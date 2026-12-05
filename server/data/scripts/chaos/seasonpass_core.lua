@@ -4,7 +4,8 @@
 --               P.skip(cfg, xp, n)
 --   sources     P.expForLevel(level), P.expUnits(rawExp, stage, level), P.sourceGain(cfg, source, value, usedToday)
 --   periods     P.dayKey(t), P.weekKey(t), P.nextDay(t), P.nextWeek(t)
---   challenges  P.pick(slots, seed), P.challenges(cfg, seasonId, kind, period), P.statsOf(stat, value)
+--   challenges  P.pick(slots, seed), P.challenges(cfg, seasonId, kind, period), P.statsOf(stat, value),
+--               P.challengeKinds(cfg, warOn), P.challengeXp(cfg, kind)
 --   claims      P.claimCheck(pass, view, tier, track), P.claimable(pass, view), P.claimedString(set, n),
 --               P.premiumBacklog(pass, view) (a late buyer's reached premium rewards, claimed at once)
 --   packs       P.pack(pass, id), P.ownedPack(packRows), P.hasPremium(pass, premium, packId),
@@ -193,9 +194,29 @@ function P.pick(slots, seed)
 	return out
 end
 
--- the challenges of a period: kind "daily" (period = dayKey) or "weekly" (period = weekKey)
+-- the challenges of a period: kind "daily" (period = dayKey), "weekly" or "realmwar" (period = weekKey)
 function P.challenges(cfg, seasonId, kind, period)
 	return P.pick(cfg.challenges[kind], string.format("%s:%s:%s", tostring(seasonId), kind, tostring(period)))
+end
+
+-- the challenge kinds that count now: daily and weekly, and the Realm War set (O864) only while the war is on
+function P.challengeKinds(cfg, warOn)
+	local out = {"daily", "weekly"}
+	if warOn and cfg.challenges and cfg.challenges.realmwar then
+		out[#out + 1] = "realmwar"
+	end
+	return out
+end
+
+-- pass XP of a done challenge of a kind
+function P.challengeXp(cfg, kind)
+	local ch = cfg.challenges or {}
+	if kind == "daily" then
+		return ch.dailyXp
+	elseif kind == "realmwar" then
+		return ch.realmwarXp or ch.weeklyXp
+	end
+	return ch.weeklyXp
 end
 
 -- one game event -> {stat = amount} for the challenges. rift: value = tier
@@ -515,6 +536,24 @@ function P.validate(cfg)
 				end
 			end
 		end
+	end
+	-- challenge keys: one key one challenge over every kind (the weekly and the Realm War sets share the week's map)
+	local keys = {}
+	for _, kind in ipairs({"daily", "weekly", "realmwar"}) do
+		for si, slot in ipairs((cfg.challenges or {})[kind] or {}) do
+			for _, c in ipairs(slot) do
+				if type(c.key) ~= "string" or keys[c.key] then
+					bad(string.format("challenges %s slot %d: key %s missing or used twice", kind, si, tostring(c.key)))
+				end
+				keys[c.key or ""] = true
+				if not (tonumber(c.target) and c.target > 0) or type(c.text) ~= "string" then
+					bad(string.format("challenge %s: needs a target and a text", tostring(c.key)))
+				end
+			end
+		end
+	end
+	if (cfg.challenges or {}).realmwar and not (tonumber(cfg.challenges.realmwarXp) and cfg.challenges.realmwarXp > 0) then
+		bad("challenges.realmwarXp: the Realm War set needs its pass XP")
 	end
 	return problems
 end

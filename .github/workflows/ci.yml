@@ -183,6 +183,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_lootbeam_art_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_lootburst_art.py --check   # loot burst pictures of game_lootburst (O677)
           /tmp/fxenv/bin/python -I client/tools/gen_lootburst_art_test.py
+          /tmp/fxenv/bin/python -I client/tools/gen_realmwar_art.py --check   # Realm War zone particles of game_realmwar (O864)
+          /tmp/fxenv/bin/python -I client/tools/gen_realmwar_art_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_pyre_art.py --check   # Pyre Oath ember ring and burn strips of game_chestaura (O518)
           /tmp/fxenv/bin/python -I client/tools/gen_lootlabel_art.py --check   # loot label plates and labelplates.lua (O562)
           /tmp/fxenv/bin/python -I client/tools/gen_toast_art.py --check  # toast icons of game_chaosnotify, Pact hourglass included (O317)
@@ -1946,6 +1948,8 @@ jobs:
           python3 -I server/tools/area_plan_plateau_test.py   # plateaus and cliffs over several floors with ramps (O744): shapes, cliff and lip, the highland example, QA
           python3 -I server/tools/area_import_test.py   # imported hunts (O335): chunks, spawns, exit, boxes
           python3 -I server/tools/install_import_rooms_test.py   # install step importrooms (O791): imported rooms, spawn blocks, map write guard
+          python3 -I server/tools/realm_frontier_test.py   # Realm War Frontier (O864): both skins of the 9 zones match, side casts, install / swap with the map write guard, install_all gates
+          python3 -I server/tools/install_realmwar_test.py   # Realm War NPC install step (O864)
           python3 -I server/tools/items_xml_test.py   # the shared items.xml reader of the map tools (O793): a self-closing item before a door or teleport is not one, ranges, the five tools agree
           python3 -I server/tools/area_inbox_test.py   # the map inbox (O192): new, build (deterministic), publish, promote
           python3 -I server/tools/area_inbox.py check  # every inbox entry validates and compiles
@@ -2638,6 +2642,8 @@ jobs:
           java -cp /tmp/appjava com.cindersofchaos.admin.GameHealthInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/PayInfo.java android/app/src/test/java/com/cindersofchaos/admin/PayInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.PayInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/RealmSwapInfo.java android/app/src/test/java/com/cindersofchaos/admin/RealmSwapInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.RealmSwapInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/EngineBuildInfo.java android/app/src/test/java/com/cindersofchaos/admin/EngineBuildInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.EngineBuildInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/TimezoneInfo.java android/app/src/test/java/com/cindersofchaos/admin/TimezoneInfoTest.java
@@ -3102,6 +3108,9 @@ jobs:
 
       - name: Greater Rift (rift tier 16 and up, O668) - the tier the median class reaches at levels 1500 / 2000 / 2500, seconds per tier, the guardian against healing, no wall and no free tier (greater_rift_model.py --check and its test; greater_balance_config.lua)
         run: python3 -I server/tools/greater_rift_model.py --check && python3 -I server/tools/greater_rift_model_test.py
+
+      - name: Realm War (O864) - points per hour per source, a week moves a zone 30-70, the smaller side wins 35-65% of simulated weeks, chest gold and tokens capped, boss health (realm_war_model.py --check and its test; realmwar_config.lua)
+        run: python3 -I server/tools/realm_war_model.py --check && python3 -I server/tools/realm_war_model_test.py
 
   live-pair:
     name: Live sprite pair (check_pair.py on windows-assets)

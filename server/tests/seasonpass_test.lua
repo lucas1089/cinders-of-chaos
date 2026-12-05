@@ -305,7 +305,7 @@ for day = 20261105, 20261120 do
 end
 eq(differs, true, "the dailies rotate")
 local keys = {}
-for _, kind in ipairs({"daily", "weekly"}) do
+for _, kind in ipairs({"daily", "weekly", "realmwar"}) do
 	for _, slot in ipairs(cfg.challenges[kind]) do
 		for _, c in ipairs(slot) do
 			eq(keys[c.key], nil, "challenge key unique " .. c.key)
@@ -317,6 +317,66 @@ end
 eq(P.statsOf("rift", 9).rift8, 1, "tier 9 rift counts for rift8")
 eq(P.statsOf("rift", 7).rift8, nil, "tier 7 does not")
 eq(P.statsOf("kill").kill, 1, "a kill")
+
+-- ---------------------------------------------------------------- the Realm War set (O864)
+do
+	local kinds = P.challengeKinds(cfg, false)
+	eq(#kinds, 2, "war off: daily and weekly only")
+	kinds = P.challengeKinds(cfg, true)
+	eq(kinds[3], "realmwar", "war on: the Realm War set counts")
+	eq(#P.challengeKinds({challenges = {daily = {}, weekly = {}}}, true), 2, "no set in the config: nothing added")
+	eq(P.challengeXp(cfg, "daily"), cfg.challenges.dailyXp, "daily XP")
+	eq(P.challengeXp(cfg, "weekly"), cfg.challenges.weeklyXp, "weekly XP")
+	eq(P.challengeXp(cfg, "realmwar"), cfg.challenges.realmwarXp, "Realm War XP")
+	eq(cfg.challenges.realmwarXp < cfg.challenges.weeklyXp, true, "a war challenge pays under a weekly one")
+	local w = P.challenges(cfg, 1, "realmwar", 20261102)
+	eq(#w, #cfg.challenges.realmwar, "one war challenge a slot")
+	eq(P.challenges(cfg, 1, "realmwar", 20261102)[2].key, w[2].key, "the same for every account")
+	local stats = {rw_points = true, rw_contract = true, rw_field = true, rw_boss = true}
+	for _, slot in ipairs(cfg.challenges.realmwar) do
+		for _, c in ipairs(slot) do
+			eq(stats[c.stat], true, c.key .. ": a stat realmwar.lua sends")
+			eq(c.text:sub(1, 11), "Realm War: ", c.key .. ": the text names the war")
+		end
+	end
+	-- the weekly limits of the war (realmwar_config.lua) leave every target in reach
+	local rw = dofile("data/scripts/chaos/realmwar_config.lua")
+	for _, slot in ipairs(cfg.challenges.realmwar) do
+		for _, c in ipairs(slot) do
+			if c.stat == "rw_points" then eq(c.target <= rw.weekCap, true, c.key .. ": under the week cap") end
+			if c.stat == "rw_contract" then eq(c.target <= rw.contracts.perWeek, true, c.key .. ": contracts a week") end
+			if c.stat == "rw_field" then eq(c.target <= rw.fieldWinsPerWeek, true, c.key .. ": Field wins a week") end
+		end
+	end
+	eq(P.statsOf("rw_points", 340).rw_points, 340, "war points pass through")
+	eq(cfg.sources.rw_points, nil, "war points give no source pass XP, only the challenges")
+	-- the validator holds the keys over every kind
+	local copy = {}
+	for k, v in pairs(cfg) do copy[k] = v end
+	copy.challenges = {dailyXp = 1, weeklyXp = 1, realmwarXp = 1, daily = {}, weekly = {{{key = "x1", stat = "kill", target = 1, text = "a"}}},
+		realmwar = {{{key = "x1", stat = "rw_field", target = 1, text = "b"}}}}
+	local found = false
+	for _, pr in ipairs(P.validate(copy)) do found = found or pr:find("used twice", 1, true) ~= nil end
+	eq(found, true, "a war key that a weekly one holds is refused")
+	copy.challenges.realmwar[1][1].key = "x2"
+	copy.challenges.realmwarXp = nil
+	found = false
+	for _, pr in ipairs(P.validate(copy)) do found = found or pr:find("realmwarXp", 1, true) ~= nil end
+	eq(found, true, "the war set needs its pass XP")
+	-- the engine: the set counts and shows only while the war is on
+	local fh = io.open("data/scripts/chaos/seasonpass.lua", "r")
+	local src = fh:read("*a")
+	fh:close()
+	eq(src:find("ipairs(P.challengeKinds(cfg, SP.warOn()))", 1, true) ~= nil, true, "progress counts the war set only when on")
+	eq(src:find("if SP.warOn() and cfg.challenges.realmwar then", 1, true) ~= nil, true, "the state shows it only when on")
+	eq(src:find("ChaosRealmWar.on() == true", 1, true) ~= nil, true, "SP.warOn asks the war")
+	local rsrc = io.open("data/scripts/chaos/realmwar.lua", "r")
+	local rtext = rsrc:read("*a")
+	rsrc:close()
+	for _, st in ipairs({"rw_points", "rw_contract", "rw_field", "rw_boss"}) do
+		eq(rtext:find('passProgress(' , 1, true) ~= nil and rtext:find('"' .. st .. '"', 1, true) ~= nil, true, "realmwar.lua sends " .. st)
+	end
+end
 
 -- ---------------------------------------------------------------- claims
 local function view(tier2, premium, claimed, open)

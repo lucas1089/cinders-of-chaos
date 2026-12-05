@@ -1135,6 +1135,9 @@ local function rewardPlayer(run, pe, cleared, player)
 			pcall(ChaosConquest.reward, player, "descent_clear", {depth = depth, cleared = cleared and true or nil},
 				"depth " .. tostring(depth))
 		end
+		if ChaosRealmWar and ChaosRealmWar.onSource then -- O864 Realm War (a no-op while it is off)
+			pcall(ChaosRealmWar.onSource, player, "descent", depth)
+		end
 		-- item sets (itemsets.lua): the Descent set's chase roll by the depth reached
 		if ChaosItemSets and ChaosItemSets.grantChase then
 			local piece = ChaosItemSets.grantChase(player, "descent", nil, {depth = depth, cleared = cleared and true or nil})

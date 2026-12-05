@@ -1,0 +1,87 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "scorched_vigil",
+  "name": "The Scorched Vigil",
+  "biome": "sky_heaven",
+  "size": [
+    122,
+    96
+  ],
+  "floors": 1,
+  "level": [
+    2100,
+    2300
+  ],
+  "seed": 87208,
+  "decoration": "normal",
+  "origin": {
+    "x": 15390,
+    "y": 16200,
+    "z": 7
+  },
+  "zones": [
+    {
+      "id": "gate",
+      "floor": 1,
+      "size": "small",
+      "place": "north",
+      "role": "camp"
+    },
+    {
+      "id": "picket",
+      "floor": 1,
+      "size": "large",
+      "place": "northwest"
+    },
+    {
+      "id": "watchfire",
+      "floor": 1,
+      "size": "huge",
+      "place": "center"
+    },
+    {
+      "id": "barrow",
+      "floor": 1,
+      "size": "large",
+      "place": "southeast"
+    },
+    {
+      "id": "ashfield",
+      "floor": 1,
+      "size": "medium",
+      "place": "southwest"
+    }
+  ],
+  "paths": [
+    {
+      "from": "gate",
+      "to": "picket",
+      "width": 3
+    },
+    {
+      "from": "picket",
+      "to": "watchfire",
+      "width": 4
+    },
+    {
+      "from": "watchfire",
+      "to": "barrow",
+      "width": 4
+    },
+    {
+      "from": "watchfire",
+      "to": "ashfield",
+      "width": 3
+    },
+    {
+      "from": "ashfield",
+      "to": "barrow",
+      "width": 3
+    }
+  ],
+  "entry": {
+    "zone": "gate"
+  },
+  "repair_reach": true,
+  "notes": "Realm War Frontier zone (O864). The layout of both versions: realm_frontier.py compiles it in the sky skin and the hell skin (realmwar_frontier_config.lua). A burnt watch line: a picket, a great watchfire ground, a barrow and an ash field."
+}

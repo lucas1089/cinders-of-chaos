@@ -27,7 +27,7 @@ T.HUBS = {
     { id = 'trials', name = 'Trials', cards = { 'Infinity Tower', 'Ember Descent', 'Raid: Ashen Sepulchre', 'Boss Spawns' } },
     { id = 'season', name = 'Season', cards = { 'Season', 'Season Pass', 'Weekly Chest', 'Ember Cache', 'Events' } },
     { id = 'tasks', name = 'Tasks', cards = { 'Kill Tasks', 'Task Tracker', 'Quest Tracker', 'Goal Tracker' } },
-    { id = 'war', name = 'War', cards = { 'Arena', 'Battleground', 'Scorched Marches', 'Guild Siege', 'Guild Wars' } },
+    { id = 'war', name = 'War', cards = { 'Arena', 'Battleground', 'Scorched Marches', 'Guild Siege', 'Guild Wars', 'Realm War' } },
   } },
   { id = 'trade', name = 'Trade', glyph = 'coins', tabs = {
     { id = 'shop', name = 'Shop', cards = { 'Market', 'Bank', 'Supply Stash', 'Crafting Bench' } },

@@ -5190,6 +5190,44 @@ do
 	configManager, configKeys, db, result = savedCM, savedCK, savedDb, savedRes
 end
 
+-- O864 phase 7: `!tester realmwar` (helper v57): the bot's war week; a source only in the closed test mode; "realm war off" while the war is off
+do
+	check(HELPER_VERSION >= 57, "the helper is version 57 or later (O864: realmwar)")
+	check(H.COMMANDS.realmwar and H.parseCommand("realmwar state #3") == "realmwar", "realmwar is a registered command")
+	eq(H.parseRealmwar("").what, "state", "realmwar: no word is the state")
+	local r = H.parseRealmwar(" source rift 15 ")
+	check(r and r.what == "source" and r.kind == "rift" and r.level == 15, "realmwar source KIND LEVEL")
+	eq(H.parseRealmwar("source invasion 0.5").level, 0.5, "realmwar: an invasion share")
+	check(H.parseRealmwar("source hunt 3") == nil and H.parseRealmwar("source rift") == nil and H.parseRealmwar("source rift 9999") == nil
+		and select(2, H.parseRealmwar("give 3")) == H.REALMWAR_USAGE, "realmwar: anything else is the usage")
+	local savedW, savedK, savedRK = ChaosRealmWar, ChaosTestersCore, ChaosRealmWarCore
+	local tw = creature(268435492, "Tester War", {store = {[ST] = 1}})
+	ChaosRealmWar = nil
+	talks["!tester"].onSay(tw, "!tester", "realmwar state #50")
+	check(last(tw):find('"err":"realm war off"', 1, true), "realmwar: no war loaded is off: " .. last(tw))
+	local on, closed, calls = false, false, {}
+	local e = {week = 20261214, day = 20261216, points = 100, capPts = 100, dayAct = 100, carry = 0.5, fieldWins = 0}
+	ChaosRealmWar = {cfg = {minLevel = 1500, minContentLevel = 1500}, on = function() return on end,
+		stateOf = function() return {e = e, rec = {side = "sky"}, tester = true} end,
+		onSource = function(p, kind, level) calls[#calls + 1] = {kind, level} e.points = e.points + 130 return 130 end}
+	ChaosRealmWarCore = {day = function() return 20261216 end, week = function() return 20261214 end, frozen = function() return false end}
+	ChaosTestersCore = {closedOn = function() return closed end}
+	talks["!tester"].onSay(tw, "!tester", "realmwar source rift 15 #51")
+	check(last(tw):find('"err":"realm war off"', 1, true) and #calls == 0, "realmwar: switch off, nothing runs")
+	on = true
+	talks["!tester"].onSay(tw, "!tester", "realmwar #52")
+	local m = last(tw)
+	check(m:find('"side":"sky"', 1, true) and m:find('"points":100', 1, true) and m:find('"seq":52', 1, true), "realmwar: the state: " .. m)
+	talks["!tester"].onSay(tw, "!tester", "realmwar source rift 15 #53")
+	check(last(tw):find("closed test mode is off", 1, true) and #calls == 0, "realmwar: a source only in the closed test mode")
+	closed = true
+	talks["!tester"].onSay(tw, "!tester", "realmwar source rift 15 #54")
+	m = last(tw)
+	check(#calls == 1 and calls[1][1] == "rift" and calls[1][2] == 15, "realmwar: the source through ChaosRealmWar.onSource")
+	check(m:find('"gained":130', 1, true) and m:find('"before":', 1, true) and m:find('"points":230', 1, true), "realmwar: before, after, gained: " .. m)
+	ChaosRealmWar, ChaosTestersCore, ChaosRealmWarCore = savedW, savedK, savedRK
+end
+
 print = origPrint
 print(string.format("tester_helper_test: %d checks, %d failures", count, failures))
 os.exit(failures == 0 and 0 or 1)

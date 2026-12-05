@@ -1338,6 +1338,9 @@ function V.deliver(player, r)
 	if ChaosConquest and ChaosConquest.reward then
 		pcall(ChaosConquest.reward, player, "invasion", {share = r.share}, tostring(r.areaName or ""))
 	end
+	if ChaosRealmWar and ChaosRealmWar.onSource then -- O864 Realm War (a no-op while it is off)
+		pcall(ChaosRealmWar.onSource, player, "invasion", r.share)
+	end
 	if r.bank and r.bank > 0 then
 		player:setBankBalance(player:getBankBalance() + r.bank)
 	end

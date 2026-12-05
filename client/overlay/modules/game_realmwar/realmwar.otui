@@ -1,0 +1,629 @@
+// The Realm War window (game_realmwar, O864): the week's score, the nine Frontier zones with their bars, the contracts and
+// the supported zone, the rewards, the side choice and the top 10. Styles from client_chaos_theme. Hidden until the server
+// sends its first state (opcode 158): while realmwar_config.lua has enabled = false the server sends nothing.
+// The particle layer (RealmWarFxRoot) sits on the game map panel like the ambient specks of game_chaosweather.
+
+RealmWarFxRoot < UIWidget
+  phantom: true
+  focusable: false
+  clipping: true
+
+RealmWarFxLayer < UIWidget
+  anchors.fill: parent
+  phantom: true
+  focusable: false
+  visible: false
+  image-repeated: true
+  image-smooth: false
+
+// one zone of the Frontier: name and level left, the bar from the middle toward Hell (left) or Heaven (right)
+RealmWarZoneRow < UIWidget
+  height: 33
+  background-color: #1a151a
+  border-width: 1
+  border-color: #3a2c22
+  phantom: false
+  focusable: false
+
+  $hover:
+    border-color: #e8b84a
+
+  UILabel
+    id: name
+    anchors.top: parent.top
+    anchors.left: parent.left
+    margin-top: 3
+    margin-left: 5
+    width: 128
+    height: 14
+    font: verdana-11px-rounded
+    color: #f6cf72
+    text-align: left
+    phantom: true
+
+  UILabel
+    id: lvl
+    anchors.top: name.bottom
+    anchors.left: name.left
+    width: 92
+    height: 13
+    font: verdana-11px-antialised
+    color: #8c8070
+    text-align: left
+    phantom: true
+
+  UILabel
+    id: boss
+    anchors.top: name.bottom
+    anchors.left: lvl.right
+    width: 36
+    height: 13
+    font: verdana-11px-antialised
+    color: #e05a3a
+    text-align: left
+    phantom: true
+
+  UIWidget
+    id: track
+    anchors.top: parent.top
+    anchors.right: parent.right
+    margin-top: 4
+    margin-right: 6
+    size: 180 11
+    background-color: #0e0b0e
+    border-width: 1
+    border-color: #4a3a2c
+    phantom: true
+
+    UIWidget
+      id: fillHell
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.right: parent.horizontalCenter
+      width: 0
+      background-color: #a8321e
+      phantom: true
+
+    UIWidget
+      id: fillSky
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.left: parent.horizontalCenter
+      width: 0
+      background-color: #c9a640
+      phantom: true
+
+    UIWidget
+      id: markHell
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      margin-left: 36
+      width: 1
+      background-color: #d6c9ae66
+      phantom: true
+
+    UIWidget
+      id: markSky
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      margin-left: 144
+      width: 1
+      background-color: #d6c9ae66
+      phantom: true
+
+    UIWidget
+      id: middle
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.horizontalCenter: parent.horizontalCenter
+      width: 1
+      background-color: #d6c9ae
+      phantom: true
+
+  UILabel
+    id: barLabel
+    anchors.top: track.bottom
+    anchors.left: track.left
+    margin-top: 2
+    width: 84
+    height: 13
+    font: verdana-11px-antialised
+    color: #d6c9ae
+    text-align: left
+    phantom: true
+
+  UILabel
+    id: owner
+    anchors.top: track.bottom
+    anchors.right: track.right
+    margin-top: 2
+    width: 96
+    height: 13
+    font: verdana-11px-antialised
+    color: #8c8070
+    text-align: right
+    phantom: true
+
+RealmWarContractRow < UIWidget
+  height: 42
+  background-color: #1a151a
+  border-width: 1
+  border-color: #3a2c22
+  phantom: false
+  focusable: false
+
+  UILabel
+    id: label
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: points.left
+    margin-top: 4
+    margin-left: 6
+    height: 14
+    font: verdana-11px-antialised
+    color: #d6c9ae
+    text-align: left
+    phantom: true
+
+  UILabel
+    id: points
+    anchors.top: parent.top
+    anchors.right: parent.right
+    margin-top: 4
+    margin-right: 6
+    width: 80
+    height: 14
+    font: verdana-11px-antialised
+    color: #e8b84a
+    text-align: right
+    phantom: true
+
+  ChaosProgressBar
+    id: progress
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin: 0 6 5 6
+    height: 16
+    background-color: #8a6a1c
+    phantom: true
+
+RealmWarLine < UILabel
+  height: 30
+  font: verdana-11px-antialised
+  color: #d6c9ae
+  text-align: topLeft
+  text-wrap: true
+  phantom: true
+
+RealmWarBoardRow < UIWidget
+  height: 18
+  phantom: true
+
+  UILabel
+    id: name
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    width: 170
+    font: verdana-11px-antialised
+    color: #d6c9ae
+    text-align: left
+    phantom: true
+
+  UILabel
+    id: side
+    anchors.left: name.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 70
+    font: verdana-11px-antialised
+    text-align: left
+    phantom: true
+
+  UILabel
+    id: points
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 80
+    font: verdana-11px-antialised
+    color: #e8b84a
+    text-align: right
+    phantom: true
+
+RealmWarPage < UIWidget
+  anchors.top: tabBar.bottom
+  anchors.left: parent.left
+  anchors.right: parent.right
+  anchors.bottom: parent.bottom
+  margin-top: 6
+  visible: false
+
+ChaosMainWindow
+  id: realmWarWindow
+  size: 780 540
+  // the phone interface is 540 high
+  $mobile:
+    height: 536
+  !text: tr('Realm War')
+  @onEscape: modules.game_realmwar.hide()
+
+  ChaosCloseX
+    @onClick: modules.game_realmwar.hide()
+
+  ChaosPanelHighlight
+    id: scorePanel
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 60
+
+    UILabel
+      id: skyName
+      anchors.top: parent.top
+      anchors.left: parent.left
+      width: 64
+      height: 18
+      font: verdana-11px-rounded
+      color: #f2d16b
+      text-align: left
+
+    ChaosLabel
+      id: skyLine
+      anchors.top: skyName.top
+      anchors.left: skyName.right
+      anchors.right: freezeLabel.left
+      height: 18
+      text-align: left
+
+    UILabel
+      id: hellName
+      anchors.top: skyName.bottom
+      anchors.left: parent.left
+      margin-top: 6
+      width: 64
+      height: 18
+      font: verdana-11px-rounded
+      color: #d9442b
+      text-align: left
+
+    ChaosLabel
+      id: hellLine
+      anchors.top: hellName.top
+      anchors.left: hellName.right
+      anchors.right: freezeLabel.left
+      height: 18
+      text-align: left
+
+    UILabel
+      id: leaderLabel
+      anchors.top: parent.top
+      anchors.right: parent.right
+      width: 280
+      height: 14
+      font: verdana-11px-rounded
+      color: #e8b84a
+      text-align: right
+
+    ChaosLabel
+      id: freezeLabel
+      anchors.top: leaderLabel.bottom
+      anchors.right: parent.right
+      width: 280
+      height: 14
+      text-align: right
+
+    ChaosLabelDim
+      id: lastLabel
+      anchors.top: freezeLabel.bottom
+      anchors.right: parent.right
+      width: 280
+      height: 14
+      text-align: right
+
+  UILabel
+    id: youLabel
+    anchors.top: scorePanel.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    height: 16
+    font: verdana-11px-rounded
+    color: #e8b84a
+    text-align: left
+
+  ChaosLabelDim
+    id: noteLabel
+    anchors.top: youLabel.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 14
+    text-align: left
+
+  ChaosPanelDark
+    id: mapPanel
+    anchors.top: noteLabel.bottom
+    anchors.left: parent.left
+    anchors.bottom: closeButton.top
+    margin-top: 4
+    margin-bottom: 6
+    width: 360
+
+    UILabel
+      id: mapTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 16
+      font: verdana-11px-rounded
+      color: #e8b84a
+      text-align: center
+      !text: tr('The Frontier: Heaven above, Hell below')
+
+    UIWidget
+      id: zoneList
+      anchors.top: mapTitle.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin-top: 2
+      layout:
+        type: verticalBox
+        spacing: 2
+
+  ChaosPanelDark
+    id: sidePanel
+    anchors.top: mapPanel.top
+    anchors.left: mapPanel.right
+    anchors.right: parent.right
+    anchors.bottom: mapPanel.bottom
+    margin-left: 6
+
+    UIWidget
+      id: tabBar
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 24
+      layout:
+        type: horizontalBox
+        spacing: 3
+
+      ChaosTabButton
+        id: tabContracts
+        width: 88
+        !text: tr('Contracts')
+        @onClick: modules.game_realmwar.showTab('contracts')
+
+      ChaosTabButton
+        id: tabRewards
+        width: 88
+        !text: tr('Rewards')
+        @onClick: modules.game_realmwar.showTab('rewards')
+
+      ChaosTabButton
+        id: tabSide
+        width: 88
+        !text: tr('Side')
+        @onClick: modules.game_realmwar.showTab('side')
+
+      ChaosTabButton
+        id: tabBoard
+        width: 88
+        !text: tr('Ranking')
+        @onClick: modules.game_realmwar.showTab('board')
+
+    RealmWarPage
+      id: pageContracts
+
+      UIWidget
+        id: contractList
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 140
+        layout:
+          type: verticalBox
+          spacing: 4
+
+      ChaosLabelDim
+        id: contractsEmpty
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 30
+        text-wrap: true
+        text-align: topLeft
+
+      ChaosSeparator
+        id: supportRule
+        anchors.top: contractList.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 8
+
+      ChaosLabel
+        id: supportLabel
+        anchors.top: supportRule.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 6
+        height: 16
+        text-align: left
+
+      ChaosLabelDim
+        id: supportHelp
+        anchors.top: supportLabel.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 44
+        text-wrap: true
+        text-align: topLeft
+        !text: tr('Points from rifts, waystones, pinnacles and invasions go to the zone you support. Click a zone on the map, then press the button.')
+
+      ChaosButton
+        id: supportButton
+        anchors.top: supportHelp.bottom
+        anchors.left: parent.left
+        margin-top: 4
+        width: 200
+        !text: tr('Support the selected zone')
+        @onClick: modules.game_realmwar.supportSelected()
+
+    RealmWarPage
+      id: pageRewards
+
+      UIWidget
+        id: rewardList
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: claimButton.top
+        margin-bottom: 6
+        layout:
+          type: verticalBox
+          spacing: 2
+
+      ChaosButton
+        id: claimButton
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        width: 140
+        !text: tr('Claim')
+        @onClick: modules.game_realmwar.claim()
+
+      ChaosButton
+        id: fieldButton
+        anchors.bottom: parent.bottom
+        anchors.left: claimButton.right
+        margin-left: 8
+        width: 190
+        !text: tr('Join the Frontier Field')
+        !tooltip: tr('Queue for a 10 against 10 battleground of your side against the other. A win is worth 200 war points, 3 a week.')
+        @onClick: modules.game_realmwar.joinField()
+
+    RealmWarPage
+      id: pageSide
+
+      ChaosLabel
+        id: sideInfo
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 46
+        text-wrap: true
+        text-align: topLeft
+
+      ChaosButton
+        id: skyButton
+        anchors.top: sideInfo.bottom
+        anchors.left: parent.left
+        margin-top: 8
+        width: 170
+        height: 28
+        @onClick: modules.game_realmwar.pickSide('sky')
+
+      ChaosButton
+        id: hellButton
+        anchors.top: skyButton.top
+        anchors.left: skyButton.right
+        margin-left: 8
+        width: 170
+        height: 28
+        @onClick: modules.game_realmwar.pickSide('hell')
+
+      ChaosButton
+        id: cancelChangeButton
+        anchors.top: skyButton.bottom
+        anchors.left: parent.left
+        margin-top: 8
+        width: 170
+        !text: tr('Keep my side')
+        @onClick: modules.game_realmwar.cancelChange()
+
+      ChaosLabelDim
+        id: sideRules
+        anchors.top: cancelChangeButton.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 10
+        height: 90
+        text-wrap: true
+        text-align: topLeft
+        !text: tr('The side holds for every character of your account. The side that lost last week gets a catch-up bonus, and the score is the average per active player, so a small side can win.')
+
+    RealmWarPage
+      id: pageBoard
+
+      ChaosLabel
+        id: boardTitle
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 16
+        text-align: left
+
+      ChaosButton
+        id: boardAllButton
+        anchors.top: boardTitle.bottom
+        anchors.left: parent.left
+        margin-top: 4
+        width: 120
+        !text: tr('Whole war')
+        @onClick: modules.game_realmwar.showBoard(0)
+
+      ChaosButton
+        id: boardZoneButton
+        anchors.top: boardAllButton.top
+        anchors.left: boardAllButton.right
+        margin-left: 6
+        width: 140
+        !text: tr('Selected zone')
+        @onClick: modules.game_realmwar.showBoard(-1)
+
+      UIWidget
+        id: boardList
+        anchors.top: boardAllButton.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        margin-top: 6
+        layout:
+          type: verticalBox
+          spacing: 1
+
+      ChaosLabelDim
+        id: boardEmpty
+        anchors.top: boardAllButton.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 6
+        height: 16
+        text-align: left
+
+  ChaosLabel
+    id: msgLabel
+    anchors.left: parent.left
+    anchors.right: particlesBox.left
+    anchors.bottom: parent.bottom
+    margin-right: 8
+    height: 24
+    text-align: left
+
+  ChaosCheckBox
+    id: particlesBox
+    anchors.right: closeButton.left
+    anchors.verticalCenter: closeButton.verticalCenter
+    margin-right: 12
+    width: 150
+    !text: tr('War particles')
+    !tooltip: tr('Embers and feathers over a Frontier zone, by its bar')
+    @onCheckChange: modules.game_realmwar.setParticles(self:isChecked())
+
+  ChaosButton
+    id: closeButton
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    size: 80 24
+    !text: tr('Close')
+    @onClick: modules.game_realmwar.hide()

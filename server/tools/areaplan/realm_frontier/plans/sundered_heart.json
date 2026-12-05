@@ -1,0 +1,92 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "sundered_heart",
+  "name": "The Sundered Heart",
+  "biome": "sky_heaven",
+  "size": [
+    130,
+    98
+  ],
+  "floors": 1,
+  "level": [
+    1900,
+    2100
+  ],
+  "seed": 86905,
+  "decoration": "normal",
+  "origin": {
+    "x": 14940,
+    "y": 16200,
+    "z": 7
+  },
+  "zones": [
+    {
+      "id": "sky_gate",
+      "floor": 1,
+      "size": "small",
+      "place": "west",
+      "role": "camp"
+    },
+    {
+      "id": "north_rim",
+      "floor": 1,
+      "size": "large",
+      "place": "north"
+    },
+    {
+      "id": "heart",
+      "floor": 1,
+      "size": "huge",
+      "place": "center"
+    },
+    {
+      "id": "south_rim",
+      "floor": 1,
+      "size": "large",
+      "place": "south"
+    },
+    {
+      "id": "hell_gate",
+      "floor": 1,
+      "size": "medium",
+      "place": "east"
+    }
+  ],
+  "paths": [
+    {
+      "from": "sky_gate",
+      "to": "heart",
+      "width": 4
+    },
+    {
+      "from": "heart",
+      "to": "hell_gate",
+      "width": 4
+    },
+    {
+      "from": "heart",
+      "to": "north_rim",
+      "width": 3
+    },
+    {
+      "from": "heart",
+      "to": "south_rim",
+      "width": 3
+    },
+    {
+      "from": "north_rim",
+      "to": "hell_gate",
+      "width": 3
+    },
+    {
+      "from": "south_rim",
+      "to": "sky_gate",
+      "width": 3
+    }
+  ],
+  "entry": {
+    "zone": "sky_gate"
+  },
+  "repair_reach": true,
+  "notes": "Realm War Frontier zone (O864). The layout of both versions: realm_frontier.py compiles it in the sky skin and the hell skin (realmwar_frontier_config.lua). The middle of the Frontier: a wide heart between a sky gate and a hell gate, rims to the north and south."
+}

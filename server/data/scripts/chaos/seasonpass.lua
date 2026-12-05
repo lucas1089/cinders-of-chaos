@@ -370,6 +370,11 @@ local function capWindow(acc, today, capKey)
 end
 SP.capWindow = capWindow
 
+-- the Realm War is on (realmwar.lua, O864): its weekly challenge set counts and shows only then
+function SP.warOn()
+	return ChaosRealmWar ~= nil and ChaosRealmWar.on ~= nil and ChaosRealmWar.on() == true
+end
+
 -- one game event of a character: pass XP from the source (daily cap) and the challenges
 -- source: exp (value = level units), kill, boss, bounty, rift (value = tier), goblin, invasion
 function SP.progress(player, source, value)
@@ -406,7 +411,7 @@ function SP.progress(player, source, value)
 	end
 	-- challenges
 	local stats = P.statsOf(source, value)
-	for _, kind in ipairs({"daily", "weekly"}) do
+	for _, kind in ipairs(P.challengeKinds(cfg, SP.warOn())) do
 		local period = kind == "daily" and day or week
 		local map = kind == "daily" and today or thisWeek
 		for _, c in ipairs(P.challenges(cfg, acc.season, kind, period)) do
@@ -418,10 +423,11 @@ function SP.progress(player, source, value)
 				map[key] = math.min(c.target, v)
 				if v >= c.target then
 					setPeriod(acc, period, "done:" .. c.key, 1)
-					local xp = kind == "daily" and cfg.challenges.dailyXp or cfg.challenges.weeklyXp
-					local daily = kind == "daily"
-					tellAccount(acc.id, ChaosI18n.msg(daily and "Daily challenge done: %s (+%d pass XP)." or
-						"Weekly challenge done: %s (+%d pass XP).", ChaosI18n.msg(c.text), xp), nil,
+					local xp = P.challengeXp(cfg, kind)
+					local line = kind == "daily" and "Daily challenge done: %s (+%d pass XP)." or
+						kind == "realmwar" and "Realm War challenge done: %s (+%d pass XP)." or
+						"Weekly challenge done: %s (+%d pass XP)."
+					tellAccount(acc.id, ChaosI18n.msg(line, ChaosI18n.msg(c.text), xp), nil,
 						ChaosI18n.msg("Challenge done: +%d pass XP.", xp))
 					logEvent(acc.id, player:getGuid(), acc.season, "challenge", c.key)
 					SP.addXp(acc, xp, "challenge " .. c.key)
@@ -1145,7 +1151,7 @@ local function challengeRows(acc, kind, period, map)
 	for _, c in ipairs(P.challenges(cfg, acc.season, kind, period)) do
 		rows[#rows + 1] = {key = c.key, text = c.text, target = c.target,
 			progress = math.min(c.target, math.floor(map["ch:" .. c.key] or 0)), done = map["done:" .. c.key] and true or false,
-			xp = kind == "daily" and cfg.challenges.dailyXp or cfg.challenges.weeklyXp}
+			xp = P.challengeXp(cfg, kind)}
 	end
 	return rows
 end
@@ -1172,6 +1178,10 @@ function SP.stateOf(player)
 		local today, week, day, wk = periodsOf(acc)
 		data.daily = {resetIn = P.nextDay(t) - t, list = challengeRows(acc, "daily", day, today)}
 		data.weekly = {resetIn = P.nextWeek(t) - t, list = challengeRows(acc, "weekly", wk, week)}
+		if SP.warOn() and cfg.challenges.realmwar then
+			-- the Realm War set (O864): only while the war is on; the client shows it under the weekly list
+			data.realmwar = {resetIn = P.nextWeek(t) - t, list = challengeRows(acc, "realmwar", wk, week)}
+		end
 		local sources = {}
 		for _, key in ipairs({"exp", "boss", "bounty", "rift", "goblin", "invasion"}) do
 			local s = cfg.sources[key]

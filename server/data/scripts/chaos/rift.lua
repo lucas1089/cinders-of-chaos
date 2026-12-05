@@ -1174,6 +1174,9 @@ function RF.deliver(player, run, auto)
 	if not data.omen and ChaosConquest and ChaosConquest.reward then
 		pcall(ChaosConquest.reward, player, "rift_clear", {tier = data.tier}, "rift tier " .. tostring(data.tier))
 	end
+	if not data.omen and ChaosRealmWar and ChaosRealmWar.onSource then -- O864 Realm War (a no-op while it is off)
+		pcall(ChaosRealmWar.onSource, player, data.greater and "greater" or "rift", data.greater or data.tier)
+	end
 	-- Rift Atlas: the finisher's own atlas (gold, orbs, rolls, fragments) and the run's keystone (shared by all)
 	local atlasOwn = not data.omen and R.atlasMods(player, {theme = run.themeName or run.theme, tier = data.tier}) or nil
 	if not data.omen then

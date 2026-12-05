@@ -92,6 +92,22 @@ function PassView.challenge(c)
   return tostring(c.text or ''), string.format('%d / %d', progress, target), math.floor(progress * 100 / target)
 end
 
+-- the weekly list as shown: the weekly challenges, then the Realm War set (state.realmwar, sent only while the war is
+-- on, O864); a list the server did not send is left out
+function PassView.weeklyRows(state)
+  local out = { list = {} }
+  if type(state) ~= 'table' then return out end
+  for _, k in ipairs({ 'weekly', 'realmwar' }) do
+    local part = type(state[k]) == 'table' and state[k] or nil
+    if part and type(part.list) == 'table' then
+      for _, c in ipairs(part.list) do
+        if type(c) == 'table' then out.list[#out.list + 1] = c end
+      end
+    end
+  end
+  return out
+end
+
 -- the tier rows of a season arrive in parts: cache = {season, total, rows = {[tier] = row}}; returns the cache and
 -- true once every tier is there
 PassView.MAX_TIERS = 1000 -- far above any season (seasonpass_config.lua maxTier)

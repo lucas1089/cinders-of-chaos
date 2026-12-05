@@ -1,0 +1,98 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "fallen_halo",
+  "name": "The Fallen Halo",
+  "biome": "sky_heaven",
+  "size": [
+    126,
+    92
+  ],
+  "floors": 1,
+  "level": [
+    2100,
+    2300
+  ],
+  "seed": 87107,
+  "decoration": "normal",
+  "origin": {
+    "x": 15240,
+    "y": 16200,
+    "z": 7
+  },
+  "zones": [
+    {
+      "id": "gate",
+      "floor": 1,
+      "size": "small",
+      "place": "southeast",
+      "role": "camp"
+    },
+    {
+      "id": "ring_east",
+      "floor": 1,
+      "size": "large",
+      "place": "east"
+    },
+    {
+      "id": "ring_north",
+      "floor": 1,
+      "size": "large",
+      "place": "north"
+    },
+    {
+      "id": "ring_west",
+      "floor": 1,
+      "size": "large",
+      "place": "west"
+    },
+    {
+      "id": "ring_south",
+      "floor": 1,
+      "size": "medium",
+      "place": "south"
+    },
+    {
+      "id": "crater",
+      "floor": 1,
+      "size": "medium",
+      "place": "center"
+    }
+  ],
+  "paths": [
+    {
+      "from": "gate",
+      "to": "ring_east",
+      "width": 3
+    },
+    {
+      "from": "ring_east",
+      "to": "ring_north",
+      "width": 4
+    },
+    {
+      "from": "ring_north",
+      "to": "ring_west",
+      "width": 4
+    },
+    {
+      "from": "ring_west",
+      "to": "ring_south",
+      "width": 3
+    },
+    {
+      "from": "ring_south",
+      "to": "gate",
+      "width": 3
+    },
+    {
+      "from": "ring_north",
+      "to": "crater",
+      "width": 3
+    }
+  ],
+  "entry": {
+    "zone": "gate"
+  },
+  "repair_reach": true,
+  "notes": "Realm War Frontier zone (O864). The layout of both versions: realm_frontier.py compiles it in the sky skin and the hell skin (realmwar_frontier_config.lua). Where a halo struck the ground: a ring of hunting grounds round a crater."
+}

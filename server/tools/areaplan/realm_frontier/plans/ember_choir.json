@@ -1,0 +1,94 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "ember_choir",
+  "name": "The Ember Choir",
+  "biome": "sky_heaven",
+  "size": [
+    118,
+    94
+  ],
+  "floors": 2,
+  "level": [
+    1900,
+    2100
+  ],
+  "seed": 87006,
+  "decoration": "normal",
+  "origin": {
+    "x": 15090,
+    "y": 16200,
+    "z": 7
+  },
+  "zones": [
+    {
+      "id": "gate",
+      "floor": 1,
+      "size": "small",
+      "place": "east",
+      "role": "camp"
+    },
+    {
+      "id": "nave",
+      "floor": 1,
+      "size": "large",
+      "place": "center"
+    },
+    {
+      "id": "north_aisle",
+      "floor": 1,
+      "size": "medium",
+      "place": "north"
+    },
+    {
+      "id": "chancel",
+      "floor": 1,
+      "size": "medium",
+      "place": "west"
+    },
+    {
+      "id": "crypt",
+      "floor": 2,
+      "size": "large"
+    },
+    {
+      "id": "bell_pit",
+      "floor": 2,
+      "size": "medium",
+      "place": "south"
+    }
+  ],
+  "paths": [
+    {
+      "from": "gate",
+      "to": "nave",
+      "width": 4
+    },
+    {
+      "from": "nave",
+      "to": "north_aisle",
+      "width": 3
+    },
+    {
+      "from": "nave",
+      "to": "chancel",
+      "width": 3
+    },
+    {
+      "from": "crypt",
+      "to": "bell_pit",
+      "width": 4
+    }
+  ],
+  "connections": [
+    {
+      "type": "ladder",
+      "from": "chancel",
+      "to": "crypt"
+    }
+  ],
+  "entry": {
+    "zone": "gate"
+  },
+  "repair_reach": true,
+  "notes": "Realm War Frontier zone (O864). The layout of both versions: realm_frontier.py compiles it in the sky skin and the hell skin (realmwar_frontier_config.lua). A burnt choir hall: a nave and aisles above, a crypt and a bell pit one floor below by a ladder."
+}

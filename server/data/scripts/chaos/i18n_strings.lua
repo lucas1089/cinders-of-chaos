@@ -2601,6 +2601,13 @@ return {
 		["Tier %d reached! New rewards to claim."] = "Tier %d alcançado! Novas recompensas para resgatar.",
 		["Daily challenge done: %s (+%d pass XP)."] = "Desafio diário concluído: %s (+%d de XP do pass).",
 		["Weekly challenge done: %s (+%d pass XP)."] = "Desafio semanal concluído: %s (+%d de XP do pass).",
+		["Battleground: the Frontier Field is for characters of level %d with a Realm War side."] =
+			"Battleground: o Campo da Fronteira é para personagens de nível %d com um lado na Guerra dos Reinos.",
+		["Battleground: the Realm War is not open."] = "Battleground: a Guerra dos Reinos não está aberta.",
+		["Battleground: a party of the Frontier Field fights for one side."] =
+			"Battleground: um grupo do Campo da Fronteira luta por um só lado.",
+		["Battleground: you joined the Frontier Field queue for %s."] = "Battleground: você entrou na fila do Campo da Fronteira pelo %s.",
+		["Realm War challenge done: %s (+%d pass XP)."] = "Desafio da Guerra dos Reinos concluído: %s (+%d de XP do pass).",
 		["Challenge done: +%d pass XP."] = "Desafio concluído: +%d de XP do pass.",
 		["Premium %s: the %d reward of the tiers you already reached is yours: %s."] =
 			"Premium %s: a %d recompensa dos tiers que você já alcançou é sua: %s.",
@@ -2649,6 +2656,11 @@ return {
 			"O pass e os packs desta season só podem ser comprados enquanto a season está ativa.",
 		["Slay 3000 monsters"] = "Mate 3000 monstros",
 		["Gain two levels' worth of experience"] = "Ganhe o equivalente a dois levels de experiência",
+		["Realm War: earn 1500 war points"] = "Guerra dos Reinos: ganhe 1500 pontos de guerra",
+		["Realm War: earn 2500 war points"] = "Guerra dos Reinos: ganhe 2500 pontos de guerra",
+		["Realm War: complete 2 war contracts"] = "Guerra dos Reinos: conclua 2 contratos de guerra",
+		["Realm War: win a Frontier Field match"] = "Guerra dos Reinos: vença uma partida do Campo da Fronteira",
+		["Realm War: defeat a realm boss"] = "Guerra dos Reinos: derrote um chefe do reino",
 		["Complete 10 bounty contracts"] = "Conclua 10 contratos de bounty",
 		["Clear 5 rifts"] = "Limpe 5 rifts",
 		["Clear 2 rifts of tier 8 or higher"] = "Limpe 2 rifts de tier 8 ou maior",

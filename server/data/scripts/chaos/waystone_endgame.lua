@@ -225,6 +225,11 @@ function E.onMapBossDeath(e, creature)
 	local fx = E.fxOfPlayer(opener)
 	local credited, firsts = E.creditFirstClear(e.map, e.run)
 	E.creditSeals(e.map, e.run, firsts)
+	if rawget(_G, "ChaosRealmWar") and ChaosRealmWar.onSource then -- O864 Realm War: tiers XVI+ (a no-op while it is off)
+		for _, p in ipairs(playersOf(e.map)) do
+			pcall(ChaosRealmWar.onSource, p, "waystone", e.run)
+		end
+	end
 	local pos = creature:getPosition()
 	-- the chest of orbs for everyone in the map
 	local chest = false

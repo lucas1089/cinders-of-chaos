@@ -475,6 +475,17 @@ Chaos.storage.gamble = 7101900
 ChaosOpcodes.conquest = 167
 Chaos.storage.conquest = 7102640
 Chaos.tables.conquest = "chaos_conquest"
+-- Realm War (O864, docs/GUERRA_DOS_REINOS.md; client game_realmwar; realmwar.lua, realmwar_core.lua,
+-- realmwar_config.lua with enabled = false until the owner switches it on, sql/chaos_realmwar.sql); opcode 158 was free in the
+-- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
+-- (tests/realmwar_test.lua checks it); storages 7103210 - 7103219 reserved (+0 the week key the character was last synced,
+-- +1 the supported zone, +2 the multi-client flag of the week, +3..+9 free)
+ChaosOpcodes.realmWar = 158
+Chaos.storage.realmWar = 7103210
+Chaos.tables.realmWarSide = "chaos_realmwar_side"
+Chaos.tables.realmWarPoints = "chaos_realmwar_points"
+Chaos.tables.realmWarZones = "chaos_realmwar_zones"
+Chaos.tables.realmWarWeeks = "chaos_realmwar_weeks"
 -- Map markers (client game_mapmarkers; server/README.md "Map markers"). One opcode for two scripts, JSON {action, data}:
 -- partymarkers.lua (+ _core, _config): where the other party members are; poi.lua (+ _core, _config, the generated
 -- data/chaos_poi.lua of tools/gen_poi.py): points of interest, the discovered ones in chaos_poi_seen

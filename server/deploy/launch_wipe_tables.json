@@ -639,6 +639,22 @@
    "action": "wipe",
    "reason": "raid instances, lockouts and marks of beta characters"
   },
+  "chaos_realmwar_points": {
+   "action": "wipe",
+   "reason": "weekly Realm War points of beta characters (O864)"
+  },
+  "chaos_realmwar_side": {
+   "action": "wipe",
+   "reason": "Realm War sides of beta accounts (O864)"
+  },
+  "chaos_realmwar_weeks": {
+   "action": "wipe",
+   "reason": "Realm War week results of the beta (O864)"
+  },
+  "chaos_realmwar_zones": {
+   "action": "wipe",
+   "reason": "Realm War zone bars of the beta (O864); the Frontier starts neutral again"
+  },
   "chaos_records": {
    "action": "wipe",
    "reason": "records, awards and realm firsts of the beta"

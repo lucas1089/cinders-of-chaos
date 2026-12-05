@@ -136,6 +136,32 @@ class ChecklistData(unittest.TestCase):
             if r['via'][0] == 'check' and r['via'][1] in TX.LEVEL_GATES:
                 self.assertEqual(r['level'], TX.LEVEL_GATES[r['via'][1]], r['key'])
 
+    def test_the_realm_war_row(self):   # O864 phase 7: one row; while the war is off its check says SKIP "realm war off"
+        rows = [r for r in checklist() if r['key'] == 'closed_realmwar']
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual(r['via'], ('check', 'closed_realmwar'))
+        self.assertTrue(r['closed'])
+        self.assertEqual(r['level'], 0, 'no level gate: a low bot still hears that the war is off')
+
+        class OffIO:
+            async def helper(self, command, kind, wait=4.0):
+                return {'err': 'realm war off', 'on': False}
+
+            async def request(self, *a):
+                raise AssertionError('nothing is asked of the game while the war is off')
+
+            async def sleep(self, s):
+                pass
+        res = run(TX.check_closed_realmwar(OffIO(), 'Tester B0', 'Knight', 100))
+        self.assertEqual((res.status, res.detail), (TX.SKIP, 'realm war off'))
+        self.assertEqual(T.GUIDED_STATUS.get(res.status), G.SKIP)
+        io = FakeIO({'closed_realmwar': [(G.SKIP, res.detail, 0)]})
+        g = G.GuidedRun('Tester B0', [mk('closed_realmwar', closed=True)], None, seed=1)
+        run(g.run(io))
+        self.assertEqual((g.results[0]['result'], g.results[0]['reason']), (G.SKIP, 'realm war off'))
+        self.assertEqual(io.calls, ['closed_realmwar'], 'a SKIP is not retried')
+
     def test_behaviour_rows_name_a_real_step_and_module(self):
         rows = checklist()
         seen = set()

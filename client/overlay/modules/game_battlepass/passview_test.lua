@@ -71,5 +71,14 @@ cache, complete = V.mergeTiers(cache, { season = 2, total = 1, rows = {} })
 eq(complete, false, 'a new season starts over')
 eq(cache.season, 2, 'new season cache')
 
+-- the Realm War set under the weekly list (O864): only when the server sent it
+local wk = V.weeklyRows({ weekly = { list = { { key = 'w_kill3000' } } } })
+eq(#wk.list, 1, 'war off: the weekly list only')
+wk = V.weeklyRows({ weekly = { list = { { key = 'w_kill3000' } } }, realmwar = { list = { { key = 'rw_field1' }, 'junk' } } })
+eq(#wk.list, 2, 'war on: the war set follows the weekly list')
+eq(wk.list[2].key, 'rw_field1', 'war row last')
+eq(#V.weeklyRows({ realmwar = 'x', weekly = 5 }).list, 0, 'bad parts are left out')
+eq(#V.weeklyRows(nil).list, 0, 'no state')
+
 if fails > 0 then error(fails .. ' failure(s)') end
 print('passview_test: OK')

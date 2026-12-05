@@ -1,0 +1,87 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "weeping_field",
+  "name": "The Weeping Field",
+  "biome": "sky_heaven",
+  "size": [
+    128,
+    96
+  ],
+  "floors": 1,
+  "level": [
+    1700,
+    1900
+  ],
+  "seed": 86804,
+  "decoration": "normal",
+  "origin": {
+    "x": 14790,
+    "y": 16200,
+    "z": 7
+  },
+  "zones": [
+    {
+      "id": "gate",
+      "floor": 1,
+      "size": "small",
+      "place": "northwest",
+      "role": "camp"
+    },
+    {
+      "id": "north_field",
+      "floor": 1,
+      "size": "large",
+      "place": "north"
+    },
+    {
+      "id": "mourning",
+      "floor": 1,
+      "size": "huge",
+      "place": "center"
+    },
+    {
+      "id": "south_field",
+      "floor": 1,
+      "size": "large",
+      "place": "south"
+    },
+    {
+      "id": "cairn",
+      "floor": 1,
+      "size": "medium",
+      "place": "east"
+    }
+  ],
+  "paths": [
+    {
+      "from": "gate",
+      "to": "north_field",
+      "width": 3
+    },
+    {
+      "from": "north_field",
+      "to": "mourning",
+      "width": 4
+    },
+    {
+      "from": "mourning",
+      "to": "south_field",
+      "width": 4
+    },
+    {
+      "from": "mourning",
+      "to": "cairn",
+      "width": 3
+    },
+    {
+      "from": "south_field",
+      "to": "gate",
+      "width": 3
+    }
+  ],
+  "entry": {
+    "zone": "gate"
+  },
+  "repair_reach": true,
+  "notes": "Realm War Frontier zone (O864). The layout of both versions: realm_frontier.py compiles it in the sky skin and the hell skin (realmwar_frontier_config.lua). An open battlefield of the old war: wide fields round a mourning ground and a cairn to the east."
+}
