@@ -42556,3 +42556,33 @@ false the opcode answers nothing, no query runs, no hook gives points, no NPC is
   `realm war off`). Closed check `closed_realmwar`: one rift of tier 15, the gain against `realm_war_model.py`
   `expected_gain` (day / week roll, cap). Guided row of the same name, SKIP "realm war off" while off. Tests:
   `tools/tester_checks_test.py` (RealmWarClosed), `tools/tester_guided_test.py`, `tests/tester_helper_test.lua`.
+
+## Endgame atlas and currencies (O871) (`data/scripts/chaos/currency_merge_core.lua`, `currency_merge_config.lua`, `currency_merge.lua`, `seasonpass_*.lua`, `cosmetics_*.lua`)
+
+Owner decision 2026-12-05: the endgame has too many loops, currencies and reward tracks. The design is
+`docs/ENDGAME_ATLAS.md` (pt-BR): one atlas tree over Rifts, Waystones and Ember Descent, two or three currencies,
+free cosmetics on the season pass. Phase 1 is in code; phases 2-4 are in the doc and the ROADMAP row.
+
+- **Currency merge.** `currency_merge_config.lua` lists each old currency, its rate into Conquest Tokens and its
+  phase. Only `sepulchre_marks` (rate 1, per character) is on. `trial_tokens` (1 = 10) and `candlemarks` (1 = 2) are
+  listed off for phase 2. `ChaosCurrencyMerge.on(key)`, `.rate(key)` and `.price(key, old)` are the switch the
+  systems read. A price rounds up, a conversion rounds down.
+- **Migration.** `currency_merge.lua` runs once at startup (GlobalEvent `ChaosCurrencyMerge`). Table
+  `chaos_currency_migration`, key (player_id, kind), state 0 noted, 1 credited, 2 cleared. Steps create, note, rows,
+  credit, log, clear: each one SQL statement that only touches rows the step before left, so a crash between any two
+  steps resumes cleanly and a second start does nothing. The credit goes to `chaos_conquest` (balance and earned),
+  the log row `migrate_raid` to `chaos_conquest_log` (only once, NOT EXISTS), then the old column is set to 0. A
+  missing source table skips the merge. The balance cache `ChaosConquest.bal` is cleared after a run.
+- **Raid.** While the merge is on the Sepulchre spoils pay Conquest Tokens through the new source `raid_marks`
+  (slot 23, 20 a boss, daily cap 125, no catch-up) and the vendor charges Conquest Tokens at the merged price
+  through the new `ChaosConquest.spend(player, price, what)`. The window gets `cur = "tokens"` and names them.
+  With the merge off (or the globals missing) the raid keeps the marks as before.
+- **Season pass cosmetics.** Reward kind `cosmetic` (key of `cosmetics_config.lua`, granted to the account through
+  `ChaosCosmetics.grant` with the new source `season`; an owned key counts as paid). The free track got four:
+  tier 10 Ashtrail loot labels (id 250), tier 25 Emberwalker chat colour (id 350), tier 35 title Ember-Sworn,
+  tier 45 title Ashen Pilgrim; they replaced 1-3 crystals each. The client draws the new plate and chat style.
+- **Not touched.** Loot delivery (O869), store coin offers (O868), drop tables and unique specs (O867), the Seals
+  and every balance model.
+- Tests: `tests/currency_merge_test.lua` (config, rates, SQL guards, a crash after every step, engine on a mocked
+  db), `tests/raid_test.lua` (O871 block), `tests/seasonpass_test.lua` (O871 block), `tests/cosmetics_test.lua`,
+  client `game_raid/raidview_test.lua`, `game_cosmetics/chatcolorfx_test.lua`, `game_groundlabels/groundlabels_test.lua`.

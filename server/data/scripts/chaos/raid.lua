@@ -422,6 +422,42 @@ local function S()
 	return X.store
 end
 
+-- O871 (docs/ENDGAME_ATLAS.md, currency_merge_config.lua): the Sepulchre Marks are merged into Conquest Tokens. While the merge
+-- is live the spoils pay Conquest Tokens (source raid_marks) and the vendor charges them (the merge's price); the marks column
+-- is read only by the one-time migration (currency_merge.lua). Off (or without the Conquest system): the old marks.
+local MERGE = "sepulchre_marks"
+local function tokens()
+	local m = ChaosCurrencyMerge
+	return m and m.on and m.on(MERGE) and ChaosConquest and ChaosConquest.grant and ChaosConquest.spend and
+		ChaosConquest.balance and true or false
+end
+X.tokens = tokens
+local function priceOf(o)
+	if tokens() then
+		return ChaosCurrencyMerge.price(MERGE, o.price)
+	end
+	return o.price
+end
+local function walletOf(player, row)
+	if tokens() then
+		return ChaosConquest.balance(player)
+	end
+	return row.marks
+end
+-- the offer at the price the player pays (K.canBuy reads o.price)
+local function pricedOffer(o)
+	local p = priceOf(o)
+	if p == o.price then
+		return o
+	end
+	local c = {}
+	for k, v in pairs(o) do
+		c[k] = v
+	end
+	c.price = p
+	return c
+end
+
 -- ======================================================================== lockouts and records
 local function week()
 	return K.cfgWeek(C(), os.time())
@@ -1414,8 +1450,16 @@ function X.deliver(player, b, idx)
 		end
 	end
 	local row = X.row(player:getGuid())
-	row.marks = row.marks + sp.marks
-	lines[#lines + 1] = string.format("%d Sepulchre Marks", sp.marks)
+	if tokens() then
+		local given = ChaosConquest.grant(player, "raid_marks", ChaosCurrencyMergeCore.convert(sp.marks, ChaosCurrencyMerge.rate(MERGE)),
+			b.name)
+		if given > 0 then
+			lines[#lines + 1] = Chaos.t(player, "%d Conquest Tokens", given)
+		end
+	else
+		row.marks = row.marks + sp.marks
+		lines[#lines + 1] = string.format("%d Sepulchre Marks", sp.marks)
+	end
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Spoils of %s: %s.%s", b.name, table.concat(lines, ", "),
 		inbox and Chaos.t(player, " Your backpack was full: the rest is in your inbox.") or ""))
 	if ChaosPack29Vfx then -- pair 29 (switch off: the stock firework)
@@ -2456,19 +2500,23 @@ function X.sendJournal(player)
 			for _, it in ipairs(b.loot.items) do
 				it.n = itemName(it.id, it.count)
 			end
+			if tokens() and b.loot.marks then -- O871: the marks are paid as Conquest Tokens at the merge's rate
+				b.loot.marks = ChaosCurrencyMergeCore.convert(b.loot.marks, ChaosCurrencyMerge.rate(MERGE))
+			end
 		end
 	end
-	send(player, "journal", {bosses = journal})
+	send(player, "journal", {bosses = journal, cur = tokens() and "tokens" or nil})
 end
 
-local function vendorView(guid)
+local function vendorView(guid, player)
 	local cfg = C()
 	local w = week()
 	local bought = S().purchases(guid, w)
 	local row = X.row(guid)
+	local wallet = player and walletOf(player, row) or row.marks
 	local list = {}
 	for _, k in ipairs(K.vendorStock(cfg, w)) do
-		local o = K.offer(cfg, k)
+		local o = pricedOffer(K.offer(cfg, k))
 		local e = {k = o.key, n = o.name, kind = o.kind, price = o.price, weekly = o.weekly, bought = bought[o.key] or 0}
 		if o.kind == "gear" then
 			local ok, F = pcall(function()
@@ -2491,10 +2539,11 @@ local function vendorView(guid)
 			end
 			e.cid = e.items[1] and e.items[1].cid or nil
 		end
-		e.can = K.canBuy(o, e.bought, row.marks) or nil
+		e.can = K.canBuy(o, e.bought, wallet) or nil
 		list[#list + 1] = e
 	end
-	return {marks = row.marks, stock = list}
+	-- cur = "tokens": the client names Conquest Tokens (O871)
+	return {marks = wallet, stock = list, cur = tokens() and "tokens" or nil}
 end
 
 -- show = true: the client opens the window (the player asked: the menu's open, the city portal); without it a closed
@@ -2523,8 +2572,8 @@ function X.sendInfo(player, show)
 	end
 	mirrorLocks(player)
 	send(player, "info", {name = cfg.name, minLevel = cfg.minLevel, level = player:getLevel(), minPlayers = cfg.minPlayers,
-		maxPlayers = cfg.maxPlayers, lock = K.lockView(cfg, set, now), saved = saved, marks = row.marks, kills = row.kills,
-		clears = row.clears, best = row.best, vendor = vendorView(guid), inRaid = X.runOf[player:getId()] ~= nil or nil,
+		maxPlayers = cfg.maxPlayers, lock = K.lockView(cfg, set, now), saved = saved, marks = walletOf(player, row), kills = row.kills,
+		clears = row.clears, best = row.best, vendor = vendorView(guid, player), cur = tokens() and "tokens" or nil, inRaid = X.runOf[player:getId()] ~= nil or nil,
 		pz = inProtectionZone(player) or nil, show = show and true or nil})
 end
 
@@ -2552,7 +2601,7 @@ local function makeGear(o)
 		end
 	end
 	item:setAttribute(ITEM_ATTRIBUTE_NAME, o.name:lower())
-	item:setAttribute(ITEM_ATTRIBUTE_DESCRIPTION, "Bought with Sepulchre Marks")
+	item:setAttribute(ITEM_ATTRIBUTE_DESCRIPTION, tokens() and "Bought at the Sepulchre vendor" or "Bought with Sepulchre Marks")
 	item:setCustomAttribute("chaos_raid", o.key)
 	Cr.rewriteDescription(item)
 	return item
@@ -2562,6 +2611,9 @@ function X.buy(player, k)
 	local cfg = C()
 	local o = K.offer(cfg, tostring(k or ""))
 	local w = week()
+	if o then
+		o = pricedOffer(o)
+	end
 	if not o or not K.inStock(cfg, w, o.key) then
 		return false, ChaosI18n.msg("That is not for sale this week.")
 	end
@@ -2571,10 +2623,11 @@ function X.buy(player, k)
 	local guid = player:getGuid()
 	local bought = S().purchases(guid, w)[o.key] or 0
 	local row = X.row(guid)
-	local ok, why = K.canBuy(o, bought, row.marks)
+	local useTokens = tokens()
+	local ok, why = K.canBuy(o, bought, walletOf(player, row))
 	if not ok then
 		return false, why == "limit" and ChaosI18n.msg("You bought that as often as you may this week.") or
-			ChaosI18n.msg("You need %d Sepulchre Marks.", o.price)
+			(useTokens and ChaosI18n.msg("You need %d Conquest Tokens.", o.price) or ChaosI18n.msg("You need %d Sepulchre Marks.", o.price))
 	end
 	local item
 	if o.kind == "gear" then
@@ -2584,15 +2637,24 @@ function X.buy(player, k)
 			return false, err
 		end
 	end
-	saveRow(guid)
-	if not S().spendMarks(guid, o.price) then
-		if item then
-			item:remove()
+	if useTokens then
+		if not ChaosConquest.spend(player, o.price, "raid:" .. o.key) then
+			if item then
+				item:remove()
+			end
+			return false, ChaosI18n.msg("Your Conquest Tokens could not be spent.")
 		end
-		X.prow[guid] = nil
-		return false, ChaosI18n.msg("Your marks could not be spent.")
+	else
+		saveRow(guid)
+		if not S().spendMarks(guid, o.price) then
+			if item then
+				item:remove()
+			end
+			X.prow[guid] = nil
+			return false, ChaosI18n.msg("Your marks could not be spent.")
+		end
+		row.marks = row.marks - o.price
 	end
-	row.marks = row.marks - o.price
 	S().addPurchase(guid, w, o.key)
 	if item then
 		giveEx(player, item)
@@ -2600,6 +2662,9 @@ function X.buy(player, k)
 		for _, it in ipairs(o.items) do
 			giveStack(player, it.id, it.count)
 		end
+	end
+	if useTokens then
+		return true, ChaosI18n.msg("You bought %s for %d Conquest Tokens.", o.name, o.price)
 	end
 	return true, ChaosI18n.msg("You bought %s for %d marks.", o.name, o.price)
 end

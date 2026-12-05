@@ -20,8 +20,9 @@ C.COMBAT_KINDS = {levelfx = true, rarefx = true}
 -- pvp: battleground.lua / arena_season.lua grant it; boss: a rare personal drop of a boss (exclusives.lua grants it)
 -- collection: granted once when the account's collection score reaches `collection` points (collection.lua)
 -- daily: granted once when the account's login streak reaches `days` (daily.lua, daily_config.lua milestones, O409)
+-- season: granted once when the free reward of `tier` of season `season`'s pass is claimed (seasonpass.lua, O871)
 C.SOURCES = {store = true, achievement = true, pvp = true, boss = true, pact = true, candlemarks = true, collection = true,
-	daily = true}
+	daily = true, season = true}
 -- the kinds every viewer's client draws itself (client game_cosmeticfx): the art key names the client's picture
 C.DRAWN = {footprint = "prints", outline = "glows"}
 C.SWAP_TYPES = {"fx", "missile", "vfx", "vmissile"}
@@ -501,6 +502,8 @@ function C.how(c, achievementName, categoryName)
 		return "Collection score: " .. tostring(c.collection) .. " points"
 	elseif c.source == "daily" then
 		return "Daily reward: a login streak of " .. tostring(c.days) .. " days"
+	elseif c.source == "season" then
+		return "Season pass: free track, tier " .. tostring(c.tier)
 	elseif c.points then
 		return "Achievements: " .. tostring(c.points) .. " account points"
 	elseif c.category then
@@ -900,6 +903,15 @@ function C.validate(cfg, opts)
 			end
 			if c.price ~= nil then
 				bad("%s: a daily cosmetic has no price (never sold)", w)
+			end
+		elseif c.source == "season" then
+			-- a season pass free track reward (seasonpass_config.lua kind "cosmetic"; seasonpass_test.lua checks the link)
+			if type(c.season) ~= "number" or c.season < 1 or c.season % 1 ~= 0 or type(c.tier) ~= "number" or c.tier < 1 or
+				c.tier % 1 ~= 0 then
+				bad("%s: a season cosmetic needs the whole season id and pass tier it is granted at (season, tier)", w)
+			end
+			if c.price ~= nil then
+				bad("%s: a season cosmetic has no price (never sold)", w)
 			end
 		elseif c.source == "boss" then
 			-- a rare personal drop (exclusives_config.lua names it in one boss group; exclusives_test.lua checks that)

@@ -159,7 +159,7 @@ function X.grant(player, key, amount, detail)
 	amount = tonumber(amount) or K.amount(cfg, key)
 	-- the returning-player bonus (H3's catch-up, ChaosCatchup.tokenMult): on earned tokens, not on salvage; rounded
 	-- to the nearest token, before the daily cap
-	if key ~= "salvage" and amount > 0 then
+	if key ~= "salvage" and not cfg.sources[key].noCatchup and amount > 0 then
 		local okM, m = pcall(function()
 			return ChaosCatchup and ChaosCatchup.tokenMult and ChaosCatchup.tokenMult(player) or 1
 		end)
@@ -529,6 +529,22 @@ local function spend(player, price, what)
 	end
 	X.bal[guid] = math.max(0, X.balance(player) - price)
 	logRow(guid, "buy", -price, X.bal[guid], what)
+	return true
+end
+
+-- O871: spends tokens for another system's vendor (raid.lua while the Sepulchre Marks are merged, currency_merge_config.lua):
+-- the same conditional UPDATE and log line as the Conquest vendor. Returns true when the balance covered it.
+function X.spend(player, price, what)
+	price = math.floor(tonumber(price) or 0)
+	if not cfg.enabled or not player or price <= 0 then
+		return false
+	end
+	if not spend(player, price, what) then
+		return false
+	end
+	if X.open[player:getGuid()] then
+		try("send", X.send, player)
+	end
 	return true
 end
 

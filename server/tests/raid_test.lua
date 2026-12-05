@@ -1281,6 +1281,55 @@ check(not okBuy and tostring(text):find("as often", 1, true) ~= nil, "the weekly
 okBuy = X.buy(lead, "v_nothing")
 check(not okBuy, "not for sale")
 
+-- O871: the Sepulchre Marks merged into Conquest Tokens (currency_merge_config.lua). With the merge live the vendor charges
+-- Conquest Tokens at the merge's price and the window names them; the marks column is left to the migration
+do
+	dofile("data/scripts/chaos/currency_merge_core.lua")
+	local mcfg = dofile("data/scripts/chaos/currency_merge_config.lua")
+	local tok = {bal = {}, spent = {}, granted = {}}
+	ChaosCurrencyMerge = {
+		on = function(key) return ChaosCurrencyMergeCore.row(mcfg, key) ~= nil end,
+		rate = function(key) local r = ChaosCurrencyMergeCore.row(mcfg, key) return r and r.rate end,
+		price = function(key, old) return ChaosCurrencyMergeCore.price(mcfg, key, old) end
+	}
+	ChaosConquest = {
+		balance = function(p) return tok.bal[p:getGuid()] or 0 end,
+		grant = function(p, key, n) tok.granted[#tok.granted + 1] = {key = key, n = n} tok.bal[p:getGuid()] = (tok.bal[p:getGuid()] or 0) + n return n end,
+		spend = function(p, n, what)
+			local g = p:getGuid()
+			if (tok.bal[g] or 0) < n then return false end
+			tok.bal[g] = tok.bal[g] - n
+			tok.spent[#tok.spent + 1] = {n = n, what = what}
+			return true
+		end
+	}
+	check(X.tokens(), "the merge is live")
+	local marksBefore = mem.players[lead.guid].marks
+	tok.bal[lead.guid] = 30
+	local okT, textT = X.buy(lead, "v_upheaval")
+	check(not okT and tostring(textT):find("Conquest Tokens", 1, true) ~= nil, "too few tokens: " .. tostring(textT))
+	tok.bal[lead.guid] = 100
+	local upBefore = lead:getItemCount(29856)
+	okT, textT = X.buy(lead, "v_upheaval")
+	check(okT, "bought for tokens: " .. tostring(textT))
+	eq(tok.bal[lead.guid], 100 - ChaosCurrencyMergeCore.price(mcfg, "sepulchre_marks", 40), "the tokens are spent at the merged price")
+	eq(tok.spent[#tok.spent].what, "raid:v_upheaval", "the Conquest log names the offer")
+	eq(mem.players[lead.guid].marks, marksBefore, "the marks column is not touched")
+	eq(lead:getItemCount(29856) - upBefore, 10, "ten Orbs of Upheaval")
+	X.sendInfo(lead, true)
+	local inf
+	for _, m in ipairs(lead.sent) do
+		if m.action == "info" then
+			inf = m
+		end
+	end
+	eq(inf and inf.data.cur, "tokens", "the window names Conquest Tokens")
+	eq(inf and inf.data.vendor.cur, "tokens", "the vendor names Conquest Tokens")
+	eq(inf and inf.data.vendor.marks, tok.bal[lead.guid], "the vendor shows the token balance")
+	ChaosCurrencyMerge, ChaosConquest = nil, nil
+	check(not X.tokens(), "off again: the marks")
+end
+
 -- a full clear in one sitting: the board, the clears, the guild trophy, the broadcast
 local guild = {id = 77}
 raiders[1].guild, raiders[2].guild = guild, guild

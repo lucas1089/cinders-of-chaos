@@ -279,3 +279,6 @@ nova `cosmetic`, que chama `ChaosCosmetics.grant` como a coleção já faz.
 - `cosmetics_config.lua`, `cosmetics_core.lua`: a fonte `season`.
 - Testes: `server/tests/currency_merge_test.lua`, `seasonpass_test.lua`, `raid_test.lua`, `cosmetics_test.lua`.
 - `server/README.md` "Endgame atlas and currencies (O871)".
+
+No jogo a moeda continua com o nome "Conquest Tokens" também em pt-BR, como os textos que já existem; este
+documento chama de Fichas de Conquista.

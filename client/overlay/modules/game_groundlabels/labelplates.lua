@@ -21,5 +21,6 @@ GroundLabelPlates = {
     ["#0a2028f0"] = "pact_frost", -- Pact Frost Labels
     ["#4a1230f0"] = "pact_rose", -- Pact Rose Labels
     ["#2a2006f0"] = "pact_gold", -- Pact Gold Labels
+    ["#3a2a1ef0"] = "ashtrail", -- Ashtrail Labels
   },
 }

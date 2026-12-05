@@ -579,6 +579,16 @@ local function giveReward(player, acc, r)
 			return false, "The store is not available: try again later."
 		end
 		ChaosShop.addCoins(acc.id, r.amount)
+	elseif r.kind == "cosmetic" then
+		-- O871: a cosmetic of cosmetics_config.lua (source "season"), the account's for good; a grant of one already owned is fine
+		if not ChaosCosmetics or not ChaosCosmetics.grant then
+			return false, "Cosmetics are not available: try again later."
+		end
+		local ok, granted = pcall(ChaosCosmetics.grant, acc.id, r.key, "season")
+		local owned = ok and ChaosCosmetics.owns and ChaosCosmetics.owns(acc.id, r.key)
+		if not ok or not (granted or owned) then
+			return false, "Cosmetics are not available: try again later."
+		end
 	end
 	return true
 end
@@ -1141,6 +1151,12 @@ local function rewardView(r)
 		v.color = r.color
 	elseif r.kind == "transmog" and r.icon then
 		local it = ItemType(r.icon)
+		v.item, v.count = it and it:getClientId() or 0, 1
+	elseif r.kind == "cosmetic" then
+		-- O871: the cosmetic's own icon (cosmetics_config.lua)
+		local c = ChaosCosmeticsCore and ChaosCosmeticsCore.byKey and ChaosCosmeticsConfig and
+			ChaosCosmeticsCore.byKey(ChaosCosmeticsConfig, r.key)
+		local it = c and c.icon and ItemType(c.icon)
 		v.item, v.count = it and it:getClientId() or 0, 1
 	end
 	return v

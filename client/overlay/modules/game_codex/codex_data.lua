@@ -5238,7 +5238,7 @@ CodexData = {
 								{"Omen guardian arenas", "Veiled slot on Rare gear 10%, Legendary and better 18%; the orb from kills 0.12% (x40 from bosses)."},
 								{"The Descent from depth 8", "Veiled slot on Rare gear 6%, Legendary and better 12%; the orb from kills 0.08% (x40 from bosses)."},
 								{"Rifts of tier 10+", "Veiled slot on Rare gear 5%, Legendary and better 10%; the orb from kills 0.05% (x40 from bosses)."},
-								{"Raid vendor", "2 orbs for 90 Sepulchre Marks, once a week."}
+								{"Raid vendor", "2 orbs for 90 Conquest Tokens, once a week."}
 							}
 						}
 					},

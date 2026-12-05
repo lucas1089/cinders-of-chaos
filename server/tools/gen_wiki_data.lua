@@ -898,7 +898,8 @@ function W.bossEntries(D)
 	end
 	local vRows = {}
 	for _, v in ipairs((rc.vendor and rc.vendor.offers) or {}) do
-		vRows[#vRows + 1] = {v.name, num(v.price), num(v.weekly)}
+		vRows[#vRows + 1] = {v.name, num(mergeOn and ChaosCurrencyMergeCore.price(mergeCfg, "sepulchre_marks", v.price) or v.price),
+			num(v.weekly)}
 	end
 	local raidSections = {
 		{h = "The raid", p = {
@@ -911,7 +912,8 @@ function W.bossEntries(D)
 		raidSections[#raidSections + 1] = {h = "Raid uniques", cols = {"Unique", "Drops from"}, w = {45, 55}, rows = uRows}
 	end
 	if #vRows > 0 then
-		raidSections[#raidSections + 1] = {h = "Sepulchre Marks vendor", cols = {"Offer", "Marks", "Per week"}, w = {50, 25, 25},
+		raidSections[#raidSections + 1] = mergeOn and {h = "Raid vendor", cols = {"Offer", "Conquest Tokens", "Per week"},
+			w = {50, 25, 25}, rows = vRows} or {h = "Sepulchre Marks vendor", cols = {"Offer", "Marks", "Per week"}, w = {50, 25, 25},
 			rows = vRows}
 	end
 	out[#out + 1] = {id = "boss:raid", name = rc.name, color = COLORS.boss, group = "raid",
