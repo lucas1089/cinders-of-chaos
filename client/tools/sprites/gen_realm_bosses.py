@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""The two realm bosses of the Realm War, outfits 3759-3760 of pair 99 (O864; docs/GUERRA_DOS_REINOS.md section 8; client/MANIFEST.md
-"Realm War bosses (O864)"): owner 2026-12-05 "Faça a arte dos dois bosses da guerra", the looks of the monster art rules of CLAUDE.md.
+"""The three realm bosses of the Realm War, outfits 3759-3761 of pair 99 (O864; docs/GUERRA_DOS_REINOS.md section 8; client/MANIFEST.md
+"Realm War bosses (O864)"): owner 2026-12-05 "Faça a arte dos dois bosses da guerra", the looks of the monster art rules of CLAUDE.md;
+the third, the Chaos Angel, owner "coloca o anjo como terceiro boss da guerra".
 
     python3 -I gen_realm_bosses.py check                      # the table, the sums, the words, the pictures, the monsters and the map
     python3 -I gen_realm_bosses.py looks [--check]            # server/data/monster/monster_realmwar_looks.csv from the files and the table
     python3 -I gen_realm_bosses.py table [--write]            # measure the rows from the committed pictures, print (or write) table and sums
-    python3 -I gen_realm_bosses.py build DAT SPR OUT_DIR      # pair 98 in (3,758 outfits, its dat md5), 2 outfits more out (OUT_DIR new)
+    python3 -I gen_realm_bosses.py build DAT SPR OUT_DIR      # pair 98 in (3,758 outfits, its dat md5), 3 outfits more out (OUT_DIR new)
     python3 -I gen_realm_bosses.py live DAT SPR               # the pair holds every outfit at its id (pending below pair 99)
     python3 -I gen_realm_bosses.py quality DAT SPR            # sprite_quality.py check --kind creature of every outfit
     python3 -I gen_realm_bosses.py preview OUT.mp4 --dat D --spr S   # the looks in game at true size (never committed)
@@ -30,7 +31,10 @@ long sword moves the south measure out of it (AS_DRAWN, as the warlord of O847).
 The Fallen Seraph (Serafim Caido): a giant angel in near-black plate, dark feather wings with gold bones, a broad gold sword point
 down, a gold halo, one gold accent. The Lord of the Pit
 (Senhor do Poco): a horned demon king of charcoal bone plates with lava red cracks (the throne of the words did not come out; the
-second drawing, the first was a shapeless bone mass), one lava red accent. Both 7x7. Everything else is
+second drawing, the first was a shapeless bone mass), one lava red accent. The Chaos Angel (Anjo do Caos): an angel taken by chaos, split down the middle, the left
+half pale grey with one grey feathered wing, the right half charcoal demon with a horn, a claw and a torn wing stump, violet cracks on
+the split, one violet accent; its motion added lightning, smoke and a loose feather, dropped as the Lord of the Pit's were, and its idle
+is the four frames after v3's start frame (the start frame drew the wing smaller). All 7x7. Everything else is
 gen_realm_bosses.py's and gen_drive_monsters.py's (standing point, hard alpha, idle 4 of 300 ms, walk 8 of 100 ms, the append of
 gen_wst_outfits.build). The outfits go after the 3,758 outfits of pair 98 (O864 ends at 3758; O857 and O863 added items only). The
 monster files keep their stand-in looks; the install step `realmwarbosses` (server/tools/install_monster_realmwar_looks.py) moves them
@@ -62,9 +66,10 @@ PAIR98_DAT_MD5 = 'd73c0e29f4962fdea116e77ec8c9815f'   # pair 98 as built for O86
 MONSTERS = (
     ('seraph', 'Fallen Seraph'),
     ('pitlord', 'Lord of the Pit'),
+    ('angel', 'Chaos Angel'),
 )
 POOLED_BY_STEP = {}
-BOSSES = ('seraph', 'pitlord')      # both 7x7 (owner 2026-12-05 "esses 3 são bosses, então faça eles grandes"; Malgrath's size)
+BOSSES = ('seraph', 'pitlord', 'angel')      # all 7x7 (owner 2026-12-05 "esses 3 são bosses, então faça eles grandes"; Malgrath's size)
 BOSS_TILES = 7      # 224 px, the largest outfit a dat holds (its exact size is one byte), Malgrath's size
 SCALED = {'seraph': 'its four views together are 234 px tall (the west wing tips over the head, the south sword point under the feet): '
                     'the block filter brings it to 224 px'}

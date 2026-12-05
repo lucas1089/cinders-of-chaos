@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS `chaos_realmwar_zones` (
   `owner` varchar(4) NOT NULL DEFAULT '',
   `sky_points` int(11) NOT NULL DEFAULT 0,
   `hell_points` int(11) NOT NULL DEFAULT 0,
-  `boss_side` varchar(4) NOT NULL DEFAULT '',
+  `boss_side` varchar(8) NOT NULL DEFAULT '',
   `boss_alive` tinyint(1) NOT NULL DEFAULT 0,
   `boss_next` int(10) unsigned NOT NULL DEFAULT 0,
   `hold_sky` int(11) NOT NULL DEFAULT 0,

@@ -32,7 +32,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.normpath(os.path.join(HERE, '..'))
 BOSS_DIR = os.path.join(SERVER, 'data', 'monster', 'monsters', 'chaos', 'realmwar')
-BOSS_FILES = {'Fallen Seraph': 'fallen_seraph.xml', 'Lord of the Pit': 'lord_of_the_pit.xml'}
+BOSS_FILES = {'Fallen Seraph': 'fallen_seraph.xml', 'Lord of the Pit': 'lord_of_the_pit.xml', 'Chaos Angel': 'chaos_angel.xml'}
 MAIN = ('hunt', 'rift', 'greater', 'descent', 'waystone', 'pinnacle')
 EXTRA = ('invasion', 'field')
 

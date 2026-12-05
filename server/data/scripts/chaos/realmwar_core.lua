@@ -18,7 +18,8 @@
 --   K.score(cfg, totals, lastLoser)         the week's score: points / active players, the loser bonus
 --   K.result(score)                         the week's winner ("" = a draw)
 --   K.barNow(cfg, start, zp, active, lastLoser, hold)  a zone's bar; K.owner(cfg, prev, bar) the flip with hysteresis
---   K.bossSide(bar) / K.bossShare(cfg, n)   the side whose realm boss stands; points of each participant
+--   K.bossSide(bar, cfg) / K.bossName(cfg, side) / K.bossShare(cfg, n)   which realm boss stands (sky, hell or chaos);
+--                                           its name; points of each participant
 --   K.hash(...) / K.rng(seed) / K.contracts(cfg, guid, week)  the 3 weekly contracts, deterministic
 --   K.matchContract(c, ev) / K.advance(e, slot, c, n)
 --   K.rewardKind(cfg, winner, side, points) / K.chest(cfg, kind, goldPerHour) / K.huntGold(curve, level)
@@ -111,6 +112,10 @@ function K.validate(cfg)
 	end
 	if b.ref <= 0 or b.gain <= 0 or b.maxWeek <= 0 then
 		bad("bar gain / ref / maxWeek")
+	end
+	local ch = cfg.boss.chaos
+	if ch and not (cfg.boss.monsters.chaos and ch.within >= 0 and ch.within < b.nearFlip) then
+		bad("boss.chaos: a monster in boss.monsters.chaos and 0 <= within < bar.nearFlip")
 	end
 	local last = cfg.daily.bands[#cfg.daily.bands]
 	if last.upTo then
@@ -503,14 +508,25 @@ function K.nearFlip(cfg, owner, bar)
 	return nil
 end
 
--- the side whose realm boss stands in a boss zone: the side losing the bar
-function K.bossSide(bar)
+-- the realm boss that stands in a boss zone: "chaos" (the Chaos Angel) while the bar is within cfg.boss.chaos.within of
+-- 0, else the side losing the bar (nil at 0 without the chaos rule)
+function K.bossSide(bar, cfg)
+	local ch = cfg and cfg.boss and cfg.boss.chaos
+	if ch and cfg.boss.monsters.chaos and math.abs(bar) <= ch.within then
+		return "chaos"
+	end
 	if bar > 0 then
 		return "hell"
 	elseif bar < 0 then
 		return "sky"
 	end
 	return nil
+end
+
+-- the English name of the realm boss of `side` ("sky", "hell" or "chaos")
+function K.bossName(cfg, side)
+	local s = cfg.sides[side]
+	return (s and s.boss) or cfg.boss.monsters[side]
 end
 
 function K.bossShare(cfg, n)
@@ -873,7 +889,7 @@ function K.payload(cfg, ctx)
 		local zs = (ctx.zones or {})[z.id] or {}
 		local row = {id = z.id, name = T(lang, z.name), bar = zs.bar or 0, owner = zs.owner or "", lvl = {z.lvl[1], z.lvl[2]}}
 		if z.boss and zs.boss and zs.boss.side then
-			row.boss = {name = T(lang, cfg.sides[zs.boss.side].boss), alive = zs.boss.alive and true or false,
+			row.boss = {name = T(lang, K.bossName(cfg, zs.boss.side)), side = zs.boss.side, alive = zs.boss.alive and true or false,
 				respawnAt = zs.boss.respawnAt or 0}
 		end
 		data.zones[#data.zones + 1] = row

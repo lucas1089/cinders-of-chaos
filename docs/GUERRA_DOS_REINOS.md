@@ -100,11 +100,14 @@ Todo ponto passa por uma função só, `ChaosRealmWarCore.gain`, como as facçõ
   Anjo gigante sem cabeça, asas de pena podre e auréola rachada.
 - **O Senhor do Poço** guarda a mesma zona quando ela é do Inferno.
   Massa de ossos e lava com um trono nas costas.
-- O boss que aparece é o do **lado que está perdendo** naquela zona. O lado que ganha precisa matá-lo para manter a vantagem.
+- **O Anjo do Caos** é o terceiro boss: metade celestial, metade demônio, uma asa só.
+  Aparece quando a zona está empatada, com a barra a 10 pontos ou menos do meio, no lugar dos outros dois.
+  Não segura a zona para ninguém. Quem participa da morte ganha pontos para o próprio lado: quem mata desempata.
+- Fora do empate, o boss que aparece é o do **lado que está perdendo** naquela zona. O lado que ganha precisa matá-lo para manter a vantagem.
 - Formato dos pinnacles para 5 jogadores, mesmo tamanho de luta (`pinnacle_model.py` mede).
 - Renasce a cada 6 horas.
 - A arte segue as regras de monstro do CLAUDE.md: ângulo oblíquo, boss 7x7 (desenhado no dobro do tamanho), corpo escuro com um acento só.
-  Dourado no Serafim, vermelho lava no Senhor do Poço.
+  Dourado no Serafim, vermelho lava no Senhor do Poço, violeta no Anjo do Caos.
 
 ## 9. Prêmios
 

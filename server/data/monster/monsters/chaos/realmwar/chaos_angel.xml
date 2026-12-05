@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Chaos Angel (O864, Realm War, realmwar_config.lua boss.monsters.chaos; pt-BR Anjo do Caos; owner 2026-12-05 "coloca o anjo como terceiro boss da guerra"): an angel taken by chaos, one wing, half celestial and half demon. The third realm boss: it stands in the central zone of the Frontier while the zone's bar is within boss.chaos.within of 0, instead of either side's boss, holds the zone for no one, and its kill pays each participant for their own side (realmwar.lua). An open world fight for five, the size of a pinnacle boss: health is the five player health of pinnacle_config.lua at level 2000 (tools/realm_war_model.py holds it in its check). Stand-in look of the current pair (the seraph's) until client pair 99 (outfit 3761, client/tools/sprites/gen_realm_bosses.py; the step realmwarbosses moves it). No loot of its own: the war points are given by the script. Ships off with the war (enabled = false). -->
+<monster name="Chaos Angel" nameDescription="the Chaos Angel" race="undead" experience="0" speed="260" manacost="0">
+	<health now="15997000" max="15997000" />
+	<look type="1488" corpse="6068" />
+	<targetchange interval="5000" chance="10" />
+	<flags>
+		<flag isboss="1" />
+		<flag summonable="0" />
+		<flag attackable="1" />
+		<flag hostile="1" />
+		<flag illusionable="0" />
+		<flag convinceable="0" />
+		<flag pushable="0" />
+		<flag canpushitems="1" />
+		<flag canpushcreatures="1" />
+		<flag targetdistance="1" />
+		<flag staticattack="90" />
+		<flag runonhealth="0" />
+		<flag canwalkonfire="1" />
+		<flag canwalkonenergy="1" />
+		<flag canwalkonpoison="1" />
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-6400" max="-12800" />
+		<attack name="holy" interval="2000" chance="18" length="6" spread="2" min="-7200" max="-12800">
+			<attribute key="areaEffect" value="holyarea" />
+		</attack>
+		<attack name="fire" interval="2000" chance="18" radius="5" target="0" min="-6800" max="-12000">
+			<attribute key="areaEffect" value="fireattack" />
+		</attack>
+		<attack name="death" interval="2000" chance="12" range="7" target="1" min="-6400" max="-11900">
+			<attribute key="shootEffect" value="death" />
+			<attribute key="areaEffect" value="mortarea" />
+		</attack>
+	</attacks>
+	<defenses armor="3" defense="3">
+		<defense name="healing" interval="2000" chance="10" min="4000" max="6000">
+			<attribute key="areaEffect" value="holydamage" />
+		</defense>
+	</defenses>
+	<elements>
+		<element physicalPercent="15" />
+		<element firePercent="25" />
+		<element energyPercent="-10" />
+		<element earthPercent="10" />
+		<element icePercent="-15" />
+		<element holyPercent="25" />
+		<element deathPercent="-10" />
+	</elements>
+	<immunities>
+		<immunity paralyze="1" />
+		<immunity invisible="1" />
+		<immunity outfit="1" />
+		<immunity drunk="1" />
+		<immunity lifedrain="1" />
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Neither Heaven nor Hell. Only chaos." yell="1" />
+		<voice sentence="One wing to fall, one wing to burn." yell="1" />
+	</voices>
+</monster>

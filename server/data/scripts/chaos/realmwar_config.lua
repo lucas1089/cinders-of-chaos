@@ -129,10 +129,15 @@ return {
 	-- The boss of the side that is LOSING the zone (the bar's other sign) stands in each zone with `boss = true`. The
 	-- winning side must kill it to keep its lead: while it lives, the zone gets `holdPerHour` points an hour for the
 	-- boss's side (into the bar only, not the score). Respawn every respawnHours after a kill. Fight size: a pinnacle
-	-- boss for five (realm_war_model.py checks the health against pinnacle_config.lua)
+	-- boss for five (realm_war_model.py checks the health against pinnacle_config.lua).
+	-- The third boss (owner 2026-12-05 "coloca o anjo como terceiro boss da guerra"): while the zone's bar is within
+	-- `chaos.within` of 0 (no side leads by more), the Chaos Angel, half Heaven half Hell, stands instead of either side's
+	-- boss. It holds the zone for no one (no hold points); its kill pays every participant for their own side, so a tied
+	-- zone is decided by who kills it.
 	boss = {
 		respawnHours = 6, holdPerHour = 60, fullShares = 5, level = 2000,
-		monsters = {sky = "Fallen Seraph", hell = "Lord of the Pit"},
+		monsters = {sky = "Fallen Seraph", hell = "Lord of the Pit", chaos = "Chaos Angel"},
+		chaos = {within = 10},
 		-- where it stands: the zone's bossAt (above, a spawn point of the zone in both skins), else the box's centre
 	},
 
@@ -223,6 +228,7 @@ return {
 		["Hell"] = "Inferno",
 		["Fallen Seraph"] = "Serafim Caído",
 		["Lord of the Pit"] = "Senhor do Poço",
+		["Chaos Angel"] = "Anjo do Caos",
 		["Herald of Heaven"] = "Arauto do Céu",
 		["Herald of Hell"] = "Arauto do Inferno",
 		["The Realm War opens at level %d."] = "A Guerra dos Reinos abre no nível %d.",
