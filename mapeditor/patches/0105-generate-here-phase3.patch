@@ -1,0 +1,594 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sat, 5 Dec 2026 10:00:00 +0000
+Subject: [PATCH 1/1] Generate here phase 3: plateaus of height 2 in every
+ layout, 1-3 lakes and a village
+
+The Generate here form (O861, phase 2 O862) gets three more options:
+
+- a plateau in every layout, of height 1 or 2 (a second tier on top,
+  the planner's 17 a side footprint): the Loop's ridge, the Chain's far
+  end and the Open field grow to a ragged room for it;
+- 1-3 lakes, each in a hunt zone of its own where one is free; lakes
+  that share a zone take different diagonals so they stay apart;
+- a village of 2-4 houses inside a hunt zone (the Loop's hollow, the
+  Chain's middle, the Open field), its zone grown round them.
+
+The box sides each option takes were measured with the real planner
+and generate_here.py's seed retries. The stairs of a second floor go
+down from a zone without the plateau and the village. One lake, the
+Open plateau of height 1 and every option off keep the phase 2 plan
+byte for byte.
+---
+ editor/core/cindersgenhere.h                | 353 ++++++++++++++++++--
+ editor/map/mapview_cindersgenhere.cpp       |  11 +-
+ editor/qml/dialogs/CindersGenHereDialog.qml |  45 ++-
+ 3 files changed, 375 insertions(+), 34 deletions(-)
+
+diff --git a/editor/core/cindersgenhere.h b/editor/core/cindersgenhere.h
+index 1e8c7b8..bfe34bd 100644
+--- a/editor/core/cindersgenhere.h
++++ b/editor/core/cindersgenhere.h
+@@ -6,7 +6,8 @@
+ // box's floor, so the offset is the box's corner less that origin. Phase 2 (O862, patch 0104) adds to the form: spawns
+ // of the bounty pool by biome and band, a lake (O739), a plateau (O744), buildings with floors above (O740) and a
+ // second floor below; server/tools/generate_here.py beside world_gen.py compiles the plan with seed retries and the
+-// spawns. All of them off gives the O861 plan byte for byte. No Qt here: mapeditor/tools/genhere_core_test.cpp tests it, and its --write mode
++// spawns. Phase 3 (O865, patch 0105): a plateau of height 1 or 2 in every layout, 1-3 lakes apart, and a village of
++// 2-4 houses inside a hunt zone. All of them off gives the O861 plan byte for byte. No Qt here: mapeditor/tools/genhere_core_test.cpp tests it, and its --write mode
+ // writes mapeditor/tools/generate_here_vectors.json, which mapeditor/tools/generate_here_test.py validates and compiles
+ // with the real planner.
+ #ifndef CINDERS_GENHERE_H
+@@ -282,6 +283,10 @@ struct Form {
+     int buildings = 0;     // 0-2 in the camp (O740)
+     int floorsAbove = 0;   // 0-2 floors over each building (2 makes them shops)
+     int floors = 1;        // 1-2: a second floor below the first hunt zone, joined by stairs
++    // phase 3 (O865, patch 0105); the defaults keep the O862 plan byte for byte
++    int plateauHeight = 1;  // 1-2 floors up (2: a second tier on top), with plateau
++    int lakes = 1;          // 1-3 lakes, with water
++    int village = 0;        // 0, or 2-4 houses inside a hunt zone (not the camp)
+ };
+ 
+ // ------------------------------------------------------------------------------------------------ phase 2 rules
+@@ -339,7 +344,201 @@ inline std::vector<int> clearFloors(const Form &f, int z)
+ 
+ inline bool phase2(const Form &f)
+ {
+-    return f.spawns || f.water || f.plateau || f.buildings > 0 || f.floorsAbove > 0 || f.floors > 1;
++    return f.spawns || f.water || f.plateau || f.buildings > 0 || f.floorsAbove > 0 || f.floors > 1 || f.village > 0;
++}
++
++// ------------------------------------------------------------------------------------------------ phase 3 rules (O865)
++
++// The box sides of each phase 3 option, measured like the phase 2 ones (random boxes, biomes and seeds compiled by
++// generate_here.py with its seed retries; generate_here_test.py compiles the "phase3" vectors): row the layout, column the
++// plateau's height 1 or 2.
++inline int plateauMinSide(int layout, int height)
++{
++    static const int sides[LayoutCount][2] = {{44, 60}, {64, 80}, {kPlateauMinSide, 50}};
++    if (layout < 0 || layout >= LayoutCount) return kMaxSide + 1;
++    return sides[layout][height >= 2 ? 1 : 0];
++}
++inline int villageMinSide(int layout)
++{
++    static const int sides[LayoutCount] = {64, 56, 46};
++    return layout >= 0 && layout < LayoutCount ? sides[layout] : kMaxSide + 1;
++}
++constexpr int kLoopPlateauVillageMinSide = 70;  // a plateau and a village in the Loop
++constexpr int kOpenCrowdMinSide = 60;           // the Open field holds two of a plateau, a village and 2-3 lakes
++constexpr int kOpenCrowdField = 40;             // the field then: [min(W - 24, 40), min(H - 12, 40)] (the planner's zone limit)
++constexpr int kChainPlateauMinWidth[2] = {14, 24};
++constexpr int kOpenSideBySide = 12;  // the Open layout: the camp, the field and the rim and gaps between them  // the Chain's plateau zone is at least this wide (height 1, 2)
++
++// the zone a plateau rises in: the Loop's ridge (northeast, two paths at its sides), the Chain's far end (east, one path:
++// the middle is crossed by the way through) and the Open field
++inline const char *plateauZone(int layout)
++{
++    switch (layout) {
++    case Loop: return "ridge";
++    case Chain: return "far";
++    default: return "field";
++    }
++}
++
++// the zone a village stands in: the Loop's hollow, the Chain's middle, the Open field
++inline const char *villageZone(int layout)
++{
++    switch (layout) {
++    case Loop: return "hollow";
++    case Chain: return "middle";
++    default: return "field";
++    }
++}
++
++// the room of a village of n houses of 6 x 6: in a row (n 2-3) or two rows of two (n 4), ten tiles a house, three round
++inline void villageRoom(int n, int *w, int *h)
++{
++    const int cols = n == 4 ? 2 : std::max(n, 1), rows = n == 4 ? 2 : 1;
++    *w = cols * 10 + 6;
++    *h = rows * 10 + 6;
++}
++
++// the crowded Open field: the planner's largest zone, less what a camp grown round buildings takes past its 7 tiles
++inline void crowdedField(const Form &f, int W, int H, int *w, int *h)
++{
++    int cw = 7, ch = 7;
++    if (f.buildings > 0) campSize(f.buildings, f.floorsAbove, &cw, &ch);
++    *w = std::min(W - 24 - (cw - 7), kOpenCrowdField);
++    *h = std::min(H - 12, kOpenCrowdField);
++}
++
++// the Open field holds two of a plateau, a village and 2-3 lakes: it grows to the planner's largest zone
++inline bool openCrowded(const Form &f)
++{
++    if (f.layout != Open) return false;
++    const bool manyLakes = f.water && f.lakes > 1;
++    const bool village = f.village > 0;
++    return (f.plateau && village) || (manyLakes && (f.plateau || village)) || (f.water && village);
++}
++
++inline int zoneWidth(const Shape &s, const std::string &id)
++{
++    for (const Zone &z : s.zones)
++        if (z.id == id) return grades()[z.grade].w;
++    return 0;
++}
++inline int zoneHeight(const Shape &s, const std::string &id)
++{
++    for (const Zone &z : s.zones)
++        if (z.id == id) return grades()[z.grade].h;
++    return 0;
++}
++
++// the village's zone as written: its grade grown to the village's room
++inline void villageZoneSize(const Form &f, int W, int H, int *w, int *h)
++{
++    const Shape s = shapeOf(f.layout, W, H);
++    villageRoom(f.village, w, h);
++    *w = std::max(*w, zoneWidth(s, villageZone(f.layout)));
++    *h = std::max(*h, zoneHeight(s, villageZone(f.layout)));
++}
++
++// the plateau's zone as written, a ragged room: the Open field of phase 2 (height 1, at most 36) or of a height 2 (at
++// most 40); the Loop's ridge a quarter of the box less two; the Chain's far end what is left east of the middle zone
++inline void plateauRoom(const Form &f, int W, int H, int *w, int *h)
++{
++    switch (f.layout) {
++    case Loop:
++        *w = std::min(W / 2 - 2, 34);
++        *h = std::min(H / 2 - 2, 34);
++        return;
++    case Chain: {
++        const Shape s = shapeOf(Chain, W, H);
++        int mw = zoneWidth(s, "middle");
++        if (f.village > 0) {
++            int vw, vh;
++            villageZoneSize(f, W, H, &vw, &vh);
++            mw = std::max(mw, vw);
++        }
++        *w = std::min(W / 2 - mw / 2 - 6, 34);
++        *h = std::min(H - 12, 34);
++        return;
++    }
++    default:
++        if (f.plateauHeight >= 2) {
++            *w = std::min(W - 24, 40);
++            *h = std::min(H - 12, 40);
++        } else {
++            plateauField(W, H, w, h);
++        }
++    }
++}
++
++struct Lake {
++    std::string zone;
++    const char *place;  // "" = the planner picks a diagonal by the seed (one lake, as phase 2)
++};
++
++// the lakes of a form: each in a hunt zone of its own where one is free, the last hunt zone first; the zones of the
++// village and the plateau only when no other is left (the village before the plateau). Lakes that share a zone take
++// different diagonals, a quarter of the zone off its centre (area_plan_compile.py water_def), so they stay apart
++inline std::vector<Lake> lakesOf(const Form &f, const Shape &s)
++{
++    std::vector<Lake> out;
++    if (!f.water) return out;
++    const std::string pz = f.plateau ? plateauZone(f.layout) : "", vz = f.village > 0 ? villageZone(f.layout) : "";
++    std::vector<std::string> groups[3];
++    for (size_t i = s.zones.size(); i-- > 0;) {
++        const Zone &z = s.zones[i];
++        if (std::string(z.role) == "camp") continue;
++        groups[z.id == pz ? 2 : z.id == vz ? 1 : 0].push_back(z.id);
++    }
++    const std::vector<std::string> *cand = nullptr;
++    for (const std::vector<std::string> &g : groups)
++        if (!cand && !g.empty()) cand = &g;
++    if (!cand) return out;
++    static const char *diag[] = {"northeast", "southwest", "northwest", "southeast"};
++    const int n = std::clamp(f.lakes, 1, 3);
++    std::vector<int> used(cand->size(), 0);
++    for (int k = 0; k < n; ++k) {
++        const size_t at = static_cast<size_t>(k) % cand->size();
++        out.push_back({(*cand)[at], n > 1 ? diag[used[at]] : ""});
++        ++used[at];
++    }
++    return out;
++}
++
++// the size a zone takes in the plan (for the lakes' room check)
++inline void zoneSizeOf(const Form &f, int W, int H, const std::string &id, int *w, int *h)
++{
++    const Shape s = shapeOf(f.layout, W, H);
++    *w = zoneWidth(s, id);
++    *h = zoneHeight(s, id);
++    if (f.plateau && id == plateauZone(f.layout)) plateauRoom(f, W, H, w, h);
++    if (f.village > 0 && id == villageZone(f.layout)) {
++        int vw, vh;
++        villageZoneSize(f, W, H, &vw, &vh);
++        *w = std::max(*w, vw);
++        *h = std::max(*h, vh);
++    }
++    if (openCrowded(f)) crowdedField(f, W, H, w, h);
++}
++
++// the hunt zone the stairs of a second floor go down from (its index in the shape, -1 for none): the first hunt zone,
++// past the plateau's (the stairs would take its room) and then the village's while another is left (O865)
++inline int deepZoneIndex(const Form &f, const Shape &s)
++{
++    int best = -1, rank = 9;
++    for (size_t i = 0; i < s.zones.size(); ++i) {
++        const Zone &z = s.zones[i];
++        if (std::string(z.role) == "camp") continue;
++        const int r = (f.plateau && f.layout != Open && z.id == plateauZone(f.layout)) ? 2 : (f.village > 0 && z.id == villageZone(f.layout)) ? 1 : 0;
++        if (r < rank) {
++            rank = r;
++            best = static_cast<int>(i);
++        }
++    }
++    return best;
++}
++
++inline bool phase3(const Form &f)
++{
++    return (f.plateau && (f.plateauHeight >= 2 || f.layout != Open)) || (f.water && f.lakes > 1) || f.village > 0;
+ }
+ 
+ inline std::string idFromName(const std::string &name)
+@@ -424,15 +623,78 @@ inline std::vector<Message> errors(const Form &f, const Box &b, bool sameFloor)
+     if (f.water && !open)
+         add("Water needs an open biome: a dungeon biome has no lakes.", "Água precisa de um bioma aberto: um bioma de masmorra não tem lagos.");
+     if (f.plateau) {
++        // phase 3 (O865): every layout, height 1 or 2
++        const int hgt = f.plateauHeight, side = plateauMinSide(f.layout, hgt);
++        const std::string ss = std::to_string(side);
+         if (!open) add("A plateau needs an open biome: a dungeon has walls, not cliffs.", "Um planalto precisa de um bioma aberto: uma masmorra tem paredes, não penhascos.");
+-        if (f.layout != Open) add("A plateau takes the Open layout.", "Um planalto usa o formato Aberto.");
+-        if (b.width() < kPlateauMinSide || b.height() < kPlateauMinSide)
+-            add("A plateau takes a box of " + std::to_string(kPlateauMinSide) + " x " + std::to_string(kPlateauMinSide) + " or more (this one is " + W
+-                    + " x " + H + ").",
+-                "Um planalto precisa de uma caixa de " + std::to_string(kPlateauMinSide) + " x " + std::to_string(kPlateauMinSide)
+-                    + " ou mais (esta tem " + W + " x " + H + ").");
+-        if (b.z == 0 || b.z == 8)
++        if (hgt < 1 || hgt > 2) add("A plateau's height: 1 or 2.", "Altura do planalto: 1 ou 2.");
++        else if (b.width() < side || b.height() < side)
++            add(std::string(hgt == 2 ? "A plateau of height 2" : "A plateau") + " takes a box of " + ss + " x " + ss + " or more in this layout (this one is "
++                    + W + " x " + H + ").",
++                std::string(hgt == 2 ? "Um planalto de altura 2" : "Um planalto") + " precisa de uma caixa de " + ss + " x " + ss
++                    + " ou mais neste formato (esta tem " + W + " x " + H + ").");
++        if (hgt == 2 && (b.z <= 1 || b.z == 8 || b.z == 9))
++            add("A plateau of height 2 rises two floors: not on floor 0, 1, 8 or 9.", "Um planalto de altura 2 sobe dois andares: não no andar 0, 1, 8 nem 9.");
++        else if (b.z == 0 || b.z == 8)
+             add("A plateau rises one floor: not on floor 0 or 8.", "Um planalto sobe um andar: não no andar 0 nem no 8.");
++        if (f.layout == Chain && hgt >= 1 && hgt <= 2 && b.width() >= side && b.height() >= side) {
++            int pw, ph;
++            plateauRoom(f, b.width(), b.height(), &pw, &ph);
++            if (pw < kChainPlateauMinWidth[hgt - 1])
++                add("The plateau has no room east of the village: a wider box or a smaller village.",
++                    "O planalto não tem espaço a leste da vila: uma caixa mais larga ou uma vila menor.");
++        }
++        if (f.layout == Open && hgt == 2 && (f.water || f.village > 0 || f.floors == 2))
++            add("A plateau of height 2 fills the Open field: no lakes, village or stairs down beside it (pick Loop or Chain).",
++                "Um planalto de altura 2 enche o campo Aberto: sem lagos, vila nem escada para baixo ao lado (escolha Anel ou Corrente).");
++    }
++    // phase 3 (O865): lakes and a village
++    if (f.water && (f.lakes < 1 || f.lakes > 3)) add("Lakes: 1-3.", "Lagos: 1-3.");
++    if (f.village != 0 && (f.village < 2 || f.village > 4)) add("A village has 2-4 houses.", "Uma vila tem 2-4 casas.");
++    if (f.village >= 2 && f.village <= 4) {
++        int side = villageMinSide(f.layout);
++        if (f.plateau && f.layout == Loop) side = std::max(side, kLoopPlateauVillageMinSide);
++        if (b.width() < side || b.height() < side)
++            add("A village takes a box of " + std::to_string(side) + " x " + std::to_string(side) + " or more in this layout (this one is " + W + " x "
++                    + H + ").",
++                "Uma vila precisa de uma caixa de " + std::to_string(side) + " x " + std::to_string(side) + " ou mais neste formato (esta tem " + W
++                    + " x " + H + ").");
++    }
++    if (f.water && f.plateau && f.village > 0 && f.layout != Loop)
++        add("Lakes, a plateau and a village need three hunt zones: pick Loop.", "Lagos, planalto e vila precisam de três zonas de caça: escolha Anel.");
++    if (openCrowded(f) && (b.width() < kOpenCrowdMinSide || b.height() < kOpenCrowdMinSide))
++        add("The Open field shares its room here: a box of " + std::to_string(kOpenCrowdMinSide) + " x " + std::to_string(kOpenCrowdMinSide)
++                + " or more (this one is " + W + " x " + H + ").",
++            "O campo Aberto divide o espaço aqui: uma caixa de " + std::to_string(kOpenCrowdMinSide) + " x " + std::to_string(kOpenCrowdMinSide)
++                + " ou mais (esta tem " + W + " x " + H + ").");
++    if (f.layout == Open && f.village >= 2 && f.village <= 4 && b.width() >= kMinSide && b.height() >= kMinSide) {
++        // the camp (grown round its buildings) and the field with the village stand side by side
++        int fw, fh, vw, vh, cw = 7, ch = 7;
++        zoneSizeOf(f, b.width(), b.height(), "field", &fw, &fh);
++        villageRoom(f.village, &vw, &vh);
++        if (f.buildings > 0) campSize(f.buildings, f.floorsAbove, &cw, &ch);
++        if (fw < vw || fh < vh || cw + fw + kOpenSideBySide > b.width())
++            add("The camp and a field with the village do not fit side by side: a wider box, fewer houses or fewer buildings in the camp.",
++                "O acampamento e um campo com a vila não cabem lado a lado: uma caixa mais larga, menos casas ou menos construções no acampamento.");
++    }
++    if (f.water && f.lakes >= 2 && f.lakes <= 3 && f.layout >= 0 && f.layout < LayoutCount && !shapeOf(f.layout, b.width(), b.height()).zones.empty()) {
++        // lakes that share a zone stand a quarter of it off its centre on different diagonals: 12 a side for two, 16 for three
++        const std::vector<Lake> ls = lakesOf(f, shapeOf(f.layout, b.width(), b.height()));
++        for (size_t i = 0; i < ls.size(); ++i) {
++            int k = 0;
++            for (const Lake &l : ls) k += l.zone == ls[i].zone;
++            bool firstOfZone = true;
++            for (size_t j = 0; j < i; ++j) firstOfZone = firstOfZone && ls[j].zone != ls[i].zone;
++            if (k < 2 || !firstOfZone) continue;
++            int zw, zh;
++            zoneSizeOf(f, b.width(), b.height(), ls[i].zone, &zw, &zh);
++            const int need = k == 2 ? 12 : 16;
++            if (zw < need || zh < need)
++                add(std::to_string(k) + " lakes share zone " + ls[i].zone + " of " + std::to_string(zw) + " x " + std::to_string(zh) + ": it takes "
++                        + std::to_string(need) + " x " + std::to_string(need) + " to keep them apart (a bigger box or fewer lakes).",
++                    std::to_string(k) + " lagos dividem a zona " + ls[i].zone + " de " + std::to_string(zw) + " x " + std::to_string(zh) + ": precisa de "
++                        + std::to_string(need) + " x " + std::to_string(need) + " para mantê-los separados (uma caixa maior ou menos lagos).");
++        }
+     }
+     if (f.buildings < 0 || f.buildings > 2) add("Buildings: 0-2.", "Construções: 0-2.");
+     if (f.floorsAbove < 0 || f.floorsAbove > 2) add("Floors above: 0-2.", "Andares acima: 0-2.");
+@@ -499,7 +761,8 @@ inline std::string planJson(const Form &f, const Box &b)
+     // the size of a zone as the plan writes it: a grade, or two numbers for a grown camp or a plateau's field
+     auto pair = [](int w, int h) { return "[" + std::to_string(w) + ", " + std::to_string(h) + "]"; };
+     std::vector<std::string> sizes;
+-    std::string first, last, firstPlace;
++    std::string first, firstPlace, firstSize;
++    const int deepAt = deepZoneIndex(f, s);
+     for (const Zone &z : s.zones) {
+         std::string size = std::string("\"") + grades()[z.grade].name + "\"";
+         const bool camp = std::string(z.role) == "camp";
+@@ -507,18 +770,25 @@ inline std::string planJson(const Form &f, const Box &b)
+             int w, h;
+             campSize(f.buildings, f.floorsAbove, &w, &h);
+             size = pair(w, h) + ", \"shape\": \"room\"";
+-        } else if (!camp && f.plateau && f.layout == Open) {
++        } else if (!camp && openCrowded(f)) {
++            // phase 3 (O865): the Open field shares its room with a plateau, a village or lakes
++            int w, h;
++            crowdedField(f, b.width(), b.height(), &w, &h);
++            size = pair(w, h) + ", \"shape\": \"room\", \"ragged\": true";
++        } else if (!camp && f.plateau && z.id == plateauZone(f.layout)) {
+             int w, h;
+-            plateauField(b.width(), b.height(), &w, &h);
++            plateauRoom(f, b.width(), b.height(), &w, &h);
++            size = pair(w, h) + ", \"shape\": \"room\", \"ragged\": true";
++        } else if (!camp && f.village > 0 && z.id == villageZone(f.layout)) {
++            int w, h;
++            villageZoneSize(f, b.width(), b.height(), &w, &h);
+             size = pair(w, h) + ", \"shape\": \"room\", \"ragged\": true";
+         }
+         sizes.push_back(size);
+-        if (!camp) {
+-            if (first.empty()) {
+-                first = z.id;
+-                firstPlace = z.place;
+-            }
+-            last = z.id;
++        if (static_cast<int>(sizes.size()) - 1 == deepAt) {
++            first = z.id;
++            firstPlace = z.place;
++            firstSize = size;
+         }
+     }
+     o += "  \"zones\": [\n";
+@@ -530,8 +800,9 @@ inline std::string planJson(const Form &f, const Box &b)
+         o += i + 1 < s.zones.size() || f.floors == 2 ? "},\n" : "}\n";
+     }
+     if (f.floors == 2) {
+-        // the floor below: a ragged zone under the first hunt zone, its size without a shape
+-        std::string size = s.zones.size() > 1 ? sizes[1] : std::string("\"small\"");
++        // the floor below: a ragged zone under the first hunt zone (O865: the first without the plateau or the village),
++        // its size without a shape
++        std::string size = deepAt > 0 ? firstSize : std::string("\"small\"");
+         size = size.substr(0, size.find(", \"shape\""));
+         o += "    {\"id\": \"deep\", \"floor\": 2, \"size\": " + size + ", \"place\": \"" + firstPlace + "\", \"ragged\": true}\n";
+     }
+@@ -543,19 +814,43 @@ inline std::string planJson(const Form &f, const Box &b)
+     }
+     o += "  ],\n";
+     if (f.floors == 2) o += "  \"connections\": [{\"type\": \"stairs\", \"from\": " + jsonString(first) + ", \"to\": \"deep\"}],\n";
+-    if (f.water) o += "  \"water\": {\"lakes\": [{\"zone\": " + jsonString(last) + ", \"radius\": [2, 3]}]},\n";
+-    if (f.plateau) o += "  \"plateaus\": {\"count\": 1, \"size\": [8, 10], \"height\": 1, \"ramps\": 1, \"zones\": [" + jsonString(first) + "]},\n";
+-    if (f.buildings > 0) {
++    if (f.water) {
++        // phase 3 (O865): 1-3 lakes, each in a zone of its own where one is free; one lake writes what phase 2 wrote
++        const std::vector<Lake> ls = lakesOf(f, s);
++        o += "  \"water\": {\"lakes\": [";
++        for (size_t i = 0; i < ls.size(); ++i) {
++            o += std::string(i ? ", " : "") + "{\"zone\": " + jsonString(ls[i].zone) + ", \"radius\": [2, 3]";
++            if (ls[i].place[0]) o += std::string(", \"place\": \"") + ls[i].place + "\"";
++            o += "}";
++        }
++        o += "]},\n";
++    }
++    if (f.plateau) {
++        // phase 3 (O865): height 2 takes the planner's least footprint for a second tier (17 a side)
++        const bool two = f.plateauHeight >= 2;
++        o += std::string("  \"plateaus\": {\"count\": 1, \"size\": ") + (two ? "[17, 19]" : "[8, 10]") + ", \"height\": " + (two ? "2" : "1")
++             + ", \"ramps\": 1, \"zones\": [" + jsonString(plateauZone(f.layout)) + "]},\n";
++    }
++    if (f.buildings > 0 || f.village > 0) {
+         const BuildingShape bs = buildingShape(f.floorsAbove);
+-        o += "  \"buildings\": [\n";
++        std::vector<std::string> rows;
+         for (int i = 0; i < f.buildings; ++i)
+-            o += "    {\"id\": \"b" + std::to_string(i + 1) + "\", \"kind\": \"" + bs.kind + "\", \"zone\": \"camp\", \"floors_above\": "
+-                 + std::to_string(f.floorsAbove) + ", \"size\": " + pair(bs.w, bs.h) + (i + 1 < f.buildings ? "},\n" : "}\n");
++            rows.push_back("    {\"id\": \"b" + std::to_string(i + 1) + "\", \"kind\": \"" + bs.kind + "\", \"zone\": \"camp\", \"floors_above\": "
++                           + std::to_string(f.floorsAbove) + ", \"size\": " + pair(bs.w, bs.h));
++        // phase 3 (O865): the village's houses, one floor each, in their hunt zone
++        for (int i = 0; i < f.village; ++i)
++            rows.push_back("    {\"id\": \"v" + std::to_string(i + 1) + "\", \"kind\": \"house\", \"zone\": " + jsonString(villageZone(f.layout))
++                           + ", \"floors_above\": 0, \"size\": [6, 6]");
++        o += "  \"buildings\": [\n";
++        for (size_t i = 0; i < rows.size(); ++i) o += rows[i] + (i + 1 < rows.size() ? "},\n" : "}\n");
+         o += "  ],\n";
+     }
+     o += "  \"entry\": {\"zone\": \"camp\"},\n";
+     if (!phase2(f))
+         o += "  \"notes\": \"Made by the map editor's Generate here (O861): no spawns; add them with Spawn fill.\"\n";
++    else if (phase3(f))
++        o += std::string("  \"notes\": \"Made by the map editor's Generate here (O861, O862, O865): ")
++             + (f.spawns ? "spawns from the bounty pool.\"\n" : "no spawns; add them with Spawn fill.\"\n");
+     else if (f.spawns)
+         o += "  \"notes\": \"Made by the map editor's Generate here (O861, O862): spawns from the bounty pool.\"\n";
+     else
+@@ -610,8 +905,10 @@ inline std::string extrasText(const Form &f, bool pt)
+ {
+     std::vector<std::string> parts;
+     if (f.spawns) parts.push_back(pt ? "monstros do pool" : "spawns of the pool");
+-    if (f.water) parts.push_back(pt ? "um lago" : "a lake");
+-    if (f.plateau) parts.push_back(pt ? "um planalto" : "a plateau");
++    const int lakes = std::clamp(f.lakes, 1, 3);
++    if (f.water) parts.push_back(lakes == 1 ? (pt ? "um lago" : "a lake") : std::to_string(lakes) + (pt ? " lagos" : " lakes"));
++    if (f.plateau) parts.push_back(f.plateauHeight >= 2 ? (pt ? "um planalto de altura 2" : "a plateau of height 2") : (pt ? "um planalto" : "a plateau"));
++    if (f.village > 0) parts.push_back(pt ? "uma vila de " + std::to_string(f.village) + " casas" : "a village of " + std::to_string(f.village) + " houses");
+     if (f.buildings > 0) {
+         const bool shop = std::string(buildingShape(f.floorsAbove).kind) == "shop";
+         std::string t = std::to_string(f.buildings) + " ";
+diff --git a/editor/map/mapview_cindersgenhere.cpp b/editor/map/mapview_cindersgenhere.cpp
+index 92b5efe..d1efac0 100644
+--- a/editor/map/mapview_cindersgenhere.cpp
++++ b/editor/map/mapview_cindersgenhere.cpp
+@@ -7,7 +7,8 @@
+ // regions (O853) keep their tiles. Phase 2 (O862, patch 0104): the form adds spawns of the bounty pool, a lake, a
+ // plateau, buildings with floors above and a second floor; server/tools/generate_here.py beside world_gen.py runs in
+ // place of area_planner.py (seed retries, --spawns), the floor below is emptied too, and the import takes the spawn
+-// file with spawns and the house file with buildings.
++// file with spawns and the house file with buildings. Phase 3 (O865, patch 0105): a plateau of height 2 in any layout,
++// 1-3 lakes and a village of houses in a hunt zone (the house file comes in with a village too).
+ #include "mapview.h"
+ #include "cindersgenhere.h"
+ #include "cindersworldgen.h"
+@@ -90,6 +91,10 @@ cgh::Form hereForm(const QVariantMap &m)
+     f.buildings = m.value(QStringLiteral("buildings"), f.buildings).toInt();
+     f.floorsAbove = m.value(QStringLiteral("floorsAbove"), f.floorsAbove).toInt();
+     f.floors = m.value(QStringLiteral("floors"), f.floors).toInt();
++    // phase 3 (O865, patch 0105)
++    f.plateauHeight = m.value(QStringLiteral("plateauHeight"), f.plateauHeight).toInt();
++    f.lakes = m.value(QStringLiteral("lakes"), f.lakes).toInt();
++    f.village = m.value(QStringLiteral("village"), f.village).toInt();
+     return f;
+ }
+ 
+@@ -175,7 +180,7 @@ cgh::Box boxFrom(const QVariantMap &m, bool *sameFloor)
+ } // namespace
+ 
+ // form: biome, layout, levelLo, levelHi, seed, name, id, repoDir, python; phase 2 (O862): spawns, water, plateau,
+-// buildings, floorsAbove, floors
++// buildings, floorsAbove, floors; phase 3 (O865): plateauHeight, lakes, village
+ QVariantMap MapView::cindersGenHerePreview(const QVariantMap &form)
+ {
+     const cgh::Form f = hereForm(form);
+@@ -241,7 +246,7 @@ QVariantMap MapView::cindersGenHereStart(const QVariantMap &form)
+     j.box = b;
+     j.clearBox = form.value(QStringLiteral("clearBox"), true).toBool();
+     j.clearZ = cgh::clearFloors(f, b.z);
+-    j.houses = f.buildings > 0;
++    j.houses = f.buildings > 0 || f.village > 0;
+     j.spawns = f.spawns;
+     j.otbm = QDir(outDir).filePath(QString::fromStdString(cgh::otbmFileName(id)));
+     QProcess *proc = new QProcess(this);
+diff --git a/editor/qml/dialogs/CindersGenHereDialog.qml b/editor/qml/dialogs/CindersGenHereDialog.qml
+index 967849b..267184d 100644
+--- a/editor/qml/dialogs/CindersGenHereDialog.qml
++++ b/editor/qml/dialogs/CindersGenHereDialog.qml
+@@ -19,7 +19,7 @@ DmeDialog {
+ 
+     title: mapCtrl.cindersRuleLabel("generateHere")
+     width: 540
+-    height: 660
++    height: 740
+     movable: true
+     modal: false
+     dim: false
+@@ -41,6 +41,10 @@ DmeDialog {
+         property int buildings: 0
+         property int floorsAbove: 0
+         property int floors: 1
++        // phase 3 (O865)
++        property int plateauHeight: 1
++        property int lakes: 1
++        property int village: 0
+     }
+     // the Python and the repository folder of New world and the room library
+     Settings {
+@@ -69,6 +73,9 @@ DmeDialog {
+             buildings: saved.buildings,
+             floorsAbove: saved.floorsAbove,
+             floors: saved.floors,
++            plateauHeight: saved.plateauHeight,
++            lakes: saved.lakes,
++            village: saved.village,
+             python: world.python,
+             repoDir: library.repoDir
+         };
+@@ -117,7 +124,7 @@ DmeDialog {
+             wrapMode: Text.WordWrap
+             color: "#8b949e"
+             font.pixelSize: 10
+-            text: "Select a box on one floor (24 x 24 to 200 x 200). The area planner makes a hunt there: a camp (protection zone) and hunt zones joined by paths. Add monsters of the pool, a lake, a plateau, buildings or a floor below if you like. (Selecione uma caixa em um andar; o planejador faz uma hunt ali, com monstros, lago, planalto, construções ou um andar abaixo se quiser.)"
++            text: "Select a box on one floor (24 x 24 to 200 x 200). The area planner makes a hunt there: a camp (protection zone) and hunt zones joined by paths. Add monsters of the pool, lakes, a plateau, buildings, a village or a floor below if you like. (Selecione uma caixa em um andar; o planejador faz uma hunt ali, com monstros, lagos, planalto, construções, vila ou um andar abaixo se quiser.)"
+         }
+         Row {
+             spacing: 6
+@@ -189,7 +196,7 @@ DmeDialog {
+                 onToggled: { saved.spawns = checked; dialog.refresh(); }
+             }
+             CheckBox {
+-                text: "A lake (Um lago)"
++                text: "Lakes (Lagos)"
+                 checked: saved.water
+                 onToggled: { saved.water = checked; dialog.refresh(); }
+             }
+@@ -216,6 +223,38 @@ DmeDialog {
+                 onValueModified: { saved.floorsAbove = value; dialog.refresh(); }
+             }
+         }
++        // phase 3 (O865): the plateau's height, the lakes and a village in a hunt zone
++        Row {
++            spacing: 6
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Plateau height (Altura)"; color: "#c9d1d9" }
++            SpinBox {
++                from: 1
++                to: 2
++                enabled: saved.plateau
++                value: saved.plateauHeight
++                onValueModified: { saved.plateauHeight = value; dialog.refresh(); }
++            }
++            Text { anchors.verticalCenter: parent.verticalCenter; text: "Lakes (Lagos)"; color: "#c9d1d9" }
++            SpinBox {
++                from: 1
++                to: 3
++                enabled: saved.water
++                value: saved.lakes
++                onValueModified: { saved.lakes = value; dialog.refresh(); }
++            }
++        }
++        Row {
++            spacing: 6
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Village (Vila)"; color: "#c9d1d9" }
++            SpinBox {
++                from: 0
++                to: 4
++                value: saved.village
++                // 1 is not a village: stepping onto it goes on to 2, or back to 0
++                onValueModified: { saved.village = value === 1 ? (saved.village === 0 ? 2 : 0) : value; value = saved.village; dialog.refresh(); }
++            }
++            Text { anchors.verticalCenter: parent.verticalCenter; text: "houses in a hunt zone, 0 or 2-4 (casas numa zona de caça)"; color: "#8b949e"; font.pixelSize: 10 }
++        }
+         CheckBox {
+             text: "A second floor below (Um segundo andar abaixo)"
+             checked: saved.floors === 2

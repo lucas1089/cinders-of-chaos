@@ -1,0 +1,590 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sat, 5 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Link hunts: a chain of 2-8 hunt zones in one run
+
+Link hunts (O862) joined two areas. It now also takes a chain: hunt
+zones typed in order ("1, 3, 4", the numbers of the zone list) or the
+parts of a selection, ordered from the end farthest from the middle,
+each next the nearest. Each area and the next get a hole, a cave one
+floor below and the ladders, the way one link joins two.
+
+The core adds the zone list reader, the order, each link's spots, the
+errors (the form's once, each link's named "Link k:"), the floor below
+round every cave and the request (schema cinders-link-hunts-chain/1).
+link_hunts.py compiles the links in turn: the caves made before a link
+are busy for it and a spot next to a hole made before it is dropped,
+so a middle area gets two holes apart. One OTBM, imported as one undo
+step; the result names two holes and ladders a link.
+---
+ editor/core/cinderslinkhunts.h                | 213 +++++++++++++++++-
+ editor/map/mapview_cinderslinkhunts.cpp       | 138 ++++++++----
+ editor/qml/dialogs/CindersLinkHuntsDialog.qml |  30 ++-
+ 3 files changed, 334 insertions(+), 47 deletions(-)
+
+diff --git a/editor/core/cinderslinkhunts.h b/editor/core/cinderslinkhunts.h
+index db6168d..cf4c987 100644
+--- a/editor/core/cinderslinkhunts.h
++++ b/editor/core/cinderslinkhunts.h
+@@ -8,6 +8,8 @@
+ // world_gen's own test and writes one OTBM at the map's positions, imported with no offset in the merge mode as one
+ // undo step. No Qt here: mapeditor/tools/linkhunts_core_test.cpp tests it, and its --write mode writes
+ // mapeditor/tools/link_hunts_vectors.json, whose requests mapeditor/tools/link_hunts_test.py runs with the real tool.
++// From O865 (patch 0107) a chain of 2-8 areas (hunt zones typed in order, or a selection's parts in a nearest-next
++// order) is linked in one run: a cave between each area and the next, one request, one OTBM, one undo step.
+ #ifndef CINDERS_LINKHUNTS_H
+ #define CINDERS_LINKHUNTS_H
+ 
+@@ -38,6 +40,7 @@ constexpr int kMinSide = 24;    // link_plan: at least 24 x 24
+ constexpr int kPad = 8;         // link_plan: the cave's box starts 8 tiles west and north of the westmost / northmost spot
+ constexpr int kViewX = 9, kViewY = 7;  // area_plan_core.VIEW: the view frame reaches this far past the cave
+ constexpr int kCollisionMerge = 2;     // Import Map: new tiles go in, a hole tile adds its hole to the hunt tile
++constexpr int kMaxChainLinks = 7;      // a chain of at most 8 areas (O865)
+ 
+ // ------------------------------------------------------------------------------------------------ the floor
+ 
+@@ -312,6 +315,7 @@ struct Result {
+     int caveZ = 0;
+     int tiles = 0, frame = 0;
+     long long seed = 0;
++    int links = 1;  // a chain (O865): its caves, two holes and two ladders each
+ };
+ 
+ inline Result parseResult(const std::string &text)
+@@ -340,9 +344,11 @@ inline Result parseResult(const std::string &text)
+     r.tiles = v.intOr("tiles", 0);
+     r.frame = v.intOr("frame", 0);
+     r.seed = static_cast<long long>(v.numberOr("seed", 0));
+-    if (r.ok && (r.holes.size() != 2 || r.ladders.size() != 2 || r.otbm.empty())) {
++    r.links = std::clamp(v.intOr("links", 1), 1, kMaxChainLinks);
++    const size_t ends = static_cast<size_t>(2 * r.links);
++    if (r.ok && (r.holes.size() != ends || r.ladders.size() != ends || r.otbm.empty())) {
+         r.ok = false;
+-        r.error = "result.json names no two holes and ladders";
++        r.error = r.links == 1 ? "result.json names no two holes and ladders" : "result.json names no hole and ladder at each end of each cave";
+     }
+     // an OTBM name is a file name in the output folder, never a path
+     if (r.otbm.find('/') != std::string::npos || r.otbm.find('\\') != std::string::npos || r.otbm.find("..") != std::string::npos) {
+@@ -372,6 +378,16 @@ inline std::string doneText(const Result &r, bool pt)
+ {
+     if (!r.ok) return pt ? "A ligação falhou: " + r.error : "The link failed: " + r.error;
+     auto at = [](const Pos &p) { return std::to_string(p.x) + "," + std::to_string(p.y) + "," + std::to_string(p.z); };
++    if (r.links > 1) {
++        std::string list;
++        for (size_t i = 0; i < r.holes.size(); ++i) list += (i ? " " : "") + at(r.holes[i]);
++        const std::string n = std::to_string(r.links);
++        if (pt)
++            return n + " cavernas: buracos em " + list + ", escadas abaixo; " + std::to_string(r.tiles) + " pisos de caverna (semente "
++                   + std::to_string(r.seed) + "). Ctrl+Z desfaz.";
++        return n + " caves: holes at " + list + ", ladders below; " + std::to_string(r.tiles) + " cave tiles (seed "
++               + std::to_string(r.seed) + "). Ctrl+Z undoes.";
++    }
+     if (pt)
+         return "Buracos em " + at(r.holes[0]) + " e " + at(r.holes[1]) + ", escadas abaixo; caverna de " + std::to_string(r.tiles)
+                + " pisos (semente " + std::to_string(r.seed) + "). Ctrl+Z desfaz.";
+@@ -379,6 +395,199 @@ inline std::string doneText(const Result &r, bool pt)
+            + " tiles (seed " + std::to_string(r.seed) + "). Ctrl+Z undoes.";
+ }
+ 
++// ------------------------------------------------------------------------------------------------ a chain (O865)
++
++// A chain of 2-8 areas (hunt zones in the order typed, or the parts of a selection) is linked in one run: a hole, a
++// cave and the ladders between each area and the next, the way one link joins two. The middle areas get two holes,
++// apart; the caves do not cover each other. One request (schema cinders-link-hunts-chain/1), one OTBM, one undo step.
++
++constexpr int kMaxChain = kMaxChainLinks + 1;
++
++inline Label chainLabel() { return {"A chain of hunts", "Uma corrente de hunts"}; }
++
++// "1, 3, 4" (the numbers of the zone list, from 1) -> indices from 0; *bad: a word that is no number of the list, or a
++// number twice
++inline std::vector<int> parseZoneList(const std::string &text, int count, std::string *bad)
++{
++    std::vector<int> out;
++    bad->clear();
++    std::string word;
++    auto take = [&]() {
++        if (word.empty()) return;
++        bool digits = word.size() <= 4;
++        for (char c : word) digits = digits && c >= '0' && c <= '9';
++        const int n = digits ? std::atoi(word.c_str()) : 0;
++        if (n < 1 || n > count || std::find(out.begin(), out.end(), n - 1) != out.end()) {
++            if (bad->empty()) *bad = word;
++        } else {
++            out.push_back(n - 1);
++        }
++        word.clear();
++    };
++    for (char c : text) {
++        if (c == ',' || c == ';' || c == ' ' || c == '\t') take();
++        else word += c;
++    }
++    take();
++    return out;
++}
++
++// the order a chain of selection parts takes: from the part farthest from the middle of all, each next one the nearest
++// not taken (ties: the lower index); centres of the parts
++inline std::vector<int> chainOrder(const std::vector<Pos> &centres)
++{
++    std::vector<int> out;
++    const int n = static_cast<int>(centres.size());
++    if (n == 0) return out;
++    long long sx = 0, sy = 0;
++    for (const Pos &c : centres) {
++        sx += c.x;
++        sy += c.y;
++    }
++    const long long mx = sx / n, my = sy / n;
++    auto d2 = [](long long ax, long long ay, long long bx, long long by) { return (ax - bx) * (ax - bx) + (ay - by) * (ay - by); };
++    int first = 0;
++    for (int i = 1; i < n; ++i)
++        if (d2(centres[static_cast<size_t>(i)].x, centres[static_cast<size_t>(i)].y, mx, my)
++            > d2(centres[static_cast<size_t>(first)].x, centres[static_cast<size_t>(first)].y, mx, my))
++            first = i;
++    std::vector<bool> taken(static_cast<size_t>(n), false);
++    out.push_back(first);
++    taken[static_cast<size_t>(first)] = true;
++    while (static_cast<int>(out.size()) < n) {
++        const Pos &at = centres[static_cast<size_t>(out.back())];
++        int best = -1;
++        for (int i = 0; i < n; ++i) {
++            if (taken[static_cast<size_t>(i)]) continue;
++            if (best < 0 || d2(centres[static_cast<size_t>(i)].x, centres[static_cast<size_t>(i)].y, at.x, at.y)
++                                < d2(centres[static_cast<size_t>(best)].x, centres[static_cast<size_t>(best)].y, at.x, at.y))
++                best = i;
++        }
++        out.push_back(best);
++        taken[static_cast<size_t>(best)] = true;
++    }
++    return out;
++}
++
++// the spots of a chain's links: link k joins area k + 1 and area k + 2 of the grid (areas numbered from 1 in chain
++// order); each link's Inputs as one pair's
++struct ChainLink {
++    std::vector<Pos> a, b;
++    Inputs in;
++};
++
++inline std::vector<ChainLink> chainLinks(const Grid &g, int areas)
++{
++    std::vector<ChainLink> out;
++    std::vector<Pos> centre(static_cast<size_t>(areas) + 1);
++    for (int k = 1; k <= areas; ++k) centre[static_cast<size_t>(k)] = centreOf(g, k);
++    for (int k = 1; k < areas; ++k) {
++        ChainLink l;
++        l.a = spots(g, k, centre[static_cast<size_t>(k + 1)]);
++        l.b = spots(g, k + 1, centre[static_cast<size_t>(k)]);
++        l.in.areas = 2;
++        l.in.z = g.z;
++        l.in.spotsA = l.a.size();
++        l.in.spotsB = l.b.size();
++        if (!l.a.empty()) l.in.bestA = l.a.front();
++        if (!l.b.empty()) l.in.bestB = l.b.front();
++        out.push_back(std::move(l));
++    }
++    return out;
++}
++
++// the errors of a chain: 2-8 areas on one floor, the form's own errors once, then each link's (named "Link k: ")
++inline std::vector<Message> chainErrors(const Form &f, int areas, bool sameFloor, int z, const std::vector<ChainLink> &links)
++{
++    std::vector<Message> out;
++    if (areas < 2 || areas > kMaxChain) {
++        out.push_back({"A chain takes 2-8 areas (it has " + std::to_string(areas) + ").",
++                       "Uma corrente leva 2-8 áreas (ela tem " + std::to_string(areas) + ")."});
++        return out;
++    }
++    if (!sameFloor) {
++        out.push_back({"The areas must lie on one floor.", "As áreas devem estar em um andar só."});
++        return out;
++    }
++    // the form and the floor: one pair's errors with spots that raise none
++    Inputs plain;
++    plain.areas = 2;
++    plain.z = z;
++    plain.spotsA = plain.spotsB = 1;
++    plain.bestA = plain.bestB = {1000, 1000, z};
++    out = errors(f, plain);
++    // each link: one pair's errors with a form that raises none
++    const Form good;
++    for (size_t k = 0; k < links.size(); ++k) {
++        Inputs in = links[k].in;
++        in.areas = 2;
++        in.sameFloor = true;
++        in.z = std::clamp(z, 0, 14);
++        const std::string n = std::to_string(k + 1);
++        for (const Message &m : errors(good, in)) out.push_back({"Link " + n + ": " + m.en, "Ligação " + n + ": " + m.pt});
++    }
++    return out;
++}
++
++// the floor below round every cave of the chain: the union of each link's busyRect
++inline Rect chainBusyRect(const std::vector<ChainLink> &links)
++{
++    Rect u;
++    bool any = false;
++    for (const ChainLink &l : links) {
++        if (l.a.empty() || l.b.empty()) continue;
++        const Rect r = busyRect(caveRect(l.in.bestA, l.in.bestB));
++        if (!any) {
++            u = r;
++            any = true;
++            continue;
++        }
++        const int x1 = std::max(u.x0 + u.w, r.x0 + r.w), y1 = std::max(u.y0 + u.h, r.y0 + r.h);
++        u.x0 = std::min(u.x0, r.x0);
++        u.y0 = std::min(u.y0, r.y0);
++        u.w = x1 - u.x0;
++        u.h = y1 - u.y0;
++    }
++    return u;
++}
++
++// the request of server/tools/link_hunts.py for a chain (schema cinders-link-hunts-chain/1): the pair's keys with
++// "links": [{"a": [...], "b": [...]}, ...] in chain order in place of a and b
++inline std::string chainRequestJson(const Form &f, int z, const std::vector<ChainLink> &links, const Rect &busy,
++                                    const std::vector<std::string> &rows, int clientPair)
++{
++    const std::string pair = requestJson(f, z, {}, {}, busy, rows, clientPair);
++    std::string o = pair;
++    const std::string schemaOld = "\"cinders-link-hunts/1\"";
++    o.replace(o.find(schemaOld), schemaOld.size(), "\"cinders-link-hunts-chain/1\"");
++    const std::string ab = "  \"a\": [],\n  \"b\": [],\n";
++    auto list = [](const std::vector<Pos> &ps) {
++        std::string s = "[";
++        for (size_t i = 0; i < ps.size() && i < static_cast<size_t>(kMaxSpots); ++i)
++            s += (i ? ", [" : "[") + std::to_string(ps[i].x) + ", " + std::to_string(ps[i].y) + "]";
++        return s + "]";
++    };
++    std::string ls = "  \"links\": [\n";
++    for (size_t k = 0; k < links.size(); ++k)
++        ls += "    {\"a\": " + list(links[k].a) + ", \"b\": " + list(links[k].b) + (k + 1 < links.size() ? "},\n" : "}\n");
++    ls += "  ],\n";
++    o.replace(o.find(ab), ab.size(), ls);
++    return o;
++}
++
++inline std::string chainSummary(const Form &f, const std::vector<ChainLink> &links, bool pt)
++{
++    namespace gh = cinders_genhere;
++    const gh::Biome &biome = gh::biomes()[static_cast<size_t>(std::clamp(f.biome, 0, static_cast<int>(gh::biomes().size()) - 1))];
++    const std::string n = std::to_string(links.size() + 1), caves = std::to_string(links.size());
++    const std::string below = links.empty() ? std::string("?") : std::to_string(links.front().in.z + 1);
++    if (pt)
++        return "Uma corrente de " + n + " áreas: " + caves + " cavernas de " + std::string(biome.pt) + " no andar " + below
++               + ", um buraco e uma escada em cada ponta, dois buracos nas áreas do meio.";
++    return "A chain of " + n + " areas: " + caves + " " + std::string(biome.en) + " caves on floor " + below
++           + ", a hole and a ladder at each end of each, two holes in the middle areas.";
++}
++
+ } // namespace cinders_linkhunts
+ 
+ #endif
+diff --git a/editor/map/mapview_cinderslinkhunts.cpp b/editor/map/mapview_cinderslinkhunts.cpp
+index bba90e6..cf2acfb 100644
+--- a/editor/map/mapview_cinderslinkhunts.cpp
++++ b/editor/map/mapview_cinderslinkhunts.cpp
+@@ -5,7 +5,8 @@
+ // world_gen.py, found like New world's generator) compiles the cave in a folder of its own under the temp folder, as a
+ // separate process with a Cancel that stops the whole tree (mapview_cindersproc_p.h). When it ends well, the written
+ // OTBM is imported with no offset in the merge mode: the cave and frame tiles are new, each hole tile adds its hole to
+-// the hunt tile; one undo step.
++// the hunt tile; one undo step. A chain (O865): 2-8 areas (hunt zones typed in order, or a selection's parts in a
++// nearest-next order) in one run, a cave between each area and the next, one OTBM, one undo step.
+ #include "mapview.h"
+ #include "mapview_cinders_p.h"
+ #include "cinderslinkhunts.h"
+@@ -132,11 +133,15 @@ void linkRead(LinkJob &j)
+ } // namespace
+ 
+ // the two areas, their hole spots and the floor they lie on (form: source "zones" with zoneA and zoneB, or
+-// "selection"); *why names a reason when there are not two areas to look at
++// "selection"); a chain (O865): source "chainZones" with zoneList ("1, 3, 4"), or "chainSelection"; *why names a
++// reason when there are no areas to look at
+ struct CindersLinkAreas {
+     clh::Inputs in;
+     std::vector<clh::Pos> a, b;
+     QString why;
++    bool chain = false;
++    int chainAreas = 0;
++    std::vector<clh::ChainLink> links;
+ };
+ 
+ CindersLinkAreas MapView::cindersLinkAreas(const QVariantMap &form)
+@@ -147,62 +152,97 @@ CindersLinkAreas MapView::cindersLinkAreas(const QVariantMap &form)
+         return out;
+     }
+     std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
+-    // the cells of each area
+-    std::vector<clh::Pos> cellsA, cellsB;
++    const QString source = form.value(QStringLiteral("source")).toString();
++    out.chain = source == QLatin1String("chainZones") || source == QLatin1String("chainSelection");
++    // the cells of each area, in link order
++    std::vector<std::vector<clh::Pos>> cells;
+     int z = m_navigationController.floor();
+-    if (form.value(QStringLiteral("source")).toString() == QLatin1String("zones")) {
++    if (source == QLatin1String("zones") || source == QLatin1String("chainZones")) {
+         CindersRuleState &st = cindersState();
+-        const int ia = form.value(QStringLiteral("zoneA"), -1).toInt(), ib = form.value(QStringLiteral("zoneB"), -1).toInt();
+         const int count = static_cast<int>(st.zones.size());
+-        if (ia < 0 || ib < 0 || ia >= count || ib >= count || ia == ib) {
+-            out.in.areas = ia >= 0 && ia < count ? 1 : 0;
+-            return out;
++        std::vector<int> picked;
++        if (out.chain) {
++            std::string bad;
++            picked = clh::parseZoneList(form.value(QStringLiteral("zoneList")).toString().toStdString(), count, &bad);
++            if (!bad.empty()) {
++                out.why = QStringLiteral("\"%1\" is no zone of the list, or comes twice (não é uma zona da lista, ou vem duas vezes).")
++                              .arg(QString::fromStdString(bad));
++                return out;
++            }
++        } else {
++            const int ia = form.value(QStringLiteral("zoneA"), -1).toInt(), ib = form.value(QStringLiteral("zoneB"), -1).toInt();
++            if (ia < 0 || ib < 0 || ia >= count || ib >= count || ia == ib) {
++                out.in.areas = ia >= 0 && ia < count ? 1 : 0;
++                return out;
++            }
++            picked = {ia, ib};
+         }
+-        out.in.areas = 2;
+-        const chz::Zone &za = st.zones[static_cast<size_t>(ia)], &zb = st.zones[static_cast<size_t>(ib)];
+-        if (za.floors.empty() || zb.floors.empty()) {
+-            out.in.areas = za.floors.empty() ? 0 : 1;
++        out.in.areas = out.chainAreas = static_cast<int>(picked.size());
++        if (out.chain && (picked.size() < 2 || picked.size() > static_cast<size_t>(clh::kMaxChain))) return out;
++        const chz::Zone &first = st.zones[static_cast<size_t>(picked.front())];
++        if (first.floors.empty()) {
++            out.in.areas = out.chainAreas = 0;
+             return out;
+         }
+-        z = za.floors.front();
+-        out.in.sameFloor = std::find(zb.floors.begin(), zb.floors.end(), z) != zb.floors.end();
+-        for (const auto &pair : {std::make_pair(&za, &cellsA), std::make_pair(&zb, &cellsB)}) {
++        z = first.floors.front();
++        for (int index : picked) {
++            const chz::Zone &zn = st.zones[static_cast<size_t>(index)];
++            if (std::find(zn.floors.begin(), zn.floors.end(), z) == zn.floors.end()) out.in.sameFloor = false;
++            cells.emplace_back();
+             int x1, y1, x2, y2;
+-            if (!chz::bounds(*pair.first, x1, y1, x2, y2)) continue;
++            if (!out.in.sameFloor || !chz::bounds(zn, x1, y1, x2, y2)) continue;
+             if (x2 - x1 >= kMaxGrid || y2 - y1 >= kMaxGrid) {
+                 out.why = QStringLiteral("a zone is over %1 tiles a side (uma zona passa de %1 de lado).").arg(kMaxGrid);
+                 return out;
+             }
+             for (int y = y1; y <= y2; ++y)
+                 for (int x = x1; x <= x2; ++x)
+-                    if (chz::contains(*pair.first, x, y, z)) pair.second->push_back({x, y, z});
++                    if (chz::contains(zn, x, y, z)) cells.back().push_back({x, y, z});
+         }
+     } else {
+-        std::vector<clh::Pos> cells;
+-        cells.reserve(static_cast<size_t>(m_selectionController.selected().size()));
+-        for (quint64 key : m_selectionController.selected()) cells.push_back({selX(key), selY(key), selZ(key)});
++        std::vector<clh::Pos> sel;
++        sel.reserve(static_cast<size_t>(m_selectionController.selected().size()));
++        for (quint64 key : m_selectionController.selected()) sel.push_back({selX(key), selY(key), selZ(key)});
+         bool same = true;
+-        const std::vector<std::vector<clh::Pos>> parts = clh::parts(cells, &same);
++        std::vector<std::vector<clh::Pos>> parts = clh::parts(sel, &same);
+         out.in.sameFloor = same;
+-        out.in.areas = same ? static_cast<int>(parts.size()) : (cells.empty() ? 0 : 2);
+-        if (!same || parts.size() != 2) return out;
+-        cellsA = parts[0];
+-        cellsB = parts[1];
+-        z = cellsA.front().z;
++        out.in.areas = out.chainAreas = same ? static_cast<int>(parts.size()) : (sel.empty() ? 0 : 2);
++        if (!same) return out;
++        if (out.chain) {
++            if (parts.size() < 2 || parts.size() > static_cast<size_t>(clh::kMaxChain)) return out;
++            // the parts in a nearest-next order from the end farthest from the middle
++            std::vector<clh::Pos> centres;
++            for (const std::vector<clh::Pos> &part : parts) {
++                long long sx = 0, sy = 0;
++                for (const clh::Pos &p : part) {
++                    sx += p.x;
++                    sy += p.y;
++                }
++                const long long n = static_cast<long long>(part.size());
++                centres.push_back({static_cast<int>(sx / n), static_cast<int>(sy / n), part.front().z});
++            }
++            for (int index : clh::chainOrder(centres)) cells.push_back(parts[static_cast<size_t>(index)]);
++        } else {
++            if (parts.size() != 2) return out;
++            cells = std::move(parts);
++        }
++        z = cells.front().front().z;
+     }
+     out.in.z = z;
+-    if (cellsA.empty() || cellsB.empty() || !out.in.sameFloor || z < 0 || z > 15) return out;
+-    // the grid round both, one tile more for the neighbours
++    if (!out.in.sameFloor || z < 0 || z > 15) return out;
++    for (const std::vector<clh::Pos> &list : cells)
++        if (list.empty()) return out;
++    // the grid round all of them, one tile more for the neighbours
+     int x0 = INT_MAX, y0 = INT_MAX, x1 = INT_MIN, y1 = INT_MIN;
+-    for (const std::vector<clh::Pos> *list : {&cellsA, &cellsB})
+-        for (const clh::Pos &p : *list) {
++    for (const std::vector<clh::Pos> &list : cells)
++        for (const clh::Pos &p : list) {
+             x0 = std::min(x0, p.x);
+             y0 = std::min(y0, p.y);
+             x1 = std::max(x1, p.x);
+             y1 = std::max(y1, p.y);
+         }
+     if (x1 - x0 + 3 > kMaxGrid * 2 || y1 - y0 + 3 > kMaxGrid * 2) {
+-        out.why = QStringLiteral("the two areas are too far apart (as duas áreas estão longe demais).");
++        out.why = QStringLiteral("the areas are too far apart (as áreas estão longe demais).");
+         return out;
+     }
+     clh::Grid g;
+@@ -219,9 +259,14 @@ CindersLinkAreas MapView::cindersLinkAreas(const QVariantMap &form)
+         for (int y = g.y0; y < g.y0 + g.h; ++y)
+             for (int x = g.x0; x < g.x0 + g.w; ++x)
+                 if (locks.locked(x, y, z)) g.avoid[g.at(x, y)] = 1;
+-    for (const clh::Pos &p : cellsA) g.area[g.at(p.x, p.y)] = 1;
+-    for (const clh::Pos &p : cellsB)
+-        if (g.area[g.at(p.x, p.y)] == 0) g.area[g.at(p.x, p.y)] = 2;
++    // area k + 1 for the k-th; a cell of two areas stays with the first
++    for (size_t k = 0; k < cells.size(); ++k)
++        for (const clh::Pos &p : cells[k])
++            if (g.area[g.at(p.x, p.y)] == 0) g.area[g.at(p.x, p.y)] = static_cast<uint8_t>(k + 1);
++    if (out.chain) {
++        out.links = clh::chainLinks(g, static_cast<int>(cells.size()));
++        return out;
++    }
+     out.a = clh::spots(g, 1, clh::centreOf(g, 2));
+     out.b = clh::spots(g, 2, clh::centreOf(g, 1));
+     out.in.spotsA = out.a.size();
+@@ -239,7 +284,13 @@ QVariantMap MapView::cindersLinkHuntsLists()
+     return {{QStringLiteral("biomes"), biomeNames}, {QStringLiteral("zones"), zoneNames}};
+ }
+ 
+-// form: source, zoneA, zoneB, biome, levelLo, levelHi, seed, name, id, repoDir, python
++// the form's errors: a pair's, or a chain's (O865)
++static std::vector<clh::Message> linkErrors(const clh::Form &f, const CindersLinkAreas &areas)
++{
++    return areas.chain ? clh::chainErrors(f, areas.chainAreas, areas.in.sameFloor, areas.in.z, areas.links) : clh::errors(f, areas.in);
++}
++
++// form: source, zoneA, zoneB, zoneList, biome, levelLo, levelHi, seed, name, id, repoDir, python
+ QVariantMap MapView::cindersLinkHuntsPreview(const QVariantMap &form)
+ {
+     const clh::Form f = linkForm(form);
+@@ -247,11 +298,13 @@ QVariantMap MapView::cindersLinkHuntsPreview(const QVariantMap &form)
+     QStringList errors;
+     if (!areas.why.isEmpty()) errors << areas.why;
+     else
+-        for (const clh::Message &m : clh::errors(f, areas.in)) errors << both(m.en, m.pt);
++        for (const clh::Message &m : linkErrors(f, areas)) errors << both(m.en, m.pt);
+     QString tool;
+     const cwg::Runtime rt = linkRuntime(form, &tool);
+     return {{QStringLiteral("errors"), errors},
+-            {QStringLiteral("summary"), errors.isEmpty() ? both(clh::summary(f, areas.in, false), clh::summary(f, areas.in, true)) : QString()},
++            {QStringLiteral("summary"), !errors.isEmpty() ? QString()
++                                        : areas.chain ? both(clh::chainSummary(f, areas.links, false), clh::chainSummary(f, areas.links, true))
++                                                      : both(clh::summary(f, areas.in, false), clh::summary(f, areas.in, true))},
+             {QStringLiteral("id"), QString::fromStdString(clh::effectiveId(f))},
+             {QStringLiteral("ready"), rt.ready() && !tool.isEmpty()},
+             {QStringLiteral("tool"), QDir::toNativeSeparators(tool)},
+@@ -273,16 +326,16 @@ QVariantMap MapView::cindersLinkHuntsStart(const QVariantMap &form)
+     const clh::Form f = linkForm(form);
+     const CindersLinkAreas areas = cindersLinkAreas(form);
+     if (!areas.why.isEmpty()) return fail(areas.why);
+-    const std::vector<clh::Message> errors = clh::errors(f, areas.in);
++    const std::vector<clh::Message> errors = linkErrors(f, areas);
+     if (!errors.empty()) return fail(both(errors.front().en, errors.front().pt));
+     QString tool;
+     const cwg::Runtime rt = linkRuntime(form, &tool);
+     const QStringList missing = missingOf(rt, tool);
+     if (!missing.isEmpty()) return fail(missing.join(QLatin1Char(' ')));
+ 
+-    // the floor below round the cave: a tile with items, or a locked one, is busy
++    // the floor below round the cave (round every cave of a chain): a tile with items, or a locked one, is busy
+     const int below = areas.in.z + 1;
+-    const clh::Rect busy = clh::busyRect(clh::caveRect(areas.in.bestA, areas.in.bestB));
++    const clh::Rect busy = areas.chain ? clh::chainBusyRect(areas.links) : clh::busyRect(clh::caveRect(areas.in.bestA, areas.in.bestB));
+     std::vector<std::string> rows;
+     {
+         std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
+@@ -302,7 +355,8 @@ QVariantMap MapView::cindersLinkHuntsStart(const QVariantMap &form)
+     const QString requestPath = QDir(folder).filePath(QString::fromStdString(clh::requestFileName(id)));
+     {
+         QFile file(requestPath);
+-        const QByteArray bytes = QByteArray::fromStdString(clh::requestJson(f, areas.in.z, areas.a, areas.b, busy, rows, pair));
++        const QByteArray bytes = QByteArray::fromStdString(areas.chain ? clh::chainRequestJson(f, areas.in.z, areas.links, busy, rows, pair)
++                                                                       : clh::requestJson(f, areas.in.z, areas.a, areas.b, busy, rows, pair));
+         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size())
+             return fail(QStringLiteral("could not write %1 (não foi possível gravar)").arg(QDir::toNativeSeparators(requestPath)));
+     }
+diff --git a/editor/qml/dialogs/CindersLinkHuntsDialog.qml b/editor/qml/dialogs/CindersLinkHuntsDialog.qml
+index f821fc2..239a979 100644
+--- a/editor/qml/dialogs/CindersLinkHuntsDialog.qml
++++ b/editor/qml/dialogs/CindersLinkHuntsDialog.qml
+@@ -9,7 +9,8 @@ import "../style"
+ // world generator joins two hunts: a hole in each, a cave one floor below between them and a ladder under each hole.
+ // The editor picks the hole spots; the repository's link_hunts.py compiles the cave (Cancel stops it and every process
+ // it started) and the cave is imported with the holes as one undo step. The cave never covers a tile with items or a
+-// locked tile of the floor below: the run is refused and names them.
++// locked tile of the floor below: the run is refused and names them. A chain (O865): 2-8 hunt zones typed in order, or
++// the selection's parts, linked in one run, a cave between each area and the next.
+ DmeDialog {
+     id: dialog
+     required property var mapCtrl
+@@ -31,6 +32,7 @@ DmeDialog {
+         property int source: 0
+         property int zoneA: 0
+         property int zoneB: 1
++        property string zoneList: "1, 2, 3"
+         property int biome: 0
+         property int levelLo: 50
+         property int levelHi: 120
+@@ -51,9 +53,10 @@ DmeDialog {
+ 
+     function form() {
+         return {
+-            source: saved.source === 1 ? "selection" : "zones",
++            source: ["zones", "selection", "chainZones", "chainSelection"][saved.source] || "zones",
+             zoneA: saved.zoneA,
+             zoneB: saved.zoneB,
++            zoneList: saved.zoneList,
+             biome: saved.biome,
+             levelLo: saved.levelLo,
+             levelHi: saved.levelHi,
+@@ -114,11 +117,32 @@ DmeDialog {
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Areas (Áreas)"; color: "#c9d1d9" }
+             DmeComboBox {
+                 width: 360
+-                model: ["Two hunt zones (Duas zonas de caça)", "The selection's two parts (As duas partes da seleção)"]
++                model: ["Two hunt zones (Duas zonas de caça)", "The selection's two parts (As duas partes da seleção)",
++                        "A chain of hunt zones (Uma corrente de zonas)", "A chain of the selection's parts (Uma corrente das partes)"]
+                 currentIndex: saved.source
+                 onActivated: index => { saved.source = index; dialog.refresh(); }
+             }
+         }
++        // a chain of hunt zones (O865): their numbers in the zone list, in the order the caves join them
++        Row {
++            spacing: 6
++            visible: saved.source === 2
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; text: "Zones in order (Zonas)"; color: "#c9d1d9" }
++            TextField {
++                width: 160
++                text: saved.zoneList
++                placeholderText: "1, 2, 3"
++                onEditingFinished: { saved.zoneList = text; dialog.refresh(); }
++            }
++            Text {
++                width: 190
++                anchors.verticalCenter: parent.verticalCenter
++                wrapMode: Text.WordWrap
++                color: "#8b949e"
++                font.pixelSize: 10
++                text: "2-8 numbers of the zone list: " + dialog.lists.zones.map((n, i) => (i + 1) + " " + n).slice(0, 8).join(", ")
++            }
++        }
+         Row {
+             spacing: 6
+             visible: saved.source === 0

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Test of the map editor's "Generate here (Gerar aqui)" (O861, patch 0101; phase 2 O862, patch 0104).
+"""Test of the map editor's "Generate here (Gerar aqui)" (O861, patch 0101; phase 2 O862, patch 0104; phase 3 O865,
+patch 0105).
 mapeditor/tools/generate_here_vectors.json
 is written by genhere_core_test.cpp --write from the core editor/core/cindersgenhere.h: the grade tables of the three
 layouts and the plans of a row of forms. Here, with the real area planner:
@@ -12,7 +13,11 @@ layouts and the plans of a row of forms. Here, with the real area planner:
   buildings with floors above, a second floor) validates and compiles through server/tools/generate_here.py (seed
   retries, the spawns) with no QA error; the parts are in the compile (spawn points of pool monsters in the band, a
   lake, a plateau top one floor up, the buildings, tiles on the floor below), the tiles stay inside the box, the tool's
-  own main writes the OTBM, the spawn file and the plan used, and the same plan gives the same bytes twice.
+  own main writes the OTBM, the spawn file and the plan used, and the same plan gives the same bytes twice;
+- phase 3 (O865, "phase3" of the vectors): a plateau of height 1 or 2 in each layout (its top on the floor or two
+  floors up, a ramp to each tier), 1-3 lakes (as many lakes in the compile, their centres 8 tiles apart or more), a
+  village of 2-4 houses in its hunt zone, and all of it with spawns, a camp house and a second floor in the Loop;
+  each compiles through generate_here.py with no QA error inside the box.
 
 Needs luajit or lua5.3 (the area generator).
 
@@ -211,6 +216,59 @@ try:
     ok(run_main([]) == 2, 'generate_here.py: usage')
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
+# ------------------------------------------------------------------------------------------------ phase 3 (O865)
+phase3 = vectors.get('phase3', [])
+ok(len(phase3) >= 10, 'ten phase 3 plans or more')
+seen3 = set()
+for raw in phase3:
+    plan = copy.deepcopy(raw)
+    spawns = plan.pop('x_spawns')
+    pid = plan['id']
+    errs = C.errors(C.validate(plan, cat))
+    ok(not errs, '%s validates: %s' % (pid, errs[:2]))
+    if errs:
+        continue
+    if spawns:
+        plan, _mons = GH.add_spawns(plan)
+    used, res = GH.compile_tries(plan, GH.TRIES, quiet, pair24=False, cat=cat)
+    ok(used is not None, '%s: a seed of %d compiles with no QA error: %s' % (pid, GH.TRIES, res if used is None else ''))
+    if used is None:
+        continue
+    m = res['manifest']
+    ox, oy, oz = plan['origin']['x'], plan['origin']['y'], plan['origin']['z']
+    Wd, Ht = plan['size']
+    outside = [t for t in res['tiles'] if not (ox <= t[0] < ox + Wd and oy <= t[1] < oy + Ht)]
+    ok(not outside, '%s: every tile inside the box (%d outside)' % (pid, len(outside)))
+    layout = {'ridge': 'loop', 'middle': 'chain', 'field': 'open'}[plan['zones'][1]['id']]
+    if plan.get('plateaus'):
+        h = plan['plateaus']['height']
+        seen3.add('plateau_%s_%d' % (layout, h))
+        pl = m['stats'].get('plateaus') or []
+        ok(len(pl) == 1 and pl[0]['zone'] == plan['plateaus']['zones'][0] and pl[0]['height'] == h, '%s: one plateau of height %d in its zone' % (pid, h))
+        if pl:
+            tops = sorted(t['z'] for t in pl[0]['top'] if t['walkable'])
+            ok(tops == list(range(oz - h, oz)), '%s: walkable tops on floors %s (%s)' % (pid, list(range(oz - h, oz)), tops))
+            ok(len(pl[0]['ramps']) >= h, '%s: a ramp to every tier' % pid)
+    if plan.get('water'):
+        lakes = plan['water']['lakes']
+        seen3.add('lakes_%d' % len(lakes))
+        ok(m['stats']['water']['lakes'] == len(lakes) and m['stats']['water']['deep'] > 0, '%s: %d lakes' % (pid, len(lakes)))
+        wd = PC.water_def(used, C.layout(used, cat))['lakes']
+        near = [(a['x'], a['y'], b['x'], b['y']) for i, a in enumerate(wd) for b in wd[i + 1:]
+                if (a['x'] - b['x']) ** 2 + (a['y'] - b['y']) ** 2 < 64]
+        ok(not near, '%s: the lakes stand 8 tiles apart or more (%s)' % (pid, near))
+    village = [b for b in plan.get('buildings', []) if b['zone'] != 'camp']
+    if village:
+        seen3.add('village_%s' % layout)
+        got = [b for b in m.get('buildings', []) if b['zone'] != 'camp']
+        ok(len(got) == len(village) and all(b['zone'] == village[0]['zone'] for b in got),
+           '%s: %d houses in %s (%d)' % (pid, len(village), village[0]['zone'], len(got)))
+    if plan['floors'] == 2:
+        seen3.add('floors')
+        ok(len([t for t in res['tiles'] if t[2] == oz + 1]) >= 40, '%s: the floor below has tiles' % pid)
+ok(seen3 >= {'plateau_loop_2', 'plateau_chain_1', 'plateau_chain_2', 'plateau_open_2', 'lakes_2', 'lakes_3', 'village_loop', 'village_chain',
+             'village_open', 'floors'}, 'every phase 3 option has a vector: %s' % sorted(seen3))
+
 ok(GH.seeds(10, 3) == [10, 10 + 7919 + 1, 10 + 2 * 7919 + 1], 'seed retries as world_gen')
 ok(GH.theme_words('lava') == list(WG.THEMES['hell']['words']) or GH.theme_words('lava') == list(WG.THEMES['earth']['words']), 'theme words')
 
