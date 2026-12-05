@@ -9273,6 +9273,39 @@ map is `server/data/monster/monster_realmwar_looks.csv`, the step `realmwarbosse
 - **Pair 99**: dat md5 d72299ceb8030453c5638be15378f438, spr md5 cde1d135593b0d69ad1af7f1d7e45140 (rebuilt with the Chaos Angel, outfit 3761).
 - **Pending**: the archive parts on windows-assets and `PAIR_ASSETS` 99 (owner side). Until then `live` reads pending.
 
+## Item packs (O866, `tools/sprites/gen_item_packs.py`, `art_import/item_packs.csv`; pair 100; owner 2026-12-05)
+Owner 2026-12-05 (pt-BR): "Pode começar o par 100, usa tudo", with 21 purchased packs of animated 32 x 32 item icons (docs/CREDITS.md).
+- **Licence and git.** No picture of the packs is committed or sent to a service. The table names each source by `src` (the first
+  12 hex of the sha256 of its spritesheet or GIF file, no file or pack name); `item_packs.sums` holds the digest of every icon's
+  frames as placed. The packs are read by the local script only (`python3 -I`, data only).
+- **Picks.** Every icon: 565 read, 30 that the mixed packs (mage, knight, axes and maces) repeat pixel for pixel are left out,
+  so 535 items, client ids 45497-46031 after the 45,496 of pair 98, server ids 49497-50031 (client id + 4000). Per category:
+  staffs 39, swords 53, bows 29, axes 31, crossbows 18, containers 23, spellbooks 21, maces 34, tools 36, armor 38, legs 16,
+  shields 23, boots 40, hats 31, necklaces 32, rings 40, helmets 15, sets 16. Names come from the file names in title case;
+  23 that a stock or Chaos item already has are renamed (`NAME_CLASH`, e.g. Rope -> Coiled Rope).
+- **Frames.** The spritesheet row is canonical; where its frame count differs from the pack's own timing list the GIF is read
+  instead (the GIF merges held frames, the list matches it). 512 icons animate (async, loop, start 0, the pack's durations,
+  20-5000 ms), 23 are still (6 of them drew identical frames and become one phase). Alpha cut at 128: hard alpha only.
+- **Entries.** One 1x1 item per icon, flags copied from a stock item of its kind (column `stock`: sword 3264, axe 3274, club 3270,
+  bow 3350, crossbow 3349, staff 3066, spellbook 3059, shield 3409, helmet 3351, armor 3357, legs 3557, boots 3552, amulet 3572,
+  ring 3063, container 2854, light 2920, tools by their tool) with the market data dropped.
+- **Commands.** `table --src CAT=DIR ... [--write]` (the table, sums, wire table and ids file), `check [--src ...]` (CI: table,
+  sums, wire rows, ids file), `ids [--check]`, `build DAT SPR OUT --src CAT=DIR ...` (pair 99 only, dat md5 07f3b7b8..., 45,496
+  items; any other refused), `live DAT SPR` (pending while `PAIR_ASSETS` < 100; job live-pair), `preview OUT.mp4 --dat D --spr S`
+  (never committed). Test `gen_item_packs_test.py` (synthetic packs of both layouts and a synthetic pair).
+- **Server.** `server/data/lib/chaos_item_packs_ids.lua`, `server/data/items/item_wire_packs.csv`, step `itempacks` behind
+  `client_pair.PAIR_ITEM_PACKS` = 100 (server/README.md "Item packs (O866)"). The items have placeholder numbers and are in no
+  loot, shop or unique yet: that is the next step.
+
+## Pair 100 (O866; 2026-12-05, built, not on windows-assets yet)
+- **What it holds**: pair 99 + the 535 items 45497-46031 of "Item packs (O866)". Nothing else changed.
+- **Base**: the pair 99 given for this build has dat md5 07f3b7b8c25f90b464dd7a69090e2032 and 1,726,843 sprite records, not the
+  d72299ce... / 1,726,325 written under "Pair 99" above. Settle which pair 99 goes to windows-assets before pair 100 does.
+- **Build**: `gen_item_packs.py build P99/Tibia.dat P99/Tibia.spr P100 --src CAT=DIR ...`: 535 items, 6,723 sprite records appended
+  (1,726,843 -> 1,733,566), 57,727 old entries byte-identical; the append-only guard of check_pair: 0 errors, 0 warnings; `live`: 0 problems.
+- **Pair 100**: dat md5 9c7c03cba29631fa91b636ed4c1cdf77 (15,470,536 bytes), spr md5 c1dbbcbe3c2f6dde2a88e8d9a5119e17 (1,926,105,117 bytes).
+- **Pending**: the archive parts on windows-assets and `PAIR_ASSETS` 100 (owner side). Until then `live` reads pending.
+
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos
 os nossos efeitos em HD, depois a gente corrige os que estiverem pior."

@@ -530,6 +530,9 @@ jobs:
           # the runes and Everfull potions of pair 95 (O846): synthetic GIFs built into a synthetic pair and read back, recolours, the refusals, the committed table, sums and wire rows (no pack picture in git)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_rune_potion_art_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_rune_potion_art.py check
+          # the item pack icons of pair 100 (O866): synthetic packs of both layouts built into a synthetic pair and read back, the GIF fallback, the shared icons once, the refusals, the committed table, sums, wire rows and ids file (no pack picture in git)
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_item_packs_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_item_packs.py check
           python3 -I client/tools/sprites/donor_pick_test.py
 
       - name: Launcher and desktop admin art (gen_launcher_art.py, gen_admin_art.py; pinned Pillow and numpy)
@@ -2040,6 +2043,7 @@ jobs:
           python3 -I server/tools/install_cliff_art_test.py
           python3 -I server/tools/install_ruined_heaven_test.py
           python3 -I server/tools/install_library_realms_test.py
+          python3 -I server/tools/install_item_packs_test.py
 
       - name: Base NPC script names (patch_base_npcs.py step 5, the letter case of the script file)
         if: env.CI_ALL == 'true'
@@ -3349,6 +3353,11 @@ jobs:
       - name: Runes and Everfull potions animate in place (gen_rune_potion_art.py live, pair 95, O846; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_rune_potion_art.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Item pack icons sit at their ids (gen_item_packs.py live, pair 100, O866; flags, phases, durations and sums of the table, pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_item_packs.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Every effect and missile of the pair has an HD effects row (gen_hd_fx.py live, O801)
