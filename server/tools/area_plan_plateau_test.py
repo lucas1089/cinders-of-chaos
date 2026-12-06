@@ -3,7 +3,8 @@
 (O744)"): the shapes and ramp spots, the cliff and lip sets with the notches, the border pieces, the validator, off by
 default (byte for byte), the example examples/highland_hunt.json (three plateaus, two of height 2: ramps, cliff ring,
 reach over every floor, map tile audit, look audit), plateaus off water and buildings, the QA cases (a stair taken away,
-a ramp into a wall, a lip opened, a top tile cut off) and determinism. Needs luajit (the generator) and numpy (the map
+a ramp into a wall, a lip opened, a top tile cut off) and determinism; O894: every ground contact in view bordered,
+lips included, on the three plans with plateaus at no pair, pair 83 and pair 104. Needs luajit (the generator) and numpy (the map
 tile audit; skipped without it).
 
 usage: python3 -I server/tools/area_plan_plateau_test.py
@@ -364,6 +365,7 @@ for rec in ra['plateaus']:
         lipped = [t for t in lv['built'] if ra['tiles'][t]['items'] and set(i for i, _a in ra['tiles'][t]['items']) & lip_ids]
         ok(lipped and not [t for t in lipped if t in ra['walk']], '%s z %d: the lip pieces on top, none walkable' % (lab, lv['z']))
         up = {(x, y) for lv2 in rec['levels'] if lv2['level'] == lv['level'] + 1 for x, y, _z in lv2['built']}
+        up |= PL.under(up)      # O894: the foot of an upper tier runs round the cells it hides too
         gv_top = [t for t in lv['built'] if set(i for i, _a in ra['tiles'][t]['items']) & gv_ids
                   and not any((t[0] + dx, t[1] + dy) in up for dx, dy in PL.D8)]
         ok(not gv_top, '%s z %d: no gravel on the lip, only at the foot of an upper tier %s' % (lab, lv['z'], gv_top[:1]))
@@ -498,6 +500,33 @@ for lab_, pair_ in (('pair 83', 83), ('no pair', None)):
        'its border set %s' % (lab_, unbordered_contacts(r_, set(range(48564, 48606)))[:3]))
     ok(not [rp for rp in rec['ramps'] if [i for i, _a in rk['tiles'][rp['low']]['items']] != [STAIRS_ID[rp['heading']]]],
        '%s: the stairs stay alone' % lab)
+# O894: every ground contact in view, lip tiles included (a lip one floor up meets the floor below in view on its north
+# and west edges): the cells a top hides below are cliff ground, so the ring past them takes the cliff's border set
+bx = {(x, y) for x in range(10) for y in range(8)}
+hc = PL.hidden_cliff(PL.levels_of(bx, [(4, 7)]))
+ok(set(hc) == {0} and hc[0] == {(x, -1) for x in range(-1, 9)} | {(-1, y) for y in range(0, 7)},
+   'O894: hidden_cliff: the cells the top hides below its north and west edges %s' % sorted(hc.get(0, ())))
+bx2 = {(x, y) for x in range(20) for y in range(18)}
+up2 = PL.erode(bx2, PL.LEDGE)
+lvx = PL.levels_of(bx2, [(9, 17)], up2, [(9, 13)])
+hc2 = PL.hidden_cliff(lvx)
+ok(set(hc2) == {0, 1} and hc2[1] <= lvx[1]['built'] and not hc2[1] & lvx[1]['solid'] and hc2[1] == PL.under(up2) - up2,
+   'O894: hidden_cliff: an upper tier hides a row and a column of the lower top')
+for name_, path_ in (('highland_hunt', os.path.join(EX, 'highland_hunt.json')),
+                     ('cindervein_hollows', os.path.join(HERE, 'areaplan', 'plans', 'cindervein_hollows.json')),
+                     ('rimewrath_steppe', os.path.join(HERE, 'areaplan', 'plans', 'rimewrath_steppe.json'))):
+    pl_ = json.load(open(path_, encoding='utf-8'))
+    for lab_, pair_ in (('no pair', None), ('pair 83', 83), ('pair 104', 104)):
+        r_ = PC.compile_plan(pl_, client_pair=pair_)
+        bg = PL.border_gaps(r_, STAIRS)
+        ok(r_['plateaus'] and not bg and not errors(r_) and not warns(r_),
+           'O894 %s %s: every ground contact in view has its border piece, lips included (%d without) %s %s'
+           % (name_, lab_, len(bg), bg[:3], errors(r_)[:2] + warns(r_)[:2]))
+        if name_ == 'highland_hunt' and pair_ in (None, 83):
+            hid = [(t[0] - 1, t[1] - 1, t[2] + 1) for rec in r_['plateaus'] for lv in rec['levels'] for t in lv['solid']
+                   if (t[0] - 1, t[1] - 1) not in {q[:2] for q in lv['built']}]
+            ok(hid and not [t for t in hid if r_['tiles'][t]['ground'] != 919 or t in r_['walk']],
+               'O894 %s %s: under every lip tile on the outer edge the floor below is cliff ground, not walkable' % (name_, lab_))
 fr104 = PC.compile_plan(hh, client_pair=104)
 usedf = {i for t in fr104['tiles'].values() for i, _a in t['items']}
 ok(not usedf & kids and usedf & o746 and fr104['walk'] == ra['walk'], 'O885: the forest at pair 104 keeps the O746 faces and walk')
