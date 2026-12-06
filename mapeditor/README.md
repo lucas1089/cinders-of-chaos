@@ -1209,6 +1209,70 @@ A chain is one floor. The village's houses have no floor above.
 real tools. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and the QML passes `qmllint` with no
 syntax error. Not built on Windows yet; not tried on a map yet.
 
+## Scenario words and shaping tools (O883)
+
+Ten patches, 0140-0149. **Numbering:** O881 takes the numbers after 0110 and O882 takes 0120 onward, so O883 starts at
+0140; the gap 0111-0139 is theirs (`check_patches.sh` applies in name order, a gap is fine). Eight pure cores in
+`editor/core/` (no Qt), each with a g++ test in `mapeditor/tools/`, and two UI patches. The CI step is "Map editor
+scenario words and shaping tools (O883)" (`-Werror`, the address and undefined sanitizers). Text is English and
+pt-BR. Ideas come from editor videos only, written by us; no code of another editor was read.
+
+Batch A, scenario words (the scenario panel of O824):
+
+- **"+ create" a concept (0140, `cindersconcept.h`).** A prompt word the table does not know gets a "(+ criar)" chip.
+  A click drafts a concept of the map with the palette pick in the list its kind needs (a path word is a path, the
+  rest a patch) and saves it to `<map>.concepts/<key>.json` beside the map. Format `"cinders-concept"` version 1:
+  key, kind (ground, patch, path, decoration, spawn), names en / pt, words, weighted `grounds`, `doodads`, `walls`,
+  `creatures`, density, share, width, colour. The "Concepts (Conceitos)" button opens the concept editor: "+ Concept",
+  the table concepts read only (Copy makes a user copy), tabs Grounds / Doodads / Walls / Creatures, a filter, the
+  palette pick added with a weight (added to when it is there), Remove, Delete. A user concept never shadows a table
+  word. **Merge point with O881:** O881 ("Save concept from selection", not on main when this was written) writes to
+  the same folder. This reader keeps every key it does not know in `extra` and writes it back unchanged, so a file of
+  either writer keeps its fields. When O881 lands, check its key names against this format and fold the two readers
+  into one header.
+- **Houses from a plain prompt (0141, `cindershouseprompt.h`).** "casa com cama e tocha", "2 houses, L-shape, 2
+  floors", "pequena casa redonda com telhado": square, L or round, small or big, one or two storeys (stone stairs up
+  north, the stairs ground above), beds of two tiles, torches on the north and west walls, a table and a chair when
+  furnished, the roof ground over the top storey. Walls by the editor's painted wall rule, the door in a straight wall
+  with its outside free. The house tiles, door and entry come from the house maker (0070), so the house audit rules
+  hold. Apply registers each house with the next free id and the first town, its rent, tiles, door ids and entry.
+  A house word with no bed, torch or roof word gets beds and a roof; "sem telhado" leaves the roof out.
+- **Monster words (0142, `cindersmonsterword.h`).** Monster names in a plain prompt become spawns: "grass with pig
+  spawn", "floresta com elfos", "3 wolf spawns, level 10". Names from the hunt menu of `cinders_scenarios.json`
+  (bounty_pool.lua) and its pt-BR aliases (`"hunts"` `"aliases"`, `HUNT_ALIASES` of gen_editor_scenarios.py: lobo,
+  urso, porco, elfo, aranha ...); plurals fold. "level N" keeps 0.7-1.3 x N (the 3 nearest when fewer). Spawns by the
+  spawn fill of O850 on the generated walkable tiles, off the floor changes and the edge, 8 apart.
+- **Regenerate one layer (0143, 0144, `cindershunt.h`, `cindershuntlayer.h`).** 0143 gives each layer of a full hunt
+  (O845) its own seed; 0 takes the hunt's seed, so a hunt without them is the hunt it always was. After a full hunt
+  the panel shows ticks Base terrain, Mountain, Tunnels, Stairs, Spawns and "Refazer marcados": the ticked layers get
+  a new seed, the rest keep theirs, the layers drawn on a ticked one move with it (named). Only the cells that differ
+  are written, one undo step; the new spawns replace the area's old ones.
+
+Batch B, shaping tools (the brush bar under the brush size):
+
+- **Rotate selection (0145, `cindersrotate.h`).** "↻ 90°" and "↺ 90°": the selected tiles turned round
+  the selection's centre, per floor. Ticks Chão (ground too), Itens (border and wall pieces to their turned slot,
+  other items by their rotate cycle, the mirror tables of 0065), Bordas (re-border the moved tiles and the ring),
+  Paredes (the wall fix of 0095 / 0100 on the moved walls). A locked tile (0091) or another house's tile refuses the
+  whole turn, named. The selection follows the turn. One undo step.
+- **Mountain brush (0146, `cindersmountain.h`).** Clicks add stroke points, a double-click or "Lay mountain" raises
+  it: the rock face on this floor, the top one floor up. Ramps 1-3 use the plateau rule of 0064 (O744 stairs, every
+  top tile reached); ramps 0 lays the shape with no stairs. Stone or earth cliff faces and lip pieces of pair 83
+  (gen_cliff_art.py, items 44564-44605) when the loaded items have them, else the gravel set. A stroke beside an old
+  mountain joins it. Size 1-12, organic edge. One undo step a stroke.
+- **Diagonal walls (0147, `cindersdiagwall.h`).** "Diagonal steps": a click sets the start, the next the end. The stair
+  of wall pieces is 4-joined, each piece by the wall fix's rule (0095) from its neighbours on the stair and the walls
+  of its family on the map (0100); a brush with "diagonals" pieces in brushes.json lays them on a pure diagonal.
+  "Snap to 45°". Locked and house tiles are skipped and named; the walls beside it are fixed again.
+
+**Left.** O881's concept format is not on main yet: the merge point above. Houses take the first town; a map
+without towns gets the houses without a town. The mountain brush's top ground has no picker in the bar yet (the
+option `top` takes a ground brush name; without it the default top). Rotate turns per floor, not across floors.
+
+**Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0110 and 0140-0149). The core
+tests pass with `-Werror` and the sanitizers. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and
+the QML passes `qmllint` with no syntax error. Not built on Windows yet; not tried on a map yet.
+
 ## UI polish (unslop)
 
 Patch 0109 is a polish pass over our own docks and dialogs (`Cinders*.qml`). No feature, layout or core changes.

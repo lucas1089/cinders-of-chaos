@@ -1,0 +1,191 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Regenerate one layer of a full hunt core (O883)
+
+Ticks per layer of a full hunt (base terrain, mountain, tunnels,
+stairs, spawns): new seeds for the ticked layers, the others kept, the
+layers that follow named, and the diff of the cells to write. Tested by
+mapeditor/tools/huntlayer_core_test.cpp.
+
+---
+
+diff --git a/editor/core/cindershuntlayer.h b/editor/core/cindershuntlayer.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindershuntlayer.h
+@@ -0,0 +1,172 @@
++#ifndef CINDERSHUNTLAYER_H
++#define CINDERSHUNTLAYER_H
++
++// Regenerate one layer of a full hunt (Cinders of Chaos, map editor, O883): after a full hunt of the scenario panel
++// (O845, cindershunt.h), ticks per layer (Base terrain, Mountain, Tunnels, Stairs, Spawns) and "Regenerate checked"
++// lay only the ticked layers again with a new seed; the others keep their seed.
++//
++//  - each layer has its own seed (cinders_hunt::StageSeeds, patch 0143 adds it to the hunt core); a first hunt has all
++//    of them equal to its seed, so it is the hunt it always was
++//  - reroll(): the ticked layers get a new seed from the run number (a seeded mix, never 0, never the old one); the
++//    rest keep theirs
++//  - a layer drawn on another follows it: the tunnels are cut in the mountain, the stairs in its edge, the spawns on
++//    what is walkable. Their seeds stay, but their cells move with the layer under them; follows() names them so the
++//    panel can say "Mountain also moves Tunnels, Stairs and Spawns (their seeds kept)"
++//  - diff(): per floor, the cells whose ground or items differ between the hunt on the map and the new one, so the
++//    editor writes only those (one undo step) and the spawns of the new one replace the old spawns of the area
++// Deterministic.
++//
++// Header only, plain C++17 on cindershunt.h; no Qt. Tested by mapeditor/tools/huntlayer_core_test.cpp.
++
++#include "cindershunt.h"
++
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace cinders_huntlayer {
++
++namespace ch = cinders_hunt;
++namespace cs = cinders_scenario;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++enum Layer : unsigned { Ground = 1u << 0, Mountain = 1u << 1, Tunnels = 1u << 2, Stairs = 1u << 3, Spawns = 1u << 4, All = 31u };
++constexpr int kLayers = 5;
++
++inline Label layerLabel(int i)
++{
++    switch (i) {
++    case 0: return {"Base terrain & biome", "Terreno base e bioma"};
++    case 1: return {"Mountain", "Montanha"};
++    case 2: return {"Tunnels & cave", "Túneis e caverna"};
++    case 3: return {"Stairs", "Escadas"};
++    default: return {"Spawns", "Spawns"};
++    }
++}
++inline Label buttonLabel() { return {"Regenerate checked", "Refazer marcados"}; }
++inline Label noneTicked() { return {"Tick a layer to regenerate", "Marque uma camada para refazer"}; }
++
++inline ch::StageSeeds firstSeeds(uint32_t seed) { return {seed, seed, seed, seed, seed}; }
++
++inline uint32_t seedOf(const ch::StageSeeds &s, int i)
++{
++    switch (i) {
++    case 0: return s.ground;
++    case 1: return s.mountain;
++    case 2: return s.tunnels;
++    case 3: return s.stairs;
++    default: return s.spawns;
++    }
++}
++
++inline void setSeed(ch::StageSeeds &s, int i, uint32_t v)
++{
++    switch (i) {
++    case 0: s.ground = v; break;
++    case 1: s.mountain = v; break;
++    case 2: s.tunnels = v; break;
++    case 3: s.stairs = v; break;
++    default: s.spawns = v; break;
++    }
++}
++
++// the layers that are drawn on a ticked one (and so move with it), not ticked themselves
++inline unsigned follows(unsigned ticked)
++{
++    unsigned out = 0;
++    if (ticked & Ground) out |= Stairs | Spawns;            // landings and spawns stand on safe ground
++    if (ticked & Mountain) out |= Tunnels | Stairs | Spawns;
++    if (ticked & Tunnels) out |= Stairs | Spawns;
++    if (ticked & Stairs) out |= Spawns;                     // the stairs' tiles are kept free of creatures
++    return out & ~ticked;
++}
++
++inline std::string followsText(unsigned ticked, bool pt)
++{
++    const unsigned f = follows(ticked);
++    if (!f) return "";
++    std::string names;
++    for (int i = 0; i < kLayers; ++i)
++        if (f & (1u << i)) names += (names.empty() ? "" : ", ") + std::string(pt ? layerLabel(i).pt : layerLabel(i).en);
++    return pt ? "Também se movem, com a semente mantida: " + names : "Also moves, seed kept: " + names;
++}
++
++inline ch::StageSeeds reroll(const ch::StageSeeds &old, unsigned ticked, uint32_t run)
++{
++    ch::StageSeeds s = old;
++    for (int i = 0; i < kLayers; ++i) {
++        if (!(ticked & (1u << i))) continue;
++        uint32_t v = cs::mix32(seedOf(old, i) * 2654435761u ^ (run + 1u) * 40503u ^ (static_cast<uint32_t>(i) + 1u) * 0x9e3779b9u);
++        if (v == 0 || v == seedOf(old, i)) v = v * 2u + 1u;
++        setSeed(s, i, v);
++    }
++    return s;
++}
++
++struct Change {
++    size_t floor = 0; // index into the scene's floors
++    int x = 0, y = 0;
++};
++
++struct Diff {
++    std::vector<Change> cells;
++    int perFloor[3] = {0, 0, 0};
++    bool spawnsChanged = false;
++};
++
++inline bool sameCell(const cs::Cell &a, const cs::Cell &b) { return a.kind == b.kind && a.ground == b.ground && a.items == b.items; }
++
++inline bool sameSpawns(const std::vector<ch::Spawn> &a, const std::vector<ch::Spawn> &b)
++{
++    if (a.size() != b.size()) return false;
++    for (size_t i = 0; i < a.size(); ++i) {
++        if (a[i].x != b[i].x || a[i].y != b[i].y || a[i].dz != b[i].dz || a[i].creatures.size() != b[i].creatures.size()) return false;
++        for (size_t k = 0; k < a[i].creatures.size(); ++k)
++            if (a[i].creatures[k].name != b[i].creatures[k].name || a[i].creatures[k].x != b[i].creatures[k].x
++                || a[i].creatures[k].y != b[i].creatures[k].y)
++                return false;
++    }
++    return true;
++}
++
++// both hunts of one area and size; a floor the new one lacks (one tier less) counts every set cell of the old one
++inline Diff diff(const ch::HuntResult &before, const ch::HuntResult &after)
++{
++    Diff d;
++    const cs::Result &a = before.scene, &b = after.scene;
++    const int w = b.width, h = b.height;
++    const size_t floors = std::max(a.floors.size(), b.floors.size());
++    for (size_t f = 0; f < floors && f < 3; ++f) {
++        static const cs::Cell empty;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const size_t i = static_cast<size_t>(y) * w + x;
++                const cs::Cell &ca = f < a.floors.size() ? a.floors[f].cells[i] : empty;
++                const cs::Cell &cb = f < b.floors.size() ? b.floors[f].cells[i] : empty;
++                if (sameCell(ca, cb)) continue;
++                d.cells.push_back({f, x, y});
++                ++d.perFloor[f];
++            }
++    }
++    d.spawnsChanged = !sameSpawns(before.spawns, after.spawns);
++    return d;
++}
++
++inline std::string summary(const Diff &d, unsigned ticked, bool pt)
++{
++    std::string layers;
++    for (int i = 0; i < kLayers; ++i)
++        if (ticked & (1u << i)) layers += (layers.empty() ? "" : ", ") + std::string(pt ? layerLabel(i).pt : layerLabel(i).en);
++    const std::string n = std::to_string(d.cells.size());
++    if (pt)
++        return "Refeito: " + layers + "; " + n + " pisos mudaram" + (d.spawnsChanged ? ", spawns novos" : ", spawns iguais") + ".";
++    return "Regenerated: " + layers + "; " + n + " tiles changed" + (d.spawnsChanged ? ", new spawns" : ", spawns kept") + ".";
++}
++
++} // namespace cinders_huntlayer
++
++#endif
+-- 
+2.43.0

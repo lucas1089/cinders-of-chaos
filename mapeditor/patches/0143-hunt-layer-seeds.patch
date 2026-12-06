@@ -1,0 +1,173 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] A seed per layer of a full hunt (O883)
+
+cinders_hunt::StageSeeds: the ground, mountain, tunnels, stairs and
+spawns of a full hunt each take their own seed; 0 takes the options'
+seed, so a call without them makes the hunt it always made.
+
+---
+
+diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
+--- a/editor/core/cindershunt.h
++++ b/editor/core/cindershunt.h
+@@ -278,6 +278,15 @@
+     }
+ }
+ 
++// the seed of each layer (O883, regenerate one layer: editor/core/cindershuntlayer.h): 0 takes the options' seed, so
++// a call without them makes the hunt it always made. ground: the base terrain, its decoration and the ground variant
++// of every cell; mountain: the footprint and the tops' decoration; tunnels: the tunnels, the cave or crater and the
++// cave decoration; stairs: which edge cells take the stairs; spawns: the spawn centres, counts and monsters. The area
++// (its organic edge) always comes from the options' seed, so a new ground seed keeps the mountain where it was.
++struct StageSeeds {
++    uint32_t ground = 0, mountain = 0, tunnels = 0, stairs = 0, spawns = 0;
++};
++
+ struct HuntResult {
+     cs::Result scene;                         // floors: [0] the floor of the area, then dz -1, -2 (floors above)
+     std::vector<std::vector<uint8_t>> stage;  // per floor, per cell: the Stage it appears in
+@@ -344,7 +353,8 @@
+ } // namespace detail
+ 
+ // opts.floors: the floors of the mountain counted with the ground (2 or 3); the floors above lie at dz -1 and -2
+-inline HuntResult generateHunt(const cs::Table &table, const HuntTable &ht, const HuntPrompt &hp, const cs::Options &opts)
++inline HuntResult generateHunt(const cs::Table &table, const HuntTable &ht, const HuntPrompt &hp, const cs::Options &opts,
++                               const StageSeeds &layers = StageSeeds())
+ {
+     HuntResult out;
+     cs::Result &r = out.scene;
+@@ -380,6 +390,16 @@
+     cs::Options o = opts;
+     o.floors = 1;
+     if (fl & Dense) o.density = std::min(3.0, o.density * 1.5);
++    const uint32_t seedM = layers.mountain ? layers.mountain : opts.seed;
++    const uint32_t seedT = layers.tunnels ? layers.tunnels : opts.seed;
++    const uint32_t seedS = layers.stairs ? layers.stairs : opts.seed;
++    const uint32_t seedP = layers.spawns ? layers.spawns : opts.seed;
++    if (layers.ground && layers.ground != opts.seed) {
++        // the area of the options' seed, the terrain of the ground's own
++        o.mask = cs::areaCells(opts);
++        o.organicEdge = false;
++        o.seed = layers.ground;
++    }
+     r = cs::generate(table, base, o);
+     if (!r.ok) return out;
+     r.ok = false;
+@@ -429,7 +449,7 @@
+             for (size_t k = 0; k < peaks.size(); ++k) {
+                 const Peak &pk = peaks[k];
+                 const double dx = (x + 0.5 - pk.cx) / pk.rx, dy = (y + 0.5 - pk.cy) / pk.ry;
+-                const double d = std::sqrt(dx * dx + dy * dy) + (cs::fractal(seed, 8100u + static_cast<uint32_t>(k), x, y, nscale) - 0.5) * 2.0 * amp;
++                const double d = std::sqrt(dx * dx + dy * dy) + (cs::fractal(seedM, 8100u + static_cast<uint32_t>(k), x, y, nscale) - 0.5) * 2.0 * amp;
+                 if (d < 1.0) { foot[i] = 1; peakOf[i] = static_cast<int>(k); break; }
+             }
+         }
+@@ -452,7 +472,7 @@
+                     const size_t i = static_cast<size_t>(y) * w + x;
+                     if (!foot[i] || fd[i] < 3) continue;
+                     const double dx = x + 0.5 - pk.cx, dy = y + 0.5 - pk.cy;
+-                    const double d = std::sqrt(dx * dx + dy * dy) / cr + (cs::fractal(seed, 8300u + static_cast<uint32_t>(k), x, y, 4.0) - 0.5) * 0.4;
++                    const double d = std::sqrt(dx * dx + dy * dy) / cr + (cs::fractal(seedT, 8300u + static_cast<uint32_t>(k), x, y, 4.0) - 0.5) * 0.4;
+                     if (d < 1.0) crater[i] = 1;
+                 }
+         } else if (fl & (Cave | Boss)) {
+@@ -462,7 +482,7 @@
+                     const size_t i = static_cast<size_t>(y) * w + x;
+                     if (!foot[i] || fd[i] < 3) continue;
+                     const double dx = x + 0.5 - pk.cx, dy = y + 0.5 - pk.cy;
+-                    const double d = std::sqrt(dx * dx + dy * dy) / cr + (cs::fractal(seed, 8400u + static_cast<uint32_t>(k), x, y, 4.0) - 0.5) * 0.5;
++                    const double d = std::sqrt(dx * dx + dy * dy) / cr + (cs::fractal(seedT, 8400u + static_cast<uint32_t>(k), x, y, 4.0) - 0.5) * 0.5;
+                     if (d < 1.0) chamber[i] = 1;
+                 }
+         }
+@@ -474,7 +494,7 @@
+         double wob = 0.0;
+         for (int s = 0; s <= steps; ++s) {
+             const double t = static_cast<double>(s) / steps;
+-            wob += (cs::unit(seed, s, static_cast<int>(salt), 8500u) - 0.5) * 0.8;
++            wob += (cs::unit(seedT, s, static_cast<int>(salt), 8500u) - 0.5) * 0.8;
+             wob = std::clamp(wob, -2.0, 2.0);
+             const double px = x0 + (x1 - x0) * t - (y1 - y0) / std::max(1, steps) * wob;
+             const double py = y0 + (y1 - y0) * t + (x1 - x0) / std::max(1, steps) * wob;
+@@ -493,7 +513,7 @@
+         const Peak &pk = peaks[k];
+         const bool inner = (fl & (Crater | Cave | Boss)) != 0;
+         const int count = inner ? 2 + ((fl & Ridge) ? 1 : 0) : 1;
+-        const double a0 = cs::unit(seed, static_cast<int>(k), 0, 8600u) * 6.2831853;
++        const double a0 = cs::unit(seedT, static_cast<int>(k), 0, 8600u) * 6.2831853;
+         for (int t = 0; t < count; ++t) {
+             const double a = inner ? a0 + 6.2831853 * t / count : a0;
+             double ex = pk.cx, ey = pk.cy;
+@@ -593,7 +613,7 @@
+                 cell.ground = pool ? ground(liqC, x, y, 8700u) : ground(tunC, x, y, 8700u);
+                 stage0[i] = StageTunnels;
+                 if (!pool) {
+-                    detail::scatter(th.caveDecor, seed, o.density, cell, x, y, 7100u, blocked, w, h, r.decorations);
++                    detail::scatter(th.caveDecor, seedT, o.density, cell, x, y, 7100u, blocked, w, h, r.decorations);
+                     walk0[i] = cell.items.empty() ? 1 : 0;
+                     zoneOf[i] = 1;
+                 }
+@@ -644,7 +664,7 @@
+             } else {
+                 c1.kind = static_cast<int16_t>(top);
+                 c1.ground = ground(topC, x, y, 8901u);
+-                detail::scatter(th.topDecor, seed, o.density * 0.8, c1, x, y, 7200u, blocked1, w, h, r.decorations);
++                detail::scatter(th.topDecor, seedM, o.density * 0.8, c1, x, y, 7200u, blocked1, w, h, r.decorations);
+                 walk1[i] = c1.items.empty() ? 1 : 0;
+             }
+             if (!tier2[i]) continue;
+@@ -655,7 +675,7 @@
+             } else {
+                 c2.kind = static_cast<int16_t>(top);
+                 c2.ground = ground(topC, x, y, 8903u);
+-                detail::scatter(th.topDecor, seed, o.density * 0.6, c2, x, y, 7300u, blocked2, w, h, r.decorations);
++                detail::scatter(th.topDecor, seedM, o.density * 0.6, c2, x, y, 7300u, blocked2, w, h, r.decorations);
+                 walk2[i] = c2.items.empty() ? 1 : 0;
+             }
+         }
+@@ -696,7 +716,7 @@
+                     if (!notch) continue;
+                     // the arrival needs walkable top round it (not the lip)
+                     if (upper.cells[ai].kind != top) continue;
+-                    const double score = cs::unit(seed, x, y, salt + (west ? 1u : 0u));
++                    const double score = cs::unit(seedS, x, y, salt + (west ? 1u : 0u));
+                     cands.push_back({score, {x, y, west}});
+                 }
+             std::sort(cands.begin(), cands.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+@@ -809,11 +829,11 @@
+                 if (!detail::inBox(ax, ay, w, h)) continue;
+                 const size_t j = static_cast<size_t>(ay) * w + ax;
+                 if (!wk[j] || reserved[j]) continue;
+-                spots.push_back({cs::unit(seed, ax, ay, 9300u + static_cast<uint32_t>(fi)), {ax, ay}});
++                spots.push_back({cs::unit(seedP, ax, ay, 9300u + static_cast<uint32_t>(fi)), {ax, ay}});
+             }
+         std::sort(spots.begin(), spots.end());
+-        const std::string first = list[static_cast<size_t>(cs::unit(seed, cx, cy, 9400u) * list.size()) % list.size()].name;
+-        const std::string second = list[static_cast<size_t>(cs::unit(seed, cx, cy, 9401u) * list.size()) % list.size()].name;
++        const std::string first = list[static_cast<size_t>(cs::unit(seedP, cx, cy, 9400u) * list.size()) % list.size()].name;
++        const std::string second = list[static_cast<size_t>(cs::unit(seedP, cx, cy, 9401u) * list.size()) % list.size()].name;
+         for (int c = 0; c < count && c < static_cast<int>(spots.size()); ++c) {
+             const std::string &name = (c % 3 == 2) ? second : first;
+             sp.creatures.push_back({name, spots[static_cast<size_t>(c)].second.first, spots[static_cast<size_t>(c)].second.second});
+@@ -842,7 +862,7 @@
+             std::vector<uint8_t> &wk = *walks[static_cast<size_t>(fi)];
+             std::vector<std::pair<double, int>> order;
+             for (size_t i = 0; i < n; ++i)
+-                if (wk[i] && !reserved[i]) order.push_back({cs::unit(seed, static_cast<int>(i % w), static_cast<int>(i / w), 9500u + static_cast<uint32_t>(fi)), static_cast<int>(i)});
++                if (wk[i] && !reserved[i]) order.push_back({cs::unit(seedP, static_cast<int>(i % w), static_cast<int>(i / w), 9500u + static_cast<uint32_t>(fi)), static_cast<int>(i)});
+             std::sort(order.begin(), order.end());
+             std::vector<std::pair<int, int>> centres;
+             for (const Spawn &s : out.spawns)
+@@ -864,7 +884,7 @@
+                         if (detail::inBox(x + dx, y + dy, w, h) && wk[static_cast<size_t>(y + dy) * w + x + dx]) ++room;
+                 if (room < 9) continue;
+                 const int zone = fi > 0 ? 2 : zoneOf[static_cast<size_t>(oc.second)];
+-                const int count = (dense ? 3 : 2) + static_cast<int>(cs::unit(seed, x, y, 9600u + static_cast<uint32_t>(salt++)) * (dense ? 3 : 2));
++                const int count = (dense ? 3 : 2) + static_cast<int>(cs::unit(seedP, x, y, 9600u + static_cast<uint32_t>(salt++)) * (dense ? 3 : 2));
+                 const size_t before = out.spawns.size();
+                 addSpawn(fi, x, y, zone, zoneList(zone), count, radius);
+                 if (out.spawns.size() > before) {
+-- 
+2.43.0

@@ -1,0 +1,875 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Shaping tools in the brush bar (O883)
+
+Rotate selection 90 degrees (items turned, re-bordered, re-walled),
+the mountain brush (clicks add stroke points, a double-click lays it)
+and the diagonal steps of a wall brush. Files: CMakeLists.txt, editor/map/mapview.h, editor/map/mapview_cinders_p.h, editor/map/mapview_cindersshape.cpp, editor/map/mapview_input.cpp, editor/qml/components/PaletteBrushSizeSelector.qml.
+
+---
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -232,6 +232,7 @@
+     editor/map/mapview_cindersteleroom.cpp
+     editor/map/mapview_cinderslinkhunts.cpp
+     editor/map/mapview_cindersscenewords.cpp
++    editor/map/mapview_cindersshape.cpp
+     editor/map/mapview_cindersproc_p.h
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+@@ -297,6 +298,9 @@
+     editor/core/cindershouseprompt.h
+     editor/core/cindersmonsterword.h
+     editor/core/cindershuntlayer.h
++    editor/core/cindersrotate.h
++    editor/core/cindersmountain.h
++    editor/core/cindersdiagwall.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -968,6 +968,20 @@
+     Q_INVOKABLE QVariantMap cindersConceptRemove(const QString &key, int list, int id, const QString &name);
+     Q_INVOKABLE QVariantMap cindersHuntLayers(int ticked, bool pt);
+     Q_INVOKABLE QVariantList cindersHuntLayerLabels();
++    // Cinders of Chaos (O883): shaping tools. cindersRotateSelection() turns the selected tiles of the floor shown 90
++    // degrees round their centre (editor/core/cindersrotate.h: ground and attached items, wall pieces and rotate
++    // cycles turned, then re-bordered and re-walled; one undo step). cindersSetShapeTool(1) turns the mountain brush on
++    // (cindersmountain.h: clicks add stroke points, a double-click or cindersLayMountain() lays the rock here and its
++    // top one floor up), cindersSetShapeTool(2) the diagonal steps of the wall brush (cindersdiagwall.h: a click sets
++    // the start, the next lays the stair); 0 turns them off. cindersSetShapeOptions() keeps the bar's options.
++    Q_INVOKABLE QVariantMap cindersRotateSelection(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersShapeLabels();
++    Q_INVOKABLE QStringList cindersWallBrushNames();
++    Q_INVOKABLE QVariantMap cindersShapeState();
++    Q_INVOKABLE void cindersSetShapeTool(int tool);
++    Q_INVOKABLE void cindersSetShapeOptions(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersLayMountain();
++    Q_INVOKABLE void cindersClearShape();
+     // Cinders of Chaos (O824): Learn from Map. learnScenarioFromSelection() learns a profile of shares from the
+     // selected tiles of the current floor (editor/core/cindersselection.h: ground brushes, decoration groups and
+     // their density, wall brushes; no tile is copied), adds it to the scenario table under the word of `name` and
+@@ -1426,6 +1440,7 @@
+     void contentUpdated();
+     // Cinders of Chaos (O845): the phase of an animated hunt creation ("Raising the mountain...")
+     void scenarioPhase(const QString &text, int step, int total);
++    void cindersShapeChanged();
+     void contextMenuRequested(qreal x, qreal y);
+     void propertiesRequested();
+ 
+@@ -1797,6 +1812,13 @@
+     bool cindersWriteConcept(const std::string &key, QString *error);
+     const cinders_monsterword::Index &cindersMonsterIndex();
+     cinders_houseprompt::Kit cindersHouseKit();
++    // shaping tools (O883, mapview_cindersshape.cpp)
++    bool cindersWallTable(QString *error);
++    int cindersRefixWallsAt(const std::vector<std::pair<int, int>> &tiles, int z);
++    void cindersShapeMarks();
++    bool cindersShapePress(QMouseEvent *event);
++    bool cindersShapeDoubleClick(QMouseEvent *event);
++    QVariantMap cindersLayDiagonalWall(int x, int y);
+     bool cindersSketchPalette(const QString &which, int tolerance, cinders_sketch::Palette &pal, QStringList &notes,
+                               QString *error);
+     bool m_cindersShadeAbove = false;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -68,6 +68,9 @@
+ #include "cindershouseprompt.h"
+ #include "cindersmonsterword.h"
+ #include "cindershuntlayer.h"
++#include "cindersrotate.h"
++#include "cindersmountain.h"
++#include "cindersdiagwall.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -215,6 +218,15 @@
+     std::shared_ptr<cinders_hunt::HuntResult> huntLast, huntOnMap;
+     QString huntLastKey, huntOnMapKey;
+     std::vector<std::vector<uint8_t>> huntWrite;
++    // the shaping tools of the brush bar (O883, mapview_cindersshape.cpp): which one is on (0 none, 1 mountain brush,
++    // 2 diagonal wall), the mountain stroke's points, the floor of the stroke or the wall, the wall's start and the
++    // bar's options (size, organic, ramps, top, cliff, seed, wall, snap, join)
++    int shapeTool = 0;
++    std::vector<cinders_mountain::Point> mountainPoints;
++    int shapeZ = 7;
++    bool diagHasStart = false;
++    int diagX = 0, diagY = 0;
++    QVariantMap shapeOptions;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersshape.cpp b/editor/map/mapview_cindersshape.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersshape.cpp
+@@ -0,0 +1,501 @@
++// Cinders of Chaos (O883): shaping tools of the brush bar. "Rotate selection (Girar seleção)" turns the selected
++// tiles 90 degrees round their centre with their items turned (editor/core/cindersrotate.h), then borders and walls
++// them again. The mountain brush (Pincel de montanha, cindersmountain.h): clicks drop stroke points, a double-click or
++// "Lay mountain" raises the rock here and its top one floor up, by the plateau rule (ramps) or with cliff faces (the
++// cliff pieces of pair 83 when items.otb has them). "Diagonal steps (Degraus diagonais)" of the wall brush
++// (cindersdiagwall.h): a click sets the start, the next click lays a stair of wall pieces of the chosen wall brush to
++// there, joined by the wall fix's rule (0095, 0100), and the walls beside it are fixed again. One undo step each.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QMouseEvent>
++#include <algorithm>
++#include <set>
++
++namespace R = cinders_rotate;
++namespace mt = cinders_mountain;
++namespace dw = cinders_diagwall;
++namespace cwf = cinders_wallfix;
++namespace cpl = cinders_plateau;
++namespace clk = cinders_locks;
++
++namespace {
++
++constexpr int kRotateSide = 256;
++constexpr int kMountainSide = 256;
++constexpr int kCliffFirst = 48564; // the stone south face of pair 83 (gen_cliff_art.py)
++
++QString both(const char *en, const char *pt)
++{
++    return QString::fromUtf8(en) + QStringLiteral(" (") + QString::fromUtf8(pt) + QStringLiteral(")");
++}
++
++} // namespace
++
++bool MapView::cindersWallTable(QString *error)
++{
++    if (!cindersLoadGrounds(error)) return false;
++    CindersRuleState &st = cindersState();
++    if (!st.wallFixLoaded) {
++        std::string bad;
++        if (!st.wallFix.fromBrushes(st.brushesRoot, &bad)) {
++            if (error) *error = QStringLiteral("brushes.json: %1").arg(QString::fromStdString(bad));
++            return false;
++        }
++        st.wallFixLoaded = true;
++    }
++    return true;
++}
++
++// the wall fix of 0095 on the given tiles: each wall item takes the piece its neighbours of the same brush ask for
++int MapView::cindersRefixWallsAt(const std::vector<std::pair<int, int>> &tiles, int z)
++{
++    const cwf::Table &t = cindersState().wallFix;
++    auto holds = [&](int x, int y, int brush) {
++        const OtbmTile *n = m_otbm->tileAt(x, y, z);
++        if (!n) return false;
++        for (const OtbmMapItem &it : n->items)
++            if (t.of(it.server_id).brush == brush) return true;
++        return false;
++    };
++    int swapped = 0;
++    for (const auto &p : tiles) {
++        const OtbmTile *tile = m_otbm->tileAt(p.first, p.second, z);
++        if (!tile) continue;
++        for (size_t i = 0; i < tile->items.size(); ++i) {
++            const int id = tile->items[i].server_id;
++            const cwf::Piece piece = t.of(id);
++            if (piece.brush < 0) continue;
++            const int bits = cwf::bits(holds(p.first, p.second - 1, piece.brush), holds(p.first - 1, p.second, piece.brush),
++                                       holds(p.first + 1, p.second, piece.brush), holds(p.first, p.second + 1, piece.brush));
++            const cwf::Decision d = cwf::decide(t, id, bits, 1, p.first, p.second, z);
++            if (d.act == cwf::Act::Swap && m_otbm->setItemServerIdAt(p.first, p.second, z, static_cast<int>(i), static_cast<uint16_t>(d.id))) {
++                onTileEdited(p.first, p.second, z);
++                ++swapped;
++            }
++        }
++    }
++    return swapped;
++}
++
++// options: quarter (1 clockwise, 3 counter-clockwise, 2 half), ground, items, reborder, rewall
++QVariantMap MapView::cindersRotateSelection(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    const int z = m_navigationController.floor();
++    int sx0, sy0, sx1, sy1;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1)) return fail(QStringLiteral("Rotate selection: select tiles of this floor first (selecione os pisos)."));
++    const int w = sx1 - sx0 + 1, h = sy1 - sy0 + 1;
++    if (w > kRotateSide || h > kRotateSide) return fail(QStringLiteral("Rotate selection: at most %1 x %1 tiles.").arg(kRotateSide));
++    if (!cindersMirrorTables()) return fail(QStringLiteral("Rotate selection: the brush tables are not loaded."));
++    CindersRuleState &st = cindersState();
++    R::Options o;
++    o.quarter = std::clamp(options.value(QStringLiteral("quarter"), 1).toInt(), 1, 3);
++    o.ground = options.value(QStringLiteral("ground"), true).toBool();
++    o.items = options.value(QStringLiteral("items"), true).toBool();
++    o.reborder = options.value(QStringLiteral("reborder"), true).toBool();
++    o.rewall = options.value(QStringLiteral("rewall"), true).toBool();
++    R::Box box;
++    box.x0 = sx0;
++    box.y0 = sy0;
++    box.w = w;
++    box.h = h;
++    box.z = z;
++    box.tiles.assign(static_cast<size_t>(w) * h, R::Tile());
++    const clk::Index locks(st.locks);
++    const int pad = std::abs(w - h) / 2 + 2;
++    std::set<int> houses;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        auto readTile = [&](const OtbmTile &tile, R::Tile &t) {
++            size_t first = 0;
++            if (!tile.items.empty() && itemCategory(tile.items[0].server_id) == 0) {
++                t.ground = tile.items[0].server_id;
++                first = 1;
++            }
++            for (size_t k = first; k < tile.items.size(); ++k) t.items.push_back(tile.items[k].server_id);
++            t.house = tile.is_house ? static_cast<int>(tile.house_id) : 0;
++        };
++        m_otbm->forEachTileInRegion(std::max(0, sx0 - pad), std::max(0, sy0 - pad), std::min(65535, sx1 + pad), std::min(65535, sy1 + pad), z,
++                                    [&](const OtbmTile &tile) {
++                                        R::Tile t;
++                                        readTile(tile, t);
++                                        t.locked = locks.locked(tile.x, tile.y, z);
++                                        if (tile.x >= sx0 && tile.x <= sx1 && tile.y >= sy0 && tile.y <= sy1) {
++                                            t.selected = m_selectionController.selected().contains(selKey(tile.x, tile.y, z));
++                                            if (t.selected && t.house > 0) houses.insert(t.house);
++                                            box.tiles[static_cast<size_t>(tile.y - sy0) * w + (tile.x - sx0)] = t;
++                                        } else {
++                                            box.outside[static_cast<long long>(tile.y) * 65536 + tile.x] = t;
++                                        }
++                                    });
++        // empty positions round the box are free tiles the turn may reach
++        for (int y = std::max(0, sy0 - pad); y <= std::min(65535, sy1 + pad); ++y)
++            for (int x = std::max(0, sx0 - pad); x <= std::min(65535, sx1 + pad); ++x)
++                if (!(x >= sx0 && x <= sx1 && y >= sy0 && y <= sy1) && !box.outside.count(static_cast<long long>(y) * 65536 + x)) {
++                    R::Tile t;
++                    t.locked = locks.locked(x, y, z);
++                    box.outside[static_cast<long long>(y) * 65536 + x] = t;
++                }
++        // a locked tile inside the box refuses the turn too
++        for (int y = sy0; y <= sy1; ++y)
++            for (int x = sx0; x <= sx1; ++x)
++                if (locks.locked(x, y, z)) box.tiles[static_cast<size_t>(y - sy0) * w + (x - sx0)].locked = true;
++    }
++    if (houses.size() > 1) return fail(QStringLiteral("Rotate selection: the selection holds tiles of %1 houses.").arg(houses.size()));
++    o.movedHouse = houses.empty() ? 0 : *houses.begin();
++    const R::Result r = R::rotate(box, o, st.mirror);
++    if (!r.ok) return fail(QString::fromStdString(R::summary(r, false)) + QStringLiteral(" (") + QString::fromStdString(R::summary(r, true)) + QStringLiteral(")"));
++    int walls = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (const R::Write &wr : r.writes) {
++            if (wr.setGround) {
++                bool removed = false;
++                while (m_otbm->removeTopItem(wr.x, wr.y, z)) removed = true;
++                if (removed) onTileEdited(wr.x, wr.y, z);
++                if (wr.ground > 0) placeItemOnFloor(wr.x, wr.y, z, wr.ground);
++            } else {
++                cindersClearTileItems(wr.x, wr.y, z);
++            }
++            for (int id : wr.items) placeItemOnFloor(wr.x, wr.y, z, id);
++            if (wr.house > 0) m_otbm->setHouseTileAt(wr.x, wr.y, z, static_cast<uint32_t>(wr.house));
++            onTileEdited(wr.x, wr.y, z);
++        }
++        QSet<quint64> borderAt;
++        for (const auto &p : r.reborder) borderAt.insert(posKey(p.first, p.second));
++        cindersEndEdit(save, borderAt);
++        if (o.rewall && !r.rewall.empty() && cindersWallTable(nullptr)) {
++            CindersEditSave again;
++            again.ownGroup = true;
++            cindersBeginEdit(again);
++            walls = cindersRefixWallsAt(r.rewall, z);
++            cindersEndEdit(again, {});
++        }
++        // the selection follows the turned box
++        m_selectionController.selected().clear();
++        m_selectionController.entities.clear();
++        for (const R::Write &wr : r.writes)
++            if (wr.fromMove) m_selectionController.selected().insert(selKey(wr.x, wr.y, z));
++        notifySelectionChanged();
++        refreshAfterEdit(0);
++    }
++    emit contentUpdated();
++    update();
++    const QString log = QStringLiteral("Rotate selection: %1, %2 walls joined again (%3). Ctrl+Z undoes.")
++                            .arg(QString::fromStdString(R::summary(r, false))).arg(walls).arg(QString::fromStdString(R::summary(r, true)));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("moved"), r.moved);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++QVariantMap MapView::cindersShapeLabels()
++{
++    return QVariantMap{{QStringLiteral("rotate"), both(R::menuLabel().en, R::menuLabel().pt)},
++                       {QStringLiteral("cw"), both(R::turnLabel(1).en, R::turnLabel(1).pt)},
++                       {QStringLiteral("ccw"), both(R::turnLabel(-1).en, R::turnLabel(-1).pt)},
++                       {QStringLiteral("ground"), both(R::groundTick().en, R::groundTick().pt)},
++                       {QStringLiteral("items"), both(R::itemsTick().en, R::itemsTick().pt)},
++                       {QStringLiteral("reborder"), both(R::borderTick().en, R::borderTick().pt)},
++                       {QStringLiteral("rewall"), both(R::wallTick().en, R::wallTick().pt)},
++                       {QStringLiteral("mountain"), both(mt::brushLabel().en, mt::brushLabel().pt)},
++                       {QStringLiteral("ramps"), both(mt::rampsLabel().en, mt::rampsLabel().pt)},
++                       {QStringLiteral("mountainHint"), both(mt::hint().en, mt::hint().pt)},
++                       {QStringLiteral("diagonal"), both(dw::optionLabel().en, dw::optionLabel().pt)},
++                       {QStringLiteral("snap"), both(dw::snapLabel().en, dw::snapLabel().pt)}};
++}
++
++QStringList MapView::cindersWallBrushNames()
++{
++    QStringList out;
++    if (!cindersWallTable(nullptr)) return out;
++    for (const auto &b : cindersState().wallFix.brushes) out << QString::fromStdString(b.name);
++    out.sort();
++    return out;
++}
++
++QVariantMap MapView::cindersShapeState()
++{
++    const CindersRuleState &st = cindersState();
++    return QVariantMap{{QStringLiteral("tool"), st.shapeTool},
++                       {QStringLiteral("points"), static_cast<int>(st.mountainPoints.size())},
++                       {QStringLiteral("hasStart"), st.diagHasStart}};
++}
++
++void MapView::cindersSetShapeTool(int tool)
++{
++    CindersRuleState &st = cindersState();
++    st.shapeTool = std::clamp(tool, 0, 2);
++    st.mountainPoints.clear();
++    st.diagHasStart = false;
++    cindersDropMarks("shape");
++    emit cindersShapeChanged();
++}
++
++void MapView::cindersSetShapeOptions(const QVariantMap &options)
++{
++    cindersState().shapeOptions = options;
++}
++
++void MapView::cindersClearShape()
++{
++    CindersRuleState &st = cindersState();
++    st.mountainPoints.clear();
++    st.diagHasStart = false;
++    cindersDropMarks("shape");
++    emit cindersShapeChanged();
++}
++
++void MapView::cindersShapeMarks()
++{
++    const CindersRuleState &st = cindersState();
++    std::vector<std::pair<int, int>> pts;
++    for (const mt::Point &p : st.mountainPoints) pts.push_back({p.x, p.y});
++    if (st.diagHasStart) pts.push_back({st.diagX, st.diagY});
++    if (pts.empty()) {
++        cindersDropMarks("shape");
++        return;
++    }
++    int x0 = 65535, y0 = 65535, x1 = 0, y1 = 0;
++    for (const auto &p : pts) {
++        x0 = std::min(x0, p.first);
++        y0 = std::min(y0, p.second);
++        x1 = std::max(x1, p.first);
++        y1 = std::max(y1, p.second);
++    }
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > 512 || h > 512) return;
++    std::vector<uint32_t> argb(static_cast<size_t>(w) * h, 0);
++    for (const auto &p : pts) argb[static_cast<size_t>(p.second - y0) * w + (p.first - x0)] = 0xe0e3b341u;
++    cindersSetMarks("shape", x0, y0, st.shapeZ, w, h, std::move(argb));
++}
++
++// a left click while a shaping tool is on: a mountain stroke point, or the start / end of a diagonal wall
++bool MapView::cindersShapePress(QMouseEvent *event)
++{
++    if (!m_cindersState || event->button() != Qt::LeftButton) return false;
++    CindersRuleState &st = cindersState();
++    if (st.shapeTool == 0) return false;
++    const QPoint tile = tileAtScreen(event->position());
++    m_hoverX = tile.x();
++    m_hoverY = tile.y();
++    const int z = m_navigationController.floor();
++    if (st.shapeTool == 1) {
++        if (!st.mountainPoints.empty() && st.shapeZ != z) st.mountainPoints.clear();
++        st.shapeZ = z;
++        if (st.mountainPoints.empty() || st.mountainPoints.back().x != tile.x() || st.mountainPoints.back().y != tile.y())
++            st.mountainPoints.push_back({tile.x(), tile.y()});
++    } else if (!st.diagHasStart || st.shapeZ != z) {
++        st.diagHasStart = true;
++        st.diagX = tile.x();
++        st.diagY = tile.y();
++        st.shapeZ = z;
++    } else {
++        cindersLayDiagonalWall(tile.x(), tile.y());
++    }
++    cindersShapeMarks();
++    emit cindersShapeChanged();
++    update();
++    return true;
++}
++
++bool MapView::cindersShapeDoubleClick(QMouseEvent *event)
++{
++    if (!m_cindersState || event->button() != Qt::LeftButton || cindersState().shapeTool != 1) return false;
++    cindersLayMountain();
++    return true;
++}
++
++// the stroke points so far, the size, organic edge, ramps, top ground brush and cliff pieces of shapeOptions
++QVariantMap MapView::cindersLayMountain()
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    CindersRuleState &st = cindersState();
++    if (st.mountainPoints.empty()) return fail(QStringLiteral("Mountain brush: click the stroke on the map first (clique no mapa)."));
++    const int z = st.shapeZ;
++    if (z <= 0) return fail(QStringLiteral("Mountain brush: floor %1 has no floor above it.").arg(z));
++    const QVariantMap &so = st.shapeOptions;
++    const int size = std::clamp(so.value(QStringLiteral("size"), 3).toInt(), 1, 12);
++    int x0 = 65535, y0 = 65535, x1 = 0, y1 = 0;
++    for (const mt::Point &p : st.mountainPoints) {
++        x0 = std::min(x0, p.x);
++        y0 = std::min(y0, p.y);
++        x1 = std::max(x1, p.x);
++        y1 = std::max(y1, p.y);
++    }
++    x0 = std::max(0, x0 - size - 3);
++    y0 = std::max(0, y0 - size - 3);
++    x1 = std::min(65535, x1 + size + 3);
++    y1 = std::min(65535, y1 + size + 3);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kMountainSide || h > kMountainSide) return fail(QStringLiteral("Mountain brush: the stroke spans more than %1 tiles.").arg(kMountainSide));
++    std::vector<mt::Point> local;
++    for (const mt::Point &p : st.mountainPoints) local.push_back({p.x - x0, p.y - y0});
++    mt::Options o;
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, so.value(QStringLiteral("seed"), 1).toLongLong()));
++    o.ramps = std::clamp(so.value(QStringLiteral("ramps"), 0).toInt(), 0, 3);
++    std::vector<uint8_t> mask = mt::strokeMask(w, h, local, size, so.value(QStringLiteral("organic"), true).toBool(), o.seed);
++    const size_t n = static_cast<size_t>(w) * h;
++    std::vector<uint8_t> walk(n, 0), face(n, 0);
++    std::vector<int> below(n, 0);
++    QString error;
++    const QString topName = so.value(QStringLiteral("top")).toString();
++    int topBrush = -1;
++    if (!topName.isEmpty()) {
++        if (!cindersLoadGrounds(&error)) return fail(error);
++        topBrush = st.grounds.find(topName.toStdString());
++    }
++    // the cliff pieces of pair 83 when items.otb has them (0 stone, 1 earth; "none" keeps the plain rock)
++    const QString cliff = so.value(QStringLiteral("cliff"), QStringLiteral("stone")).toString();
++    const bool havePieces = m_otb && m_otb->rowForServerId(kCliffFirst) >= 0;
++    if (havePieces && cliff != QLatin1String("none")) mt::cliffPieces(cliff == QLatin1String("earth") ? 1 : 0, o.face, o.lipSet);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            const size_t i = static_cast<size_t>(tile.y - y0) * w + (tile.x - x0);
++            walk[i] = cindersWalkKind(&tile) != cinders_reach::Blocked;
++            if (!tile.items.empty() && itemCategory(tile.items[0].server_id) == 0) {
++                below[i] = tile.items[0].server_id;
++                face[i] = static_cast<int>(tile.items[0].server_id) == o.rock;
++            }
++        });
++    }
++    if (topBrush >= 0) o.top = st.grounds.pickId(topBrush, 1, x0 + w / 2, y0 + h / 2);
++    const int joined = mt::grow(mask, face, w, h);
++    const mt::Result r = mt::lay(mask, w, h, walk, below, o);
++    QStringList notes;
++    for (const std::string &s : r.notes) notes << QString::fromStdString(s);
++    if (!r.ok) return fail(QStringLiteral("Mountain brush: %1 %2").arg(QString::fromStdString(mt::summary(r, false)), notes.join(QStringLiteral("; "))));
++    int changed = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        cindersKeptBegin();
++        for (const cpl::Floor *f : {&r.tiles.below, &r.tiles.top}) {
++            const int fz = z + f->dz;
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x) {
++                    const size_t i = static_cast<size_t>(y) * w + x;
++                    if (i >= f->cells.size() || !f->cells[i].set) continue;
++                    const cpl::TileOut &t = f->cells[i];
++                    const int mx = x0 + x, my = y0 + y;
++                    if (!cindersMayWrite(mx, my, fz, t.ground > 0 ? 0 : 1)) continue;
++                    if (t.clearItems) cindersClearTileItems(mx, my, fz);
++                    if (t.ground > 0) placeItemOnFloor(mx, my, fz, t.ground);
++                    for (const int id : t.items)
++                        if (id > 0) placeItemOnFloor(mx, my, fz, id);
++                    ++changed;
++                }
++        }
++        cindersEndEdit(save, {});
++        refreshAfterEdit(0);
++    }
++    st.mountainPoints.clear();
++    cindersDropMarks("shape");
++    emit cindersShapeChanged();
++    emit contentUpdated();
++    update();
++    const QString log = QStringLiteral("Mountain brush: %1 (%2), floors %3 and %4, %5 tiles changed%6%7%8. Ctrl+Z undoes.")
++                            .arg(QString::fromStdString(mt::summary(r, false)), QString::fromStdString(mt::summary(r, true)))
++                            .arg(z).arg(z - 1).arg(changed)
++                            .arg(joined > 0 ? QStringLiteral(", joined an old mountain (%1 tiles)").arg(joined) : QString(),
++                                 havePieces ? QString() : QStringLiteral(", plain rock: this items.otb has no cliff pieces"),
++                                 notes.isEmpty() ? QString() : QStringLiteral(". Notes: ") + notes.join(QStringLiteral("; ")))
++                      + cindersKeptLine();
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("changed"), changed);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// from the start of the last click to (x, y): the stair of the chosen wall brush, the walls beside it fixed again
++QVariantMap MapView::cindersLayDiagonalWall(int x, int y)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    CindersRuleState &st = cindersState();
++    st.diagHasStart = false;
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    QString error;
++    if (!cindersWallTable(&error)) return fail(QStringLiteral("Diagonal steps: %1").arg(error));
++    const QVariantMap &so = st.shapeOptions;
++    const QString brushName = so.value(QStringLiteral("wall")).toString();
++    const int brush = st.wallFix.find(brushName.toStdString());
++    const bool snap = so.value(QStringLiteral("snap"), false).toBool();
++    const int join = std::clamp(so.value(QStringLiteral("join"), static_cast<int>(cinders_walljoin::Related)).toInt(), 0, cinders_walljoin::JoinCount - 1);
++    const int z = st.shapeZ;
++    const clk::Index locks(st.locks);
++    dw::Result r;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        auto wallAt = [&](int wx, int wy) {
++            const OtbmTile *tile = m_otbm->tileAt(wx, wy, z);
++            if (!tile) return 0;
++            for (const OtbmMapItem &it : tile->items)
++                if (st.wallFix.of(it.server_id).brush >= 0) return static_cast<int>(it.server_id);
++            return 0;
++        };
++        auto blocked = [&](int bx, int by) {
++            if (locks.locked(bx, by, z)) return true;
++            const OtbmTile *tile = m_otbm->tileAt(bx, by, z);
++            return tile && tile->is_house;
++        };
++        r = dw::lay(st.wallFix, brush, {st.diagX, st.diagY}, {x, y}, snap, static_cast<uint32_t>(st.diagX * 31 + st.diagY), z,
++                    dw::diagonalsOf(st.brushesRoot, brushName.toStdString()), join, wallAt, blocked);
++    }
++    if (!r.ok) return fail(QString::fromStdString(dw::summary(r, false)) + QStringLiteral(" (") + QString::fromStdString(dw::summary(r, true)) + QStringLiteral(")"));
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (const dw::Place &p : r.placed) {
++            // a wall piece already on the step goes: the new piece takes its place
++            for (;;) {
++                const OtbmTile *tile = m_otbm->tileAt(p.at.x, p.at.y, z);
++                int last = -1;
++                for (int i = 0; tile && i < static_cast<int>(tile->items.size()); ++i)
++                    if (st.wallFix.of(tile->items[static_cast<size_t>(i)].server_id).brush >= 0) last = i;
++                if (last < 0 || !m_otbm->removeItemAt(p.at.x, p.at.y, z, last)) break;
++            }
++            placeItemOnFloor(p.at.x, p.at.y, z, p.id);
++            onTileEdited(p.at.x, p.at.y, z);
++        }
++        std::vector<std::pair<int, int>> refix;
++        for (const dw::Pt &p : r.refix) refix.push_back({p.x, p.y});
++        cindersRefixWallsAt(refix, z);
++        cindersEndEdit(save, {});
++        refreshAfterEdit(0);
++    }
++    emit contentUpdated();
++    update();
++    const QString log = QStringLiteral("Diagonal steps: %1 (%2). Ctrl+Z undoes.")
++                            .arg(QString::fromStdString(dw::summary(r, false)), QString::fromStdString(dw::summary(r, true)));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("placed"), static_cast<int>(r.placed.size()));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -367,6 +367,13 @@
+ 
+     // Cinders of Chaos: while a hunt zone polygon is drawn, a left click adds a corner
+     if (cindersZonePress(event)) {
++        event->accept();
++        return;
++    }
++
++    // Cinders of Chaos (O883): with the mountain brush or the diagonal wall on, a left click adds a stroke point or
++    // sets the wall's start or end
++    if (cindersShapePress(event)) {
+         event->accept();
+         return;
+     }
+@@ -577,6 +584,11 @@
+         event->accept();
+         return;
+     }
++    // Cinders of Chaos (O883): a double-click lays the mountain of the mountain brush
++    if (cindersShapeDoubleClick(event)) {
++        event->accept();
++        return;
++    }
+     if (event->button() != Qt::LeftButton
+         || event->modifiers().testAnyFlags(Qt::ShiftModifier
+                                            | Qt::ControlModifier
+diff --git a/editor/qml/components/PaletteBrushSizeSelector.qml b/editor/qml/components/PaletteBrushSizeSelector.qml
+--- a/editor/qml/components/PaletteBrushSizeSelector.qml
++++ b/editor/qml/components/PaletteBrushSizeSelector.qml
+@@ -147,6 +147,57 @@
+             waterSaved.bridgeV = info.bridgeV;
+         pushWater();
+     }
++    // Cinders of Chaos (O883): shaping tools. Rotate selection 90 degrees (items turned, re-bordered, re-walled), the
++    // mountain brush (clicks add stroke points, a double-click or Lay mountain raises it) and the diagonal steps of a
++    // wall brush (a click sets the start, the next lays the stair). The options are kept.
++    readonly property bool shapeAvailable: !!mapCtrl && typeof mapCtrl.cindersSetShapeTool === "function"
++    readonly property bool shapeShown: shapeAvailable && !compact && !framed
++    property var shapeLabels: ({})
++    property var shapeState: ({tool: 0, points: 0, hasStart: false})
++    property var wallBrushNames: []
++    Settings {
++        id: shapeSaved
++        category: "cindersShape"
++        property int size: 3
++        property int ramps: 0
++        property int cliff: 0
++        property bool organic: true
++        property int seed: 1
++        property string wall: ""
++        property bool snap: false
++        property bool rotGround: true
++        property bool rotItems: true
++        property bool rotBorder: true
++        property bool rotWall: true
++    }
++    function pushShape() {
++        if (!shapeAvailable)
++            return;
++        mapCtrl.cindersSetShapeOptions({size: shapeSaved.size, ramps: shapeSaved.ramps,
++                                        cliff: ["stone", "earth", "none"][shapeSaved.cliff] || "stone",
++                                        organic: shapeSaved.organic, seed: shapeSaved.seed, wall: shapeSaved.wall,
++                                        snap: shapeSaved.snap});
++    }
++    function setShapeTool(tool) {
++        mapCtrl.cindersSetShapeTool(shapeState.tool === tool ? 0 : tool);
++        if (tool === 2 && wallBrushNames.length === 0) {
++            wallBrushNames = mapCtrl.cindersWallBrushNames();
++            if (shapeSaved.wall === "" && wallBrushNames.length > 0)
++                shapeSaved.wall = wallBrushNames[0];
++        }
++        pushShape();
++    }
++    function rotate(quarter) {
++        mapCtrl.cindersRotateSelection({quarter: quarter, ground: shapeSaved.rotGround, items: shapeSaved.rotItems,
++                                        reborder: shapeSaved.rotBorder, rewall: shapeSaved.rotWall});
++    }
++    Connections {
++        target: root.shapeAvailable ? root.mapCtrl : null
++        ignoreUnknownSignals: true
++        function onCindersShapeChanged() {
++            root.shapeState = root.mapCtrl.cindersShapeState();
++        }
++    }
+     // Cinders of Chaos: symmetry painting. Every stroke and paste is laid again in its mirror images round the centre
+     // set by the map's right-click "Set mirror centre here". The switch starts off every session; the mode is kept.
+     readonly property bool mirrorAvailable: !!mapCtrl && typeof mapCtrl.cindersMirror === "boolean"
+@@ -182,6 +233,10 @@
+         if (mirrorAvailable)
+             mapCtrl.cindersMirrorMode = mirrorSaved.mode;
+         pushWater();
++        if (shapeAvailable) {
++            shapeLabels = mapCtrl.cindersShapeLabels();
++            pushShape();
++        }
+         if (roadAvailable) {
+             mapCtrl.cindersRoadWidth = roadSaved.width;
+             mapCtrl.cindersRoadGround = roadSaved.ground;
+@@ -194,6 +249,7 @@
+                     + (scatterShown ? scatterRow.implicitHeight + brushContent.spacing : 0)
+                     + (roadShown ? roadRow.implicitHeight + brushContent.spacing : 0)
+                     + (waterShown ? waterRow.implicitHeight + brushContent.spacing : 0)
++                    + (shapeShown ? shapeRow.implicitHeight + brushContent.spacing : 0)
+                     + (mirrorShown ? mirrorRow.implicitHeight + brushContent.spacing : 0)
+                     + (belowShown ? belowRow.implicitHeight + brushContent.spacing : 0)
+     Rectangle {
+@@ -418,6 +474,150 @@
+     }
+ 
+     Flow {
++        id: shapeRow
++        objectName: "brushShape"
++        visible: root.shapeShown
++        width: parent.width
++        height: visible ? implicitHeight : 0
++        spacing: 6
++        DmeButton {
++            objectName: "brushRotateCw"
++            text: "\u21bb 90\u00b0"
++            enabled: root.shapeAvailable && root.mapCtrl.selectionCount > 0
++            onClicked: root.rotate(1)
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: root.shapeLabels.cw || "Rotate 90\u00b0 clockwise"
++        }
++        DmeButton {
++            objectName: "brushRotateCcw"
++            text: "\u21ba 90\u00b0"
++            enabled: root.shapeAvailable && root.mapCtrl.selectionCount > 0
++            onClicked: root.rotate(3)
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: root.shapeLabels.ccw || "Rotate 90\u00b0 counter-clockwise"
++        }
++        DmeCheckBox {
++            text: "Chão"
++            checked: shapeSaved.rotGround
++            onClicked: shapeSaved.rotGround = !shapeSaved.rotGround
++            ToolTip.visible: hovered
++            ToolTip.text: root.shapeLabels.ground || "Rotate ground too"
++        }
++        DmeCheckBox {
++            text: "Itens"
++            checked: shapeSaved.rotItems
++            onClicked: shapeSaved.rotItems = !shapeSaved.rotItems
++            ToolTip.visible: hovered
++            ToolTip.text: root.shapeLabels.items || "Rotate attached items"
++        }
++        DmeCheckBox {
++            text: "Bordas"
++            checked: shapeSaved.rotBorder
++            onClicked: shapeSaved.rotBorder = !shapeSaved.rotBorder
++            ToolTip.visible: hovered
++            ToolTip.text: root.shapeLabels.reborder || "Re-border after rotation"
++        }
++        DmeCheckBox {
++            text: "Paredes"
++            checked: shapeSaved.rotWall
++            onClicked: shapeSaved.rotWall = !shapeSaved.rotWall
++            ToolTip.visible: hovered
++            ToolTip.text: root.shapeLabels.rewall || "Re-wall after rotation"
++        }
++        DmeCheckBox {
++            objectName: "brushMountain"
++            text: root.shapeLabels.mountain || "Mountain brush"
++            checked: root.shapeState.tool === 1
++            onClicked: root.setShapeTool(1)
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: root.shapeLabels.mountainHint || "Drag to raise a mountain"
++        }
++        Text {
++            visible: root.shapeState.tool === 1
++            anchors.verticalCenter: parent.verticalCenter
++            text: "Size"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: root.shapeState.tool === 1
++            width: 60
++            from: 1; to: 12
++            value: shapeSaved.size
++            onValueModified: { shapeSaved.size = value; root.pushShape(); }
++        }
++        Text {
++            visible: root.shapeState.tool === 1
++            anchors.verticalCenter: parent.verticalCenter
++            text: root.shapeLabels.ramps || "Ramps (0: none)"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++        }
++        DmeSpinBox {
++            visible: root.shapeState.tool === 1
++            width: 60
++            from: 0; to: 3
++            value: shapeSaved.ramps
++            onValueModified: { shapeSaved.ramps = value; root.pushShape(); }
++        }
++        DmeComboBox {
++            visible: root.shapeState.tool === 1
++            width: 150
++            model: ["Stone cliff (pedra)", "Earth cliff (terra)", "Plain rock (rocha)"]
++            currentIndex: shapeSaved.cliff
++            onActivated: index => { shapeSaved.cliff = index; root.pushShape(); }
++        }
++        DmeCheckBox {
++            visible: root.shapeState.tool === 1
++            text: "Organic"
++            checked: shapeSaved.organic
++            onClicked: { shapeSaved.organic = !shapeSaved.organic; root.pushShape(); }
++        }
++        DmeButton {
++            objectName: "brushMountainLay"
++            visible: root.shapeState.tool === 1
++            text: "Lay mountain (" + root.shapeState.points + ")"
++            enabled: root.shapeState.points > 0
++            onClicked: root.mapCtrl.cindersLayMountain()
++        }
++        DmeButton {
++            visible: root.shapeState.tool === 1
++            text: "Clear"
++            enabled: root.shapeState.points > 0
++            onClicked: root.mapCtrl.cindersClearShape()
++        }
++        DmeCheckBox {
++            objectName: "brushDiagonal"
++            text: root.shapeLabels.diagonal || "Diagonal steps"
++            checked: root.shapeState.tool === 2
++            onClicked: root.setShapeTool(2)
++            ToolTip.visible: hovered
++            ToolTip.delay: 450
++            ToolTip.text: "Click the start, then the end: a stair of wall pieces joined at every step (Clique o início e depois o fim)."
++        }
++        DmeComboBox {
++            visible: root.shapeState.tool === 2
++            width: Math.min(200, parent.width)
++            model: root.wallBrushNames
++            currentIndex: root.wallBrushNames.indexOf(shapeSaved.wall)
++            onActivated: index => { shapeSaved.wall = root.wallBrushNames[index]; root.pushShape(); }
++        }
++        DmeCheckBox {
++            visible: root.shapeState.tool === 2
++            text: root.shapeLabels.snap || "Snap to 45\u00b0"
++            checked: shapeSaved.snap
++            onClicked: { shapeSaved.snap = !shapeSaved.snap; root.pushShape(); }
++        }
++        Text {
++            visible: root.shapeState.tool === 2
++            anchors.verticalCenter: parent.verticalCenter
++            text: root.shapeState.hasStart ? "Click the end (clique o fim)" : "Click the start (clique o início)"
++            color: "#e3b341"
++        }
++    }
++
++    Flow {
+         id: waterRow
+         objectName: "brushWater"
+         readonly property bool on: root.waterAvailable && root.mapCtrl.cindersWaterTool !== 0
+-- 
+2.43.0

@@ -1,0 +1,278 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Rotate selection core (O883)
+
+The selected tiles turned 90 degrees round their centre: ground and
+attached items, wall pieces and rotate cycles turned, border pieces
+left to the re-border, the re-border ring and the re-wall list, the
+refusals (a locked tile, another house, off the map). Tested by
+mapeditor/tools/rotate_core_test.cpp.
+
+---
+
+diff --git a/editor/core/cindersrotate.h b/editor/core/cindersrotate.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersrotate.h
+@@ -0,0 +1,258 @@
++#ifndef CINDERSROTATE_H
++#define CINDERSROTATE_H
++
++// "Rotate selection (Girar seleção)" of the map editor (Cinders of Chaos, O883): the selected tiles of a floor turned
++// 90, 180 or 270 degrees clockwise round the selection's centre, with the ground and the attached items, then the
++// borders and the walls laid again.
++//
++//  - the box: the selection's bounding box on one floor (the editor runs it on every selected floor); a tile is moved
++//    when it is selected. Its new place: the box turned round its centre, the new box's corner chosen so the centre
++//    stays (an odd turn of a box of even and odd sides moves by half a tile: rounded down)
++//  - ticks: rotate ground too (off: the grounds stay where they are, only the items move); rotate attached items
++//    (border pieces to the turned slot of their set, wall pieces to the slot of their brush with the turned wall
++//    bits, any other item with a rotate cycle, items.otb rotateTo, to the id it turns into: cinders_mirror::Mirror
++//    of patch 0065 does all three; off: the ids stay); re-border after and re-wall after (the border pieces are
++//    left out of the moved stack, the editor's border logic lays them again on the moved tiles and the ring round
++//    them; the wall pieces are listed for the wall fix of patch 0095 / 0100)
++//  - masks: a target tile that is locked (region locks, 0091) or a house tile of another house refuses the whole
++//    turn (named, nothing moves); a moved house tile keeps its house id
++//  - the tiles the box leaves (a box of unequal sides): their items go; the ground stays when ground is rotated off,
++//    else it is cleared
++// One undo step in the editor. Deterministic, no seed.
++//
++// Header only, plain C++17 on cindersmirror.h (0065); no Qt. Tested by mapeditor/tools/rotate_core_test.cpp.
++
++#include "cindersmirror.h"
++
++#include <algorithm>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_rotate {
++
++namespace cm = cinders_mirror;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline Label menuLabel() { return {"Rotate selection...", "Girar seleção..."}; }
++inline Label groundTick() { return {"Rotate ground too", "Girar o chão também"}; }
++inline Label itemsTick() { return {"Rotate attached items", "Girar os itens presos"}; }
++inline Label borderTick() { return {"Re-border after rotation", "Refazer bordas depois de girar"}; }
++inline Label wallTick() { return {"Re-wall after rotation", "Refazer paredes depois de girar"}; }
++inline Label turnLabel(int quarter)
++{
++    switch (((quarter % 4) + 4) % 4) {
++    case 1: return {"Rotate 90° clockwise", "Girar 90° no sentido horário"};
++    case 2: return {"Rotate 180°", "Girar 180°"};
++    case 3: return {"Rotate 90° counter-clockwise", "Girar 90° no sentido anti-horário"};
++    default: return {"No turn", "Sem giro"};
++    }
++}
++
++struct Tile {
++    bool selected = false;
++    int ground = 0;
++    std::vector<int> items; // bottom to top, the ground not in it
++    int house = 0;
++    bool locked = false;    // a region lock: nothing may be written here
++};
++
++struct Box {
++    int x0 = 0, y0 = 0, w = 0, h = 0, z = 7;
++    std::vector<Tile> tiles; // w * h, reading order
++    // tiles round the box the turn may reach (its turned box can stick out): key y * 65536 + x
++    std::map<long long, Tile> outside;
++    const Tile *at(int x, int y) const
++    {
++        if (x >= x0 && y >= y0 && x < x0 + w && y < y0 + h) return &tiles[static_cast<size_t>(y - y0) * w + (x - x0)];
++        auto it = outside.find(static_cast<long long>(y) * 65536 + x);
++        return it == outside.end() ? nullptr : &it->second;
++    }
++};
++
++struct Options {
++    int quarter = 1;          // clockwise quarter turns: 1 = 90, 2 = 180, 3 = 270 (= 90 counter-clockwise)
++    bool ground = true;
++    bool items = true;
++    bool reborder = true;
++    bool rewall = true;
++    int movedHouse = 0;       // the house of the moved tiles (0: none); another house's tile refuses
++};
++
++struct Write {
++    int x = 0, y = 0;
++    bool setGround = false;   // false: leave the ground there
++    int ground = 0;           // 0 with setGround: clear it
++    std::vector<int> items;   // the stack to lay (it replaces the items there)
++    int house = 0;
++    bool fromMove = true;     // false: a tile the box left
++};
++
++struct Result {
++    bool ok = false;
++    int nx0 = 0, ny0 = 0, nw = 0, nh = 0; // the turned box
++    std::vector<Write> writes;
++    std::vector<std::pair<int, int>> reborder; // tiles to border again: the moved ones and the ring round them
++    std::vector<std::pair<int, int>> rewall;   // tiles with a wall piece after the turn
++    int moved = 0, turnedItems = 0, keptItems = 0, droppedBorders = 0;
++    std::string refusal;
++};
++
++namespace detail {
++
++inline cm::Transform transformOf(int quarter)
++{
++    switch (((quarter % 4) + 4) % 4) {
++    case 1: return cm::Transform::Turn90;
++    case 2: return cm::Transform::Turn180;
++    case 3: return cm::Transform::Turn270;
++    default: return cm::Transform::Identity;
++    }
++}
++
++} // namespace detail
++
++// where (x, y) of the box goes: turned round the box centre, the turned box's corner kept on whole tiles
++inline void turnPoint(const Box &b, int quarter, int x, int y, int &ox, int &oy, int &nx0, int &ny0, int &nw, int &nh)
++{
++    const int q = ((quarter % 4) + 4) % 4;
++    const int lx = x - b.x0, ly = y - b.y0;
++    nw = (q % 2) ? b.h : b.w;
++    nh = (q % 2) ? b.w : b.h;
++    // keep the centre: doubled centre 2 * x0 + w - 1 stays, rounded down to whole tiles
++    nx0 = b.x0 + ((b.w - nw) >= 0 ? (b.w - nw) / 2 : -((nw - b.w + 1) / 2));
++    ny0 = b.y0 + ((b.h - nh) >= 0 ? (b.h - nh) / 2 : -((nh - b.h + 1) / 2));
++    int rx = lx, ry = ly;
++    switch (q) {
++    case 1: rx = b.h - 1 - ly; ry = lx; break;      // clockwise (y grows south): north -> east
++    case 2: rx = b.w - 1 - lx; ry = b.h - 1 - ly; break;
++    case 3: rx = ly; ry = b.w - 1 - lx; break;
++    default: break;
++    }
++    ox = nx0 + rx;
++    oy = ny0 + ry;
++}
++
++inline Result rotate(const Box &b, const Options &o, const cm::Mirror &mirror)
++{
++    Result r;
++    const int q = ((o.quarter % 4) + 4) % 4;
++    if (b.w <= 0 || b.h <= 0 || b.tiles.size() != static_cast<size_t>(b.w) * b.h) {
++        r.refusal = "nothing selected";
++        return r;
++    }
++    if (b.w > 512 || b.h > 512) {
++        r.refusal = "the selection spans more than 512 tiles";
++        return r;
++    }
++    const cm::Transform t = detail::transformOf(q);
++    std::map<long long, Write> out; // by target key
++    auto key = [](int x, int y) { return static_cast<long long>(y) * 65536 + x; };
++    int dummyX, dummyY;
++    turnPoint(b, q, b.x0, b.y0, dummyX, dummyY, r.nx0, r.ny0, r.nw, r.nh);
++    // refusals first: a locked target, a house of another
++    for (int y = b.y0; y < b.y0 + b.h; ++y)
++        for (int x = b.x0; x < b.x0 + b.w; ++x) {
++            const Tile *src = b.at(x, y);
++            if (!src || !src->selected) continue;
++            int tx, ty, a, c, d, e;
++            turnPoint(b, q, x, y, tx, ty, a, c, d, e);
++            const Tile *dst = b.at(tx, ty);
++            if (tx < 0 || ty < 0 || tx > 65535 || ty > 65535) {
++                r.refusal = "the turn leaves the map at " + std::to_string(tx) + ", " + std::to_string(ty);
++                return r;
++            }
++            if (dst && dst->locked) {
++                r.refusal = "a locked tile at " + std::to_string(tx) + ", " + std::to_string(ty) + ", " + std::to_string(b.z);
++                return r;
++            }
++            const bool dstMoving = dst && dst->selected && tx >= b.x0 && ty >= b.y0 && tx < b.x0 + b.w && ty < b.y0 + b.h;
++            if (dst && dst->house > 0 && dst->house != o.movedHouse && dst->house != src->house && !dstMoving) {
++                r.refusal = "a tile of house " + std::to_string(dst->house) + " at " + std::to_string(tx) + ", " + std::to_string(ty) + ", "
++                            + std::to_string(b.z);
++                return r;
++            }
++            if (src->locked) {
++                r.refusal = "a locked tile in the selection at " + std::to_string(x) + ", " + std::to_string(y) + ", " + std::to_string(b.z);
++                return r;
++            }
++        }
++    // the moved tiles
++    for (int y = b.y0; y < b.y0 + b.h; ++y)
++        for (int x = b.x0; x < b.x0 + b.w; ++x) {
++            const Tile *src = b.at(x, y);
++            if (!src || !src->selected) continue;
++            int tx, ty, a, c, d, e;
++            turnPoint(b, q, x, y, tx, ty, a, c, d, e);
++            Write w;
++            w.x = tx;
++            w.y = ty;
++            w.house = src->house;
++            if (o.ground) {
++                w.setGround = true;
++                w.ground = src->ground;
++            }
++            for (int id : src->items) {
++                const cm::ItemResult ir = mirror.item(id, o.items ? t : cm::Transform::Identity);
++                if (ir.kind == cm::Kind::Border && o.reborder) {
++                    ++r.droppedBorders;
++                    continue;
++                }
++                if (o.items && ir.kind != cm::Kind::Plain && ir.ok && ir.id != id) ++r.turnedItems;
++                else ++r.keptItems;
++                w.items.push_back(ir.ok ? ir.id : id);
++            }
++            // ground off: the stack of the target keeps its ground, the moved items go on it
++            out[key(tx, ty)] = w;
++            ++r.moved;
++        }
++    // the tiles the turned box leaves
++    for (int y = b.y0; y < b.y0 + b.h; ++y)
++        for (int x = b.x0; x < b.x0 + b.w; ++x) {
++            const Tile *src = b.at(x, y);
++            if (!src || !src->selected || out.count(key(x, y))) continue;
++            Write w;
++            w.x = x;
++            w.y = y;
++            w.fromMove = false;
++            w.setGround = o.ground;
++            w.ground = 0;
++            out[key(x, y)] = w;
++        }
++    for (const auto &kv : out) r.writes.push_back(kv.second);
++    std::map<long long, int> ring;
++    for (const Write &w : r.writes)
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) ring[key(w.x + dx, w.y + dy)] = 1;
++    if (o.reborder)
++        for (const auto &kv : ring) r.reborder.push_back({static_cast<int>(kv.first % 65536), static_cast<int>(kv.first / 65536)});
++    if (o.rewall)
++        for (const Write &w : r.writes)
++            for (int id : w.items)
++                if (mirror.item(id, cm::Transform::Turn180).kind == cm::Kind::Wall) {
++                    r.rewall.push_back({w.x, w.y});
++                    break;
++                }
++    r.ok = true;
++    return r;
++}
++
++inline std::string summary(const Result &r, bool pt)
++{
++    if (!r.ok) return (pt ? "Giro recusado: " : "Rotation refused: ") + r.refusal;
++    auto count = [](size_t n, const char *one, const char *many) { return std::to_string(n) + " " + (n == 1 ? one : many); };
++    const size_t moved = static_cast<size_t>(r.moved), turned = static_cast<size_t>(r.turnedItems);
++    if (pt)
++        return count(moved, "piso girado, ", "pisos girados, ") + count(turned, "item virado, ", "itens virados, ")
++               + count(r.rewall.size(), "parede para refazer", "paredes para refazer");
++    return count(moved, "tile turned, ", "tiles turned, ") + count(turned, "item turned, ", "items turned, ")
++           + count(r.rewall.size(), "wall to fix", "walls to fix");
++}
++
++} // namespace cinders_rotate
++
++#endif
+-- 
+2.43.0

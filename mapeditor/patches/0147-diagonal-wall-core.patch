@@ -1,0 +1,232 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Diagonal steps of the wall brush core (O883)
+
+A drag of the wall brush becomes a stair of wall pieces joined at
+every step by the wall fix's rule (0095, 0100), diagonal pieces of a
+brush that has them, walls beside it listed for the wall fix. Tested by
+mapeditor/tools/diagwall_core_test.cpp.
+
+---
+
+diff --git a/editor/core/cindersdiagwall.h b/editor/core/cindersdiagwall.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersdiagwall.h
+@@ -0,0 +1,213 @@
++#ifndef CINDERSDIAGWALL_H
++#define CINDERSDIAGWALL_H
++
++// "Diagonal steps (Degraus diagonais)" of the wall brush (Cinders of Chaos, map editor, O883): a drag at an angle
++// lays a stepped wall: a stair of wall pieces, every step joined to the next by its corner, the pieces chosen by the
++// wall fix's rule (cinderswallfix.h, patch 0095) from the step's neighbours, and the walls it touches laid again.
++//
++//  - steps(): the tiles from the drag's start to its end, 4-joined (each step moves along x or along y, never both):
++//    the line's supercover, so a 45 degree drag alternates one along x and one along y and a shallower drag takes
++//    longer runs; snap45 makes the drag a true diagonal (the shorter side's length both ways)
++//  - lay(): every step tile gets the piece of its wall bits (north 1, west 2, east 4, south 8: its neighbours on the
++//    stair, and walls of the same family already on the map, cinderswalljoin.h, 0100) through wantedAlign(), the
++//    node of the bits or the editor's half fallback (pole, vertical, horizontal, corner), the item drawn by chance
++//    weight with the seed; a brush with diagonal pieces ("diagonals" in brushes.json: "ne", "nw" lists) lays one
++//    diagonal piece a tile on a pure diagonal instead of the stair
++//  - the touched walls: the wall tiles beside the stair, listed for the wall fix to lay again (their bits changed)
++//  - masks: a locked tile (0091) or a tile of a house is skipped and named; the stair goes on round it
++// Same undo as a wall stroke in the editor. Deterministic.
++//
++// Header only, plain C++17 on cinderswalljoin.h (0100) and cinderswallfix.h (0095); no Qt. Tested by
++// mapeditor/tools/diagwall_core_test.cpp.
++
++#include "cinderswalljoin.h"
++
++#include <algorithm>
++#include <cstdlib>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_diagwall {
++
++namespace W = cinders_wallfix;
++namespace J = cinders_walljoin;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label optionLabel() { return {"Diagonal steps", "Degraus diagonais"}; }
++inline Label snapLabel() { return {"Snap to 45°", "Prender em 45°"}; }
++
++struct Pt {
++    int x = 0, y = 0;
++    bool operator==(const Pt &o) const { return x == o.x && y == o.y; }
++    bool operator<(const Pt &o) const { return y != o.y ? y < o.y : x < o.x; }
++};
++
++// the stair from a to b, 4-joined, a first and b last
++inline std::vector<Pt> steps(Pt a, Pt b, bool snap45)
++{
++    if (snap45) {
++        const int dx = b.x - a.x, dy = b.y - a.y;
++        const int m = std::min(std::abs(dx), std::abs(dy));
++        if (m > 0) b = {a.x + (dx < 0 ? -m : m), a.y + (dy < 0 ? -m : m)};
++    }
++    std::vector<Pt> out{a};
++    const int dx = std::abs(b.x - a.x), dy = std::abs(b.y - a.y);
++    const int sx = b.x > a.x ? 1 : -1, sy = b.y > a.y ? 1 : -1;
++    // walk the line; at a tie the x step first (so a 45 degree drag alternates x, y, x, y)
++    int x = a.x, y = a.y, ix = 0, iy = 0;
++    while (ix < dx || iy < dy) {
++        // compare (ix + 0.5) / dx with (iy + 0.5) / dy without division
++        const long long lx = (2LL * ix + 1) * dy, ly = (2LL * iy + 1) * dx;
++        if (iy >= dy || (ix < dx && lx <= ly)) {
++            x += sx;
++            ++ix;
++        } else {
++            y += sy;
++            ++iy;
++        }
++        out.push_back({x, y});
++    }
++    return out;
++}
++
++// diagonal pieces of a brush, when its file has them: "diagonals": {"ne": [[id, chance]], "nw": [[id, chance]]}
++struct Diagonals {
++    std::vector<std::pair<int, int>> ne, nw; // ne: a line rising to the east (south-west to north-east); nw: the other
++    bool any() const { return !ne.empty() || !nw.empty(); }
++};
++
++inline Diagonals diagonalsOf(const cinders_json::Value &root, const std::string &brush)
++{
++    Diagonals d;
++    const cinders_json::Value *ws = root.isObject() ? root.get("walls") : nullptr;
++    const cinders_json::Value *b = ws ? ws->get(brush) : nullptr;
++    const cinders_json::Value *dg = b ? b->get("diagonals") : nullptr;
++    if (!dg || !dg->isObject()) return d;
++    auto read = [](const cinders_json::Value *list, std::vector<std::pair<int, int>> &out) {
++        if (!list || !list->isArray()) return;
++        for (const auto &it : list->arr)
++            if (it.isArray() && it.arr.size() >= 2 && it.arr[0].isNumber() && it.arr[0].asInt() > 0)
++                out.emplace_back(it.arr[0].asInt(), std::max(0, it.arr[1].asInt()));
++    };
++    read(dg->get("ne"), d.ne);
++    read(dg->get("nw"), d.nw);
++    return d;
++}
++
++struct Place {
++    Pt at;
++    int id = 0;
++    int align = -1;   // -1 for a diagonal piece
++    bool diagonal = false;
++};
++
++struct Result {
++    bool ok = false;
++    std::vector<Place> placed;
++    std::vector<Pt> skipped;    // locked or house tiles
++    std::vector<Pt> refix;      // existing wall tiles beside the stair, for the wall fix
++    int noPiece = 0;            // steps whose bits and fallback the brush has no item for
++    std::string error;
++};
++
++// wallAt(x, y): the item id of a wall already on that tile (0 none); blocked(x, y): locked or a house tile
++template <typename WallAt, typename Blocked>
++inline Result lay(const W::Table &t, int brush, Pt a, Pt b, bool snap45, uint32_t seed, int z, const Diagonals &diag,
++                  int join, WallAt wallAt, Blocked blocked)
++{
++    Result r;
++    if (brush < 0 || brush >= static_cast<int>(t.brushes.size())) {
++        r.error = "no wall brush picked";
++        return r;
++    }
++    const W::Brush &br = t.brushes[static_cast<size_t>(brush)];
++    std::vector<Pt> path = steps(a, b, snap45);
++    if (path.size() > 2048) {
++        r.error = "the drag is longer than 2048 tiles";
++        return r;
++    }
++    const Pt end = path.back();
++    const int dx = end.x - a.x, dy = end.y - a.y;
++    const bool pureDiagonal = dx != 0 && std::abs(dx) == std::abs(dy);
++    // a brush with diagonal pieces: one a tile on the diagonal itself
++    if (pureDiagonal && diag.any()) {
++        const bool rising = (dx > 0) != (dy > 0); // east and north, or west and south
++        const auto &list = rising ? diag.ne : diag.nw;
++        if (!list.empty()) {
++            const int n = std::abs(dx);
++            const int sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
++            for (int k = 0; k <= n; ++k) {
++                const Pt p{a.x + k * sx, a.y + k * sy};
++                if (blocked(p.x, p.y)) {
++                    r.skipped.push_back(p);
++                    continue;
++                }
++                r.placed.push_back({p, W::pickFrom(list, seed, p.x, p.y, z), -1, true});
++            }
++            r.ok = true;
++            return r;
++        }
++    }
++    std::map<Pt, int> on; // stair tiles
++    for (const Pt &p : path) {
++        if (blocked(p.x, p.y)) {
++            r.skipped.push_back(p);
++            continue;
++        }
++        on[p] = 1;
++    }
++    auto wallNear = [&](int x, int y) {
++        if (on.count({x, y})) return true;
++        const int id = wallAt(x, y);
++        return id > 0 && J::joins(t, brush, id, join);
++    };
++    for (const auto &kv : on) {
++        const Pt p = kv.first;
++        const int bits = W::bits(wallNear(p.x, p.y - 1), wallNear(p.x - 1, p.y), wallNear(p.x + 1, p.y), wallNear(p.x, p.y + 1));
++        const int align = W::wantedAlign(br, bits);
++        if (align < 0) {
++            ++r.noPiece;
++            continue;
++        }
++        r.placed.push_back({p, W::pickFrom(br.nodes[static_cast<size_t>(align)], seed, p.x, p.y, z), align, false});
++    }
++    // existing walls beside the stair change their bits: the wall fix lays them again
++    std::map<Pt, int> refix;
++    for (const auto &kv : on) {
++        const Pt p = kv.first;
++        const Pt n4[4] = {{p.x, p.y - 1}, {p.x - 1, p.y}, {p.x + 1, p.y}, {p.x, p.y + 1}};
++        for (const Pt &q : n4)
++            if (!on.count(q) && wallAt(q.x, q.y) > 0) refix[q] = 1;
++    }
++    for (const auto &kv : refix) r.refix.push_back(kv.first);
++    std::sort(r.placed.begin(), r.placed.end(), [](const Place &x, const Place &y) { return x.at < y.at; });
++    r.ok = !r.placed.empty();
++    if (!r.ok && r.error.empty()) r.error = "nothing to lay";
++    return r;
++}
++
++// "1 parede", "2 paredes": the count and the word that agrees with it
++inline std::string count(size_t n, const char *one, const char *many) { return std::to_string(n) + " " + (n == 1 ? one : many); }
++
++inline std::string summary(const Result &r, bool pt)
++{
++    if (!r.ok) return (pt ? "Parede diagonal recusada: " : "Diagonal wall refused: ") + r.error;
++    const size_t n = r.placed.size();
++    std::string s = pt ? count(n, "peça de parede em degraus", "peças de parede em degraus")
++                       : count(n, "wall piece in steps", "wall pieces in steps");
++    if (!r.skipped.empty())
++        s += ", " + (pt ? count(r.skipped.size(), "piso travado ou de casa pulado", "pisos travados ou de casa pulados")
++                        : count(r.skipped.size(), "locked or house tile skipped", "locked or house tiles skipped"));
++    if (!r.refix.empty())
++        s += ", " + (pt ? count(r.refix.size(), "parede vizinha refeita", "paredes vizinhas refeitas")
++                        : count(r.refix.size(), "wall beside it fixed again", "walls beside it fixed again"));
++    return s + ".";
++}
++
++} // namespace cinders_diagwall
++
++#endif
+-- 
+2.43.0

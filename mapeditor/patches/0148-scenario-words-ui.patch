@@ -1,0 +1,1500 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Scenario words in the scenario panel (O883)
+
+A word the table does not know gets a "+ criar" chip: a concept of the
+map in <map>.concepts/, drafted with the palette pick; the Concepts
+button opens the concept editor. A plain prompt also makes houses and
+spawns of the monsters it names; a full hunt shows layer ticks and
+"Refazer marcados". Files: CMakeLists.txt, cmake/QmlFiles.cmake, editor/map/mapview.h, editor/map/mapview_cinders_p.h, editor/map/mapview_cindersscenewords.cpp, editor/map/mapview_scenario.cpp, editor/qml/components/CindersConceptPopup.qml, editor/qml/dialogs/ScenarioDialog.qml.
+
+---
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -231,6 +231,7 @@
+     editor/map/mapview_cindersgenhere.cpp
+     editor/map/mapview_cindersteleroom.cpp
+     editor/map/mapview_cinderslinkhunts.cpp
++    editor/map/mapview_cindersscenewords.cpp
+     editor/map/mapview_cindersproc_p.h
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+@@ -292,6 +293,10 @@
+     editor/core/cindersgenhere.h
+     editor/core/cindersteleroom.h
+     editor/core/cinderslinkhunts.h
++    editor/core/cindersconcept.h
++    editor/core/cindershouseprompt.h
++    editor/core/cindersmonsterword.h
++    editor/core/cindershuntlayer.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -102,6 +102,7 @@
+     editor/qml/components/CindersRoomLibraryPanel.qml
+     editor/qml/components/CindersLocksPanel.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
++    editor/qml/components/CindersConceptPopup.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -57,6 +57,8 @@
+ namespace cinders_safespot { struct Input; }
+ namespace cinders_roomsave { struct Built; }
+ namespace cinders_floodfill { struct Cell; }
++namespace cinders_monsterword { struct Index; }
++namespace cinders_houseprompt { struct Kit; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ struct CindersLinkAreas;
+@@ -947,6 +949,25 @@
+     // it is a hunt and its recipe keys; reformulateScenarioPrompt() rewrites a prompt offline in the panel's words.
+     Q_INVOKABLE QVariantMap scenarioPromptWords(const QString &prompt);
+     Q_INVOKABLE QString reformulateScenarioPrompt(const QString &prompt);
++    // Cinders of Chaos (O883): scenario words. A word the table does not know gets a "+ create" chip: a user concept
++    // of the map in <map>.concepts/<key>.json (editor/core/cindersconcept.h, the format O881's "Save concept from
++    // selection" writes too), drafted with the palette pick. The concept editor lists the table and user concepts by
++    // tab (Grounds / Doodads / Walls / Creatures) and filter, copies a table concept, saves, deletes, adds the palette
++    // pick or a creature with a weight and removes an entry. A plain prompt also makes houses ("casa com cama e
++    // tocha", cindershouseprompt.h) and spawns of the monsters it names ("wolves and bears", cindersmonsterword.h);
++    // cindersHuntLayers() gives the ticked layers of the last full hunt new seeds (cindershuntlayer.h) for the next
++    // generate with keepLayers.
++    Q_INVOKABLE QVariantMap cindersConceptInfo();
++    Q_INVOKABLE QVariantList cindersConceptRows(int list, const QString &filter, bool pt);
++    Q_INVOKABLE QVariantMap cindersConceptGet(const QString &key);
++    Q_INVOKABLE QVariantMap cindersConceptCreate(const QString &word, const QString &kind = QString());
++    Q_INVOKABLE QVariantMap cindersConceptSave(const QVariantMap &data);
++    Q_INVOKABLE QVariantMap cindersConceptCopy(const QString &key);
++    Q_INVOKABLE QVariantMap cindersConceptDelete(const QString &key);
++    Q_INVOKABLE QVariantMap cindersConceptAddPick(const QString &key, int list, int weight, const QString &creature = QString());
++    Q_INVOKABLE QVariantMap cindersConceptRemove(const QString &key, int list, int id, const QString &name);
++    Q_INVOKABLE QVariantMap cindersHuntLayers(int ticked, bool pt);
++    Q_INVOKABLE QVariantList cindersHuntLayerLabels();
+     // Cinders of Chaos (O824): Learn from Map. learnScenarioFromSelection() learns a profile of shares from the
+     // selected tiles of the current floor (editor/core/cindersselection.h: ground brushes, decoration groups and
+     // their density, wall brushes; no tile is copied), adds it to the scenario table under the word of `name` and
+@@ -1770,6 +1791,12 @@
+     QVariantMap cindersRunRules(int x0, int y0, int x1, int y1, int z, bool selectionOnly, bool ownGroup);
+     bool cindersLoadKits(QString *error);
+     bool cindersLoadGrounds(QString *error);
++    // scenario words (O883, mapview_cindersscenewords.cpp)
++    bool cindersLoadConcepts();
++    QString cindersConceptFolder() const;
++    bool cindersWriteConcept(const std::string &key, QString *error);
++    const cinders_monsterword::Index &cindersMonsterIndex();
++    cinders_houseprompt::Kit cindersHouseKit();
+     bool cindersSketchPalette(const QString &which, int tolerance, cinders_sketch::Palette &pal, QStringList &notes,
+                               QString *error);
+     bool m_cindersShadeAbove = false;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -64,6 +64,10 @@
+ #include "cindersteleroom.h"
+ #include "cinderslinkhunts.h"
+ #include "cindersworldgen.h"
++#include "cindersconcept.h"
++#include "cindershouseprompt.h"
++#include "cindersmonsterword.h"
++#include "cindershuntlayer.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -78,6 +82,7 @@
+ #include <QVariantList>
+ #include <QVariantMap>
+ #include <map>
++#include <memory>
+ #include <string>
+ #include <vector>
+ 
+@@ -188,6 +193,28 @@
+     // Place only on empty tiles: the places kept by the run of a tool, and every place judged so far in it
+     cinders_emptytile::Kept kept;
+     QHash<quint64, bool> keptDecided;
++    // Scenario words (O883): the user concepts of the map (<map>.concepts/, cindersconcept.h) and the map they belong
++    // to; the monster words' index (the hunt menu and the pt-BR aliases of cinders_scenarios.json); the bed pair of
++    // items.otb; the last plain generate: its run table (the table and the user concepts) and its houses
++    cinders_concept::Book conceptBook;
++    QString conceptsMap;
++    bool conceptsLoaded = false;
++    QString conceptsError;
++    cinders_monsterword::Index monsterIndex;
++    bool monsterIndexLoaded = false;
++    int bedHead = 0, bedFoot = 0;
++    bool bedSearched = false;
++    std::shared_ptr<cinders_scenario::Table> sceneTable;
++    std::vector<cinders_houseprompt::Plan> sceneHouses;
++    // regenerate one layer of a full hunt (cindershuntlayer.h): the seeds of the next generate, the run number of
++    // the rerolls, the layers ticked last; the hunt of the last generate and the one on the map (written by Apply),
++    // each with the key of its prompt, place and size; the cells to write when only some layers changed
++    cinders_hunt::StageSeeds huntSeeds;
++    uint32_t huntRun = 0;
++    unsigned huntTicked = 0;
++    std::shared_ptr<cinders_hunt::HuntResult> huntLast, huntOnMap;
++    QString huntLastKey, huntOnMapKey;
++    std::vector<std::vector<uint8_t>> huntWrite;
+ };
+ 
+ // the editor saves and restores these around a rule edit (mapview_cindersrules.cpp)
+diff --git a/editor/map/mapview_cindersscenewords.cpp b/editor/map/mapview_cindersscenewords.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersscenewords.cpp
+@@ -0,0 +1,351 @@
++// Cinders of Chaos (O883): scenario words of the scenario panel. The user concepts of a map (<map>.concepts/, one
++// "cinders-concept" file each, editor/core/cindersconcept.h): the "+ create" offer of an unknown word, the concept
++// editor's rows, copy, save, delete and the palette pick added to a list. The monster words' index (the hunt menu of
++// cinders_scenarios.json and its pt-BR aliases, cindersmonsterword.h), the house kit (cindershouseprompt.h) and the
++// layer rerolls of a full hunt (cindershuntlayer.h). generateScenario() and applyScenario() (mapview_scenario.cpp) use
++// them; nothing here writes the map.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QSaveFile>
++#include <algorithm>
++
++namespace cc = cinders_concept;
++namespace mw = cinders_monsterword;
++namespace hp = cinders_houseprompt;
++namespace hl = cinders_huntlayer;
++
++namespace {
++
++QString both(const cc::Label &l)
++{
++    const QString en = QString::fromUtf8(l.en), pt = QString::fromUtf8(l.pt);
++    return pt.isEmpty() || pt == en ? en : en + QStringLiteral(" (") + pt + QStringLiteral(")");
++}
++
++QVariantMap conceptMap(const cc::UserConcept &c)
++{
++    QVariantList lists;
++    for (int l = 0; l < cc::ListCount; ++l) {
++        QVariantList entries;
++        for (const cc::Entry &e : c.lists[l])
++            entries.append(QVariantMap{{QStringLiteral("id"), e.id},
++                                       {QStringLiteral("name"), QString::fromStdString(e.name)},
++                                       {QStringLiteral("weight"), e.weight}});
++        lists.append(QVariant(entries));
++    }
++    QStringList words;
++    for (const std::string &w : c.words) words << QString::fromStdString(w);
++    return QVariantMap{{QStringLiteral("key"), QString::fromStdString(c.key)},
++                       {QStringLiteral("kind"), QString::fromLatin1(cc::kindKey(c.kind))},
++                       {QStringLiteral("nameEn"), QString::fromStdString(c.nameEn)},
++                       {QStringLiteral("namePt"), QString::fromStdString(c.namePt)},
++                       {QStringLiteral("words"), words},
++                       {QStringLiteral("lists"), lists},
++                       {QStringLiteral("density"), c.density},
++                       {QStringLiteral("share"), c.share},
++                       {QStringLiteral("width"), c.width},
++                       {QStringLiteral("colour"), QStringLiteral("#%1").arg(c.colour, 6, 16, QLatin1Char('0'))},
++                       {QStringLiteral("readOnly"), c.readOnly}};
++}
++
++} // namespace
++
++// the user concepts of the open map, read again when another map is open
++bool MapView::cindersLoadConcepts()
++{
++    CindersRuleState &st = cindersState();
++    const QString mapPath = m_otbm ? m_otbm->filePath() : QString();
++    if (st.conceptsLoaded && st.conceptsMap == mapPath) return true;
++    st.conceptsLoaded = true;
++    st.conceptsMap = mapPath;
++    st.conceptsError.clear();
++    if (loadScenarioTable()) st.conceptBook.setTable(*m_scenarioTable);
++    std::vector<cc::UserConcept> user;
++    if (!mapPath.isEmpty()) {
++        const QDir dir(QString::fromStdString(cc::folderOf(mapPath.toStdString())));
++        QStringList bad;
++        for (const QString &name : dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
++            QFile file(dir.filePath(name));
++            if (!file.open(QIODevice::ReadOnly)) continue;
++            cc::UserConcept c;
++            std::string why;
++            if (cc::fromText(file.readAll().toStdString(), c, &why))
++                user.push_back(std::move(c));
++            else
++                bad << QStringLiteral("%1: %2").arg(name, QString::fromStdString(why));
++        }
++        if (!bad.isEmpty()) st.conceptsError = bad.join(QStringLiteral("; "));
++    }
++    st.conceptBook.setUser(std::move(user));
++    return true;
++}
++
++QString MapView::cindersConceptFolder() const
++{
++    const QString mapPath = m_otbm ? m_otbm->filePath() : QString();
++    return mapPath.isEmpty() ? QString() : QString::fromStdString(cc::folderOf(mapPath.toStdString()));
++}
++
++bool MapView::cindersWriteConcept(const std::string &key, QString *error)
++{
++    CindersRuleState &st = cindersState();
++    const QString folder = cindersConceptFolder();
++    if (folder.isEmpty()) {
++        if (error) *error = QStringLiteral("Save the map first: its concepts live beside it (Salve o mapa primeiro).");
++        return false;
++    }
++    const cc::UserConcept *c = st.conceptBook.find(key);
++    if (!c || c->readOnly) {
++        if (error) *error = QStringLiteral("Not one of your concepts: %1").arg(QString::fromStdString(key));
++        return false;
++    }
++    if (!QDir().mkpath(folder)) {
++        if (error) *error = QStringLiteral("Cannot make %1").arg(folder);
++        return false;
++    }
++    QSaveFile file(QDir(folder).filePath(QString::fromStdString(cc::fileName(key))));
++    if (!file.open(QIODevice::WriteOnly)) {
++        if (error) *error = QStringLiteral("Cannot write %1").arg(file.fileName());
++        return false;
++    }
++    file.write(QByteArray::fromStdString(cc::toText(*c)));
++    if (!file.commit()) {
++        if (error) *error = QStringLiteral("Cannot write %1").arg(file.fileName());
++        return false;
++    }
++    return true;
++}
++
++// the monster words: the hunt menu (name and level) and the pt-BR aliases ("hunts" -> "aliases") of the table
++const cinders_monsterword::Index &MapView::cindersMonsterIndex()
++{
++    CindersRuleState &st = cindersState();
++    if (st.monsterIndexLoaded || !loadScenarioTable()) return st.monsterIndex;
++    st.monsterIndexLoaded = true;
++    st.monsterIndex = mw::Index();
++    if (m_huntTable)
++        for (const cinders_hunt::Monster &m : m_huntTable->menu) st.monsterIndex.menu.push_back({m.name, m.level});
++    QFile file(m_scenarioPath);
++    if (file.open(QIODevice::ReadOnly)) {
++        const QJsonObject aliases = QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("hunts")).toObject()
++                                        .value(QStringLiteral("aliases")).toObject();
++        for (auto it = aliases.begin(); it != aliases.end(); ++it)
++            st.monsterIndex.aliases[cinders_scenario::normalise(it.key().toStdString())] = it.value().toString().toLower().toStdString();
++    }
++    return st.monsterIndex;
++}
++
++// the house kit: the planner's stock ids, the bed of items.otb (the first two ids of type "bed" in a row: head, foot)
++cinders_houseprompt::Kit MapView::cindersHouseKit()
++{
++    CindersRuleState &st = cindersState();
++    if (!st.bedSearched && m_otb) {
++        st.bedSearched = true;
++        for (int id = 100; id < 65535; ++id) {
++            if (m_otb->rowForServerId(id) < 0 || m_otb->typeForServerId(id).compare(QLatin1String("bed"), Qt::CaseInsensitive) != 0) continue;
++            if (m_otb->rowForServerId(id + 1) < 0 || m_otb->typeForServerId(id + 1).compare(QLatin1String("bed"), Qt::CaseInsensitive) != 0) continue;
++            st.bedHead = id;
++            st.bedFoot = id + 1;
++            break;
++        }
++    }
++    hp::Kit kit;
++    kit.bedHead = st.bedHead;
++    kit.bedFoot = st.bedFoot;
++    if (m_huntTable) {
++        kit.stairsNorth = m_huntTable->stairsNorth;
++        kit.stairsTop = m_huntTable->stairsTop;
++    }
++    return kit;
++}
++
++QVariantMap MapView::cindersConceptInfo()
++{
++    cindersLoadConcepts();
++    const CindersRuleState &st = cindersState();
++    QVariantList kinds, lists;
++    for (int k = 0; k < cc::KindCount; ++k)
++        kinds.append(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(cc::kindKey(k))}, {QStringLiteral("label"), both(cc::kindLabel(k))}});
++    for (int l = 0; l < cc::ListCount; ++l) lists.append(both(cc::listLabel(l)));
++    return QVariantMap{{QStringLiteral("success"), true},
++                       {QStringLiteral("folder"), cindersConceptFolder()},
++                       {QStringLiteral("error"), st.conceptsError},
++                       {QStringLiteral("user"), static_cast<int>(st.conceptBook.user().size())},
++                       {QStringLiteral("kinds"), kinds},
++                       {QStringLiteral("lists"), lists},
++                       {QStringLiteral("title"), both(cc::editorTitle())},
++                       {QStringLiteral("add"), both(cc::addConceptLabel())},
++                       {QStringLiteral("create"), both(cc::createLabel())},
++                       {QStringLiteral("chip"), QString::fromUtf8(cc::chipSuffix().pt)},
++                       {QStringLiteral("filter"), both(cc::filterHint())},
++                       {QStringLiteral("copy"), both(cc::copyLabel())},
++                       {QStringLiteral("delete"), both(cc::deleteLabel())}};
++}
++
++QVariantList MapView::cindersConceptRows(int list, const QString &filter, bool pt)
++{
++    cindersLoadConcepts();
++    QVariantList out;
++    if (list < 0 || list >= cc::ListCount) return out;
++    for (const cc::Row &r : cindersState().conceptBook.rows(list, filter.toStdString(), pt))
++        out.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(r.key)},
++                               {QStringLiteral("name"), QString::fromStdString(r.name)},
++                               {QStringLiteral("kind"), QString::fromLatin1(cc::kindKey(r.kind))},
++                               {QStringLiteral("readOnly"), r.readOnly},
++                               {QStringLiteral("count"), r.count}});
++    return out;
++}
++
++QVariantMap MapView::cindersConceptGet(const QString &key)
++{
++    cindersLoadConcepts();
++    const cc::UserConcept *c = cindersState().conceptBook.find(key.toStdString());
++    if (!c) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("No concept %1").arg(key)}};
++    QVariantMap m = conceptMap(*c);
++    m.insert(QStringLiteral("success"), true);
++    return m;
++}
++
++// "+ create" on an unknown word (or "+ Concept" with an empty word): a draft with the palette pick, saved at once
++QVariantMap MapView::cindersConceptCreate(const QString &word, const QString &kind)
++{
++    cindersLoadConcepts();
++    CindersRuleState &st = cindersState();
++    if (!loadScenarioTable()) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), m_scenarioTableError}};
++    const std::string w = word.trimmed().isEmpty() ? std::string("concept") : word.trimmed().toLower().toStdString();
++    cc::Offer offer = cc::offerFor(w, *m_scenarioTable, st.conceptBook.user());
++    if (!kind.isEmpty()) offer.kind = std::clamp(cc::kindOf(kind.toStdString()), 0, cc::KindCount - 1);
++    const int pick = m_brushController.serverId();
++    cc::UserConcept c = cc::draftFromOffer(offer, pick > 0 ? pick : 0);
++    std::string why;
++    if (!cc::validate(c, &why)) {
++        // a patch or path with no palette pick: the base ground of the table so the draft is valid, named
++        if (c.lists[cc::Grounds].empty() && !m_scenarioTable->concepts.empty() && !m_scenarioTable->concepts.front().grounds.empty())
++            c.lists[cc::Grounds].push_back({m_scenarioTable->concepts.front().grounds.front().id, "", 1});
++    }
++    if (!st.conceptBook.put(c, &why))
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QString::fromStdString(why)}};
++    QString error;
++    const bool written = cindersWriteConcept(c.key, &error);
++    QVariantMap m = conceptMap(*st.conceptBook.find(c.key));
++    m.insert(QStringLiteral("success"), true);
++    m.insert(QStringLiteral("written"), written);
++    if (!written) m.insert(QStringLiteral("warning"), error);
++    setCindersStatus(QStringLiteral("Concept %1 created (Conceito criado)%2").arg(QString::fromStdString(c.key), written ? QString() : QStringLiteral(": ") + error));
++    return m;
++}
++
++QVariantMap MapView::cindersConceptSave(const QVariantMap &data)
++{
++    cindersLoadConcepts();
++    CindersRuleState &st = cindersState();
++    const std::string key = data.value(QStringLiteral("key")).toString().toStdString();
++    const cc::UserConcept *old = st.conceptBook.find(key);
++    cc::UserConcept c = old ? *old : cc::UserConcept();
++    if (old && old->readOnly)
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("A table concept is read only: copy it first.")}};
++    c.key = key;
++    if (data.contains(QStringLiteral("kind"))) c.kind = std::clamp(cc::kindOf(data.value(QStringLiteral("kind")).toString().toStdString()), 0, cc::KindCount - 1);
++    if (data.contains(QStringLiteral("nameEn"))) c.nameEn = data.value(QStringLiteral("nameEn")).toString().toStdString();
++    if (data.contains(QStringLiteral("namePt"))) c.namePt = data.value(QStringLiteral("namePt")).toString().toStdString();
++    if (data.contains(QStringLiteral("words"))) {
++        c.words.clear();
++        for (const QString &w : data.value(QStringLiteral("words")).toStringList())
++            if (!w.trimmed().isEmpty()) c.words.push_back(w.trimmed().toLower().toStdString());
++        if (c.words.empty()) c.words.push_back(key);
++    }
++    if (data.contains(QStringLiteral("density"))) c.density = std::clamp(data.value(QStringLiteral("density")).toDouble(), 0.0, 1.0);
++    if (data.contains(QStringLiteral("share"))) c.share = std::clamp(data.value(QStringLiteral("share")).toDouble(), 0.0, 1.0);
++    if (data.contains(QStringLiteral("width"))) c.width = std::clamp(data.value(QStringLiteral("width")).toInt(), 1, 9);
++    if (data.contains(QStringLiteral("weights"))) {
++        // weights: [[list, index, weight], ...] from the editor's spin boxes
++        for (const QVariant &v : data.value(QStringLiteral("weights")).toList()) {
++            const QVariantList t = v.toList();
++            if (t.size() < 3) continue;
++            const int l = t.at(0).toInt(), i = t.at(1).toInt();
++            if (l < 0 || l >= cc::ListCount || i < 0 || i >= static_cast<int>(c.lists[l].size())) continue;
++            c.lists[l][static_cast<size_t>(i)].weight = std::clamp(t.at(2).toInt(), 1, cc::kMaxWeight);
++        }
++    }
++    std::string why;
++    if (!st.conceptBook.put(c, &why)) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QString::fromStdString(why)}};
++    QString error;
++    if (!cindersWriteConcept(key, &error)) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), error}};
++    return {{QStringLiteral("success"), true}};
++}
++
++QVariantMap MapView::cindersConceptCopy(const QString &key)
++{
++    cindersLoadConcepts();
++    std::string newKey, why;
++    if (!cindersState().conceptBook.copyOf(key.toStdString(), &newKey, &why))
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QString::fromStdString(why)}};
++    QString error;
++    const bool written = cindersWriteConcept(newKey, &error);
++    return {{QStringLiteral("success"), true}, {QStringLiteral("key"), QString::fromStdString(newKey)}, {QStringLiteral("written"), written},
++            {QStringLiteral("warning"), error}};
++}
++
++QVariantMap MapView::cindersConceptDelete(const QString &key)
++{
++    cindersLoadConcepts();
++    if (!cindersState().conceptBook.erase(key.toStdString()))
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("Not one of your concepts: %1").arg(key)}};
++    const QString folder = cindersConceptFolder();
++    if (!folder.isEmpty()) QFile::remove(QDir(folder).filePath(QString::fromStdString(cc::fileName(key.toStdString()))));
++    return {{QStringLiteral("success"), true}};
++}
++
++// "+" in a tab: the palette pick (grounds, doodads, walls) or a creature name into the list of a user concept
++QVariantMap MapView::cindersConceptAddPick(const QString &key, int list, int weight, const QString &creature)
++{
++    cindersLoadConcepts();
++    std::string why;
++    const int pick = m_brushController.serverId();
++    if (!cindersState().conceptBook.add(key.toStdString(), list, list == cc::Creatures ? 0 : pick, creature.trimmed().toStdString(), weight, &why))
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QString::fromStdString(why)}};
++    QString error;
++    if (!cindersWriteConcept(key.toStdString(), &error)) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), error}};
++    return {{QStringLiteral("success"), true}, {QStringLiteral("id"), list == cc::Creatures ? 0 : pick}};
++}
++
++QVariantMap MapView::cindersConceptRemove(const QString &key, int list, int id, const QString &name)
++{
++    cindersLoadConcepts();
++    if (!cindersState().conceptBook.remove(key.toStdString(), list, id, name.toStdString()))
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("Nothing to remove.")}};
++    QString error;
++    if (!cindersWriteConcept(key.toStdString(), &error)) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), error}};
++    return {{QStringLiteral("success"), true}};
++}
++
++// "Regenerate checked": new seeds for the ticked layers of the last full hunt; the panel generates again with
++// keepLayers, so the other layers keep theirs and only the changed cells are written
++QVariantMap MapView::cindersHuntLayers(int ticked, bool pt)
++{
++    CindersRuleState &st = cindersState();
++    const unsigned t = static_cast<unsigned>(ticked) & hl::All;
++    if (t == 0) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QString::fromUtf8(pt ? hl::noneTicked().pt : hl::noneTicked().en)}};
++    if (!st.huntLast) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("Generate a full hunt first.")}};
++    ++st.huntRun;
++    st.huntSeeds = hl::reroll(st.huntSeeds, t, st.huntRun);
++    st.huntTicked = t;
++    return {{QStringLiteral("success"), true}, {QStringLiteral("follows"), QString::fromStdString(hl::followsText(t, pt))}};
++}
++
++QVariantList MapView::cindersHuntLayerLabels()
++{
++    QVariantList out;
++    for (int i = 0; i < hl::kLayers; ++i)
++        out.append(QVariantMap{{QStringLiteral("bit"), 1 << i},
++                               {QStringLiteral("en"), QString::fromUtf8(hl::layerLabel(i).en)},
++                               {QStringLiteral("pt"), QString::fromUtf8(hl::layerLabel(i).pt)}});
++    return out;
++}
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+--- a/editor/map/mapview_scenario.cpp
++++ b/editor/map/mapview_scenario.cpp
+@@ -1,9 +1,11 @@
+ // Cinders of Chaos (O824): the scenario panel. A prompt ("cave with forest", "deserto com cavernas") becomes an
+ // area of grounds, patches, paths and decoration through the header-only generator editor/core/cindersscenario.h,
+ // with the concept table data/1098/cinders/cinders_scenarios.json (written by our server/tools/gen_editor_scenarios.py
+-// and copied into the editor's data folder by mapeditor/tools/merge_brushes.py).
++// and copied into the editor's data folder by mapeditor/tools/merge_brushes.py). O883: a plain prompt also takes
++// the map's own concepts, houses and monster words; a full hunt keeps a seed per layer (mapview_cindersscenewords.cpp).
+ #include "mapview.h"
+ #include "mapview_p.h"
++#include "mapview_cinders_p.h"
+ #include "cindersscenario.h"
+ #include "cindershunt.h"
+ #include "cindersselection.h"
+@@ -22,10 +24,16 @@
+ #include <QTimer>
+ #include <algorithm>
+ #include <cmath>
++#include <map>
++#include <set>
+ #include <vector>
+ 
+ namespace cs = cinders_scenario;
+ namespace ch = cinders_hunt;
++namespace cc = cinders_concept;
++namespace hp = cinders_houseprompt;
++namespace mw = cinders_monsterword;
++namespace hl = cinders_huntlayer;
+ 
+ namespace {
+ 
+@@ -67,6 +75,13 @@
+         const int weight = pair.size() > 1 ? pair.at(1).toInt(1) : 1;
+         if (id > 0 && id <= 65535) out.push_back({id, std::max(0, weight)});
+     }
++    return out;
++}
++
++std::string joinWords(const std::vector<std::string> &words)
++{
++    std::string out;
++    for (const std::string &w : words) out += (out.empty() ? "" : " ") + w;
+     return out;
+ }
+ 
+@@ -283,23 +298,57 @@
+         }
+     }
+     if (!hunt) {
+-        // a plain prompt: the scenario parser's view of every word
++        // a plain prompt: the scenario parser's view of every word; O883: house words, monster words, the map's own
++        // concepts ("mine"), and a "+ create" offer for each word nobody knows
++        cindersLoadConcepts();
++        const std::vector<cc::UserConcept> &user = cindersState().conceptBook.user();
++        const cc::Applied run = cc::apply(table, user, std::string());
++        const hp::HousePrompt house = hp::parseHouse(prompt.toStdString());
++        auto known = [&](const std::string &w) {
++            return cs::conceptForWord(run.table, w) >= 0
++                   || std::find(table.joiners.begin(), table.joiners.end(), w) != table.joiners.end()
++                   || std::find(table.stopwords.begin(), table.stopwords.end(), w) != table.stopwords.end();
++        };
++        std::map<std::string, QString> houseWords, monsterWords;
++        if (house.house)
++            for (const hp::WordUse &u : house.words)
++                if (u.kind != "other") houseWords[u.word] = QString::fromStdString(u.kind);
++        if (m_huntTable && !m_huntTable->menu.empty()) {
++            const mw::Parsed mons = mw::parse(cindersMonsterIndex(), house.house ? joinWords(house.rest) : prompt.toStdString(),
++                                              m_huntTable->levelWords, known);
++            for (const mw::Match &m : mons.matches)
++                for (const std::string &w : cs::tokens(m.word))
++                    monsterWords[w] = m.monsters.empty() ? QString() : QString::fromStdString(m.monsters.front().name);
++            for (const std::string &w : mons.spawnWords) monsterWords[w] = QStringLiteral("spawn");
++        }
+         for (const std::string &tok : cs::tokens(prompt.toStdString())) {
+             if (tok == "," || tok == "+" || tok == "&" || tok == ";") continue;
+             QString kind = QStringLiteral("unknown"), target;
+-            if (std::find(table.joiners.begin(), table.joiners.end(), tok) != table.joiners.end()
+-                || std::find(table.stopwords.begin(), table.stopwords.end(), tok) != table.stopwords.end()) {
++            QVariantMap row;
++            if (houseWords.count(tok)) {
++                kind = QStringLiteral("house");
++                target = houseWords[tok];
++            } else if (monsterWords.count(tok)) {
++                kind = QStringLiteral("monster");
++                target = monsterWords[tok];
++            } else if (std::find(table.joiners.begin(), table.joiners.end(), tok) != table.joiners.end()
++                       || std::find(table.stopwords.begin(), table.stopwords.end(), tok) != table.stopwords.end()) {
+                 kind = QStringLiteral("joiner");
+             } else {
+-                const int c = cs::conceptForWord(table, tok);
++                const int c = cs::conceptForWord(run.table, tok);
+                 if (c >= 0) {
+-                    kind = QStringLiteral("concept");
+-                    target = QString::fromStdString(table.concepts[static_cast<size_t>(c)].key);
++                    kind = static_cast<size_t>(c) < table.concepts.size() ? QStringLiteral("concept") : QStringLiteral("mine");
++                    target = QString::fromStdString(run.table.concepts[static_cast<size_t>(c)].key);
++                } else if (tok.find_first_not_of("0123456789") != std::string::npos) {
++                    const cc::Offer of = cc::offerFor(tok, table, user);
++                    row.insert(QStringLiteral("offerKey"), QString::fromStdString(of.key));
++                    row.insert(QStringLiteral("offerKind"), QString::fromLatin1(cc::kindKey(of.kind)));
+                 }
+             }
+-            words.append(QVariantMap{{QStringLiteral("word"), QString::fromStdString(tok)},
+-                                     {QStringLiteral("kind"), kind},
+-                                     {QStringLiteral("target"), target}});
++            row.insert(QStringLiteral("word"), QString::fromStdString(tok));
++            row.insert(QStringLiteral("kind"), kind);
++            row.insert(QStringLiteral("target"), target);
++            words.append(row);
+         }
+     }
+     result.insert(QStringLiteral("success"), true);
+@@ -343,8 +392,60 @@
+     const bool huntMode = m_huntTable && ch::isHuntPrompt(table, *m_huntTable, text.toStdString());
+     ch::HuntPrompt huntPrompt;
+     if (huntMode) huntPrompt = ch::parseHunt(table, *m_huntTable, text.toStdString());
++    // O883, a plain prompt: house words first, then monster words, then the map's own concepts (a run table: the
++    // table and the user concepts; the panel's table is not touched)
++    CindersRuleState &st = cindersState();
++    st.sceneTable.reset();
++    st.sceneHouses.clear();
++    st.huntWrite.clear();
++    hp::HousePrompt house;
++    mw::Parsed mons;
++    cc::Applied scene;
++    std::vector<cc::UserConcept> userConcepts;
++    std::shared_ptr<cs::Table> runTable;
++    if (!huntMode) {
++        std::string sceneText = text.toStdString();
++        house = hp::parseHouse(sceneText);
++        if (house.house) sceneText = joinWords(house.rest);
++        cindersLoadConcepts();
++        userConcepts = st.conceptBook.user();
++        scene = cc::apply(table, userConcepts, std::string());
++        if (m_huntTable && !m_huntTable->menu.empty()) {
++            mons = mw::parse(cindersMonsterIndex(), sceneText, m_huntTable->levelWords, [&](const std::string &w) {
++                return cs::conceptForWord(scene.table, w) >= 0
++                       || std::find(table.joiners.begin(), table.joiners.end(), w) != table.joiners.end()
++                       || std::find(table.stopwords.begin(), table.stopwords.end(), w) != table.stopwords.end();
++            });
++            if (!mons.matches.empty()) sceneText = joinWords(mons.rest);
++        }
++        scene = cc::apply(table, userConcepts, sceneText);
++        runTable = std::make_shared<cs::Table>(scene.table);
++        // a prompt of houses or monsters only: the path base under them
++        if (scene.prompt.concepts.empty() && (house.house || !mons.matches.empty() || !scene.spawns.empty())) {
++            const int base = runTable->find(runTable->pathBase);
++            if (base >= 0) {
++                scene.prompt.concepts.push_back(base);
++                scene.prompt.error.clear();
++            }
++        }
++        // the spawn concepts of the map: their creatures as a monster word each
++        for (const cc::UserConcept *sp : scene.spawns) {
++            mw::Match m;
++            m.word = sp->key;
++            m.exact = true;
++            for (const cc::Entry &en : sp->lists[cc::Creatures]) {
++                int level = 0;
++                if (m_huntTable)
++                    for (const ch::Monster &menu : m_huntTable->menu)
++                        if (menu.name == en.name) level = menu.level;
++                m.monsters.push_back({en.name, level});
++            }
++            if (!m.monsters.empty()) mons.matches.push_back(std::move(m));
++        }
++    }
++    const cs::Table &useTable = runTable ? *runTable : table;
+     // a learned profile (O824, Learn from Map) brings its patch grounds after its own word
+-    const cs::Prompt prompt = cinders_select::expandLearned(table, cs::parsePrompt(table, text.toStdString()));
++    const cs::Prompt prompt = cinders_select::expandLearned(useTable, runTable ? scene.prompt : cs::parsePrompt(table, text.toStdString()));
+     QStringList unknown;
+     if (huntMode) {
+         for (const ch::WordUse &u : huntPrompt.words)
+@@ -353,6 +454,14 @@
+         for (const std::string &w : prompt.unknown) unknown << QString::fromStdString(w);
+     }
+     result.insert(QStringLiteral("unknown"), unknown);
++    if (!huntMode) {
++        QVariantList offers;
++        for (const cc::Offer &of : cc::offers(prompt.unknown, table, userConcepts))
++            offers.append(QVariantMap{{QStringLiteral("word"), QString::fromStdString(of.word)},
++                                      {QStringLiteral("key"), QString::fromStdString(of.key)},
++                                      {QStringLiteral("kind"), QString::fromLatin1(cc::kindKey(of.kind))}});
++        result.insert(QStringLiteral("offers"), offers);
++    }
+     result.insert(QStringLiteral("hunt"), huntMode);
+     if (huntMode && !huntPrompt.error.empty()) {
+         result.insert(QStringLiteral("error"), QString::fromStdString(huntPrompt.error));
+@@ -360,8 +469,9 @@
+     }
+     if (!huntMode && prompt.concepts.empty()) {
+         QStringList keys;
+-        for (const cs::Concept &c : table.concepts) keys << QString::fromStdString(c.key);
+-        result.insert(QStringLiteral("error"), QStringLiteral("No known word in \"%1\". Try: %2.").arg(text, keys.join(QStringLiteral(", "))));
++        for (const cs::Concept &c : useTable.concepts) keys << QString::fromStdString(c.key);
++        result.insert(QStringLiteral("error"), QStringLiteral("No known word in \"%1\". Try: %2, or \"+ create\" a concept of the word.")
++                                                   .arg(text, keys.join(QStringLiteral(", "))));
+         return result;
+     }
+ 
+@@ -431,7 +541,40 @@
+         std::vector<std::string> chosen;
+         for (const QString &name : options.value(QStringLiteral("monsters")).toStringList()) chosen.push_back(name.toStdString());
+         const int taken = chosen.empty() ? 0 : ch::useMonsters(hunts, huntPrompt.theme, chosen);
+-        ch::HuntResult hr = ch::generateHunt(table, hunts, huntPrompt, o);
++        // O883: a seed per layer. The same prompt, place, size, floors, variation and monsters with keepLayers take
++        // the seeds "Regenerate checked" left (cindersHuntLayers); anything else starts every layer at the variation
++        QStringList chosenNames = options.value(QStringLiteral("monsters")).toStringList();
++        chosenNames.sort();
++        const QString huntKey = QStringLiteral("%1|%2,%3,%4|%5x%6|%7|%8|%9").arg(text).arg(originX).arg(originY).arg(z)
++                                    .arg(o.width).arg(o.height).arg(o.floors).arg(o.seed).arg(chosenNames.join(QLatin1Char(',')));
++        const bool keepLayers = options.value(QStringLiteral("keepLayers")).toBool() && st.huntLast && st.huntLastKey == huntKey;
++        if (!keepLayers) {
++            st.huntSeeds = hl::firstSeeds(o.seed);
++            st.huntTicked = 0;
++        }
++        ch::HuntResult hr = ch::generateHunt(table, hunts, huntPrompt, o, st.huntSeeds);
++        if (hr.scene.ok) {
++            if (keepLayers) {
++                // against the hunt on the map when it is this one (then Apply writes the changed tiles only), else
++                // against the last one generated
++                const bool onMap = st.huntOnMap && st.huntOnMapKey == huntKey;
++                const hl::Diff d = hl::diff(onMap ? *st.huntOnMap : *st.huntLast, hr);
++                if (onMap) {
++                    st.huntWrite.assign(hr.scene.floors.size(), std::vector<uint8_t>(static_cast<size_t>(hr.scene.width) * hr.scene.height, 0));
++                    for (const hl::Change &c : d.cells)
++                        if (c.floor < st.huntWrite.size())
++                            st.huntWrite[c.floor][static_cast<size_t>(c.y) * hr.scene.width + c.x] = 1;
++                }
++                result.insert(QStringLiteral("changedTiles"), static_cast<int>(d.cells.size()));
++                result.insert(QStringLiteral("layerSummary"), QString::fromStdString(hl::summary(d, st.huntTicked, true)));
++                hr.scene.log.insert(hr.scene.log.begin(), QStringLiteral("%1 (%2)")
++                                                              .arg(QString::fromStdString(hl::summary(d, st.huntTicked, false)),
++                                                                   QString::fromStdString(hl::summary(d, st.huntTicked, true)))
++                                                              .toStdString());
++            }
++            st.huntLast = std::make_shared<ch::HuntResult>(hr);
++            st.huntLastKey = huntKey;
++        }
+         if (taken > 0) hr.scene.log.insert(hr.scene.log.begin(), QStringLiteral("Monsters from the menu: %1").arg(taken).toStdString());
+         if (!hr.scene.ok) {
+             result.insert(QStringLiteral("error"), QString::fromStdString(hr.scene.error));
+@@ -445,11 +588,65 @@
+         stairs = hr.stairs;
+     } else {
+         if (z + o.floors - 1 > 15) o.floors = 16 - z;
+-        generated = std::make_shared<cs::Result>(cs::generate(table, prompt, o));
++        generated = std::make_shared<cs::Result>(cs::generate(useTable, prompt, o));
+         if (!generated->ok) {
+             result.insert(QStringLiteral("error"), QString::fromStdString(generated->error));
+             return result;
+         }
++        const int gw = generated->width, gh = generated->height;
++        const size_t cells = static_cast<size_t>(gw) * gh;
++        const cs::Floor &f0 = generated->floors.front();
++        std::vector<uint8_t> houseCells(cells, 0);
++        // O883: houses on free cells of the scene (no decoration, not a path), then spawns off the houses
++        if (house.house) {
++            std::vector<uint8_t> freeMask(cells, 0);
++            for (size_t i = 0; i < cells; ++i) {
++                const cs::Cell &c = f0.cells[i];
++                freeMask[i] = c.kind >= 0 && c.items.empty() && useTable.concepts[static_cast<size_t>(c.kind)].role != "path";
++            }
++            const hp::Kit kit = cindersHouseKit();
++            hp::Placed placed = hp::placeHouses(house, freeMask, gw, gh, kit, o.seed);
++            for (const hp::Plan &pl : placed.houses)
++                for (int y = pl.y - 1; y <= pl.y + pl.h; ++y)
++                    for (int x = pl.x - 1; x <= pl.x + pl.w; ++x)
++                        if (x >= 0 && y >= 0 && x < gw && y < gh) houseCells[static_cast<size_t>(y) * gw + x] = 1;
++            generated->log.push_back(QStringLiteral("Houses: %1 (%2)").arg(QString::fromStdString(hp::summary(placed, false)),
++                                                                          QString::fromStdString(hp::summary(placed, true))).toStdString());
++            if (kit.bedHead == 0 && house.beds) generated->log.push_back("No bed of two tiles in items.otb: beds left out (sem camas)");
++            for (const std::string &note : placed.notes) generated->log.push_back(note);
++            for (const hp::Plan &pl : placed.houses)
++                for (const std::string &note : pl.notes) generated->log.push_back(note);
++            st.sceneHouses = std::move(placed.houses);
++            result.insert(QStringLiteral("houses"), static_cast<int>(st.sceneHouses.size()));
++        }
++        if (!mons.matches.empty() && m_huntTable) {
++            std::vector<uint8_t> walk(cells, 0), change(cells, 0), area(cells, 0);
++            for (size_t i = 0; i < cells; ++i) {
++                const cs::Cell &c = f0.cells[i];
++                area[i] = c.kind >= 0;
++                walk[i] = c.kind >= 0 && c.items.empty() && !houseCells[i];
++            }
++            mw::PlaceOptions po;
++            po.seed = o.seed;
++            po.respawn = m_huntTable->spawnTime;
++            const mw::Placement pl = mw::place(mons, gw, gh, walk, change, area, po);
++            spawns = std::make_shared<std::vector<ch::Spawn>>();
++            for (const auto &sp : pl.spawns) {
++                ch::Spawn s;
++                s.x = sp.x;
++                s.y = sp.y;
++                s.radius = sp.radius;
++                s.zone = "outside";
++                for (const auto &c : sp.creatures) s.creatures.push_back({c.name, sp.x + c.dx, sp.y + c.dy});
++                creatures += static_cast<int>(s.creatures.size());
++                spawns->push_back(std::move(s));
++            }
++            monsterCount = pl.creatures;
++            generated->log.push_back(QStringLiteral("Monster words: %1 (%2)").arg(QString::fromStdString(mw::summary(pl, false)),
++                                                                                 QString::fromStdString(mw::summary(pl, true))).toStdString());
++            for (const std::string &note : pl.notes) generated->log.push_back(note);
++        }
++        st.sceneTable = runTable;
+     }
+     m_scenarioResult = generated;
+     m_huntSpawns = spawns;
+@@ -471,11 +668,18 @@
+             for (int x = 0; x < w; ++x) {
+                 const cs::Cell &cell = f.cells[static_cast<size_t>(y) * w + x];
+                 if (cell.kind < 0) continue;
+-                const uint rgb = table.concepts[static_cast<size_t>(cell.kind)].colour;
++                const uint rgb = useTable.concepts[static_cast<size_t>(cell.kind)].colour;
+                 QColor colour(QRgb(0xff000000u | rgb));
+                 if (!cell.items.empty()) colour = colour.darker(165);
+                 painter.fillRect(x * scale, y * scale, scale, scale, colour);
+             }
++        // O883: the houses of a plain prompt, brown
++        for (const hp::Plan &pl : st.sceneHouses)
++            if (!pl.storeys.empty())
++                for (int y = 0; y < pl.h; ++y)
++                    for (int x = 0; x < pl.w; ++x)
++                        if (pl.storeys.front().cells[static_cast<size_t>(y) * pl.w + x].set)
++                            painter.fillRect((pl.x + x) * scale, (pl.y + y) * scale, scale, scale, QColor(0x9a, 0x6a, 0x3a));
+         if (spawns) {
+             // a hunt: the plateau tops lighter, the stairs yellow, the creatures red
+             for (size_t fi = 1; fi < generated->floors.size(); ++fi) {
+@@ -507,7 +711,7 @@
+     QStringList log;
+     QStringList applied;
+     for (const auto &count : generated->counts)
+-        applied << QString::fromStdString(table.concepts[static_cast<size_t>(count.first)].key);
++        applied << QString::fromStdString(useTable.concepts[static_cast<size_t>(count.first)].key);
+     if (huntMode)
+         log << QStringLiteral("Hunt: %1 (%2)").arg(QString::fromStdString(ch::reformulate(table, *m_huntTable, text.toStdString())), where);
+     else
+@@ -518,7 +722,7 @@
+ 
+     QVariantList counts;
+     for (const auto &count : generated->counts) {
+-        const cs::Concept &c = table.concepts[static_cast<size_t>(count.first)];
++        const cs::Concept &c = useTable.concepts[static_cast<size_t>(count.first)];
+         counts.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(c.key)},
+                                   {QStringLiteral("tiles"), count.second},
+                                   {QStringLiteral("colour"), QStringLiteral("#%1").arg(c.colour, 6, 16, QLatin1Char('0'))}});
+@@ -585,6 +789,9 @@
+     m_huntSpawns.reset();
+     m_huntStages.clear();
+     m_huntPhases.clear();
++    cindersState().sceneHouses.clear();
++    cindersState().sceneTable.reset();
++    cindersState().huntWrite.clear();
+     clearLuaPreview();
+ }
+ 
+@@ -602,6 +809,12 @@
+     }
+     const std::shared_ptr<cs::Result> generated = m_scenarioResult;
+     const cs::Result &r = *generated;
++    CindersRuleState &st = cindersState();
++    const std::vector<hp::Plan> houses = st.sceneHouses;
++    const std::shared_ptr<cs::Table> runTable = st.sceneTable;
++    // O883: only the changed cells of a full hunt whose layers were regenerated over the hunt on the map
++    const std::vector<std::vector<uint8_t>> writeOnly = st.huntWrite.size() == r.floors.size() ? st.huntWrite : std::vector<std::vector<uint8_t>>();
++    const std::shared_ptr<ch::HuntResult> replaced = writeOnly.empty() ? nullptr : st.huntOnMap;
+     const int w = r.width, h = r.height;
+     m_scenarioReveal.clear();
+     clearLuaPreview();
+@@ -665,6 +878,7 @@
+     }
+ 
+     int written = 0, skippedHouse = 0, bordered = 0;
++    int housesMade = 0, houseTiles = 0;
+     int spawnsWritten = 0, creaturesWritten = 0;
+     QSet<QString> missingCreatures;
+     {
+@@ -686,10 +900,12 @@
+             m_groundNameCache.clear();
+             m_brushController.automagic() = false;
+             QSet<quint64> changed;
++            const size_t fi = static_cast<size_t>(&f - r.floors.data());
+             for (int y = 0; y < h; ++y)
+                 for (int x = 0; x < w; ++x) {
+                     const cs::Cell &cell = f.cells[static_cast<size_t>(y) * w + x];
+                     if (cell.kind < 0 || cell.ground == 0) continue;
++                    if (!writeOnly.empty() && !writeOnly[fi][static_cast<size_t>(y) * w + x]) continue;
+                     const int mx = m_scenarioX + x, my = m_scenarioY + y;
+                     const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
+                     if (tile && tile->is_house) { ++skippedHouse; continue; }
+@@ -717,6 +933,72 @@
+                 ++bordered;
+             }
+         }
++        // O883: the houses of a plain prompt, storey by storey, then each house in the house list
++        if (!houses.empty()) {
++            m_brushController.automagic() = false;
++            std::set<int> takenIds;
++            for (const OtbmHouse &oh : m_otbm->houses()) takenIds.insert(static_cast<int>(oh.id));
++            for (const OtbmTile &tile : m_otbm->tiles())
++                if (tile.is_house && tile.house_id > 0) takenIds.insert(static_cast<int>(tile.house_id));
++            const int townId = m_otbm->towns().empty() ? 0 : static_cast<int>(m_otbm->towns().front().id);
++            for (const hp::Plan &pl : houses) {
++                const int bx = m_scenarioX + pl.x, by = m_scenarioY + pl.y;
++                for (const auto &storey : pl.storeys) {
++                    const int z = m_scenarioZ + storey.dz;
++                    if (z < 0 || z > 15) continue;
++                    m_navigationController.floor() = z;
++                    for (int y = 0; y < pl.h; ++y)
++                        for (int x = 0; x < pl.w; ++x) {
++                            const auto &cell = storey.cells[static_cast<size_t>(y) * pl.w + x];
++                            if (!cell.set) continue;
++                            const int mx = bx + x, my = by + y;
++                            if (!cindersMayWrite(mx, my, z, 0)) continue;
++                            if (!cell.keepGround) {
++                                bool removed = false;
++                                while (m_otbm->removeTopItem(mx, my, z)) removed = true;
++                                if (removed) onTileEdited(mx, my, z);
++                                if (cell.ground > 0) placeItemOnFloor(mx, my, z, cell.ground);
++                            }
++                            for (int id : cell.items) placeItemOnFloor(mx, my, z, id);
++                        }
++                }
++                int id = 1;
++                while (takenIds.count(id)) ++id;
++                takenIds.insert(id);
++                const QString name = QString::fromStdString(pl.made.name.empty() ? std::string("House") : pl.made.name);
++                if (m_otbm->addHouseWithId(id, townId, name) != id) continue;
++                m_otbm->setHouseRent(id, pl.made.rent);
++                QSet<int> usedDoorIds = collectHouseDoorIds(static_cast<uint32_t>(id));
++                for (const hp::Pos &p : pl.houseTiles) {
++                    const int mx = bx + p.x, my = by + p.y, z = m_scenarioZ + p.dz;
++                    if (z < 0 || z > 15 || !m_otbm->setHouseTileAt(mx, my, z, static_cast<uint32_t>(id))) continue;
++                    ++houseTiles;
++                    if (const OtbmTile *tile = m_otbm->tileAt(mx, my, z))
++                        for (int index = 0; index < static_cast<int>(tile->items.size()); ++index) {
++                            const OtbmMapItem &item = tile->items[static_cast<size_t>(index)];
++                            if (!isHouseDoorItem(item.server_id) || (item.extra && item.extra->door_id > 0)) continue;
++                            const int doorId = MapBrushController::firstFreeHouseDoorId(usedDoorIds);
++                            if (doorId == 0) break;
++                            usedDoorIds.insert(doorId);
++                            m_otbm->setItemDoorIdAt(mx, my, z, index, static_cast<uint8_t>(doorId));
++                        }
++                    onTileEdited(mx, my, z);
++                }
++                m_otbm->setHouseEntry(id, bx + pl.entry.x, by + pl.entry.y, m_scenarioZ + pl.entry.dz);
++                ++housesMade;
++            }
++            m_brushController.automagic() = true;
++            ++m_metadataOverlayVersion;
++        }
++        // O883: a regenerated Spawns layer: the old hunt's spawns and creatures go first
++        if (replaced && huntSpawns)
++            for (const ch::Spawn &sp : replaced->spawns) {
++                const int z = m_scenarioZ + sp.dz;
++                if (z < 0 || z > 15) continue;
++                m_otbm->clearSpawnAt(m_scenarioX + sp.x, m_scenarioY + sp.y, z);
++                for (const ch::Creature &c : sp.creatures) m_otbm->clearCreatureAt(m_scenarioX + c.x, m_scenarioY + c.y, z);
++                onTileEdited(m_scenarioX + sp.x, m_scenarioY + sp.y, z);
++            }
+         // the hunt's spawns and creatures (O845): a creature the editor's creature list lacks is left out
+         if (huntSpawns) {
+             for (const ch::Spawn &sp : *huntSpawns) {
+@@ -795,8 +1077,13 @@
+     emit contentUpdated();
+     update();
+ 
+-    const cs::Table &table = *m_scenarioTable;
++    const cs::Table &table = runTable ? *runTable : *m_scenarioTable;
+     QStringList log;
++    if (!houses.empty()) log << QStringLiteral("Houses: %1 made, %2 house tiles (casas feitas)").arg(housesMade).arg(houseTiles);
++    if (!writeOnly.empty()) log << QStringLiteral("Regenerated layers: %1 tiles written (camadas refeitas)").arg(written);
++    // the full hunt now on the map, for the next "Regenerate checked"
++    st.huntOnMap = staged ? st.huntLast : nullptr;
++    st.huntOnMapKey = st.huntOnMap ? st.huntLastKey : QString();
+     for (const auto &count : r.counts)
+         log << QStringLiteral("%1: %2 SQMs").arg(QString::fromStdString(table.concepts[static_cast<size_t>(count.first)].key))
+                    .arg(count.second);
+@@ -819,6 +1106,10 @@
+     m_scenarioResult.reset();
+     m_huntSpawns.reset();
+     m_huntStages.clear();
++    st.sceneHouses.clear();
++    st.sceneTable.reset();
++    st.huntWrite.clear();
++    result.insert(QStringLiteral("houses"), housesMade);
+     result.insert(QStringLiteral("success"), true);
+     result.insert(QStringLiteral("log"), log);
+     result.insert(QStringLiteral("tiles"), written);
+diff --git a/editor/qml/components/CindersConceptPopup.qml b/editor/qml/components/CindersConceptPopup.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/components/CindersConceptPopup.qml
+@@ -0,0 +1,303 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O883): the concept editor of the scenario panel. Tabs Grounds / Doodads / Walls / Creatures
++// (Chãos / Doodads / Paredes / Criaturas) list the table's concepts (read only: "Copy to my concepts") and the map's
++// own (<map>.concepts/, editor/core/cindersconcept.h), filtered by name. "+ Concept" starts one from the palette pick;
++// "+" puts the palette pick (or the creature typed) into the open tab of the chosen concept, with its weight; each
++// entry keeps a weight and can be taken out. Every change is written to the concept's file at once.
++Popup {
++    id: editor
++    required property var mapCtrl
++    property var info: ({})
++    property int tab: 0
++    property var rows: []
++    property string current: ""
++    property var concept: ({})
++    property bool pt: true
++    signal changed()
++
++    parent: Overlay.overlay
++    x: Math.round(((parent ? parent.width : 800) - width) / 2)
++    y: 50
++    width: Math.min(620, (parent ? parent.width : 800) - 40)
++    height: Math.min(560, (parent ? parent.height : 600) - 80)
++    modal: false
++    focus: true
++    padding: 12
++    closePolicy: Popup.CloseOnEscape
++
++    background: Rectangle {
++        color: "#0d1117"
++        border.color: "#30363d"
++        radius: 6
++    }
++
++    function start(key) {
++        info = mapCtrl.cindersConceptInfo();
++        current = key || "";
++        refresh();
++        open();
++    }
++    function refresh() {
++        rows = mapCtrl.cindersConceptRows(tab, filterField.text, pt);
++        concept = current !== "" ? mapCtrl.cindersConceptGet(current) : ({});
++        if (current !== "" && !concept.success)
++            current = "";
++    }
++    function report(r, okText) {
++        status.text = r.success ? (r.warning ? r.warning : okText) : "Error: " + r.error;
++        if (r.success)
++            editor.changed();
++    }
++    function entries() {
++        return concept && concept.lists ? concept.lists[tab] : [];
++    }
++    function save(fields) {
++        const data = Object.assign({key: current}, fields);
++        report(mapCtrl.cindersConceptSave(data), "Saved (Salvo).");
++        refresh();
++    }
++
++    contentItem: Column {
++        spacing: 8
++
++        Row {
++            spacing: 8
++            Text {
++                text: editor.info.title || "Concepts (Conceitos)"
++                color: "#e6edf3"
++                font.bold: true
++                font.pixelSize: 14
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeButton {
++                objectName: "conceptAdd"
++                text: editor.info.add || "+ Concept"
++                onClicked: {
++                    const r = editor.mapCtrl.cindersConceptCreate("", "patch");
++                    editor.report(r, "Concept " + r.key + " made from the palette pick.");
++                    if (r.success)
++                        editor.current = r.key;
++                    editor.refresh();
++                }
++            }
++            DmeCheckBox {
++                text: "pt-BR"
++                checked: editor.pt
++                onClicked: { editor.pt = !editor.pt; editor.refresh(); }
++            }
++            DmeButton {
++                text: "Close (Fechar)"
++                onClicked: editor.close()
++            }
++        }
++
++        Text {
++            width: parent.width
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: (editor.info.folder ? "Folder: " + editor.info.folder : "Save the map first: its concepts live beside it.")
++                  + (editor.info.error ? "\nLeft out: " + editor.info.error : "")
++        }
++
++        Row {
++            spacing: 4
++            Repeater {
++                model: editor.info.lists || []
++                delegate: DmeButton {
++                    required property var modelData
++                    required property int index
++                    text: modelData
++                    checked: editor.tab === index
++                    onClicked: { editor.tab = index; editor.refresh(); }
++                }
++            }
++            DmeTextField {
++                id: filterField
++                width: 150
++                placeholderText: editor.info.filter || "filter by name..."
++                onTextChanged: editor.refresh()
++            }
++        }
++
++        Row {
++            spacing: 8
++            height: editor.height - 190
++            Rectangle {
++                width: 200
++                height: parent.height
++                color: "#161b22"
++                border.color: "#30363d"
++                ListView {
++                    id: rowList
++                    objectName: "conceptRows"
++                    anchors.fill: parent
++                    anchors.margins: 2
++                    clip: true
++                    model: editor.rows
++                    ScrollBar.vertical: ScrollBar {}
++                    delegate: Rectangle {
++                        required property var modelData
++                        width: rowList.width - 10
++                        height: 22
++                        color: editor.current === modelData.key ? "#1f6feb" : "transparent"
++                        Text {
++                            anchors.verticalCenter: parent.verticalCenter
++                            x: 4
++                            text: modelData.name + "  [" + modelData.kind + "]" + (modelData.readOnly ? "" : " *")
++                                  + (modelData.count > 0 ? "  " + modelData.count : "")
++                            color: modelData.readOnly ? "#8b949e" : "#e6edf3"
++                            font.pixelSize: 11
++                        }
++                        MouseArea {
++                            anchors.fill: parent
++                            onClicked: { editor.current = modelData.key; editor.refresh(); }
++                        }
++                    }
++                }
++            }
++
++            Column {
++                width: editor.width - 240
++                spacing: 6
++                visible: !!editor.concept.success
++                Row {
++                    spacing: 6
++                    Text {
++                        text: editor.concept.key || ""
++                        color: "#e3b341"
++                        font.bold: true
++                        anchors.verticalCenter: parent.verticalCenter
++                    }
++                    DmeComboBox {
++                        width: 130
++                        enabled: !editor.concept.readOnly
++                        model: (editor.info.kinds || []).map(k => k.label)
++                        currentIndex: (editor.info.kinds || []).findIndex(k => k.key === editor.concept.kind)
++                        onActivated: index => editor.save({kind: editor.info.kinds[index].key})
++                    }
++                    DmeButton {
++                        visible: !!editor.concept.readOnly
++                        text: editor.info.copy || "Copy to my concepts"
++                        onClicked: {
++                            const r = editor.mapCtrl.cindersConceptCopy(editor.current);
++                            editor.report(r, "Copied to " + r.key + ".");
++                            if (r.success)
++                                editor.current = r.key;
++                            editor.refresh();
++                        }
++                    }
++                    DmeButton {
++                        visible: !editor.concept.readOnly
++                        text: editor.info.delete || "Delete"
++                        onClicked: {
++                            editor.report(editor.mapCtrl.cindersConceptDelete(editor.current), "Deleted (Apagado).");
++                            editor.current = "";
++                            editor.refresh();
++                        }
++                    }
++                }
++                Row {
++                    spacing: 6
++                    DmeTextField {
++                        id: nameEn
++                        width: 120
++                        enabled: !editor.concept.readOnly
++                        placeholderText: "name (en)"
++                        text: editor.concept.nameEn || ""
++                        onEditingFinished: if (text !== (editor.concept.nameEn || "")) editor.save({nameEn: text})
++                    }
++                    DmeTextField {
++                        id: namePt
++                        width: 120
++                        enabled: !editor.concept.readOnly
++                        placeholderText: "nome (pt-BR)"
++                        text: editor.concept.namePt || ""
++                        onEditingFinished: if (text !== (editor.concept.namePt || "")) editor.save({namePt: text})
++                    }
++                }
++                DmeTextField {
++                    width: parent.width
++                    enabled: !editor.concept.readOnly
++                    placeholderText: "words of the prompt (palavras), comma separated"
++                    text: (editor.concept.words || []).join(", ")
++                    onEditingFinished: editor.save({words: text.split(",").map(w => w.trim()).filter(w => w.length > 0)})
++                }
++                Row {
++                    spacing: 6
++                    visible: !editor.concept.readOnly
++                    DmeSpinBox { id: addWeight; width: 80; from: 1; to: 1000; value: 1 }
++                    DmeTextField {
++                        id: creatureName
++                        width: 140
++                        visible: editor.tab === 3
++                        placeholderText: "creature name"
++                    }
++                    DmeButton {
++                        objectName: "conceptAddPick"
++                        text: editor.tab === 3 ? "+ creature" : "+ palette pick"
++                        onClicked: {
++                            const r = editor.mapCtrl.cindersConceptAddPick(editor.current, editor.tab, addWeight.value, creatureName.text);
++                            editor.report(r, "Added (Adicionado).");
++                            editor.refresh();
++                        }
++                    }
++                }
++                Rectangle {
++                    width: parent.width
++                    height: Math.max(80, editor.height - 360)
++                    color: "#161b22"
++                    border.color: "#30363d"
++                    ListView {
++                        id: entryList
++                        anchors.fill: parent
++                        anchors.margins: 2
++                        clip: true
++                        model: editor.entries()
++                        ScrollBar.vertical: ScrollBar {}
++                        delegate: Row {
++                            required property var modelData
++                            required property int index
++                            spacing: 6
++                            Text {
++                                width: 150
++                                anchors.verticalCenter: parent.verticalCenter
++                                text: modelData.name !== "" ? modelData.name : "id " + modelData.id
++                                color: "#c9d1d9"
++                                font.pixelSize: 11
++                            }
++                            DmeSpinBox {
++                                width: 80
++                                from: 1; to: 1000
++                                enabled: !editor.concept.readOnly
++                                value: modelData.weight
++                                onValueModified: editor.save({weights: [[editor.tab, index, value]]})
++                            }
++                            DmeButton {
++                                visible: !editor.concept.readOnly
++                                text: "x"
++                                onClicked: {
++                                    editor.report(editor.mapCtrl.cindersConceptRemove(editor.current, editor.tab, modelData.id, modelData.name),
++                                                  "Removed (Removido).");
++                                    editor.refresh();
++                                }
++                            }
++                        }
++                    }
++                }
++            }
++        }
++
++        Text {
++            id: status
++            width: parent.width
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 11
++        }
++    }
++}
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -24,6 +24,18 @@
+         id: learnReview
+         onReviewed: overrides => dialog.finishLearn(overrides)
+     }
++    // Cinders of Chaos (O883): the concept editor (the map's own concepts) and the layer ticks of a full hunt
++    CindersConceptPopup {
++        id: conceptEditor
++        mapCtrl: dialog.mapCtrl
++        onChanged: {
++            dialog.pending = false;
++            dialog.updateWords();
++        }
++    }
++    property var layerLabels: []
++    property int layerTicks: 0
++    property bool keepLayers: false
+     // Cinders of Chaos (O845): full hunts. The words of the prompt and what each became, the recipe chips, the
+     // phase of an animated creation
+     property var wordUses: []
+@@ -35,7 +47,8 @@
+     property var monsterMenu: []
+     property var chosenMonsters: []
+     readonly property var wordColours: ({hunt: "#a371f7", theme: "#e3b341", recipe: "#3fb950", concept: "#58a6ff",
+-                                         level: "#d2a8ff", joiner: "#6e7681", unknown: "#f85149"})
++                                         level: "#d2a8ff", joiner: "#6e7681", unknown: "#f85149", house: "#d29922",
++                                         monster: "#f0883e", mine: "#39c5cf"})
+ 
+     title: "Scenario Panel"
+     width: 560
+@@ -175,8 +188,35 @@
+             density: saved.density / 100.0,
+             organicEdge: saved.organicEdge,
+             useSelection: useSelectionBox.checked,
+-            monsters: chosenMonsters
++            monsters: chosenMonsters,
++            keepLayers: keepLayers
+         };
++    }
++    // "+ create" on an unknown word: a concept of the map drafted with the palette pick, then the editor on it
++    function createConcept(word, kind) {
++        const r = mapCtrl.cindersConceptCreate(word, kind);
++        if (!r.success) {
++            log("Error: " + r.error);
++            return;
++        }
++        log("Concept " + r.key + " (" + r.kind + ") created from the palette pick" + (r.warning ? ": " + r.warning : "")
++            + ". Conceito criado: ajuste no editor.");
++        pending = false;
++        updateWords();
++        conceptEditor.start(r.key);
++    }
++    // "Regenerate checked": new seeds for the ticked layers, the others kept; only the changed tiles are written
++    function regenerateLayers() {
++        const r = mapCtrl.cindersHuntLayers(layerTicks, true);
++        if (!r.success) {
++            log("Error: " + r.error);
++            return;
++        }
++        if (r.follows)
++            log(r.follows);
++        keepLayers = true;
++        generate();
++        keepLayers = false;
+     }
+     function generate() {
+         saved.prompt = promptField.text;
+@@ -216,6 +256,7 @@
+         concepts = info.success ? info.concepts : [];
+         recipes = info.success && info.recipes ? info.recipes : [];
+         monsterMenu = info.success && info.monsters ? info.monsters : [];
++        layerLabels = mapCtrl.cindersHuntLayerLabels();
+         try {
+             const kept = JSON.parse(saved.monstersJson);
+             const known = monsterMenu.map(m => m.name);
+@@ -286,10 +327,11 @@
+                     model: dialog.wordUses
+                     delegate: Rectangle {
+                         required property var modelData
++                        readonly property bool offer: modelData.kind === "unknown" && !!modelData.offerKey
+                         height: 18
+                         width: wordText.implicitWidth + 10
+                         radius: 3
+-                        color: "#161b22"
++                        color: offer && offerMouse.containsMouse ? "#2d1b1b" : "#161b22"
+                         border.color: dialog.wordColours[modelData.kind] || "#6e7681"
+                         Text {
+                             id: wordText
+@@ -298,7 +340,20 @@
+                             color: dialog.wordColours[modelData.kind] || "#c9d1d9"
+                             text: modelData.word + (modelData.target && modelData.target !== modelData.word
+                                                     ? " \u2192 " + modelData.target : "")
+-                                  + (modelData.kind === "unknown" ? " ?" : "")
++                                  + (parent.offer ? " (+ criar)" : modelData.kind === "unknown" ? " ?" : "")
++                        }
++                        // O883: a click on an unknown word creates a concept of it
++                        MouseArea {
++                            id: offerMouse
++                            anchors.fill: parent
++                            enabled: parent.offer
++                            hoverEnabled: true
++                            cursorShape: parent.offer ? Qt.PointingHandCursor : Qt.ArrowCursor
++                            onClicked: dialog.createConcept(parent.modelData.word, parent.modelData.offerKind)
++                            ToolTip.visible: parent.offer && containsMouse
++                            ToolTip.delay: 400
++                            ToolTip.text: "Create concept \"" + parent.modelData.offerKey + "\" (" + parent.modelData.offerKind
++                                          + ") from the palette pick (Criar conceito com o item da paleta)"
+                         }
+                     }
+                 }
+@@ -448,6 +503,11 @@
+                 spacing: 6
+                 width: parent.width
+                 DmeButton {
++                    objectName: "scenarioConcepts"
++                    text: "Concepts (Conceitos)"
++                    onClicked: conceptEditor.start("")
++                }
++                DmeButton {
+                     id: learnButton
+                     objectName: "scenarioLearn"
+                     text: dialog.mapCtrl.cindersToolLabel("learn")
+@@ -455,7 +515,7 @@
+                     onClicked: dialog.learnFromSelection()
+                 }
+                 Text {
+-                    width: parent.width - learnButton.width - 6
++                    width: parent.width - learnButton.width - 140
+                     anchors.verticalCenter: parent.verticalCenter
+                     wrapMode: Text.WordWrap
+                     color: "#8b949e"
+@@ -648,6 +708,14 @@
+                         font.pixelSize: 11
+                         font.bold: true
+                     }
++                    // O883: the houses of a plain prompt
++                    Text {
++                        visible: !!(dialog.lastResult && dialog.lastResult.houses)
++                        text: dialog.lastResult && dialog.lastResult.houses ? "Houses (casas): " + dialog.lastResult.houses : ""
++                        color: "#d29922"
++                        font.pixelSize: 11
++                        font.bold: true
++                    }
+                     Repeater {
+                         model: dialog.lastResult && dialog.lastResult.monsters ? dialog.lastResult.monsters : []
+                         delegate: Text {
+@@ -660,6 +728,44 @@
+                 }
+             }
+ 
++            // O883: regenerate one layer of the last full hunt
++            Flow {
++                objectName: "scenarioLayers"
++                width: parent.width
++                spacing: 6
++                visible: !!(dialog.lastResult && dialog.lastResult.hunt && dialog.lastResult.success)
++                Text {
++                    text: "Layers (camadas):"
++                    color: "#c9d1d9"
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++                Repeater {
++                    model: dialog.layerLabels
++                    delegate: DmeCheckBox {
++                        required property var modelData
++                        text: modelData.pt
++                        checked: (dialog.layerTicks & modelData.bit) !== 0
++                        onClicked: dialog.layerTicks = dialog.layerTicks ^ modelData.bit
++                        ToolTip.visible: hovered
++                        ToolTip.delay: 450
++                        ToolTip.text: modelData.en
++                    }
++                }
++                DmeButton {
++                    objectName: "scenarioRegenerateLayers"
++                    text: "Refazer marcados (Regenerate checked)"
++                    enabled: dialog.layerTicks !== 0
++                    onClicked: dialog.regenerateLayers()
++                }
++                Text {
++                    visible: !!(dialog.lastResult && dialog.lastResult.layerSummary)
++                    text: dialog.lastResult && dialog.lastResult.layerSummary ? dialog.lastResult.layerSummary : ""
++                    color: "#e3b341"
++                    font.pixelSize: 11
++                    anchors.verticalCenter: parent.verticalCenter
++                }
++            }
++
+             TextArea {
+                 width: parent.width
+                 height: 170
+-- 
+2.43.0

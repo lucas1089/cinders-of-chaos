@@ -1,0 +1,651 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Scenario panel user concepts core (O883)
+
+The "+ create" offer of a word the concept table does not know, the
+"cinders-concept" file of <map>.concepts/ (keys of a later writer kept),
+the concept editor's book (tabs Grounds / Doodads / Walls / Creatures,
+filter, copy, add with weights, remove) and apply(): the user concepts
+in a run table of the scenario generator. Tested by
+mapeditor/tools/concept_core_test.cpp.
+
+---
+
+diff --git a/editor/core/cindersconcept.h b/editor/core/cindersconcept.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersconcept.h
+@@ -0,0 +1,630 @@
++#ifndef CINDERSCONCEPT_H
++#define CINDERSCONCEPT_H
++
++// User concepts of the scenario panel (Cinders of Chaos, map editor, O883): a word the table does not know becomes a
++// concept of the mapper's own, and the concept editor lists and changes them.
++//
++//  - the file: one concept per file in <map>.concepts/<key>.json beside the map (the folder O881's "Save concept from
++//    selection" writes too). Format "cinders-concept" version 1:
++//        {"format": "cinders-concept", "version": 1, "key": "abandoned", "kind": "patch",
++//         "names": {"en": "abandoned", "pt": "abandonadas"}, "words": ["abandoned", "abandonadas"],
++//         "grounds": [[id, weight]], "doodads": [[id, weight]], "walls": [[id, weight]],
++//         "creatures": [["Name", weight]], "density": 0.05, "share": 0.3, "width": 3, "colour": "#808080"}
++//    kind: ground (a base ground), patch (blobs of its grounds), path (a winding line of its width), decoration (its
++//    doodads scattered over the base at `density`) or spawn (its creatures as spawns, through the monster words of
++//    cindersmonsterword.h). Keys this reader does not know are kept in `extra` and written back unchanged, so a file
++//    of a later writer (O881) keeps its fields when this editor saves it.
++//  - offers(): each unknown word of a prompt gets a "+ create" chip with a guessed kind (a word that ends like a
++//    path word, "trilha"/"path", is a path; the rest a patch) and a free key
++//  - Book: the table concepts (read only, `copyOf` makes a user copy) and the user concepts, filtered by name and by
++//    tab Grounds / Doodads / Walls / Creatures; add() puts the palette pick into a list of the open concept (its
++//    weight added to when it is there already), remove() takes it out
++//  - apply(): a table with the user concepts in it and a prompt with them: ground, patch and path concepts become
++//    concepts of cinders_scenario::Table; a decoration concept adds its doodads as a group of the prompt's base; a
++//    spawn concept leaves the scenario prompt and is handed back (its creatures go to the spawn placer)
++// Deterministic; nothing here touches the disk (the editor reads and writes the files, this header the text).
++//
++// Header only, plain C++17 on cindersscenario.h (O824) and cindersjson.h (O837); no Qt. Tested by
++// mapeditor/tools/concept_core_test.cpp.
++
++#include "cindersjson.h"
++#include "cindersscenario.h"
++
++#include <algorithm>
++#include <cstdio>
++#include <cstdlib>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_concept {
++
++namespace cs = cinders_scenario;
++namespace cj = cinders_json;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline Label createLabel() { return {"Create concept", "Criar conceito"}; }
++inline Label chipSuffix() { return {"(+ create)", "(+ criar)"}; }
++inline Label editorTitle() { return {"Concepts", "Conceitos"}; }
++inline Label addConceptLabel() { return {"+ Concept", "+ Conceito"}; }
++inline Label filterHint() { return {"filter by name...", "filtrar pelo nome..."}; }
++inline Label deleteLabel() { return {"Delete", "Apagar"}; }
++inline Label copyLabel() { return {"Copy to my concepts", "Copiar para meus conceitos"}; }
++
++enum Kind { Ground = 0, Patch, Path, Decoration, Spawn, KindCount };
++
++inline const char *kindKey(int k)
++{
++    switch (k) {
++    case Ground: return "ground";
++    case Path: return "path";
++    case Decoration: return "decoration";
++    case Spawn: return "spawn";
++    default: return "patch";
++    }
++}
++
++inline int kindOf(const std::string &key)
++{
++    for (int k = 0; k < KindCount; ++k)
++        if (key == kindKey(k)) return k;
++    return -1;
++}
++
++inline Label kindLabel(int k)
++{
++    switch (k) {
++    case Ground: return {"ground", "chão"};
++    case Path: return {"path", "caminho"};
++    case Decoration: return {"decoration", "decoração"};
++    case Spawn: return {"spawn", "spawn"};
++    default: return {"patch", "mancha"};
++    }
++}
++
++// the tabs of the concept editor
++enum List { Grounds = 0, Doodads, Walls, Creatures, ListCount };
++
++inline Label listLabel(int l)
++{
++    switch (l) {
++    case Doodads: return {"Doodads", "Decoração"};
++    case Walls: return {"Walls", "Paredes"};
++    case Creatures: return {"Creatures", "Criaturas"};
++    default: return {"Grounds", "Chãos"};
++    }
++}
++
++inline const char *listKey(int l)
++{
++    switch (l) {
++    case Doodads: return "doodads";
++    case Walls: return "walls";
++    case Creatures: return "creatures";
++    default: return "grounds";
++    }
++}
++
++struct Entry {
++    int id = 0;         // an item id (grounds, doodads, walls)
++    std::string name;   // a creature name (creatures)
++    int weight = 1;
++};
++
++struct UserConcept {
++    std::string key;
++    int kind = Patch;
++    std::string nameEn, namePt;
++    std::vector<std::string> words;
++    std::vector<Entry> lists[ListCount];
++    double density = 0.05; // decoration chance per tile (decoration kind, and the doodads of the others)
++    double share = 0.30;   // coverage of a patch
++    int width = 3;         // of a path
++    unsigned colour = 0x808080u;
++    bool readOnly = false; // a table concept shown in the editor
++    cj::Value extra = cj::Value::object(); // keys of a later writer, kept as they are
++};
++
++constexpr int kFormatVersion = 1;
++constexpr int kMaxEntries = 64;
++constexpr int kMaxWeight = 1000;
++
++// ------------------------------------------------------------------ keys and words
++
++// a file name safe key: lower case ASCII letters, digits and '_' (others folded or dropped), at most 32
++inline std::string keyOf(const std::string &word)
++{
++    std::string out;
++    for (char ch : cs::normalise(word)) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) out.push_back(ch);
++        else if ((c == ' ' || c == '-' || c == '_') && !out.empty() && out.back() != '_') out.push_back('_');
++    }
++    while (!out.empty() && out.back() == '_') out.pop_back();
++    if (out.size() > 32) out.resize(32);
++    return out;
++}
++
++inline std::string fileName(const std::string &key) { return key + ".json"; }
++
++// the folder of a map's concepts: "<map name>.concepts" beside the .otbm (world.otbm -> world.concepts), the way the
++// map's bookmarks, notes and zones files are named
++inline std::string folderOf(const std::string &mapPath)
++{
++    const size_t slash = mapPath.find_last_of("/\\");
++    const size_t dot = mapPath.find_last_of('.');
++    const bool ext = dot != std::string::npos && (slash == std::string::npos || dot > slash + 1);
++    return (ext ? mapPath.substr(0, dot) : mapPath) + ".concepts";
++}
++
++// ------------------------------------------------------------------ file text
++
++inline bool validate(const UserConcept &c, std::string *why)
++{
++    auto fail = [&](const std::string &w) {
++        if (why) *why = w;
++        return false;
++    };
++    if (c.key.empty() || keyOf(c.key) != c.key) return fail("the key must be lower case letters, digits and _");
++    if (c.kind < 0 || c.kind >= KindCount) return fail("unknown kind");
++    if (c.words.empty()) return fail("a concept needs at least one word");
++    for (int l = 0; l < ListCount; ++l)
++        if (c.lists[l].size() > static_cast<size_t>(kMaxEntries)) return fail(std::string("too many ") + listKey(l));
++    switch (c.kind) {
++    case Ground:
++    case Patch:
++    case Path:
++        if (c.lists[Grounds].empty()) return fail("a " + std::string(kindKey(c.kind)) + " concept needs a ground");
++        break;
++    case Decoration:
++        if (c.lists[Doodads].empty()) return fail("a decoration concept needs a doodad");
++        break;
++    case Spawn:
++        if (c.lists[Creatures].empty()) return fail("a spawn concept needs a creature");
++        break;
++    default: break;
++    }
++    return true;
++}
++
++inline cj::Value toJson(const UserConcept &c)
++{
++    cj::Value v = cj::Value::object();
++    v.set("format", cj::Value::string("cinders-concept"));
++    v.set("version", cj::Value::number(kFormatVersion));
++    v.set("key", cj::Value::string(c.key));
++    v.set("kind", cj::Value::string(kindKey(c.kind)));
++    cj::Value names = cj::Value::object();
++    names.set("en", cj::Value::string(c.nameEn.empty() ? c.key : c.nameEn));
++    names.set("pt", cj::Value::string(c.namePt.empty() ? (c.nameEn.empty() ? c.key : c.nameEn) : c.namePt));
++    v.set("names", names);
++    cj::Value words = cj::Value::array();
++    for (const std::string &w : c.words) words.push(cj::Value::string(w));
++    v.set("words", words);
++    for (int l = 0; l < ListCount; ++l) {
++        cj::Value list = cj::Value::array();
++        for (const Entry &e : c.lists[l]) {
++            cj::Value row = cj::Value::array();
++            row.push(l == Creatures ? cj::Value::string(e.name) : cj::Value::number(e.id));
++            row.push(cj::Value::number(e.weight));
++            list.push(row);
++        }
++        v.set(listKey(l), list);
++    }
++    v.set("density", cj::Value::number(c.density));
++    v.set("share", cj::Value::number(c.share));
++    v.set("width", cj::Value::number(c.width));
++    char hex[16];
++    std::snprintf(hex, sizeof hex, "#%06x", c.colour & 0xffffffu);
++    v.set("colour", cj::Value::string(hex));
++    for (const auto &kv : c.extra.obj)
++        if (!v.has(kv.first)) v.set(kv.first, kv.second);
++    return v;
++}
++
++inline std::string toText(const UserConcept &c) { return cj::dump(toJson(c), 2) + "\n"; }
++
++inline bool fromJson(const cj::Value &v, UserConcept &c, std::string *why)
++{
++    auto fail = [&](const std::string &w) {
++        if (why) *why = w;
++        return false;
++    };
++    if (!v.isObject()) return fail("not a JSON object");
++    if (v.stringOr("format", "cinders-concept") != "cinders-concept") return fail("not a cinders-concept file");
++    if (v.intOr("version", 1) > kFormatVersion) return fail("written by a newer editor (version " + std::to_string(v.intOr("version", 1)) + ")");
++    c = UserConcept();
++    c.key = v.stringOr("key", "");
++    const int kind = kindOf(v.stringOr("kind", "patch"));
++    if (kind < 0) return fail("unknown kind " + v.stringOr("kind", ""));
++    c.kind = kind;
++    if (const cj::Value *names = v.get("names"); names && names->isObject()) {
++        c.nameEn = names->stringOr("en", "");
++        c.namePt = names->stringOr("pt", "");
++    }
++    if (const cj::Value *words = v.get("words"); words && words->isArray())
++        for (const cj::Value &w : words->arr)
++            if (w.isString() && !w.str.empty()) c.words.push_back(w.str);
++    if (c.words.empty() && !c.key.empty()) c.words.push_back(c.key); // a file with no words answers to its key
++    for (int l = 0; l < ListCount; ++l) {
++        const cj::Value *list = v.get(listKey(l));
++        if (!list || !list->isArray()) continue;
++        for (const cj::Value &row : list->arr) {
++            Entry e;
++            const cj::Value *head = row.isArray() && !row.arr.empty() ? &row.arr[0] : &row;
++            if (row.isArray() && row.arr.size() > 1 && row.arr[1].isNumber()) e.weight = std::clamp(row.arr[1].asInt(), 0, kMaxWeight);
++            if (l == Creatures) {
++                if (!head->isString() || head->str.empty()) continue;
++                e.name = head->str;
++            } else {
++                if (!head->isNumber() || head->asInt() <= 0 || head->asInt() > 65535) continue;
++                e.id = head->asInt();
++            }
++            c.lists[l].push_back(e);
++        }
++    }
++    c.density = std::clamp(v.numberOr("density", 0.05), 0.0, 1.0);
++    c.share = std::clamp(v.numberOr("share", 0.30), 0.02, 0.95);
++    c.width = std::clamp(v.intOr("width", 3), 1, 9);
++    const std::string colour = v.stringOr("colour", "#808080");
++    if (colour.size() == 7 && colour[0] == '#') c.colour = static_cast<unsigned>(std::strtoul(colour.c_str() + 1, nullptr, 16));
++    static const char *const known[] = {"format", "version", "key", "kind", "names", "words", "grounds", "doodads",
++                                        "walls", "creatures", "density", "share", "width", "colour"};
++    for (const auto &kv : v.obj) {
++        bool k = false;
++        for (const char *n : known) k = k || kv.first == n;
++        if (!k) c.extra.set(kv.first, kv.second);
++    }
++    return validate(c, why);
++}
++
++inline bool fromText(const std::string &text, UserConcept &c, std::string *why)
++{
++    cj::Value v;
++    std::string err;
++    if (!cj::parse(text, v, &err)) {
++        if (why) *why = "bad JSON: " + err;
++        return false;
++    }
++    return fromJson(v, c, why);
++}
++
++// ------------------------------------------------------------------ "+ create" offers
++
++struct Offer {
++    std::string word;
++    std::string key;   // a free key for the new concept
++    int kind = Patch;  // the guessed kind
++};
++
++inline bool takenKey(const cs::Table &table, const std::vector<UserConcept> &user, const std::string &key)
++{
++    if (table.find(key) >= 0) return true;
++    for (const UserConcept &u : user)
++        if (u.key == key) return true;
++    return false;
++}
++
++inline Offer offerFor(const std::string &word, const cs::Table &table, const std::vector<UserConcept> &user)
++{
++    Offer o;
++    o.word = word;
++    const std::string w = cs::normalise(word);
++    static const char *const pathWords[] = {"path", "trail", "trilha", "caminho", "estrada", "rua", "street", "lane", "track"};
++    static const char *const decorWords[] = {"abandoned", "abandonada", "abandonadas", "abandonado", "abandonados",
++                                             "ruined", "arruinada", "destroyed", "destruida", "haunted", "assombrada"};
++    for (const char *p : pathWords)
++        if (w == p || (w.size() > 1 && w.back() == 's' && w.substr(0, w.size() - 1) == p)) o.kind = Path;
++    for (const char *d : decorWords)
++        if (w == d) o.kind = Decoration;
++    std::string base = keyOf(w);
++    if (base.empty()) base = "concept";
++    o.key = base;
++    for (int n = 2; takenKey(table, user, o.key) && n < 1000; ++n) o.key = base + "_" + std::to_string(n);
++    return o;
++}
++
++inline std::vector<Offer> offers(const std::vector<std::string> &unknown, const cs::Table &table,
++                                 const std::vector<UserConcept> &user)
++{
++    std::vector<Offer> out;
++    std::vector<UserConcept> taken = user;
++    for (const std::string &w : unknown) {
++        if (w.empty()) continue;
++        bool digits = true;
++        for (char c : w) digits = digits && c >= '0' && c <= '9';
++        if (digits) continue;
++        Offer o = offerFor(w, table, taken);
++        UserConcept stub;
++        stub.key = o.key;
++        taken.push_back(stub);
++        out.push_back(o);
++    }
++    return out;
++}
++
++// the draft a "+ create" click opens: the word, its key and kind, the palette pick in the list the kind needs
++inline UserConcept draftFromOffer(const Offer &o, int paletteId)
++{
++    UserConcept c;
++    c.key = o.key;
++    c.kind = o.kind;
++    c.nameEn = o.word;
++    c.namePt = o.word;
++    c.words = {o.word};
++    if (paletteId > 0) {
++        const int list = o.kind == Decoration ? Doodads : Grounds;
++        c.lists[list].push_back({paletteId, "", 1});
++    }
++    return c;
++}
++
++// ------------------------------------------------------------------ the concept editor
++
++inline UserConcept fromTable(const cs::Concept &t)
++{
++    UserConcept c;
++    c.key = t.key;
++    c.kind = t.role == "path" || t.role == "river" ? Path : Ground;
++    c.nameEn = t.key;
++    c.namePt = t.words.size() > 1 ? t.words[1] : t.key;
++    c.words = t.words;
++    for (const cs::Weighted &g : t.grounds) c.lists[Grounds].push_back({g.id, "", g.weight});
++    for (const cs::DecorGroup &d : t.decor)
++        for (const cs::Weighted &it : d.items) c.lists[Doodads].push_back({it.id, "", it.weight});
++    c.share = t.share;
++    c.width = t.width;
++    c.colour = t.colour;
++    c.readOnly = true;
++    return c;
++}
++
++struct Row {
++    std::string key;
++    std::string name; // in the asked language
++    int kind = Patch;
++    bool readOnly = false;
++    int count = 0;    // entries in the tab asked
++};
++
++class Book {
++public:
++    void setTable(const cs::Table &t)
++    {
++        m_table.clear();
++        for (const cs::Concept &c : t.concepts) m_table.push_back(fromTable(c));
++    }
++    void setUser(std::vector<UserConcept> user)
++    {
++        m_user = std::move(user);
++        std::sort(m_user.begin(), m_user.end(), [](const UserConcept &a, const UserConcept &b) { return a.key < b.key; });
++    }
++    const std::vector<UserConcept> &user() const { return m_user; }
++
++    const UserConcept *find(const std::string &key) const
++    {
++        for (const UserConcept &u : m_user)
++            if (u.key == key) return &u;
++        for (const UserConcept &t : m_table)
++            if (t.key == key) return &t;
++        return nullptr;
++    }
++
++    // the rows of a tab: concepts with an entry in that list (or any concept for an empty filter on Grounds),
++    // user concepts first, each part by key; filter: a part of the key, a name or a word, accents folded
++    std::vector<Row> rows(int list, const std::string &filter, bool pt) const
++    {
++        std::vector<Row> out;
++        const std::string f = cs::normalise(filter);
++        auto match = [&](const UserConcept &c) {
++            if (f.empty()) return true;
++            auto has = [&](const std::string &s) { return cs::normalise(s).find(f) != std::string::npos; };
++            if (has(c.key) || has(c.nameEn) || has(c.namePt)) return true;
++            for (const std::string &w : c.words)
++                if (has(w)) return true;
++            return false;
++        };
++        auto add = [&](const UserConcept &c) {
++            if (!match(c)) return;
++            const int n = static_cast<int>(c.lists[list].size());
++            if (n == 0 && !(list == Grounds && c.kind == Spawn) && !(list == Creatures && c.kind == Spawn)
++                && !(list == Doodads && c.kind == Decoration))
++                return;
++            out.push_back({c.key, pt ? (c.namePt.empty() ? c.key : c.namePt) : (c.nameEn.empty() ? c.key : c.nameEn), c.kind,
++                           c.readOnly, n});
++        };
++        for (const UserConcept &u : m_user) add(u);
++        for (const UserConcept &t : m_table)
++            if (!find(t.key) || find(t.key)->readOnly) add(t);
++        return out;
++    }
++
++    // a user copy of a table concept under a free key ("grass" -> "grass_2" when grass is taken by the table)
++    bool copyOf(const std::string &key, std::string *newKey, std::string *why)
++    {
++        const UserConcept *t = nullptr;
++        for (const UserConcept &c : m_table)
++            if (c.key == key) t = &c;
++        if (!t) {
++            if (why) *why = "no table concept " + key;
++            return false;
++        }
++        UserConcept c = *t;
++        c.readOnly = false;
++        std::string k = key + "_2";
++        for (int n = 3; find(k) && n < 1000; ++n) k = key + "_" + std::to_string(n);
++        c.key = k;
++        c.words = {k};
++        if (newKey) *newKey = k;
++        m_user.push_back(c);
++        setUser(m_user);
++        return true;
++    }
++
++    bool put(const UserConcept &c, std::string *why)
++    {
++        if (!validate(c, why)) return false;
++        for (const UserConcept &t : m_table)
++            if (t.key == c.key) {
++                if (why) *why = "the table has a concept " + c.key + " already: copy it first";
++                return false;
++            }
++        for (UserConcept &u : m_user)
++            if (u.key == c.key) {
++                u = c;
++                u.readOnly = false;
++                return true;
++            }
++        m_user.push_back(c);
++        m_user.back().readOnly = false;
++        setUser(m_user);
++        return true;
++    }
++
++    bool erase(const std::string &key)
++    {
++        const size_t before = m_user.size();
++        m_user.erase(std::remove_if(m_user.begin(), m_user.end(), [&](const UserConcept &u) { return u.key == key; }), m_user.end());
++        return m_user.size() != before;
++    }
++
++    // "+" on a palette pick: into the list of a user concept, its weight added to when it is there
++    bool add(const std::string &key, int list, int id, const std::string &name, int weight, std::string *why)
++    {
++        UserConcept *c = mutableUser(key);
++        if (!c) {
++            if (why) *why = "not one of your concepts: " + key;
++            return false;
++        }
++        if (list < 0 || list >= ListCount) return false;
++        if (list == Creatures ? name.empty() : (id <= 0 || id > 65535)) {
++            if (why) *why = "nothing picked";
++            return false;
++        }
++        weight = std::clamp(weight, 1, kMaxWeight);
++        for (Entry &e : c->lists[list])
++            if (list == Creatures ? e.name == name : e.id == id) {
++                e.weight = std::min(kMaxWeight, e.weight + weight);
++                return true;
++            }
++        if (c->lists[list].size() >= static_cast<size_t>(kMaxEntries)) {
++            if (why) *why = "the list is full";
++            return false;
++        }
++        c->lists[list].push_back({list == Creatures ? 0 : id, list == Creatures ? name : std::string(), weight});
++        return true;
++    }
++
++    bool remove(const std::string &key, int list, int id, const std::string &name)
++    {
++        UserConcept *c = mutableUser(key);
++        if (!c || list < 0 || list >= ListCount) return false;
++        auto &l = c->lists[list];
++        const size_t before = l.size();
++        l.erase(std::remove_if(l.begin(), l.end(), [&](const Entry &e) { return list == Creatures ? e.name == name : e.id == id; }), l.end());
++        return l.size() != before;
++    }
++
++private:
++    UserConcept *mutableUser(const std::string &key)
++    {
++        for (UserConcept &u : m_user)
++            if (u.key == key) return &u;
++        return nullptr;
++    }
++    std::vector<UserConcept> m_table;
++    std::vector<UserConcept> m_user;
++};
++
++// ------------------------------------------------------------------ into the generator
++
++inline cs::Concept toScenario(const UserConcept &u)
++{
++    cs::Concept c;
++    c.key = u.key;
++    c.words = u.words;
++    c.role = u.kind == Path ? "path" : "area";
++    for (const Entry &e : u.lists[Grounds])
++        if (e.id > 0) c.grounds.push_back({e.id, std::max(0, e.weight)});
++    if (!u.lists[Doodads].empty()) {
++        cs::DecorGroup g;
++        g.name = u.key + "_doodads";
++        for (const Entry &e : u.lists[Doodads])
++            if (e.id > 0) g.items.push_back({e.id, std::max(0, e.weight)});
++        g.density = u.density;
++        c.decor.push_back(g);
++    }
++    c.share = u.share;
++    c.width = u.width;
++    c.colour = u.colour;
++    return c;
++}
++
++struct Applied {
++    cs::Table table;
++    cs::Prompt prompt;
++    std::vector<const UserConcept *> spawns;    // spawn concepts named in the prompt
++    std::vector<std::string> decorations;       // decoration concepts folded into the base
++    std::vector<std::string> notes;
++};
++
++// the prompt parsed against the table and the user concepts; a user concept never shadows a table word
++inline Applied apply(const cs::Table &table, const std::vector<UserConcept> &user, const std::string &text)
++{
++    Applied a;
++    a.table = table;
++    std::vector<int> userIndex(user.size(), -1);
++    for (size_t i = 0; i < user.size(); ++i) {
++        const UserConcept &u = user[i];
++        if (table.find(u.key) >= 0) {
++            a.notes.push_back("concept " + u.key + " has the key of a table concept: left out");
++            continue;
++        }
++        cs::Concept c = toScenario(u);
++        if (u.kind == Decoration || u.kind == Spawn) c.grounds.clear();
++        userIndex[i] = static_cast<int>(a.table.concepts.size());
++        a.table.concepts.push_back(std::move(c));
++    }
++    cs::Prompt p = cs::parsePrompt(a.table, text);
++    cs::Prompt out;
++    out.unknown = p.unknown;
++    std::vector<cs::DecorGroup> extraDecor;
++    for (int c : p.concepts) {
++        int ui = -1;
++        for (size_t i = 0; i < user.size(); ++i)
++            if (userIndex[i] == c) ui = static_cast<int>(i);
++        if (ui >= 0 && user[static_cast<size_t>(ui)].kind == Spawn) {
++            a.spawns.push_back(&user[static_cast<size_t>(ui)]);
++            continue;
++        }
++        if (ui >= 0 && user[static_cast<size_t>(ui)].kind == Decoration) {
++            for (const cs::DecorGroup &g : a.table.concepts[static_cast<size_t>(c)].decor) extraDecor.push_back(g);
++            a.decorations.push_back(user[static_cast<size_t>(ui)].key);
++            continue;
++        }
++        out.concepts.push_back(c);
++    }
++    if (out.concepts.empty() && (!extraDecor.empty() || !a.spawns.empty())) {
++        const int base = a.table.find(a.table.pathBase);
++        if (base >= 0) {
++            out.concepts.push_back(base);
++            a.notes.push_back("no ground named: the base is " + a.table.pathBase);
++        }
++    }
++    if (!out.concepts.empty() && !extraDecor.empty()) {
++        cs::Concept &b = a.table.concepts[static_cast<size_t>(out.concepts.front())];
++        // the concept's own groups stay first: the first group that fires on a tile wins, so the new ones come after
++        for (const cs::DecorGroup &g : extraDecor) b.decor.push_back(g);
++    }
++    if (out.concepts.empty()) out.error = p.error.empty() ? "no known concept in the prompt" : p.error;
++    a.prompt = out;
++    return a;
++}
++
++} // namespace cinders_concept
++
++#endif
+-- 
+2.43.0
