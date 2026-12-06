@@ -327,6 +327,68 @@ do
 	ok(not r.ok and r.error:find("dark tile set", 1, true) ~= nil, "noise: a dark set family refused")
 	r = mock.run(NOISE, {params = {preset = "cave", bands = {{0.5, "nosuch"}}}})
 	ok(not r.ok and r.error:find("unknown ground family", 1, true) ~= nil, "noise: an unknown family refused")
+
+	-- the cave options of the hunt generator (O884): automata, ground2, room sizes, floors above and below
+	local earthIds = {}
+	for _, gr in ipairs(cfg.families.earth.grounds) do
+		earthIds[gr[1]] = true
+	end
+	local ca = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata",
+		fill = 0.45}})
+	ok(ca.ok, "cave options: automata runs (" .. tostring(ca.error) .. ")")
+	local border, open = 0, 0
+	for _, t in pairs(ca.tiles) do
+		if (t.x == 1000 or t.y == 1000 or t.x == 1047 or t.y == 1039) and earthIds[t.ground.id] then
+			border = border + 1
+		end
+		if caveIds[t.ground.id] then
+			open = open + 1
+		end
+	end
+	eq(border, 2 * 48 + 2 * 40 - 4, "cave options: the automata's border is solid")
+	ok(open > 300 and open < 1500, "cave options: an open cave (" .. open .. " tiles)")
+	local thick = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata",
+		fill = 0.6}})
+	ok(thick.value.walkable < ca.value.walkable, "cave options: a higher fill, less cave (" .. thick.value.walkable
+		.. " < " .. ca.value.walkable .. ")")
+	local ca2 = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata"}})
+	eq(signature(ca.tiles), signature(ca2.tiles), "cave options: the same seed, the same automata cave")
+	local g2 = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata",
+		ground2 = "mud", ground2Chance = 15}})
+	local mudIds, mud = {}, 0
+	for _, gr in ipairs(cfg.families.mud.grounds) do
+		mudIds[gr[1]] = true
+	end
+	for _, t in pairs(g2.tiles) do
+		if mudIds[t.ground.id] then
+			mud = mud + 1
+		end
+	end
+	ok(g2.ok and mud > 0.08 * open and mud < 0.24 * open, "cave options: about 15% of the open tiles take ground2 ("
+		.. mud .. " of " .. open .. ")")
+	local rooms = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata",
+		minRoom = 30}})
+	ok(rooms.ok and rooms.value.filledRooms > 0, "cave options: small rooms filled (" .. tostring(rooms.value and
+		rooms.value.filledRooms) .. ")")
+	ok(rooms.value.walkable < ca.value.walkable, "cave options: fewer open tiles after the filling")
+	local huge = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata",
+		minRoom = 5000}})
+	ok(huge.ok and huge.value.region > 0 and huge.value.walkable == huge.value.region,
+		"cave options: when every room would go, the largest stays")
+	local floors = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 20, height = 20, floorsAbove = 1,
+		floorsBelow = 2}})
+	local perZ = {}
+	for _, t in pairs(floors.tiles) do
+		perZ[t.z] = (perZ[t.z] or 0) + 1
+	end
+	ok(floors.ok and perZ[6] == 400 and perZ[7] == 400 and perZ[8] == 400 and perZ[9] == 400 and floors.value.floors == 4,
+		"cave options: floors above and below written")
+	r = mock.run(NOISE, {params = {preset = "cave", algorithm = "automata", fill = 0.9}})
+	ok(not r.ok and r.error:find("fill must be", 1, true) ~= nil, "cave options: fill out of range refused")
+	r = mock.run(NOISE, {params = {preset = "cave", minRoom = 50, maxRoom = 10}})
+	ok(not r.ok and r.error:find("maxRoom", 1, true) ~= nil, "cave options: maxRoom under minRoom refused")
+	r = mock.run(NOISE, {params = {preset = "cave", floor = 0, floorsAbove = 1}})
+	ok(not r.ok and r.error:find("floors above and below", 1, true) ~= nil, "cave options: no floor over 0")
 end
 
 print(string.format("editor_scripts: %d checks, %d failed", checks, fails))

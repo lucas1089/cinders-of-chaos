@@ -351,12 +351,95 @@ end
 -- ------------------------------------------------------------------ noise terrain (O789)
 -- P: preset (cave, lava, highland, mire), width, height, floor, seed, scale, octaves, smooth, bands = {{upTo, family},
 --    ...} (families of areagen_config.lua; the last band is the solid one the cave smoothing works on)
+-- The cave options of O884 (all off by default, so a run without them is the same ground as before):
+--    algorithm = "noise" (the noise field picks solid and open) or "automata" (cellular automata: each tile starts
+--      solid with the chance `fill`, then the cave smoothing; smooth 0 means 4 passes here)
+--    fill = 0.30-0.70 (automata only, default 0.45)
+--    ground2 = a family, ground2Chance = 0-100: that share of the open tiles takes the second ground
+--    minRoom, maxRoom = tiles (0 = off): an open region smaller than minRoom or larger than maxRoom is filled solid;
+--      when that would leave no open region, the largest one stays
+--    floorsAbove, floorsBelow = 0-2: more floors over (z - 1 ...) and under (z + 1 ...) with their own seeds; no
+--      stairs between them (link them with Stairs, teleports, hole and ladder, or Link hunts)
 M.NOISE_PRESETS = {
 	cave = {bands = {{0.5, "cave"}, {1, "earth"}}, scale = 7, smooth = 4},
 	lava = {bands = {{0.3, "lava"}, {0.38, "cracks"}, {1, "rockfloor"}}, scale = 12, smooth = 0},
 	highland = {bands = {{0.5, "rockfloor"}, {0.66, "basalt"}, {1, "mountain"}}, scale = 16, smooth = 0},
 	mire = {bands = {{0.42, "mud"}, {1, "cave"}}, scale = 9, smooth = 0},
 }
+
+local function familyOf(cfg, name, what)
+	local fam = cfg.families[name]
+	if not fam then
+		fail(what .. ": unknown ground family " .. tostring(name) .. "; the families: "
+			.. table.concat(sortedKeys(cfg.families), ", "))
+	end
+	local total = 0
+	for _, g in ipairs(fam.grounds) do
+		if type(g[1]) ~= "number" then
+			fail(what .. ": the family " .. name .. " names the dark tile set (not in the editor's items)")
+		end
+		total = total + g[2]
+	end
+	return {name = name, grounds = fam.grounds, total = total, walk = fam.walk ~= false}
+end
+
+local function pickGround(fam, r)
+	r = r * fam.total
+	for _, g in ipairs(fam.grounds) do
+		if r < g[2] then
+			return g[1]
+		end
+		r = r - g[2]
+	end
+	return fam.grounds[1][1]
+end
+
+-- open regions out of minRoom..maxRoom become the solid band; the largest stays when none would. Returns how many.
+local function fillRooms(N, band, w, h, solidBand, minRoom, maxRoom)
+	local solid = {}
+	for y = 1, h do
+		solid[y] = {}
+		for x = 1, w do
+			solid[y][x] = band[y][x] == solidBand
+		end
+	end
+	local seen, rooms = {}, {}
+	for y = 1, h do
+		for x = 1, w do
+			if not solid[y][x] and not seen[x .. ":" .. y] then
+				local got, n = N.reach(solid, w, h, x, y)
+				for key in pairs(got) do
+					seen[key] = true
+				end
+				rooms[#rooms + 1] = {cells = got, n = n}
+			end
+		end
+	end
+	local keep, largest = 0, nil
+	for _, room in ipairs(rooms) do
+		room.keep = room.n >= minRoom and (maxRoom == 0 or room.n <= maxRoom)
+		if room.keep then
+			keep = keep + 1
+		end
+		if not largest or room.n > largest.n then
+			largest = room
+		end
+	end
+	if keep == 0 and largest then
+		largest.keep = true
+	end
+	local filled = 0
+	for _, room in ipairs(rooms) do
+		if not room.keep then
+			filled = filled + 1
+			for key in pairs(room.cells) do
+				local cx, cy = key:match("^(%d+):(%d+)$")
+				band[tonumber(cy)][tonumber(cx)] = solidBand
+			end
+		end
+	end
+	return filled
+end
 
 function M.noiseTerrain(P)
 	logged = 0
@@ -371,12 +454,18 @@ function M.noiseTerrain(P)
 	if w < 8 or h < 8 or w > 316 or h > 316 then
 		fail(string.format("width and height must be 8-316 (got %d x %d)", w, h))
 	end
-	if w * h > M.LIMIT_TILES then
-		fail(string.format("%d x %d = %d tiles: the editor writes at most %d in one run", w, h, w * h, M.LIMIT_TILES))
+	local above, below = floor(tonumber(P.floorsAbove) or 0), floor(tonumber(P.floorsBelow) or 0)
+	if above < 0 or above > 2 or below < 0 or below > 2 then
+		fail("floorsAbove and floorsBelow must be 0-2")
+	end
+	local floorsN = 1 + above + below
+	if w * h * floorsN > M.LIMIT_TILES then
+		fail(string.format("%d x %d x %d floor(s) = %d tiles: the editor writes at most %d in one run", w, h, floorsN,
+			w * h * floorsN, M.LIMIT_TILES))
 	end
 	local z = floor(tonumber(P.floor) or 7)
-	if z < 0 or z > 15 then
-		fail("floor must be 0-15")
+	if z < 0 or z > 15 or z - above < 0 or z + below > 15 then
+		fail("floor must be 0-15 with its floors above and below")
 	end
 	local seed = floor(tonumber(P.seed or DME_SEED) or 1)
 	local bands = P.bands or preset.bands
@@ -385,99 +474,129 @@ function M.noiseTerrain(P)
 	if smoothPasses < 0 or smoothPasses > 6 then
 		fail("smooth must be 0-6")
 	end
+	local algorithm = P.algorithm or "noise"
+	if algorithm ~= "noise" and algorithm ~= "automata" then
+		fail("algorithm must be \"noise\" or \"automata\"")
+	end
+	local fill = tonumber(P.fill) or 0.45
+	if fill < 0.3 or fill > 0.7 then
+		fail("fill must be 0.30-0.70")
+	end
+	if algorithm == "automata" and smoothPasses == 0 then
+		smoothPasses = 4
+	end
+	local minRoom, maxRoom = floor(tonumber(P.minRoom) or 0), floor(tonumber(P.maxRoom) or 0)
+	if minRoom < 0 or maxRoom < 0 or (maxRoom > 0 and maxRoom < minRoom) then
+		fail("minRoom and maxRoom must be 0 or more, maxRoom not under minRoom")
+	end
+	local chance2 = tonumber(P.ground2Chance) or 0
+	if chance2 < 0 or chance2 > 100 then
+		fail("ground2Chance must be 0-100")
+	end
 	if type(bands) ~= "table" or #bands < 1 then
 		fail("bands must list at least one {upTo, family}")
 	end
 	local fams = {}
 	for k, band in ipairs(bands) do
-		local fam = cfg.families[band[2]]
-		if not fam then
-			fail("band " .. k .. ": unknown ground family " .. tostring(band[2]) .. "; the families: "
-				.. table.concat(sortedKeys(cfg.families), ", "))
-		end
-		local total = 0
-		for _, g in ipairs(fam.grounds) do
-			if type(g[1]) ~= "number" then
-				fail("band " .. k .. ": the family " .. band[2] .. " names the dark tile set (not in the editor's items)")
-			end
-			total = total + g[2]
-		end
-		fams[k] = {name = band[2], grounds = fam.grounds, total = total, walk = fam.walk ~= false,
-			upTo = tonumber(band[1]) or 1}
+		fams[k] = familyOf(cfg, band[2], "band " .. k)
+		fams[k].upTo = tonumber(band[1]) or 1
 	end
 	fams[#fams].upTo = 1
-
-	local field = N.field(seed, {scale = scale, octaves = P.octaves or 4, persistence = 0.5})
-	local band = {}
-	for y = 1, h do
-		band[y] = {}
-		for x = 1, w do
-			local v = field(x, y)
-			local k = 1
-			while k < #fams and v >= fams[k].upTo do
-				k = k + 1
-			end
-			band[y][x] = k
-		end
-	end
-	-- the cave smoothing: the last band is solid, the rest open; open cells keep their band
-	if smoothPasses > 0 and #fams > 1 then
-		local solid = {}
-		for y = 1, h do
-			solid[y] = {}
-			for x = 1, w do
-				solid[y][x] = band[y][x] == #fams
-			end
-		end
-		N.smoothCave(solid, w, h, smoothPasses)
-		for y = 1, h do
-			for x = 1, w do
-				if solid[y][x] then
-					band[y][x] = #fams
-				elseif band[y][x] == #fams then
-					band[y][x] = #fams - 1
-				end
-			end
-		end
+	local second = (P.ground2 and chance2 > 0) and familyOf(cfg, P.ground2, "ground2") or nil
+	if algorithm == "automata" and #fams < 2 then
+		fail("automata needs two bands at least (open and solid)")
 	end
 
-	-- the ground of each tile by the family weights, drawn from a second lattice (the same seed, the same tiles)
-	local pickBase = N.seedBase(seed + 104729)
 	local ox, oy = 1000, 1000
-	local tiles, count, walkable = {}, {}, 0
-	local blocked = {}
-	for y = 1, h do
-		blocked[y] = {}
-		for x = 1, w do
-			local fam = fams[band[y][x]]
-			local r = N.lattice(pickBase, x, y) * fam.total
-			local id = fam.grounds[1][1]
-			for _, g in ipairs(fam.grounds) do
-				if r < g[2] then
-					id = g[1]
-					break
+	local tiles, count, walkable, region = {}, {}, 0, 0
+	local filledRooms = 0
+	-- the floor of the area first, then the floors above, then below
+	local layers = {{z = z, seed = seed}}
+	for k = 1, above do
+		layers[#layers + 1] = {z = z - k, seed = seed + 7919 * k}
+	end
+	for k = 1, below do
+		layers[#layers + 1] = {z = z + k, seed = seed + 7919 * (above + k)}
+	end
+	for li, layer in ipairs(layers) do
+		local lseed = layer.seed
+		local field = N.field(lseed, {scale = scale, octaves = P.octaves or 4, persistence = 0.5})
+		local band = {}
+		for y = 1, h do
+			band[y] = {}
+			for x = 1, w do
+				local v = field(x, y)
+				local k = 1
+				while k < #fams and v >= fams[k].upTo do
+					k = k + 1
 				end
-				r = r - g[2]
-			end
-			tiles[#tiles + 1] = {x = ox + x - 1, y = oy + y - 1, z = z, ground = id, items = {}}
-			count[fam.name] = (count[fam.name] or 0) + 1
-			blocked[y][x] = not fam.walk
-			if fam.walk then
-				walkable = walkable + 1
+				band[y][x] = k
 			end
 		end
-	end
-	-- the largest walkable region (4-neighbour steps)
-	local region, seen = 0, {}
-	for y = 1, h do
-		for x = 1, w do
-			if not blocked[y][x] and not seen[x .. ":" .. y] then
-				local got, n = N.reach(blocked, w, h, x, y)
-				for key in pairs(got) do
-					seen[key] = true
+		-- the cave smoothing: the last band is solid, the rest open; open cells keep their band. Automata start
+		-- from random solid cells (the border solid) instead of the noise's last band.
+		if smoothPasses > 0 and #fams > 1 then
+			local solid = {}
+			local startBase = N.seedBase(lseed + 31337)
+			for y = 1, h do
+				solid[y] = {}
+				for x = 1, w do
+					if algorithm == "automata" then
+						solid[y][x] = x == 1 or y == 1 or x == w or y == h or N.lattice(startBase, x, y) < fill
+					else
+						solid[y][x] = band[y][x] == #fams
+					end
 				end
-				if n > region then
-					region = n
+			end
+			N.smoothCave(solid, w, h, smoothPasses)
+			for y = 1, h do
+				for x = 1, w do
+					if solid[y][x] then
+						band[y][x] = #fams
+					elseif band[y][x] == #fams then
+						band[y][x] = #fams - 1
+					end
+				end
+			end
+		end
+		if (minRoom > 0 or maxRoom > 0) and #fams > 1 then
+			filledRooms = filledRooms + fillRooms(N, band, w, h, #fams, minRoom, maxRoom)
+		end
+
+		-- the ground of each tile by the family weights, drawn from a second lattice (the same seed, the same tiles)
+		local pickBase = N.seedBase(lseed + 104729)
+		local secondBase = N.seedBase(lseed + 15485863)
+		local blocked = {}
+		for y = 1, h do
+			blocked[y] = {}
+			for x = 1, w do
+				local fam = fams[band[y][x]]
+				if second and band[y][x] < #fams and N.lattice(secondBase, y + 7717, x + 3089) * 100 < chance2 then
+					fam = second
+				end
+				local id = pickGround(fam, N.lattice(pickBase, x, y))
+				tiles[#tiles + 1] = {x = ox + x - 1, y = oy + y - 1, z = layer.z, ground = id, items = {}}
+				count[fam.name] = (count[fam.name] or 0) + 1
+				blocked[y][x] = not fam.walk
+				if fam.walk and li == 1 then
+					walkable = walkable + 1
+				end
+			end
+		end
+		-- the largest walkable region (4-neighbour steps) of the floor of the area
+		if li == 1 then
+			local seen = {}
+			for y = 1, h do
+				for x = 1, w do
+					if not blocked[y][x] and not seen[x .. ":" .. y] then
+						local got, n = N.reach(blocked, w, h, x, y)
+						for key in pairs(got) do
+							seen[key] = true
+						end
+						if n > region then
+							region = n
+						end
+					end
 				end
 			end
 		end
@@ -486,13 +605,22 @@ function M.noiseTerrain(P)
 	local nt, ni = M.write(tiles)
 	say(string.format("noise terrain: preset %s, %d x %d on floor %d, seed %d, scale %s, %d smoothing pass(es)",
 		presetName, w, h, z, seed, tostring(scale), smoothPasses))
+	if algorithm == "automata" or second or minRoom > 0 or maxRoom > 0 or floorsN > 1 then
+		say(string.format("  cave options: %s%s, room sizes %d-%s (%d filled), %d floor(s) above, %d below", algorithm,
+			algorithm == "automata" and string.format(" fill %.2f", fill) or "", minRoom,
+			maxRoom > 0 and tostring(maxRoom) or "any", filledRooms, above, below))
+	end
 	for k, fam in ipairs(fams) do
 		say(string.format("  %s up to %.2f: %d tiles%s", fam.name, k == #fams and 1 or fam.upTo, count[fam.name] or 0,
 			fam.walk and "" or " (not walkable)"))
 	end
+	if second then
+		say(string.format("  %s (ground2, %d%%): %d tiles", second.name, chance2, count[second.name] or 0))
+	end
 	say(string.format("%d tiles, %d walkable; the largest walkable region %d tiles", nt, walkable, region))
 	say("Select the area and use Edit > Border Options > Borderize Selection for the border pieces.")
-	return {tiles = nt, items = ni, walkable = walkable, region = region, counts = count, corner = {ox, oy, z}}
+	return {tiles = nt, items = ni, walkable = walkable, region = region, counts = count, corner = {ox, oy, z},
+		filledRooms = filledRooms, floors = floorsN}
 end
 
 -- ------------------------------------------------------------------ a compiled plan

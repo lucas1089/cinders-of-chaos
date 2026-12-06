@@ -1,0 +1,191 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Cave hunt options and presets: core
+
+The form of the Cave hunt dialog over the noise cave of the editor
+script pack: algorithm noise or cellular automata with a fill share, a
+second ground with its chance, minimum and maximum room size, floors
+above and below. The same checks as the Lua script, the run script that
+hands the values to noise_terrain.lua, and five built-in presets with a
+name and an icon. The core is editor/core/cinderscaveopts.h.
+---
+ editor/core/cinderscaveopts.h | 169 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 169 insertions(+)
+ create mode 100644 editor/core/cinderscaveopts.h
+
+diff --git a/editor/core/cinderscaveopts.h b/editor/core/cinderscaveopts.h
+new file mode 100644
+index 0000000..03ebe9f
+--- /dev/null
++++ b/editor/core/cinderscaveopts.h
+@@ -0,0 +1,169 @@
++// Cinders of Chaos: "Cave hunt... (Caverna...)" of the map editor (O884, patch 0179).
++// A dialog over the noise cave of the editor script pack (noise_terrain.lua at the pack root, O789): the cave
++// options of O884 (cellular automata with a fill share, a second ground with its chance, room sizes, floors above and
++// below) and named presets with an icon (cinderspolish.h store, kind "cave"). The cave itself is made by the Lua
++// script, so the editor and the tests share one generator; this core checks the form the way the script does,
++// writes the run script that hands the values to it (CINDERS_PARAMS) and keeps the presets.
++// No Qt here: mapeditor/tools/caveopts_core_test.cpp tests it.
++#ifndef CINDERS_CAVEOPTS_H
++#define CINDERS_CAVEOPTS_H
++
++#include "cinderspolish.h"
++
++#include <cstdio>
++#include <string>
++#include <vector>
++
++namespace cinders_caveopts {
++
++namespace J = cinders_json;
++
++inline cinders_tile::Label menuLabel() { return {"Cave hunt...", "Caverna..."}; }
++constexpr const char *kRunScript = "cinders_cave_run.lua"; // written at the pack root, next to noise_terrain.lua
++
++struct Options {
++    std::string preset = "cave";      // the noise presets of cinders_editor.lua: cave, lava, highland, mire
++    std::string algorithm = "automata";
++    int width = 64, height = 48;
++    int floor = 7;
++    double fill = 0.45;
++    int smooth = 4;
++    std::string ground2;              // "" = none
++    int ground2Chance = 15;
++    int minRoom = 4, maxRoom = 0;
++    int floorsAbove = 0, floorsBelow = 0;
++    long long seed = 0;               // 0 = the editor window's seed
++};
++
++inline const std::vector<std::string> &presets() { static const std::vector<std::string> p{"cave", "lava", "highland", "mire"}; return p; }
++
++// the same rules as noiseTerrain() of cinders_editor.lua
++inline std::vector<std::string> problems(const Options &o)
++{
++    std::vector<std::string> e;
++    bool known = false;
++    for (const auto &p : presets()) known = known || p == o.preset;
++    if (!known) e.push_back("unknown preset " + o.preset);
++    if (o.algorithm != "noise" && o.algorithm != "automata") e.push_back("algorithm must be noise or automata");
++    if (o.width < 8 || o.height < 8 || o.width > 316 || o.height > 316) e.push_back("width and height must be 8-316");
++    const int floors = 1 + o.floorsAbove + o.floorsBelow;
++    if (o.floorsAbove < 0 || o.floorsAbove > 2 || o.floorsBelow < 0 || o.floorsBelow > 2) e.push_back("floors above and below must be 0-2");
++    else if (static_cast<long>(o.width) * o.height * floors > 100000) e.push_back("at most 100,000 tiles in one run (width x height x floors)");
++    if (o.floor - o.floorsAbove < 0 || o.floor + o.floorsBelow > 15) e.push_back("floor must be 0-15 with its floors above and below");
++    if (o.fill < 0.3 || o.fill > 0.7) e.push_back("fill must be 0.30-0.70");
++    if (o.smooth < 0 || o.smooth > 6) e.push_back("smooth must be 0-6");
++    if (o.ground2Chance < 0 || o.ground2Chance > 100) e.push_back("ground2 chance must be 0-100");
++    if (o.minRoom < 0 || o.maxRoom < 0 || (o.maxRoom > 0 && o.maxRoom < o.minRoom)) e.push_back("room sizes: max not under min");
++    return e;
++}
++
++inline std::string luaString(const std::string &s)
++{
++    std::string o = "\"";
++    for (char c : s) {
++        if (c == '"' || c == '\\') o += '\\';
++        if (c == '\n' || c == '\r') continue;
++        o += c;
++    }
++    return o + "\"";
++}
++
++// the script the editor runs: the values, then the pack's noise_terrain.lua
++inline std::string runScript(const Options &o)
++{
++    char fill[16];
++    std::snprintf(fill, sizeof fill, "%.2f", o.fill);
++    std::string s = "-- Written by the map editor's Cave hunt dialog (O884): the values, then the pack's noise cave.\n";
++    s += "CINDERS_PARAMS = {\n";
++    s += "\tpreset = " + luaString(o.preset) + ",\n";
++    s += "\talgorithm = " + luaString(o.algorithm) + ",\n";
++    s += "\twidth = " + std::to_string(o.width) + ", height = " + std::to_string(o.height) + ",\n";
++    s += "\tfloor = " + std::to_string(o.floor) + ",\n";
++    s += "\tfill = " + std::string(fill) + ",\n";
++    s += "\tsmooth = " + std::to_string(o.smooth) + ",\n";
++    if (!o.ground2.empty() && o.ground2Chance > 0)
++        s += "\tground2 = " + luaString(o.ground2) + ", ground2Chance = " + std::to_string(o.ground2Chance) + ",\n";
++    s += "\tminRoom = " + std::to_string(o.minRoom) + ", maxRoom = " + std::to_string(o.maxRoom) + ",\n";
++    s += "\tfloorsAbove = " + std::to_string(o.floorsAbove) + ", floorsBelow = " + std::to_string(o.floorsBelow) + ",\n";
++    if (o.seed > 0) s += "\tseed = " + std::to_string(o.seed) + ",\n";
++    s += "}\n";
++    s += "return dofile(\"noise_terrain.lua\")\n";
++    return s;
++}
++
++inline J::Value toValues(const Options &o)
++{
++    J::Value v = J::Value::object();
++    v.set("preset", J::Value::string(o.preset));
++    v.set("algorithm", J::Value::string(o.algorithm));
++    v.set("width", J::Value::number(o.width));
++    v.set("height", J::Value::number(o.height));
++    v.set("fill", J::Value::number(o.fill));
++    v.set("smooth", J::Value::number(o.smooth));
++    v.set("ground2", J::Value::string(o.ground2));
++    v.set("ground2Chance", J::Value::number(o.ground2Chance));
++    v.set("minRoom", J::Value::number(o.minRoom));
++    v.set("maxRoom", J::Value::number(o.maxRoom));
++    v.set("floorsAbove", J::Value::number(o.floorsAbove));
++    v.set("floorsBelow", J::Value::number(o.floorsBelow));
++    return v;
++}
++
++inline Options fromValues(const J::Value &v)
++{
++    Options o;
++    o.preset = v.stringOr("preset", o.preset);
++    o.algorithm = v.stringOr("algorithm", o.algorithm);
++    o.width = v.intOr("width", o.width);
++    o.height = v.intOr("height", o.height);
++    o.fill = v.numberOr("fill", o.fill);
++    o.smooth = v.intOr("smooth", o.smooth);
++    o.ground2 = v.stringOr("ground2", o.ground2);
++    o.ground2Chance = v.intOr("ground2Chance", o.ground2Chance);
++    o.minRoom = v.intOr("minRoom", o.minRoom);
++    o.maxRoom = v.intOr("maxRoom", o.maxRoom);
++    o.floorsAbove = v.intOr("floorsAbove", o.floorsAbove);
++    o.floorsBelow = v.intOr("floorsBelow", o.floorsBelow);
++    return o;
++}
++
++// the presets the dialog starts with (the mapper's own come after them; a name of the mapper's replaces one)
++inline std::vector<cinders_polish::Preset> builtIn()
++{
++    struct Row {
++        const char *name, *icon, *preset, *ground2;
++        double fill;
++        int chance, minRoom, maxRoom, above, below;
++    };
++    static const Row rows[] = {
++        {"Cave (Caverna)", "cave", "cave", "", 0.45, 0, 4, 0, 0, 0},
++        {"Mud cave (Caverna de lama)", "water", "cave", "mud", 0.47, 15, 6, 0, 0, 0},
++        {"Halls (Salões)", "crypt", "cave", "", 0.40, 0, 40, 600, 0, 0},
++        {"Lava pits (Poços de lava)", "lava", "lava", "", 0.44, 0, 8, 0, 0, 0},
++        {"Deep cave, 3 floors (Caverna funda)", "mountain", "cave", "", 0.45, 0, 10, 0, 0, 2},
++    };
++    std::vector<cinders_polish::Preset> out;
++    for (const Row &r : rows) {
++        Options o;
++        o.preset = r.preset;
++        o.ground2 = r.ground2;
++        o.fill = r.fill;
++        o.ground2Chance = r.chance;
++        o.minRoom = r.minRoom;
++        o.maxRoom = r.maxRoom;
++        o.floorsAbove = r.above;
++        o.floorsBelow = r.below;
++        if (r.below > 0) o.width = o.height = 48;
++        cinders_polish::Preset p;
++        p.kind = "cave";
++        p.name = r.name;
++        p.icon = r.icon;
++        p.values = toValues(o);
++        out.push_back(p);
++    }
++    return out;
++}
++
++} // namespace cinders_caveopts
++
++#endif

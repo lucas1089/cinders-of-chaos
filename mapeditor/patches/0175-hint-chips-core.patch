@@ -1,0 +1,123 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Hint chips: core
+
+Small chips at the foot of the map view name the keys of the current
+tool and state, in English and pt-BR, at most four, state chips first.
+A setting hides them. The core is editor/core/cindershints.h.
+---
+ editor/core/cindershints.h | 104 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 104 insertions(+)
+ create mode 100644 editor/core/cindershints.h
+
+diff --git a/editor/core/cindershints.h b/editor/core/cindershints.h
+new file mode 100644
+index 0000000..75125a0
+--- /dev/null
++++ b/editor/core/cindershints.h
+@@ -0,0 +1,104 @@
++// Cinders of Chaos: hint chips in the map's corner (O884, patch 0175). Small chips name the main mouse actions of the
++// tool in use ("Shift+Drag  Select", "Dbl-click  Properties"), in English or pt-BR, at most four at a time, the ones
++// that matter now first (with a selection: move and properties; with a clipboard: paste). View > "Show hint chips"
++// hides them; the choice is kept in the editor's settings under kSetting.
++// No Qt here: mapeditor/tools/hints_core_test.cpp tests it.
++#ifndef CINDERS_HINTS_H
++#define CINDERS_HINTS_H
++
++#include "cinderstilecore.h"
++
++#include <string>
++#include <vector>
++
++namespace cinders_hints {
++
++constexpr const char *kSetting = "cinders/hintChips";
++constexpr int kMaxChips = 4;
++
++enum class Mode { Select, Brush, Eraser, ZoneDraw, Measure, Spawn, InGame };
++
++inline cinders_tile::Label menuLabel() { return {"Show hint chips", "Mostrar dicas do mouse"}; }
++
++struct Chip {
++    const char *keys; // the same in both languages, but "Click" / "Clique" style words are translated below
++    const char *keysPt;
++    const char *en;
++    const char *pt;
++};
++
++namespace detail {
++
++// every chip with the state it needs: 0 always, 1 a selection, 2 no selection, 3 a clipboard
++struct Row {
++    Mode mode;
++    int need;
++    Chip chip;
++};
++
++inline const std::vector<Row> &rows()
++{
++    static const std::vector<Row> r = {
++        {Mode::Select, 1, {"Drag", "Arrastar", "Move selection", "Mover seleção"}},
++        {Mode::Select, 1, {"Dbl-click", "Clique duplo", "Properties", "Propriedades"}},
++        {Mode::Select, 3, {"Ctrl+V", "Ctrl+V", "Paste", "Colar"}},
++        {Mode::Select, 0, {"Shift+Drag", "Shift+Arrastar", "Select", "Selecionar"}},
++        {Mode::Select, 0, {"Right-click", "Botão direito", "Menu", "Menu"}},
++        {Mode::Select, 2, {"Space", "Espaço", "Pan", "Mover a vista"}},
++        {Mode::Brush, 0, {"Click", "Clique", "Paint", "Pintar"}},
++        {Mode::Brush, 0, {"Ctrl+Click", "Ctrl+Clique", "Pick floor above", "Escolher o andar de cima"}},
++        {Mode::Brush, 0, {"Wheel+Ctrl", "Ctrl+Roda", "Brush size", "Tamanho do pincel"}},
++        {Mode::Brush, 0, {"Right-click", "Botão direito", "Eyedropper", "Conta-gotas"}},
++        {Mode::Eraser, 0, {"Click", "Clique", "Erase", "Apagar"}},
++        {Mode::Eraser, 0, {"Shift+Click", "Shift+Clique", "Erase top item", "Apagar o item de cima"}},
++        {Mode::ZoneDraw, 0, {"Click", "Clique", "Add corner", "Adicionar canto"}},
++        {Mode::ZoneDraw, 0, {"Enter", "Enter", "Close the zone", "Fechar a zona"}},
++        {Mode::ZoneDraw, 0, {"Esc", "Esc", "Cancel", "Cancelar"}},
++        {Mode::Measure, 0, {"Click", "Clique", "Point A, then B", "Ponto A, depois B"}},
++        {Mode::Measure, 0, {"Esc", "Esc", "Stop", "Parar"}},
++        {Mode::Spawn, 0, {"Click", "Clique", "Place", "Colocar"}},
++        {Mode::Spawn, 0, {"Drag", "Arrastar", "Radius", "Raio"}},
++        {Mode::InGame, 0, {"Arrows", "Setas", "Walk", "Andar"}},
++        {Mode::InGame, 0, {"Esc", "Esc", "Leave the preview", "Sair da prévia"}},
++    };
++    return r;
++}
++
++} // namespace detail
++
++// the chips of a mode now, at most kMaxChips, the state chips first
++inline std::vector<Chip> chips(Mode mode, int selected, bool clipboard)
++{
++    std::vector<Chip> first, rest;
++    for (const detail::Row &r : detail::rows()) {
++        if (r.mode != mode) continue;
++        const bool ok = r.need == 0 || (r.need == 1 && selected > 0) || (r.need == 2 && selected == 0) || (r.need == 3 && clipboard);
++        if (!ok) continue;
++        (r.need == 0 ? rest : first).push_back(r.chip);
++    }
++    first.insert(first.end(), rest.begin(), rest.end());
++    if (first.size() > static_cast<size_t>(kMaxChips)) first.resize(kMaxChips);
++    return first;
++}
++
++// "Shift+Drag Select" in the language asked
++inline std::string text(const Chip &c, bool pt)
++{
++    return std::string(pt ? c.keysPt : c.keys) + " " + (pt ? c.pt : c.en);
++}
++
++// the mode of the editor's tool name ("select", "brush", "eraser", "zone", "measure", "spawn", "ingame")
++inline Mode modeOf(const std::string &tool)
++{
++    if (tool == "brush" || tool == "ground" || tool == "doodad" || tool == "wall") return Mode::Brush;
++    if (tool == "eraser") return Mode::Eraser;
++    if (tool == "zone") return Mode::ZoneDraw;
++    if (tool == "measure") return Mode::Measure;
++    if (tool == "spawn" || tool == "creature") return Mode::Spawn;
++    if (tool == "ingame") return Mode::InGame;
++    return Mode::Select;
++}
++
++} // namespace cinders_hints
++
++#endif

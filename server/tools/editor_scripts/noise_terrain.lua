@@ -14,6 +14,15 @@ local P = {
 	octaves = 4,       -- 1-8: more octaves, rougher edges
 	smooth = nil,      -- cave smoothing passes (0-6); nil: the preset's
 	bands = nil,       -- nil: the preset's; or {{0.55, "cave"}, {1, "earth"}}: family up to that noise height
+	-- cave hunt options (O884; the map editor's "Cave hunt..." dialog fills these):
+	algorithm = "noise", -- "noise" or "automata" (cellular automata: random solid start, then the smoothing)
+	fill = 0.45,       -- automata only: 0.30-0.70, the share of tiles that start solid
+	ground2 = nil,     -- a second open ground family (mud, sand, ...) and ...
+	ground2Chance = 0, -- ... the share of the open tiles (0-100 %) it takes
+	minRoom = 0,       -- open regions smaller than this many tiles are filled (0 = off)
+	maxRoom = 0,       -- open regions larger than this are filled (0 = off); the largest stays when none would
+	floorsAbove = 0,   -- 0-2 more cave floors over this one, and ...
+	floorsBelow = 0,   -- ... 0-2 under it (each its own seed; no stairs between them)
 }
 -- tests and other scripts may set CINDERS_PARAMS to change the values above
 for k, v in pairs(CINDERS_PARAMS or {}) do

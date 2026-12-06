@@ -1,0 +1,421 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Join new areas to their neighbours: core
+
+A generated area (scenario, full hunt, Generate here) is joined to the
+map round it. The core reads a ring of tiles round the area's box and
+finds where roads, rivers and grounds touch it. A road or river that
+ends on the ring is paired with the nearest crossing of its kind, or
+led to the same kind inside the area, or a road goes to the middle and
+a river across. Routes go round blocked tiles. The grounds of the ring
+feather a few tiles into the area. The core is
+editor/core/cindersjoinedge.h, labels EN and pt-BR.
+---
+ editor/core/cindersjoinedge.h | 397 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 397 insertions(+)
+ create mode 100644 editor/core/cindersjoinedge.h
+
+diff --git a/editor/core/cindersjoinedge.h b/editor/core/cindersjoinedge.h
+new file mode 100644
+index 0000000..6e48949
+--- /dev/null
++++ b/editor/core/cindersjoinedge.h
+@@ -0,0 +1,397 @@
++// Cinders of Chaos: "Join to neighbours (Unir aos vizinhos)" of the map editor (O884, patch 0170).
++// A new area (scenario panel, full hunt, Generate here or any selection) is joined to the map round it: a ring of
++// tiles outside the area is read before the area is written, and
++//  - roads and rivers that run up to the edge go on inside: each crossing (a run of road or water tiles of the ring
++//    that touches the area) is joined to another crossing of the same kind (the nearest one, a river never to one on
++//    the same side), else to the road or water already inside, else a road runs to the middle of the area and a river
++//    runs on until it leaves the area again; the width is the width of the crossing (1-5)
++//  - the ground of the ring feathers in: the area's ground tiles next to the edge take the outside ground, most near
++//    the edge and fewer inward, by a smooth noise so the seam is not a straight line
++//  - blocked tiles (rock, walls, a mountain) are never painted; a route goes round them when it can
++// Routes are A* over the area (4-neighbour steps), cheaper along the kind's own tiles, with a small noise so roads
++// bend and rivers meander. Everything is a function of the seed and the input: the same area joins the same way.
++// No Qt here: mapeditor/tools/joinedge_core_test.cpp tests it.
++#ifndef CINDERS_JOINEDGE_H
++#define CINDERS_JOINEDGE_H
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <queue>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_joinedge {
++
++enum Kind : uint8_t { None = 0, Ground = 1, Road = 2, Water = 3, Blocked = 4 };
++
++inline cinders_tile::Label menuLabel() { return {"Join to neighbours", "Unir aos vizinhos"}; }
++inline cinders_tile::Label optionLabel() { return {"Join new areas to their neighbours", "Unir áreas novas aos vizinhos"}; }
++
++struct Cell {
++    int ground = 0;   // ground id (0 = no tile)
++    uint8_t kind = None;
++};
++
++// the area box w x h and a ring of `ring` tiles round it: cells hold (w + 2 ring) x (h + 2 ring) values, the area's
++// cell (x, y) at index (y + ring) * (w + 2 ring) + (x + ring); outside the area the cells are what the map holds,
++// inside what the generator made
++struct Input {
++    int w = 0, h = 0;
++    int ring = 4;
++    std::vector<Cell> cells;
++    std::vector<uint8_t> mask; // w * h, 1 = in the area; empty = the whole box
++    uint32_t seed = 1;
++    bool roads = true, rivers = true, grounds = true;
++    int feather = 3;           // tiles of the ground seam inward
++    double featherShare = 0.8; // share of the first inner row that takes the outside ground
++    int maxWidth = 5;
++
++    int stride() const { return w + 2 * ring; }
++    bool inBox(int x, int y) const { return x >= -ring && y >= -ring && x < w + ring && y < h + ring; }
++    bool inArea(int x, int y) const
++    {
++        if (x < 0 || y < 0 || x >= w || y >= h) return false;
++        return mask.empty() || mask[static_cast<size_t>(y) * w + x] != 0;
++    }
++    const Cell &at(int x, int y) const { return cells[static_cast<size_t>(y + ring) * stride() + (x + ring)]; }
++    Cell &at(int x, int y) { return cells[static_cast<size_t>(y + ring) * stride() + (x + ring)]; }
++    void resize() { cells.assign(static_cast<size_t>(stride()) * (h + 2 * ring), Cell{}); }
++};
++
++struct Crossing {
++    uint8_t kind = Road;
++    int ground = 0;
++    int x = 0, y = 0;  // the middle entry cell (inside the area)
++    int dx = 0, dy = 0; // inward direction
++    int width = 1;
++    std::string how;    // "pair", "inside", "middle", "across", "already", "blocked"
++};
++
++struct Change {
++    int x = 0, y = 0;
++    int ground = 0;
++    uint8_t kind = Ground;
++};
++
++struct Result {
++    std::vector<Crossing> crossings;
++    std::vector<Change> changes; // area cells, y then x, the last value of each cell
++    int roadTiles = 0, waterTiles = 0, groundTiles = 0;
++};
++
++namespace detail {
++
++inline bool liquidOrRoad(uint8_t k) { return k == Road || k == Water; }
++
++struct Work {
++    const Input &in;
++    std::vector<Cell> cur; // area cells now (w * h)
++    std::vector<uint8_t> laid; // 1 = laid by this run (a path or a river)
++    explicit Work(const Input &i) : in(i), cur(static_cast<size_t>(i.w) * i.h), laid(cur.size(), 0)
++    {
++        for (int y = 0; y < i.h; ++y)
++            for (int x = 0; x < i.w; ++x) cur[static_cast<size_t>(y) * i.w + x] = i.at(x, y);
++    }
++    Cell &c(int x, int y) { return cur[static_cast<size_t>(y) * in.w + x]; }
++};
++
++// the crossings: runs of road / water tiles of the ring (8-joined, one kind and ground) that touch an area tile
++inline std::vector<Crossing> findCrossings(const Input &in)
++{
++    const int S = in.stride(), H = in.h + 2 * in.ring;
++    std::vector<int> group(static_cast<size_t>(S) * H, -1);
++    std::vector<Crossing> out;
++    auto idx = [&](int x, int y) { return static_cast<size_t>(y + in.ring) * S + (x + in.ring); };
++    auto touches = [&](int x, int y, int &ex, int &ey) {
++        static const int d4[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
++        for (const auto &d : d4)
++            if (in.inArea(x + d[0], y + d[1])) {
++                ex = x + d[0];
++                ey = y + d[1];
++                return true;
++            }
++        return false;
++    };
++    for (int y = -in.ring; y < in.h + in.ring; ++y)
++        for (int x = -in.ring; x < in.w + in.ring; ++x) {
++            if (in.inArea(x, y) || group[idx(x, y)] >= 0) continue;
++            const Cell &start = in.at(x, y);
++            if (!liquidOrRoad(start.kind)) continue;
++            if ((start.kind == Road && !in.roads) || (start.kind == Water && !in.rivers)) continue;
++            int ex, ey;
++            if (!touches(x, y, ex, ey)) continue;
++            // flood the touching run along the edge (8-joined ring cells that touch the area)
++            const int id = static_cast<int>(out.size());
++            std::vector<std::pair<int, int>> stack{{x, y}}, entries;
++            group[idx(x, y)] = id;
++            long sx = 0, sy = 0, vx = 0, vy = 0;
++            while (!stack.empty()) {
++                const auto p = stack.back();
++                stack.pop_back();
++                int qx, qy;
++                touches(p.first, p.second, qx, qy);
++                entries.push_back({qx, qy});
++                vx += qx - p.first;
++                vy += qy - p.second;
++                for (int oy = -1; oy <= 1; ++oy)
++                    for (int ox = -1; ox <= 1; ++ox) {
++                        const int nx = p.first + ox, ny = p.second + oy;
++                        if (!in.inBox(nx, ny) || in.inArea(nx, ny) || group[idx(nx, ny)] >= 0) continue;
++                        const Cell &n = in.at(nx, ny);
++                        int tx, ty;
++                        if (n.kind != start.kind || n.ground != start.ground || !touches(nx, ny, tx, ty)) continue;
++                        group[idx(nx, ny)] = id;
++                        stack.push_back({nx, ny});
++                    }
++            }
++            std::sort(entries.begin(), entries.end(), [](const std::pair<int, int> &a, const std::pair<int, int> &b) {
++                return a.second != b.second ? a.second < b.second : a.first < b.first;
++            });
++            entries.erase(std::unique(entries.begin(), entries.end()), entries.end());
++            for (const auto &e : entries) {
++                sx += e.first;
++                sy += e.second;
++            }
++            Crossing c;
++            c.kind = start.kind;
++            c.ground = start.ground;
++            const auto &mid = entries[entries.size() / 2];
++            c.x = mid.first;
++            c.y = mid.second;
++            c.width = std::clamp(static_cast<int>(entries.size()), 1, std::max(1, in.maxWidth));
++            if (std::abs(vx) >= std::abs(vy)) c.dx = vx > 0 ? 1 : (vx < 0 ? -1 : 0);
++            else c.dy = vy > 0 ? 1 : -1;
++            if (c.dx == 0 && c.dy == 0) c.dy = 1;
++            (void)sx;
++            (void)sy;
++            out.push_back(c);
++        }
++    return out;
++}
++
++// A* over the area from (ax, ay) to any cell goal(x, y) says yes to; empty when none is reached
++template <class Goal>
++inline std::vector<std::pair<int, int>> route(Work &wk, int ax, int ay, uint8_t kind, Goal goal, uint32_t salt,
++                                              int tx = -1, int ty = -1)
++{
++    const Input &in = wk.in;
++    const int w = in.w, h = in.h;
++    const size_t n = static_cast<size_t>(w) * h;
++    std::vector<double> g(n, 1e18);
++    std::vector<int> from(n, -1);
++    using Q = std::pair<double, int>;
++    std::priority_queue<Q, std::vector<Q>, std::greater<Q>> open;
++    auto heur = [&](int x, int y) { return tx < 0 ? 0.0 : 0.9 * (std::abs(x - tx) + std::abs(y - ty)); };
++    const int s = ay * w + ax;
++    g[static_cast<size_t>(s)] = 0;
++    open.push({heur(ax, ay), s});
++    const double wiggle = kind == Water ? 1.6 : 0.7;
++    int found = -1;
++    while (!open.empty()) {
++        const Q q = open.top();
++        open.pop();
++        const int i = q.second, x = i % w, y = i / w;
++        if (q.first - heur(x, y) > g[static_cast<size_t>(i)] + 1e-9) continue;
++        if (i != s && goal(x, y)) {
++            found = i;
++            break;
++        }
++        static const int d4[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
++        for (const auto &d : d4) {
++            const int nx = x + d[0], ny = y + d[1];
++            if (!in.inArea(nx, ny)) continue;
++            const Cell &c = wk.c(nx, ny);
++            double cost = 1.0 + wiggle * cinders_tile::fractal(in.seed, salt, nx, ny, 5.0);
++            if (c.kind == Blocked) cost += 40.0;
++            else if (c.kind == kind) cost *= 0.35;
++            const size_t ni = static_cast<size_t>(ny) * w + nx;
++            if (g[static_cast<size_t>(i)] + cost < g[ni]) {
++                g[ni] = g[static_cast<size_t>(i)] + cost;
++                from[ni] = i;
++                open.push({g[ni] + heur(nx, ny), static_cast<int>(ni)});
++            }
++        }
++    }
++    std::vector<std::pair<int, int>> path;
++    for (int i = found; i >= 0; i = from[static_cast<size_t>(i)]) path.push_back({i % w, i / w});
++    std::reverse(path.begin(), path.end());
++    return path;
++}
++
++// lay a path of `width` along the cells (a square brush round each, never on a blocked cell)
++inline void lay(Work &wk, const std::vector<std::pair<int, int>> &path, const Crossing &c)
++{
++    const int lo = -(c.width - 1) / 2, hi = c.width / 2;
++    for (const auto &p : path)
++        for (int oy = lo; oy <= hi; ++oy)
++            for (int ox = lo; ox <= hi; ++ox) {
++                const int x = p.first + ox, y = p.second + oy;
++                if (!wk.in.inArea(x, y)) continue;
++                Cell &cell = wk.c(x, y);
++                if (cell.kind == Blocked) continue;
++                cell.kind = c.kind;
++                cell.ground = c.ground;
++                wk.laid[static_cast<size_t>(y) * wk.in.w + x] = 1;
++            }
++}
++
++// the cells of a crossing's own entry run (the goal test must not stop on them)
++inline bool nearEntry(const Crossing &c, int x, int y)
++{
++    return std::abs(x - c.x) <= c.width && std::abs(y - c.y) <= c.width;
++}
++
++} // namespace detail
++
++inline Result join(const Input &in)
++{
++    Result r;
++    if (in.w <= 0 || in.h <= 0 || in.cells.size() != static_cast<size_t>(in.stride()) * (in.h + 2 * in.ring)) return r;
++    detail::Work wk(in);
++    r.crossings = detail::findCrossings(in);
++    std::vector<bool> done(r.crossings.size(), false);
++    for (size_t i = 0; i < r.crossings.size(); ++i) {
++        if (done[i]) continue;
++        Crossing &c = r.crossings[i];
++        done[i] = true;
++        const uint32_t salt = cinders_tile::saltOf("join") + static_cast<uint32_t>(i) * 977u;
++        // the entry already goes on inside: nothing to do
++        const int ix = c.x + c.dx, iy = c.y + c.dy;
++        if (in.at(c.x, c.y).kind == c.kind && (!in.inArea(ix, iy) || in.at(ix, iy).kind == c.kind)) {
++            c.how = "already";
++            continue;
++        }
++        if (in.at(c.x, c.y).kind == Blocked) {
++            c.how = "blocked";
++            continue;
++        }
++        // 1. the nearest other crossing of the kind (a river: not on its own side)
++        int best = -1;
++        long bestD = 0;
++        for (size_t j = i + 1; j < r.crossings.size(); ++j) {
++            const Crossing &o = r.crossings[j];
++            if (done[j] || o.kind != c.kind) continue;
++            if (c.kind == Water && o.dx == c.dx && o.dy == c.dy) continue;
++            const long d = std::labs(o.x - c.x) + std::labs(o.y - c.y);
++            if (d <= c.width + o.width) continue;
++            if (best < 0 || d < bestD) {
++                best = static_cast<int>(j);
++                bestD = d;
++            }
++        }
++        std::vector<std::pair<int, int>> path;
++        if (best >= 0) {
++            const Crossing &o = r.crossings[static_cast<size_t>(best)];
++            path = detail::route(wk, c.x, c.y, c.kind, [&](int x, int y) { return x == o.x && y == o.y; }, salt, o.x, o.y);
++            if (!path.empty()) {
++                done[static_cast<size_t>(best)] = true;
++                r.crossings[static_cast<size_t>(best)].how = "pair";
++                c.how = "pair";
++            }
++        }
++        // 2. the kind already inside (made by the generator or laid by an earlier crossing)
++        if (path.empty()) {
++            path = detail::route(wk, c.x, c.y, c.kind, [&](int x, int y) {
++                return wk.c(x, y).kind == c.kind && !detail::nearEntry(c, x, y);
++            }, salt);
++            if (!path.empty()) c.how = "inside";
++        }
++        // 3. a road to the middle; a river across, out at the far side
++        if (path.empty()) {
++            if (c.kind == Road) {
++                const int mx = in.w / 2, my = in.h / 2;
++                path = detail::route(wk, c.x, c.y, c.kind, [&](int x, int y) {
++                    return std::abs(x - mx) + std::abs(y - my) <= 1;
++                }, salt, mx, my);
++                if (!path.empty()) c.how = "middle";
++            } else {
++                // the far edge in the crossing's direction
++                path = detail::route(wk, c.x, c.y, c.kind, [&](int x, int y) {
++                    if (c.dx > 0) return x == in.w - 1 || !in.inArea(x + 1, y);
++                    if (c.dx < 0) return x == 0 || !in.inArea(x - 1, y);
++                    if (c.dy > 0) return y == in.h - 1 || !in.inArea(x, y + 1);
++                    return y == 0 || !in.inArea(x, y - 1);
++                }, salt, c.dx > 0 ? in.w - 1 : (c.dx < 0 ? 0 : c.x), c.dy > 0 ? in.h - 1 : (c.dy < 0 ? 0 : c.y));
++                if (!path.empty()) c.how = "across";
++            }
++        }
++        if (path.empty()) {
++            c.how = "blocked";
++            continue;
++        }
++        detail::lay(wk, path, c);
++    }
++
++    // the ground seam: the outside ground feathers into the area's ground tiles
++    if (in.grounds && in.feather > 0) {
++        for (int y = 0; y < in.h; ++y)
++            for (int x = 0; x < in.w; ++x) {
++                if (!in.inArea(x, y) || wk.laid[static_cast<size_t>(y) * in.w + x]) continue;
++                Cell &cell = wk.c(x, y);
++                if (cell.kind != Ground) continue;
++                // the nearest outside ground tile (Chebyshev ring by ring)
++                int dist = -1, outside = 0;
++                for (int d = 1; d <= in.feather && dist < 0; ++d)
++                    for (int oy = -d; oy <= d && dist < 0; ++oy)
++                        for (int ox = -d; ox <= d; ++ox) {
++                            if (std::max(std::abs(ox), std::abs(oy)) != d) continue;
++                            const int nx = x + ox, ny = y + oy;
++                            if (!in.inBox(nx, ny) || in.inArea(nx, ny)) continue;
++                            const Cell &o = in.at(nx, ny);
++                            if (o.kind != Ground || o.ground == 0) continue;
++                            dist = d;
++                            outside = o.ground;
++                            break;
++                        }
++                if (dist < 0 || outside == cell.ground) continue;
++                const double share = in.featherShare * (1.0 - static_cast<double>(dist - 1) / in.feather);
++                const double v = cinders_tile::fractal(in.seed, cinders_tile::saltOf("seam"), x, y, 3.0);
++                if (v < share) cell.ground = outside;
++            }
++    }
++
++    for (int y = 0; y < in.h; ++y)
++        for (int x = 0; x < in.w; ++x) {
++            if (!in.inArea(x, y)) continue;
++            const Cell &a = in.at(x, y), &b = wk.c(x, y);
++            if (a.ground == b.ground && a.kind == b.kind) continue;
++            r.changes.push_back({x, y, b.ground, b.kind});
++            if (b.kind == Road) ++r.roadTiles;
++            else if (b.kind == Water) ++r.waterTiles;
++            else ++r.groundTiles;
++        }
++    return r;
++}
++
++// one line: "2 crossings joined (1 road, 1 river), 34 road tiles, 0 water tiles, 12 ground tiles."
++inline std::string summary(const Result &r, bool pt)
++{
++    int joined = 0, roads = 0, rivers = 0, blocked = 0;
++    for (const Crossing &c : r.crossings) {
++        if (c.how == "blocked") {
++            ++blocked;
++            continue;
++        }
++        ++joined;
++        (c.kind == Road ? roads : rivers) += 1;
++    }
++    std::string s = pt ? std::to_string(joined) + " travessias unidas (" + std::to_string(roads) + " estrada, "
++                             + std::to_string(rivers) + " rio), " + std::to_string(r.roadTiles) + " de estrada, "
++                             + std::to_string(r.waterTiles) + " de água, " + std::to_string(r.groundTiles) + " de chão"
++                       : std::to_string(joined) + " crossings joined (" + std::to_string(roads) + " road, "
++                             + std::to_string(rivers) + " river), " + std::to_string(r.roadTiles) + " road tiles, "
++                             + std::to_string(r.waterTiles) + " water tiles, " + std::to_string(r.groundTiles)
++                             + " ground tiles";
++    if (blocked > 0) s += pt ? ", " + std::to_string(blocked) + " bloqueadas" : ", " + std::to_string(blocked) + " blocked";
++    return s + ".";
++}
++
++} // namespace cinders_joinedge
++
++#endif

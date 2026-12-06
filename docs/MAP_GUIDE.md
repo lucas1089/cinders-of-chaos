@@ -945,6 +945,11 @@ top (open them in Notepad):
   `bands` (`{{0.55, "cave"}, {1, "earth"}}`: a ground family of `areagen_config.lua` up to that noise height).
   The log gives the tiles of each band, the walkable ones and the largest walkable region. Then select the area
   and Edit > Border Options > Borderize Selection: the editor lays the border pieces.
+  Cave options (O884; the editor's Tools > "Cave hunt..." fills them): `algorithm` (`noise`, or `automata`: a random
+  solid start of `fill` 0.30-0.70, then the smoothing), `ground2` and `ground2Chance` (a second open ground family on
+  that share of the open tiles), `minRoom` / `maxRoom` (open regions under or over that many tiles are filled; the
+  largest stays), `floorsAbove` / `floorsBelow` (0-2 more cave floors, each its own seed, no stairs between them).
+  The defaults keep the cave of before.
 
 In the editor: set the Destination (X / Y = the top-left corner, floor = the deepest floor of the area), Generate (the
 log, nothing written yet), Apply (one change: Undo takes it out). The editor's API takes server ids (items.otb) and

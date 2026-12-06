@@ -207,6 +207,21 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0101 generate-here | File > Generate here: an area planner hunt compiled for the selection's box and imported there (O861). | None (feature) | n/a |
 | 0109 ui-polish | Spacing on the 4 px grid, one warning amber, quiet confidence text, window titles without the menu ellipsis, sentence case in our docks and dialogs (below, UI polish). | None (look) | n/a |
 | 0110 qml-load-fixes | New world and the scenario panel load in Qt 6.4: no `opened` property over Popup's FINAL one, no `onTextEdited` on a DmeTextField, no `checkable` on a DmeButton (below, UI polish). | None (fix) | n/a |
+| 0170 join-edges-core | Core of Join to neighbours: roads, rivers and grounds of the ring round a new area paired, routed in and feathered (O884). | None (feature) | n/a |
+| 0171 layer-regen-core | Core of Regenerate checked: a new run's ground, mountain, tunnels, stairs or spawns taken over the old run (O884). | None (feature) | n/a |
+| 0172 auto-analyze-core | Core of Auto-analyze map: clusters of creatures as hunt zone proposals with a level band (O884). | None (feature) | n/a |
+| 0173 hunt-extract-core | Core of the hunt extractor: a hunt zone as a template file (O884). | None (feature) | n/a |
+| 0174 hangables-core | Core of Hang wall pieces: a decor kit's hangables spaced along each wall run (O884). | None (feature) | n/a |
+| 0175 hint-chips-core | Core of the hint chips, EN and pt-BR (O884). | None (feature) | n/a |
+| 0176 live-monsters-core | Core of the live monsters of the in-game preview (O884). | None (feature) | n/a |
+| 0177 polish-core | Core of the preset icons and store, the Original toggle and the done sound (O884). | None (feature) | n/a |
+| 0178 border-design-core | Core of the Border Design grid with Inverted and the New Ground / New Wall forms (O884). | None (feature) | n/a |
+| 0179 cave-options-core | Core of the Cave hunt dialog over the script pack's noise cave (O884). | None (feature) | n/a |
+| 0180 item-names-pt-core | Core of the pt-BR item names: a small table of its own (O884). | None (feature) | n/a |
+| 0181 zone-generate-core | Core of Generate in hunt zone: a zone or polygon as the generators' mask, its grid by progress (O884). | None (feature) | n/a |
+| 0182 batch-cd-tools | The map view side of 0170-0181 (mapview_cindersmore.cpp) (O884). | None (feature) | n/a |
+| 0183 batch-cd-menus | Tools menu entries, status bar hint chips and pt-BR item names (O884). | None (feature) | n/a |
+| 0184 cave-border-dialogs | The Cave hunt and New Ground / New Wall dialogs (O884). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1208,6 +1223,67 @@ A chain is one floor. The village's houses have no floor above.
 `-Werror` and the sanitizers; `generate_here_test.py`, `link_hunts_test.py` and `pack_worldgen_test.py` pass with the
 real tools. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and the QML passes `qmllint` with no
 syntax error. Not built on Windows yet; not tried on a map yet.
+
+## Batches C and D (O884)
+
+Fifteen patches, 0170-0184: the rest of the map editor catalog of the owner's recordings, built from what the frames
+show. Twelve pure cores in `editor/core/` (no Qt), each with a g++ test in `mapeditor/tools/` run with `-Werror` and
+the address and undefined sanitizers (CI step "Map editor batches C and D (O884)"); then the map view side (0182),
+the menus (0183) and two dialogs (0184). Labels are English and pt-BR.
+
+- **Join to neighbours (0170, `cindersjoinedge.h`).** A new area is joined to the map round it. A ring of tiles round
+  the box is read: where a road, a river or a ground touches the box. A road or river that ends on the ring is paired
+  with the nearest crossing of its kind (a river never on its own side), or led to the same kind inside the area; a
+  road with nothing goes to the middle, a river goes across. Routes are A* with a seeded wiggle and go round blocked
+  tiles. The ring's grounds feather 3 tiles into the area. One summary line.
+- **Regenerate checked (0171, `cinderslayerregen.h`).** The generator draws an area from one seed, so one layer
+  cannot be drawn alone. The area runs again with a new seed and only the checked layers come from the new run:
+  ground, mountain, tunnels, stairs, spawns. Mountain, tunnels and stairs go together (one holds the others). Old
+  spawns on tiles that stay are kept.
+- **Auto-analyze map (0172, `cindersautoanalyze.h`).** Tools > "Auto-analyze map (Analisar mapa)": clusters of
+  creatures (10 tiles apart at most, 6 or more) become hunt zone proposals with a box and a margin, a level band from
+  the monster menu's levels (p10 x 0.85 down to a ten, p90 x 1.2 up to a ten) and a name. A cluster that lies mostly
+  in a zone is skipped; a large one is split. "Add as hunt zone (Adicionar como zona de caça)" keeps them.
+- **Hunt extractor (0173, `cindershuntextract.h`).** Tools > "Extract hunt to template...": each hunt zone to
+  `<map>.templates/<id>.json` (format `cinders-hunt-template/1`): size, floors, level band, monsters, creature
+  positions from the box, walkable tiles, density.
+- **Hang wall pieces (0174, `cindershangables.h`).** Select a room: the hangables of a decor kit
+  (`decor_kits.json` roles `wall_h`, `wall_v` and their light roles) go on its walls, 4 apart, a light every third,
+  seeded; pieces hung already count. One undo step.
+- **Hint chips (0175, `cindershints.h`).** The keys of the tool in use at the foot of the status bar, at most four,
+  state first. Tools > "Show hint chips" hides them.
+- **Live monsters (0176, `cinderswander.h`).** The in-game preview's creatures wander round their spawn: step time
+  from the speed, a radius, walkable tiles only, health bar colours like the game client, fixed 25 ms slices.
+- **Polish (0177, `cinderspolish.h`).** Ten icons drawn in code, a preset store with a name and an icon per kind
+  (`cinders-presets/1`, QSettings), the Original toggle (the mapper's own words next to the reworded ones) and a short
+  two-note sound made in code as a WAV.
+- **Border Design, New Ground, New Wall (0178, `cindersborderdesign.h`).** Tools > "New Ground..." shows the 12 border
+  slots on a grid: the outer ring and the inner corners. "Inverted" turns the design inside out: each piece moves to
+  the other side and the block is saved as the inner border. New Wall takes the horizontal, vertical, corner and pole
+  pieces. Check lists the faults; Save writes the brush through the brush store (the brushes.json format of 0054).
+- **Cave hunt (0179, `cinderscaveopts.h`).** Tools > "Cave hunt... (Caverna...)": the script pack's noise cave
+  (`noise_terrain.lua`) with new options: noise or cellular automata with a fill share (0.30-0.70), a second ground and
+  its chance, the smallest and largest room kept, 0-2 floors above and below. Five presets with icons, the mapper's
+  own after them. Generate writes `cinders_cave_run.lua` into the pack folder and runs it; Apply is one undo step.
+  The Lua side is in `server/tools/editor_scripts/cinders_editor.lua`; with the defaults the cave is byte for byte the
+  one of before (`server/tests/editor_scripts_test.lua`).
+- **pt-BR item names (0180, `cindersitemnames.h`).** The status bar reads "Grass #4526 (grama)". The item files have
+  English names only and the repository has no pt-BR item name list, so this is a small table of its own: the common
+  grounds, walls, doors, lights and our 12 ground brushes. Other names get the word of their last ground word, marked
+  "~". Tools > "Item names in pt-BR" turns it off.
+- **Generate in hunt zone (0181, `cinderspolyarea.h`).** Tools > "Generate in hunt zone": the hunt zone under the
+  selection (its boxes and polygon, the zone's own even-odd rule at tile centres) becomes the selection, cut to 316 a
+  side, so every generator takes it as its mask. A grid of 8 x 8 cells lights in row order with the progress. This may
+  overlap with another worker's zone generation in O883; this one only reads the zone file of 0073.
+
+**Left.** The map view side of Join to neighbours, Regenerate checked and the live monsters is not wired yet: the
+cores and tests are done, the hooks are in `generateScenario` and the in-game preview. The Original toggle has no
+place in the scenario panel yet. The done sound is written as a WAV; nothing plays it, since the build does not link
+Qt Multimedia. The grid overlay is drawn by `cindersZoneGrid(progress)`; no generator reports progress to it yet.
+
+**Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0184). The core tests pass with
+`-Werror` and the sanitizers. `mapview_cindersmore.cpp` and `mapview_cindersrules.cpp` pass `-fsyntax-only` against
+the Qt 6.4 headers; the QML passes `qmllint` with no syntax error. Not built on Windows yet; not tried on a map yet.
 
 ## UI polish (unslop)
 

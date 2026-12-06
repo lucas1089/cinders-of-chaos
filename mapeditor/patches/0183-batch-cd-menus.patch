@@ -1,0 +1,156 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Batches C and D: menu entries, hint chips and pt-BR
+ names
+
+Tools menu entries for the tools of 0182, the hint chips and pt-BR
+item name switches (QSettings group "cinders"). The status bar shows
+"Grass #4526 (grama)" when the table has a pt-BR name, and the hint
+chips of the tool in use.
+---
+ editor/qml/components/DmeStatusBar.qml |  15 +++++++++++++--
+ editor/qml/components/MainMenuBar.qml  |  81 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 94 insertions(+), 2 deletions(-)
+
+diff --git a/editor/qml/components/DmeStatusBar.qml b/editor/qml/components/DmeStatusBar.qml
+index 84c2441..8f19673 100644
+--- a/editor/qml/components/DmeStatusBar.qml
++++ b/editor/qml/components/DmeStatusBar.qml
+@@ -36,7 +36,8 @@ Rectangle {
+         function onSelectionChanged() { bar.selectionRevision++; }
+     }
+     readonly property string itemText: {
+-        if (itemServerId > 0) return itemReader.nameForServerId(itemServerId) || "Item #" + itemServerId;
++        // Cinders of Chaos (O884): "Grass #4526 (grama)" with the pt-BR name when the table has one
++        if (itemServerId > 0) return mapView.cindersItemText(itemServerId, itemReader.nameForServerId(itemServerId) || "");
+         const text = mapView.hoverText || "";
+         const divider = text.indexOf("  -  ");
+         return divider < 0 ? "" : text.slice(divider + 5).replace(/^\d+ item\(s\):\s*/, "");
+@@ -124,9 +125,19 @@ Rectangle {
+                 }
+                 Text {
+                     Layout.fillWidth: true
+-                    text: bar.tibiaUi && bar.itemServerId>0 ? "Item #"+bar.itemServerId : bar.itemText || (bar.compact ? "" : "No item"); elide: Text.ElideRight
++                    text: bar.tibiaUi && bar.itemServerId>0 ? bar.mapView.cindersItemText(bar.itemServerId, "") : bar.itemText || (bar.compact ? "" : "No item"); elide: Text.ElideRight
+                     color: bar.itemText ? Colors.c("text") : Colors.c("placeholder"); font.family: Colors.family(); font.pixelSize: Colors.size(13); font.bold: Colors.bold()
+                 }
++                // Cinders of Chaos (O884): hint chips, the keys of the tool in use (Tools > Show hint chips hides them)
++                Text {
++                    objectName: "statusCindersHints"
++                    readonly property var chips: { bar.selectionRevision; return bar.mapView.cindersHintChips(bar.mapView.brushServerId > 0 ? "brush" : "select", Qt.locale().name.startsWith("pt")); }
++                    visible: chips.length > 0 && !bar.compact
++                    Layout.maximumWidth: parent.width * 0.4
++                    elide: Text.ElideRight
++                    text: chips.join("   ")
++                    color: Colors.c("placeholder"); font.family: Colors.family(); font.pixelSize: Colors.size(11)
++                }
+                 // Cinders of Chaos (O839): the last line of a rule tool (auto rules, fill by example, sketch, furnish)
+                 Text {
+                     objectName: "statusCindersRules"
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a9f3608..2a476b1 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -90,6 +90,8 @@ DmeMenuBar {
+     property var cindersLinkHuntsDialog
+     property var cindersWallFixDialog
+     property var cindersNewWorldDialog
++    property var cindersCaveDialog
++    property var cindersBorderDesignDialog
+     property var cindersPlateauDialog
+     property var cindersSpawnFillDialog
+     required property var themeDialog
+@@ -98,6 +100,14 @@ DmeMenuBar {
+     required property var aboutDialog
+ 
+     // Cinders of Chaos (O839): "Auto rules while painting" is kept across sessions
++    // Cinders of Chaos (O884): the hint chips, the pt-BR item names and the done sound (QSettings group "cinders")
++    Settings {
++        id: cindersMoreSettings
++        category: "cinders"
++        property bool hintChips: true
++        property bool itemNamesPt: true
++        property bool generationSound: false
++    }
+     Settings {
+         id: cindersRuleSettings
+         category: "cindersRules"
+@@ -1030,6 +1040,77 @@ DmeMenuBar {
+                 menuBar.appController.showToast(r.success ? r.log : r.error);
+             }
+         }
++        // Cinders of Chaos (O884): clusters of creatures as hunt zone proposals; Add keeps them as zones
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("autoAnalyze")
++            enabled: Backend.otbmReader.loaded
++            onTriggered: {
++                const r = menuBar.mapView.cindersAutoAnalyze({});
++                menuBar.appController.showToast(r.success ? r.log + (r.rows.length ? "\n" + r.rows.map(x => x.name + "  " + x.box + "  " + x.levelMin + "-" + x.levelMax + "  " + x.monsters).join("\n") : "") : r.error);
++            }
++        }
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("analyzeAccept")
++            enabled: Backend.otbmReader.loaded
++            onTriggered: {
++                const r = menuBar.mapView.cindersAutoAnalyzeAccept([]);
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
++        // Cinders of Chaos (O884): every hunt zone to <map>.templates/<id>.json
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("extractHunts")
++            enabled: Backend.otbmReader.loaded
++            onTriggered: {
++                const r = menuBar.mapView.cindersExtractHunts(-1);
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
++        // Cinders of Chaos (O884): the hunt zone under the selection becomes the selection, the generators' mask
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("zoneSelect")
++            enabled: Backend.otbmReader.loaded
++            onTriggered: {
++                const r = menuBar.mapView.cindersZoneSelect();
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
++        // Cinders of Chaos (O884): a decor kit's hangables on the walls of the selected room, one undo step
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("hangables")
++            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++            onTriggered: {
++                const r = menuBar.mapView.cindersHangSelection({});
++                menuBar.appController.showToast(r.success ? r.log : r.error);
++            }
++        }
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("caveHunt")
++            enabled: Backend.otbmReader.loaded && menuBar.cindersCaveDialog !== null && menuBar.cindersCaveDialog !== undefined
++            onTriggered: menuBar.cindersCaveDialog.open()
++        }
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("newGround")
++            enabled: menuBar.cindersBorderDesignDialog !== null && menuBar.cindersBorderDesignDialog !== undefined
++            onTriggered: menuBar.cindersBorderDesignDialog.open("ground")
++        }
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("newWall")
++            enabled: menuBar.cindersBorderDesignDialog !== null && menuBar.cindersBorderDesignDialog !== undefined
++            onTriggered: menuBar.cindersBorderDesignDialog.open("wall")
++        }
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("hintChips")
++            checkable: true
++            checked: cindersMoreSettings.hintChips
++            onTriggered: cindersMoreSettings.hintChips = !cindersMoreSettings.hintChips
++        }
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("itemNamesPt")
++            checkable: true
++            checked: cindersMoreSettings.itemNamesPt
++            onTriggered: cindersMoreSettings.itemNamesPt = !cindersMoreSettings.itemNamesPt
++        }
+         // Cinders of Chaos: the river brush of the brush size box (clicks add points, Enter lays the river)
+         Action {
+             id: hotkeyAction_water_brush

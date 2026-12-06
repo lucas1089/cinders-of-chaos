@@ -1,0 +1,242 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Auto-analyze the open map for hunts: core
+
+Clusters of creatures on the open map become hunt zone proposals: a
+grid join by distance, at least a few creatures, a box with a margin,
+the level band from the monsters' levels and the monster names. A
+cluster that lies mostly in a zone already is skipped. Large clusters
+are split. The core is editor/core/cindersautoanalyze.h.
+---
+ editor/core/cindersautoanalyze.h | 221 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 221 insertions(+)
+ create mode 100644 editor/core/cindersautoanalyze.h
+
+diff --git a/editor/core/cindersautoanalyze.h b/editor/core/cindersautoanalyze.h
+new file mode 100644
+index 0000000..a365d56
+--- /dev/null
++++ b/editor/core/cindersautoanalyze.h
+@@ -0,0 +1,221 @@
++// Cinders of Chaos: "Auto-analyze map (Analisar mapa)" of the map editor (O884, patch 0172).
++// Finds hunt-like areas in the open map and offers them as hunt zones (cindershuntzone.h, O850). Nothing is written
++// until the mapper accepts a row; an accepted row becomes a zone of <map>.zones.json like one drawn by hand.
++//  - a hunt is a cluster of placed monsters (NPCs left out): monsters of one floor closer than `link` tiles to each
++//    other (single linkage over a grid of link-sized cells), at least `minCreatures` of them
++//  - its area is the cluster's box grown by `margin` tiles, clipped to `maxSide`; a cluster that would be wider is
++//    split by the grid into boxes of maxSide (each its own row)
++//  - its level band comes from the monsters' levels (the monster menu of cinders_scenarios.json, from bounty_pool.lua):
++//    10th percentile x 0.85 down to a ten, 90th percentile x 1.2 up to a ten; no known monster gives no band and a
++//    note
++//  - a cluster whose monsters stand mostly (half or more) in a zone the map has already is not offered again
++//  - the name is the most common monster's ("Dragon hunt"), with a number when the name is taken
++// The same idea as the world learner's hunts (server/tools/world_learn.py, O854: spawns grouped per region and the
++// hunt graph), here on the editor's own monsters and with positions, since the result is a zone of this map.
++// Rows are sorted by monsters, most first. No Qt here: mapeditor/tools/autoanalyze_core_test.cpp tests it.
++#ifndef CINDERS_AUTOANALYZE_H
++#define CINDERS_AUTOANALYZE_H
++
++#include "cindershuntzone.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <set>
++#include <string>
++#include <unordered_map>
++#include <vector>
++
++namespace cinders_autoanalyze {
++
++namespace chz = cinders_huntzone;
++
++inline cinders_tile::Label menuLabel() { return {"Auto-analyze map", "Analisar mapa"}; }
++inline cinders_tile::Label onOpenLabel() { return {"Analyze when a map opens", "Analisar ao abrir um mapa"}; }
++inline cinders_tile::Label acceptLabel() { return {"Add as hunt zone", "Adicionar como zona de caça"}; }
++
++struct Options {
++    int link = 10;          // tiles between two monsters of one hunt
++    int minCreatures = 6;
++    int margin = 3;
++    int maxSide = 256;
++};
++
++struct Candidate {
++    chz::Zone zone;
++    int creatures = 0;
++    std::map<std::string, int> monsters;
++    bool levelKnown = false;
++    int walkable = -1;      // -1: not counted
++    std::string note;       // English; "" when none
++};
++
++struct Report {
++    std::vector<Candidate> rows;
++    int clusters = 0;       // clusters with enough monsters
++    int known = 0;          // of those, already in a zone
++    std::vector<std::string> unknownMonsters;
++};
++
++inline int floor10(double v) { return std::max(0, static_cast<int>(std::floor(v / 10.0)) * 10); }
++inline int ceil10(double v) { return static_cast<int>(std::ceil(v / 10.0)) * 10; }
++
++// the band of a list of monster levels (one entry per creature); false when the list is empty
++inline bool band(std::vector<int> levels, int &lo, int &hi)
++{
++    levels.erase(std::remove_if(levels.begin(), levels.end(), [](int l) { return l <= 0; }), levels.end());
++    if (levels.empty()) return false;
++    std::sort(levels.begin(), levels.end());
++    const auto pick = [&](double q) { return levels[static_cast<size_t>(std::floor(q * (levels.size() - 1) + 0.5))]; };
++    lo = std::max(1, floor10(pick(0.1) * 0.85));
++    hi = std::max(lo + 10, ceil10(pick(0.9) * 1.2));
++    return true;
++}
++
++namespace detail {
++
++struct Dsu {
++    std::vector<int> p;
++    explicit Dsu(size_t n) : p(n) { for (size_t i = 0; i < n; ++i) p[i] = static_cast<int>(i); }
++    int find(int a) { return p[static_cast<size_t>(a)] == a ? a : p[static_cast<size_t>(a)] = find(p[static_cast<size_t>(a)]); }
++    void join(int a, int b) { a = find(a); b = find(b); if (a != b) p[static_cast<size_t>(std::max(a, b))] = std::min(a, b); }
++};
++
++inline std::string titleName(std::string s)
++{
++    bool up = true;
++    for (char &c : s) {
++        if (up && c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
++        up = c == ' ';
++    }
++    return s;
++}
++
++} // namespace detail
++
++// levels: monster name (as the map writes it) -> level; walkable(x1, y1, x2, y2, z) counts walkable tiles (may be empty)
++inline Report analyze(const std::vector<chz::Creature> &creatures, const std::map<std::string, int> &levels,
++                      const std::vector<chz::Zone> &existing, const Options &o,
++                      const std::function<int(int, int, int, int, int)> &walkable = {})
++{
++    Report rep;
++    const int link = std::max(1, o.link);
++    const size_t n = creatures.size();
++    detail::Dsu dsu(n);
++    // a grid of link-sized cells: a monster only meets monsters of its cell and the 8 round it
++    std::unordered_map<uint64_t, std::vector<int>> grid;
++    auto cellKey = [&](int cx, int cy, int z) {
++        return (static_cast<uint64_t>(static_cast<uint32_t>(z)) << 48) ^ (static_cast<uint64_t>(static_cast<uint32_t>(cy) & 0xffffff) << 24)
++               ^ static_cast<uint64_t>(static_cast<uint32_t>(cx) & 0xffffff);
++    };
++    for (size_t i = 0; i < n; ++i) grid[cellKey(creatures[i].x / link, creatures[i].y / link, creatures[i].z)].push_back(static_cast<int>(i));
++    for (size_t i = 0; i < n; ++i) {
++        const chz::Creature &a = creatures[i];
++        for (int oy = -1; oy <= 1; ++oy)
++            for (int ox = -1; ox <= 1; ++ox) {
++                auto it = grid.find(cellKey(a.x / link + ox, a.y / link + oy, a.z));
++                if (it == grid.end()) continue;
++                for (int j : it->second) {
++                    if (j <= static_cast<int>(i)) continue;
++                    const chz::Creature &b = creatures[static_cast<size_t>(j)];
++                    if (std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)) <= link) dsu.join(static_cast<int>(i), j);
++                }
++            }
++    }
++    std::map<int, std::vector<int>> clusters;
++    for (size_t i = 0; i < n; ++i) clusters[dsu.find(static_cast<int>(i))].push_back(static_cast<int>(i));
++
++    std::set<std::string> names, unknown;
++    for (const chz::Zone &z : existing) names.insert(z.name);
++    for (const auto &kv : clusters) {
++        const std::vector<int> &members = kv.second;
++        if (static_cast<int>(members.size()) < o.minCreatures) continue;
++        ++rep.clusters;
++        // already a zone?
++        std::map<std::string, int> inZone;
++        for (int i : members)
++            for (const chz::Zone &z : existing)
++                if (chz::contains(z, creatures[static_cast<size_t>(i)].x, creatures[static_cast<size_t>(i)].y, creatures[static_cast<size_t>(i)].z)) {
++                    ++inZone[z.name];
++                    break;
++                }
++        bool known = false;
++        for (const auto &z : inZone) known = known || z.second * 2 >= static_cast<int>(members.size());
++        if (known) {
++            ++rep.known;
++            continue;
++        }
++        // split a wide cluster by maxSide boxes of the grid
++        std::map<std::pair<int, int>, std::vector<int>> parts;
++        const int side = std::max(16, o.maxSide - 2 * o.margin);
++        int minX = 1 << 30, minY = 1 << 30;
++        for (int i : members) {
++            minX = std::min(minX, creatures[static_cast<size_t>(i)].x);
++            minY = std::min(minY, creatures[static_cast<size_t>(i)].y);
++        }
++        for (int i : members)
++            parts[{(creatures[static_cast<size_t>(i)].x - minX) / side, (creatures[static_cast<size_t>(i)].y - minY) / side}].push_back(i);
++        for (const auto &part : parts) {
++            if (static_cast<int>(part.second.size()) < o.minCreatures) continue;
++            Candidate c;
++            int x1 = 1 << 30, y1 = 1 << 30, x2 = -1, y2 = -1;
++            const int z = creatures[static_cast<size_t>(part.second.front())].z;
++            std::vector<int> lv;
++            for (int i : part.second) {
++                const chz::Creature &cr = creatures[static_cast<size_t>(i)];
++                x1 = std::min(x1, cr.x);
++                y1 = std::min(y1, cr.y);
++                x2 = std::max(x2, cr.x);
++                y2 = std::max(y2, cr.y);
++                ++c.monsters[cr.name];
++                auto l = levels.find(cr.name);
++                if (l == levels.end()) unknown.insert(cr.name);
++                else lv.push_back(l->second);
++            }
++            c.creatures = static_cast<int>(part.second.size());
++            chz::Box b;
++            b.x1 = std::max(0, x1 - o.margin);
++            b.y1 = std::max(0, y1 - o.margin);
++            b.x2 = std::min(65535, x2 + o.margin);
++            b.y2 = std::min(65535, y2 + o.margin);
++            b.z = z;
++            c.zone.boxes.push_back(b);
++            c.zone.floors.push_back(z);
++            c.levelKnown = band(lv, c.zone.levelMin, c.zone.levelMax);
++            if (!c.levelKnown) c.note = "no known monster: set the level band by hand";
++            std::string top;
++            int topN = 0;
++            for (const auto &m : c.monsters)
++                if (m.second > topN) {
++                    top = m.first;
++                    topN = m.second;
++                }
++            std::string base = detail::titleName(top) + " hunt", name = base;
++            for (int k = 2; names.count(name); ++k) name = base + " " + std::to_string(k);
++            names.insert(name);
++            c.zone.name = name;
++            if (walkable) c.walkable = walkable(b.x1, b.y1, b.x2, b.y2, z);
++            rep.rows.push_back(c);
++        }
++    }
++    std::stable_sort(rep.rows.begin(), rep.rows.end(), [](const Candidate &a, const Candidate &b) { return a.creatures > b.creatures; });
++    rep.unknownMonsters.assign(unknown.begin(), unknown.end());
++    return rep;
++}
++
++// "5 hunts found (1 already a zone); 2 monsters with no level."
++inline std::string summary(const Report &r, bool pt)
++{
++    std::string s = pt ? std::to_string(r.rows.size()) + " hunts encontradas" : std::to_string(r.rows.size()) + " hunts found";
++    if (r.known) s += pt ? " (" + std::to_string(r.known) + " já são zonas)" : " (" + std::to_string(r.known) + " already a zone)";
++    if (!r.unknownMonsters.empty())
++        s += pt ? "; " + std::to_string(r.unknownMonsters.size()) + " monstros sem nível"
++                : "; " + std::to_string(r.unknownMonsters.size()) + " monsters with no level";
++    return s + ".";
++}
++
++} // namespace cinders_autoanalyze
++
++#endif

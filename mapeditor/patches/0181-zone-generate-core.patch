@@ -1,0 +1,195 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Generate inside a hunt zone polygon: core
+
+A hunt zone or a bare polygon becomes the mask of tiles the generators
+may write, by the zone's own even-odd rule at tile centres, clipped to
+the generators' size limit. A grid overlay of cells lights in row order
+with the run's progress. The core is editor/core/cinderspolyarea.h.
+---
+ editor/core/cinderspolyarea.h | 175 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 175 insertions(+)
+ create mode 100644 editor/core/cinderspolyarea.h
+
+diff --git a/editor/core/cinderspolyarea.h b/editor/core/cinderspolyarea.h
+new file mode 100644
+index 0000000..c9e7238
+--- /dev/null
++++ b/editor/core/cinderspolyarea.h
+@@ -0,0 +1,175 @@
++// Cinders of Chaos: "Generate in hunt zone (Gerar na zona de caça)" of the map editor (O884, patch 0181).
++// The generators of the editor (scenario, full hunt, Generate here) take a mask of the tiles they may write. This core
++// turns a hunt zone (cindershuntzone.h: boxes and a polygon in tile corner coordinates) or a bare polygon into that
++// mask on one floor, by the same even-odd rule at tile centres as the zone itself, clipped to a size limit; and it
++// lays the grid overlay the editor draws while a run goes: cells of N x N tiles inside the mask, each lit in its row
++// order as the progress reaches it, so the mapper sees where the generator is working.
++// No Qt here: mapeditor/tools/polyarea_core_test.cpp tests it.
++#ifndef CINDERS_POLYAREA_H
++#define CINDERS_POLYAREA_H
++
++#include "cindershuntzone.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <string>
++#include <vector>
++
++namespace cinders_polyarea {
++
++namespace Z = cinders_huntzone;
++
++inline cinders_tile::Label menuLabel() { return {"Generate in hunt zone", "Gerar na zona de caça"}; }
++inline cinders_tile::Label gridLabel() { return {"Show the grid while generating", "Mostrar a grade ao gerar"}; }
++constexpr int kMaxSide = 316; // the generators' own limit
++
++struct Mask {
++    int x = 0, y = 0, z = 0; // top-left tile of the box
++    int w = 0, h = 0;
++    std::vector<unsigned char> on; // w x h
++    int count = 0;
++    bool clipped = false;
++    std::string error;
++    bool at(int tx, int ty) const
++    {
++        const int i = tx - x, j = ty - y;
++        return i >= 0 && j >= 0 && i < w && j < h && on[static_cast<size_t>(j) * w + i];
++    }
++};
++
++// the mask of a bare polygon (tile corner coordinates) on floor z
++inline Mask fromPolygon(const std::vector<Z::Pt> &poly, int z, int maxSide = kMaxSide)
++{
++    Mask m;
++    m.z = z;
++    if (poly.size() < 3) {
++        m.error = "a polygon needs 3 corners";
++        return m;
++    }
++    int x1 = poly[0].x, y1 = poly[0].y, x2 = x1, y2 = y1;
++    for (const auto &p : poly) {
++        x1 = std::min(x1, p.x);
++        y1 = std::min(y1, p.y);
++        x2 = std::max(x2, p.x);
++        y2 = std::max(y2, p.y);
++    }
++    // corners are tile corners: the tiles run x1..x2-1
++    m.x = x1;
++    m.y = y1;
++    m.w = x2 - x1;
++    m.h = y2 - y1;
++    if (m.w > maxSide) {
++        m.w = maxSide;
++        m.clipped = true;
++    }
++    if (m.h > maxSide) {
++        m.h = maxSide;
++        m.clipped = true;
++    }
++    if (m.w <= 0 || m.h <= 0) {
++        m.error = "the polygon has no area";
++        m.w = m.h = 0;
++        return m;
++    }
++    m.on.assign(static_cast<size_t>(m.w) * m.h, 0);
++    for (int j = 0; j < m.h; ++j)
++        for (int i = 0; i < m.w; ++i)
++            if (Z::inPolygon(poly, m.x + i + 0.5, m.y + j + 0.5)) {
++                m.on[static_cast<size_t>(j) * m.w + i] = 1;
++                ++m.count;
++            }
++    if (m.count == 0) m.error = "no tile centre inside the polygon";
++    return m;
++}
++
++// the mask of a hunt zone on floor z (its boxes and its polygon)
++inline Mask fromZone(const Z::Zone &zn, int z, int maxSide = kMaxSide)
++{
++    Mask m;
++    m.z = z;
++    if (!Z::onFloor(zn, z)) {
++        m.error = "the zone is not on floor " + std::to_string(z);
++        return m;
++    }
++    int x1, y1, x2, y2;
++    if (!Z::bounds(zn, x1, y1, x2, y2)) {
++        m.error = "the zone has no area";
++        return m;
++    }
++    m.x = x1;
++    m.y = y1;
++    m.w = x2 - x1 + 1;
++    m.h = y2 - y1 + 1;
++    if (m.w > maxSide) {
++        m.w = maxSide;
++        m.clipped = true;
++    }
++    if (m.h > maxSide) {
++        m.h = maxSide;
++        m.clipped = true;
++    }
++    m.on.assign(static_cast<size_t>(m.w) * m.h, 0);
++    for (int j = 0; j < m.h; ++j)
++        for (int i = 0; i < m.w; ++i)
++            if (Z::contains(zn, m.x + i, m.y + j, z)) {
++                m.on[static_cast<size_t>(j) * m.w + i] = 1;
++                ++m.count;
++            }
++    if (m.count == 0) m.error = "no tile of the zone on floor " + std::to_string(z);
++    return m;
++}
++
++struct Cell {
++    int x = 0, y = 0, size = 0; // top-left tile and side
++    int tiles = 0;              // mask tiles inside
++    int order = 0;              // row order, 0 first
++};
++
++// the grid overlay: cells of `size` tiles that hold at least one mask tile, in row order
++inline std::vector<Cell> grid(const Mask &m, int size = 8)
++{
++    std::vector<Cell> out;
++    if (size < 1 || m.count == 0) return out;
++    for (int cy = 0; cy < m.h; cy += size)
++        for (int cx = 0; cx < m.w; cx += size) {
++            Cell c;
++            c.x = m.x + cx;
++            c.y = m.y + cy;
++            c.size = size;
++            for (int j = cy; j < std::min(m.h, cy + size); ++j)
++                for (int i = cx; i < std::min(m.w, cx + size); ++i) c.tiles += m.on[static_cast<size_t>(j) * m.w + i];
++            if (c.tiles == 0) continue;
++            c.order = static_cast<int>(out.size());
++            out.push_back(c);
++        }
++    return out;
++}
++
++// how many cells are lit at a progress of 0..1 (by mask tiles, so a thin cell lights fast)
++inline int lit(const std::vector<Cell> &cells, double progress)
++{
++    if (progress <= 0) return 0;
++    int total = 0;
++    for (const auto &c : cells) total += c.tiles;
++    if (progress >= 1) return static_cast<int>(cells.size());
++    const double want = progress * total;
++    int sum = 0, n = 0;
++    for (const auto &c : cells) {
++        if (sum + c.tiles > want) break;
++        sum += c.tiles;
++        ++n;
++    }
++    return n;
++}
++
++inline std::string summary(const Mask &m, bool pt)
++{
++    if (!m.error.empty()) return m.error;
++    std::string s = std::to_string(m.count) + (pt ? " pisos na zona" : " tiles in the zone");
++    if (m.clipped) s += pt ? ", cortada no limite" : ", clipped to the limit";
++    return s;
++}
++
++} // namespace cinders_polyarea
++
++#endif

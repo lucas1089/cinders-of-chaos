@@ -1,0 +1,820 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Batches C and D: the map view side of the new tools
+
+mapview_cindersmore.cpp puts the cores of 0170-0181 on the map:
+Auto-analyze map and Add as hunt zone, Extract hunt zones to
+<map>.templates/, the hunt zone under the selection as the selection
+(the generators take it as their mask) with a grid overlay by progress,
+Hang wall pieces on the selected room in one undo step, hint chips,
+pt-BR item names, presets with an icon, the done sound as a WAV file,
+the Cave hunt run script, the Border Design grid with Inverted and the
+New Ground / New Wall forms saved through the brush store. Menu labels
+in English and pt-BR.
+---
+ CMakeLists.txt                      |  13 +++++++++++++
+ editor/map/mapview.h                |  23 +++++++++++++++++++++++
+ editor/map/mapview_cinders_p.h      |  12 ++++++++++++
+ editor/map/mapview_cindersmore.cpp  | 679 ++++++++++++++++++++++++++++++++++++++++
+ editor/map/mapview_cindersrules.cpp |  13 +++++++++++++
+ 5 files changed, 740 insertions(+)
+ create mode 100644 editor/map/mapview_cindersmore.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b80335c..efea21a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -231,6 +231,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersgenhere.cpp
+     editor/map/mapview_cindersteleroom.cpp
+     editor/map/mapview_cinderslinkhunts.cpp
++    editor/map/mapview_cindersmore.cpp
+     editor/map/mapview_cindersproc_p.h
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+@@ -292,6 +293,18 @@ add_executable(DewralMapEditor
+     editor/core/cindersgenhere.h
+     editor/core/cindersteleroom.h
+     editor/core/cinderslinkhunts.h
++    editor/core/cindersjoinedge.h
++    editor/core/cinderslayerregen.h
++    editor/core/cindersautoanalyze.h
++    editor/core/cindershuntextract.h
++    editor/core/cindershangables.h
++    editor/core/cindershints.h
++    editor/core/cinderswander.h
++    editor/core/cinderspolish.h
++    editor/core/cindersborderdesign.h
++    editor/core/cinderscaveopts.h
++    editor/core/cindersitemnames.h
++    editor/core/cinderspolyarea.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 8a7fc96..48085f2 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1066,6 +1066,29 @@ public:
+     // pool monsters of its level band in one undo step; options: preview (count only), density, spacing, radius,
+     // perSpawnMin, perSpawnMax, respawn, seed, refill (zones that hold creatures too)
+     Q_INVOKABLE QVariantMap cindersFillHunts(const QVariantMap &options);
++    // Batches C and D (O884, mapview_cindersmore.cpp, editor/core/cinders*.h of patches 0170-0181): Auto-analyze map
++    // (proposals, then Add keeps the rows asked), Extract hunt zones to <map>.templates/, the hunt zone under the
++    // selection as the selection (the generators' mask) and its grid overlay by progress (below 0 drops it), Hang
++    // wall pieces on the selected room, hint chips, pt-BR item names, presets with an icon, the done sound file, the
++    // Cave hunt run script, the border design grid and New Ground / New Wall (check, or save with `save`)
++    Q_INVOKABLE QVariantMap cindersAutoAnalyze(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersAutoAnalyzeAccept(const QVariantList &indexes);
++    Q_INVOKABLE QVariantMap cindersExtractHunts(int zoneIndex);
++    Q_INVOKABLE QVariantMap cindersZoneSelect();
++    Q_INVOKABLE void cindersZoneGrid(double progress);
++    Q_INVOKABLE QVariantMap cindersHangSelection(const QVariantMap &options);
++    Q_INVOKABLE QStringList cindersHintChips(const QString &tool, bool pt) const;
++    Q_INVOKABLE QString cindersItemText(int serverId, const QString &english) const;
++    Q_INVOKABLE QVariantList cindersPresets(const QString &kind) const;
++    Q_INVOKABLE QStringList cindersPresetIcons() const;
++    Q_INVOKABLE bool cindersPresetSave(const QString &kind, const QString &name, const QString &icon, const QVariantMap &values);
++    Q_INVOKABLE bool cindersPresetRemove(const QString &kind, const QString &name);
++    Q_INVOKABLE QString cindersChimeFile() const;
++    Q_INVOKABLE QVariantMap cindersCaveScript(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersBorderGrid() const;
++    Q_INVOKABLE QVariantList cindersBorderInvert(const QVariantList &slots) const;
++    Q_INVOKABLE QVariantMap cindersNewGround(const QVariantMap &form, bool save);
++    Q_INVOKABLE QVariantMap cindersNewWall(const QVariantMap &form, bool save);
+     QVariantMap cindersLiveLayers() const;
+     void setCindersLiveLayers(const QVariantMap &layers);
+     // River and lake brush (mapview_cindersriver.cpp, editor/core/cindersriver.h): cindersWaterTool 0 off, 1 river
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 28c198f..4deef11 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -64,6 +64,18 @@
+ #include "cindersteleroom.h"
+ #include "cinderslinkhunts.h"
+ #include "cindersworldgen.h"
++#include "cindersjoinedge.h"
++#include "cinderslayerregen.h"
++#include "cindersautoanalyze.h"
++#include "cindershuntextract.h"
++#include "cindershangables.h"
++#include "cindershints.h"
++#include "cinderswander.h"
++#include "cinderspolish.h"
++#include "cindersborderdesign.h"
++#include "cinderscaveopts.h"
++#include "cindersitemnames.h"
++#include "cinderspolyarea.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersmore.cpp b/editor/map/mapview_cindersmore.cpp
+new file mode 100644
+index 0000000..1631f68
+--- /dev/null
++++ b/editor/map/mapview_cindersmore.cpp
+@@ -0,0 +1,679 @@
++// Cinders of Chaos (O884): the map editor tools of batches C and D on their cores (editor/core/cinders*.h, patches
++// 0170-0181). The parts that read or write the map live here:
++//  - Auto-analyze map (cindersautoanalyze.h): clusters of creatures become hunt zone proposals; "Add" keeps them.
++//  - Extract hunt to template (cindershuntextract.h): each hunt zone to <map>.templates/<id>.json.
++//  - Generate in hunt zone (cinderspolyarea.h): the zone under the selection becomes the selection (its polygon by
++//    the zone's own rule), so the generators take it as their mask; the grid overlay lights by progress.
++//  - Hang wall pieces (cindershangables.h): a decor kit's hangables on the walls of the selected room, one undo step.
++//  - Hint chips (cindershints.h), pt-BR item names (cindersitemnames.h), presets with an icon and the done sound
++//    (cinderspolish.h), the Cave hunt run script (cinderscaveopts.h), New Ground / New Wall (cindersborderdesign.h).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindershunt.h"
++
++#include <QCoreApplication>
++#include <QHash>
++#include <QJsonDocument>
++#include <QSaveFile>
++#include <QSettings>
++#include <QStandardPaths>
++#include <algorithm>
++#include <set>
++
++// the border design has a member named `slots`, which Qt defines as a macro; nothing below declares Qt slots
++#ifdef slots
++#undef slots
++#endif
++
++namespace chz = cinders_huntzone;
++namespace caa = cinders_autoanalyze;
++namespace che = cinders_huntextract;
++namespace cpa = cinders_polyarea;
++namespace chg = cinders_hangables;
++namespace cf = cinders_furnish;
++namespace chi = cinders_hints;
++namespace cin = cinders_itemnames;
++namespace cpo = cinders_polish;
++namespace cco = cinders_caveopts;
++namespace cbd = cinders_borderdesign;
++
++namespace {
++
++// the last Auto-analyze proposals of each view, until "Add" or the next run
++QHash<const void *, std::vector<chz::Zone>> &analyzed()
++{
++    static QHash<const void *, std::vector<chz::Zone>> rows;
++    return rows;
++}
++
++QVariantMap jsonToVariant(const cinders_json::Value &v)
++{
++    return QJsonDocument::fromJson(QByteArray::fromStdString(cinders_json::dump(v))).toVariant().toMap();
++}
++
++std::vector<cinders_autodoodad::Variant> variants(const QVariant &list)
++{
++    std::vector<cinders_autodoodad::Variant> out;
++    for (const QVariant &v : list.toList()) {
++        const QVariantMap m = v.toMap();
++        cinders_autodoodad::Variant x;
++        x.id = m.value(QStringLiteral("id")).toInt();
++        x.weight = std::max(0, m.value(QStringLiteral("chance"), 1).toInt());
++        if (x.id != 0) out.push_back(x);
++    }
++    return out;
++}
++
++QVariantList variantList(const std::vector<cinders_autodoodad::Variant> &list)
++{
++    QVariantList out;
++    for (const auto &v : list) out.append(QVariantMap{{QStringLiteral("id"), v.id}, {QStringLiteral("chance"), v.weight}});
++    return out;
++}
++
++QStringList lines(const std::vector<std::string> &l)
++{
++    QStringList out;
++    for (const std::string &s : l) out << QString::fromStdString(s);
++    return out;
++}
++
++std::vector<cpo::Preset> readPresets()
++{
++    QSettings s;
++    return cpo::fromJson(s.value(QString::fromUtf8(cpo::kPresetSetting)).toString().toStdString());
++}
++
++void writePresets(const std::vector<cpo::Preset> &list)
++{
++    QSettings s;
++    s.setValue(QString::fromUtf8(cpo::kPresetSetting), QString::fromStdString(cpo::toJson(list)));
++}
++
++} // namespace
++
++QVariantMap MapView::cindersAutoAnalyze(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = cindersBoth(caa::menuLabel());
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), title + QStringLiteral(": load a map first."));
++        return result;
++    }
++    std::map<std::string, int> levels;
++    if (loadScenarioTable() && m_huntTable)
++        for (const auto &m : m_huntTable->menu) levels[m.name] = m.level;
++    caa::Options o;
++    o.link = std::clamp(options.value(QStringLiteral("link"), o.link).toInt(), 2, 40);
++    o.minCreatures = std::clamp(options.value(QStringLiteral("minCreatures"), o.minCreatures).toInt(), 2, 200);
++    o.margin = std::clamp(options.value(QStringLiteral("margin"), o.margin).toInt(), 0, 20);
++    caa::Report rep;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        std::vector<chz::Creature> creatures;
++        for (const OtbmTile &tile : m_otbm->tiles())
++            if (!tile.creature_name.isEmpty() && !tile.creature_is_npc)
++                creatures.push_back({QString(tile.creature_name).toStdString(), tile.x, tile.y, tile.z});
++        auto walkable = [this](int x1, int y1, int x2, int y2, int z) {
++            int n = 0;
++            m_otbm->forEachTileInRegion(x1, y1, x2, y2, z, [&](const OtbmTile &t) { n += cindersWalkKind(&t) != 0; });
++            return n;
++        };
++        rep = caa::analyze(creatures, levels, cindersState().zones, o, walkable);
++    }
++    std::vector<chz::Zone> &kept = analyzed()[this];
++    kept.clear();
++    QVariantList rows;
++    for (const caa::Candidate &c : rep.rows) {
++        QStringList mons;
++        for (const auto &kv : c.monsters) mons << QStringLiteral("%1 x%2").arg(QString::fromStdString(kv.first)).arg(kv.second);
++        const chz::Box &b = c.zone.boxes.front();
++        rows.append(QVariantMap{{QStringLiteral("index"), static_cast<int>(kept.size())},
++                                {QStringLiteral("name"), QString::fromStdString(c.zone.name)},
++                                {QStringLiteral("box"), QStringLiteral("%1,%2 - %3,%4").arg(b.x1).arg(b.y1).arg(b.x2).arg(b.y2)},
++                                {QStringLiteral("floor"), c.zone.floors.empty() ? 7 : c.zone.floors.front()},
++                                {QStringLiteral("levelMin"), c.zone.levelMin},
++                                {QStringLiteral("levelMax"), c.zone.levelMax},
++                                {QStringLiteral("creatures"), c.creatures},
++                                {QStringLiteral("walkable"), c.walkable},
++                                {QStringLiteral("monsters"), mons.join(QStringLiteral(", "))},
++                                {QStringLiteral("note"), QString::fromStdString(c.note)}});
++        kept.push_back(c.zone);
++    }
++    const QString log = title + QStringLiteral(": ") + QString::fromStdString(caa::summary(rep, false)) + QStringLiteral(" / ")
++                        + QString::fromStdString(caa::summary(rep, true));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("rows"), rows);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// indexes of the last Auto-analyze rows (empty: all of them) become hunt zones of the map
++QVariantMap MapView::cindersAutoAnalyzeAccept(const QVariantList &indexes)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    std::vector<chz::Zone> &kept = analyzed()[this];
++    if (kept.empty()) {
++        result.insert(QStringLiteral("error"), cindersBoth(caa::menuLabel()) + QStringLiteral(": run it first."));
++        return result;
++    }
++    std::set<int> pick;
++    for (const QVariant &v : indexes) pick.insert(v.toInt());
++    CindersRuleState &st = cindersState();
++    int added = 0;
++    for (size_t i = 0; i < kept.size(); ++i)
++        if (pick.empty() || pick.count(static_cast<int>(i))) {
++            st.zones.push_back(kept[i]);
++            ++added;
++        }
++    kept.clear();
++    cindersZonesChanged(true);
++    const QString log = QStringLiteral("%1: %2 hunt zone(s) added (%2 zona(s) de caça).").arg(cindersBoth(caa::acceptLabel())).arg(added);
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), added);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// zoneIndex -1: every zone of the map. Writes <map>.templates/<id>.json.
++QVariantMap MapView::cindersExtractHunts(int zoneIndex)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = cindersBoth(che::menuLabel());
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), title + QStringLiteral(": ") + why);
++        setCindersStatus(result.value(QStringLiteral("error")).toString());
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded() || m_otbm->filePath().isEmpty()) return fail(QStringLiteral("save the map to a file first."));
++    CindersRuleState &st = cindersState();
++    if (st.zones.empty()) return fail(QStringLiteral("the map has no hunt zones (o mapa não tem zonas de caça)."));
++    std::map<std::string, int> levels;
++    if (loadScenarioTable() && m_huntTable)
++        for (const auto &m : m_huntTable->menu) levels[m.name] = m.level;
++    const QFileInfo info(m_otbm->filePath());
++    QDir dir(info.dir().filePath(info.completeBaseName() + QStringLiteral(".templates")));
++    if (!dir.exists() && !QDir().mkpath(dir.path())) return fail(QStringLiteral("cannot make %1").arg(dir.path()));
++    std::set<std::string> taken;
++    for (const QString &f : dir.entryList({QStringLiteral("*.json")}, QDir::Files)) taken.insert(QFileInfo(f).completeBaseName().toStdString());
++    QStringList written, skipped;
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    for (size_t i = 0; i < st.zones.size(); ++i) {
++        if (zoneIndex >= 0 && static_cast<size_t>(zoneIndex) != i) continue;
++        const chz::Zone &zn = st.zones[i];
++        int x1, y1, x2, y2;
++        if (!chz::bounds(zn, x1, y1, x2, y2)) {
++            skipped << QString::fromStdString(zn.name);
++            continue;
++        }
++        std::vector<chz::Creature> inside;
++        int walk = 0;
++        for (int z : zn.floors)
++            m_otbm->forEachTileInRegion(x1, y1, x2, y2, z, [&](const OtbmTile &t) {
++                if (!chz::contains(zn, t.x, t.y, z)) return;
++                walk += cindersWalkKind(&t) != 0;
++                if (!t.creature_name.isEmpty() && !t.creature_is_npc) inside.push_back({QString(t.creature_name).toStdString(), t.x, t.y, z});
++            });
++        che::Template t = che::make(zn.name, inside, levels, walk, x1, y1, x2, y2, zn.floors, cinders_json::Value::object(), taken);
++        t.sourceMap = info.fileName().toStdString();
++        const std::vector<std::string> bad = che::problems(t);
++        if (!bad.empty()) {
++            skipped << QStringLiteral("%1 (%2)").arg(QString::fromStdString(zn.name), lines(bad).join(QStringLiteral("; ")));
++            continue;
++        }
++        QSaveFile file(dir.filePath(QString::fromStdString(t.id) + QStringLiteral(".json")));
++        if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(cinders_json::dump(che::toJson(t)) + "\n")) < 0 || !file.commit()) {
++            skipped << QString::fromStdString(zn.name);
++            continue;
++        }
++        taken.insert(t.id);
++        written << QString::fromStdString(che::line(t, false));
++    }
++    const QString log = QStringLiteral("%1: %2 written to %3%4").arg(title).arg(written.size()).arg(dir.path())
++                            .arg(skipped.isEmpty() ? QString() : QStringLiteral("; skipped: ") + skipped.join(QStringLiteral(", ")));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), !written.isEmpty());
++    result.insert(QStringLiteral("written"), written);
++    result.insert(QStringLiteral("log"), log);
++    if (written.isEmpty()) result.insert(QStringLiteral("error"), log);
++    return result;
++}
++
++// the hunt zone that holds a selected tile of the floor shown (else the first zone on the floor) becomes the
++// selection: its boxes and polygon by the zone's rule, cut to the generators' limit
++QVariantMap MapView::cindersZoneSelect()
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = cindersBoth(cpa::menuLabel());
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), title + QStringLiteral(": load a map first."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    CindersRuleState &st = cindersState();
++    int pick = -1;
++    for (quint64 key : m_selectionController.selected()) {
++        if (selZ(key) != z) continue;
++        for (size_t i = 0; i < st.zones.size() && pick < 0; ++i)
++            if (chz::contains(st.zones[i], selX(key), selY(key), z)) pick = static_cast<int>(i);
++        if (pick >= 0) break;
++    }
++    for (size_t i = 0; i < st.zones.size() && pick < 0; ++i)
++        if (chz::onFloor(st.zones[i], z)) pick = static_cast<int>(i);
++    if (pick < 0) {
++        result.insert(QStringLiteral("error"), title + QStringLiteral(": no hunt zone on this floor (nenhuma zona de caça neste andar)."));
++        setCindersStatus(result.value(QStringLiteral("error")).toString());
++        return result;
++    }
++    const cpa::Mask m = cpa::fromZone(st.zones[static_cast<size_t>(pick)], z);
++    if (!m.error.empty()) {
++        result.insert(QStringLiteral("error"), title + QStringLiteral(": ") + QString::fromStdString(m.error));
++        return result;
++    }
++    m_selectionController.selected().clear();
++    m_selectionController.entities.clear();
++    for (int j = 0; j < m.h; ++j)
++        for (int i = 0; i < m.w; ++i)
++            if (m.on[static_cast<size_t>(j) * m.w + i]) m_selectionController.selected().insert(selKey(m.x + i, m.y + j, z));
++    notifySelectionChanged();
++    emit contentUpdated();
++    update();
++    const QString log = QStringLiteral("%1: %2, %3 / %4").arg(title, QString::fromStdString(st.zones[static_cast<size_t>(pick)].name),
++                                                            QString::fromStdString(cpa::summary(m, false)), QString::fromStdString(cpa::summary(m, true)));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), m.count);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the grid overlay of the selection while a generator runs: progress 0..1 lights the cells in row order; below 0
++// takes it off
++void MapView::cindersZoneGrid(double progress)
++{
++    if (progress < 0) {
++        cindersDropMarks("zonegrid");
++        return;
++    }
++    const int z = m_navigationController.floor();
++    int x0, y0, x1, y1;
++    if (!cindersSelectionBox(z, x0, y0, x1, y1)) return;
++    cpa::Mask m;
++    m.x = x0;
++    m.y = y0;
++    m.z = z;
++    m.w = std::min(cpa::kMaxSide, x1 - x0 + 1);
++    m.h = std::min(cpa::kMaxSide, y1 - y0 + 1);
++    m.on.assign(static_cast<size_t>(m.w) * m.h, 0);
++    for (quint64 key : m_selectionController.selected()) {
++        const int i = selX(key) - x0, j = selY(key) - y0;
++        if (selZ(key) == z && i < m.w && j < m.h) {
++            m.on[static_cast<size_t>(j) * m.w + i] = 1;
++            ++m.count;
++        }
++    }
++    const std::vector<cpa::Cell> cells = cpa::grid(m, 8);
++    const int lit = cpa::lit(cells, progress);
++    std::vector<uint32_t> argb(static_cast<size_t>(m.w) * m.h, 0);
++    for (const cpa::Cell &c : cells) {
++        const uint32_t colour = c.order < lit ? 0x6633cc66u : 0x33888888u;
++        for (int j = c.y - y0; j < std::min(m.h, c.y - y0 + c.size); ++j)
++            for (int i = c.x - x0; i < std::min(m.w, c.x - x0 + c.size); ++i) {
++                const bool edge = i == c.x - x0 || j == c.y - y0;
++                if (m.on[static_cast<size_t>(j) * m.w + i] && edge) argb[static_cast<size_t>(j) * m.w + i] = colour;
++            }
++    }
++    cindersSetMarks("zonegrid", x0, y0, z, m.w, m.h, std::move(argb));
++}
++
++// options: kit (decor_kits.json), spacing (2-12), lightEvery (0-8), seed
++QVariantMap MapView::cindersHangSelection(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = cindersBoth(chg::menuLabel());
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), title + QStringLiteral(": ") + why);
++        setCindersStatus(result.value(QStringLiteral("error")).toString());
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("load a map first."));
++    QString error;
++    if (!cindersLoadKits(&error)) return fail(error);
++    const int z = m_navigationController.floor();
++    int sx0, sy0, sx1, sy1;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1)) return fail(QStringLiteral("select the room (its floor, walls and doors) first."));
++    const int x0 = std::max(0, sx0 - 1), y0 = std::max(0, sy0 - 1);
++    const int x1 = std::min(65535, sx1 + 1), y1 = std::min(65535, sy1 + 1);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (static_cast<qint64>(w) * h > 256LL * 256LL) return fail(QStringLiteral("a room of at most 65,536 tiles."));
++    const BrushStore *store = m_brushController.store();
++    chg::Input in;
++    in.room = cf::Room(w, h);
++    in.topId.assign(static_cast<size_t>(w) * h, 0);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const int mx = x0 + x, my = y0 + y;
++                const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++                if (!tile || tile->items.empty()) continue;
++                const bool selected = m_selectionController.selected().contains(selKey(mx, my, z));
++                bool ground = false, wall = false, door = false;
++                for (size_t i = 0; i < tile->items.size(); ++i) {
++                    const int id = tile->items[i].server_id;
++                    const QString key = store ? store->paletteBrushKey(id) : QString();
++                    const bool isDoor = (store && store->isDoorItem(id)) || key.startsWith(QLatin1String("door:"))
++                                        || (m_otb && m_otb->groupForServerId(id) == static_cast<int>(OtbItemGroup::Door));
++                    ground = ground || (i == 0 && itemCategory(static_cast<uint16_t>(id)) == 0);
++                    door = door || isDoor;
++                    wall = wall || (!isDoor && ((store && store->isWallBrushItem(id)) || key.startsWith(QLatin1String("wall:"))));
++                }
++                int cell = cf::Outside;
++                if (door) cell = cf::Door;
++                else if (wall) cell = cf::Wall;
++                else if (selected && ground) cell = cf::Floor;
++                in.room.set(x, y, cell);
++                in.topId[static_cast<size_t>(y) * w + x] = tile->items.back().server_id;
++            }
++    }
++    const std::vector<std::string> kits = chg::kitsWithPieces(cindersState().kits);
++    in.kit = options.value(QStringLiteral("kit")).toString().toStdString();
++    if (in.kit.empty()) in.kit = std::find(kits.begin(), kits.end(), "townhall") != kits.end() ? "townhall" : (kits.empty() ? "" : kits.front());
++    in.spacing = std::clamp(options.value(QStringLiteral("spacing"), in.spacing).toInt(), 2, 12);
++    in.lightEvery = std::clamp(options.value(QStringLiteral("lightEvery"), in.lightEvery).toInt(), 0, 8);
++    in.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const chg::Result r = chg::hang(in, cindersState().kits);
++    if (!r.ok) return fail(QString::fromStdString(r.error));
++    int laid = 0;
++    if (!r.pieces.empty()) {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        cindersKeptBegin();
++        for (const chg::Piece &p : r.pieces) {
++            if (p.id <= 0 || !cindersMayWrite(x0 + p.x, y0 + p.y, z, 1)) continue;
++            placeItemOnFloor(x0 + p.x, y0 + p.y, z, p.id);
++            ++laid;
++        }
++        cindersEndEdit(save, {});
++    }
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++    const QString log = QStringLiteral("%1 (%2): %3 laid. %4 / %5 Ctrl+Z undoes.")
++                            .arg(title, QString::fromStdString(in.kit)).arg(laid)
++                            .arg(QString::fromStdString(chg::summary(r, false)), QString::fromStdString(chg::summary(r, true)))
++                      + cindersKeptLine();
++    setCindersStatus(log);
++    QVariantList kitList;
++    for (const std::string &k : kits) kitList.append(QString::fromStdString(k));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("count"), laid);
++    result.insert(QStringLiteral("kits"), kitList);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the chips of the foot of the map view; tool: "select", "brush", "eraser", "zone", "measure", "spawn", "ingame"
++QStringList MapView::cindersHintChips(const QString &tool, bool pt) const
++{
++    QStringList out;
++    QSettings s;
++    if (!s.value(QString::fromUtf8(chi::kSetting), true).toBool()) return out;
++    const CindersRuleState *st = m_cindersState.get();
++    chi::Mode mode = chi::modeOf(tool.toStdString());
++    if (st && st->zoneDrawing) mode = chi::Mode::ZoneDraw;
++    else if (st && st->measuring) mode = chi::Mode::Measure;
++    for (const chi::Chip &c : chi::chips(mode, static_cast<int>(m_selectionController.selected().size()), false))
++        out << QString::fromStdString(chi::text(c, pt));
++    return out;
++}
++
++// "Grass #4526 (grama)" when pt-BR names are on and the table has one
++QString MapView::cindersItemText(int serverId, const QString &english) const
++{
++    QSettings s;
++    const bool pt = s.value(QString::fromUtf8(cin::kSetting), true).toBool();
++    return QString::fromStdString(cin::statusText(english.toStdString(), serverId, pt));
++}
++
++QVariantList MapView::cindersPresets(const QString &kind) const
++{
++    std::vector<cpo::Preset> list = readPresets();
++    if (kind == QLatin1String("cave")) {
++        // the built-in cave presets first; a preset of the mapper's with the same name replaces one
++        std::vector<cpo::Preset> merged = cco::builtIn();
++        for (const cpo::Preset &p : list) cpo::upsert(merged, p);
++        list = merged;
++    }
++    QVariantList out;
++    for (const cpo::Preset &p : cpo::ofKind(list, kind.toStdString())) {
++        QStringList rows;
++        if (const cpo::Icon *icon = cpo::iconOf(p.icon))
++            for (const char *row : icon->rows) rows << QString::fromUtf8(row);
++        out.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(p.name)},
++                               {QStringLiteral("icon"), QString::fromStdString(p.icon)},
++                               {QStringLiteral("iconRows"), rows},
++                               {QStringLiteral("values"), jsonToVariant(p.values)}});
++    }
++    return out;
++}
++
++QStringList MapView::cindersPresetIcons() const
++{
++    QStringList out;
++    for (const cpo::Icon &i : cpo::icons()) out << QString::fromUtf8(i.key);
++    return out;
++}
++
++bool MapView::cindersPresetSave(const QString &kind, const QString &name, const QString &icon, const QVariantMap &values)
++{
++    cpo::Preset p;
++    p.kind = kind.toStdString();
++    p.name = name.toStdString();
++    p.icon = icon.toStdString();
++    std::string why;
++    if (!cinders_json::parse(QJsonDocument::fromVariant(values).toJson(QJsonDocument::Compact).toStdString(), p.values, &why)) return false;
++    std::vector<cpo::Preset> list = readPresets();
++    if (!cpo::upsert(list, p)) return false;
++    writePresets(list);
++    return true;
++}
++
++bool MapView::cindersPresetRemove(const QString &kind, const QString &name)
++{
++    std::vector<cpo::Preset> list = readPresets();
++    if (!cpo::remove(list, kind.toStdString(), name.toStdString())) return false;
++    writePresets(list);
++    return true;
++}
++
++// the done sound as a WAV file in the cache folder (the dialogs play it when "Sound when done" is on)
++QString MapView::cindersChimeFile() const
++{
++    const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
++    QDir().mkpath(dir);
++    const QString path = QDir(dir).filePath(QStringLiteral("cinders_done.wav"));
++    if (!QFileInfo::exists(path)) {
++        const std::vector<uint8_t> wav = cpo::chimeWav();
++        QSaveFile f(path);
++        if (!f.open(QIODevice::WriteOnly) || f.write(reinterpret_cast<const char *>(wav.data()), static_cast<qint64>(wav.size())) < 0
++            || !f.commit())
++            return QString();
++    }
++    return path;
++}
++
++// the Cave hunt dialog: checks the form and writes cinders_cave_run.lua into the script pack folder; the dialog then
++// runs it with the Lua engine and applies it like Tools > Lua Scripts
++QVariantMap MapView::cindersCaveScript(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    cco::Options o;
++    o.preset = options.value(QStringLiteral("preset"), QString::fromStdString(o.preset)).toString().toStdString();
++    o.algorithm = options.value(QStringLiteral("algorithm"), QString::fromStdString(o.algorithm)).toString().toStdString();
++    o.width = options.value(QStringLiteral("width"), o.width).toInt();
++    o.height = options.value(QStringLiteral("height"), o.height).toInt();
++    o.floor = options.value(QStringLiteral("floor"), m_navigationController.floor()).toInt();
++    o.fill = options.value(QStringLiteral("fill"), o.fill).toDouble();
++    o.smooth = options.value(QStringLiteral("smooth"), o.smooth).toInt();
++    o.ground2 = options.value(QStringLiteral("ground2")).toString().toStdString();
++    o.ground2Chance = options.value(QStringLiteral("ground2Chance"), o.ground2Chance).toInt();
++    o.minRoom = options.value(QStringLiteral("minRoom"), o.minRoom).toInt();
++    o.maxRoom = options.value(QStringLiteral("maxRoom"), o.maxRoom).toInt();
++    o.floorsAbove = options.value(QStringLiteral("floorsAbove"), 0).toInt();
++    o.floorsBelow = options.value(QStringLiteral("floorsBelow"), 0).toInt();
++    o.seed = options.value(QStringLiteral("seed"), 0).toLongLong();
++    const QStringList bad = lines(cco::problems(o));
++    if (!bad.isEmpty()) {
++        result.insert(QStringLiteral("error"), bad.join(QLatin1Char('\n')));
++        return result;
++    }
++    QString pack = options.value(QStringLiteral("packDir")).toString();
++    if (pack.isEmpty()) pack = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("cinders"));
++    if (!QFileInfo::exists(QDir(pack).filePath(QStringLiteral("noise_terrain.lua")))) {
++        result.insert(QStringLiteral("error"), QStringLiteral("noise_terrain.lua is not in %1: choose the cinders script folder (a pasta de scripts cinders).").arg(pack));
++        return result;
++    }
++    const QString path = QDir(pack).filePath(QString::fromUtf8(cco::kRunScript));
++    QSaveFile f(path);
++    if (!f.open(QIODevice::WriteOnly) || f.write(QByteArray::fromStdString(cco::runScript(o))) < 0 || !f.commit()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("cannot write %1").arg(path));
++        return result;
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("path"), path);
++    return result;
++}
++
++namespace {
++
++cbd::Facts itemFacts(const OtbReader *otb)
++{
++    cbd::Facts f;
++    f.valid = [otb](int id) { return otb && otb->rowForServerId(id) >= 0; };
++    f.ground = [otb](int id) { return otb && otb->groupForServerId(id) == static_cast<int>(OtbItemGroup::Ground); };
++    return f;
++}
++
++cbd::Design designOf(const QVariantMap &form)
++{
++    cbd::Design d;
++    d.key = form.value(QStringLiteral("borderKey")).toString().toStdString();
++    const QVariantList rows = form.value(QStringLiteral("slots")).toList();
++    for (int s = 1; s < 13 && s < rows.size(); ++s) d.slots[static_cast<size_t>(s)] = variants(rows[s]);
++    d.inverted = form.value(QStringLiteral("inverted")).toBool();
++    return d;
++}
++
++} // namespace
++
++// the 12 slots of the border design grid (row, column, label) and a design turned inside out
++QVariantMap MapView::cindersBorderGrid() const
++{
++    QVariantList cells;
++    for (const cbd::SlotCell &c : cbd::grid())
++        cells.append(QVariantMap{{QStringLiteral("slot"), c.slot}, {QStringLiteral("row"), c.row}, {QStringLiteral("column"), c.col},
++                                 {QStringLiteral("label"), cindersBoth(c.label)}});
++    return {{QStringLiteral("cells"), cells}, {QStringLiteral("inverted"), cindersBoth(cbd::invertedLabel())}};
++}
++
++QVariantList MapView::cindersBorderInvert(const QVariantList &slots) const
++{
++    cbd::Design d;
++    for (int s = 1; s < 13 && s < slots.size(); ++s) d.slots[static_cast<size_t>(s)] = variants(slots[s]);
++    const cbd::Design o = cbd::invert(d);
++    QVariantList out;
++    out.append(QVariant::fromValue(QVariantList()));
++    for (int s = 1; s < 13; ++s) out.append(variantList(o.slots[static_cast<size_t>(s)]));
++    return out;
++}
++
++// form: name, items [{id, chance}], zorder (0: the next free), withBorder, borderKey, inverted, slots [13 lists];
++// check only when `save` is false
++QVariantMap MapView::cindersNewGround(const QVariantMap &form, bool save)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    BrushStore *store = m_brushController.store();
++    if (!store) {
++        result.insert(QStringLiteral("error"), QStringLiteral("load a client first."));
++        return result;
++    }
++    std::set<std::string> grounds, borders;
++    std::set<int> zorders;
++    for (const QString &n : store->groundBrushNames()) {
++        grounds.insert(n.toStdString());
++        const int zo = store->groundBrushEdit(n).value(QStringLiteral("zorder")).toInt();
++        if (zo > 0) zorders.insert(zo);
++    }
++    cbd::GroundForm g;
++    g.name = form.value(QStringLiteral("name")).toString().toStdString();
++    g.items = variants(form.value(QStringLiteral("items")));
++    g.zorder = form.value(QStringLiteral("zorder")).toInt();
++    if (g.zorder <= 0) g.zorder = cbd::nextZorder(zorders);
++    g.withBorder = form.value(QStringLiteral("withBorder"), true).toBool();
++    g.border = designOf(form);
++    const QStringList bad = lines(cbd::problems(g, itemFacts(m_otb), grounds, borders, zorders));
++    result.insert(QStringLiteral("zorder"), g.zorder);
++    result.insert(QStringLiteral("problems"), bad);
++    if (!bad.isEmpty() || !save) {
++        result.insert(QStringLiteral("success"), bad.isEmpty());
++        if (!bad.isEmpty()) result.insert(QStringLiteral("error"), bad.join(QLatin1Char('\n')));
++        return result;
++    }
++    QVariantList items = variantList(g.items), blocks, optional;
++    if (g.withBorder && cbd::filled(g.border) > 0) {
++        QVariantList tiles;
++        tiles.append(QVariant::fromValue(QVariantList()));
++        for (int s = 1; s < 13; ++s) tiles.append(variantList(g.border.slots[static_cast<size_t>(s)]));
++        blocks.append(QVariantMap{{QStringLiteral("to"), QStringLiteral("*")},
++                                  {QStringLiteral("align"), g.border.inverted ? QStringLiteral("inner") : QStringLiteral("outer")},
++                                  {QStringLiteral("tiles"), tiles}});
++    }
++    while (optional.size() < 13) optional.append(QVariant::fromValue(QVariantList()));
++    const QString name = QString::fromStdString(g.name);
++    if (!store->saveGroundBrush(name, g.zorder, items, blocks, optional, QString())) {
++        result.insert(QStringLiteral("error"), QStringLiteral("the brush store refused it (name or brushes.json)"));
++        return result;
++    }
++    setCindersStatus(QStringLiteral("%1 %2 saved, z order %3.").arg(cindersBoth(cbd::newGroundLabel()), name).arg(g.zorder));
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
++
++// form: name, horizontal, vertical, corner, pole (each [{id, chance}])
++QVariantMap MapView::cindersNewWall(const QVariantMap &form, bool save)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    BrushStore *store = m_brushController.store();
++    if (!store) {
++        result.insert(QStringLiteral("error"), QStringLiteral("load a client first."));
++        return result;
++    }
++    std::set<std::string> walls;
++    for (const QString &n : store->advancedBrushNames(QStringLiteral("walls"))) walls.insert(n.toStdString());
++    cbd::WallForm w;
++    w.name = form.value(QStringLiteral("name")).toString().toStdString();
++    w.horizontal = variants(form.value(QStringLiteral("horizontal")));
++    w.vertical = variants(form.value(QStringLiteral("vertical")));
++    w.corner = variants(form.value(QStringLiteral("corner")));
++    w.pole = variants(form.value(QStringLiteral("pole")));
++    const QStringList bad = lines(cbd::problems(w, itemFacts(m_otb), walls));
++    result.insert(QStringLiteral("problems"), bad);
++    if (!bad.isEmpty() || !save) {
++        result.insert(QStringLiteral("success"), bad.isEmpty());
++        if (!bad.isEmpty()) result.insert(QStringLiteral("error"), bad.join(QLatin1Char('\n')));
++        return result;
++    }
++    const QVariantMap saved = store->saveAdvancedBrush(QStringLiteral("walls"), QString::fromStdString(w.name), QString(), jsonToVariant(cbd::wallDraft(w)));
++    if (!saved.value(QStringLiteral("success")).toBool()) {
++        result.insert(QStringLiteral("error"), saved.value(QStringLiteral("error")).toString());
++        return result;
++    }
++    setCindersStatus(QStringLiteral("%1 %2 saved.").arg(cindersBoth(cbd::newWallLabel()), QString::fromStdString(w.name)));
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index d82d8d7..4a4b894 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -41,6 +41,19 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("reachFromHere")) return {"Check reach from here", "Verificar alcance daqui"};
+     if (key == QLatin1String("spawnFill")) return cinders_spawnfill::panelTitle();
+     if (key == QLatin1String("fillHunts")) return cinders_fillhunts::menuLabel();
++    if (key == QLatin1String("autoAnalyze")) return cinders_autoanalyze::menuLabel();
++    if (key == QLatin1String("analyzeAccept")) return cinders_autoanalyze::acceptLabel();
++    if (key == QLatin1String("extractHunts")) return cinders_huntextract::menuLabel();
++    if (key == QLatin1String("zoneSelect")) return cinders_polyarea::menuLabel();
++    if (key == QLatin1String("zoneGrid")) return cinders_polyarea::gridLabel();
++    if (key == QLatin1String("hangables")) return cinders_hangables::menuLabel();
++    if (key == QLatin1String("hintChips")) return cinders_hints::menuLabel();
++    if (key == QLatin1String("itemNamesPt")) return {"Item names in pt-BR", "Nomes dos itens em português"};
++    if (key == QLatin1String("caveHunt")) return cinders_caveopts::menuLabel();
++    if (key == QLatin1String("borderDesign")) return cinders_borderdesign::designLabel();
++    if (key == QLatin1String("newGround")) return cinders_borderdesign::newGroundLabel();
++    if (key == QLatin1String("newWall")) return cinders_borderdesign::newWallLabel();
++    if (key == QLatin1String("doneSound")) return cinders_polish::soundLabel();
+     if (key == QLatin1String("spawnHeat")) return cinders_spawnfill::heatLabel();
+     if (key == QLatin1String("riverBrush")) return cinders_river::riverLabel();
+     if (key == QLatin1String("lakeBrush")) return cinders_river::lakeLabel();

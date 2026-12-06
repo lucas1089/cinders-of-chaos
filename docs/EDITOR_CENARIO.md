@@ -384,3 +384,25 @@ aparece na barra de status, embaixo.
 
 Ainda não feito: rios no plano exportado (só estradas hoje), botão de corrigir no painel de erros, entradas no
 botão direito do mapa.
+
+## Lotes C e D (O884)
+
+Ferramentas novas do editor de mapas, todas no menu Ferramentas. Detalhes técnicos: mapeditor/README.md, seção
+"Batches C and D (O884)".
+
+- **Analisar mapa.** Grupos de monstros do mapa viram propostas de zona de caça, com faixa de nível e nome.
+  "Adicionar como zona de caça" guarda as propostas.
+- **Extrair hunt para modelo.** Cada zona de caça vira um arquivo em `<mapa>.templates/`.
+- **Gerar na zona de caça.** Selecione um piso dentro de uma zona: a zona inteira vira a seleção. Os geradores usam
+  a seleção como máscara.
+- **Pendurar nas paredes.** Selecione uma sala: tochas, estandartes e tapeçarias do kit nas paredes. Um Ctrl+Z desfaz.
+- **Caverna.** A caverna do pacote de scripts com mais opções: autômato celular, segundo chão com chance, tamanho
+  mínimo e máximo das salas, andares acima e abaixo. Predefinições com nome e ícone.
+- **Novo chão e Nova parede.** A grade de 12 peças da borda, com o botão "Invertida". Verificar mostra os erros;
+  Salvar grava o pincel.
+- **Dicas do mouse.** As teclas da ferramenta em uso no rodapé. "Mostrar dicas do mouse" desliga.
+- **Nomes dos itens em português.** A barra de status mostra "Grass #4526 (grama)". Os arquivos de itens só têm
+  nomes em inglês, então é uma tabela pequena nossa: chãos comuns, paredes, portas, luzes e os nossos 12 pincéis.
+
+Ainda sem botão: unir áreas novas aos vizinhos, regenerar uma camada e monstros vivos na prévia. O núcleo de cada um
+está pronto e testado.
