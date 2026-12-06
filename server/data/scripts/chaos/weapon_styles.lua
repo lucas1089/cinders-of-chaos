@@ -354,8 +354,33 @@ end
 
 -- Auto attack hits keep their full damage at any swing rate (owner 2026-11-06); the extras a hit triggers are limited per
 -- second (attack_rate_core.lua). The styles above run on the hit as it is.
-function hit.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	return styled(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+-- O878: a basic melee hit that lands shows a slash on the target (melee_slash.lua; client pair 101, nothing below it), after
+-- the styles so the weapon family's daze is known. `critical` is the 8th argument of server src-patch 0001 (nil without it).
+local function slash(creature, attacker, p, pt, s, st, origin, critical)
+	local MS = ChaosMeleeSlash
+	if not (MS and MS.on and MS.on()) or origin ~= ORIGIN_MELEE or not attacker or not attacker:isPlayer()
+			or pt == COMBAT_HEALING or extraDepth > 0 then
+		return
+	end
+	local K = ChaosKeystones
+	if (K and (K.depth or 0) > 0) or attacker:getStorageValue(STRIKE_KEY) == 1 then
+		return
+	end
+	local weapon = handWeapon(attacker)
+	local family = weapon and MELEE_NAME[weapon:getWeaponType()] or nil
+	if weapon and not family then
+		return
+	end
+	local ok, err = pcall(MS.hit, attacker, creature, family, p, pt, s, st, critical)
+	if not ok then
+		print("[ChaosWeaponStyle] " .. tostring(err))
+	end
+end
+
+function hit.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin, critical)
+	local p, pt, s, st = styled(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+	slash(creature, attacker, p, pt, s, st, origin, critical)
+	return p, pt, s, st
 end
 hit:register()
 

@@ -210,6 +210,95 @@ def test_names(c):
     t.expect([r['id'] for r in pp.csv.DictReader(open(out))] == ['4'], 'keep-names leaves the unused one')
 
 
+def pruned_with_archive(c, tag):
+    dat, spr = c.pair(*t.good_parts())
+    out, arch = os.path.join(c.dir, tag + '_out'), os.path.join(c.dir, tag + '_arch')
+    pp.prune(dat, spr, removed_csv(c, [('item', 101)]), out, arch, log=quiet)
+    return dat, spr, out, arch
+
+
+def grown_pair(c, out, tag):
+    """the pruned pair with one item appended after the prune (as pairs 52-101 appended art): more items than the archive"""
+    import struct
+    data = bytearray(open(os.path.join(out, 'Tibia.dat'), 'rb').read())
+    _, counts, things, end = cp.parse_dat(bytes(data))
+    last_item = things['item'][-1].end
+    new = t.entry(bytes([17]), [t.group([1])])
+    data[last_item:last_item] = new
+    struct.pack_into('<H', data, 4, counts[0] + 1)
+    d = os.path.join(c.dir, tag)
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, 'Tibia.dat'), 'wb').write(bytes(data))
+    import shutil
+    shutil.copy(os.path.join(out, 'Tibia.spr'), os.path.join(d, 'Tibia.spr'))
+    return d
+
+
+def test_restore_grown(c):
+    dat, spr, out, arch = pruned_with_archive(c, 'g')
+    grown = grown_pair(c, out, 'g_grown')
+    back = os.path.join(c.dir, 'g_back')
+    pp.restore(os.path.join(grown, 'Tibia.dat'), os.path.join(grown, 'Tibia.spr'),
+               os.path.join(arch, 'Tibia.dat'), os.path.join(arch, 'Tibia.spr'), pp.parse_ids('item:101'), back, log=quiet)
+    bd, bs = os.path.join(back, 'Tibia.dat'), os.path.join(back, 'Tibia.spr')
+    _, counts, th, _ = parsed(bd)
+    t.expect(counts[0] == 102 and len(th['item']) == 3, 'the appended item stays')
+    t.expect(th['item'][2].groups[0].sprites != (0,), 'the appended item still draws')
+    s, ref = pp.Spr(bs), pp.Spr(spr)
+    ids = th['item'][1].groups[0].sprites
+    t.expect(all(ref.record(o) == s.record(n) for o, n in zip((2, 4), ids)),
+             'a pair larger than the archive takes the thing back with its original records')
+    s.close(); ref.close()
+    r = cp.check(bd, bs, auras={2})
+    t.expect(r.ok, f'restored grown pair has no errors: {r.text()}')
+    # a second restore on the result: the item draws now, refused without --force
+    try:
+        pp.restore(bd, bs, os.path.join(arch, 'Tibia.dat'), os.path.join(arch, 'Tibia.spr'), pp.parse_ids('item:101'),
+                   os.path.join(c.dir, 'g_twice'), log=quiet)
+        t.expect(False, 'a target that draws is refused')
+    except pp.PruneError as e:
+        t.expect('already draws' in str(e), f'refusal names the drawn target: {e}')
+    # an id the archive does not hold (the appended item, beyond the archive) is refused
+    try:
+        pp.restore(os.path.join(grown, 'Tibia.dat'), os.path.join(grown, 'Tibia.spr'), os.path.join(arch, 'Tibia.dat'),
+                   os.path.join(arch, 'Tibia.spr'), pp.parse_ids('item:102'), os.path.join(c.dir, 'g_out2'), log=quiet, force=True)
+        t.expect(False, 'an id outside the archive is refused')
+    except pp.PruneError:
+        pass
+    # an id the archive holds blank (a kept thing) is refused: nothing to put back
+    try:
+        pp.restore(os.path.join(grown, 'Tibia.dat'), os.path.join(grown, 'Tibia.spr'), os.path.join(arch, 'Tibia.dat'),
+                   os.path.join(arch, 'Tibia.spr'), pp.parse_ids('item:100'), os.path.join(c.dir, 'g_out3'), log=quiet, force=True)
+        t.expect(False, 'an id the archive holds blank is refused')
+    except pp.PruneError as e:
+        t.expect('does not hold' in str(e), f'refusal names the missing archive thing: {e}')
+
+
+def test_keep_rows_refused(c):
+    dat, spr = c.pair(*t.good_parts())
+    real = pp.KEEP_FILE
+    c.n += 1
+    keep = os.path.join(c.dir, f'keep{c.n}.csv')
+    open(keep, 'w').write('kind,id,name,reason\nitem,101,x,kept for a test\n')
+    pp.KEEP_FILE = keep
+    try:
+        pp.prune(dat, spr, removed_csv(c, [('item', 101)]), os.path.join(c.dir, 'k_out'), log=quiet)
+        t.expect(False, 'prune refuses an item row of the keep file')
+    except pp.PruneError as e:
+        t.expect('keeps' in str(e), f'refusal names the keep file: {e}')
+    finally:
+        pp.KEEP_FILE = real
+
+
+def test_keep_file_rows(c):
+    removed = pp.read_removed(os.path.join(pp.HERE, 'pair51_removed.csv'))
+    kept = pp.keep_list()
+    t.expect(not set(removed) & set(kept), 'no row is both removed and kept')
+    art = {k for k, r in kept.items() if 'O879' in r}
+    t.expect(len(art) == 502 and all(k[0] == 'item' and 33100 <= k[1] <= 33648 for k in art),
+             f'the 502 art_items pieces of O879 are kept (got {len(art)})')
+
+
 def main():
     c = t.Case()
     for name, fn in sorted(globals().items()):

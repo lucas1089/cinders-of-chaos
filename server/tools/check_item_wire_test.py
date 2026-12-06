@@ -84,5 +84,45 @@ check(W.table_check([(2047, 2917, 1, None)], things) == [], 'idle row on the loo
 check(len(W.table_check([(2047, 2917, 0, None)], things, pending=True)) == 1, 'an idle row without the flag is stale')
 check(os.path.basename(W.IDLE_TABLE) == 'item_wire_idle.csv', 'the idle table is data/items/item_wire_idle.csv')
 
+# O879: the override table of the art_items pieces put back in pair 102. Its rows stay in item_wire.csv with animation 0;
+# before the gate those rows are held to the dat, from the gate the override rows are (no rewrite at the switch).
+import contextlib  # noqa: E402
+import io  # noqa: E402
+import client_pair  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'client', 'tools', 'sprites'))
+import check_pair_test as cpt  # noqa: E402
+
+
+def table_check_main(phases, assets):
+    with tempfile.TemporaryDirectory() as d:
+        dat = os.path.join(d, 'Tibia.dat')
+        sprites = [1] * phases if phases > 1 else [0]
+        open(dat, 'wb').write(cpt.dat_bytes([cpt.entry(b'', [cpt.group([1])]),
+                                             cpt.entry(b'', [cpt.group(sprites, phases=phases)])], [], [], []))
+        open(os.path.join(d, 'main.csv'), 'w').write('server,client,animation,group\n5101,101,0,\n')
+        open(os.path.join(d, 'restore.csv'), 'w').write('server,client,animation,group\n5101,101,1,\n')
+        os.mkdir(os.path.join(d, 'm'))
+        old = client_pair.PAIR_ASSETS
+        client_pair.PAIR_ASSETS = assets
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                rc = W.main(['--table-check', dat, os.path.join(d, 'main.csv'), '--manifests', os.path.join(d, 'm'),
+                             '--idle', '', '--runes', '', '--packs', '', '--restore', os.path.join(d, 'restore.csv')])
+        finally:
+            client_pair.PAIR_ASSETS = old
+        return rc, out.getvalue()
+
+
+gate = client_pair.PAIR_ART_RESTORE
+rc, out = table_check_main(1, gate - 1)
+check(rc == 0 and 'pending' in out, 'blank pair before the gate: item_wire.csv row current, override pending: %s' % out)
+rc, out = table_check_main(4, gate - 1)
+check(rc == 1, 'restored pair before the gate: the item_wire.csv row (animation 0) is stale')
+rc, out = table_check_main(4, gate)
+check(rc == 0 and 'overridden' in out, 'restored pair at the gate: the override holds, item_wire.csv needs no rewrite: %s' % out)
+rc, out = table_check_main(1, gate)
+check(rc == 1, 'blank pair at the gate: the override row is stale')
+check(os.path.basename(W.RESTORE_TABLE) == 'item_wire_restore.csv', 'the override table is data/items/item_wire_restore.csv')
+
 print('check_item_wire_test: %s' % ('OK' if not failed else '%d FAILED' % failed))
 sys.exit(1 if failed else 0)

@@ -229,7 +229,10 @@ end)
 -- ----------------------------------------------------------------------------------------------------------------- the hit
 -- player, the monster or player hit, the weapon (ItemType) and its item, the weapon type name ("sword", "axe", "club"), the
 -- hit after weapon_styles.lua's rules, its damage type. Returns the hit.
+-- G.lastDaze: the id of the creature the last basic hit dazed (or slowed), nil when it dazed nothing; melee_slash.lua reads
+-- it right after this call to show the club's impact slash (O878)
 function G.hit(player, creature, weapon, weaponItem, typeName, primaryDamage, secondaryDamage, primaryType)
+	G.lastDaze = nil
 	if guard then
 		return primaryDamage, secondaryDamage
 	end
@@ -298,6 +301,7 @@ function G.hit(player, creature, weapon, weaponItem, typeName, primaryDamage, se
 		end
 	end
 	if plan.daze then
+		G.lastDaze = creature:getId()
 		addEvent(applyDaze, 0, creature:getId(), plan.daze)
 	end
 	return primaryDamage, secondaryDamage

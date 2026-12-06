@@ -9288,6 +9288,43 @@ map is `server/data/monster/monster_realmwar_looks.csv`, the step `realmwarbosse
   `libraryrealms` and `realmwarbosses` (the Realm War itself stays off: `realmwar_config.lua` `enabled = false`).
   Below 97 nothing changes.
 
+## Slash effects (O878, `tools/sprites/gen_slash_fx.py`, `art_import/slash_fx.csv`; pair 101)
+A purchased pack of 64 melee slash and impact effects (docs/CREDITS.md) becomes the hit look of melee attacks.
+- **Licence and git.** No picture of the pack is committed or sent to a service. The pack's effect names never appear: each maps
+  (by the sha256 of its name) to one of our keys `school_word` in eight schools: steel, flame, blood, void, holy, venom, astral,
+  gale. The table names each source by `src` (12 hex of its strip file); `slash_fx.sums` holds the digest of every placed effect.
+  The pack is read by the local script only (`python3 -I`, data only; its viewer is never run).
+- **Cut.** Each 128 px cell is halved (premultiplied 2x2 mean) to alpha 0 / 144 / 255 (0.22 and 0.6); the stipple is redrawn
+  solid (fix_stipple stage 2) and stray pixels go (anim_fixes); an effect with a mesh left (clean_pack_dither, 100 px or more) is
+  refused; empty end frames dropped, equal frames merged, a blank last phase when the last frame still holds over 15 % of the
+  peak; at most 32 phases at the pack's own durations. Placed on a 3x3 canvas, sent on the target + (1, 1), the pack's foot anchor
+  on the middle tile's standing point. Slashes and thrusts get 4 headings (n and s turned, w mirrored about the feet point);
+  spins, slams, impacts and guards one.
+- **Picks.** 63 of 64: `gale_dash` is out (stipple left after the redraw). 26 headed x 4 + 37 single = 141 effects, ids 8317-8457
+  after the 8,316 of pair 100. Tags by school: steel and gale physical (two gale slams earth), flame fire, blood and void death,
+  holy holy, venom earth, astral energy.
+- **Commands.** `build DAT SPR OUT --src DIR [--write]` (pair 100 only, dat md5 9c7c03cb..., 8,316 effects and 253 missiles; any
+  other refused; through import_fx_art.py with soft alpha), `check` (CI: table, sums, ids file, tags), `ids` (writes
+  `server/data/lib/chaos_slash_fx_ids.lua` and the `sl_` rows of `server/data/spells/spell_fx_elements.csv`), `live DAT SPR`
+  (pending while `PAIR_ASSETS` < 101; job live-pair). Test `gen_slash_fx_test.py` (a synthetic pack and a synthetic pair).
+- **HD effects.** The 141 rows of `art_import/hd_fx_map.csv` are `keep`: the HD option draws the pack's pixel art as it is.
+- **Server.** The send rule by weapon family and element is server/README.md "Melee slashes (O878)", gate
+  `client_pair.PAIR_SLASH` = 101.
+
+## Pair 101 (O878; 2026-12-06, on windows-assets inside pair 102 a44596c4, `PAIR_ASSETS` 102)
+- **What it holds**: pair 100 (windows-assets 04494d52, dat 9c7c03cba29631fa91b636ed4c1cdf77, "Pair 100" below) + the 141
+  effects 8317-8457 of "Slash effects (O878)". Nothing else changed.
+- **Build order**: `gen_slash_fx.py build P100/Tibia.dat P100/Tibia.spr P101 --src DIR` (5,167 sprite records appended), then
+  `gen_slash_fx.py live P101/Tibia.dat P101/Tibia.spr`, `check_pair.py` (0 errors, the 5,263 warnings of pair 100), and the live
+  steps that read the effects: `fix_pack_fx.py check`, `fix_dissolve_tail.py check`, `fix_stipple.py check`,
+  `gen_wst_more_fx.py live`, `gen_item_packs.py live`, `gen_hd_fx.py live` (all pass).
+- **Pair 101**: dat md5 1b04aefbb521aa69202660c492cc8c88 (15,570,551 bytes), spr md5 9f7b08a4f3d32c20c5a538770206cb94
+  (1,928,640,560 bytes).
+- **windows-assets**: pair 101 never went up alone; pair 102 ("Pair 102" below), built on it, is on windows-assets a44596c4.
+  `gen_slash_fx.py live` passes on pair 102 (the switch to `PAIR_ASSETS` 102 holds it: no longer pending).
+- **Owner steps**: as "Pair 102": a client package with pair 102, admin app Comandos > "Par do cliente" > Gravar 102
+  (`chaos-ctl.sh client-pair set 102`), Painel > Atualizar servidor > Aplicar e reiniciar. Below 101 nothing changes.
+
 ## Item packs (O866, `tools/sprites/gen_item_packs.py`, `art_import/item_packs.csv`; pair 100; owner 2026-12-05)
 Owner 2026-12-05 (pt-BR): "Pode começar o par 100, usa tudo", with 21 purchased packs of animated 32 x 32 item icons (docs/CREDITS.md).
 - **Licence and git.** No picture of the packs is committed or sent to a service. The table names each source by `src` (the first
@@ -9329,6 +9366,66 @@ Owner 2026-12-05 (pt-BR): "Pode começar o par 100, usa tudo", with 21 purchased
 - **Owner steps**: a client package with pair 100, then admin app Comandos > "Par do cliente" > Gravar 100
   (`chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `itempacks`; the
   loot and uniques of O867 follow the same gate (server/README.md "Pack items in loot and uniques (O867)"). Below 100 nothing changes.
+
+## Restored art items (O879, `tools/sprites/restore_art_items.py`, `prune_pair.py restore`; pair 102; owner 2026-12-06)
+Owner request 2026-12-06: "Restaura os 502 pra deixar o editor funcionando". Pair 51 blanked 502 art_items pieces as unused
+(`pair51_removed.csv` reason "unused art_items art: not on any map, in no script, kit or list"): client ids 33100-33648,
+the trees, stumps, grounds, border pieces, shores, water, docks and lake plants that the map editor brushes and palettes
+(`mapeditor/data/1098/cinders`, 551 ids, 502 of them blank) and the area generator's sand beach shore name. In pairs 51-101
+the editor painted empty tiles. Pair 102 puts them back from the pair 51 removed-things archive.
+- **Keep.** The 502 rows moved from `pair51_removed.csv` to `pair51_keep.csv` (name = the art_items key, reason "kept for
+  the map editor brushes and the area generator (art_items; O879, ...)"). `prune_pair.py prune` now refuses a removed list
+  that names any row of `pair51_keep.csv`, items included (before: only effects and missiles by name).
+- **Tool.** `prune_pair.py restore` takes a pair that holds more things than the archive (art appended after the prune:
+  the archive has 44,395 items, pair 101 46,031), checks every id against both, refuses a target the pair already draws
+  (`--force` replaces it) and an id the archive holds blank. `restore_art_items.py build DAT SPR OUT --archive-dat A
+  --archive-spr A` runs it with the 502 ids of the keep file and checks the output; `check DAT SPR` holds a pair to
+  `art_restore.sums` (per id the sha256 of the frame geometry and the sprite records, byte for byte the archive's; no
+  picture in git); a pair with all 502 blank is pending while `client_pair.PAIR_ASSETS` < `PAIR_ART_RESTORE` (102).
+  `sums --archive-dat A --archive-spr A [--write]` makes the sums. Tests `restore_art_items_test.py`, `prune_pair_test.py`.
+- **Archive.** `backup/removed-pair51.tar.xz` on windows-assets (55,572,044 bytes, sha256
+  073549d94a47c313660cb30e736ffef76612c817c9d7ce9aa91034aebb77ff76, its line of `backup/SHA256SUMS`): Tibia.dat md5
+  2f096138724fd7247d704b0aa6677eac, Tibia.spr md5 89f30371c906dd0a48a147e3534fb73c, removed.csv. All 502 draw there.
+- **Guards.** `tools/ci/check_editor_palette.py --dat DAT` fails on a brush or palette id whose client item draws nothing
+  in the pair (pending before 102); `server/tools/areagen_export.py check` does the same for every palette id, now with the
+  water families and the sand beach shore (O739). The live-pair job runs `restore_art_items.py check` and
+  `check_editor_palette.py --dat`.
+- **Wire bytes.** 146 pieces are animated: server nodes in `server/data/items/item_wire_restore.csv`, step
+  `artrestorewire` behind `PAIR_ART_RESTORE` (server/README.md "Restored art items (pair 102)").
+
+```
+python3 -I client/tools/sprites/restore_art_items.py build P101/Tibia.dat P101/Tibia.spr P102 \
+    --archive-dat removed51/Tibia.dat --archive-spr removed51/Tibia.spr
+python3 -I client/tools/sprites/check_pair.py P102/Tibia.dat P102/Tibia.spr --old P101/Tibia.dat P101/Tibia.spr --new-only
+```
+
+## Pair 102 (O879; 2026-12-06, on windows-assets a44596c4, `PAIR_ASSETS` 102)
+- **What it holds**: pair 101 (dat 1b04aefbb521aa69202660c492cc8c88, spr 9f7b08a4f3d32c20c5a538770206cb94; 46,031 items,
+  3,761 outfits, 8,457 effects, 253 missiles) + the 502 items above put back at their ids. Nothing else changed.
+- **Build**: `restore_art_items.py build`: 502 things, 2,734 sprite records appended (1,738,733 -> 1,741,467).
+  `check_pair.py --old P101 --new-only`: the only findings are the 502 entries (`entry bytes differ`, by design: blank to
+  drawn), the spr is append-only. The full check: 0 errors, 4,761 warnings (pair 101: 5,263; the 502 are no longer
+  `thing-empty`). `restore_art_items.py check`: 502 ids, 0 problems. `check_editor_palette.py --dat`: every id draws.
+  `areagen_export.py check` (items.otb and items.xml of an installed server): 232 ids, 0 problems (pair 101: 16, the sand
+  beach shore). `check_item_wire.py --table-check` with `PAIR_ASSETS` 102: 0 stale, 0 disagree. `gen_minimap_swatches.py build
+  --check`: 16,921 items, holds as committed.
+- **Pair 102**: dat md5 f757d780682c692736929f3567747e6f (15,590,140 bytes), spr md5 defb9d404592a959b20579469214c866
+  (1,934,956,138 bytes).
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-06 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T2`,
+  `split -b 99614720 -d -a 2`: 225,152,144 bytes, sha256 19ac41ec84b56403a21b816770b882057b46736137ff0798d955b06261869dff.
+  Parts `things-1098.tar.xz.part00` 99,614,720 bytes fd975367e8e627c62a925ec5437f8250a35f13a6dd5aa53b2f74f6bbf3318cab, `part01`
+  99,614,720 bytes 08e76161471848eb7818e53e654230bd0f63897d54968a680add40abf41dc4b6, `part02` 25,922,704 bytes
+  20b19c2a483c97419fb084940f6f7afe39ebe07d9eaaca6e562e7aff8ca5ad77. The parts unpack to the md5s above.
+- **windows-assets**: the three parts and their `SHA256SUMS.parts` lines are on windows-assets a44596c4 (parent 04494d52, pair
+  100; pair 101 is inside). Nothing else changed.
+- **Held**: every step of the CI job "Live sprite pair" on it with `PAIR_ASSETS` 102 (`check_item_wire.py --table-check`, the
+  146 rows of `item_wire_restore.csv`, `restore_art_items.py check`, `check_editor_palette.py --dat`, `gen_slash_fx.py live` included).
+- **Switch on (done)**: `PAIR_ASSETS` 102 and its dat md5 in `server/tools/client_pair.py`. Tables regenerated from pair 102 (only
+  the dat md5 line moves, outfits are those of pair 99): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`,
+  `wing_centres.lua`, `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 102', `PAIR_OUTFITS` 3761 (unchanged).
+- **Owner steps**: a client package with pair 102, then admin app Comandos > "Par do cliente" > Gravar 102
+  (`chaos-ctl.sh client-pair set 102`), then Painel > Atualizar servidor > Aplicar e reiniciar (steps `artrestorewire`; the
+  slashes of O878 follow from 101). The editor package takes the pair like any client. Below 101 nothing changes.
 
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos

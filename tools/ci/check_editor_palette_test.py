@@ -78,6 +78,53 @@ class T(unittest.TestCase):
         b['grounds']['cinders moss']['borders'][0]['border'] = 'nope'
         self.assertTrue(any('not defined' in p for p in self.run_check(b, t)))
 
+    def run_dat(self, blank_cids, pending_ok, last=120):
+        """check_dat on a synthetic pair (O879): the table's client ids moved to 101-120, items 100..last draw except
+        blank_cids"""
+        sys.path.insert(0, os.path.join(c.ROOT, 'client', 'tools', 'sprites'))
+        import check_pair_test as cpt
+        rows = table().splitlines()
+        moved = [rows[0]] + [str(100 + int(r.split(',', 1)[0])) + ',' + r.split(',', 1)[1] for r in rows[1:]]
+        items = [cpt.entry(b'', [cpt.group([0 if cid in blank_cids else 1])]) for cid in range(100, last + 1)]
+        with tempfile.TemporaryDirectory() as d:
+            dat = os.path.join(d, 'Tibia.dat')
+            with open(dat, 'wb') as f:
+                f.write(cpt.dat_bytes(items, [], [], []))
+            with open(os.path.join(d, 'a.csv'), 'w', encoding='utf-8') as f:
+                f.write('\n'.join(moved) + '\n')
+            b, t = good()
+            with open(os.path.join(d, 'cinders_brushes.json'), 'w') as f:
+                json.dump(b, f)
+            with open(os.path.join(d, 'cinders_tilesets.json'), 'w') as f:
+                json.dump(t, f)
+            return c.check_dat(dat, d, os.path.join(d, 'a.csv'), pending_ok=pending_ok)
+
+    def test_dat_all_draw(self):
+        self.assertEqual(self.run_dat(set(), False), ([], []))
+
+    def test_dat_blank_border_piece_and_water(self):
+        # client id 104 is the third border piece (server id 103), client id 120 the deep water (server id 200)
+        problems, pending = self.run_dat({104, 120}, False)
+        self.assertEqual(pending, [])
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(any('border_moss_%s' % PIECES[2] in p and 'draws nothing' in p for p in problems))
+        self.assertTrue(any('water_deep' in p for p in problems))
+
+    def test_dat_blank_pending_before_the_pair(self):
+        self.assertEqual(self.run_dat({104}, True), ([], [103]))
+
+    def test_dat_pair_ends_before_the_ids(self):
+        # a pair that ends at item 110: the last three border pieces (111-113) and the water (120) are not in it
+        problems, _ = self.run_dat(set(), False, last=110)
+        self.assertEqual(len(problems), 4, problems)
+        self.assertTrue(any('water_deep' in p for p in problems))
+
+    def test_dat_cli(self):
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(c.main(['--dat']), 2)
+
     def test_committed_files(self):
         self.assertEqual(c.check(), [])
 

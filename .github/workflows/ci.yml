@@ -185,6 +185,7 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_lootburst_art_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_realmwar_art.py --check   # Realm War zone particles of game_realmwar (O864)
           /tmp/fxenv/bin/python -I client/tools/gen_realmwar_art_test.py
+          /tmp/fxenv/bin/python -I server/tools/areagen_export_test.py   # the draws_nothing part reads a synthetic pair (numpy, Pillow; O879)
           /tmp/fxenv/bin/python -I client/tools/gen_pyre_art.py --check   # Pyre Oath ember ring and burn strips of game_chestaura (O518)
           /tmp/fxenv/bin/python -I client/tools/gen_lootlabel_art.py --check   # loot label plates and labelplates.lua (O562)
           /tmp/fxenv/bin/python -I client/tools/gen_toast_art.py --check  # toast icons of game_chaosnotify, Pact hourglass included (O317)
@@ -533,6 +534,8 @@ jobs:
           # the item pack icons of pair 100 (O866): synthetic packs of both layouts built into a synthetic pair and read back, the GIF fallback, the shared icons once, the refusals, the committed table, sums, wire rows and ids file (no pack picture in git)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_item_packs_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_item_packs.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_slash_fx_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_slash_fx.py check
           python3 -I client/tools/sprites/donor_pick_test.py
 
       - name: Launcher and desktop admin art (gen_launcher_art.py, gen_admin_art.py; pinned Pillow and numpy)
@@ -2843,6 +2846,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/sprites/prune_pair_test.py
 
+      - name: Restored art items (O879, restore_art_items.py on a synthetic pair; the 502 ids, keep rows and sums)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/sprites/restore_art_items_test.py
+
       - name: PHP for the website tests (php-cli with PDO SQLite and mbstring)
         if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
         run: |
@@ -3391,6 +3398,17 @@ jobs:
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_item_packs.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Slash effects sit at their ids (gen_slash_fx.py live, pair 101, O878; phases, durations and sums of the table, pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_slash_fx.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)
+        run: python3 -I chaos/client/tools/sprites/restore_art_items.py check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Every map editor brush and palette id draws in the pair (check_editor_palette.py --dat, O879; blank ids pending before pair 102)
+        run: python3 -I chaos/tools/ci/check_editor_palette.py --dat "$RUNNER_TEMP/pair/Tibia.dat"
 
       - name: Every effect and missile of the pair has an HD effects row (gen_hd_fx.py live, O801)
         run: |

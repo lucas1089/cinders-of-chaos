@@ -30,6 +30,12 @@ animated in pair 95 (O846) are a second gated table, data/items/item_wire_runes.
 install step `runepotionwire`), held the same way, and the 512 animated item pack icons appended in pair 100 (O866) a
 third, data/items/item_wire_packs.csv (`--packs CSV`, gate PAIR_ITEM_PACKS, applied by install_item_packs.py, step
 `itempacks`): on an older pair their client things do not exist yet, which is pending, not stale.
+The 146 animated art_items pieces that pair 102 puts back (O879: shores, water, ... blank and of one phase in pairs
+51-101) are a fourth, override table, data/items/item_wire_restore.csv (`--restore CSV`, gate PAIR_ART_RESTORE, install step
+`artrestorewire` after `itemwire`): its server ids stay in item_wire.csv with animation 0 (the blank look of pairs 51-101,
+which the art_items installer and `itemwire` write), and the step turns FLAG_ANIMATION on from pair 102 only. Before the
+gate the item_wire.csv rows are held to the dat; from the gate the override rows are, and the item_wire.csv rows they
+override are not (no rewrite of item_wire.csv at the switch).
 A missing row is not stale, so `--table-check` also checks the `new` rows of our item manifests (data/items/*.csv with
 client_id, server_id, otb_group, otb_flags, mode and extra: what install_temple_art.py, install_decor_flames.py and the
 other item installers write) with the table applied, as the installers apply it (V43, 2026-11-27: the temple torch
@@ -52,6 +58,7 @@ MANIFEST_DIR = os.path.join(os.path.dirname(HERE), 'data', 'items')
 IDLE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_idle.csv')   # the nodes of the idle loops (O787), gated by PAIR_IDLE_LOOPS
 RUNE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_runes.csv')  # the runes and Everfull potions of pair 95 (O846), PAIR_RUNE_POTION
 PACK_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_packs.csv')  # the animated item pack icons of pair 100 (O866), PAIR_ITEM_PACKS
+RESTORE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_restore.csv')  # the art_items pieces put back in pair 102 (O879), override
 MANIFEST_COLUMNS = ('client_id', 'server_id', 'otb_group', 'otb_flags', 'mode', 'extra')
 
 FLAG_STACKABLE = 1 << 7
@@ -207,6 +214,8 @@ def main(argv=None):
     ap.add_argument('--idle', default=IDLE_TABLE, metavar='CSV', help='the idle loop table of pair 92 (O787); "" for none')
     ap.add_argument('--runes', default=RUNE_TABLE, metavar='CSV', help='the rune and potion table of pair 95 (O846); "" for none')
     ap.add_argument('--packs', default=PACK_TABLE, metavar='CSV', help='the item pack table of pair 100 (O866); "" for none')
+    ap.add_argument('--restore', default=RESTORE_TABLE, metavar='CSV',
+                    help='the override table of the art_items pieces of pair 102 (O879); "" for none')
     a = ap.parse_args(argv)
     if a.table_check:
         if not 1 <= len(a.files) <= 2:
@@ -214,18 +223,23 @@ def main(argv=None):
         path = a.files[1] if len(a.files) == 2 else TABLE
         table = read_table(path)
         things = load_dat(a.files[0])
-        bad = table_check([(s, c, an, g) for s, (c, an, g) in sorted(table.items())], things)
+        import client_pair
+        over = read_table(a.restore) if a.restore else {}
+        over_open = bool(over) and client_pair.PAIR_ASSETS >= client_pair.PAIR_ART_RESTORE
+        bad = table_check([(s, c, an, g) for s, (c, an, g) in sorted(table.items()) if not (over_open and s in over)], things)
         for line in bad[:a.examples]:
             print(line)
-        print('check_item_wire --table-check: %d rows, %d stale' % (len(table), len(bad)))
-        import client_pair
+        print('check_item_wire --table-check: %d rows, %d stale%s' % (
+            len(table), len(bad), ', %d overridden by %s' % (len(set(table) & set(over)), os.path.basename(a.restore))
+            if over_open else ''))
         seen = set(table)
-        for gpath, gate in ((a.idle, 'PAIR_IDLE_LOOPS'), (a.runes, 'PAIR_RUNE_POTION'), (a.packs, 'PAIR_ITEM_PACKS')):
+        for gpath, gate, override in ((a.idle, 'PAIR_IDLE_LOOPS', False), (a.runes, 'PAIR_RUNE_POTION', False),
+                                      (a.packs, 'PAIR_ITEM_PACKS', False), (a.restore, 'PAIR_ART_RESTORE', True)):
             gated = read_table(gpath) if gpath else {}
             if not gated:
                 continue
             pending = client_pair.PAIR_ASSETS < getattr(client_pair, gate)
-            twice = sorted(set(gated) & seen)
+            twice = sorted(set(gated) & (seen - set(table) if override else seen))
             seen |= set(gated)
             ibad = table_check([(s, c, an, g) for s, (c, an, g) in sorted(gated.items())], things, pending)
             ibad += ['server %d is in two tables' % s for s in twice]
