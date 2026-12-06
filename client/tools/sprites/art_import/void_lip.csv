@@ -1,0 +1,73 @@
+key,set,piece,client_id,server_id,name,face,flags,otb_group,otb_flags,top_order
+sky_marble_voidlip_n,sky_marble,n,46502,50502,ruined heaven cracked sky marble void lip north,face_s_a,clip notmoveable,0,8192,1
+sky_marble_voidlip_e,sky_marble,e,46503,50503,ruined heaven cracked sky marble void lip east,,clip notmoveable,0,8192,1
+sky_marble_voidlip_s,sky_marble,s,46504,50504,ruined heaven cracked sky marble void lip south,,clip notmoveable,0,8192,1
+sky_marble_voidlip_w,sky_marble,w,46505,50505,ruined heaven cracked sky marble void lip west,face_e_a,clip notmoveable,0,8192,1
+sky_marble_voidlip_cnw,sky_marble,cnw,46506,50506,ruined heaven cracked sky marble void lip corner north-west,outer,clip notmoveable,0,8192,1
+sky_marble_voidlip_cne,sky_marble,cne,46507,50507,ruined heaven cracked sky marble void lip corner north-east,,clip notmoveable,0,8192,1
+sky_marble_voidlip_csw,sky_marble,csw,46508,50508,ruined heaven cracked sky marble void lip corner south-west,,clip notmoveable,0,8192,1
+sky_marble_voidlip_cse,sky_marble,cse,46509,50509,ruined heaven cracked sky marble void lip corner south-east,,clip notmoveable,0,8192,1
+sky_marble_voidlip_dnw,sky_marble,dnw,46510,50510,ruined heaven cracked sky marble void lip bend north-west,inner,clip notmoveable,0,8192,1
+sky_marble_voidlip_dne,sky_marble,dne,46511,50511,ruined heaven cracked sky marble void lip bend north-east,face_s_b,clip notmoveable,0,8192,1
+sky_marble_voidlip_dse,sky_marble,dse,46512,50512,ruined heaven cracked sky marble void lip bend south-east,,clip notmoveable,0,8192,1
+sky_marble_voidlip_dsw,sky_marble,dsw,46513,50513,ruined heaven cracked sky marble void lip bend south-west,face_e_b,clip notmoveable,0,8192,1
+sky_rot_voidlip_n,sky_rot,n,46514,50514,ruined heaven rotting gilded floor void lip north,face_s_a,clip notmoveable,0,8192,1
+sky_rot_voidlip_e,sky_rot,e,46515,50515,ruined heaven rotting gilded floor void lip east,,clip notmoveable,0,8192,1
+sky_rot_voidlip_s,sky_rot,s,46516,50516,ruined heaven rotting gilded floor void lip south,,clip notmoveable,0,8192,1
+sky_rot_voidlip_w,sky_rot,w,46517,50517,ruined heaven rotting gilded floor void lip west,face_e_a,clip notmoveable,0,8192,1
+sky_rot_voidlip_cnw,sky_rot,cnw,46518,50518,ruined heaven rotting gilded floor void lip corner north-west,outer,clip notmoveable,0,8192,1
+sky_rot_voidlip_cne,sky_rot,cne,46519,50519,ruined heaven rotting gilded floor void lip corner north-east,,clip notmoveable,0,8192,1
+sky_rot_voidlip_csw,sky_rot,csw,46520,50520,ruined heaven rotting gilded floor void lip corner south-west,,clip notmoveable,0,8192,1
+sky_rot_voidlip_cse,sky_rot,cse,46521,50521,ruined heaven rotting gilded floor void lip corner south-east,,clip notmoveable,0,8192,1
+sky_rot_voidlip_dnw,sky_rot,dnw,46522,50522,ruined heaven rotting gilded floor void lip bend north-west,inner,clip notmoveable,0,8192,1
+sky_rot_voidlip_dne,sky_rot,dne,46523,50523,ruined heaven rotting gilded floor void lip bend north-east,face_s_b,clip notmoveable,0,8192,1
+sky_rot_voidlip_dse,sky_rot,dse,46524,50524,ruined heaven rotting gilded floor void lip bend south-east,,clip notmoveable,0,8192,1
+sky_rot_voidlip_dsw,sky_rot,dsw,46525,50525,ruined heaven rotting gilded floor void lip bend south-west,face_e_b,clip notmoveable,0,8192,1
+sky_blood_voidlip_n,sky_blood,n,46526,50526,ruined heaven blood-soaked marble void lip north,face_s_a,clip notmoveable,0,8192,1
+sky_blood_voidlip_e,sky_blood,e,46527,50527,ruined heaven blood-soaked marble void lip east,,clip notmoveable,0,8192,1
+sky_blood_voidlip_s,sky_blood,s,46528,50528,ruined heaven blood-soaked marble void lip south,,clip notmoveable,0,8192,1
+sky_blood_voidlip_w,sky_blood,w,46529,50529,ruined heaven blood-soaked marble void lip west,face_e_a,clip notmoveable,0,8192,1
+sky_blood_voidlip_cnw,sky_blood,cnw,46530,50530,ruined heaven blood-soaked marble void lip corner north-west,outer,clip notmoveable,0,8192,1
+sky_blood_voidlip_cne,sky_blood,cne,46531,50531,ruined heaven blood-soaked marble void lip corner north-east,,clip notmoveable,0,8192,1
+sky_blood_voidlip_csw,sky_blood,csw,46532,50532,ruined heaven blood-soaked marble void lip corner south-west,,clip notmoveable,0,8192,1
+sky_blood_voidlip_cse,sky_blood,cse,46533,50533,ruined heaven blood-soaked marble void lip corner south-east,,clip notmoveable,0,8192,1
+sky_blood_voidlip_dnw,sky_blood,dnw,46534,50534,ruined heaven blood-soaked marble void lip bend north-west,inner,clip notmoveable,0,8192,1
+sky_blood_voidlip_dne,sky_blood,dne,46535,50535,ruined heaven blood-soaked marble void lip bend north-east,face_s_b,clip notmoveable,0,8192,1
+sky_blood_voidlip_dse,sky_blood,dse,46536,50536,ruined heaven blood-soaked marble void lip bend south-east,,clip notmoveable,0,8192,1
+sky_blood_voidlip_dsw,sky_blood,dsw,46537,50537,ruined heaven blood-soaked marble void lip bend south-west,face_e_b,clip notmoveable,0,8192,1
+sky_cloud_voidlip_n,sky_cloud,n,46538,50538,ruined heaven sickly cloud void lip north,face_s_a,clip notmoveable,0,8192,1
+sky_cloud_voidlip_e,sky_cloud,e,46539,50539,ruined heaven sickly cloud void lip east,,clip notmoveable,0,8192,1
+sky_cloud_voidlip_s,sky_cloud,s,46540,50540,ruined heaven sickly cloud void lip south,,clip notmoveable,0,8192,1
+sky_cloud_voidlip_w,sky_cloud,w,46541,50541,ruined heaven sickly cloud void lip west,face_e_a,clip notmoveable,0,8192,1
+sky_cloud_voidlip_cnw,sky_cloud,cnw,46542,50542,ruined heaven sickly cloud void lip corner north-west,outer,clip notmoveable,0,8192,1
+sky_cloud_voidlip_cne,sky_cloud,cne,46543,50543,ruined heaven sickly cloud void lip corner north-east,,clip notmoveable,0,8192,1
+sky_cloud_voidlip_csw,sky_cloud,csw,46544,50544,ruined heaven sickly cloud void lip corner south-west,,clip notmoveable,0,8192,1
+sky_cloud_voidlip_cse,sky_cloud,cse,46545,50545,ruined heaven sickly cloud void lip corner south-east,,clip notmoveable,0,8192,1
+sky_cloud_voidlip_dnw,sky_cloud,dnw,46546,50546,ruined heaven sickly cloud void lip bend north-west,inner,clip notmoveable,0,8192,1
+sky_cloud_voidlip_dne,sky_cloud,dne,46547,50547,ruined heaven sickly cloud void lip bend north-east,face_s_b,clip notmoveable,0,8192,1
+sky_cloud_voidlip_dse,sky_cloud,dse,46548,50548,ruined heaven sickly cloud void lip bend south-east,,clip notmoveable,0,8192,1
+sky_cloud_voidlip_dsw,sky_cloud,dsw,46549,50549,ruined heaven sickly cloud void lip bend south-west,face_e_b,clip notmoveable,0,8192,1
+sky_ash_voidlip_n,sky_ash,n,46550,50550,ruined heaven ash-strewn marble void lip north,face_s_a,clip notmoveable,0,8192,1
+sky_ash_voidlip_e,sky_ash,e,46551,50551,ruined heaven ash-strewn marble void lip east,,clip notmoveable,0,8192,1
+sky_ash_voidlip_s,sky_ash,s,46552,50552,ruined heaven ash-strewn marble void lip south,,clip notmoveable,0,8192,1
+sky_ash_voidlip_w,sky_ash,w,46553,50553,ruined heaven ash-strewn marble void lip west,face_e_a,clip notmoveable,0,8192,1
+sky_ash_voidlip_cnw,sky_ash,cnw,46554,50554,ruined heaven ash-strewn marble void lip corner north-west,outer,clip notmoveable,0,8192,1
+sky_ash_voidlip_cne,sky_ash,cne,46555,50555,ruined heaven ash-strewn marble void lip corner north-east,,clip notmoveable,0,8192,1
+sky_ash_voidlip_csw,sky_ash,csw,46556,50556,ruined heaven ash-strewn marble void lip corner south-west,,clip notmoveable,0,8192,1
+sky_ash_voidlip_cse,sky_ash,cse,46557,50557,ruined heaven ash-strewn marble void lip corner south-east,,clip notmoveable,0,8192,1
+sky_ash_voidlip_dnw,sky_ash,dnw,46558,50558,ruined heaven ash-strewn marble void lip bend north-west,inner,clip notmoveable,0,8192,1
+sky_ash_voidlip_dne,sky_ash,dne,46559,50559,ruined heaven ash-strewn marble void lip bend north-east,face_s_b,clip notmoveable,0,8192,1
+sky_ash_voidlip_dse,sky_ash,dse,46560,50560,ruined heaven ash-strewn marble void lip bend south-east,,clip notmoveable,0,8192,1
+sky_ash_voidlip_dsw,sky_ash,dsw,46561,50561,ruined heaven ash-strewn marble void lip bend south-west,face_e_b,clip notmoveable,0,8192,1
+heaven_voidlip_n,heaven,n,46562,50562,heaven marble void lip north,face_s_a,clip notmoveable,0,8192,1
+heaven_voidlip_e,heaven,e,46563,50563,heaven marble void lip east,,clip notmoveable,0,8192,1
+heaven_voidlip_s,heaven,s,46564,50564,heaven marble void lip south,,clip notmoveable,0,8192,1
+heaven_voidlip_w,heaven,w,46565,50565,heaven marble void lip west,face_e_a,clip notmoveable,0,8192,1
+heaven_voidlip_cnw,heaven,cnw,46566,50566,heaven marble void lip corner north-west,outer,clip notmoveable,0,8192,1
+heaven_voidlip_cne,heaven,cne,46567,50567,heaven marble void lip corner north-east,,clip notmoveable,0,8192,1
+heaven_voidlip_csw,heaven,csw,46568,50568,heaven marble void lip corner south-west,,clip notmoveable,0,8192,1
+heaven_voidlip_cse,heaven,cse,46569,50569,heaven marble void lip corner south-east,,clip notmoveable,0,8192,1
+heaven_voidlip_dnw,heaven,dnw,46570,50570,heaven marble void lip bend north-west,inner,clip notmoveable,0,8192,1
+heaven_voidlip_dne,heaven,dne,46571,50571,heaven marble void lip bend north-east,face_s_b,clip notmoveable,0,8192,1
+heaven_voidlip_dse,heaven,dse,46572,50572,heaven marble void lip bend south-east,,clip notmoveable,0,8192,1
+heaven_voidlip_dsw,heaven,dsw,46573,50573,heaven marble void lip bend south-west,face_e_b,clip notmoveable,0,8192,1

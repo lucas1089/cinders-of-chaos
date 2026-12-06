@@ -284,6 +284,31 @@ def test_pair_step():
            'pair 77: the same bytes twice')
         rc, out = quiet(G.live, os.path.join(o3, 'Tibia.dat'), os.path.join(o3, 'Tibia.spr'))
         ok(rc == 0 and 'live: 88 effects' in out, 'live on pair 77')
+        # O906 (pair 107): the house timing in place; a pair is taken as pair 107 by its item count (P107_MARK)
+        mark = G.P107_MARK
+        try:
+            G.P107_MARK = 0
+            rc, out = quiet(G.live, os.path.join(o3, 'Tibia.dat'), os.path.join(o3, 'Tibia.spr'))
+            ok(rc == 1 and 'do not run 100 ms' in out, 'live at pair 107: the 80 ms kit fails')
+            o6 = os.path.join(tmp, 'o6')
+            rc, out = quiet(G.retime, os.path.join(o3, 'Tibia.dat'), os.path.join(o3, 'Tibia.spr'), o6)
+            ok(rc == 0 and '96 effects and missiles to 100 / 83 ms' in out and 'live: 88 effects' in out, 'retime: ' + out[-300:])
+            d6 = Dat(os.path.join(o6, 'Tibia.dat'))
+            import import_donor_things as idt
+            th = idt.parse_dat(d6.data, idt.OUR_KINDS)
+            ok(set(th['effect'][G.FIRST - 1].groups[0]['anim'][1]) == {100}, 'an effect of the kit runs 100 ms a phase')
+            ok(set(th['missile'][G.MISSILE_IDS[0] - 1].groups[0]['anim'][1]) == {83}, 'a kit missile runs 83 ms a phase')
+            ok(all(d6.data[a.raw[0]:a.raw[1]] == d77.data[b.raw[0]:b.raw[1]] for a, b in zip(d6.effects[:5353], d77.effects)),
+               'retime: the other effects are byte-identical')
+            ok(open(os.path.join(o6, 'Tibia.spr'), 'rb').read() == open(os.path.join(o3, 'Tibia.spr'), 'rb').read(),
+               'retime: the sprites are the same file (timing only)')
+            o7 = os.path.join(tmp, 'o7')
+            rc, out = quiet(G.retime, os.path.join(o6, 'Tibia.dat'), os.path.join(o6, 'Tibia.spr'), o7)
+            ok(rc == 0 and '0 effects and missiles' in out and '96 already there' in out, 'retime twice: nothing to do')
+        finally:
+            G.P107_MARK = mark
+        rc, out = quiet(G.live, os.path.join(o6, 'Tibia.dat'), os.path.join(o6, 'Tibia.spr'))
+        ok(rc == 1 and 'do not run 80 ms' in out, 'live up to pair 106: the retimed kit fails')
         rc, out = quiet(G.build, os.path.join(o3, 'Tibia.dat'), os.path.join(o3, 'Tibia.spr'), os.path.join(tmp, 'o5'))
         ok(rc == 1 and 'refused' in out and not os.path.exists(os.path.join(tmp, 'o5')), 'pair 77 is not an input')
         rc, out = quiet(G.live, dat, spr)

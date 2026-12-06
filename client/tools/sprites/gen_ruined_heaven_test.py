@@ -121,6 +121,22 @@ def test_draw():
     ok(G.check(quiet=True) == 0, 'check passes on the repository')
 
 
+def test_craft():
+    import craft_fix as F
+    rows = G.read_craft()
+    ok(len(rows) == 115, 'craft table: one row per piece')
+    bar = F.cc.load_bar()
+    old, new = G.draw_all(), G.draw_all('p107')
+    ok(G.craft_check_errors(G.pieces(), old) == [], 'craft table, p107 sums and the craft rules hold')
+    before = after = worse = 0
+    for r in G.pieces():
+        k = F.kind_of(r['group'], r['kind'], int(r['w']), int(r['h']), int(r['phases']))
+        ms = int(r['ms']) or None
+        b, a = len(F.rows_off(old[r['key']], k, bar, ms)), len(F.rows_off(new[r['key']], k, bar, ms))
+        before, after, worse = before + b, after + a, worse + (a > b)
+    ok(worse == 0 and after < before, 'craft form: rows off the bar %d -> %d, no piece worse' % (before, after))
+
+
 def test_void_rule():
     ok(G.void_edge_piece(True, True, True) == 'inner' and G.void_edge_piece(True, True, False) == 'inner', 'N and W: the inner bend')
     ok(G.void_edge_piece(True, False, True) == 'face_s' and G.void_edge_piece(True, False, False) == 'face_s_end', 'N: the south face')
@@ -169,6 +185,21 @@ def test_pair():
         G.build(dat, spr, out2, want_md5=md5, first=102, expect=101)
         ok(open(os.path.join(out2, 'Tibia.dat'), 'rb').read() == open(od, 'rb').read() and
            open(os.path.join(out2, 'Tibia.spr'), 'rb').read() == open(os_, 'rb').read(), 'same inputs, same pair')
+        # O906: the craft form redrawn in place on the built pair, idempotent, and live by form
+        out3 = os.path.join(c.dir, 'out3')
+        quiet = lambda *a: None  # noqa: E731
+        ok(G.recraft(od, os_, out3, first=102, log=quiet) == 0, 'recraft: the 115 pieces in their craft form')
+        d3, s3 = os.path.join(out3, 'Tibia.dat'), os.path.join(out3, 'Tibia.spr')
+        ok(G.live(d3, s3, first=102, assets=107, form='p107') == [], 'live p107: the craft form pixel for pixel')
+        ok(G.live(d3, s3, first=102, assets=107, form='p97') != [], 'live p97: the recrafted pair is not the pair 97 drawing')
+        ok(G.live(od, os_, first=102, assets=107, form='p107') != [], 'live p107: the pair 97 drawing is not the craft form')
+        n3 = cp.parse_dat(open(d3, 'rb').read())[2]
+        ok(len(n3['item']) == len(new['item']) and len(n3['effect']) == len(new['effect']), 'recraft: nothing appended or dropped')
+        ok(G.live(d3, s3, first=102, log=quiet, assets=107) != [], 'live by default: no item 46502, so the pair 97 form is asked')
+        out4 = os.path.join(c.dir, 'out4')
+        ok(G.recraft(d3, s3, out4, first=102, log=quiet) == 0, 'recraft twice: already in the craft form')
+        ok(G.live(os.path.join(out4, 'Tibia.dat'), os.path.join(out4, 'Tibia.spr'), first=102, assets=107, form='p107') == [],
+           'recraft twice: the same pictures')
         for kw, what in ((dict(), 'a dat that is not pair 96'), (dict(want_md5=md5, expect=45263), 'a wrong item count')):
             try:
                 G.build(dat, spr, os.path.join(c.dir, 'o3'), **dict(dict(first=102, expect=101), **kw))
@@ -179,6 +210,6 @@ def test_pair():
         shutil.rmtree(c.dir, ignore_errors=True)
 
 
-for f in (test_table, test_draw, test_void_rule, test_no_art_read, test_pair):
+for f in (test_table, test_draw, test_craft, test_void_rule, test_no_art_read, test_pair):
     f()
 print('gen_ruined_heaven_test: OK (%d checks)' % N[0])

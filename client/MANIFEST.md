@@ -9723,6 +9723,51 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 107 (O906; 2026-12-06, built here; `PAIR_ASSETS` 107, not on windows-assets yet)
+- **What it holds**: pair 106 (dat b884ff2993dbc92f4fc572c105acc269) + the 72 items 46502-46573 of "Void lips (O906)", the 115
+  ruined heaven pieces 45264-45378 redrawn in place in their craft form, and the awakened kit (effects 5354-5441, missiles 43, 47,
+  52, 147-151) at 100 / 83 ms a phase. Nothing else changed.
+- **Build**: `tools/sprites/build_pair107.py build P106 P107` runs `gen_void_lip.py build` (72 items appended, every other entry
+  byte for byte), `gen_ruined_heaven.py recraft` (115 entries changed in place, new sprites appended, every old sprite record and
+  entry byte for byte) and `gen_awakened_fx.py retime` (96 entries, timing only, no sprite). Sprites 1,817,241 -> 1,817,479.
+  `build_pair107.py live P107/Tibia.dat P107/Tibia.spr`: OK (the three live checks).
+- **Pair 107**: dat md5 f74a77062a88ed78abebb1f0c0c87dbd (16,547,863 bytes), spr md5 cc08b4a846a193021d621fc54878e570
+  (2,027,697,878 bytes). The built pair lies in /var/tmp/p107 on the build machine.
+- **windows-assets**: not pushed. The archive is made as for pair 106 (tar, xz -9, split 99614720) when the owner takes it.
+- **Switch on**: `PAIR_ASSETS` 107, its dat md5 and `PAIR_VOID_LIP` = 107 in `server/tools/client_pair.py`. Tables regenerated
+  (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 107', `PAIR_OUTFITS` 3761 (unchanged).
+- **Owner steps**: push the pair to windows-assets, a client package with pair 107, then admin app Comandos > "Par do cliente" >
+  Gravar 107 (`chaos-ctl.sh client-pair set 107`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `voidlip`.
+  Below 107 nothing changes.
+
+## Void lips (O906, `tools/sprites/gen_void_lip.py`, `art_import/void_lip.csv`; pair 107; owner 2026-12-06)
+- Owner 2026-12-06 "faça o recomendado": the sky floors end in a lip of their own where they meet the void. Before, the O857 void
+  had faces only south and east of a floor and the other edges simply stopped; since pair 104 the sky themes lie over the kit void
+  of O885 and borrowed its cloud rim.
+- 72 pieces drawn by code, no art file read: six sets of the 12 planner pieces (n e s w cnw cne csw cse dnw dne dse dsw), one for
+  each ruined heaven floor (cracked sky marble, rotting gilded floor, blood-soaked marble, sickly cloud, ash-strewn marble) and
+  one shared by the nine heaven floors of O863 (misted heaven marble). Each piece: the floor's surface in a ragged band (3 px on
+  the sides where the O857 face hangs, 6 px elsewhere), the O857 face under it where the old void set had one, a lit rim and a
+  dark shade of the material on the free edge (never black), and the craft colour map. Every piece passes the O887 craft bar.
+- Client ids 46502-46573, server id = client id + 4000 (50502-50573); border pieces (clip, notmoveable; ONTOP, top order 1).
+  Ids file `server/data/lib/chaos_void_lip_ids.lua`.
+- `check`, `table [--write]`, `sheets OUT_DIR`, `preview OUT_DIR` (MP4, never committed), `build DAT SPR OUT` (pair 106 only, by
+  its dat md5), `live DAT SPR` (pending while `PAIR_ASSETS` < 107). Test `gen_void_lip_test.py` (synthetic pair).
+- Server: step `voidlip` (`install_void_lip.py`, behind `client_pair.PAIR_VOID_LIP` = 107). areagen_config.lua `voidlip`: from
+  pair 107 a sky floor lays its lip set over the O857 void and over the kit void, in place of the face or the borrowed cloud rim.
+  The kit floors keep their rim. Below 107 every plan keeps its bytes (tests/areagen_voidlip_test.lua).
+
+## Craft form of the ruined heaven and the awakened timing (O906; pair 107)
+- The O887 rules applied by code (`tools/sprites/craft_fix.py`, test `craft_fix_test.py`) to the code-drawn sets only:
+  - `gen_ruined_heaven.py`: the pair 107 form is the pair 97 drawing with the craft passes of `art_import/ruined_heaven_craft.csv`
+    (colour map, selective outline on walls and decor, despeck, clumps; a pass is kept only when it moves no row off the bar).
+    Sums `art_import/ruined_heaven.p107.sums`. Rows off 157 -> 51, fails 11 -> 0, no piece worse. `recraft DAT SPR OUT` redraws
+    in place, `preview-craft OUT_DIR` before / after, `live` picks the form by item 46502.
+  - `gen_awakened_fx.py retime DAT SPR OUT`: the kit at 100 ms a phase, its missiles at 83 ms (the bar's stock timing). `live`
+    asks 80 / 50 ms up to pair 106 and 100 / 83 ms from pair 107. Rows off 131 -> 43 over the 96 things.
+  - The cliff art stays: already inside the bar. The PixelLab monsters: audit only, docs/CRAFT_AUDIT_MONSTERS.md.
+
 ## Pair 106 (O896; 2026-12-06, built here; `PAIR_ASSETS` 106, archive ready for windows-assets)
 - **What it holds**: pair 105 (dat 0d46d4b6de708e0e1ef1457b50138153, "Pair 105" below) + the 810 effects 8458-9267 and the
   108 missiles 256-363 of "Spellcraft effects (O896)"; missiles 254 and 255 blank. Nothing else changed.

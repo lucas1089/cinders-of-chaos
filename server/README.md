@@ -43287,6 +43287,27 @@ ring tile that is a wall or no room floor. Every other theme keeps its bytes.
 **Switch.** Pair 105 is inside pair 106, the live pair of the repository (`PAIR_ASSETS` 106, O896). The step and the crypt
 themes stay off until the server sets `chaosClientPair` 105 or more. Not seen in a client.
 
+## Void lips of the sky floors (O906) (`install_void_lip.py` step `voidlip`, areagen_config.lua `voidlip`, client pair 107)
+
+Owner 2026-12-06 "faça o recomendado". The 72 void lips of `client/tools/sprites/gen_void_lip.py` (client/MANIFEST.md "Void
+lips (O906)"): client ids 46502 to 46573, server ids 50502 to 50573. Sets by piece in `data/lib/chaos_void_lip_ids.lua`
+(generated).
+
+**Install step.** `voidlip` runs right after `cryptkit`. Every piece is a border (group 0, ONTOP, top order 1) that blocks
+nothing. items.xml names them `... void lip north` and so on between marker comments. Same node rules and items.otb.bak as
+`ruinedheaven`. Waits for `chaosClientPair >= 107` (`client_pair.PAIR_VOID_LIP`). Below it a WARN line and nothing written.
+Test `tools/install_void_lip_test.py`.
+
+**Area generator.** areagen_config.lua `voidlip` names one set of 12 pieces per sky floor: the five ruined heaven floors have
+their own, the nine heaven floors of O863 share one. With `opts.clientPair` 107 or more a sky floor over the O857 void or the
+kit void of O885 lays its lip set (areagen_core.lua `voidLip`), in place of the O857 face or the kit's cloud rim it borrowed.
+The kit floors keep their rim. cfg is never changed for it, so one cfg serves an older pair with the old bytes. `allowedIds`
+holds the lips at 107 only. `areaplan_build.lua` calls `A.mergeVoidLip(cfg)` after the kit merge when it runs at 107. Below
+107 every area and held plan keeps its bytes. Test `tests/areagen_voidlip_test.lua`.
+
+**Switch.** Pair 107 is the live pair of the repository (`PAIR_ASSETS` 107) but not on windows-assets yet. The step and the
+lips stay off until the server sets `chaosClientPair` 107 or more. Not in the map editor palette yet. Not seen in a client.
+
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 
 Design: docs/GUERRA_DOS_REINOS.md. Heaven (`sky`) against Hell (`hell`) for the nine Frontier zones, week by week.

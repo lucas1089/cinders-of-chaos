@@ -283,6 +283,9 @@ jobs:
           # the crypt kit of our own (O886, joins pair 105): table, sums, ids file, wire table, the words of the PixelLab drops, every piece's rules; the test builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_crypt_kit.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_crypt_kit_test.py
+          # the void lips of the sky floors drawn by code (O906, joins pair 107): table, sums, ids file, every piece's rules and the craft bar; the test builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_void_lip.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_void_lip_test.py
           # the Sky and Hell of the owner's sprite library (O863, joins pair 98): table, sums, ids file (no picture in git); the test reads two synthetic volumes and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms_test.py
@@ -528,6 +531,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/sprite_quality_test.py
           # craft bar of the owner's sprite library (O887, docs/SPRITE_CRAFT.md): the metrics on synthetic pictures, a synthetic dat walk, the bar from synthetic stats, the committed craft_bar.json shape (numbers only)
           /tmp/fxenv/bin/python -I client/tools/sprites/craft_check_test.py
+          # the O887 rules by code (O906): colour map, selective outline, despeck, clumps on synthetic pictures, the in-place pair writer on a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/craft_fix_test.py
           # sprite forge (O781, docs/SPRITE_FORGE.md): picture to pixel grid, idle loops, pack and wall cut, walk sheets, prompt recipes (synthetic pictures)
           /tmp/fxenv/bin/python -I client/tools/sprites/pixel_grid_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/idle_loop_test.py
@@ -2295,6 +2300,7 @@ jobs:
           python3 -I server/tools/install_cliff_art_test.py
           python3 -I server/tools/install_ruined_heaven_test.py
           python3 -I server/tools/install_crypt_kit_test.py
+          python3 -I server/tools/install_void_lip_test.py
           python3 -I server/tools/install_library_realms_test.py
           python3 -I server/tools/install_library_nature_test.py
           python3 -I server/tools/install_sky_kit_test.py
@@ -3642,6 +3648,11 @@ jobs:
       - name: Crypt kit pieces sit at their ids (gen_crypt_kit.py live, pair 105, O886; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_crypt_kit.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Void lips sit at their ids (gen_void_lip.py live, pair 107, O906; pending before; the ruined heaven and awakened steps take the pair 107 form by the pair)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_void_lip.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)
