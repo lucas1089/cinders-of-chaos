@@ -31,7 +31,7 @@ sign of a sprite count that does not match an entry's dims, which shifts the nex
 non-outfit, a seat without the negative displacement patch 0034 needs, out-of-range seat values), displacement outside
 -128..128, elevation above 64, light colour above 215, async bytes other than 0 / 1, loop counts below -1, phase
 durations of 0 ms, with min > max or above 10 s, outfit patterns that are not 4 directions / up to 3 addons / up to 2
-mount patterns, missiles that are not 3x3 patterns or above id 254 (the protocol sends one byte), duplicate frame group
+mount patterns, missiles that are not 3x3 patterns or that draw at id 255 (254 and 255 stay blank, 256.. are 16-bit, O737 / O896), duplicate frame group
 types, a non-blank thing with no sprite at all, sprite ids that point at an empty spr slot, outfits with 2 layers whose
 second layer is empty or holds art instead of a colour mask (more than 16 shaded colours besides the four template
 colours: yellow head, red body, green legs, blue feet; fewer are stray pixels, info); auras use their second layer as the front layer and are left out: --aura-looks, default the client ids of
@@ -374,10 +374,16 @@ def check_thing(t, rep, spr_count, empty_slots, auras):
     zero = sum(len(g.sprites) for g in gs) - nonzero
     if zero and not blank:
         rep.info('sprite-zero-slots', ref, f'{zero} slots with sprite 0')
+    pad = t.cat == 'missile' and t.id in (254, 255)      # kept blank under the 16-bit missiles from 256 (O896)
     if not nonzero and not blank:
-        rep.warn('thing-empty', ref, 'no sprite at all')
-    if t.cat == 'missile' and t.id > 254:
-        rep.warn('missile-id', ref, 'above 254: the 10.98 protocol sends missile ids as one byte')
+        if pad:
+            rep.info('missile-pad', ref, 'blank: 254 is the weapon-type marker, 255 the last one-byte id (O896)')
+        else:
+            rep.warn('thing-empty', ref, 'no sprite at all')
+    if t.cat == 'missile' and t.id > 255:
+        rep.info('missile-wide', ref, 'a 16-bit missile id (O737): a client without them sees the one-byte fallback')
+    elif t.cat == 'missile' and t.id > 254 and nonzero:
+        rep.warn('missile-id', ref, '255 is not sent: the ids above 254 are blank or 16-bit (O737, O896)')
 
 
 class SprFile:

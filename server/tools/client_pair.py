@@ -187,8 +187,12 @@ PAIR_CRYPT_KIT = 105   # pair 104 plus the crypt tile kit of our own (O886; clie
                     # 61eb1a1d...): 115 items 46387-46501, server ids 50387-50501 (install_crypt_kit.py, step `cryptkit`; the phase byte
                     # of the six lit pieces follows data/items/item_wire_crypt.csv), the crypt doors (crypt_doors.lua) and the
                     # crypt_* families of areagen_config.lua `cryptkit` (crypt hunts lay them only from this pair).
-PAIR_ASSETS = 105
-PAIR_ASSETS_DAT_MD5 = '0d46d4b6de708e0e1ef1457b50138153'
+PAIR_SPELLCRAFT3 = 106   # pair 105 plus the spell effects and projectiles of a purchased 32 px spell effect set (O896, owner
+                    # 2026-12-06; client/tools/sprites/gen_spellcraft3_fx.py build on the pair 105 dat 0d46d4b6...): effects from
+                    # 8458 and missiles from 256 (254 and 255 blank; the 16-bit missiles of PAIR_MISSILE_U16, a one-byte fallback
+                    # per element in data/lib/chaos_wide_missiles.lua), sent only from this pair (data/lib/chaos_spellcraft3_fx.lua).
+PAIR_ASSETS = 106
+PAIR_ASSETS_DAT_MD5 = 'b884ff2993dbc92f4fc572c105acc269'
 
 
 def parse(text):

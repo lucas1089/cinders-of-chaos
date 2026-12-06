@@ -595,7 +595,7 @@ def live(dat_path, spr_path, pending_ok=None):
     spr = Spr(spr_path)
     sums = read_sums()
     errs = []
-    if len(dat.effects) < FIRST + n - 1 or len(dat.missiles) != NEED_MISSILES:
+    if len(dat.effects) < FIRST + n - 1 or len(dat.missiles) < NEED_MISSILES:   # O896: pair 106 appends missiles 254..
         errs.append('the pair has %d effects and %d missiles' % (len(dat.effects), len(dat.missiles)))
     for r in rows if not errs else []:
         t = dat.effects[int(r['id']) - 1]
