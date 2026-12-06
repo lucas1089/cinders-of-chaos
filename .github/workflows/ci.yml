@@ -1913,6 +1913,20 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/gen_music.py --check
 
+      - name: Monster sounds match their sources file and every monster has a family (gen_monster_sfx.py, gen_monster_families.py, O891)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/gen_monster_sfx.py --check
+          python3 -I client/tools/gen_monster_sfx_test.py
+          python3 -I server/tools/gen_monster_families.py --check
+          python3 -I server/tools/gen_monster_families_test.py
+
+      - name: Biome ambience loops match their generator (gen_ambience.py, the own loops of game_chaosambience, O891)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/gen_ambience.py --check
+          python3 -I client/tools/gen_ambience_test.py
+
       - name: Combo chimes match their generator (gen_combo_sounds.py, game_spellranks, O686 phase 6)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/gen_combo_sounds.py --check

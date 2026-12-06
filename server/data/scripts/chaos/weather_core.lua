@@ -141,6 +141,36 @@ function W.moodAt(cfg, pos)
 	return a and W.MOOD_KINDS[a.kind] and a.kind or nil
 end
 
+-- The biome sounds (O891; client game_chaosambience): the loops the client has. A tile's sound comes from, in order,
+--   1. cfg.soundscape.areas (same shape and lookup as ambient.areas): places no mood names (sky, sea shore, forests)
+--   2. the colour mood of the tile through cfg.soundscape.fromMood (crypt -> crypt, ice -> snow, fire -> lava, ...)
+--   3. the ambient particles of the tile through cfg.soundscape.fromAmbient (dust -> cave, motes -> forest, ...)
+-- or nil (the client plays town in a protection zone, else nothing). Anything not in SOUND_KINDS is ignored.
+W.SOUND_KINDS = {crypt = true, cave = true, forest = true, swamp = true, desert = true, snow = true, lava = true,
+	sky = true, town = true, shore = true}
+
+function W.soundAt(cfg, pos)
+	local sc = cfg.soundscape
+	if type(sc) ~= "table" or sc.enabled == false or type(pos) ~= "table" or not pos.z then
+		return nil
+	end
+	local a = areaIn(sc.areas, pos)
+	if a and W.SOUND_KINDS[a.kind] then
+		return a.kind
+	end
+	local mood = W.moodAt(cfg, pos)
+	local s = mood and type(sc.fromMood) == "table" and sc.fromMood[mood]
+	if s and W.SOUND_KINDS[s] then
+		return s
+	end
+	local amb = W.ambientAt(cfg, pos)
+	s = amb and type(sc.fromAmbient) == "table" and sc.fromAmbient[amb]
+	if s and W.SOUND_KINDS[s] then
+		return s
+	end
+	return nil
+end
+
 -- what the player at pos should see now
 function W.message(state, cfg, pos)
 	local a = W.areaAt(cfg, pos)
@@ -152,11 +182,13 @@ function W.message(state, cfg, pos)
 	end
 	msg.a = W.ambientAt(cfg, pos)
 	msg.m = W.moodAt(cfg, pos)
+	msg.s = W.soundAt(cfg, pos)
 	return msg
 end
 
 local function signature(msg)
-	return msg.k .. ":" .. tostring(msg.i or 0) .. ":" .. tostring(msg.a or "") .. ":" .. tostring(msg.m or "")
+	return msg.k .. ":" .. tostring(msg.i or 0) .. ":" .. tostring(msg.a or "") .. ":" .. tostring(msg.m or "") ..
+		(msg.s and (":" .. msg.s) or "")
 end
 
 -- The message to send to a player now, or nil when it is what he already has. `sent` is a table id -> signature (a

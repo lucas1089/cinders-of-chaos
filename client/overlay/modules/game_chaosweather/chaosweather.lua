@@ -24,6 +24,7 @@ local lastTick, clock0 = 0, 0
 local paint = L.newPaint()      -- what the layer widgets show now (O235)
 local handlers = {}
 local reported = {}
+local soundscape                 -- the biome sound of the place (O891, `s` of the message; game_chaosambience)
 
 local function now()
   return g_clock.millis()
@@ -211,6 +212,9 @@ local function onMessage(protocol, opcode, msg)
     local m = type(msg) == 'table' and type(msg.data) == 'table' and msg.data.m or nil
     pcall(vfx.setMood, type(m) == 'string' and m or nil)
   end
+  -- biome ambience (O891, game_chaosambience reads getSoundscape()): the same message names the sound of the place in `s`
+  local sc = type(msg) == 'table' and type(msg.data) == 'table' and msg.data.s or nil
+  soundscape = type(sc) == 'string' and #sc <= 16 and sc or nil
   weather = w
   updateCover()
   if w.kind == 'rain' then checkCover() end
@@ -241,6 +245,11 @@ end
 
 function isEnabled()
   return enabled
+end
+
+-- the biome sound of the place the server named (O891): 'crypt', 'cave', ... or nil
+function getSoundscape()
+  return soundscape
 end
 
 -- from game_visualfx (the option `ambientParticles`, base patch 0144): the ambient particles on or off
@@ -278,6 +287,7 @@ local function onGameStart()
 end
 
 local function onGameEnd()
+  soundscape = nil
   ChaosAmbient.reset(nil)
   weather = { kind = 'none', level = 0, fadeMs = L.DEFAULT_FADE_MS }
   cur = L.newOpacities()

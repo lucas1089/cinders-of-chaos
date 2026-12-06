@@ -12,6 +12,9 @@ return {
 	-- the login message goes this long after the login (the client module may not listen before)
 	sendDelayMs = 1500,
 
+	-- O891: also send the monster sound families (monstersound_families.lua) at login and on hello
+	monsterSounds = true,
+
 	-- a door name with one of these words is wood whatever else it says ("gate of expertise" is a wooden door)
 	woodFirst = {"expertise", "quest", "wooden", "wood"},
 	-- door materials by name, tried in this order (a door no word names is wood)

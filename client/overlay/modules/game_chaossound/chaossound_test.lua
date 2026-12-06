@@ -217,6 +217,45 @@ do
   eq(played[#played].file:find('world/animal_sheep', 1, true) ~= nil, true, 'the sheep sound')
   terminate()
   eq(opcodes[124], nil, 'the opcode is released')
+
+  -- 8. monster voices (O891): the families on opcode 124, a hit of yours (hurt), a hit you take (attack), a death in view,
+  -- an idle growl
+  played = {}
+  now = now + 100000
+  init()
+  local function monster(id, name, x)
+    return { getId = function() return id end, getName = function() return name end, isPlayer = function() return false end,
+      isNpc = function() return false end, isMonster = function() return true end, isLocalPlayer = function() return false end,
+      getPosition = function() return { x = x, y = 100, z = 7 } end, getHealthPercent = function() return 50 end }
+  end
+  local wolf, ghoul = monster(201, 'Wolf', 101), monster(202, 'Ghoul', 104)
+  spectators = { wolf, ghoul }
+  g_map.getCreatureById = function(id) return ({ [201] = wolf, [202] = ghoul })[id] end
+  handlers[g_map].onImpactText(nil, '10', S.MODE.DAMAGE_DEALT, S.TYPE.NORMAL, 10, 0, 201, { x = 101, y = 100, z = 7 })
+  local noFam = 0
+  for _, p in ipairs(played) do if p.file:find('/monsters/', 1, true) then noFam = noFam + 1 end end
+  eq(noFam, 0, 'no family list yet: no monster voice')
+  opcodes[124](nil, 124, { action = 'families', data = { v = 1, f = { beast = { 'wolf' }, undead = { 'ghoul' } } } })
+  eq(getFamily('Wolf'), 'beast', 'the wolf is a beast')
+  now = now + 1000
+  handlers[g_map].onImpactText(nil, '10', S.MODE.DAMAGE_DEALT, S.TYPE.NORMAL, 10, 0, 202, { x = 104, y = 100, z = 7 })
+  eq(played[#played].file:find('monsters/undead_hurt', 1, true) ~= nil, true, 'the ghoul you hit cries out')
+  now = now + 1000
+  handlers[g_map].onImpactText(nil, '7', S.MODE.DAMAGE_RECEIVED, S.TYPE.NORMAL, 7, 0, 0, me)
+  eq(played[#played].file:find('monsters/beast_attack', 1, true) ~= nil, true, 'the nearest one (the wolf) snarls when you are hit')
+  now = now + 2500
+  handlers[Creature].onHealthPercentChange(ghoul, 0)
+  local deathAt = 0
+  for i, p in ipairs(played) do if p.file:find('monsters/undead_death', 1, true) then deathAt = i end end
+  eq(deathAt > 0, true, 'the ghoul dies with an undead cry')
+  local animalCycle
+  for _, c in ipairs(cycles) do if c.ms == 1000 then animalCycle = c.fn end end
+  local n3 = #played
+  for _ = 1, 30 do now = now + 1000; animalCycle() end
+  local idle = false
+  for i = n3 + 1, #played do if played[i].file:find('_idle', 1, true) then idle = true end end
+  eq(idle, true, 'a monster in view growled or moaned within 30 s')
+  terminate()
 end
 
 print(string.format('chaossound_test: %d checks, %d failed', checks, fails))
