@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build the single encrypted client pack (chaos.pack) that the Cinders of Chaos client ships beside the exe.
 
-  python3 -I client/tools/pack_client.py build  GAME_DIR  OUT.pack  [--split-things [--volume-max BYTES]] [--key-env CHAOS_CLIENT_KEY | --key HEX]
+  python3 -I client/tools/pack_client.py build  GAME_DIR  OUT.pack  [--split-things [--volume-max BYTES]] [--require-pair N]
+                                             [--key-env CHAOS_CLIENT_KEY | --key HEX]
   python3 -I client/tools/pack_client.py unpack OUT.pack  DEST_DIR [--key-env ... | --key ...]
   python3 -I client/tools/pack_client.py verify OUT.pack  GAME_DIR [--key-env ... | --key ...]
 
@@ -33,6 +34,15 @@ under its GCM tag. The engine mounts the volumes from disk (PHYSFS_mount), so th
 only when it draws them: the pair (1.93 GB at pair 106) is no longer part of the pack's RAM buffer. This tool does not
 encrypt the volumes: an encrypt_pair build has already turned the dat and the shards into pair files (encrypt_pair.py,
 O827); another build ships them readable. unpack and verify read the volumes beside the pack.
+
+The encrypted pair in the volumes (O904): encrypt_pair.py encrypt-dir runs on data/things/<version> first, then build
+--split-things stores the pair files (CHPR, 64 KB AES-256-GCM chunks) in the volumes as they are. A volume member is
+stored, so PhysFS seeks straight into it, and the engine's Reader (base patches 0223 / 0227 / 0228) reads a sprite by
+decrypting only the chunk that holds it: the volumes stay on disk, nothing is decrypted at start but the dat. Build
+prints what it packed ("sprite pair: N pair files of pair P" or "sprite pair: N plain files"); --require-pair N
+refuses the build unless every .dat and .spr under data/things/ (shards included) is a pair file of pair N, so a
+release whose exe was built with CHAOS_REQUIRE_PAIR_KEY=ON never ships a plain or a mixed pair (windows-package.yml
+input encrypt_pair passes it). Without the flag a plain pair packs as before.
 """
 import argparse
 import hashlib
@@ -82,6 +92,11 @@ THINGS_HEADER = "chaos-things 1"
 VOLUME_MAX = 1 << 30  # default size of a volume
 VOLUME_HARD_MAX = (1 << 31) - 1  # the engine refuses a listed size of 2 GiB or more (no Zip64, the launcher's limit)
 MAX_VOLUMES = 99
+
+# O904: the pair files of encrypt_pair.py (O827) under data/things/: magic and version of their 64 byte header
+PAIR_MAGIC = b"CHPR"
+PAIR_VERSION = 1
+PAIR_SUFFIXES = (".dat", ".spr")
 
 
 def _hkdf_sha256(ikm, salt, info, length):
@@ -289,6 +304,53 @@ def header_mismatches(zip_bytes):
     return bad
 
 
+def pair_files(entries):
+    """O904: the sprite pair files among (arc, path) entries: every .dat and .spr under data/things/ (the shards of
+    0048 included). Returns (encrypted [(arc, pair number)], plain [arc]). A file is encrypted when its first bytes are
+    a pair file header of version 1 (encrypt_pair.py); anything else is plain."""
+    enc, plain = [], []
+    for arc, src in entries:
+        if not arc.startswith(THINGS_PREFIX) or not arc.lower().endswith(PAIR_SUFFIXES):
+            continue
+        if isinstance(src, bytes):
+            head = src[:12]
+        else:
+            with open(src, "rb") as fh:
+                head = fh.read(12)
+        if len(head) == 12 and head[:4] == PAIR_MAGIC and head[4] == PAIR_VERSION:
+            enc.append((arc, struct.unpack("<I", head[8:12])[0]))
+        else:
+            plain.append(arc)
+    return enc, plain
+
+
+def pair_problems(entries, pair):
+    """O904 (--require-pair N): why the pair files are not all encrypted for pair N; [] when they are."""
+    enc, plain = pair_files(entries)
+    problems = []
+    if not enc and not plain:
+        problems.append("no .dat or .spr under %s" % THINGS_PREFIX)
+    for arc in plain:
+        problems.append("%s is plain (run encrypt_pair.py encrypt-dir first)" % arc)
+    for arc, number in enc:
+        if number != pair:
+            problems.append("%s is encrypted for pair %d, not %d" % (arc, number, pair))
+    return problems
+
+
+def pair_summary(entries):
+    """the one line build prints about the sprite pair it packed"""
+    enc, plain = pair_files(entries)
+    if not enc and not plain:
+        return "sprite pair: none under %s" % THINGS_PREFIX
+    if not plain:
+        pairs = sorted({n for _, n in enc})
+        return "sprite pair: %d pair files of pair %s (encrypted, CHPR)" % (len(enc), ", ".join(map(str, pairs)))
+    if not enc:
+        return "sprite pair: %d plain files (readable without a key)" % len(plain)
+    return "sprite pair: MIXED, %d pair files and %d plain files" % (len(enc), len(plain))
+
+
 def encrypt_pack(plaintext, client_key, is_dev=False):
     """plaintext (the ZIP) -> pack: zlib level 9, nonce = HMAC(nonce key, the zlib stream), AES-256-GCM."""
     enc_key, nonce_key = derive_keys(client_key)
@@ -337,10 +399,15 @@ def _cmd_build(args):
     key, is_dev = _resolve_key(args)
     things_list = None
     volumes = []
+    entries = collect_entries(args.game_dir, args.extra or ())
+    if args.require_pair is not None:
+        bad = pair_problems(entries, args.require_pair)
+        if bad:
+            sys.exit("--require-pair %d (O904): %d problems, first: %s" % (args.require_pair, len(bad), bad[0]))
     if args.split_things:
         out_dir = os.path.dirname(os.path.abspath(args.out))
         try:
-            plan = plan_volumes(collect_entries(args.game_dir, args.extra or ()), args.volume_max)
+            plan = plan_volumes(entries, args.volume_max)
         except ValueError as e:
             sys.exit("the sprite pair volumes (O901): %s" % e)
         if not plan:
@@ -373,6 +440,7 @@ def _cmd_build(args):
           (args.out, len(pack), len(zip_bytes), "DEVELOPMENT" if is_dev else "build", digest))
     for name, size, count in volumes:
         print("%s: %d bytes, %d files of %s (store-only ZIP, read from disk)" % (name, size, count, THINGS_PREFIX))
+    print(pair_summary(entries))
 
 
 def _read_pack_zip(args):
@@ -473,6 +541,9 @@ def main():
                    help="O901: leave %s out of the pack, write it beside OUT as chaos_things_NN.pack volumes" %
                    THINGS_PREFIX)
     b.add_argument("--volume-max", type=int, default=VOLUME_MAX, help="bytes per volume (default 1 GiB, under 2 GiB)")
+    b.add_argument("--require-pair", type=int, metavar="N",
+                   help="O904: refuse unless every .dat / .spr under %s is a pair file of pair N (encrypt_pair.py)" %
+                   THINGS_PREFIX)
     add_key(b)
     b.set_defaults(func=_cmd_build)
 

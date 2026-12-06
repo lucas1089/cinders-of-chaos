@@ -1038,7 +1038,13 @@ jobs:
           # absent, matching an allow_dev_key exe); then strip the loose tree, leaving the exe, its DLLs, chaos.pack and
           # the sprite pair volumes beside it (O901: --split-things, chaos_things_NN.pack, read from disk by the game)
           mkdir packout
-          python3 -I chaos/client/tools/pack_client.py build "$P/client" packout/chaos.pack --split-things
+          # O904: an encrypt_pair build packs only pair files of its pair into the volumes (a plain or mixed pair stops here)
+          pairflag=()
+          if [ "$ENCRYPT_PAIR" = true ]; then
+            pairflag=(--require-pair "$(python3 -I chaos/server/tools/client_pair.py assets)")
+          fi
+          python3 -I chaos/client/tools/pack_client.py build "$P/client" packout/chaos.pack --split-things \
+            ${pairflag[@]+"${pairflag[@]}"}
           rm -rf "$P/client/init.lua" "$P/client/data" "$P/client/modules" "$P/client/mods" "$P/client/layouts"
           mv packout/* "$P/client/"
           rmdir packout
@@ -1094,7 +1100,13 @@ jobs:
             if [ "$rc" -eq 2 ]; then rm -f "$C/CindersLauncher.exe"; elif [ "$rc" -ne 0 ]; then exit "$rc"; fi
             # O901: the sprite pair as volumes beside the pack (chaos_things_NN.pack), mounted from disk by the game
             mkdir "$C-packout"
-            python3 -I chaos/client/tools/pack_client.py build "$C" "$C-packout/chaos.pack" --split-things
+            # O904: an encrypt_pair build packs only pair files of its pair into the volumes (a plain or mixed pair stops here)
+            pairflag=()
+            if [ "$ENCRYPT_PAIR" = true ]; then
+              pairflag=(--require-pair "$(python3 -I chaos/server/tools/client_pair.py assets)")
+            fi
+            python3 -I chaos/client/tools/pack_client.py build "$C" "$C-packout/chaos.pack" --split-things \
+              ${pairflag[@]+"${pairflag[@]}"}
             rm -rf "$C/init.lua" "$C/data" "$C/modules" "$C/mods" "$C/layouts"
             mv "$C-packout"/* "$C/"
             rmdir "$C-packout"
@@ -1155,9 +1167,15 @@ jobs:
           set -euo pipefail
           # The zips are made side by side, each uploaded as soon as it is done. Level 1 (the files inside are the
           # same at any level): the encrypted chaos.pack and archives do not compress, the rest barely gains from -9.
-          # The sprite pair volumes chaos_things_NN.pack (O901) are plain store-only ZIPs: zip compresses them here.
+          # The sprite pair volumes chaos_things_NN.pack (O901) are store-only ZIPs: zip compresses a plain pair here
+          # (about 0.24 of its size at level 1). With encrypt_pair they hold pair files (O904), which do not compress:
+          # every .pack is stored then, so zip does not spend minutes deflating 2 GB of ciphertext for nothing.
+          stored=chaos.pack:.zip:.gz:.xz:.7z
+          if [ "$ENCRYPT_PAIR" = true ]; then
+            stored=.pack:.zip:.gz:.xz:.7z
+          fi
           pack() {  # zip name, folder
-            zip -qr -1 -n chaos.pack:.zip:.gz:.xz:.7z "$1" "$2"
+            zip -qr -1 -n "$stored" "$1" "$2"
             ls -la "$1"
             gh release upload "$PKG_TAG" "$1" -R "$GITHUB_REPOSITORY" --clobber
           }
@@ -1525,7 +1543,13 @@ jobs:
           # $ORIGIN/lib); no BUILD_INFO.txt or README.txt in the folder.
           # O901: the sprite pair as volumes beside the pack (chaos_things_NN.pack), mounted from disk by the game
           mkdir "$P-packout"
-          python3 -I chaos/client/tools/pack_client.py build "$P" "$P-packout/chaos.pack" --split-things
+          # O904: an encrypt_pair build packs only pair files of its pair into the volumes (a plain or mixed pair stops here)
+          pairflag=()
+          if [ "$ENCRYPT_PAIR" = true ]; then
+            pairflag=(--require-pair "$(python3 -I chaos/server/tools/client_pair.py assets)")
+          fi
+          python3 -I chaos/client/tools/pack_client.py build "$P" "$P-packout/chaos.pack" --split-things \
+            ${pairflag[@]+"${pairflag[@]}"}
           rm -rf "$P/init.lua" "$P/data" "$P/modules" "$P/mods" "$P/layouts" "$P/README.txt"
           mv "$P-packout"/* "$P/"
           rmdir "$P-packout"

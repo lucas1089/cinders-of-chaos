@@ -1207,6 +1207,32 @@ everything writable. Nothing in the folder opens in a text or sprite editor.
   two packages brings them into RAM until the next package (the phone's way, unpacking verified blobs to plain files on
   disk, `0167`, would fix it); the Unity player's fallback that reads the pair from `chaos.pack` (`PackReader`) does not
   read the volumes (its own encrypted pair from the launcher is its main source). Not built or run in a package here.
+- **The encrypted pair in the volumes (O904, no new engine patch).** The two halves already fit: `windows-package.yml`
+  with `encrypt_pair` runs `encrypt_pair.py encrypt-dir` on `data/things/1098` before `pack_client.py build
+  --split-things`, so the volumes store the pair files (CHPR, 64 KB AES-256-GCM chunks) byte for byte, and the engine
+  reads them as it reads any pair file: `chaospairglue::open` (`0223`) opens a PhysFS handle on the volume member, and the
+  `Reader` (`0223`, `0227`, `0228`) seeks to a chunk and decrypts only the chunks a sprite lies in, keeping four (256 KB).
+  A stored member costs PhysFS a plain seek in the volume file. Nothing is decrypted at start but the dat (16.5 MB at
+  pair 106, read whole for `loadDat` as before). What O904 adds: `pack_client.py build --require-pair N` (the workflows
+  pass it with `encrypt_pair`: a plain or mixed pair, or pair files of another pair, stop the build instead of shipping a
+  client that refuses its own pair), a summary line from every build (`sprite pair: N pair files of pair P` / `N plain
+  files` / `MIXED`), and the release zips store every `.pack` with `encrypt_pair` (ciphertext does not compress). Tests:
+  `pack_client_test.py` (a real shard set encrypted with `encrypt-dir`, packed into volumes, every sprite record read
+  through the volume file with at most two 4 KB chunks decrypted, random ranges, a wrong key, unpack and verify, the
+  refusals of `--require-pair`), `client/tools/pair_volume_physfs_test.cpp` (the sample of `pack_client_test.py
+  --pair-sample DIR [MB]` mounted in PhysFS 3.0.2 as `0240` mounts it and read through the real `Reader`: whole and
+  random reads, two threads on one Reader, a wrong key, resident memory; also under ASan / UBSan) and
+  `publish_client_update_test.py` (an encrypted split package: the launcher gets the volumes, the Lua updater the
+  encrypted shards of the index). **Measured** (this machine, Xeon 2.3 GHz with AES-NI, OpenSSL 3.0, PhysFS 3.0.2, a
+  300 MB sample in 3 volumes): decrypt through PhysFS about 3 GB/s, 19-27 microseconds per 64 KB chunk including the
+  read; peak RSS 8 MB, +3 MB while the whole 300 MB were read. A sprite record is 0.1-4 KB, so a chunk serves dozens of
+  sprites and the sprite cache keeps the decoded ones: the decrypt cost per frame is negligible. **Download:** the
+  launcher serves native blobs raw, so a plain split pair and an encrypted one download the same (pair 106: 2.04 GB;
+  CHPR adds 16 bytes per 64 KB chunk and 64 per file, about 0.5 MB). Only the release zips differ: they deflate a plain
+  pair (spr to about 24% at zip level 1, 18% at zlib 9, measured on pair 106) but not an encrypted one, about 1.5 GB more
+  for the full zip. So with the volumes, encryption no longer costs the launcher anything, and it is off only because it
+  needs the owner's key on the VPS first (server/README.md "Sprite key on the server (O827)", "The pair volumes and the
+  key (O904)"). Not built or run in a package, not run on Windows, no client has logged in with a key.
 - **Updater.** The signed updater is unchanged in shape (`MANIFEST.md` "Signed updater"): the manifest lists the same
   logical files (built from the assembled tree, before packing), the client hashes the files it sees **through the
   pack**, downloads only the changed ones into `chaos_update/files/` in the write dir, and that folder is mounted in

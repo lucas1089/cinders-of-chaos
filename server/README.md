@@ -42887,6 +42887,34 @@ request, the wrap and the fingerprint equal the client's bytes, the request pars
 `0001`-`0097` to the base tree; the changed files pass `g++ -fsyntax-only` there. The engine was not built and linked,
 and no client has logged in through it yet.
 
+### The pair volumes and the key (O904)
+
+Since O901 the Windows and Linux packages carry the sprite pair beside `chaos.pack` as store-only volumes
+(`chaos_things_NN.pack`, read from disk). With `encrypt_pair` the volumes hold the pair files themselves: the workflow
+encrypts `data/things/1098` first, then `pack_client.py build --split-things --require-pair N` packs them and stops when
+one file is plain, mixed or of another pair. The client reads them on demand through PhysFS, 64 KB at a time (no new
+engine patch; client/BASE.md "Client packs", "The encrypted pair in the volumes (O904)"). The launcher downloads the same
+2.04 GB either way (it serves the volumes raw); only the release zips grow, by about 1.5 GB, since ciphertext does not
+compress. Without a key the build works as before, with a readable pair.
+
+**Passos do dono (pt-BR).** Ligar a criptografia das sprites numa release:
+1. Na sua máquina (não na VPS): `python3 -I client/tools/encrypt_pair.py keygen pair_N.key`, com N o par do client
+   (`python3 -I server/tools/client_pair.py assets`). Guarde uma cópia fora da VPS e fora do repositório.
+2. Instalar a chave na VPS: no app admin, aba Comandos > Ações rápidas > Cliente e site > cartão Chave das sprites >
+   Gravar chave (o número do par e os 64 dígitos; volta só a impressão digital). Precisa do APK com o cartão
+   (Config > Atualização do app). Pelo shell, só se o app não der: `read -rs K; printf '%s\n' "$K" | sudo
+   /opt/chaos/repo/server/deploy/chaos-ctl.sh pair-key-install N`.
+3. Conferir: no mesmo cartão, Ver chaves; a impressão digital tem de ser a de `encrypt_pair.py fingerprint --key-file
+   pair_N.key`. Pelo shell: `sudo .../chaos-ctl.sh pair-key-status`.
+4. No GitHub: Settings > Secrets and variables > Actions > secret `CHAOS_PAIR_KEY` com os mesmos 64 dígitos.
+5. Rodar o workflow Windows package com `encrypt_pair` marcado. O build para sozinho se algum arquivo do par sair sem
+   criptografia ("--require-pair").
+6. Publicar como sempre: app admin, Comandos > Ações rápidas > Cliente e site > Site e update do client > Publicar update
+   do client (shell: `chaos-ctl.sh publish-update winpkg-N`). Depois, no cartão Chave das sprites, Proteções do cliente
+   mostra `pair_key` ligado.
+Sem a chave instalada na VPS (passo 2) os clientes dessa release não entram (o login para com uma mensagem): instale antes de publicar. Trocar a chave
+de um par exige um cliente novo.
+
 ## Raising the cost of a memory dump (O828) (client base patches 0225-0229, `data/scripts/chaos/playintegrity*.lua`, `deploy/play_integrity_verify.py`, `chaos-ctl.sh hardening-status`, `client/tools/pair_watermark.py`, `client/tools/hardening_manifest.py`)
 
 **O que isto faz.** O O827 tirou as sprites legíveis da pasta do cliente. Mas, com o jogo aberto, a chave da pasta
