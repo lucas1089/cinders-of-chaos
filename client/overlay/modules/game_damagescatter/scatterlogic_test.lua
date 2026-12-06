@@ -182,7 +182,9 @@ eq(({ L.pickImpact({}, on, p1, 0, L.newRng(4), 0, L.MODE.EXP_OTHERS) })[4], 0, '
 local n = { L.pickImpact({}, on, p1, 0, L.newRng(4), 0, L.MODE.DAMAGE_DEALT) }
 local c = { L.pickImpact({}, on, p1, 0, L.newRng(4), 1, L.MODE.DAMAGE_DEALT) }
 eq(math.abs(c[3] - n[3] * L.CRIT_SPEED) < 1e-9, true, 'a crit is slower by CRIT_SPEED')
-eq(c[1] == n[1] and c[4] == n[4], true, 'a crit keeps the same shift and drift')
+eq(c[1] == n[1], true, 'a crit keeps the same shift')
+eq(math.abs(c[4]) > math.abs(n[4]) and (c[4] > 0) == (n[4] > 0), true, 'a crit pulls further to the same side (O877)')
+eq(c[5] < n[5], true, 'a crit rises higher (O877)')
 eq(n[3] * L.CRIT_SPEED >= 0.5 and (1 + L.STRENGTH[3].speed) <= 2, true, 'speeds stay inside the engine clamp')
 local m = { L.pickImpact({}, on, nil, 0, L.newRng(4), 0, 21) }
 eq(#m, 5, 'a missing position still rolls')
@@ -195,6 +197,95 @@ eq(pa[1] == pb[1] and pa[2] == pb[2] and pa[3] == pb[3], true, 'pickImpact shift
 -- the follow option: on unless explicitly off
 eq(L.attachedWanted(true), true, 'attached on'); eq(L.attachedWanted(nil), true, 'attached by default')
 eq(L.attachedWanted(false), false, 'attached off'); eq(L.attachedWanted(0), true, 'attached: only false turns it off')
+
+-- O877: up and a little to the side, the side alternating hit by hit, the crit further
+local st = {}
+eq(L.nextSide(st), 1, 'first hit pulls right'); eq(L.nextSide(st), -1, 'second left'); eq(L.nextSide(st), 1, 'third right')
+for level = 1, L.LEVELS do
+  local s = L.STRENGTH[level]
+  eq(s.driftMin > 0 and s.driftMin < s.driftX, true, 'driftMin inside the drift, level ' .. level)
+  local rs = L.newRng(level * 13)
+  for i = 1, 300 do
+    local side = (i % 2 == 0) and -1 or 1
+    local sx, sy = L.rollDrift(level, rs, side)
+    if (sx > 0) ~= (side > 0) or math.abs(sx) < s.driftMin or math.abs(sx) > s.driftX then
+      eq(sx, 'within ' .. s.driftMin .. '..' .. s.driftX .. ' on side ' .. side, 'side drift level ' .. level)
+    end
+    if -sy < s.riseMin or -sy > s.riseMax then eq(sy, 'rise in range', 'rise level ' .. level) end
+  end
+end
+eq(L.CRIT_DRIFT > 1 and L.CRIT_DRIFT <= 2, true, 'the crit drifts a bit more, not wildly')
+eq(L.CRIT_RISE >= 1 and L.CRIT_RISE <= 1.5, true, 'the crit rises a bit higher')
+-- stacked hits on one square fan out: consecutive hits pull to opposite sides, the two texts of one hit share it
+local gf, rf = {}, L.newRng(5)
+local prev
+for i = 1, 20 do
+  local h1 = { L.pickImpact(gf, on, p1, i * 200, rf, 0, L.MODE.DAMAGE_DEALT) }
+  local h2 = { L.pickImpact(gf, on, p1, i * 200 + 10, rf, 0, L.MODE.DAMAGE_DEALT) }
+  eq(h1[4], h2[4], 'one hit, one side ' .. i)
+  if prev then eq((h1[4] > 0) ~= (prev > 0), true, 'the next hit pulls to the other side ' .. i) end
+  eq(math.abs(h1[4]) >= L.STRENGTH[on.level].driftMin, true, 'every hit pulls to the side ' .. i)
+  prev = h1[4]
+end
+-- the crit stays inside the engine's reach: driftX * CRIT_DRIFT is a handful of pixels
+eq(L.STRENGTH[L.LEVELS].driftX * L.CRIT_DRIFT <= 48, true, 'the widest crit pull stays near its creature')
+
+-- O877 pixel number fonts
+local all = function() return true end
+local none = function() return false end
+local NF = L.NUMBER_FONTS
+eq(L.pixelStyle(0, L.MODE.DAMAGE_DEALT, 180), NF.damage, 'a plain hit: damage font')
+eq(select(2, L.pixelStyle(0, L.MODE.DAMAGE_DEALT, 180)), false, 'the damage font keeps the element colour')
+eq(L.pixelStyle(0, L.MODE.DAMAGE_RECEIVED, 198), NF.damage, 'a fire hit: damage font in its colour')
+eq(L.pixelStyle(1, L.MODE.DAMAGE_OTHERS, 180), NF.critical, 'a crit: critical font')
+eq(select(2, L.pixelStyle(1, L.MODE.DAMAGE_DEALT, 180)), true, 'the crit font turns the text white')
+eq(L.pixelStyle(0, L.MODE.HEAL, 35), NF.heal, 'a heal: heal font')
+eq(L.pixelStyle(1, L.MODE.HEAL, 35), NF.heal, 'a critical heal stays a heal')
+eq(L.pixelStyle(0, L.MODE.HEAL_OTHERS, 35), NF.heal, 'the others heal: heal font')
+eq(L.pixelStyle(0, L.MODE.MANA, 5), NF.mana, 'mana: mana font')
+eq(L.pixelStyle(4, L.MODE.HEAL, 5), NF.heal, 'a heal mode wins over the mana type')
+eq(L.pixelStyle(3, L.MODE.DAMAGE_RECEIVED, 5), NF.mana, 'a mana drain: mana font')
+eq(L.pixelStyle(2, L.MODE.DAMAGE_DEALT, 30), NF.poison, 'a green tick: poison font')
+eq(L.pixelStyle(2, L.MODE.DAMAGE_DEALT, { r = 0, g = 255, b = 0, a = 255 }), NF.poison, 'a Color table')
+eq(L.pixelStyle(2, L.MODE.DAMAGE_DEALT, 198), NF.burn, 'an orange tick: burn font')
+eq(L.pixelStyle(2, L.MODE.DAMAGE_DEALT, 35), NF.damage, 'another tick: damage font in its colour')
+eq(select(2, L.pixelStyle(2, L.MODE.DAMAGE_DEALT, 35)), false, 'another tick keeps its colour')
+eq(L.pixelStyle(0, L.MODE.EXP, 215), NF.damage, 'experience: damage font in its white')
+eq(L.pixelStyle(0, 99, 215), nil, 'an unknown mode is left alone')
+eq(L.tickElement(180), nil, 'red is no tick element')
+eq(L.tickElement({ r = 255, g = 153, b = 0 }), 'burn', 'orange table')
+local r_, g_, b_ = L.rgb(215)
+eq(r_ == 255 and g_ == 255 and b_ == 255, true, 'palette byte 215 is white')
+r_, g_, b_ = L.rgb(30)
+eq(r_ == 0 and g_ == 255 and b_ == 0, true, 'palette byte 30 is the poison green')
+local font, col = L.styleFor(1, L.MODE.DAMAGE_DEALT, 180, true, all)
+eq(font, NF.critical, 'styleFor: crit font'); eq(col, L.WHITE, 'styleFor: white')
+font, col = L.styleFor(0, L.MODE.DAMAGE_DEALT, 180, true, all)
+eq(font, NF.damage, 'styleFor: damage font'); eq(col, nil, 'styleFor: colour kept')
+font, col = L.styleFor(1, L.MODE.DAMAGE_DEALT, 180, false, all)
+eq(font, 'chaos-display-16px', 'old fonts when the switch is off'); eq(col, nil, 'old fonts keep the colour')
+font, col = L.styleFor(2, L.MODE.DAMAGE_DEALT, 30, true, function(n) return n ~= NF.poison end)
+eq(font, 'chaos-outline-11px', 'a missing pixel font falls back to the old one'); eq(col, nil, 'and keeps the colour')
+eq(L.styleFor(0, L.MODE.DAMAGE_DEALT, 180, true, none), nil, 'nothing loaded: stock font')
+eq(L.pixelWanted(nil), true, 'new fonts by default'); eq(L.pixelWanted(false), false, 'turned off')
+eq(L.pixelWanted('false'), false, 'off as read back from g_settings'); eq(L.pixelWanted(true), true, 'on')
+local names = {}
+for _, n in pairs(NF) do
+  eq(n:match('^chaos%-number%-%a+%-%d+px$') ~= nil, true, 'font name ' .. n)
+  names[n] = true
+end
+eq(NF.poison ~= NF.heal and NF.critical ~= NF.burn, true, 'poison, heal, crit and burn each their own font')
+-- every font the module names is a file the generator made
+local fdir = dir .. '../../data/fonts/numbers/'
+for n in pairs(names) do
+  local fh = io.open(fdir .. n .. '.otfont', 'r')
+  eq(fh ~= nil, true, 'the font file of ' .. n)
+  if fh then
+    local text = fh:read('*a')
+    fh:close()
+    eq(text:match('name: ([%w%-]+)'), n, 'the .otfont name of ' .. n)
+  end
+end
 
 print(string.format('scatterlogic_test: %d checks, %d failed', checks, fails))
 os.exit(fails == 0 and 0 or 1)

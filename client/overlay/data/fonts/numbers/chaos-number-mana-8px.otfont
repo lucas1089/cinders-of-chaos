@@ -1,0 +1,12 @@
+// Cinders of Chaos (O877): a floating number font of game_damagescatter, made by
+// client/tools/gen_number_fonts.py from client/tools/number_fonts/mana_8 (CC0 1.0, docs/CREDITS.md).
+// Do not edit: run the generator.
+Font
+  name: chaos-number-mana-8px
+  texture: chaos-number-mana-8px
+  height: 14
+  glyph-size: 12 14
+  first-glyph: 32
+  y-offset: 0
+  spacing: -3 0
+  space-width: 7

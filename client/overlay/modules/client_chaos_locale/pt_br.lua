@@ -553,6 +553,8 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Subtle"] = "Sutil",
   ["The numbers above the map spread out a little, each hit with its own shift and speed, so an area hit or a group hunt stays readable. Saved for this character."] = "Os números acima do mapa se espalham um pouco, cada golpe com seu próprio deslocamento e velocidade, para que dano em área ou caçada em grupo continue legível. Salvo para este personagem.",
   ["Wide"] = "Ampla",
+  ["Pixel number fonts"] = "Fontes de pixel nos números",
+  ["Damage, critical, healing, mana, poison and burn numbers each in their own pixel font. Unchecked, the numbers use the fonts of before."] = "Números de dano, crítico, cura, mana, veneno e queimadura, cada um com sua fonte de pixel. Desmarcado, os números usam as fontes de antes.",
   -- base patch 0100: Options > Interface (game_damagescatter applies it)
   ["Damage numbers follow the creature"] = "Números de dano seguem a criatura",
   ["When checked, a damage, healing or experience number moves with\nthe creature it belongs to while it floats up. Unchecked, it stays\nover the square where the hit landed."] = "Marcado, um número de dano, cura ou experiência acompanha a\ncriatura a que pertence enquanto sobe. Desmarcado, ele fica\nsobre o quadrado onde o golpe acertou.",

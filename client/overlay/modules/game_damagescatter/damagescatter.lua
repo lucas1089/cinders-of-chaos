@@ -10,6 +10,9 @@
 -- one for critical hits) and turns on GameChaosAttachedImpactText (numbers follow their creature) at every game start
 -- when the option Options > Interface "Damage numbers follow the creature" is on. Other animated texts (the server's
 -- labels) still come through g_map.onAnimatedText and keep the shift and speed only.
+-- O877 (client/MANIFEST.md "Pixel number fonts (O877)"): the numbers take the pixel fonts of data/fonts/numbers (one per
+-- number type, white text where the font carries its colour; switch: the window's checkbox, g_settings
+-- chaosPixelNumberFonts, default on), and every hit pulls a little to the side, the side alternating hit by hit.
 local L = DamageScatterLogic
 
 local window
@@ -19,6 +22,24 @@ local charKey = nil
 local group = {}
 local rng = L.newRng(1)
 local warned = false
+-- O877: the pixel number fonts (one switch for the client, g_settings key L.PIXEL_KEY, default on)
+local pixelFonts = L.PIXEL_DEFAULT
+
+local function loadPixel()
+  local ok, v = pcall(g_settings.getBoolean, L.PIXEL_KEY, L.PIXEL_DEFAULT)
+  if ok then
+    pixelFonts = L.pixelWanted(v)
+  else
+    pixelFonts = L.PIXEL_DEFAULT
+  end
+end
+
+-- the window's checkbox (and a later Options entry): the pixel fonts on or off, kept for the whole client
+function setPixelFonts(value)
+  pixelFonts = value and true or false
+  pcall(g_settings.set, L.PIXEL_KEY, pixelFonts)
+  pcall(g_settings.save)
+end
 
 local function alive(w)
   return w and not w:isDestroyed()
@@ -48,8 +69,10 @@ end
 -- base patch 0100: every damage, heal, mana and experience number, before it is put on the map; never cancels
 local function onImpactText(thing, text, mode, typeId, value, percent, creatureId, pos)
   if not thing then return false end
-  local font = L.fontFor(typeId, fontExists)
+  local colour = thing.getColor and thing:getColor() or nil
+  local font, white = L.styleFor(typeId, mode, colour, pixelFonts, fontExists)
   if font and thing.setFont then thing:setFont(font) end
+  if white and thing.setColor then thing:setColor(white) end
   if settings.enabled and thing.setScatter and thing.setSpeedScale then
     local dx, dy, speed, sx, sy = L.pickImpact(group, settings, pos, g_clock.millis(), rng, typeId, mode)
     if dx then
@@ -83,6 +106,8 @@ end
 local function sync()
   if not alive(window) then return end
   window:recursiveGetChildById('enabledBox'):setChecked(settings.enabled)
+  local pixelBox = window:recursiveGetChildById('pixelBox')
+  if pixelBox then pixelBox:setChecked(pixelFonts) end
   local combo = window:recursiveGetChildById('levelCombo')
   combo.syncing = true
   combo:setCurrentIndex(settings.level)
@@ -167,7 +192,8 @@ local function onGameEnd()
 end
 
 function init()
-  rng = L.newRng((os.time() % 100000) * 1000 + g_clock.millis() % 1000)
+  loadPixel()
+  rng =L.newRng((os.time() % 100000) * 1000 + g_clock.millis() % 1000)
   handlers.game = { onGameStart = onGameStart, onGameEnd = onGameEnd }
   connect(g_game, handlers.game)
   handlers.map = { onAnimatedText = onAnimatedText, onImpactText = onImpactText }
