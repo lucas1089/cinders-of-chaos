@@ -164,6 +164,7 @@ local function goalsOf(player)
 	end
 	return I.goals(entries, I.all or {}, cfg)
 end
+I.goalsOf = goalsOf -- O890: the quest guide wisp (questguide.lua) takes the first goal
 
 local function sendGoals(player, force)
 	local list = goalsOf(player)

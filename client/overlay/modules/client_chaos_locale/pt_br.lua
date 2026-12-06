@@ -7970,5 +7970,13 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Your points here this week: %s"] = "Seus pontos aqui nesta semana: %s",
   ["Your side"] = "Seu lado",
   ["Zone %d"] = "Zona %d",
+  -- game_questguide (O890, base patch 0230)
+  ["Quest guide"] = "Guia de missão",
+  ["Quest guide after level 50"] = "Guia de missão depois do nível 50",
+  ["A small ember wisp floats ahead of you on the way to your quest target: the main quest step, else a quest of the map.\nCtrl+click a marker or a place on the minimap to follow it instead. Shown below level 50."] = "Uma pequena centelha de brasa flutua à sua frente no caminho do alvo da missão: o passo da missão principal, senão uma missão do mapa.\nCtrl+clique num marcador ou num lugar do minimapa para segui-lo. Aparece abaixo do nível 50.",
+  ["Keeps the quest guide after level 50."] = "Mantém o guia de missão depois do nível 50.",
+  -- game_spellbook spell preview (O890)
+  ["Grid"] = "Grade",
+  ["Switch between the spell playing on a small stage and its plain area grid."] = "Alterna entre a magia tocando num pequeno palco e a grade simples da área.",
 }
 return ChaosLocaleStrings['pt-BR']

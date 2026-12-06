@@ -1,0 +1,94 @@
+# Chaos: the quest guide option (O890; client/BASE.md "0230"; mods/client_settings/classes/dataset.lua, options/interface.otui;
+# after 0001-0229). Lua and OTUI only, no engine code: the overlay module game_questguide draws a small ember wisp ahead of the
+# character toward the current quest target (server questguide.lua, opcode 123) and reads these two options.
+#  * dataset.lua: `questGuide` (default on: the wisp below level 50) and `questGuideAlways` (default off: also after level 50);
+#    each apply tells game_questguide (`onOption(name, value)`), which tells the server to send targets or to stop.
+#  * options/interface.otui: a panel of two checkboxes, "Quest guide" and "Quest guide after level 50", under the panel of
+#    "Show the whole menu" and "Remember open backpacks"; pt-BR in client_chaos_locale.
+# Without the patch the guide shows below level 50 (the module's default). Not run in a client; goes live with the next client build.
+diff -ruN a/mods/client_settings/classes/dataset.lua b/mods/client_settings/classes/dataset.lua
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2354,6 +2354,24 @@
+     end,
+   },
+ 
++  -- Chaos (base patch 0230, O890): the quest guide wisp (game_questguide): on below level 50, and after it with the second
++  questGuide = {
++    value = true,
++    apply = function(value)
++      local m = modules.game_questguide
++      if m and m.onOption then m.onOption('questGuide', value) end
++      return true
++    end,
++  },
++  questGuideAlways = {
++    value = false,
++    apply = function(value)
++      local m = modules.game_questguide
++      if m and m.onOption then m.onOption('questGuideAlways', value) end
++      return true
++    end,
++  },
++
+   -- Chaos (base patch 0186, O411): streamer mode and cinema mode (overlay module client_chaos_streamer). Streamer
+   -- mode hides private message text, the character name in the window title, the login fields, the other characters of
+   -- the list and server addresses; Ctrl+Shift+S. Cinema mode (Ctrl+Shift+H) hides the interface around the map.
+diff -ruN a/mods/client_settings/options/interface.otui b/mods/client_settings/options/interface.otui
+--- a/mods/client_settings/options/interface.otui
++++ b/mods/client_settings/options/interface.otui
+@@ -769,6 +769,54 @@
+           local value = modules.client_settings.getOption('rememberBackpacks')
+           self:setChecked(value ~= false)
+ 
++    FlatPanel
++      // Chaos (base patch 0230, overlay module game_questguide, O890): the quest guide wisp
++      size: 505 41
++      anchors.top: prev.bottom
++      anchors.right: parent.right
++      anchors.left: parent.left
++      margin-top: 5
++      margin-left: 4
++      margin-right: 4
++
++      SettingsCheckBox
++        id: questGuide
++        size: 12 12
++        !text: tr('Quest guide')
++        font: $var-cip-font
++        text-auto-resize: true
++        color: $var-text-cip-color
++        text-offset: 14 -2
++        anchors.left: parent.left
++        anchors.top: parent.top
++        margin-top: 5
++        margin-left: 4
++        image-source: /images/ui/checkbox
++        image-clip: 0 0 12 12
++        !tooltip: tr('A small ember wisp floats ahead of you on the way to your quest target: the main quest step, else a quest of the map.\nCtrl+click a marker or a place on the minimap to follow it instead. Shown below level 50.')
++        @onSetup: |
++          local value = modules.client_settings.getOption('questGuide')
++          self:setChecked(value ~= false)
++
++      SettingsCheckBox
++        id: questGuideAlways
++        size: 12 12
++        !text: tr('Quest guide after level 50')
++        font: $var-cip-font
++        text-auto-resize: true
++        color: $var-text-cip-color
++        text-offset: 14 -2
++        anchors.left: parent.left
++        anchors.top: questGuide.bottom
++        margin-top: 7
++        margin-left: 4
++        image-source: /images/ui/checkbox
++        image-clip: 0 0 12 12
++        !tooltip: tr('Keeps the quest guide after level 50.')
++        @onSetup: |
++          local value = modules.client_settings.getOption('questGuideAlways')
++          self:setChecked(value == true)
++
+     Button
+       id: resetButton
+       size: 43 20

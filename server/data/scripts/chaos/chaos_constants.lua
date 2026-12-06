@@ -2548,6 +2548,12 @@ Chaos.storage.fxOwner = 7103120
 -- reference server, the base client's ExtendedIds, every Chaos script and every client module (README "Opcode collision
 -- check"; tests/status_vfx_test.lua). No storage, no table.
 ChaosOpcodes.statusVfx = 165
+-- Quest guide wisp (O890; questguide.lua, questguide_core.lua, questguide_config.lua; client game_questguide): client -> server
+-- `hello {on}` / `set {on}`, server -> client `target {x, y, z, n, s}` (or `{}`), the current quest target of the character
+-- (the main quest step's place, else the first quest goal of the map markers). 123 is free in the reference server, the base
+-- client's ExtendedIds, every Chaos script and every client module (README "Opcode collision check"; tests/questguide_test.lua).
+-- No storage, no table.
+ChaosOpcodes.questGuide = 123
 -- Spell ranks (O686 phase 2; spell_ranks_core.lua, spell_ranks_config.lua, spell_ranks.lua, data/lib/chaos_spell_ranks.lua; docs/SPELL_UPGRADES.md):
 -- the rank of every damage and heal spell, earned from the experience of monster kills by the damage share of each spell.
 -- Read only on the wire in this phase: server -> client `state {on, ranks, ...}`, client -> server `open`. 168 is free in the
