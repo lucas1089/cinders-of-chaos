@@ -33,6 +33,47 @@ A.LAYERS = {
 A.ART = { embers_far = 30, embers_near = 12, motes_far = 22, motes_near = 10, dust_far = 40, dust_near = 15 }
 A.MAX_SPECKS_PER_TILE = 55        -- the most any one kind shows in a tile (its two layers together)
 
+-- the map atmosphere's own layers (O895; game_visualfx atmos_logic.lua particles): fireflies (jungle, swamp), falling snow with
+-- a dark shadow under each flake so it reads over white ground (snow), pale motes (crypt, sky, and a few in every dark biome)
+-- and gold motes (heaven). The server never names these kinds (KINDS stays its three); game_visualfx hands the layer names
+-- to ChaosAmbient.setAtmosLayers. Their widgets are made only when one is to be shown. The counts are the prototype's per
+-- view times the dark rule's partsKeep (0.40, sky and heaven 0.60), over the about 3.7 tiles of 512 x 512 px a game window
+-- covers: fireflies 70 x 0.4 = 28 (5 + 3 a tile), snow 260 x 0.4 = 104 (18 + 10), pale motes 40 (7 + 4), gold 70 x 0.6 =
+-- 42 (7 + 4). gen_ambient_art.py draws them; the test compares the numbers.
+A.ATMOS_LAYERS = {
+  { name = 'fireflies_far',  kind = 'fireflies', image = 'firefly_far',  vx = 2,  vy = -2,  sway = 18, swayY = 12, period = 6400, phase = 57,  pulse = 0.85, pulseMs = 2300, max = 0.95 },
+  { name = 'fireflies_near', kind = 'fireflies', image = 'firefly_near', vx = -3, vy = 1,   sway = 26, swayY = 16, period = 5200, phase = 173, pulse = 0.90, pulseMs = 1900, max = 1 },
+  { name = 'snow_far',       kind = 'snow',      image = 'snow_far',     vx = 6,  vy = 22,  sway = 10, swayY = 2,  period = 4600, phase = 29,  pulse = 0,    pulseMs = 1000, max = 0.9 },
+  { name = 'snow_near',      kind = 'snow',      image = 'snow_near',    vx = 10, vy = 38,  sway = 16, swayY = 3,  period = 3400, phase = 251, pulse = 0,    pulseMs = 1000, max = 1 },
+  { name = 'pale_far',       kind = 'pale',      image = 'pale_far',     vx = 2,  vy = -4,  sway = 12, swayY = 8,  period = 8200, phase = 83,  pulse = 0.45, pulseMs = 5300, max = 0.8 },
+  { name = 'pale_near',      kind = 'pale',      image = 'pale_near',    vx = -2, vy = -6,  sway = 18, swayY = 10, period = 6600, phase = 197, pulse = 0.50, pulseMs = 4100, max = 0.9 },
+  { name = 'gold_far',       kind = 'gold',      image = 'gold_far',     vx = 3,  vy = -5,  sway = 12, swayY = 8,  period = 7600, phase = 113, pulse = 0.55, pulseMs = 3700, max = 0.85 },
+  { name = 'gold_near',      kind = 'gold',      image = 'gold_near',    vx = -3, vy = -8,  sway = 18, swayY = 10, period = 6000, phase = 239, pulse = 0.60, pulseMs = 2900, max = 0.95 },
+}
+A.ATMOS_ART = { fireflies_far = 5, fireflies_near = 3, snow_far = 18, snow_near = 10, pale_far = 7, pale_near = 4,
+                gold_far = 7, gold_near = 4 }
+A.MAX_ATMOS_LAYERS = 3            -- atmos_logic.lua particles names at most three layers (High: kind far, near, pale far)
+
+-- every layer, the server's first: what the fades and the drawing walk
+A.ALL_LAYERS = {}
+A.BY_NAME = {}
+for _, layer in ipairs(A.LAYERS) do A.ALL_LAYERS[#A.ALL_LAYERS + 1] = layer end
+for _, layer in ipairs(A.ATMOS_LAYERS) do A.ALL_LAYERS[#A.ALL_LAYERS + 1] = layer end
+for _, layer in ipairs(A.ALL_LAYERS) do A.BY_NAME[layer.name] = layer end
+
+-- the layer names of the atmosphere, kept to known names and at most MAX_ATMOS_LAYERS; nil for none
+function A.atmosList(names)
+  if type(names) ~= 'table' then return nil end
+  local out, seen = {}, {}
+  for _, n in ipairs(names) do
+    if type(n) == 'string' and A.BY_NAME[n] and not seen[n] and #out < A.MAX_ATMOS_LAYERS then
+      out[#out + 1] = n
+      seen[n] = true
+    end
+  end
+  return #out > 0 and out or nil
+end
+
 -- the option (Options > Graphics "Ambient particles", dataset.lua `ambientParticles`): on unless it is the boolean false
 function A.optionOn(value)
   return value ~= false
@@ -57,15 +98,22 @@ end
 
 function A.newOpacities()
   local c = {}
-  for _, layer in ipairs(A.LAYERS) do c[layer.name] = 0 end
+  for _, layer in ipairs(A.ALL_LAYERS) do c[layer.name] = 0 end
   return c
 end
 
 -- the opacity every layer should reach: the layers of the current kind at their max, all others 0; all 0 when the option is
--- off or the window is hidden
-function A.targets(kind, optionOn, windowVisible)
+-- off or the window is hidden. While the map atmosphere names its layers (`atmos`, a list of A.atmosList) they show in place
+-- of the server's kind, so a place never has both.
+function A.targets(kind, optionOn, windowVisible, atmos)
   local t = A.newOpacities()
-  if not optionOn or not windowVisible or not A.KINDS[kind or ''] then return t end
+  if not optionOn or not windowVisible then return t end
+  atmos = A.atmosList(atmos)
+  if atmos then
+    for _, n in ipairs(atmos) do t[n] = A.BY_NAME[n].max end
+    return t
+  end
+  if not A.KINDS[kind or ''] then return t end
   for _, layer in ipairs(A.LAYERS) do
     if layer.kind == kind then t[layer.name] = layer.max end
   end
@@ -83,7 +131,7 @@ end
 -- steps every layer; returns whether any is still visible
 function A.stepAll(cur, tgt, dtMs, fadeMs)
   local any = false
-  for _, layer in ipairs(A.LAYERS) do
+  for _, layer in ipairs(A.ALL_LAYERS) do
     local v = A.step(cur[layer.name] or 0, tgt[layer.name] or 0, dtMs, fadeMs)
     cur[layer.name] = v
     if v > A.MIN_OPACITY then any = true end
@@ -93,7 +141,7 @@ end
 
 -- true when something is visible now or still has to fade to a target (the timer runs while it is)
 function A.busy(cur, tgt)
-  for _, layer in ipairs(A.LAYERS) do
+  for _, layer in ipairs(A.ALL_LAYERS) do
     local c, t = cur[layer.name] or 0, tgt[layer.name] or 0
     if c > A.MIN_OPACITY or t > A.MIN_OPACITY then return true end
   end

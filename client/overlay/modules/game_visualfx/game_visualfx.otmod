@@ -1,9 +1,9 @@
 Module
   name: game_visualfx
-  description: Dark-fantasy look for the map with a switch per effect in Options > Graphics - a short flash on a creature that takes damage, a small screen shake on big hits taken, a soft shadow under creatures (base patch 0126), a vignette with a light colour grade over the map that changes by area (O234), a soft glow around very bright light only (base patch 0132, off by default), a short fade from black when you change floor or are teleported (O219), a short pulse on an action bar slot when its cooldown ends (O229, base patch 0161), and a hit stop on your critical hits and killing blows (O872)
+  description: Dark-fantasy look for the map with a switch per effect in Options > Graphics - a short flash on a creature that takes damage, a small screen shake on big hits taken, a soft shadow under creatures (base patch 0126), a vignette with a light colour grade over the map that changes by area (O234), a soft glow around very bright light only (base patch 0132, off by default), a short fade from black when you change floor or are teleported (O219), a short pulse on an action bar slot when its cooldown ends (O229, base patch 0161), a hit stop on your critical hits and killing blows (O872), and a dark map atmosphere by biome: fog, light shafts, a darker grade, glowing lights and particles (O895, base patches 0237-0239)
   author: Cinders of Chaos
   sandboxed: true
-  scripts: [ visualfx_logic, hitstop_logic, scenefade_logic, grademood_logic, cooldownpulse_logic, cooldownpulse, visualfx ]
+  scripts: [ visualfx_logic, hitstop_logic, scenefade_logic, grademood_logic, atmos_logic, cooldownpulse_logic, cooldownpulse, visualfx ]
   dependencies:
     - game_interface
   autoload: true

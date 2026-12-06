@@ -161,6 +161,55 @@ for _, name in ipairs(VisualFxLogic.OPTIONS) do if name == 'ambientParticles' th
 eq(found, true, 'ambientParticles is a game_visualfx option')
 eq(VisualFxLogic.DEFAULTS.ambientParticles, true, 'ambientParticles is on by default')
 
+
+-- ---------------------------------------------------------------- the map atmosphere's layers (O895)
+eq(#A.ATMOS_LAYERS, 8, 'eight atmosphere layers, two per kind')
+eq(#A.ALL_LAYERS, #A.LAYERS + #A.ATMOS_LAYERS, 'every layer once')
+local akinds = {}
+for _, layer in ipairs(A.ATMOS_LAYERS) do
+  akinds[layer.kind] = (akinds[layer.kind] or 0) + A.ATMOS_ART[layer.name]
+  eq(A.KINDS[layer.kind], nil, 'the server never names an atmosphere kind: ' .. layer.kind)
+  eq(layer.pulse >= 0 and layer.pulse < 1 and layer.max > 0 and layer.max <= 1, true, 'pulse and max in range ' .. layer.name)
+  local pw, ph = pngSize(dir .. 'images/' .. layer.image .. '.png')
+  eq(pw, A.TILE, layer.image .. ' width'); eq(ph, A.TILE, layer.image .. ' height')
+  if gen then
+    local count = gen:match("%('" .. layer.image .. "', '%w+', (%d+),")
+    eq(tonumber(count), A.ATMOS_ART[layer.name], 'the art counts the specks the logic says: ' .. layer.name)
+  end
+end
+for k, n in pairs(akinds) do eq(n <= A.MAX_SPECKS_PER_TILE, true, 'specks per tile of ' .. k .. ': ' .. n) end
+-- the particles atmos_logic.lua names are layers here
+dofile(dir .. '../game_visualfx/atmos_logic.lua')
+for _, biome in ipairs(AtmosLogic.BIOMES) do
+  for _, level in ipairs({ AtmosLogic.LOW, AtmosLogic.HIGH }) do
+    local list = AtmosLogic.particles(biome, level)
+    eq(list ~= nil, true, 'particles of ' .. biome)
+    for _, n in ipairs(list or {}) do eq(A.BY_NAME[n] ~= nil, true, 'a layer named by atmos_logic: ' .. n) end
+    eq(#A.atmosList(list), #list, 'the whole list kept: ' .. biome)
+  end
+end
+-- atmosList: known names only, no repeats, at most three
+eq(A.atmosList(nil), nil, 'no list'); eq(A.atmosList({}), nil, 'an empty list'); eq(A.atmosList('snow_far'), nil, 'a string')
+eq(A.atmosList({ 'x', 5, '__index' }), nil, 'junk names')
+local l = A.atmosList({ 'snow_far', 'snow_far', 'pale_far', 'gold_far', 'embers_far' })
+eq(#l, 3, 'at most three'); eq(l[1] .. l[2] .. l[3], 'snow_farpale_fargold_far', 'in order, no repeat')
+-- targets: the atmosphere's layers in place of the server's kind; nothing with the option off or the window hidden
+t = A.targets('dust', true, true, { 'fireflies_far', 'fireflies_near', 'pale_far' })
+eq(t.dust_far + t.dust_near, 0, 'the atmosphere replaces the server kind')
+eq(t.fireflies_far, A.BY_NAME.fireflies_far.max, 'fireflies far'); eq(t.pale_far, A.BY_NAME.pale_far.max, 'pale far')
+eq(t.snow_far + t.gold_far + t.pale_near, 0, 'only the named layers')
+eq(sum(A.targets('dust', false, true, { 'snow_far' })), 0, 'option off: no atmosphere particles')
+eq(sum(A.targets('dust', true, false, { 'snow_far' })), 0, 'window hidden: none')
+t = A.targets('dust', true, true, {})
+eq(t.dust_far > 0, true, 'an empty atmosphere list gives the place back to the server kind')
+t = A.targets(nil, true, true, { 'embers_far', 'embers_near', 'pale_far' })
+eq(t.embers_far > 0 and t.embers_near > 0 and t.pale_far > 0, true, 'hell: the ember layers and the pale motes')
+-- the fade walks every layer
+local c2 = A.newOpacities()
+eq(c2.snow_near, 0, 'opacities of the atmosphere layers'); eq(A.busy(c2, A.targets(nil, true, true, { 'snow_far' })), true, 'busy')
+A.stepAll(c2, A.targets(nil, true, true, { 'snow_far' }), 5000, 2500)
+eq(c2.snow_far, A.BY_NAME.snow_far.max, 'faded in')
+
 if fails > 0 then
   print(string.format('chaosambient: %d of %d checks failed', fails, checks))
   os.exit(1)

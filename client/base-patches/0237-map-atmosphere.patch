@@ -1,0 +1,477 @@
+# Chaos: the map atmosphere's shader inputs (O895; client/BASE.md "0237"; client/MANIFEST.md "Map atmosphere (O895)";
+# after 0001-0236). Engine code; the look itself is the overlay shader chaos_map_atmos.frag and game_visualfx atmos_logic.lua.
+#  * src/framework/graphics/chaosmapatmos.h (new, pure, test client/tools/chaosmapatmos_test.cpp): the 40 values from Lua
+#    clamped to their ranges (NaN and missing values take the neutral, lo < hi kept for smoothstep), and per frame the 11
+#    vec4 uniforms: each fog layer's origin is fract(worldTile * scale + time * drift) in double precision, so the fog is
+#    anchored to the ground (it does not swim when the camera moves) and stays precise far from 0, 0; shaft sway, shimmer
+#    phase and grain seed from the clock; the water mask byte of a liquid kind (0128: 1 water).
+#  * shaderprogram.h: MAX_UNIFORM_LOCATIONS 30 -> 32 (uniform ids 20-30). paintershaderprogram.h/.cpp: the names
+#    u_MapOrigin, u_AtmosUV, u_Atmos0..7, u_AtmosT bound from id 20 (after u_Params 17, u_Params2 18, u_Src 19) and
+#    setAtmos(). A shader that does not declare them gets location -1 and nothing is sent.
+#  * shadermanager.h/.cpp: g_shaders.setMapAtmos(on, values) (Lua, any thread; atomics), applyMapAtmos() at the two map
+#    shader sites of graphicalapplication.cpp (graphics thread), uploadMapAtmosMask(): one byte per tile on texture unit 2
+#    (the noise picture is unit 1 by g_shaders.addTexture). Off (the default) nothing is bound or sent: the map shader pass
+#    is the one of before byte for byte.
+#  * drawqueue.h: the world tile under texel (0, 0) of the map framebuffer and the tiles across it (MapView sets them after
+#    setFrameBuffer: cameraPosition - virtualCenterOffset).
+#  * mapview.h/.cpp, item.h/.cpp: while the atmosphere is on, a no-draw queue item uploads the water mask of the visible
+#    floor (Item::liquidKindOf of the top ground, 0128) on the render thread.
+# Cost: one texture upload of tilesW x tilesH bytes (about 1 KB) per frame while on; the shader stays one pass.
+# Checked: applies with --fuzz=0 after 0001-0236 on the base tree (0236 is O898, the font atlas); g++ -std=c++20
+# -fsyntax-only of the touched files; the header test. Not built or run in a client here; goes live with the next client build.
+--- a/src/framework/graphics/chaosmapatmos.h
++++ b/src/framework/graphics/chaosmapatmos.h
+@@ -0,0 +1,111 @@
++// Chaos (base patch 0237, O895): the map atmosphere's numbers, pure, no engine types (test client/tools/chaosmapatmos_test.cpp).
++// The overlay module game_visualfx (atmos_logic.lua) hands g_shaders.setMapAtmos a list of kValues floats; this header
++//  * clamps each one to its range (a bad Lua call cannot blow the picture out; NaN and a missing value take the neutral),
++//  * turns them, once per frame on the graphics thread, into the 11 vec4 uniforms of chaos_map_atmos.frag, adding what moves
++//    with the world and the clock: each fog layer's origin is fract(worldTile * scale + time * drift) computed in double
++//    precision from the world tile under texel (0, 0) of the map framebuffer, so the fog is anchored to the ground (it does
++//    not swim when the camera moves) and the shader only sees small numbers (no float precision loss far from 0, 0 or after
++//    hours of play); the sway of the light shafts, the shimmer phase and the film grain seed come from the clock too.
++//  * gives the water mask byte of a liquid kind (base patch 0128: 1 water, 2 lava).
++#ifndef CHAOSMAPATMOS_H
++#define CHAOSMAPATMOS_H
++
++#include <cmath>
++#include <cstdint>
++#include <vector>
++
++namespace chaosatmos {
++
++constexpr int kValues = 40;   // atmos_logic.lua A.COUNT
++constexpr int kUniforms = 11; // u_MapOrigin, u_AtmosUV, u_Atmos0..7, u_AtmosT
++
++struct Limit {
++    float lo, hi, neutral;
++};
++
++// the range and the neutral of each value, in the order of atmos_logic.lua A.mapValues (1-based there)
++inline const Limit& limit(int i)
++{
++    static const Limit L[kValues] = {
++        {0.f, 1.f, 0.f}, {0.f, 1.f, 0.f}, {0.f, 1.f, 0.f}, {0.f, 0.8f, 0.f},          // fog rgb, alpha
++        {0.f, 1.f, 0.f}, {0.f, 1.5f, 1.f}, {0.f, 1.f, 0.f}, {0.f, 1.f, 0.f},          // lo, hi, low ground, mask mix
++        {-0.2f, 0.2f, 0.f}, {-0.2f, 0.2f, 0.f}, {-0.2f, 0.2f, 0.f}, {0.f, 0.95f, 0.f}, // shadow tint, vignette
++        {-0.2f, 0.2f, 0.f}, {-0.2f, 0.2f, 0.f}, {-0.2f, 0.2f, 0.f}, {0.f, 1.5f, 1.f},  // highlight tint, saturation kept
++        {0.f, 1.f, 0.f}, {0.5f, 1.6f, 1.f}, {-0.2f, 0.2f, 0.f}, {0.5f, 1.5f, 1.f},     // olive, contrast, lift, exposure
++        {0.5f, 2.f, 1.f}, {0.f, 0.1f, 0.f}, {0.f, 0.06f, 0.f}, {0.f, 1.f, 0.f},        // gamma, floor, grain, shadow curve
++        {0.f, 1.f, 0.f}, {0.f, 1.f, 0.f}, {0.f, 1.f, 0.f}, {0.f, 0.5f, 0.f},           // shaft rgb, strength
++        {0.f, 4.f, 1.f}, {0.f, 0.05f, 0.f}, {0.f, 5.f, 0.f}, {0.f, 4.f, 0.f},          // width, sway, count, shimmer px
++        {0.f, 0.25f, 0.f}, {-0.1f, 0.1f, 0.f}, {-0.1f, 0.1f, 0.f}, {0.f, 0.25f, 0.f},  // fog 1 scale, drift, fog 2 scale
++        {-0.1f, 0.1f, 0.f}, {-0.1f, 0.1f, 0.f}, {-0.5f, 0.5f, 0.f}, {0.f, 0.f, 0.f},   // fog 2 drift, shimmer speed, spare
++    };
++    return L[i < 0 ? 0 : (i >= kValues ? kValues - 1 : i)];
++}
++
++inline float clampValue(int i, float v)
++{
++    const Limit& l = limit(i);
++    if (!(v == v)) // not a number
++        return l.neutral;
++    return v < l.lo ? l.lo : (v > l.hi ? l.hi : v);
++}
++
++// the list from Lua to kValues clamped floats; values past its end take the neutral
++inline void sanitize(const std::vector<float>& in, float out[kValues])
++{
++    for (int i = 0; i < kValues; ++i)
++        out[i] = i < (int)in.size() ? clampValue(i, in[i]) : limit(i).neutral;
++    if (out[5] < out[4] + 0.01f) // smoothstep(lo, hi) needs lo < hi in GLSL, or the pixel can become NaN
++        out[5] = out[4] + 0.01f;
++}
++
++inline float fract01(double x)
++{
++    const double f = x - std::floor(x);
++    return (float)(f >= 1.0 ? 0.0 : f);
++}
++
++// where the map framebuffer sits in the world: the world tile under texel (0, 0), the texels of one tile, and the tiles
++// across the framebuffer (the mask's size)
++struct Origin {
++    double tileX = 0, tileY = 0;
++    float texelsPerTile = 32.f;
++    int tilesW = 1, tilesH = 1;
++};
++
++// the 11 uniforms of a frame at `ms` milliseconds of the clock:
++//   0 u_MapOrigin  fog 1 origin uv, fog 2 origin uv      1 u_AtmosUV  fog 1 / fog 2 uv per texel, mask uv per texel
++//   2..9 u_Atmos0..7  values 0..31 (value 29, the sway amplitude, becomes amp * sin(t * 0.4))
++//   10 u_AtmosT   shimmer phase (0, fract(t * speed)), grain seed (one of 8 offsets a frame at 30 frames a second)
++inline void frame(const float v[kValues], int64_t ms, const Origin& o, float u[kUniforms][4])
++{
++    const double t = (double)ms / 1000.0;
++    const float tpt = o.texelsPerTile > 0.f ? o.texelsPerTile : 32.f;
++    const double k1 = v[32], k2 = v[35];
++    u[0][0] = fract01(o.tileX * k1 + t * v[33]);
++    u[0][1] = fract01(o.tileY * k1 + t * v[34]);
++    u[0][2] = fract01(o.tileX * k2 + t * v[36]);
++    u[0][3] = fract01(o.tileY * k2 + t * v[37]);
++    u[1][0] = (float)(k1 / tpt);
++    u[1][1] = (float)(k2 / tpt);
++    u[1][2] = 1.f / (tpt * (float)(o.tilesW > 0 ? o.tilesW : 1));
++    u[1][3] = 1.f / (tpt * (float)(o.tilesH > 0 ? o.tilesH : 1));
++    for (int i = 0; i < 8; ++i)
++        for (int j = 0; j < 4; ++j)
++            u[2 + i][j] = v[i * 4 + j];
++    u[9][1] = (float)(v[29] * std::sin(std::fmod(t * 0.4, 6.283185307179586)));
++    const int64_t step = (ms / 33) % 8; // the grain changes every frame of 30 a second, 8 patterns
++    u[10][0] = 0.f;
++    u[10][1] = fract01(t * v[38]);
++    u[10][2] = fract01((double)(step * 37) / 256.0);
++    u[10][3] = fract01((double)(step * 91) / 256.0);
++}
++
++// the byte of the water mask for a ground of liquid kind `kind` (base patch 0128: 1 water, 2 lava, 0 none)
++inline uint8_t maskOf(int kind)
++{
++    return kind == 1 ? 255 : 0;
++}
++
++} // namespace chaosatmos
++
++#endif
+--- a/src/framework/graphics/shaderprogram.h
++++ b/src/framework/graphics/shaderprogram.h
+@@ -29,7 +29,7 @@
+  // @bindclass
+ class ShaderProgram : public LuaObject {
+     enum {
+-        MAX_UNIFORM_LOCATIONS = 30
++        MAX_UNIFORM_LOCATIONS = 32 // Chaos (base patch 0237): 20-30 are the map atmosphere's
+     };
+ 
+ public:
+--- a/src/framework/graphics/paintershaderprogram.h
++++ b/src/framework/graphics/paintershaderprogram.h
+@@ -57,7 +57,8 @@
+         MAP_WALKOFFSET_UNIFORM = 16,
+         PARAMS_UNIFORM = 17, // Chaos (base patch 0044): u_Params, a widget's own values (UIWidget:setUiShaderParams)
+         PARAMS2_UNIFORM = 18, // Chaos (base patch 0153): u_Params2, the map grade's second set of values
+-        SRC_UNIFORM = 19 // Chaos (base patch 0200): u_Src, an outfit part's rectangle in its texture (left, top, width, height in pixels)
++        SRC_UNIFORM = 19, // Chaos (base patch 0200): u_Src, an outfit part's rectangle in its texture (left, top, width, height in pixels)
++        ATMOS_FIRST_UNIFORM = 20 // Chaos (base patch 0237): 20-30 u_MapOrigin, u_AtmosUV, u_Atmos0..7, u_AtmosT (the map atmosphere)
+     };
+ 
+     friend class Painter;
+@@ -83,6 +84,7 @@
+     void setParams(float a, float b, float c, float d);
+     void setParams2(float a, float b, float c, float d); // Chaos (base patch 0153)
+     void setSrc(float left, float top, float width, float height); // Chaos (base patch 0200)
++    void setAtmos(const float values[11][4]); // Chaos (base patch 0237): the 11 uniforms of the map atmosphere
+ 
+     void addMultiTexture(const std::string& file);
+     void bindMultiTextures();
+--- a/src/framework/graphics/paintershaderprogram.cpp
++++ b/src/framework/graphics/paintershaderprogram.cpp
+@@ -62,6 +62,11 @@
+     bindUniformLocation(PARAMS_UNIFORM, "u_Params");
+     bindUniformLocation(PARAMS2_UNIFORM, "u_Params2");
+     bindUniformLocation(SRC_UNIFORM, "u_Src"); // Chaos (base patch 0200)
++    // Chaos (base patch 0237): the map atmosphere (chaos_map_atmos.frag, chaos_map_vertex.frag); a shader without them ignores them
++    static const char* const atmosNames[11] = { "u_MapOrigin", "u_AtmosUV", "u_Atmos0", "u_Atmos1", "u_Atmos2", "u_Atmos3",
++                                                "u_Atmos4", "u_Atmos5", "u_Atmos6", "u_Atmos7", "u_AtmosT" };
++    for (int i = 0; i < 11; ++i)
++        bindUniformLocation(ATMOS_FIRST_UNIFORM + i, atmosNames[i]);
+ 
+     // VALUES
+     setUniformValue(TRANSFORM_MATRIX_UNIFORM, m_transformMatrix);
+@@ -240,6 +245,14 @@
+     setUniformValue(SRC_UNIFORM, left, top, width, height);
+ }
+ 
++// Chaos (base patch 0237): the map atmosphere's uniforms, set each frame right after the map shader is bound
++void PainterShaderProgram::setAtmos(const float values[11][4])
++{
++    bind();
++    for (int i = 0; i < 11; ++i)
++        setUniformValue(ATMOS_FIRST_UNIFORM + i, values[i][0], values[i][1], values[i][2], values[i][3]);
++}
++
+ void PainterShaderProgram::addMultiTexture(const std::string& file)
+ {
+     if (m_multiTextures.size() > 3)
+--- a/src/framework/graphics/shadermanager.h
++++ b/src/framework/graphics/shadermanager.h
+@@ -26,6 +26,8 @@
+ #include "declarations.h"
+ #include <array>
+ #include <atomic>
++#include <cstdint>
++#include <vector>
+ #include <framework/graphics/paintershaderprogram.h>
+ 
+ //@bindsingleton g_shaders
+@@ -49,9 +51,23 @@
+     void setMapGrade(float tintR, float tintG, float tintB, float saturation, float contrast);
+     void applyMapGrade(const PainterShaderProgramPtr& shader); // graphics thread, after the map shader is bound
+ 
++    // Chaos (base patch 0237): the map atmosphere (game_visualfx atmos_logic.lua, client/BASE.md "0237"). setMapAtmos takes
++    // the on switch and the 40 values of chaosmapatmos.h (clamped there); off = nothing new is uploaded and the map builds no
++    // water mask. applyMapAtmos runs on the graphics thread after the map shader is bound: it adds the world anchored fog
++    // origins and the clock, uploads the 11 uniforms and binds the water mask on texture unit 2.
++    void setMapAtmos(bool enabled, const std::vector<float>& values);
++    bool isMapAtmos() const { return m_mapAtmosOn.load(); }
++    void applyMapAtmos(const PainterShaderProgramPtr& shader, double tileX, double tileY, int tilesW, int tilesH,
++                       const Size& frameBufferSize);
++    void uploadMapAtmosMask(const std::vector<uint8_t>& mask, int w, int h); // graphics thread, from the map draw queue
++
+ private:
+     std::unordered_map<std::string, PainterShaderProgramPtr> m_shaders;
+     std::array<std::atomic<float>, 5> m_mapGrade{};
++    std::atomic_bool m_mapAtmosOn{false};
++    std::array<std::atomic<float>, 40> m_mapAtmos{};
++    TexturePtr m_atmosMask;
++    int m_atmosMaskW = 0, m_atmosMaskH = 0;
+ };
+ 
+ 
+--- a/src/framework/graphics/shadermanager.cpp
++++ b/src/framework/graphics/shadermanager.cpp
+@@ -25,6 +25,9 @@
+ #include <framework/graphics/graphics.h>
+ #include <framework/core/resourcemanager.h>
+ #include <framework/core/eventdispatcher.h>
++#include <framework/core/clock.h>
++#include <framework/graphics/chaosmapatmos.h>
++#include <framework/graphics/texture.h>
+ 
+ ShaderManager g_shaders;
+ 
+@@ -94,3 +97,67 @@
+     shader->setParams(m_mapGrade[0].load(), m_mapGrade[1].load(), m_mapGrade[2].load(), m_mapGrade[3].load());
+     shader->setParams2(m_mapGrade[4].load(), 0.f, 0.f, 0.f);
+ }
++
++// Chaos (base patch 0237): see shadermanager.h and chaosmapatmos.h
++void ShaderManager::setMapAtmos(bool enabled, const std::vector<float>& values)
++{
++    float v[chaosatmos::kValues];
++    chaosatmos::sanitize(values, v);
++    for (int i = 0; i < chaosatmos::kValues; ++i)
++        m_mapAtmos[i].store(v[i]);
++    m_mapAtmosOn.store(enabled);
++}
++
++void ShaderManager::applyMapAtmos(const PainterShaderProgramPtr& shader, double tileX, double tileY, int tilesW, int tilesH,
++                                  const Size& frameBufferSize)
++{
++    if (!shader || !m_mapAtmosOn.load())
++        return;
++    float v[chaosatmos::kValues];
++    for (int i = 0; i < chaosatmos::kValues; ++i)
++        v[i] = m_mapAtmos[i].load();
++    if (!m_atmosMask || m_atmosMaskW != tilesW || m_atmosMaskH != tilesH)
++        v[7] = 0.f; // no mask of this size yet: the low ground follows the picture's luma
++    chaosatmos::Origin o;
++    o.tileX = tileX;
++    o.tileY = tileY;
++    o.tilesW = tilesW;
++    o.tilesH = tilesH;
++    o.texelsPerTile = tilesW > 0 ? (float)frameBufferSize.width() / (float)tilesW : 32.f;
++    float u[chaosatmos::kUniforms][4];
++    chaosatmos::frame(v, (int64_t)g_clock.millis(), o, u);
++    shader->setAtmos(u);
++    if (m_atmosMask && m_atmosMask->getId()) {
++        glActiveTexture(GL_TEXTURE2);
++        glBindTexture(GL_TEXTURE_2D, m_atmosMask->getId());
++        glActiveTexture(GL_TEXTURE0);
++    }
++}
++
++// The mask is one RGBA texel per tile of the map framebuffer (red 255 on water), smooth, so the low fog of a swamp eases
++// over one tile at a water edge. It is bound on unit 2 here and again before the map shader draws, so the painter's
++// texture of unit 0 is never touched.
++void ShaderManager::uploadMapAtmosMask(const std::vector<uint8_t>& mask, int w, int h)
++{
++    if (w <= 0 || h <= 0 || mask.size() < (size_t)w * (size_t)h)
++        return;
++    static std::vector<uint8_t> rgba;
++    rgba.assign((size_t)w * (size_t)h * 4, 0);
++    for (size_t i = 0; i < (size_t)w * (size_t)h; ++i) {
++        rgba[i * 4] = mask[i];
++        rgba[i * 4 + 3] = 255;
++    }
++    const bool fresh = !m_atmosMask || m_atmosMaskW != w || m_atmosMaskH != h;
++    if (fresh)
++        m_atmosMask = std::make_shared<Texture>(Size(w, h), false, true);
++    glActiveTexture(GL_TEXTURE2); // update() binds the texture on the active unit: unit 2, not the painter's unit 0
++    m_atmosMask->update();
++    glBindTexture(GL_TEXTURE_2D, m_atmosMask->getId());
++    if (fresh)
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
++    else
++        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
++    glActiveTexture(GL_TEXTURE0);
++    m_atmosMaskW = w;
++    m_atmosMaskH = h;
++}
+--- a/src/framework/graphics/drawqueue.h
++++ b/src/framework/graphics/drawqueue.h
+@@ -460,6 +460,20 @@
+         return m_walkOffset;
+     }
+ 
++    // Chaos (base patch 0237): where the map framebuffer sits in the world, for the map atmosphere (world tile under texel
++    // 0, 0 and the tiles across it); set by MapView each frame
++    void setMapOrigin(int tileX, int tileY, int tilesW, int tilesH)
++    {
++        m_mapOriginX = tileX;
++        m_mapOriginY = tileY;
++        m_mapTilesW = tilesW;
++        m_mapTilesH = tilesH;
++    }
++    int getMapOriginX() const { return m_mapOriginX; }
++    int getMapOriginY() const { return m_mapOriginY; }
++    int getMapTilesW() const { return m_mapTilesW; }
++    int getMapTilesH() const { return m_mapTilesH; }
++
+ private:
+     std::vector<std::unique_ptr<DrawQueueItem>> m_queue;
+     std::vector<std::unique_ptr<DrawQueueCondition>> m_conditions;
+@@ -471,6 +485,7 @@
+     float m_renderScale = 1.f;
+     std::string m_shader;
+     PointF m_walkOffset;
++    int m_mapOriginX = 0, m_mapOriginY = 0, m_mapTilesW = 0, m_mapTilesH = 0; // Chaos (base patch 0237)
+ 
+     friend struct DrawQueueConditionMark;
+ };
+--- a/src/framework/core/graphicalapplication.cpp
++++ b/src/framework/core/graphicalapplication.cpp
+@@ -456,6 +456,9 @@
+             shader->setCenter(state.toDrawMapQueue->getFrameBufferDest().center());
+             shader->setOffset(state.toDrawMapQueue->getFrameBufferSrc().topLeft());
+             g_shaders.applyMapGrade(shader);
++            const auto& q = state.toDrawMapQueue; // Chaos (base patch 0237): the map atmosphere
++            g_shaders.applyMapAtmos(shader, q->getMapOriginX(), q->getMapOriginY(), q->getMapTilesW(), q->getMapTilesH(),
++                                    q->getFrameBufferSize());
+         }
+         m_mapFramebuffer->draw(state.toDrawMapQueue->getFrameBufferDest(), state.toDrawMapQueue->getFrameBufferSrc());
+         if (shader)
+@@ -834,6 +837,10 @@
+                     shader->setCenter(toDrawMapQueue->getFrameBufferDest().center());
+                     shader->setOffset(toDrawMapQueue->getFrameBufferSrc().topLeft());
+                     g_shaders.applyMapGrade(shader);
++                    // Chaos (base patch 0237): the map atmosphere
++                    g_shaders.applyMapAtmos(shader, toDrawMapQueue->getMapOriginX(), toDrawMapQueue->getMapOriginY(),
++                                            toDrawMapQueue->getMapTilesW(), toDrawMapQueue->getMapTilesH(),
++                                            toDrawMapQueue->getFrameBufferSize());
+                 }
+                 m_mapFramebuffer->draw(toDrawMapQueue->getFrameBufferDest(), toDrawMapQueue->getFrameBufferSrc());
+                 if (shader) {
+--- a/src/framework/luafunctions.cpp
++++ b/src/framework/luafunctions.cpp
+@@ -472,6 +472,7 @@
+     g_lua.bindSingletonFunction("g_shaders", "createOutfitShader", &ShaderManager::createOutfitShader, &g_shaders);
+     g_lua.bindSingletonFunction("g_shaders", "addTexture", &ShaderManager::addTexture, &g_shaders);
+     g_lua.bindSingletonFunction("g_shaders", "setMapGrade", &ShaderManager::setMapGrade, &g_shaders);
++    g_lua.bindSingletonFunction("g_shaders", "setMapAtmos", &ShaderManager::setMapAtmos, &g_shaders); // Chaos (base patch 0237)
+ 
+     // UI
+ #ifdef CHAOS_RMLUI
+--- a/src/client/item.h
++++ b/src/client/item.h
+@@ -255,6 +255,7 @@
+     static void setLiquidShimmer(bool enabled);
+     static void clearLiquidIds();
+     static void addLiquidId(int clientId, int kind);
++    static int liquidKindOf(int clientId); // Chaos (base patch 0237): 0 none, 1 water, 2 lava (the map atmosphere's water mask)
+     static void setRarityOutlineStyle(int width, int minRarity, int pulseFromRarity, int pulseMs);
+     static bool isRarityOutlineOnMap();
+     static bool isRarityOutlineInSlots();
+--- a/src/client/item.cpp
++++ b/src/client/item.cpp
+@@ -129,6 +129,13 @@
+     s_liquidKind[clientId] = (uint8_t)kind;
+ }
+ 
++// Chaos (base patch 0237): the kind of a client id, for the map atmosphere's water mask (the table is filled whatever the
++// shimmer option says)
++int Item::liquidKindOf(int clientId)
++{
++    return clientId > 0 && (size_t)clientId < s_liquidKind.size() ? s_liquidKind[clientId] : 0;
++}
++
+ // Chaos (base patch 0044): the rarity outline style (set from Lua) and the queue item that starts an outline
+ static ItemRarityOutlineStyle s_rarityOutline;
+ 
+--- a/src/client/mapview.h
++++ b/src/client/mapview.h
+@@ -44,6 +44,7 @@
+     MapView();
+     ~MapView();
+     void drawMapBackground(const Rect& rect, const TilePtr& crosshairTile = nullptr);
++    void queueAtmosMask(const Position& cameraPosition); // Chaos (base patch 0237): the water mask of the map atmosphere
+     void drawMapForeground(const Rect& rect);
+ 
+ private:
+--- a/src/client/mapview.cpp
++++ b/src/client/mapview.cpp
+@@ -21,6 +21,7 @@
+  */
+ 
+ #include "mapview.h"
++#include <framework/graphics/chaosmapatmos.h> // Chaos (base patch 0237)
+ 
+ #include "creature.h"
+ #include "map.h"
+@@ -187,6 +188,41 @@
+     }
+ }
+ 
++// Chaos (base patch 0237): the water mask of the map atmosphere, one byte per tile of the framebuffer, sent to the shader
++// manager from the graphics thread (an item of the map queue that draws nothing)
++namespace {
++struct DrawQueueItemAtmosMask : public DrawQueueItem {
++    DrawQueueItemAtmosMask(std::vector<uint8_t>&& mask, int w, int h) : DrawQueueItem(nullptr), m_mask(std::move(mask)), m_w(w), m_h(h) {}
++    void draw() override { g_shaders.uploadMapAtmosMask(m_mask, m_w, m_h); }
++    std::vector<uint8_t> m_mask;
++    int m_w, m_h;
++};
++}
++
++void MapView::queueAtmosMask(const Position& cameraPosition)
++{
++    const int w = m_drawDimension.width(), h = m_drawDimension.height();
++    if (w <= 0 || h <= 0)
++        return;
++    std::vector<uint8_t> mask((size_t)w * (size_t)h, 0);
++    const int z = cameraPosition.z;
++    if (z >= 0 && z < (int)m_cachedVisibleTiles.size()) {
++        for (const auto& tile : m_cachedVisibleTiles[z]) {
++            const Position& p = tile->getPosition();
++            if (p.z != z)
++                continue;
++            const int x = p.x - cameraPosition.x + m_virtualCenterOffset.x;
++            const int y = p.y - cameraPosition.y + m_virtualCenterOffset.y;
++            if (x < 0 || y < 0 || x >= w || y >= h)
++                continue;
++            const ItemPtr ground = tile->getGround();
++            if (ground)
++                mask[(size_t)y * (size_t)w + (size_t)x] = chaosatmos::maskOf(Item::liquidKindOf(ground->getId()));
++        }
++    }
++    g_drawQueue->add(std::make_unique<DrawQueueItemAtmosMask>(std::move(mask), w, h));
++}
++
+ void MapView::drawMapBackground(const Rect& rect, const TilePtr& crosshairTile) {
+     Position cameraPosition = getCameraPosition();
+     if (m_mustUpdateVisibleTilesCache) {
+@@ -201,6 +237,14 @@
+     Rect srcRect = calcFramebufferSource(rect.size());
+     const float renderScale = m_antiAliasingMode == AntialiasingSmoothRetro ? 2.f : 1.f;
+     g_drawQueue->setFrameBuffer(rect, m_optimizedSize, srcRect, renderScale);
++    // Chaos (base patch 0237): the map atmosphere. The world tile under texel 0, 0 of the framebuffer, so the fog is anchored
++    // to the ground, and, while the atmosphere is on, a byte per tile of the camera floor that is water (a liquid of kind 1,
++    // base patch 0128): the swamp's low fog follows the water, not the dark ground. The mask is uploaded by a queue item
++    // on the graphics thread before the map shader runs; one pass over the visible tiles, nothing while it is off.
++    g_drawQueue->setMapOrigin(cameraPosition.x - m_virtualCenterOffset.x, cameraPosition.y - m_virtualCenterOffset.y,
++                              m_drawDimension.width(), m_drawDimension.height());
++    if (g_shaders.isMapAtmos())
++        queueAtmosMask(cameraPosition);
+ 
+     if (m_drawLight) {
+         Light ambientLight;

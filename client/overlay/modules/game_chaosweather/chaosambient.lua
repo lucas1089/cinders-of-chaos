@@ -8,12 +8,16 @@
 --   * Nothing while the window is hidden (g_window.isVisible false, e.g. minimized): the timer stops, the widgets are hidden and
 --     one slow poll (HIDDEN_POLL_MS) waits for the window to come back.
 --   * The option `ambientParticles` (Options > Graphics, base patch 0144) comes through game_visualfx (onOption -> setAmbientEnabled).
+--   * Map atmosphere (O895): game_visualfx names up to three layers of the biome (fireflies, snow, pale or gold motes, embers)
+--     with setAtmosLayers; they show in place of the server's kind (ChaosAmbientLogic.targets), still under the option
+--     ambientParticles. Their widgets are made the first time one is shown.
 -- Every engine call is guarded; a failure is logged once and the effect stays off.
 ChaosAmbient = {}
 local M = ChaosAmbient
 local A = ChaosAmbientLogic
 
 local kind, fadeMs = nil, A.DEFAULT_FADE_MS
+local atmos = nil                              -- the map atmosphere's layer names (O895), or nil
 local enabled = true
 local visible = true
 local cur = A.newOpacities()
@@ -83,8 +87,19 @@ local function attach()
   return true
 end
 
+-- an atmosphere layer's widget, made the first time it is to be shown (O895)
+local function layerWidget(layer)
+  local w = widgets[layer.name]
+  if w or not alive(root) then return w end
+  w = g_ui.createWidget('ChaosWeatherLayer', root)
+  w:setImageSource(A.IMAGES .. layer.image)
+  w:setOpacity(0)
+  widgets[layer.name] = w
+  return w
+end
+
 local function hideAll()
-  for _, layer in ipairs(A.LAYERS) do
+  for _, layer in ipairs(A.ALL_LAYERS) do
     local w = widgets[layer.name]
     if alive(w) then
       w:setOpacity(0)
@@ -99,9 +114,10 @@ local function draw()
   local size = root:getSize()
   local w, h = size.width, size.height
   local t = now() - clock0
-  for _, layer in ipairs(A.LAYERS) do
-    local widget = widgets[layer.name]
+  for _, layer in ipairs(A.ALL_LAYERS) do
     local opacity = cur[layer.name] or 0
+    local widget = widgets[layer.name]
+    if not widget and opacity > A.MIN_OPACITY then widget = layerWidget(layer) end
     if alive(widget) then
       if opacity > A.MIN_OPACITY and w > 0 and h > 0 then
         local ox, oy = A.offset(layer, t)
@@ -121,7 +137,7 @@ end
 
 -- ---------------------------------------------------------------- timers
 local function target()
-  return A.targets(kind, enabled, visible)
+  return A.targets(kind, enabled, visible, atmos)
 end
 
 local function stopTick()
@@ -194,6 +210,16 @@ function M.setKind(newKind, newFadeMs)
   safe('refresh', refresh)()
 end
 
+-- the map atmosphere's layers (game_visualfx, O895): a list of layer names, or nil to give the place back to the server's kind
+function M.setAtmosLayers(names, newFadeMs)
+  local list = A.atmosList(names)
+  local same = (list == nil and atmos == nil) or (list ~= nil and atmos ~= nil and table.concat(list, ',') == table.concat(atmos, ','))
+  if same then return end
+  atmos = list
+  if newFadeMs then fadeMs = newFadeMs end
+  safe('refresh', refresh)()
+end
+
 function M.setEnabled(on)
   on = A.optionOn(on)
   if on == enabled then return end
@@ -213,7 +239,7 @@ end
 
 -- game start and end: no mood, nothing drawn, no widgets
 function M.reset(optionValue)
-  kind, fadeMs = nil, A.DEFAULT_FADE_MS
+  kind, fadeMs, atmos = nil, A.DEFAULT_FADE_MS, nil
   cur = A.newOpacities()
   stopTick()
   stopPoll()
@@ -227,5 +253,5 @@ end
 
 -- the state, for the terminal: modules.game_chaosweather.ambientState()
 function M.state()
-  return { kind = kind, enabled = enabled, visible = visible, opacity = cur, ticking = tickEvent ~= nil, polling = pollEvent ~= nil }
+  return { kind = kind, atmos = atmos, enabled = enabled, visible = visible, opacity = cur, ticking = tickEvent ~= nil, polling = pollEvent ~= nil }
 end

@@ -423,9 +423,11 @@ end
 -- items.xml "shallow water" grounds 4608-4625 (629-634, 4597-4602, 4609-4614) and "lava" grounds 598-601 (21477, 728-730:
 -- the first of the four is drawn by client id 21477, not 727; seen in a client 2026-11-26, V20: a lava cave of 116 tiles held
 -- 96 of 21477 and stood still). Lava borders, bubbles and the magma-veined floor are not liquids and stay as they are. A new
--- liquid ground is one line here.
+-- liquid ground is one line here. The nature kit swamp water of the library (O880, library_nature.csv: bog water a-b 46090-46091,
+-- black water a-j and green water a-e 46119-46133; the edge pieces are borders and stay out) is water too (O895: the fog of
+-- the swamp follows the water mask, one byte a tile from this table).
 L.LIQUID = {
-  water = { { 629, 634 }, { 4597, 4602 }, { 4609, 4614 }, { 33456, 33463 }, { 35101, 35101 } },
+  water = { { 629, 634 }, { 4597, 4602 }, { 4609, 4614 }, { 33456, 33463 }, { 35101, 35101 }, { 46090, 46091 }, { 46119, 46133 } },
   lava = { { 728, 730 }, { 21477, 21477 }, { 35059, 35059 }, { 35070, 35073 } },
   kind = { water = 1, lava = 2 },      -- the kind numbers Item.addLiquidId takes
   waterShader = 'chaos_liquid_water',  -- data/shaders, vertex stage chaos_liquid_vertex

@@ -9,7 +9,8 @@
 --   * Under a roof the rain fades out: the player's tile is checked for a covering floor every 400 ms (g_map.isCovered).
 --   * The option `weather` (Options > Graphics, base patch 0130) comes through game_visualfx (onOption -> setEnabled).
 -- Ambient particles (O226) ride on the same message (a = 'embers' | 'motes' | 'dust'): chaosambient.lua draws them. The colour
--- mood of the area (O234, m = 'ice' | 'swamp' | 'desert' | 'fire' | 'crypt') goes to game_visualfx.setMood.
+-- mood of the area (O234, m = 'ice' | 'swamp' | 'desert' | 'fire' | 'crypt') goes to game_visualfx.setMood, and the whole data
+-- table to game_visualfx.setAtmosData (the map atmosphere's biome, O895).
 -- No engine patch: the base client's native weather manager can be driven only by a game-protocol packet and has no Lua
 -- binding, so it is not used. Every engine call is guarded; a failure is logged once and the rain stays off.
 local L = ChaosWeatherLogic
@@ -211,6 +212,11 @@ local function onMessage(protocol, opcode, msg)
   if vfx and vfx.setMood then
     local m = type(msg) == 'table' and type(msg.data) == 'table' and msg.data.m or nil
     pcall(vfx.setMood, type(m) == 'string' and m or nil)
+  end
+  -- map atmosphere (O895, game_visualfx atmos_logic.lua): the biome is read from the same message (b, s, m, a); a place it
+  -- names no biome eases back to today's look. game_visualfx follows its option `atmosphere`.
+  if vfx and vfx.setAtmosData then
+    pcall(vfx.setAtmosData, type(msg) == 'table' and type(msg.data) == 'table' and msg.data or nil)
   end
   -- biome ambience (O891, game_chaosambience reads getSoundscape()): the same message names the sound of the place in `s`
   local sc = type(msg) == 'table' and type(msg.data) == 'table' and msg.data.s or nil
