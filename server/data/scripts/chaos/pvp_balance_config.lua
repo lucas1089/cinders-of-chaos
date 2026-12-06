@@ -64,30 +64,14 @@ return {
 	-- Sage's 19 losses at 1000: 18 now): the class damage of the round moves a class by its own factor. Fewer exceptions, the limits are as they were.
 	-- the classes that are outside a limit today, each with its value of today as the limit (so a worse state fails)
 	exceptions = {
-		-- O444: burst. The Deadeye's best set opens with its long cooldown hits inside 3 s (2.4 and 2.55 times its average damage
-		-- per second): it deals 0.93 of the median class's pool at 500 and 1.00 at 1000, a one shot in the opening window
-		-- O444: burst at level 100, the sets have 4 or 5 spells and the pools are small: 0.98 and 0.96.
-		-- O442: the Recommended builds reach a keystone in their first 23 to 30 points and hold fewer health nodes there, so the
-		-- median pool at level 100 fell from 1924 to 1842 (-4%; levels 500 and 1000 moved under 2%). The same bursts read 1.011
-		-- (Illusionist), 0.994 (Necromancer) and 0.924 (Beastmaster, was 0.89) against the smaller pool; the pins round up
-		["Illusionist@100"] = {burst = 1.02},
-		["Beastmaster@100"] = {burst = 0.93},
-		-- O455: the Deadeye traded Skewering Line for Seeker Mine, so its level 100 set has 4 spells instead of 5, like the
-		-- Beastmaster's. The first 3 s hold the same two casts as before. The set's average fell about 14% in rotation_sim.py,
-		-- while the damage per second read here is still the measured one of the old kit. The share rises from 0.83 to 0.97
-		-- with no more damage in the opening. Measure the Deadeye again, then drop this row
-		["Deadeye@100"] = {burst = 0.98},
-		-- O873 (2026-12-05, build diversity): Gutting Slash got a spell factor lift of 2.24 at level 100 so it is worth a slot
-		-- (0.60 of the Samurai's best spell, spell_factor_config.lua bySpell). It is a long cooldown hit, so it opens the set: the
-		-- burst factor went from 1.31 to 1.70 and the share from 0.70 to 0.90 (0.92 with the spell upgrades). Levels 500 and
-		-- 1000 stay at 0.42 and 0.38. A lower lift drops the spell under the viability floor of rotation_sim.py --spells
-		["Samurai@100"] = {burst = 0.92},
+		-- O899 (2026-12-06): the tree point bands give 46 points at level 100 (23 before), so every pool at 100 is larger and
+		-- the level 100 rows of before are inside the limits now and were dropped (Illusionist burst 1.02 -> 0.87, Beastmaster
+		-- 0.93 -> 0.79, Deadeye 0.98 -> 0.83, Samurai 0.92 -> 0.77, Necromancer burst 1.00 -> 0.77 and wins 20 -> 17; their
+		-- reasons: O442, O455, O873 and O444 in git history)
 
 		-- O444: duels, damage race. Wins: the Necromancer line is the highest damage class of its level with a mana shield pool two
 		-- to four times the others' (Ward of the Mind: health plus mana, survival_model.py; the model does not spend that mana on
-		-- spells). The Bone Lord wins all 20 at 500 and 1000, the Necromancer 20 and 19 at 100 and 500. The Necromancer at 100 also
-		-- has the burst of 0.96 named above
-		["Necromancer@100"] = {burst = 1.00, wins = 20},
+		-- spells). The Bone Lord wins all 20 at 500 and 1000, the Necromancer 19 at 500
 		["Necromancer@500"] = {wins = 19},
 		["Bone Lord@500"] = {wins = 20},
 		["Bone Lord@1000"] = {wins = 20},

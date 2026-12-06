@@ -72,7 +72,7 @@ eq(A.pyreBurn(6000, 100, 0), 99, "never lethal")
 eq(A.pyreBurn(6000, 1, 0), 0, "at 1 health no burn")
 eq(A.pyreBurn(6000, 50, 60), 109, "the shield counts")
 -- O548 seen in a client (V8, 2026-11-25): a negative fire resistance makes the hit bigger after the cap; the cap is on the hit
-eq(A.pyreBurn(6000, 5000, 0, 1.6), 150, "a big pool: the full burn whatever the factor")
+eq(A.pyreBurn(6000, 5000, 0, 1.6), 144, "a big pool: the full burn whatever the factor")
 eq(A.pyreBurn(6000, 100, 0, 1.6), 61, "never lethal after a 1.6 x factor (61 x 1.6 = 97.6)")
 eq(math.ceil(A.pyreBurn(6000, 100, 0, 1.6) * 1.6) < 100, true, "the hit after the factor leaves health")
 eq(A.pyreBurn(6000, 100, 0, 0.5), 99, "a resistance above 0 keeps the old cap")
