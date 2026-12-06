@@ -17,7 +17,7 @@ new file mode 100644
 index 0000000..14d7643
 --- /dev/null
 +++ b/editor/core/cindersitemnames.h
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,120 @@
 +// Cinders of Chaos: pt-BR item names in the status bar and the hover card of the map editor (O884, patch 0180).
 +// The item files carry English names only and no pt-BR item name list exists anywhere in the repository, so this is a
 +// small table of its own: the common grounds, walls, doors and light sources of the map, plus our 12 ground brushes.
@@ -61,6 +61,16 @@ index 0000000..14d7643
 +        {"cinders flagstone floor", "piso de lajotas"}, {"cinders jade tile floor", "piso de ladrilho de jade"},
 +        {"cinders violet slate floor", "piso de ardósia violeta"}, {"cinders red clay", "argila vermelha"},
 +        {"cinders fine sand", "areia fina"}, {"cinders fresh snow", "neve fresca"},
++        // the swamp, water and lava grounds of the owner's library (O880, pair 103)
++        {"cinders swamp mud", "lama do pântano"}, {"cinders swamp bog", "brejo"},
++        {"cinders swamp bog water", "água de brejo"}, {"cinders swamp moss cobble", "pedras com musgo do pântano"},
++        {"cinders swamp slime", "lodo do pântano"}, {"cinders swamp black water", "água negra do pântano"},
++        {"cinders swamp green water", "água verde do pântano"}, {"cinders water deep water", "água funda"},
++        {"cinders water cold water", "água fria"}, {"cinders water rotten boardwalk", "passarela podre"},
++        {"cinders lava magma crust", "crosta de magma"}, {"cinders lava ember crust", "crosta de brasa"},
++        {"cinders lava ash", "cinza vulcânica"}, {"cinders lava cooled lava", "lava resfriada"},
++        {"cinders lava ember rock", "rocha em brasa"}, {"cinders lava molten", "lava derretida"},
++        {"cinders lava red molten", "lava vermelha derretida"},
 +    };
 +    return rows;
 +}
