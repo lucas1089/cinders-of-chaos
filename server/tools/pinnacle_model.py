@@ -2,7 +2,10 @@
 """The pinnacle boss model (O667; computed, not measured in game; server/README.md "Pinnacle bosses (O667)").
 O686 phase 3: `--upgrades` puts the spell upgrades on (spell_upgrade_model.py): the four bosses x H at their planned level (pinnacle.lua), the typical damage with the gain: 420 s alone and 300 s with five stay. `--check --upgrades` must pass as `--check` does.
 
-usage: python3 -I server/tools/pinnacle_model.py [--derive] [--check] [--hits] [--nocap] [--factors] [--options] [--upgrades]
+usage: python3 -I server/tools/pinnacle_model.py [--derive] [--check] [--hits] [--nocap] [--factors] [--options] [--upgrades] [--uber]
+O876: --uber prints the Uber band (the harder fight of each boss, opened by an Uber Sigil of the normal kill): the derived Uber health and
+party curve, kill times, seconds to die and pressure against pinnacle_balance_config.lua `uber`; --check holds the band too (--uber --derive
+prints the numbers to commit in pinnacle_config.lua bosses[].uber)
 O698: --factors prints the mechanics' health factor per party size (boss_mechanics_core.lua, what pinnacle.lua applies) against the solo one;
 --options prints the bots of the boss video against the model class by class and three health options per boss (the owner picks)
 O690 (owner 2026-11-20): one hit of a pinnacle boss, of its adds or of its marked attacks on a player takes at most pinnacle_config.lua
@@ -588,6 +591,7 @@ def check():
                 errors.append('%s: the title "%s" is %d characters, 24 at most' % (tag, text, len(text)))
     errors.extend(check_cap(n, rs))
     errors.extend(check_factors(n))
+    errors.extend(check_uber(n, set_hours(cfg, bal)[0]))  # O876
     first, last = rs[0]['m1']['pressure'], rs[-1]['m1']['pressure']
     if last > first * lim['riseMax']:
         errors.append('the last boss presses %.2f, over %.2f x the first (%.2f)' % (last, lim['riseMax'], first))
@@ -612,6 +616,138 @@ def check():
     print('pinnacle check: %s (%d bosses, a set in %.2f hours of top content, a unique in %.1f)' % (
         'FAIL' if errors else 'ok', len(rs), hours, uh))
     return 1 if errors else 0
+
+
+# ------------------------------------------------------------------------------------------------ O876: the Uber band
+def uber_damage(cfg, players):
+    d = cfg['uber']['damage']
+    return min(d['solo'] + d['perExtra'] * (players - 1), d['max'])
+
+
+def derive_uber(boss, bal, heal):
+    """the Uber fight's health and party curve: the Uber seconds (pinnacle_balance_config.lua uber.seconds) of the median class"""
+    d = typical(boss['refLevel'], boss)
+    up, us = bal['uptime'], bal['uber']['seconds']
+    solo = us['solo'] * (d * up - heal)
+    party = us['party'] * (bal['players'] * d * up - heal)
+    return solo, (party / solo - 1) / (bal['players'] - 1)
+
+
+def uber_kill_seconds(boss, bal, players, heal, dmg_factor=1.0):
+    d = typical(boss['refLevel'], boss) * dmg_factor
+    u = boss['uber']
+    health = u['health'] * SU.health(boss['refLevel']) * (1 + u['perExtra'] * (players - 1))
+    return health / (players * d * bal['uptime'] - heal)
+
+
+def uber_sigil_kills(cfg):
+    """normal kills until an Uber Sigil: a roll of `chance` percent per kill, sure on the kill `pity`"""
+    s = cfg['uber']['sigil']
+    p, n = s['chance'] / 100.0, s['pity']
+    return (1 - (1 - p) ** n) / p
+
+
+def uber_rows():
+    n = numbers()
+    cfg, bal = n['cfg'], n['bal']
+    out = []
+    for r in rows():
+        b, text, profile = r['boss'], r['text'], r['profile']
+        health, extra = derive_uber(b, bal, r['heal'])
+        d1 = uber_damage(cfg, 1)
+        d5 = uber_damage(cfg, bal['players'])
+        m1 = median(b, text, profile, 1, mult=d1)
+        m5 = median(b, text, profile, bal['players'], mult=d5)
+        out.append({'boss': b, 'heal': r['heal'], 'health': health, 'perExtra': extra, 'burst': m1['burst'] / d1,
+                    'pressure': m1['pressure'] * d1, 'press5': m5['pressure'] * d5, 'normal': r['m1']['pressure'], 'd1': d1, 'd5': d5})
+    return out
+
+
+def check_uber(n, hours_set):
+    cfg, bal = n['cfg'], n['bal']
+    ub, lim, tol = bal['uber'], bal['uber']['limits'], bal['tolerance']
+    errors = []
+    if not cfg.get('uber', {}).get('enabled', False):
+        return errors
+    sigil_hours = hours_set * uber_sigil_kills(cfg)
+    if not ub['hours']['sigil']['min'] <= sigil_hours <= ub['hours']['sigil']['max']:
+        errors.append('an Uber Sigil takes %.1f hours of top content (%.2f normal kills x %.2f hours a set), outside %s-%s' % (
+            sigil_hours, uber_sigil_kills(cfg), hours_set, ub['hours']['sigil']['min'], ub['hours']['sigil']['max']))
+    if cfg['uber']['damage']['solo'] <= cfg['damage']['solo']:
+        errors.append('the Uber fight hits no harder than the normal one (uber.damage.solo %s)' % cfg['uber']['damage']['solo'])
+    for r in uber_rows():
+        b, u = r['boss'], r['boss'].get('uber') or {}
+        tag = 'Uber %s' % b['short']
+        if not u:
+            errors.append('%s: no uber block in pinnacle_config.lua' % tag)
+            continue
+        have_hp = u['health'] * SU.health(b['refLevel'])
+        tol_hp = tol['health'] + SU.slack(b['refLevel'])
+        if abs(have_hp - r['health']) > tol_hp * r['health']:
+            errors.append('%s: health %d x H %.3f, derived %d (%.1f%% off, over %.1f%%)' % (
+                tag, u['health'], SU.health(b['refLevel']), r['health'], 100 * abs(have_hp - r['health']) / r['health'], 100 * tol_hp))
+        if abs(u['perExtra'] - r['perExtra']) > tol['perExtra'] * r['perExtra']:
+            errors.append('%s: perExtra %.4f, derived %.4f' % (tag, u['perExtra'], r['perExtra']))
+        if u['health'] <= b['health']:
+            errors.append('%s: the Uber health %d is not above the normal %d' % (tag, u['health'], b['health']))
+        solo = uber_kill_seconds(b, bal, 1, r['heal'])
+        party = uber_kill_seconds(b, bal, bal['players'], r['heal'])
+        weak = uber_kill_seconds(b, bal, 1, r['heal'], bal['weakest'])
+        if abs(solo - ub['seconds']['solo']) > 0.03 * ub['seconds']['solo']:
+            errors.append('%s: the median class kills it alone in %.0f s, planned %d' % (tag, solo, ub['seconds']['solo']))
+        if abs(party - ub['seconds']['party']) > 0.03 * ub['seconds']['party']:
+            errors.append('%s: five of the median class kill it in %.0f s, planned %d' % (tag, party, ub['seconds']['party']))
+        if weak > bal['weakestShare'] * ub['limitSeconds']:
+            errors.append('%s: the weakest class needs %.0f s alone, over %.0f%% of the %d s limit' % (
+                tag, weak, 100 * bal['weakestShare'], ub['limitSeconds']))
+        if cfg['uber']['minutes'] * 60 != ub['limitSeconds']:
+            errors.append('%s: the time limit is %d minutes, the model plans %d s' % (tag, cfg['uber']['minutes'], ub['limitSeconds']))
+        if not lim['burst']['min'] <= r['burst'] <= lim['burst']['max']:
+            errors.append('%s: the median class lives %.1f s with no healing, outside %s-%s' % (tag, r['burst'], lim['burst']['min'],
+                                                                                                lim['burst']['max']))
+        if not lim['pressure']['min'] <= r['pressure'] <= lim['pressure']['max']:
+            errors.append('%s: damage against healing %.2f, outside %s-%s' % (tag, r['pressure'], lim['pressure']['min'],
+                                                                              lim['pressure']['max']))
+        if r['press5'] > lim['partyPressure']:
+            errors.append('%s: a party of five: damage against healing %.2f, over %s' % (tag, r['press5'], lim['partyPressure']))
+        if r['pressure'] < r['normal'] * lim['aboveNormal']:
+            errors.append('%s: pressure %.2f, under %.2f x the normal fight (%.2f)' % (tag, r['pressure'], lim['aboveNormal'], r['normal']))
+        title = cfg['uber']['title'] % b['short']
+        if len(title) > 24:
+            errors.append('%s: the title "%s" is %d characters, 24 at most' % (tag, title, len(title)))
+        # the reward is cosmetic only: a title and a cosmetic of the source "pinnacle" (cosmetics_config.lua)
+        if set(u) - {'name', 'sigil', 'health', 'perExtra', 'cosmetic'}:
+            errors.append('%s: the uber block has %s: an Uber kill gives a title and a cosmetic only' % (
+                tag, ', '.join(sorted(set(u) - {'name', 'sigil', 'health', 'perExtra', 'cosmetic'}))))
+    return errors
+
+
+def print_uber(write=False):
+    n = numbers()
+    cfg, bal = n['cfg'], n['bal']
+    if write:
+        print('boss            planned  uber health  perExtra   (committed)')
+        for r in uber_rows():
+            u = r['boss'].get('uber') or {}
+            print('%-15s %5d  %11d  %.4f   (%s / %s)' % (r['boss']['name'], r['boss']['refLevel'], round(r['health'], -3), r['perExtra'],
+                                                         u.get('health'), u.get('perExtra')))
+        return
+    print('| Uber boss | health | kill solo / five (median class) | weakest alone | die s (no heal) | pressure solo / five | normal pressure |')
+    print('|---|---|---|---|---|---|---|')
+    for r in uber_rows():
+        b = r['boss']
+        u = b.get('uber') or {}
+        if not u:
+            continue
+        solo = uber_kill_seconds(b, bal, 1, r['heal'])
+        party = uber_kill_seconds(b, bal, bal['players'], r['heal'])
+        weak = uber_kill_seconds(b, bal, 1, r['heal'], bal['weakest'])
+        print('| Uber %s | %d | %.0f s / %.0f s | %.0f s | %.1f | %.2f / %.2f | %.2f |' % (
+            b['short'], u['health'], solo, party, weak, r['burst'], r['pressure'], r['press5'], r['normal']))
+    hours, _, _ = set_hours(cfg, bal)
+    print()
+    print('An Uber Sigil: %.1f normal kills on average (%d%% a kill, sure on the kill %d) = %.1f hours of top content.' % (
+        uber_sigil_kills(cfg), cfg['uber']['sigil']['chance'], cfg['uber']['sigil']['pity'], hours * uber_sigil_kills(cfg)))
 
 
 # ------------------------------------------------------------------------------------------------ O698: the mechanics' factor, the options
@@ -792,6 +928,9 @@ def main(argv):
         numbers()['_nocap'] = True
     if '--check' in argv:
         return check()
+    if '--uber' in argv:
+        print_uber(write='--derive' in argv)
+        return 0
     if '--hits' in argv:
         print_hits(hit_table())
         return 0

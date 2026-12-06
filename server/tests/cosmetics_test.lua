@@ -153,7 +153,7 @@ end
 eq(count.spellskin, 26, "26 spell skins (12 first, 14 for the spells of the starter builds, O563)")
 eq(count.killfx, 10, "10 kill effects (the five store ones of the first generation were removed, O715, and the 17 earned plain ones, O723: Honor Brand, Verdigris Splash, Pact Ember, 4 store dissolves, 3 achievement dissolves)")
 eq(count.lootbeam, 18, "18 label accents (three PvP, 4 reward track, 3 Pact months, 1 Candlemarks, the 7-day streak, the season pass free track O871)")
-eq(count.chatcolor, 18, "18 chat colours (three PvP, 5 reward track, the Pact's, 1 Candlemarks, the collection reward, the season pass free track O871)")
+eq(count.chatcolor, 22, "22 chat colours (three PvP, 5 reward track, the Pact's, 1 Candlemarks, the collection reward, the season pass free track O871, 4 Uber pinnacle first kills O876)")
 -- the Chaos Pact (VIP) perks: never sold, every monthly key and the chat colour are pact cosmetics
 local pactCfg = dofile("data/scripts/chaos/pact_config.lua")
 local byKeyC = {}

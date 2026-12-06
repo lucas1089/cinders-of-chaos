@@ -136,6 +136,11 @@ function PN.have(player, bossIdx)
 	return K.have(C(), readOf(player), bossIdx)
 end
 
+-- O876: the Uber Sigils held of a boss (the goal board reads it too)
+function PN.uberKeys(player, bossIdx)
+	return math.max(0, sget(player, S().sigil + bossIdx - 1))
+end
+
 function PN.focus(player)
 	return sget(player, S().focus)
 end
@@ -186,6 +191,22 @@ local function refundSet(player, bossIdx)
 	for kind = 1, 4 do
 		local key = K.fragKey(C(), bossIdx, kind)
 		player:setStorageValue(key, math.min(C().fragments.cap or 6, math.max(0, tonumber(player:getStorageValue(key)) or 0) + 1))
+	end
+end
+
+-- O876: an Uber fight spends one sigil; the Uber marker gives it back after a crash
+local function spendSigil(player, bossIdx)
+	sset(player, S().sigil + bossIdx - 1, math.max(0, PN.uberKeys(player, bossIdx) - 1))
+end
+
+local function refundSigil(player, bossIdx)
+	sset(player, S().sigil + bossIdx - 1, (K.addSigil(C(), PN.uberKeys(player, bossIdx))))
+end
+
+local function setUberMarker(player, bossIdx)
+	sset(player, S().uberMarker, K.marker(bossIdx))
+	if bossIdx > 0 and player.save then
+		player:save()
 	end
 end
 
@@ -353,6 +374,9 @@ function PN.titlesOf(player)
 		local dl = sget(player, S().deathless + i - 1)
 		for _, t in ipairs(K.titleList(cfg, boss, first, dl, nil, 0)) do
 			out[#out + 1] = t
+		end
+		if cfg.uber and sget(player, S().uberKills + i - 1) > 0 then -- O876
+			out[#out + 1] = K.uberTitle(cfg, boss, 0)
 		end
 	end
 	return out
@@ -540,7 +564,7 @@ local function bossOf(run)
 end
 
 local function timeLeft(run, t)
-	local limit = (C().minutes or 20) * 60
+	local limit = (run.minutes or C().minutes or 20) * 60
 	if run.bossAt then
 		return math.max(0, math.floor(limit - (t - run.bossAt) / 1000))
 	end
@@ -549,7 +573,7 @@ end
 PN.timeLeft = timeLeft
 
 local function hudData(run)
-	local limit = (C().minutes or 20) * 60
+	local limit = (run.minutes or C().minutes or 20) * 60
 	local boss = bossOf(run)
 	local notes = {}
 	if run.state == "running" and boss then
@@ -558,7 +582,7 @@ local function hudData(run)
 	notes[#notes + 1] = run.falls == 0 and "Deathless so far" or string.format("Falls: %d", run.falls)
 	return {tier = 0, theme = run.boss.name, left = timeLeft(run, mnow()), limit = limit, total = 0, killed = 0, bossAt = 0,
 		boss = run.bossState, state = run.state, bossName = run.boss.name, mods = {}, notes = notes,
-		title = "Pinnacle: " .. run.boss.name}
+		title = (run.uber and "Uber pinnacle: " or "Pinnacle: ") .. run.boss.name}
 end
 
 local function sendHud(run, action, player)
@@ -606,6 +630,7 @@ local function removePlayer(run, id, mode)
 	if player then
 		eventsOff(player)
 		setMarker(player, 0)
+		setUberMarker(player, 0)
 		if mode ~= "stay" and mode ~= "logout" then
 			local dest = entry.entry and P(entry.entry) or player:getTown():getTemplePosition()
 			player:teleportTo(dest)
@@ -675,11 +700,16 @@ local function refundOpener(run)
 	local op = run.opener and Player(run.opener)
 	if op and not run.refunded then
 		run.refunded = true
-		refundSet(op, run.boss.index)
+		if run.uber then
+			refundSigil(op, run.boss.index)
+			setUberMarker(op, 0)
+		else
+			refundSet(op, run.boss.index)
+		end
 	elseif run.openerGuid and not run.refunded then
 		run.refunded = true
 		PN.pendingRefund = PN.pendingRefund or {}
-		PN.pendingRefund[run.openerGuid] = run.boss.index
+		PN.pendingRefund[run.openerGuid] = run.uber and -run.boss.index or run.boss.index -- O876: negative, an Uber sigil
 	end
 end
 
@@ -748,8 +778,54 @@ local function refreshPlate(player)
 	end
 end
 
+-- O876: one player's Uber reward: the title at the first Uber kill of the boss and the boss's cosmetic on the account. Cosmetic only
+local function deliverUber(run, player)
+	local cfg = C()
+	local boss = run.boss
+	local idx = boss.index
+	local kills = sget(player, S().uberKills + idx - 1)
+	sset(player, S().uberKills + idx - 1, kills + 1)
+	local r = K.uberReward(cfg, boss, kills == 0)
+	if r.cosmetic and ChaosCosmetics and ChaosCosmetics.grant then
+		local okG, granted = pcall(ChaosCosmetics.grant, player:getAccountId(), r.cosmetic, "pinnacle")
+		if okG and granted then
+			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "The Uber %s leaves its mark on your account: a new chat colour.", boss.short))
+		end
+	end
+	if r.title then
+		refreshPlate(player)
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "New title: %s.", r.title))
+	end
+	player:getPosition():sendMagicEffect(CONST_ME_FIREWORK_RED)
+	return {}
+end
+
+-- O876: the roll of an Uber Sigil at a normal kill (every player at the kill, its own bad-luck count)
+local function rollSigil(player, boss)
+	local cfg = C()
+	if not K.uberOn(cfg) or not boss.uber then
+		return
+	end
+	local idx = boss.index
+	local drop, pity = K.sigilRoll(cfg, sget(player, S().sigilPity + idx - 1), rand)
+	sset(player, S().sigilPity + idx - 1, pity)
+	if drop then
+		local n, added = K.addSigil(cfg, PN.uberKeys(player, idx))
+		sset(player, S().sigil + idx - 1, n)
+		if added then
+			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s drops a %s: the Keeper of the Pinnacle opens its Uber fight with it.",
+				boss.name, boss.uber.sigil))
+		else
+			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s drops a %s, but you hold %d already.", boss.name, boss.uber.sigil, n))
+		end
+	end
+end
+
 -- one player's spoils and titles. Returns the list of what was found (for the message)
 local function deliver(run, player)
+	if run.uber then
+		return deliverUber(run, player)
+	end
 	local cfg = C()
 	local boss = run.boss
 	local idx = boss.index
@@ -815,6 +891,7 @@ local function deliver(run, player)
 	if title then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "New title: %s.", title))
 	end
+	rollSigil(player, boss) -- O876
 	player:getPosition():sendMagicEffect(CONST_ME_FIREWORK_YELLOW)
 	return found
 end
@@ -827,9 +904,13 @@ local function success(run)
 		local p = Player(id)
 		if p then
 			try("deliver", deliver, run, p)
-			-- O686 phase 7: the Pinnacle Seals, 2 for every member of the party (spell_awakening.lua; a no-op while the upgrades are off)
+			if run.uber and p:getId() == run.opener then
+				setUberMarker(p, 0)
+			end
+			-- O686 phase 7: the Pinnacle Seals, 2 for every member of the party (spell_awakening.lua; a no-op while the upgrades are off).
+			-- O876: an Uber kill gives none (its reward is cosmetic only)
 			local AW = rawget(_G, "ChaosSpellAwakening")
-			if AW and AW.onPinnacleKill then
+			if not run.uber and AW and AW.onPinnacleKill then
 				try("pinnacle seals", AW.onPinnacleKill, p)
 			end
 			if ChaosMetrics and ChaosMetrics.firstUse then
@@ -837,8 +918,13 @@ local function success(run)
 			end
 		end
 	end
-	tell(run, "%s falls in %s%s. The arena closes in %d seconds: leave through the forcefield by the arrival.",
-		run.boss.name, K.clockText(secs), run.falls == 0 and " (deathless)" or "", C().exitDelay)
+	if run.uber then
+		tell(run, "The Uber %s falls in %s. The arena closes in %d seconds: leave through the forcefield by the arrival.",
+			run.boss.short, K.clockText(secs), C().exitDelay)
+	else
+		tell(run, "%s falls in %s%s. The arena closes in %d seconds: leave through the forcefield by the arrival.",
+			run.boss.name, K.clockText(secs), run.falls == 0 and " (deathless)" or "", C().exitDelay)
+	end
 	sendHud(run, "update")
 	local slot, rid = run.slot, run.id
 	addEvent(function()
@@ -892,7 +978,7 @@ local function spawnBoss(run)
 	if ChaosBossMech and ChaosBossMech.attach then
 		local rid, slot = run.id, run.slot
 		local okA, f = pcall(ChaosBossMech.attach, m, nil, {level = run.boss.refLevel or run.boss.level, tiles = run.L.floorList, partySize = run.size, solo = run.size == 1,
-			healthScale = K.bossHealth(run.boss, run.size) / math.max(1, m:getMaxHealth()), -- O698: the factor is worked out for this fight's size and health
+			healthScale = run.health / math.max(1, m:getMaxHealth()), -- O698: the factor is worked out for this fight's size and health
 			players = function()
 				local r = PN.runs[slot]
 				return (r and r.id == rid) and arenaPlayers(r) or {}
@@ -902,11 +988,18 @@ local function spawnBoss(run)
 		end
 	end
 	-- O686 phase 3: x H of the spell ranks at the character level the boss is planned for (1 while off)
-	setHealth(m, Chaos.scaleHealth(K.bossHealth(run.boss, run.size) * hpMult, run.boss.refLevel or run.boss.level))
+	setHealth(m, Chaos.scaleHealth(run.health * hpMult, run.boss.refLevel or run.boss.level))
 	m:registerEvent("ChaosPinnacleDeath")
 	run.bossState = "alive"
 	run.bossAt = mnow()
-	tell(run, "%s appears. You have %d minutes.", run.boss.name, C().minutes or 20)
+	if run.uber then
+		tell(run, "The Uber %s appears. You have %d minutes.", run.boss.short, run.minutes)
+	else
+		tell(run, "%s appears. You have %d minutes.", run.boss.name, run.minutes)
+	end
+	if ChaosVillainLines and ChaosVillainLines.onSpawn then -- O876: the villain's voice
+		pcall(ChaosVillainLines.onSpawn, m, run)
+	end
 	sendHud(run, "update")
 end
 
@@ -943,10 +1036,16 @@ local function tick(slot, rid)
 	end
 	if run.state == "running" and run.bossState == "alive" then
 		if timeLeft(run, t) <= 0 then
+			if ChaosVillainLines and ChaosVillainLines.onTimeout then -- O876
+				pcall(ChaosVillainLines.onTimeout, bossOf(run), run)
+			end
 			fail(run, "Time is up: %s still stands.", run.boss.name)
 			return
 		end
 		local boss = bossOf(run)
+		if boss and ChaosVillainLines and ChaosVillainLines.onTick then -- O876: the phase lines
+			pcall(ChaosVillainLines.onTick, boss, run)
+		end
 		if boss and not boss:getTarget() and #arenaPlayers(run) == 0 then
 			boss:teleportTo(P(run.L.bossSpawn))
 		end
@@ -995,17 +1094,19 @@ local function partyOf(player)
 	return out
 end
 
-function PN.enter(player, key)
+function PN.enter(player, key, uber)
 	local cfg = C()
 	local boss = PN.index().byKey[key]
 	local guid = player:getGuid()
 	local t = now()
 	local last = PN.lastEnter[guid] or 0
+	uber = uber == true
 	local info = {enabled = cfg.enabled, boss = boss, level = player:getLevel(), needPz = cfg.needProtectionZone,
 		pz = inProtectionZone(player), inFight = inCombat(player), instance = instanceOf(player),
-		cooldown = math.max(0, last + (cfg.enterCooldown or 0) - t)}
+		cooldown = math.max(0, last + (cfg.enterCooldown or 0) - t), uber = uber, uberOn = K.uberOn(cfg)}
 	if boss then
 		info.have = PN.have(player, boss.index)
+		info.sigils = PN.uberKeys(player, boss.index)
 	end
 	local why = K.enterError(info)
 	if why then
@@ -1052,13 +1153,18 @@ function PN.enter(player, key)
 		end
 		return false, Chaos.t(player, "Every pinnacle arena is in use. Try again in a moment.")
 	end
-	-- the set: spent and written before anyone moves; the run marker gives it back after a crash
-	spendSet(player, boss.index)
+	-- the set (an Uber fight: the sigil): spent and written before anyone moves; the run marker gives it back after a crash
+	if uber then
+		spendSigil(player, boss.index)
+	else
+		spendSet(player, boss.index)
+	end
 	PN.lastEnter[guid] = t
 	cleanSlot(L)
 	PN.nextId = PN.nextId + 1
 	local run = {id = PN.nextId, slot = slot, L = L, boss = boss, players = {}, state = "running", bossState = "waiting", size = 0,
-		falls = 0, startedAt = t, bossDueAt = mnow() + (cfg.startDelay or 8) * 1000, opener = player:getId(), openerGuid = guid}
+		falls = 0, startedAt = t, bossDueAt = mnow() + (cfg.startDelay or 8) * 1000, opener = player:getId(), openerGuid = guid,
+		uber = uber, minutes = uber and cfg.uber.minutes or cfg.minutes or 20}
 	PN.runs[slot] = run
 	for i, m in ipairs(group) do
 		local p = m:getPosition()
@@ -1067,7 +1173,11 @@ function PN.enter(player, key)
 		PN.runOf[m:getId()] = run
 		eventsOn(m)
 		if m:getId() == player:getId() then
-			setMarker(m, boss.index)
+			if uber then
+				setUberMarker(m, boss.index)
+			else
+				setMarker(m, boss.index)
+			end
 		end
 		p:sendMagicEffect(CONST_ME_TELEPORT)
 		m:teleportTo(P(L.starts[(i - 1) % #L.starts + 1] or L.entry))
@@ -1078,8 +1188,15 @@ function PN.enter(player, key)
 		l.player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(l.player, "You stay behind from the fight with %s: %s.", boss.name,
 			say(l.player, l.why)))
 	end
-	tell(run, "%s comes in %d seconds. Deathless means nobody falls; the way out is in the room to the south.", boss.name,
-		cfg.startDelay or 8)
+	-- the fight's health once the group is known (an Uber fight: the boss's uber block, O876)
+	run.health = uber and K.uberHealth(boss, run.size) or K.bossHealth(boss, run.size)
+	if uber then
+		tell(run, "The Uber %s comes in %d seconds. Its reward is a title and a chat colour; the way out is in the room to the south.",
+			boss.short, cfg.startDelay or 8)
+	else
+		tell(run, "%s comes in %d seconds. Deathless means nobody falls; the way out is in the room to the south.", boss.name,
+			cfg.startDelay or 8)
+	end
 	sendHud(run, "start")
 	log(string.format("%s opened run %d (%s): slot %d, %d player(s)", player:getName(), run.id, key, slot, run.size))
 	addEvent(tick, cfg.tickMs or 500, slot, run.id)
@@ -1333,7 +1450,8 @@ local function limited(player)
 	return ChaosRateLimit and not ChaosRateLimit.allow(player, "pinnacle", C().requestMs or 1000)
 end
 
--- Open (button 1) spends the set of the chosen boss; Focus (button 2) makes the fragments drop for it
+-- Open (button 1) spends the set of the chosen boss; Focus (button 2) makes the fragments drop for it; Uber (button 4, O876) spends an Uber
+-- Sigil of it and opens the Uber fight
 function PN.modalAnswer(player, windowId, buttonId, choiceId)
 	local m = C().modal
 	if windowId ~= m.list then
@@ -1348,6 +1466,11 @@ function PN.modalAnswer(player, windowId, buttonId, choiceId)
 	end
 	if buttonId == 1 then
 		local ok, text = PN.enter(player, boss.key)
+		if not ok and text then
+			player:sendTextMessage(MESSAGE_STATUS_SMALL, text)
+		end
+	elseif buttonId == 4 then -- O876: Uber spends one Uber Sigil of the chosen boss
+		local ok, text = PN.enter(player, boss.key, true)
 		if not ok and text then
 			player:sendTextMessage(MESSAGE_STATUS_SMALL, text)
 		end
@@ -1392,6 +1515,9 @@ local bossDeath = CreatureEvent("ChaosPinnacleDeath")
 function bossDeath.onDeath(creature, corpse)
 	local run = PN.monsterRun[creature:getId()]
 	if run and run.bossId == creature:getId() and run.state == "running" and not run.ended then
+		if ChaosVillainLines and ChaosVillainLines.onDeath then -- O876: the last words
+			pcall(ChaosVillainLines.onDeath, creature, run)
+		end
 		local slot, rid = run.slot, run.id
 		addEvent(function()
 			local r = PN.runs[slot]
@@ -1409,6 +1535,9 @@ local function hitMult(creature, attacker)
 	local run = PN.runOf[creature:getId()]
 	if not run or run.state ~= "running" or not attacker or not attacker:isMonster() or PN.isPinnacleMonster(attacker) ~= run then
 		return nil
+	end
+	if run.uber then
+		return K.uberDamage(C(), run.size) -- O876
 	end
 	return K.scale(C().damage, run.size)
 end
@@ -1538,12 +1667,23 @@ function login.onLogin(player)
 	end
 	-- a run in progress that was lost (a crash, a restart whose refund did not reach them): the set comes back once
 	local pending = PN.pendingRefund and PN.pendingRefund[player:getGuid()]
-	if pending then
+	if pending and pending < 0 then -- O876: an Uber fight's sigil
+		PN.pendingRefund[player:getGuid()] = nil
+		refundSigil(player, -pending)
+		setUberMarker(player, 0)
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Your Uber Sigil is given back: the fight did not finish."))
+	elseif pending then
 		PN.pendingRefund[player:getGuid()] = nil
 		refundSet(player, pending)
 		setMarker(player, 0)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Your set of fragments is given back: the fight did not finish."))
 	else
+		local uberMarked = sget(player, S().uberMarker)
+		if uberMarked > 0 and not PN.runOf[player:getId()] then
+			refundSigil(player, uberMarked)
+			setUberMarker(player, 0)
+			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Your Uber Sigil is given back: the fight did not finish."))
+		end
 		local marked = sget(player, S().marker)
 		if marked > 0 and not PN.runOf[player:getId()] then
 			refundSet(player, marked)

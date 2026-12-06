@@ -95,7 +95,11 @@ return {
 		{key = "greater_solo", name = "Greater Rift Solo", mode = "max", value = "Highest Tier", count = "Runs",
 			title = "Greater Delver", noReward = true, info = "Highest Greater Rift tier sealed alone this week."},
 		{key = "greater_party", name = "Greater Rift Party", mode = "max", value = "Highest Tier", count = "Runs",
-			title = "Greater Company", noReward = true, info = "Highest Greater Rift tier sealed in a party of 2-5 this week."}
+			title = "Greater Company", noReward = true, info = "Highest Greater Rift tier sealed in a party of 2-5 this week."},
+		-- the Self-Found race (ssf_race.lua, O876, off by default): the highest level a racer reached this week (its rows only:
+		-- ssf_race.lua records racers alone). noReward: the title only
+		{key = "ssf_race", name = "Self-Found Race", mode = "max", value = "Level", title = "Self-Found Racer", noReward = true,
+			info = "Highest level reached this week by a Self-Found racer."}
 	},
 	-- class tabs (O409): every weekly board has them ("All classes" first, then one per base class with its ascensions),
 	-- except a board with noClassTabs = true (a guild or gathering score that no class does better). byClass keeps its

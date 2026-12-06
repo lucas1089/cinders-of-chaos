@@ -283,8 +283,12 @@ function L.title(name)
   return (name:gsub('^%l', string.upper))
 end
 
+-- the Accessibility colour palettes (client_chaos_access, O876): the colour blind colour of the rarity, or this one
 function L.rarityColor(r)
-  return L.RARITY_COLORS[tonumber(r) or 0]
+  local c = L.RARITY_COLORS[tonumber(r) or 0]
+  local acc = rawget(_G, 'ChaosAccess')
+  if c and type(acc) == 'table' and acc.rarity then return acc.rarity(r, c) end
+  return c
 end
 
 -- O471, O503: the character cap of a modifier (server item_tooltip_core.lua T.capOf: critical chance 45, critical damage 150,

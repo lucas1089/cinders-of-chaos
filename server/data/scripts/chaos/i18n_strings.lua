@@ -106,6 +106,31 @@ return {
 			"%s abre a partir do nível %d.",
 		["Your set of fragments is given back: the fight did not finish."] =
 			"Seu conjunto de fragmentos foi devolvido: a luta não terminou.",
+		-- O876: the Uber pinnacle fights
+		["The Uber fights are closed for now."] =
+			"As lutas Uber estão fechadas por enquanto.",
+		["You hold no %s. A kill of %s may drop one."] =
+			"Você não tem %s. Uma vitória sobre %s pode soltar um.",
+		["The Uber %s leaves its mark on your account: a new chat colour."] =
+			"O %s Uber deixa sua marca na sua conta: uma nova cor no chat.",
+		["%s drops a %s: the Keeper of the Pinnacle opens its Uber fight with it."] =
+			"%s solta um %s: o Guardião do Pináculo abre a luta Uber com ele.",
+		["%s drops a %s, but you hold %d already."] =
+			"%s solta um %s, mas você já tem %d.",
+		["The Uber %s falls in %s. The arena closes in %d seconds: leave through the forcefield by the arrival."] =
+			"O %s Uber cai em %s. A arena fecha em %d segundos: saia pelo campo de força perto da chegada.",
+		["The Uber %s appears. You have %d minutes."] =
+			"O %s Uber aparece. Vocês têm %d minutos.",
+		["The Uber %s comes in %d seconds. Its reward is a title and a chat colour; the way out is in the room to the south."] =
+			"O %s Uber chega em %d segundos. A recompensa é um título e uma cor no chat; a saída fica na sala ao sul.",
+		["Your Uber Sigil is given back: the fight did not finish."] =
+			"Seu Uber Sigil foi devolvido: a luta não terminou.",
+		["; %s: %d"] =
+			"; %s: %d",
+		["\n\nUber spends one Uber Sigil of the chosen boss for its harder fight. A normal kill may drop one; the Uber reward is a title and a chat colour."] =
+			"\n\nUber gasta um Uber Sigil do chefe escolhido na luta mais difícil dele. Uma vitória normal pode soltar um; a recompensa Uber é um título e uma cor no chat.",
+		["Uber"] =
+			"Uber",
 		["%s: fragments of %s given."] =
 			"%s: fragmentos de %s entregues.",
 		["%s: the pinnacle rows are cleared."] =
@@ -9751,5 +9776,21 @@ return {
 		["Smoldering Aura: while you fight, monsters within 2 sqm take %d fire damage per second"] =
 			"Smoldering Aura: enquanto você luta, monstros a até 2 sqm sofrem %d de dano de fogo por segundo",
 		["Socket runes do not combine: each keeps its one effect."] = "Runas de socket não se combinam: cada uma mantém seu único efeito.",
+		-- Self-Found race (O876, ssf_race_config.lua texts)
+		["Self-Found race"] = "Corrida Self-Found",
+		["Race Self-Found? You find everything yourself: no trade, no market, no bazaar, no gold transfer, no mail. Party only with other racers, and you loot only your own kills. Your levels go on the Self-Found race board. The choice is final."] =
+			"Correr Self-Found? Você encontra tudo sozinho: sem troca, sem mercado, sem bazar, sem transferência de ouro, sem correio. " ..
+			"Grupo só com outros corredores, e você só pega o loot das suas próprias mortes. Seus níveis vão para o quadro da corrida Self-Found. " ..
+			"A escolha é definitiva.",
+		["Race"] = "Correr",
+		["No"] = "Não",
+		["You race Self-Found now. Good luck."] = "Agora você corre Self-Found. Boa sorte.",
+		["You play the standard game."] = "Você joga o modo padrão.",
+		["You left the Self-Found race. You play the standard game now, for good."] =
+			"Você saiu da corrida Self-Found. Agora joga o modo padrão, para sempre.",
+		["You race Self-Found. Best level %d."] = "Você corre Self-Found. Melhor nível %d.",
+		["Self-Found Race"] = "Corrida Self-Found",
+		["Highest level reached this week by a Self-Found racer."] = "Maior nível alcançado nesta semana por um corredor Self-Found.",
+		["Self-Found Racer"] = "Corredor Self-Found",
 	},
 }

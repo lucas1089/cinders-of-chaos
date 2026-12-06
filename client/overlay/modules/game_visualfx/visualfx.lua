@@ -213,6 +213,12 @@ local function hitStopOnImpact(mode, typeId, creatureId, pos)
 end
 
 -- ---------------------------------------------------------------- hit flash and shake: one hook
+-- the Accessibility option Reduced flash (client_chaos_access, O876): shorter flashes and no shake
+local function access()
+  local a = rawget(_G, 'ChaosAccess')
+  return type(a) == 'table' and a or nil
+end
+
 local function onImpactText(thing, text, mode, typeId, value, percent, creatureId, pos)
   pcall(hitStopOnImpact, mode, typeId, creatureId, pos)
   local flashOn = optionValue('hitFlash')
@@ -224,11 +230,16 @@ local function onImpactText(thing, text, mode, typeId, value, percent, creatureI
     local shader, ms = L.flashPlan(flasher, now(), creatureId, mode, typeId, value, mine)
     if shader then
       local creature = g_map.getCreatureById(creatureId)
-      if creature and creature.flashHit then creature:flashHit(shader, ms) end
+      local a = access()
+      if a and a.flashMs then ms = a.flashMs(ms) end
+      if creature and creature.flashHit and ms > 0 then creature:flashHit(shader, ms) end
     end
   end
   if shakeOn and mine and mode == L.MODE.DAMAGE_RECEIVED then
-    startShake(L.shakeAmp(typeId, percent))
+    local amp = L.shakeAmp(typeId, percent)
+    local a = access()
+    if a and a.shakeAmp then amp = a.shakeAmp(amp) end
+    if amp and amp > 0 then startShake(amp) end
   end
   return false
 end

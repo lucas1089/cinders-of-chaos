@@ -8056,5 +8056,19 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Take this deal"] = "Aceitar este pacto",
   ["The last of them drops %s gold"] = "O último deles deixa %s de ouro",
   ["The last of them drops a Rare item"] = "O último deles deixa um item Rare",
+  -- client/overlay/modules/game_goalboard and client_chaos_access (O876)
+  ["Goal Board"] = "Quadro de metas",
+  ["Your next goals in one place"] = "Suas próximas metas num só lugar",
+  ["Your next goals, from what you hold now."] = "Suas próximas metas, pelo que você tem agora.",
+  ["Accessibility"] = "Acessibilidade",
+  ["Colours, text size, flashes"] = "Cores, tamanho do texto, flashes",
+  ["Colour vision"] = "Visão de cores",
+  ["Text size"] = "Tamanho do texto",
+  ["Reduced flash"] = "Menos flashes",
+  ["Normal colours"] = "Cores normais",
+  ["Deuteranopia (green)"] = "Deuteranopia (verde)",
+  ["Protanopia (red)"] = "Protanopia (vermelho)",
+  ["Tritanopia (blue)"] = "Tritanopia (azul)",
+  ["Shorter hit flashes, no screen shake, still loot beams, plain deaths."] = "Flashes de golpe mais curtos, sem tremor de tela, feixes de saque parados, mortes simples.",
 }
 return ChaosLocaleStrings['pt-BR']

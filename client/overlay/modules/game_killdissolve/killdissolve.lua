@@ -33,7 +33,10 @@ local function enabled()
     if g_settings and g_settings.getBoolean then return g_settings.getBoolean(OPTION, true) end
     return true
   end)
-  return not ok or v ~= false
+  local on = not ok or v ~= false
+  local acc = rawget(_G, 'ChaosAccess') -- Reduced flash (client_chaos_access, O876): the plain death
+  if type(acc) == 'table' and acc.dissolveOn then on = acc.dissolveOn(on) end
+  return on
 end
 
 local function freeEnabled()

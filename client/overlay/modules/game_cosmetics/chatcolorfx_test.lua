@@ -16,10 +16,10 @@ for key, color in cfg:gmatch('key = "(chat_[%w_]+)", kind = "chatcolor".-color =
   eq(s ~= nil, true, 'a look for ' .. key)
   eq(s.key, key, 'the look is named after its cosmetic ' .. key)
 end
-eq(count, 18, 'the 18 chat colours of the server')
+eq(count, 22, 'the 22 chat colours of the server')
 local styleCount = 0
 for _ in pairs(F.STYLES) do styleCount = styleCount + 1 end
-eq(styleCount, 18, 'no look without a cosmetic')
+eq(styleCount, 22, 'no look without a cosmetic')
 eq(F.styleOf('#FF9A4A') ~= nil, true, 'any case') eq(F.styleOf('#ff9a4a80') ~= nil, true, 'a colour with alpha')
 eq(F.styleOf('#123456'), nil, 'an unknown colour stays flat') eq(F.styleOf(nil), nil, 'nil') eq(F.styleOf(12), nil, 'not text')
 eq(F.static(F.styleOf('#7fc8ff')), '#7fc8ff', 'the static fallback is the server colour')

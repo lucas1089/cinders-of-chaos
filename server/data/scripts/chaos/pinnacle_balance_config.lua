@@ -111,6 +111,20 @@ return {
 		botSeconds = 78
 	},
 
+	-- O876: the Uber fights (pinnacle_config.lua uber, bosses[].uber). A harder fight of each boss for the players who finished the normal one:
+	--   seconds   the median class alone 600 s and five 420 s (the normal fight's 420 / 300 x 1.43): longer, so a mistake costs more
+	--   limitSeconds  pinnacle_config.lua uber.minutes x 60; the weakest class (0.75) still finishes alone in `weakestShare` of it
+	--   limits    the median class lives `burst` seconds with no healing; its pressure (damage against healing, the hit cap kept) inside
+	--             `pressure` and at least `aboveNormal` x the normal fight's (a harder fight, not a longer one only); a party of five under
+	--             `partyPressure` (the normal 1.75 plus the Uber damage step)
+	--   hours     an Uber Sigil is a rare prize: the hours of top content behind the normal kills it takes (sets x the sigil's expected kills)
+	uber = {
+		seconds = {solo = 600, party = 420},
+		limitSeconds = 1500,
+		limits = {burst = {min = 3.0, max = 13.0}, pressure = {min = 1.0, max = 2.0}, partyPressure = 2.4, aboveNormal = 1.15},
+		hours = {sigil = {min = 25, max = 120}}
+	},
+
 	-- the fragments: what the top content takes (minutes a clear, solo or a party) and the limits of --check. A waystone map of the
 	-- top tiers and a rift of tier 15 are the size band of the biggest rift (12-15 minutes, rift_config.lua layout.sizes); the Omen
 	-- guardian is its rift (the run, the climb to the guardian and its 5:18 kill, boss_length_model.py OMEN_SECONDS).

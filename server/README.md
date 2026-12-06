@@ -727,6 +727,7 @@ collision check") and be added here.
 | 122 | `survey` | `survey.lua`, `survey_core.lua`, `survey_config.lua` | `game_chaossurvey` | server -> client `open {s, max}` (the stage, level 20 or 50, and the text limit) and `done {s}`; client -> server `answer {s, fun, rec, text, src}` / `skip {s}`, once per account and stage, see "New player funnel and survey (O374)" |
 | 120 | none (`CHAOS_ADMIN_OPCODE`) | `admin/core.lua` | `game_admin` | big payloads through `Chaos.sendChunked` |
 | 125 | `monsterbar` | `monster_tiers.lua`, `worldboss.lua`, `telegraph.lua` | `game_monsterbar`, `game_telegraph` | server -> client `info` / `mech`; O549 (no new opcode): server -> client `floor {id, z, x0, y0, t = [[dx, dy]], c, ms}` and `floorclear {id}`, client -> server `floorhello {v = 1}` (floor telegraphs, see "Floor telegraphs (O549)"; `game_monsterbar` owns the opcode and hands these two actions to `game_telegraph`) |
+| 128 | `goalBoard` | `goalboard.lua`, `goalboard_core.lua`, `goalboard_config.lua` | `game_goalboard` | client -> server `open` / `refresh`; server -> client `board {title, rows = [{key, kind, title, why, cur, max, where}], none}` (O876, "Goal Board (O876)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
 | 152 | `notificationsQueue` | `notifications.lua` | `game_chaosnotify` | client -> server: leave queue |
 | 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua` | `game_mapmarkers`, `game_minimapdots` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`) |
@@ -982,6 +983,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103200 - 7103209 | quests of a generated world (`tools/world_gen.py` `QUEST_STORAGE_BLOCK`, O860): +n is 1 once the character took the reward chest of continent n (0-9); the chest of continent n has action id 47100 + n (block 47100-47109); only in a world `world_gen.py` wrote, never in ours |
 | 7103210 - 7103219 | Realm War (`Chaos.storage.realmWar`, `realmwar_config.lua` `storage`, O864): +0 the week key the character was last synced, +1 the supported Frontier zone (1-9, 0 none), +2 1 while the character played multi-client this week; +3..9 free |
 | 7103220 - 7103229 | Altar of Embers (`Chaos.storage.altar`, `altar_config.lua` `storage`, O874): +0 os.time of the last altar lit for the character (the cooldown), +1 os.time the orb deal ends, +2 the orb deal's chance per 10000; +3..9 free |
+| 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
 | 7110000 - 7111999 | spell supports: sockets per spell id (base + spell id * 4 + 0..3) |
@@ -41404,6 +41406,73 @@ fragment chances. `--derive` prints the numbers to commit, `--check` (CI) holds 
 - **Art that would help** (none needed, nothing blocks): an item look for each fragment (the four kinds x four bosses are plain storage counters now, shown by name in the Keeper's
   window), a look for the four Ascended bosses apart from the old ones (a recolour of the base bosses' outfits), and a portal or altar sprite for the Keeper's place.
 
+### Uber pinnacle bosses (O876)
+
+The hardest form of each of the four pinnacle bosses. Numbers: `pinnacle_config.lua` `uber` and each boss's `uber`; limits
+`pinnacle_balance_config.lua` `uber`; logic `pinnacle_core.lua` (`K.uberOn`, `K.sigilRoll`, `K.addSigil`, `K.uberHealth`,
+`K.uberTitle`, `K.uberDamage`, `K.uberReward`); engine `pinnacle.lua`; the Keeper of the Pinnacle offers it (button Uber, keywords
+`uber` / `sigil`); tests `tests/pinnacle_test.lua` (section O876); model `tools/pinnacle_model.py --uber`.
+
+- **The key.** A normal kill of a boss may drop that boss's Uber Sigil (5% a kill, pity 25: the 25th kill without one gives it,
+  at most 3 held per boss). Storage +39 .. +42 the sigils per boss, +43 .. +46 the Uber kills, +47 .. +50 the pity counters, +51 the
+  open Uber run (a sigil is refunded at the next login when the run never finished; the block 7106400 - 7106459 of "Storage keys").
+- **The fight.** The same arena and script, 25 minutes, health from the model (`uber.health`, about 1.4 x the normal boss at the
+  same party curve), boss damage x1.3 alone, +6% per extra player, at most x1.6 (`K.uberDamage`). The model holds it: the median
+  class kills it in 600 s alone and 420 s with five (inside the 25-minute clock), the boss hits 1.0-2.0 x the healing alone,
+  at most 2.4 with five, and presses at least 1.15 x the normal boss; a sigil takes 25-120 hours of play (40 now).
+  `python3 -I server/tools/pinnacle_model.py --uber` prints the table, `--uber --derive` the numbers to commit; `--check` holds them
+  (also `--check --today`).
+- **The reward.** Cosmetics and a title only, never power: the first Uber kill of a boss gives its chat colour (cosmetics
+  `chat_uber_malgrath` / `vhoss` / `talath` / `varkhul`, ids 316-319, source `pinnacle` in `cosmetics_core.lua`) and the title
+  "Uber <boss> Slayer". No Seals, no fragments, no unique, no gold from an Uber run.
+- **Voice.** The Uber fight has its own arrival line ("Villain voice lines (O876)").
+
+## Villain voice lines (O876) (`villain_lines.lua`, `villain_lines_core.lua`, `villain_lines_config.lua`, `tests/villain_lines_test.lua`)
+
+The four pinnacle bosses speak, in English and pt-BR: when they appear (the Uber fight has its own line), at 75 / 50 / 25% of their
+health, when they fall and when the clock runs out. `pinnacle.lua` calls `ChaosVillainLines.onSpawn` / `onTick` / `onDeath` /
+`onTimeout`. The boss says the line over its head (`TALKTYPE_MONSTER_SAY`) in the language most of the arena speaks (English on a
+tie); every player of the run also reads it as an orange line in their own language (`Chaos.lang`). One line per 2.5 s at most, so
+two phases crossed by one big hit come one after the other, highest first, each once. Off switch: `enabled`. Vael Ashmourn, the solo
+boss of the main quest, already says his phase lines in the player's language (`mainquest_config.lua` `vael`, `mainquest_boss.lua`);
+the test holds both languages of every one of them. Texts are short enough for a speech bubble (90 / 100 bytes) and carry no
+format sign.
+
+## Goal Board (O876) (`goalboard.lua`, `goalboard_core.lua`, `goalboard_config.lua`, `tests/goalboard_test.lua`, client `game_goalboard`)
+
+One window with the character's next 3-5 concrete goals (top menu Adventure > Goal Board, hub card Tasks). Next Goals (`goals.lua`)
+stays the level band guide; the board is the short list of what to chase now, worked out from what the character holds:
+the next system the level reveals (`unlocks_config.lua`), the pinnacle fragments of the open bosses and an Uber Sigil
+(`ChaosPinnacle.have` / `uberKeys`), the Greater Rift best tier of the season and the next, the highest waystone tier cleared and the
+next, the item set pieces still missing for the next set bonus, and the level cap. A source with no data (a system off, a
+character below it) gives no row: a goal is never invented. Order: the source's weight (`weights`) + 40 x its progress, so a goal
+nearly done climbs over a heavier one barely started; at most 5 rows. Each row has a bar and a button to the window of its
+system (`where`, the English top menu entry, `ChaosTopBar.run`). Protocol on opcode 128 (`ChaosOpcodes.goalBoard`, "Extended
+opcodes in use"): `open` / `refresh` (rate limited, 1.5 s) -> `board {title, rows, none}`; an unchanged view is not sent again.
+Texts in English and pt-BR in the config.
+
+## Self-Found race (O876) (`ssf_race.lua`, `ssf_race_core.lua`, `ssf_race_config.lua`, `sql/chaos_ssf_race.sql`, `tests/ssf_race_test.lua`)
+
+**OFF by default** (`ssf_race_config.lua` `enabled = false`): nothing is asked and nobody is isolated until the owner turns it on.
+
+- **Opt in.** A character is asked once, at a login at level 8 or below (`offerMaxLevel`), by a window (Race / No, Enter and
+  Escape mean No). Never staff, a tester bot or a character that plays a season mode. The answer is final (storage 7103220 +0:
+  1 yes, 2 no; +1 mirrors "racing"). Players have no chat commands, so a racer who wants out asks the staff: `/ssfrace leave NAME`
+  takes it out for good (then the standard game, no way back). A racer reads its state and best level at every login.
+- **The rules.** A racer plays by the season Self-Found rules of `season_modes_core.lua` on the live realm: no trade, no market
+  listing / buy / order / fill (cancel and collect stay open), no gold transfer (Chaos bank and NPC bank), no mail, no Orb
+  Exchange orders, a party only with other racers, and only its own items and loot (the corpse owner tag; another racer of its
+  party does not take its loot either, so there is no loot share). The bazaar refuses a racer (`website/overlay/plugins/chaos/
+  bazaar_lib.php`, "Self-Found race characters cannot be sold."). The stash and the depot are per character already, so nothing of
+  the account reaches a racer.
+- **How.** `ChaosSeason.modeFlagsOfGuid` is wrapped so a racer's flags say Self-Found (a season mode keeps its own). During a season
+  the season files apply the rules with those flags. While no season runs, `ssf_race.lua` applies them itself: it wraps
+  `ChaosSeason.onMoveItem`, `transferBlocked`, `marketRefusal` and `modesOrbRefusal` (again after a reload) and registers its own
+  callbacks (52) for trade, party, the loot owner tag and the tag of dropped items. All of it costs nothing while there is no racer.
+- **The ladder.** Every level of a racer goes to the weekly board `ssf_race` of `leaderboard_config.lua` (Self-Found Race, best
+  level, title Self-Found Racer, no orbs; racers only) and the best level to `chaos_ssf_race` (staff `/ssfrace top`: the race ladder,
+  highest level first, then the earliest to reach it; `/ssfrace status NAME`).
+- **Launch wipe:** `chaos_ssf_race` is wiped with the beta characters (`deploy/launch_wipe_tables.json`).
 ## Heals through Chaos.heal (O682; `Chaos.heal` in `chaos_constants.lua`, guard `tools/ci/check_addhealth.py`)
 O681 found that this engine's `Creature:addHealth` takes `(damage type, amount)`: a call with one number reads it as the type, the amount as 0, and does nothing (checked in the engine source: `luaCreatureAddHealth` reads `getString(L, 2)` and `getNumber(L, 3)`). A positive heal and a negative hit are both lost. O682 greps every call in `server/data` and `server/tools`.
 - **Fixed with `Chaos.heal(creature, n)`** (at most the missing health, `addHealth("healing", n)` first, the stock one-argument call only as fallback). Where the scripts' `Chaos` is not loaded (the spells state: `_snares.lua`) a local `heal` helper does the same, as `necro_lib.lua` does. A cut to an exact health uses `setHealth` (clamps to the maximum). Damage without a source: `addHealth("physical", -n)`.

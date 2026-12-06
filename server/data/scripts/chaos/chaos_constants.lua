@@ -137,6 +137,10 @@ ChaosOpcodes.candlemarks = 176
 -- 166: free in the reference server, the base client ExtendedIds, every Chaos script and every client module
 -- (tests/monster_inspect_test.lua checks it).
 ChaosOpcodes.monsterInspect = 166
+-- Goal Board (O876; client game_goalboard; goalboard.lua, goalboard_core.lua, goalboard_config.lua): the character's next 3-5
+-- concrete goals. 128: free in the reference server, the base client's ExtendedIds, every ChaosOpcodes value and every client
+-- module (README "Opcode collision check"; tests/goalboard_test.lua checks it).
+ChaosOpcodes.goalBoard = 128
 -- NPCs that trade for something other than gold: the currency's name, icon and the player's balance in the NPC trade
 -- window (client game_npctradewindow; data/lib/chaos_npc_currency.lua, tools/patch_npc_currency.py; README "NPC currencies")
 ChaosOpcodes.npcCurrency = 113
@@ -360,6 +364,7 @@ Chaos.tables = {
 	towerSeasonRewards = "chaos_tower_season_rewards", -- season-end top 3 chests, one row per season and character
 	greaterRift = "chaos_greater_rift", -- Greater Rift best tier and time per season, character and mode (greater_ladder.lua, O668)
 	greaterRiftRewards = "chaos_greater_rift_rewards", -- personal best and season-end rewards waiting for the inbox (O668)
+	ssfRace = "chaos_ssf_race", -- the Self-Found race: who races, since when, the best level (ssf_race.lua, O876)
 	shopCoins = "chaos_shop_coins",
 	shopHistory = "chaos_shop_history",
 	-- store purchase log (also the weekly limits), gifts to offline characters, paid Chaos Coin orders (shop.lua, sql/chaos.sql)

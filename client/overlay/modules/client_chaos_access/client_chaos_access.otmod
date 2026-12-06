@@ -1,0 +1,12 @@
+Module
+  name: client_chaos_access
+  description: Accessibility (O876) - colour blind palettes for rarity and element colours, a text size step and reduced flash, saved in g_settings; global ChaosAccess read by the modules that draw them; System > Settings > Accessibility
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ accesslogic, access ]
+  dependencies:
+    - client_chaos_theme
+  autoload: true
+  autoload-priority: 505
+  @onLoad: init()
+  @onUnload: terminate()
