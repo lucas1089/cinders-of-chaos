@@ -16,9 +16,12 @@
 --   accept() / cancel()   the Ok and Cancel buttons
 --   clearSearch()         the x beside the search box
 --   onData(source)        a source ('cosmetics' | 'pets' | 'services' | 'wardrobe') has a new state
+--   randomLook()          the Random button (O897): every slot not kept rolled from what the character owns
+--                         (RandomLookCore.roll); a right-click on an Equipped now card keeps that slot
 
 local C = CustomiseCore
 local E = OutfitExtrasCore
+local R = RandomLookCore
 
 local FX_ICONS = '/modules/game_cosmetics/images/fx'
 local PRINTS = '/modules/game_cosmeticfx/images/prints/'
@@ -30,6 +33,7 @@ local styleHeight   -- the window height of the .otui, before fitHeight (V37)
 local packet            -- the outfit window packet: {outfit, outfits, mounts, wings, auras, shaders}
 local temp, original    -- the outfit being edited, as it was
 local chosen, layers, touched = {}, {}, {}
+local kept = {}         -- O897: slot -> true, kept when the Random button rolls (for this opening of the window)
 local category, searchText, colorTab = 'outfit', '', 'head'
 local lists, src, rows = {}, {}, {}  -- the display lists, the extras' sources and rows, as last read
 local cardList = {}     -- grid: {widget, key, card}
@@ -371,7 +375,12 @@ local function updateStrip()
     if alive(w) then
       w:getChildById('slot'):setText(r.label)
       w:getChildById('name'):setText(r.name)
-      w:setTooltip(r.name == '-' and r.label or (r.label .. ': ' .. r.name))
+      local tip = r.name == '-' and r.label or (r.label .. ': ' .. r.name)
+      tip = tip .. '\n' .. (kept[r.key] and tr('Kept when you roll. Right-click to roll it again.')
+        or tr('Right-click: keep it when you roll.'))
+      w:setTooltip(tip)
+      local lock = w:getChildById('lock')
+      if lock then lock:setVisible(kept[r.key] == true) end
       if mobile then paint(w, nil, 0, 0, 0) else paint(w, r.icon, 44, 40, 32) end
       w:setBorderColor(r.key == category and GOLD or IRON)
       w:setBorderWidth(r.key == category and 2 or 1)
@@ -561,6 +570,13 @@ local function buildStrip()
     w:setHeight(cellH)
     stripCards[key] = w
     w.onClick = function() setCategory(key) end
+    -- O897: a right-click keeps the slot when the Random button rolls
+    w.onMousePress = function(_, _, button)
+      if button ~= MouseRightButton then return false end
+      kept[key] = not kept[key] or nil
+      updateStrip()
+      return true
+    end
   end
 end
 
@@ -712,7 +728,7 @@ local function open(...)
   packet = p
   temp = readOutfit(p.outfit)
   original = C.copy(temp)
-  chosen, touched = {}, {}
+  chosen, touched, kept = {}, {}, {}
   layers = C.layerDefaults(original, nil)
   category, searchText, colorTab = 'outfit', '', 'head'
   readData()
@@ -786,6 +802,42 @@ function accept()
   end
   g_game.changeOutfit(out, false)
   closeWindow()
+end
+
+-- ---------------------------------------------------------------- Random (O897)
+-- can this client's sprites draw the look (the live pair gate: nothing above the pair the client holds)
+local function drawable(kind, value)
+  if not R.CREATURE_KINDS[kind] then return true end
+  local id = tonumber(value) or 0
+  if id <= 0 then return false end
+  local ok, yes = pcall(function()
+    if g_things.isDatLoaded and not g_things.isDatLoaded() then return true end
+    if g_things.isValidDatId then return g_things.isValidDatId(id, ThingCategoryCreature) end
+    local t = g_things.getThingType(id, ThingCategoryCreature)
+    return t ~= nil and t:getId() == id
+  end)
+  return not ok or yes ~= false
+end
+
+-- the Random button: every slot not kept rolled from what the character owns, shown in the preview; Ok applies it
+function randomLook()
+  if not alive(window) or not packet then return end
+  local ok, err = pcall(function()
+    local r = R.roll({ temp = temp, lists = lists, rows = rows, chosen = chosen, layers = layers, keep = kept, ok = drawable })
+    temp, chosen, layers = r.temp, r.chosen, r.layers
+    for key in pairs(r.rolled) do
+      if C.LAYER_SET[key] then touched[key] = true end
+    end
+    if preview then
+      pcall(preview.clearHover, preview)
+      pcall(preview.clearTry, preview)
+    end
+    refreshView()
+    if category == 'outfit' or category == 'wings' or category == 'aura' or category == 'shader' or category == 'outline' then
+      rebuildGrid()
+    end
+  end)
+  if not ok then warn('random', err) end
 end
 
 -- a source has new data (cosmetics, pets, services, the wardrobe catalogue): read it again, redraw once

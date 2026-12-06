@@ -29,7 +29,17 @@ eq(ChaosWideMissiles, C, "the lib registers itself")
 eq(C.PAIR, 83, "ids above 255 from pair 83")
 eq(C.FIRST_WIDE, 256, "the first wide id")
 eq(C.WEAPON_TYPE, 254, "CONST_ANI_WEAPONTYPE")
-eq(next(C.FALLBACK), nil, "no missile above 255 in a pair yet: the table is empty")
+-- the rows are the projectiles of pair 106 (O896, gen_spellcraft3_fx.py writes them): one per missile of the ids file, its fb
+dofile("data/lib/chaos_spellcraft3_fx_ids.lua")
+local rows, want = 0, 0
+for id, fb in pairs(C.FALLBACK) do
+	rows = rows + 1
+end
+for name, m in pairs(ChaosSpellcraft3FxIds.missiles) do
+	want = want + 1
+	eq(C.FALLBACK[m.id], m.fb, name .. ": its fallback row")
+end
+eq(rows, want, "one fallback row per projectile of pair 106")
 eq(#C.check(), 0, "the shipped table passes its rule")
 
 -- the numbers held equal elsewhere
@@ -53,17 +63,17 @@ Game = {setMissileFallback = function() return true end}
 eq(C.on(), false, "pair 82: off")
 eq(C.id(42), 42, "a one-byte id as it is")
 eq(C.id(255), 255, "255 is still one byte")
-eq(C.id(300), nil, "an id above 255 with no fallback: nothing")
-eq(C.id(300, 7), 7, "the fallback given")
-eq(C.id(300, 254), nil, "254 is never a fallback")
-eq(C.id(300, 256), nil, "a fallback must be one byte")
-C.FALLBACK[300] = 9
-eq(C.id(300), 9, "the table's fallback")
-C.FALLBACK[300] = nil
+eq(C.id(60000), nil, "an id above 255 with no fallback: nothing")
+eq(C.id(60000, 7), 7, "the fallback given")
+eq(C.id(60000, 254), nil, "254 is never a fallback")
+eq(C.id(60000, 256), nil, "a fallback must be one byte")
+C.FALLBACK[60000] = 9
+eq(C.id(60000), 9, "the table's fallback")
+C.FALLBACK[60000] = nil
 C.recorded = 83
 Game = {}
 eq(C.on(), false, "pair 83 without the engine patch: off")
-eq(C.id(300, 7), 7, "still the fallback")
+eq(C.id(60000, 7), 7, "still the fallback")
 
 -- gate on
 Game = {setMissileFallback = function() return true end}

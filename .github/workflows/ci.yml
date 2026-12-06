@@ -550,6 +550,9 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_item_packs.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_slash_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_slash_fx.py check
+          # the spell effects and projectiles of pair 106 (O896): a synthetic set built into a synthetic pair and read back (effects, blank missiles 254 / 255, missiles from 256), the cut, the refusals, the committed table, sums, ids file, tags, catalog, HD keep rows and wide missile fallbacks (no pack picture in git)
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft3_fx_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft3_fx.py check
           python3 -I client/tools/sprites/donor_pick_test.py
 
       - name: Launcher and desktop admin art (gen_launcher_art.py, gen_admin_art.py; pinned Pillow and numpy)
@@ -3576,6 +3579,11 @@ jobs:
       - name: Slash effects sit at their ids (gen_slash_fx.py live, pair 101, O878; phases, durations and sums of the table, pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_slash_fx.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Spell effects and projectiles of pair 106 sit at their ids (gen_spellcraft3_fx.py live, O896; missiles 254 / 255 blank, 256.. 16-bit; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_spellcraft3_fx.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)

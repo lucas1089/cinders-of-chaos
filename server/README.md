@@ -41967,7 +41967,7 @@ Owner 2026-11-23 (pt-BR): "Pode fazer o patch do motor". A missile (distance eff
 
 **Engine.** `ShootType_t` is uint16_t, so `CombatParams::distanceEffect`, `Game::addDistanceEffect`, `Combat::addDistanceEffect`, `Player` / `ProtocolGame::sendDistanceShoot`, `position:sendDistanceEffect`, `combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, id)`, the MonsterSpell shoot effect and `weapon:shootType` carry 16 bits. The overrides of 0045 (`Game.setMissileEffect`) are keyed by the 16-bit id on both sides (a one-byte key would have caught id 300 as 44). `getShootType` also takes a number, so `monsters.xml` `shootEffect` and `items.xml` `shootType` can name a missile with no name. Missile 254 stays `CONST_ANI_WEAPONTYPE` (resolved before anything is sent): new missiles start at 256.
 
-**Lua.** `data/lib/chaos_wide_missiles.lua`: `C.PAIR` 83 (`server/tools/client_pair.py` `PAIR_MISSILE_U16`; pair 82 keeps 253 missiles), `C.on()` (that pair recorded in config.lua and the engine method present), `C.id(id[, fallback])` (the missile a script sends: an id above 255 only while on, else the fallback or nil), `C.FALLBACK` (empty: no missile above 255 exists yet; the import tool that appends one adds its row), `C.check`, `C.apply` (run at startup by `data/scripts/chaos/wide_missiles.lua`). No new missile in this item.
+**Lua.** `data/lib/chaos_wide_missiles.lua`: `C.PAIR` 83 (`server/tools/client_pair.py` `PAIR_MISSILE_U16`; pair 82 keeps 253 missiles), `C.on()` (that pair recorded in config.lua and the engine method present), `C.id(id[, fallback])` (the missile a script sends: an id above 255 only while on, else the fallback or nil), `C.FALLBACK` (the import tool that appends a missile above 255 adds its row: the 108 projectiles 256-363 of pair 106, O896, written by `gen_spellcraft3_fx.py ids` between its markers), `C.check`, `C.apply` (run at startup by `data/scripts/chaos/wide_missiles.lua`). No new missile in this item.
 
 **Tests.** `tools/chaoswidemissile_test.cpp` (header cut out of the patch in CI, also under sanitizers), `tools/wide_missile_patch_test.py` (files, no one-byte type left in the written signatures, read order, feature only when asked, drop before write, symmetric hunks, applied to a tree rebuilt from its own context; `SRC_TREE=DIR` dry-runs a real tree), `tests/wide_missiles_test.lua` (server loop), `tools/cast_relay_test.py`, client `client/tools/wide_missile_patch_test.py`, Unity `Core.Tests` (markers, 0x85 under feature 77). Written on a source tree rebuilt from the base with 0001-0093: `patch -p1 --fuzz=0` applies 0094 there and every `src/*.cpp` passes `g++ -std=c++17 -fsyntax-only`; the client patch applies to the base client after 0001-0207 and `protocolgamesend.cpp` passes `-fsyntax-only`. **Not done yet:** a full build and link of either engine, and a login on a live server: check that our new client gets feature 77 (log of features in the Unity live check, or a missile on screen), that an older client still sees one-byte missiles, and that a session key near the block limit still logs in.
 
@@ -43206,8 +43206,8 @@ ring tile that is a wall or no room floor. Every other theme keeps its bytes.
 **Map editor.** `gen_editor_brushes.py` makes brushes of the four grounds and both walls and the palette "Cinders crypt".
 `check_editor_palette.py` holds them.
 
-**Switch.** Pair 105 is the live pair of the repository (`PAIR_ASSETS` 105; its archive goes to windows-assets with the
-batch 2 merge). The step and the crypt themes stay off until the server sets `chaosClientPair` 105. Not seen in a client.
+**Switch.** Pair 105 is inside pair 106, the live pair of the repository (`PAIR_ASSETS` 106, O896). The step and the crypt
+themes stay off until the server sets `chaosClientPair` 105 or more. Not seen in a client.
 
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 
@@ -43547,3 +43547,28 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
 - **Clean.** Positions inside the map (x, y 0-65535, z 0-15), names cut at 60 UTF-8 characters with control characters out.
 - **Tests.** `tests/questguide_test.lua` (server loop, both Lua versions): the opcode, the core on synthetic views and goal
   lists, the engine file on a mocked player, events and sends.
+
+## Spellcraft effects (O896) (`data/lib/chaos_spellcraft3_fx.lua`, `data/lib/chaos_spellcraft3_fx_ids.lua`, gate `chaosClientPair` 106)
+
+Owner 2026-12-06: the 500 effects of the third volume of a purchased 32 px spell effect set (docs/CREDITS.md) go into pair 106.
+Art: `client/tools/sprites/gen_spellcraft3_fx.py` (client/MANIFEST.md "Spellcraft effects (O896)").
+
+**Ids.** 810 effects 8458-9267 (auras, magic circles, tile fields, bursts, impacts, status skins, melee hits; a directional burst
+or melee hit is 8 names `<name>_n` .. `<name>_nw`) and 108 missiles 256-363. Missiles 254 (`CONST_ANI_WEAPONTYPE`) and 255 are
+blank in the pair. The generated `data/lib/chaos_spellcraft3_fx_ids.lua` gives id, send offset, play time and element tag; a
+missile also its one-byte fallback `fb` by element (fire 4, energy 5, death 11, ice 29, earth 30, holy 31, arcane and any 36,
+physical 10), the same rows as `C.FALLBACK` of `data/lib/chaos_wide_missiles.lua` (O737), so the engine shows a client without
+16-bit missiles the fallback too.
+
+**Door.** `data/lib/chaos_spellcraft3_fx.lua`: `C.ON` when `config.lua` `chaosClientPair` is 106 or more (`client_pair.py`
+`PAIR_SPELLCRAFT3`). `at(pos, name)`, `to(player, pos, name)`, `headed(pos, base, dir)` send an effect at its send offset;
+`shoot(from, to, name)` sends a projectile through `ChaosWideMissiles.id`: the 16-bit id at its send offset where the engine
+patch 0094 and pair 83 are on, else the fallback between the plain positions. Below 106 nothing goes out. No spell sends them yet:
+picking effects for spells is later work.
+
+**Tests.** `tests/spellcraft3_fx_test.lua` (server loop): gate, ids dense, headings, missiles and fallbacks, sends on a mock.
+`tests/wide_missiles_test.lua` holds one fallback row per projectile.
+
+**Switch.** Pair 106 is the live pair of the repository (`PAIR_ASSETS` 106; its archive goes to windows-assets). Nothing is
+sent until the server sets `chaosClientPair` 106: admin app Comandos > "Par do cliente" > Gravar 106 (`chaos-ctl.sh client-pair
+set 106`) after a client package with pair 106. Not seen in a client.

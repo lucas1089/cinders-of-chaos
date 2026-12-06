@@ -1385,7 +1385,7 @@ def live(dat_path, spr_path):
     sums = read_sums()
     errs = []
     full = NEED_EFFECTS + KIT_EFFECTS + HEAD_EFFECTS          # a later pair appends after 5441 (pair 82, O735)
-    if not (len(dat.effects) == NEED_EFFECTS + KIT_EFFECTS or len(dat.effects) >= full) or len(dat.missiles) != NEED_MISSILES:
+    if not (len(dat.effects) == NEED_EFFECTS + KIT_EFFECTS or len(dat.effects) >= full) or len(dat.missiles) < NEED_MISSILES:   # O896: pair 106 appends missiles
         errs.append('the pair has %d effects and %d missiles' % (len(dat.effects), len(dat.missiles)))
     else:                                                    # pair 76 holds the kit, pair 77 on the kit and the headings
         rows = [r for r in rows if r['kind'] != 'effect' or effect_id(r) <= len(dat.effects)]

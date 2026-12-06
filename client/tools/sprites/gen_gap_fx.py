@@ -452,7 +452,7 @@ def live(dat_path, spr_path):
     sums = read_sums()
     errs = []
     n = len(rows)
-    if len(dat.effects) < FIRST + n - 1 or len(dat.missiles) != NEED_MISSILES:
+    if len(dat.effects) < FIRST + n - 1 or len(dat.missiles) < NEED_MISSILES:   # O896: pair 106 appends missiles 254..
         errs.append('the pair has %d effects and %d missiles' % (len(dat.effects), len(dat.missiles)))
     import fix_pack_fx             # O734: a piece in the fixed form of fix_pack_fx.py (pair 82) is held by its check
     fixed = fix_pack_fx.fixed_ids(dat_path, spr_path)

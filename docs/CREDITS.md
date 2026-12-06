@@ -132,6 +132,10 @@ ask for credit (appreciated, not required). Listed here as thanks.
   - Author: WsT
   - Licence: purchased; credit not required
   - Used for: the first animated spell effects, auras and missiles; since pair 36 also some of our procedural effects redrawn
+- **Pixel Spellcraft VFX Vol. 3**
+  - Author: WsT
+  - Licence: purchased; credit appreciated, not required; no resale, redistribution or sharing of the assets, even modified (they ship only inside the compiled game); never machine-learning training data
+  - Used for: since pair 106 (O896, client/tools/sprites/gen_spellcraft3_fx.py) the oblique 32 px renders of the set: 810 effects (auras, magic circles, tile fields, bursts, impacts, status skins and melee hits, the directional ones in eight headings) and 108 projectiles as 16-bit missiles; the art is not in the repository, only in the sprite pair
 - **Grid Magic 500**
   - Author: WsT
   - Licence: purchased; credit appreciated, not required; no resale, redistribution or sharing of the assets, even modified (they ship only inside the compiled game); never machine-learning training data
