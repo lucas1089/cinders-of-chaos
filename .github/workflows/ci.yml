@@ -2669,6 +2669,10 @@ jobs:
           python3 -I server/tools/check_xmas_decor_test.py
           python3 -I server/tools/plan_xmas_decor_test.py
 
+      - name: Place marks of the roulettes and the forge found on the map by action id (gen_place_marks.py, step placemarks, otbm.action_items; O889)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/gen_place_marks_test.py
+
       - name: Creature refresh on a tile cannot strand a creature (server src-patch 0083, guard)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/creature_refresh_patch_test.py

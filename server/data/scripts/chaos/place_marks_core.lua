@@ -90,6 +90,23 @@ function K.validate(cfg)
 			out[#out + 1] = "points " .. i .. ": {kind, pos = {x, y, z}}"
 		end
 	end
+	local seenAid = {}
+	for kind, aids in pairs(cfg.find or {}) do
+		if not kinds[kind] then
+			out[#out + 1] = "find: unknown kind " .. tostring(kind)
+		end
+		for _, aid in ipairs(type(aids) == "table" and aids or {}) do
+			if not int(aid) or aid < 1 or aid > 65535 then
+				out[#out + 1] = "find " .. tostring(kind) .. ": bad action id " .. tostring(aid)
+			elseif seenAid[aid] then
+				out[#out + 1] = "find: action id " .. aid .. " twice"
+			end
+			seenAid[aid] = true
+		end
+	end
+	if cfg.find and ((int(cfg.findMax) or 0) < 1) then
+		out[#out + 1] = "findMax must be a positive number"
+	end
 	if (int(cfg.maxLabels) or 0) < 1 then
 		out[#out + 1] = "maxLabels must be a positive number"
 	end
@@ -238,6 +255,57 @@ function K.points(cfg, extra)
 		end
 	end
 	return out
+end
+
+-- action id -> kind of the config's `find`
+function K.findKinds(cfg)
+	local kinds, out = K.kindSet(cfg), {}
+	for kind, aids in pairs(cfg.find or {}) do
+		if kinds[kind] then
+			for _, aid in ipairs(type(aids) == "table" and aids or {}) do
+				if int(aid) then
+					out[aid] = kind
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- The points the install step found on the map (data/lib/chaos_place_marks_found.lua, tools/gen_place_marks.py):
+-- found = {points = {{kind, aid, x, y, z}, ...}, missing = {aid, ...}}. A row is kept when its action id is still in
+-- `find` (the kind is the config's, not the file's) and its tile is a map tile, at most findMax of one action id.
+-- -> the extra list K.points takes ({kind, pos}), and the lines to log (the ids with no mark)
+function K.foundPoints(cfg, found)
+	local byAid, out, logs = K.findKinds(cfg), {}, {}
+	if type(found) ~= "table" then
+		if next(byAid) then
+			logs[1] = "no map scan yet (install step placemarks): no roulette or forge marks"
+		end
+		return out, logs
+	end
+	local max, per, have = int(cfg.findMax) or 4, {}, {}
+	for _, r in ipairs(type(found.points) == "table" and found.points or {}) do
+		local aid = type(r) == "table" and int(r.aid)
+		local kind = aid and byAid[aid]
+		local x, y, z = validPos(r)
+		if kind and x and (per[aid] or 0) < max then
+			per[aid] = (per[aid] or 0) + 1
+			have[aid] = true
+			out[#out + 1] = {kind = kind, pos = {x = x, y = y, z = z}}
+		end
+	end
+	local missing = {}
+	for aid in pairs(byAid) do
+		if not have[aid] then
+			missing[#missing + 1] = aid
+		end
+	end
+	table.sort(missing)
+	for _, aid in ipairs(missing) do
+		logs[#logs + 1] = "no " .. byAid[aid] .. " mark: action id " .. aid .. " is not on the map"
+	end
+	return out, logs
 end
 
 function K.payload(cfg, labels, objects, points)

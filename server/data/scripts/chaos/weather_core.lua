@@ -142,14 +142,17 @@ function W.moodAt(cfg, pos)
 end
 
 -- The biome sounds (O891; client game_chaosambience): the loops the client has. A tile's sound comes from, in order,
---   1. cfg.soundscape.areas (same shape and lookup as ambient.areas): places no mood names (sky, sea shore, forests)
---   2. the colour mood of the tile through cfg.soundscape.fromMood (crypt -> crypt, ice -> snow, fire -> lava, ...)
---   3. the ambient particles of the tile through cfg.soundscape.fromAmbient (dust -> cave, motes -> forest, ...)
--- or nil (the client plays town in a protection zone, else nothing). Anything not in SOUND_KINDS is ignored.
+--   1. cfg.soundscape.areas (same shape and lookup as ambient.areas): places no mood names (forests, a jungle cave)
+--   2. `biome` "sky": the steady reading of the tiles round the player (biome_sound_core.lua, the sky ground art)
+--   3. the colour mood of the tile through cfg.soundscape.fromMood (crypt -> crypt, ice -> snow, fire -> lava, ...)
+--   4. `biome` "shore": water near on a surface floor (biome_sound_core.lua)
+--   5. the ambient particles of the tile through cfg.soundscape.fromAmbient (dust -> cave, motes -> forest, ...)
+-- or nil (the client plays town in a protection zone, else nothing). Anything not in SOUND_KINDS is ignored. `biome` is
+-- optional (nil: steps 2 and 4 are skipped).
 W.SOUND_KINDS = {crypt = true, cave = true, forest = true, swamp = true, desert = true, snow = true, lava = true,
 	sky = true, town = true, shore = true}
 
-function W.soundAt(cfg, pos)
+function W.soundAt(cfg, pos, biome)
 	local sc = cfg.soundscape
 	if type(sc) ~= "table" or sc.enabled == false or type(pos) ~= "table" or not pos.z then
 		return nil
@@ -158,10 +161,16 @@ function W.soundAt(cfg, pos)
 	if a and W.SOUND_KINDS[a.kind] then
 		return a.kind
 	end
+	if biome == "sky" then
+		return "sky"
+	end
 	local mood = W.moodAt(cfg, pos)
 	local s = mood and type(sc.fromMood) == "table" and sc.fromMood[mood]
 	if s and W.SOUND_KINDS[s] then
 		return s
+	end
+	if biome == "shore" then
+		return "shore"
 	end
 	local amb = W.ambientAt(cfg, pos)
 	s = amb and type(sc.fromAmbient) == "table" and sc.fromAmbient[amb]
@@ -171,8 +180,8 @@ function W.soundAt(cfg, pos)
 	return nil
 end
 
--- what the player at pos should see now
-function W.message(state, cfg, pos)
+-- what the player at pos should see now (biome: the steady sky / shore reading of biome_sound_core.lua, or nil)
+function W.message(state, cfg, pos, biome)
 	local a = W.areaAt(cfg, pos)
 	local msg
 	if a and state.raining and a.kind == "rain" then
@@ -182,7 +191,7 @@ function W.message(state, cfg, pos)
 	end
 	msg.a = W.ambientAt(cfg, pos)
 	msg.m = W.moodAt(cfg, pos)
-	msg.s = W.soundAt(cfg, pos)
+	msg.s = W.soundAt(cfg, pos, biome)
 	return msg
 end
 
@@ -194,8 +203,8 @@ end
 -- The message to send to a player now, or nil when it is what he already has. `sent` is a table id -> signature (a
 -- player is taken to see "none" until a first message went out, so a dry world sends nothing to nobody, except with
 -- `force`: the client asked, or just logged in).
-function W.decide(sent, id, state, cfg, pos, force)
-	local msg = W.message(state, cfg, pos)
+function W.decide(sent, id, state, cfg, pos, force, biome)
+	local msg = W.message(state, cfg, pos, biome)
 	local sig = signature(msg)
 	if not force and (sent[id] or "none:0::") == sig then
 		return nil

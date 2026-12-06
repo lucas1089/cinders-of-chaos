@@ -86,6 +86,26 @@ eq(pay.w[1][1], "captain", "words go along")
 eq(K.helloOn({on = 1}), true, "on"); eq(K.helloOn({on = 0}), false, "off"); eq(K.helloOn({on = false}), false, "off (bool)")
 eq(K.helloOn(nil), true, "an old hello without a field counts as on")
 
+-- ---------------------------------------------------------------- found on the map by action id (install step placemarks)
+eq(#K.validate({opcode = 129, maxLabels = 1, kinds = {"forge"}, find = {forge = {38820, 38820}, nope = {1}}, findMax = 0}), 3,
+	"find: an id twice, an unknown kind, findMax")
+local byAid = K.findKinds(cfg)
+eq(byAid[18562], "roulette", "the boss roulette lever is a roulette"); eq(byAid[38826], "forge", "the weaponsmith table is a forge")
+local fcfg = {kinds = {"roulette", "forge"}, find = {roulette = {18562, 18565}, forge = {38820}}, findMax = 2}
+local fp, flog = K.foundPoints(fcfg, {points = {
+	{kind = "roulette", aid = 18562, x = 10, y = 10, z = 7},
+	{kind = "forge", aid = 18562, x = 11, y = 10, z = 7},   -- the config's kind wins over the file's
+	{kind = "roulette", aid = 18562, x = 12, y = 10, z = 7}, -- a third of one action id: over findMax
+	{kind = "forge", aid = 38820, x = 20, y = 20, z = 99},  -- not a map tile
+	{kind = "forge", aid = 99999, x = 20, y = 20, z = 7},   -- no longer in find
+	{kind = "forge", aid = 38820, x = 21, y = 20, z = 7}
+}})
+eq(#fp, 3, "kept rows"); eq(fp[2].kind, "roulette", "kind from the config"); eq(fp[3].pos.x, 21, "forge row")
+eq(#flog, 1, "one id with no mark"); check(flog[1]:find("18565", 1, true), "it is named")
+local np, nlog = K.foundPoints(fcfg, nil)
+eq(#np, 0, "no file: no points"); check(nlog[1] and nlog[1]:find("placemarks", 1, true), "no file: says which step makes it")
+eq(#select(2, K.foundPoints({kinds = {}}, nil)), 0, "no find: nothing to say")
+
 -- ---------------------------------------------------------------- the hunt teleports' labels in both languages
 do
 	dofile("data/scripts/chaos/hunt_teleports_core.lua")
@@ -144,7 +164,28 @@ eq(#sent, 1, "another opcode is ignored")
 registry.ChaosPlaceMarksLogout.onLogout(a)
 eq(X.drawsLabels(a), false, "logout forgets")
 X.point("roulette", {x = 1, y = 1, z = 7})
-eq(#X.build().p, 1, "a registered point is in the next list")
+eq(#X.build().p, 1, "a registered point is in the next list (no scan file in the repository)")
+-- the scan file of the install step: its rows join the points
+do
+	local path = os.tmpname()
+	local f = io.open(path, "w")
+	f:write('return {map = "t.otbm", points = {{kind = "roulette", aid = 18562, x = 40, y = 41, z = 7},\n' ..
+		'{kind = "forge", aid = 38826, x = 50, y = 51, z = 6}}, missing = {}}\n')
+	f:close()
+	X.config.foundFile, X.foundList = path, nil
+	local printed, realPrint = {}, print
+	print = function(l) printed[#printed + 1] = l end
+	local p = X.build().p
+	print = realPrint
+	os.remove(path)
+	eq(#p, 3, "two found points and the registered one")
+	eq(p[1][4], "roulette", "the found lever"); eq(p[2][4], "forge", "the found table"); eq(p[2][3], 6, "its floor")
+	eq(#printed, 10, "every other action id of find named once in the log")
+	print = function(l) printed[#printed + 1] = l end
+	X.build()
+	print = realPrint
+	eq(#printed, 10, "read once, logged once")
+end
 X.config.enabled = false
 registry.ChaosPlaceMarksExtended.onExtendedOpcode(a, 129, "hello1")
 eq(X.drawsLabels(a), false, "switched off: nobody draws them")
