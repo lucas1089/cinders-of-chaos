@@ -9580,7 +9580,7 @@ python3 -I client/tools/sprites/check_pair.py P102/Tibia.dat P102/Tibia.spr --ol
   (`chaos-ctl.sh client-pair set 102`), then Painel > Atualizar servidor > Aplicar e reiniciar (steps `artrestorewire`; the
   slashes of O878 follow from 101). The editor package takes the pair like any client. Below 101 nothing changes.
 
-## Pair 103 (O880; 2026-12-06, built here, not on windows-assets yet; `PAIR_ASSETS` stays 102)
+## Pair 103 (O880; 2026-12-06, built here; inside pair 105, the pair windows-assets takes next)
 - **What it holds**: pair 102 (dat f757d780682c692736929f3567747e6f) + the 200 items 46032-46231 of "Library nature (O880)".
   Nothing else changed.
 - **Build order**: pair 100 (windows-assets 04494d52) -> pair 101 (O878) -> pair 102 (O879) -> `gen_library_nature.py build
@@ -9591,13 +9591,12 @@ python3 -I client/tools/sprites/check_pair.py P102/Tibia.dat P102/Tibia.spr --ol
 - **Held here**: `check_item_wire.py --table-check` (105 gated rows of item_wire_nature.csv, 0 stale), `areagen_export.py check
   ... --pair 103` (every nature id draws, blocks or walks as the config says), `check_editor_palette.py --dat` (every editor id
   draws).
-- **Switch on (not done)**: pairs 101 and 102 are on windows-assets (a44596c4). Next the archive and windows-assets, `PAIR_ASSETS` 103 and its dat md5
-  in `server/tools/client_pair.py`, the tables of the "Live sprite pair" job regenerated as for pair 100.
+- **Switch on**: with pair 105 (below); windows-assets holds one pair, so 103 is not packed on its own.
 - **Owner steps**: a client package with pair 103, then admin app Comandos > "Par do cliente" > Gravar 103
   (`chaos-ctl.sh client-pair set 103`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the steps
   `librarynature` and `naturewire`. Below 103 nothing changes.
 
-## Pair 104 (O885; 2026-12-06, built here, not on windows-assets yet; `PAIR_ASSETS` stays 100)
+## Pair 104 (O885; 2026-12-06, built here; inside pair 105, the pair windows-assets takes next)
 - **What it holds**: pair 103 (dat 68d1875ac8441436e7c5dea75e26ac1c) + the 155 items 46232-46386 of "Sky island kit (O885)".
   Nothing else changed.
 - **Build order**: pair 103 -> `gen_sky_kit.py build P103/Tibia.dat P103/Tibia.spr P104 --src KIT_DIR`: 155 items appended,
@@ -9607,11 +9606,34 @@ python3 -I client/tools/sprites/check_pair.py P102/Tibia.dat P102/Tibia.spr --ol
 - **Pair 104**: dat md5 61eb1a1d92e7334a7ef7d5fa34440f58, spr md5 a0bfd31b5840253ecbdcad604963e596.
 - **Held here**: `check_item_wire.py --table-check` (18 gated rows of item_wire_skykit.csv, 0 stale), `check_editor_palette.py
   --dat` (every editor id draws), `gen_sky_kit.py live` without the kit.
-- **Switch on (not done)**: pairs 101 to 103 come first. Then the archive and windows-assets, `PAIR_ASSETS` 104 and its dat md5
-  in `server/tools/client_pair.py`, the tables of the "Live sprite pair" job regenerated as for pair 100.
+- **Switch on**: with pair 105 (below); 104 is not packed on its own.
 - **Owner steps**: a client package with pair 104, then admin app Comandos > "Par do cliente" > Gravar 104
   (`chaos-ctl.sh client-pair set 104`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the steps `skykit` and
   `skykitwire`. Below 104 nothing changes.
+
+## Pair 105 (O886; 2026-12-06, built in the queue integration; `PAIR_ASSETS` 105, archive ready for windows-assets)
+- **What it holds**: pair 104 (dat 61eb1a1d92e7334a7ef7d5fa34440f58, spr a0bfd31b5840253ecbdcad604963e596; 46,386 items, 3,761
+  outfits) + the 115 items 46387-46501 of "Crypt kit (O886)". Nothing else changed. The chain is linear: 102 (f757d780...)
+  -> 103 `gen_library_nature.py build` (68d1875a...) -> 104 `gen_sky_kit.py build` (61eb1a1d...) -> 105 `gen_crypt_kit.py build`.
+- **Build**: `gen_crypt_kit.py build P104/Tibia.dat P104/Tibia.spr P105`: 115 items, 183 sprites appended (1,744,841 ->
+  1,745,024), every other entry byte for byte the same; `check_pair.py P105 --old P104 --new-only`: 0 errors, 0 warnings.
+- **Pair 105**: dat md5 0d46d4b6de708e0e1ef1457b50138153 (15,629,699 bytes), spr md5 f35a680edfc335fd97a5060b98c63ac6
+  (1,942,514,415 bytes). The first pair 105 (dat f3e179e80a4e80ad64e098cfe700a1f4) sat on an older 104 and is gone.
+- **Held**: `gen_library_nature.py live`, `gen_sky_kit.py live` and `gen_crypt_kit.py live` on it (200, 155 and 115 items);
+  103 holds the nature live check and 104 the nature and sky kit ones.
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-06 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T4`,
+  `split -b 99614720 -d -a 2`: 226,097,096 bytes, sha256 6089b2f3d79589cadd52110d9432d62dc462e7c3ba4eaee5ba809845f9fe2fc6.
+  Parts `things-1098.tar.xz.part00` 99,614,720 bytes 8a2feb5abf7d82121d09e5b9bd345ccb2f907373bbf8f6b8a281a606e67075be, `part01`
+  99,614,720 bytes 22fa37b121c10fae2e835fae7de1bfbc5eaff9c1721bddc2b3d9c5d9476926f0, `part02` 26,867,656 bytes
+  71f8576b0a27a5b738c507a8920c16240bc3500a42b8be7cdcefd12de0e3ec70. The parts unpack to the md5s above.
+- **windows-assets**: the three parts and their `SHA256SUMS.parts` lines go on windows-assets with the batch 2 merge
+  (pairs 103 and 104 are inside).
+- **Switch on**: `PAIR_ASSETS` 105 and its dat md5 in `server/tools/client_pair.py`. Tables regenerated (only the dat md5 line
+  moves, the outfits are those of pair 99): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 105', `PAIR_OUTFITS` 3761 (unchanged).
+- **Owner steps**: a client package with pair 105, then admin app Comandos > "Par do cliente" > Gravar 105
+  (`chaos-ctl.sh client-pair set 105`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the steps
+  `librarynature`, `naturewire`, `skykit`, `skykitwire` and `cryptkit`.
 
 ## Crypt kit (O886, `tools/sprites/gen_crypt_kit.py`, `art_import/crypt_kit.csv`; pair 105; owner 2026-12-06)
 
@@ -9635,9 +9657,10 @@ but the old hooded skeleton statue. 115 items: client ids 46387-46501 after the 
 - **Commands.** `table [--write]` writes the table, sums, `data/lib/chaos_crypt_kit_ids.lua` and the wire table. `check`
   is the CI run. `sheets OUT_DIR`, `preview OUT [--dat D --spr S]` and `statues OUT --dat D --spr S` write PNG and MP4
   previews, never committed.
-- **Pair.** `build DAT SPR OUT` takes pair 104 only (dat md5 c01ee2c4..., rebuilt after the sky kit's craft fix) and appends the items with import_art_things.py.
-  `live DAT SPR` holds a built pair, pending while `PAIR_ASSETS` < 105. Pair 105 was built here on 2026-12-06: dat md5
-  f3e179e80a4e80ad64e098cfe700a1f4, spr md5 4e14a891f98cda3e44f7db9a199e500c. It is not on windows-assets yet.
+- **Pair.** `build DAT SPR OUT` takes pair 104 only (dat md5 61eb1a1d..., the sky kit with its plateau lips, 46,386 items)
+  and appends the items with import_art_things.py. `live DAT SPR` holds a built pair, pending while `PAIR_ASSETS` < 105.
+  The first pair 105 (dat f3e179e80a4e80ad64e098cfe700a1f4) sat on the older pair 104 (c01ee2c4...) at 46363-46477, which
+  the sky kit's lips took; the queue integration moved the kit to 46387-46501 and built pair 105 again: "Pair 105" below.
 - **Blood floor.** The first hunt preview showed the same blot on every blood tile: one coarse stain field was shared by
   three variants. Now old blood soaks every joint, a fine low-contrast mottle covers the slabs, and only a band 4 px wide
   at the tile edge is shared. Six variants, each with its own few fresh pools: a dark wet core, a rim lit from the top

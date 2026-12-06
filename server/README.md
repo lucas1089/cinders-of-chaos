@@ -43184,8 +43184,8 @@ ring tile that is a wall or no room floor. Every other theme keeps its bytes.
 **Map editor.** `gen_editor_brushes.py` makes brushes of the four grounds and both walls and the palette "Cinders crypt".
 `check_editor_palette.py` holds them.
 
-**Not done.** Pair 105 is not on windows-assets. The step and the crypt themes stay off until it is in a release and the
-server sets `chaosClientPair` 105. Not seen in a client.
+**Switch.** Pair 105 is the live pair of the repository (`PAIR_ASSETS` 105; its archive goes to windows-assets with the
+batch 2 merge). The step and the crypt themes stay off until the server sets `chaosClientPair` 105. Not seen in a client.
 
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 
