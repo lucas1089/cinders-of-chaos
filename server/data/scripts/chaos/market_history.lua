@@ -105,6 +105,8 @@ local function realmOf(player)
 	return 0
 end
 
+MH.realmOf = realmOf -- the tooltip's market median (story_items.lua SI.market, O875)
+
 -- ------------------------------------------------------------------ recording
 local cache = {} -- H.key -> {at, s}
 

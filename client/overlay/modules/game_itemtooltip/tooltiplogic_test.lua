@@ -1079,6 +1079,33 @@ do
   eq(L.fitCaption(nil, 60, px), '', 'no text')
 end
 
+-- ---------------------------------------------------------------- O875: rare name and market median
+do
+  eq(L.rareNameText({ rname = 'Gloom Reaver' }), 'Gloom Reaver', 'rare name')
+  eq(L.rareNameText({}), nil, 'no rare name')
+  eq(L.rareNameText({ rname = string.rep('x', 80) }), string.rep('x', 40), 'cut at 40')
+  eq(L.marketText({ p = 12345, n = 6, d = 7 }), 'Market median: 12,345 gold (6 sales in 7 days)', 'market line')
+  eq(L.marketText({ p = 0, n = 6, d = 7 }), nil, 'no price')
+  eq(L.marketText({ p = 10, n = 0 }), nil, 'no sales')
+  eq(L.marketText('x'), nil, 'not a table')
+  local tip = { name = 'Iron Ring', rarity = 4, rname = 'Gloom Reaver', mkt = { p = 900, n = 3, d = 7 }, weight = 0.9 }
+  local card = L.card(tip, {})
+  eq(card.flags[1].text, 'Gloom Reaver', 'card: the rare name is the first flag')
+  eq(card.flags[1].color, card.titleColor, 'card: in the title colour')
+  local found
+  for _, row in ipairs(card.foot) do
+    if row.text:find('Market median', 1, true) then found = row end
+  end
+  eq(found and found.text, 'Market median: 900 gold (3 sales in 7 days)', 'card: market row in the foot')
+  local lines, rn, mk = L.lines(tip), false, false
+  for _, l in ipairs(lines) do
+    if l.text == 'Gloom Reaver' then rn = true end
+    if l.text:find('Market median', 1, true) then mk = true end
+  end
+  eq(rn and mk, true, 'list view: both lines')
+  eq(#L.card({ name = 'x' }, {}).flags, 0, 'nothing extra without them')
+end
+
 if fails > 0 then
   print(fails .. ' failure(s)')
   os.exit(1)

@@ -33,6 +33,22 @@ local A = {
 	end,
 }
 
+-- O875: the assumptions of the rule families (story_items_core.lua), model numbers like the ones above
+local R = {
+	healPerSec = 1.5, -- health healed on you a second in a fight, per level (maximum health about 15 x level)
+	onFrost = 0.3, -- the share of the monsters near you that stand on your frost
+	slowWorth = 0.6, -- what a slow of 100% on every monster is worth in survival
+	minionDeaths = 0.05, minionHealth = 6, -- minion deaths a second, a minion's maximum health per level
+	leech = 0.02, manaWorth = 12, -- the share of the damage a typical caster leeches, what the mana is worth as damage
+	overkill = 0.10, -- the share of your damage that is overkill on dying monsters
+	monsterHealth = 10, -- a hunt monster's maximum health per level (4 x level damage a second, 0.4 kills a second)
+	deathWorth = 0.25, -- a death avoided once a minute, in survival
+	overhealPerSec = 0.05, -- healing beyond full a second, as a share of the maximum health
+	delayWorth = 0.35, -- a hit taken over time instead of at once: the healing catches up
+	partyLoad = 0.25, -- the party damage that reaches you, as a share of your own
+	fireShare = {warrior = 0.1, ranger = 0.4, mystic = 0.5, thief = 0.1, monk = 0.1, necromancer = 0.2, templar = 0.4},
+}
+
 -- the item's own critical chance (percent) from its spec: a crit rule item brings crit chance of its own
 for i, n in ipairs({"ATTACK", "DEFENSE", "EXTRADEFENSE", "ARMOR", "HITCHANCE", "SHOOTRANGE"}) do
 	_G["ITEM_ATTRIBUTE_" .. n] = i
@@ -151,6 +167,43 @@ local function gain(e, line, level)
 	elseif f == "minionPact" then
 		d = 0.55 * (1 + e.hit / 100) + 0.45 * (1 - e.own / 100)
 		s = 1 + 0.55 * e.health / 100 * 0.3
+	-- O875 "Items with story": the rule families (assumptions in R below; story_items_core.lua holds the rules)
+	elseif f == "healburn" then
+		local rate = math.min(1, 1000 / e.icdMs)
+		local dmg = math.min(R.healPerSec * level / rate * e.share / 100, e.capBase + e.capPerLevel * level)
+		d = 1 + rate * dmg * math.min(e.targets, A.nearbyMonsters) / (level * 4)
+		s = 1 - (e.healLess or 0) / 100 * A.healShare
+	elseif f == "frosttrail" then
+		d = 1 + A.nearbyMonsters * R.onFrost * (e.base + e.perLevel * level) * (1000 / e.tickMs) / (level * 4)
+		s = 1 + e.slow / 100 * R.slowWorth * R.onFrost * 2
+	elseif f == "minionburst" then
+		local rate = math.min(R.minionDeaths, 1000 / e.icdMs)
+		local dmg = math.min(e.pct / 100 * R.minionHealth * level, e.capBase + e.capPerLevel * level)
+		d = 1 + rate * dmg * math.min(e.targets, A.nearbyMonsters) / (level * 4)
+	elseif f == "leechswap" then
+		d = 1 + R.leech * e.ratio / 100 * R.manaWorth
+		s = 1 - R.leech * A.healWeight * 0.5
+	elseif f == "overkill" then
+		local cap = (e.capBase + e.capPerLevel * level) / (level * 4)
+		d = 1 + math.min(R.overkill * e.share / 100, cap * A.killsPerSec)
+	elseif f == "echo" then
+		local share = e.origin == "any" and 1 or (o[e.origin] or 0)
+		d = 1 + share * e.pct / 100 / e.every
+	elseif f == "corpseblast" then
+		local rate = math.min(A.killsPerSec, 1000 / e.icdMs)
+		local dmg = math.min(e.pct / 100 * R.monsterHealth * level, e.capBase + e.capPerLevel * level)
+		d = 1 + rate * dmg * math.min(e.targets, A.nearbyMonsters) / (level * 4)
+	elseif f == "deathward" then
+		s = 1 + R.deathWorth * 60000 / e.icdMs
+	elseif f == "overheal" then
+		s = 1 + math.min(e.cap / 100, R.overhealPerSec * e.share / 100 * 3) * 2 * 0.5
+	elseif f == "delay" then
+		s = 1 + e.share / 100 * R.delayWorth
+	elseif f == "sharepain" then
+		s = 1 / (1 - e.selfLess / 100) * (1 - e.share / 100 * R.partyLoad)
+	elseif f == "chillfire" then
+		s = 1 + e.slow / 100 * R.slowWorth * R.fireShare[line]
+		d = 1 + e.slow / 100 * 0.1 * R.fireShare[line]
 	end
 	if e.takenMore then
 		s = s / (1 + e.takenMore / 100)

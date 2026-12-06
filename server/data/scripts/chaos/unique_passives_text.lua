@@ -270,4 +270,86 @@ function F.minionPact(e, _, i)
 		f(e.hit), f(e.health), f(e.own)))
 end
 
+-- O875 "Items with story": the rule families (story_items_core.lua)
+function F.healburn(e, _, i)
+	return pick(i, string.format("A heal you receive burns up to %s monsters within %s tiles for %s%% of the health it restored as fire, at most %s plus %s per level, every %s s.",
+		f(e.targets), f(e.radius), f(e.share), f(e.capBase), f(e.capPerLevel), f(e.icdMs / 1000)),
+		string.format("Uma cura que você recebe queima até %s monstros a %s passos com %s%% da vida restaurada como fogo, no máximo %s mais %s por nível, a cada %s s.",
+		f(e.targets), f(e.radius), f(e.share), f(e.capBase), f(e.capPerLevel), f(e.icdMs / 1000)))
+		.. opt(e.healLess, string.format(" Healing on you is %s%% lower.", f(e.healLess)),
+		string.format(" A cura que você recebe é %s%% menor.", f(e.healLess)), i)
+end
+
+function F.frosttrail(e, _, i)
+	return pick(i, string.format("While you fight, each tile you leave holds frost for %s s (the last %s): a monster on it takes %s plus %s per level as ice every %s s and is %s%% slower.",
+		f(e.ms / 1000), f(e.maxTiles), f(e.base), f(e.perLevel), f(e.tickMs / 1000), f(e.slow)),
+		string.format("Enquanto você luta, cada piso que você deixa guarda geada por %s s (os últimos %s): um monstro sobre ela sofre %s mais %s por nível como gelo a cada %s s e fica %s%% mais lento.",
+		f(e.ms / 1000), f(e.maxTiles), f(e.base), f(e.perLevel), f(e.tickMs / 1000), f(e.slow)))
+end
+
+function F.minionburst(e, _, i)
+	return pick(i, string.format("A minion of yours that dies explodes for %s%% of its maximum health as death damage on up to %s monsters within %s tiles, at most %s plus %s per level.",
+		f(e.pct), f(e.targets), f(e.radius), f(e.capBase), f(e.capPerLevel)),
+		string.format("Um lacaio seu que morre explode com %s%% da vida máxima dele como dano de morte em até %s monstros a %s passos, no máximo %s mais %s por nível.",
+		f(e.pct), f(e.targets), f(e.radius), f(e.capBase), f(e.capPerLevel)))
+end
+
+function F.leechswap(e, _, i)
+	return pick(i, string.format("The life leech of your item modifiers heals nothing: %s%% of it restores mana instead.", f(e.ratio)),
+		string.format("O roubo de vida dos seus modificadores não cura: %s%% dele restaura mana no lugar.", f(e.ratio)))
+end
+
+function F.overkill(e, _, i)
+	return pick(i, string.format("The damage of a killing hit beyond the monster's health jumps to the nearest monster within %s tiles: %s%% of it, at most %s plus %s per level.",
+		f(e.radius), f(e.share), f(e.capBase), f(e.capPerLevel)),
+		string.format("O dano de um golpe fatal além da vida do monstro salta para o monstro mais próximo a %s passos: %s%% dele, no máximo %s mais %s por nível.",
+		f(e.radius), f(e.share), f(e.capBase), f(e.capPerLevel)))
+end
+
+function F.echo(e, _, i)
+	local o = ORIGIN[e.origin] or ORIGIN.any
+	return pick(i, string.format("Every %sth of your %s strikes its target again after %s s for %s%% of its damage.",
+		f(e.every), o[1], f(e.delayMs / 1000), f(e.pct)),
+		string.format("A cada %s %s, um deles atinge o alvo de novo após %s s com %s%% do dano.",
+		f(e.every), o[2], f(e.delayMs / 1000), f(e.pct)))
+end
+
+function F.corpseblast(e, _, i)
+	return pick(i, string.format("A monster you kill bursts for %s%% of its maximum health as %s damage on up to %s monsters within %s tiles, at most %s plus %s per level, every %s s.",
+		f(e.pct), el(e, "elem", 1), f(e.targets), f(e.radius), f(e.capBase), f(e.capPerLevel), f(e.icdMs / 1000)),
+		string.format("Um monstro que você mata explode com %s%% da vida máxima dele como dano de %s em até %s monstros a %s passos, no máximo %s mais %s por nível, a cada %s s.",
+		f(e.pct), el(e, "elem", 2), f(e.targets), f(e.radius), f(e.capBase), f(e.capPerLevel), f(e.icdMs / 1000)))
+end
+
+function F.deathward(e, _, i)
+	return pick(i, string.format("A monster hit that would kill you leaves you at 1 health and drains all your mana instead. Once per %s s.",
+		f(e.icdMs / 1000)),
+		string.format("Um golpe de monstro que mataria você deixa você com 1 de vida e drena toda a sua mana no lugar. Uma vez a cada %s s.",
+		f(e.icdMs / 1000)))
+end
+
+function F.overheal(e, _, i)
+	return pick(i, string.format("%s%% of the healing beyond your maximum health becomes a barrier of up to %s%% of it that absorbs monster damage and fades %s s after it last grew.",
+		f(e.share), f(e.cap), f(e.decayAfterMs / 1000)),
+		string.format("%s%% da cura além da sua vida máxima vira uma barreira de até %s%% dela que absorve dano de monstros e some %s s depois de crescer pela última vez.",
+		f(e.share), f(e.cap), f(e.decayAfterMs / 1000)))
+end
+
+function F.delay(e, _, i)
+	return pick(i, string.format("%s%% of every monster hit is taken over %s s instead of at once.", f(e.share), f(e.ticks * e.tickMs / 1000)),
+		string.format("%s%% de cada golpe de monstro é sofrido ao longo de %s s em vez de tudo de uma vez.", f(e.share), f(e.ticks * e.tickMs / 1000)))
+end
+
+function F.sharepain(e, _, i)
+	return pick(i, string.format("%s%% of the monster damage your party members within %s tiles take is taken by you instead, while you are above %s%% health. Monsters deal you %s%% less.",
+		f(e.share), f(e.radius), f(e.minHealth), f(e.selfLess)),
+		string.format("%s%% do dano de monstros que os membros do seu grupo a %s passos sofrem é sofrido por você no lugar, enquanto você estiver acima de %s%% de vida. Monstros causam %s%% a menos em você.",
+		f(e.share), f(e.radius), f(e.minHealth), f(e.selfLess)))
+end
+
+function F.chillfire(e, _, i)
+	return pick(i, string.format("Your fire hits make the target %s%% slower for %s s, each monster once per %s s.", f(e.slow), f(e.ms / 1000), f(e.icdMs / 1000)),
+		string.format("Seus golpes de fogo deixam o alvo %s%% mais lento por %s s, cada monstro uma vez a cada %s s.", f(e.slow), f(e.ms / 1000), f(e.icdMs / 1000)))
+end
+
 return ChaosUniquePassivesText

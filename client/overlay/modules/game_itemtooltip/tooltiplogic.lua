@@ -410,6 +410,8 @@ function L.lines(tip, ctx)
     out[#out + 1] = { text = text, color = color or C.text, sep = sep or false, parts = parts }
   end
   local kindText, slotLine = L.kindText(tip)
+  local rname = L.rareNameText(tip)
+  if rname then add(rname, L.titleColor(tip)) end
   if kindText then add(kindText, L.titleColor(tip)) end
   if slotLine then add(slotLine, C.dim) end
   if tip.level then
@@ -591,10 +593,27 @@ function L.lines(tip, ctx)
   for i, line in ipairs(srcLines) do
     add(line.text, line.color, i == 1)
   end
+  local market = L.marketText(tip.mkt)
+  if market then add(market, C.gold, #srcLines == 0) end
   if tip.weight then
     add(tr('Weight %s oz', trim(tip.weight)), C.dim, #srcLines == 0 and not tip.locked and not tip.store)
   end
   return out
+end
+
+-- O875 "Items with story" (server story_items.lua): the rare item's two-word name (tip.rname, already in the viewer's
+-- language) and the market median of the last days (tip.mkt = {p = gold, n = sales, d = days}); nil when absent
+function L.rareNameText(tip)
+  local n = type(tip) == 'table' and tip.rname
+  if type(n) ~= 'string' or n == '' then return nil end
+  return n:sub(1, 40)
+end
+
+function L.marketText(m)
+  if type(m) ~= 'table' then return nil end
+  local p, n, d = tonumber(m.p), tonumber(m.n), tonumber(m.d)
+  if not p or p <= 0 or not n or n <= 0 then return nil end
+  return tr('Market median: %s gold (%s sales in %s days)', L.int(p), L.int(n), L.int(d or 7))
 end
 
 -- 1 / p, rounded as a player reads it (1-20 exact, then 5s, 10s, 50s, 100s); the same as the server's
@@ -1159,6 +1178,8 @@ function L.footLines(tip, hints, alt)
   local rows = {}
   for _, h in ipairs(hints or {}) do rows[#rows + 1] = { text = h, color = C.dim } end
   for _, line in ipairs(L.sourceLines(tip.src, not alt)) do rows[#rows + 1] = { text = line.text, color = line.color } end
+  local market = L.marketText(tip.mkt)
+  if market then rows[#rows + 1] = { text = market, color = C.gold } end
   if tip.weight then
     local w = tr('Weight %s oz', trim(tip.weight))
     local last = rows[#rows]
@@ -1211,6 +1232,8 @@ function L.card(tip, ctx)
   if tip.level then
     card.level = tr('Item Level %d', tip.level) .. (tip.maxTier and (L.SEP .. tr('up to T%d', tip.maxTier)) or '')
   end
+  local rname = L.rareNameText(tip)
+  if rname then card.flags[#card.flags + 1] = { text = rname, color = card.titleColor } end
   if tip.quality and (tonumber(tip.quality.q) or 0) > 0 then
     card.flags[#card.flags + 1] = { text = tr('Quality +%d%%  (up to %d%%)', tip.quality.q, tip.quality.cap or 20),
       color = C.quality }
