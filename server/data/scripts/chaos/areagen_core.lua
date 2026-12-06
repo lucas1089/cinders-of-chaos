@@ -8,7 +8,8 @@
 --
 --   ChaosAreaGenCore.rng(seed) / hash(text)          seeded generator (Park-Miller), r:int(a, b), r:chance(pct)
 --   ChaosAreaGenCore.generate(cfg, def, opts)         the tile model of one area (opts.dark: use the dark tile set)
---                                                     (opts.clientPair: the client pair, for the sky themes of O857)
+--                                                     (opts.clientPair: the client pair, for the sky themes of O857
+--                                                     and the crypt kit of O886)
 --   ChaosAreaGenCore.borderPieces(n, e, s, w, ne, nw, se, sw)   border piece names for one tile (see below)
 --   ChaosAreaGenCore.wallPiece(n, e, s, w)            wall piece type for one wall tile
 --   ChaosAreaGenCore.shorePieces(n, e, s, w, ne, nw, se, sw)    shore piece names for one water tile (O739, def.water)
@@ -2405,13 +2406,33 @@ local function mergeParts(cfg, P)
 	end
 end
 
+-- crypt kit (O886): the crypt kit of client pair 105 (cfg.cryptkit). A def of one of cfg.cryptkit.themes needs
+-- opts.clientPair >= cfg.cryptkit.pair; a def of a theme of cfg.cryptkit.upgrade (the crypt hunts) takes the kit theme named
+-- there only with that pair and keeps its own below it. The kit parts join cfg only then. Returns the theme to use.
+local function cryptPart(cfg, def, opts)
+	local C = cfg.cryptkit
+	local theme = def and def.theme
+	if not (C and theme) then
+		return theme
+	end
+	local have = opts and opts.clientPair or 0
+	local up = C.upgrade and C.upgrade[theme]
+	if C.themes[theme] then
+		assert(have >= C.pair, string.format("theme %s needs client pair %d (opts.clientPair %d)", theme, C.pair, have))
+	elseif not (up and have >= C.pair) then
+		return theme
+	end
+	mergeParts(cfg, C)
+	return up or theme
+end
+
 local function skyPart(cfg, def, opts)
 	local S, R = cfg.sky, cfg.realms
 	local theme = def and def.theme
 	local isSky = S and theme and S.themes[theme]
 	local isRealm = R and theme and R.themes[theme]
 	if not (isSky or isRealm) then
-		return
+		return cryptPart(cfg, def, opts)
 	end
 	local have = opts and opts.clientPair or 0
 	local need = isRealm and math.max(R.pair, S and S.pair or 0) or S.pair
@@ -2422,6 +2443,7 @@ local function skyPart(cfg, def, opts)
 	if isRealm then
 		mergeParts(cfg, R)
 	end
+	return theme
 end
 
 -- the cells of one river band, edge to edge
@@ -2814,14 +2836,15 @@ function A.generate(cfg, def, opts)
 end
 
 generate = function(cfg, def, opts)
-	skyPart(cfg, def, opts)
-	local theme = resolve(cfg.themes[def.theme], opts, def.kind)
-	assert(theme, "unknown theme " .. tostring(def.theme))
+	local tname = skyPart(cfg, def, opts) or def.theme
+	local theme = resolve(cfg.themes[tname], opts, def.kind)
+	assert(theme, "unknown theme " .. tostring(tname))
 	local seed = def.seed or A.hash(def.name)
 	local r = A.rng(seed)
 	local w, h = def.size[1], def.size[2]
 	local model = {name = def.name, kind = def.kind, origin = def.origin, w = w, h = h, floors = {}, tiles = {},
 		links = {}, spawns = {}, stats = {walkable = 0, monsters = 0, lights = 0, deco = 0, hunt = 0, floors = {}}}
+	model.theme = tname   -- the theme laid (a crypt hunt takes the crypt kit theme from pair 105, O886)
 	local nFloors = def.floors or 1
 	local links = pickLinks(r, def, w, h)
 	local arrival = {x = def.arrival and def.arrival[1] or 8, y = def.arrival and def.arrival[2] or 8}
@@ -3079,8 +3102,8 @@ end
 
 -- every item id the area may use (theme, families, borders, walls, links, portal)
 function A.allowedIds(cfg, def, opts)
-	skyPart(cfg, def, opts)
-	local theme = resolve(cfg.themes[def.theme], opts, def.kind)
+	local tname = skyPart(cfg, def, opts) or def.theme
+	local theme = resolve(cfg.themes[tname], opts, def.kind)
 	local ok = {}
 	local function addRows(rows)
 		for _, row in ipairs(weightedIds(cfg, opts, rows)) do

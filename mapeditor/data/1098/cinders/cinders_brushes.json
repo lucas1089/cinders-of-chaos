@@ -179,6 +179,66 @@
    36453,
    36455,
    36454
+  ],
+  "cinders_crypt_bone": [
+   0,
+   50375,
+   50376,
+   50377,
+   50378,
+   50379,
+   50380,
+   50381,
+   50382,
+   50383,
+   50384,
+   50385,
+   50386
+  ],
+  "cinders_crypt_cobble": [
+   0,
+   50387,
+   50388,
+   50389,
+   50390,
+   50391,
+   50392,
+   50393,
+   50394,
+   50395,
+   50396,
+   50397,
+   50398
+  ],
+  "cinders_crypt_flag": [
+   0,
+   50399,
+   50400,
+   50401,
+   50402,
+   50403,
+   50404,
+   50405,
+   50406,
+   50407,
+   50408,
+   50409,
+   50410
+  ],
+  "cinders_crypt_blood": [
+   0,
+   50411,
+   50412,
+   50413,
+   50414,
+   50415,
+   50416,
+   50417,
+   50418,
+   50419,
+   50420,
+   50421,
+   50422
   ]
  },
  "grounds": {
@@ -433,6 +493,122 @@
    "optional": "",
    "solo_optional": false,
    "zorder": 3600
+  },
+  "cinders crypt grave earth": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_crypt_bone",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50363,
+     50
+    ],
+    [
+     50364,
+     30
+    ],
+    [
+     50365,
+     20
+    ]
+   ],
+   "lookid": 50363,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1505
+  },
+  "cinders crypt cobble": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_crypt_cobble",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50366,
+     50
+    ],
+    [
+     50367,
+     30
+    ],
+    [
+     50368,
+     20
+    ]
+   ],
+   "lookid": 50366,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1510
+  },
+  "cinders crypt flagstone": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_crypt_flag",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50369,
+     50
+    ],
+    [
+     50370,
+     30
+    ],
+    [
+     50371,
+     20
+    ]
+   ],
+   "lookid": 50369,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1520
+  },
+  "cinders crypt bloodied flagstone": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_crypt_blood",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50372,
+     50
+    ],
+    [
+     50373,
+     30
+    ],
+    [
+     50374,
+     20
+    ]
+   ],
+   "lookid": 50372,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1530
   }
  }
 }

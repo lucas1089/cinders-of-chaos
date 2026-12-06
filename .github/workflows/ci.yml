@@ -276,6 +276,9 @@ jobs:
           # the ruined heaven of the Sky continent drawn by code (O857, joins pair 97): table, sums, ids file, style_check; the test builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_ruined_heaven.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_ruined_heaven_test.py
+          # the crypt kit of our own (O886, joins pair 105): table, sums, ids file, wire table, the words of the PixelLab drops, every piece's rules; the test builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_crypt_kit.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_crypt_kit_test.py
           # the Sky and Hell of the owner's sprite library (O863, joins pair 98): table, sums, ids file (no picture in git); the test reads two synthetic volumes and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms_test.py
@@ -2059,6 +2062,7 @@ jobs:
           python3 -I server/tools/install_decor_flames_test.py
           python3 -I server/tools/install_cliff_art_test.py
           python3 -I server/tools/install_ruined_heaven_test.py
+          python3 -I server/tools/install_crypt_kit_test.py
           python3 -I server/tools/install_library_realms_test.py
           python3 -I server/tools/install_item_packs_test.py
           python3 -I server/tools/install_item_packs.py --lua --check
@@ -3360,6 +3364,11 @@ jobs:
       - name: Library realms sit at their ids (gen_library_realms.py live, pair 98, O863; the pictures against the sums, no library in CI)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_library_realms.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Crypt kit pieces sit at their ids (gen_crypt_kit.py live, pair 105, O886; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_crypt_kit.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)

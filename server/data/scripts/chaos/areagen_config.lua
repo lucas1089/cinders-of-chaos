@@ -128,6 +128,90 @@ return {
 		}
 	},
 
+	-- the crypt kit of our own (O886): the grounds, borders, walls, decoration and lit pieces of client pair 105
+	-- (client/tools/sprites/gen_crypt_kit.py; ids: data/lib/chaos_crypt_kit_ids.lua, server id = client id + 4000).
+	-- areagen_core.lua "crypt kit (O886)": a def of a theme of `themes` here needs opts.clientPair at least `pair`; a def of
+	-- a theme of `upgrade` (the crypt hunts of the catalogue) takes the kit theme named there only with opts.clientPair at
+	-- least `pair`, below it keeps its own theme. The parts join cfg only then, so every held plan keeps its bytes.
+	-- z: grave earth lowest, the cobble, the flagstones, the blood-soaked stone on top (the higher lays its lip over the
+	-- lower); all of them under the stock rock and earth.
+	cryptkit = {
+		pair = 105,
+		families = {
+			crypt_bone = {z = 1505, grounds = {{50363, 3}, {50364, 2}, {50365, 2}}},
+			crypt_cobble = {z = 1510, grounds = {{50366, 3}, {50367, 2}, {50368, 2}}},
+			crypt_flag = {z = 1520, grounds = {{50369, 4}, {50370, 3}, {50371, 2}}},
+			crypt_blood = {z = 1530, grounds = {{50372, 2}, {50373, 2}, {50374, 1}}}
+		},
+		borders = {
+			crypt_bone = {["*"] = "crypt_bone_lip"},
+			crypt_cobble = {["*"] = "crypt_cobble_lip"},
+			crypt_flag = {["*"] = "crypt_flag_lip"},
+			crypt_blood = {["*"] = "crypt_blood_lip"}
+		},
+		pieces = {
+			crypt_bone_lip = {n = 50375, e = 50376, s = 50377, w = 50378, cnw = 50379, cne = 50380, csw = 50381, cse = 50382,
+				dnw = 50383, dne = 50384, dse = 50385, dsw = 50386},
+			crypt_cobble_lip = {n = 50387, e = 50388, s = 50389, w = 50390, cnw = 50391, cne = 50392, csw = 50393, cse = 50394,
+				dnw = 50395, dne = 50396, dse = 50397, dsw = 50398},
+			crypt_flag_lip = {n = 50399, e = 50400, s = 50401, w = 50402, cnw = 50403, cne = 50404, csw = 50405, cse = 50406,
+				dnw = 50407, dne = 50408, dse = 50409, dsw = 50410},
+			crypt_blood_lip = {n = 50411, e = 50412, s = 50413, w = 50414, cnw = 50415, cne = 50416, csw = 50417, cse = 50418,
+				dnw = 50419, dne = 50420, dse = 50421, dsw = 50422}
+		},
+		walls = {
+			-- plain stone with now and then a run of ossuary niches packed with skulls
+			crypt_stone = {horizontal = {{50423, 4}, {50429, 1}}, vertical = {{50424, 4}, {50430, 1}}, corner = {{50425, 1}},
+				pole = {{50426, 1}}},
+			crypt_ossuary = {horizontal = {{50429, 1}}, vertical = {{50430, 1}}, corner = {{50431, 1}}, pole = {{50432, 1}}}
+		},
+		upgrade = {marrow = "crypt_kit", rift_crypt = "crypt_kit_rift"},
+		themes = {
+			-- the crypt (The Marrow Crypts and every dungeon of a crypt theme): flagstone halls under stone walls with
+			-- ossuary runs, cobbled rooms, grave earth and blood in patches; bones, blood, sigils, chains and cobwebs on the
+			-- floor, broken and fallen columns, gravestones, urns and skull piles in the way, the reaper statue, sarcophagi,
+			-- the altar, the ossuary shelf, a coffin and the lectern as props, candles, a candelabrum and a brazier for light
+			crypt_kit = {
+				floor = "crypt_flag", wall = "crypt_stone", roomFloors = {"crypt_flag", "crypt_cobble", "crypt_flag", "crypt_bone"},
+				bossFloor = "crypt_blood",
+				patches = {
+					{family = "crypt_bone", share = 0.06, radius = {2, 3}},
+					{family = "crypt_cobble", share = 0.05, radius = {2, 4}},
+					{family = "crypt_blood", share = 0.04, radius = {1, 3}}
+				},
+				decor = {
+					share = 0.11,
+					scatter = {{50453, 3}, {50454, 4}, {50455, 1}, {50456, 1}, {50457, 2}, {50458, 2}, {50460, 1}, {50461, 1},
+						{50462, 1}, {50463, 1}, {50464, 1}, {50465, 1}, {50459, 1}},
+					clusters = {
+						{per1000 = 7, size = {3, 5}, radius = 1, items = {{50453, 3}, {50454, 3}, {50456, 1}}},
+						{per1000 = 4, size = {2, 4}, radius = 1, items = {{50457, 2}, {50458, 2}, {50462, 1}}}
+					}
+				},
+				obstacles = {share = 0.007, items = {{50447, 2}, {50448, 2}, {50449, 2}, {50450, 1}, {50452, 1}}},
+				lights = {per100 = 4, spacing = 5, items = {{50466, 3}, {50467, 1}, {50468, 1}, {50471, 2}}},
+				props = {per100 = 2.5, spacing = 3, items = {{50442, 2}, {50443, 1}, {50446, 2}, {50445, 1}, {50441, 1}, {50444, 1},
+					{50451, 1}}}
+			},
+			-- the Ashen Crypt of the rifts: the same kit round a rim of grave earth, ossuary walls, mixed flagstone and cobble
+			crypt_kit_rift = {
+				floor = "crypt_flag", rock = "crypt_bone", wall = "crypt_ossuary", rimWidth = 2,
+				roomFloors = {"crypt_flag", "crypt_cobble", "crypt_flag"}, bossFloor = "crypt_blood",
+				mixedFloors = {"crypt_flag", "crypt_cobble"},
+				patches = {{family = "crypt_blood", share = 0.03, radius = {1, 3}}},
+				decor = {
+					share = 0.10,
+					scatter = {{50453, 3}, {50454, 4}, {50455, 1}, {50456, 1}, {50457, 2}, {50458, 2}, {50460, 1}, {50462, 1},
+						{50463, 1}},
+					clusters = {{per1000 = 6, size = {3, 5}, radius = 1, items = {{50453, 3}, {50454, 3}, {50456, 1}}}}
+				},
+				obstacles = {share = 0.008, items = {{50447, 2}, {50448, 2}, {50449, 1}, {50452, 1}}},
+				lights = {per100 = 3.5, spacing = 5, items = {{50466, 3}, {50468, 1}, {50471, 2}}},
+				props = {per100 = 2, spacing = 3, items = {{50442, 2}, {50443, 1}, {50446, 2}, {50445, 1}, {50441, 1}}}
+			}
+		}
+	},
+
 	-- the Sky and Hell of the owner's sprite library (O863, owner 2026-12-04 "Aprovado", the area previews v7): the floors,
 	-- the lava cobble edges and the decoration of client pair 98 (client/tools/sprites/gen_library_realms.py; ids:
 	-- data/lib/chaos_library_realms_ids.lua, server id = client id + 4000). areagen_core.lua "sky (O857)" merges these

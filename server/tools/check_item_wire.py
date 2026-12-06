@@ -29,7 +29,9 @@ to the manifest rows, and `--write-table` leaves its server ids out of item_wire
 animated in pair 95 (O846) are a second gated table, data/items/item_wire_runes.csv (`--runes CSV`, gate PAIR_RUNE_POTION,
 install step `runepotionwire`), held the same way, and the 512 animated item pack icons appended in pair 100 (O866) a
 third, data/items/item_wire_packs.csv (`--packs CSV`, gate PAIR_ITEM_PACKS, applied by install_item_packs.py, step
-`itempacks`): on an older pair their client things do not exist yet, which is pending, not stale.
+`itempacks`), a third, and the six lit pieces of the crypt kit of pair 105 (O886) a fourth,
+data/items/item_wire_crypt.csv (`--crypt CSV`, gate PAIR_CRYPT_KIT, applied by install_crypt_kit.py, step `cryptkit`): on an
+older pair their client things do not exist yet, which is pending, not stale.
 A missing row is not stale, so `--table-check` also checks the `new` rows of our item manifests (data/items/*.csv with
 client_id, server_id, otb_group, otb_flags, mode and extra: what install_temple_art.py, install_decor_flames.py and the
 other item installers write) with the table applied, as the installers apply it (V43, 2026-11-27: the temple torch
@@ -52,6 +54,7 @@ MANIFEST_DIR = os.path.join(os.path.dirname(HERE), 'data', 'items')
 IDLE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_idle.csv')   # the nodes of the idle loops (O787), gated by PAIR_IDLE_LOOPS
 RUNE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_runes.csv')  # the runes and Everfull potions of pair 95 (O846), PAIR_RUNE_POTION
 PACK_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_packs.csv')  # the animated item pack icons of pair 100 (O866), PAIR_ITEM_PACKS
+CRYPT_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_crypt.csv')  # the lit crypt kit pieces of pair 105 (O886), PAIR_CRYPT_KIT
 MANIFEST_COLUMNS = ('client_id', 'server_id', 'otb_group', 'otb_flags', 'mode', 'extra')
 
 FLAG_STACKABLE = 1 << 7
@@ -207,6 +210,7 @@ def main(argv=None):
     ap.add_argument('--idle', default=IDLE_TABLE, metavar='CSV', help='the idle loop table of pair 92 (O787); "" for none')
     ap.add_argument('--runes', default=RUNE_TABLE, metavar='CSV', help='the rune and potion table of pair 95 (O846); "" for none')
     ap.add_argument('--packs', default=PACK_TABLE, metavar='CSV', help='the item pack table of pair 100 (O866); "" for none')
+    ap.add_argument('--crypt', default=CRYPT_TABLE, metavar='CSV', help='the crypt kit table of pair 105 (O886); "" for none')
     a = ap.parse_args(argv)
     if a.table_check:
         if not 1 <= len(a.files) <= 2:
@@ -220,7 +224,8 @@ def main(argv=None):
         print('check_item_wire --table-check: %d rows, %d stale' % (len(table), len(bad)))
         import client_pair
         seen = set(table)
-        for gpath, gate in ((a.idle, 'PAIR_IDLE_LOOPS'), (a.runes, 'PAIR_RUNE_POTION'), (a.packs, 'PAIR_ITEM_PACKS')):
+        for gpath, gate in ((a.idle, 'PAIR_IDLE_LOOPS'), (a.runes, 'PAIR_RUNE_POTION'), (a.packs, 'PAIR_ITEM_PACKS'),
+                            (a.crypt, 'PAIR_CRYPT_KIT')):
             gated = read_table(gpath) if gpath else {}
             if not gated:
                 continue
@@ -253,6 +258,7 @@ def main(argv=None):
         idle = read_table(a.idle) if a.idle else {}
         idle.update(read_table(a.runes) if a.runes else {})
         idle.update(read_table(a.packs) if a.packs else {})
+        idle.update(read_table(a.crypt) if a.crypt else {})
         nodes = [nd for nd in nodes if nd[0] not in idle]   # the idle loop, rune and potion nodes follow their own gated tables
         rows, stuck = make_table(nodes, things, old)
         for sid, cid, what in stuck[:a.examples]:

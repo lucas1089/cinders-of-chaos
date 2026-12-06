@@ -17,6 +17,10 @@ The data comes from our tables, never from a hand list:
   server/data/scripts/chaos/areaplan_build.lua   `local PACK = {...}`: the z order of six grounds in the area
                                     planner; the editor uses the same numbers, so a hand-bordered map and a planned
                                     area agree on which ground draws over which
+  client/tools/sprites/art_import/crypt_kit.csv   the crypt kit of pair 105 (O886): four ground families in three
+                                    variants, their 12 lip pieces each (piece=lip_<slot>, already in the editor's slot
+                                    names), and the walls, doors, decor and lit pieces for a palette of their own; z
+                                    order CRYPT_Z, the numbers of areagen_config.lua `cryptkit` (the test holds them)
 
 What the editor reads (schema, facts from the upstream tree at the pin, editor/core/brushstore.cpp):
   border set  "borders": {KEY: [0, n, e, s, w, cnw, cne, csw, cse, dnw, dne, dse, dsw]}: 13 slots, slot 0 unused, a
@@ -44,6 +48,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 ART_ITEMS = os.path.join(ROOT, 'server', 'data', 'items', 'art_items.csv')
+CRYPT_KIT = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'crypt_kit.csv')
 PLANNER = os.path.join(ROOT, 'server', 'tools', 'areaplan_build.lua')
 OUT_DIR = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders')
 
@@ -57,6 +62,11 @@ PIECE_OF = {'n': 'n', 'e': 'e', 's': 's', 'w': 'w', 'cnw': 'nw', 'cne': 'ne', 'c
 # clay and sand; our grass and loam sit at or above stock grass (the planner's numbers).
 EDITOR_Z = {'fine_sand': 3050, 'flagstone_floor': 3300, 'jade_tile_floor': 3310, 'slate_floor': 3320,
             'red_clay': 3480, 'bright_grass': 3640}
+
+# the crypt kit grounds (O886), the z of areagen_config.lua `cryptkit`: over stock dirt, under stock sand and earth
+CRYPT_Z = {'crypt_bone': 1505, 'crypt_cobble': 1510, 'crypt_flag': 1520, 'crypt_blood': 1530}
+CRYPT_WEIGHT = {'a': 50, 'b': 30, 'c': 20}   # the three variants of a crypt ground in its brush
+CRYPT_PALETTE = 'Cinders crypt'
 
 NAME_PREFIX = 'cinders '
 BORDER_PREFIX = 'cinders_'
@@ -75,6 +85,25 @@ def read_items(path=ART_ITEMS):
             rows.append({'key': r['key'], 'id': int(r['server_id']), 'kind': r['kind'], 'name': r['name'],
                          'extra': extra})
     return rows
+
+
+def read_crypt(path=CRYPT_KIT):
+    """the rows of the crypt kit table: key, id (server), group, family, piece, name"""
+    with open(path, encoding='utf-8', newline='') as f:
+        return [{'key': r['key'], 'id': int(r['server_id']), 'group': r['group'], 'family': r['family'], 'piece': r['piece'],
+                 'name': r['name']} for r in csv.DictReader(f)]
+
+
+def crypt_families(crows):
+    """[(family, [ground rows a, b, c], {slot: id})] in the kit's order"""
+    out = []
+    for fam in CRYPT_Z:
+        grounds = [r for r in crows if r['group'] == 'ground' and r['family'] == fam]
+        pieces = {r['piece'][len('lip_'):]: r['id'] for r in crows if r['group'] == 'border' and r['family'] == fam}
+        if len(grounds) != 3 or sorted(pieces) != sorted(SLOTS):
+            raise SystemExit('crypt family %s: want 3 grounds and the 12 lip pieces' % fam)
+        out.append((fam, grounds, pieces))
+    return out
 
 
 def planner_z(path=PLANNER):
@@ -113,7 +142,7 @@ def zorder(short, planner):
     raise SystemExit('ground %s has no z order: add it to EDITOR_Z (or to PACK of areaplan_build.lua)' % short)
 
 
-def build_brushes(rows, planner):
+def build_brushes(rows, planner, crows=()):
     borders, grounds = {}, {}
     for short, g, pieces in families(rows):
         missing = [p for p in PIECE_OF.values() if p not in pieces]
@@ -131,29 +160,50 @@ def build_brushes(rows, planner):
             'solo_optional': False,
             'zorder': zorder(short, planner),
         }
+    for fam, gs, pieces in (crypt_families(crows) if crows else ()):
+        key = BORDER_PREFIX + fam
+        borders[key] = [0] + [pieces[s] for s in SLOTS]
+        grounds[NAME_PREFIX + gs[0]['name'][:-2]] = {
+            'borders': [{'align': 'outer', 'border': key, 'to': '*'}],
+            'friends': [],
+            'hate_friends': False,
+            'items': [[g['id'], CRYPT_WEIGHT[g['piece'][-1]]] for g in gs],
+            'lookid': gs[0]['id'],
+            'optional': '',
+            'solo_optional': False,
+            'zorder': CRYPT_Z[fam],
+        }
     return {'borders': borders, 'grounds': grounds}
 
 
-def build_tilesets(rows):
+def build_tilesets(rows, crows=()):
     def ids(kind):
         return sorted(r['id'] for r in rows if r['kind'] == kind)
     grounds = [g['id'] for _, g, _ in families(rows)]
-    return {
+    out = {
         'terrain': {PALETTE: grounds + ids('water') + ids('shore')},
         'raw': {PALETTE + ' objects': ids('lake') + ids('dock') + ids('tree') + ids('stump'),
                 PALETTE + ' border pieces': ids('border')},
     }
+    if crows:
+        def cids(*groups):
+            return [r['id'] for r in crows if r['group'] in groups]
+        out['terrain'][CRYPT_PALETTE] = cids('ground')
+        out['raw'][CRYPT_PALETTE] = cids('wall', 'door', 'decor', 'lit')
+        out['raw'][CRYPT_PALETTE + ' border pieces'] = cids('border')
+    return out
 
 
 def render(obj):
     return json.dumps(obj, indent=1, ensure_ascii=True) + '\n'
 
 
-def outputs(rows=None, planner=None):
+def outputs(rows=None, planner=None, crows=None):
     rows = rows if rows is not None else read_items()
     planner = planner if planner is not None else planner_z()
-    return {'cinders_brushes.json': render(build_brushes(rows, planner)),
-            'cinders_tilesets.json': render(build_tilesets(rows))}
+    crows = crows if crows is not None else read_crypt()
+    return {'cinders_brushes.json': render(build_brushes(rows, planner, crows)),
+            'cinders_tilesets.json': render(build_tilesets(rows, crows))}
 
 
 def main(argv):

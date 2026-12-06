@@ -545,7 +545,8 @@ local function jobBody(slot, st, theme, band, seed, yieldTick)
 		end
 	end
 	local opts = darkOpts()
-	local gen = {dark = opts.dark, darkIds = opts.darkIds, tick = yieldTick, noChecksum = true}
+	local gen = {dark = opts.dark, darkIds = opts.darkIds, tick = yieldTick, noChecksum = true,
+		clientPair = ChaosAreaGen and ChaosAreaGen.clientPair and ChaosAreaGen.clientPair() or nil}   -- the crypt kit (O886)
 	local L = RL.generate(cfg, agConfig(), {theme = theme, band = band, seed = seed, origin = o}, gen)
 	if #L.problems > 0 then
 		print(string.format("[ChaosRift] slot %d: layout %s seed %d: %s", slot, theme, seed, L.problems[1]))

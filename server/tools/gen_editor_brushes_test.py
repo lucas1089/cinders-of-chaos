@@ -14,6 +14,7 @@
 """
 import itertools
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -87,14 +88,18 @@ def coverage(pieces):
     return sides, corners
 
 
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
 class Generated(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows = g.read_items()
         cls.planner = g.planner_z()
         cls.out = g.outputs(cls.rows, cls.planner)
-        cls.brushes = json.loads(cls.out['cinders_brushes.json'])
-        cls.tilesets = json.loads(cls.out['cinders_tilesets.json'])
+        # the pack part (art_items.csv); the crypt kit part of O886 is checked by the class Crypt
+        cls.brushes = json.loads(g.render(g.build_brushes(cls.rows, cls.planner)))
+        cls.tilesets = json.loads(g.render(g.build_tilesets(cls.rows)))
         cls.by_id = {r['id']: r for r in cls.rows}
 
     def test_committed_files_are_current(self):
@@ -300,6 +305,44 @@ class ArtShape(unittest.TestCase):
                     cx = xs.mean() < 16
                     self.assertEqual(('n' if cy else 's', 'w' if cx else 'e'), (far_y, far_x),
                                      '%s %s: the bite is not at the far corner' % (short, piece))
+
+
+class Crypt(unittest.TestCase):
+    """the crypt kit of pair 105 (O886) in the committed files: four ground brushes of three variants each, the 12 lip pieces
+    in the editor's slot order, the z of areagen_config.lua `cryptkit`, every piece in the crypt palettes"""
+    @classmethod
+    def setUpClass(cls):
+        cls.crows = g.read_crypt()
+        out = g.outputs()
+        cls.brushes = json.loads(out['cinders_brushes.json'])
+        cls.tilesets = json.loads(out['cinders_tilesets.json'])
+
+    def test_brushes(self):
+        by_id = {r['id']: r for r in self.crows}
+        for fam, z in g.CRYPT_Z.items():
+            key = g.BORDER_PREFIX + fam
+            arr = self.brushes['borders'][key]
+            for slot, i in zip(g.SLOTS, arr[1:]):
+                self.assertEqual((by_id[i]['family'], by_id[i]['piece']), (fam, 'lip_' + slot), key)
+            gr = [v for v in self.brushes['grounds'].values() if v['borders'][0]['border'] == key]
+            self.assertEqual(len(gr), 1, fam)
+            self.assertEqual([by_id[i]['piece'] for i, _w in gr[0]['items']], ['ground_a', 'ground_b', 'ground_c'])
+            self.assertEqual(sum(w for _i, w in gr[0]['items']), 100)
+            self.assertEqual(gr[0]['zorder'], z)
+
+    def test_z_is_the_area_generators(self):
+        text = open(os.path.join(ROOT_DIR, 'server', 'data', 'scripts', 'chaos', 'areagen_config.lua'), encoding='utf-8').read()
+        block = text[text.index('\tcryptkit = {'):]
+        for fam, z in g.CRYPT_Z.items():
+            m = re.search(r'\b%s = \{z = (\d+)' % fam, block)
+            self.assertIsNotNone(m, fam)
+            self.assertEqual(int(m.group(1)), z, fam)
+
+    def test_palettes(self):
+        t = self.tilesets
+        have = set(t['terrain'][g.CRYPT_PALETTE]) | set(t['raw'][g.CRYPT_PALETTE]) | set(t['raw'][g.CRYPT_PALETTE + ' border pieces'])
+        self.assertEqual(have, {r['id'] for r in self.crows})
+        self.assertEqual({r['group'] for r in self.crows if r['id'] in t['terrain'][g.CRYPT_PALETTE]}, {'ground'})
 
 
 if __name__ == '__main__':
