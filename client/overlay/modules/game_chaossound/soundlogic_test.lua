@@ -39,19 +39,27 @@ do
     rows = rows + 1
     eq(named['world/' .. name], true, 'world csv row ' .. name .. ' is used by a set')
   end
+  -- the monster sounds (O891): their own csv, files in sounds/monsters/
+  local mcsv = io.open(dir .. '../../../tools/monster_sfx_sources.csv', 'rb')
+  local mtext = mcsv and mcsv:read('*a') or ''
+  if mcsv then mcsv:close() end
+  for name in mtext:gmatch('\n([%w_]+),') do
+    rows = rows + 1
+    eq(named['monsters/' .. name], true, 'monster csv row ' .. name .. ' is used by a set')
+  end
   eq(rows, #S.allFiles(), 'the csvs have a row for each file of the sets')
 end
 -- the world rows: file -> rate, length (columns rate and length_ms of world_sfx_sources.csv)
 local worldRows = {}
-do
-  local f = io.open(dir .. '../../../tools/world_sfx_sources.csv', 'rb')
+for csvName, prefix in pairs({ ['world_sfx_sources.csv'] = 'world/', ['monster_sfx_sources.csv'] = 'monsters/' }) do
+  local f = io.open(dir .. '../../../tools/' .. csvName, 'rb')
   local text = f and f:read('*a') or ''
   if f then f:close() end
   for line in text:gmatch('[^\n]+') do
     local name = line:match('^([%w_]+),')
     -- start_ms, length_ms, rate, fade_in_ms, lufs: the five numbers after the licence
     local len, rate = line:match(',CC0 1%.0,%d+,(%d+),(%d+),')
-    if name and len then worldRows['world/' .. name] = { len = tonumber(len), rate = tonumber(rate) } end
+    if name and len then worldRows[prefix .. name] = { len = tonumber(len), rate = tonumber(rate) } end
   end
 end
 for key, set in pairs(S.SETS) do
@@ -430,8 +438,8 @@ end
 -- every sound decodes to the engine's cache size or less (mono 16 bit): the engine streams a longer one
 do
   for key, set in pairs(S.SETS) do
-    if set.group == 'world' then
-      -- a world sound is 22050 or 44100 Hz (gen_world_sfx.py); the set's ms covers its longest file
+    if set.group == 'world' or set.group == 'monsters' then
+      -- a world or monster sound is 22050 or 44100 Hz (gen_world_sfx.py, gen_monster_sfx.py); the set's ms covers its longest file
       for _, f in ipairs(set.files) do
         local row = worldRows[f]
         eq(row ~= nil, true, key .. ': ' .. f .. ' has a world csv row')
@@ -444,6 +452,85 @@ do
       eq(set.ms / 1000 * 44100 * 2 <= 100000, true, key .. ' fits the engine cache (MAX_CACHE_SIZE 100000 bytes)')
     end
   end
+end
+
+-- ---------------------------------------------------------------- monster families (O891)
+do
+  eq(#S.FAMILIES, 13, 'thirteen families')
+  local fams = {}
+  for _, f in ipairs(S.FAMILIES) do fams[f] = true end
+  for _, f in ipairs(S.IDLE_FAMILIES) do eq(fams[f], true, 'idle family ' .. f .. ' is a family') end
+  local n = 0
+  for _, fam in ipairs(S.FAMILIES) do
+    for _, ev in ipairs({ 'attack', 'hurt', 'death' }) do
+      local key = S.monsterKey(fam, ev)
+      eq(key, 'm_' .. fam .. '_' .. ev, fam .. ' ' .. ev .. ' has a set')
+      if key then
+        n = n + 1
+        eq(S.SETS[key].group, 'monsters', key .. ' is a monster set')
+        eq(S.SETS[key].voice, true, key .. ' counts as a voice')
+      end
+    end
+  end
+  eq(n, 39, 'attack, hurt and death of every family')
+  eq(S.monsterKey('beast', 'idle'), 'm_beast_idle', 'beasts growl while they stand')
+  eq(S.monsterKey('golem', 'idle'), nil, 'a golem stands silent')
+  eq(S.monsterKey('dragonkin', 'attack'), nil, 'unknown family')
+  eq(S.monsterKey(nil, 'attack'), nil, 'no family')
+  -- the server's message
+  local idx = S.familyIndex({ v = 1, f = { undead = { 'skeleton', 'Ghoul' }, beast = { 'wolf' }, unknown = { 'x' },
+    ice = { 5, '' } } })
+  eq(idx.skeleton, 'undead', 'skeleton is undead')
+  eq(idx.ghoul, 'undead', 'names in lower case')
+  eq(idx.wolf, 'beast', 'wolf is a beast')
+  eq(idx.x, nil, 'an unknown family is dropped')
+  eq(S.familyOf(idx, 'Wolf'), 'beast', 'lookup by the creature name in any case')
+  eq(S.familyOf(idx, 'Dragon'), nil, 'a name not sent has no family')
+  eq(next(S.familyIndex({ v = 2, f = { beast = { 'wolf' } } })), nil, 'another version: empty')
+  eq(next(S.familyIndex('junk')), nil, 'junk: empty')
+  -- the attacker: the nearest monster with a family, the lower id on a tie
+  local a = S.attackerPick({ { id = 9, family = 'beast', dist = 3 }, { id = 5, family = 'undead', dist = 1 },
+    { id = 4, family = 'ghost', dist = 1 }, { id = 2, dist = 0 } })
+  eq(a.id, 4, 'adjacent, lower id')
+  eq(a.family, 'ghost', 'its family')
+  eq(S.attackerPick({ { id = 1, family = 'beast', dist = 8 } }), nil, 'too far: nobody')
+  eq(S.attackerPick({}), nil, 'nobody in view')
+  -- the voice cap: at most MAX_VOICES monster sounds at once, other sounds unaffected
+  local m = S.newMixer()
+  local fixed = function() return 1 end
+  local played = 0
+  for i, fam in ipairs({ 'undead', 'ghost', 'beast', 'insect', 'demon' }) do
+    if S.request(m, 'm_' .. fam .. '_death', i * 500, { rand = fixed }) then played = played + 1 end
+  end
+  eq(played, S.MAX_VOICES, 'three monster voices at once')
+  eq(select(2, S.request(m, 'm_dragon_death', 2600, { rand = fixed })), 'voices', 'the fourth waits')
+  eq(S.request(m, 'levelup', 2600, { rand = fixed }) ~= nil, true, 'a level up still plays')
+  eq(S.request(m, 'm_dragon_death', 2600 + 2300, { rand = fixed }) ~= nil, true, 'a voice again once the first ended')
+  eq(select(2, S.request(S.newMixer(), 'm_beast_attack', 0, { settings = S.normalize({ monsters = false }) })), 'off',
+    'the monsters switch')
+  eq(S.normalize(nil).monsters, true, 'monster sounds on by default')
+  eq(S.normalize({ monsters = false }).monsters, false, 'monster switch kept')
+  -- idle calls: each creature at its own time, a gap between any two, golems never
+  local st = S.newBarks()
+  local list = { { id = 1, family = 'beast', dist = 2 }, { id = 2, family = 'golem', dist = 1 }, { id = 3, family = 'undead', dist = 9 } }
+  local r = function(lo, hi) return lo end
+  eq(S.barkPick(st, list, 0, r), nil, 'first sight: no call yet')
+  eq(st.next[2], nil, 'a golem is not watched')
+  eq(st.next[3], nil, 'too far: not watched')
+  local key, dist = S.barkPick(st, list, S.BARK_MIN_MS / 2, r)
+  eq(key, 'm_beast_idle', 'the beast growls')
+  eq(dist, 2, 'at its distance')
+  eq(S.barkPick(st, list, S.BARK_MIN_MS / 2 + 10, r), nil, 'not again at once')
+  S.barkPick(st, {}, 100000, r)
+  eq(next(st.next), nil, 'gone creatures are forgotten')
+  local calls = 0
+  local herd = {}
+  for i = 1, 12 do herd[i] = { id = i, family = 'undead', dist = 3 } end
+  local st2 = S.newBarks()
+  for t = 0, 600000, 1000 do
+    if S.barkPick(st2, herd, t, function(lo, hi) return math.floor((lo + hi) / 2) end) then calls = calls + 1 end
+  end
+  eq(calls <= 600000 / S.BARK_GAP + 1, true, 'ten minutes of a crypt: ' .. calls .. ' calls, the gap holds')
 end
 
 print(string.format('soundlogic_test: %d checks, %d failed', checks, fails))

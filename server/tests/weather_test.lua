@@ -182,7 +182,7 @@ do
 	eq(m1.k, "rain", "rain and a mood together"); eq(m1.a, "embers", "embers in the rain"); eq(m1.i, 3, "strength kept")
 	local keys1 = 0
 	for _ in pairs(m1) do keys1 = keys1 + 1 end
-	eq(keys1, 5, "five fields at most (k, i, f, a, m)")
+	eq(keys1, 6, "six fields at most (k, i, f, a, m, s)")
 	eq(m1.m, "fire", "Cinderfall also has the fire colour mood")
 	local m2 = W.message(rainNow, cfg, {x = 100, y = 100, z = 7})
 	eq(m2.a, nil, "no mood, no field: the old message")
@@ -385,7 +385,7 @@ eq(#sentOps, 3, "two players on the surface told rain, the one in the cave told 
 for _, o in ipairs(sentOps) do
 	eq(o.op, 114, "opcode 114")
 	if o.to == 3 then
-		eq(o.buffer, '{"action":"set","data":{"a":"dust","f":' .. cfg.fadeMs .. ',"k":"none"}}', "cave payload")
+		eq(o.buffer, '{"action":"set","data":{"a":"dust","f":' .. cfg.fadeMs .. ',"k":"none","s":"cave"}}', "cave payload with its biome sound (O891)")
 	else
 		eq(o.buffer, '{"action":"set","data":{"f":' .. cfg.fadeMs .. ',"i":2,"k":"rain"}}', "old payload, byte for byte")
 	end
@@ -482,6 +482,31 @@ for tick = 1, 3600000 / cfg.tickMs do
 	end
 end
 eq(msgs, 200, "an hour of steady rain for 200 players: 200 messages in all")
+
+-- ------------------------------------------------------------------ biome sounds (O891; client game_chaosambience)
+eq(W.soundAt(cfg, {x = 100, y = 100, z = 12}), "cave", "a cave floor: cave (dust)")
+eq(W.soundAt(cfg, {x = 14450, y = 14420, z = 9}), "lava", "Emberdeep: lava (fire mood)")
+eq(W.soundAt(cfg, {x = 14600, y = 14450, z = 9}), "crypt", "the ossuary: crypt")
+eq(W.soundAt(cfg, {x = 32940, y = 32050, z = 7}), "swamp", "the swamp town: swamp")
+eq(W.soundAt(cfg, {x = 32600, y = 32220, z = 7}), "forest", "the river forest: forest")
+eq(W.soundAt(cfg, {x = 33050, y = 31380, z = 7}), "desert", "the west desert: desert")
+eq(W.soundAt(cfg, {x = 32000, y = 31350, z = 7}), "snow", "the ice settlement: snow")
+eq(W.soundAt(cfg, {x = 100, y = 100, z = 7}), nil, "open ground with no region: none (the client may play town)")
+eq(W.soundAt(cfg, nil), nil, "no position")
+eq(W.soundAt({soundscape = {enabled = false, fromAmbient = {dust = "cave"}}, ambient = cfg.ambient}, {x = 1, y = 1, z = 12}), nil, "switched off")
+eq(W.soundAt({soundscape = {areas = {{name = "x", kind = "jungle", minZ = 7, maxZ = 7}}, fromAmbient = {dust = "beach"}},
+	ambient = cfg.ambient}, {x = 1, y = 1, z = 12}), nil, "unknown kinds never reach a client")
+eq(W.soundAt({soundscape = {areas = {{name = "sky", kind = "sky", minZ = 0, maxZ = 7}}}, mood = cfg.mood}, {x = 14600, y = 14450, z = 7}), "sky", "an area wins over a mood")
+for _, a in ipairs(cfg.soundscape.areas) do ok(W.SOUND_KINDS[a.kind], "config sound kind " .. a.kind) end
+for _, s in pairs(cfg.soundscape.fromMood) do ok(W.SOUND_KINDS[s], "fromMood kind " .. s) end
+for _, s in pairs(cfg.soundscape.fromAmbient) do ok(W.SOUND_KINDS[s], "fromAmbient kind " .. s) end
+do
+	-- the client's loops are these kinds (game_chaosambience ambiencelogic.lua A.BIOMES)
+	local f = io.open("../client/overlay/modules/game_chaosambience/ambiencelogic.lua", "r")
+	local text = f and f:read("*a") or ""
+	if f then f:close() end
+	for k in pairs(W.SOUND_KINDS) do ok(text:find("'" .. k .. "'", 1, true) ~= nil, "the client has a loop for " .. k) end
+end
 
 if fails > 0 then
 	print(string.format("weather: %d of %d checks failed", fails, checks))

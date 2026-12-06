@@ -17,7 +17,7 @@ local S = ChaosSoundLogic
 S.DIR = '/modules/game_chaossound/sounds/'
 
 -- the groups the window switches
-S.GROUPS = { 'combat', 'spells', 'events', 'world', 'ui' }
+S.GROUPS = { 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }
 
 -- sound sets. files: the names in sounds/ (without .ogg); gain: 0..1 before volume and distance; gap: ms between two of
 -- this event; ms: how long the longest file sounds (the cap counts it); prio: 0 quiet fluff .. 5 never missed.
@@ -71,8 +71,38 @@ S.SETS = {
   animal_bees    = { group = 'world', files = { 'world/animal_bees' },    gain = 0.30, gap = 5000, ms = 2200, prio = 0 },
 }
 
+-- monster sounds (O891): one set per family and event, files sounds/monsters/<family>_<event>.ogg, cut from CC0
+-- Freesound recordings by client/tools/gen_monster_sfx.py (monster_sfx_sources.csv, docs/CREDITS.md "Monster sounds
+-- (O891)"). The families are the server's (worldsound_core.lua W.FAMILIES, gen_monster_families.py FAMILIES); the
+-- server names every monster's family at login (opcode 124, action `families`). `voice`: the monster sets share the
+-- MAX_VOICES cap, so a pack of ten sounds like a few creatures, not a choir.
+S.FAMILIES = { 'undead', 'ghost', 'beast', 'insect', 'demon', 'dragon', 'fire', 'ice', 'earth', 'energy', 'humanoid',
+  'golem', 'slime' }
+-- the families that also call now and then while they stand in view (growls, moans, chitter); the rest are silent idle
+S.IDLE_FAMILIES = { 'undead', 'ghost', 'beast', 'insect', 'demon', 'dragon', 'slime' }
+S.MONSTER_EVENTS = {
+  attack = { gain = 0.55, gap = 450,  ms = 2000, prio = 1 },
+  hurt   = { gain = 0.45, gap = 700,  ms = 1200, prio = 1 },
+  death  = { gain = 0.60, gap = 300,  ms = 2200, prio = 2 },
+  idle   = { gain = 0.35, gap = 3000, ms = 2200, prio = 0 },
+}
+S.MAX_VOICES = 3      -- monster sounds sounding at once
+do
+  local idle = {}
+  for _, f in ipairs(S.IDLE_FAMILIES) do idle[f] = true end
+  for _, fam in ipairs(S.FAMILIES) do
+    for _, ev in ipairs({ 'attack', 'hurt', 'death', 'idle' }) do
+      if ev ~= 'idle' or idle[fam] then
+        local e = S.MONSTER_EVENTS[ev]
+        S.SETS['m_' .. fam .. '_' .. ev] = { group = 'monsters', files = { 'monsters/' .. fam .. '_' .. ev },
+          gain = e.gain, gap = e.gap, ms = e.ms, prio = e.prio, voice = true }
+      end
+    end
+  end
+end
+
 -- the limits
-S.MAX_DIST = 9        -- tiles (the biggest of the x and y distance); farther events are skipped
+S.MAX_DIST = 9       -- tiles (the biggest of the x and y distance); farther events are skipped
 S.NEAR = 1            -- tiles: no fade up to here
 S.MIN_FADE = 0.35     -- share of the gain left at MAX_DIST
 S.BURST_MS = 400
@@ -174,7 +204,8 @@ end
 -- and the audio switch of the client's own sound options come on top (the engine and chaossound.lua apply them).
 S.VOLUMES = { quiet = 0.35, normal = 0.7, loud = 1.0 }
 S.VOLUME_ORDER = { 'quiet', 'normal', 'loud' }
-S.DEFAULTS = { enabled = true, volume = 'normal', combat = true, spells = true, events = true, world = true, ui = false }
+S.DEFAULTS = { enabled = true, volume = 'normal', combat = true, spells = true, events = true, world = true, monsters = true,
+  ui = false }
 
 local function flag(v, default)
   if type(v) == 'boolean' then return v end
@@ -186,7 +217,8 @@ function S.normalize(t)
   t = type(t) == 'table' and t or {}
   local volume = S.VOLUMES[t.volume] and t.volume or d.volume
   return { enabled = flag(t.enabled, d.enabled), volume = volume, combat = flag(t.combat, d.combat),
-    spells = flag(t.spells, d.spells), events = flag(t.events, d.events), world = flag(t.world, d.world), ui = flag(t.ui, d.ui) }
+    spells = flag(t.spells, d.spells), events = flag(t.events, d.events), world = flag(t.world, d.world),
+    monsters = flag(t.monsters, d.monsters), ui = flag(t.ui, d.ui) }
 end
 
 -- ---------------------------------------------------------------- mixer
@@ -239,6 +271,13 @@ function S.request(m, key, now, opts)
   if not important and #m.started >= S.SECOND_MAX then return nil, 'second' end
   local cap = important and S.HARD_CAP or S.MAX_ACTIVE
   if #m.active >= cap then return nil, 'cap' end
+  if set.voice then
+    local voices = 0
+    for _, a in ipairs(m.active) do
+      if a.voice then voices = voices + 1 end
+    end
+    if voices >= S.MAX_VOICES then return nil, 'voices' end
+  end
   -- the variant: never the one before
   local n = #set.files
   local rand = opts.rand or function(k) return math.random(k) end
@@ -251,7 +290,7 @@ function S.request(m, key, now, opts)
   m.variant[key] = pick
   m.last[key] = now
   m.started[#m.started + 1] = now
-  m.active[#m.active + 1] = { at = now + set.ms }
+  m.active[#m.active + 1] = { at = now + set.ms, voice = set.voice or nil }
   local gain = math.max(0, math.min(1, set.gain * level * fade))
   return S.DIR .. set.files[pick] .. '.ogg', gain
 end
@@ -452,5 +491,100 @@ function S.animalPick(st, list, now, rand)
   if not best or now - st.last < S.ANIMAL_GAP then return nil end
   st.last = now
   st.next[best.id] = now + rand(S.ANIMAL_MIN_MS, S.ANIMAL_MAX_MS)
+  return best.key, best.dist
+end
+
+-- ---------------------------------------------------------------- monster families (O891)
+-- The server names the families once at login (opcode 124, action `families`; worldsound_core.lua W.familiesMessage):
+--   { v = 1, f = { undead = { 'skeleton', 'ghoul', ... }, ghost = { ... }, ... } }   (names in lower case)
+-- Where each sound comes from (chaossound.lua):
+--   hurt    a damage number of yours on a creature (g_map.onImpactText, mode dealt, its creature id)
+--   attack  a hit you take: the nearest monster with a family within ATTACK_DIST (an adjacent one first)
+--   death   a monster in view whose health reaches 0 (Creature.onHealthPercentChange), anyone's kill
+--   idle    a monster of an idle family in view, now and then (S.barkPick)
+S.FAMILY_VERSION = 1
+S.MAX_FAMILY_NAMES = 5000
+S.ATTACK_DIST = 7
+
+-- name (lower case) -> family; an empty index for a message of another version or shape
+function S.familyIndex(data)
+  local index = {}
+  if type(data) ~= 'table' or tonumber(data.v) ~= S.FAMILY_VERSION or type(data.f) ~= 'table' then return index end
+  local n = 0
+  for _, fam in ipairs(S.FAMILIES) do
+    local list = data.f[fam]
+    if type(list) == 'table' then
+      for _, name in ipairs(list) do
+        if type(name) == 'string' and name ~= '' then
+          n = n + 1
+          if n > S.MAX_FAMILY_NAMES then return index end
+          index[name:lower()] = fam
+        end
+      end
+    end
+  end
+  return index
+end
+
+function S.familyOf(index, name)
+  if type(index) ~= 'table' or type(name) ~= 'string' then return nil end
+  return index[name:lower()]
+end
+
+-- the set key of a family's event, or nil (a family with no idle sound, an unknown family)
+function S.monsterKey(family, event)
+  if type(family) ~= 'string' or type(event) ~= 'string' then return nil end
+  local key = 'm_' .. family .. '_' .. event
+  return S.SETS[key] and key or nil
+end
+
+-- the monster that hit you: list of { id, family, dist } (monsters in view with a family). The nearest within
+-- ATTACK_DIST; the lower id on a tie, so the same pack keeps one voice. Returns the entry or nil.
+function S.attackerPick(list)
+  local best
+  for _, c in ipairs(list or {}) do
+    local d = tonumber(c.dist) or 99
+    if c.family and d <= S.ATTACK_DIST then
+      if not best or d < best.dist or (d == best.dist and (tonumber(c.id) or 0) < (tonumber(best.id) or 0)) then
+        best = { id = c.id, family = c.family, dist = d }
+      end
+    end
+  end
+  return best
+end
+
+-- idle calls: like the farm animals, each creature in view calls at its own random time
+S.BARK_DIST = 7
+S.BARK_MIN_MS = 9000
+S.BARK_MAX_MS = 22000
+S.BARK_GAP = 3500
+
+function S.newBarks() return { next = {}, last = -math.huge } end
+
+-- One pass over the monsters in view: list of { id, family, dist }. Returns key, dist of the one that calls now, or nil.
+-- rand(a, b): an integer a..b
+function S.barkPick(st, list, now, rand)
+  rand = rand or function(a, b) return math.random(a, b) end
+  local seen, best = {}, nil
+  for _, c in ipairs(list or {}) do
+    local key = S.monsterKey(c.family, 'idle')
+    local id = tonumber(c.id)
+    local dist = tonumber(c.dist) or 99
+    if key and id and dist <= S.BARK_DIST then
+      seen[id] = true
+      local at = st.next[id]
+      if not at then
+        st.next[id] = now + rand(math.floor(S.BARK_MIN_MS / 2), S.BARK_MAX_MS)
+      elseif now >= at and (not best or dist < best.dist) then
+        best = { id = id, key = key, dist = dist }
+      end
+    end
+  end
+  for id in pairs(st.next) do
+    if not seen[id] then st.next[id] = nil end
+  end
+  if not best or now - st.last < S.BARK_GAP then return nil end
+  st.last = now
+  st.next[best.id] = now + rand(S.BARK_MIN_MS, S.BARK_MAX_MS)
   return best.key, best.dist
 end

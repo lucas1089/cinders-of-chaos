@@ -123,3 +123,28 @@ function W.toClientIds(msg, toClient)
 	end
 	return res
 end
+
+-- ---------------------------------------------------------------- monster sound families (O891)
+-- The families the client has sounds for (game_chaossound soundlogic.lua S.FAMILIES; gen_monster_families.py FAMILIES).
+W.FAMILIES = {"undead", "ghost", "beast", "insect", "demon", "dragon", "fire", "ice", "earth", "energy", "humanoid",
+	"golem", "slime"}
+W.FAMILIES_VERSION = 1
+
+-- The client message of the family table (monstersound_families.lua: family -> names in lower case):
+--     families {v = 1, f = {undead = {"rat", ...}, ...}}
+-- Only the known families and string names go out, sorted; returns msg, count of names.
+function W.familiesMessage(tbl)
+	local f, count = {}, 0
+	for _, fam in ipairs(W.FAMILIES) do
+		local list = {}
+		for _, name in ipairs(type(tbl) == "table" and type(tbl[fam]) == "table" and tbl[fam] or {}) do
+			if type(name) == "string" and name ~= "" then
+				list[#list + 1] = name:lower()
+			end
+		end
+		table.sort(list)
+		count = count + #list
+		f[fam] = list
+	end
+	return {v = W.FAMILIES_VERSION, f = f}, count
+end

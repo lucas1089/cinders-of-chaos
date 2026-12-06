@@ -717,7 +717,7 @@ collision check") and be added here.
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
 | 113 | `npcCurrency` | `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies") |
-| 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
+| 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
 | 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu}], unlocked = [key], seen = [key], next? = {key, level}, all? = true}` (login, `hello`, every level change) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
 | 116 | `everfull` | `potions_helper.lua`, `data/lib/chaos_potions.lua`, `potions_core.lua` | `game_helperrotation` | server -> client `held {v = 1, health? = {look, tier, level, line, ready}, mana? = {...}}` (the Everfull each slot carries, by its client look; at login, after an upgrade and when it changes, checked every 3 s), client -> server `sync` (see "Potions", "The helper and the tiers (O246)") |
 | 117 | `weeklyChest` | `weeklychest.lua`, `weeklychest_core.lua` | `game_weeklychest` | client -> server `open` / `close` / `get`, server -> client `state {shown?, endsIn, acts = [{k, done, open, lv}], got, need, bonusNeed, open, chest = {given, gold, it}, bonus = {given, lo, hi}, chests}` (see "The Weekly Chest (O261)") |
@@ -725,7 +725,7 @@ collision check") and be added here.
 | 119 | `combatStats` | `combat_stats.lua`, `combat_stats_core.lua` | `game_skillstats` | client -> server `get`; server -> client `stats {damage?, attack?, defense, armor, mitigation}` (mitigation a share 0 .. 1), at login, after an equip, a level or skill advance or a passive tree change, only when a number changed (see "Combat stat rows of the Skills window") |
 | 121 | `npcTravel` | `npc_travel.lua`, `npc_travel_core.lua`, `npc_travel_config.lua` | `game_npctravel` | client -> server `travel {k}` (a key of `npc_travel_config.lua` `npcs`); the answer is a game message (status line, or the reason as a cancel message), see "Travel to an NPC (O330)" |
 | 122 | `survey` | `survey.lua`, `survey_core.lua`, `survey_config.lua` | `game_chaossurvey` | server -> client `open {s, max}` (the stage, level 20 or 50, and the text limit) and `done {s}`; client -> server `answer {s, fun, rec, text, src}` / `skip {s}`, once per account and stage, see "New player funnel and survey (O374)" |
-| 124 | `worldSound` | `worldsound.lua`, `worldsound_core.lua`, `worldsound_config.lua` | `game_chaossound` | server -> client `items {v, doors, levers, containers}` once a login (client ids of doors by material with their open state, levers, containers by kind); client -> server `hello` when no list came (one answer each 10 s); see "World sounds (O888)" |
+| 124 | `worldSound` | `worldsound.lua`, `worldsound_core.lua`, `worldsound_config.lua` | `game_chaossound` | server -> client `items {v, doors, levers, containers}` once a login (client ids of doors by material with their open state, levers, containers by kind); (O891) right after it `families {v, f = {family = {lower names}}}` (the monster sound families) unless `monsterSounds` is off; client -> server `hello` when no list came (one answer each 10 s); see "World sounds (O888)", "Monster sounds and biome ambience (O891)" |
 | 120 | none (`CHAOS_ADMIN_OPCODE`) | `admin/core.lua` | `game_admin` | big payloads through `Chaos.sendChunked` |
 | 125 | `monsterbar` | `monster_tiers.lua`, `worldboss.lua`, `telegraph.lua` | `game_monsterbar`, `game_telegraph` | server -> client `info` / `mech`; O549 (no new opcode): server -> client `floor {id, z, x0, y0, t = [[dx, dy]], c, ms}` and `floorclear {id}`, client -> server `floorhello {v = 1}` (floor telegraphs, see "Floor telegraphs (O549)"; `game_monsterbar` owns the opcode and hands these two actions to `game_telegraph`) |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
@@ -42777,3 +42777,43 @@ client item ids are what, because the client knows no item names.
 - Test: `tests/worldsound_test.lua` (the opcode against the reference lists, `ChaosOpcodes` and every client module; the
   sorting; the message and its client ids; the client's own reader `S.worldIndex` on the server's message; the glue on a
   mocked engine: login, one build, parts, hello limit). Not run on a live server or in a client.
+
+## Monster sounds and biome ambience (O891) (`data/scripts/chaos/monstersound_families.lua`, `worldsound_core.lua`, `worldsound.lua`, `weather_core.lua`, `weather_config.lua`; client `game_chaossound`, `game_chaosambience`)
+
+Monsters sound like their kind in the client and every kind of place has a quiet ambience loop (client/MANIFEST.md
+"Monster voices (O891)", "Biome ambience (O891)"). The sounds are the client's; the server tells the client which family
+each monster is and which biome sound fits the player's tile. No new opcode, no storage, no table, no engine patch.
+
+- **Families.** 13: undead, ghost, beast, insect, demon, dragon, fire, ice, earth, energy, humanoid, golem, slime
+  (`W.FAMILIES` of `worldsound_core.lua`, the same list as the client's `S.FAMILIES`). `data/monster/monster_families.csv`
+  (name, family, why) names every hunt monster and boss of `bounty_pool.lua` and every monster file of `data/monster`
+  (XML `<monster name=` and Lua `Game.createMonsterType`): 1029 monsters, undead 107, ghost 81, beast 112, insect 72,
+  demon 68, dragon 93, fire 36, ice 39, earth 23, energy 31, humanoid 238, golem 58, slime 71.
+  `server/tools/gen_monster_families.py --write` proposes a family for a new name by rules, in order: a phrase, a
+  whole word of the family's word list (tried in the order ghost, undead, golem, dragon, demon, fire, ice, energy,
+  slime, insect, earth, beast, humanoid, so a skeleton ghost is a ghost), a compound word that starts or ends with a
+  curated part (Bonecrusher, Cinderclaw; never a word inside another, so Behemoth is no moth), the monster file's race
+  (undead, fire, energy), then the family most monsters of the same look already have. A rule's guess that is wrong
+  becomes a hand row (`why = hand`), which the tool keeps; a name no rule reaches is listed for a hand row. It writes
+  the csv and `data/scripts/chaos/monstersound_families.lua` (family -> lower-case names). `--check` (CI) fails on a
+  monster with no row, a row of no monster, an unknown family, a family with no monster or a stale Lua file;
+  `gen_monster_families_test.py`.
+- **Protocol (families).** Opcode **124** of the world sounds (`ChaosOpcodes.worldSound`), new action `families`
+  `{v = 1, f = {undead = {"bone knight", ...}, ...}}`, sent right after `items` on the same login and on `hello`
+  (`W.sendTo`; about 20 KB, in parts through `Chaos.send`). The table is read once per run (`W.families()`, the log
+  names the count). `worldsound_config.lua` `monsterSounds = false` sends the items only. Nothing is sent per creature:
+  the client matches the name of a creature it sees. An old client ignores the action.
+- **Biome sound.** Weather opcode **114** gets an optional field `s` (`weather_core.lua` `W.soundAt`): the first area of
+  `weather_config.lua` `soundscape.areas` that holds the tile (same shape as `ambient.areas`), else `fromMood` of the
+  tile's colour mood (crypt -> crypt, ice -> snow, fire -> lava, swamp -> swamp, desert -> desert), else `fromAmbient` of
+  its ambient particles (dust -> cave, motes -> forest, embers -> lava), else none. Only words of `W.SOUND_KINDS` go out.
+  It is part of the message signature, so a step into another biome sends a new message; the client plays a town
+  loop in a protection zone without a biome of its own. `soundscape.enabled = false` sends no `s`. The Sky continent
+  and the sea shores are not on the live map yet, so no area names `sky` or `shore`: MARKED FOR THE OWNER TO FIT one
+  line per place in `soundscape.areas` (the comment in the config shows the shape).
+- **Old client.** It ignores `s` and the `families` action: no ambience, no monster voices, nothing else changes.
+- Tests: `tests/monstersound_test.lua` (every pool monster has one family, the csv and the Lua file agree, the same
+  families and a set for each on the client, the message sorted and lower case, the client reader on it, the glue:
+  families after the items on 124, the switch), `tests/weather_test.lua` (`W.soundAt`: areas, moods, particles, the
+  signature, the payload, every kind has a loop in the client's `ambiencelogic.lua`), `tests/worldsound_test.lua`.
+  Not run on a live server or in a client.

@@ -1,0 +1,10 @@
+Module
+  name: game_chaosambience
+  description: Biome ambience (O891) - a quiet loop for crypts, caves, forests, swamps, deserts, snow, lava, the sky, towns and sea shores, picked from the server's biome of the tile (game_chaosweather) and the protection zone, cross-faded on a change on two channels next to the region music; settings in System > Sound
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ ambiencelogic, chaosambience ]
+  autoload: true
+  autoload-priority: 1003
+  @onLoad: init()
+  @onUnload: terminate()

@@ -86,6 +86,27 @@ return {
 		}
 	},
 
+	-- Biome sounds (O891; client game_chaosambience, System > Sound "Ambience"): a quiet loop of the place, sent as `s` on
+	-- the same message. The first area of `areas` that holds the tile wins (same shape and lookup as `ambient.areas`);
+	-- a tile in none takes the sound of its colour mood (fromMood), else of its ambient particles (fromAmbient); none of
+	-- the three: no `s` (the client plays its town loop in a protection zone, else silence). kinds: crypt, cave, forest,
+	-- swamp, desert, snow, lava, sky, town, shore.
+	--  * The moods and particles above already name the crypts, caves, swamps, deserts, ice lands and hot places.
+	--  * The Sky continent (world_gen.py, O855 / O857) and the sea shores are not on the live map yet: no area. MARKED
+	--    FOR THE OWNER TO FIT: add one line per shore or sky place, e.g. {name = "south shore", kind = "shore", minZ = 7,
+	--    maxZ = 7, box = {x1, y1, x2, y2}}, before the general lines.
+	soundscape = {
+		enabled = true,
+		areas = {
+			{name = "swamp town", kind = "swamp", minZ = 7, maxZ = 7, box = {32880, 32010, 33000, 32110}},
+			{name = "jungle village", kind = "forest", minZ = 7, maxZ = 7, box = {32530, 32680, 32630, 32780}},
+			{name = "river forest", kind = "forest", minZ = 7, maxZ = 7, box = {32550, 32180, 32660, 32270}},
+			{name = "jungle cave", kind = "cave", minZ = 8, maxZ = 10, box = {32630, 32810, 32700, 32880}}
+		},
+		fromMood = {crypt = "crypt", ice = "snow", fire = "lava", swamp = "swamp", desert = "desert"},
+		fromAmbient = {dust = "cave", motes = "forest", embers = "lava"}
+	},
+
 	-- Not kept: the base's thunder (a 50% chance per drop to strike a player standing on the drop's tile, 1-5 energy
 	-- damage, about once in 30 seconds out in the rain). The server no longer places drops.
 }

@@ -14,6 +14,9 @@
 --                             rule sound already played for that kill
 --   goals                     game_goals forwards "done" (onGoalDone)
 --   windows, buttons          UIWindow.onVisibilityChange and UIButton.onMouseRelease (off by default)
+--   monster voices (O891)     the family of each monster by name (the server's `families` on opcode 124): a creature
+--                             you hit yelps (hurt), the nearest one when you are hit snarls (attack), any monster that
+--                             dies in reach cries (death), idle families call now and then; at most 3 voices at once
 --
 -- Volume: the engine plays every sound with g_sounds.play (not the Effect channel's play, which cuts the sound before it:
 -- one sound at a time); the gain is the module's volume x the Effect channel's gain (the client's own sound options,
@@ -46,6 +49,8 @@ local WORLD_OPCODE = 124  -- ChaosOpcodes.worldSound (server worldsound.lua, O88
 local worldIndex = {}     -- S.worldIndex of the server's message
 local worldWatch = S.newWatch()
 local animals = S.newAnimals()
+local familyIndex = {}    -- S.familyIndex of the server's `families` message (O891): monster name -> family
+local barks = S.newBarks()
 
 local function safe(name, fn)
   return function(...)
@@ -173,25 +178,71 @@ local function distanceTo(pos)
   return S.distance(playerPos(), pos)
 end
 
+-- ---------------------------------------------------------------- monsters (O891): family sounds
+local function monstersOn()
+  return settings.enabled and settings.monsters and next(familyIndex) ~= nil
+end
+
+local function familyOfCreature(c)
+  if not c or not c.isMonster or not c:isMonster() then return nil end
+  return S.familyOf(familyIndex, c:getName())
+end
+
+-- the monsters in view that have a family: { id, family, dist }
+local function monstersInView(me)
+  local list = {}
+  if not g_map.getSpectators or not me then return list end
+  for _, c in ipairs(g_map.getSpectators(me, false) or {}) do
+    local fam = familyOfCreature(c)
+    if fam then list[#list + 1] = { id = c:getId(), family = fam, dist = S.distance(me, c:getPosition()) } end
+  end
+  return list
+end
+
+local function monsterHurt(creatureId, pos)
+  if not monstersOn() or not g_map.getCreatureById then return end
+  local fam = familyOfCreature(g_map.getCreatureById(tonumber(creatureId) or 0))
+  local key = S.monsterKey(fam, 'hurt')
+  if key then fire(key, distanceTo(pos)) end
+end
+
+local function monsterAttack()
+  if not monstersOn() then return end
+  local me = playerPos()
+  local who = S.attackerPick(monstersInView(me))
+  local key = who and S.monsterKey(who.family, 'attack')
+  if key then fire(key, who.dist) end
+end
+
 -- ---------------------------------------------------------------- combat: damage numbers and kills
 local function onImpactText(thing, text, mode, typeId, value, percent, creatureId, pos)
-  if not (settings.enabled and settings.combat) then return false end
+  if not settings.enabled then return false end
   local key = S.impactEvent(mode, typeId, value)
   if not key then return false end
-  local dist = 0
-  if mode == S.MODE.DAMAGE_DEALT then
-    S.noteHit(myHits, creatureId, nowMs())
-    dist = distanceTo(pos)
+  if mode == S.MODE.DAMAGE_DEALT then S.noteHit(myHits, creatureId, nowMs()) end
+  if settings.combat then
+    fire(key, mode == S.MODE.DAMAGE_DEALT and distanceTo(pos) or 0)
   end
-  fire(key, dist)
+  -- the creature's own voice (O891): the one you hit yelps, the one that hit you snarls
+  if mode == S.MODE.DAMAGE_DEALT then
+    monsterHurt(creatureId, pos)
+  elseif mode == S.MODE.DAMAGE_RECEIVED then
+    monsterAttack()
+  end
   return false -- never drops the number
 end
 
 local function onHealthPercentChange(creature, percent)
-  if not (settings.enabled and settings.combat) or percent == nil or percent > 0 then return end
+  if not settings.enabled or percent == nil or percent > 0 then return end
   if not creature or creature:isLocalPlayer() or not creature:isMonster() then return end
-  if not S.isMyKill(myHits, creature:getId(), nowMs()) then return end
-  fire('kill', distanceTo(creature:getPosition()))
+  local dist = distanceTo(creature:getPosition())
+  -- the death cry of its family (O891): any monster in reach, whoever killed it
+  if monstersOn() then
+    local key = S.monsterKey(familyOfCreature(creature), 'death')
+    if key then fire(key, dist) end
+  end
+  if not settings.combat or not S.isMyKill(myHits, creature:getId(), nowMs()) then return end
+  fire('kill', dist)
 end
 
 -- ---------------------------------------------------------------- spells: magic effects
@@ -213,8 +264,12 @@ local function worldOn()
 end
 
 local function onWorldItems(protocol, opcode, msg)
-  if type(msg) ~= 'table' or msg.action ~= 'items' then return end
-  worldIndex = S.worldIndex(msg.data)
+  if type(msg) ~= 'table' then return end
+  if msg.action == 'items' then
+    worldIndex = S.worldIndex(msg.data)
+  elseif msg.action == 'families' then
+    familyIndex = S.familyIndex(msg.data)
+  end
 end
 
 local function itemId(thing)
@@ -244,9 +299,17 @@ local function onContainerOpen(container, previous)
   if key then fire(key, 1) end
 end
 
+-- monsters of an idle family growl, moan or chitter now and then (O891)
+local function barkTick(me)
+  if not monstersOn() or not g_game.isOnline() then return end
+  local key, dist = S.barkPick(barks, monstersInView(me), nowMs())
+  if key then fire(key, dist) end
+end
+
 local function animalTick()
-  if not worldOn() or not g_map.getSpectators then return end
   local me = playerPos()
+  if me then barkTick(me) end
+  if not worldOn() or not g_map.getSpectators then return end
   if not me then return end
   local list = {}
   for _, c in ipairs(g_map.getSpectators(me, false) or {}) do
@@ -338,6 +401,11 @@ function getLastSound()
   return lastPlayed
 end
 
+-- the family of a creature name (the server's table), for the terminal and other modules
+function getFamily(name)
+  return S.familyOf(familyIndex, name)
+end
+
 -- ---------------------------------------------------------------- settings
 local function loadSettings()
   settings = S.normalize(g_settings.getNode('chaosSound'))
@@ -388,10 +456,45 @@ local function onMusicChange()
   updatingUi = false
 end
 
+-- ---------------------------------------------------------------- biome ambience (game_chaosambience, O891): its settings live there
+local AMBIENCE_IDS = { 'ambienceEnabled', 'ambienceVolume', 'ambienceVolumeValue' }
+
+local function ambience()
+  local am = modules.game_chaosambience
+  return am and type(am.getSettings) == 'function' and type(am.setSettings) == 'function' and am or nil
+end
+
+local function refreshAmbience()
+  if not window or not window.ambienceEnabled then return end
+  local am = ambience()
+  local as = am and am.getSettings() or nil
+  if not as then
+    for _, id in ipairs(AMBIENCE_IDS) do window[id]:setEnabled(false) end
+    return
+  end
+  window.ambienceEnabled:setEnabled(true)
+  window.ambienceEnabled:setChecked(as.enabled)
+  window.ambienceVolume:setValue(as.volume)
+  window.ambienceVolumeValue:setText(tostring(as.volume) .. '%')
+  for _, id in ipairs({ 'ambienceVolume', 'ambienceVolumeValue' }) do
+    window[id]:setEnabled(as.enabled)
+  end
+end
+
+local function onAmbienceChange()
+  if updatingUi or not window then return end
+  local am = ambience()
+  if not am then return end
+  am.setSettings({ enabled = window.ambienceEnabled:isChecked(), volume = window.ambienceVolume:getValue() })
+  updatingUi = true
+  refreshAmbience()
+  updatingUi = false
+end
+
 local function refreshWindow()
   if not window then return end
   updatingUi = true
-  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'ui' }) do window[id]:setChecked(settings[id]) end
+  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do window[id]:setChecked(settings[id]) end
   local combo = window.volumeCombo
   local names = volumeNames()
   combo:clearOptions()
@@ -399,16 +502,17 @@ local function refreshWindow()
   for i, k in ipairs(S.VOLUME_ORDER) do
     if k == settings.volume then combo:setCurrentIndex(i) end
   end
-  for _, id in ipairs({ 'combat', 'spells', 'events', 'world', 'ui' }) do window[id]:setEnabled(settings.enabled) end
+  for _, id in ipairs({ 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do window[id]:setEnabled(settings.enabled) end
   combo:setEnabled(settings.enabled)
   refreshMusic()
+  refreshAmbience()
   updatingUi = false
 end
 
 local function onUiChange()
   if updatingUi or not window then return end
   local t = {}
-  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'ui' }) do t[id] = window[id]:isChecked() end
+  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do t[id] = window[id]:isChecked() end
   local v = window.volumeCombo:getCurrentOption()
   t.volume = v and S.VOLUMES[v.data] and v.data or settings.volume
   settings = S.normalize(t)
@@ -441,6 +545,7 @@ local function reset()
   gameStartedAt = nowMs()
   worldWatch = S.newWatch()
   animals = S.newAnimals()
+  barks = S.newBarks()
 end
 
 -- the server sends the item list 1.5 s after the login; a module that came up later asks once with `hello`
@@ -457,10 +562,10 @@ local function onGameStart()
   local p = g_game.getLocalPlayer()
   lastLevel = p and p:getLevel() or nil
   keepTileCallback()
-  if not next(worldIndex) then
+  if not next(worldIndex) or not next(familyIndex) then
     events.ask = scheduleEvent(safe('ask', function()
       events.ask = nil
-      if g_game.isOnline() and not next(worldIndex) then askWorldItems() end
+      if g_game.isOnline() and (not next(worldIndex) or not next(familyIndex)) then askWorldItems() end
     end), 4000)
   end
 end
@@ -468,6 +573,7 @@ end
 local function onGameEnd()
   reset()
   worldIndex = {}
+  familyIndex = {}
   reapSources()
 end
 
@@ -495,12 +601,16 @@ function init()
   if ok and ui then
     window = ui
     window:hide()
-    for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'ui' }) do window[id].onCheckChange = safe('ui', onUiChange) end
+    for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do window[id].onCheckChange = safe('ui', onUiChange) end
     window.volumeCombo.onOptionChange = safe('ui', onUiChange)
     if window.musicEnabled then
       window.musicEnabled.onCheckChange = safe('music', onMusicChange)
       window.musicBackground.onCheckChange = safe('music', onMusicChange)
       window.musicVolume.onValueChange = safe('music', onMusicChange)
+    end
+    if window.ambienceEnabled then
+      window.ambienceEnabled.onCheckChange = safe('ambience', onAmbienceChange)
+      window.ambienceVolume.onValueChange = safe('ambience', onAmbienceChange)
     end
   else
     g_logger.warning('[chaossound] settings window not loaded: ' .. tostring(ui))

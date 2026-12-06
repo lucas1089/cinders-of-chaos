@@ -5351,6 +5351,12 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Music volume"] = "Volume da música",
   ["Mute the music when the client is not in front"] = "Silenciar a música com o cliente em segundo plano",
   ["The music fades out while another window has the focus. A minimized client is always silent."] = "A música some enquanto outra janela tem o foco. Um cliente minimizado fica sempre em silêncio.",
+  -- game_chaossound/chaossound.otui: monster voices and the biome ambience of game_chaosambience (O891)
+  ["Monster voices"] = "Vozes dos monstros",
+  ["Monsters snarl when they hit you, cry out when you hit them, die with a sound of their kind and some growl or moan while they stand near you. At most three voices at once."] = "Os monstros rosnam quando acertam você, gritam quando você os acerta, morrem com um som da sua espécie e alguns rosnam ou gemem parados perto de você. No máximo três vozes de uma vez.",
+  ["Ambience"] = "Ambiente",
+  ["A quiet loop of the place under the music: wind and drips in caves and crypts, birds in forests, frogs in swamps, the hum of a town, the sea on a shore, lava, snow, desert and sky."] = "Um som baixo do lugar por baixo da música: vento e gotas em cavernas e criptas, pássaros nas florestas, sapos nos pântanos, o burburinho de uma cidade, o mar numa praia, lava, neve, deserto e céu.",
+  ["Ambience volume"] = "Volume do ambiente",
   -- client_chaos_topbar/topbar_unlocks.lua, topbarunlockslogic.lua (O259: the top menu reveals systems by level) and the
   -- option of base patch 0154
   ["Go"] = "Ir",
