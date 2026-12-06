@@ -1,9 +1,10 @@
 // Test of houses from a plain prompt (O883, patch 0141, editor/core/cindershouseprompt.h) on cindershousemake.h
 // (0070) and cindersscenario.h (0017): the house words in English and pt-BR (count, bed, torch, roof, no roof,
-// furnished, shape, size, storeys), the footprints, a plan for every shape and size (closed walls by the editor's
-// half rule, a door on a straight wall with a free outside, beds, torches on walls, the roof over the footprint, the
-// second storey with our stair rule, the house tiles of the house maker), several houses in an area mask (only on
-// free cells, kept apart), determinism and the texts.
+// furnished, shape, size, storeys), the footprints, a plan for every shape and size (closed walls whose every piece is
+// the one the map tile audit's wall rule asks for, the door a gap, the corners beside it included; a door on a
+// straight wall with a free outside, set in the wall's run; beds, torches on walls, the roof only over the footprint
+// on the floor above the top storey, the second storey with our stair rule, the house tiles of the house maker),
+// several houses in an area mask (only on free cells, kept apart), determinism and the texts.
 // The headers are cut out of the patches (see the CLAUDE.md line) and built with g++ -std=c++17 -I DIR.
 
 #include "cindershouseprompt.h"
@@ -128,6 +129,47 @@ int main()
                     }
                     for (const hp::Cell &c : pl.storeys.back().cells)
                         if (c.set) CHECK(c.ground == kit.roof && c.role == hp::RoleRoof);
+                    // the map tile audit's rules on every storey: each wall piece is the kind its wall neighbours ask
+                    // for (a door is no wall), a door stands between two walls of its run, a roof tile has a walled
+                    // or floored tile of the house under it
+                    auto kindOf = [&](int id) {
+                        return id == kit.wallH ? std::string("horizontal") : id == kit.wallV ? std::string("vertical")
+                             : id == kit.wallCorner ? std::string("corner") : id == kit.wallPole ? std::string("pole") : std::string();
+                    };
+                    for (size_t si = 0; si + 1 < pl.storeys.size() || (!p.roof && si < pl.storeys.size()); ++si) {
+                        const hp::Storey &s = pl.storeys[si];
+                        auto isWall = [&](int x, int y) {
+                            if (x < 0 || y < 0 || x >= w || y >= h) return false;
+                            const hp::Cell &c = s.cells[static_cast<size_t>(y) * w + x];
+                            return (c.role == hp::RoleWall || c.role == hp::RoleTorch) && !c.items.empty() && wallIds.count(c.items[0]);
+                        };
+                        for (int y = 0; y < h; ++y)
+                            for (int x = 0; x < w; ++x) {
+                                const hp::Cell &c = s.cells[static_cast<size_t>(y) * w + x];
+                                if (isWall(x, y)) {
+                                    const std::string want = cinders_tile::wallPiece(isWall(x, y - 1), isWall(x + 1, y), isWall(x, y + 1), isWall(x - 1, y));
+                                    CHECK(kindOf(c.items[0]) == want);
+                                    if (kindOf(c.items[0]) != want)
+                                        std::printf("  shape %d size %d floors %d seed %u storey %zu wall %d,%d: %s, wanted %s\n", shape, size, floors, seed, si, x, y,
+                                                    kindOf(c.items[0]).c_str(), want.c_str());
+                                }
+                                if (c.role == hp::RoleDoor) {
+                                    if (c.items[0] == kit.doorH) CHECK(isWall(x - 1, y) && isWall(x + 1, y));
+                                    else CHECK(isWall(x, y - 1) && isWall(x, y + 1));
+                                }
+                            }
+                    }
+                    // house tiles only on the storeys people walk: never on the roof (the house audit's roof share
+                    // counts the floor above every house tile; a one-storey house had its roof marked as house tiles)
+                    for (const auto &ht : pl.houseTiles) CHECK(ht.dz == 0 || (floors == 2 && ht.dz == -1));
+                    for (const hp::Cell &c : pl.storeys.back().cells) CHECK(!c.houseTile);
+                    if (p.roof) {
+                        const hp::Storey &top = pl.storeys[pl.storeys.size() - 2];
+                        const hp::Storey &roof = pl.storeys.back();
+                        CHECK(roof.dz == top.dz - 1);
+                        for (size_t i = 0; i < roof.cells.size(); ++i)
+                            if (roof.cells[i].set) CHECK(top.cells[i].set && (top.cells[i].ground != 0 || !top.cells[i].items.empty()));
+                    }
                 }
 
     // ---- no bed art: beds left out and named

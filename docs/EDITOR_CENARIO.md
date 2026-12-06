@@ -401,6 +401,8 @@ botão direito do mapa.
 2. Formas: quadrada, em L, redonda. Tamanho: pequena, grande. Andares: "dois andares" ou "sobrado".
 3. Sem cama, tocha ou telhado no prompt, a casa vem com camas e telhado. "sem telhado" tira o telhado.
 4. "Apply" grava as casas de verdade: tiles de casa, porta, entrada e aluguel, na primeira cidade do mapa.
+5. As paredes usam a peça certa em cada junta (canto, reta, ponta) e a porta fica no meio da parede reta. O telhado
+   não vira tile de casa. As bordas em volta de cada casa são refeitas.
 
 **Monstros pelo prompt.**
 
@@ -417,7 +419,8 @@ botão direito do mapa.
 **Girar a seleção.**
 
 1. Selecione a área. Na barra do pincel, clique "↻ 90°" (horário) ou "↺ 90°" (anti-horário).
-2. Chão, Itens, Bordas e Paredes dizem o que gira e o que é refeito depois.
+2. Chão, Itens, Bordas e Paredes dizem o que gira e o que é refeito depois. Borda não gira: é refeita na área e
+   no anel em volta pela regra das bordas. Paredes ganham a peça certa de cada junta.
 3. Tile travado ou de outra casa no caminho cancela o giro e o editor diz onde. Ctrl+Z desfaz.
 
 **Pincel de montanha.**
@@ -426,11 +429,13 @@ botão direito do mapa.
 2. Clique no mapa os pontos do traço. Dois cliques, ou "Lay mountain", levanta a montanha: a parede de rocha neste
    andar e o topo no andar de cima.
 3. Com o pair 83 o penhasco usa as peças de pedra ou terra. Um traço encostado numa montanha velha junta com ela.
+   A hunt completa também põe as faces de penhasco e a borda do topo com o pair 83.
 
 **Parede diagonal.**
 
 1. Marque "Diagonal steps" (Degraus diagonais) e escolha o pincel de parede.
-2. Clique no início e depois no fim. Sai uma escada de peças de parede, cada degrau ligado ao próximo.
+2. Clique no início e depois no fim. Sai uma escada de peças de parede, cada degrau ligado ao próximo. A parede
+   velha encostada na escada troca para a peça de junta do próprio pincel.
 3. "Snap to 45°" deixa a linha em 45 graus. Tiles travados ou de casa ficam de fora.
 
 Ainda não feito: o formato de conceito do O881 (Salvar conceito da seleção) ainda não está no main; os dois vão ser

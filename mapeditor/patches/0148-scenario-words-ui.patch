@@ -6,8 +6,9 @@ Subject: [PATCH 1/1] Scenario words in the scenario panel (O883)
 A word the table does not know gets a "+ criar" chip: a concept of the
 map in <map>.concepts/, drafted with the palette pick; the Concepts
 button opens the concept editor. A plain prompt also makes houses and
-spawns of the monsters it names; a full hunt shows layer ticks and
-"Refazer marcados". Files: CMakeLists.txt, cmake/QmlFiles.cmake, editor/map/mapview.h, editor/map/mapview_cinders_p.h, editor/map/mapview_cindersscenewords.cpp, editor/map/mapview_scenario.cpp, editor/qml/components/CindersConceptPopup.qml, editor/qml/dialogs/ScenarioDialog.qml.
+spawns of the monsters it names (the borders round each house laid
+again); a full hunt shows layer ticks and "Refazer marcados" and takes
+the cliff pieces of pair 83 when the items have them. Files: CMakeLists.txt, cmake/QmlFiles.cmake, editor/map/mapview.h, editor/map/mapview_cinders_p.h, editor/map/mapview_cindersscenewords.cpp, editor/map/mapview_scenario.cpp, editor/qml/components/CindersConceptPopup.qml, editor/qml/dialogs/ScenarioDialog.qml.
 
 ---
 
@@ -705,11 +706,17 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
          return result;
      }
  
-@@ -431,7 +541,40 @@
+@@ -431,7 +541,46 @@
          std::vector<std::string> chosen;
          for (const QString &name : options.value(QStringLiteral("monsters")).toStringList()) chosen.push_back(name.toStdString());
          const int taken = chosen.empty() ? 0 : ch::useMonsters(hunts, huntPrompt.theme, chosen);
 -        ch::HuntResult hr = ch::generateHunt(table, hunts, huntPrompt, o);
++        // O883: the cliff faces and the lip of pair 83 (gen_cliff_art.py, stone, server ids 48564-48584) when the
++        // loaded items have them: no bare rock edge on the mountain
++        if (m_otb && m_otb->rowForServerId(48564) >= 0 && m_otb->rowForServerId(48584) >= 0) {
++            for (int i = 0; i < 9; ++i) hunts.cliffFace[static_cast<size_t>(i)] = 48564 + i;
++            for (int i = 1; i <= 12; ++i) hunts.cliffLip[static_cast<size_t>(i)] = 48572 + i;
++        }
 +        // O883: a seed per layer. The same prompt, place, size, floors, variation and monsters with keepLayers take
 +        // the seeds "Regenerate checked" left (cindersHuntLayers); anything else starts every layer at the variation
 +        QStringList chosenNames = options.value(QStringLiteral("monsters")).toStringList();
@@ -747,7 +754,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
          if (taken > 0) hr.scene.log.insert(hr.scene.log.begin(), QStringLiteral("Monsters from the menu: %1").arg(taken).toStdString());
          if (!hr.scene.ok) {
              result.insert(QStringLiteral("error"), QString::fromStdString(hr.scene.error));
-@@ -445,11 +588,65 @@
+@@ -445,11 +594,65 @@
          stairs = hr.stairs;
      } else {
          if (z + o.floors - 1 > 15) o.floors = 16 - z;
@@ -814,7 +821,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
      }
      m_scenarioResult = generated;
      m_huntSpawns = spawns;
-@@ -471,11 +668,18 @@
+@@ -471,11 +674,18 @@
              for (int x = 0; x < w; ++x) {
                  const cs::Cell &cell = f.cells[static_cast<size_t>(y) * w + x];
                  if (cell.kind < 0) continue;
@@ -834,7 +841,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
          if (spawns) {
              // a hunt: the plateau tops lighter, the stairs yellow, the creatures red
              for (size_t fi = 1; fi < generated->floors.size(); ++fi) {
-@@ -507,7 +711,7 @@
+@@ -507,7 +717,7 @@
      QStringList log;
      QStringList applied;
      for (const auto &count : generated->counts)
@@ -843,7 +850,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
      if (huntMode)
          log << QStringLiteral("Hunt: %1 (%2)").arg(QString::fromStdString(ch::reformulate(table, *m_huntTable, text.toStdString())), where);
      else
-@@ -518,7 +722,7 @@
+@@ -518,7 +728,7 @@
  
      QVariantList counts;
      for (const auto &count : generated->counts) {
@@ -852,7 +859,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
          counts.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(c.key)},
                                    {QStringLiteral("tiles"), count.second},
                                    {QStringLiteral("colour"), QStringLiteral("#%1").arg(c.colour, 6, 16, QLatin1Char('0'))}});
-@@ -585,6 +789,9 @@
+@@ -585,6 +795,9 @@
      m_huntSpawns.reset();
      m_huntStages.clear();
      m_huntPhases.clear();
@@ -862,7 +869,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
      clearLuaPreview();
  }
  
-@@ -602,6 +809,12 @@
+@@ -602,6 +815,12 @@
      }
      const std::shared_ptr<cs::Result> generated = m_scenarioResult;
      const cs::Result &r = *generated;
@@ -875,7 +882,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
      const int w = r.width, h = r.height;
      m_scenarioReveal.clear();
      clearLuaPreview();
-@@ -665,6 +878,7 @@
+@@ -665,6 +884,7 @@
      }
  
      int written = 0, skippedHouse = 0, bordered = 0;
@@ -883,7 +890,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
      int spawnsWritten = 0, creaturesWritten = 0;
      QSet<QString> missingCreatures;
      {
-@@ -686,10 +900,12 @@
+@@ -686,10 +906,12 @@
              m_groundNameCache.clear();
              m_brushController.automagic() = false;
              QSet<quint64> changed;
@@ -896,7 +903,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
                      const int mx = m_scenarioX + x, my = m_scenarioY + y;
                      const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
                      if (tile && tile->is_house) { ++skippedHouse; continue; }
-@@ -717,6 +933,72 @@
+@@ -717,6 +939,85 @@
                  ++bordered;
              }
          }
@@ -929,6 +936,19 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
 +                            for (int id : cell.items) placeItemOnFloor(mx, my, z, id);
 +                        }
 +                }
++                // the borders on the house's ground floor and the ring round it again: the house took the place of
++                // the scene's grounds there, a border piece pointing at a ground that is gone goes, new ones come
++                m_navigationController.floor() = m_scenarioZ;
++                m_brushController.automagic() = true;
++                m_groundNameCache.clear();
++                for (int y = -1; y <= pl.h; ++y)
++                    for (int x = -1; x <= pl.w; ++x) {
++                        const int mx = bx + x, my = by + y;
++                        if (mx < 0 || my < 0 || mx > 65535 || my > 65535) continue;
++                        recomputeBordersAt(mx, my);
++                        ++bordered;
++                    }
++                m_brushController.automagic() = false;
 +                int id = 1;
 +                while (takenIds.count(id)) ++id;
 +                takenIds.insert(id);
@@ -969,7 +989,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
          // the hunt's spawns and creatures (O845): a creature the editor's creature list lacks is left out
          if (huntSpawns) {
              for (const ch::Spawn &sp : *huntSpawns) {
-@@ -795,8 +1077,13 @@
+@@ -795,8 +1096,13 @@
      emit contentUpdated();
      update();
  
@@ -984,7 +1004,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
      for (const auto &count : r.counts)
          log << QStringLiteral("%1: %2 SQMs").arg(QString::fromStdString(table.concepts[static_cast<size_t>(count.first)].key))
                     .arg(count.second);
-@@ -819,6 +1106,10 @@
+@@ -819,6 +1125,10 @@
      m_scenarioResult.reset();
      m_huntSpawns.reset();
      m_huntStages.clear();

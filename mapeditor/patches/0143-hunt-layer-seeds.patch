@@ -5,14 +5,44 @@ Subject: [PATCH 1/1] A seed per layer of a full hunt (O883)
 
 cinders_hunt::StageSeeds: the ground, mountain, tunnels, stairs and
 spawns of a full hunt each take their own seed; 0 takes the options'
-seed, so a call without them makes the hunt it always made.
+seed, so a call without them makes the hunt it always made. With the
+cliff pieces of pair 83 in the table, the rock under a floor above shows
+its cliff faces and the top beside the lip its lip pieces.
 
 ---
 
 diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
 --- a/editor/core/cindershunt.h
 +++ b/editor/core/cindershunt.h
-@@ -278,6 +278,15 @@
+@@ -22,9 +22,17 @@
+ //  - spawns: spawn points over walkable cells, spaced, with monsters of the theme by level band (outside the
+ //    weakest, the tunnels middle, the top the strongest, unless a level names the band), "boss" puts the strongest
+ //    alone in the cave
++//  - cliffs (O883, when the table has the cliff pieces of pair 83): a rock cell with a floor above it shows the cliff
++//    face of the area planner's plateau rule (a south or east face, the outer and inner corners, the end pieces
++//    beside it), and a top cell beside the rock lip gets the lip pieces by the map tile audit's border rule
++//    (cinders_tile::borderPieces over the lip, the 12 slots); no bare rock strip is left. The pieces are art over
++//    the ground, walkable; they come last, after the stairs and the spawns. Without them the output stays as before.
+ // Everything is a function of the seed.
+ 
+ #include "cindersscenario.h"
++#include "cinderstilecore.h"
++
++#include <array>
+ 
+ #include <algorithm>
+ #include <cmath>
+@@ -74,6 +82,9 @@
+     int stairsWest = 3688;
+     int stairsTop = 411;
+     int spawnTime = 60;
++    // the cliff pieces of pair 83 (0: none): faceS a, b, faceE a, b, outer SE, outer SW, outer NE, inner SE a, b
++    std::array<int, 9> cliffFace{};
++    std::array<int, 13> cliffLip{}; // the lip set in the editor's slot order (slot 0 unused)
+ 
+     int findTheme(const std::string &key) const
+     {
+@@ -278,6 +289,15 @@
      }
  }
  
@@ -28,7 +58,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
  struct HuntResult {
      cs::Result scene;                         // floors: [0] the floor of the area, then dz -1, -2 (floors above)
      std::vector<std::vector<uint8_t>> stage;  // per floor, per cell: the Stage it appears in
-@@ -344,7 +353,8 @@
+@@ -344,7 +364,8 @@
  } // namespace detail
  
  // opts.floors: the floors of the mountain counted with the ground (2 or 3); the floors above lie at dz -1 and -2
@@ -38,7 +68,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
  {
      HuntResult out;
      cs::Result &r = out.scene;
-@@ -380,6 +390,16 @@
+@@ -380,6 +401,16 @@
      cs::Options o = opts;
      o.floors = 1;
      if (fl & Dense) o.density = std::min(3.0, o.density * 1.5);
@@ -55,7 +85,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
      r = cs::generate(table, base, o);
      if (!r.ok) return out;
      r.ok = false;
-@@ -429,7 +449,7 @@
+@@ -429,7 +460,7 @@
              for (size_t k = 0; k < peaks.size(); ++k) {
                  const Peak &pk = peaks[k];
                  const double dx = (x + 0.5 - pk.cx) / pk.rx, dy = (y + 0.5 - pk.cy) / pk.ry;
@@ -64,7 +94,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
                  if (d < 1.0) { foot[i] = 1; peakOf[i] = static_cast<int>(k); break; }
              }
          }
-@@ -452,7 +472,7 @@
+@@ -452,7 +483,7 @@
                      const size_t i = static_cast<size_t>(y) * w + x;
                      if (!foot[i] || fd[i] < 3) continue;
                      const double dx = x + 0.5 - pk.cx, dy = y + 0.5 - pk.cy;
@@ -73,7 +103,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
                      if (d < 1.0) crater[i] = 1;
                  }
          } else if (fl & (Cave | Boss)) {
-@@ -462,7 +482,7 @@
+@@ -462,7 +493,7 @@
                      const size_t i = static_cast<size_t>(y) * w + x;
                      if (!foot[i] || fd[i] < 3) continue;
                      const double dx = x + 0.5 - pk.cx, dy = y + 0.5 - pk.cy;
@@ -82,7 +112,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
                      if (d < 1.0) chamber[i] = 1;
                  }
          }
-@@ -474,7 +494,7 @@
+@@ -474,7 +505,7 @@
          double wob = 0.0;
          for (int s = 0; s <= steps; ++s) {
              const double t = static_cast<double>(s) / steps;
@@ -91,7 +121,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
              wob = std::clamp(wob, -2.0, 2.0);
              const double px = x0 + (x1 - x0) * t - (y1 - y0) / std::max(1, steps) * wob;
              const double py = y0 + (y1 - y0) * t + (x1 - x0) / std::max(1, steps) * wob;
-@@ -493,7 +513,7 @@
+@@ -493,7 +524,7 @@
          const Peak &pk = peaks[k];
          const bool inner = (fl & (Crater | Cave | Boss)) != 0;
          const int count = inner ? 2 + ((fl & Ridge) ? 1 : 0) : 1;
@@ -100,7 +130,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
          for (int t = 0; t < count; ++t) {
              const double a = inner ? a0 + 6.2831853 * t / count : a0;
              double ex = pk.cx, ey = pk.cy;
-@@ -593,7 +613,7 @@
+@@ -593,7 +624,7 @@
                  cell.ground = pool ? ground(liqC, x, y, 8700u) : ground(tunC, x, y, 8700u);
                  stage0[i] = StageTunnels;
                  if (!pool) {
@@ -109,7 +139,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
                      walk0[i] = cell.items.empty() ? 1 : 0;
                      zoneOf[i] = 1;
                  }
-@@ -644,7 +664,7 @@
+@@ -644,7 +675,7 @@
              } else {
                  c1.kind = static_cast<int16_t>(top);
                  c1.ground = ground(topC, x, y, 8901u);
@@ -118,7 +148,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
                  walk1[i] = c1.items.empty() ? 1 : 0;
              }
              if (!tier2[i]) continue;
-@@ -655,7 +675,7 @@
+@@ -655,7 +686,7 @@
              } else {
                  c2.kind = static_cast<int16_t>(top);
                  c2.ground = ground(topC, x, y, 8903u);
@@ -127,7 +157,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
                  walk2[i] = c2.items.empty() ? 1 : 0;
              }
          }
-@@ -696,7 +716,7 @@
+@@ -696,7 +727,7 @@
                      if (!notch) continue;
                      // the arrival needs walkable top round it (not the lip)
                      if (upper.cells[ai].kind != top) continue;
@@ -136,7 +166,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
                      cands.push_back({score, {x, y, west}});
                  }
              std::sort(cands.begin(), cands.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
-@@ -809,11 +829,11 @@
+@@ -809,11 +840,11 @@
                  if (!detail::inBox(ax, ay, w, h)) continue;
                  const size_t j = static_cast<size_t>(ay) * w + ax;
                  if (!wk[j] || reserved[j]) continue;
@@ -151,7 +181,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
          for (int c = 0; c < count && c < static_cast<int>(spots.size()); ++c) {
              const std::string &name = (c % 3 == 2) ? second : first;
              sp.creatures.push_back({name, spots[static_cast<size_t>(c)].second.first, spots[static_cast<size_t>(c)].second.second});
-@@ -842,7 +862,7 @@
+@@ -842,7 +873,7 @@
              std::vector<uint8_t> &wk = *walks[static_cast<size_t>(fi)];
              std::vector<std::pair<double, int>> order;
              for (size_t i = 0; i < n; ++i)
@@ -160,7 +190,7 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
              std::sort(order.begin(), order.end());
              std::vector<std::pair<int, int>> centres;
              for (const Spawn &s : out.spawns)
-@@ -864,7 +884,7 @@
+@@ -864,7 +895,7 @@
                          if (detail::inBox(x + dx, y + dy, w, h) && wk[static_cast<size_t>(y + dy) * w + x + dx]) ++room;
                  if (room < 9) continue;
                  const int zone = fi > 0 ? 2 : zoneOf[static_cast<size_t>(oc.second)];
@@ -169,5 +199,83 @@ diff --git a/editor/core/cindershunt.h b/editor/core/cindershunt.h
                  const size_t before = out.spawns.size();
                  addSpawn(fi, x, y, zone, zoneList(zone), count, radius);
                  if (out.spawns.size() > before) {
+@@ -875,6 +906,69 @@
+         }
+     } else {
+         r.log.push_back("warning: the theme " + th.key + " has no monsters; no spawn placed");
++    }
++
++    // ---- cliffs: faces on the rock under a floor above, lip pieces on the top beside the rock lip
++    bool faceAny = false, lipAny = false;
++    for (int id : ht.cliffFace) faceAny = faceAny || id > 0;
++    for (int id : ht.cliffLip) lipAny = lipAny || id > 0;
++    int cliffPieces = 0;
++    if (faceAny || lipAny) {
++        cs::Floor *fl3[3] = {&f0, &fu1, &fu2};
++        for (int fi = 0; fi <= tiers; ++fi) {
++            cs::Floor &f = *fl3[fi];
++            const cs::Floor *above = fi < tiers ? fl3[fi + 1] : nullptr;
++            auto rockAt = [&](int x, int y) {
++                return detail::inBox(x, y, w, h) && f.cells[static_cast<size_t>(y) * w + x].kind == rock;
++            };
++            // the face mask: rock with a floor above it
++            auto solid = [&](int x, int y) {
++                return rockAt(x, y) && above && above->cells[static_cast<size_t>(y) * w + x].kind >= 0;
++            };
++            if (faceAny && above)
++                for (int y = 0; y < h; ++y)
++                    for (int x = 0; x < w; ++x) {
++                        if (!solid(x, y) || solid(x + 1, y + 1)) continue;
++                        const bool s = solid(x, y + 1), ea = solid(x + 1, y);
++                        const int var = (x * 7 + y * 13) % 2;
++                        const int piece = !s ? (ea ? ht.cliffFace[static_cast<size_t>(var)] : ht.cliffFace[4])
++                                             : (ea ? ht.cliffFace[static_cast<size_t>(7 + var)] : ht.cliffFace[static_cast<size_t>(2 + var)]);
++                        if (piece > 0) {
++                            f.cells[static_cast<size_t>(y) * w + x].items.insert(f.cells[static_cast<size_t>(y) * w + x].items.begin(), static_cast<uint16_t>(piece));
++                            ++cliffPieces;
++                        }
++                        auto end = [&](int ex, int ey, int id) {
++                            if (id <= 0 || !detail::inBox(ex, ey, w, h) || solid(ex, ey)) return;
++                            cs::Cell &c = f.cells[static_cast<size_t>(ey) * w + ex];
++                            if (c.kind < 0) return;
++                            for (uint16_t it : c.items)
++                                if (it == ht.stairsNorth || it == ht.stairsWest) return; // the stairs stay on top of their tile
++                            c.items.insert(c.items.begin(), static_cast<uint16_t>(id));
++                            ++cliffPieces;
++                        };
++                        if (!s) end(x - 1, y, ht.cliffFace[5]);
++                        if (!ea) end(x, y - 1, ht.cliffFace[6]);
++                    }
++            // the lip: rock of this floor that is no base of a tier above, beside a top cell
++            if (lipAny && fi > 0) {
++                auto lipRock = [&](int x, int y) { return rockAt(x, y) && !solid(x, y); };
++                for (int y = 0; y < h; ++y)
++                    for (int x = 0; x < w; ++x) {
++                        cs::Cell &c = f.cells[static_cast<size_t>(y) * w + x];
++                        if (c.kind < 0 || c.kind == rock || c.ground == ht.stairsTop) continue;
++                        auto is = [&](int dx, int dy) { return lipRock(x + dx, y + dy); };
++                        std::vector<uint16_t> pcs;
++                        for (const std::string &piece :
++                             cinders_tile::borderPieces(is(0, -1), is(1, 0), is(0, 1), is(-1, 0), is(1, -1), is(-1, -1), is(1, 1), is(-1, 1))) {
++                            const int id = ht.cliffLip[static_cast<size_t>(cinders_tile::borderSlot(piece))];
++                            if (id > 0) pcs.push_back(static_cast<uint16_t>(id));
++                        }
++                        if (pcs.empty()) continue;
++                        c.items.insert(c.items.begin(), pcs.begin(), pcs.end());
++                        cliffPieces += static_cast<int>(pcs.size());
++                    }
++            }
++        }
+     }
+ 
+     // ---- result: the floor of the area first, then the floors above
+@@ -902,6 +996,7 @@
+                     + (tiers == 1 ? " floor up, " : " floors up, ") + std::to_string(tunnels) + " tunnels, "
+                     + std::to_string(out.stairs) + " stairs");
+     r.log.push_back("decoration: " + std::to_string(r.decorations) + " pieces in all");
++    if (cliffPieces > 0) r.log.push_back("cliffs: " + std::to_string(cliffPieces) + " face and lip pieces");
+     r.log.push_back("spawns: " + std::to_string(out.spawns.size()) + ", creatures: " + std::to_string(out.creatures));
+     r.ok = true;
+     return out;
 -- 
 2.43.0

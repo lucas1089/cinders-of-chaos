@@ -3,9 +3,10 @@ From: Cinders of Chaos <noreply@cindersofchaos.com>
 Date: Sun, 6 Dec 2026 12:00:00 +0000
 Subject: [PATCH 1/1] Diagonal steps of the wall brush core (O883)
 
-A drag of the wall brush becomes a stair of wall pieces joined at
-every step by the wall fix's rule (0095, 0100), diagonal pieces of a
-brush that has them, walls beside it listed for the wall fix. Tested by
+A drag of the wall brush becomes a stair of wall pieces, each by the
+map tile audit's wall rule (the exact node of a full brush), diagonal
+pieces of a brush that has them, the old walls beside it laid again
+with their own brush's pieces. Tested by
 mapeditor/tools/diagwall_core_test.cpp.
 
 ---
@@ -14,7 +15,7 @@ diff --git a/editor/core/cindersdiagwall.h b/editor/core/cindersdiagwall.h
 new file mode 100644
 --- /dev/null
 +++ b/editor/core/cindersdiagwall.h
-@@ -0,0 +1,213 @@
+@@ -0,0 +1,249 @@
 +#ifndef CINDERSDIAGWALL_H
 +#define CINDERSDIAGWALL_H
 +
@@ -26,11 +27,15 @@ new file mode 100644
 +//    the line's supercover, so a 45 degree drag alternates one along x and one along y and a shallower drag takes
 +//    longer runs; snap45 makes the drag a true diagonal (the shorter side's length both ways)
 +//  - lay(): every step tile gets the piece of its wall bits (north 1, west 2, east 4, south 8: its neighbours on the
-+//    stair, and walls of the same family already on the map, cinderswalljoin.h, 0100) through wantedAlign(), the
-+//    node of the bits or the editor's half fallback (pole, vertical, horizontal, corner), the item drawn by chance
-+//    weight with the seed; a brush with diagonal pieces ("diagonals" in brushes.json: "ne", "nw" lists) lays one
-+//    diagonal piece a tile on a pure diagonal instead of the stair
-+//  - the touched walls: the wall tiles beside the stair, listed for the wall fix to lay again (their bits changed)
++//    stair, and walls of the same family already on the map, cinderswalljoin.h, 0100; a door is a gap, as in the
++//    map tile audit) through pieceAlign(): the node of the exact bits when the brush has it, else the node of the
++//    audit's wall rule (cinders_tile::wallPiece: horizontal 6, vertical 9, corner 3, pole 0; so a stair's end that
++//    goes on east is horizontal, not a pole), the item drawn by chance weight with the seed; a brush with diagonal
++//    pieces ("diagonals" in brushes.json: "ne", "nw" lists) lays one diagonal piece a tile on a pure diagonal instead
++//    of the stair
++//  - the touched walls: the wall tiles beside the stair take the piece of their new bits by the same rule
++//    (Result.refixed: the place, the id there now and the id it takes); the old wall's own brush and its corner,
++//    T and end pieces, so the stair joins the old wall with the brush's own pieces
 +//  - masks: a locked tile (0091) or a tile of a house is skipped and named; the stair goes on round it
 +// Same undo as a wall stroke in the editor. Deterministic.
 +//
@@ -38,6 +43,7 @@ new file mode 100644
 +// mapeditor/tools/diagwall_core_test.cpp.
 +
 +#include "cinderswalljoin.h"
++#include "cinderstilecore.h"
 +
 +#include <algorithm>
 +#include <cstdlib>
@@ -120,13 +126,28 @@ new file mode 100644
 +    int id = 0;
 +    int align = -1;   // -1 for a diagonal piece
 +    bool diagonal = false;
++    int was = 0;      // refixed: the wall id on the tile before
 +};
++
++// the node laid for these bits (north 1, west 2, east 4, south 8): the exact node when the brush has one besides the
++// four plain ones, else the node of the map tile audit's wall rule, else the editor's half fallback; -1 when none
++inline int pieceAlign(const W::Brush &b, int bits)
++{
++    bits &= 15;
++    const bool plain = bits == 0 || bits == 3 || bits == 6 || bits == 9;
++    if (!plain && !b.nodes[static_cast<size_t>(bits)].empty()) return bits;
++    const std::string kind = cinders_tile::wallPiece((bits & W::kNorth) != 0, (bits & W::kEast) != 0, (bits & W::kSouth) != 0, (bits & W::kWest) != 0);
++    const int node = kind == "horizontal" ? 6 : kind == "vertical" ? 9 : kind == "corner" ? 3 : 0;
++    if (!b.nodes[static_cast<size_t>(node)].empty()) return node;
++    return W::wantedAlign(b, bits);
++}
 +
 +struct Result {
 +    bool ok = false;
 +    std::vector<Place> placed;
 +    std::vector<Pt> skipped;    // locked or house tiles
-+    std::vector<Pt> refix;      // existing wall tiles beside the stair, for the wall fix
++    std::vector<Pt> refix;      // existing wall tiles beside the stair
++    std::vector<Place> refixed; // the ones whose piece changes: the id there now (was) and the id it takes
 +    int noPiece = 0;            // steps whose bits and fallback the brush has no item for
 +    std::string error;
 +};
@@ -180,12 +201,12 @@ new file mode 100644
 +    auto wallNear = [&](int x, int y) {
 +        if (on.count({x, y})) return true;
 +        const int id = wallAt(x, y);
-+        return id > 0 && J::joins(t, brush, id, join);
++        return id > 0 && !t.of(id).door && J::joins(t, brush, id, join);
 +    };
 +    for (const auto &kv : on) {
 +        const Pt p = kv.first;
 +        const int bits = W::bits(wallNear(p.x, p.y - 1), wallNear(p.x - 1, p.y), wallNear(p.x + 1, p.y), wallNear(p.x, p.y + 1));
-+        const int align = W::wantedAlign(br, bits);
++        const int align = pieceAlign(br, bits);
 +        if (align < 0) {
 +            ++r.noPiece;
 +            continue;
@@ -200,7 +221,23 @@ new file mode 100644
 +        for (const Pt &q : n4)
 +            if (!on.count(q) && wallAt(q.x, q.y) > 0) refix[q] = 1;
 +    }
-+    for (const auto &kv : refix) r.refix.push_back(kv.first);
++    for (const auto &kv : refix) {
++        const Pt q = kv.first;
++        r.refix.push_back(q);
++        const int id = wallAt(q.x, q.y);
++        const W::Piece piece = t.of(id);
++        if (piece.brush < 0 || piece.door) continue;
++        const W::Brush &qb = t.brushes[static_cast<size_t>(piece.brush)];
++        auto near = [&](int x, int y) {
++            if (on.count({x, y})) return J::joins(t, brush, id, join);
++            const int nid = wallAt(x, y);
++            return nid > 0 && !t.of(nid).door && J::joins(t, piece.brush, nid, join);
++        };
++        const int bits = W::bits(near(q.x, q.y - 1), near(q.x - 1, q.y), near(q.x + 1, q.y), near(q.x, q.y + 1));
++        const int align = pieceAlign(qb, bits);
++        if (align < 0 || align == piece.align) continue;
++        r.refixed.push_back({q, W::pickFrom(qb.nodes[static_cast<size_t>(align)], seed, q.x, q.y, z), align, false, id});
++    }
 +    std::sort(r.placed.begin(), r.placed.end(), [](const Place &x, const Place &y) { return x.at < y.at; });
 +    r.ok = !r.placed.empty();
 +    if (!r.ok && r.error.empty()) r.error = "nothing to lay";
@@ -219,9 +256,9 @@ new file mode 100644
 +    if (!r.skipped.empty())
 +        s += ", " + (pt ? count(r.skipped.size(), "piso travado ou de casa pulado", "pisos travados ou de casa pulados")
 +                        : count(r.skipped.size(), "locked or house tile skipped", "locked or house tiles skipped"));
-+    if (!r.refix.empty())
-+        s += ", " + (pt ? count(r.refix.size(), "parede vizinha refeita", "paredes vizinhas refeitas")
-+                        : count(r.refix.size(), "wall beside it fixed again", "walls beside it fixed again"));
++    if (!r.refixed.empty())
++        s += ", " + (pt ? count(r.refixed.size(), "parede vizinha refeita", "paredes vizinhas refeitas")
++                        : count(r.refixed.size(), "wall beside it fixed again", "walls beside it fixed again"));
 +    return s + ".";
 +}
 +

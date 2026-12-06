@@ -62,13 +62,12 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      void contextMenuRequested(qreal x, qreal y);
      void propertiesRequested();
  
-@@ -1797,6 +1812,13 @@
+@@ -1797,6 +1812,12 @@
      bool cindersWriteConcept(const std::string &key, QString *error);
      const cinders_monsterword::Index &cindersMonsterIndex();
      cinders_houseprompt::Kit cindersHouseKit();
 +    // shaping tools (O883, mapview_cindersshape.cpp)
 +    bool cindersWallTable(QString *error);
-+    int cindersRefixWallsAt(const std::vector<std::pair<int, int>> &tiles, int z);
 +    void cindersShapeMarks();
 +    bool cindersShapePress(QMouseEvent *event);
 +    bool cindersShapeDoubleClick(QMouseEvent *event);
@@ -109,14 +108,16 @@ diff --git a/editor/map/mapview_cindersshape.cpp b/editor/map/mapview_cinderssha
 new file mode 100644
 --- /dev/null
 +++ b/editor/map/mapview_cindersshape.cpp
-@@ -0,0 +1,501 @@
+@@ -0,0 +1,500 @@
 +// Cinders of Chaos (O883): shaping tools of the brush bar. "Rotate selection (Girar seleção)" turns the selected
-+// tiles 90 degrees round their centre with their items turned (editor/core/cindersrotate.h), then borders and walls
-+// them again. The mountain brush (Pincel de montanha, cindersmountain.h): clicks drop stroke points, a double-click or
++// tiles 90 degrees round their centre with their items turned (editor/core/cindersrotate.h); the core lays the
++// borders and walls again by the map tile audit's rules (a ground our table does not know goes to the editor's border
++// logic). The mountain brush (Pincel de montanha, cindersmountain.h): clicks drop stroke points, a double-click or
 +// "Lay mountain" raises the rock here and its top one floor up, by the plateau rule (ramps) or with cliff faces (the
 +// cliff pieces of pair 83 when items.otb has them). "Diagonal steps (Degraus diagonais)" of the wall brush
 +// (cindersdiagwall.h): a click sets the start, the next click lays a stair of wall pieces of the chosen wall brush to
-+// there, joined by the wall fix's rule (0095, 0100), and the walls beside it are fixed again. One undo step each.
++// there, every piece by the map tile audit's wall rule, and the old walls beside it take their new piece. One undo
++// step each.
 +#include "mapview.h"
 +#include "mapview_p.h"
 +#include "mapview_cinders_p.h"
@@ -128,7 +129,6 @@ new file mode 100644
 +namespace R = cinders_rotate;
 +namespace mt = cinders_mountain;
 +namespace dw = cinders_diagwall;
-+namespace cwf = cinders_wallfix;
 +namespace cpl = cinders_plateau;
 +namespace clk = cinders_locks;
 +
@@ -141,6 +141,31 @@ new file mode 100644
 +QString both(const char *en, const char *pt)
 +{
 +    return QString::fromUtf8(en) + QStringLiteral(" (") + QString::fromUtf8(pt) + QStringLiteral(")");
++}
++
++// the plain wall brushes of brushes.json (bits -> ids), the re-wall of the rotation
++cinders_mirror::Tables wallTablesOf(const cinders_json::Value &root)
++{
++    cinders_mirror::Tables t;
++    if (const cinders_json::Value *ws = root.get("walls"))
++        for (const auto &kv : ws->obj) {
++            const cinders_json::Value *items = kv.second.get("items");
++            if (!items || !items->isObject()) continue;
++            cinders_mirror::WallBrush brush;
++            bool plain = true;
++            for (const auto &k : items->obj) {
++                bool ok = false;
++                const int bits = QString::fromStdString(k.first).toInt(&ok);
++                if (!ok || bits < 0 || bits > 15) {
++                    plain = false;
++                    continue;
++                }
++                for (const auto &row : k.second.arr)
++                    if (row.isArray() && !row.arr.empty() && row.arr[0].asInt() > 0) brush[static_cast<size_t>(bits)].push_back(row.arr[0].asInt());
++            }
++            if (plain) t.walls.push_back(brush);
++        }
++    return t;
 +}
 +
 +} // namespace
@@ -158,37 +183,6 @@ new file mode 100644
 +        st.wallFixLoaded = true;
 +    }
 +    return true;
-+}
-+
-+// the wall fix of 0095 on the given tiles: each wall item takes the piece its neighbours of the same brush ask for
-+int MapView::cindersRefixWallsAt(const std::vector<std::pair<int, int>> &tiles, int z)
-+{
-+    const cwf::Table &t = cindersState().wallFix;
-+    auto holds = [&](int x, int y, int brush) {
-+        const OtbmTile *n = m_otbm->tileAt(x, y, z);
-+        if (!n) return false;
-+        for (const OtbmMapItem &it : n->items)
-+            if (t.of(it.server_id).brush == brush) return true;
-+        return false;
-+    };
-+    int swapped = 0;
-+    for (const auto &p : tiles) {
-+        const OtbmTile *tile = m_otbm->tileAt(p.first, p.second, z);
-+        if (!tile) continue;
-+        for (size_t i = 0; i < tile->items.size(); ++i) {
-+            const int id = tile->items[i].server_id;
-+            const cwf::Piece piece = t.of(id);
-+            if (piece.brush < 0) continue;
-+            const int bits = cwf::bits(holds(p.first, p.second - 1, piece.brush), holds(p.first - 1, p.second, piece.brush),
-+                                       holds(p.first + 1, p.second, piece.brush), holds(p.first, p.second + 1, piece.brush));
-+            const cwf::Decision d = cwf::decide(t, id, bits, 1, p.first, p.second, z);
-+            if (d.act == cwf::Act::Swap && m_otbm->setItemServerIdAt(p.first, p.second, z, static_cast<int>(i), static_cast<uint16_t>(d.id))) {
-+                onTileEdited(p.first, p.second, z);
-+                ++swapped;
-+            }
-+        }
-+    }
-+    return swapped;
 +}
 +
 +// options: quarter (1 clockwise, 3 counter-clockwise, 2 half), ground, items, reborder, rewall
@@ -263,6 +257,10 @@ new file mode 100644
 +    }
 +    if (houses.size() > 1) return fail(QStringLiteral("Rotate selection: the selection holds tiles of %1 houses.").arg(houses.size()));
 +    o.movedHouse = houses.empty() ? 0 : *houses.begin();
++    // borders laid again by the audit's border rule on our grounds, walls by its wall rule on the wall brushes
++    const cinders_mirror::Tables wallTables = wallTablesOf(st.brushesRoot);
++    o.tables = &wallTables;
++    o.grounds = &st.grounds;
 +    const R::Result r = R::rotate(box, o, st.mirror);
 +    if (!r.ok) return fail(QString::fromStdString(R::summary(r, false)) + QStringLiteral(" (") + QString::fromStdString(R::summary(r, true)) + QStringLiteral(")"));
 +    int walls = 0;
@@ -286,13 +284,7 @@ new file mode 100644
 +        QSet<quint64> borderAt;
 +        for (const auto &p : r.reborder) borderAt.insert(posKey(p.first, p.second));
 +        cindersEndEdit(save, borderAt);
-+        if (o.rewall && !r.rewall.empty() && cindersWallTable(nullptr)) {
-+            CindersEditSave again;
-+            again.ownGroup = true;
-+            cindersBeginEdit(again);
-+            walls = cindersRefixWallsAt(r.rewall, z);
-+            cindersEndEdit(again, {});
-+        }
++        walls = r.rewalled;
 +        // the selection follows the turned box
 +        m_selectionController.selected().clear();
 +        m_selectionController.entities.clear();
@@ -595,9 +587,15 @@ new file mode 100644
 +            placeItemOnFloor(p.at.x, p.at.y, z, p.id);
 +            onTileEdited(p.at.x, p.at.y, z);
 +        }
-+        std::vector<std::pair<int, int>> refix;
-+        for (const dw::Pt &p : r.refix) refix.push_back({p.x, p.y});
-+        cindersRefixWallsAt(refix, z);
++        // the old walls beside the stair take the piece of their new neighbours (the core's rule)
++        for (const dw::Place &p : r.refixed) {
++            const OtbmTile *tile = m_otbm->tileAt(p.at.x, p.at.y, z);
++            for (int i = 0; tile && i < static_cast<int>(tile->items.size()); ++i)
++                if (static_cast<int>(tile->items[static_cast<size_t>(i)].server_id) == p.was) {
++                    if (m_otbm->setItemServerIdAt(p.at.x, p.at.y, z, i, static_cast<uint16_t>(p.id))) onTileEdited(p.at.x, p.at.y, z);
++                    break;
++                }
++        }
 +        cindersEndEdit(save, {});
 +        refreshAfterEdit(0);
 +    }

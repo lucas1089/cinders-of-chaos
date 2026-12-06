@@ -3,7 +3,11 @@
 // its first seeds is the hunt of the plain call; a new spawn seed moves only the spawns; a new stairs seed only the
 // stairs (and what stands by them); a new tunnel seed keeps the mountain's footprint; a new mountain seed moves it; a
 // new ground seed keeps the mountain and the tunnels and changes the ground; the hunt rules (3-wide tunnels, our stair
-// rule, spawns on walkable cells) hold after each; the reroll is deterministic; diff() and the texts.
+// rule, spawns on walkable cells) hold after each; the reroll is deterministic; diff() and the texts. The cliffs of
+// patch 0143 (O883): with the cliff pieces of pair 83 in the table no rock cell of the area shows a bare edge (every
+// rock cell whose south-east is open has its face, corner or end piece), every top cell beside the rock lip holds
+// exactly the lip pieces of the map tile audit's border rule, the stairs keep their tiles; without the pieces the
+// hunt is the same as before.
 // The headers are cut out of the patches (see the CLAUDE.md line) and built with g++ -std=c++17 -I DIR.
 
 #include "cindershuntlayer.h"
@@ -225,6 +229,63 @@ int main()
             const std::string pt = hl::summary(dsp, hl::Spawns, true), en = hl::summary(dsp, hl::Spawns, false);
             CHECK(pt == "Refeito: Spawns; 0 pisos mudaram, spawns novos." && en == "Regenerated: Spawns; 0 tiles changed, new spawns.");
         }
+
+    // ---- cliffs of pair 83: faces on the rock under a floor above, lip pieces by the border rule
+    {
+        ch::HuntTable cl = hunts();
+        const int base = 48564; // the stone cliff pieces of pair 83 (gen_cliff_art.py, server ids)
+        for (int i = 0; i < 9; ++i) cl.cliffFace[static_cast<size_t>(i)] = base + i;
+        for (int i = 1; i <= 12; ++i) cl.cliffLip[static_cast<size_t>(i)] = base + 8 + i;
+        auto isCliff = [&](uint16_t id) { return id >= base && id <= base + 20; };
+        for (const char *text : {"dragon hunt with cave and ramps", "dragon hunt twin ridge stairs", "dragon hunt crater jagged boss"})
+            for (uint32_t seed : {1u, 7u}) {
+                const ch::HuntPrompt p = ch::parseHunt(t, ht, text);
+                const ch::HuntResult a = ch::generateHunt(t, cl, p, box(seed));
+                const ch::HuntResult plain = ch::generateHunt(t, ht, p, box(seed));
+                CHECK(a.scene.ok && a.spawns.size() == plain.spawns.size() && a.stairs == plain.stairs);
+                const int w = a.scene.width, h = a.scene.height;
+                const size_t nf = a.scene.floors.size();
+                int bare = 0, wrongLip = 0, faces = 0, lips = 0;
+                for (size_t f = 0; f < nf; ++f) {
+                    const Floor &fl = a.scene.floors[f];
+                    const Floor *above = f + 1 < nf ? &a.scene.floors[f + 1] : nullptr;
+                    auto rockAt = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && fl.cells[static_cast<size_t>(y) * w + x].kind == rock; };
+                    auto solid = [&](int x, int y) { return rockAt(x, y) && above && above->cells[static_cast<size_t>(y) * w + x].kind >= 0; };
+                    for (int y = 0; y < h; ++y)
+                        for (int x = 0; x < w; ++x) {
+                            const Cell &c = fl.cells[static_cast<size_t>(y) * w + x];
+                            // a rock face open to the south-east under a floor above must show cliff art
+                            if (solid(x, y) && !solid(x + 1, y + 1)) {
+                                if (c.items.empty() || !isCliff(c.items.front())) ++bare;
+                                else ++faces;
+                            }
+                            // the plain hunt and this one differ only by the cliff pieces
+                            const Cell &pc = plain.scene.floors[f].cells[static_cast<size_t>(y) * w + x];
+                            std::vector<uint16_t> rest;
+                            for (uint16_t id : c.items)
+                                if (!isCliff(id)) rest.push_back(id);
+                            CHECK(c.kind == pc.kind && c.ground == pc.ground && rest == pc.items);
+                            if (f == 0 || c.kind < 0 || c.kind == rock || c.ground == 411) continue;
+                            auto lipRock = [&](int qx, int qy) { return rockAt(qx, qy) && !solid(qx, qy); };
+                            std::vector<uint16_t> want;
+                            for (const std::string &piece : cinders_tile::borderPieces(lipRock(x, y - 1), lipRock(x + 1, y), lipRock(x, y + 1), lipRock(x - 1, y),
+                                                                                       lipRock(x + 1, y - 1), lipRock(x - 1, y - 1), lipRock(x + 1, y + 1), lipRock(x - 1, y + 1)))
+                                want.push_back(static_cast<uint16_t>(cl.cliffLip[static_cast<size_t>(cinders_tile::borderSlot(piece))]));
+                            std::vector<uint16_t> got;
+                            for (uint16_t id : c.items)
+                                if (id > base + 8 && id <= base + 20) got.push_back(id);
+                            if (got != want) ++wrongLip;
+                            lips += static_cast<int>(got.size());
+                        }
+                }
+                CHECK(bare == 0 && wrongLip == 0 && faces > 0 && lips > 0);
+                if (bare || wrongLip) std::printf("  %s seed %u: %d bare rock edges, %d top cells with wrong lip pieces\n", text, seed, bare, wrongLip);
+                // the stairs stay the top item of their tile
+                for (const Cell &c : a.scene.floors[0].cells)
+                    for (size_t k = 0; k < c.items.size(); ++k)
+                        if (c.items[k] == 3687 || c.items[k] == 3688) CHECK(k + 1 == c.items.size());
+            }
+    }
 
     if (fails) {
         std::printf("huntlayer core: %d failures\n", fails);

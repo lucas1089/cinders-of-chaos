@@ -4,9 +4,11 @@ Date: Sun, 6 Dec 2026 12:00:00 +0000
 Subject: [PATCH 1/1] Houses from a plain prompt core (O883)
 
 House words of a prompt ("casa com cama e tocha", "2 houses, L-shape,
-2 floors"): square, L or round houses of one or two storeys, walls by
-the editor's wall rule, a door, beds, torches, a roof, the house tiles
-and entry of the house maker (0070), placed in an area. Tested by
+2 floors"): square, L or round houses of one or two storeys, every wall
+piece by the map tile audit's wall rule (the door a gap), a door set in
+its wall's run, beds, torches, a roof over the footprint only, the house
+tiles (never on the roof) and entry of the house maker (0070), placed in
+an area. Tested by
 mapeditor/tools/houseprompt_core_test.cpp.
 
 ---
@@ -15,7 +17,7 @@ diff --git a/editor/core/cindershouseprompt.h b/editor/core/cindershouseprompt.h
 new file mode 100644
 --- /dev/null
 +++ b/editor/core/cindershouseprompt.h
-@@ -0,0 +1,686 @@
+@@ -0,0 +1,697 @@
 +#ifndef CINDERSHOUSEPROMPT_H
 +#define CINDERSHOUSEPROMPT_H
 +
@@ -30,8 +32,9 @@ new file mode 100644
 +//    gets beds and a roof (a house to live in); "sem telhado" / "no roof" leaves the roof out.
 +//  - footprint(): the shape in a box: a rectangle, an L (the rectangle less one seeded quarter) or a disc
 +//  - planHouse(): one house on its box. The walls are the footprint's outline: a wall cell's piece comes from its
-+//    wall neighbours north and west, the editor's rule for painted walls (north: vertical, west: horizontal, both:
-+//    corner, neither: pole), so the room closes the way the editor's wall brush closes it. Wall cells on the south and
++//    four wall neighbours by the map tile audit's wall rule (cinders_tile::wallPiece: horizontal, vertical, corner,
++//    pole; the door is a gap, as the audit reads it), so every joint, the corners beside the door included, holds
++//    the piece the audit asks for and the room closes the way the editor's wall brush closes it. Wall cells on the south and
 +//    east sides keep the ground outside (their floor shows outside the room). The door: a straight wall cell of the
 +//    side asked (south first, then east, west, north) whose outside tile is free; its piece the door that stands in
 +//    a wall of that run (h on a wall along x, v along y). Inside: beds of two tiles (head north) along the north
@@ -50,6 +53,7 @@ new file mode 100644
 +
 +#include "cindershousemake.h"
 +#include "cindersscenario.h"
++#include "cinderstilecore.h"
 +
 +#include <algorithm>
 +#include <cstdint>
@@ -384,9 +388,11 @@ new file mode 100644
 +        return pl;
 +    }
 +
++    int doorX = -9, doorY = -9; // the door cell once chosen: a gap for the wall rule
 +    auto wallPiece = [&](int x, int y) {
-+        const bool north = wall(x, y - 1), west = wall(x - 1, y);
-+        return north && west ? kit.wallCorner : north ? kit.wallV : west ? kit.wallH : kit.wallPole;
++        auto isWall = [&](int qx, int qy) { return wall(qx, qy) && !(qx == doorX && qy == doorY); };
++        const std::string kind = cinders_tile::wallPiece(isWall(x, y - 1), isWall(x + 1, y), isWall(x, y + 1), isWall(x - 1, y));
++        return kind == "corner" ? kit.wallCorner : kind == "vertical" ? kit.wallV : kind == "horizontal" ? kit.wallH : kit.wallPole;
 +    };
 +    auto layStorey = [&](Storey &s) {
 +        s.cells.assign(n, Cell());
@@ -452,6 +458,12 @@ new file mode 100644
 +        c.keepGround = false;
 +        c.ground = kit.floor;
 +        c.items = {(door.side == 's' || door.side == 'n') ? kit.doorH : kit.doorV};
++        // the walls beside the door end at it: their pieces again with the door as a gap
++        doorX = door.x;
++        doorY = door.y;
++        const int nx[4] = {door.x, door.x + 1, door.x, door.x - 1}, ny[4] = {door.y - 1, door.y, door.y + 1, door.y};
++        for (int d = 0; d < 4; ++d)
++            if (wall(nx[d], ny[d])) ground.cells[idx(nx[d], ny[d])].items = {wallPiece(nx[d], ny[d])};
 +    }
 +
 +    // walkable inside + the door, for the reach checks of the furniture
@@ -560,6 +572,7 @@ new file mode 100644
 +    if (p.floors >= 2 && stairs.x >= 0) {
 +        Storey up;
 +        up.dz = -1;
++        doorX = doorY = -9; // no door up here: the wall runs on
 +        layStorey(up);
 +        Cell &st = up.cells[idx(stairs.x, stairs.y)];
 +        st.ground = kit.stairsTop;
@@ -621,7 +634,7 @@ new file mode 100644
 +        pl.houseTiles.push_back({t.x, t.y, 0});
 +        pl.storeys.front().cells[idx(t.x, t.y)].houseTile = true;
 +    }
-+    if (pl.storeys.size() > 1 && pl.storeys[1].dz == -1) {
++    if (topDz == -1 && pl.storeys.size() > 1) { // the upper storey (not the roof of a one-storey house)
 +        Storey &up = pl.storeys[1];
 +        for (int y = 0; y < h; ++y)
 +            for (int x = 0; x < w; ++x)

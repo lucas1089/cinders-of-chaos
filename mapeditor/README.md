@@ -1233,8 +1233,10 @@ Batch A, scenario words (the scenario panel of O824):
 - **Houses from a plain prompt (0141, `cindershouseprompt.h`).** "casa com cama e tocha", "2 houses, L-shape, 2
   floors", "pequena casa redonda com telhado": square, L or round, small or big, one or two storeys (stone stairs up
   north, the stairs ground above), beds of two tiles, torches on the north and west walls, a table and a chair when
-  furnished, the roof ground over the top storey. Walls by the editor's painted wall rule, the door in a straight wall
-  with its outside free. The house tiles, door and entry come from the house maker (0070), so the house audit rules
+  furnished, the roof ground over the top storey. Every wall piece by the map tile audit's wall rule
+  (`cinders_tile::wallPiece`, the door a gap in its run), the door in a straight wall with its outside free. The
+  house tiles stop under the roof: the roof storey of a one-storey house is no house tile. After Apply the borders of
+  each house's ground floor and the ring round it are laid again. The house tiles, door and entry come from the house maker (0070), so the house audit rules
   hold. Apply registers each house with the next free id and the first town, its rent, tiles, door ids and entry.
   A house word with no bed, torch or roof word gets beds and a roof; "sem telhado" leaves the roof out.
 - **Monster words (0142, `cindersmonsterword.h`).** Monster names in a plain prompt become spawns: "grass with pig
@@ -1253,17 +1255,23 @@ Batch B, shaping tools (the brush bar under the brush size):
 - **Rotate selection (0145, `cindersrotate.h`).** "↻ 90°" and "↺ 90°": the selected tiles turned round
   the selection's centre, per floor. Ticks Chão (ground too), Itens (border and wall pieces to their turned slot,
   other items by their rotate cycle, the mirror tables of 0065), Bordas (re-border the moved tiles and the ring),
-  Paredes (the wall fix of 0095 / 0100 on the moved walls). A locked tile (0091) or another house's tile refuses the
+  Paredes. No border piece is turned: with Bordas the borders of the box and of the ring round it are laid again
+  by the map tile audit's border rule (`cinders_tile::borderize` on our ground table); a tile whose ground or a
+  neighbour's the table does not know goes to the editor's border logic. With Paredes every wall of the box and the
+  ring takes its piece by the audit's wall rule (the exact node of a full brush). A locked tile (0091) or another house's tile refuses the
   whole turn, named. The selection follows the turn. One undo step.
 - **Mountain brush (0146, `cindersmountain.h`).** Clicks add stroke points, a double-click or "Lay mountain" raises
   it: the rock face on this floor, the top one floor up. Ramps 1-3 use the plateau rule of 0064 (O744 stairs, every
   top tile reached); ramps 0 lays the shape with no stairs. Stone or earth cliff faces and lip pieces of pair 83
-  (gen_cliff_art.py, items 44564-44605) when the loaded items have them, else the gravel set. A stroke beside an old
+  (gen_cliff_art.py, items 44564-44605) when the loaded items have them, else the gravel set; never a bare dark
+  strip. The full hunt (0143) lays the same cliff faces under its floors above and the lip round the top, by the
+  plateau face rule, when the items have pair 83. A stroke beside an old
   mountain joins it. Size 1-12, organic edge. One undo step a stroke.
 - **Diagonal walls (0147, `cindersdiagwall.h`).** "Diagonal steps": a click sets the start, the next the end. The stair
-  of wall pieces is 4-joined, each piece by the wall fix's rule (0095) from its neighbours on the stair and the walls
-  of its family on the map (0100); a brush with "diagonals" pieces in brushes.json lays them on a pure diagonal.
-  "Snap to 45°". Locked and house tiles are skipped and named; the walls beside it are fixed again.
+  of wall pieces is 4-joined, each piece by the map tile audit's wall rule from its neighbours on the stair and the
+  walls of its family on the map (a door is a gap; a full brush takes its exact node); a brush with "diagonals"
+  pieces in brushes.json lays them on a pure diagonal. "Snap to 45°". Locked and house tiles are skipped and named;
+  an old wall beside the stair takes the piece of its own brush its new neighbour asks for.
 
 **Left.** O881's concept format is not on main yet: the merge point above. Houses take the first town; a map
 without towns gets the houses without a town. The mountain brush's top ground has no picker in the bar yet (the
@@ -1272,6 +1280,12 @@ option `top` takes a ground brush name; without it the default top). Rotate turn
 **Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0110 and 0140-0149). The core
 tests pass with `-Werror` and the sanitizers. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and
 the QML passes `qmllint` with no syntax error. Not built on Windows yet; not tried on a map yet.
+
+**Walls and borders (owner follow-up).** The scenes of the cores (houses, rotate, mountain, diagonal stair, full hunt)
+were written as OTBM and run through `audit_map_tiles.py` (orphan borders, wall pieces, doors, roofs), a check of
+the border rule itself and `audit_houses.py`. Before the fix: 2 wall mismatches on the diagonal stair, 4 in the
+houses, 11 roof share findings (the roof marked as house tiles), 40 bare rock edges in the hunt and 20 tiles of the
+rotated block against the border rule. After: none. The core tests hold each case.
 
 ## UI polish (unslop)
 

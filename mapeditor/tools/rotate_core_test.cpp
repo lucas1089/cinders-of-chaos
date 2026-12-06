@@ -1,13 +1,18 @@
 // Test of "Rotate selection (Girar seleção)" of the map editor (O883, patch 0145, editor/core/cindersrotate.h) on
-// cindersmirror.h (0065): the turned place of each tile (clockwise, the centre kept), ground and attached items with
-// the ticks (a wall piece to its turned slot, a chair along its rotate cycle, a border piece dropped for the re-border
-// or turned to its slot), the re-border ring and the re-wall list, a box of unequal sides (the tiles it leaves),
-// four quarter turns back to the start, the refusals (a locked tile, another house, off the map) and the texts.
+// cindersmirror.h (0065) and cinderstilecore.h (0040): the turned place of each tile (clockwise, the centre kept),
+// ground and attached items with the ticks (a wall piece to its turned slot, a chair along its rotate cycle, a border
+// piece dropped for the re-border or turned to its slot), the re-border ring and the re-wall list, a box of unequal
+// sides (the tiles it leaves), four quarter turns back to the start, the refusals (a locked tile, another house, off
+// the map) and the texts. With the ground and wall tables: no border piece turns, the borders of the turned box and
+// the ring round it are laid again by the map tile audit's border rule (each tile holds exactly the pieces
+// cinders_tile::borderize gives the grounds after the turn, every quarter), and every wall piece of the box and the
+// ring holds the piece the audit's wall rule asks for (the old wall outside the box included).
 // The headers are cut out of the patches (see the CLAUDE.md line) and built with g++ -std=c++17 -I DIR.
 
 #include "cindersrotate.h"
 
 #include <cstdio>
+#include <set>
 #include <map>
 #include <string>
 
@@ -76,6 +81,43 @@ static R::Box applyTo(const R::Box &b, const R::Result &r)
     }
     return out;
 }
+
+// a world of 11 x 11 tiles round a 5 x 5 box at (3, 3): grounds, items and the rotation applied to it
+struct World {
+    static constexpr int W = 11;
+    int ground[W][W] = {};
+    std::vector<int> items[W][W];
+    R::Box box() const
+    {
+        R::Box b;
+        b.x0 = 3;
+        b.y0 = 3;
+        b.w = 5;
+        b.h = 5;
+        b.tiles.assign(25, R::Tile());
+        for (int y = 0; y < W; ++y)
+            for (int x = 0; x < W; ++x) {
+                R::Tile t;
+                t.ground = ground[y][x];
+                t.items = items[y][x];
+                if (x >= 3 && x < 8 && y >= 3 && y < 8) {
+                    t.selected = true;
+                    b.tiles[static_cast<size_t>(y - 3) * 5 + (x - 3)] = t;
+                } else {
+                    b.outside[static_cast<long long>(y) * 65536 + x] = t;
+                }
+            }
+        return b;
+    }
+    void apply(const R::Result &r)
+    {
+        for (const R::Write &w : r.writes) {
+            if (w.x < 0 || w.y < 0 || w.x >= W || w.y >= W) continue;
+            if (w.setGround) ground[w.y][w.x] = w.ground;
+            items[w.y][w.x] = w.items;
+        }
+    }
+};
 
 int main()
 {
@@ -175,6 +217,96 @@ int main()
         CHECK(!houseR.ok && houseR.refusal.find("house 7") != std::string::npos);
         o.movedHouse = 7; // the moved tiles are of that house: allowed
         CHECK(R::rotate(b, o, mir).ok);
+    }
+
+    // ---- with the ground and wall tables: borders laid again by the audit's rule, walls by its wall rule
+    {
+        cinders_tile::GroundTable gt;
+        cinders_tile::GroundDef sand, grass;
+        sand.name = "sand";
+        sand.zorder = 100;
+        sand.ids = {{200, 1}};
+        grass.name = "grass";
+        grass.zorder = 300;
+        grass.ids = {{300, 1}};
+        grass.border = "grass";
+        for (int i = 1; i < 13; ++i) grass.slots[static_cast<size_t>(i)] = 1000 + i; // the mirror's border set: its pieces are borders
+        gt.grounds = {sand, grass};
+        const M::Tables wt = tables();
+        auto bordersOf = [&](const World &wd) {
+            std::vector<int> cells(World::W * World::W, -1);
+            for (int y = 0; y < World::W; ++y)
+                for (int x = 0; x < World::W; ++x) cells[static_cast<size_t>(y * World::W + x)] = gt.ofId(wd.ground[y][x]);
+            return cinders_tile::borderize(gt, cells, World::W, World::W, 1);
+        };
+        auto isBorder = [](int id) { return id > 1000 && id < 1013; };
+        World wd;
+        for (int y = 0; y < World::W; ++y)
+            for (int x = 0; x < World::W; ++x) wd.ground[y][x] = 200;
+        // an L of grass in the box's north-west corner, reaching out of the box to the west
+        wd.ground[3][3] = wd.ground[3][4] = wd.ground[4][3] = wd.ground[3][2] = 300;
+        // a wall run along the box's south row going on outside to the east
+        for (int x = 4; x <= 9; ++x) wd.items[7][x].push_back(4006);
+        {
+            const cinders_tile::Borderized b0 = bordersOf(wd);
+            for (int y = 0; y < World::W; ++y)
+                for (int x = 0; x < World::W; ++x) {
+                    std::vector<int> it = b0.borders[static_cast<size_t>(y * World::W + x)];
+                    it.insert(it.end(), wd.items[y][x].begin(), wd.items[y][x].end());
+                    wd.items[y][x] = it;
+                }
+        }
+        for (int quarter = 1; quarter <= 3; ++quarter) {
+            World cur = wd;
+            R::Options o;
+            o.quarter = quarter;
+            o.grounds = &gt;
+            o.tables = &wt;
+            const R::Result r = R::rotate(cur.box(), o, mir);
+            CHECK(r.ok && r.reborder.empty()); // every ground known: none left to the editor
+            cur.apply(r);
+            const cinders_tile::Borderized want = bordersOf(cur);
+            int badBorders = 0, badWalls = 0, ringWrites = 0;
+            for (const R::Write &w : r.writes) ringWrites += w.ring ? 1 : 0;
+            for (int y = 0; y < World::W; ++y)
+                for (int x = 0; x < World::W; ++x) {
+                    std::vector<int> got;
+                    for (int id : cur.items[y][x])
+                        if (isBorder(id)) got.push_back(id);
+                    if (got != want.borders[static_cast<size_t>(y * World::W + x)]) {
+                        ++badBorders;
+                        std::printf("  quarter %d tile %d,%d: border pieces differ from the border rule\n", quarter, x, y);
+                    }
+                }
+            auto wallAt = [&](int x, int y) {
+                if (x < 0 || y < 0 || x >= World::W || y >= World::W) return 0;
+                for (int id : cur.items[y][x])
+                    if (id >= 4000 && id <= 4009) return id;
+                return 0;
+            };
+            for (int y = 0; y < World::W; ++y)
+                for (int x = 0; x < World::W; ++x) {
+                    const int id = wallAt(x, y);
+                    if (!id) continue;
+                    const std::string want2 = cinders_tile::wallPiece(wallAt(x, y - 1) > 0, wallAt(x + 1, y) > 0, wallAt(x, y + 1) > 0, wallAt(x - 1, y) > 0);
+                    const int node = want2 == "horizontal" ? 4006 : want2 == "vertical" ? 4009 : want2 == "corner" ? 4003 : 4000;
+                    if (id != node) {
+                        ++badWalls;
+                        std::printf("  quarter %d wall %d,%d: %d, the audit wants %s\n", quarter, x, y, id, want2.c_str());
+                    }
+                }
+            CHECK(badBorders == 0 && badWalls == 0);
+            CHECK(ringWrites > 0); // the ring outside the box was bordered or walled again
+        }
+        // a ground the table does not know: that tile and its neighbours go to the editor's border logic
+        World odd = wd;
+        odd.ground[5][5] = 999;
+        R::Options o;
+        o.grounds = &gt;
+        o.tables = &wt;
+        const R::Result r = R::rotate(odd.box(), o, mir);
+        std::set<std::pair<int, int>> left(r.reborder.begin(), r.reborder.end());
+        CHECK(r.ok && left.count({5, 5}) && left.count({4, 4}) && left.count({6, 6}) && !left.count({3, 3}));
     }
 
     // ---- off the map and nothing selected
