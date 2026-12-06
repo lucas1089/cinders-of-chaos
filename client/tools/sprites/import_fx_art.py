@@ -181,6 +181,8 @@ def main():
                     help='keep the other entries of --lua-out / --catalog-out (a second spec on top of the first)')
     ap.add_argument('--keep-donor-names', action='store_true',
                     help='name the missile ids that pair 51 refilled with donor art too (a rebuild of a pair older than 51)')
+    ap.add_argument('--wide-missiles', action='store_true',
+                    help='allow missile ids above 255 (O737 16-bit missiles, client_pair.PAIR_MISSILE_U16; gen_spellcraft3_fx.py)')
     a = ap.parse_args()
     global DONORS
     if a.keep_donor_names:
@@ -214,7 +216,8 @@ def main():
             replaced[r['kind']].add(r['replace']); ids[(r['kind'], r['name'])] = r['replace']
             continue
         cnt[r['kind']] += 1; ids[(r['kind'], r['name'])] = cnt[r['kind']]
-    assert cnt['missile'] <= 255, 'distance effects are uint8 on the wire'
+    assert cnt['missile'] <= (65535 if a.wide_missiles else 255), \
+        'distance effects are uint8 on the wire (--wide-missiles: ids above 255 for the 16-bit missiles of O737)'
 
     # sprite records (deduplicated inside the new set)
     recs, sid_lists = {}, []

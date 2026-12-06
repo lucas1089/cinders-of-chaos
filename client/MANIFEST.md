@@ -9666,7 +9666,58 @@ python3 -I client/tools/sprites/check_pair.py P102/Tibia.dat P102/Tibia.spr --ol
   (`chaos-ctl.sh client-pair set 104`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the steps `skykit` and
   `skykitwire`. Below 104 nothing changes.
 
-## Pair 105 (O886; 2026-12-06, built in the queue integration; `PAIR_ASSETS` 105, archive ready for windows-assets)
+## Spellcraft effects (O896, `tools/sprites/gen_spellcraft3_fx.py`, `art_import/spellcraft3_fx.csv`; pair 106; owner 2026-12-06)
+The 500 effects of the third volume of a purchased 32 px spell effect set (docs/CREDITS.md) become spell effects and
+projectiles. Only the oblique 32 px renders are read: the game's own angle and size.
+- **Licence and git.** No picture of the set is committed or sent to a service. The table names each source by `src` (12 hex
+  of the sha256 of its sheet file) and our own key `sc3_*`; `spellcraft3_fx.sums` holds the digest of every built strip. The
+  set is read by the local script only (`python3 -I`, data only).
+- **Cut.** The O733 house rules of gen_wst_more_fx.py: alpha 0 / 144 / 255 (0.22 and 0.6), lone pixels removed, empty frames
+  dropped, equal frames merged (time kept in `durs`), loops cut to the longest run that closes, one-shots end empty. The
+  pack's anchor tile goes on the target tile; a centred effect off by more than a few pixels moves by whole pixels. A
+  directional burst or melee hit is 8 effects (n ne e se s sw w nw), all 8 or none.
+- **Layers flattened.** The set draws 290 effects as a back and a front layer round a body. Our engine draws a magic effect
+  in one layer over the creatures of its tile, so the combined sheet is read. An aureole wheel or a rune ring meant to stand
+  behind the body draws over it.
+- **Picks.** 491 of 500 in: 810 effects 8458-9267 (directional sets x 8) after the 8,457 of pair 105, and 108 missiles
+  256-363. Out: 6 clipped by the set's own frame (dart_plate, arcane_corona, astral_lattice, soul_procession, tide_quake,
+  tide_crater), 1 mesh (domino_spikes), 2 projectiles over 3x3 tiles (banshee_rush, pole_star). Floors and markers that fill
+  their tile edge to edge are tile sized, not clipped.
+- **Missiles above 255.** Pair 105 ends at missile 253; 254 is the engine's weapon-type marker and 255 the last one-byte id,
+  so both stay blank and the projectiles start at 256 (O737, base patch 0208, server src-patch 0094). Each has a one-byte
+  fallback by element, written into `server/data/lib/chaos_wide_missiles.lua` `C.FALLBACK`. `import_fx_art.py
+  --wide-missiles` lets the import write ids above 255; `check_pair.py` reports 254 / 255 blank and ids above 255 as info.
+- **Tags.** The element the pack's effect names, kept only when the measured hue agrees, else `any`: `server/data/spells/
+  spell_fx_elements.csv` (`sc3_` rows), `server/data/spells/spellcraft3_fx_catalog.csv`, `server/data/lib/
+  chaos_spellcraft3_fx_ids.lua`.
+- **HD effects.** The 918 rows of `art_import/hd_fx_map.csv` are `keep`: the HD option draws the pixel art as it is.
+- **Commands.** `build DAT SPR OUT --src DIR [--write]` (pair 105 only, dat md5 0d46d4b6..., any other refused), `check` (CI),
+  `ids [--check]`, `live DAT SPR` (job live-pair). Test `gen_spellcraft3_fx_test.py` (a synthetic set and a synthetic pair; fx
+  venv).
+- **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
+  "Spellcraft effects (O896)".
+
+## Pair 106 (O896; 2026-12-06, built here; `PAIR_ASSETS` 106, archive ready for windows-assets)
+- **What it holds**: pair 105 (dat 0d46d4b6de708e0e1ef1457b50138153, "Pair 105" below) + the 810 effects 8458-9267 and the
+  108 missiles 256-363 of "Spellcraft effects (O896)"; missiles 254 and 255 blank. Nothing else changed.
+- **Build**: `gen_spellcraft3_fx.py build P105/Tibia.dat P105/Tibia.spr P106 --src DIR`: sprites 1,745,024 -> 1,817,241;
+  `gen_spellcraft3_fx.py live`: OK; `check_pair.py P106 --old P105 --new-only`: 0 errors, 0 warnings; the full pass 0 errors.
+  Every live-pair step of ci.yml passes on it.
+- **Pair 106**: dat md5 b884ff2993dbc92f4fc572c105acc269 (16,546,855 bytes), spr md5 0528f119ba7a1fa41b42a0e6fca87dad
+  (2,027,287,388 bytes).
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-06 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T4`,
+  `split -b 99614720 -d -a 2`: 232,771,136 bytes, sha256 e2f368edb4fa7d385912366cd8ac9e287bcc9ab73ba25cfa0bf9a394b206c5d7.
+  Parts `things-1098.tar.xz.part00` 99,614,720 bytes 61356f4047ed73b6a51fe8b1c95a0c98fb46b76b670c190c462b141a9bb89d1d, `part01`
+  99,614,720 bytes 9d24b4b8fa31a8dcb8124b430f58c30728c4fed5ee9c1e08861205f0cb5edf8b, `part02` 33,541,696 bytes
+  4c94e9fcee8fc56f9dc885d14db6993fc39df6164a81c766a9b94b43b257789f. The parts unpack to the md5s above.
+- **windows-assets**: the parts and their `SHA256SUMS.parts` lines go on windows-assets (the owner pushes them).
+- **Switch on**: `PAIR_ASSETS` 106 and its dat md5 in `server/tools/client_pair.py`. Tables regenerated (only the dat md5 line
+  moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`, `head_centres.lua`,
+  `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 106', `PAIR_OUTFITS` 3761 (unchanged).
+- **Owner steps**: a client package with pair 106, then admin app Comandos > "Par do cliente" > Gravar 106
+  (`chaos-ctl.sh client-pair set 106`), then Painel > Atualizar servidor > Aplicar e reiniciar. Below 106 nothing changes.
+
+## Pair 105 (O886; 2026-12-06, built in the queue integration; inside pair 106, `PAIR_ASSETS` 106)
 - **What it holds**: pair 104 (dat 61eb1a1d92e7334a7ef7d5fa34440f58, spr a0bfd31b5840253ecbdcad604963e596; 46,386 items, 3,761
   outfits) + the 115 items 46387-46501 of "Crypt kit (O886)". Nothing else changed. The chain is linear: 102 (f757d780...)
   -> 103 `gen_library_nature.py build` (68d1875a...) -> 104 `gen_sky_kit.py build` (61eb1a1d...) -> 105 `gen_crypt_kit.py build`.
