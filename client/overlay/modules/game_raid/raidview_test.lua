@@ -64,6 +64,15 @@ local v = V.vendorRow({ k = 'v_helm', n = 'Sepulchre Warden Helm', kind = 'gear'
   level = 130, rarity = 4, mods = { 'a +1 (T7)', 'b (T7)' } }, 130)
 eq(v.sub, 'Rare, item level 130: a +1 (T7), b (T7)', 'gear line'); eq(v.button, '120 marks', 'price'); eq(v.can, true, 'can buy')
 eq(V.vendorRow({ kind = 'gear', price = 120, weekly = 1, bought = 0 }, 100).can, false, 'too few marks')
+-- O871: the Sepulchre Marks merged into Conquest Tokens (cur = 'tokens')
+eq(V.vendorRow({ kind = 'orbs', price = 60, weekly = 2, bought = 0, items = {} }, 60, 'tokens').button, '60 tokens', 'tokens price')
+eq(V.vendorRow({ kind = 'orbs', price = 60, weekly = 2, bought = 0, items = {} }, 59, 'tokens').can, false, 'too few tokens')
+eq(V.walletLine({ marks = 1234, cur = 'tokens' }), 'Conquest Tokens: 1,234', 'token balance line')
+eq(V.walletLine({ marks = 5 }), 'Sepulchre Marks: 5', 'marks balance line')
+eq(V.recordLine({ marks = 1234, kills = 7, clears = 1, best = 0, cur = 'tokens' }),
+  'Conquest Tokens: 1,234   Bosses looted: 7   Full clears: 1', 'record line in tokens')
+eq(V.journalBoss({ n = 'X', loot = { gold = 1000, marks = 20, items = {} } }, 1, 'tokens').loot[1],
+  '1,000 gold to the bank, 20 Conquest Tokens', 'journal in tokens')
 local o = V.vendorRow({ n = 'Ashen Upheaval (10)', kind = 'orbs', price = 40, weekly = 3, bought = 3,
   items = { { n = 'orbs of upheaval', c = 10 } } }, 999)
 eq(o.sub, '10 orbs of upheaval', 'orb line'); eq(o.button, 'Sold out', 'weekly limit'); eq(o.can, false, 'sold out')

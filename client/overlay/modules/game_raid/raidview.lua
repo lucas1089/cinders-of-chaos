@@ -111,13 +111,27 @@ end
 function RaidView.recordLine(info)
   if type(info) ~= 'table' then return '' end
   local best = num(info.best) or 0
+  local bestText = best > 0 and (tr('   Best clear: %s', RaidView.clock(best))) or ''
+  if info.cur == 'tokens' then -- O871: the marks are merged into Conquest Tokens
+    return tr('Conquest Tokens: %s   Bosses looted: %d   Full clears: %d%s', RaidView.number(info.marks),
+      num(info.kills) or 0, num(info.clears) or 0, bestText)
+  end
   return tr('Sepulchre Marks: %s   Bosses looted: %d   Full clears: %d%s', RaidView.number(info.marks),
-    num(info.kills) or 0, num(info.clears) or 0, best > 0 and (tr('   Best clear: %s', RaidView.clock(best))) or '')
+    num(info.kills) or 0, num(info.clears) or 0, bestText)
+end
+
+-- the vendor's balance line: Conquest Tokens while the marks are merged (vendor.cur == 'tokens', O871)
+function RaidView.walletLine(v)
+  v = type(v) == 'table' and v or {}
+  if v.cur == 'tokens' then
+    return tr('Conquest Tokens: %s', RaidView.number(v.marks))
+  end
+  return tr('Sepulchre Marks: %s', RaidView.number(v.marks))
 end
 
 -- ---------------------------------------------------------------- journal
 -- the text blocks of one boss: {title, intro, roles, phases, mech = {..}, loot = {..}}
-function RaidView.journalBoss(b, index)
+function RaidView.journalBoss(b, index, cur)
   b = type(b) == 'table' and b or {}
   local phases = {}
   for _, p in ipairs(type(b.phases) == 'table' and b.phases or {}) do
@@ -127,7 +141,11 @@ function RaidView.journalBoss(b, index)
   for _, m in ipairs(type(b.mech) == 'table' and b.mech or {}) do mech[#mech + 1] = '- ' .. tostring(m) end
   local l = type(b.loot) == 'table' and b.loot or {}
   local loot = {}
-  loot[#loot + 1] = tr('%s gold to the bank, %d Sepulchre Marks', RaidView.number(l.gold), num(l.marks) or 0)
+  if cur == 'tokens' then
+    loot[#loot + 1] = tr('%s gold to the bank, %d Conquest Tokens', RaidView.number(l.gold), num(l.marks) or 0)
+  else
+    loot[#loot + 1] = tr('%s gold to the bank, %d Sepulchre Marks', RaidView.number(l.gold), num(l.marks) or 0)
+  end
   for _, it in ipairs(type(l.items) == 'table' and l.items or {}) do
     loot[#loot + 1] = it.n and string.format('%d %s', num(it.count) or 0, tostring(it.n)) or
       RaidView.lootText(string.format('%d item %d', num(it.count) or 0, num(it.id) or 0)) -- i18n-ok: not UI text
@@ -156,7 +174,7 @@ end
 
 -- ---------------------------------------------------------------- vendor
 local RARITY = { 'Common', 'Uncommon', 'Magic', 'Rare', 'Legendary' } -- by rarity id (the vendor gear is 4, Rare)
-function RaidView.vendorRow(e, marks)
+function RaidView.vendorRow(e, marks, cur)
   e = type(e) == 'table' and e or {}
   local sub
   if e.kind == 'gear' then
@@ -172,7 +190,7 @@ function RaidView.vendorRow(e, marks)
   local bought, weekly = num(e.bought) or 0, num(e.weekly) or 1
   local price = num(e.price) or 0
   local can = bought < weekly and (num(marks) or 0) >= price
-  local button = bought >= weekly and tr('Sold out') or tr('%d marks', price)
+  local button = bought >= weekly and tr('Sold out') or (cur == 'tokens' and tr('%d tokens', price) or tr('%d marks', price))
   return { name = tostring(e.n or '?'), sub = sub, limit = tr('%d / %d this week', bought, weekly),
     button = button, can = can }
 end

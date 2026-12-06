@@ -496,5 +496,54 @@ do
 		"spendCoins counts only an UPDATE that changed the row")
 end
 
+-- O871: the free track's cosmetics. Every free reward of kind "cosmetic" names a cosmetic of source "season" of its season and tier,
+-- and every such cosmetic is on the free track at that tier (and nowhere else in the pass); the free track holds 4+ cosmetics
+do
+	local cos = dofile("data/scripts/chaos/cosmetics_config.lua")
+	local byKey = {}
+	for _, c in ipairs(cos.cosmetics) do
+		byKey[c.key] = c
+	end
+	local freeCosmetics, linked = 0, {}
+	for seasonId, ps in pairs(cfg.passes) do
+		for t, row in ipairs(ps.tiers) do
+			if P.COSMETIC[row[1].kind] then
+				freeCosmetics = freeCosmetics + 1
+			end
+			for track = 1, 2 do
+				local r = row[track]
+				if r.kind == "cosmetic" then
+					local c = byKey[r.key]
+					eq(c ~= nil, true, "pass cosmetic " .. tostring(r.key) .. " is in cosmetics_config.lua")
+					eq(track, 1, "pass cosmetic " .. tostring(r.key) .. " is on the free track")
+					eq(c and c.source, "season", r.key .. " has source season")
+					eq(c and c.season, seasonId, r.key .. " names its season")
+					eq(c and c.tier, t, r.key .. " names its tier")
+					eq(c and c.price, nil, r.key .. " is never sold")
+					linked[r.key] = true
+				end
+			end
+		end
+	end
+	for _, c in ipairs(cos.cosmetics) do
+		if c.source == "season" then
+			eq(linked[c.key], true, "season cosmetic " .. c.key .. " is given by the pass")
+		end
+	end
+	eq(freeCosmetics >= 6, true, "the free track holds the 2 old titles and the 4 cosmetics of O871 (" .. freeCosmetics .. ")")
+	-- the reward kind is delivered: seasonpass.lua grants it through ChaosCosmetics.grant
+	local f = io.open("data/scripts/chaos/seasonpass.lua", "r")
+	local text = f:read("*a")
+	f:close()
+	eq(text:find('ChaosCosmetics.grant, acc.id, r.key, "season"', 1, true) ~= nil, true, "a cosmetic reward is granted")
+	eq(#P.validate(cfg), 0, "the config validates with the cosmetic kind")
+	local broken = {passes = {[1] = {tiers = {}, premium = {price = 1}, packs = {}}}, maxTier = 1, allowedItems = {}, cosmetics = {}}
+	broken.passes[1].tiers[1] = {{kind = "cosmetic", key = "loot_ashtrail"}, {kind = "coins", amount = 1}}
+	eq(table.concat(P.validate(broken), " | "):find("not in the cosmetics list", 1, true) ~= nil, true,
+		"an unlisted cosmetic reward is refused")
+	broken.passes[1].tiers[1][1] = {kind = "cosmetic"}
+	eq(table.concat(P.validate(broken), " | "):find("cosmetic key", 1, true) ~= nil, true, "a cosmetic reward needs its key")
+end
+
 print(string.format("seasonpass_test: OK (%d tiers, %d packs, %d cosmetics, %d XP to the top)", #pass.tiers, #pass.packs,
 	#cfg.cosmetics, P.maxXp(cfg)))

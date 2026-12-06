@@ -64,6 +64,10 @@ C.sources = {
 	-- "pinnacle:<boss>", conquest.lua refused it with 0 and no kill ever paid a token). The caller passes the boss's amount (8 to 14); a
 	-- whole set is hours of top content (pinnacle_balance_config.lua), so the cap is a day of five or six kills
 	pinnacle = {slot = 22, amount = 14, cap = 84, label = "Pinnacle boss"},
+	-- O871 (docs/ENDGAME_ATLAS.md): the Sepulchre Marks are merged into Conquest Tokens (currency_merge_config.lua). The raid's
+	-- per boss marks (raid_config.lua loot marks, 20 a boss, 45 the final) come here at the merge's rate (1:1); the cap is a whole
+	-- raid in one day (4 x 20 + 45). noCatchup: the returning-player bonus does not raise them (the marks never had it)
+	raid_marks = {slot = 23, amount = 20, cap = 125, label = "Sepulchre spoils", noCatchup = true},
 	-- salvaged uniques (salvage.lua): a share of the vendor price, see `salvage`
 	salvage = {slot = 20, amount = 25, cap = 400, label = "salvage"}
 }

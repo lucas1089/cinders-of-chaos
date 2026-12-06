@@ -11,7 +11,7 @@ local OPCODE = 213
 local V = RaidView
 
 local window, hud, callout
-local info, journal
+local info, journal, journalCur
 local tab = 'lock'
 local bossTab = 1
 local data -- the last hud data
@@ -119,7 +119,7 @@ local function renderJournal(list)
       modules.game_raid.render()
     end
   end
-  local j = V.journalBoss(journal[bossTab] or journal[1], bossTab)
+  local j = V.journalBoss(journal[bossTab] or journal[1], bossTab, journalCur)
   addLabel(list, 'RaidHead', j.title, '#ff9a3c')
   addLabel(list, 'RaidWrap', j.intro, '#b8ab92')
   addLabel(list, 'RaidWrap', j.roles, '#9fd8ff')
@@ -132,11 +132,11 @@ end
 
 local function renderVendor(list)
   local v = type(info.vendor) == 'table' and info.vendor or {}
-  addLabel(list, 'RaidHead', tr('Sepulchre Marks: %s', V.number(v.marks)), '#ff9a3c')
+  addLabel(list, 'RaidHead', V.walletLine(v), '#ff9a3c')
   addLabel(list, 'RaidWrap', tr('The stock changes with the weekly reset. Gear is fixed: these modifiers at these tiers.'),
     '#8c8070')
   for _, e in ipairs(type(v.stock) == 'table' and v.stock or {}) do
-    local r = V.vendorRow(e, v.marks)
+    local r = V.vendorRow(e, v.marks, v.cur)
     local key = e.k
     addRow(list, r.name, r.sub, r.limit, r.button, function() send('buy', { key = key }) end, r.can)
   end
@@ -336,6 +336,7 @@ local function onMessage(protocol, opcode, msg)
     onInfo(d)
   elseif a == 'journal' then
     journal = type(d.bosses) == 'table' and d.bosses or {}
+    journalCur = d.cur -- 'tokens': the raid pays Conquest Tokens (O871)
     if window and window:isVisible() and tab == 'journal' then render() end
   elseif a == 'hud' then
     onHud(d)

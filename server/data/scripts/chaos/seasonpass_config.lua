@@ -61,6 +61,10 @@ local ASH_DRIFT = {kind = "shader", id = 25, shader = "chaos_ash_drift",
 local CINDER_CROWN = {kind = "shader", id = 26, shader = "chaos_cinder_crown",
 	name = "Cinder Crown"}
 local CINDERWROUGHT = {kind = "frame", frame = "cinderwrought", name = "Cinderwrought plate frame"}
+-- O871 (owner 2026-12-05: the free track gets 3-4 cosmetics): two cosmetics of cosmetics_config.lua (source "season", sold
+-- nowhere) and two titles on the free track, at tiers 10, 25, 35 and 45 (they replace 9 crystal coins of the season)
+local ASHTRAIL = {kind = "cosmetic", key = "loot_ashtrail", name = "Loot labels: Ashtrail"}
+local EMBERWALKER = {kind = "cosmetic", key = "chat_emberwalker", name = "Chat colour: Emberwalker"}
 
 return {
 	-- DB tables (server/sql/chaos_seasonpass.sql; seasonpass.lua also creates them at startup)
@@ -188,7 +192,8 @@ return {
 				description = "Premium track of the Ashen Pass for your whole account: cosmetics only (titles, shaders, a frame, Everblight), 320 coins back."},
 			-- tier = {free reward, premium reward}. The free track (gold and potions) is earned by play; the premium track
 			-- is cosmetics and Chaos Coins back only (validated: seasonpass_core.lua P.PREMIUM_KINDS): no gold, no potions,
-			-- no experience, no gear. 8 titles, 2 outfit shaders, a name plate frame, the Everblight outfit and its addons, a
+			-- no experience, no gear. The free track also has six cosmetics (O871: titles at 15, 35, 45, 50, a loot label at 10, a chat
+			-- colour at 25). Premium: 8 titles, 2 outfit shaders, a name plate frame, the Everblight outfit and its addons, a
 			-- portal style, a mount and 10 coins on each of the other 32 tiers (320 back).
 			tiers = {
 				{gold(20), title("Kindled", "#ff9a3c")},
@@ -200,7 +205,7 @@ return {
 				{gold(30), coins(10)},
 				{potions(GMP, 25), coins(10)},
 				{potions(GSP, 25), coins(10)},
-				{crystal(1), ASH_DRIFT}, -- 10
+				{ASHTRAIL, ASH_DRIFT}, -- 10 (O871: free cosmetic, was a crystal coin)
 				{gold(30), coins(10)},
 				{potions(UHP, 25), coins(10)},
 				{potions(GMP, 25), coins(10)},
@@ -215,7 +220,7 @@ return {
 				{potions(UHP, 25), title("Pyrewarden", "#ff7a30")},
 				{gold(40), coins(10)},
 				{potions(GMP, 25), coins(10)},
-				{crystal(2), {kind = "portal", key = "cinderfall", name = "Portal style: Cinderfall Gate"}},
+				{EMBERWALKER, {kind = "portal", key = "cinderfall", name = "Portal style: Cinderfall Gate"}}, -- 25 (O871: was 2 crystal coins)
 				{potions(GSP, 25), coins(10)},
 				{potions(UHP, 25), coins(10)},
 				{gold(50), title("Ashen Herald", "#cdbb9a")},
@@ -225,7 +230,7 @@ return {
 				{potions(UHP, 50), everblight(1, "Everblight first addon")},
 				{gold(50), coins(10)},
 				{potions(GMP, 50), coins(10)},
-				{crystal(3), title("Cinderborn", "#ff6a2c")},
+				{title("Ember-Sworn", "#e07a3c"), title("Cinderborn", "#ff6a2c")}, -- 35 (O871: was 3 crystal coins)
 				{potions(GSP, 50), coins(10)},
 				{potions(UHP, 50), coins(10)},
 				{gold(60), title("Flamebound", "#ff5a24")},
@@ -235,7 +240,7 @@ return {
 				{potions(UHP, 50), title("Cinderlord", "#e8642a")},
 				{gold(60), coins(10)},
 				{potions(GMP, 50), coins(10)},
-				{crystal(3), everblight(2, "Everblight second addon")},
+				{title("Ashen Pilgrim", "#bfae94"), everblight(2, "Everblight second addon")}, -- 45 (O871: was 3 crystal coins)
 				{potions(GSP, 50), coins(10)},
 				{potions(UHP, 50), coins(10)},
 				{gold(80), title("Ashen Sovereign", "#f0d8a8")},
@@ -307,6 +312,10 @@ return {
 		{season = 1, source = "pass free 15", reward = {kind = "title", title = "Ashwalker"}},
 		{season = 1, source = "pass premium 35", reward = {kind = "title", title = "Cinderborn"}},
 		{season = 1, source = "pass free 50", reward = {kind = "title", title = "Ashbound"}},
+		{season = 1, source = "pass free 10", reward = {kind = "cosmetic", key = "loot_ashtrail", name = "Ashtrail Labels"}},
+		{season = 1, source = "pass free 25", reward = {kind = "cosmetic", key = "chat_emberwalker", name = "Emberwalker"}},
+		{season = 1, source = "pass free 35", reward = {kind = "title", title = "Ember-Sworn"}},
+		{season = 1, source = "pass free 45", reward = {kind = "title", title = "Ashen Pilgrim"}},
 		{season = 1, source = "Ember Pack", reward = {kind = "title", title = "Emberkin"}},
 		{season = 1, source = "Inferno Pack", reward = {kind = "title", title = "Inferno-Crowned"}},
 		{season = 1, source = "Ember Pack", reward = {kind = "transmog", key = "arboreal", name = "Arboreal"}}

@@ -611,7 +611,17 @@ local config = {
 			spells = {113}, fx = {poison_flame = "shadow_flame"}},
 		{id = 26, key = "skin_necro_rift", kind = "spellskin", icon = 2153, line = "necromancer", source = "store", price = 250,
 			name = "Wail of the Rift", desc = "Soulrend Beam opens a rift of arcane light.",
-			spells = {118}, fx = {void_eye = "summon_portal"}}
+			spells = {118}, fx = {void_eye = "summon_portal"}},
+
+		-- ------------------------------------------------------------------ the season pass free track (O871, appended)
+		-- source "season": granted once per account by seasonpass.lua when the free reward of `tier` of season `season` is
+		-- claimed (seasonpass_config.lua, reward kind "cosmetic"; seasonpass_test.lua checks the link), never sold
+		{id = 250, key = "loot_ashtrail", kind = "lootbeam", icon = 2229, source = "season", season = 1, tier = 10,
+			accent = "#3a2a1ef0", name = "Ashtrail Labels",
+			desc = "Your highlighted loot labels sit on warm ash grey. Rarity colours stay. Season pass, free track, tier 10."},
+		{id = 350, key = "chat_emberwalker", kind = "chatcolor", icon = 2147, source = "season", season = 1, tier = 25,
+			color = "#e8a878", name = "Emberwalker",
+			desc = "Your name in chat glows like a banked ember for everyone. Season pass, free track, tier 25."}
 	}
 }
 

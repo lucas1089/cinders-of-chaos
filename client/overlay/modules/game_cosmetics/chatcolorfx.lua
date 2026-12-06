@@ -1,6 +1,6 @@
 -- Animated chat name colours (O562): pure logic, no client API (chatcolorfx_test.lua runs it under luajit and lua5.3).
 -- A chat colour cosmetic is a hex colour on the server (cosmetics_config.lua, kind "chatcolor"); this file gives each of
--- the 17 an animated look of its own that is drawn from that colour, per character of the name, from the time:
+-- the 18 an animated look of its own that is drawn from that colour, per character of the name, from the time:
 --   flow     a palette of 2-3 colours that runs along the name
 --   shimmer  the base colour with a bright band sweeping across it
 --   pulse    the whole name breathing between the base and a bright tone (a glow)
@@ -66,6 +66,7 @@ F.STYLES = {
   ['#e8d890'] = { key = 'chat_lantern', fx = 'shimmer', cols = { '#d8c070', '#ffffe0' }, speed = 0.30, span = 10 },
   ['#f2d27a'] = { key = 'chat_collector', fx = 'flow', cols = { '#f2d27a', '#fff6d8', '#c8a040', '#7fe0d0' }, speed = 0.30, span = 12 },
   ['#e0664a'] = { key = 'chat_pactbound', fx = 'pulse', cols = { '#b02a1c', '#ff9a70' }, speed = 0.65, span = 6 },
+  ['#e8a878'] = { key = 'chat_emberwalker', fx = 'sparkle', cols = { '#b86a3c', '#ffe0b8' }, speed = 0.35, span = 6 },
 }
 
 local cache = {}
