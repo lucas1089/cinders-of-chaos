@@ -1217,6 +1217,88 @@ A chain is one floor. The village's houses have no floor above.
 real tools. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and the QML passes `qmllint` with no
 syntax error. Not built on Windows yet; not tried on a map yet.
 
+## Scenario words and shaping tools (O883)
+
+Ten patches, 0140-0149. **Numbering:** O881 takes the numbers after 0110 and O882 takes 0120 onward, so O883 starts at
+0140; the gap 0111-0139 is theirs (`check_patches.sh` applies in name order, a gap is fine). Eight pure cores in
+`editor/core/` (no Qt), each with a g++ test in `mapeditor/tools/`, and two UI patches. The CI step is "Map editor
+scenario words and shaping tools (O883)" (`-Werror`, the address and undefined sanitizers). Text is English and
+pt-BR. Ideas come from editor videos only, written by us; no code of another editor was read.
+
+Batch A, scenario words (the scenario panel of O824):
+
+- **"+ create" a concept (0140, `cindersconceptstore.h`).** A prompt word the table does not know gets a "(+ criar)" chip.
+  A click drafts a concept of the map with the palette pick in the list its kind needs (a path word is a path, the
+  rest a patch) and saves it to `<map>.concepts/<key>.json` beside the map. Format `"cinders-concept"` version 1:
+  key, kind (ground, patch, path, decoration, spawn), names en / pt, words, weighted `grounds`, `doodads`, `walls`,
+  `creatures`, density, share, width, colour. The "Concepts (Conceitos)" button opens the concept editor: "+ Concept",
+  the table concepts read only (Copy makes a user copy), tabs Grounds / Doodads / Walls / Creatures, a filter, the
+  palette pick added with a weight (added to when it is there), Remove, Delete. A user concept never shadows a table
+  word. **Joined with O881 (queue integration):** O881's core is `cindersconcept.h` (0111), so this one is
+  `cindersconceptstore.h` (namespace `cinders_concept_store`, test `conceptstore_core_test.cpp`). Both write
+  `<map>.concepts/` with `"format": "cinders-concept"`, version 1, and read each other's files. An O881 area concept
+  (`"schema": "cinders-concept/1"`, learned ground / stack / wall objects) shows here read only, its ground, stack
+  and wall piece ids weighted by share; its word works in the prompt, Copy makes an editable user copy, and the file
+  is written back exactly as read. O881 reads a user concept as ground parts by weight with its doodads on every
+  ground; keys either reader does not know are kept and written back. The O883 save call is
+  `cindersUserConceptSave` (O881 has `cindersConceptSave(name)`).
+- **Houses from a plain prompt (0141, `cindershouseprompt.h`).** "casa com cama e tocha", "2 houses, L-shape, 2
+  floors", "pequena casa redonda com telhado": square, L or round, small or big, one or two storeys (stone stairs up
+  north, the stairs ground above), beds of two tiles, torches on the north and west walls, a table and a chair when
+  furnished, the roof ground over the top storey. Every wall piece by the map tile audit's wall rule
+  (`cinders_tile::wallPiece`, the door a gap in its run), the door in a straight wall with its outside free. The
+  house tiles stop under the roof: the roof storey of a one-storey house is no house tile. After Apply the borders of
+  each house's ground floor and the ring round it are laid again. The house tiles, door and entry come from the house maker (0070), so the house audit rules
+  hold. Apply registers each house with the next free id and the first town, its rent, tiles, door ids and entry.
+  A house word with no bed, torch or roof word gets beds and a roof; "sem telhado" leaves the roof out.
+- **Monster words (0142, `cindersmonsterword.h`).** Monster names in a plain prompt become spawns: "grass with pig
+  spawn", "floresta com elfos", "3 wolf spawns, level 10". Names from the hunt menu of `cinders_scenarios.json`
+  (bounty_pool.lua) and its pt-BR aliases (`"hunts"` `"aliases"`, `HUNT_ALIASES` of gen_editor_scenarios.py: lobo,
+  urso, porco, elfo, aranha ...); plurals fold. "level N" keeps 0.7-1.3 x N (the 3 nearest when fewer). Spawns by the
+  spawn fill of O850 on the generated walkable tiles, off the floor changes and the edge, 8 apart.
+- **Regenerate one layer (0143, 0144, `cindershunt.h`, `cindershuntlayer.h`).** 0143 gives each layer of a full hunt
+  (O845) its own seed; 0 takes the hunt's seed, so a hunt without them is the hunt it always was. After a full hunt
+  the panel shows ticks Base terrain, Mountain, Tunnels, Stairs, Spawns and "Refazer marcados": the ticked layers get
+  a new seed, the rest keep theirs, the layers drawn on a ticked one move with it (named). Only the cells that differ
+  are written, one undo step; the new spawns replace the area's old ones.
+
+Batch B, shaping tools (the brush bar under the brush size):
+
+- **Rotate selection (0145, `cindersrotate.h`).** "↻ 90°" and "↺ 90°": the selected tiles turned round
+  the selection's centre, per floor. Ticks Chão (ground too), Itens (border and wall pieces to their turned slot,
+  other items by their rotate cycle, the mirror tables of 0065), Bordas (re-border the moved tiles and the ring),
+  Paredes. No border piece is turned: with Bordas the borders of the box and of the ring round it are laid again
+  by the map tile audit's border rule (`cinders_tile::borderize` on our ground table); a tile whose ground or a
+  neighbour's the table does not know goes to the editor's border logic. With Paredes every wall of the box and the
+  ring takes its piece by the audit's wall rule (the exact node of a full brush). A locked tile (0091) or another house's tile refuses the
+  whole turn, named. The selection follows the turn. One undo step.
+- **Mountain brush (0146, `cindersmountain.h`).** Clicks add stroke points, a double-click or "Lay mountain" raises
+  it: the rock face on this floor, the top one floor up. Ramps 1-3 use the plateau rule of 0064 (O744 stairs, every
+  top tile reached); ramps 0 lays the shape with no stairs. Stone or earth cliff faces and lip pieces of pair 83
+  (gen_cliff_art.py, items 44564-44605) when the loaded items have them, else the gravel set; never a bare dark
+  strip. The full hunt (0143) lays the same cliff faces under its floors above and the lip round the top, by the
+  plateau face rule, when the items have pair 83. A stroke beside an old
+  mountain joins it. Size 1-12, organic edge. One undo step a stroke.
+- **Diagonal walls (0147, `cindersdiagwall.h`).** "Diagonal steps": a click sets the start, the next the end. The stair
+  of wall pieces is 4-joined, each piece by the map tile audit's wall rule from its neighbours on the stair and the
+  walls of its family on the map (a door is a gap; a full brush takes its exact node); a brush with "diagonals"
+  pieces in brushes.json lays them on a pure diagonal. "Snap to 45°". Locked and house tiles are skipped and named;
+  an old wall beside the stair takes the piece of its own brush its new neighbour asks for.
+
+**Left.** Houses take the first town; a map
+without towns gets the houses without a town. The mountain brush's top ground has no picker in the bar yet (the
+option `top` takes a ground brush name; without it the default top). Rotate turns per floor, not across floors.
+
+**Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0149, rebased on 0111-0125). The core
+tests pass with `-Werror` and the sanitizers. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and
+the QML passes `qmllint` with no syntax error. Not built on Windows yet; not tried on a map yet.
+
+**Walls and borders (owner follow-up).** The scenes of the cores (houses, rotate, mountain, diagonal stair, full hunt)
+were written as OTBM and run through `audit_map_tiles.py` (orphan borders, wall pieces, doors, roofs), a check of
+the border rule itself and `audit_houses.py`. Before the fix: 2 wall mismatches on the diagonal stair, 4 in the
+houses, 11 roof share findings (the roof marked as house tiles), 40 bare rock edges in the hunt and 20 tiles of the
+rotated block against the border rule. After: none. The core tests hold each case.
+
 ## UI polish (unslop)
 
 Patch 0109 is a polish pass over our own docks and dialogs (`Cinders*.qml`). No feature, layout or core changes.
@@ -1264,8 +1346,10 @@ drawn over the map. "Confirm Vn" writes the shown one in one undo step. "+4" mak
   (at most 16 tries). The border rule (`cinderstilecore.h` borderize) runs over the box and two rings of map tiles
   round it, so the outside edge gets its pieces too, open water included. Each variation is one call, deterministic
   from its seed, safe on its own thread.
-- **File.** `<map folder>/<map name>.concepts/<name>.json`, schema `cinders-concept/1`; the user's data folder
-  (`concepts/`) for a map with no file. Shares, counts and item ids only, never a position.
+- **File.** `<map folder>/<map name>.concepts/<name>.json`, schema `cinders-concept/1` with `"format":
+  "cinders-concept"` and `"version": 1`; the user's data folder (`concepts/`) for a map with no file. Shares, counts
+  and item ids only, never a position. A user concept of O883 in the same folder (`cindersconceptstore.h`) is read
+  too: its grounds by weight, its doodads on every ground; unknown keys are kept and written back.
 - **Editor (0112).** The menu entry is also in Select and the tools hub (hotkey command `cinders_concept_save`).
   Confirm writes through the editor's own placement and borders each changed tile's ring with the editor's border
   logic. Place only on empty tiles, region locks and house tiles hold.

@@ -445,3 +445,60 @@ Cada clique sorteia outra forma. Ctrl+Z volta.
 5. Opções: bordas automáticas, preencher vazios, variar o chão, manter paredes e enfeites, criaturas em piso
    caminhável.
 6. A prévia marca a trilha em laranja e a decoração nova em verde. Variação sorteia outra; Aplicar põe tudo de uma vez.
+
+## Palavras do cenário e ferramentas de forma (O883)
+
+**Criar um conceito novo.**
+
+1. Escreva o prompt no painel de cenário. Uma palavra que o editor não conhece aparece com "(+ criar)".
+2. Escolha no palete o chão ou o item que a palavra deve usar e clique em "(+ criar)".
+3. O conceito fica salvo em `<mapa>.concepts/` ao lado do mapa. Gere de novo: a palavra agora funciona.
+4. "Concepts (Conceitos)" abre o editor. "+ Concept" cria um vazio. As abas Grounds, Doodads, Walls e Creatures
+   são as listas com peso. "Add" põe o que está no palete, "Remove" tira. Conceito da tabela só se copia ("Copy").
+
+**Casas pelo prompt.**
+
+1. Escreva, por exemplo, "grama com 2 casas em L, cama e tocha" ou "casa redonda com telhado, dois andares".
+2. Formas: quadrada, em L, redonda. Tamanho: pequena, grande. Andares: "dois andares" ou "sobrado".
+3. Sem cama, tocha ou telhado no prompt, a casa vem com camas e telhado. "sem telhado" tira o telhado.
+4. "Apply" grava as casas de verdade: tiles de casa, porta, entrada e aluguel, na primeira cidade do mapa.
+5. As paredes usam a peça certa em cada junta (canto, reta, ponta) e a porta fica no meio da parede reta. O telhado
+   não vira tile de casa. As bordas em volta de cada casa são refeitas.
+
+**Monstros pelo prompt.**
+
+1. Escreva o nome do monstro: "floresta com lobos", "3 spawns de aranha, nível 30".
+2. Vale o nome em inglês ou em português (lobo, urso, porco, elfo, aranha, esqueleto, dragão sem acento...).
+3. "nível N" pega só monstros perto do nível N. Os spawns ficam longe das escadas e da borda.
+
+**Refazer uma camada da hunt.**
+
+1. Depois de uma hunt completa, aparecem as marcas Base, Montanha, Túneis, Escadas e Spawns.
+2. Marque só o que quer trocar e clique em "Refazer marcados". O resto fica igual.
+3. Trocar a montanha também mexe nos túneis, escadas e spawns, que ficam em cima dela. O painel avisa.
+
+**Girar a seleção.**
+
+1. Selecione a área. Na barra do pincel, clique "↻ 90°" (horário) ou "↺ 90°" (anti-horário).
+2. Chão, Itens, Bordas e Paredes dizem o que gira e o que é refeito depois. Borda não gira: é refeita na área e
+   no anel em volta pela regra das bordas. Paredes ganham a peça certa de cada junta.
+3. Tile travado ou de outra casa no caminho cancela o giro e o editor diz onde. Ctrl+Z desfaz.
+
+**Pincel de montanha.**
+
+1. Marque "Mountain brush" (Pincel de montanha). Escolha tamanho, rampas (0 = sem escada) e o tipo de penhasco.
+2. Clique no mapa os pontos do traço. Dois cliques, ou "Lay mountain", levanta a montanha: a parede de rocha neste
+   andar e o topo no andar de cima.
+3. Com o pair 83 o penhasco usa as peças de pedra ou terra. Um traço encostado numa montanha velha junta com ela.
+   A hunt completa também põe as faces de penhasco e a borda do topo com o pair 83.
+
+**Parede diagonal.**
+
+1. Marque "Diagonal steps" (Degraus diagonais) e escolha o pincel de parede.
+2. Clique no início e depois no fim. Sai uma escada de peças de parede, cada degrau ligado ao próximo. A parede
+   velha encostada na escada troca para a peça de junta do próprio pincel.
+3. "Snap to 45°" deixa a linha em 45 graus. Tiles travados ou de casa ficam de fora.
+
+Os conceitos salvos da seleção (O881) e os conceitos de palavra ficam na mesma pasta `<mapa>.concepts/` e um lê o
+arquivo do outro. Um conceito salvo da seleção aparece no editor de conceitos só para leitura: "Copy" faz uma cópia
+que dá para mudar.

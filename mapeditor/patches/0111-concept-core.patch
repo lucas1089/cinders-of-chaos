@@ -54,7 +54,7 @@ new file mode 100644
 index 0000000..0b21fdb
 --- /dev/null
 +++ b/editor/core/cindersconcept.h
-@@ -0,0 +1,1280 @@
+@@ -0,0 +1,1365 @@
 +#ifndef CINDERSCONCEPT_H
 +#define CINDERSCONCEPT_H
 +
@@ -74,7 +74,12 @@ index 0000000..0b21fdb
 +//    their density, the kind of each stack (decoration: a doodad brush or a blocking item; loose: the rest), the wall
 +//    brushes with their share, run length and the ids of each wall piece, and the copy guard: the hashes of the 8 x 8
 +//    windows of the source that hold two or more different tiles. No position and no layout is kept.
-+//  - conceptJson() / parseConcept(): the concept as one JSON object ("cinders-concept/1") and back
++//  - conceptJson() / parseConcept(): the concept as one JSON object ("cinders-concept/1", with "format":
++//    "cinders-concept" and "version": 1, the file format the user concepts of O883 share) and back; keys this reader
++//    does not know are kept in `extra` and written back. parseConcept() also reads a user concept file of O883
++//    (cindersconceptstore.h: "format": "cinders-concept", grounds / doodads as [id, weight] rows): each ground id a
++//    ground part by its weight, the doodads stacks of every ground at the file's density; its walls carry no piece
++//    places and stay in `extra`.
 +//  - generate(): a tile plan for the selection's box, only on the mask's tiles: the main ground, then each other ground
 +//    as noise patches of its share at its own scale (smoothed, then grown or shrunk at the edges to the share), pairs
 +//    of grounds that never met in the source kept apart by the main ground, the walls as short runs with the piece
@@ -291,6 +296,7 @@ index 0000000..0b21fdb
 +    std::vector<Adjacent> adjacency;
 +    std::vector<uint64_t> guard;     // sorted hashes of the source's 8 x 8 windows
 +    bool guardCapped = false;
++    cj::Value extra = cj::Value::object(); // keys of another writer (O883's concept editor), kept as they are
 +    std::string error;               // a code of errorText()
 +    bool ok() const { return error.empty(); }
 +
@@ -674,6 +680,8 @@ index 0000000..0b21fdb
 +    using namespace detail;
 +    cj::Value root = cj::Value::object();
 +    root.set("schema", cj::Value::string(kSchema));
++    root.set("format", cj::Value::string("cinders-concept"));
++    root.set("version", cj::Value::number(1));
 +    root.set("name", cj::Value::string(c.name));
 +    root.set("word", cj::Value::string(c.word));
 +    root.set("tiles", cj::Value::number(c.tiles));
@@ -733,8 +741,77 @@ index 0000000..0b21fdb
 +    root.set("guardWindow", cj::Value::number(kGuardWindow));
 +    root.set("guardCapped", cj::Value::boolean(c.guardCapped));
 +    root.set("guard", guard);
++    for (const auto &kv : c.extra.obj)
++        if (!root.has(kv.first)) root.set(kv.first, kv.second);
 +    return cj::dump(root, 1) + "\n";
 +}
++
++namespace detail {
++
++// a user concept file of O883 (cindersconceptstore.h) as a concept: grounds [[id, weight]] become ground parts by
++// weight (largest first), doodads [[id, weight]] single-item stacks on every ground at the file's density
++inline Concept fromUserFile(const cj::Value &root)
++{
++    Concept c;
++    if (root.intOr("version", 1) > 1) { c.error = "schema"; return c; }
++    const std::string key = root.stringOr("key", "");
++    const cj::Value *names = root.get("names");
++    c.name = names && names->isObject() ? names->stringOr("en", key) : key;
++    if (c.name.empty()) c.name = key;
++    c.word = csel::slug(key.empty() ? c.name : key);
++    auto rows = [&](const char *list) {
++        std::vector<cs::Weighted> out;
++        if (const cj::Value *l = root.get(list); l && l->isArray())
++            for (const cj::Value &r : l->arr)
++                if (r.isArray() && r.arr.size() >= 2 && r.arr[0].isNumber()) {
++                    const int id = r.arr[0].asInt(), w = r.arr[1].asInt();
++                    if (id > 0 && id <= 65535 && w > 0) out.push_back({id, w});
++                }
++        return out;
++    };
++    std::vector<cs::Weighted> grounds = rows("grounds");
++    std::stable_sort(grounds.begin(), grounds.end(), [](const cs::Weighted &a, const cs::Weighted &b) { return a.weight > b.weight; });
++    if (grounds.size() > static_cast<size_t>(kMaxGrounds)) grounds.resize(kMaxGrounds);
++    int total = 0;
++    for (const cs::Weighted &g : grounds) total += g.weight;
++    for (const cs::Weighted &g : grounds) {
++        GroundPart p;
++        p.brush = "id:" + std::to_string(g.id);
++        p.ids = {g};
++        p.tiles = g.weight;
++        p.share = static_cast<double>(g.weight) / total;
++        p.clump = 0.5;
++        p.scale = scaleOf(p.clump);
++        c.grounds.push_back(p);
++    }
++    c.tiles = c.groundTiles = total;
++    std::vector<cs::Weighted> doodads = rows("doodads");
++    if (doodads.size() > static_cast<size_t>(kMaxStacksPerGround)) doodads.resize(kMaxStacksPerGround);
++    int dTotal = 0;
++    for (const cs::Weighted &d : doodads) dTotal += d.weight;
++    const double density = std::clamp(root.numberOr("density", 0.05), 0.0, 1.0);
++    for (size_t k = 0; k < c.grounds.size(); ++k)
++        for (const cs::Weighted &d : doodads) {
++            StackPart st;
++            st.ground = static_cast<int>(k);
++            st.ids = {d.id};
++            st.group = "item:" + std::to_string(d.id);
++            st.density = density * d.weight / dTotal;
++            st.tiles = static_cast<int>(st.density * c.grounds[k].tiles + 0.5);
++            c.stacks.push_back(st);
++        }
++    static const char *const used[] = {"format", "version", "key", "names", "grounds", "doodads", "density"};
++    for (const auto &kv : root.obj) {
++        bool u = false;
++        for (const char *n : used) u = u || kv.first == n;
++        if (!u) c.extra.set(kv.first, kv.second);
++    }
++    if (c.word.empty()) c.error = "name";
++    else if (c.grounds.empty()) c.error = "concept";
++    return c;
++}
++
++} // namespace detail
 +
 +// the concept a file holds; error "json" or "schema" or "concept" when it cannot be used
 +inline Concept parseConcept(const std::string &textIn)
@@ -743,7 +820,15 @@ index 0000000..0b21fdb
 +    Concept c;
 +    cj::Value root;
 +    if (!cj::parse(textIn, root) || !root.isObject()) { c.error = "json"; return c; }
++    if (!root.has("schema") && root.stringOr("format", "") == "cinders-concept") return fromUserFile(root);
 +    if (root.stringOr("schema", "") != kSchema) { c.error = "schema"; return c; }
++    static const char *const known[] = {"schema", "format", "version", "name", "word", "tiles", "groundTiles", "edges",
++                                        "grounds", "adjacency", "stacks", "walls", "guardWindow", "guardCapped", "guard"};
++    for (const auto &kv : root.obj) {
++        bool k = false;
++        for (const char *n : known) k = k || kv.first == n;
++        if (!k) c.extra.set(kv.first, kv.second);
++    }
 +    c.name = root.stringOr("name", "");
 +    c.word = csel::slug(root.stringOr("word", c.name));
 +    c.tiles = root.intOr("tiles", 0);

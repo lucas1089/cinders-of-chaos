@@ -1689,6 +1689,24 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor scenario words and shaping tools (O883; the cores cut from mapeditor patches 0140-0147 with 0017, 0040, 0052, 0062, 0064, 0065, 0070, 0095 and 0100, the header part of 0143 applied on the 0052 header)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0017-scenario-panel:cindersscenario.h 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0052-full-hunt-core:cindershunt.h 0062-spawn-fill:cindersspawnfill.h 0064-plateau-raise:cindersplateau.h 0065-mirror-paint:cindersmirror.h 0070-house-maker:cindershousemake.h 0095-wall-fix:cinderswallfix.h 0100-wall-fix-joins:cinderswalljoin.h 0140-concept-core:cindersconceptstore.h 0141-house-prompt-core:cindershouseprompt.h 0142-monster-words-core:cindersmonsterword.h 0144-hunt-layer-core:cindershuntlayer.h 0145-rotate-core:cindersrotate.h 0146-mountain-core:cindersmountain.h 0147-diagonal-wall-core:cindersdiagwall.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          awk -v f=cindershunt.h '/^diff --git /{p = ($0 == "diff --git a/editor/core/" f " b/editor/core/" f)} p' \
+            mapeditor/patches/0143-hunt-layer-seeds.patch > "$d/h.diff"
+          patch --fuzz=0 -s "$d/cindershunt.h" "$d/h.diff"
+          for t in hunt conceptstore houseprompt monsterword huntlayer rotate mountain diagwall; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

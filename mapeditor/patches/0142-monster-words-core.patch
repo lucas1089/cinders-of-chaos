@@ -1,0 +1,357 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Monster words of the scenario prompt core (O883)
+
+Monster names in a prompt ("wolves and bears", "porcos") become spawns
+of the hunt menu's monsters, the level band of the prompt kept, placed
+on the walkable tiles of the scene. Tested by
+mapeditor/tools/monsterword_core_test.cpp.
+
+---
+ editor/core/cindersmonsterword.h | 337 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 337 insertions(+)
+
+diff --git a/editor/core/cindersmonsterword.h b/editor/core/cindersmonsterword.h
+new file mode 100644
+index 0000000..d8ac99c
+--- /dev/null
++++ b/editor/core/cindersmonsterword.h
+@@ -0,0 +1,337 @@
++#ifndef CINDERSMONSTERWORD_H
++#define CINDERSMONSTERWORD_H
++
++// Monster names in a plain scenario prompt become spawns (Cinders of Chaos, map editor, O883): "grass with pig
++// spawn", "floresta com elfos", "3 wolf spawns, level 10".
++//
++//  - the names: the monster menu of the full hunts (the "hunts" section of cinders_scenarios.json, made from our
++//    bounty_pool.lua by server/tools/gen_editor_scenarios.py) and its pt-BR aliases ("hunts" "aliases": porco -> pig,
++//    elfo -> elf ...). A word (or two or three words) is a monster when it is a whole name ("elf scout"), a word of
++//    names ("elf": Elf, Elf Scout, Elf Arcanist; "pig": Vampire Pig) or an alias of one; plurals fold (elves, elfos,
++//    wolves). Spawn words ("spawn", "spawns", "respawn") join them; a number before a monster word asks that many
++//    spawns of it.
++//  - the level band: "level N" / "nível N" keeps the matched monsters within 0.7-1.3 x N (the spawn fill's rule: the
++//    3 nearest by level when fewer lie in it); no level keeps the plain name first (a word that is a whole name takes
++//    only that name), else every match
++//  - placement: cinders_spawnfill::fill() (O850) over the walkable cells of the generated floor (a ground, no item,
++//    no water, no path) less a ring round floor changes and the area's edge: 2-4 creatures a spawn, spawns 8 tiles
++//    apart, radius 3, the density of a full hunt; a spawn count asked makes the target creatures count x 3. Each
++//    monster word places its own spawns, the next word's spawns keep away from the last ones.
++//  - the word map: each monster word with the monsters it took and the creatures placed, for the panel's chips
++// Deterministic: the same prompt, floor, table and seed give the same spawns.
++//
++// Header only, plain C++17 on cindersscenario.h (tokens, O824) and cindersspawnfill.h (O850); no Qt. Tested by
++// mapeditor/tools/monsterword_core_test.cpp.
++
++#include "cindersscenario.h"
++#include "cindersspawnfill.h"
++
++#include <algorithm>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_monsterword {
++
++namespace cs = cinders_scenario;
++namespace csf = cinders_spawnfill;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label chipLabel() { return {"spawn", "spawn"}; }
++
++struct Monster {
++    std::string name;
++    int level = 0;
++};
++
++struct Index {
++    std::vector<Monster> menu;
++    std::map<std::string, std::string> aliases; // normalised pt-BR word -> English word ("porco" -> "pig")
++};
++
++struct Match {
++    std::string word;              // the words as typed (joined by a space)
++    std::vector<Monster> monsters; // level order
++    int spawns = 0;                // asked count, 0 = by density
++    bool exact = false;            // the words are a whole name
++};
++
++struct Parsed {
++    std::vector<Match> matches;
++    int level = 0;
++    std::vector<std::string> rest; // the words left for the scenario prompt
++    std::vector<std::string> spawnWords;
++};
++
++namespace detail {
++
++inline std::vector<std::string> words(const std::string &name)
++{
++    std::vector<std::string> out;
++    for (const std::string &t : cs::tokens(name))
++        if (t != "," && t != "+" && t != "&" && t != ";") out.push_back(t);
++    return out;
++}
++
++// singular forms of a word: wolves -> wolf, elves -> elf, elfos -> elfo, spiders -> spider, porcos -> porco
++inline std::vector<std::string> forms(const std::string &w)
++{
++    std::vector<std::string> out{w};
++    const size_t n = w.size();
++    if (n > 4 && w.compare(n - 3, 3, "ves") == 0) out.push_back(w.substr(0, n - 3) + "f");
++    if (n > 4 && w.compare(n - 3, 3, "ies") == 0) out.push_back(w.substr(0, n - 3) + "y");
++    if (n > 4 && w.compare(n - 2, 2, "es") == 0) out.push_back(w.substr(0, n - 2));
++    if (n > 3 && w.back() == 's') out.push_back(w.substr(0, n - 1));
++    if (n > 3 && w.compare(n - 3, 3, "oes") == 0) out.push_back(w.substr(0, n - 3) + "ao"); // dragoes -> dragao
++    return out;
++}
++
++inline bool isSpawnWord(const std::string &w)
++{
++    return w == "spawn" || w == "spawns" || w == "respawn" || w == "respawns";
++}
++
++inline int smallNumber(const std::string &w)
++{
++    static const std::pair<const char *, int> names[] = {{"one", 1}, {"um", 1}, {"uma", 1}, {"two", 2}, {"dois", 2},
++                                                         {"duas", 2}, {"three", 3}, {"tres", 3}, {"four", 4},
++                                                         {"quatro", 4}, {"five", 5}, {"cinco", 5}};
++    for (const auto &n : names)
++        if (w == n.first) return n.second;
++    if (!w.empty() && w.size() <= 2 && std::all_of(w.begin(), w.end(), [](char c) { return c >= '0' && c <= '9'; })) return std::stoi(w);
++    return 0;
++}
++
++} // namespace detail
++
++// the monsters a run of words names: a whole name first, else a word of names (through the aliases)
++inline std::vector<Monster> lookup(const Index &ix, const std::vector<std::string> &ws, bool *exact)
++{
++    std::vector<Monster> out;
++    if (exact) *exact = false;
++    if (ws.empty()) return out;
++    // whole names: each word in a singular form, an alias turned into its English word
++    auto english = [&](const std::string &w) {
++        std::vector<std::string> fs;
++        for (const std::string &f : detail::forms(w)) {
++            fs.push_back(f);
++            auto it = ix.aliases.find(f);
++            if (it != ix.aliases.end()) fs.push_back(it->second);
++        }
++        return fs;
++    };
++    for (const Monster &m : ix.menu) {
++        const std::vector<std::string> nw = detail::words(m.name);
++        if (nw.size() != ws.size()) continue;
++        bool all = true;
++        for (size_t i = 0; i < ws.size() && all; ++i) {
++            const std::vector<std::string> fs = english(ws[i]);
++            all = std::find(fs.begin(), fs.end(), nw[i]) != fs.end();
++        }
++        if (all) out.push_back(m);
++    }
++    if (!out.empty()) {
++        if (exact) *exact = true;
++        return out;
++    }
++    if (ws.size() != 1 || ws[0].size() < 3) return out;
++    const std::vector<std::string> fs = english(ws[0]);
++    for (const Monster &m : ix.menu)
++        for (const std::string &nw : detail::words(m.name))
++            if (std::find(fs.begin(), fs.end(), nw) != fs.end()) {
++                out.push_back(m);
++                break;
++            }
++    return out;
++}
++
++// levelWords: "level", "nivel", "lvl" ... (the hunt table's); words of the table (joiners, concepts) are never
++// monsters: knownWord(w) says so
++template <typename Known>
++inline Parsed parse(const Index &ix, const std::string &text, const std::vector<std::string> &levelWords, Known knownWord)
++{
++    Parsed p;
++    std::vector<std::string> toks;
++    for (const std::string &t : cs::tokens(text))
++        if (t != "," && t != "+" && t != "&" && t != ";") toks.push_back(t);
++    int pending = 0;
++    bool levelNext = false;
++    for (size_t i = 0; i < toks.size(); ++i) {
++        const std::string &w = toks[i];
++        if (levelNext) {
++            levelNext = false;
++            const int v = detail::smallNumber(w) > 0 && w.size() <= 2 ? detail::smallNumber(w) : 0;
++            bool digits = !w.empty() && w.size() <= 5 && std::all_of(w.begin(), w.end(), [](char c) { return c >= '0' && c <= '9'; });
++            if (digits) {
++                p.level = std::clamp(std::stoi(w), 1, 5000);
++                continue;
++            }
++            if (v > 0) {
++                p.level = v;
++                continue;
++            }
++        }
++        if (std::find(levelWords.begin(), levelWords.end(), w) != levelWords.end()) {
++            levelNext = true;
++            continue;
++        }
++        if (detail::isSpawnWord(w)) {
++            p.spawnWords.push_back(w);
++            continue;
++        }
++        const int num = detail::smallNumber(w);
++        if (num > 0 && i + 1 < toks.size()) {
++            pending = num;
++            continue;
++        }
++        if (knownWord(w)) {
++            p.rest.push_back(w);
++            pending = 0;
++            continue;
++        }
++        // the longest run of words (3, 2, 1) that names monsters
++        bool found = false;
++        for (size_t len = std::min<size_t>(3, toks.size() - i); len >= 1 && !found; --len) {
++            std::vector<std::string> run(toks.begin() + static_cast<long>(i), toks.begin() + static_cast<long>(i + len));
++            bool exact = false;
++            std::vector<Monster> ms = lookup(ix, run, &exact);
++            if (ms.empty()) continue;
++            Match m;
++            for (size_t k = 0; k < run.size(); ++k) m.word += (k ? " " : "") + run[k];
++            m.monsters = ms;
++            m.exact = exact;
++            m.spawns = std::clamp(pending, 0, 20);
++            p.matches.push_back(m);
++            i += len - 1;
++            found = true;
++        }
++        if (!found) p.rest.push_back(w);
++        pending = 0;
++    }
++    // the level band: the spawn fill's rule; else an exact name keeps only its own monster(s)
++    for (Match &m : p.matches) {
++        std::sort(m.monsters.begin(), m.monsters.end(), [](const Monster &a, const Monster &b) {
++            return a.level != b.level ? a.level < b.level : a.name < b.name;
++        });
++        if (p.level > 0) {
++            std::vector<csf::Monster> all;
++            for (const Monster &x : m.monsters) all.push_back({x.name, x.level, 1});
++            csf::Options o;
++            o.targetLevel = p.level;
++            m.monsters.clear();
++            for (const csf::Monster &x : csf::pickPool(all, o)) m.monsters.push_back({x.name, x.level});
++        }
++    }
++    return p;
++}
++
++// ------------------------------------------------------------------ placement
++
++struct Placement {
++    std::vector<csf::Spawn> spawns;            // box coordinates of the floor
++    std::map<std::string, int> creatures;      // by monster name
++    std::vector<std::pair<std::string, int>> perWord; // creatures each monster word placed
++    int total = 0;
++    std::vector<std::string> notes;
++};
++
++struct PlaceOptions {
++    double density = 2.5;   // creatures per 100 walkable tiles, a full hunt's
++    int spacing = 8, radius = 3, perSpawnMin = 2, perSpawnMax = 4;
++    int respawn = 60;
++    int edge = 2;           // tiles off the area's edge
++    uint32_t seed = 1;
++};
++
++// walkable: the floor's cells a creature may stand on; floorChange: cells with stairs, holes, ladders (a ring of 1
++// round them stays free); area: the area cells (the edge ring is kept free)
++inline Placement place(const Parsed &p, int w, int h, const std::vector<uint8_t> &walkable, const std::vector<uint8_t> &floorChange,
++                       const std::vector<uint8_t> &area, const PlaceOptions &o)
++{
++    Placement out;
++    const size_t n = static_cast<size_t>(w) * h;
++    if (walkable.size() != n) {
++        out.notes.push_back("the masks do not match the area");
++        return out;
++    }
++    std::vector<uint8_t> blocked(n, 0);
++    auto inBox = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h; };
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = static_cast<size_t>(y) * w + x;
++            if (!floorChange.empty() && floorChange[i])
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx)
++                        if (inBox(x + dx, y + dy)) blocked[static_cast<size_t>(y + dy) * w + x + dx] = 1;
++            bool nearEdge = false;
++            for (int dy = -o.edge; dy <= o.edge && !nearEdge; ++dy)
++                for (int dx = -o.edge; dx <= o.edge && !nearEdge; ++dx) {
++                    const int ax = x + dx, ay = y + dy;
++                    if (!inBox(ax, ay) || (!area.empty() && !area[static_cast<size_t>(ay) * w + ax])) nearEdge = true;
++                }
++            if (nearEdge) blocked[i] = 1;
++        }
++    int walk = 0;
++    for (size_t i = 0; i < n; ++i) walk += walkable[i] && !blocked[i] ? 1 : 0;
++    const size_t words = p.matches.size();
++    for (size_t k = 0; k < words; ++k) {
++        const Match &m = p.matches[k];
++        if (m.monsters.empty()) {
++            out.notes.push_back(m.word + ": no monster in the level band");
++            out.perWord.push_back({m.word, 0});
++            continue;
++        }
++        csf::Input in;
++        in.w = w;
++        in.h = h;
++        in.walkable = walkable;
++        in.blocked = blocked;
++        for (const Monster &x : m.monsters) in.monsters.push_back({x.name, x.level, 1});
++        csf::Options so;
++        so.targetLevel = 0; // the band is chosen already
++        so.spacing = o.spacing;
++        so.radius = o.radius;
++        so.perSpawnMin = o.perSpawnMin;
++        so.perSpawnMax = o.perSpawnMax;
++        so.respawn = o.respawn;
++        so.seed = o.seed * 2654435761u + static_cast<uint32_t>(k) * 40503u + 1u;
++        // the walkable tiles shared by the words; an asked count sets the target
++        so.density = m.spawns > 0 ? std::max(0.1, m.spawns * 3.0 * 100.0 / std::max(1, walk)) : o.density / std::max<size_t>(1, words);
++        const csf::Result r = csf::fill(in, so);
++        int placed = 0;
++        int spawnsLeft = m.spawns > 0 ? m.spawns : 1 << 20;
++        for (const csf::Spawn &s : r.spawns) {
++            if (spawnsLeft-- <= 0) break;
++            out.spawns.push_back(s);
++            for (const csf::Creature &c : s.creatures) {
++                ++out.creatures[c.name];
++                ++placed;
++                // a later word keeps off these tiles and the spawn's middle
++                blocked[static_cast<size_t>(s.y + c.dy) * w + (s.x + c.dx)] = 1;
++            }
++            for (int dy = -o.spacing / 2; dy <= o.spacing / 2; ++dy)
++                for (int dx = -o.spacing / 2; dx <= o.spacing / 2; ++dx)
++                    if (inBox(s.x + dx, s.y + dy)) blocked[static_cast<size_t>(s.y + dy) * w + s.x + dx] = 1;
++        }
++        if (placed == 0) out.notes.push_back(m.word + ": no room for a spawn");
++        out.perWord.push_back({m.word, placed});
++        out.total += placed;
++    }
++    return out;
++}
++
++inline std::string summary(const Placement &r, bool pt)
++{
++    std::string s;
++    for (const auto &kv : r.creatures) s += (s.empty() ? "" : ", ") + std::to_string(kv.second) + " " + kv.first;
++    if (s.empty()) return pt ? "nenhuma criatura" : "no creature";
++    return (pt ? "spawns: " : "spawns: ") + std::to_string(r.spawns.size()) + " (" + s + ")";
++}
++
++} // namespace cinders_monsterword
++
++#endif

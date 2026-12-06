@@ -1,0 +1,471 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Rotate selection core (O883)
+
+The selected tiles turned 90 degrees round their centre: ground and
+attached items, wall pieces and rotate cycles turned; no border piece
+turns: the borders of the box and its ring are laid again by the map
+tile audit's border rule (a ground the table does not know goes to the
+editor's border logic), the walls by its wall rule; the refusals (a
+locked tile, another house, off the map). Tested by
+mapeditor/tools/rotate_core_test.cpp.
+
+---
+ editor/core/cindersrotate.h | 448 ++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 448 insertions(+)
+
+diff --git a/editor/core/cindersrotate.h b/editor/core/cindersrotate.h
+new file mode 100644
+index 0000000..711bd38
+--- /dev/null
++++ b/editor/core/cindersrotate.h
+@@ -0,0 +1,448 @@
++#ifndef CINDERSROTATE_H
++#define CINDERSROTATE_H
++
++// "Rotate selection (Girar seleção)" of the map editor (Cinders of Chaos, O883): the selected tiles of a floor turned
++// 90, 180 or 270 degrees clockwise round the selection's centre, with the ground and the attached items, then the
++// borders and the walls laid again.
++//
++//  - the box: the selection's bounding box on one floor (the editor runs it on every selected floor); a tile is moved
++//    when it is selected. Its new place: the box turned round its centre, the new box's corner chosen so the centre
++//    stays (an odd turn of a box of even and odd sides moves by half a tile: rounded down)
++//  - ticks: rotate ground too (off: the grounds stay where they are, only the items move); rotate attached items
++//    (border pieces to the turned slot of their set, wall pieces to the slot of their brush with the turned wall
++//    bits, any other item with a rotate cycle, items.otb rotateTo, to the id it turns into: cinders_mirror::Mirror
++//    of patch 0065 does all three; off: the ids stay)
++//  - re-border after: a border piece never turns. Every border piece of the moved tiles and of the ring round them
++//    goes, and the pieces are laid again by the border rule of the map tile audit (cinders_tile::borderPieces, the
++//    12 slots by the 8-neighbour mask, each higher ground of the ground table with its border set, lowest z order
++//    first). A tile whose ground or a neighbour's ground the table does not know is left to the editor's border
++//    logic (Result.reborder). Without a ground table every tile of the ring is left to the editor.
++//  - re-wall after: with the wall tables, every wall piece of the moved tiles and the ring takes the piece of the
++//    audit's wall rule (cinders_tile::wallPiece from its neighbours of the same brush: horizontal, vertical, corner,
++//    pole; a brush with more nodes takes the node of the exact neighbours when it has one); a door is no wall. The
++//    ring tiles that change come back as writes with ring = true
++//  - masks: a target tile that is locked (region locks, 0091) or a house tile of another house refuses the whole
++//    turn (named, nothing moves); a moved house tile keeps its house id
++//  - the tiles the box leaves (a box of unequal sides): their items go; the ground stays when ground is rotated off,
++//    else it is cleared
++// One undo step in the editor. Deterministic, no seed.
++//
++// Header only, plain C++17 on cindersmirror.h (0065) and cinderstilecore.h (0040); no Qt. Tested by
++// mapeditor/tools/rotate_core_test.cpp.
++
++#include "cindersmirror.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_rotate {
++
++namespace cm = cinders_mirror;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline Label menuLabel() { return {"Rotate selection...", "Girar seleção..."}; }
++inline Label groundTick() { return {"Rotate ground too", "Girar o chão também"}; }
++inline Label itemsTick() { return {"Rotate attached items", "Girar os itens presos"}; }
++inline Label borderTick() { return {"Re-border after rotation", "Refazer bordas depois de girar"}; }
++inline Label wallTick() { return {"Re-wall after rotation", "Refazer paredes depois de girar"}; }
++inline Label turnLabel(int quarter)
++{
++    switch (((quarter % 4) + 4) % 4) {
++    case 1: return {"Rotate 90° clockwise", "Girar 90° no sentido horário"};
++    case 2: return {"Rotate 180°", "Girar 180°"};
++    case 3: return {"Rotate 90° counter-clockwise", "Girar 90° no sentido anti-horário"};
++    default: return {"No turn", "Sem giro"};
++    }
++}
++
++struct Tile {
++    bool selected = false;
++    int ground = 0;
++    std::vector<int> items; // bottom to top, the ground not in it
++    int house = 0;
++    bool locked = false;    // a region lock: nothing may be written here
++};
++
++struct Box {
++    int x0 = 0, y0 = 0, w = 0, h = 0, z = 7;
++    std::vector<Tile> tiles; // w * h, reading order
++    // tiles round the box the turn may reach (its turned box can stick out): key y * 65536 + x
++    std::map<long long, Tile> outside;
++    const Tile *at(int x, int y) const
++    {
++        if (x >= x0 && y >= y0 && x < x0 + w && y < y0 + h) return &tiles[static_cast<size_t>(y - y0) * w + (x - x0)];
++        auto it = outside.find(static_cast<long long>(y) * 65536 + x);
++        return it == outside.end() ? nullptr : &it->second;
++    }
++};
++
++struct Options {
++    int quarter = 1;          // clockwise quarter turns: 1 = 90, 2 = 180, 3 = 270 (= 90 counter-clockwise)
++    bool ground = true;
++    bool items = true;
++    bool reborder = true;
++    bool rewall = true;
++    int movedHouse = 0;       // the house of the moved tiles (0: none); another house's tile refuses
++    const cm::Tables *tables = nullptr;                // the wall brushes (bits -> ids) for re-wall
++    const cinders_tile::GroundTable *grounds = nullptr; // the grounds and their border sets for re-border
++};
++
++struct Write {
++    int x = 0, y = 0;
++    bool setGround = false;   // false: leave the ground there
++    int ground = 0;           // 0 with setGround: clear it
++    std::vector<int> items;   // the stack to lay (it replaces the items there)
++    int house = 0;
++    bool fromMove = true;     // false: a tile the box left, or a ring tile
++    bool ring = false;        // a tile round the box whose borders or walls were laid again (setGround false)
++};
++
++struct Result {
++    bool ok = false;
++    int nx0 = 0, ny0 = 0, nw = 0, nh = 0; // the turned box
++    std::vector<Write> writes;
++    std::vector<std::pair<int, int>> reborder; // tiles left to the editor's border logic (grounds the table does not know)
++    std::vector<std::pair<int, int>> rewall;   // tiles with a wall piece after the turn
++    int moved = 0, turnedItems = 0, keptItems = 0, droppedBorders = 0;
++    int rewalled = 0;                          // wall pieces swapped by the re-wall (with the wall tables)
++    std::string refusal;
++};
++
++namespace detail {
++
++inline cm::Transform transformOf(int quarter)
++{
++    switch (((quarter % 4) + 4) % 4) {
++    case 1: return cm::Transform::Turn90;
++    case 2: return cm::Transform::Turn180;
++    case 3: return cm::Transform::Turn270;
++    default: return cm::Transform::Identity;
++    }
++}
++
++inline bool isBorder(const cm::Mirror &mirror, int id) { return mirror.item(id, cm::Transform::Turn180).kind == cm::Kind::Border; }
++
++} // namespace detail
++
++// the wall piece of a brush for a tile whose neighbours of the same brush are n, e, s, w: the map tile audit's rule
++// (cinders_tile::wallPiece: horizontal, vertical, corner, pole) on the brush's nodes (bits north 1, west 2, east 4,
++// south 8: horizontal 6, vertical 9, corner 3, pole 0); a brush with nodes besides those four takes the node of the
++// exact neighbours when it has one. The id stays when it is a variation of the node already.
++inline int wallPieceFor(const cm::WallBrush &brush, int id, bool n, bool e, bool s, bool w)
++{
++    bool full = false;
++    for (int k = 0; k < 16; ++k)
++        if (k != 0 && k != 3 && k != 6 && k != 9 && !brush[static_cast<size_t>(k)].empty()) full = true;
++    const int exact = (n ? 1 : 0) | (w ? 2 : 0) | (e ? 4 : 0) | (s ? 8 : 0);
++    const std::string kind = cinders_tile::wallPiece(n, e, s, w);
++    const int node = kind == "horizontal" ? 6 : kind == "vertical" ? 9 : kind == "corner" ? 3 : 0;
++    const std::vector<int> *ids = &brush[static_cast<size_t>(node)];
++    if (full && !brush[static_cast<size_t>(exact)].empty()) ids = &brush[static_cast<size_t>(exact)];
++    if (ids->empty()) return id;
++    if (std::find(ids->begin(), ids->end(), id) != ids->end()) return id;
++    return ids->front();
++}
++
++// where (x, y) of the box goes: turned round the box centre, the turned box's corner kept on whole tiles
++inline void turnPoint(const Box &b, int quarter, int x, int y, int &ox, int &oy, int &nx0, int &ny0, int &nw, int &nh)
++{
++    const int q = ((quarter % 4) + 4) % 4;
++    const int lx = x - b.x0, ly = y - b.y0;
++    nw = (q % 2) ? b.h : b.w;
++    nh = (q % 2) ? b.w : b.h;
++    // keep the centre: doubled centre 2 * x0 + w - 1 stays, rounded down to whole tiles
++    nx0 = b.x0 + ((b.w - nw) >= 0 ? (b.w - nw) / 2 : -((nw - b.w + 1) / 2));
++    ny0 = b.y0 + ((b.h - nh) >= 0 ? (b.h - nh) / 2 : -((nh - b.h + 1) / 2));
++    int rx = lx, ry = ly;
++    switch (q) {
++    case 1: rx = b.h - 1 - ly; ry = lx; break;      // clockwise (y grows south): north -> east
++    case 2: rx = b.w - 1 - lx; ry = b.h - 1 - ly; break;
++    case 3: rx = ly; ry = b.w - 1 - lx; break;
++    default: break;
++    }
++    ox = nx0 + rx;
++    oy = ny0 + ry;
++}
++
++inline Result rotate(const Box &b, const Options &o, const cm::Mirror &mirror)
++{
++    Result r;
++    const int q = ((o.quarter % 4) + 4) % 4;
++    if (b.w <= 0 || b.h <= 0 || b.tiles.size() != static_cast<size_t>(b.w) * b.h) {
++        r.refusal = "nothing selected";
++        return r;
++    }
++    if (b.w > 512 || b.h > 512) {
++        r.refusal = "the selection spans more than 512 tiles";
++        return r;
++    }
++    const cm::Transform t = detail::transformOf(q);
++    std::map<long long, Write> out; // by target key
++    auto key = [](int x, int y) { return static_cast<long long>(y) * 65536 + x; };
++    int dummyX, dummyY;
++    turnPoint(b, q, b.x0, b.y0, dummyX, dummyY, r.nx0, r.ny0, r.nw, r.nh);
++    // refusals first: a locked target, a house of another
++    for (int y = b.y0; y < b.y0 + b.h; ++y)
++        for (int x = b.x0; x < b.x0 + b.w; ++x) {
++            const Tile *src = b.at(x, y);
++            if (!src || !src->selected) continue;
++            int tx, ty, a, c, d, e;
++            turnPoint(b, q, x, y, tx, ty, a, c, d, e);
++            const Tile *dst = b.at(tx, ty);
++            if (tx < 0 || ty < 0 || tx > 65535 || ty > 65535) {
++                r.refusal = "the turn leaves the map at " + std::to_string(tx) + ", " + std::to_string(ty);
++                return r;
++            }
++            if (dst && dst->locked) {
++                r.refusal = "a locked tile at " + std::to_string(tx) + ", " + std::to_string(ty) + ", " + std::to_string(b.z);
++                return r;
++            }
++            const bool dstMoving = dst && dst->selected && tx >= b.x0 && ty >= b.y0 && tx < b.x0 + b.w && ty < b.y0 + b.h;
++            if (dst && dst->house > 0 && dst->house != o.movedHouse && dst->house != src->house && !dstMoving) {
++                r.refusal = "a tile of house " + std::to_string(dst->house) + " at " + std::to_string(tx) + ", " + std::to_string(ty) + ", "
++                            + std::to_string(b.z);
++                return r;
++            }
++            if (src->locked) {
++                r.refusal = "a locked tile in the selection at " + std::to_string(x) + ", " + std::to_string(y) + ", " + std::to_string(b.z);
++                return r;
++            }
++        }
++    // the moved tiles
++    for (int y = b.y0; y < b.y0 + b.h; ++y)
++        for (int x = b.x0; x < b.x0 + b.w; ++x) {
++            const Tile *src = b.at(x, y);
++            if (!src || !src->selected) continue;
++            int tx, ty, a, c, d, e;
++            turnPoint(b, q, x, y, tx, ty, a, c, d, e);
++            Write w;
++            w.x = tx;
++            w.y = ty;
++            w.house = src->house;
++            if (o.ground) {
++                w.setGround = true;
++                w.ground = src->ground;
++            }
++            for (int id : src->items) {
++                const cm::ItemResult ir = mirror.item(id, o.items ? t : cm::Transform::Identity);
++                // the kind by a half turn: the mirror names no kind for the identity
++                if (o.reborder && detail::isBorder(mirror, id)) {
++                    ++r.droppedBorders;
++                    continue;
++                }
++                if (o.items && ir.kind != cm::Kind::Plain && ir.ok && ir.id != id) ++r.turnedItems;
++                else ++r.keptItems;
++                w.items.push_back(ir.ok ? ir.id : id);
++            }
++            // ground off: the stack of the target keeps its ground, the moved items go on it
++            out[key(tx, ty)] = w;
++            ++r.moved;
++        }
++    // the tiles the turned box leaves
++    for (int y = b.y0; y < b.y0 + b.h; ++y)
++        for (int x = b.x0; x < b.x0 + b.w; ++x) {
++            const Tile *src = b.at(x, y);
++            if (!src || !src->selected || out.count(key(x, y))) continue;
++            Write w;
++            w.x = x;
++            w.y = y;
++            w.fromMove = false;
++            w.setGround = o.ground;
++            w.ground = 0;
++            out[key(x, y)] = w;
++        }
++    // the stacks after the turn: the writes over the tiles of the box and round it
++    struct View {
++        bool exists = false;
++        int ground = 0;
++        std::vector<int> items;
++        int house = 0;
++    };
++    auto viewAt = [&](int x, int y) {
++        View v;
++        const Tile *src = b.at(x, y);
++        auto it = out.find(key(x, y));
++        if (it != out.end()) {
++            v.exists = true;
++            v.ground = it->second.setGround ? it->second.ground : (src ? src->ground : 0);
++            v.items = it->second.items;
++            v.house = it->second.house;
++        } else if (src) {
++            v.exists = src->ground != 0 || !src->items.empty();
++            v.ground = src->ground;
++            v.items = src->items;
++            v.house = src->house;
++        }
++        return v;
++    };
++    std::map<long long, int> ring;
++    for (const auto &kv : out)
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) ring[key(kv.second.x + dx, kv.second.y + dy)] = 1;
++    std::map<long long, View> after;
++    for (const auto &kv : ring) after[kv.first] = viewAt(static_cast<int>(kv.first % 65536), static_cast<int>(kv.first / 65536));
++    auto groundAt = [&](int x, int y) {
++        auto it = after.find(key(x, y));
++        if (it != after.end()) return it->second.ground;
++        const Tile *t = b.at(x, y);
++        return t ? t->ground : 0;
++    };
++    std::map<long long, int> changed;
++    if (o.reborder) {
++        for (auto &kv : after) {
++            View &v = kv.second;
++            const int x = static_cast<int>(kv.first % 65536), y = static_cast<int>(kv.first / 65536);
++            if (!v.exists) {
++                r.reborder.push_back({x, y});
++                continue;
++            }
++            std::vector<int> kept;
++            for (int id : v.items)
++                if (!detail::isBorder(mirror, id)) kept.push_back(id);
++            bool known = o.grounds != nullptr && v.ground != 0 && o.grounds->ofId(v.ground) >= 0;
++            for (int dy = -1; dy <= 1 && known; ++dy)
++                for (int dx = -1; dx <= 1 && known; ++dx) {
++                    const int g = groundAt(x + dx, y + dy);
++                    if (g != 0 && o.grounds->ofId(g) < 0) known = false;
++                }
++            if (!known) {
++                // the editor's border logic lays this tile's borders
++                r.reborder.push_back({x, y});
++                if (kept != v.items) {
++                    v.items = kept;
++                    changed[kv.first] = 1;
++                }
++                continue;
++            }
++            const cinders_tile::GroundTable &gt = *o.grounds;
++            const int own = gt.ofId(v.ground);
++            const int z = gt.grounds[static_cast<size_t>(own)].zorder;
++            std::vector<int> higher;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) {
++                    if (!dx && !dy) continue;
++                    const int g = groundAt(x + dx, y + dy);
++                    const int og = g ? gt.ofId(g) : -1;
++                    if (og >= 0 && og != own && gt.grounds[static_cast<size_t>(og)].zorder > z && !gt.grounds[static_cast<size_t>(og)].border.empty() &&
++                        std::find(higher.begin(), higher.end(), og) == higher.end())
++                        higher.push_back(og);
++                }
++            std::sort(higher.begin(), higher.end(), [&](int a2, int b2) {
++                const int za = gt.grounds[static_cast<size_t>(a2)].zorder, zb = gt.grounds[static_cast<size_t>(b2)].zorder;
++                return za != zb ? za < zb : a2 < b2;
++            });
++            std::vector<int> pieces;
++            for (int og : higher) {
++                auto is = [&](int dx, int dy) {
++                    const int g = groundAt(x + dx, y + dy);
++                    return g != 0 && gt.ofId(g) == og;
++                };
++                for (const std::string &piece :
++                     cinders_tile::borderPieces(is(0, -1), is(1, 0), is(0, 1), is(-1, 0), is(1, -1), is(-1, -1), is(1, 1), is(-1, 1))) {
++                    const int id = gt.grounds[static_cast<size_t>(og)].slots[static_cast<size_t>(cinders_tile::borderSlot(piece))];
++                    if (id > 0) pieces.push_back(id);
++                }
++            }
++            std::vector<int> items = pieces;
++            items.insert(items.end(), kept.begin(), kept.end());
++            if (items != v.items) {
++                v.items = items;
++                changed[kv.first] = 1;
++            }
++        }
++    }
++    if (o.rewall && o.tables) {
++        // id -> brush, bits of the wall tables
++        std::map<int, std::pair<int, int>> wallOf;
++        for (size_t bi = 0; bi < o.tables->walls.size(); ++bi)
++            for (int s = 0; s < 16; ++s)
++                for (int id : o.tables->walls[bi][static_cast<size_t>(s)])
++                    if (id > 0 && !wallOf.count(id)) wallOf[id] = {static_cast<int>(bi), s};
++        auto brushAt = [&](int x, int y) {
++            auto it = after.find(key(x, y));
++            const std::vector<int> *items = nullptr;
++            if (it != after.end()) items = &it->second.items;
++            else if (const Tile *t = b.at(x, y)) items = &t->items;
++            if (items)
++                for (int id : *items) {
++                    auto w = wallOf.find(id);
++                    if (w != wallOf.end()) return w->second.first;
++                }
++            return -1;
++        };
++        std::map<long long, std::vector<int>> next;
++        for (auto &kv : after) {
++            const int x = static_cast<int>(kv.first % 65536), y = static_cast<int>(kv.first / 65536);
++            std::vector<int> items = kv.second.items;
++            bool any = false;
++            for (int &id : items) {
++                auto w = wallOf.find(id);
++                if (w == wallOf.end()) continue;
++                const int bi = w->second.first;
++                const int nid = wallPieceFor(o.tables->walls[static_cast<size_t>(bi)], id, brushAt(x, y - 1) == bi, brushAt(x + 1, y) == bi,
++                                             brushAt(x, y + 1) == bi, brushAt(x - 1, y) == bi);
++                if (nid != id) {
++                    id = nid;
++                    any = true;
++                    ++r.rewalled;
++                }
++                r.rewall.push_back({x, y});
++                break;
++            }
++            if (any) next[kv.first] = items;
++        }
++        for (auto &kv : next) {
++            after[kv.first].items = kv.second;
++            changed[kv.first] = 1;
++        }
++    } else if (o.rewall) {
++        for (const auto &kv : out)
++            for (int id : kv.second.items)
++                if (mirror.item(id, cm::Transform::Turn180).kind == cm::Kind::Wall) {
++                    r.rewall.push_back({kv.second.x, kv.second.y});
++                    break;
++                }
++    }
++    for (const auto &kv : changed) {
++        const View &v = after[kv.first];
++        auto it = out.find(kv.first);
++        if (it != out.end()) {
++            it->second.items = v.items;
++            continue;
++        }
++        Write w;
++        w.x = static_cast<int>(kv.first % 65536);
++        w.y = static_cast<int>(kv.first / 65536);
++        w.fromMove = false;
++        w.ring = true;
++        w.items = v.items;
++        w.house = v.house;
++        out[kv.first] = w;
++    }
++    for (const auto &kv : out) r.writes.push_back(kv.second);
++    r.ok = true;
++    return r;
++}
++
++inline std::string summary(const Result &r, bool pt)
++{
++    if (!r.ok) return (pt ? "Giro recusado: " : "Rotation refused: ") + r.refusal;
++    auto count = [](size_t n, const char *one, const char *many) { return std::to_string(n) + " " + (n == 1 ? one : many); };
++    const size_t moved = static_cast<size_t>(r.moved), turned = static_cast<size_t>(r.turnedItems);
++    if (pt)
++        return count(moved, "piso girado, ", "pisos girados, ") + count(turned, "item virado, ", "itens virados, ")
++               + count(r.rewall.size(), "parede para refazer", "paredes para refazer");
++    return count(moved, "tile turned, ", "tiles turned, ") + count(turned, "item turned, ", "items turned, ")
++           + count(r.rewall.size(), "wall to fix", "walls to fix");
++}
++
++} // namespace cinders_rotate
++
++#endif

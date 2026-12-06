@@ -4,7 +4,8 @@
 // learned; four seeds make four different plans in an oval of open water, each with the source's ground shares and
 // densities within tolerance, nothing off the mask, no 8 x 8 window of the source, moss and mud kept apart as in the
 // source, borders on the new grounds and on the water round them; the JSON round trip, the guard forcing a new try,
-// the same plans from worker threads, the errors, the names and the English and pt-BR texts.
+// the same plans from worker threads, the errors, the names and the English and pt-BR texts; a user concept file of
+// O883 (cindersconceptstore.h) read with its unknown keys kept.
 
 #include "cindersconcept.h"
 
@@ -465,6 +466,39 @@ static void testJson(const C::Concept &c)
     CHECK(bad.ok() && bad.grounds[0].ids.size() == 1 && bad.stacks.empty() && bad.adjacency.empty(), "bad parts are dropped");
 }
 
+// a user concept file of O883's concept editor (cindersconceptstore.h) in the same <map>.concepts/ folder
+static void testUserFile()
+{
+    const std::string user =
+        "{\"format\": \"cinders-concept\", \"version\": 1, \"key\": \"abandoned\", \"kind\": \"patch\", "
+        "\"names\": {\"en\": \"abandoned\", \"pt\": \"abandonadas\"}, \"words\": [\"abandoned\", \"abandonadas\"], "
+        "\"grounds\": [[GROUND_A, 1], [GROUND_B, 3]], \"doodads\": [[2250, 2], [2251, 2]], \"walls\": [[1025, 1]], "
+        "\"creatures\": [], \"density\": 0.1, \"share\": 0.3, \"width\": 3, \"colour\": \"#808080\", \"future\": 7}";
+    std::string text = user;
+    text.replace(text.find("GROUND_A"), 8, std::to_string(GRASS));
+    text.replace(text.find("GROUND_B"), 8, std::to_string(MOSS));
+    const C::Concept c = C::parseConcept(text);
+    CHECK(c.ok(), "user file read: " + c.error);
+    CHECK(c.word == "abandoned" && c.name == "abandoned", "user file name");
+    CHECK(c.grounds.size() == 2 && c.grounds[0].ids[0].id == MOSS && c.grounds[1].ids[0].id == GRASS, "user grounds by weight");
+    CHECK(c.grounds.size() == 2 && c.grounds[0].share > 0.74 && c.grounds[0].share < 0.76, "user ground share");
+    CHECK(c.stacks.size() == 4 && c.stacks[0].density > 0.049 && c.stacks[0].density < 0.051, "user doodads on every ground");
+    CHECK(c.extra.has("walls") && c.extra.has("kind") && c.extra.has("words") && c.extra.has("future"), "user keys kept");
+    const std::string json = C::conceptJson(c);
+    CHECK(json.find("\"format\": \"cinders-concept\"") != std::string::npos && json.find("\"future\": 7") != std::string::npos,
+          "written with the shared format and the kept keys");
+    const C::Concept back = C::parseConcept(json);
+    CHECK(back.ok() && back.extra.has("future") && back.grounds.size() == 2, "the learned file keeps the kept keys");
+    const ct::GroundTable table = makeTable();
+    C::Options o;
+    o.seed = 2;
+    CHECK(C::generate(c, makeArea(20, 16), &table, o).ok, "a user concept makes variations");
+    CHECK(C::parseConcept("{\"format\": \"cinders-concept\", \"version\": 2, \"key\": \"x\"}").error == "schema", "newer user file");
+    CHECK(C::parseConcept("{\"format\": \"cinders-concept\", \"key\": \"deco\", \"kind\": \"decoration\", \"doodads\": [[2250, 1]]}").error
+              == "concept",
+          "a user file with no ground");
+}
+
 static void testErrors(const Source &s, const C::Concept &c)
 {
     std::vector<csel::Tile> few(s.tiles.begin(), s.tiles.begin() + 10);
@@ -506,6 +540,7 @@ int main()
         testJson(c);
         testErrors(s, c);
     }
+    testUserFile();
     if (fails) {
         std::printf("%d failure(s)\n", fails);
         return 1;
