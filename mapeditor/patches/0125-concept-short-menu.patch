@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Save concept on the short right-click menu
+
+The short right-click menu of 0120 builds its rows from one registry.
+O881 (0111-0112) put "Save concept..." on the full menu; this adds it
+to the short menu as well, in the selection group after Auto-organize,
+with the hotkey command cinders_concept_save for the key on the right.
+A click runs the same request as the full menu's entry.
+---
+ editor/map/mapview_cindersctxmenu.cpp  | 1 +
+ editor/qml/components/MapWorkspace.qml | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/editor/map/mapview_cindersctxmenu.cpp b/editor/map/mapview_cindersctxmenu.cpp
+index 6ead30a..2db3a4c 100644
+--- a/editor/map/mapview_cindersctxmenu.cpp
++++ b/editor/map/mapview_cindersctxmenu.cpp
+@@ -36,6 +36,7 @@ ccm::Registry cindersContextRegistry()
+     r.add({"artisanBeautiful", ccm::Group::Selection, "Beautiful artisanal borders", "Bordas artesanais bonitas", "\xE2\x89\x8B", "", "", 46}); // 0123
+     r.add({"artisanMountain", ccm::Group::Selection, "Beautiful borders (mountain)", "Bordas bonitas (montanha)", "\xE2\x96\xB2", "", "", 47}); // 0123
+     r.add({"organize", ccm::Group::Selection, "Auto-organize selection", "Auto-organizar sele\xC3\xA7\xC3\xA3o", "\xE2\x96\xA4", "", "", 70, true}); // 0124
++    r.add({"conceptSave", ccm::Group::Selection, "Save concept", "Salvar conceito", "\xE2\x9C\xA6", "cinders_concept_save", "", 72, true}); // 0125 (O881)
+     return r;
+ }
+ 
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index c648984..fd4c3e5 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -222,6 +222,7 @@ Item {
+             case "eraseTop": workspace.app.showToast("Erased " + mapView.eraseTopLayer() + " top items."); break;
+             case "wfcFill": cindersHoleFillBar.start(); break;
+             case "organize": workspace.cindersOrganizeRequested(); break;
++            case "conceptSave": workspace.cindersConceptSaveRequested(); break;
+             case "artisanBeautify":
+             case "artisanBeautiful":
+             case "artisanMountain": {

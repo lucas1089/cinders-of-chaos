@@ -403,3 +403,45 @@ cópias novas com ruído, cada uma diferente.
 7. "Confirm Vn" (Confirmar Vn) grava a escolhida, com bordas, num só Ctrl+Z. "+4" faz mais quatro. O x ou Esc cancela.
 
 "Só em tiles vazios", travas de região e tiles de casa são respeitados.
+
+## Menu do botão direito e ferramentas de arrumação (O882)
+
+**Menu curto.** O botão direito no mapa abre um menu curto. No topo vem "Tile (x, y, z)" e uma engrenagem.
+
+1. Com seleção, aparecem Copiar, Recortar, Girar 90°, Bordas na seleção, as bordas artesanais, o WFC, o Auto-organizar
+   e Apagar. Arrastar com o botão esquerdo move a seleção.
+2. Sem seleção, aparecem a ferramenta de seleção (C), a varinha mágica (W), Propriedades do piso, Pegar pincel,
+   Selecionar raw, Selecionar raw do chão, Preencher área aqui (Shift+F), Bordas em volta, Copiar coordenada e Apagar
+   a camada de cima.
+3. A engrenagem abre "Visible items". Marque ou desmarque cada entrada, escolha o idioma (EN ou pt-BR) e clique em
+   Done. A escolha fica salva no editor.
+4. "All actions..." abre o menu completo de antes.
+
+**Varinha mágica.** Botão direito no chão, "Varinha mágica aqui", ou W com o mouse em cima. Seleciona a área ligada do
+mesmo chão. Na engrenagem: "Mesma família de chão" junta as variações do pincel; "Incluir a decoração em cima" pega os
+pisos com árvore ou pedra. Parede e porta param a seleção.
+
+**WFC num buraco.**
+
+1. Selecione o buraco vazio e um pouco do chão em volta.
+2. Botão direito, "Auto-completar com WFC na seleção". O preenchimento aparece em rosa.
+3. Na barra em cima do mapa: Confirmar põe tudo de uma vez (Ctrl+Z desfaz), Variação sorteia outro, Cancelar apaga a
+   prévia. As bordas se ajustam sozinhas na emenda.
+
+**Bordas artesanais.** Selecione a borda entre dois chãos e escolha no botão direito:
+
+- Bordas artesanais bonitas: a borda fica irregular, sem trecho reto longo, com a mesma área.
+- Embelezar bordas artesanais: só suaviza.
+- Bordas bonitas (montanha): o mesmo para a beira de rocha ou montanha.
+
+Cada clique sorteia outra forma. Ctrl+Z volta.
+
+**Auto-organizar.**
+
+1. Selecione a área e escolha "Auto-organizar seleção..." no botão direito.
+2. Escolha o padrão: Trilha + margem, Clareira / praça ou Simétrico / parede.
+3. O quadrado 3x3 puxa a decoração para um lado; o meio junta no centro; outro clique desliga.
+4. "Gerar trilha caminhável": eixo, curvatura, chão, largura e margem.
+5. Opções: bordas automáticas, preencher vazios, variar o chão, manter paredes e enfeites, criaturas em piso
+   caminhável.
+6. A prévia marca a trilha em laranja e a decoração nova em verde. Variação sorteia outra; Aplicar põe tudo de uma vez.
