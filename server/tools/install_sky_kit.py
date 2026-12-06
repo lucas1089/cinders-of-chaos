@@ -5,8 +5,8 @@ base server: items.otb and items.xml, so the area generator's sky themes and the
 usage: python3 -I install_sky_kit.py DATA_DIR [--dry-run] [--table CSV] [--wire CSV]
 
 The rows come from the table of client/tools/sprites/gen_sky_kit.py (default client/tools/sprites/art_import/sky_kit.csv; the
-pictures come from the kit on the machine that builds the pair, nothing of it is read here): client ids 46232..46362, appended to
-pair 104 after the 46,231 items of pair 103, server id = client id + 4000 (50232..50362). The kinds of the table:
+pictures come from the kit on the machine that builds the pair, nothing of it is read here): client ids 46232..46386, appended to
+pair 104 after the 46,231 items of pair 103, server id = client id + 4000 (50232..50386). The kinds of the table:
   ground   items.otb group 1 (GROUND), speed 100: the marble terrace, the meander path, the withered grass, the olive floor,
            the cloud
   void     a ground that blocks (group 1, SOLID): the dusk sky void
@@ -44,7 +44,7 @@ DEFAULT_TABLE = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', '
 DEFAULT_WIRE = os.path.join(ROOT, 'server', 'data', 'items', 'item_wire_skykit.csv')
 XML_BEGIN = '\t<!-- Chaos sky island kit pieces of pair 104 (server/tools/install_sky_kit.py, do not edit by hand) -->\n'
 XML_END = '\t<!-- end of the Chaos sky island kit pieces of pair 104 -->\n'
-FIRST_CLIENT, LAST_CLIENT = 46232, 46362
+FIRST_CLIENT, LAST_CLIENT = 46232, 46386
 SERVER_OFFSET = 4000
 SOLID, MISSILE, PATH, ONTOP, ANIM = 1, 2, 4, 1 << 13, 1 << 24
 KINDS = ('ground', 'void', 'border', 'solid', 'flat')

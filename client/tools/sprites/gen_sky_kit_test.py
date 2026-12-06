@@ -66,8 +66,8 @@ def pack_words():
 def test_repo():
     rows = G.read_table()
     ok(G.table_errors(rows) == [], 'the committed table holds its rules: %s' % G.table_errors(rows)[:3])
-    ok(len(rows) == 131 and rows[0]['client_id'] == '46232' and rows[-1]['client_id'] == '46362', '131 items at 46232..46362')
-    ok(rows[0]['server_id'] == '50232' and rows[-1]['server_id'] == '50362', 'server ids 50232..50362')
+    ok(len(rows) == 155 and rows[0]['client_id'] == '46232' and rows[-1]['client_id'] == '46386', '155 items at 46232..46386')
+    ok(rows[0]['server_id'] == '50232' and rows[-1]['server_id'] == '50386', 'server ids 50232..50386')
     ok(G.FIRST == G.EXPECT_ITEMS + 1 == 46232 and G.PAIR == 104, 'appended after the 46,231 items of pair 103, joins pair 104')
     ok(G.PAIR103_DAT_MD5 == '68d1875ac8441436e7c5dea75e26ac1c', 'build takes the pair 103 dat only')
     ok(G.check(quiet=True) == 0, 'check passes on the repository')
@@ -86,7 +86,7 @@ def test_repo():
     kinds = {}
     for r in rows:
         kinds[r['kind']] = kinds.get(r['kind'], 0) + 1
-    ok(kinds == {'ground': 5, 'void': 1, 'border': 57, 'solid': 64, 'flat': 4}, 'the kinds: %s' % kinds)
+    ok(kinds == {'ground': 5, 'void': 1, 'border': 81, 'solid': 64, 'flat': 4}, 'the kinds: %s' % kinds)
     fams = {}
     for r in rows:
         fams[r['family']] = fams.get(r['family'], 0) + 1
@@ -97,8 +97,8 @@ def test_repo():
     rafts = [r for r in rows if r['family'] == 'kit_raft']
     ok([(r['w'], r['h']) for r in rafts] == [('5', '4'), ('4', '4')], 'a raft of W x H cells is one W + 2 x H + 2 item')
     ok(all(r['treat'] for r in rows if r['family'] == 'kit_ruin'), 'every ruin carries a treatment')
-    ok(all(r['treat'].startswith('grain:') for r in rows if r['kind'] in ('ground', 'void', 'border') or r['family'] in ('kit_cliff', 'kit_raft')),
-       'grounds, edges, cliffs and rafts carry the grain (O887)')
+    ok(all(r['treat'].startswith(('grain:', 'lip:')) for r in rows if r['kind'] in ('ground', 'void', 'border') or r['family'] in ('kit_cliff', 'kit_raft')),
+       'grounds, edges, cliffs and rafts carry the grain (O887; a lip the grain of its O857 shape)')
     ok(not any(r['treat'] for r in rows if r['family'] == 'kit_decor'), 'the props keep their pictures')
 
 
@@ -178,7 +178,8 @@ SYN = dict(GROUNDS=[('kit_marble', 'ashen marble terrace', 'terrace')],
                   ('statue_deity', 'solid', 'figure', 'statue of a forgotten deity', 0)],
            RUINS=[('statue_deity_toppled', 'statue_deity', 'solid', 'figure', 'toppled deity statue',
                    'topple;crack:16:4;scorch:17:0.25')],
-           RAFTS=[('cloud_raft_2x2', 2, 2, 'small cloud raft')])
+           RAFTS=[('cloud_raft_2x2', 2, 2, 'small cloud raft')],
+           SHAPED=[('kit_marble', 'sky_cloud', 'test lip')])
 RAFT_PIECES = ['raft_nw', 'raft_ne', 'raft_sw', 'raft_se']
 
 
@@ -276,7 +277,7 @@ def test_kit_and_pair():
         ok(any('digests' in e for e in G.table_errors(bad, first=102)), 'a kit sprite name in src_ids is refused')
         bad = [dict(r, src_ids=byk0['kit_lantern']['src_ids']) if r['key'] == 'kit_statue_deity_toppled' else r for r in rows]
         ok(any('ruin' in e for e in G.table_errors(bad, first=102)), 'a ruin on another sprite is refused')
-        ok(len(rows) == 1 + 1 + 19 + 2 + 2 + 1 + 1, 'one row per choice: %d' % len(rows))
+        ok(len(rows) == 1 + 1 + 19 + 2 + 2 + 1 + 1 + 12, 'one row per choice: %d' % len(rows))
         ok(G.table_errors(rows, first=102) == [], 'the synthetic table holds the rules: %s' % G.table_errors(rows, 102))
         byk = {r['key']: r for r in rows}
         mb, vd, ln, raft = byk['kit_marble'], byk['kit_void'], byk['kit_lantern'], byk['kit_cloud_raft_2x2']
@@ -294,12 +295,43 @@ def test_kit_and_pair():
         tp = G.row_frames(src, cat, byk['kit_statue_deity_toppled'])[(0, 0, 0)]
         ys, xs = np.nonzero(tp[..., 3] > 0)
         ok(xs.max() - xs.min() > ys.max() - ys.min(), 'the toppled statue lies on its side')
+        # the lips (owner 2026-12-06): the O857 shapes in the colours of the ground they border
+        lips = [r for r in rows if G.lip_of(r)]
+        ok(len(lips) == 12 and [r['piece'] for r in lips] == ['lip_' + n for n in G.LIP]
+           and all(r['src_ids'] == mb['src_ids'] and r['kind'] == 'border' for r in lips),
+           'the lip rows: 12 pieces in the planner\'s order, on the ground\'s kit sprites')
+        gf = G.ground_frames(src, cat, lips[0])
+        gcols = {tuple(c) for a in gf.values() for c in a[a[..., 3] == 255][:, :3]}
+        des = []
+        for r in lips:
+            lf = G.row_frames(src, cat, r)
+            a = lf[(0, 0, 0)]
+            des.append(G.lip_delta_e(lf, gf))
+            ok(set(np.unique(a[..., 3]).tolist()) <= {0, 255} and (a[..., 3] > 0).any() and not (a[..., 3] > 0).all(),
+               '%s: hard alpha, a shape, not a full tile' % r['key'])
+            ok({tuple(c) for c in a[a[..., 3] == 255][:, :3]} <= gcols, '%s: every colour a colour of its ground' % r['key'])
+            ok(G.picture_problems(lf, r) == [], '%s: the picture rules' % r['key'])
+        ok(max(des) <= G.LIP_DELTA_E, 'each lip\'s mean colour within %.1f delta E of its ground (%s)'
+           % (G.LIP_DELTA_E, ', '.join('%.1f' % d for d in des)))
+        vf = G.row_frames(src, cat, vd)
+        ok(G.lip_delta_e(G.row_frames(src, cat, lips[0]), vf) > G.LIP_DELTA_E, 'a lip against another ground is told apart')
+        ok(len(G.lip_ramp(gf)) == G.LIP_STEPS and list(G.luma(G.lip_ramp(gf))) == sorted(G.luma(G.lip_ramp(gf))),
+           'the ramp: LIP_STEPS colours, shadow to light')
+        refused(lambda: G.parse_treat('lip:sky_nothing:n'), 'a lip of an unknown shape')
+        refused(lambda: G.parse_treat('lip:sky_cloud:x'), 'a lip of an unknown piece')
         open(ids, 'w').write(G.ids_text(rows))
         open(wire, 'w').write(G.wire_text(rows))
         ok('["kit_lantern"] = {id = 4125, w = 1, h = 1, group = "decor", family = "kit_decor", piece = "lantern", walk = false, '
            'lit = true, phases = 8}' in G.ids_text(rows), 'the ids file: key, id, size, walk, lit, phases: %s' % G.ids_text(rows))
         ok(G.wire_text(rows) == 'server,client,animation,group\n4125,125,1,\n', 'the wire table: the animated row only')
         ok(G.check(src, quiet=True, spec=spec, sums=sums, ids=ids, wire=wire, first=102) == 0, 'check --src on the kit')
+        old_de = G.LIP_DELTA_E
+        G.LIP_DELTA_E = 0.01
+        try:
+            ok(G.check(src, quiet=True, spec=spec, sums=sums, ids=ids, wire=wire, first=102) == 1,
+               'check --src fails a lip off its ground\'s colour')
+        finally:
+            G.LIP_DELTA_E = old_de
         recs, items, outfits, effects, missiles = synthetic_pair()
         dat, spr = c.pair(recs, items, outfits, effects, missiles)
         md5 = G.md5_of(dat)

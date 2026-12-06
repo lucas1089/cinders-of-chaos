@@ -28002,8 +28002,9 @@ before, except the three examples with the opt-in fields: highland_hunt, hollowg
   (`open_ok`). Every walkable tile is reached on every floor; the map tile and look audits are clean on the sky highland
   (highland_hunt with biome sky_isle) at pair 104. Every ground to ground contact in view carries a border piece on one of its
   two tiles (`area_plan_plateau_test.py` counts them: 0; the compile's own count is in its result, `borders`): the kit has no
-  edge set for its cloud and its meander path, so areagen_config.lua `skykit` closes them with our O857 12-piece lips
-  (`sky_cloud_lip`, `sky_rot_lip`) at pair 104 only. No foot shadow piece exists in the kit or our art, so none is laid.
+  edge set for its cloud and its meander path, so areagen_config.lua `skykit` closes them with lips of their own colour
+  (`kit_cloud_lip` 50363-50374, `kit_goldpath_lip` 50375-50386: the O857 cloud and marble border shapes recoloured to the
+  ramp of the kit ground, gen_sky_kit.py SHAPED) at pair 104 only. No foot shadow piece exists in the kit or our art, so none is laid.
   Below 104 or in any other biome nothing changes.
 - **Not done.** Ramps on west and north facing edges (no stone stairs up east or south in the base items; the stock
   ramps of those headings are other art, not checked on a render). The cliff pieces of O746 are not in a built pair yet
@@ -42259,8 +42260,8 @@ tochas da biblioteca"; client/MANIFEST.md "Library nature (O880)"): 200 items ap
 ## Sky island kit (O885) (`install_sky_kit.py` step `skykit`, step `skykitwire`, areagen_config.lua `skykit`, client pair 104)
 
 A purchased 32 px sky island kit, recoloured by code to the ruined heaven of O857 (client/MANIFEST.md "Sky island kit
-(O885)", the pack in docs/CREDITS.md): 131 items appended to pair 104 after the 46,231 items of pair 103, client ids 46232 to
-46362, server ids 50232 to 50362 (client id + 4000). No picture, no pack name and no file of the kit is in git: the table
+(O885)", the pack in docs/CREDITS.md): 155 items appended to pair 104 after the 46,231 items of pair 103, client ids 46232 to
+46386, server ids 50232 to 50386 (client id + 4000). No picture, no pack name and no file of the kit is in git: the table
 `client/tools/sprites/art_import/sky_kit.csv` and its sums hold the choice. The kit never goes to a web service or a
 generator and is never used for training.
 
@@ -42268,7 +42269,8 @@ generator and is never used for training.
   cloud rim 50238-50256, the grass edge 50257-50275, the olive edge 50276-50294 (12 planner pieces and 7 extra each), cliff
   pieces 50295-50314, props 50315-50348 (altar 50315 and lantern 50326 lit, the fountain 50329, banners, light bridges, the
   thread, ferrymen 50337-50344, dock bells 50345-50348), ruined props 50349-50360 made by code (cracked, snapped and scorched
-  columns, toppled and cracked statues, ruined steps, burnt trees), cloud rafts 50361 (3 x 2 cells) and 50362 (2 x 2).
+  columns, toppled and cracked statues, ruined steps, burnt trees), cloud rafts 50361 (3 x 2 cells) and 50362 (2 x 2), the cloud lip 50363-50374 and the meander path lip
+  50375-50386 (12 planner pieces each, made by code: the O857 border shapes in the ramp of their kit ground).
 - **Install.** Step `skykit` (`tools/install_sky_kit.py`, right after `librarynature`) writes the items.otb nodes (ground,
   void, border = ONTOP order 1, solid = SOLID | PATH, flat = walkable; light from the table) and an items.xml block between
   markers (names "sky isle ..."; decor, not loot). Behind `client_pair.PAIR_SKY_KIT` = 104: below it the step warns and

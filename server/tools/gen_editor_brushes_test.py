@@ -259,9 +259,11 @@ class SkyKit(unittest.TestCase):
         self.assertLess(self.grounds['cinders sky isle dusk sky void']['zorder'], 1000, 'the void under the stock dirt')
 
     def test_edge_sets(self):
-        self.assertEqual(sorted(self.borders), ['cinders_kit_cliff', 'cinders_kit_cloud_rim', 'cinders_kit_grass_edge',
+        self.assertEqual(sorted(self.borders), ['cinders_kit_cliff', 'cinders_kit_cloud_lip', 'cinders_kit_cloud_rim',
+                                                'cinders_kit_goldpath_lip', 'cinders_kit_grass_edge',
                                                 'cinders_kit_olive_edge'])
-        for key in ('cinders_kit_cloud_rim', 'cinders_kit_grass_edge', 'cinders_kit_olive_edge'):
+        for key in ('cinders_kit_cloud_lip', 'cinders_kit_cloud_rim', 'cinders_kit_goldpath_lip',
+                    'cinders_kit_grass_edge', 'cinders_kit_olive_edge'):
             arr = self.borders[key]
             self.assertEqual((len(arr), arr[0], len(set(arr[1:]))), (13, 0, 12), key)
             for slot, i in zip(g.SLOTS, arr[1:]):
@@ -301,7 +303,7 @@ class SkyKit(unittest.TestCase):
         self.assertEqual(sorted(t['terrain']['Cinders sky kit'] + t['raw']['Cinders sky kit objects'] +
                                 t['raw']['Cinders sky kit cliff'] + t['raw']['Cinders sky kit border pieces']),
                          sorted(self.by_id))
-        self.assertEqual(len(t['raw']['Cinders sky kit border pieces']), 57)
+        self.assertEqual(len(t['raw']['Cinders sky kit border pieces']), 81)
         self.assertEqual(len(t['raw']['Cinders sky kit cliff']), 20)
 
 

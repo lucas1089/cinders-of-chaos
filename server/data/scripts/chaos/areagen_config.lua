@@ -390,11 +390,12 @@ return {
 			kit_grass = {z = 3560, grounds = {{50234, 1}}}
 		},
 		borders = {
-			-- the cloud and the meander path have no edge of their own in the kit: our 12 pieces of the O857 cloud and the
-			-- gilded floor close them on the floors below (every ground to ground contact carries a set, owner 2026-12-06)
+			-- the cloud and the meander path have no edge of their own in the kit: lips of their own colour close them on the
+			-- floors below (the O857 cloud and marble border shapes recoloured to the kit ground's ramp, gen_sky_kit.py SHAPED;
+			-- every ground to ground contact carries a set, owner 2026-12-06)
 			kit_marble = {kit_void = "kit_cloud_rim"},
-			kit_cloud = {kit_void = "kit_cloud_rim", ["*"] = "sky_cloud_lip"},
-			kit_goldpath = {kit_void = "kit_cloud_rim", ["*"] = "sky_rot_lip"},
+			kit_cloud = {kit_void = "kit_cloud_rim", ["*"] = "kit_cloud_lip"},
+			kit_goldpath = {kit_void = "kit_cloud_rim", ["*"] = "kit_goldpath_lip"},
 			kit_olive = {kit_void = "kit_cloud_rim", ["*"] = "kit_olive_edge"},
 			kit_grass = {kit_void = "kit_cloud_rim", ["*"] = "kit_grass_edge"}
 		},
@@ -414,7 +415,11 @@ return {
 			kit_grass_edge = {n = 50257, e = 50258, s = 50259, w = 50260, cnw = 50261, cne = 50262, csw = 50263, cse = 50264,
 				dnw = 50265, dne = 50266, dse = 50267, dsw = 50268},
 			kit_olive_edge = {n = 50276, e = 50277, s = 50278, w = 50279, cnw = 50280, cne = 50281, csw = 50282, cse = 50283,
-				dnw = 50284, dne = 50285, dse = 50286, dsw = 50287}
+				dnw = 50284, dne = 50285, dse = 50286, dsw = 50287},
+			kit_cloud_lip = {n = 50363, e = 50364, s = 50365, w = 50366, cnw = 50367, cne = 50368, csw = 50369, cse = 50370,
+				dnw = 50371, dne = 50372, dse = 50373, dsw = 50374},
+			kit_goldpath_lip = {n = 50375, e = 50376, s = 50377, w = 50378, cnw = 50379, cne = 50380, csw = 50381, cse = 50382,
+				dnw = 50383, dne = 50384, dse = 50385, dsw = 50386}
 		},
 		walls = {},
 		themes = {

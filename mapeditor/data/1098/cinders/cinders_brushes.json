@@ -360,6 +360,36 @@
    50286,
    50287
   ],
+  "cinders_kit_cloud_lip": [
+   0,
+   50363,
+   50364,
+   50365,
+   50366,
+   50367,
+   50368,
+   50369,
+   50370,
+   50371,
+   50372,
+   50373,
+   50374
+  ],
+  "cinders_kit_goldpath_lip": [
+   0,
+   50375,
+   50376,
+   50377,
+   50378,
+   50379,
+   50380,
+   50381,
+   50382,
+   50383,
+   50384,
+   50385,
+   50386
+  ],
   "cinders_kit_cliff": [
    0,
    {
@@ -1216,6 +1246,11 @@
      "align": "outer",
      "border": "cinders_kit_cloud_rim",
      "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_kit_goldpath_lip",
+     "to": "*"
     }
    ],
    "friends": [],
@@ -1289,6 +1324,11 @@
      "align": "outer",
      "border": "cinders_kit_cloud_rim",
      "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_kit_cloud_lip",
+     "to": "*"
     }
    ],
    "friends": [],

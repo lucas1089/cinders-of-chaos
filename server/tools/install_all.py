@@ -123,7 +123,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                "Library nature (O880)"; waits for config.lua chaosClientPair >= 103)
   skykit       tools/install_sky_kit.py          the 131 pieces of a purchased sky island kit recoloured to the ruined heaven
                (grounds, the sky void, three 19 piece edge sets, marble cliffs, props, ruined props and cloud rafts; O885; client
-               pair 104, client ids 46232-46362, server ids 50232-50362) in items.otb / items.xml for the area generator's sky
+               pair 104, client ids 46232-46386, server ids 50232-50386) in items.otb / items.xml for the area generator's sky
                themes and the map editor; the animated ones get FLAG_ANIMATION from data/items/item_wire_skykit.csv (README "Sky
                island kit (O885)"; waits for config.lua chaosClientPair >= 104)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
@@ -1106,7 +1106,7 @@ def step_skykit(server, data, ctx):
     return tool_result_warn(run_tool(args, 'install_sky_kit.py'))
 
 
-STEPS.insert(STEPS.index('librarynature') + 1, 'skykit')  # right after the library nature (client ids 46232-46362 appended to pair 104)
+STEPS.insert(STEPS.index('librarynature') + 1, 'skykit')  # right after the library nature (client ids 46232-46386 appended to pair 104)
 
 
 def step_ownerdecor(server, data, ctx):

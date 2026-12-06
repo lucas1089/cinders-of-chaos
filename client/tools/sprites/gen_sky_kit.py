@@ -204,6 +204,15 @@ GRAIN = 'grain:%d:%.2f'
 # cells H, words). One still item of (W + 2) x (H + 2) tiles: the pieces' 80 px canvases start one cell up and left of the raft
 # and end 16 px past it, so the item stands on the tile one step south-east of the raft's last cell (W, H from its first cell).
 RAFTS = [('cloud_raft_3x2', 3, 2, 'drifting cloud raft'), ('cloud_raft_2x2', 2, 2, 'small cloud raft')]
+# lips for the two kit grounds that have no edge set in the kit (owner 2026-12-06: every ground contact carries a set, in the
+# colour of its ground): (family, the O857 border whose shapes it takes, words). The 12 pieces keep gen_ruined_heaven.border's
+# shape (its alpha mask, edge wobble and light / shade), each pixel recoloured by its brightness rank to a ramp of LIP_STEPS
+# colours taken from the kit ground's own recoloured tile (its brightness histogram: shadow to light, the O887 hue-shifted ramp
+# of the ground's recipe), the outline pixels the darkest step. The ground's 9 kit sprites are the row's src_ids (it reads
+# them through --src like the ground), treatment lip:SHAPE:PIECE. Appended after the rafts, so every earlier id stays.
+SHAPED = [('kit_cloud', 'sky_cloud', 'dusk cloud lip'), ('kit_goldpath', 'sky_marble', 'tarnished path lip')]
+LIP_STEPS = 6
+LIP_DELTA_E = 6.0     # a lip piece's mean colour (opaque pixels) against its ground tile's mean, CIE76
 
 
 def choices():
@@ -242,6 +251,11 @@ def choices():
     for key, w, h, words in RAFTS:
         add(key='kit_%s' % key, group='decor', kind='solid', family='kit_raft', piece=key, cells=w * h,
             name='sky isle %s' % words, recipe_name='cloud', px=1, py=1, treat=GRAIN % (43, 0.40))
+    for fam, shape, words in SHAPED:
+        rec = next(r for f, _w, r in GROUNDS if f == fam)
+        for nm in LIP:
+            add(key='%s_lip_%s' % (fam, nm), group='border', kind='border', family=fam, piece='lip_%s' % nm, source=fam,
+                cells=9, name='sky isle %s %s' % (words, nm), recipe_name=rec, px=1, py=1, treat='lip:%s:%s' % (shape, nm))
     return out
 
 
@@ -433,6 +447,8 @@ def place(img, w, h):
 
 def row_frames(src, cat, row, before=False):
     """{(pattern x, pattern y, phase): picture} of a row as imported (before: alpha snapped, not recoloured)"""
+    if (row.get('treat') or '').startswith('lip:'):
+        return lip_frames(src, cat, row, before)
     files = row_files(cat, row)
     px, py = int(row['px']), int(row['py'])
     w, h = int(row['w']), int(row['h'])
@@ -456,6 +472,62 @@ def row_frames(src, cat, row, before=False):
     return out
 
 
+def lip_of(row):
+    """(O857 shape family, piece) of a lip row, else None"""
+    t = row.get('treat') or ''
+    return tuple(t.split(':')[1:3]) if t.startswith('lip:') else None
+
+
+def ground_frames(src, cat, row):
+    """the recoloured frames of the kit ground a lip row borders (its src_ids are the ground's)"""
+    g = next(c for c in choices() if c['key'] == row['family'])
+    return row_frames(src, cat, dict(row, px=3, py=3, w=1, h=1, recolour=g['recolour'], treat=g['treat']))
+
+
+def lip_ramp(frames):
+    """LIP_STEPS colours of the ground, shadow to light: the colour at the middle of each brightness band of its pixels"""
+    px = np.concatenate([a[a[..., 3] == 255][:, :3] for a in frames.values()])
+    order = np.argsort(luma(px), kind='stable')
+    n = len(order)
+    return np.array([px[order[min(n - 1, int((k + 0.5) * n / LIP_STEPS))]] for k in range(LIP_STEPS)], np.uint8)
+
+
+def lip_picture(shape, piece, ramp):
+    """an O857 border piece's shape in the ramp: brightness rank (the outline lowest) -> step, so the piece holds the
+    ground's own brightness share per step and its mean; hard alpha"""
+    import gen_ruined_heaven as RH
+    cv = RH.border(shape, piece)
+    img = cv.render()
+    on = img[..., 3] > 0
+    Y = np.where(cv.dark, -1.0, luma(img[..., :3]))[on]      # the outline ranks darkest
+    rank = np.argsort(np.argsort(Y, kind='stable'), kind='stable')
+    out = np.zeros_like(img)
+    out[..., :3][on] = ramp[np.minimum(LIP_STEPS - 1, rank * LIP_STEPS // max(1, len(Y)))]
+    out[..., 3] = np.where(on, 255, 0)
+    return snap_alpha(out)
+
+
+def lip_frames(src, cat, row, before=False):
+    shape, piece = lip_of(row)
+    gf = ground_frames(src, cat, row)
+    return {(0, 0, 0): lip_picture(shape, piece, lip_ramp(gf))}
+
+
+def lab_mean(pics):
+    """the CIE Lab of the mean colour of the opaque pixels of some pictures"""
+    px = np.concatenate([a[a[..., 3] == 255][:, :3] for a in pics]).astype(np.float64) / 255.0
+    c = np.where(px > 0.04045, ((px + 0.055) / 1.055) ** 2.4, px / 12.92).mean(0)
+    xyz = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]]) @ c
+    xyz /= np.array([0.95047, 1.0, 1.08883])
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116.0)
+    return np.array([116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])])
+
+
+def lip_delta_e(lip, ground):
+    """CIE76 distance of a lip piece's mean colour from its ground tile's mean"""
+    return float(np.linalg.norm(lab_mean(list(lip.values())) - lab_mean(list(ground.values()))))
+
+
 def raft_size(row):
     m = re.match(r'^cloud_raft_(\d)x(\d)$', row['piece']) if row.get('family') == 'kit_raft' else None
     return (int(m.group(1)), int(m.group(2))) if m else None
@@ -466,6 +538,11 @@ def parse_treat(text):
     out = []
     for part in [p for p in text.split(';') if p]:
         op, *args = part.split(':')
+        if op == 'lip':
+            if len(args) != 2 or args[0] not in [sh for _f, sh, _w in SHAPED] or args[1] not in LIP:
+                raise PackError('treatment %r' % part)
+            out.append((op, args))
+            continue
         want = {'crack': 2, 'cut': 2, 'topple': 0, 'scorch': 2, 'grain': 2}.get(op)
         if want is None or len(args) != want:
             raise PackError('treatment %r' % part)
@@ -491,6 +568,8 @@ def treat(a, text, rec):
         return a
     a = a.copy()
     for op, v in parse_treat(text):
+        if op == 'lip':
+            continue
         solid = a[..., 3] == 255
         if op == 'crack':
             rng = np.random.RandomState(int(v[0]))
@@ -660,8 +739,12 @@ def otb_of(kind, flags_text):
 
 def rows_from_kit(src, cat, first=FIRST, src_map=None):
     rows = []
+    src_map = dict(src_map or {})
+    for c in choices():     # a lip row reads its ground's kit sprites
+        if lip_of(c) and c['key'] not in src_map and c['source'] in src_map:
+            src_map[c['key']] = src_map[c['source']]
     for k, c in enumerate(choices()):
-        if c['key'] not in (src_map or {}):
+        if c['key'] not in src_map:
             raise PackError('%s: no kit sprites named for it (the table or a --pick file)' % c['key'])
         c = dict(c, src_ids=src_map[c['key']])
         files = row_files(cat, c)
@@ -680,7 +763,7 @@ def rows_from_kit(src, cat, first=FIRST, src_map=None):
         ph = phases.pop()
         if len(files) != c['cells']:
             raise PackError('%s: %d kit sprites, want %d' % (c['key'], len(files), c['cells']))
-        if not raft and len(files) != c['px'] * c['py']:
+        if not raft and not lip_of(c) and len(files) != c['px'] * c['py']:
             raise PackError('%s: %d kit sprites for %dx%d patterns' % (c['key'], len(files), c['px'], c['py']))
         if ph > 1 and any(int(s.get('frame_ms') or KIT_MS) != KIT_MS for s in sps):
             raise PackError('%s: an animation not at the kit\'s %d ms' % (c['key'], KIT_MS))
@@ -856,6 +939,10 @@ def kit_rows_problems(src, rows, sums, first=FIRST):
     for r in rows:
         fr = row_frames(src, cat, r)
         errs += ['%s: %s' % (r['key'], e) for e in picture_problems(fr, r)]
+        if lip_of(r):
+            de = lip_delta_e(fr, ground_frames(src, cat, r))
+            if de > LIP_DELTA_E:
+                errs.append('%s: mean colour %.1f delta E from its ground (at most %.1f)' % (r['key'], de, LIP_DELTA_E))
         if hs.get(r['key']) != digest(fr):
             errs.append('%s: the pictures differ from the sums' % r['key'])
     return errs

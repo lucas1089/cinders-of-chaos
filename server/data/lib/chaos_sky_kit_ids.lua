@@ -7,7 +7,7 @@ local M = {}
 
 M.PAIR = 104
 M.first = 50232
-M.last = 50362
+M.last = 50386
 
 M.items = {
 	["kit_marble"] = {id = 50232, w = 1, h = 1, group = "ground", family = "kit_marble", piece = "ground"},
@@ -140,7 +140,31 @@ M.items = {
 	["kit_cypress_burnt"] = {id = 50359, w = 3, h = 4, group = "decor", family = "kit_ruin", piece = "cypress_burnt", walk = false},
 	["kit_sacred_tree_burnt"] = {id = 50360, w = 3, h = 3, group = "decor", family = "kit_ruin", piece = "sacred_tree_burnt", walk = false},
 	["kit_cloud_raft_3x2"] = {id = 50361, w = 5, h = 4, group = "decor", family = "kit_raft", piece = "cloud_raft_3x2", walk = false},
-	["kit_cloud_raft_2x2"] = {id = 50362, w = 4, h = 4, group = "decor", family = "kit_raft", piece = "cloud_raft_2x2", walk = false}
+	["kit_cloud_raft_2x2"] = {id = 50362, w = 4, h = 4, group = "decor", family = "kit_raft", piece = "cloud_raft_2x2", walk = false},
+	["kit_cloud_lip_n"] = {id = 50363, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_n"},
+	["kit_cloud_lip_e"] = {id = 50364, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_e"},
+	["kit_cloud_lip_s"] = {id = 50365, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_s"},
+	["kit_cloud_lip_w"] = {id = 50366, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_w"},
+	["kit_cloud_lip_cnw"] = {id = 50367, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_cnw"},
+	["kit_cloud_lip_cne"] = {id = 50368, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_cne"},
+	["kit_cloud_lip_csw"] = {id = 50369, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_csw"},
+	["kit_cloud_lip_cse"] = {id = 50370, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_cse"},
+	["kit_cloud_lip_dnw"] = {id = 50371, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_dnw"},
+	["kit_cloud_lip_dne"] = {id = 50372, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_dne"},
+	["kit_cloud_lip_dse"] = {id = 50373, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_dse"},
+	["kit_cloud_lip_dsw"] = {id = 50374, w = 1, h = 1, group = "border", family = "kit_cloud", piece = "lip_dsw"},
+	["kit_goldpath_lip_n"] = {id = 50375, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_n"},
+	["kit_goldpath_lip_e"] = {id = 50376, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_e"},
+	["kit_goldpath_lip_s"] = {id = 50377, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_s"},
+	["kit_goldpath_lip_w"] = {id = 50378, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_w"},
+	["kit_goldpath_lip_cnw"] = {id = 50379, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_cnw"},
+	["kit_goldpath_lip_cne"] = {id = 50380, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_cne"},
+	["kit_goldpath_lip_csw"] = {id = 50381, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_csw"},
+	["kit_goldpath_lip_cse"] = {id = 50382, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_cse"},
+	["kit_goldpath_lip_dnw"] = {id = 50383, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_dnw"},
+	["kit_goldpath_lip_dne"] = {id = 50384, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_dne"},
+	["kit_goldpath_lip_dse"] = {id = 50385, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_dse"},
+	["kit_goldpath_lip_dsw"] = {id = 50386, w = 1, h = 1, group = "border", family = "kit_goldpath", piece = "lip_dsw"}
 }
 
 return M

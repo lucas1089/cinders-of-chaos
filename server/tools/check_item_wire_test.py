@@ -98,7 +98,7 @@ check(not set(nature) & set(W.read_table(W.PACK_TABLE)) and not set(nature) & se
 # O885: the sky island kit table of pair 104, gated the same way
 check(os.path.basename(W.SKYKIT_TABLE) == 'item_wire_skykit.csv', 'the sky kit table is data/items/item_wire_skykit.csv')
 skykit = W.read_table(W.SKYKIT_TABLE)
-check(len(skykit) == 18 and all(an == 1 and g is None and s == c + 4000 and 46232 <= c <= 46362
+check(len(skykit) == 18 and all(an == 1 and g is None and s == c + 4000 and 46232 <= c <= 46386
                                 for s, (c, an, g) in skykit.items()), 'the sky kit table: 18 rows of pair 104, animation 1')
 rows = [(s, c, an, g) for s, (c, an, g) in sorted(skykit.items())]
 check(W.table_check(rows, {}, pending=True) == [], 'sky kit rows on a pair without the things: pending')

@@ -35,14 +35,14 @@ def otb(nodes):
 
 
 rows = T.rows_of()
-N = 131
-check(len(rows) == N and [r['client_id'] for r in rows] == list(range(46232, 46232 + N)), 'table: client ids 46232..46362 in order')
-check([r['server_id'] for r in rows] == list(range(50232, 50232 + N)), 'table: server ids 50232..50362 in order')
+N = 155
+check(len(rows) == N and [r['client_id'] for r in rows] == list(range(46232, 46232 + N)), 'table: client ids 46232..46386 in order')
+check([r['server_id'] for r in rows] == list(range(50232, 50232 + N)), 'table: server ids 50232..50386 in order')
 check(C.PAIR_SKY_KIT == 104, 'the guard needs pair 104')
 kinds = {}
 for r in rows:
     kinds[r['kind']] = kinds.get(r['kind'], 0) + 1
-check(kinds == {'ground': 5, 'void': 1, 'border': 57, 'solid': 64, 'flat': 4}, 'kinds (%s)' % kinds)
+check(kinds == {'ground': 5, 'void': 1, 'border': 81, 'solid': 64, 'flat': 4}, 'kinds (%s)' % kinds)
 check(all(r['speed'] > 0 and r['otb_group'] == 1 for r in rows if r['kind'] in ('ground', 'void')), 'grounds: group 1 with a speed')
 check(all(r['otb_flags'] & T.SOLID and r['otb_flags'] & (T.PATH if r['kind'] == 'solid' else 0) == (T.PATH if r['kind'] == 'solid' else 0)
           for r in rows if r['kind'] in ('void', 'solid')), 'the void and the solid pieces block')
@@ -94,7 +94,7 @@ except (SystemExit, AssertionError):
 # items.xml
 xml = '<?xml version="1.0"?>\n<items>\n\t<item id="2671" name="a ham" />\n</items>\n'
 x1, note = T.patch_xml(xml, rows)
-check('added' in note and x1.count('<item id="50') == N and 'name="sky isle dusk cloud rim n"' in x1, 'xml: block added with 131 items')
+check('added' in note and x1.count('<item id="50') == N and 'name="sky isle dusk cloud rim n"' in x1, 'xml: block added with 155 items')
 x2, note2 = T.patch_xml(x1, rows)
 check(x2 == x1 and 'up to date' in note2, 'xml: a second run keeps the block')
 renamed = [dict(r, name='void renamed') if r['key'] == 'kit_void' else r for r in rows]

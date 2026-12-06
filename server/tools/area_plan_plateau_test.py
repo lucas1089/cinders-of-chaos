@@ -490,8 +490,8 @@ ub = unbordered_contacts(rk, RIM | kids)
 ok(rk['borders']['transitions'] > 1000 and not rk['borders']['unbordered'] and not ub,
    'O885 sky isle: every ground to ground contact in view has its border set (%d transitions, %d without a piece) %s'
    % (rk['borders']['transitions'], len(ub), ub[:3]))
-ok(usedk & set(range(49317, 49329)) and usedk & set(range(49293, 49305)),
-   'O885 sky isle: the cloud and the meander path close with our O857 cloud and gilded lips (the kit has no set for them)')
+ok(usedk & set(range(50363, 50375)) and usedk & set(range(50375, 50387)) and not usedk & set(range(49293, 49341)),
+   'O885 sky isle: the cloud and the meander path close with lips of their own colour (50363-50386), no O857 lip')
 for lab_, pair_ in (('pair 83', 83), ('no pair', None)):
     r_ = PC.compile_plan(hh, client_pair=pair_)
     ok(not unbordered_contacts(r_, set(range(48564, 48606))), 'highland_hunt %s: every ground to ground contact in view has '

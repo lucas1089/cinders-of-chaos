@@ -47,7 +47,7 @@ end
 eq(K.pair, 104, "skykit: client pair 104")
 eq(KI.PAIR, K.pair, "skykit: the ids file is of the same pair")
 eq(KI.first, 50232, "skykit: first server id")
-eq(KI.last, 50362, "skykit: last server id")
+eq(KI.last, 50386, "skykit: last server id")
 local byId, sky = {}, {}
 for key, it in pairs(KI.items) do
 	byId[it.id] = it
@@ -56,7 +56,7 @@ end
 for key, it in pairs(RH.items) do
 	sky[it.id] = it
 end
-eq(count(byId), 131, "skykit: 131 items")
+eq(count(byId), 155, "skykit: 155 items")
 eq(count(K.families), 6, "skykit: six families")
 local zs = {}
 for f, fd in pairs(K.families) do
