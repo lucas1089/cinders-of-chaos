@@ -618,6 +618,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                "Idle loops (pair 92)", O787; right after itemwire)
   runepotionwire tools/install_idle_loops.py     the same for the 36 runes and 12 Everfull potions animated in pair 95
                (data/items/item_wire_runes.csv, client_pair.PAIR_RUNE_POTION; README "Animated runes and potions (pair 95)", O846)
+  artrestorewire tools/install_idle_loops.py     the same for the 146 animated art_items pieces (shores, water, ...) that pair 102
+               puts back (data/items/item_wire_restore.csv, client_pair.PAIR_ART_RESTORE; blank and still in pairs 51-101;
+               README "Restored art items (pair 102)", O879)
   equiprules   tools/install_equip_rules.py      data/lib/chaos_equip_rules.lua: the level, magic level and class list each item is
                held to, read from the installed movements.xml and weapons.xml; the item tooltip names those classes (O490, README
                "Equip rules in the tooltip (O490)"; nothing about who can wear what changes; after every step that writes
@@ -2277,6 +2280,16 @@ def step_runepotionwire(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('idleloops') + 1, 'runepotionwire')  # after itemwire and potions: the runes and Everfull potions of pair 95
+
+
+def step_artrestorewire(server, data, ctx):
+    # the same tool on the art_items pieces put back in pair 102 (O879); below chaosClientPair 102 no phase byte (blank look)
+    table = os.path.join(os.path.dirname(HERE), 'data', 'items', 'item_wire_restore.csv')
+    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_ART_RESTORE'] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_idle_loops.py'))
+
+
+STEPS.insert(STEPS.index('runepotionwire') + 1, 'artrestorewire')  # after itemwire and packitems: the art_items pieces of pair 102
 
 
 def step_equiprules(server, data, ctx):

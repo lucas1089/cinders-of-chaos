@@ -42088,6 +42088,29 @@ changes. The unscribed rune, the 100 support runes and the stock potions keep th
   `chaos-ctl.sh client-pair set 95`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step. Until then the
   nodes stay as they are and the step prints a warning.
 
+## Restored art items (pair 102) (step `artrestorewire`, `data/items/item_wire_restore.csv`, O879)
+
+Owner 2026-12-06 ("Restaura os 502 pra deixar o editor funcionando"): pair 51 retired 502 art_items pieces as unused
+(client ids 33100-33648: grounds, border pieces, shores, water, docks, lake plants, trees, stumps). The map editor brushes
+and palettes (`mapeditor/data/1098/cinders`) and the area generator's water (`areagen_config.lua` `water`: deep water, ford,
+the sand beach shore) use them, so they drew nothing. Pair 102 puts them back (client/MANIFEST.md "Restored art items
+(O879)"). Server ids and items.otb nodes stay; no name, price or rule changes.
+
+- **Wire bytes.** 146 of the pieces are animated (shores, water). Their server nodes are in `data/items/item_wire_restore.csv`
+  (server, client, animation 1). The rows stay in `item_wire.csv` with animation 0: the blank look of pairs 51-101, which
+  the art_items installer and `itemwire` write. The step `artrestorewire` (right after `runepotionwire`; the same tool,
+  `install_idle_loops.py --table item_wire_restore.csv --gate PAIR_ART_RESTORE`) turns FLAG_ANIMATION on when `config.lua
+  chaosClientPair` is 102 or more and off below. Without it a client on pair 102 reads a phase byte the server never sends
+  after every restored shore or water tile.
+- **Checks.** `check_item_wire.py --table-check DAT` reads it as an override table (`--restore CSV`): before
+  `PAIR_ASSETS` 102 the `item_wire.csv` rows are held to the dat (pair 101: animation 0) and the override is pending; from
+  102 the override rows are (146 rows, animation 1) and the `item_wire.csv` rows they override are not, so the switch needs no
+  rewrite of `item_wire.csv`. `check_editor_palette.py --dat DAT` and `areagen_export.py check` fail on an id that draws
+  nothing in the given pair (`--dat` pending before pair 102).
+- **Owner steps.** A client package with pair 102, then admin app Comandos > "Par do cliente" > Gravar 102 (shell:
+  `chaos-ctl.sh client-pair set 102`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step. Until then the
+  nodes stay still and the step prints a warning.
+
 ## Christmas decor (O792) (`install_xmas_decor.py` step `xmasdecor`, `check_xmas_decor.py` step `xmascheck`, `xmas_decor.lua`, client pair 93)
 
 Owner 2026-11-28: "De uma redecorada na cidade com itens em tema de natal. Pode usar tudo do pacote." Cinderhold (temple

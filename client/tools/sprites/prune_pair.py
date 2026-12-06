@@ -32,9 +32,11 @@ blank padding entry and the spr holds only the records those things use. To put 
 archive into the live pair like any other art (its sprites go to new ids), or run `restore` (below).
 
 python3 -I prune_pair.py restore --dat PRUNED.dat --spr PRUNED.spr --archive-dat A.dat --archive-spr A.spr
-                                 --ids item:123,effect:4000-4010 --out-dir OUT
+                                 --ids item:123,effect:4000-4010 --out-dir OUT [--force]
   appends the archive's sprites the things need at the end of the pair (new ids), puts the archive entries back
-  at their ids and writes OUT/Tibia.dat, OUT/Tibia.spr.
+  at their ids and writes OUT/Tibia.dat, OUT/Tibia.spr. The pair may hold more things than the archive (art
+  appended after the prune); a target the pair draws already is refused without --force. A removed list that names a
+  row of pair51_keep.csv (any kind) is refused by `prune`.
 
 `check-map` lists, per blanked item, how many times it stands on a map (needs numpy; reads the map with
 tools/map/otbm.py and the item ids with tools/map/itemdb.py): run it on the live map before shipping a pruned pair.
@@ -203,6 +205,11 @@ def used_sprites(things, removed):
 
 def prune(dat_path, spr_path, removed_path, out_dir, archive_dir=None, strip_flags=False, log=print, repo=None):
     removed = read_removed(removed_path)
+    kept = sorted(k for k in removed if k in keep_list())
+    if kept:
+        raise PruneError('the removed list names things pair51_keep.csv keeps: ' +
+                         ', '.join(f'{k[0]} {k[1]}' for k in kept[:10]) +
+                         (f' ... ({len(kept)} in all)' if len(kept) > 10 else '') + '; delete their rows')
     if repo:
         bad = name_conflicts(removed, repo)
         if bad:
@@ -452,15 +459,31 @@ def parse_ids(text):
     return out
 
 
-def restore(dat_path, spr_path, adat_path, aspr_path, ids, out_dir, log=print):
-    """put archive things back: their sprites are appended (new ids), the entries replace the blanks"""
+def is_blank(t):
+    """a thing that draws nothing: every sprite id of every frame group is 0"""
+    return not any(s for g in t.groups for s in g.sprites)
+
+
+def restore(dat_path, spr_path, adat_path, aspr_path, ids, out_dir, log=print, force=False):
+    """put archive things back: their sprites are appended (new ids), the entries replace the blanks.
+    The pair may hold more things than the archive (art appended after the prune, O879): every id must be in both.
+    A target that draws something is refused unless force (it was redrawn after the prune)."""
     data = open(dat_path, 'rb').read()
     adata = open(adat_path, 'rb').read()
     _, counts, things, end = cp.parse_dat(data)
     _, acounts, athings, aend = cp.parse_dat(adata)
-    if counts != acounts:
-        raise PruneError('the archive and the pair have different header counts')
+    if any(a > c for a, c in zip(acounts, counts)):
+        raise PruneError(f'the archive holds more things than the pair ({acounts} against {counts})')
     check_removed(dict.fromkeys(ids), things)
+    check_removed(dict.fromkeys(ids), athings)
+    drawn = sorted(k for k in ids if not is_blank(things[k[0]][k[1] - FIRST[k[0]]]))
+    if drawn and not force:
+        raise PruneError('the pair already draws ' + ', '.join(f'{c} {i}' for c, i in drawn[:10]) +
+                         (f' ... ({len(drawn)} in all)' if len(drawn) > 10 else '') + ': refused (--force replaces them)')
+    empty = sorted(k for k in ids if is_blank(athings[k[0]][k[1] - FIRST[k[0]]]))
+    if empty:
+        raise PruneError('the archive does not hold ' + ', '.join(f'{c} {i}' for c, i in empty[:10]) +
+                         (f' ... ({len(empty)} in all)' if len(empty) > 10 else ''))
     spr = Spr(spr_path)
     aspr = Spr(aspr_path)
     newid = {}
@@ -616,6 +639,7 @@ def main(argv=None):
     p.add_argument('--archive-spr', required=True)
     p.add_argument('--ids', required=True)
     p.add_argument('--out-dir', required=True)
+    p.add_argument('--force', action='store_true', help='replace a target that draws something')
     a = ap.parse_args(argv)
     try:
         if a.cmd == 'prune':
@@ -629,7 +653,7 @@ def main(argv=None):
         elif a.cmd == 'check-map':
             return 1 if check_map(a.dat, a.removed, a.map, a.otb) else 0
         else:
-            restore(a.dat, a.spr, a.archive_dat, a.archive_spr, parse_ids(a.ids), a.out_dir)
+            restore(a.dat, a.spr, a.archive_dat, a.archive_spr, parse_ids(a.ids), a.out_dir, force=a.force)
     except (PruneError, cp.DatError) as e:
         print(f'prune_pair: {e}', file=sys.stderr)
         return 2
