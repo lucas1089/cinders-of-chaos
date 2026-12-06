@@ -147,6 +147,18 @@ CustomiseStripCard < UIWidget
       phantom: true
       visible: false
 
+  // O897: a slot kept when the Random button rolls (right-click the card)
+  UIWidget
+    id: lock
+    anchors.top: parent.top
+    anchors.right: parent.right
+    margin-top: 3
+    margin-right: 3
+    size: 8 12
+    image-source: /images/game/actionbar/locked
+    phantom: true
+    visible: false
+
 CustomiseColorCell < UIWidget
   size: 14 14
   border-width: 1
@@ -183,13 +195,27 @@ ChaosMainWindow
     !text: tr('Ok')
     @onClick: modules.game_outfitextras.accept()
 
+  // O897: rolls a look from everything the character owns; Ok applies it like a manual pick
+  ChaosButton
+    id: randomButton
+    anchors.right: okButton.left
+    anchors.bottom: parent.bottom
+    margin-right: 8
+    width: 90
+    !text: tr('Random')
+    !tooltip: tr('Rolls a look from everything you own')
+    @onClick: modules.game_outfitextras.randomLook()
+
   ChaosLabelDim
     id: hintLabel
     anchors.left: parent.left
-    anchors.right: okButton.left
+    anchors.right: randomButton.left
     anchors.verticalCenter: okButton.verticalCenter
     margin-right: 8
+    height: 28
     text-align: left
+    // O897: the Random button took 98 px; the pt-BR line (about 650 px) wraps to two lines
+    text-wrap: true
     !text: tr('Point at a card to preview it, click to pick it. A greyed card is not unlocked yet.')
 
   ChaosPanelDark
