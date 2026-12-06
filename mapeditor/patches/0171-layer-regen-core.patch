@@ -10,16 +10,16 @@ stairs and spawns. Mountain, tunnels and stairs go together, since one
 holds the others. Old spawns on tiles that stay are kept. The core is
 editor/core/cinderslayerregen.h.
 ---
- editor/core/cinderslayerregen.h | 174 ++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 174 insertions(+)
+ editor/core/cinderslayerregen.h | 206 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 206 insertions(+)
  create mode 100644 editor/core/cinderslayerregen.h
 
 diff --git a/editor/core/cinderslayerregen.h b/editor/core/cinderslayerregen.h
 new file mode 100644
-index 0000000..f250506
+index 0000000..2fb4976
 --- /dev/null
 +++ b/editor/core/cinderslayerregen.h
-@@ -0,0 +1,174 @@
+@@ -0,0 +1,206 @@
 +// Cinders of Chaos: "Regenerate checked (Regenerar marcados)" of the full hunt (O884, patch 0171).
 +// After a full hunt the panel shows one tick per stage: ground and biome, mountain, tunnels, stairs, spawns. The
 +// checked stages are made again with a new seed; the others keep what the last run made. The full hunt (O845) makes
@@ -66,7 +66,7 @@ index 0000000..f250506
 +    default: return {"Spawns", "Spawns"};
 +    }
 +}
-+inline cinders_tile::Label buttonLabel() { return {"Regenerate checked", "Regenerar marcados"}; }
++inline cinders_tile::Label buttonLabel() { return {"Regenerate checked", "Refazer marcados"}; }
 +inline cinders_tile::Label linkedLabel() { return {"goes with the mountain", "vai junto com a montanha"}; }
 +
 +// the stages that are made again for the ticks asked
@@ -189,6 +189,38 @@ index 0000000..f250506
 +    if (names.empty()) return pt ? "Nada marcado." : "Nothing checked.";
 +    return (pt ? "Regenerado: " : "Regenerated: ") + names + (pt ? " (semente " : " (seed ") + std::to_string(seed) + "), "
 +           + std::to_string(tiles) + (pt ? " pisos, " : " tiles, ") + std::to_string(spawnCount) + " spawns.";
++}
++
++// ------------------------------------------------------------------ Generate here (O884 follow-up)
++// The full hunt's own ticks live with the scenario panel. Generate here (O861) runs the area planner as a process,
++// so the editor reads its stages back from the map: a cell with a floor change is stairs, a cell with a tile on the
++// floor above is mountain (a plateau or a building's floor above), the rest is ground; the floors above and the
++// floor below belong to the mountain block. Three ticks cover the stages.
++struct Tick {
++    unsigned bits = 0;
++    cinders_tile::Label label;
++};
++
++inline std::vector<Tick> hereTicks()
++{
++    return {{bit(Ground), {"Base terrain, water and decoration", "Terreno base, água e decoração"}},
++            {kMountainBlock, {"Plateaus, buildings, stairs and other floors", "Planaltos, construções, escadas e outros andares"}},
++            {bit(Spawns), {"Spawns", "Spawns"}}};
++}
++
++// the stage of a cell of the area's floor read back from the map
++inline uint8_t stageOf(bool floorChange, bool tileAbove)
++{
++    return floorChange ? static_cast<uint8_t>(Stairs) : tileAbove ? static_cast<uint8_t>(Mountain) : static_cast<uint8_t>(Ground);
++}
++
++// the seed of the next run: a seeded mix of the last seed and the run number, 1 .. 2^31 - 1, never the last seed
++inline long long reseed(long long seed, int run)
++{
++    const uint32_t h = cinders_tile::hash4(static_cast<uint32_t>(seed & 0xffffffffLL), run, static_cast<int32_t>(seed >> 32), 0x72656765u);
++    long long s = 1 + static_cast<long long>(h % 2147483646u);
++    if (s == seed) s = s % 2147483646LL + 1;
++    return s;
 +}
 +
 +} // namespace cinders_layerregen

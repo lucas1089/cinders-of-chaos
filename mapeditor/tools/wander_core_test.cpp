@@ -88,6 +88,17 @@ int main()
               && W::barColour(10, 100) == 0xc03030u && W::barColour(4, 100) == 0xc00000u && W::barColour(1, 100) == 0x600000u,
           "bar colours");
     CHECK(std::string(W::menuLabel().pt) == "Monstros vivos", "label pt-BR");
+    // the walk phase (O884 follow-up): 0 standing, a new phase every 8 pixels of a step
+    W::Monster m;
+    m.stepMs = 400;
+    CHECK(W::walkPhase(m, 8) == 0, "standing: phase 0");
+    m.moving = true;
+    m.elapsed = 0;
+    CHECK(W::walkPhase(m, 8) == 1, "a step starts on phase 1");
+    m.elapsed = 100;
+    CHECK(W::walkPhase(m, 8) == 2, "8 pixels on: phase 2");
+    m.elapsed = 399;
+    CHECK(W::walkPhase(m, 2) == 2 && W::walkPhase(m, 0) == 0, "phases wrap; an outfit without walk phases stands");
     if (fails) {
         std::printf("%d failure(s)\n", fails);
         return 1;

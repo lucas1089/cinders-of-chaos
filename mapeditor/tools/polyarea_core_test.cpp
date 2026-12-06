@@ -79,6 +79,25 @@ int main()
     }
     CHECK(grows, "lit never goes back");
     CHECK(std::string(P::menuLabel().pt) == "Gerar na zona de caça", "label pt-BR");
+    // Generate here's progress from the planner's lines (O884 follow-up)
+    {
+        P::HereProgress hp;
+        CHECK(hp.value > 0.04 && hp.value < 0.06, "the run starts at 0.05");
+        hp.take("monsters: Ghoul, Banshee");
+        CHECK(hp.value > 0.19 && hp.value < 0.21, "monsters chosen: 0.2");
+        hp.take("seed 862 refused: a cut-off pocket");
+        const double one = hp.value;
+        hp.take("seed 863 refused: a cut-off pocket");
+        CHECK(one > 0.2 && hp.value > one && hp.value < 0.85, "each refused seed moves on");
+        hp.take("INFO 3 hunt zones");
+        CHECK(hp.value > 0.84 && hp.value < 0.86, "QA lines: 0.85");
+        hp.take("monsters: again");
+        CHECK(hp.value > 0.84, "never backwards");
+        hp.take("/tmp/x/out/hunt.otbm");
+        CHECK(hp.value > 0.91 && hp.value < 0.93, "a written file: 0.92");
+        hp.take("kept seed 863");
+        CHECK(hp.value > 0.96 && hp.value < 0.99, "kept seed: 0.97, never 1 before the import");
+    }
     if (fails) {
         std::printf("%d failure(s)\n", fails);
         return 1;

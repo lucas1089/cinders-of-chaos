@@ -389,6 +389,49 @@ do
 	ok(not r.ok and r.error:find("maxRoom", 1, true) ~= nil, "cave options: maxRoom under minRoom refused")
 	r = mock.run(NOISE, {params = {preset = "cave", floor = 0, floorsAbove = 1}})
 	ok(not r.ok and r.error:find("floors above and below", 1, true) ~= nil, "cave options: no floor over 0")
+
+	-- a seed per layer (O884 follow-up, "Regenerate checked"): groundSeed and floorsSeed equal to seed are the cave of
+	-- one seed; another groundSeed keeps the shape, another floorsSeed keeps the floor of the area
+	local function layerOf(tiles, z, what)
+		local out = {}
+		for _, t in pairs(tiles) do
+			if t.z == z then
+				out[#out + 1] = string.format("%d:%d:%s", t.x, t.y, what(t))
+			end
+		end
+		table.sort(out)
+		return table.concat(out, ",")
+	end
+	local function idOf(t)
+		return tostring(t.ground.id)
+	end
+	local function openOf(t)
+		return earthIds[t.ground.id] and "s" or "o"
+	end
+	local base = {preset = "cave", width = 24, height = 24, algorithm = "automata", floorsAbove = 1, ground2 = "mud",
+		ground2Chance = 20}
+	local function with(extra)
+		local q = {}
+		for k, v in pairs(base) do
+			q[k] = v
+		end
+		for k, v in pairs(extra) do
+			q[k] = v
+		end
+		return q
+	end
+	local one = mock.run(NOISE, {seed = 21, params = with({})})
+	local same = mock.run(NOISE, {seed = 21, params = with({groundSeed = 21, floorsSeed = 21})})
+	ok(one.ok and same.ok and signature(one.tiles) == signature(same.tiles),
+		"layer seeds: equal to seed, the same cave")
+	local ground = mock.run(NOISE, {seed = 21, params = with({groundSeed = 9001})})
+	ok(ground.ok and layerOf(ground.tiles, 7, openOf) == layerOf(one.tiles, 7, openOf)
+		and layerOf(ground.tiles, 7, idOf) ~= layerOf(one.tiles, 7, idOf),
+		"layer seeds: another groundSeed keeps the shape, new grounds")
+	local floorsOnly = mock.run(NOISE, {seed = 21, params = with({floorsSeed = 9002})})
+	ok(floorsOnly.ok and layerOf(floorsOnly.tiles, 7, idOf) == layerOf(one.tiles, 7, idOf)
+		and layerOf(floorsOnly.tiles, 6, openOf) ~= layerOf(one.tiles, 6, openOf),
+		"layer seeds: another floorsSeed keeps the floor of the area, a new floor above")
 end
 
 print(string.format("editor_scripts: %d checks, %d failed", checks, fails))

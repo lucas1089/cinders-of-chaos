@@ -63,6 +63,24 @@ int main()
     CHECK(back.size() == 5 && C::fromValues(back[1].values).ground2 == "mud" && C::fromValues(back[4].values).floorsBelow == 2,
           "presets through the store and back");
     CHECK(std::string(C::menuLabel().pt) == "Caverna...", "label pt-BR");
+    // a seed per layer (O884 follow-up, "Regenerate checked")
+    {
+        C::Options o;
+        CHECK(C::runScript(o).find("groundSeed") == std::string::npos, "no layer seed: the cave of one seed");
+        const C::Options a = C::reroll(o, C::LayerGrounds, 1, 47);
+        CHECK(a.seed == 47 && a.floorsSeed == 47 && a.groundSeed > 0 && a.groundSeed != 47, "grounds ticked: new ground seed, the others pinned");
+        const std::string s = C::runScript(a);
+        CHECK(s.find("\tseed = 47,") != std::string::npos && s.find("groundSeed = " + std::to_string(a.groundSeed)) != std::string::npos
+                  && s.find("floorsSeed = 47,") != std::string::npos,
+              "the run script names every layer seed");
+        const C::Options b = C::reroll(a, C::LayerShape | C::LayerFloors, 2, 47);
+        CHECK(b.seed != 47 && b.floorsSeed != 47 && b.groundSeed == a.groundSeed, "shape and floors ticked: the grounds keep theirs");
+        const C::Options c = C::reroll(a, C::LayerShape | C::LayerFloors, 2, 47);
+        CHECK(c.seed == b.seed && c.floorsSeed == b.floorsSeed, "the same run, the same seeds");
+        const C::Options d = C::reroll(o, 0, 3, 0);
+        CHECK(d.seed == 1 && d.groundSeed == 1 && d.floorsSeed == 1, "nothing ticked: the seeds kept (the window's seed 0 reads 1)");
+        CHECK(C::layers().size() == 3 && std::string(C::layers()[0].second.pt) == "Forma da rocha", "three layers, pt-BR");
+    }
     if (fails) {
         std::printf("%d failure(s)\n", fails);
         return 1;

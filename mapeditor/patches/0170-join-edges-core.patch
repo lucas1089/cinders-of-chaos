@@ -18,11 +18,11 @@ editor/core/cindersjoinedge.h, labels EN and pt-BR.
 
 diff --git a/editor/core/cindersjoinedge.h b/editor/core/cindersjoinedge.h
 new file mode 100644
-index 0000000..6e48949
+index 0000000..234866e
 --- /dev/null
 +++ b/editor/core/cindersjoinedge.h
 @@ -0,0 +1,397 @@
-+// Cinders of Chaos: "Join to neighbours (Unir aos vizinhos)" of the map editor (O884, patch 0170).
++// Cinders of Chaos: "Join neighbours (Continuar vizinhos)" of the map editor (O884, patch 0170).
 +// A new area (scenario panel, full hunt, Generate here or any selection) is joined to the map round it: a ring of
 +// tiles outside the area is read before the area is written, and
 +//  - roads and rivers that run up to the edge go on inside: each crossing (a run of road or water tiles of the ring
@@ -54,8 +54,8 @@ index 0000000..6e48949
 +
 +enum Kind : uint8_t { None = 0, Ground = 1, Road = 2, Water = 3, Blocked = 4 };
 +
-+inline cinders_tile::Label menuLabel() { return {"Join to neighbours", "Unir aos vizinhos"}; }
-+inline cinders_tile::Label optionLabel() { return {"Join new areas to their neighbours", "Unir áreas novas aos vizinhos"}; }
++inline cinders_tile::Label menuLabel() { return {"Join neighbours", "Continuar vizinhos"}; }
++inline cinders_tile::Label optionLabel() { return {"Join neighbours", "Continuar vizinhos"}; }
 +
 +struct Cell {
 +    int ground = 0;   // ground id (0 = no tile)

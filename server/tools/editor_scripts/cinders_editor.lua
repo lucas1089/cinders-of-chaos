@@ -360,6 +360,9 @@ end
 --      when that would leave no open region, the largest one stays
 --    floorsAbove, floorsBelow = 0-2: more floors over (z - 1 ...) and under (z + 1 ...) with their own seeds; no
 --      stairs between them (link them with Stairs, teleports, hole and ladder, or Link hunts)
+--    groundSeed, floorsSeed = a seed per layer for "Regenerate checked (Refazer marcados)" of the editor (O884
+--      follow-up): groundSeed draws the grounds and the second ground of every floor, floorsSeed the shapes of the
+--      floors above and below; without them both follow `seed`, so the cave of one seed stays what it was
 M.NOISE_PRESETS = {
 	cave = {bands = {{0.5, "cave"}, {1, "earth"}}, scale = 7, smooth = 4},
 	lava = {bands = {{0.3, "lava"}, {0.38, "cracks"}, {1, "rockfloor"}}, scale = 12, smooth = 0},
@@ -468,6 +471,8 @@ function M.noiseTerrain(P)
 		fail("floor must be 0-15 with its floors above and below")
 	end
 	local seed = floor(tonumber(P.seed or DME_SEED) or 1)
+	local groundSeed = P.groundSeed and floor(tonumber(P.groundSeed) or seed) or nil
+	local floorsSeed = floor(tonumber(P.floorsSeed or seed) or seed)
 	local bands = P.bands or preset.bands
 	local scale = tonumber(P.scale) or preset.scale
 	local smoothPasses = floor(tonumber(P.smooth) or preset.smooth or 0)
@@ -511,12 +516,13 @@ function M.noiseTerrain(P)
 	local tiles, count, walkable, region = {}, {}, 0, 0
 	local filledRooms = 0
 	-- the floor of the area first, then the floors above, then below
-	local layers = {{z = z, seed = seed}}
+	-- off: the layer's place in the seed sequence; the grounds draw from groundSeed + off when it is given
+	local layers = {{z = z, seed = seed, off = 0}}
 	for k = 1, above do
-		layers[#layers + 1] = {z = z - k, seed = seed + 7919 * k}
+		layers[#layers + 1] = {z = z - k, seed = floorsSeed + 7919 * k, off = 7919 * k}
 	end
 	for k = 1, below do
-		layers[#layers + 1] = {z = z + k, seed = seed + 7919 * (above + k)}
+		layers[#layers + 1] = {z = z + k, seed = floorsSeed + 7919 * (above + k), off = 7919 * (above + k)}
 	end
 	for li, layer in ipairs(layers) do
 		local lseed = layer.seed
@@ -564,8 +570,9 @@ function M.noiseTerrain(P)
 		end
 
 		-- the ground of each tile by the family weights, drawn from a second lattice (the same seed, the same tiles)
-		local pickBase = N.seedBase(lseed + 104729)
-		local secondBase = N.seedBase(lseed + 15485863)
+		local gseed = groundSeed and (groundSeed + layer.off) or lseed
+		local pickBase = N.seedBase(gseed + 104729)
+		local secondBase = N.seedBase(gseed + 15485863)
 		local blocked = {}
 		for y = 1, h do
 			blocked[y] = {}

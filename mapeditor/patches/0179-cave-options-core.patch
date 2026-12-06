@@ -10,16 +10,16 @@ above and below. The same checks as the Lua script, the run script that
 hands the values to noise_terrain.lua, and five built-in presets with a
 name and an icon. The core is editor/core/cinderscaveopts.h.
 ---
- editor/core/cinderscaveopts.h | 169 ++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 169 insertions(+)
+ editor/core/cinderscaveopts.h | 206 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 206 insertions(+)
  create mode 100644 editor/core/cinderscaveopts.h
 
 diff --git a/editor/core/cinderscaveopts.h b/editor/core/cinderscaveopts.h
 new file mode 100644
-index 0000000..03ebe9f
+index 0000000..d1a09ca
 --- /dev/null
 +++ b/editor/core/cinderscaveopts.h
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,206 @@
 +// Cinders of Chaos: "Cave hunt... (Caverna...)" of the map editor (O884, patch 0179).
 +// A dialog over the noise cave of the editor script pack (noise_terrain.lua at the pack root, O789): the cave
 +// options of O884 (cellular automata with a fill share, a second ground with its chance, room sizes, floors above and
@@ -34,6 +34,7 @@ index 0000000..03ebe9f
 +
 +#include <cstdio>
 +#include <string>
++#include <utility>
 +#include <vector>
 +
 +namespace cinders_caveopts {
@@ -55,7 +56,41 @@ index 0000000..03ebe9f
 +    int minRoom = 4, maxRoom = 0;
 +    int floorsAbove = 0, floorsBelow = 0;
 +    long long seed = 0;               // 0 = the editor window's seed
++    // O884 follow-up, "Regenerate checked": a seed per layer; 0 = the shape's seed (the cave of one seed)
++    long long groundSeed = 0;         // the grounds and the second ground of every floor
++    long long floorsSeed = 0;         // the shapes of the floors above and below
 +};
++
++// the layers of a cave that "Regenerate checked (Refazer marcados)" makes again; the others keep their seed
++enum Layer : unsigned { LayerShape = 1u, LayerGrounds = 2u, LayerFloors = 4u };
++
++inline std::vector<std::pair<unsigned, cinders_tile::Label>> layers()
++{
++    return {{LayerShape, {"Rock shape", "Forma da rocha"}},
++            {LayerGrounds, {"Grounds and second ground", "Chãos e segundo chão"}},
++            {LayerFloors, {"Floors above and below", "Andares acima e abaixo"}}};
++}
++
++// new seeds for the ticked layers: a seeded mix of the run number and the layer, never 0, never the seed it had;
++// `base` is the seed the last run used (the window's seed when the form had 0). A layer not ticked keeps the seed
++// it drew with: its seed is pinned before the shape's seed moves.
++inline Options reroll(Options o, unsigned ticked, int run, long long base)
++{
++    if (base <= 0) base = 1;
++    auto fresh = [&](long long old, int32_t salt) {
++        const uint32_t h = cinders_tile::hash4(static_cast<uint32_t>(base & 0xffffffffLL), run, salt, 0x63617665u);
++        long long s = 1 + static_cast<long long>(h % 2147483646u);
++        if (s == old) s = s % 2147483646LL + 1;
++        return s;
++    };
++    const long long shape = o.seed > 0 ? o.seed : base;
++    if (o.groundSeed <= 0) o.groundSeed = shape;
++    if (o.floorsSeed <= 0) o.floorsSeed = shape;
++    o.seed = (ticked & LayerShape) ? fresh(shape, 1) : shape;
++    if (ticked & LayerGrounds) o.groundSeed = fresh(o.groundSeed, 2);
++    if (ticked & LayerFloors) o.floorsSeed = fresh(o.floorsSeed, 3);
++    return o;
++}
 +
 +inline const std::vector<std::string> &presets() { static const std::vector<std::string> p{"cave", "lava", "highland", "mire"}; return p; }
 +
@@ -108,6 +143,8 @@ index 0000000..03ebe9f
 +    s += "\tminRoom = " + std::to_string(o.minRoom) + ", maxRoom = " + std::to_string(o.maxRoom) + ",\n";
 +    s += "\tfloorsAbove = " + std::to_string(o.floorsAbove) + ", floorsBelow = " + std::to_string(o.floorsBelow) + ",\n";
 +    if (o.seed > 0) s += "\tseed = " + std::to_string(o.seed) + ",\n";
++    if (o.groundSeed > 0) s += "\tgroundSeed = " + std::to_string(o.groundSeed) + ",\n";
++    if (o.floorsSeed > 0) s += "\tfloorsSeed = " + std::to_string(o.floorsSeed) + ",\n";
 +    s += "}\n";
 +    s += "return dofile(\"noise_terrain.lua\")\n";
 +    return s;

@@ -106,11 +106,24 @@ static void testMerge()
           "summary EN: " + L::summary(p.stages, 17, 12, 3, false));
     CHECK(L::summary(p.stages, 17, 12, 3, true).find("Regenerado: montanha, túneis, escadas") == 0, "summary pt-BR");
     CHECK(L::summary(0, 1, 0, 0, true) == "Nada marcado.", "nothing checked");
-    CHECK(std::string(L::buttonLabel().pt) == "Regenerar marcados", "button pt-BR");
+}
+
+// Generate here's ticks, stages read back and the next seed (O884 follow-up)
+static void testHere()
+{
+    const auto ticks = L::hereTicks();
+    CHECK(ticks.size() == 3 && ticks[0].bits == L::bit(L::Ground) && ticks[1].bits == L::kMountainBlock && ticks[2].bits == L::bit(L::Spawns),
+          "three ticks over the stages");
+    CHECK(L::stageOf(true, true) == L::Stairs && L::stageOf(false, true) == L::Mountain && L::stageOf(false, false) == L::Ground,
+          "stages read back");
+    const long long a = L::reseed(861, 1), b = L::reseed(861, 2);
+    CHECK(a >= 1 && a <= 2147483647LL && a != 861 && a != b && L::reseed(861, 1) == a, "a new seed per run, the same for the same run");
+    CHECK(std::string(L::buttonLabel().pt) == "Refazer marcados", "button pt-BR");
 }
 
 int main()
 {
+    testHere();
     testClosure();
     testGroundOnly();
     testMountain();

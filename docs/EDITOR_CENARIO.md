@@ -404,5 +404,12 @@ Ferramentas novas do editor de mapas, todas no menu Ferramentas. Detalhes técni
 - **Nomes dos itens em português.** A barra de status mostra "Grass #4526 (grama)". Os arquivos de itens só têm
   nomes em inglês, então é uma tabela pequena nossa: chãos comuns, paredes, portas, luzes e os nossos 12 pincéis.
 
-Ainda sem botão: unir áreas novas aos vizinhos, regenerar uma camada e monstros vivos na prévia. O núcleo de cada um
-está pronto e testado.
+- **Continuar vizinhos.** Marcação no painel de cenário e no Gerar aqui, ligada por padrão. Estradas, rios e chãos
+  em volta da área continuam para dentro dela.
+- **Refazer marcados.** Depois de gerar, na Caverna e no Gerar aqui: marque as camadas e só elas mudam, com uma
+  semente nova. O resto fica como estava.
+- **Monstros vivos.** Exibir > Monstros vivos. Na prévia do jogo os monstros andam dentro do raio do spawn, com nome
+  e barra de vida. Sem combate.
+- **Original.** Botão ao lado de "Reformulate prompt": mostra as palavras digitadas.
+- **Som ao terminar.** Ferramentas > Som ao terminar, desligado por padrão. É o bipe do sistema.
+- **Grade de progresso.** A grade acende sobre a área enquanto o cenário e o Gerar aqui trabalham.

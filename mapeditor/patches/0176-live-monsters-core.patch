@@ -8,16 +8,16 @@ from the monster's speed, a walk radius, walkable tiles only, health bar
 colours like the game client. Ticks run in fixed slices, so the result
 does not hang on the frame time. The core is editor/core/cinderswander.h.
 ---
- editor/core/cinderswander.h | 210 ++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 210 insertions(+)
+ editor/core/cinderswander.h | 219 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 219 insertions(+)
  create mode 100644 editor/core/cinderswander.h
 
 diff --git a/editor/core/cinderswander.h b/editor/core/cinderswander.h
 new file mode 100644
-index 0000000..bb74727
+index 0000000..a6d8e10
 --- /dev/null
 +++ b/editor/core/cinderswander.h
-@@ -0,0 +1,210 @@
+@@ -0,0 +1,219 @@
 +// Cinders of Chaos: live monsters in the in-game preview of the map editor (O884, patch 0176).
 +// With View > "Live monsters" on, the placed monsters of the floor in view walk about inside their spawn's radius
 +// while the preview runs: one step at a time, at their speed, with short pauses, never onto a blocked tile, another
@@ -72,6 +72,15 @@ index 0000000..bb74727
 +    if (p >= 8) return 0xc03030u;
 +    if (p >= 3) return 0xc00000u;
 +    return 0x600000u;
++}
++
++// the outfit's walk phase while a step runs, the way the preview's walker counts it: a new phase every 8 pixels of
++// the 32 of a step, 1 .. phases; 0 while it stands (O884 follow-up)
++inline int walkPhase(const Monster &m, int phases)
++{
++    if (!m.moving || phases <= 0) return 0;
++    const int px = m.elapsed * 32 / std::max(1, m.stepMs);
++    return 1 + (px / 8) % phases;
 +}
 +
 +inline int stepMsOf(int speed, int groundSpeed = 150)

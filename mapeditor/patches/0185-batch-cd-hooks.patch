@@ -1,0 +1,1040 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Batches C and D follow-up: the map view hooks
+
+mapview_cindersfollow.cpp: Join neighbours (cindersjoinedge.h) on a
+scenario or full hunt before it is kept and on the box after Generate
+here, the progress grid fed by the reveal waves and by the planner's
+lines (cinderspolyarea.h HereProgress), the done sound through the
+platform beep (no new link), the Cave hunt's layer seeds and
+Generate here's Regenerate checked: the last area again on a new seed,
+only the ticked layers stay, the other cells back to the last run as
+one more undo step. The in-game preview's live monsters wander inside
+their spawn radius (cinderswander.h) with names and health bars, no
+combat. Labels in English and pt-BR.
+---
+ CMakeLists.txt                        |   1 +
+ editor/map/mapview.h                  |  19 +++++++++++++++++++
+ editor/map/mapview_cindersfollow.cpp  | 307 ++++++++++++++++++++++++++++++++++++++++
+ editor/map/mapview_cindersgenhere.cpp | 286 ++++++++++++++++++++++++++++++++++++++++-----
+ editor/map/mapview_cindersmore.cpp    |   3 +++
+ editor/map/mapview_cindersrules.cpp   |   5 +++++
+ editor/map/mapview_scenario.cpp       |  15 +++++++++++++++
+ editor/preview/ingamepreviewscene.cpp |  98 ++++++++++++++++++++++++++++++++++++++++-
+ editor/preview/ingamepreviewscene.h   |  10 ++++++++++
+ 9 files changed, 738 insertions(+), 6 deletions(-)
+ create mode 100644 editor/map/mapview_cindersfollow.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index efea21a..f82f986 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -232,6 +232,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersteleroom.cpp
+     editor/map/mapview_cinderslinkhunts.cpp
+     editor/map/mapview_cindersmore.cpp
++    editor/map/mapview_cindersfollow.cpp
+     editor/map/mapview_cindersproc_p.h
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 48085f2..22cdc95 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -101,6 +101,7 @@ class MapView : public QQuickItem
+     Q_PROPERTY(int cindersLightStrengthStyle READ cindersLightStrengthStyle WRITE setCindersLightStrengthStyle NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersAnimateCreatures READ cindersAnimateCreatures WRITE setCindersAnimateCreatures NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
++    Q_PROPERTY(bool cindersLiveMonsters READ cindersLiveMonsters WRITE setCindersLiveMonsters NOTIFY cindersViewChanged)
+     // Cinders of Chaos: View > "Show only (Mostrar só)" (editor/core/cindersshowonly.h): the kinds drawn, as text
+     // ("all", or "ground,walls"...); the others are not drawn, nothing on the map changes
+     Q_PROPERTY(QString cindersShowOnly READ cindersShowOnly WRITE setCindersShowOnly NOTIFY cindersViewChanged)
+@@ -1089,6 +1090,17 @@ public:
+     Q_INVOKABLE QVariantList cindersBorderInvert(const QVariantList &slots) const;
+     Q_INVOKABLE QVariantMap cindersNewGround(const QVariantMap &form, bool save);
+     Q_INVOKABLE QVariantMap cindersNewWall(const QVariantMap &form, bool save);
++    // O884 follow-up (mapview_cindersfollow.cpp, patch 0185): the done sound (Tools > "Done sound"), View > "Live
++    // monsters" of the in-game preview, the Cave hunt's layers and their new seeds ("Regenerate checked"), Generate
++    // here's ticks and "Regenerate checked" (mapview_cindersgenhere.cpp: a new seed, then only the ticked layers of
++    // the new run stay over the last run)
++    Q_INVOKABLE void cindersDoneChime();
++    bool cindersLiveMonsters() const;
++    void setCindersLiveMonsters(bool on);
++    Q_INVOKABLE QVariantList cindersCaveLayers() const;
++    Q_INVOKABLE QVariantMap cindersCaveReroll(const QVariantMap &form, int ticked, int run);
++    Q_INVOKABLE QVariantList cindersGenHereRegenTicks() const;
++    Q_INVOKABLE QVariantMap cindersGenHereRegen(const QVariantMap &form, int ticked);
+     QVariantMap cindersLiveLayers() const;
+     void setCindersLiveLayers(const QVariantMap &layers);
+     // River and lake brush (mapview_cindersriver.cpp, editor/core/cindersriver.h): cindersWaterTool 0 off, 1 river
+@@ -1788,6 +1800,13 @@ private:
+     bool cindersLoadRules(QString *error);
+     void cindersReadGrid(int x0, int y0, int z, cinders_tile::Grid &grid) const;
+     bool cindersSelectionBox(int z, int &x0, int &y0, int &x1, int &y1) const;
++    // O884 follow-up (mapview_cindersfollow.cpp): Join neighbours on a scenario before it is kept and on a box of the
++    // map after Generate here (one undo step); the progress grid's area and its progress (under 0 drops it)
++    QString cindersJoinScenario(cinders_scenario::Result &r, int x0, int y0, int z, uint32_t seed);
++    QString cindersJoinBox(int x1, int y1, int x2, int y2, int z, uint32_t seed);
++    void cindersGridArea(int x0, int y0, int z, int w, int h, const std::vector<uint8_t> &on);
++    void cindersGridProgress(double progress);
++    QString cindersGenHereMerge();
+     void cindersBeginEdit(CindersEditSave &save);
+     void cindersEndEdit(const CindersEditSave &save, const QSet<quint64> &borderAt);
+     QVariantMap cindersRunRules(int x0, int y0, int x1, int y1, int z, bool selectionOnly, bool ownGroup);
+diff --git a/editor/map/mapview_cindersfollow.cpp b/editor/map/mapview_cindersfollow.cpp
+new file mode 100644
+index 0000000..50c6536
+--- /dev/null
++++ b/editor/map/mapview_cindersfollow.cpp
+@@ -0,0 +1,307 @@
++// Cinders of Chaos (O884 follow-up, patch 0185): the hooks of the batch C and D cores that wait on the generators.
++//  - Join neighbours (cindersjoinedge.h): before a scenario or a full hunt is kept (generateScenario) and after
++//    Generate here imports its area (mapview_cindersgenhere.cpp), the ring of the map round the area is read and the
++//    area's roads, rivers and grounds go on from it. A ground's kind comes from the scenario table's concept roles
++//    (path: road; water and river: water); a tile the walk rule blocks is blocked; no tile inside a Generate here box
++//    is rock (blocked).
++//  - The progress grid (cinderspolyarea.h): the area being generated, as 8 x 8 cells that light with the progress of
++//    the scenario reveal waves or of the Generate here run (Tools > "Progress grid"), dropped 1.5 s after the end.
++//  - The done sound (Tools > "Done sound", off by default): the platform's beep, the call QApplication::beep() makes,
++//    reached through the GUI platform plugin the editor already links. Neither Qt Multimedia nor Qt Widgets is linked
++//    to the editor, so QSoundEffect and QApplication are out; the WAV of cinderspolish.h stays for a later build.
++//  - The Cave hunt's "Regenerate checked" (cinderscaveopts.h reroll): new seeds for the ticked layers.
++//  - View > "Live monsters" (cinderswander.h): the switch the in-game preview reads (editor/preview).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindershunt.h"
++
++#include <QGuiApplication>
++#include <QHash>
++#include <QSettings>
++#include <QTimer>
++#include <qpa/qplatformintegration.h>
++#include <private/qguiapplication_p.h>
++
++#include <algorithm>
++#include <map>
++
++namespace cs = cinders_scenario;
++namespace je = cinders_joinedge;
++namespace cpa = cinders_polyarea;
++namespace cco = cinders_caveopts;
++
++namespace {
++
++// the progress grid's area of each view: the cells light by the share of their tiles
++struct GridArea {
++    int x0 = 0, y0 = 0, z = 7;
++    cpa::Mask mask;
++    std::vector<cpa::Cell> cells;
++    int lit = -1;
++    int generation = 0;
++};
++
++QHash<const void *, GridArea> &gridAreas()
++{
++    static QHash<const void *, GridArea> areas;
++    return areas;
++}
++
++QHash<const void *, bool> &liveMonsters()
++{
++    static QHash<const void *, bool> on;
++    return on;
++}
++
++bool settingOn(const char *key, bool fallback)
++{
++    return QSettings().value(QString::fromLatin1(key), fallback).toBool();
++}
++
++// ground id -> kind of the scenario table's concepts: path a road, water and river water
++std::map<int, uint8_t> groundKinds(const cs::Table &table)
++{
++    std::map<int, uint8_t> out;
++    for (const cs::Concept &c : table.concepts) {
++        const uint8_t k = c.role == "path" ? je::Road : (c.role == "water" || c.role == "river") ? je::Water : je::Ground;
++        if (k == je::Ground) continue;
++        for (const cs::Weighted &g : c.grounds) out[g.id] = k;
++    }
++    return out;
++}
++
++} // namespace
++
++// the scenario's floor of the area joined to the map round it; the cells change in place (the apply writes them)
++QString MapView::cindersJoinScenario(cinders_scenario::Result &r, int x0, int y0, int z, uint32_t seed)
++{
++    if (!m_scenarioTable || !m_otbm || r.floors.empty() || r.width <= 0 || r.height <= 0) return QString();
++    const cs::Table &table = *m_scenarioTable;
++    const std::map<int, uint8_t> kinds = groundKinds(table);
++    // a map tile's kind: the table's road and water grounds, else blocked or ground by the walk rule of Check reach
++    auto kindOf = [&](const OtbmTile *tile) -> uint8_t {
++        if (!tile || tile->items.empty() || itemCategory(tile->items[0].server_id) != 0) return je::Blocked;
++        const auto it = kinds.find(tile->items[0].server_id);
++        if (it != kinds.end()) return it->second;
++        return cindersWalkKind(tile) == cinders_reach::Blocked ? je::Blocked : je::Ground;
++    };
++    const int rock = m_huntTable ? table.find(m_huntTable->rock) : -1;
++    cs::Floor &f = r.floors.front();
++    je::Input in;
++    in.w = r.width;
++    in.h = r.height;
++    in.ring = 4;
++    in.seed = seed;
++    in.resize();
++    in.mask.assign(static_cast<size_t>(in.w) * in.h, 0);
++    for (int y = 0; y < in.h; ++y)
++        for (int x = 0; x < in.w; ++x) in.mask[static_cast<size_t>(y) * in.w + x] = f.cells[static_cast<size_t>(y) * in.w + x].kind >= 0;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (int y = -in.ring; y < in.h + in.ring; ++y)
++            for (int x = -in.ring; x < in.w + in.ring; ++x) {
++                je::Cell &c = in.at(x, y);
++                if (in.inArea(x, y)) {
++                    const cs::Cell &cell = f.cells[static_cast<size_t>(y) * in.w + x];
++                    const std::string &role = table.concepts[static_cast<size_t>(cell.kind)].role;
++                    c.ground = cell.ground;
++                    c.kind = cell.kind == rock ? je::Blocked
++                             : (cell.path || role == "path") ? je::Road
++                             : (role == "water" || role == "river") ? je::Water
++                                                                     : je::Ground;
++                    continue;
++                }
++                const int mx = x0 + x, my = y0 + y;
++                if (mx < 0 || my < 0 || mx > 65535 || my > 65535) continue;
++                const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++                if (!tile || tile->items.empty()) continue;
++                c.ground = itemCategory(tile->items[0].server_id) == 0 ? tile->items[0].server_id : 0;
++                c.kind = kindOf(tile);
++            }
++    }
++    const je::Result jr = je::join(in);
++    // the road and water concepts the new cells belong to (the preview colours and the counts follow the kind)
++    auto conceptOf = [&](uint8_t kind, int ground) {
++        int any = -1;
++        for (size_t i = 0; i < table.concepts.size(); ++i) {
++            const cs::Concept &c = table.concepts[i];
++            const bool fits = kind == je::Road ? c.role == "path" : (c.role == "water" || c.role == "river");
++            if (!fits) continue;
++            if (any < 0) any = static_cast<int>(i);
++            for (const cs::Weighted &g : c.grounds)
++                if (g.id == ground) return static_cast<int>(i);
++        }
++        return any;
++    };
++    for (const je::Change &ch : jr.changes) {
++        cs::Cell &cell = f.cells[static_cast<size_t>(ch.y) * in.w + ch.x];
++        cell.ground = static_cast<uint16_t>(ch.ground);
++        if (ch.kind == je::Road || ch.kind == je::Water) {
++            cell.items.clear();
++            cell.path = ch.kind == je::Road;
++            const int k = conceptOf(ch.kind, ch.ground);
++            if (k >= 0) cell.kind = static_cast<int16_t>(k);
++        }
++    }
++    return QStringLiteral("%1: %2").arg(cindersBoth(je::optionLabel()), QString::fromStdString(je::summary(jr, false)));
++}
++
++// a box of the map (Generate here's area, on the map already) joined to the map round it, one undo step
++QString MapView::cindersJoinBox(int x1, int y1, int x2, int y2, int z, uint32_t seed)
++{
++    if (!m_otbm || !m_otbm->isLoaded() || x2 < x1 || y2 < y1) return QString();
++    if (!loadScenarioTable()) return QString();
++    const std::map<int, uint8_t> kinds = groundKinds(*m_scenarioTable);
++    auto kindOf = [&](const OtbmTile *tile) -> uint8_t {
++        if (!tile || tile->items.empty() || itemCategory(tile->items[0].server_id) != 0) return je::Blocked;
++        const auto it = kinds.find(tile->items[0].server_id);
++        if (it != kinds.end()) return it->second;
++        return cindersWalkKind(tile) == cinders_reach::Blocked ? je::Blocked : je::Ground;
++    };
++    je::Input in;
++    in.w = x2 - x1 + 1;
++    in.h = y2 - y1 + 1;
++    in.ring = 4;
++    in.seed = seed;
++    in.resize();
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    for (int y = -in.ring; y < in.h + in.ring; ++y)
++        for (int x = -in.ring; x < in.w + in.ring; ++x) {
++            const int mx = x1 + x, my = y1 + y;
++            if (mx < 0 || my < 0 || mx > 65535 || my > 65535) continue;
++            je::Cell &c = in.at(x, y);
++            const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++            if (!tile || tile->items.empty()) {
++                // inside the box no tile is the area's rock; outside it is nothing
++                if (in.inArea(x, y)) c.kind = je::Blocked;
++                continue;
++            }
++            c.ground = itemCategory(tile->items[0].server_id) == 0 ? tile->items[0].server_id : 0;
++            c.kind = (tile->is_house && in.inArea(x, y)) ? je::Blocked : kindOf(tile);
++        }
++    const je::Result jr = je::join(in);
++    if (!jr.changes.empty()) {
++        const int savedFloor = m_navigationController.floor();
++        m_navigationController.floor() = z;
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (const je::Change &ch : jr.changes) {
++            const int mx = x1 + ch.x, my = y1 + ch.y;
++            if (!cindersMayWrite(mx, my, z, 0)) continue;
++            if (ch.kind == je::Road || ch.kind == je::Water) {
++                // a road or a river takes the tile: what stood on it goes
++                while (const OtbmTile *t = m_otbm->tileAt(mx, my, z)) {
++                    if (t->items.size() <= 1 || !m_otbm->removeTopItem(mx, my, z)) break;
++                }
++            }
++            placeItemOnFloor(mx, my, z, ch.ground);
++            onTileEdited(mx, my, z);
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(mx + dx, my + dy));
++        }
++        cindersEndEdit(save, borderAt);
++        m_navigationController.floor() = savedFloor;
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    return QStringLiteral("%1: %2").arg(cindersBoth(je::optionLabel()), QString::fromStdString(je::summary(jr, false)));
++}
++
++// the area of the progress grid: `on` is w * h (1 = generated), empty = the whole box
++void MapView::cindersGridArea(int x0, int y0, int z, int w, int h, const std::vector<uint8_t> &on)
++{
++    GridArea &a = gridAreas()[this];
++    ++a.generation;
++    a.x0 = x0;
++    a.y0 = y0;
++    a.z = z;
++    a.mask = cpa::Mask();
++    a.mask.x = x0;
++    a.mask.y = y0;
++    a.mask.z = z;
++    a.mask.w = std::clamp(w, 0, cpa::kMaxSide * 4);
++    a.mask.h = std::clamp(h, 0, cpa::kMaxSide * 4);
++    a.mask.on.assign(static_cast<size_t>(a.mask.w) * a.mask.h, 1);
++    if (on.size() == a.mask.on.size()) a.mask.on = on;
++    a.mask.count = static_cast<int>(std::count(a.mask.on.begin(), a.mask.on.end(), uint8_t(1)));
++    a.cells = cpa::grid(a.mask, 8);
++    a.lit = -1;
++}
++
++// the grid at a progress of 0..1 (under 0 it goes); at 1 it stays 1.5 s, then goes. Off with the setting.
++void MapView::cindersGridProgress(double progress)
++{
++    if (!gridAreas().contains(this)) return;
++    GridArea &a = gridAreas()[this];
++    if (progress < 0 || !settingOn("cinders/progressGrid", true) || a.cells.empty()) {
++        cindersDropMarks("progressgrid");
++        a.lit = -1;
++        return;
++    }
++    const int lit = cpa::lit(a.cells, progress);
++    if (lit != a.lit) {
++        a.lit = lit;
++        const int w = a.mask.w, h = a.mask.h;
++        std::vector<uint32_t> argb(static_cast<size_t>(w) * h, 0);
++        for (const cpa::Cell &c : a.cells) {
++            const uint32_t colour = c.order < lit ? 0x8833cc66u : 0x44888888u;
++            for (int j = c.y - a.y0; j < std::min(h, c.y - a.y0 + c.size); ++j)
++                for (int i = c.x - a.x0; i < std::min(w, c.x - a.x0 + c.size); ++i) {
++                    const bool edge = i == c.x - a.x0 || j == c.y - a.y0;
++                    if (a.mask.on[static_cast<size_t>(j) * w + i] && edge) argb[static_cast<size_t>(j) * w + i] = colour;
++                }
++        }
++        cindersSetMarks("progressgrid", a.x0, a.y0, a.z, w, h, std::move(argb));
++    }
++    if (progress >= 1) {
++        const int generation = a.generation;
++        QTimer::singleShot(1500, this, [this, generation]() {
++            if (gridAreas().contains(this) && gridAreas()[this].generation == generation) cindersGridProgress(-1);
++        });
++    }
++}
++
++// Tools > "Done sound": the platform beep after a generation, when the tick is on
++void MapView::cindersDoneChime()
++{
++    if (!settingOn("cinders/generationSound", false)) return;
++    if (QPlatformIntegration *pi = QGuiApplicationPrivate::platformIntegration()) pi->beep();
++}
++
++bool MapView::cindersLiveMonsters() const
++{
++    return liveMonsters().value(this, false);
++}
++
++void MapView::setCindersLiveMonsters(bool on)
++{
++    if (liveMonsters().value(this, false) == on) return;
++    liveMonsters()[this] = on;
++    emit cindersViewChanged();
++}
++
++QVariantList MapView::cindersCaveLayers() const
++{
++    QVariantList out;
++    for (const auto &l : cco::layers())
++        out.append(QVariantMap{{QStringLiteral("bits"), static_cast<int>(l.first)}, {QStringLiteral("label"), cindersBoth(l.second)}});
++    return out;
++}
++
++// the Cave hunt's "Regenerate checked": the form's seeds with new ones for the ticked layers; the dialog keeps them
++// and generates again, so the layers not ticked draw the same cells
++QVariantMap MapView::cindersCaveReroll(const QVariantMap &form, int ticked, int run)
++{
++    cco::Options o;
++    o.seed = form.value(QStringLiteral("seed"), 0).toLongLong();
++    o.groundSeed = form.value(QStringLiteral("groundSeed"), 0).toLongLong();
++    o.floorsSeed = form.value(QStringLiteral("floorsSeed"), 0).toLongLong();
++    const long long base = std::max<long long>(1, o.seed);
++    const cco::Options n = cco::reroll(o, static_cast<unsigned>(std::max(0, ticked)), std::max(1, run), base);
++    return {{QStringLiteral("seed"), static_cast<qint64>(n.seed)},
++            {QStringLiteral("groundSeed"), static_cast<qint64>(n.groundSeed)},
++            {QStringLiteral("floorsSeed"), static_cast<qint64>(n.floorsSeed)}};
++}
+diff --git a/editor/map/mapview_cindersgenhere.cpp b/editor/map/mapview_cindersgenhere.cpp
+index d1efac0..4152010 100644
+--- a/editor/map/mapview_cindersgenhere.cpp
++++ b/editor/map/mapview_cindersgenhere.cpp
+@@ -9,8 +9,19 @@
+ // place of area_planner.py (seed retries, --spawns), the floor below is emptied too, and the import takes the spawn
+ // file with spawns and the house file with buildings. Phase 3 (O865, patch 0105): a plateau of height 2 in any layout,
+ // 1-3 lakes and a village of houses in a hunt zone (the house file comes in with a village too).
++// O884 follow-up (patch 0185): the planner's lines move the progress grid (cinderspolyarea.h HereProgress), Join
++// neighbours runs on the box after the import (on by default), the done sound plays, and "Regenerate checked" runs
++// the last area again on a new seed (cinderslayerregen.h reseed): the box is kept before the run, and after the
++// import only the ticked layers of the new run stay; the other cells go back to the last run (one more undo step).
++// The full hunt's "Regenerate checked" of the scenario panel is O883's (patch 0144); this one is Generate here's.
+ #include "mapview.h"
+ #include "cindersgenhere.h"
++// cinderstilecore.h (under cinderslayerregen.h and cinderspolyarea.h) has a member named `slots`, a Qt macro; nothing here declares Qt slots
++#ifdef slots
++#undef slots
++#endif
++#include "cinderslayerregen.h"
++#include "cinderspolyarea.h"
+ #include "cindersworldgen.h"
+ #include "cindersworldrun.h"
+ #include "mapview_cindersproc_p.h"
+@@ -25,6 +36,7 @@
+ #include <QProcessEnvironment>
+ #include <QStandardPaths>
+ 
++#include <algorithm>
+ #include <array>
+ #include <mutex>
+ #include <vector>
+@@ -32,11 +44,65 @@
+ namespace cgh = cinders_genhere;
+ namespace cwg = cinders_worldgen;
+ namespace cwr = cinders_worldrun;
++namespace clr = cinders_layerregen;
++namespace cpa = cinders_polyarea;
+ 
+ namespace {
+ 
+ constexpr int kLogLines = 40;
+ 
++// one tile of the box as it was (Regenerate checked keeps the last run to put back the cells not ticked)
++struct HereSnap {
++    bool exists = false;
++    std::vector<OtbmMapItem> items;
++    uint32_t house = 0;
++    uint32_t flags = 0;
++    QString creature;
++    int spawntime = 60;
++    bool npc = false;
++    int direction = 0;
++    int radius = 0;
++    bool sameTile(const HereSnap &o) const
++    {
++        if (exists != o.exists || house != o.house || flags != o.flags || items.size() != o.items.size()) return false;
++        for (size_t k = 0; k < items.size(); ++k)
++            if (items[k].server_id != o.items[k].server_id || items[k].count != o.items[k].count) return false;
++        return true;
++    }
++    bool hasLife() const { return !creature.isEmpty() || radius > 0; }
++};
++
++HereSnap snapOf(const OtbmTile *t)
++{
++    HereSnap s;
++    if (!t) return s;
++    s.exists = !t->items.empty();
++    s.items.assign(t->items.begin(), t->items.end());
++    s.house = t->is_house ? t->house_id : 0;
++    s.flags = t->flags;
++    s.creature = QString(t->creature_name);
++    s.spawntime = t->creature_spawntime;
++    s.npc = t->creature_is_npc;
++    s.direction = t->creature_direction;
++    s.radius = t->spawn_radius;
++    return s;
++}
++
++// the last area that came in well: Regenerate checked runs it again on the same box
++struct HereLast {
++    bool any = false;
++    QVariantMap form;
++    cgh::Box box;
++    long long seed = 0;
++    int runs = 0;
++};
++
++HereLast &hereLast()
++{
++    static HereLast l;
++    return l;
++}
++
+ struct HereJob {
+     QString pending;
+     QStringList log;
+@@ -56,6 +122,15 @@ struct HereJob {
+     int exitCode = 0;
+     QString importText;
+     cinders_proc::Tree tree;
++    // O884 follow-up
++    QVariantMap form;
++    bool join = true;
++    long long seed = 0;
++    cpa::HereProgress progress;
++    bool regen = false;
++    unsigned ticked = 0;
++    std::vector<int> snapZ;                    // [0] the box's floor, then the others the run touches
++    std::vector<std::vector<HereSnap>> snap;   // per floor of snapZ, per cell of the box
+ };
+ 
+ HereJob &hereJob()
+@@ -126,6 +201,7 @@ QStringList missingOf(const cwg::Runtime &rt, const QString &planner)
+ void hereTake(HereJob &j, const QString &line)
+ {
+     if (line.startsWith(QStringLiteral("ERROR")) || line.contains(QStringLiteral("Traceback"))) j.errors << line;
++    j.progress.take(line.toStdString());
+     j.log << line;
+     while (j.log.size() > kLogLines) j.log.removeFirst();
+ }
+@@ -217,7 +293,8 @@ QVariantMap MapView::cindersGenHereStart(const QVariantMap &form)
+     if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("no map is open (nenhum mapa aberto)."));
+     const cgh::Form f = hereForm(form);
+     bool sameFloor = true;
+-    const cgh::Box b = boxFrom(cindersGenHereBox(), &sameFloor);
++    const int regenTicked = form.value(QStringLiteral("regenTicked"), 0).toInt();
++    const cgh::Box b = regenTicked > 0 ? hereLast().box : boxFrom(cindersGenHereBox(), &sameFloor);
+     const std::vector<cgh::Message> errors = cgh::errors(f, b, sameFloor);
+     if (!errors.empty()) return fail(both(errors.front().en, errors.front().pt));
+     QString planner;
+@@ -249,6 +326,41 @@ QVariantMap MapView::cindersGenHereStart(const QVariantMap &form)
+     j.houses = f.buildings > 0 || f.village > 0;
+     j.spawns = f.spawns;
+     j.otbm = QDir(outDir).filePath(QString::fromStdString(cgh::otbmFileName(id)));
++    j.form = form;
++    j.form.remove(QStringLiteral("regenTicked"));
++    j.join = form.value(QStringLiteral("joinNeighbours"), true).toBool();
++    j.seed = f.seed;
++    const int bw = b.x2 - b.x1 + 1, bh = b.y2 - b.y1 + 1;
++    if (regenTicked > 0) {
++        // the box as the last run left it, on every floor this run may write
++        j.regen = true;
++        j.ticked = static_cast<unsigned>(regenTicked);
++        j.snapZ = {b.z};
++        for (int z : {b.z - 1, b.z - 2})
++            if (z >= 0) j.snapZ.push_back(z);
++        for (int z : j.clearZ)
++            if (std::find(j.snapZ.begin(), j.snapZ.end(), z) == j.snapZ.end() && z >= 0 && z <= 15) j.snapZ.push_back(z);
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (int z : j.snapZ) {
++            std::vector<HereSnap> cells(static_cast<size_t>(bw) * bh);
++            for (int y = 0; y < bh; ++y)
++                for (int x = 0; x < bw; ++x) cells[static_cast<size_t>(y) * bw + x] = snapOf(m_otbm->tileAt(b.x1 + x, b.y1 + y, z));
++            j.snap.push_back(std::move(cells));
++        }
++    }
++    {
++        // the progress grid over the selection's cells of the box (all of it for a regenerate)
++        std::vector<uint8_t> on(static_cast<size_t>(bw) * bh, regenTicked > 0 ? 1 : 0);
++        if (regenTicked <= 0) {
++            for (quint64 key : m_selectionController.selected()) {
++                const int x = selX(key) - b.x1, y = selY(key) - b.y1;
++                if (selZ(key) == b.z && x >= 0 && y >= 0 && x < bw && y < bh) on[static_cast<size_t>(y) * bw + x] = 1;
++            }
++            if (std::find(on.begin(), on.end(), 1) == on.end()) std::fill(on.begin(), on.end(), 1);
++        }
++        cindersGridArea(b.x1, b.y1, b.z, bw, bh, on);
++        cindersGridProgress(j.progress.value);
++    }
+     QProcess *proc = new QProcess(this);
+     j.tree.process = proc;
+     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+@@ -271,7 +383,11 @@ QVariantMap MapView::cindersGenHereStart(const QVariantMap &form)
+         w.ok = !w.cancelled && status == QProcess::NormalExit && code == 0 && QFileInfo(w.otbm).isFile();
+         cinders_proc::close(w.tree);
+         proc->deleteLater();
+-        if (!w.ok || !self) return;
++        if (!self) return;
++        if (!w.ok) {
++            self->cindersGridProgress(-1);
++            return;
++        }
+         // the planner wrote the area at the origin; it goes to the box. The area has no tile where its rock is, so
+         // the box is emptied first (one undo step), then the area's tiles replace the box's (another)
+         if (w.clearBox)
+@@ -286,9 +402,29 @@ QVariantMap MapView::cindersGenHereStart(const QVariantMap &form)
+                                         .arg(w.box.z)
+                                   : QStringLiteral("The import failed: %1 (A importação falhou).").arg(r.value(QStringLiteral("error")).toString());
+         if (!w.imported) w.ok = false;
++        if (w.ok) {
++            // O884 follow-up: the ticked layers only, then the neighbours joined, the grid full and the sound
++            if (w.regen) w.importText += QLatin1Char(' ') + self->cindersGenHereMerge();
++            if (w.join)
++                w.importText += QLatin1Char(' ')
++                                + self->cindersJoinBox(w.box.x1, w.box.y1, w.box.x2, w.box.y2, w.box.z, static_cast<uint32_t>(w.seed));
++            HereLast &last = hereLast();
++            if (!w.regen) {
++                last.seed = w.seed;
++                last.runs = 0;
++            }
++            last.any = true;
++            last.form = w.form;
++            last.box = w.box;
++            self->cindersGridProgress(1);
++            self->cindersDoneChime();
++        } else {
++            self->cindersGridProgress(-1);
++        }
++        w.snap.clear();
+         self->setCindersStatus(QStringLiteral("Generate here: ") + w.importText);
+     });
+-    QObject::connect(proc, &QProcess::errorOccurred, proc, [proc](QProcess::ProcessError e) {
++    QObject::connect(proc, &QProcess::errorOccurred, proc, [proc, self](QProcess::ProcessError e) {
+         HereJob &w = hereJob();
+         if (w.tree.process != proc || e != QProcess::FailedToStart) return;
+         hereTake(w, QStringLiteral("ERROR generate_here.py did not start: %1").arg(proc->errorString()));
+@@ -297,6 +433,7 @@ QVariantMap MapView::cindersGenHereStart(const QVariantMap &form)
+         w.exitCode = -1;
+         cinders_proc::close(w.tree);
+         proc->deleteLater();
++        if (self) self->cindersGridProgress(-1);
+     });
+     QStringList qargs;
+     for (const std::string &a : args) qargs << QString::fromStdString(a);
+@@ -312,7 +449,10 @@ QVariantMap MapView::cindersGenHereStart(const QVariantMap &form)
+ QVariantMap MapView::cindersGenHerePoll()
+ {
+     HereJob &j = hereJob();
+-    if (j.running) hereRead(j);
++    if (j.running) {
++        hereRead(j);
++        cindersGridProgress(j.progress.value);
++    }
+     QString text;
+     if (j.running) text = QStringLiteral("The planner is compiling the area (O planejador está compilando a área)...");
+     else if (j.done && j.cancelled)
+@@ -322,7 +462,143 @@ QVariantMap MapView::cindersGenHerePoll()
+     return {{QStringLiteral("running"), j.running}, {QStringLiteral("done"), j.done}, {QStringLiteral("ok"), j.ok},
+             {QStringLiteral("cancelled"), j.cancelled}, {QStringLiteral("text"), text},
+             {QStringLiteral("log"), j.log.join(QLatin1Char('\n'))}, {QStringLiteral("errors"), j.errors},
+-            {QStringLiteral("folder"), QDir::toNativeSeparators(j.folder)}};
++            {QStringLiteral("folder"), QDir::toNativeSeparators(j.folder)},
++            {QStringLiteral("progress"), j.running ? j.progress.value : (j.done && j.ok ? 1.0 : 0.0)},
++            {QStringLiteral("canRegen"), hereLast().any && !j.running}};
++}
++
++QVariantList MapView::cindersGenHereRegenTicks() const
++{
++    QVariantList out;
++    for (const clr::Tick &t : clr::hereTicks())
++        out.append(QVariantMap{{QStringLiteral("bits"), static_cast<int>(t.bits)}, {QStringLiteral("label"), both(t.label.en, t.label.pt)}});
++    return out;
++}
++
++// "Regenerate checked" (Refazer marcados): the last area again on its box with a new seed; only the ticked layers of
++// the new run stay (cindersGenHereMerge after the import)
++QVariantMap MapView::cindersGenHereRegen(const QVariantMap &form, int ticked)
++{
++    HereLast &last = hereLast();
++    if (!last.any) {
++        setCindersStatus(QStringLiteral("Generate here: make an area first (faça uma área primeiro)."));
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("no area yet (nenhuma área ainda)")}};
++    }
++    if (ticked <= 0) {
++        setCindersStatus(QStringLiteral("Generate here: tick a layer (marque uma camada)."));
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("nothing ticked (nada marcado)")}};
++    }
++    QVariantMap f = last.form;
++    f.insert(QStringLiteral("seed"), static_cast<qlonglong>(clr::reseed(last.seed, last.runs + 1)));
++    f.insert(QStringLiteral("regenTicked"), ticked);
++    f.insert(QStringLiteral("joinNeighbours"), form.value(QStringLiteral("joinNeighbours"), last.form.value(QStringLiteral("joinNeighbours"), true)));
++    for (const QString &k : {QStringLiteral("repoDir"), QStringLiteral("python")})
++        if (form.contains(k)) f.insert(k, form.value(k));
++    QVariantMap r = cindersGenHereStart(f);
++    if (r.value(QStringLiteral("success")).toBool()) {
++        ++last.runs;
++        r.insert(QStringLiteral("seed"), f.value(QStringLiteral("seed")));
++    }
++    return r;
++}
++
++// after a regenerate's import: the cells of the layers not ticked go back to the last run (one undo step)
++QString MapView::cindersGenHereMerge()
++{
++    HereJob &j = hereJob();
++    if (!j.regen || j.snap.empty() || !m_otbm || !m_otbm->isLoaded()) return QString();
++    const cgh::Box &b = j.box;
++    const int w = b.x2 - b.x1 + 1, h = b.y2 - b.y1 + 1;
++    const size_t n = static_cast<size_t>(w) * h;
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    std::vector<std::vector<HereSnap>> now;
++    for (int z : j.snapZ) {
++        std::vector<HereSnap> cells(n);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) cells[static_cast<size_t>(y) * w + x] = snapOf(m_otbm->tileAt(b.x1 + x, b.y1 + y, z));
++        now.push_back(std::move(cells));
++    }
++    auto floorChange = [&](const HereSnap &c) {
++        for (const OtbmMapItem &it : c.items)
++            if (m_otb && (m_otb->floorChangeFlagsForServerId(it.server_id) != 0 || m_otb->isTeleportItem(it.server_id))) return true;
++        return false;
++    };
++    // the stages of a run read back from its tiles: stairs, mountain (a tile on the floor above), plain ground
++    auto stagesOf = [&](const std::vector<std::vector<HereSnap>> &run) {
++        std::vector<clr::FloorStages> out(run.size());
++        const int above = j.snapZ.size() > 1 && j.snapZ[1] == b.z - 1 ? 1 : -1;
++        for (size_t f = 0; f < run.size(); ++f) {
++            out[f].stage.assign(n, clr::Ground);
++            out[f].on.assign(n, 0);
++            for (size_t i = 0; i < n; ++i) {
++                out[f].on[i] = run[f][i].exists ? 1 : 0;
++                out[f].stage[i] = f == 0 ? clr::stageOf(floorChange(run[f][i]), above > 0 && run[static_cast<size_t>(above)][i].exists)
++                                         : static_cast<uint8_t>(clr::Mountain);
++            }
++        }
++        return out;
++    };
++    auto lifeOf = [&](const std::vector<std::vector<HereSnap>> &run) {
++        std::vector<clr::SpawnRef> refs;
++        for (size_t f = 0; f < run.size(); ++f)
++            for (size_t i = 0; i < n; ++i)
++                if (run[f][i].hasLife()) refs.push_back({static_cast<int>(i % w), static_cast<int>(i / w), static_cast<int>(f)});
++        return refs;
++    };
++    const std::vector<clr::FloorStages> oldRun = stagesOf(j.snap), newRun = stagesOf(now);
++    const clr::Plan p = clr::plan(oldRun, newRun, j.ticked);
++    const std::vector<clr::SpawnRef> oldRefs = lifeOf(j.snap), newRefs = lifeOf(now);
++    std::vector<uint8_t> keepOld, keepNew;
++    clr::spawns(p, w, oldRun, newRun, oldRefs, newRefs, keepOld, keepNew);
++    // the life (creature and spawn) each cell ends with: none, the old run's kept, the new run's kept over it
++    std::vector<std::vector<const HereSnap *>> life(now.size(), std::vector<const HereSnap *>(n, nullptr));
++    for (size_t k = 0; k < oldRefs.size(); ++k)
++        if (keepOld[k]) life[oldRefs[k].dz][static_cast<size_t>(oldRefs[k].y) * w + oldRefs[k].x] = &j.snap[oldRefs[k].dz][static_cast<size_t>(oldRefs[k].y) * w + oldRefs[k].x];
++    int kept = 0;
++    for (size_t k = 0; k < newRefs.size(); ++k)
++        if (keepNew[k]) {
++            life[newRefs[k].dz][static_cast<size_t>(newRefs[k].y) * w + newRefs[k].x] = &now[newRefs[k].dz][static_cast<size_t>(newRefs[k].y) * w + newRefs[k].x];
++            ++kept;
++        }
++    beginEditBatch();
++    m_otbm->beginUndoGroup();
++    bool spawnsTouched = false;
++    for (size_t f = 0; f < now.size(); ++f) {
++        const int z = j.snapZ[f];
++        for (size_t i = 0; i < n; ++i) {
++            const int x = b.x1 + static_cast<int>(i % w), y = b.y1 + static_cast<int>(i / w);
++            const bool take = f < p.take.size() && i < p.take[f].size() && p.take[f][i];
++            bool touched = false;
++            const HereSnap &old = j.snap[f][i];
++            const HereSnap &cur = now[f][i];
++            if (!take && !old.sameTile(cur)) {
++                while (m_otbm->removeTopItem(x, y, z)) {
++                }
++                for (size_t k = 0; k < old.items.size(); ++k)
++                    m_otbm->placeItem(x, y, z, old.items[k], static_cast<int>(k), false, old.items[k].is_ground);
++                if (old.house) m_otbm->setHouseTileAt(x, y, z, old.house);
++                else m_otbm->clearHouseTileAt(x, y, z);
++                m_otbm->setTileFlags(x, y, z, old.flags);
++                touched = true;
++            }
++            const HereSnap *want = life[f][i];
++            const HereSnap *had = cur.hasLife() ? &cur : nullptr;
++            if (want != had || touched) {
++                m_otbm->clearCreatureAt(x, y, z);
++                m_otbm->clearSpawnAt(x, y, z);
++                if (want && !want->creature.isEmpty()) m_otbm->setCreatureAt(x, y, z, want->creature, want->spawntime, want->npc, want->direction);
++                if (want && want->radius > 0) m_otbm->setSpawnAt(x, y, z, want->radius);
++                spawnsTouched = spawnsTouched || had || want;
++                touched = true;
++            }
++            if (touched) onTileEdited(x, y, z);
++        }
++    }
++    m_otbm->endUndoGroup();
++    if (spawnsTouched) invalidateSpawnIndex();
++    endEditBatch();
++    return both(clr::summary(p.stages, static_cast<uint32_t>(j.seed), p.cellsNew, kept, false),
++                clr::summary(p.stages, static_cast<uint32_t>(j.seed), p.cellsNew, kept, true));
+ }
+ 
+ int MapView::cindersClearBox(int x1, int y1, int x2, int y2, int z)
+diff --git a/editor/map/mapview_cindersmore.cpp b/editor/map/mapview_cindersmore.cpp
+index 1631f68..eb277a3 100644
+--- a/editor/map/mapview_cindersmore.cpp
++++ b/editor/map/mapview_cindersmore.cpp
+@@ -527,6 +527,9 @@ QVariantMap MapView::cindersCaveScript(const QVariantMap &options)
+     o.floorsAbove = options.value(QStringLiteral("floorsAbove"), 0).toInt();
+     o.floorsBelow = options.value(QStringLiteral("floorsBelow"), 0).toInt();
+     o.seed = options.value(QStringLiteral("seed"), 0).toLongLong();
++    // a seed per layer (O884 follow-up, "Regenerate checked"); 0 = the shape seed
++    o.groundSeed = options.value(QStringLiteral("groundSeed"), 0).toLongLong();
++    o.floorsSeed = options.value(QStringLiteral("floorsSeed"), 0).toLongLong();
+     const QStringList bad = lines(cco::problems(o));
+     if (!bad.isEmpty()) {
+         result.insert(QStringLiteral("error"), bad.join(QLatin1Char('\n')));
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index 4a4b894..2053263 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -54,6 +54,11 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("newGround")) return cinders_borderdesign::newGroundLabel();
+     if (key == QLatin1String("newWall")) return cinders_borderdesign::newWallLabel();
+     if (key == QLatin1String("doneSound")) return cinders_polish::soundLabel();
++    // O884 follow-up
++    if (key == QLatin1String("liveMonsters")) return cinders_wander::menuLabel();
++    if (key == QLatin1String("joinNeighbours")) return cinders_joinedge::optionLabel();
++    if (key == QLatin1String("regenChecked")) return cinders_layerregen::buttonLabel();
++    if (key == QLatin1String("promptOriginal")) return cinders_polish::originalLabel();
+     if (key == QLatin1String("spawnHeat")) return cinders_spawnfill::heatLabel();
+     if (key == QLatin1String("riverBrush")) return cinders_river::riverLabel();
+     if (key == QLatin1String("lakeBrush")) return cinders_river::lakeLabel();
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+index e8c1097..0acd10b 100644
+--- a/editor/map/mapview_scenario.cpp
++++ b/editor/map/mapview_scenario.cpp
+@@ -451,6 +451,11 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+             return result;
+         }
+     }
++    // Join neighbours (O884 follow-up, mapview_cindersfollow.cpp): the roads, rivers and grounds of the map round the
++    // area go on into it before it is kept; on by default, the panel's tick turns it off
++    QString joinLine;
++    if (options.value(QStringLiteral("joinNeighbours"), true).toBool())
++        joinLine = cindersJoinScenario(*generated, originX, originY, z, o.seed);
+     m_scenarioResult = generated;
+     m_huntSpawns = spawns;
+     m_huntStages = std::move(stages);
+@@ -514,6 +519,7 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+         log << QStringLiteral("Prompt: %1 (%2)").arg(applied.join(QStringLiteral(" + ")), where);
+     if (!unknown.isEmpty()) log << QStringLiteral("Unknown words skipped: %1").arg(unknown.join(QStringLiteral(", ")));
+     for (const std::string &line : generated->log) log << QString::fromStdString(line);
++    if (!joinLine.isEmpty()) log << joinLine;
+     log << QStringLiteral("Variation #%1, %2 tiles. Apply writes it; Ctrl+Z undoes.").arg(o.seed).arg(generated->tiles);
+ 
+     QVariantList counts;
+@@ -785,6 +791,11 @@ QVariantMap MapView::applyScenario(bool animate)
+             }
+     }
+     if (reveal_on) {
++        // the progress grid (O884 follow-up) over the floor of the area, lit wave by wave
++        std::vector<uint8_t> on(static_cast<size_t>(w) * h, 0);
++        for (size_t i = 0; i < on.size(); ++i) on[i] = r.floors.front().cells[i].kind >= 0 ? 1 : 0;
++        cindersGridArea(m_scenarioX, m_scenarioY, m_scenarioZ, w, h, on);
++        cindersGridProgress(0);
+         m_scenarioReveal = std::move(reveal);
+         m_scenarioRevealIndex = 0;
+         if (!m_huntPhases.isEmpty()) emit scenarioPhase(m_huntPhases.front(), 0, m_huntPhases.size() + 1);
+@@ -792,6 +803,7 @@ QVariantMap MapView::applyScenario(bool animate)
+     } else if (staged) {
+         emit scenarioPhase(QString::fromLatin1(ch::stageText(ch::StageCount)), 1, 1);
+     }
++    if (!reveal_on) cindersDoneChime();
+     emit contentUpdated();
+     update();
+ 
+@@ -839,9 +851,12 @@ void MapView::scenarioRevealStep()
+     QVariantList hidden;
+     for (size_t k = static_cast<size_t>(m_scenarioRevealIndex); k < m_scenarioReveal.size(); ++k)
+         hidden.append(m_scenarioReveal[k]);
++    cindersGridProgress(hidden.isEmpty() ? 1.0
++                                         : static_cast<double>(m_scenarioRevealIndex) / std::max<size_t>(1, m_scenarioReveal.size()));
+     if (hidden.isEmpty()) {
+         m_scenarioReveal.clear();
+         clearLuaPreview();
++        cindersDoneChime();
+         if (!m_huntPhases.isEmpty()) {
+             emit scenarioPhase(QString::fromLatin1(ch::stageText(ch::StageCount)), total, total);
+             m_huntPhases.clear();
+diff --git a/editor/preview/ingamepreviewscene.cpp b/editor/preview/ingamepreviewscene.cpp
+index 7cefcf8..da65c84 100644
+--- a/editor/preview/ingamepreviewscene.cpp
++++ b/editor/preview/ingamepreviewscene.cpp
+@@ -4,9 +4,20 @@
+ #include <QBuffer>
+ #include <QFile>
+ #include <QPainter>
++#include <QSet>
+ #include <cmath>
++// cinderstilecore.h (under cinderswander.h) has a member named `slots`, a Qt macro; nothing here declares Qt slots
++#ifdef slots
++#undef slots
++#endif
++#include "cindersreach.h"
++#include "cinderswander.h"
+ namespace
+ {
++quint64 liveKey(int x, int y, int z)
++{
++    return (quint64(quint16(z)) << 32) | (quint64(quint16(y)) << 16) | quint16(x);
++}
+ QColor color8(int value)
+ {
+     value = qBound(0, value, 215);
+@@ -21,6 +32,65 @@ int category(const ClientItem *t)
+                                             : 2;
+ }
+ } // namespace
++IngamePreviewScene::~IngamePreviewScene() = default;
++// the live monsters (O884 follow-up): made again when the floor changes or the walker goes 16 tiles from where they
++// were made, ticked by the preview's clock; with the option off they are dropped and every monster is on its tile
++void IngamePreviewScene::tickLive(MapView *source, const IngamePreviewState &s)
++{
++    if (!source->cindersLiveMonsters() || !s.showCreatures || !source->m_creatureStore)
++    {
++        m_live.reset();
++        m_liveSource = nullptr;
++        return;
++    }
++    const int reach = 30;
++    if (!m_live || m_liveSource != source || m_liveZ != s.z || std::abs(s.x - m_liveX) > 16 || std::abs(s.y - m_liveY) > 16)
++    {
++        auto walkable = [source](int x, int y, int z)
++        {
++            const OtbmTile *t = source->m_otbm->tileAt(x, y, z);
++            if (!t || t->items.empty() || source->cindersWalkKind(t) == cinders_reach::Blocked)
++                return false;
++            return !(t->creature_is_npc && !t->creature_name.isEmpty());
++        };
++        m_live = std::make_unique<cinders_wander::World>(walkable, 884u);
++        struct Spawn
++        {
++            int x, y, r;
++        };
++        QVector<Spawn> spawns;
++        QVector<const OtbmTile *> creatures;
++        source->m_otbm->forEachTileInRegion(s.x - reach, s.y - reach, s.x + reach, s.y + reach, s.z,
++                                            [&](const OtbmTile &t)
++                                            {
++                                                if (t.spawn_radius > 0)
++                                                    spawns.append({t.x, t.y, t.spawn_radius});
++                                                if (!t.creature_name.isEmpty() && !t.creature_is_npc)
++                                                    creatures.append(&t);
++                                            });
++        for (const OtbmTile *t : creatures)
++        {
++            int radius = 3, best = 1 << 30;
++            for (const Spawn &sp : spawns)
++            {
++                const int d = std::max(std::abs(sp.x - t->x), std::abs(sp.y - t->y));
++                if (d <= sp.r && d < best)
++                {
++                    best = d;
++                    radius = sp.r;
++                }
++            }
++            m_live->add(QString(t->creature_name).toStdString(), t->x, t->y, t->z, radius, 0);
++        }
++        m_liveSource = source;
++        m_liveX = s.x;
++        m_liveY = s.y;
++        m_liveZ = s.z;
++        m_liveTime = s.time;
++    }
++    m_live->tick(int(std::clamp<qint64>(s.time - m_liveTime, 0, 500)), s.x, s.y, s.z);
++    m_liveTime = s.time;
++}
+ IngamePreviewScene::IngamePreviewScene()
+ {
+     m_font = QImage(":/preview772/creature-font.png").convertToFormat(QImage::Format_ARGB32);
+@@ -296,6 +366,18 @@ IngamePreviewFrame IngamePreviewScene::build(MapView *source, const IngamePrevie
+     // Classic clients place walking actors on the south/east-most crossed tile.
+     const int actorX = std::max(s.x, int(std::ceil(s.visualX))),
+               actorY = std::max(s.y, int(std::ceil(s.visualY)));
++    // the live monsters (O884 follow-up): their own tiles stand empty, each is drawn on the south/east-most tile
++    // its step crosses, like the walker
++    tickLive(source, s);
++    QSet<quint64> liveHomes;
++    QMultiHash<quint64, int> liveAt;
++    if (m_live)
++        for (int k = 0; k < int(m_live->monsters().size()); ++k)
++        {
++            const cinders_wander::Monster &m = m_live->monsters()[size_t(k)];
++            liveHomes.insert(liveKey(m.homeX, m.homeY, m.z));
++            liveAt.insert(liveKey(std::max(m.x, m.fromX), std::max(m.y, m.fromY), m.z), k);
++        }
+     for (int floor = last; floor >= first; --floor)
+     {
+         const int projection = s.z - floor;
+@@ -355,11 +437,25 @@ IngamePreviewFrame IngamePreviewScene::build(MapView *source, const IngamePrevie
+                 {
+                     if (pass == 3)
+                     {
+-                        if (s.showCreatures && tile && !tile->creature_name.isEmpty() && source->m_creatureStore)
++                        if (s.showCreatures && tile && !tile->creature_name.isEmpty() && source->m_creatureStore
++                            && !liveHomes.contains(liveKey(x, y, floor)))
+                             if (const auto *ct = source->m_creatureStore->byName(tile->creature_name))
+                                 drawActor(x, y, ct->lookType, ct->lookItem, tile->creature_direction, 0,
+                                           {ct->lookHead, ct->lookBody, ct->lookLegs, ct->lookFeet}, ct->name,
+                                           false);
++                        if (m_live && source->m_creatureStore)
++                            for (auto it = liveAt.constFind(liveKey(x, y, floor)); it != liveAt.cend() && it.key() == liveKey(x, y, floor); ++it)
++                            {
++                                const cinders_wander::Monster &m = m_live->monsters()[size_t(it.value())];
++                                const QString name = QString::fromStdString(m.name);
++                                if (const auto *ct = source->m_creatureStore->byName(name))
++                                {
++                                    const auto at = cinders_wander::World::drawAt(m);
++                                    drawActor(at.first, at.second, ct->lookType, ct->lookItem, int(m.dir),
++                                              cinders_wander::walkPhase(m, source->previewOutfitWalkPhases(ct->lookType)),
++                                              {ct->lookHead, ct->lookBody, ct->lookLegs, ct->lookFeet}, ct->name, false);
++                                }
++                            }
+                         if (local)
+                             drawActor(s.visualX, s.visualY, s.lookType, 0, s.direction, s.phase, s.colors,
+                                       s.name, true);
+diff --git a/editor/preview/ingamepreviewscene.h b/editor/preview/ingamepreviewscene.h
+index 5b9beb3..4538776 100644
+--- a/editor/preview/ingamepreviewscene.h
++++ b/editor/preview/ingamepreviewscene.h
+@@ -5,7 +5,9 @@
+ #include <QVariantList>
+ #include <QVector>
+ #include <array>
++#include <memory>
+ class MapView;
++namespace cinders_wander { class World; }
+ class ClientItem;
+ struct OtbmMapItem;
+ struct IngamePreviewState
+@@ -40,6 +42,7 @@ class IngamePreviewScene
+ {
+ public:
+     IngamePreviewScene();
++    ~IngamePreviewScene();
+     IngamePreviewFrame build(MapView *, const IngamePreviewState &);
+     QVariantMap nameBitmap(const QString &name, bool npc = false) { return label(name, {}, false, npc); }
+     void reset()
+@@ -53,6 +56,13 @@ private:
+     QImage outfitImage(MapView *, int, int, int, const std::array<int, 4> &);
+     QVariantMap label(const QString &, QPointF, bool, bool npc = false);
+     QColor outfitColor(int) const;
++    // Cinders of Chaos (O884 follow-up): View > "Live monsters": the placed monsters round the walker wander inside
++    // their spawn's radius (editor/core/cinderswander.h), with name and health bar, no combat
++    void tickLive(MapView *, const IngamePreviewState &);
++    std::unique_ptr<cinders_wander::World> m_live;
++    const MapView *m_liveSource = nullptr;
++    int m_liveX = 0, m_liveY = 0, m_liveZ = -1;
++    qint64 m_liveTime = 0;
+     QCache<QString, QImage> m_images{4096};
+     QHash<QString, QVariantMap> m_names;
+     QImage m_font;

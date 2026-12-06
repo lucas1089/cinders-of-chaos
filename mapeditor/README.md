@@ -207,7 +207,7 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0101 generate-here | File > Generate here: an area planner hunt compiled for the selection's box and imported there (O861). | None (feature) | n/a |
 | 0109 ui-polish | Spacing on the 4 px grid, one warning amber, quiet confidence text, window titles without the menu ellipsis, sentence case in our docks and dialogs (below, UI polish). | None (look) | n/a |
 | 0110 qml-load-fixes | New world and the scenario panel load in Qt 6.4: no `opened` property over Popup's FINAL one, no `onTextEdited` on a DmeTextField, no `checkable` on a DmeButton (below, UI polish). | None (fix) | n/a |
-| 0170 join-edges-core | Core of Join to neighbours: roads, rivers and grounds of the ring round a new area paired, routed in and feathered (O884). | None (feature) | n/a |
+| 0170 join-edges-core | Core of Join neighbours: roads, rivers and grounds of the ring round a new area paired, routed in and feathered (O884). | None (feature) | n/a |
 | 0171 layer-regen-core | Core of Regenerate checked: a new run's ground, mountain, tunnels, stairs or spawns taken over the old run (O884). | None (feature) | n/a |
 | 0172 auto-analyze-core | Core of Auto-analyze map: clusters of creatures as hunt zone proposals with a level band (O884). | None (feature) | n/a |
 | 0173 hunt-extract-core | Core of the hunt extractor: a hunt zone as a template file (O884). | None (feature) | n/a |
@@ -222,6 +222,8 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0182 batch-cd-tools | The map view side of 0170-0181 (mapview_cindersmore.cpp) (O884). | None (feature) | n/a |
 | 0183 batch-cd-menus | Tools menu entries, status bar hint chips and pt-BR item names (O884). | None (feature) | n/a |
 | 0184 cave-border-dialogs | The Cave hunt and New Ground / New Wall dialogs (O884). | None (feature) | n/a |
+| 0185 batch-cd-hooks | Map view hooks of the O884 follow-up: Join neighbours, Regenerate checked for the cave and Generate here, the progress grid, the done sound, live monsters in the in-game preview (O884). | None (feature) | n/a |
+| 0186 batch-cd-panels | The ticks, buttons and menu entries of the O884 follow-up (O884). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1226,12 +1228,12 @@ syntax error. Not built on Windows yet; not tried on a map yet.
 
 ## Batches C and D (O884)
 
-Fifteen patches, 0170-0184: the rest of the map editor catalog of the owner's recordings, built from what the frames
+Seventeen patches, 0170-0186: the rest of the map editor catalog of the owner's recordings, built from what the frames
 show. Twelve pure cores in `editor/core/` (no Qt), each with a g++ test in `mapeditor/tools/` run with `-Werror` and
 the address and undefined sanitizers (CI step "Map editor batches C and D (O884)"); then the map view side (0182),
 the menus (0183) and two dialogs (0184). Labels are English and pt-BR.
 
-- **Join to neighbours (0170, `cindersjoinedge.h`).** A new area is joined to the map round it. A ring of tiles round
+- **Join neighbours (0170, `cindersjoinedge.h`).** A new area is joined to the map round it. A ring of tiles round
   the box is read: where a road, a river or a ground touches the box. A road or river that ends on the ring is paired
   with the nearest crossing of its kind (a river never on its own side), or led to the same kind inside the area; a
   road with nothing goes to the middle, a river goes across. Routes are A* with a seeded wiggle and go round blocked
@@ -1276,14 +1278,42 @@ the menus (0183) and two dialogs (0184). Labels are English and pt-BR.
   side, so every generator takes it as its mask. A grid of 8 x 8 cells lights in row order with the progress. This may
   overlap with another worker's zone generation in O883; this one only reads the zone file of 0073.
 
-**Left.** The map view side of Join to neighbours, Regenerate checked and the live monsters is not wired yet: the
-cores and tests are done, the hooks are in `generateScenario` and the in-game preview. The Original toggle has no
-place in the scenario panel yet. The done sound is written as a WAV; nothing plays it, since the build does not link
-Qt Multimedia. The grid overlay is drawn by `cindersZoneGrid(progress)`; no generator reports progress to it yet.
+**Follow-up (0185-0186, `mapview_cindersfollow.cpp`).** The cores above get their buttons.
 
-**Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0184). The core tests pass with
-`-Werror` and the sanitizers. `mapview_cindersmore.cpp` and `mapview_cindersrules.cpp` pass `-fsyntax-only` against
-the Qt 6.4 headers; the QML passes `qmllint` with no syntax error. Not built on Windows yet; not tried on a map yet.
+- **Join neighbours (Continuar vizinhos).** A tick in the scenario panel (full hunts too) and in Generate here, on by
+  default. The scenario runs it on the generated area before it is kept: a road becomes the path concept, a river the
+  water concept, the ring's grounds feather in. Generate here runs it on the box after the import, as one more undo
+  step: a road or water tile takes the scenario table's ground, a feathered tile the ring's ground; locked tiles stay.
+- **Regenerate checked (Refazer marcados).** After a generation. Cave hunt: three layer ticks (rock shape, grounds and
+  second ground, floors above and below) and the button; the ticked layers get new seeds, the others keep theirs
+  (`cinders_editor.lua` takes `groundSeed` and `floorsSeed`; 0 is the shape seed, so the cave of before is unchanged).
+  Generate here: three ticks over the stages (base terrain, water and decoration; plateaus, buildings, stairs and other
+  floors; spawns) and the button. The box is kept before the run; the new run goes in on a new seed; then every cell
+  of a stage not ticked goes back to the last run, spawns by the core's rule. That is one more undo step after the
+  import. The full hunt's "Refazer marcados" of the scenario panel is O883's (patch 0144); this one is the cave's and
+  Generate here's only, so a merge keeps one button per panel.
+- **Live monsters (Monstros vivos).** View > "Live monsters". In the in-game preview the placed monsters within 30
+  tiles of the walker walk inside their spawn's radius (3 with no spawn), with their walk phases, names and the full
+  health bar. No combat. NPCs stand. Off puts every monster back on its tile.
+- **Original.** A button beside "Reformulate prompt" once a prompt was reworded: it shows the words typed, a second
+  click the new words.
+- **Sound when done.** Tools > "Sound when done", off by default, also in the Cave hunt dialog. The build links no Qt
+  Multimedia, so the sound is the platform beep (what QApplication::beep calls, through GuiPrivate); no new link
+  dependency. The WAV of 0177 stays for a later build with Qt Multimedia.
+- **Progress grid.** The scenario's reveal waves and Generate here's planner lines (`HereProgress`: monsters chosen,
+  each refused seed, the QA lines, the written file, the kept seed) light the grid over the area. Tools > "Show the
+  grid while generating" turns it off; it goes 1.5 s after the end.
+- New Ground and New Wall in the Tools menu now open the right mode of the Border Design dialog.
+
+**Left.** Water joined inside an area has no shore pieces yet: the joined tiles take the water ground only. A regenerate
+of Generate here is two undo steps (the import, then the cells put back). The live monsters walk at the speed 220
+(the creature list has no speed). The progress grid moves while Generate here's window is open; with it closed the
+grid shows the start and the end only.
+
+**Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0186). The core tests pass with
+`-Werror` and the sanitizers. `mapview_cindersmore.cpp`, `mapview_cindersrules.cpp`, `mapview_cindersfollow.cpp`,
+`mapview_cindersgenhere.cpp`, `mapview_scenario.cpp` and `ingamepreviewscene.cpp` pass `-fsyntax-only` against the
+Qt 6.4 headers; the QML passes `qmllint` with no syntax error. Not built on Windows yet; not tried on a map yet.
 
 ## UI polish (unslop)
 

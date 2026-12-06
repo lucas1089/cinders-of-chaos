@@ -1,4 +1,4 @@
-// Test of "Join to neighbours" of the map editor: cindersjoinedge.h (patch 0170, O884). Synthetic areas with a ring of
+// Test of "Join neighbours" of the map editor: cindersjoinedge.h (patch 0170, O884). Synthetic areas with a ring of
 // map tiles round them: a road on two sides is joined across, a lone river runs on to the far side, a road meets the
 // road already inside, a lone road runs to the middle, a wall with one gap is passed through the gap and never
 // painted, the outside ground feathers in (most on the first row, none past the seam), a mask keeps the work inside,
@@ -203,7 +203,7 @@ static void testAlreadyAndDeterminism()
     CHECK(differs, "another seed meanders another way");
     CHECK(J::summary(ra, false).find("crossings joined") != std::string::npos, "summary EN");
     CHECK(J::summary(ra, true).find("travessias unidas") != std::string::npos, "summary pt-BR");
-    CHECK(std::string(J::menuLabel().pt) == "Unir aos vizinhos", "pt-BR label");
+    CHECK(std::string(J::menuLabel().pt) == "Continuar vizinhos" && std::string(J::optionLabel().en) == "Join neighbours", "labels");
 }
 
 int main()
