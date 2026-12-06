@@ -46,6 +46,7 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'client', 'tools'))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'client', 'tools', 'sprites'))
 import pack_client  # noqa: E402
 import spr_shards  # noqa: E402
+import encrypt_pair  # noqa: E402
 import update_crypt  # noqa: E402
 
 
@@ -114,7 +115,7 @@ def make_zip(path, public, url, package=13, build=13, extra=None, links=False, b
 
 
 def make_packed_zip(path, tmp, public, url, key_hex=CLIENT_KEY, dev=False, package=13, baseline=None, shards=None,
-                    launcher=False, split=False):
+                    launcher=False, split=False, pair_key=None):
     """the layout of a build-13 package: CindersOfChaos-Client/ with Chaos.exe and chaos.pack only. shards: None, a
     single Tibia.spr (builds 13, 14); 'only', the spr as a shard set (build 15, pair 37); 'both', the two"""
     tree = tempfile.mkdtemp(dir=tmp)
@@ -132,6 +133,8 @@ def make_packed_zip(path, tmp, public, url, key_hex=CLIENT_KEY, dev=False, packa
         spr_shards.split(os.path.join(things, 'Tibia.spr'), things, per_shard=1024, quiet=True)
         if shards == 'only':
             os.remove(os.path.join(things, 'Tibia.spr'))
+    if pair_key:  # O904: the pair files of encrypt_pair.py (O827) go into the volumes as they are
+        encrypt_pair.encrypt_dir(things, pair_key, 106, test_key=True, quiet=True)
     index = (open(os.path.join(things, 'Tibia.sprshards')).read() if shards else None)
     volumes = []
     if split:  # O901: the sprite pair as volumes beside the pack (pack_client.py build --split-things)
@@ -585,6 +588,21 @@ sys.exit(22)
         lua = {f['path'] for f in m['files']}
         check('data/things/1098/Tibia.dat' in lua and 'data/things/1098/Tibia.sprshards' in lua
               and 'chaos_things.txt' not in lua, 'the Lua updater lists the pair files, not the volume list')
+        # O904: the encrypted pair in the volumes: the launcher gets the volumes, the Lua updater the pair files (the
+        # shards' hashes are those of the encrypted files the index names)
+        se = os.path.join(zips, 'split_enc.zip')
+        index = make_packed_zip(se, tmp, public, url, package=15, shards='only', launcher=True, split=True,
+                                pair_key=bytes(range(40, 72)))
+        r = run('--version', '87', se, extra={'CHAOS_UPDATE_URL': purl})
+        m = payload()
+        names = sorted(f['path'] for f in (m.get('native') or {}).get('files', []))
+        check(r.returncode == 0 and verify() and len([n for n in names if n.startswith('chaos_things_')]) >= 2,
+              'encrypted split package publishes its volumes: %s %s' % (names, r.stderr))
+        by_path = {f['path']: f for f in m['files']}
+        rows = [x.split() for x in index.splitlines() if x.startswith('shard ')]
+        check(rows and all(by_path.get('data/things/1098/' + w[3], {}).get('sha256') == w[5] and
+                           by_path['data/things/1098/' + w[3]].get('size') == int(w[4]) for w in rows),
+              'the Lua updater lists the encrypted shards of the index: %s' % rows[:1])
 
         # the app update (O313 step 8): the Android client's own APK, plain under apk/, the entry in the signed manifest
         def make_apk_files(name, code, version, signer='ab' * 32, body=None):

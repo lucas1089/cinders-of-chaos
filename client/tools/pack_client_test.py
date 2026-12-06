@@ -3,7 +3,10 @@
 pack/unpack round trip, compression, determinism, wrong-key failure, tamper and truncation detection, the zlib length
 checks, the Zip64 headers past 2 GiB (O900; --physfs-sample OUT writes the ZIP pack_physfs_test.cpp mounts), the
 sprite pair volumes beside the pack (O901, build --split-things; --things-sample DIR writes the pack ZIP, its volumes
-and the tree that client/tools/things_physfs_test.cpp mounts and reads back), plus the fixed cross-language vector that
+and the tree that client/tools/things_physfs_test.cpp mounts and reads back), the encrypted pair in the volumes (O904:
+encrypt_pair.py pair files stored in the volumes, read range by range through the volume with only the chunks that hold
+the range decrypted, --require-pair; --pair-sample DIR [MB] writes the sample client/tools/pair_volume_physfs_test.cpp
+mounts and decrypts through PhysFS), plus the fixed cross-language vector that
 client/tools/chaospack_test.cpp (the engine's chaospack.h) checks byte for byte. Run with python3 -I; CI
 (.github/workflows/ci.yml)."""
 import hashlib
@@ -15,6 +18,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import random
 import zipfile
 import zlib
 
@@ -22,6 +26,10 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pack_client as P  # noqa: E402
+import encrypt_pair as E  # noqa: E402
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "sprites"))
+import spr_shards as SS  # noqa: E402
 
 FAIL = 0
 
@@ -405,6 +413,253 @@ def test_volume_zip64_headers():
         shutil.rmtree(out)
 
 
+def member_span(volume, arc):
+    """(offset of the member's data in the volume file, its size): where PhysFS seeks for a stored member"""
+    with zipfile.ZipFile(volume) as vz:
+        info = vz.getinfo(arc)
+    check(info.compress_type == zipfile.ZIP_STORED, "%s stored" % arc)
+    with open(volume, "rb") as fh:
+        fh.seek(info.header_offset)
+        head = fh.read(30)
+    name_len, extra_len = struct.unpack("<HH", head[26:30])
+    return info.header_offset + 30 + name_len + extra_len, info.file_size
+
+
+class VolumeReader:
+    """What the engine's Reader does over a PhysFS handle of a volume member (base patches 0223 / 0227 / 0240): pread
+    on the volume file at the member's offset, only the chunks holding a range decrypted, four kept."""
+
+    def __init__(self, volume, arc, key):
+        self.base, self.size = member_span(volume, arc)
+        self.fh = open(volume, "rb")
+        try:
+            self.h = E.parse_header(self.pread(0, E.HEADER_LEN))
+            if E.encrypted_size(self.h["plain_len"], self.h["chunk"]) != self.size:
+                raise E.PairError("size does not match the header")
+            if not hmac.compare_digest(E.key_check(key, self.h["file_id"]), self.h["check"]):
+                raise E.PairError("wrong pair key")
+        except E.PairError:
+            self.fh.close()
+            raise
+        self.aes = AESGCM(E.hkdf_sha256(key, self.h["file_id"], E.INFO_CHUNK, E.KEY_LEN))
+        self.total = E.chunk_count(self.h["plain_len"], self.h["chunk"])
+        self.cache = {}
+        self.decrypted = 0
+
+    def pread(self, offset, n):
+        if offset + n > self.size:
+            raise E.PairError("read past the member")
+        self.fh.seek(self.base + offset)
+        return self.fh.read(n)
+
+    def chunk(self, i):
+        if i not in self.cache:
+            c = self.h["chunk"]
+            length = min(c, self.h["plain_len"] - i * c)
+            raw = self.pread(E.HEADER_LEN + i * (c + E.TAG_LEN), length + E.TAG_LEN)
+            if len(self.cache) >= 4:
+                self.cache.pop(next(iter(self.cache)))
+            self.cache[i] = self.aes.decrypt(E.chunk_nonce(i), raw, E.chunk_aad(self.h["raw"], i, i + 1 == self.total))
+            self.decrypted += 1
+        return self.cache[i]
+
+    def read(self, offset, n):
+        out = b""
+        end = min(offset + n, self.h["plain_len"])
+        c = self.h["chunk"]
+        while offset < end:
+            i = offset // c
+            block = self.chunk(i)
+            take = min(end - offset, len(block) - (offset - i * c))
+            out += block[offset - i * c:offset - i * c + take]
+            offset += take
+        return out
+
+    def close(self):
+        self.fh.close()
+
+
+def write_real_shards(things, count=900, per_shard=200):
+    """data/things/1098 with a dat and a real sprite shard set of spr_shards.py with its index; returns the joined
+    .spr, written outside the tree (for the record comparisons)"""
+    os.makedirs(things, exist_ok=True)
+    table, body = [], bytearray()
+    base = 8 + 4 * count
+    for i in range(count):
+        table.append(base + len(body))
+        n = 40 + (i * 37) % 900
+        rec = bytes((i * 7 + k) & 0xFF for k in range(n))
+        body += b"\xff\x00\xff" + struct.pack("<H", len(rec)) + rec
+    spr = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(things))), "joined.tmp")
+    with open(spr, "wb") as f:
+        f.write(struct.pack("<II", 0x57BBD603, count) + struct.pack("<%dI" % count, *table) + body)
+    SS.split(spr, things, per_shard=per_shard, quiet=True)
+    with open(os.path.join(things, "Tibia.dat"), "wb") as f:
+        f.write(b"\x03\xd6\xbb\x57" + bytes(range(256)) * 40)
+    return spr
+
+
+def test_encrypted_pair_in_volumes():
+    """O904: the pair files of encrypt_pair.py stored in the volumes, read range by range through the volume file"""
+    root = tempfile.mkdtemp()
+    out = tempfile.mkdtemp()
+    try:
+        make_tree(root)
+        things = os.path.join(root, "data", "things", "1098")
+        joined = os.path.join(out, "joined.spr")
+        shutil.move(write_real_shards(things), joined)
+        plain = tree_files(root, "data/things/")
+        key = bytes(range(100, 132))
+        pack = os.path.join(out, "chaos.pack")
+
+        # a plain pair: packs as before, the build says it is readable; --require-pair refuses it
+        rc, text = tool("build", root, pack, "--split-things", "--volume-max", "300000", "--key", KEY_HEX)
+        check(rc == 0 and "sprite pair: %d plain files" % (len(plain) - 1) in text, "plain pair packs: %s" % text)
+        rc, text = tool("build", root, pack, "--split-things", "--require-pair", "106", "--key", KEY_HEX)
+        check(rc != 0 and "is plain" in text, "--require-pair refuses a plain pair: %s" % text)
+
+        # encrypted with 4 KB chunks (many chunks in a small sample), then packed into volumes
+        E.encrypt_dir(things, key, 106, chunk=4096, test_key=True, quiet=True)
+        enc = tree_files(root, "data/things/")
+        shards = sorted(a for a in enc if a.endswith(".spr"))
+        check(len(shards) == 5 and all(enc[a][:4] == b"CHPR" for a in shards + ["data/things/1098/Tibia.dat"]),
+              "the dat and five shards are pair files")
+        SS.check(things, quiet=True)  # the index names the encrypted sizes and hashes
+        entries = P.collect_entries(root)
+        check(P.pair_problems(entries, 106) == [], "pair_problems: none for pair 106")
+        check(any("not 107" in x for x in P.pair_problems(entries, 107)), "pair_problems: another pair named")
+        rc, text2 = tool("build", root, pack, "--split-things", "--require-pair", "107", "--key", KEY_HEX)
+        check(rc != 0 and "not 107" in text2, "--require-pair 107 refuses pair 106 files: %s" % text2)
+        rc, text = tool("build", root, pack, "--split-things", "--volume-max", "300000", "--require-pair", "106",
+                        "--key", KEY_HEX)
+        check(rc == 0 and "sprite pair: 6 pair files of pair 106 (encrypted, CHPR)" in text,
+              "build --require-pair 106: %s" % text)
+        vols = sorted(n for n in os.listdir(out) if n.startswith("chaos_things_"))
+        check(len(vols) >= 2, "more than one volume: %r" % vols)
+        where = {}
+        for v in vols:
+            with zipfile.ZipFile(os.path.join(out, v)) as vz:
+                for n in vz.namelist():
+                    where[n] = os.path.join(out, v)
+                    check(vz.read(n) == enc[n], "%s holds %s byte for byte" % (v, n))
+        check(set(where) == set(enc), "every file of data/things/ in a volume")
+        # the volumes are the encrypted files plus the ZIP headers only (no copy, no second layer)
+        held = sum(os.path.getsize(os.path.join(out, v)) for v in vols)
+        check(held - sum(len(b) for b in enc.values()) < 200 * len(enc) + 100 * len(vols), "volume overhead: headers only")
+        for arc, data in plain.items():
+            if arc.endswith((".dat", ".spr")):
+                over = len(enc[arc]) - len(data)
+                check(over == E.encrypted_size(len(data), 4096) - len(data), "%s: CHPR overhead %d bytes" % (arc, over))
+
+        # read through the volume file: a sprite record decrypts one or two 4 KB chunks, never the whole shard
+        spr = SS.Spr(joined)
+        idx = SS.parse_index(open(os.path.join(things, "Tibia.sprshards"), encoding="ascii").read())
+        for first, count, fname, _size, _sha in idx["shards"]:
+            arc = "data/things/1098/" + fname
+            r = VolumeReader(where[arc], arc, key)
+            sig, n = struct.unpack("<II", r.read(0, 8))
+            check(sig == spr.signature and n == count, "%s header through the volume" % arc)
+            addresses = struct.unpack("<%dI" % count, r.read(8, 4 * count))
+            for k in range(0, count, 7):
+                before = r.decrypted
+                rec_head = r.read(addresses[k], 5)
+                size = struct.unpack("<H", rec_head[3:5])[0]
+                got = rec_head + r.read(addresses[k] + 5, size)
+                check(got == spr.record(first + k), "%s sprite %d through the volume" % (arc, first + k))
+                check(r.decrypted - before <= 2, "%s sprite %d: at most two chunks decrypted" % (arc, first + k))
+            check(r.decrypted < r.total * 2, "%s: chunks decrypted on demand (%d of %d)" % (arc, r.decrypted, r.total))
+            r.close()
+        spr.close()
+        # random ranges of every pair file against the plain bytes; a wrong key opens none
+        rnd = random.Random(904)
+        for arc, data in plain.items():
+            if not arc.endswith((".dat", ".spr")):
+                continue
+            r = VolumeReader(where[arc], arc, key)
+            for _ in range(60):
+                off = rnd.randrange(len(data))
+                n = rnd.randrange(1, 9000)
+                check(r.read(off, n) == data[off:off + n], "%s [%d, +%d)" % (arc, off, n))
+            r.close()
+            try:
+                VolumeReader(where[arc], arc, bytes(32))
+                check(False, "%s: a wrong key opens it" % arc)
+            except E.PairError:
+                pass
+
+        # unpack gives the pair files back; they decrypt to the plain pair; verify holds
+        dest = os.path.join(tempfile.mkdtemp(), "x")
+        try:
+            rc, text = tool("unpack", pack, dest, "--key", KEY_HEX)
+            back = tree_files(dest, "data/things/")
+            check(rc == 0 and back == enc, "unpack gives the encrypted pair back: %s" % text)
+            check(all(E.decrypt_bytes(key, back[a]) == plain[a] for a in back if a.endswith((".dat", ".spr"))),
+                  "the unpacked pair files decrypt to the plain pair")
+        finally:
+            shutil.rmtree(os.path.dirname(dest))
+        rc, text = tool("verify", pack, root, "--key", KEY_HEX)
+        check(rc == 0, "verify with the encrypted pair: %s" % text)
+
+        # a mixed pair (one shard plain again) is refused by --require-pair and named without it
+        with open(os.path.join(root, shards[2]), "wb") as f:
+            f.write(plain[shards[2]])
+        rc, text = tool("build", root, pack, "--split-things", "--require-pair", "106", "--key", KEY_HEX)
+        check(rc != 0 and shards[2] + " is plain" in text, "a mixed pair is refused: %s" % text)
+        rc, text = tool("build", root, pack, "--split-things", "--volume-max", "300000", "--key", KEY_HEX)
+        check(rc == 0 and "MIXED" in text, "without the flag a mixed pair is named in the output: %s" % text)
+    finally:
+        shutil.rmtree(root)
+        shutil.rmtree(out)
+
+
+def write_pair_sample(out, megabytes=6):
+    """O904: DIR/pack.zip (the pack's ZIP: no data/things/, with chaos_things.txt), DIR/chaos_things_NN.pack (pair files
+    of encrypt_pair.py with a throwaway key, 64 KB chunks), DIR/plain/<arc> (the same files plain), DIR/pair.key (the
+    throwaway key, hex) and DIR/files.txt (the pair files): the input of client/tools/pair_volume_physfs_test.cpp."""
+    tree = os.path.join(out, "tree")
+    os.makedirs(tree)
+    make_tree(tree)
+    shutil.rmtree(os.path.join(tree, "chaos_update"))
+    os.remove(os.path.join(tree, "config.otml"))
+    things = os.path.join(tree, "data", "things", "1098")
+    plain_dir = os.path.join(out, "plain", "data", "things", "1098")
+    os.makedirs(things)
+    os.makedirs(plain_dir)
+    rnd = random.Random(904)
+    key = bytes(rnd.randrange(256) for _ in range(32))
+    total = max(1, megabytes) << 20
+    sizes = [("Tibia.dat", max(4096, total // 40))]
+    for i in range(4):
+        sizes.append(("Tibia.%03d.spr" % i, (total - sizes[0][1]) // 4 + 777 * i))
+    arcs = []
+    for name, size in sizes:
+        p = os.path.join(plain_dir, name)
+        with open(p, "wb") as f:
+            left = size
+            while left:
+                n = min(left, 1 << 20)
+                f.write(rnd.randbytes(n))
+                left -= n
+        E.encrypt_file(p, os.path.join(things, name), key, 106, test_key=True, rel_id=E.release_id(904, 1))
+        arcs.append("data/things/1098/" + name)
+    with open(os.path.join(things, "Tibia.sprshards"), "w") as f:
+        f.write("chaos-spr-shards 1\n")  # a plain member beside the pair files (the real index stays plain too)
+    entries = P.collect_entries(tree)
+    check(P.pair_problems(entries, 106) == [], "pair sample: every pair file encrypted")
+    largest = max(s for _, s in sizes)
+    plan = P.plan_volumes(entries, E.encrypted_size(largest, E.DEFAULT_CHUNK) * 2 + 4096)
+    vsizes = [P.write_volume(os.path.join(out, P.volume_name(i)), m) for i, m in enumerate(plan, 1)]
+    with open(os.path.join(out, "pack.zip"), "wb") as fh:
+        fh.write(P.build_zip(tree, split_things=True, things_list=P.things_list_text(vsizes)))
+    with open(os.path.join(out, "pair.key"), "w") as f:
+        f.write(key.hex() + "\n")
+    with open(os.path.join(out, "files.txt"), "w") as f:
+        f.write("".join(a + "\n" for a in arcs))
+    shutil.rmtree(tree)
+    print("pair sample written to %s (%d volumes, %d pair files, %d MB plain, throwaway key)" % (
+        out, len(vsizes), len(arcs), sum(s for _, s in sizes) >> 20))
+
+
 def write_things_sample(out):
     """DIR/tree (the client tree), DIR/pack.zip (the pack's ZIP as the engine mounts it from memory: no data/things/,
     with chaos_things.txt) and DIR/chaos_things_NN.pack: the input of client/tools/things_physfs_test.cpp."""
@@ -441,6 +696,9 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--things-sample":
         write_things_sample(sys.argv[2])
         return
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "--pair-sample":
+        write_pair_sample(sys.argv[2], int(sys.argv[3]) if len(sys.argv) == 4 else 6)
+        sys.exit(1 if FAIL else 0)
     test_roundtrip_and_exclusions()
     test_determinism()
     test_wrong_key()
@@ -451,6 +709,7 @@ def main():
     test_things_list()
     test_split_things()
     test_volume_zip64_headers()
+    test_encrypted_pair_in_volumes()
     if FAIL:
         print("%d check(s) failed" % FAIL)
         sys.exit(1)

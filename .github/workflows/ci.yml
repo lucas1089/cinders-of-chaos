@@ -2093,7 +2093,7 @@ jobs:
           python3 -I tools/ci/boss_video_test.py
           shellcheck tools/ci/boss_video.sh
 
-      - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks; the sprite pair volumes of --split-things, O901)'
+      - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks; the sprite pair volumes of --split-things, O901; the encrypted pair in the volumes and --require-pair, O904)'
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/pack_client_test.py
 
@@ -2120,6 +2120,22 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -I "$d" client/tools/things_physfs_test.cpp -lphysfs -o "$d/things_physfs_test"
           "$d/things_physfs_test" "$d/s"
           python3 -I client/tools/things_volumes_patch_test.py
+
+      - name: 'Encrypted sprite pair in the volumes (O904): the pair files of encrypt_pair.py stored in the chaos_things_NN.pack volumes, mounted from disk in the system PhysFS and read through the Reader of base patch 0223 with 0227 applied (whole and random reads, a wrong key, two threads, resident memory flat while 96 MB are read; also under ASan / UBSan)'
+        if: env.CI_ALL == 'true'
+        run: |
+          sudo apt-get install -y -qq libphysfs-dev
+          d=$(mktemp -d)
+          mkdir -p "$d/src/client"
+          awk '/^\+\+\+ b\/src\/client\/chaospairkey\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' client/base-patches/0223-server-held-pair-key.patch > "$d/src/client/chaospairkey.h"
+          patch -d "$d" -p1 --fuzz=0 -i "$PWD/client/base-patches/0227-pair-key-masked.patch"
+          awk '/^\+\+\+ b\/src\/framework\/util\/chaosthings\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' client/base-patches/0240-things-volumes-from-disk.patch > "$d/src/client/chaosthings.h"
+          python3 -I client/tools/pack_client_test.py --pair-sample "$d/s" 96
+          g++ -std=c++17 -O2 -Wall -Wextra -I "$d/src/client" client/tools/pair_volume_physfs_test.cpp -lphysfs -lcrypto -pthread -o "$d/t"
+          "$d/t" "$d/s"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d/src/client" client/tools/pair_volume_physfs_test.cpp -lphysfs -lcrypto -pthread -o "$d/ta"
+          ASAN_OPTIONS=detect_leaks=0 "$d/ta" "$d/s" --no-rss
+          rm -rf "$d"
 
       - name: Slim client tool (prune rules, reference check; no overlay file pruned but tests and notes)
         if: env.CI_ALL == 'true'

@@ -5303,7 +5303,10 @@ encrypting keeps the download near the size of a plain zip. Full description,
 removed-files list and owner steps: `client/BASE.md` "Client packs". Since O901 (base patch 0240) the packages are
 built with `--split-things`: the sprite pair is not in `chaos.pack` but beside it in plain store-only ZIP volumes
 `chaos_things_NN.pack` (under 2 GiB each, named with their sizes in the pack's `chaos_things.txt`) that the engine mounts
-from disk, so the pair is no longer held in RAM. The signed updater below is unchanged in shape:
+from disk, so the pair is no longer held in RAM. Since O904 an `encrypt_pair` build stores the pair files of
+`tools/encrypt_pair.py` in those volumes (`build --require-pair N` refuses a plain, mixed or foreign pair), and the engine
+reads them through PhysFS 64 KB at a time (`tools/pair_volume_physfs_test.cpp`; `client/BASE.md` "The encrypted pair in
+the volumes (O904)"). The signed updater below is unchanged in shape:
 it still lists and downloads individual logical files into the write-dir overlay, so an update never re-downloads the
 whole pack.
 
