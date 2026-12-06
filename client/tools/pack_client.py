@@ -20,7 +20,9 @@ UNCOMPRESSED ZIP length as u64 little endian; it is the GCM additional data) | A
 Determinism: the ZIP entries are sorted, stored (not deflated) with a fixed timestamp, the zlib level is fixed and the
 GCM nonce is HMAC-SHA256 of the zlib stream (the bytes GCM encrypts, so two different ciphertexts never share a nonce
 even if another zlib build compresses differently), so the same tree and key always give the same bytes with one zlib
-build. The members stay stored so PhysFS reads them straight from the mounted buffer. Writable per-user files
+build. The members stay stored so PhysFS reads them straight from the mounted buffer. Past 2 GiB the members carry
+Zip64 offsets; their local and central headers name the same "version needed" (45), because PhysFS 3.0.2, the Linux
+client's library, refuses a member whose two headers differ (O900; build checks it with header_mismatches). Writable per-user files
 (config.otml, the updater tree, logs, screenshots) are never packed; they live in the user write directory.
 """
 import argparse
@@ -129,8 +131,35 @@ def build_zip(game_dir, extra=()):
             info = zipfile.ZipInfo(arc, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_STORED
             info.external_attr = 0o644 << 16
+            if buf.tell() > zipfile.ZIP64_LIMIT or len(data) > zipfile.ZIP64_LIMIT:
+                # O900: past 2 GiB zipfile gives the member a Zip64 extra field and writes "version needed" 45 in the
+                # central directory, but 20 in the local header it wrote first. PhysFS 3.0.2 (the Linux client's
+                # libphysfs) refuses that mismatch as "corrupted"; asking for 45 up front makes both headers agree.
+                info.extract_version = max(info.extract_version, zipfile.ZIP64_VERSION)
             zf.writestr(info, data)
     return buf.getvalue()
+
+
+def header_mismatches(zip_bytes):
+    """Members whose local header differs from the central directory in a field PhysFS 3.0.2 compares when it opens a
+    file (signature, version needed, compression method). Returns a list of 'name: reason' strings, empty when the
+    ZIP is safe for the oldest PhysFS a client links (O900)."""
+    bad = []
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        for info in zf.infolist():
+            ofs = info.header_offset
+            if ofs + 30 > len(zip_bytes):
+                bad.append("%s: local header past the end" % info.filename)
+                continue
+            sig, version, _flags, method = struct.unpack_from("<IHHH", zip_bytes, ofs)
+            if sig != 0x04034B50:
+                bad.append("%s: no local header at offset %d" % (info.filename, ofs))
+            elif version != info.extract_version:
+                bad.append("%s: version needed %d in the local header, %d in the central directory" %
+                           (info.filename, version, info.extract_version))
+            elif method != info.compress_type:
+                bad.append("%s: compression method differs" % info.filename)
+    return bad
 
 
 def encrypt_pack(plaintext, client_key, is_dev=False):
@@ -180,6 +209,9 @@ def decrypt_pack(pack, client_key):
 def _cmd_build(args):
     key, is_dev = _resolve_key(args)
     zip_bytes = build_zip(args.game_dir, extra=args.extra or ())
+    bad = header_mismatches(zip_bytes)
+    if bad:
+        sys.exit("the ZIP would not open in PhysFS 3.0.2 (O900): %d members, first %s" % (len(bad), bad[0]))
     pack = encrypt_pack(zip_bytes, key, is_dev=is_dev)
     tmp = args.out + ".tmp"
     with open(tmp, "wb") as fh:

@@ -1171,6 +1171,14 @@ everything writable. Nothing in the folder opens in a text or sprite editor.
   Windows, `~/.local/share/CindersOfChaos` on Linux): `config.otml`, `CindersOfChaos.log`, screenshots, and the
   updater's `chaos_update/` tree (state, hash cache, downloaded files). `pack_client.py` never packs `config.otml`,
   `chaos_update/`, `*.log`, `*.bak` or the other writable suffixes.
+- **Past 2 GiB (O900).** Python's `zipfile` gives every member that starts past 2 GiB a Zip64 offset and writes
+  "version needed" 45 in its central directory entry, but 20 in the local header it wrote first. PhysFS 3.0.2, the
+  library of the Linux client (Ubuntu 22.04), compares the two when a file is opened and answers `corrupted`; newer
+  PhysFS (vcpkg, Windows) does not compare them. Run 148 was the first pack over 2 GiB (ZIP 2,167,541,754 bytes, pair
+  99; winpkg-145 had 2,038,401,820), so the Linux client failed to open every module. `pack_client.py` now asks for 45
+  in both headers of such a member, and `build` refuses a ZIP whose headers disagree (`header_mismatches`). CI holds it
+  without a 2 GiB file: `pack_client_test.py` lowers zipfile's Zip64 limit to 64 bytes, and ci.yml mounts that sample
+  from memory in the system PhysFS (`client/tools/pack_physfs_test.cpp`).
 - **Updater.** The signed updater is unchanged in shape (`MANIFEST.md` "Signed updater"): the manifest lists the same
   logical files (built from the assembled tree, before packing), the client hashes the files it sees **through the
   pack**, downloads only the changed ones into `chaos_update/files/` in the write dir, and that folder is mounted in

@@ -2070,6 +2070,15 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/pack_client_test.py
 
+      - name: 'Client pack ZIP past 2 GiB opens in the system PhysFS (O900: Zip64 members, local and central headers agree; PhysFS 3.0.2 is the Linux client library)'
+        if: env.CI_ALL == 'true'
+        run: |
+          sudo apt-get install -y -qq libphysfs-dev
+          d=$(mktemp -d)
+          python3 -I client/tools/pack_client_test.py --physfs-sample "$d/z64.zip"
+          g++ -std=c++17 -Wall -Wextra client/tools/pack_physfs_test.cpp -lphysfs -o "$d/pack_physfs_test"
+          "$d/pack_physfs_test" "$d/z64.zip"
+
       - name: Slim client tool (prune rules, reference check; no overlay file pruned but tests and notes)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/slim_client_test.py

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Tests for the client pack (client/tools/pack_client.py, format version 2: zlib then AES-256-GCM): a synthetic tree
 pack/unpack round trip, compression, determinism, wrong-key failure, tamper and truncation detection, the zlib length
-checks, plus the fixed cross-language vector that client/tools/chaospack_test.cpp (the engine's chaospack.h) checks
+checks, the Zip64 headers past 2 GiB (O900; --physfs-sample OUT writes the ZIP pack_physfs_test.cpp mounts), plus the
+fixed cross-language vector that client/tools/chaospack_test.cpp (the engine's chaospack.h) checks
 byte for byte. Run with python3 -I; CI (.github/workflows/ci.yml)."""
 import hashlib
 import hmac
@@ -164,13 +165,73 @@ def test_fixed_vector():
     check(P.decrypt_pack(bytes.fromhex(VECTOR_PACK), key) == plaintext, "fixed vector decrypts")
 
 
+def zip64_sample(root):
+    """build_zip of the synthetic tree with zipfile's Zip64 limit lowered to 64 bytes, so every member after the first
+    sits "past the limit" and carries a Zip64 offset, as the members past 2 GiB of a real pack do (O900)."""
+    saved = zipfile.ZIP64_LIMIT
+    zipfile.ZIP64_LIMIT = 64
+    try:
+        return P.build_zip(root)
+    finally:
+        zipfile.ZIP64_LIMIT = saved
+
+
+def test_zip64_headers():
+    """O900: a pack ZIP over 2 GiB failed in the Linux client (PhysFS 3.0.2) with "corrupted" for every member past
+    2 GiB: zipfile wrote version needed 45 in the central directory and 20 in the local header."""
+    root = tempfile.mkdtemp()
+    try:
+        make_tree(root)
+        z = zip64_sample(root)
+        infos = zipfile.ZipFile(io.BytesIO(z)).infolist()
+        late = [i for i in infos if i.header_offset > 64]
+        check(len(late) >= 2, "zip64 sample: members past the lowered limit")
+        check(all(i.extract_version == zipfile.ZIP64_VERSION for i in late), "zip64 sample: central version 45")
+        cd = z.find(b"PK\x01\x02")
+        check(b"\xff\xff\xff\xff" in z[cd:], "zip64 sample: central directory holds Zip64 offsets")
+        check(P.header_mismatches(z) == [], "zip64 sample: local and central headers agree (%s)" % P.header_mismatches(z))
+        with zipfile.ZipFile(io.BytesIO(z)) as zf:
+            check(zf.read("modules/game_x/x.lua") == b"return 1\n", "zip64 sample: member reads back")
+        check(P.header_mismatches(P.build_zip(root)) == [], "small ZIP: headers agree")
+        # the writer before O900, for the check itself: plain writestr past the limit gives the mismatch
+        buf = io.BytesIO()
+        saved = zipfile.ZIP64_LIMIT
+        zipfile.ZIP64_LIMIT = 64
+        try:
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+                for n in ("a", "b", "c"):
+                    zf.writestr(zipfile.ZipInfo(n, date_time=(1980, 1, 1, 0, 0, 0)), b"x" * 50)
+        finally:
+            zipfile.ZIP64_LIMIT = saved
+        bad = P.header_mismatches(buf.getvalue())
+        check(len(bad) >= 1 and "version needed 20" in bad[0], "old writer: mismatch found (%s)" % bad)
+    finally:
+        shutil.rmtree(root)
+
+
+def write_physfs_sample(out):
+    """Writes the Zip64 sample for client/tools/pack_physfs_test.cpp (ci.yml mounts it with the system PhysFS)."""
+    root = tempfile.mkdtemp()
+    try:
+        make_tree(root)
+        with open(out, "wb") as fh:
+            fh.write(zip64_sample(root))
+    finally:
+        shutil.rmtree(root)
+    print("zip64 sample written to %s" % out)
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--physfs-sample":
+        write_physfs_sample(sys.argv[2])
+        return
     test_roundtrip_and_exclusions()
     test_determinism()
     test_wrong_key()
     test_tamper()
     test_length_checks()
     test_fixed_vector()
+    test_zip64_headers()
     if FAIL:
         print("%d check(s) failed" % FAIL)
         sys.exit(1)
