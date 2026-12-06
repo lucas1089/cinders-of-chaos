@@ -314,11 +314,15 @@ function M.onHit(creature, attacker, primaryDamage, primaryType, secondaryDamage
 		M.crit(pos, src)
 	end
 	if M.weaponOrigin[origin] then
+		-- O878: from client pair 101 a melee hit's slash shows its element (melee_slash.lua); ice keeps its sprite
+		local MS = origin == ORIGIN_MELEE and ChaosMeleeSlash or nil
 		if secondaryDamage ~= 0 and secondaryType and secondaryType ~= COMBAT_NONE and secondaryType ~= COMBAT_PHYSICALDAMAGE then
-			M.element(pos, secondaryType, secondaryDamage, src)
+			if not (MS and MS.covers and MS.covers(secondaryType)) then
+				M.element(pos, secondaryType, secondaryDamage, src)
+			end
 		elseif primaryType == COMBAT_PHYSICALDAMAGE and origin ~= ORIGIN_WAND then
 			local etype = M.rarityElement(attacker) -- the rarity script adds its element after this event ran
-			if etype then
+			if etype and not (MS and MS.covers and MS.covers(etype)) then
 				M.element(pos, etype, nil, src)
 			end
 		end

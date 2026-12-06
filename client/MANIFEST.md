@@ -9288,6 +9288,43 @@ map is `server/data/monster/monster_realmwar_looks.csv`, the step `realmwarbosse
   `libraryrealms` and `realmwarbosses` (the Realm War itself stays off: `realmwar_config.lua` `enabled = false`).
   Below 97 nothing changes.
 
+## Slash effects (O878, `tools/sprites/gen_slash_fx.py`, `art_import/slash_fx.csv`; pair 101)
+A purchased pack of 64 melee slash and impact effects (docs/CREDITS.md) becomes the hit look of melee attacks.
+- **Licence and git.** No picture of the pack is committed or sent to a service. The pack's effect names never appear: each maps
+  (by the sha256 of its name) to one of our keys `school_word` in eight schools: steel, flame, blood, void, holy, venom, astral,
+  gale. The table names each source by `src` (12 hex of its strip file); `slash_fx.sums` holds the digest of every placed effect.
+  The pack is read by the local script only (`python3 -I`, data only; its viewer is never run).
+- **Cut.** Each 128 px cell is halved (premultiplied 2x2 mean) to alpha 0 / 144 / 255 (0.22 and 0.6); the stipple is redrawn
+  solid (fix_stipple stage 2) and stray pixels go (anim_fixes); an effect with a mesh left (clean_pack_dither, 100 px or more) is
+  refused; empty end frames dropped, equal frames merged, a blank last phase when the last frame still holds over 15 % of the
+  peak; at most 32 phases at the pack's own durations. Placed on a 3x3 canvas, sent on the target + (1, 1), the pack's foot anchor
+  on the middle tile's standing point. Slashes and thrusts get 4 headings (n and s turned, w mirrored about the feet point);
+  spins, slams, impacts and guards one.
+- **Picks.** 63 of 64: `gale_dash` is out (stipple left after the redraw). 26 headed x 4 + 37 single = 141 effects, ids 8317-8457
+  after the 8,316 of pair 100. Tags by school: steel and gale physical (two gale slams earth), flame fire, blood and void death,
+  holy holy, venom earth, astral energy.
+- **Commands.** `build DAT SPR OUT --src DIR [--write]` (pair 100 only, dat md5 9c7c03cb..., 8,316 effects and 253 missiles; any
+  other refused; through import_fx_art.py with soft alpha), `check` (CI: table, sums, ids file, tags), `ids` (writes
+  `server/data/lib/chaos_slash_fx_ids.lua` and the `sl_` rows of `server/data/spells/spell_fx_elements.csv`), `live DAT SPR`
+  (pending while `PAIR_ASSETS` < 101; job live-pair). Test `gen_slash_fx_test.py` (a synthetic pack and a synthetic pair).
+- **HD effects.** The 141 rows of `art_import/hd_fx_map.csv` are `keep`: the HD option draws the pack's pixel art as it is.
+- **Server.** The send rule by weapon family and element is server/README.md "Melee slashes (O878)", gate
+  `client_pair.PAIR_SLASH` = 101.
+
+## Pair 101 (O878; 2026-12-06, built here, not on windows-assets yet, `PAIR_ASSETS` stays 100)
+- **What it holds**: pair 100 (windows-assets 04494d52, dat 9c7c03cba29631fa91b636ed4c1cdf77, "Pair 100" below) + the 141
+  effects 8317-8457 of "Slash effects (O878)". Nothing else changed.
+- **Build order**: `gen_slash_fx.py build P100/Tibia.dat P100/Tibia.spr P101 --src DIR` (5,167 sprite records appended), then
+  `gen_slash_fx.py live P101/Tibia.dat P101/Tibia.spr`, `check_pair.py` (0 errors, the 5,263 warnings of pair 100), and the live
+  steps that read the effects: `fix_pack_fx.py check`, `fix_dissolve_tail.py check`, `fix_stipple.py check`,
+  `gen_wst_more_fx.py live`, `gen_item_packs.py live`, `gen_hd_fx.py live` (all pass).
+- **Pair 101**: dat md5 1b04aefbb521aa69202660c492cc8c88 (15,570,551 bytes), spr md5 9f7b08a4f3d32c20c5a538770206cb94
+  (1,928,640,560 bytes).
+- **Left**: the archive and its parts on windows-assets (as "Pair 100"), then `PAIR_ASSETS` 101 and its dat md5 in
+  `server/tools/client_pair.py` and the tables regenerated from it.
+- **Owner steps**: a client package with pair 101, then admin app Comandos > "Par do cliente" > Gravar 101
+  (`chaos-ctl.sh client-pair set 101`), then Painel > Atualizar servidor > Aplicar e reiniciar. Below 101 nothing changes.
+
 ## Item packs (O866, `tools/sprites/gen_item_packs.py`, `art_import/item_packs.csv`; pair 100; owner 2026-12-05)
 Owner 2026-12-05 (pt-BR): "Pode começar o par 100, usa tudo", with 21 purchased packs of animated 32 x 32 item icons (docs/CREDITS.md).
 - **Licence and git.** No picture of the packs is committed or sent to a service. The table names each source by `src` (the first

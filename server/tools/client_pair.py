@@ -164,6 +164,9 @@ PAIR_ITEM_PACKS = 100   # pair 99 plus the 535 animated 32 x 32 item icons of 21
                     # começar o par 100, usa tudo"; client/tools/sprites/gen_item_packs.py build): client ids 45497-46031, server ids
                     # 49497-50031 (install_item_packs.py, step `itempacks`; the phase byte of the 512 animated ones follows
                     # data/items/item_wire_packs.csv); loot and uniques: O867 (data/lib/chaos_item_packs.lua).
+PAIR_SLASH = 101   # pair 100 plus the 141 melee slash effects of a purchased slash pack (O878, owner 2026-12-06;
+                    # client/tools/sprites/gen_slash_fx.py build): effects 8317-8457, sent on a melee hit only from this pair
+                    # (data/lib/chaos_slash_fx.lua, data/scripts/chaos/melee_slash.lua). Not on windows-assets yet: PAIR_ASSETS stays 100.
 PAIR_ASSETS = 100
 PAIR_ASSETS_DAT_MD5 = '9c7c03cba29631fa91b636ed4c1cdf77'
 
