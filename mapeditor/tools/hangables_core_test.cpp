@@ -2,7 +2,10 @@
 // Run from the repository root: it reads the area planner's kits, server/tools/areaplan/decor_kits.json.
 // Two rooms side by side: pieces only on the faces (a wall with floor south or east), the _h ids on horizontal walls
 // and the _v ids on vertical ones, the spacing kept, every third piece a light, nothing beside a door, a piece hung
-// already counts, a kit with no wall pieces is refused, the same seed gives the same pieces.
+// already counts, a kit with no wall pieces is refused, the same seed gives the same pieces. The walls and borders
+// review: over many seeds no two pieces of a line closer than the spacing, every piece on the straight wall piece of
+// its side (cinders_tile::wallPiece and the editor's wall slot rule, doors counted as wall), none on a T join with a
+// door in the crossing wall, none on a window, none on a line end.
 
 #include "cindershangables.h"
 
@@ -107,6 +110,58 @@ int main()
     CHECK(r3.pieces.size() == r.pieces.size() && r3.pieces.front().id == r.pieces.front().id, "same seed, same pieces");
     CHECK(HG::summary(r, false).find("wall runs") != std::string::npos, "summary EN");
     CHECK(HG::summary(r2, true).find("já penduradas") != std::string::npos, "summary pt-BR");
+
+    // the walls and borders review, over many seeds
+    {
+        // a north wall at y = 2 with a crossing wall going north at x = 12 whose first tile is a door (a T join),
+        // a window at x = 25 in the same wall, a wall line that ends in the room at (5, 6)..(9, 6)
+        HG::Input t;
+        t.room = cf::Room(32, 12);
+        for (int y = 0; y < 12; ++y)
+            for (int x = 0; x < 32; ++x) {
+                const bool wall = (y >= 2 && (x == 0 || x == 31)) || y == 2 || y == 11 || (x == 12 && y < 2);
+                t.room.set(x, y, wall ? cf::Wall : (y < 2 ? cf::Outside : cf::Floor));
+            }
+        t.room.set(12, 1, cf::Door);
+        for (int x = 5; x <= 9; ++x) t.room.set(x, 6, cf::Wall);
+        t.topId.assign(32 * 12, 0);
+        t.window.assign(32 * 12, 0);
+        t.window[2 * 32 + 25] = 1;
+        t.kit = "crypt";
+        t.spacing = 3;
+        auto wallish = [&](int x, int y) { return t.room.at(x, y) == cf::Wall || t.room.at(x, y) == cf::Door; };
+        // the editor's wall slot of a mask (n 1, w 2, e 4, s 8) when every slot has a piece: the full slot
+        auto editorSlot = [](int mask) { return mask; };
+        int spacingBad = 0, pieceBad = 0, tBad = 0, windowBad = 0, endBad = 0, total = 0;
+        for (uint32_t seed = 1; seed <= 60; ++seed) {
+            t.seed = seed;
+            const HG::Result tr = HG::hang(t, kits);
+            CHECK(tr.ok, "the review room runs");
+            for (const HG::Piece &p : tr.pieces) {
+                ++total;
+                const bool n = wallish(p.x, p.y - 1), e = wallish(p.x + 1, p.y), s = wallish(p.x, p.y + 1), w = wallish(p.x - 1, p.y);
+                const std::string piece = cinders_tile::wallPiece(n, e, s, w);
+                const int slot = editorSlot((n ? 1 : 0) | (w ? 2 : 0) | (e ? 4 : 0) | (s ? 8 : 0));
+                if (piece != (p.vertical ? "vertical" : "horizontal") || slot != (p.vertical ? 9 : 6)) ++pieceBad;
+                if (p.x == 12 && p.y == 2) ++tBad;
+                if (p.x == 25 && p.y == 2) ++windowBad;
+                if (p.y == 6 && (p.x == 5 || p.x == 9)) ++endBad;
+            }
+            for (size_t i = 0; i < tr.pieces.size(); ++i)
+                for (size_t j = i + 1; j < tr.pieces.size(); ++j) {
+                    const HG::Piece &a = tr.pieces[i], &b = tr.pieces[j];
+                    if (a.vertical == b.vertical && (a.vertical ? a.x == b.x : a.y == b.y)
+                        && std::abs(a.vertical ? a.y - b.y : a.x - b.x) < t.spacing)
+                        ++spacingBad;
+                }
+        }
+        CHECK(total > 60, "the review room gets pieces");
+        CHECK(spacingBad == 0, "no two pieces of a line closer than the spacing, any seed");
+        CHECK(pieceBad == 0, "every piece on the straight wall piece of its side");
+        CHECK(tBad == 0, "nothing on a T join whose crossing wall starts with a door");
+        CHECK(windowBad == 0, "nothing on a window");
+        CHECK(endBad == 0, "nothing on a wall line's end (drawn as a pole)");
+    }
 
     HG::Input cave = rooms();
     cave.kit = "cave";

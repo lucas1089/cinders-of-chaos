@@ -2,9 +2,13 @@
 // map tiles round them: a road on two sides is joined across, a lone river runs on to the far side, a road meets the
 // road already inside, a lone road runs to the middle, a wall with one gap is passed through the gap and never
 // painted, the outside ground feathers in (most on the first row, none past the seam), a mask keeps the work inside,
-// the switches, the same seed gives the same result.
+// the switches, the same seed gives the same result. The seam (O884 follow-up): the border pieces round the seam are
+// the 12-piece set by neighbour mask, checked with the map lint (cindersmaplint.h, held to audit_map_tiles.py: no
+// ORPHAN_BORDER) and piece by piece; the border of the ground that stood in the box before goes; a river that runs on
+// over the seam has no shore across itself.
 
 #include "cindersjoinedge.h"
+#include "cindersmaplint.h"
 
 #include <cstdio>
 #include <set>
@@ -206,8 +210,190 @@ static void testAlreadyAndDeterminism()
     CHECK(std::string(J::menuLabel().pt) == "Continuar vizinhos" && std::string(J::optionLabel().en) == "Join neighbours", "labels");
 }
 
+// ------------------------------------------------------------------ the seam (O884 follow-up)
+
+// grass (z 100) and the road (z 200) have border sets; sand (z 50), water and rock none
+static cinders_tile::GroundTable seamTable()
+{
+    cinders_tile::GroundTable t;
+    cinders_tile::GroundDef sand{"sand", 50, {{SAND, 1}}, "", {}};
+    cinders_tile::GroundDef grass{"grass", 100, {{GRASS, 1}}, "grass_edge", {}};
+    cinders_tile::GroundDef road{"road", 200, {{ROAD, 1}}, "road_edge", {}};
+    for (int k = 1; k < 13; ++k) {
+        grass.slots[static_cast<size_t>(k)] = 1000 + k;
+        road.slots[static_cast<size_t>(k)] = 3000 + k;
+    }
+    t.grounds = {sand, grass, road};
+    return t;
+}
+
+static std::map<std::string, int> seamShore()
+{
+    std::map<std::string, int> m;
+    int id = 4100;
+    for (const char *n : {"n", "e", "s", "w", "ne", "nw", "se", "sw", "in_ns", "in_ew", "in_ne", "in_nw", "in_se", "in_sw",
+                          "in_nse", "in_new", "in_nsw", "in_sew", "in_nsew"})
+        m[n] = ++id;
+    return m;
+}
+
+// the lint view of a window: ground and border pieces per cell
+struct SeamLint {
+    cinders_maplint::MemoryTiles tiles;
+    cinders_maplint::MemoryItems items;
+    cinders_maplint::Tables tables;
+    explicit SeamLint(const cinders_tile::GroundTable &t)
+    {
+        for (int id : {GRASS, SAND, ROAD, WATER, ROCK}) items.facts_[id] = {true, true, id == ROCK, false, false, false, false};
+        for (const auto &g : t.grounds)
+            for (int k = 1; k < 13; ++k) {
+                const int pid = g.slots[static_cast<size_t>(k)];
+                if (pid <= 0) continue;
+                items.facts_[pid] = {true, false, false, false, false, false, true};
+                cinders_maplint::Tables::Piece pc;
+                pc.name = cinders_tile::slotNames()[static_cast<size_t>(k)];
+                pc.overGrounds = {g.ids.front().first};
+                tables.borders[pid].push_back(pc);
+            }
+    }
+    void put(int x, int y, int ground, const std::vector<int> &pieces)
+    {
+        cinders_maplint::LintTile &t = tiles.put(x, y, 7);
+        t.items = {ground};
+        t.items.insert(t.items.end(), pieces.begin(), pieces.end());
+    }
+    int orphans() const
+    {
+        cinders_maplint::Linter l(tiles, items, tables);
+        int n = 0;
+        for (const auto &f : l.lintTiles())
+            if (f.code == "ORPHAN_BORDER") ++n;
+        return n;
+    }
+};
+
+// the pieces a cell must carry by the 12-piece rule, worked out here from the neighbours alone
+static std::vector<int> wantPieces(const J::Seam &sm, const cinders_tile::GroundTable &t, int x, int y)
+{
+    auto gi = [&](int ax, int ay) { return sm.in(ax, ay) ? t.ofId(sm.cells[sm.index(ax, ay)].ground) : -1; };
+    const int me = gi(x, y);
+    const int z = me >= 0 ? t.grounds[static_cast<size_t>(me)].zorder : -2147483647;
+    std::vector<int> out;
+    for (int o = 0; o < static_cast<int>(t.grounds.size()); ++o) {
+        const auto &g = t.grounds[static_cast<size_t>(o)];
+        if (o == me || g.border.empty() || g.zorder <= z) continue;
+        auto is = [&](int dx, int dy) { return gi(x + dx, y + dy) == o; };
+        for (const std::string &p : cinders_tile::borderPieces(is(0, -1), is(1, 0), is(0, 1), is(-1, 0), is(1, -1), is(-1, -1), is(1, 1), is(-1, 1)))
+            out.push_back(g.slots[static_cast<size_t>(cinders_tile::borderSlot(p))]);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+static void testSeamBorders()
+{
+    const cinders_tile::GroundTable t = seamTable();
+    // Generate here's case: the box held a road plaza, so the grass round it carries road edge pieces; the new area
+    // is sand with a road that leaves it to the west, where a road runs on outside
+    J::Input before = area(12, 10, ROAD, GRASS);
+    J::Input in = area(12, 10, SAND, GRASS);
+    for (int x = -4; x < 0; ++x) {
+        in.at(x, 4) = {ROAD, J::Road};
+        before.at(x, 4) = {ROAD, J::Road};
+    }
+    const J::Result r = J::join(in);
+    const J::Seam sm = J::seam(in, r, t, seamShore());
+    CHECK(sm.redone > 0 && sm.borderPieces > 0, "the seam is made again");
+    // before the fix: the ring kept the pieces of the plaza, the area got its pieces from the area alone
+    {
+        std::vector<int> g(before.cells.size(), -1);
+        for (size_t i = 0; i < g.size(); ++i) g[i] = t.ofId(before.cells[i].ground);
+        const cinders_tile::Borderized old = cinders_tile::borderize(t, g, before.stride(), before.h + 2 * before.ring, 1);
+        std::vector<int> ga(static_cast<size_t>(in.w) * in.h);
+        for (int y = 0; y < in.h; ++y)
+            for (int x = 0; x < in.w; ++x) ga[static_cast<size_t>(y) * in.w + x] = t.ofId(sm.cells[sm.index(x, y)].ground);
+        const cinders_tile::Borderized inner = cinders_tile::borderize(t, ga, in.w, in.h, 1);
+        SeamLint lint(t);
+        int missing = 0;
+        for (int y = -in.ring + 1; y < in.h + in.ring - 1; ++y)
+            for (int x = -in.ring + 1; x < in.w + in.ring - 1; ++x) {
+                const size_t i = sm.index(x, y);
+                std::vector<int> pieces = in.inArea(x, y) ? inner.borders[static_cast<size_t>(y) * in.w + x] : old.borders[i];
+                lint.put(x, y, sm.cells[i].ground, pieces);
+                std::sort(pieces.begin(), pieces.end());
+                if (sm.redo[i] && pieces != wantPieces(sm, t, x, y)) ++missing;
+            }
+        CHECK(lint.orphans() > 0 && missing > 0, "before the fix the seam has orphan and missing border pieces");
+    }
+    // after: every cell of the window as the seam leaves it (the cells further out keep a border of their own)
+    {
+        std::vector<int> g(sm.cells.size(), -1);
+        for (size_t i = 0; i < g.size(); ++i) g[i] = t.ofId(sm.cells[i].ground);
+        const cinders_tile::Borderized rest = cinders_tile::borderize(t, g, sm.stride, sm.rows, 1);
+        SeamLint lint(t);
+        int wrong = 0, kept = 0;
+        for (int y = -in.ring + 1; y < in.h + in.ring - 1; ++y)
+            for (int x = -in.ring + 1; x < in.w + in.ring - 1; ++x) {
+                const size_t i = sm.index(x, y);
+                std::vector<int> pieces = sm.redo[i] ? sm.borders[i] : rest.borders[i];
+                lint.put(x, y, sm.cells[i].ground, pieces);
+                std::sort(pieces.begin(), pieces.end());
+                if (sm.redo[i] && pieces != wantPieces(sm, t, x, y)) ++wrong;
+                if (!in.inArea(x, y) && sm.cells[i].ground != in.cells[i].ground) ++kept;
+            }
+        CHECK(lint.orphans() == 0, "no orphan border at the seam (the audit's ORPHAN_BORDER)");
+        CHECK(wrong == 0, "every seam cell carries the 12-piece set of its neighbour mask");
+        CHECK(kept == 0, "the ground outside the area is kept");
+        // the road edge goes on with the road: a sand cell beside the joined road carries road edge pieces
+        bool edge = false;
+        for (int x = 0; x < 3; ++x)
+            for (int id : sm.borders[sm.index(x, 3)]) edge = edge || (id > 3000 && id < 3013);
+        CHECK(edge, "the road's edge pieces run on into the area");
+    }
+}
+
+static void testSeamShores()
+{
+    const cinders_tile::GroundTable t = seamTable();
+    const std::map<std::string, int> sh = seamShore();
+    // a river two wide comes down from the north and runs across the area
+    J::Input in = area(14, 12, SAND, GRASS);
+    for (int y = -4; y < 0; ++y)
+        for (int x = 6; x <= 7; ++x) in.at(x, y) = {WATER, J::Water};
+    const J::Result r = J::join(in);
+    const J::Seam sm = J::seam(in, r, t, sh);
+    CHECK(sm.shorePieces > 0, "the river has shores");
+    // the scenario's own rule counted outside the area as land: a shore across the river at the seam
+    const int northShore = sh.at("n");
+    bool across = false;
+    for (int x = 6; x <= 7; ++x)
+        for (int id : sm.shores[sm.index(x, 0)]) across = across || id == northShore || id == sh.at("in_ns");
+    CHECK(!across, "no shore across the river where it runs on over the seam");
+    bool beforeAcross = J::shoreNames(true, false, false, true, true, true, false, false).front() == "in_nw";
+    CHECK(beforeAcross, "the old rule (outside counts as land) gave the seam cell a shore across the river");
+    // every water cell of the seam: shore pieces by its land sides, none on a cell with no land round it
+    int wrong = 0;
+    for (int y = -in.ring + 1; y < in.h + in.ring - 1; ++y)
+        for (int x = -in.ring + 1; x < in.w + in.ring - 1; ++x) {
+            const size_t i = sm.index(x, y);
+            if (!sm.redo[i] || sm.cells[i].kind != J::Water) continue;
+            auto land = [&](int ax, int ay) { return sm.in(ax, ay) && sm.cells[sm.index(ax, ay)].kind != J::Water; };
+            std::vector<int> want;
+            for (const std::string &n : J::shoreNames(land(x, y - 1), land(x + 1, y), land(x, y + 1), land(x - 1, y), land(x + 1, y - 1),
+                                                      land(x - 1, y - 1), land(x + 1, y + 1), land(x - 1, y + 1)))
+                want.push_back(sh.at(n));
+            if (want != sm.shores[i]) ++wrong;
+        }
+    CHECK(wrong == 0, "every seam water cell carries the shore of its land sides");
+    for (size_t i = 0; i < sm.cells.size(); ++i)
+        if (sm.cells[i].kind != J::Water && !sm.shores[i].empty()) wrong = -1;
+    CHECK(wrong == 0, "shore pieces only on water");
+}
+
 int main()
 {
+    testSeamBorders();
+    testSeamShores();
     testRoadAcross();
     testRiverAcross();
     testRoadToInside();

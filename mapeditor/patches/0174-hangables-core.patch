@@ -8,27 +8,35 @@ Wall pieces of a room take hangable decoration from a decor kit
 light roles): spaced along each wall run, a light every few pieces,
 seeded. Pieces already hung are kept. The core is
 editor/core/cindershangables.h.
+
+Only the straight wall piece of a side takes a piece: wall on both
+sides along the line, none across it, doors counted as wall. Corners,
+T joins, line ends, doors and windows take nothing. No two pieces of a
+line closer than the spacing.
 ---
- editor/core/cindershangables.h | 211 ++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 211 insertions(+)
+ editor/core/cindershangables.h | 221 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 221 insertions(+)
  create mode 100644 editor/core/cindershangables.h
 
 diff --git a/editor/core/cindershangables.h b/editor/core/cindershangables.h
 new file mode 100644
-index 0000000..ef9aba3
+index 0000000..d58bc26
 --- /dev/null
 +++ b/editor/core/cindershangables.h
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,221 @@
 +// Cinders of Chaos: "Hang wall pieces (Pendurar nas paredes)" of the map editor (O884, patch 0174).
 +// A pass over a selection that hangs torches, tapestries, banners and the like on the wall faces, by a decoration
 +// kit of the area planner (server/tools/areaplan/decor_kits.json, read by cindersfurnish.h): the kit's wall_h /
 +// wall_v pieces and its light_wall_h / light_wall_v pieces. Unlike "Furnish room" (one room, patch 0045) it walks
 +// every wall of the selection: halls, corridors, many rooms at once.
 +//  - a face is a wall tile with floor south of it (a horizontal wall: the _h pieces) or east of it (a vertical
-+//    wall: the _v pieces), the way the client draws a hung piece; corners and lone poles take nothing
++//    wall: the _v pieces), the way the client draws a hung piece. The wall piece the tile draws must be the straight
++//    piece of that side: wall on both sides along the line and none across it, doors counted as wall (the editor's
++//    wall rule joins them); so corners, T joins, line ends drawn as poles, doors and windows (Input::window) take
++//    nothing (walls and borders review)
 +//  - faces in a row along one wall line form a run; a run gets pieces `spacing` tiles apart, centred in the run,
-+//    moved by one tile at most by the seed; a run shorter than the spacing gets one piece in its middle when it is
-+//    at least 3 long
++//    all moved by one tile at most by the seed (one move per run, so the spacing holds); no two pieces of a line
++//    closer than `spacing`; a run shorter than the spacing gets one piece in its middle when it is at least 3 long
 +//  - every `lightEvery`-th piece is a light (0: no lights); a kit with no light pieces hangs decoration only, a kit
 +//    with only lights hangs lights only
 +//  - a piece already hung on the line (any id of the kit's wall groups) counts: no new piece within the spacing of it
@@ -54,6 +62,7 @@ index 0000000..ef9aba3
 +struct Input {
 +    cf::Room room;               // Wall / Floor / Door / Outside per tile, busy = something there already
 +    std::vector<int> topId;      // per tile: the top item id (0 = none), to see pieces hung already
++    std::vector<uint8_t> window; // per tile: 1 = a window in the wall (no piece on it); empty = none
 +    std::string kit = "townhall";
 +    int spacing = 4;
 +    int lightEvery = 3;
@@ -131,6 +140,12 @@ index 0000000..ef9aba3
 +        const size_t i = static_cast<size_t>(y) * rm.w + x;
 +        return i < in.topId.size() ? in.topId[i] : 0;
 +    };
++    auto window = [&](int x, int y) {
++        const size_t i = static_cast<size_t>(y) * rm.w + x;
++        return rm.in(x, y) && i < in.window.size() && in.window[i] != 0;
++    };
++    // a wall for the wall rule: a wall or a door
++    auto wallish = [&](int x, int y) { return rm.at(x, y) == cf::Wall || rm.at(x, y) == cf::Door; };
 +    int placedTotal = 0;
 +    for (int d = 0; d < 2; ++d) {
 +        const bool vert = d == 1;
@@ -144,15 +159,17 @@ index 0000000..ef9aba3
 +            for (int pos = 0; pos < along; ++pos) {
 +                const int x = vert ? line : pos, y = vert ? pos : line;
 +                const int rx = vert ? x + 1 : x, ry = vert ? y : y + 1;
-+                if (rm.at(x, y) != cf::Wall || rm.at(rx, ry) != cf::Floor) continue;
-+                const bool straight = vert ? (rm.at(x, y - 1) == cf::Wall || rm.at(x, y + 1) == cf::Wall)
-+                                           : (rm.at(x - 1, y) == cf::Wall || rm.at(x + 1, y) == cf::Wall);
-+                const bool cross = vert ? (rm.at(x - 1, y) == cf::Wall || rm.at(x + 1, y) == cf::Wall)
-+                                        : (rm.at(x, y - 1) == cf::Wall || rm.at(x, y + 1) == cf::Wall);
-+                if (!straight || cross) continue;
++                if (rm.at(x, y) != cf::Wall || rm.at(rx, ry) != cf::Floor || window(x, y)) continue;
++                const bool n = wallish(x, y - 1), e = wallish(x + 1, y), so = wallish(x, y + 1), w = wallish(x - 1, y);
++                if (cinders_tile::wallPiece(n, e, so, w) != (vert ? "vertical" : "horizontal")) continue;
++                if (vert ? (e || w || !n || !so) : (n || so || !e || !w)) continue;
 +                face[static_cast<size_t>(pos)] = hungIds.count(top(x, y)) ? 2 : 1;
 +                ++r.faces;
 +            }
++            // the pieces of the whole line, hung already or laid by this pass: the spacing holds across runs
++            std::vector<int> taken;
++            for (int p = 0; p < along; ++p)
++                if (face[static_cast<size_t>(p)] == 2) taken.push_back(p);
 +            for (int pos = 0; pos < along;) {
 +                if (!face[static_cast<size_t>(pos)]) {
 +                    ++pos;
@@ -162,13 +179,11 @@ index 0000000..ef9aba3
 +                while (end + 1 < along && face[static_cast<size_t>(end + 1)]) ++end;
 +                const int len = end - pos + 1;
 +                ++r.runs;
-+                std::vector<int> taken;
 +                for (int p = pos; p <= end; ++p)
-+                    if (face[static_cast<size_t>(p)] == 2) {
-+                        taken.push_back(p);
-+                        ++r.kept;
-+                    }
++                    if (face[static_cast<size_t>(p)] == 2) ++r.kept;
 +                std::vector<int> spots;
++                const uint32_t runHash = cinders_tile::hash4(in.seed, vert ? line : pos, vert ? pos : line, 0x72756e73u + static_cast<uint32_t>(d));
++                const int shift = static_cast<int>(runHash % 3) - 1;
 +                if (len < spacing) {
 +                    if (len >= 3) spots.push_back(pos + len / 2);
 +                } else
@@ -176,14 +191,14 @@ index 0000000..ef9aba3
 +                for (int s : spots) {
 +                    const int x0 = vert ? line : s, y0 = vert ? s : line;
 +                    const uint32_t h = cinders_tile::hash4(in.seed, x0, y0, 0x68616e67u + static_cast<uint32_t>(d));
-+                    // the seed moves the spot by one tile when the pieces round it stay spacing - 1 apart
++                    // the run's move, when no piece of the line comes closer than the spacing
 +                    auto clear = [&](int q) {
 +                        if (q < pos || q > end) return false;
 +                        for (int t : taken)
-+                            if (std::abs(t - q) < spacing - 1) return false;
++                            if (std::abs(t - q) < spacing) return false;
 +                        return true;
 +                    };
-+                    int p = s + static_cast<int>(h % 3) - 1;
++                    int p = s + shift;
 +                    if (!clear(p)) p = s;
 +                    if (!clear(p)) continue;
 +                    const int x = vert ? line : p, y = vert ? p : line;

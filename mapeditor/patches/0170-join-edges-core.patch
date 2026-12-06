@@ -11,17 +11,22 @@ led to the same kind inside the area, or a road goes to the middle and
 a river across. Routes go round blocked tiles. The grounds of the ring
 feather a few tiles into the area. The core is
 editor/core/cindersjoinedge.h, labels EN and pt-BR.
+
+The seam: seam() makes the border pieces round the area again by the
+12-piece rule on every area cell and every ring cell that touches it,
+and the shore pieces with the ring's water counted as water. A river
+that runs on over the seam gets no shore across itself.
 ---
- editor/core/cindersjoinedge.h | 397 ++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 397 insertions(+)
+ editor/core/cindersjoinedge.h | 485 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 485 insertions(+)
  create mode 100644 editor/core/cindersjoinedge.h
 
 diff --git a/editor/core/cindersjoinedge.h b/editor/core/cindersjoinedge.h
 new file mode 100644
-index 0000000..234866e
+index 0000000..943f8b9
 --- /dev/null
 +++ b/editor/core/cindersjoinedge.h
-@@ -0,0 +1,397 @@
+@@ -0,0 +1,485 @@
 +// Cinders of Chaos: "Join neighbours (Continuar vizinhos)" of the map editor (O884, patch 0170).
 +// A new area (scenario panel, full hunt, Generate here or any selection) is joined to the map round it: a ring of
 +// tiles outside the area is read before the area is written, and
@@ -34,6 +39,11 @@ index 0000000..234866e
 +//  - blocked tiles (rock, walls, a mountain) are never painted; a route goes round them when it can
 +// Routes are A* over the area (4-neighbour steps), cheaper along the kind's own tiles, with a small noise so roads
 +// bend and rivers meander. Everything is a function of the seed and the input: the same area joins the same way.
++// The seam (O884 follow-up, seam()): after the join the border and shore pieces round the seam are made again, on
++// every area cell and every ring cell that touches the area; the ring's grounds stay as the map has them. Borders
++// come from cinders_tile::borderize() (the 12 pieces by neighbour mask, the editor's rule), shores from shoreNames()
++// with the ring's water counted as water, so a river that runs on over the seam gets no shore across itself and a
++// border piece of the ground that stood in the box before goes.
 +// No Qt here: mapeditor/tools/joinedge_core_test.cpp tests it.
 +#ifndef CINDERS_JOINEDGE_H
 +#define CINDERS_JOINEDGE_H
@@ -391,6 +401,89 @@ index 0000000..234866e
 +            else ++r.groundTiles;
 +        }
 +    return r;
++}
++
++// ------------------------------------------------------------------ the seam (O884 follow-up)
++
++// the shore piece names of a water tile from which of its 8 neighbours are land (the rule of the scenario panel's
++// shores, cinders_scenario::shorePieces): "in_" pieces for two or more land sides, a corner piece for land on a
++// diagonal whose sides are water
++inline std::vector<std::string> shoreNames(bool n, bool e, bool s, bool w, bool ne, bool nw, bool se, bool sw)
++{
++    std::vector<std::string> out;
++    const int k = int(n) + int(e) + int(s) + int(w);
++    if (k == 4) out.push_back("in_nsew");
++    else if (k == 3) out.push_back(!w ? "in_nse" : !s ? "in_new" : !e ? "in_nsw" : "in_sew");
++    else if (k == 2) {
++        if (n && s) out.push_back("in_ns");
++        else if (e && w) out.push_back("in_ew");
++        else out.push_back(std::string("in_") + (n ? "n" : "s") + (e ? "e" : "w"));
++    } else if (k == 1) out.push_back(n ? "n" : e ? "e" : s ? "s" : "w");
++    if (ne && !n && !e) out.push_back("ne");
++    if (nw && !n && !w) out.push_back("nw");
++    if (se && !s && !e) out.push_back("se");
++    if (sw && !s && !w) out.push_back("sw");
++    return out;
++}
++
++struct Seam {
++    int stride = 0, rows = 0, ring = 0;
++    std::vector<Cell> cells;               // the window after the join: the area's cells changed, the ring as read
++    std::vector<uint8_t> redo;             // 1 = its border and shore pieces are made again
++    std::vector<std::vector<int>> borders; // per window cell (redo only): border piece ids, lowest z order first
++    std::vector<std::vector<int>> shores;  // per window cell (redo water only): shore piece ids
++    int redone = 0, borderPieces = 0, shorePieces = 0;
++    size_t index(int x, int y) const { return static_cast<size_t>(y + ring) * stride + (x + ring); }
++    bool in(int x, int y) const { return x >= -ring && y >= -ring && x < stride - ring && y < rows - ring; }
++};
++
++// the window of a join with its seam made again. `table`: the ground brushes (a ground not in it borders nothing and
++// is bordered by nothing); `shore`: shore piece ids by name (missing names lay nothing)
++inline Seam seam(const Input &in, const Result &r, const cinders_tile::GroundTable &table, const std::map<std::string, int> &shore)
++{
++    Seam sm;
++    sm.stride = in.stride();
++    sm.rows = in.h + 2 * in.ring;
++    sm.ring = in.ring;
++    sm.cells = in.cells;
++    if (in.w <= 0 || in.h <= 0 || sm.cells.size() != static_cast<size_t>(sm.stride) * sm.rows) return sm;
++    for (const Change &c : r.changes) sm.cells[sm.index(c.x, c.y)] = {c.ground, c.kind};
++    const size_t n = sm.cells.size();
++    sm.redo.assign(n, 0);
++    sm.borders.assign(n, {});
++    sm.shores.assign(n, {});
++    for (int y = -in.ring + 1; y < in.h + in.ring - 1; ++y)
++        for (int x = -in.ring + 1; x < in.w + in.ring - 1; ++x) {
++            bool touch = in.inArea(x, y);
++            for (int dy = -1; dy <= 1 && !touch; ++dy)
++                for (int dx = -1; dx <= 1 && !touch; ++dx) touch = in.inArea(x + dx, y + dy);
++            if (touch && sm.cells[sm.index(x, y)].ground > 0) {
++                sm.redo[sm.index(x, y)] = 1;
++                ++sm.redone;
++            }
++        }
++    std::vector<int> g(n, -1);
++    for (size_t i = 0; i < n; ++i)
++        if (sm.cells[i].ground > 0) g[i] = table.ofId(sm.cells[i].ground);
++    const cinders_tile::Borderized b = cinders_tile::borderize(table, g, sm.stride, sm.rows, in.seed);
++    auto water = [&](int x, int y) { return sm.in(x, y) && sm.cells[sm.index(x, y)].kind == Water; };
++    for (int y = -in.ring; y < in.h + in.ring; ++y)
++        for (int x = -in.ring; x < in.w + in.ring; ++x) {
++            const size_t i = sm.index(x, y);
++            if (!sm.redo[i]) continue;
++            sm.borders[i] = b.borders[i];
++            sm.borderPieces += static_cast<int>(b.borders[i].size());
++            if (sm.cells[i].kind != Water) continue;
++            auto land = [&](int ax, int ay) { return sm.in(ax, ay) && sm.cells[sm.index(ax, ay)].ground > 0 && !water(ax, ay); };
++            for (const std::string &name : shoreNames(land(x, y - 1), land(x + 1, y), land(x, y + 1), land(x - 1, y),
++                                                      land(x + 1, y - 1), land(x - 1, y - 1), land(x + 1, y + 1), land(x - 1, y + 1))) {
++                const auto it = shore.find(name);
++                if (it == shore.end() || it->second <= 0) continue;
++                sm.shores[i].push_back(it->second);
++                ++sm.shorePieces;
++            }
++        }
++    return sm;
 +}
 +
 +// one line: "2 crossings joined (1 road, 1 river), 34 road tiles, 0 water tiles, 12 ground tiles."

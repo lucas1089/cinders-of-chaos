@@ -224,6 +224,7 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0184 cave-border-dialogs | The Cave hunt and New Ground / New Wall dialogs (O884). | None (feature) | n/a |
 | 0185 batch-cd-hooks | Map view hooks of the O884 follow-up: Join neighbours, Regenerate checked for the cave and Generate here, the progress grid, the done sound, live monsters in the in-game preview (O884). | None (feature) | n/a |
 | 0186 batch-cd-panels | The ticks, buttons and menu entries of the O884 follow-up (O884). | None (feature) | n/a |
+| 0187 walls-borders-review | The map view side of the walls and borders review: seam shores, the whole seam bordered, windows, the cave mask and its borders (O884). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1228,7 +1229,7 @@ syntax error. Not built on Windows yet; not tried on a map yet.
 
 ## Batches C and D (O884)
 
-Seventeen patches, 0170-0186: the rest of the map editor catalog of the owner's recordings, built from what the frames
+Eighteen patches, 0170-0187: the rest of the map editor catalog of the owner's recordings, built from what the frames
 show. Twelve pure cores in `editor/core/` (no Qt), each with a g++ test in `mapeditor/tools/` run with `-Werror` and
 the address and undefined sanitizers (CI step "Map editor batches C and D (O884)"); then the map view side (0182),
 the menus (0183) and two dialogs (0184). Labels are English and pt-BR.
@@ -1305,12 +1306,42 @@ the menus (0183) and two dialogs (0184). Labels are English and pt-BR.
   grid while generating" turns it off; it goes 1.5 s after the end.
 - New Ground and New Wall in the Tools menu now open the right mode of the Border Design dialog.
 
-**Left.** Water joined inside an area has no shore pieces yet: the joined tiles take the water ground only. A regenerate
-of Generate here is two undo steps (the import, then the cells put back). The live monsters walk at the speed 220
-(the creature list has no speed). The progress grid moves while Generate here's window is open; with it closed the
-grid shows the start and the end only.
+**Walls and borders review (0170, 0174, 0178, 0179, 0181, 0187).** Every wall and border piece these cores write was
+checked against the map lint (`cindersmaplint.h`, held to `audit_map_tiles.py`: ORPHAN_BORDER, WALL_MISMATCH). Each
+fix has a test that failed on the core before it.
 
-**Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0186). The core tests pass with
+- **Join neighbours.** `seam()` makes the border pieces round the seam again: every area cell and every ring cell
+  that touches the area, by `borderize()` over the joined window (the 12 pieces by neighbour mask). The pieces of the
+  ground that stood in the box before go; the ring's grounds stay. Shores come from the same window with the ring's
+  water counted as water, so a river that runs on over the seam has no shore across itself (the scenario's own rule
+  counted outside the area as land). The scenario's area cells get them in the result; the ring's water tiles when
+  the scenario is kept (`cindersSeamShore`). Generate here borders every tile of the box edge and of the ring row
+  round it, not only the tiles the join changed, and lays the seam's shores in the same undo step. Test: a road
+  plaza replaced by sand had orphan and missing pieces with the old ring; after `seam()` the lint finds none and
+  every piece is the expected one.
+- **Hang wall pieces.** A face must draw the straight piece of its side: wall on both sides along the line and none
+  across it, doors counted as wall (the editor's wall rule joins them). Corners, T joins, line ends drawn as poles,
+  doors and windows (an item whose name holds "window") take nothing. The seed moves a whole run by one tile, and no
+  two pieces of a line come closer than the spacing, across runs too. Test: 60 seeds on a room with a T join, a
+  window and a free wall line; the old core put pieces on the window, the line ends, and closer than the spacing.
+- **Border Design, New Ground, New Wall.** A new ground's border needs all 12 pieces. A new wall needs its
+  horizontal, vertical, corner and pole pieces. The draft fills the full slots 4 and 8 too: the editor's half slot
+  rule drew a pole for a wall with a neighbour east only or south only, where the lint wants a straight piece.
+  `resolveWall()` mirrors the editor's rule; on all 16 masks the draft now draws what the lint wants (the old draft
+  failed 18 tiles). The inverted slots are checked by quadrants: an edge flips to the other edge, an outer corner to
+  the inner corner of the opposite direction.
+- **Cave hunt and a hunt zone.** "Only in the selection (Só na seleção)" hands the selection (a hunt zone after
+  "Generate in hunt zone") to the script as a mask of rows (`maskRows`). The script writes the mask's tiles only and
+  keeps the mask's edge solid on every floor, so the cave's walls close at the polygon's edge. Apply
+  (`cindersCaveApply`) borders every written tile and the ring round it, floor by floor; the script lays grounds
+  only, and before this nothing bordered the cave.
+
+**Left.** A regenerate of Generate here is two undo steps (the import, then the cells put back). The live monsters walk at the speed 220
+(the creature list has no speed). The progress grid moves while Generate here's window is open; with it closed the
+grid shows the start and the end only. The cave's borders are one more undo step after its tiles. Windows are found
+by item name; a window item named otherwise takes a piece.
+
+**Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0187). The core tests pass with
 `-Werror` and the sanitizers. `mapview_cindersmore.cpp`, `mapview_cindersrules.cpp`, `mapview_cindersfollow.cpp`,
 `mapview_cindersgenhere.cpp`, `mapview_scenario.cpp` and `ingamepreviewscene.cpp` pass `-fsyntax-only` against the
 Qt 6.4 headers; the QML passes `qmllint` with no syntax error. Not built on Windows yet; not tried on a map yet.

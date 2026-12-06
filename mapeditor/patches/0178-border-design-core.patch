@@ -8,17 +8,21 @@ outer and inner pieces. The New Ground and New Wall forms check their
 fields and write drafts in the brushes.json format the brush store
 takes (the auto brushes of patches 0054-0055). The core is
 editor/core/cindersborderdesign.h.
+
+A new ground's border needs all 12 pieces. A new wall needs its four
+pieces. The draft fills the full slots 4 and 8, so the editor's wall
+rule draws the piece the map lint wants on all 16 masks.
 ---
- editor/core/cindersborderdesign.h | 221 ++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 221 insertions(+)
+ editor/core/cindersborderdesign.h | 239 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 239 insertions(+)
  create mode 100644 editor/core/cindersborderdesign.h
 
 diff --git a/editor/core/cindersborderdesign.h b/editor/core/cindersborderdesign.h
 new file mode 100644
-index 0000000..631ad58
+index 0000000..d397a35
 --- /dev/null
 +++ b/editor/core/cindersborderdesign.h
-@@ -0,0 +1,221 @@
+@@ -0,0 +1,239 @@
 +// Cinders of Chaos: Border Design, New Ground and New Wall of the map editor (O884, patch 0178).
 +//  - Border Design [B]: the 12 border pieces of a ground set by hand on a grid that shows where each piece goes
 +//    (the outer ring: north-west corner, north edge, north-east corner, ...; below it the four inner corners). Each
@@ -27,9 +31,13 @@ index 0000000..631ad58
 +//    corner of the opposite direction; the block is written with align "inner".
 +//  - New Ground: a name, ground items with chances, a z order, the border of the designer (or none) -> a "grounds"
 +//    entry and its "borders" set in the format of server/tools/gen_editor_brushes.py (cinders_brushes.json), the
-+//    same drafts as the auto brushes (cindersautodoodad.h, O848)
-+//  - New Wall: horizontal, vertical, corner and pole pieces -> a "walls" brush with the half slots of the editor's
-+//    wall rule (0 pole, 3 corner, 6 horizontal, 9 vertical), the auto brushes' wall draft
++//    same drafts as the auto brushes (cindersautodoodad.h, O848); a ground with a border needs all 12 pieces (the
++//    4 edges, the 4 outer and the 4 inner corners), or the editor leaves holes in the ring (walls and borders review)
++//  - New Wall: horizontal, vertical, corner and pole pieces, all four needed -> a "walls" brush with the half slots
++//    of the editor's wall rule (0 pole, 3 corner, 6 horizontal, 9 vertical) and the full slots 4 (a wall on the east
++//    only: horizontal) and 8 (on the south only: vertical), where the half slot rule would draw a pole and the map
++//    lint (our wall rule, cinders_tile::wallPiece) a straight piece; resolveWall() is the editor's rule, so the draft
++//    draws what the lint wants on all 16 neighbour masks, T joins as corners
 +// Every form names what is wrong before it is saved; nothing is written by this core.
 +// No Qt here: mapeditor/tools/borderdesign_core_test.cpp tests it.
 +#ifndef CINDERS_BORDERDESIGN_H
@@ -170,7 +178,7 @@ index 0000000..631ad58
 +    else if (zorders.count(g.zorder)) e.push_back("another ground has z order " + std::to_string(g.zorder) + ": the borders between them would fight");
 +    if (g.withBorder) {
 +        if (borderNames.count(g.border.key)) e.push_back("a border set named \"" + g.border.key + "\" exists");
-+        for (const std::string &p : problems(g.border, f, false)) e.push_back("border: " + p);
++        for (const std::string &p : problems(g.border, f, true)) e.push_back("border: " + p);
 +    }
 +    return e;
 +}
@@ -218,6 +226,8 @@ index 0000000..631ad58
 +    else if (wallNames.count(w.name)) e.push_back("a wall brush named \"" + w.name + "\" exists");
 +    if (w.horizontal.empty()) e.push_back("no horizontal piece");
 +    if (w.vertical.empty()) e.push_back("no vertical piece");
++    if (w.corner.empty()) e.push_back("no corner piece");
++    if (w.pole.empty()) e.push_back("no pole piece");
 +    for (const auto *list : {&w.horizontal, &w.vertical, &w.corner, &w.pole})
 +        for (const ca::Variant &v : *list)
 +            if (v.id <= 0 || (f.valid && !f.valid(v.id))) e.push_back("item " + std::to_string(v.id) + " is not in items.otb");
@@ -234,7 +244,19 @@ index 0000000..631ad58
 +    p.slots[3] = !w.corner.empty() ? w.corner : w.horizontal;
 +    p.slots[6] = w.horizontal;
 +    p.slots[9] = w.vertical;
++    // the line ends the half slot rule turns into poles: a wall east only is horizontal, south only vertical
++    p.slots[4] = w.horizontal;
++    p.slots[8] = w.vertical;
 +    return ca::wallDraft(p);
++}
++
++// the item list the editor picks for a wall tile from a "walls" brush's items and the mask of its wall neighbours
++// (n 1, w 2, e 4, s 8): the full slot when it has items, else the half slot of mask % 4 (BrushStore::computeWallItem)
++inline const J::Value *resolveWall(const J::Value &items, int mask)
++{
++    if (const J::Value *v = items.get(std::to_string(mask))) return v;
++    static const int half[4] = {0, 9, 6, 3};
++    return items.get(std::to_string(half[mask & 3]));
 +}
 +
 +} // namespace cinders_borderdesign

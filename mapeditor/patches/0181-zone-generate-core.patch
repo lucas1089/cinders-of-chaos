@@ -7,17 +7,19 @@ A hunt zone or a bare polygon becomes the mask of tiles the generators
 may write, by the zone's own even-odd rule at tile centres, clipped to
 the generators' size limit. A grid overlay of cells lights in row order
 with the run's progress. The core is editor/core/cinderspolyarea.h.
+
+maskRows() gives the cave script the mask as rows of 0 and 1.
 ---
- editor/core/cinderspolyarea.h | 201 ++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 201 insertions(+)
+ editor/core/cinderspolyarea.h | 211 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 211 insertions(+)
  create mode 100644 editor/core/cinderspolyarea.h
 
 diff --git a/editor/core/cinderspolyarea.h b/editor/core/cinderspolyarea.h
 new file mode 100644
-index 0000000..3bc5bb2
+index 0000000..2be9e8c
 --- /dev/null
 +++ b/editor/core/cinderspolyarea.h
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,211 @@
 +// Cinders of Chaos: "Generate in hunt zone (Gerar na zona de caça)" of the map editor (O884, patch 0181).
 +// The generators of the editor (scenario, full hunt, Generate here) take a mask of the tiles they may write. This core
 +// turns a hunt zone (cindershuntzone.h: boxes and a polygon in tile corner coordinates) or a bare polygon into that
@@ -56,6 +58,16 @@ index 0000000..3bc5bb2
 +        return i >= 0 && j >= 0 && i < w && j < h && on[static_cast<size_t>(j) * w + i];
 +    }
 +};
++
++// the mask as the cave script's rows (O884 walls and borders review): h strings of w '0' / '1'
++inline std::vector<std::string> maskRows(const Mask &m)
++{
++    std::vector<std::string> rows(static_cast<size_t>(std::max(0, m.h)), std::string(static_cast<size_t>(std::max(0, m.w)), '0'));
++    for (int j = 0; j < m.h; ++j)
++        for (int i = 0; i < m.w; ++i)
++            if (m.on[static_cast<size_t>(j) * m.w + i]) rows[static_cast<size_t>(j)][static_cast<size_t>(i)] = '1';
++    return rows;
++}
 +
 +// the mask of a bare polygon (tile corner coordinates) on floor z
 +inline Mask fromPolygon(const std::vector<Z::Pt> &poly, int z, int maxSide = kMaxSide)

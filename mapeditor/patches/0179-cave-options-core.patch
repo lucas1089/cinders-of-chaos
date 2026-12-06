@@ -9,23 +9,30 @@ second ground with its chance, minimum and maximum room size, floors
 above and below. The same checks as the Lua script, the run script that
 hands the values to noise_terrain.lua, and five built-in presets with a
 name and an icon. The core is editor/core/cinderscaveopts.h.
+
+A mask of rows of 0 and 1 goes into the run script: the cave writes
+the mask's tiles only and keeps the mask's edge solid.
 ---
- editor/core/cinderscaveopts.h | 206 ++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 206 insertions(+)
+ editor/core/cinderscaveopts.h | 225 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 225 insertions(+)
  create mode 100644 editor/core/cinderscaveopts.h
 
 diff --git a/editor/core/cinderscaveopts.h b/editor/core/cinderscaveopts.h
 new file mode 100644
-index 0000000..d1a09ca
+index 0000000..f59f836
 --- /dev/null
 +++ b/editor/core/cinderscaveopts.h
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,225 @@
 +// Cinders of Chaos: "Cave hunt... (Caverna...)" of the map editor (O884, patch 0179).
 +// A dialog over the noise cave of the editor script pack (noise_terrain.lua at the pack root, O789): the cave
 +// options of O884 (cellular automata with a fill share, a second ground with its chance, room sizes, floors above and
 +// below) and named presets with an icon (cinderspolish.h store, kind "cave"). The cave itself is made by the Lua
 +// script, so the editor and the tests share one generator; this core checks the form the way the script does,
 +// writes the run script that hands the values to it (CINDERS_PARAMS) and keeps the presets.
++// Walls and borders review: "Only in the selection (Só na seleção)" hands the script a mask (rows of 0 / 1, from a
++// hunt zone or a selection by cinderspolyarea.h maskRows); the script writes the mask's tiles only and keeps the
++// mask's edge solid, so the cave's walls close at the polygon's edge. The editor then borders the written tiles and
++// the ring round them (MapView::cindersCaveApply).
 +// No Qt here: mapeditor/tools/caveopts_core_test.cpp tests it.
 +#ifndef CINDERS_CAVEOPTS_H
 +#define CINDERS_CAVEOPTS_H
@@ -59,6 +66,7 @@ index 0000000..d1a09ca
 +    // O884 follow-up, "Regenerate checked": a seed per layer; 0 = the shape's seed (the cave of one seed)
 +    long long groundSeed = 0;         // the grounds and the second ground of every floor
 +    long long floorsSeed = 0;         // the shapes of the floors above and below
++    std::vector<std::string> mask;    // empty = the whole box; else height rows of width '0' / '1'
 +};
 +
 +// the layers of a cave that "Regenerate checked (Refazer marcados)" makes again; the others keep their seed
@@ -111,6 +119,15 @@ index 0000000..d1a09ca
 +    if (o.smooth < 0 || o.smooth > 6) e.push_back("smooth must be 0-6");
 +    if (o.ground2Chance < 0 || o.ground2Chance > 100) e.push_back("ground2 chance must be 0-100");
 +    if (o.minRoom < 0 || o.maxRoom < 0 || (o.maxRoom > 0 && o.maxRoom < o.minRoom)) e.push_back("room sizes: max not under min");
++    if (!o.mask.empty()) {
++        bool rows = static_cast<int>(o.mask.size()) == o.height, any = false;
++        for (const std::string &r : o.mask) {
++            rows = rows && static_cast<int>(r.size()) == o.width && r.find_first_not_of("01") == std::string::npos;
++            any = any || r.find('1') != std::string::npos;
++        }
++        if (!rows) e.push_back("the mask must be height rows of width 0 / 1");
++        else if (!any) e.push_back("the mask has no tile");
++    }
 +    return e;
 +}
 +
@@ -145,6 +162,11 @@ index 0000000..d1a09ca
 +    if (o.seed > 0) s += "\tseed = " + std::to_string(o.seed) + ",\n";
 +    if (o.groundSeed > 0) s += "\tgroundSeed = " + std::to_string(o.groundSeed) + ",\n";
 +    if (o.floorsSeed > 0) s += "\tfloorsSeed = " + std::to_string(o.floorsSeed) + ",\n";
++    if (!o.mask.empty()) {
++        s += "\tmask = {\n";
++        for (const std::string &r : o.mask) s += "\t\t" + luaString(r) + ",\n";
++        s += "\t},\n";
++    }
 +    s += "}\n";
 +    s += "return dofile(\"noise_terrain.lua\")\n";
 +    return s;

@@ -23,6 +23,8 @@ local P = {
 	maxRoom = 0,       -- open regions larger than this are filled (0 = off); the largest stays when none would
 	floorsAbove = 0,   -- 0-2 more cave floors over this one, and ...
 	floorsBelow = 0,   -- ... 0-2 under it (each its own seed; no stairs between them)
+	mask = nil,        -- nil: the whole box; or height rows of width "0" / "1": only the 1 tiles are written, the
+	                   -- mask's edge is solid (the map editor's "Only in the selection" fills it from a hunt zone)
 }
 -- tests and other scripts may set CINDERS_PARAMS to change the values above
 for k, v in pairs(CINDERS_PARAMS or {}) do

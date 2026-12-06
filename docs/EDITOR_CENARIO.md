@@ -413,3 +413,8 @@ Ferramentas novas do editor de mapas, todas no menu Ferramentas. Detalhes técni
 - **Original.** Botão ao lado de "Reformulate prompt": mostra as palavras digitadas.
 - **Som ao terminar.** Ferramentas > Som ao terminar, desligado por padrão. É o bipe do sistema.
 - **Grade de progresso.** A grade acende sobre a área enquanto o cenário e o Gerar aqui trabalham.
+- **Paredes e bordas.** Ao continuar vizinhos, as bordas e as margens dos rios na emenda são refeitas. Um rio que
+  segue pela emenda não ganha margem no meio. Peças penduradas só vão em parede reta: nunca em canto, ponta, porta ou
+  janela. Um chão novo pede as 12 peças da borda; uma parede nova pede as 4 peças.
+- **Caverna só na seleção.** Na Caverna, marque "Só na seleção" depois de "Gerar na zona de caça": a caverna fica
+  dentro da zona, com parede na beirada. Aplicar já coloca as bordas.

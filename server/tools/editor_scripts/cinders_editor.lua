@@ -512,6 +512,41 @@ function M.noiseTerrain(P)
 		fail("automata needs two bands at least (open and solid)")
 	end
 
+	-- a mask of the tiles to write (O884 walls and borders review: a cave in a hunt zone or a selection): rows of
+	-- "0" / "1", height rows of width characters. Outside it nothing is written; a mask tile on its edge (a 4-neighbour
+	-- outside the mask or the box) is solid, so the cave's walls close at the polygon's edge, as at the box's.
+	local mask
+	if P.mask ~= nil then
+		if type(P.mask) ~= "table" or #P.mask ~= h then
+			fail(string.format("mask must be %d rows of %d characters", h, w))
+		end
+		mask = {}
+		local any = false
+		for y = 1, h do
+			local row = P.mask[y]
+			if type(row) ~= "string" or #row ~= w or row:find("[^01]") then
+				fail(string.format("mask row %d must be %d characters of 0 and 1", y, w))
+			end
+			mask[y] = {}
+			for x = 1, w do
+				mask[y][x] = row:sub(x, x) == "1"
+				any = any or mask[y][x]
+			end
+		end
+		if not any then
+			fail("the mask has no tile")
+		end
+	end
+	local function inMask(x, y)
+		return not mask or (y >= 1 and y <= h and x >= 1 and x <= w and mask[y][x])
+	end
+	-- an inner tile: in the mask, not on its edge or the box's
+	local function inner(x, y)
+		return x > 1 and y > 1 and x < w and y < h and inMask(x, y) and inMask(x - 1, y) and inMask(x + 1, y)
+			and inMask(x, y - 1) and inMask(x, y + 1)
+	end
+	local masked = 0
+
 	local ox, oy = 1000, 1000
 	local tiles, count, walkable, region = {}, {}, 0, 0
 	local filledRooms = 0
@@ -552,6 +587,9 @@ function M.noiseTerrain(P)
 					else
 						solid[y][x] = band[y][x] == #fams
 					end
+					if mask and not inner(x, y) then
+						solid[y][x] = true
+					end
 				end
 			end
 			N.smoothCave(solid, w, h, smoothPasses)
@@ -561,6 +599,16 @@ function M.noiseTerrain(P)
 						band[y][x] = #fams
 					elseif band[y][x] == #fams then
 						band[y][x] = #fams - 1
+					end
+				end
+			end
+		end
+		-- the mask's edge and outside stay solid after the smoothing (and with no smoothing)
+		if mask and #fams > 1 then
+			for y = 1, h do
+				for x = 1, w do
+					if not inner(x, y) then
+						band[y][x] = #fams
 					end
 				end
 			end
@@ -582,11 +630,16 @@ function M.noiseTerrain(P)
 					fam = second
 				end
 				local id = pickGround(fam, N.lattice(pickBase, x, y))
-				tiles[#tiles + 1] = {x = ox + x - 1, y = oy + y - 1, z = layer.z, ground = id, items = {}}
-				count[fam.name] = (count[fam.name] or 0) + 1
-				blocked[y][x] = not fam.walk
-				if fam.walk and li == 1 then
-					walkable = walkable + 1
+				blocked[y][x] = not fam.walk or not inMask(x, y)
+				if inMask(x, y) then
+					tiles[#tiles + 1] = {x = ox + x - 1, y = oy + y - 1, z = layer.z, ground = id, items = {}}
+					count[fam.name] = (count[fam.name] or 0) + 1
+					if fam.walk and li == 1 then
+						walkable = walkable + 1
+					end
+					if li == 1 then
+						masked = masked + 1
+					end
 				end
 			end
 		end
@@ -617,6 +670,9 @@ function M.noiseTerrain(P)
 			algorithm == "automata" and string.format(" fill %.2f", fill) or "", minRoom,
 			maxRoom > 0 and tostring(maxRoom) or "any", filledRooms, above, below))
 	end
+	if mask then
+		say(string.format("  mask: %d of %d tiles per floor, the edge solid", masked, w * h))
+	end
 	for k, fam in ipairs(fams) do
 		say(string.format("  %s up to %.2f: %d tiles%s", fam.name, k == #fams and 1 or fam.upTo, count[fam.name] or 0,
 			fam.walk and "" or " (not walkable)"))
@@ -627,7 +683,7 @@ function M.noiseTerrain(P)
 	say(string.format("%d tiles, %d walkable; the largest walkable region %d tiles", nt, walkable, region))
 	say("Select the area and use Edit > Border Options > Borderize Selection for the border pieces.")
 	return {tiles = nt, items = ni, walkable = walkable, region = region, counts = count, corner = {ox, oy, z},
-		filledRooms = filledRooms, floors = floorsN}
+		filledRooms = filledRooms, floors = floorsN, masked = mask and masked or nil}
 end
 
 -- ------------------------------------------------------------------ a compiled plan

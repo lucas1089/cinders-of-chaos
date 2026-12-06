@@ -16,11 +16,11 @@ editor/core/cinderslayerregen.h.
 
 diff --git a/editor/core/cinderslayerregen.h b/editor/core/cinderslayerregen.h
 new file mode 100644
-index 0000000..2fb4976
+index 0000000..9676b60
 --- /dev/null
 +++ b/editor/core/cinderslayerregen.h
 @@ -0,0 +1,206 @@
-+// Cinders of Chaos: "Regenerate checked (Regenerar marcados)" of the full hunt (O884, patch 0171).
++// Cinders of Chaos: "Regenerate checked (Refazer marcados)" of the full hunt (O884, patch 0171).
 +// After a full hunt the panel shows one tick per stage: ground and biome, mountain, tunnels, stairs, spawns. The
 +// checked stages are made again with a new seed; the others keep what the last run made. The full hunt (O845) makes
 +// every stage from one seed, so the core runs it again with the new seed and merges the two results cell by cell

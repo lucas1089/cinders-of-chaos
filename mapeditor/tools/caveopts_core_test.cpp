@@ -1,6 +1,7 @@
 // Test of the Cave hunt dialog of the map editor: cinderscaveopts.h (patch 0179, O884). The form rules (the same as
 // noiseTerrain() of the editor script pack), the run script hands every value to noise_terrain.lua and quotes names,
-// the built-in presets are valid and go through the preset store and back.
+// the built-in presets are valid and go through the preset store and back. The walls and borders review: a mask
+// of height rows of width 0 / 1 goes into the run script; a wrong or empty mask is refused.
 
 #include "cinderscaveopts.h"
 
@@ -80,6 +81,25 @@ int main()
         const C::Options d = C::reroll(o, 0, 3, 0);
         CHECK(d.seed == 1 && d.groundSeed == 1 && d.floorsSeed == 1, "nothing ticked: the seeds kept (the window's seed 0 reads 1)");
         CHECK(C::layers().size() == 3 && std::string(C::layers()[0].second.pt) == "Forma da rocha", "three layers, pt-BR");
+    }
+    {
+        C::Options m;
+        m.width = 8;
+        m.height = 8;
+        m.mask.assign(8, "00111100");
+        CHECK(C::problems(m).empty(), "a mask of the box size passes");
+        const std::string s = C::runScript(m);
+        CHECK(s.find("\tmask = {\n\t\t\"00111100\",\n") != std::string::npos, "the mask rows in the run script");
+        C::Options wrong = m;
+        wrong.mask.pop_back();
+        CHECK(C::problems(wrong).size() == 1 && C::problems(wrong).front().find("height rows") != std::string::npos, "a short mask refused");
+        wrong = m;
+        wrong.mask[2] = "0011x100";
+        CHECK(C::problems(wrong).size() == 1, "a mask with another character refused");
+        wrong = m;
+        wrong.mask.assign(8, "00000000");
+        CHECK(C::problems(wrong).size() == 1 && C::problems(wrong).front() == "the mask has no tile", "an empty mask refused");
+        CHECK(C::runScript(C::Options()).find("mask") == std::string::npos, "no mask: the whole box");
     }
     if (fails) {
         std::printf("%d failure(s)\n", fails);

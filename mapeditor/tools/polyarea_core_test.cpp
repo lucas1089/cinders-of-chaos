@@ -1,9 +1,11 @@
 // Test of "Generate in hunt zone" of the map editor: cinderspolyarea.h (patch 0181, O884). A polygon and a zone become
 // the same mask as cindershuntzone's contains(), the size limit clips, the grid holds only cells with mask tiles in
-// row order, and the lit count follows the progress by tiles.
+// row order, and the lit count follows the progress by tiles. The walls and borders review: maskRows gives the cave
+// script the mask as rows of 0 / 1.
 
 #include "cinderspolyarea.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -27,6 +29,12 @@ int main()
     CHECK(m.error.empty() && m.w == 10 && m.h == 10 && m.z == 7, "box of the triangle");
     CHECK(m.count == 45, "45 tile centres inside (" + std::to_string(m.count) + ")");
     CHECK(m.at(100, 200) && m.at(108, 200) && !m.at(109, 200) && !m.at(99, 200), "edges by the centre rule");
+    {
+        const std::vector<std::string> rows = P::maskRows(m);
+        int ones = 0;
+        for (const std::string &r : rows) ones += static_cast<int>(std::count(r.begin(), r.end(), '1'));
+        CHECK(rows.size() == 10 && rows[0] == "1111111110" && rows[9] == "0000000000" && ones == m.count, "the mask as rows");
+    }
 
     Z::Zone zn;
     zn.name = "Ash hunt";

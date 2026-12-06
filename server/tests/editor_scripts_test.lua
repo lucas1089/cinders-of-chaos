@@ -432,6 +432,56 @@ do
 	ok(floorsOnly.ok and layerOf(floorsOnly.tiles, 7, idOf) == layerOf(one.tiles, 7, idOf)
 		and layerOf(floorsOnly.tiles, 6, openOf) ~= layerOf(one.tiles, 6, openOf),
 		"layer seeds: another floorsSeed keeps the floor of the area, a new floor above")
+
+	-- a mask (O884 walls and borders review): a diamond of a 30 x 30 box; nothing outside is written, the mask's edge
+	-- is solid on every floor (the cave's walls close at the polygon's edge), the open cave lies inside
+	local rows, onMask = {}, {}
+	for y = 1, 30 do
+		local row = {}
+		for x = 1, 30 do
+			local on = math.abs(x - 15.5) + math.abs(y - 15.5) <= 14
+			row[x] = on and "1" or "0"
+			onMask[x .. ":" .. y] = on
+		end
+		rows[y] = table.concat(row)
+	end
+	local function maskEdge(x, y)
+		return onMask[x .. ":" .. y] and (x == 1 or y == 1 or x == 30 or y == 30 or not onMask[(x - 1) .. ":" .. y]
+			or not onMask[(x + 1) .. ":" .. y] or not onMask[x .. ":" .. (y - 1)] or not onMask[x .. ":" .. (y + 1)])
+	end
+	for _, alg in ipairs({"automata", "noise"}) do
+		local m = mock.run(NOISE, {seed = 13, params = {preset = "cave", width = 30, height = 30, algorithm = alg,
+			floorsBelow = 1, mask = rows}})
+		ok(m.ok, "mask " .. alg .. ": runs (" .. tostring(m.error) .. ")")
+		local outside, edgeOpen, inside, written = 0, 0, 0, 0
+		for _, t in pairs(m.tiles) do
+			local x, y = t.x - 999, t.y - 999
+			written = written + 1
+			if not onMask[x .. ":" .. y] then
+				outside = outside + 1
+			elseif maskEdge(x, y) and not earthIds[t.ground.id] then
+				edgeOpen = edgeOpen + 1
+			elseif caveIds[t.ground.id] then
+				inside = inside + 1
+			end
+		end
+		local n = 0
+		for _, on in pairs(onMask) do
+			n = n + (on and 1 or 0)
+		end
+		eq(outside, 0, "mask " .. alg .. ": nothing written outside the mask")
+		eq(written, 2 * n, "mask " .. alg .. ": every mask tile written on both floors")
+		eq(edgeOpen, 0, "mask " .. alg .. ": the mask's edge is solid on every floor")
+		ok(inside > 0 and m.value.masked == n, "mask " .. alg .. ": an open cave inside (" .. inside .. ")")
+	end
+	r = mock.run(NOISE, {params = {preset = "cave", width = 30, height = 30, mask = {"01"}}})
+	ok(not r.ok and r.error:find("mask must be", 1, true) ~= nil, "mask: wrong rows refused")
+	local empty = {}
+	for y = 1, 30 do
+		empty[y] = string.rep("0", 30)
+	end
+	r = mock.run(NOISE, {params = {preset = "cave", width = 30, height = 30, mask = empty}})
+	ok(not r.ok and r.error:find("no tile", 1, true) ~= nil, "mask: an empty mask refused")
 end
 
 print(string.format("editor_scripts: %d checks, %d failed", checks, fails))
