@@ -301,5 +301,24 @@ do
   end
 end
 
+-- O872: the heavy layer: synthesised files in synth/ (not in sfx_sources.csv), under your crit and kill only
+do
+  local synth = S.synthFiles()
+  eq(#synth, 3, 'three heavy variants')
+  for _, p in ipairs(synth) do
+    eq(p:find('/modules/game_chaossound/synth/', 1, true) == 1, true, p .. ' is in synth/')
+    eq(exists(dir .. p:gsub('^/modules/game_chaossound/', '')), true, p .. ' exists')
+  end
+  for _, f in ipairs(S.allFiles()) do eq(f:find('^heavy_') == nil, true, 'no heavy file among the recorded picks: ' .. f) end
+  eq(S.layerOf('crit'), 'heavy', 'a crit has the heavy layer') eq(S.layerOf('kill'), 'heavy', 'a kill too')
+  eq(S.layerOf('hit'), nil, 'a plain hit has none') eq(S.layerOf('hurt'), nil, 'a hit you take has none')
+  eq(S.layerOf('heavy'), nil, 'the layer has no layer (no loop)')
+  eq(S.SETS.heavy.group, 'combat', 'the combat switch mutes it')
+  local m = S.newMixer()
+  local p = S.request(m, 'heavy', 0, { rand = seq({ 2 }) })
+  eq(p, '/modules/game_chaossound/synth/heavy_2.ogg', 'the path is the synth folder')
+  eq(select(2, S.request(m, 'heavy', 50, {})), 'gap', 'a spray of crits is one thump')
+end
+
 print(string.format('soundlogic_test: %d checks, %d failed', checks, fails))
 os.exit(fails == 0 and 0 or 1)

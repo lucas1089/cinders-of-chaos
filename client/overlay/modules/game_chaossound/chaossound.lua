@@ -5,6 +5,7 @@
 -- Where each event comes from:
 --   your hit, critical hit    g_map.onImpactText (base patch 0100): a damage number of mode "dealt"; a hit you take is mode "received"
 --   a kill                    Creature.onHealthPercentChange to 0 on a monster that a number of yours hit in the last 2.5 s
+--   heavy layer (O872)        a low thump (synth/, client/tools/gen_heavy_hit_sounds.py) under your crit and your kill
 --   spell casts               a magic effect added to a tile (Tile.onAddThing; the engine switch is
 --                             g_game.enableTileThingLuaCallback, shared with game_tileoverlays); the effect id is mapped
 --                             to an element with game_visualfx's VisualFxLogic.EFFECT_THEME
@@ -141,6 +142,9 @@ local function preload()
     local path = S.DIR .. name .. '.ogg'
     if fileThere(path) then pcall(g_sounds.preload, path) end
   end
+  for _, path in ipairs(S.synthFiles()) do -- O872: the synthesised heavy layer
+    if fileThere(path) then pcall(g_sounds.preload, path) end
+  end
 end
 
 -- one event: the mixer decides, the engine plays. opts.dist: tiles from the player
@@ -154,7 +158,11 @@ local function fire(key, dist)
   local path, gain = S.request(mixer, key, nowMs(), { dist = dist, settings = settings, volume = volume })
   if not path then return false end
   lastPlayed = { key = key, file = path, gain = gain, at = nowMs() }
-  return playFile(path, gain, set.ms)
+  local played = playFile(path, gain, set.ms)
+  -- O872: the heavy thump under a crit or a kill of yours (its own gap and burst rules, so a spray is one thump)
+  local layer = S.layerOf(key)
+  if played and layer then fire(layer, dist) end
+  return played
 end
 
 -- ---------------------------------------------------------------- the player

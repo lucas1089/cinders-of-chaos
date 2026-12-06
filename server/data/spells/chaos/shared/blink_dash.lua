@@ -1,4 +1,7 @@
 -- Flickerdash: dash up to 4 sqm in the facing direction (stops at the first blocked tile) plus 2.5s of speed.
+-- The movement step of every class (O872, combat feel; all 21 vocations in spells_chaos.xml, server/tests/dash_test.lua): no
+-- damage, never through a wall, a creature, a floor change, a teleport, a field or into a protection zone (ChaosSpell.isFreeTile),
+-- and not while rooted (the engine's root condition, when it has one).
 dofile('data/spells/scripts/chaos/_common.lua')
 
 local MAX_STEPS = 4
@@ -7,6 +10,10 @@ function onCastSpell(creature, variant, isHotkey)
 	local player = creature:getPlayer()
 	if not player then
 		return false
+	end
+	local root = CONDITION_ROOT
+	if root and player:getCondition(root) then
+		return ChaosSpell.cancel(player)
 	end
 	local from = player:getPosition()
 	local dir = player:getDirection()

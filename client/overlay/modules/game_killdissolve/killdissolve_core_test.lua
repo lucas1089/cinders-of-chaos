@@ -152,5 +152,41 @@ do
   eq(plan.over, nil, 'an old mode has none')
 end
 
+-- O872: the free element death, the overkill burst, the killer
+do
+  local function env(free, max) return { enabled = true, freeEnabled = free, hasParams = true, ready = function() return true end,
+    cap = K.newCap(max or 4) } end
+  local msg = { m = 'burn', i = 7, x = 50, y = 60, z = 7, o = { l = 21 }, f = 1, s = 0.75, t = 3, v = { id = 9 }, p = { id = 5185 },
+    e = 'fire', w = 11 }
+  local plan = K.plan(msg, env(true))
+  eq(plan.action, 'dissolve', 'a free death dissolves') eq(plan.free, true, 'marked free')
+  eq(plan.tint, 0, 'no tint on a free death') eq(plan.over, nil, 'no ground overlay on a free death')
+  eq(plan.ms, math.floor(K.MODES.burn.ms * 0.75 + 0.5), 'shorter by the speed share')
+  eq(K.duration('burn', 0.75) < K.duration('burn'), true, 'the free death is shorter than the paid one')
+  eq(K.duration('burn', 0.01), math.floor(K.MODES.burn.ms * K.MIN_SPEED + 0.5), 'the speed has a floor')
+  eq(K.duration('burn', 5), K.MODES.burn.ms, 'never longer than the mode')
+  eq(K.progress('burn', K.duration('burn', 0.75), 0.75), 1, 'done at the shorter end')
+  eq(K.plan(msg, env(false)).action, 'none', 'the option elementDeaths off: nothing, not even the plain effect')
+  local full = env(true, 1); K.admit(full.cap)
+  local over = K.plan(msg, full)
+  eq(over.action, 'none', 'over the cap a free death plays nothing (the engine death fade)')
+  local nos = { m = 'frost', i = 7, x = 50, y = 60, z = 7, o = { l = 21 }, f = 1 }
+  eq(K.plan(nos, env(true)).ms, K.duration('frost', K.FREE_SPEED), 'no speed named: the free default')
+  -- a paid message is untouched by the free rules
+  local paid = { m = 'sand', i = 7, x = 50, y = 60, z = 7, o = { l = 21 }, t = 2, v = { id = 9 }, e = 'fire', w = 11 }
+  plan = K.plan(paid, env(false))
+  eq(plan.action, 'dissolve', 'a paid look plays with elementDeaths off') eq(plan.tint, 2, 'its tint')
+  eq(plan.ms, K.MODES.sand.ms, 'its full length') eq(plan.free, false, 'not free')
+  -- the burst: only with k = 1 and a sane id
+  eq(K.burst({ k = 1, b = { id = 454, dx = 1 } }).id, 454, 'the burst') eq(K.burst({ k = 1, b = { id = 454, dx = 1 } }).dy, 0, 'dy 0')
+  eq(K.burst({ b = { id = 454 } }), nil, 'no overkill no burst') eq(K.burst({ k = 1, b = { id = 0 } }), nil, 'id 0')
+  eq(K.burst({ k = 1, b = 'x' }), nil, 'junk') eq(K.burst(nil), nil, 'nil')
+  -- the killer
+  local f = K.feel(msg, 11)
+  eq(f.mine, true, 'the local player killed it') eq(f.free, true, 'free') eq(f.element, 'fire', 'element') eq(f.overkill, false, 'no overkill')
+  eq(K.feel(msg, 12).mine, false, 'someone else') eq(K.feel(msg, nil).mine, false, 'no local player')
+  eq(K.feel({ k = 1, w = 3 }, 3).overkill, true, 'overkill') eq(K.feel(nil, 3).mine, false, 'no message')
+end
+
 if fails > 0 then print(fails .. ' of ' .. checks .. ' checks FAILED'); os.exit(1) end
 print('killdissolve_core_test: ' .. checks .. ' checks ok')

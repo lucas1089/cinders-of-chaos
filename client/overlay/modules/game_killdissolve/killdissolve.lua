@@ -9,8 +9,14 @@
 -- At most KillDissolveCore.MAX_ACTIVE dissolves run at once (3 on a phone); the next kills play the plain effect.
 -- Pure logic (the decision, the cap, the timing, the outfit): killdissolve_core.lua.
 -- The Customise window's previews: modules.game_killdissolve.previewOutfit / stage (game_lookpreview, game_outfitextras).
+-- O872 (combat feel): the server also sends a free element death for every monster a player kills without a paid dissolve
+-- (f = 1: the mode of the killing element, shorter, no tint, no plain effect, no ground overlay), the overkill burst (k, b)
+-- and the killer (w). The local player's own kill asks game_visualfx for the hit stop (onKillStop) and the dying sprite keeps
+-- its first frame for that hold before it dissolves; the burst plays on the tile. Option elementDeaths (Options > Graphics >
+-- Effects, base patch 0230, default on) switches the free deaths and their bursts off; the paid looks follow chaosKillDissolve.
 local K = KillDissolveCore
 local OPTION = 'chaosKillDissolve'  -- g_settings boolean, default on (no options screen yet)
+local freeOn = nil                  -- the option elementDeaths, read once and kept; onOption refreshes it
 local cap = K.newCap(K.MAX_ACTIVE)
 local ready = {}                     -- mode -> the shader is registered
 local running = {}                   -- the dissolves on the map: {creature, pos, started, mode, tint, seed, width, look, event}
@@ -28,6 +34,22 @@ local function enabled()
     return true
   end)
   return not ok or v ~= false
+end
+
+local function freeEnabled()
+  if freeOn == nil then
+    local ok, v = pcall(function()
+      local cs = modules.client_settings
+      return cs and cs.getOption and cs.getOption('elementDeaths')
+    end)
+    freeOn = not (ok and v == false)
+  end
+  return freeOn
+end
+
+-- from the option's apply (client_settings dataset.lua, base patch 0230)
+function onOption(name, value)
+  if name == 'elementDeaths' then freeOn = value ~= false end
 end
 
 local function hasParams()
@@ -75,12 +97,13 @@ end
 local function step(d)
   d.event = nil
   local ok, err = pcall(function()
-    local elapsed = g_clock.millis() - d.started
-    if elapsed >= K.duration(d.mode) or not d.creature then
+    -- the hit stop of O872 starts the clock a little later: the first frame is held until then
+    local elapsed = math.max(0, g_clock.millis() - d.started)
+    if elapsed >= K.duration(d.mode, d.speed) or not d.creature then
       finish(d)
       return
     end
-    local o = K.outfitFor(d.look, d.mode, d.tint, K.progress(d.mode, elapsed), d.seed, d.width)
+    local o = K.outfitFor(d.look, d.mode, d.tint, K.progress(d.mode, elapsed, d.speed), d.seed, d.width)
     d.creature:setOutfit(o)
     d.event = scheduleEvent(function() step(d) end, K.FRAME_MS)
   end)
@@ -90,14 +113,14 @@ local function step(d)
   end
 end
 
-local function start(plan, msg)
+local function start(plan, msg, holdMs)
   -- the real monster: an empty outfit, so the death fade of the engine has nothing to copy
   local real = msg.i and g_map.getCreatureById(msg.i) or nil
   if real then pcall(real.setOutfit, real, { type = 0 }) end
   local c = Creature.create()
   local width = widthOf(plan.look.type)
-  local d = { creature = c, pos = plan.pos, started = g_clock.millis(), mode = plan.mode, tint = plan.tint, seed = plan.seed,
-    width = width, look = plan.look }
+  local d = { creature = c, pos = plan.pos, started = g_clock.millis() + (tonumber(holdMs) or 0), mode = plan.mode,
+    tint = plan.tint, seed = plan.seed, width = width, look = plan.look, speed = plan.speed }
   c:setOutfit(K.outfitFor(plan.look, plan.mode, plan.tint, K.MIN_PROGRESS, plan.seed, width))
   c:setDirection(plan.direction)
   c:setName('')
@@ -115,10 +138,25 @@ end
 -- called by game_cosmetics for {action = 'kdis'}
 function onKill(data)
   if not g_game.isOnline() then return end
-  local plan = K.plan(data, { enabled = enabled(), hasParams = hasParams(), ready = function(mode) return ready[mode] == true end,
-    cap = cap })
+  -- O872: the local player's own kill: the hit stop of game_visualfx (it answers the hold in ms, 0 when off)
+  local player = g_game.getLocalPlayer()
+  local feel = K.feel(data, player and player:getId() or nil)
+  local hold = 0
+  if feel.mine then
+    local vfx = modules.game_visualfx
+    local pos = K.sanitizePos(data)
+    if vfx and vfx.onKillStop and pos then
+      local ok, ms = pcall(vfx.onKillStop, data.i, pos, feel.overkill)
+      hold = ok and tonumber(ms) or 0
+    end
+  end
+  -- the overkill burst on the tile (the paid looks keep it too; the option elementDeaths hides the free ones' bursts)
+  local burst = K.burst(data)
+  if burst and (not feel.free or freeEnabled()) then playPlain(burst, K.sanitizePos(data)) end
+  local plan = K.plan(data, { enabled = enabled(), freeEnabled = freeEnabled(), hasParams = hasParams(),
+    ready = function(mode) return ready[mode] == true end, cap = cap })
   if plan.action == 'dissolve' then
-    local ok, err = pcall(start, plan, data)
+    local ok, err = pcall(start, plan, data, hold)
     if not ok then
       warn('start', err)
       K.release(cap)
