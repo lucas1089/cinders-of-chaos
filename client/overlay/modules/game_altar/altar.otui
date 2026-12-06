@@ -1,0 +1,103 @@
+// Altar of Embers window (game_altar, O874). Styles from client_chaos_theme (styles.otui).
+
+// one deal: its name, the monster side, the player side and the button that takes it
+AltarDeal < ChaosPanelHighlight
+  height: 104
+  padding: 8
+
+  UILabel
+    id: dealName
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    font: verdana-11px-rounded
+    color: #e8b84a
+    text-align: left
+    height: 14
+    phantom: true
+
+  UILabel
+    id: dealUpside
+    anchors.top: prev.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    font: verdana-11px-antialised
+    color: #d47a5a
+    text-align: left
+    text-wrap: true
+    height: 16
+    phantom: true
+
+  UILabel
+    id: dealReward
+    anchors.top: prev.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    font: verdana-11px-antialised
+    color: #f6cf72
+    text-align: left
+    text-wrap: true
+    height: 16
+    phantom: true
+
+  ChaosButton
+    id: dealButton
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    width: 120
+    !text: tr('Take this deal')
+
+ChaosMainWindow
+  id: altarWindow
+  size: 440 340
+  !text: tr('Altar of Embers')
+  @onEscape: modules.game_altar.skip()
+
+  ChaosCloseX
+    @onClick: modules.game_altar.skip()
+
+  UILabel
+    id: intro
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    font: verdana-11px-antialised
+    color: #d6c9ae
+    text-align: left
+    text-wrap: true
+    height: 30
+    !text: tr('Choose a deal. The monsters near the altar grow stronger, and you get the reward.')
+
+  AltarDeal
+    id: deal1
+    anchors.top: intro.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 8
+
+  AltarDeal
+    id: deal2
+    anchors.top: deal1.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 8
+
+  UILabel
+    id: timeLeft
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    font: verdana-11px-antialised
+    color: #8c8070
+    text-align: left
+    width: 160
+    height: 20
+
+  ChaosButton
+    id: skipButton
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    width: 120
+    !text: tr('Let it burn out')
+    @onClick: modules.game_altar.skip()

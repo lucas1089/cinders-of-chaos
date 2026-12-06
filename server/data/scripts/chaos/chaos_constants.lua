@@ -491,6 +491,14 @@ Chaos.tables.realmWarWeeks = "chaos_realmwar_weeks"
 -- client's ExtendedIds, every ChaosOpcodes value and every client module (tests/craftcube_test.lua checks it). No storage
 -- key and no table of its own: a craft is a row of chaos_crafting_log.
 ChaosOpcodes.craftCube = 183
+
+-- Altar of Embers (O874, the season mechanic `mechanic = "altar"` of season_config.lua; client game_altar; altar.lua,
+-- altar_core.lua, altar_config.lua with enabled = false until the owner switches it on); opcode 161 was free in the
+-- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
+-- (tests/altar_test.lua checks it); storages 7103220 - 7103229 reserved (+0 the last altar lit, +1 the orb roll ends,
+-- +2 the orb roll's chance, +3..+9 free)
+ChaosOpcodes.altar = 161
+Chaos.storage.altar = 7103220
 -- Map markers (client game_mapmarkers; server/README.md "Map markers"). One opcode for two scripts, JSON {action, data}:
 -- partymarkers.lua (+ _core, _config): where the other party members are; poi.lua (+ _core, _config, the generated
 -- data/chaos_poi.lua of tools/gen_poi.py): points of interest, the discovered ones in chaos_poi_seen

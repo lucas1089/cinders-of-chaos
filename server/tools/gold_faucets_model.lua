@@ -41,6 +41,9 @@ local gobCfg = dofile("data/scripts/chaos/treasure_goblin_config.lua")
 local towerCfg = dofile("data/scripts/chaos/infinitytower_balance_config.lua")
 local miniCfg = dofile("data/scripts/chaos/minievents_config.lua")
 local MC = dofile("data/scripts/chaos/minievents_core.lua")
+local altarCfg = dofile("data/scripts/chaos/altar_config.lua")
+dofile("data/scripts/chaos/altar_core.lua")
+local AK = ChaosAltarCore
 
 local M = {}
 
@@ -317,6 +320,20 @@ function M.goblin()
 	end
 end
 
+-- ------------------------------------------------------------------ the Altar of Embers (O874, season mechanic)
+-- checked as if it were on (altar_config.lua ships enabled = false): a season hunter lights altars at the kills of a hunt
+-- (held by the cooldown) and always takes the richest gold deal; the pack's extra health is left out (it only slows the
+-- kills), so the row is the most the altar can pay
+function M.altar()
+	local ac = BC.altar
+	for _, L in ipairs(levelsFrom(max(altarCfg.spawn.minLevel, BC.levels[1]))) do
+		local perHour = AK.altarsPerHour(altarCfg, lerp(BC.huntKills, L))
+		local gold = M.hunt(L) * AK.maxGoldMinutes(altarCfg) / 60
+		add("hunt", "Altar of Embers while hunting (season), richest gold deal", L, gold * perHour, ac.kills,
+			"a Rare item or an orb roll instead; no chase drop")
+	end
+end
+
 -- ------------------------------------------------------------------ scheduled mini-events (O829)
 -- a solo player at rank 1 with the whole score (and the first champion slain): minievents_core.lua M.gold at the
 -- player's level, over the event's minutes
@@ -398,6 +415,7 @@ function M.build()
 	M.trials()
 	M.siege()
 	M.goblin()
+	M.altar()
 	M.minievents()
 	M.xmas()
 	return rows

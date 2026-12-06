@@ -737,6 +737,7 @@ collision check") and be added here.
 | 158 | `realmWar` | `realmwar.lua` | `game_realmwar` | client -> server `open` / `close` / `chooseSide {side, confirm}` / `cancelChange` / `support {zone}` / `contracts` / `claim` / `board {zone}`, server -> client `state` through `Chaos.sendChunked`, `board`, `msg`, `toast`, `bars {zones, here}`, `npc` (see "Realm War (O864)") |
 | 159 | `waystoneAtlas` | `waystone_atlas.lua` | `game_riftatlas` (waystone mode) | client -> server `open` / `alloc {id}` / `refund {id, pay}` / `reset {pay}`, server -> client `tree` through `Chaos.sendChunked`, `state`, `credit {cells, points}` (see "Waystone Atlas") |
 | 160 | `groupQueue` | `groupqueue.lua` (the gate called by `arena.lua`, `battleground.lua`, `dungeons.lua`) | `game_groupqueue` | client -> server `open` / `query` / `join {arena?, bg?, role?, dungeon? {id, difficulty}}` / `leave` / `accept` / `decline` / `raid`, server -> client `state`, `check {key, label, left, accepted, total, mine}`, `checkEnd`, `msg {text}` (see "Group Queue (O407)") |
+| 161 | `altar` | `altar.lua`, `altar_core.lua`, `altar_config.lua` | `game_altar` | server -> client `offer {c, s}` / `close`; client -> server `pick {k}` / `skip` (O874, a season mechanic, off by default) |
 | 167 | `conquest` | `conquest.lua`, the Conquest vendor's NPC script | `game_conquest` | `state` through `Chaos.sendChunked`; client -> server `open` / `close` / `buy {k}` (see "Conquest Tokens, the Conquest vendor and bad-luck protection") |
 | 171 | `chronicle` | `chronicle.lua`, `memorial.lua` | `game_chronicle` | chronicle.lua: `open` / `close`, `state` through `Chaos.sendChunked`; memorial.lua: `mem` / `memset` |
 | 173 | `cardDeck` | `cards.lua` | `game_carddeck` | server -> client `cards {cards, max, needSet}` (the 76 cards, once per sync), `state {unlocked, own, new, on, ...}`; client -> server `sync`, `toggle {id}`, `seen {ids}` or `{all}`, `open` (see "Deck of Cards (O570)"). 172 (`cardState`, game_cardborder) is retired and stays reserved |
@@ -892,6 +893,7 @@ constant. Opcodes in use there: 1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 2
 the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the monster bar's. O189 moved them to 126 / 127
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
+No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
 No other Chaos opcode collides. The Realm War (O864) took **158**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.realmWar`; `tests/realmwar_test.lua` checks the number against `chaos_constants.lua` and that no other `ChaosOpcodes` value is 158).
 No other Chaos opcode collides. The bot detection (O722) took **169**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/botdet_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that the constants file names it once); 168 is the spell ranks and 172 the retired card border. The status layer (O597) took **165**, the next number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/status_vfx_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The effect owner marks (O567) took **164**, a number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/fx_owner_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
 No other Chaos opcode collides. The trainer DPS panel (O573) took **147**, free in the reference server, the base client's `ExtendedIds`, every Chaos script and every client module (`tests/trainer_meter_test.lua` checks it, and that no two `ChaosOpcodes` share a number); it could not share 204 with the DPS meter because a client module that registers an opcode replaces the earlier one. The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
@@ -979,6 +981,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103190 - 7103199 | Christmas event (`xmas_event_config.lua` `storage`, O795): +0 the Brasilia day (YYYYMMDD) of the character's last gift at the town tree; +1..9 free |
 | 7103200 - 7103209 | quests of a generated world (`tools/world_gen.py` `QUEST_STORAGE_BLOCK`, O860): +n is 1 once the character took the reward chest of continent n (0-9); the chest of continent n has action id 47100 + n (block 47100-47109); only in a world `world_gen.py` wrote, never in ours |
 | 7103210 - 7103219 | Realm War (`Chaos.storage.realmWar`, `realmwar_config.lua` `storage`, O864): +0 the week key the character was last synced, +1 the supported Frontier zone (1-9, 0 none), +2 1 while the character played multi-client this week; +3..9 free |
+| 7103220 - 7103229 | Altar of Embers (`Chaos.storage.altar`, `altar_config.lua` `storage`, O874): +0 os.time of the last altar lit for the character (the cooldown), +1 os.time the orb deal ends, +2 the orb deal's chance per 10000; +3..9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
 | 7110000 - 7111999 | spell supports: sockets per spell id (base + spell id * 4 + 0..3) |
@@ -42673,6 +42676,69 @@ on a desktop, never on the VPS.
   take the plan's seed, then seed + 7919 k (at most `--tries`, default 6), the first with no compile or QA error; the
   seed kept is printed and `<id>-plan-used.json` holds the plan as compiled. Test:
   `mapeditor/tools/generate_here_test.py`.
+
+## Altar of Embers (O874) (`data/scripts/chaos/altar.lua`, `altar_core.lua`, `altar_config.lua`, client `game_altar`)
+
+A season mechanic (pt-BR "Altar das Brasas"). **Off**: `altar_config.lua` `enabled = false` ships, so live is unaffected until
+the owner switches it on. It runs only for the season characters of a running season whose `season_config.lua` entry says
+`mechanic = "altar"` (Season 1 names it) and only while `enabled = true` (`ChaosAltarCore.activeFor`). Standard characters never
+see it.
+
+**Cadence.** A season runs 13 weeks (`season_config.lua` `lengthDays = 91`, `altar_config.lua` `seasonWeeks = 13`, held by
+`tests/altar_test.lua`). The mechanic belongs to its season for the whole 13 weeks and goes away with it; it is not part of
+the standard realm. Whether it comes back in a later season or graduates is the owner's choice at the end of the season.
+
+**What the player does.**
+- A kill of a season character in a hunt lights an altar 1 time in `spawn.oneIn` (500). The kill must be outside any
+  `Chaos.registerInstance` place and outside `pickups_config.lua` `blocked`. It must not be a summon, a boss or a critter.
+  A character gets at most one altar per `spawn.cooldownSeconds` (1200 s, so 3 an hour; storage +0).
+- The altar is the ember ground pickup of `pickups_config.lua` (item 32090, ChaosPickups, owner only, `spawn.ttlSeconds` 60 s).
+  No new item: the install step `pickups` already makes it.
+- Stepping on it with fewer than `offer.packMin` (2) monsters within `offer.radius` (5) tiles keeps it cold. The ember stays
+  on the ground, so an empty spot gives no free deal.
+- Else two deals are drawn from `choices` by weight, never the same twice (`A.draw`). The client gets `offer`, and the window
+  waits `offer.seconds` (30 s).
+- A deal has a monster upside and a player reward. The upside: the nearest monsters within the radius, at most
+  `offer.packMax` (8), get `hp` percent more health. `setMaxHealth` of their current maximum keeps the same share of health;
+  the maximum already carries the spell ranks' H, so `check_health_paths.py` lists `altar.lua` under ALLOWED.
+- A gold deal (`tithe` +30% for 5 minutes of the hunt curve, `hoard` +60% for 8 minutes) pays coins in the corpse of the last
+  monster of the pack. A rare deal (`kindle` +40%) pays one Rare item of that monster's own gear loot (a cheap orb when it has
+  none). Both pay only within `offer.packSeconds` (300 s); a pack that dies too late or never dies pays nothing.
+- The Rare item's rarity is named by `rarityKey = "rare"`; its stored id comes from `data/lib/chaos_rarity.lua`
+  (`A.rarityId`: Rare is 4, 3 is Magic). Its item level is the one a normal gear drop of that monster gets for that owner:
+  `ChaosLoot.dropLevel(monster, owner, ChaosTierOf(monster))`, with the rift, waystone and tower context. That is 101 for a
+  normal-tier monster of level 750, not 105: the item's rarity is not a monster tier.
+- An orb deal (`orbfire` +25%: 10 minutes at 2.5% a kill; `smolder` +50%: 15 minutes at 3%) gives every kill of the
+  character a chance of one cheap crafting orb (Awakening, Gilding, Upheaval). Storages +1 / +2 hold it, so it survives a relog.
+
+**Balance.**
+- `tools/gold_faucets_model.lua` has the faucet "Altar of Embers while hunting (season)" (`M.altar`, input `altar` of
+  `gold_faucets_balance_config.lua`). The row is checked as if the altar were on. The hunter lights the altars of a hunt's
+  kills, held by the cooldown, and always takes the richest gold deal; the pack's extra health is left out. Result: 1.21 to
+  1.40 x the curve with the hunt's own kills, under the 1.5 limit.
+- No deal rolls a unique, a set piece or a pinnacle fragment (`chaseFree`, `chaseKinds`; `A.validate` refuses one). So the
+  sources of `chase_pity_config.lua` and `tools/chase_pity_model.lua --check` do not move.
+- The models of class damage and toughness are untouched: the altar gives no player stat.
+
+**Protocol** (JSON {action, data}) on `ChaosOpcodes.altar` = 161:
+- server -> client: `offer {c = [{k, hp, kind, m, n, ch, p}], s}` and `close {}`.
+- client -> server: `pick {k}` and `skip {}`.
+
+The pick is checked against the offer (`A.pickValid`) and the pack is found again at the pick. A pick with too few monsters
+near the altar keeps the offer until it runs out. The offers and packs live in memory: a restart forgets them. A GlobalEvent
+every 10 s drops the offers and packs that ran out.
+
+**No engine patch.** Everything is Lua: EventCallback onDropLoot (index 8, before `corpse_empty.lua`), the ground pickup,
+`Monster:setMaxHealth` / `setHealth`, the extended opcode.
+
+**Tests.**
+- `tests/altar_test.lua` (luajit and lua5.3): the config, the opcode and storage block, the season gate, the cadence, the
+  spawn roll, the draw, gold and coins, the pack, the orb roll, no chase drop, the gold faucet rows and the client's name keys.
+- The same test runs `altar.lua` on a mocked engine: a kill lights the ember, the cooldown holds, a cold touch keeps it, the
+  offer, the pick empowers the pack, the last corpse holds the gold, the orb deal drops an orb, and the switch off stops it.
+- Client: `game_altar/altarlogic_test.lua`.
+
+Not run in a client or on a live server.
 
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 

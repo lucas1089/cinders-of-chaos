@@ -6,6 +6,25 @@
 
 return {
 	["pt-BR"] = {
+		-- Altar of Embers (O874: altar.lua, altar_config.lua messages)
+		["An Altar of Embers flares up beside you. Step on it to make a deal."] =
+			"Um Altar das Brasas se acende ao seu lado. Pise nele para fazer um pacto.",
+		["The altar stays cold: it needs monsters near it."] =
+			"O altar continua frio: ele precisa de monstros por perto.",
+		["The embers take your deal: %d monsters burn brighter."] =
+			"As brasas aceitam o seu pacto: %d monstros ardem mais forte.",
+		["The Altar of Embers pays %d gold."] =
+			"O Altar das Brasas paga %d de ouro.",
+		["The Altar of Embers gives you a Rare item."] =
+			"O Altar das Brasas lhe dá um item Rare.",
+		["The Altar of Embers kindles your luck: an orb roll on your kills for %d minutes."] =
+			"O Altar das Brasas acende a sua sorte: uma chance de orb nos seus abates por %d minutos.",
+		["The embers leave an orb: %s."] =
+			"As brasas deixam um orb: %s.",
+		["The embers of your altar went out."] =
+			"As brasas do seu altar se apagaram.",
+		["The altar's pack is gone: the deal pays nothing."] =
+			"O bando do altar sumiu: o pacto não paga nada.",
 		-- Spell path milestones (O752: spell_milestones.lua)
 		["New unlock"] =
 			"Novo desbloqueio",
