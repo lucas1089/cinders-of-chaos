@@ -17,7 +17,7 @@ local S = ChaosSoundLogic
 S.DIR = '/modules/game_chaossound/sounds/'
 
 -- the groups the window switches
-S.GROUPS = { 'combat', 'spells', 'events', 'ui' }
+S.GROUPS = { 'combat', 'spells', 'events', 'world', 'ui' }
 
 -- sound sets. files: the names in sounds/ (without .ogg); gain: 0..1 before volume and distance; gap: ms between two of
 -- this event; ms: how long the longest file sounds (the cap counts it); prio: 0 quiet fluff .. 5 never missed.
@@ -45,6 +45,30 @@ S.SETS = {
   ui_open  = { group = 'ui', files = { 'ui_open' },  gain = 0.50, gap = 120, ms = 150, prio = 0 },
   ui_close = { group = 'ui', files = { 'ui_close' }, gain = 0.50, gap = 120, ms = 150, prio = 0 },
   ui_click = { group = 'ui', files = { 'ui_click' }, gain = 0.50, gap = 60,  ms = 100, prio = 0 },
+  -- world sounds (O888): doors by material, containers, levers, farm animals. Files in sounds/world/, cut from CC0
+  -- Freesound recordings by client/tools/gen_world_sfx.py (world_sfx_sources.csv, docs/CREDITS.md "World sounds (O888)"),
+  -- set to -16 LUFS (sharp ones a little under: the csv's lufs_made); the gains here even them out.
+  door_wood_open   = { group = 'world', files = { 'world/door_wood_open_1', 'world/door_wood_open_2' },   gain = 0.70, gap = 250, ms = 1100, prio = 2 },
+  door_wood_close  = { group = 'world', files = { 'world/door_wood_close_1', 'world/door_wood_close_2' }, gain = 0.80, gap = 250, ms = 1100, prio = 2 },
+  door_iron_open   = { group = 'world', files = { 'world/door_iron_open' },   gain = 0.55, gap = 250, ms = 2000, prio = 2 },
+  door_iron_close  = { group = 'world', files = { 'world/door_iron_close' },  gain = 0.55, gap = 250, ms = 2000, prio = 2 },
+  door_stone_open  = { group = 'world', files = { 'world/door_stone_open' },  gain = 0.55, gap = 400, ms = 2200, prio = 2 },
+  door_stone_close = { group = 'world', files = { 'world/door_stone_close' }, gain = 0.65, gap = 400, ms = 1400, prio = 2 },
+  door_fence_open  = { group = 'world', files = { 'world/door_fence_open' },  gain = 0.60, gap = 250, ms = 2200, prio = 2 },
+  door_fence_close = { group = 'world', files = { 'world/door_fence_close' }, gain = 0.65, gap = 250, ms = 1400, prio = 2 },
+  door_curtain     = { group = 'world', files = { 'world/door_curtain' },     gain = 0.50, gap = 250, ms = 1750, prio = 2 },
+  chest  = { group = 'world', files = { 'world/chest_1', 'world/chest_2' },   gain = 0.65, gap = 300, ms = 2000, prio = 2 },
+  crate  = { group = 'world', files = { 'world/crate_1', 'world/crate_2' },   gain = 0.65, gap = 300, ms = 1300, prio = 2 },
+  drawer = { group = 'world', files = { 'world/drawer_1', 'world/drawer_2' }, gain = 0.60, gap = 300, ms = 1600, prio = 2 },
+  coffin = { group = 'world', files = { 'world/coffin_1', 'world/coffin_2' }, gain = 0.65, gap = 400, ms = 2200, prio = 2 },
+  lever  = { group = 'world', files = { 'world/lever_1', 'world/lever_2' },   gain = 0.70, gap = 250, ms = 740,  prio = 2 },
+  animal_cow     = { group = 'world', files = { 'world/animal_cow' },     gain = 0.40, gap = 4000, ms = 1430, prio = 0 },
+  animal_pig     = { group = 'world', files = { 'world/animal_pig' },     gain = 0.40, gap = 3000, ms = 740,  prio = 0 },
+  animal_sheep   = { group = 'world', files = { 'world/animal_sheep' },   gain = 0.40, gap = 4000, ms = 1830, prio = 0 },
+  animal_chicken = { group = 'world', files = { 'world/animal_chicken' }, gain = 0.35, gap = 3000, ms = 1450, prio = 0 },
+  animal_turkey  = { group = 'world', files = { 'world/animal_turkey' },  gain = 0.40, gap = 4000, ms = 990,  prio = 0 },
+  animal_bison   = { group = 'world', files = { 'world/animal_bison' },   gain = 0.45, gap = 5000, ms = 2200, prio = 0 },
+  animal_bees    = { group = 'world', files = { 'world/animal_bees' },    gain = 0.30, gap = 5000, ms = 2200, prio = 0 },
 }
 
 -- the limits
@@ -150,7 +174,7 @@ end
 -- and the audio switch of the client's own sound options come on top (the engine and chaossound.lua apply them).
 S.VOLUMES = { quiet = 0.35, normal = 0.7, loud = 1.0 }
 S.VOLUME_ORDER = { 'quiet', 'normal', 'loud' }
-S.DEFAULTS = { enabled = true, volume = 'normal', combat = true, spells = true, events = true, ui = false }
+S.DEFAULTS = { enabled = true, volume = 'normal', combat = true, spells = true, events = true, world = true, ui = false }
 
 local function flag(v, default)
   if type(v) == 'boolean' then return v end
@@ -162,7 +186,7 @@ function S.normalize(t)
   t = type(t) == 'table' and t or {}
   local volume = S.VOLUMES[t.volume] and t.volume or d.volume
   return { enabled = flag(t.enabled, d.enabled), volume = volume, combat = flag(t.combat, d.combat),
-    spells = flag(t.spells, d.spells), events = flag(t.events, d.events), ui = flag(t.ui, d.ui) }
+    spells = flag(t.spells, d.spells), events = flag(t.events, d.events), world = flag(t.world, d.world), ui = flag(t.ui, d.ui) }
 end
 
 -- ---------------------------------------------------------------- mixer
@@ -282,4 +306,151 @@ function S.allFiles()
   end
   table.sort(out)
   return out
+end
+
+-- ---------------------------------------------------------------- world sounds (O888)
+-- The server names the items once at login (opcode 123, ChaosOpcodes.worldSound, action `items`; worldsound_core.lua):
+--   { v = 1, door = { wood = { o = {ids open}, c = {ids closed} }, iron = ..., stone = ..., fence = ..., curtain = ... },
+--     lever = {ids}, chest = {ids}, crate = {ids}, drawer = {ids}, coffin = {ids} }
+-- A door or a lever that is used turns into its other item on the same tile: the client sees the old item leave the
+-- tile and the new one come (Tile.onRemoveThing, Tile.onAddThing) inside a few ms. A container opened from the map is
+-- Container.onOpen. Nothing else is sent: a door another player opens sounds by its distance like any other event.
+S.WORLD_VERSION = 1
+S.DOOR_MATERIALS = { 'wood', 'iron', 'stone', 'fence', 'curtain' }
+S.CONTAINER_KINDS = { 'chest', 'crate', 'drawer', 'coffin' }
+S.TRANSFORM_MS = 150      -- the old item left the tile at most this long before the new one came
+S.MAX_WORLD_IDS = 20000   -- a bound on what one list of a message may name
+
+local function idList(t, fn)
+  if type(t) ~= 'table' then return 0 end
+  local n = 0
+  for _, v in ipairs(t) do
+    local id = tonumber(v)
+    if id and id > 0 and id < 65536 and id == math.floor(id) then
+      n = n + 1
+      if n > S.MAX_WORLD_IDS then break end
+      fn(id)
+    end
+  end
+  return n
+end
+
+-- the index item id -> { kind = 'door', mat = 'wood', open = true } | { kind = 'lever' } | { kind = 'container', key = 'chest' };
+-- an empty index for a message of another version or shape
+function S.worldIndex(data)
+  local index = {}
+  if type(data) ~= 'table' or tonumber(data.v) ~= S.WORLD_VERSION then return index end
+  if type(data.door) == 'table' then
+    for _, mat in ipairs(S.DOOR_MATERIALS) do
+      local d = data.door[mat]
+      if type(d) == 'table' then
+        idList(d.o, function(id) index[id] = { kind = 'door', mat = mat, open = true } end)
+        idList(d.c, function(id) index[id] = { kind = 'door', mat = mat, open = false } end)
+      end
+    end
+  end
+  idList(data.lever, function(id) index[id] = { kind = 'lever' } end)
+  for _, k in ipairs(S.CONTAINER_KINDS) do
+    idList(data[k], function(id) if not index[id] then index[id] = { kind = 'container', key = k } end end)
+  end
+  return index
+end
+
+-- the event of a door or a lever that turned from oldId into newId; nil when it is no such pair
+function S.transformKey(index, oldId, newId)
+  oldId, newId = tonumber(oldId) or 0, tonumber(newId) or 0
+  local a, b = index[oldId], index[newId]
+  if not a or not b or oldId == newId then return nil end
+  if a.kind == 'lever' and b.kind == 'lever' then return 'lever' end
+  if a.kind == 'door' and b.kind == 'door' then
+    if a.open == b.open then return nil end -- locked to unlocked of the same state is no opening
+    if b.mat == 'curtain' or a.mat == 'curtain' then return 'door_curtain' end
+    return 'door_' .. b.mat .. (b.open and '_open' or '_close')
+  end
+  return nil
+end
+
+-- tile watch: the items of the index that left a tile a moment ago. key: 'x,y,z'
+function S.newWatch() return { gone = {} } end
+function S.posKey(pos)
+  if type(pos) ~= 'table' or pos.x == nil then return nil end
+  return tostring(pos.x) .. ',' .. tostring(pos.y) .. ',' .. tostring(pos.z)
+end
+-- an item left a tile (only items of the index are kept)
+function S.noteRemoved(w, index, key, id, now)
+  id = tonumber(id)
+  if not key or not id or not index[id] then return end
+  w.gone[key] = { id = id, at = now }
+end
+-- an item came to a tile: the event key when it is the other half of a door or lever that just left the same tile
+function S.noteAdded(w, index, key, id, now)
+  local g = key and w.gone[key]
+  if not g then return nil end
+  w.gone[key] = nil
+  if now - g.at > S.TRANSFORM_MS then return nil end
+  return S.transformKey(index, g.id, id)
+end
+function S.pruneWatch(w, now)
+  for k, g in pairs(w.gone) do
+    if now - g.at > S.TRANSFORM_MS then w.gone[k] = nil end
+  end
+end
+
+-- the event of a container opened from the map (its item id); nil for a bag, a backpack or anything not named
+function S.containerKey(index, itemId)
+  local e = index[tonumber(itemId) or 0]
+  return e and e.kind == 'container' and e.key or nil
+end
+
+-- ---------------------------------------------------------------- animals (O888)
+-- creatures by name (lower case) -> sound set; each one in view calls now and then at its own random time. The
+-- hideouts have no farm animals (game_hideout builds tiles only): the stock farm creatures of the towns and fields call.
+S.ANIMALS = {
+  ['cow'] = 'animal_cow', ['bull'] = 'animal_cow', ['calf'] = 'animal_cow',
+  ['pig'] = 'animal_pig', ['boar'] = 'animal_pig',
+  ['sheep'] = 'animal_sheep', ['black sheep'] = 'animal_sheep', ['lamb'] = 'animal_sheep',
+  ['chicken'] = 'animal_chicken', ['hen'] = 'animal_chicken', ['rooster'] = 'animal_chicken',
+  ['turkey'] = 'animal_turkey',
+  ['bison'] = 'animal_bison', ['buffalo'] = 'animal_bison',
+  ['wasp'] = 'animal_bees', ['bee'] = 'animal_bees', ['bee swarm'] = 'animal_bees', ['killer bee'] = 'animal_bees',
+}
+S.ANIMAL_DIST = 7          -- tiles: farther animals stay quiet
+S.ANIMAL_MIN_MS = 6000     -- one creature calls again after 6..16 s
+S.ANIMAL_MAX_MS = 16000
+S.ANIMAL_GAP = 2500        -- any two animal calls at least this far apart
+
+function S.animalKey(name)
+  if type(name) ~= 'string' then return nil end
+  return S.ANIMALS[name:lower()]
+end
+
+function S.newAnimals() return { next = {}, last = -math.huge } end
+
+-- One pass over the creatures in view: list of { id, name, dist }. Returns key, dist of the one that calls now, or nil.
+-- A creature first seen gets its first call at a random time; ones out of reach or gone are forgotten.
+-- rand(a, b): an integer a..b
+function S.animalPick(st, list, now, rand)
+  rand = rand or function(a, b) return math.random(a, b) end
+  local seen, best = {}, nil
+  for _, c in ipairs(list or {}) do
+    local key = S.animalKey(c.name)
+    local id = tonumber(c.id)
+    local dist = tonumber(c.dist) or 99
+    if key and id and dist <= S.ANIMAL_DIST then
+      seen[id] = true
+      local at = st.next[id]
+      if not at then
+        st.next[id] = now + rand(math.floor(S.ANIMAL_MIN_MS / 2), S.ANIMAL_MAX_MS)
+      elseif now >= at and (not best or dist < best.dist) then
+        best = { id = id, key = key, dist = dist }
+      end
+    end
+  end
+  for id in pairs(st.next) do
+    if not seen[id] then st.next[id] = nil end
+  end
+  if not best or now - st.last < S.ANIMAL_GAP then return nil end
+  st.last = now
+  st.next[best.id] = now + rand(S.ANIMAL_MIN_MS, S.ANIMAL_MAX_MS)
+  return best.key, best.dist
 end

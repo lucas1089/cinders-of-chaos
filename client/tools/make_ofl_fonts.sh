@@ -13,8 +13,9 @@ MK=(python3 -I "$HERE/tools/make_fonts.py")
 CINZEL="$SRC/Cinzel/Cinzel-VariableFont_wght.ttf"
 rm -f "$OUT"/chaos-*.otfont "$OUT"/chaos-*.png
 mkdir -p "$OUT"
-# title: window titles (Cinzel Bold, its lower case is small capitals)
-"${MK[@]}" "$CINZEL" --weight 700 --name chaos-title --sizes 15 --shadow 1,1 --out "$OUT"
+# title: window titles (Cinzel Decorative Bold since O888: Cinzel's capitals with swash forms, its lower case is small
+# capitals; the same 512 slot of the font atlas as the Cinzel Bold sheet it replaced)
+"${MK[@]}" "$SRC/CinzelDecorative/CinzelDecorative-Bold.ttf" --name chaos-title --sizes 15 --shadow 1,1 --out "$OUT"
 # Every font holds the glyphs 32..255 (cp1252: accents, € – — “ ” …), the client draws a string byte by byte.
 # splash: the login "PRESS ANY KEY TO START" (upper case; with the whole range for the pt-BR "APERTE QUALQUER TECLA
 # PARA COMEÇAR": a 512 slot of the font atlas, the room of the dropped outline 12 px below)
@@ -81,4 +82,12 @@ Font
 OTF
 rm -f "$OUT/chaos-outline-12px.png"
 # the OFL wants its text (with the copyright line) in every copy that ships the fonts
-for f in Cinzel AlegreyaSC IMFellEnglish AlegreyaSans PTSans; do cp "$SRC/$f/OFL.txt" "$OUT/OFL-$f.txt"; done
+for f in Cinzel CinzelDecorative AlegreyaSC IMFellEnglish AlegreyaSans PTSans; do cp "$SRC/$f/OFL.txt" "$OUT/OFL-$f.txt"; done
+# mono (O888): Terminus TTF 12 px, hinted monochrome, for chat and terminal numbers. Not loaded at start: data/fonts-extra/
+# is outside data/fonts/ (client_styles imports only that), because the font atlas has no free 256 slot and the client
+# has no chat font option; a module that wants it imports it (g_fonts.importFont) once a slot is free.
+EXTRA="$HERE/overlay/data/fonts-extra"
+mkdir -p "$EXTRA"
+rm -f "$EXTRA"/chaos-mono-*.otfont "$EXTRA"/chaos-mono-*.png
+"${MK[@]}" "$SRC/Terminus/TerminusTTF-4.49.3.ttf" --name chaos-mono --sizes 12 --mono --out "$EXTRA"
+cp "$SRC/Terminus/OFL.txt" "$EXTRA/OFL-Terminus.txt"
