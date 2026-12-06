@@ -22,7 +22,11 @@ tier on top of it (z - 2). Pieces, all from our tables (no new id):
 
 O885: at client pair 104 or more in a biome of the sky island kit's grounds the faces are the kit's cliff blocks (2 x 2,
 their tops the lip; the cells over them on the floor above stay unbuilt, the rest of the ring is the kit void under the
-kit's cloud rim, so every edge of the top reads as an edge). Below it, and in any other biome, the O744 / O746 bytes.
+kit's cloud rim, so every edge of the top reads as an edge). Below it, and in any other biome, the O744 / O746 look.
+
+O894: outside the kit look the cells a floor above hides one floor down (hidden_cliff) are cliff ground, so the cliff
+foot's border set runs round them and the lip's north and west edges meet the floor below in view with an edge;
+border_gaps counts every ground contact in view with no piece (0 on every plan).
 
 Pure Python on the compiled tiles; area_plan_compile.py calls place_all after the buildings and before the teleports,
 spawns and decoration, then qa on the final tiles.
@@ -247,6 +251,29 @@ def levels_of(G, ramps1, G2=None, ramps2=()):
     if G2:
         lv[2] = dict(solid=rim(G2) - N2, built=set(G2), stairs_low=set(), stairs_top=c2, heads=heads, face=set())
     return lv
+
+
+def under(cells):
+    """O894: the cells a floor above hides one floor down: it is drawn one tile up and left, so the tile (x, y) of the
+    floor above covers (x - 1, y - 1) below"""
+    return {(x - 1, y - 1) for x, y in cells}
+
+
+def hidden_cliff(lv):
+    """O894: per level the cells hidden under the floor above that are not cliff yet -> {level: cells}. They become
+    cliff ground, so the ring past them, the tiles next to the lip in view, takes the cliff's border pieces: the lip's
+    north and west edges meet the floor below with an edge, as the faces do on the south and east. Never a stairs cell;
+    on a floor above only the tiles the level builds."""
+    out = {}
+    for L, d in lv.items():
+        up = lv.get(L + 1)
+        if not up or not up['built']:
+            continue
+        h = under(up['built']) - d['solid'] - d['stairs_low'] - d['stairs_top']
+        if L:
+            h &= d['built']
+        out[L] = h
+    return out
 
 
 def cliff_face_pieces(F, blocked=()):
@@ -478,12 +505,14 @@ def _site(k, zid, height, Gl, G2l, zr, walk, tiles, bad, arrival, bd, sp, rng, r
     jit = {p: rng.random() for p in pos}
     pos.sort(key=lambda p: ((p[0] + gw / 2.0 - cx) ** 2 + (p[1] + gh / 2.0 - cy) ** 2 + jit[p], p[1], p[0]))
     want = rng.randint(*sp['ramps'])
-    ring1l, ring2l = ring(Gl, 1), ring(Gl, 2)
+    kitm = bool(bd.get('art') and bd['art'].get('kit'))
+    Gx = set(Gl) if kitm else set(Gl) | under(Gl)      # O894: the cells the top hides on the floor below join the cliff
+    ring1l, ring2l = ring(Gx, 1), ring(Gx, 2)
     reach0 = None
     for bx, by in pos:
         A = lambda c, zz=z: (bx + c[0], by + c[1], zz)
         G = {(bx + x, by + y) for x, y in Gl}
-        cells = [A(c) for c in Gl] + [A(c) for c in ring1l]
+        cells = [A(c) for c in sorted(Gx)] + [A(c) for c in ring1l]
         if any(c not in tiles for c in cells):
             why['off the built tiles'] = why.get('off the built tiles', 0) + 1
             continue
@@ -531,7 +560,7 @@ def _site(k, zid, height, Gl, G2l, zr, walk, tiles, bad, arrival, bd, sp, rng, r
         if reach0 is None:
             reach0 = set(reach_fn(walk, link_edges + res['edges']))
         dist = reach_fn(new_walk, link_edges + res['edges'] + edges)
-        foot0 = {A(c) for c in Gl} | {A(c) for c in ring1l}
+        foot0 = {A(c) for c in Gx} | {A(c) for c in ring1l}
         lost = [t for t in reach0 if t in new_walk and t not in dist]
         if lost or any(t not in dist for t in check):
             why['cuts the way'] = why.get('cuts the way', 0) + 1
@@ -557,6 +586,10 @@ def _stamp_sets(lv, G, z, walk, tiles, bd):
     # void (it blocks) with no border round it, and no cliff foot is laid round the footprint
     kit = bool(bd.get('art') and bd['art'].get('kit'))
     vis = {L: kit_face_pieces(d['face']) for L, d in lv.items()} if kit else {}
+    # O894 (not the kit, whose lip is its blocks and void): the cells under the floor above join the cliff
+    hide = {} if kit else hidden_cliff(lv)
+    for L, h in hide.items():
+        lv[L]['solid'] = lv[L]['solid'] | h
     for L, d in sorted(lv.items()):
         zz = z - L
         kitlip = set()
@@ -565,10 +598,11 @@ def _stamp_sets(lv, G, z, walk, tiles, bd):
             d['built'] = d['built'] - (lip & set(vis[L - 1]))
             kitlip = lip - set(vis[L - 1])
         solid = d['solid']
-        area = (set(G) | ring(G, 1)) if L == 0 else d['built']
+        foot = set(G) | hide.get(0, set())
+        area = (foot | ring(foot, 1)) if L == 0 else d['built']
         stairs = d['stairs_top'] | d['stairs_low']
 
-        lipc = (solid - d['face']) if (L and bd.get('art') and not kit) else set()
+        lipc = (solid - d['face'] - hide.get(L, set())) if (L and bd.get('art') and not kit) else set()
 
         def fam_at(c, L=L, zz=zz, solid=solid, area=area, stairs=stairs, lipc=lipc, kitlip=kitlip):
             if c in lipc:
@@ -774,3 +808,49 @@ def manifest_of(rec, dist):
                                                  for lv in rec['levels']],
                 ramps=[dict(low=list(r['low']), top=list(r['top']), climb=C.CLIMB[r.get('heading', 'n')]) for r in rec['ramps']],
                 entry_to_top=min(steps) if steps else None)
+
+
+def border_gaps(result, skip_ids=()):
+    """O894: every ground to ground contact in view whose lower tile carries no piece of the higher family's border set,
+    lip tiles included -> [(lower tile, higher tile, lower family, higher family)]. In view: a floor above is drawn one
+    tile up and left per floor, so each screen cell shows the tile of the highest floor over it, and two screen cells
+    side by side meet in view whatever floors their tiles lie on (the lip of a top over the floor below). The higher
+    family's set is the compile's rule (`result['borders']`), on a floor above our cliff art's lip set too for the cliff;
+    a tile with an id of skip_ids (the stone stairs, O744) takes no border and gives none, nor a building's walled tile
+    (the compile's rule). Seen from the plan's first floor: its tiles and the floors above it (plateau tops, the floors
+    above of buildings); a deeper floor of the plan only with its own tiles (the floor over it covers the view)."""
+    b = result['borders']
+    fam, rules, fz = b['family'], b['rules'], b['z']
+    tiles = result['tiles']
+    oz = result['origin'][2]
+    skip, walled = set(skip_ids), b.get('walled') or set()
+    out = set()
+    for zb in range(oz, oz + b.get('floors', 1)):
+        shown = {}
+        for z in sorted({k[2] for k in tiles if k[2] == zb or (zb == oz and k[2] < oz)}, reverse=True):
+            k = zb - z          # the higher floors last: they draw over the lower ones
+            for x, y, zz in tiles:
+                if zz == z:
+                    shown[(x - k, y - k)] = (x, y, z)
+        for c, a in shown.items():
+            A = tiles[a]
+            fa = fam.get(A['ground'])
+            ida = {i for i, _a in A['items']}
+            if fa is None or ida & skip or a in walled:
+                continue
+            for dx, dy in D8:
+                n = shown.get((c[0] + dx, c[1] + dy))
+                if n is None or n in walled:
+                    continue
+                B = tiles[n]
+                fb = fam.get(B['ground'])
+                if fb is None or fb == fa or fz.get(fb, 0) <= fz.get(fa, 0) or {i for i, _a in B['items']} & skip:
+                    continue
+                s = rules.get((fb, fa)) or rules.get((fb, '*'))
+                if not s:
+                    continue
+                if fb == b.get('cliff') and b.get('art_lip') and a[2] < oz:
+                    s = set(s) | set(b['art_lip'])
+                if not ida & s:
+                    out.add((a, n, fa, fb))
+    return sorted(out)
