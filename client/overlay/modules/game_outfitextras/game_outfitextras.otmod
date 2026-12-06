@@ -3,7 +3,7 @@ Module
   description: Customise Character window - one window with the look preview, layer boxes, colour palette, a card grid per category and the Equipped now strip
   author: Cinders of Chaos
   sandboxed: true
-  scripts: [ outfitextrascore, customisecore, outfitextras ]
+  scripts: [ outfitextrascore, customisecore, randomlookcore, outfitextras ]
   dependencies:
     - client_chaos_theme
     - game_lookpreview
