@@ -502,3 +502,37 @@ Cada clique sorteia outra forma. Ctrl+Z volta.
 Os conceitos salvos da seleção (O881) e os conceitos de palavra ficam na mesma pasta `<mapa>.concepts/` e um lê o
 arquivo do outro. Um conceito salvo da seleção aparece no editor de conceitos só para leitura: "Copy" faz uma cópia
 que dá para mudar.
+
+## Lotes C e D (O884)
+
+Ferramentas novas do editor de mapas, todas no menu Ferramentas. Detalhes técnicos: mapeditor/README.md, seção
+"Batches C and D (O884)".
+
+- **Analisar mapa.** Grupos de monstros do mapa viram propostas de zona de caça, com faixa de nível e nome.
+  "Adicionar como zona de caça" guarda as propostas.
+- **Extrair hunt para modelo.** Cada zona de caça vira um arquivo em `<mapa>.templates/`.
+- **Gerar na zona de caça.** Selecione um piso dentro de uma zona: a zona inteira vira a seleção. Os geradores usam
+  a seleção como máscara.
+- **Pendurar nas paredes.** Selecione uma sala: tochas, estandartes e tapeçarias do kit nas paredes. Um Ctrl+Z desfaz.
+- **Caverna.** A caverna do pacote de scripts com mais opções: autômato celular, segundo chão com chance, tamanho
+  mínimo e máximo das salas, andares acima e abaixo. Predefinições com nome e ícone.
+- **Novo chão e Nova parede.** A grade de 12 peças da borda, com o botão "Invertida". Verificar mostra os erros;
+  Salvar grava o pincel.
+- **Dicas do mouse.** As teclas da ferramenta em uso no rodapé. "Mostrar dicas do mouse" desliga.
+- **Nomes dos itens em português.** A barra de status mostra "Grass #4526 (grama)". Os arquivos de itens só têm
+  nomes em inglês, então é uma tabela pequena nossa: chãos comuns, paredes, portas, luzes e os nossos 12 pincéis.
+
+- **Continuar vizinhos.** Marcação no painel de cenário e no Gerar aqui, ligada por padrão. Estradas, rios e chãos
+  em volta da área continuam para dentro dela.
+- **Refazer marcados.** Depois de gerar, na Caverna e no Gerar aqui: marque as camadas e só elas mudam, com uma
+  semente nova. O resto fica como estava.
+- **Monstros vivos.** Exibir > Monstros vivos. Na prévia do jogo os monstros andam dentro do raio do spawn, com nome
+  e barra de vida. Sem combate.
+- **Original.** Botão ao lado de "Reformulate prompt": mostra as palavras digitadas.
+- **Som ao terminar.** Ferramentas > Som ao terminar, desligado por padrão. É o bipe do sistema.
+- **Grade de progresso.** A grade acende sobre a área enquanto o cenário e o Gerar aqui trabalham.
+- **Paredes e bordas.** Ao continuar vizinhos, as bordas e as margens dos rios na emenda são refeitas. Um rio que
+  segue pela emenda não ganha margem no meio. Peças penduradas só vão em parede reta: nunca em canto, ponta, porta ou
+  janela. Um chão novo pede as 12 peças da borda; uma parede nova pede as 4 peças.
+- **Caverna só na seleção.** Na Caverna, marque "Só na seleção" depois de "Gerar na zona de caça": a caverna fica
+  dentro da zona, com parede na beirada. Aplicar já coloca as bordas.

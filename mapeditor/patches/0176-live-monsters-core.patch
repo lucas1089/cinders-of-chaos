@@ -1,0 +1,238 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Live monsters in the in-game preview: core
+
+Creatures of the in-game preview wander round their spawn: a step time
+from the monster's speed, a walk radius, walkable tiles only, health bar
+colours like the game client. Ticks run in fixed slices, so the result
+does not hang on the frame time. The core is editor/core/cinderswander.h.
+---
+ editor/core/cinderswander.h | 219 ++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 219 insertions(+)
+
+diff --git a/editor/core/cinderswander.h b/editor/core/cinderswander.h
+new file mode 100644
+index 0000000..a6d8e10
+--- /dev/null
++++ b/editor/core/cinderswander.h
+@@ -0,0 +1,219 @@
++// Cinders of Chaos: live monsters in the in-game preview of the map editor (O884, patch 0176).
++// With View > "Live monsters" on, the placed monsters of the floor in view walk about inside their spawn's radius
++// while the preview runs: one step at a time, at their speed, with short pauses, never onto a blocked tile, another
++// monster or the walker. Each shows its name and a full health bar coloured the way the game colours it. There is
++// no combat: a monster does not chase or hit the walker. When the option goes off every monster is back on its tile.
++//  - the step time comes from the speed: 1000 x ground speed / speed ms (the ground speed of a plain floor is 150),
++//    200-2000 ms; a monster with no speed known takes 220
++//  - after a step: 40% a pause of 300-1500 ms; a turn keeps its direction half the time
++//  - a step stays inside the radius (square, as the spawn rule counts it) round the monster's own tile
++// Everything comes from the seed and the ticks: the same ticks give the same walk.
++// No Qt here: mapeditor/tools/wander_core_test.cpp tests it.
++#ifndef CINDERS_WANDER_H
++#define CINDERS_WANDER_H
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <functional>
++#include <set>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_wander {
++
++inline cinders_tile::Label menuLabel() { return {"Live monsters", "Monstros vivos"}; }
++
++enum Dir : uint8_t { North = 0, East = 1, South = 2, West = 3 };
++
++struct Monster {
++    std::string name;
++    int homeX = 0, homeY = 0, z = 7, radius = 3;
++    int x = 0, y = 0;          // the tile it stands on, or walks to
++    int fromX = 0, fromY = 0;  // the tile a step started on
++    int stepMs = 680;
++    int elapsed = 0;           // ms into the step (moving) or the pause
++    int wait = 0;              // ms of the pause left
++    bool moving = false;
++    Dir dir = South;
++    int health = 100, maxHealth = 100;
++    uint32_t rng = 1;
++};
++
++// the client's colours of the health bar by share
++inline uint32_t barColour(int health, int maxHealth)
++{
++    const int p = maxHealth > 0 ? std::clamp(health * 100 / maxHealth, 0, 100) : 0;
++    if (p >= 92) return 0x00c000u;
++    if (p >= 60) return 0x60c060u;
++    if (p >= 30) return 0xc0c000u;
++    if (p >= 8) return 0xc03030u;
++    if (p >= 3) return 0xc00000u;
++    return 0x600000u;
++}
++
++// the outfit's walk phase while a step runs, the way the preview's walker counts it: a new phase every 8 pixels of
++// the 32 of a step, 1 .. phases; 0 while it stands (O884 follow-up)
++inline int walkPhase(const Monster &m, int phases)
++{
++    if (!m.moving || phases <= 0) return 0;
++    const int px = m.elapsed * 32 / std::max(1, m.stepMs);
++    return 1 + (px / 8) % phases;
++}
++
++inline int stepMsOf(int speed, int groundSpeed = 150)
++{
++    if (speed <= 0) speed = 220;
++    return std::clamp(1000 * groundSpeed / speed, 200, 2000);
++}
++
++class World {
++public:
++    using Walkable = std::function<bool(int, int, int)>;
++
++    explicit World(Walkable walkable, uint32_t seed = 1) : m_walkable(std::move(walkable)), m_seed(seed) {}
++
++    void add(const std::string &name, int x, int y, int z, int radius, int speed)
++    {
++        Monster m;
++        m.name = name;
++        m.homeX = m.x = m.fromX = x;
++        m.homeY = m.y = m.fromY = y;
++        m.z = z;
++        m.radius = std::clamp(radius, 1, 30);
++        m.stepMs = stepMsOf(speed);
++        m.rng = cinders_tile::hash4(m_seed, x, y, static_cast<uint32_t>(z) + 0x77616e64u);
++        m.wait = static_cast<int>(next(m) % 900);
++        m_taken.insert(key(x, y, z));
++        m_monsters.push_back(m);
++    }
++
++    const std::vector<Monster> &monsters() const { return m_monsters; }
++
++    static constexpr int kSlice = 25; // ms: every monster moves slice by slice, so the tick size changes nothing
++
++    // advance by ms; the walker stands on (px, py, pz). Returns how many steps started.
++    int tick(int ms, int px, int py, int pz)
++    {
++        int started = 0;
++        m_carry += std::max(0, ms);
++        while (m_carry >= kSlice) {
++            m_carry -= kSlice;
++            started += slice(px, py, pz);
++        }
++        return started;
++    }
++
++    // where to draw a monster: its tile plus the share of the step done, in tiles
++    static std::pair<double, double> drawAt(const Monster &m)
++    {
++        if (!m.moving) return {static_cast<double>(m.x), static_cast<double>(m.y)};
++        const double t = static_cast<double>(m.elapsed) / std::max(1, m.stepMs);
++        return {m.fromX + (m.x - m.fromX) * t, m.fromY + (m.y - m.fromY) * t};
++    }
++
++    // every monster back on its own tile
++    void reset()
++    {
++        m_taken.clear();
++        m_carry = 0;
++        for (Monster &m : m_monsters) {
++            m.x = m.fromX = m.homeX;
++            m.y = m.fromY = m.homeY;
++            m.moving = false;
++            m.elapsed = 0;
++            m.wait = 0;
++            m_taken.insert(key(m.x, m.y, m.z));
++        }
++    }
++
++private:
++    int slice(int px, int py, int pz)
++    {
++        int started = 0;
++        for (Monster &m : m_monsters) {
++            int left = kSlice;
++            while (left > 0) {
++                if (m.moving) {
++                    const int need = m.stepMs - m.elapsed;
++                    if (left < need) {
++                        m.elapsed += left;
++                        left = 0;
++                    } else {
++                        left -= need;
++                        m.moving = false;
++                        m.elapsed = 0;
++                        m.fromX = m.x;
++                        m.fromY = m.y;
++                        m.wait = next(m) % 100 < 40 ? 300 + static_cast<int>(next(m) % 1201) : 0;
++                    }
++                    continue;
++                }
++                if (m.wait > 0) {
++                    const int use = std::min(left, m.wait);
++                    m.wait -= use;
++                    left -= use;
++                    continue;
++                }
++                if (!startStep(m, px, py, pz)) {
++                    // boxed in: try again after a short pause
++                    m.wait = 400;
++                    continue;
++                }
++                ++started;
++            }
++        }
++        return started;
++    }
++
++    static uint64_t key(int x, int y, int z)
++    {
++        return (static_cast<uint64_t>(static_cast<uint16_t>(z)) << 32) | (static_cast<uint64_t>(static_cast<uint16_t>(y)) << 16)
++               | static_cast<uint16_t>(x);
++    }
++    static uint32_t next(Monster &m)
++    {
++        m.rng = cinders_tile::mix32(m.rng + 0x9e3779b9u);
++        return m.rng;
++    }
++
++    bool startStep(Monster &m, int px, int py, int pz)
++    {
++        static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
++        int order[4] = {0, 1, 2, 3};
++        const uint32_t r = next(m);
++        // half the time the same way first, then the others in a random turn
++        const int first = (r & 1u) ? static_cast<int>(m.dir) : static_cast<int>((r >> 1) % 4);
++        for (int i = 0; i < 4; ++i) order[i] = (first + static_cast<int>((r >> 3) % 2 ? i : 4 - i)) % 4;
++        for (int k : order) {
++            const int nx = m.x + dx[k], ny = m.y + dy[k];
++            if (std::max(std::abs(nx - m.homeX), std::abs(ny - m.homeY)) > m.radius) continue;
++            if (pz == m.z && nx == px && ny == py) continue;
++            if (m_taken.count(key(nx, ny, m.z))) continue;
++            if (m_walkable && !m_walkable(nx, ny, m.z)) continue;
++            m_taken.erase(key(m.x, m.y, m.z));
++            m_taken.insert(key(nx, ny, m.z));
++            m.fromX = m.x;
++            m.fromY = m.y;
++            m.x = nx;
++            m.y = ny;
++            m.dir = static_cast<Dir>(k);
++            m.moving = true;
++            m.elapsed = 0;
++            return true;
++        }
++        return false;
++    }
++
++    Walkable m_walkable;
++    uint32_t m_seed;
++    std::vector<Monster> m_monsters;
++    std::set<uint64_t> m_taken;
++    int m_carry = 0;
++};
++
++} // namespace cinders_wander
++
++#endif

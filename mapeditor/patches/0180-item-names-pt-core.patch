@@ -1,0 +1,130 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] pt-BR item names for the status bar and hover card: core
+
+The item files hold English names only. A small table of its own gives
+pt-BR names for the common grounds, walls, doors and lights and for our
+12 ground brushes; a name it does not hold gets the word of its last
+ground word, marked as a guess. The core is
+editor/core/cindersitemnames.h.
+---
+ editor/core/cindersitemnames.h | 110 +++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 110 insertions(+)
+
+diff --git a/editor/core/cindersitemnames.h b/editor/core/cindersitemnames.h
+new file mode 100644
+index 0000000..14d7643
+--- /dev/null
++++ b/editor/core/cindersitemnames.h
+@@ -0,0 +1,110 @@
++// Cinders of Chaos: pt-BR item names in the status bar and the hover card of the map editor (O884, patch 0180).
++// The item files carry English names only and no pt-BR item name list exists anywhere in the repository, so this is a
++// small table of its own: the common grounds, walls, doors and light sources of the map, plus our 12 ground brushes.
++// A name of the table is matched whole (case does not matter); a name it does not hold gets the pt-BR word of its
++// last ground word ("dark grass" -> "grama"), marked as a guess; anything else keeps the English name alone.
++// No Qt here: mapeditor/tools/itemnames_core_test.cpp tests it.
++#ifndef CINDERS_ITEMNAMES_H
++#define CINDERS_ITEMNAMES_H
++
++#include <cctype>
++#include <string>
++#include <vector>
++
++namespace cinders_itemnames {
++
++constexpr const char *kSetting = "cinders/itemNamesPt"; // on by default when the editor runs in pt-BR
++
++struct Row {
++    const char *en, *pt;
++};
++
++// whole names (lower case)
++inline const std::vector<Row> &names()
++{
++    static const std::vector<Row> rows{
++        {"grass", "grama"}, {"dirt", "terra"}, {"earth", "terra"}, {"sand", "areia"}, {"water", "água"},
++        {"shallow water", "água rasa"}, {"swamp", "pântano"}, {"mud", "lama"}, {"snow", "neve"}, {"ice", "gelo"},
++        {"lava", "lava"}, {"gravel", "cascalho"}, {"stone floor", "piso de pedra"}, {"wooden floor", "piso de madeira"},
++        {"marble floor", "piso de mármore"}, {"cave floor", "chão de caverna"}, {"rock floor", "chão de rocha"},
++        {"mountain", "montanha"}, {"rock", "rocha"}, {"stone wall", "muro de pedra"}, {"wooden wall", "parede de madeira"},
++        {"brick wall", "parede de tijolos"}, {"closed door", "porta fechada"}, {"open door", "porta aberta"},
++        {"locked door", "porta trancada"}, {"window", "janela"}, {"torch", "tocha"}, {"wall torch", "tocha de parede"},
++        {"lamp", "lampião"}, {"candle", "vela"}, {"fire", "fogo"}, {"campfire", "fogueira"}, {"tree", "árvore"},
++        {"bush", "arbusto"}, {"stone", "pedra"}, {"ladder", "escada de mão"}, {"stairs", "escada"}, {"hole", "buraco"},
++        {"teleport", "teletransporte"}, {"table", "mesa"}, {"chair", "cadeira"}, {"bed", "cama"}, {"chest", "baú"},
++        {"barrel", "barril"}, {"crate", "caixote"}, {"bones", "ossos"}, {"skull", "caveira"}, {"blood", "sangue"},
++        // our ground brushes (mapeditor/data/1098/cinders/cinders_brushes.json)
++        {"cinders thick lush grass", "grama densa e viçosa"}, {"cinders dense grass", "grama densa"},
++        {"cinders dry prairie grass", "grama seca de pradaria"}, {"cinders meadow grass", "grama de campina"},
++        {"cinders bright grass", "grama clara"}, {"cinders loam", "terra fértil"},
++        {"cinders flagstone floor", "piso de lajotas"}, {"cinders jade tile floor", "piso de ladrilho de jade"},
++        {"cinders violet slate floor", "piso de ardósia violeta"}, {"cinders red clay", "argila vermelha"},
++        {"cinders fine sand", "areia fina"}, {"cinders fresh snow", "neve fresca"},
++    };
++    return rows;
++}
++
++// ground words for a guess from the last word
++inline const std::vector<Row> &words()
++{
++    static const std::vector<Row> rows{
++        {"grass", "grama"}, {"dirt", "terra"}, {"earth", "terra"}, {"sand", "areia"}, {"water", "água"}, {"mud", "lama"},
++        {"snow", "neve"}, {"ice", "gelo"}, {"lava", "lava"}, {"gravel", "cascalho"}, {"floor", "piso"}, {"wall", "parede"},
++        {"door", "porta"}, {"torch", "tocha"}, {"tree", "árvore"}, {"rock", "rocha"}, {"stone", "pedra"}, {"swamp", "pântano"},
++        {"clay", "argila"}, {"tile", "ladrilho"}, {"carpet", "tapete"}, {"bridge", "ponte"},
++    };
++    return rows;
++}
++
++inline std::string lower(const std::string &s)
++{
++    std::string o;
++    for (char c : s) o += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    while (!o.empty() && o.back() == ' ') o.pop_back();
++    size_t a = 0;
++    while (a < o.size() && o[a] == ' ') ++a;
++    return o.substr(a);
++}
++
++struct Name {
++    std::string pt;     // "" = none
++    bool guess = false; // from the last word only
++};
++
++inline Name lookup(const std::string &english)
++{
++    Name n;
++    const std::string k = lower(english);
++    if (k.empty()) return n;
++    for (const Row &r : names())
++        if (k == r.en) {
++            n.pt = r.pt;
++            return n;
++        }
++    const size_t sp = k.find_last_of(' ');
++    const std::string last = sp == std::string::npos ? k : k.substr(sp + 1);
++    for (const Row &r : words())
++        if (last == r.en || last == std::string(r.en) + "s") {
++            n.pt = r.pt;
++            n.guess = true;
++            return n;
++        }
++    return n;
++}
++
++// the status bar and hover card line: "Grass #4526 (grama)", a guess with "~": "Dark grass #106 (~grama)";
++// English only (pt off, or no name): "Grass #4526"; no English name: "Item #4526"
++inline std::string statusText(const std::string &english, int serverId, bool pt)
++{
++    std::string s = english.empty() ? "Item" : english;
++    s += " #" + std::to_string(serverId);
++    if (!pt || english.empty()) return s;
++    const Name n = lookup(english);
++    if (n.pt.empty()) return s;
++    return s + " (" + (n.guess ? "~" : "") + n.pt + ")";
++}
++
++} // namespace cinders_itemnames
++
++#endif

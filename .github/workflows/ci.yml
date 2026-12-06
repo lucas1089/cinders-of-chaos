@@ -1707,6 +1707,21 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor batches C and D (O884; the cores cut from mapeditor patches 0170-0181 with 0040, 0044, 0045, 0054 and 0073)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0044-map-lint-core:cindersmaplint.h 0045-room-furnish-core:cindersfurnish.h 0054-auto-brushes-core:cindersautodoodad.h 0073-hunt-zones:cindershuntzone.h 0170-join-edges-core:cindersjoinedge.h 0171-layer-regen-core:cinderslayerregen.h 0172-auto-analyze-core:cindersautoanalyze.h 0173-hunt-extract-core:cindershuntextract.h 0174-hangables-core:cindershangables.h 0175-hint-chips-core:cindershints.h 0176-live-monsters-core:cinderswander.h 0177-polish-core:cinderspolish.h 0178-border-design-core:cindersborderdesign.h 0179-cave-options-core:cinderscaveopts.h 0180-item-names-pt-core:cindersitemnames.h 0181-zone-generate-core:cinderspolyarea.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in joinedge layerregen autoanalyze huntextract hangables hints wander polish borderdesign caveopts itemnames polyarea; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

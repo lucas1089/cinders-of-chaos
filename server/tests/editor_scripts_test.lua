@@ -327,6 +327,161 @@ do
 	ok(not r.ok and r.error:find("dark tile set", 1, true) ~= nil, "noise: a dark set family refused")
 	r = mock.run(NOISE, {params = {preset = "cave", bands = {{0.5, "nosuch"}}}})
 	ok(not r.ok and r.error:find("unknown ground family", 1, true) ~= nil, "noise: an unknown family refused")
+
+	-- the cave options of the hunt generator (O884): automata, ground2, room sizes, floors above and below
+	local earthIds = {}
+	for _, gr in ipairs(cfg.families.earth.grounds) do
+		earthIds[gr[1]] = true
+	end
+	local ca = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata",
+		fill = 0.45}})
+	ok(ca.ok, "cave options: automata runs (" .. tostring(ca.error) .. ")")
+	local border, open = 0, 0
+	for _, t in pairs(ca.tiles) do
+		if (t.x == 1000 or t.y == 1000 or t.x == 1047 or t.y == 1039) and earthIds[t.ground.id] then
+			border = border + 1
+		end
+		if caveIds[t.ground.id] then
+			open = open + 1
+		end
+	end
+	eq(border, 2 * 48 + 2 * 40 - 4, "cave options: the automata's border is solid")
+	ok(open > 300 and open < 1500, "cave options: an open cave (" .. open .. " tiles)")
+	local thick = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata",
+		fill = 0.6}})
+	ok(thick.value.walkable < ca.value.walkable, "cave options: a higher fill, less cave (" .. thick.value.walkable
+		.. " < " .. ca.value.walkable .. ")")
+	local ca2 = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata"}})
+	eq(signature(ca.tiles), signature(ca2.tiles), "cave options: the same seed, the same automata cave")
+	local g2 = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata",
+		ground2 = "mud", ground2Chance = 15}})
+	local mudIds, mud = {}, 0
+	for _, gr in ipairs(cfg.families.mud.grounds) do
+		mudIds[gr[1]] = true
+	end
+	for _, t in pairs(g2.tiles) do
+		if mudIds[t.ground.id] then
+			mud = mud + 1
+		end
+	end
+	ok(g2.ok and mud > 0.08 * open and mud < 0.24 * open, "cave options: about 15% of the open tiles take ground2 ("
+		.. mud .. " of " .. open .. ")")
+	local rooms = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata",
+		minRoom = 30}})
+	ok(rooms.ok and rooms.value.filledRooms > 0, "cave options: small rooms filled (" .. tostring(rooms.value and
+		rooms.value.filledRooms) .. ")")
+	ok(rooms.value.walkable < ca.value.walkable, "cave options: fewer open tiles after the filling")
+	local huge = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 48, height = 40, algorithm = "automata",
+		minRoom = 5000}})
+	ok(huge.ok and huge.value.region > 0 and huge.value.walkable == huge.value.region,
+		"cave options: when every room would go, the largest stays")
+	local floors = mock.run(NOISE, {seed = 11, params = {preset = "cave", width = 20, height = 20, floorsAbove = 1,
+		floorsBelow = 2}})
+	local perZ = {}
+	for _, t in pairs(floors.tiles) do
+		perZ[t.z] = (perZ[t.z] or 0) + 1
+	end
+	ok(floors.ok and perZ[6] == 400 and perZ[7] == 400 and perZ[8] == 400 and perZ[9] == 400 and floors.value.floors == 4,
+		"cave options: floors above and below written")
+	r = mock.run(NOISE, {params = {preset = "cave", algorithm = "automata", fill = 0.9}})
+	ok(not r.ok and r.error:find("fill must be", 1, true) ~= nil, "cave options: fill out of range refused")
+	r = mock.run(NOISE, {params = {preset = "cave", minRoom = 50, maxRoom = 10}})
+	ok(not r.ok and r.error:find("maxRoom", 1, true) ~= nil, "cave options: maxRoom under minRoom refused")
+	r = mock.run(NOISE, {params = {preset = "cave", floor = 0, floorsAbove = 1}})
+	ok(not r.ok and r.error:find("floors above and below", 1, true) ~= nil, "cave options: no floor over 0")
+
+	-- a seed per layer (O884 follow-up, "Regenerate checked"): groundSeed and floorsSeed equal to seed are the cave of
+	-- one seed; another groundSeed keeps the shape, another floorsSeed keeps the floor of the area
+	local function layerOf(tiles, z, what)
+		local out = {}
+		for _, t in pairs(tiles) do
+			if t.z == z then
+				out[#out + 1] = string.format("%d:%d:%s", t.x, t.y, what(t))
+			end
+		end
+		table.sort(out)
+		return table.concat(out, ",")
+	end
+	local function idOf(t)
+		return tostring(t.ground.id)
+	end
+	local function openOf(t)
+		return earthIds[t.ground.id] and "s" or "o"
+	end
+	local base = {preset = "cave", width = 24, height = 24, algorithm = "automata", floorsAbove = 1, ground2 = "mud",
+		ground2Chance = 20}
+	local function with(extra)
+		local q = {}
+		for k, v in pairs(base) do
+			q[k] = v
+		end
+		for k, v in pairs(extra) do
+			q[k] = v
+		end
+		return q
+	end
+	local one = mock.run(NOISE, {seed = 21, params = with({})})
+	local same = mock.run(NOISE, {seed = 21, params = with({groundSeed = 21, floorsSeed = 21})})
+	ok(one.ok and same.ok and signature(one.tiles) == signature(same.tiles),
+		"layer seeds: equal to seed, the same cave")
+	local ground = mock.run(NOISE, {seed = 21, params = with({groundSeed = 9001})})
+	ok(ground.ok and layerOf(ground.tiles, 7, openOf) == layerOf(one.tiles, 7, openOf)
+		and layerOf(ground.tiles, 7, idOf) ~= layerOf(one.tiles, 7, idOf),
+		"layer seeds: another groundSeed keeps the shape, new grounds")
+	local floorsOnly = mock.run(NOISE, {seed = 21, params = with({floorsSeed = 9002})})
+	ok(floorsOnly.ok and layerOf(floorsOnly.tiles, 7, idOf) == layerOf(one.tiles, 7, idOf)
+		and layerOf(floorsOnly.tiles, 6, openOf) ~= layerOf(one.tiles, 6, openOf),
+		"layer seeds: another floorsSeed keeps the floor of the area, a new floor above")
+
+	-- a mask (O884 walls and borders review): a diamond of a 30 x 30 box; nothing outside is written, the mask's edge
+	-- is solid on every floor (the cave's walls close at the polygon's edge), the open cave lies inside
+	local rows, onMask = {}, {}
+	for y = 1, 30 do
+		local row = {}
+		for x = 1, 30 do
+			local on = math.abs(x - 15.5) + math.abs(y - 15.5) <= 14
+			row[x] = on and "1" or "0"
+			onMask[x .. ":" .. y] = on
+		end
+		rows[y] = table.concat(row)
+	end
+	local function maskEdge(x, y)
+		return onMask[x .. ":" .. y] and (x == 1 or y == 1 or x == 30 or y == 30 or not onMask[(x - 1) .. ":" .. y]
+			or not onMask[(x + 1) .. ":" .. y] or not onMask[x .. ":" .. (y - 1)] or not onMask[x .. ":" .. (y + 1)])
+	end
+	for _, alg in ipairs({"automata", "noise"}) do
+		local m = mock.run(NOISE, {seed = 13, params = {preset = "cave", width = 30, height = 30, algorithm = alg,
+			floorsBelow = 1, mask = rows}})
+		ok(m.ok, "mask " .. alg .. ": runs (" .. tostring(m.error) .. ")")
+		local outside, edgeOpen, inside, written = 0, 0, 0, 0
+		for _, t in pairs(m.tiles) do
+			local x, y = t.x - 999, t.y - 999
+			written = written + 1
+			if not onMask[x .. ":" .. y] then
+				outside = outside + 1
+			elseif maskEdge(x, y) and not earthIds[t.ground.id] then
+				edgeOpen = edgeOpen + 1
+			elseif caveIds[t.ground.id] then
+				inside = inside + 1
+			end
+		end
+		local n = 0
+		for _, on in pairs(onMask) do
+			n = n + (on and 1 or 0)
+		end
+		eq(outside, 0, "mask " .. alg .. ": nothing written outside the mask")
+		eq(written, 2 * n, "mask " .. alg .. ": every mask tile written on both floors")
+		eq(edgeOpen, 0, "mask " .. alg .. ": the mask's edge is solid on every floor")
+		ok(inside > 0 and m.value.masked == n, "mask " .. alg .. ": an open cave inside (" .. inside .. ")")
+	end
+	r = mock.run(NOISE, {params = {preset = "cave", width = 30, height = 30, mask = {"01"}}})
+	ok(not r.ok and r.error:find("mask must be", 1, true) ~= nil, "mask: wrong rows refused")
+	local empty = {}
+	for y = 1, 30 do
+		empty[y] = string.rep("0", 30)
+	end
+	r = mock.run(NOISE, {params = {preset = "cave", width = 30, height = 30, mask = empty}})
+	ok(not r.ok and r.error:find("no tile", 1, true) ~= nil, "mask: an empty mask refused")
 end
 
 print(string.format("editor_scripts: %d checks, %d failed", checks, fails))

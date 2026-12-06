@@ -1,0 +1,263 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Border design, new ground and new wall: core
+
+A 12 slot border design grid with an Inverted switch that swaps the
+outer and inner pieces. The New Ground and New Wall forms check their
+fields and write drafts in the brushes.json format the brush store
+takes (the auto brushes of patches 0054-0055). The core is
+editor/core/cindersborderdesign.h.
+
+A new ground's border needs all 12 pieces. A new wall needs its four
+pieces. The draft fills the full slots 4 and 8, so the editor's wall
+rule draws the piece the map lint wants on all 16 masks.
+---
+ editor/core/cindersborderdesign.h | 239 ++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 239 insertions(+)
+
+diff --git a/editor/core/cindersborderdesign.h b/editor/core/cindersborderdesign.h
+new file mode 100644
+index 0000000..d397a35
+--- /dev/null
++++ b/editor/core/cindersborderdesign.h
+@@ -0,0 +1,239 @@
++// Cinders of Chaos: Border Design, New Ground and New Wall of the map editor (O884, patch 0178).
++//  - Border Design [B]: the 12 border pieces of a ground set by hand on a grid that shows where each piece goes
++//    (the outer ring: north-west corner, north edge, north-east corner, ...; below it the four inner corners). Each
++//    slot takes one item or several with weights. "Inverted" swaps the pieces for a border drawn on the other side
++//    of the seam (a hole, a lake in the ground): north and south, east and west, each outer corner with the inner
++//    corner of the opposite direction; the block is written with align "inner".
++//  - New Ground: a name, ground items with chances, a z order, the border of the designer (or none) -> a "grounds"
++//    entry and its "borders" set in the format of server/tools/gen_editor_brushes.py (cinders_brushes.json), the
++//    same drafts as the auto brushes (cindersautodoodad.h, O848); a ground with a border needs all 12 pieces (the
++//    4 edges, the 4 outer and the 4 inner corners), or the editor leaves holes in the ring (walls and borders review)
++//  - New Wall: horizontal, vertical, corner and pole pieces, all four needed -> a "walls" brush with the half slots
++//    of the editor's wall rule (0 pole, 3 corner, 6 horizontal, 9 vertical) and the full slots 4 (a wall on the east
++//    only: horizontal) and 8 (on the south only: vertical), where the half slot rule would draw a pole and the map
++//    lint (our wall rule, cinders_tile::wallPiece) a straight piece; resolveWall() is the editor's rule, so the draft
++//    draws what the lint wants on all 16 neighbour masks, T joins as corners
++// Every form names what is wrong before it is saved; nothing is written by this core.
++// No Qt here: mapeditor/tools/borderdesign_core_test.cpp tests it.
++#ifndef CINDERS_BORDERDESIGN_H
++#define CINDERS_BORDERDESIGN_H
++
++#include "cindersautodoodad.h"
++
++#include <algorithm>
++#include <array>
++#include <functional>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_borderdesign {
++
++namespace ca = cinders_autodoodad;
++namespace J = cinders_json;
++
++inline cinders_tile::Label designLabel() { return {"Border Design", "Desenho da borda"}; }
++inline cinders_tile::Label invertedLabel() { return {"Inverted", "Invertida"}; }
++inline cinders_tile::Label newGroundLabel() { return {"New Ground...", "Novo chão..."}; }
++inline cinders_tile::Label newWallLabel() { return {"New Wall...", "Nova parede..."}; }
++
++// the slot of each cell of the designer grid: rows 0-2 the outer ring (centre empty), row 3 the inner corners
++struct SlotCell {
++    int slot;      // 1..12, the editor's border slots
++    int row, col;
++    cinders_tile::Label label;
++};
++
++inline const std::array<SlotCell, 12> &grid()
++{
++    static const std::array<SlotCell, 12> g = {{
++        {5, 0, 0, {"Outer corner north-west", "Canto externo noroeste"}},
++        {1, 0, 1, {"North edge", "Borda norte"}},
++        {6, 0, 2, {"Outer corner north-east", "Canto externo nordeste"}},
++        {4, 1, 0, {"West edge", "Borda oeste"}},
++        {2, 1, 2, {"East edge", "Borda leste"}},
++        {7, 2, 0, {"Outer corner south-west", "Canto externo sudoeste"}},
++        {3, 2, 1, {"South edge", "Borda sul"}},
++        {8, 2, 2, {"Outer corner south-east", "Canto externo sudeste"}},
++        {9, 3, 0, {"Inner corner north-west", "Canto interno noroeste"}},
++        {10, 3, 1, {"Inner corner north-east", "Canto interno nordeste"}},
++        {11, 3, 2, {"Inner corner south-east", "Canto interno sudeste"}},
++        {12, 3, 3, {"Inner corner south-west", "Canto interno sudoeste"}},
++    }};
++    return g;
++}
++
++// the slot a piece moves to when the border is inverted
++inline int invertedSlot(int slot)
++{
++    // n e s w cnw cne csw cse dnw dne dse dsw -> s w n e dse dsw dne dnw cse csw cnw cne
++    static const int map[13] = {0, 3, 4, 1, 2, 11, 12, 10, 9, 8, 7, 5, 6};
++    return slot >= 0 && slot <= 12 ? map[slot] : 0;
++}
++
++struct Design {
++    std::string key;                        // the border set's name ("cinders_ash_edge")
++    std::array<std::vector<ca::Variant>, 13> slots{};
++    bool inverted = false;
++};
++
++inline Design invert(const Design &d)
++{
++    Design o = d;
++    for (int s = 1; s < 13; ++s) o.slots[static_cast<size_t>(invertedSlot(s))] = d.slots[static_cast<size_t>(s)];
++    o.inverted = !d.inverted;
++    return o;
++}
++
++inline int filled(const Design &d)
++{
++    int n = 0;
++    for (int s = 1; s < 13; ++s) n += d.slots[static_cast<size_t>(s)].empty() ? 0 : 1;
++    return n;
++}
++
++// the 13-slot array of a "borders" entry (0, then an id or {"variants": [[id, weight]]})
++inline J::Value borderSet(const Design &d)
++{
++    ca::GroundProposal p;
++    p.slots = d.slots;
++    return ca::borderSet(p);
++}
++
++// item facts the forms check against: valid(id) = the id is in items.otb with a sprite; ground(id) = a ground item
++struct Facts {
++    std::function<bool(int)> valid;
++    std::function<bool(int)> ground;
++};
++
++// what is wrong with a design (English lines); `strict` asks for all 12 pieces
++inline std::vector<std::string> problems(const Design &d, const Facts &f, bool strict)
++{
++    std::vector<std::string> e;
++    if (d.key.empty()) e.push_back("the border has no name");
++    std::set<int> seen;
++    for (const SlotCell &c : grid()) {
++        const auto &v = d.slots[static_cast<size_t>(c.slot)];
++        if (v.empty() && strict) e.push_back(std::string("no piece for the ") + c.label.en);
++        for (const ca::Variant &x : v) {
++            if (x.id <= 0 || (f.valid && !f.valid(x.id))) e.push_back(std::string(c.label.en) + ": item " + std::to_string(x.id) + " is not in items.otb");
++            else if (f.ground && f.ground(x.id)) e.push_back(std::string(c.label.en) + ": item " + std::to_string(x.id) + " is a ground, not a border piece");
++            if (x.weight <= 0) e.push_back(std::string(c.label.en) + ": a weight must be 1 or more");
++            if (!seen.insert(x.id).second) e.push_back("item " + std::to_string(x.id) + " is in two slots");
++        }
++    }
++    if (filled(d) == 0) e.push_back("no piece set");
++    return e;
++}
++
++// ------------------------------------------------------------------ New Ground
++
++struct GroundForm {
++    std::string name;
++    std::vector<ca::Variant> items; // id, chance
++    int zorder = 0;
++    bool withBorder = true;
++    Design border;
++};
++
++// existing: the names of the ground brushes and border sets of the store (to refuse a name taken)
++inline std::vector<std::string> problems(const GroundForm &g, const Facts &f, const std::set<std::string> &groundNames,
++                                         const std::set<std::string> &borderNames, const std::set<int> &zorders)
++{
++    std::vector<std::string> e;
++    if (g.name.empty()) e.push_back("the ground has no name");
++    else if (groundNames.count(g.name)) e.push_back("a ground brush named \"" + g.name + "\" exists");
++    if (g.items.empty()) e.push_back("no ground item");
++    for (const ca::Variant &v : g.items) {
++        if (v.id <= 0 || (f.valid && !f.valid(v.id))) e.push_back("item " + std::to_string(v.id) + " is not in items.otb");
++        else if (f.ground && !f.ground(v.id)) e.push_back("item " + std::to_string(v.id) + " is not a ground");
++        if (v.weight <= 0) e.push_back("a chance must be 1 or more");
++    }
++    if (g.zorder <= 0) e.push_back("the z order must be 1 or more");
++    else if (zorders.count(g.zorder)) e.push_back("another ground has z order " + std::to_string(g.zorder) + ": the borders between them would fight");
++    if (g.withBorder) {
++        if (borderNames.count(g.border.key)) e.push_back("a border set named \"" + g.border.key + "\" exists");
++        for (const std::string &p : problems(g.border, f, true)) e.push_back("border: " + p);
++    }
++    return e;
++}
++
++// the "grounds" entry and the "borders" set of a new ground (the gen_editor_brushes.py format)
++inline void groundDraft(const GroundForm &g, J::Value &ground, J::Value &borderSetOut)
++{
++    ca::GroundProposal p;
++    p.name = g.name;
++    p.items = g.items;
++    p.lookId = g.items.empty() ? 0 : g.items.front().id;
++    p.zorder = g.zorder;
++    p.filled = g.withBorder ? filled(g.border) : 0;
++    ground = ca::groundDraft(p, g.border.key);
++    if (g.withBorder && g.border.inverted) {
++        // the block is the other side's: align inner
++        if (const J::Value *b = ground.get("borders")) {
++            J::Value blocks = *b;
++            for (J::Value &blk : blocks.arr) blk.set("align", J::Value::string("inner"));
++            ground.set("borders", blocks);
++        }
++    }
++    borderSetOut = g.withBorder ? borderSet(g.border) : J::Value();
++}
++
++// a free z order above every one taken (steps of 100, the way our brushes count)
++inline int nextZorder(const std::set<int> &taken)
++{
++    int top = 0;
++    for (int z : taken) top = std::max(top, z);
++    return (top / 100 + 1) * 100;
++}
++
++// ------------------------------------------------------------------ New Wall
++
++struct WallForm {
++    std::string name;
++    std::vector<ca::Variant> horizontal, vertical, corner, pole;
++};
++
++inline std::vector<std::string> problems(const WallForm &w, const Facts &f, const std::set<std::string> &wallNames)
++{
++    std::vector<std::string> e;
++    if (w.name.empty()) e.push_back("the wall has no name");
++    else if (wallNames.count(w.name)) e.push_back("a wall brush named \"" + w.name + "\" exists");
++    if (w.horizontal.empty()) e.push_back("no horizontal piece");
++    if (w.vertical.empty()) e.push_back("no vertical piece");
++    if (w.corner.empty()) e.push_back("no corner piece");
++    if (w.pole.empty()) e.push_back("no pole piece");
++    for (const auto *list : {&w.horizontal, &w.vertical, &w.corner, &w.pole})
++        for (const ca::Variant &v : *list)
++            if (v.id <= 0 || (f.valid && !f.valid(v.id))) e.push_back("item " + std::to_string(v.id) + " is not in items.otb");
++    return e;
++}
++
++inline J::Value wallDraft(const WallForm &w)
++{
++    ca::WallProposal p;
++    p.name = w.name;
++    p.lookId = !w.horizontal.empty() ? w.horizontal.front().id : (!w.vertical.empty() ? w.vertical.front().id : 0);
++    if (!w.pole.empty()) p.slots[0] = w.pole;
++    // a corner piece: its own, else the horizontal one (the editor draws a joint)
++    p.slots[3] = !w.corner.empty() ? w.corner : w.horizontal;
++    p.slots[6] = w.horizontal;
++    p.slots[9] = w.vertical;
++    // the line ends the half slot rule turns into poles: a wall east only is horizontal, south only vertical
++    p.slots[4] = w.horizontal;
++    p.slots[8] = w.vertical;
++    return ca::wallDraft(p);
++}
++
++// the item list the editor picks for a wall tile from a "walls" brush's items and the mask of its wall neighbours
++// (n 1, w 2, e 4, s 8): the full slot when it has items, else the half slot of mask % 4 (BrushStore::computeWallItem)
++inline const J::Value *resolveWall(const J::Value &items, int mask)
++{
++    if (const J::Value *v = items.get(std::to_string(mask))) return v;
++    static const int half[4] = {0, 9, 6, 3};
++    return items.get(std::to_string(half[mask & 3]));
++}
++
++} // namespace cinders_borderdesign
++
++#endif

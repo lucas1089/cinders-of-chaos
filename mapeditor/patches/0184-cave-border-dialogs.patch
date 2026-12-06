@@ -1,0 +1,539 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Cave hunt and New Ground / New Wall dialogs
+
+Cave hunt: the noise cave of the script pack with the cave options
+(noise or cellular automata, fill, second ground and its chance, room
+sizes, floors above and below), presets with a name and a drawn icon,
+Generate through the Lua engine and Apply like Tools > Lua Scripts.
+New Ground / New Wall: the ground items, the Border Design grid of 12
+slots with Inverted, the wall pieces, Check and Save.
+---
+ cmake/QmlFiles.cmake                               |   4 +
+ editor/qml/EditorScene.qml                         |  32 ++-
+ editor/qml/dialogs/CindersBorderDesignDialog.qml   | 163 +++++++++++++++
+ editor/qml/dialogs/CindersCaveDialog.qml           | 231 +++++++++++++++++++++
+ editor/qml/tools/CindersBorderDesignDialogTool.qml |  11 +
+ editor/qml/tools/CindersCaveDialogTool.qml         |  11 +
+ 6 files changed, 451 insertions(+), 1 deletion(-)
+
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 7df2c63..6ac815e 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -117,6 +117,8 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersLinkHuntsDialog.qml
+     editor/qml/dialogs/CindersWallFixDialog.qml
+     editor/qml/dialogs/CindersNewWorldDialog.qml
++    editor/qml/dialogs/CindersCaveDialog.qml
++    editor/qml/dialogs/CindersBorderDesignDialog.qml
+     editor/qml/dialogs/CindersLightFillDialog.qml
+     editor/qml/dialogs/CindersThinDialog.qml
+     editor/qml/dialogs/CindersLinkDialog.qml
+@@ -240,6 +242,8 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersLinkHuntsDialogTool.qml
+     editor/qml/tools/CindersWallFixDialogTool.qml
+     editor/qml/tools/CindersNewWorldDialogTool.qml
++    editor/qml/tools/CindersCaveDialogTool.qml
++    editor/qml/tools/CindersBorderDesignDialogTool.qml
+     editor/qml/tools/CindersLightFillDialogTool.qml
+     editor/qml/tools/CindersThinDialogTool.qml
+     editor/qml/tools/CindersLinkDialogTool.qml
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 2c23681..b21fc5a 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersOrganizeLoader: cindersOrganizeLoader, cindersConceptSaveLoader: cindersConceptSaveLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersTeleRoomLoader: cindersTeleRoomLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersOrganizeLoader: cindersOrganizeLoader, cindersConceptSaveLoader: cindersConceptSaveLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersTeleRoomLoader: cindersTeleRoomLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace, cindersCaveLoader: cindersCaveLoader, cindersBorderDesignLoader: cindersBorderDesignLoader});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -437,6 +437,8 @@ DmeWindow {
+         cindersLinkHuntsDialog: cindersLinkHuntsDialog
+         cindersWallFixDialog: cindersWallFixDialog
+         cindersNewWorldDialog: cindersNewWorldDialog
++        cindersCaveDialog: cindersCaveDialog
++        cindersBorderDesignDialog: cindersBorderDesignDialog
+         cindersPlateauDialog: cindersPlateauDialog
+         cindersSpawnFillDialog: cindersSpawnFillDialog
+         cindersPlanExportDialog: cindersPlanExportDialog
+@@ -1951,6 +1953,34 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos: Tools > Cave hunt...: the noise cave of the script pack with the cave options and presets (O884)
++    QtObject {
++        id: cindersCaveDialog
++        function open() {
++            if (!cindersCaveLoader.ensureLoaded()) return false;
++            cindersCaveLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersCaveLoader
++        toolSource: Qt.resolvedUrl("tools/CindersCaveDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
++    // Cinders of Chaos: Tools > New Ground... / New Wall...: the Border Design grid with Inverted, saved as brushes (O884)
++    QtObject {
++        id: cindersBorderDesignDialog
++        function open(which) {
++            if (!cindersBorderDesignLoader.ensureLoaded()) return false;
++            cindersBorderDesignLoader.item["openMode"](which || "ground");
++        }
++    }
++    LazyToolHost {
++        id: cindersBorderDesignLoader
++        toolSource: Qt.resolvedUrl("tools/CindersBorderDesignDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos: the fewest lights of a kit that lift the selection's dark tiles
+     QtObject {
+         id: cindersLightFillDialog
+diff --git a/editor/qml/dialogs/CindersBorderDesignDialog.qml b/editor/qml/dialogs/CindersBorderDesignDialog.qml
+new file mode 100644
+index 0000000..f885cb2
+--- /dev/null
++++ b/editor/qml/dialogs/CindersBorderDesignDialog.qml
+@@ -0,0 +1,163 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: Tools > "New Ground... (Novo chão...)" and "New Wall... (Nova parede...)"
++// (editor/core/cindersborderdesign.h, O884). New Ground: the ground items with their chance, a z order (0 = the next
++// free one) and the Border Design: 12 slots on a grid (the outer ring and the inner corners), each a list of item ids
++// ("4526, 4527:3" = id 4527 three times as often). "Inverted" turns the border inside out (the pieces swap to the
++// other side and the block is saved as the inner border). New Wall: the horizontal, vertical, corner and pole pieces.
++// Check lists what is wrong; Save writes the brush into brushes.json through the brush store.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string mode: "ground" // or "wall"
++    property var grid: ({cells: [], inverted: "Inverted"})
++    property var slotText: ["", "", "", "", "", "", "", "", "", "", "", "", ""]
++    property bool inverted: false
++    property var problems: []
++    property string message: ""
++
++    title: mode === "ground" ? mapCtrl.cindersRuleLabel("newGround") : mapCtrl.cindersRuleLabel("newWall")
++    width: 620
++    height: 600
++    movable: true
++    modal: false
++    dim: false
++
++    function ids(text) {
++        const out = [];
++        for (const part of (text || "").split(",")) {
++            const p = part.trim();
++            if (!p.length) continue;
++            const [id, chance] = p.split(":");
++            out.push({id: parseInt(id), chance: chance === undefined ? 1 : parseInt(chance)});
++        }
++        return out;
++    }
++    function text(list) {
++        return (list || []).map(v => v.chance > 1 ? v.id + ":" + v.chance : String(v.id)).join(", ");
++    }
++    function groundForm() {
++        return {name: groundName.text, items: ids(groundItems.text), zorder: zorder.value, withBorder: withBorder.checked,
++                borderKey: borderKey.text, inverted: inverted, slots: slotText.map(t => ids(t))};
++    }
++    function wallForm() {
++        return {name: wallName.text, horizontal: ids(wallH.text), vertical: ids(wallV.text), corner: ids(wallC.text), pole: ids(wallP.text)};
++    }
++    function run(save) {
++        const r = mode === "ground" ? mapCtrl.cindersNewGround(groundForm(), save) : mapCtrl.cindersNewWall(wallForm(), save);
++        problems = r.problems || [];
++        message = r.success ? (save ? "Saved (Salvo)." : "No problem (Sem problemas).") : (r.error || "");
++        if (r.success && save && appCtrl) appCtrl.showToast(message);
++    }
++    function openMode(which) {
++        mode = which || "ground";
++        grid = mapCtrl.cindersBorderGrid();
++        problems = [];
++        message = "";
++        open();
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 6
++            DmeButton { text: dialog.mapCtrl.cindersRuleLabel("newGround"); onClicked: dialog.mode = "ground" }
++            DmeButton { text: dialog.mapCtrl.cindersRuleLabel("newWall"); onClicked: dialog.mode = "wall" }
++        }
++        Column {
++            visible: dialog.mode === "ground"
++            spacing: 4
++            Row {
++                spacing: 6
++                DmeTextField { id: groundName; width: 200; placeholderText: "Name (Nome)" }
++                DmeTextField { id: groundItems; width: 230; placeholderText: "Ground ids: 4526, 4527:3 (Chão)" }
++                DmeSpinBox { id: zorder; from: 0; to: 100000; value: 0; width: 120 }
++            }
++            Row {
++                spacing: 6
++                CheckBox { id: withBorder; checked: true; text: "With a border (Com borda)" }
++                DmeTextField { id: borderKey; width: 220; enabled: withBorder.checked; placeholderText: "Border name (Nome da borda)" }
++            }
++            Text { text: dialog.mapCtrl.cindersRuleLabel("borderDesign"); color: "#c9d1d9"; visible: withBorder.checked }
++            Grid {
++                visible: withBorder.checked
++                columns: 5
++                rows: 4
++                spacing: 4
++                Repeater {
++                    model: 20
++                    Item {
++                        width: 112
++                        height: 44
++                        readonly property int row: Math.floor(index / 5)
++                        readonly property int col: index % 5
++                        readonly property var cell: {
++                            for (const c of dialog.grid.cells || [])
++                                if (c.row === row && c.column === col) return c;
++                            return null;
++                        }
++                        Column {
++                            visible: parent.cell !== null
++                            spacing: 1
++                            Text { text: parent.parent.cell ? parent.parent.cell.label : ""; color: "#8b949e"; font.pixelSize: 9; width: 112; elide: Text.ElideRight }
++                            DmeTextField {
++                                width: 110
++                                text: parent.parent.cell ? dialog.slotText[parent.parent.cell.slot] : ""
++                                onEditingFinished: {
++                                    const t = dialog.slotText.slice();
++                                    t[parent.parent.cell.slot] = text;
++                                    dialog.slotText = t;
++                                }
++                            }
++                        }
++                    }
++                }
++            }
++            Row {
++                visible: withBorder.checked
++                spacing: 6
++                DmeButton {
++                    text: (dialog.grid.inverted || "Inverted") + (dialog.inverted ? " ✓" : "")
++                    onClicked: {
++                        const turned = dialog.mapCtrl.cindersBorderInvert(dialog.slotText.map(t => dialog.ids(t)));
++                        dialog.slotText = turned.map(l => dialog.text(l));
++                        dialog.inverted = !dialog.inverted;
++                    }
++                }
++            }
++        }
++        Grid {
++            visible: dialog.mode === "wall"
++            columns: 2
++            spacing: 4
++            Text { text: "Name (Nome)"; color: "#c9d1d9" }
++            DmeTextField { id: wallName; width: 300 }
++            Text { text: "Horizontal"; color: "#c9d1d9" }
++            DmeTextField { id: wallH; width: 300; placeholderText: "1026, 1027" }
++            Text { text: "Vertical"; color: "#c9d1d9" }
++            DmeTextField { id: wallV; width: 300 }
++            Text { text: "Corner (Canto)"; color: "#c9d1d9" }
++            DmeTextField { id: wallC; width: 300; placeholderText: "empty: the horizontal piece (vazio: a peça horizontal)" }
++            Text { text: "Pole (Poste)"; color: "#c9d1d9" }
++            DmeTextField { id: wallP; width: 300 }
++        }
++        Text {
++            width: 590
++            wrapMode: Text.WordWrap
++            color: dialog.problems.length > 0 ? "#f85149" : "#c9d1d9"
++            text: dialog.problems.length > 0 ? dialog.problems.join("\n") : dialog.message
++        }
++        Row {
++            spacing: 6
++            DmeButton { text: "Check (Verificar)"; onClicked: dialog.run(false) }
++            DmeButton { text: "Save (Salvar)"; variant: "primary"; onClicked: dialog.run(true) }
++            DmeButton { text: "Close"; onClicked: dialog.close() }
++        }
++    }
++}
+diff --git a/editor/qml/dialogs/CindersCaveDialog.qml b/editor/qml/dialogs/CindersCaveDialog.qml
+new file mode 100644
+index 0000000..06fddae
+--- /dev/null
++++ b/editor/qml/dialogs/CindersCaveDialog.qml
+@@ -0,0 +1,231 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos: Tools > "Cave hunt... (Caverna...)" (editor/core/cinderscaveopts.h, O884). The noise cave of our
++// script pack with the cave options: noise or cellular automata with a fill share, a second ground and its chance,
++// the smallest and largest room kept, floors above and below. Presets with a name and an icon (built-in first, the
++// mapper's own after). Generate writes cinders_cave_run.lua into the script pack folder and runs it with the Lua
++// engine; Apply lays it at the Destination like Tools > Lua Scripts (one undo step).
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var presets: []
++    property var icons: []
++    property var pendingPatch: null
++    property string statusText: ""
++    property bool statusError: false
++
++    title: mapCtrl.cindersRuleLabel("caveHunt")
++    width: 600
++    height: 640
++    movable: true
++    modal: false
++    dim: false
++    closePolicy: Backend.luaScripts.busy ? Popup.NoAutoClose : Popup.CloseOnEscape
++
++    Settings {
++        id: saved
++        category: "cindersCave"
++        property string packDir: ""
++        property string preset: "cave"
++        property string algorithm: "automata"
++        property int width: 64
++        property int height: 48
++        property real fill: 0.45
++        property int smooth: 4
++        property string ground2: ""
++        property int ground2Chance: 15
++        property int minRoom: 4
++        property int maxRoom: 0
++        property int floorsAbove: 0
++        property int floorsBelow: 0
++        property int seed: 0
++        property string presetName: ""
++        property string presetIcon: "cave"
++    }
++    Settings {
++        id: sound
++        category: "cinders"
++        property bool generationSound: false
++    }
++
++    function form() {
++        return {packDir: saved.packDir, preset: saved.preset, algorithm: saved.algorithm, width: saved.width, height: saved.height,
++                floor: destZ.value, fill: saved.fill, smooth: saved.smooth, ground2: saved.ground2, ground2Chance: saved.ground2Chance,
++                minRoom: saved.minRoom, maxRoom: saved.maxRoom, floorsAbove: saved.floorsAbove, floorsBelow: saved.floorsBelow,
++                seed: saved.seed};
++    }
++    function loadPreset(p) {
++        const v = p.values;
++        for (const k of ["preset", "algorithm", "width", "height", "fill", "smooth", "ground2", "ground2Chance", "minRoom", "maxRoom",
++                         "floorsAbove", "floorsBelow"])
++            if (v[k] !== undefined) saved[k] = v[k];
++        saved.presetName = p.name;
++        saved.presetIcon = p.icon;
++    }
++    function refreshPresets() {
++        presets = mapCtrl.cindersPresets("cave");
++        icons = mapCtrl.cindersPresetIcons();
++    }
++
++    onOpened: { refreshPresets(); destZ.value = mapCtrl.floor; }
++    Connections {
++        target: Backend.luaScripts
++        function onFinished(result) {
++            if (!dialog.visible) return;
++            dialog.statusError = result.success !== true;
++            dialog.pendingPatch = dialog.statusError ? null : result;
++            dialog.statusText = dialog.statusError ? result.error : "Ready (Pronto): " + result.tileCount + " tiles. " + (result.log || "");
++        }
++    }
++    FolderDialog {
++        id: packPicker
++        title: "The cinders script folder (noise_terrain.lua)"
++        onAccepted: saved.packDir = Backend.fileTools.toLocalFile(selectedFolder)
++    }
++
++    contentItem: ScrollView {
++        clip: true
++        Column {
++            spacing: 6
++            padding: 12
++
++            Text { text: "Presets (Predefinições)"; color: "#c9d1d9" }
++            Flow {
++                width: 570
++                spacing: 4
++                Repeater {
++                    model: dialog.presets
++                    DmeButton {
++                        text: modelData.name
++                        ToolTip.visible: hovered
++                        ToolTip.text: modelData.icon
++                        // the preset's 12 x 12 icon, drawn from its text rows
++                        leftPadding: 22
++                        Canvas {
++                            x: 4; y: (parent.height - 12) / 2; width: 12; height: 12
++                            property var rows: modelData.iconRows
++                            onPaint: {
++                                const c = getContext("2d");
++                                c.clearRect(0, 0, 12, 12);
++                                c.fillStyle = "#c9d1d9";
++                                for (let y = 0; y < rows.length; ++y)
++                                    for (let x = 0; x < rows[y].length; ++x)
++                                        if (rows[y][x] === "#") c.fillRect(x, y, 1, 1);
++                            }
++                        }
++                        onClicked: dialog.loadPreset(modelData)
++                    }
++                }
++            }
++            Row {
++                spacing: 6
++                DmeTextField { id: presetName; width: 220; text: saved.presetName; placeholderText: "Preset name (Nome)" }
++                DmeComboBox { id: presetIcon; width: 120; model: dialog.icons; currentIndex: Math.max(0, dialog.icons.indexOf(saved.presetIcon)) }
++                DmeButton {
++                    text: "Save preset (Salvar)"
++                    onClicked: {
++                        const v = dialog.form();
++                        delete v.packDir; delete v.floor; delete v.seed;
++                        if (dialog.mapCtrl.cindersPresetSave("cave", presetName.text, presetIcon.currentText, v)) dialog.refreshPresets();
++                    }
++                }
++                DmeButton {
++                    text: "Remove (Remover)"
++                    onClicked: { if (dialog.mapCtrl.cindersPresetRemove("cave", presetName.text)) dialog.refreshPresets(); }
++                }
++            }
++            Grid {
++                columns: 4
++                columnSpacing: 8
++                rowSpacing: 4
++                Text { text: "Ground set (Conjunto)"; color: "#c9d1d9" }
++                DmeComboBox {
++                    width: 120; model: ["cave", "lava", "highland", "mire"]
++                    currentIndex: Math.max(0, model.indexOf(saved.preset)); onActivated: saved.preset = currentText
++                }
++                Text { text: "Algorithm (Algoritmo)"; color: "#c9d1d9" }
++                DmeComboBox {
++                    width: 120; model: ["automata", "noise"]
++                    currentIndex: Math.max(0, model.indexOf(saved.algorithm)); onActivated: saved.algorithm = currentText
++                }
++                Text { text: "Width (Largura)"; color: "#c9d1d9" }
++                DmeSpinBox { from: 8; to: 316; value: saved.width; onValueModified: saved.width = value }
++                Text { text: "Height (Altura)"; color: "#c9d1d9" }
++                DmeSpinBox { from: 8; to: 316; value: saved.height; onValueModified: saved.height = value }
++                Text { text: "Fill % (Preenchimento)"; color: "#c9d1d9" }
++                DmeSpinBox { from: 30; to: 70; value: Math.round(saved.fill * 100); onValueModified: saved.fill = value / 100 }
++                Text { text: "Smooth (Suavizar)"; color: "#c9d1d9" }
++                DmeSpinBox { from: 0; to: 6; value: saved.smooth; onValueModified: saved.smooth = value }
++                Text { text: "Ground 2 (Chão 2)"; color: "#c9d1d9" }
++                DmeTextField { width: 120; text: saved.ground2; placeholderText: "mud, sand..."; onEditingFinished: saved.ground2 = text }
++                Text { text: "Ground 2 chance % (Chance)"; color: "#c9d1d9" }
++                DmeSpinBox { from: 0; to: 100; value: saved.ground2Chance; onValueModified: saved.ground2Chance = value }
++                Text { text: "Min room (Sala mín.)"; color: "#c9d1d9" }
++                DmeSpinBox { from: 0; to: 5000; value: saved.minRoom; onValueModified: saved.minRoom = value }
++                Text { text: "Max room, 0 off (Sala máx.)"; color: "#c9d1d9" }
++                DmeSpinBox { from: 0; to: 100000; value: saved.maxRoom; onValueModified: saved.maxRoom = value }
++                Text { text: "Floors above (Andares acima)"; color: "#c9d1d9" }
++                DmeSpinBox { from: 0; to: 2; value: saved.floorsAbove; onValueModified: saved.floorsAbove = value }
++                Text { text: "Floors below (Andares abaixo)"; color: "#c9d1d9" }
++                DmeSpinBox { from: 0; to: 2; value: saved.floorsBelow; onValueModified: saved.floorsBelow = value }
++                Text { text: "Seed, 0 window (Semente)"; color: "#c9d1d9" }
++                DmeSpinBox { from: 0; to: 2147483647; value: saved.seed; onValueModified: saved.seed = value }
++                Text { text: "Destination (Destino) x / y / z"; color: "#c9d1d9" }
++                Row {
++                    spacing: 4
++                    DmeSpinBox { id: destX; from: 0; to: 65535; value: 1000; width: 90 }
++                    DmeSpinBox { id: destY; from: 0; to: 65535; value: 1000; width: 90 }
++                    DmeSpinBox { id: destZ; from: 0; to: 15; value: 7; width: 60 }
++                }
++            }
++            Row {
++                spacing: 6
++                Text { anchors.verticalCenter: parent.verticalCenter; width: 380; elide: Text.ElideMiddle; color: "#8b949e"; text: saved.packDir || "Script folder: next to the editor (Pasta de scripts)" }
++                DmeButton { text: "Folder... (Pasta)"; onClicked: packPicker.open() }
++            }
++            CheckBox {
++                text: dialog.mapCtrl.cindersRuleLabel("doneSound")
++                checked: sound.generationSound
++                onToggled: sound.generationSound = checked
++            }
++            Text {
++                width: 570
++                wrapMode: Text.WordWrap
++                color: dialog.statusError ? "#f85149" : "#c9d1d9"
++                text: dialog.statusText
++            }
++            Row {
++                spacing: 6
++                DmeButton {
++                    text: Backend.luaScripts.busy ? "Cancel" : "Generate (Gerar)"
++                    onClicked: {
++                        if (Backend.luaScripts.busy) { Backend.luaScripts.cancel(); return; }
++                        const r = dialog.mapCtrl.cindersCaveScript(dialog.form());
++                        dialog.pendingPatch = null;
++                        dialog.statusError = !r.success;
++                        dialog.statusText = r.success ? "Generating (Gerando)…" : r.error;
++                        if (r.success) Backend.luaScripts.run(r.path, "script", Math.max(1, saved.seed));
++                    }
++                }
++                DmeButton {
++                    text: "Apply (Aplicar)"
++                    variant: "primary"
++                    enabled: dialog.pendingPatch !== null && !Backend.luaScripts.busy
++                    onClicked: {
++                        const r = dialog.mapCtrl.applyLuaPatch(dialog.pendingPatch, destX.value, destY.value, destZ.value);
++                        dialog.statusError = r.success !== true;
++                        dialog.statusText = dialog.statusError ? r.error : "Applied " + r.tileCount + " tiles. Ctrl+Z undoes.";
++                        if (!dialog.statusError) dialog.pendingPatch = null;
++                    }
++                }
++                DmeButton { text: "Close"; enabled: !Backend.luaScripts.busy; onClicked: dialog.close() }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersBorderDesignDialogTool.qml b/editor/qml/tools/CindersBorderDesignDialogTool.qml
+new file mode 100644
+index 0000000..eaa5ff7
+--- /dev/null
++++ b/editor/qml/tools/CindersBorderDesignDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersBorderDesignDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersBorderDesignLoader.active = false)
++}
+diff --git a/editor/qml/tools/CindersCaveDialogTool.qml b/editor/qml/tools/CindersCaveDialogTool.qml
+new file mode 100644
+index 0000000..cabc1f0
+--- /dev/null
++++ b/editor/qml/tools/CindersCaveDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersCaveDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersCaveLoader.active = false)
++}
