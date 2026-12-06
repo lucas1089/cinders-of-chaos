@@ -26,7 +26,7 @@ $sections = array(
 		'<strong>Item levels and modifiers:</strong> elemental damage, absorbs, skills, critical hits, life and mana leech. Over 180 uniques with fixed, build-defining stats; some only drop from bosses.',
 		'<strong>Monster tiers:</strong> every spawn can roll Magic, Rare or Legendary, with modifiers such as <em>Blazing, Chilling, Venomous, Vampiric</em> or <em>Berserker</em>. Killing one can trigger an ambush.',
 		'<strong>Treasure goblins:</strong> a very rare, cowardly goblin that flees, blinks away and escapes 30 seconds after the first hit. Catch it in time for a hoard.',
-		'<strong>Loot filter</strong> (Hunt > Loot Filter), a loot channel with clickable item icons, loot rays for the best drops, Rarity Autoloot, autoloot, auto seller, bank and stash.',
+		'<strong>Loot filter</strong> (Hunt > Loot Filter), a loot channel with clickable item icons, loot rays for the best drops, autoloot, auto seller, bank and stash.',
 		'<strong>Loot explosion:</strong> a kill throws its loot out onto the ground around the monster, item by item. The owner rules stay: you and your party pick it up first. Beams of light mark only the rarest drops: Legendary, Divine, set pieces and uniques. Both are set in the Ground Labels window.',
 	)),
 	'crafting' => array('Crafting', array(
@@ -57,7 +57,7 @@ $sections = array(
 	'qol' => array('Quality of life', array(
 		'<strong>Combat visuals:</strong> crits, dodges and reflects get their own sprites; elemental weapon damage shows as its own coloured number.',
 		'<strong>Patch notes in the client</strong>, a server-counted <strong>hunt tracker</strong> (Hunt > Hunt Tracker), <strong>daily rewards and login streaks</strong> with titles, <strong>waystones</strong> with account upgrades, and toast notifications.',
-		'<strong>Store</strong> (Chaos Coins): outfits, mounts, wings, auras, outfit shaders and name plate frames, starter packs and bundles, store pouches, auto seller, training weapons, world buffs, name / vocation / sex change, blessings, passive tree reset. No random crafting orbs; achievement, season and class looks are never sold.',
+		'<strong>Store</strong> (Chaos Coins): outfits, mounts, wings, auras, outfit shaders and name plate frames, starter packs and bundles, store pouches, auto seller, training weapons, name / vocation / sex change, blessings, passive tree reset. Free to play: no experience, drop rate, gear power, orb or character is sold; achievement, season and class looks are never sold.',
 	)),
 );
 ?>

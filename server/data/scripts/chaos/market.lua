@@ -955,6 +955,9 @@ function MK.buy(player, d)
 		return refuse(player, MSG.realm)
 	end
 	local cur = d.cur == "coins" and "coins" or "gold"
+	if cur == "coins" and MC.coinsRefusal(cfg) then
+		return refuse(player, MC.coinsRefusal(cfg)) -- O868: gold only
+	end
 	local price = cur == "coins" and o.price_coins or o.price_gold
 	if price <= 0 then
 		return refuse(player, MSG.noCurrency)
@@ -1328,6 +1331,9 @@ end
 
 -- may a market of this realm trade in Chaos Coins? (season.lua: season markets are gold only; season_config.lua market)
 local function coinsAllowed(realm)
+	if MC.coinsRefusal(cfg) then
+		return false -- O868: no market trades in Chaos Coins (market_config.lua coinTrade)
+	end
 	if realm == MC.TESTER_REALM then
 		return false -- the testers' book trades gold only: no Chaos Coins, never real money (closed test mode, O582)
 	end
@@ -1353,6 +1359,9 @@ local function fillRefusal(player, o, t)
 	local realm = realmOf(player)
 	if MC.realmOf(o.realm, (currentSeason())) ~= realm or realmOfGuid(o.buyer_id) ~= realm then
 		return MSG.orderRealm
+	end
+	if o.currency == "coins" and MC.coinsRefusal(cfg) then
+		return MC.coinsRefusal(cfg) -- O868: a coins order left from before is closed at startup; never filled
 	end
 	if o.currency == "coins" and not coinsAllowed(realm) then
 		-- a coins order on a season market (posted before the gold-only rule): season characters take no coins
@@ -1918,12 +1927,51 @@ end
 logout:type("logout")
 logout:register()
 
+-- O868: while the market trades gold only (cfg.coinTrade false), every active offer with a coin price is cancelled (the
+-- item goes back to the seller's inbox, delivered at its next login or now when online) and every active coins order is
+-- cancelled with its escrow back on the buyer's account. Run at every startup: after the first run nothing matches, so
+-- it is idempotent; the listing fee (gold) is not refunded, like any cancel. Returns offers closed, orders closed.
+function MK.closeCoinTrade()
+	if not MC.coinsRefusal(cfg) then
+		return 0, 0
+	end
+	local offers, orders = 0, 0
+	local rows = sql(string.format("SELECT `id`, `seller_id`, `item_id`, `count`, `name` FROM `%s` WHERE `state` = 0 AND `price_coins` > 0 ORDER BY `id`",
+		T.offers), {{"id", "n"}, {"seller_id", "n"}, {"item_id", "n"}, {"count", "n"}, {"name", "s"}})
+	for _, o in ipairs(rows) do
+		if closeOffer(o.id, MC.STATE.cancelled, "cancelled", o.seller_id) then
+			offers = offers + 1
+			logRow("cancel", {offer = o.id, player = o.seller_id, item = o.item_id, count = o.count, name = o.name, text = "O868: gold only"})
+			deliverIfOnline(o.seller_id)
+		end
+	end
+	for _, o in ipairs(sql(string.format("SELECT %s FROM `%s` WHERE `state` = 0 AND `currency` = 'coins' ORDER BY `id`", ORDER_SELECT, T.orders),
+			ORDER_COLS)) do
+		local escrow = o.escrow
+		if closeOrder(o, MO.STATE.cancelled) then
+			orders = orders + 1
+			logRow("ordercancel", {offer = -o.id, player = o.buyer_id, item = o.item_id, count = o.quantity - o.filled, name = o.name,
+				currency = o.currency, amount = escrow, text = "O868: gold only"})
+			local p = Player(o.buyer_id)
+			if p then
+				MK.deliver(p)
+				sendWallet(p)
+			end
+		end
+	end
+	if offers + orders > 0 then
+		log(string.format("gold only (O868): %d coin offer(s) and %d coins order(s) closed and returned", offers, orders))
+	end
+	return offers, orders
+end
+
 local startup = GlobalEvent("ChaosMarketStartup")
 function startup.onStartup()
 	for _, q in ipairs(SCHEMA) do
 		db.query(q)
 	end
 	MK.recoverAll()
+	MK.closeCoinTrade()
 	MK.backfillIndex()
 	if not HAS_BLOB then
 		print("[Warning - Chaos market] engine patch 0017 (item:serializeAttributes) missing: listed items are copied by a key list")

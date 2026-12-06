@@ -108,14 +108,13 @@ for _, p in ipairs(problems) do print("problem: " .. p) end
 eq(#problems, 0, "shop_config.lua validates")
 
 local PARENT = {
-	["Premium & Services"] = {"Premium Time", "Chaos Pact", "Storage & Slots", "Season Pass", "Services", "XP Boosts",
-		"Blessings", "World Buffs"},
+	["Premium & Services"] = {"Premium Time", "Chaos Pact", "Storage & Slots", "Season Pass", "Services", "Blessings"},
 	["Consumables"] = {"Potions", "Runes", "Training", "Everfull Potions", "Convenience"},
 	["Cosmetics"] = {"Outfits", "Outfit Addons", "Mounts", "Wings", "Auras", "Outfit Shaders", "Footprints", "Outlines",
 		"Kill Effects", "Spell Effects", "Loot Labels", "Chat Colours", "Name Plates", "Pets", "Appearances",
 		"Portal Styles", "Hideout Decorations"}
 }
-local TOP = {Starter = true, Bundles = true, Crafting = true, ["Themed Sets"] = true, ["Founder Pack"] = true}
+local TOP = {Starter = true, Bundles = true, ["Themed Sets"] = true, ["Founder Pack"] = true}
 local byName = {}
 for _, c in ipairs(cfg.categories) do byName[c.name] = c end
 eq(#cfg.groups, 3, "three parents")
@@ -133,7 +132,11 @@ end
 local order = {}
 for i, c in ipairs(K.arrange(cfg.categories)) do order[c.name] = i end
 check(order.Starter < order.Bundles and order.Bundles < order["Premium Time"] and order["Premium Time"] < order.Potions and
-	order.Potions < order.Outfits and order.Outfits < order.Crafting, "Starter, Bundles, Premium & Services, Consumables, Cosmetics, Crafting")
+	order.Potions < order.Outfits, "Starter, Bundles, Premium & Services, Consumables, Cosmetics")
+-- O868 (owner 2026-12-05: free to play): no experience, world buffs or crafting orbs for coins
+for _, gone in ipairs({"XP Boosts", "World Buffs", "Crafting"}) do
+	eq(byName[gone], nil, "O868: no category " .. gone)
+end
 
 -- the categories of before the clean-up are gone (renamed, merged or not sold)
 for _, gone in ipairs({"Supplies", "Boosts", "Chaos Shaders", "Classes"}) do

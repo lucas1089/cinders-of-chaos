@@ -51,6 +51,11 @@ $pdo->exec("INSERT INTO chaos_shop_coins VALUES (1, 0), (2, 5000), (3, 5000), (4
 
 $now = 1800000000;
 $cfg = chaos_bazaar_config();
+$closedBz = new ChaosBazaar($db, $cfg, function () use (&$now) { return $now; }, static function (): bool { return true; });
+$closedRun = chaos_bazaar_testers_run($closedBz, $db, true, array('action' => 'state'));
+check($cfg['enabled'] === false && !$closedRun['ok'] && strpos((string)$closedRun['refused'], 'closed') !== false,
+	'O868: the shipped bazaar is closed and the bots\' door refuses');
+$cfg['enabled'] = true; // the bots' runs below test the code that stays for a bazaar that opens again
 $bz = new ChaosBazaar($db, $cfg, function () use (&$now) { return $now; }, static function (): bool { return true; });
 $run = function (array $req, bool $closed = true) use ($bz, $db) { return chaos_bazaar_testers_run($bz, $db, $closed, $req); };
 $coins = function (int $acc) use ($bz) { return $bz->coins($acc); };

@@ -1,7 +1,7 @@
 -- Chaos Pact (VIP) perks (pact_config.lua perks; rules pact_perks_core.lua; tests server/tests/pact_perks_test.lua).
 -- The Pact is the server's VIP subscription (pact.lua: days on the account, sold in the store). While it is active:
---   * +10% experience from monsters (perks.expBonus; EventCallback onGainExperience at perks.expIndex, multiplied like
---     every Chaos bonus and capped by xpcap.lua at index 85; not for season characters)
+--   * experience from monsters by perks.expBonus (EventCallback onGainExperience at perks.expIndex, capped by xpcap.lua
+--     at index 85; not for season characters): 0 since O868 (free to play, no experience sold), the callback multiplies by 1
 --   * stamina back x1.5 faster (perks.staminaRegen): offline (base regeneratestamina.lua) and on the stamina trainer
 --     tile (base trainer_tile_stamina.lua); tools/patch_base_events.py makes both ask PP.staminaMult / PP.staminaRestMs
 --   * one more loadout slot (loadouts.lua asks ChaosPactPerks.loadoutBonus) and the limits of pact_config.lua (one more

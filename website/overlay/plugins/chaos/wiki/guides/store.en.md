@@ -7,7 +7,7 @@ The game is fully playable for free. Nobody is required to donate.
 - The store is in the game, behind the Store button. Prices are in Chaos Coins, which belong to the account.
 - Chaos Coins are a thank-you for a **voluntary donation** made on the website, on the [Donate](page:coins) page, with Pix or PayPal.
 - A donation is not the purchase of a product, and Chaos Coins have no real-world value. Read the [Donation Terms](legal:donations) before you donate.
-- Chaos Coins can also be traded for gold on the market, between players.
+- **Free to play:** coins buy looks, space, slots, services and comfort. They never buy experience, drop rate, gear power, items that roll stats or characters. The market trades in gold only; coins can be given to friends as a gift.
 
 ## What the store has
 
@@ -19,16 +19,16 @@ The full list, with the type of every offer, is in the [store reference](wiki:st
 
 - **This week:** five cosmetic offers at 10% off, a new choice every Monday at 06:00 (the store counts down to it). Twelve themed appearance sets are sold only in that rotation; six more are prestige rewards of hard achievements and are never sold.
 - **Bundles:** pieces you already own are left out of a bundle and of its price; a bundle you own completely is not shown.
-- **First donation:** the first donation of an account brings **double Chaos Coins**, up to 1000 extra coins (a pack above 1000 coins gets +1000), once per account (not on the Starter Coins).
+- **First donation:** the first donation of an account brings **double Chaos Coins**, up to 1000 extra coins (a pack above 1000 coins gets +1000), once per person, whatever the account (not on the Starter Coins; a second account of the same payer gets only the base coins of the Starter Coins).
 - **Everfull Ration:** food that never runs out (Convenience), as good as the best food; it stays with you.
 - **Rune packs:** 100, 250 or 500 runes of the main attack and healing runes (fewer of Shackle), at about the rune sellers' price; what does not fit in your backpack goes to the store inbox.
-- **Loot Bag:** a bottomless bag (Convenience). While you carry it, the basic loot of your kills goes into it (Legendary and better, set pieces, uniques and cards always fly to the ground; inside an instance the bag takes them too): 255 slots, and what is in it weighs nothing. It stays yours: you keep it when you log out and get it back, empty, after a death.
-- **Auto Seller:** in the top menu, Economy > Auto Seller. "Sell all" sells what is in your Loot Bag at the NPC price, once every 30 seconds; the gold goes to your bank. Tick the rarities it may sell (Common and Uncommon by default; Magic, Rare, Legendary and Divine when you tick them). Locked items, uniques, orbs, gems and keys are never sold. The same window keeps a list of items it sells straight from your kills.
-- **Chaos Pact (VIP):** besides more storage and 5 Pact Marks a day, while it lasts: +10% experience from monsters, stamina back 1.5 times faster (offline and on the stamina trainer), one more loadout slot, the Auto Seller, a chat colour, a cosmetic every month and a Pactbound name plate frame. The Pact window shows the experience the +10% gave you this month. You are warned 3 days and 1 day before it ends.
+- **Loot Bag:** a bag that holds the loot when your backpack is full (Convenience): 500 slots, and what is in it weighs nothing. Legendary and better, set pieces, uniques and cards always fly to the ground. It stays yours: you keep it when you log out and get it back, empty, after a death.
+- **Auto Seller:** in the top menu, Economy > Auto Seller. "Sell all" sells what is in your Loot Bag at the NPC price, once every 30 seconds; the gold goes to your bank. Tick the rarities it may sell (Common and Uncommon by default; Magic, Rare, Legendary and Divine when you tick them). Locked items, uniques, orbs, gems and keys are never sold. Selling straight from your kills is free for everybody, through the "sell" route of the Loot Filter.
+- **Chaos Pact (VIP):** besides more storage and 5 Pact Marks a day, while it lasts: stamina back 1.5 times faster (offline and on the stamina trainer), one more loadout slot, the Auto Seller, a chat colour, a cosmetic every month and a Pactbound name plate frame. The Pact gives no experience: the game is free to play. You are warned 3 days and 1 day before it ends.
 - **Pacto Completo:** the Chaos Pact and Premium together, 30, 90 or 180 days, cheaper than buying both. It is the first offer of Premium & Services.
 - **Pact Marks:** 5 a day while the Pact runs, claimed in the Pact window. They buy a few cosmetics from the shelf in that window and nothing else: never coins, boosts or supplies.
 - **All Blessings:** the price follows your level (60 coins up to level 200, 100 up to level 500, 150 above).
-- **Second character:** the Loot Bag, the pouches, the Everfull Ration, the Auto Seller, Rarity Autoloot and the Everfull potion tiers cost half for a character when another character of your account already has them.
+- **Second character:** the Loot Bag, the pouches, the Everfull Ration, the Auto Seller and the Everfull potion tiers cost half for a character when another character of your account already has them.
 - **Lasting Exercise weapons:** two a week for the whole account.
 
 ## Season Pass
@@ -50,14 +50,9 @@ The full list, with the type of every offer, is in the [store reference](wiki:st
 
 ## Character Bazaar
 
-On the [Character Bazaar](page:bazaar) players sell characters to players for Chaos Coins.
+The Character Bazaar is closed: the game is free to play and characters are not sold. Every open auction was cancelled, every held bid went back to its bidder and every listed character can log in again.
 
-- **Selling:** list a character with a minimum bid, an optional buyout price and a duration of 1 to 7 days. The character must be logged out and cannot log in while it is listed. You can cancel only before the first bid.
-- **Cannot be listed:** season characters, Hardcore and Self-Found characters, guild leaders and vice-leaders, staff characters, characters with an open player report, and characters of a banned account or of an account with a donation chargeback.
-- **Bidding:** your bid is taken from your Chaos Coins at once and held. If someone outbids you, the coins come back at once. A bid in the last minutes moves the end a little. A bid at the buyout price ends the auction at once. You need a free character slot.
-- **The end:** the character moves to the winner's account (it leaves its guild), and the seller gets the price less the house fee shown on the Bazaar page. With no bid, the character simply comes back.
-- The account e-mail is told when a character is listed, sold or cancelled. Staff can cancel an auction (every bid goes back), for example after a report of a real-money trade, which stays forbidden.
-- Selling or buying characters for real money outside the Bazaar is against the [rules](/page.php?p=rules).
+- Selling or buying characters, for real money or for Chaos Coins, is against the [rules](/page.php?p=rules).
 
 ## Good to know
 

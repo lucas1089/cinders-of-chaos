@@ -252,6 +252,14 @@ local cfg = {
 	purchaseEffect = CONST_ME_FIREWORK_YELLOW,
 	-- the parent categories, in no particular order (a parent stands where its first subcategory is); icon as a
 	-- category's. A parent sells nothing itself and is shown only while one of its subcategories has an offer.
+	-- retired store unlocks (O868, from O869: the loot filter's "sell" route and its rows replace Rarity Autoloot): no
+	-- longer sold; a character that bought one (its storage 1) gets the price it paid back in Chaos Coins once, at its next
+	-- login (shop.lua Shop.refundRetired; the purchase log's price, `refund` when no row is found), and the storage becomes
+	-- -2 (refunded). A Pact-lent one (2) was taken back by pact_perks.lua and is not paid.
+	retiredUnlocks = {
+		{unlock = "rarityAutoloot", storage = "shopRarityAutoloot", offerKey = "unlock:rarityAutoloot", refund = 300,
+			name = "Rarity Autoloot"}
+	},
 	groups = {
 		{name = P_PREMIUM, icon = {item = 16101}},
 		{name = P_CONSUMABLES, icon = {item = 7590, count = 100}},
@@ -351,26 +359,16 @@ local cfg = {
 					description = "Refunds every passive tree and Paragon point at once, without the gold cost of the normal resets."}
 			}
 		},
-		{
-			-- the Boosts category of before, split in two on 2026-10-21 (store clean-up): the potions here, the
-			-- blessings in Blessings below (the offer keys did not change)
-			name = "XP Boosts", parent = P_PREMIUM, icon = {item = 28095},
-			offers = {
-				-- the Stamina Refill (40 coins, the whole 42 h at once) was removed on 2026-10-15: paying to farm longer at full
-				-- loot. Nobody holds a refill (the service filled the stamina at purchase); a gift of it still queued for an
-				-- offline character is refunded to the sender at delivery (shop.lua: "It is no longer sold."). The
-				-- "stamina" service handler stays in shop_services.lua, unused. Low stamina now halves the loot instead of
-				-- zeroing it and regenerates x2 offline (catchup.lua).
-				-- the Stamina Extension (8 coins, +2 h) was removed on 2026-10-15 as well (owner rule "follow your
-				-- recommendations"); owned ones keep working, the level 100 kit (newplayer_config.lua) still gives two
-				-- weekly limits (O140): 4 singles + 2 packs of 5 = at most 14 hours of x2 a week and account (the only experience
-				-- boost the store sells without a cap; docs/PRICES.md, tools/store_model.lua --check)
-				{kind = "item", id = 28095, count = 1, cost = 50, weeklyLimit = 4, seasonBlocked = true, name = "Double Experience Potion",
-					description = "1 hour of double experience per potion (Character > Character Info). Not for season characters. 4 per week."},
-				{kind = "item", id = 28095, count = 5, cost = 225, weeklyLimit = 2, seasonBlocked = true, name = "5 Double Experience Potions",
-					description = "Five hours of double experience, one potion at a time. 2 per week."}
-			}
-		},
+		-- the XP Boosts category (Double Experience Potion, 1 and 5) was removed by O868 (owner 2026-12-05: free to play, no
+		-- experience sold). The potion stays a drop and a reward (bounty, invasions, events, roulettes); owned potions keep
+		-- working, a gift of one still queued is refunded at delivery ("It is no longer sold."). Of the category before:
+		-- the Stamina Refill (40 coins, the whole 42 h at once) was removed on 2026-10-15: paying to farm longer at full
+		-- loot. Nobody holds a refill (the service filled the stamina at purchase); a gift of it still queued for an
+		-- offline character is refunded to the sender at delivery (shop.lua: "It is no longer sold."). The
+		-- "stamina" service handler stays in shop_services.lua, unused. Low stamina now halves the loot instead of
+		-- zeroing it and regenerates x2 offline (catchup.lua).
+		-- the Stamina Extension (8 coins, +2 h) was removed on 2026-10-15 as well (owner rule "follow your
+		-- recommendations"); owned ones keep working, the level 100 kit (newplayer_config.lua) still gives two.
 		{
 			name = "Blessings", parent = P_PREMIUM, icon = {item = 11260},
 			offers = {
@@ -390,19 +388,9 @@ local cfg = {
 					description = "This character keeps all five blessings for good: they come back after every death. 300 coins up to level 200, 500 up to level 500, 750 above. Once per character. Not for season characters."}
 			}
 		},
-		{
-			name = "World Buffs", parent = P_PREMIUM, icon = {item = 2128},
-			offers = {
-				{kind = "service", service = "worldBuff", buff = "xp", icon = 7440, cost = 300, name = "World Experience",
-					description = "+25% experience for every standard (not season) character for 1 hour. Stacks up to 3 hours."},
-				{kind = "service", service = "worldBuff", buff = "loot", icon = 2148, iconCount = 100, cost = 300, name = "World Loot",
-					description = "+25% Chaos loot and an extra loot roll for every standard (not season) character, 1 hour. Up to 3 hours."},
-				{kind = "service", service = "worldBuff", buff = "skill", icon = 7443, cost = 250, name = "World Training",
-					description = "+25% skill and magic level training for every standard (not season) character for 1 hour. Up to 3 hours."},
-				{kind = "service", service = "worldBuff", buff = "hunt", icon = 2153, cost = 300, name = "World Hunt",
-					description = "Magic and rare monsters appear 50% more often everywhere, for everyone, for 1 hour. Up to 3 hours."}
-			}
-		},
+		-- the World Buffs category (World Experience, Loot, Training, Hunt) was removed by O868 (owner 2026-12-05: no experience,
+		-- drop rate or training sold). The world buffs themselves stay for events and rewards (chaos_constants.lua worldBuffs,
+		-- shop_services.lua worldBuff); a gift of one still queued is refunded at delivery ("It is no longer sold.").
 		-- the "Classes" category (Necromancer, Monk, Templar at 500 coins each) was removed on 2026-10-15 (owner rule
 		-- "follow your recommendations"): classes are earned by play only, free for the account at level 200
 		-- (class_unlocks_core.lua). Nobody had bought one yet.
@@ -480,7 +468,7 @@ local cfg = {
 				-- scrolls bought earlier keep working (shop_services.lua)
 				-- store pouches (pouches.lua, pouches_config.lua): items, one of each per character, store-bound
 				{kind = "service", service = "pouch", accountDiscount = 50, pouch = "loot", icon = 32081, cost = 250, name = "Loot Bag",
-					description = "Bottomless, store-bound: the basics of your loot go in, 255 slots, no weight. The Auto Seller sells it. Legendary and better, set pieces, uniques and cards always fly to the ground. In an instance it takes them too."},
+					description = "Store-bound, no weight: holds the loot when your backpack is full, 500 slots. The Auto Seller sells it. Legendary and better, set pieces, uniques and cards always fly to the ground."},
 				{kind = "service", service = "pouch", accountDiscount = 50, pouch = "orbs", icon = 32082, cost = 200, name = "Orbs Pouch",
 					description = "100 slots, store-bound. Collects orbs, whetstones, rune shards and gems while carried (no gems with a Gem Pouch)."},
 				{kind = "service", service = "pouch", accountDiscount = 50, pouch = "keys", icon = 32083, cost = 150, name = "Rift Key Pouch",
@@ -495,10 +483,10 @@ local cfg = {
 				-- price decided 2026-10-14 (docs/PRICES.md)
 				{kind = "service", service = "storeFood", accountDiscount = 50, icon = 32084, cost = 100, name = "Everfull Ration",
 					description = "Food that never runs out: 12 minutes of regeneration a bite, like the best food, until you are full. Store-bound."},
-				{kind = "unlock", unlock = "autoSeller", accountDiscount = 50, icon = 2160, iconCount = 100, cost = 400, name = "Auto Seller",
-					description = "Permanent: loot on your auto-sell list (Economy > Auto Seller) is sold at NPC prices, gold to your bank."},
-				{kind = "unlock", unlock = "rarityAutoloot", accountDiscount = 50, icon = 2472, cost = 300, name = "Rarity Autoloot",
-					description = "Permanent: autoloot by rarity in the Loot Filter, up to Rare: take good gear, leave junk. Legendary and better, set pieces, uniques and cards always fly to the ground."},
+				-- O868 (from O869): selling on a kill is free through the loot filter's "sell" route, so the Auto Seller only
+				-- sells the Loot Bag on a timer by tiers: 400 -> 200 coins. Rarity Autoloot is retired (retiredUnlocks above).
+				{kind = "unlock", unlock = "autoSeller", accountDiscount = 50, icon = 2160, iconCount = 100, cost = 200, name = "Auto Seller",
+					description = "Permanent: sells the Loot Bag on a timer, by the rarity tiers you pick, at NPC prices, gold to your bank."},
 				{kind = "item", id = 2365, count = 1, cost = 50, name = "Backpack of Holding", description = "A backpack with more room than any other."}
 			}
 		},
@@ -723,18 +711,10 @@ local cfg = {
 			-- each set is sold only the weeks the "This week" rotation shows it
 			name = "Themed Sets", rotationOnly = true, icon = {item = 2160}, offers = THEME_OFFERS
 		},
-		-- ================================================================== Crafting (a top category)
-		{
-			-- deterministic crafting only (data/lib/chaos_orbs.lua): the orbs with a random result (Upheaval, Fate,
-			-- Awakening, Gilding, Erasure, Unmaking, Sockets, Grafting, Tempering, Reforging) are not sold. Weekly
-			-- per-account limits (storefront.weekHour)
-			name = "Crafting", icon = {item = 32256},
-			offers = {
-				{kind = "item", id = 32256, count = 10, cost = 20, weeklyLimit = 5, name = "10 Whetstones", description = "Each Whetstone adds 1% quality to an item with modifiers (up to 20%, 30% from Divine rarity). 5 per week."},
-				{kind = "item", id = 32253, count = 1, cost = 25, weeklyLimit = 3, name = "Orb of Excision", description = "Removes the modifier you choose at the crafting bench. 3 per week."},
-				{kind = "item", id = 32252, count = 1, cost = 30, weeklyLimit = 3, name = "Orb of Binding", description = "Binds one modifier: the orbs that change modifiers leave it alone. 3 per week."}
-			}
-		}
+		-- the Crafting category (10 Whetstones, Orb of Excision, Orb of Binding) was removed by O868 (owner 2026-12-05: free to
+		-- play, only customization and quality of life are paid): crafting materials change gear power, so they come from play
+		-- only (monster loot, salvage, the roulettes, rewards). Copies already owned stay; a gift of them still queued for an
+		-- offline character is refunded to the sender at delivery (shop.lua: "It is no longer sold.").
 	}
 }
 

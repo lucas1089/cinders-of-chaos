@@ -719,14 +719,15 @@ P.features = {
 	{key = "pact", title = {"Chaos Pact", "Chaos Pact"}, window = "game_pact",
 		values = function(C, H)
 			local P, K = C.pact.pact, C.pact.perks
-			return {days = P.days, xp = H.round(K.expBonus * 100), stam = K.staminaRegen, marks = P.dailyMarks}
+			return {days = P.days, stam = K.staminaRegen, marks = P.dailyMarks} -- O868: no xp (perks.expBonus is 0)
 		end,
 		what = {"The server's monthly membership, bought with Chaos Coins: comfort and looks.",
 			"A assinatura mensal do servidor, comprada com Chaos Coins: conforto e visuais."},
-		who = {"Every account. One purchase gives {days} days; more purchases add time. The experience bonus does not reach season characters.",
-			"Toda conta. Uma compra dá {days} dias; mais compras somam tempo. O bônus de experiência não vale para personagens de temporada."},
-		drops = {"While it runs: +{xp}% experience from monsters, stamina comes back x{stam} faster, more storage and room, and {marks} Pact Marks a day for looks.",
-			"Enquanto estiver ativo: +{xp}% de experiência dos monstros, a stamina volta x{stam} mais rápido, mais espaço e depósito, e {marks} Pact Marks por dia para visuais."},
+		who = {"Every account. One purchase gives {days} days; more purchases add time.",
+			"Toda conta. Uma compra dá {days} dias; mais compras somam tempo."},
+		-- O868 (free to play): the Pact gives no experience
+		drops = {"While it runs: stamina comes back x{stam} faster, more storage and room, and {marks} Pact Marks a day for looks. No experience: the game is free to play.",
+			"Enquanto estiver ativo: a stamina volta x{stam} mais rápido, mais espaço e depósito, e {marks} Pact Marks por dia para visuais. Sem experiência: o jogo é gratuito."},
 		often = {"Claim the Marks in this window once a day while the Pact runs; a missed day is not paid later.",
 			"Pegue as Marks nesta janela uma vez por dia enquanto o Pact estiver ativo; um dia perdido não é pago depois."}},
 

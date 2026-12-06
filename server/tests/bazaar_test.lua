@@ -17,6 +17,7 @@ local function eq(a, b, m)
 end
 
 -- ---------------------------------------------------------------- config and rules
+eq(cfg.enabled, false, "O868: the shipped bazaar is closed (no character sales)")
 local problems = B.validate(cfg)
 for _, p in ipairs(problems) do
 	print("problem: " .. p)
@@ -93,6 +94,10 @@ local function newPlayer(guid, group)
 	return p
 end
 dofile("data/scripts/chaos/bazaar.lua")
+Chaos.bazaarConfig.enabled = false
+eq(events.ChaosBazaarLogin.onLogin(newPlayer(1)), true, "O868: closed, nobody is locked")
+-- the lock below is tested with the switch on (the code stays for a bazaar that opens again)
+Chaos.bazaarConfig.enabled = true
 local login = events.ChaosBazaarLogin.onLogin
 globals.ChaosBazaarStartup.onStartup()
 eq(#queries, 3, "three tables created at startup")

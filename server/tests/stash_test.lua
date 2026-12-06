@@ -65,7 +65,11 @@ end
 eq(K.affinity(cfg, "orbs").tab, 101, "Orbs keeps tab id 101 (rows of before)")
 eq(K.affinity(cfg, "gems").tab, 102, "Gems keeps tab id 102")
 eq(K.affinity(cfg, "keys").tab, 103, "Keys keeps tab id 103")
-eq(cfg.slots.free, 30, "O316: the free room is one tab of 30 slots") eq(cfg.generalTabs, 1, "O316: one general tab")
+eq(cfg.slots.free, 75, "O868: the free room is one tab of 75 slots") eq(cfg.generalTabs, 1, "O316: one general tab")
+eq(K.view(cfg, {}).slots, 75, "O868: 75 free slots for everybody")
+eq(K.view(cfg, {packs = 20}).slots, 575, "O868: 20 expansions on top: 575 slots")
+-- the room rules below were written with the free tab of O316 (30 entries); the arithmetic is the same at 75
+cfg.slots.free = 30
 eq(K.affinity(cfg, "supplies").extra, "stashSupplies", "Supplies is bought now")
 eq(K.affinity(cfg, "supplies").free, nil, "Supplies is no longer free")
 eq(K.affinity(cfg, "products").pact, nil, "Products is no longer lent by the Pact")
@@ -825,7 +829,8 @@ Chaos.stashConfig.toDepot.enabled = false
 Chaos.stashConfig.depot.migrate = true
 -- the generic engine tests below run on the room of before O316 (4 general tabs of 100, an owned Supplies tab); the
 -- O316 numbers (one tab of 30, bought tabs only) have their own section after them
-local R316 = {slots = Chaos.stashConfig.slots.free, general = Chaos.stashConfig.generalTabs}
+eq(Chaos.stashConfig.slots.free, 75, "O868: the engine reads the free tab of 75")
+local R316 = {slots = 30, general = Chaos.stashConfig.generalTabs} -- the O316 section runs with its free tab of 30 (75 since O868)
 Chaos.stashConfig.slots.free, Chaos.stashConfig.generalTabs = 100, 4
 ChaosPact = {limit = function() return 0 end, state = function() return {extras = {stashSupplies = 1}} end,
 	active = function() return false end}

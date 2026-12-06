@@ -3,6 +3,7 @@
 --   ChaosMarketCore.fee(cfg, gold, coins)                    listing fee in gold
 --   ChaosMarketCore.tax(cfg, currency, price)                tax, net (what the seller receives)
 --   ChaosMarketCore.checkPrices(cfg, gold, coins, days)      normalized prices + days, or nil and the refusal
+--   ChaosMarketCore.coinsRefusal(cfg)                        nil while the market takes Chaos Coins, else why not (O868)
 --   ChaosMarketCore.itemRefusal(info, cfg)                   why an item cannot be listed (nil = it can)
 --   ChaosMarketCore.realmOf(storedRealm, currentSeason)      the market an offer is on (0 = standard)
 --   ChaosMarketCore.browseQuery(filter, realm, now, cfg, esc, season, known)  WHERE / ORDER BY of a Browse page
@@ -60,14 +61,26 @@ function C.tax(cfg, currency, price)
 	return tax, price - tax
 end
 
+-- O868: the market trades gold only while cfg.coinTrade is false (market_config.lua); nil = coins are taken
+function C.coinsRefusal(cfg)
+	if cfg.coinTrade == false then
+		return (cfg.messages and cfg.messages.goldOnly) or "The market trades in gold only."
+	end
+	return nil
+end
+
 -- gold / coins: 0 or nil = not sold for it; at least one price. Returns gold, coins, days or nil, refusal
 function C.checkPrices(cfg, gold, coins, days)
 	gold, coins = int(gold) or 0, int(coins) or 0
 	if gold < 0 or coins < 0 then
 		return nil, "Prices cannot be negative."
 	end
+	local goldOnly = C.coinsRefusal(cfg)
+	if goldOnly and coins > 0 then
+		return nil, goldOnly
+	end
 	if gold == 0 and coins == 0 then
-		return nil, "Set a price in gold, in Chaos Coins or in both."
+		return nil, goldOnly and "Set a price in gold." or "Set a price in gold, in Chaos Coins or in both."
 	end
 	local pg, pc = cfg.price.gold, cfg.price.coins
 	if gold > 0 and (gold < pg.min or gold > pg.max) then

@@ -7,7 +7,7 @@ O jogo é totalmente jogável de graça. Ninguém é obrigado a doar.
 - A loja fica dentro do jogo, no botão Store. Os preços são em Chaos Coins, que pertencem à conta.
 - Chaos Coins são um agradecimento por uma **doação voluntária** feita no site, na página [Doar](page:coins), por Pix ou PayPal.
 - Uma doação não é a compra de um produto e as Chaos Coins não têm valor no mundo real. Leia os [Termos de Doação](legal:donations) antes de doar.
-- Chaos Coins também podem ser trocadas por ouro no mercado, entre jogadores.
+- **Jogo gratuito:** coins compram visuais, espaço, vagas, serviços e conforto. Nunca compram experiência, taxa de drop, poder de equipamento, itens que rolam atributos ou personagens. O mercado negocia só em ouro; coins podem ser dadas de presente a amigos.
 
 ## O que tem na loja
 
@@ -22,13 +22,13 @@ A lista completa, com o tipo de cada oferta, está na [referência da loja](wiki
 - **Primeira doação:** a primeira doação de cada conta traz **o dobro de Chaos Coins**, até 1000 coins extras (um pacote acima de 1000 coins ganha +1000), uma vez por conta (não no Starter Coins).
 - **Everfull Ration:** uma comida que nunca acaba (Convenience), tão boa quanto a melhor comida; ela fica sempre com você.
 - **Pacotes de runas:** 100, 250 ou 500 runas das principais runas de ataque e de cura (menos de Shackle), por mais ou menos o preço dos vendedores de runas; o que não couber na mochila vai para a caixa de entrada da loja.
-- **Loot Bag:** uma bolsa sem fundo (Convenience). Enquanto você a carrega, o loot básico das suas mortes vai para ela (Lendário ou melhor, peças de set, únicos e cartas sempre voam para o chão; dentro de uma instância a bolsa também os guarda): 255 espaços, e o que está nela não pesa nada. Ela é sua: fica com você ao deslogar e volta, vazia, depois de uma morte.
-- **Auto Seller:** no menu do topo, Economy > Auto Seller. "Sell all" vende o que está na sua Loot Bag pelo preço dos NPCs, uma vez a cada 30 segundos; o ouro vai para o banco. Marque as raridades que ele pode vender (Comum e Incomum por padrão; Mágica, Rara, Lendária e Divina quando você marcar). Itens travados, únicos, orbes, gemas e chaves nunca são vendidos. A mesma janela guarda uma lista de itens que ele vende direto das suas mortes.
-- **Chaos Pact (VIP):** além de mais espaço e 5 Pact Marks por dia, enquanto durar: +10% de experiência de monstros, stamina volta 1,5 vez mais rápido (offline e no treinador de stamina), um slot de loadout a mais, o Auto Seller, uma cor de nome no chat, um cosmético por mês e uma moldura de nome Pactbound. A janela do Pact mostra a experiência que o +10% te deu neste mês. Você é avisado 3 dias e 1 dia antes de acabar.
+- **Loot Bag:** uma bolsa que guarda o loot quando a sua mochila está cheia (Convenience): 500 espaços, e o que está nela não pesa nada. Lendário ou melhor, peças de set, únicos e cartas sempre voam para o chão. Ela é sua: fica com você ao deslogar e volta, vazia, depois de uma morte.
+- **Auto Seller:** no menu do topo, Economy > Auto Seller. "Sell all" vende o que está na sua Loot Bag pelo preço dos NPCs, uma vez a cada 30 segundos; o ouro vai para o banco. Marque as raridades que ele pode vender (Comum e Incomum por padrão; Mágica, Rara, Lendária e Divina quando você marcar). Itens travados, únicos, orbes, gemas e chaves nunca são vendidos. Vender direto das suas mortes é grátis para todos, pela rota "sell" do Loot Filter.
+- **Chaos Pact (VIP):** além de mais espaço e 5 Pact Marks por dia, enquanto durar: stamina volta 1,5 vez mais rápido (offline e no treinador de stamina), um slot de loadout a mais, o Auto Seller, uma cor de nome no chat, um cosmético por mês e uma moldura de nome Pactbound. O Pact não dá experiência: o jogo é gratuito. Você é avisado 3 dias e 1 dia antes de acabar.
 - **Pacto Completo:** o Chaos Pact e o Premium juntos, por 30, 90 ou 180 dias, mais barato que comprar os dois. É a primeira oferta de Premium & Services.
 - **Pact Marks:** 5 por dia enquanto o Pact durar, resgatados na janela do Pact. Compram alguns cosméticos da prateleira dessa janela e mais nada: nunca coins, bônus ou suprimentos.
 - **All Blessings:** o preço segue o seu level (60 coins até o level 200, 100 até o level 500, 150 acima).
-- **Segundo personagem:** a Loot Bag, as bolsas, a Everfull Ration, o Auto Seller, o Rarity Autoloot e os níveis das Everfull potions custam metade para um personagem quando outro personagem da sua conta já os tem.
+- **Segundo personagem:** a Loot Bag, as bolsas, a Everfull Ration, o Auto Seller e os níveis das Everfull potions custam metade para um personagem quando outro personagem da sua conta já os tem.
 - **Armas Lasting Exercise:** duas por semana para a conta toda.
 
 ## Season Pass
@@ -50,14 +50,9 @@ A lista completa, com o tipo de cada oferta, está na [referência da loja](wiki
 
 ## Bazar de Personagens
 
-No [Bazar de Personagens](page:bazaar) jogadores vendem personagens para jogadores por Chaos Coins.
+O Bazar de Personagens está fechado: o jogo é gratuito e personagens não são vendidos. Todo leilão aberto foi cancelado, todo lance guardado voltou para quem deu o lance e todo personagem anunciado pode logar de novo.
 
-- **Vender:** anuncie um personagem com um lance mínimo, um preço de compra imediata opcional e uma duração de 1 a 7 dias. O personagem precisa estar deslogado e não pode logar enquanto está anunciado. Você só pode cancelar antes do primeiro lance.
-- **Não podem ser anunciados:** personagens de temporada, Hardcore e Self-Found, líderes e vice-líderes de guilda, personagens da equipe, personagens com denúncia aberta, e personagens de conta banida ou com estorno de doação.
-- **Lances:** seu lance sai das suas Chaos Coins na hora e fica guardado. Se alguém cobrir seu lance, as coins voltam na hora. Um lance nos últimos minutos adia um pouco o fim. Um lance no preço de compra imediata encerra o leilão na hora. Você precisa de um espaço livre de personagem.
-- **O fim:** o personagem passa para a conta do vencedor (e sai da guilda), e o vendedor recebe o preço menos a taxa da casa mostrada na página do Bazar. Sem lance, o personagem simplesmente volta.
-- O e-mail da conta é avisado quando um personagem é anunciado, vendido ou cancelado. A equipe pode cancelar um leilão (todos os lances voltam), por exemplo depois de uma denúncia de venda por dinheiro real, que continua proibida.
-- Vender ou comprar personagens por dinheiro real fora do Bazar é contra as [regras](/page.php?p=rules).
+- Vender ou comprar personagens, por dinheiro real ou por Chaos Coins, é contra as [regras](/page.php?p=rules).
 
 ## Boas práticas
 

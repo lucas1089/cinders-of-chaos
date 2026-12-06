@@ -394,10 +394,10 @@
 		"siege.when": "Saturday 20:00",
 		"siege.whenPt": "sábado às 20:00",
 		"spell.count": 172,
-		"store.categories": 40,
+		"store.categories": 37,
 		"store.cosmetic": 638,
-		"store.offers": 780,
-		"store.service": 40,
+		"store.offers": 770,
+		"store.service": 39,
 		"store.unlockCost": 0,
 		"support.count": 20,
 		"support.sockets": 3,
@@ -39884,8 +39884,7 @@
 								[
 									"Salvage bonus",
 									"Salvaging gear with a rarity sometimes gives a whole orb (0.5%-3% per item by rarity); 1.4% of those are this one."
-								],
-								["Store", "1 for 30 Chaos Coins, 3 a week per account."]
+								]
 							]
 						}
 					],
@@ -39925,8 +39924,7 @@
 								[
 									"Salvage bonus",
 									"Salvaging gear with a rarity sometimes gives a whole orb (0.5%-3% per item by rarity); 2.1% of those are this one."
-								],
-								["Store", "1 for 25 Chaos Coins, 3 a week per account."]
+								]
 							]
 						}
 					],
@@ -40044,7 +40042,6 @@
 									"Salvage bonus",
 									"Salvaging gear with a rarity sometimes gives a whole orb (0.5%-3% per item by rarity); 9.7% of those are this one."
 								],
-								["Store", "10 for 20 Chaos Coins, 5 a week per account."],
 								["Bounty chest", "5 in every weekly bounty chest (4 contracts in a week)."]
 							]
 						}
@@ -52303,14 +52300,12 @@
 								["Storage & Slots", "15", "50-400", "Account storage"],
 								["Season Pass", "4", "500-2500", "Season pass"],
 								["Services", "5", "100-400", "Service"],
-								["XP Boosts", "2", "50-225", "Boost"],
 								["Blessings", "2", "60-300", "Boost, Service"],
-								["World Buffs", "4", "250-300", "Boost"],
 								["Potions", "18", "15-189", "Consumable item"],
 								["Runes", "29", "3-32", "Consumable item"],
 								["Training", "18", "25-450", "Consumable item"],
 								["Everfull Potions", "10", "20-70", "Service"],
-								["Convenience", "9", "50-400", "Convenience"],
+								["Convenience", "8", "50-250", "Convenience"],
 								["Outfits", "60", "300-750", "Cosmetic"],
 								["Costumes", "6", "300", "Cosmetic"],
 								["Outfit Addons", "9", "150", "Cosmetic"],
@@ -52333,8 +52328,7 @@
 								["Appearances", "9", "300-400", "Cosmetic"],
 								["Portal Styles", "6", "250-300", "Cosmetic"],
 								["Hideout Decorations", "9", "80-300", "Cosmetic"],
-								["Themed Sets", "12", "250-350", "Cosmetic"],
-								["Crafting", "3", "20-30", "Crafting item"]
+								["Themed Sets", "12", "250-350", "Cosmetic"]
 							],
 							"links": [
 								"store:1",
@@ -52373,10 +52367,7 @@
 								"store:35",
 								"store:36",
 								"store:37",
-								"store:38",
-								"store:39",
-								"store:40",
-								"store:41"
+								"store:38"
 							]
 						},
 						{
@@ -52386,14 +52377,13 @@
 							"rows": [
 								["Cosmetic", "638"],
 								["Pet (small abilities)", "7"],
-								["Convenience", "9"],
+								["Convenience", "8"],
 								["Service", "16"],
 								["Account storage", "15"],
 								["Chaos Pact", "1"],
 								["Season pass", "4"],
-								["Boost", "7"],
+								["Boost", "1"],
 								["Consumable item", "65"],
-								["Crafting item", "3"],
 								["Premium time", "3"],
 								["Bundle", "12"]
 							]
@@ -52517,19 +52507,19 @@
 									"Pacto Completo (30 days)",
 									"499",
 									"Bundle",
-									"Chaos Pact: +10% XP, stamina x1.5, remote stash, +25 slots, Auto Seller, 5 Marks a day. Premium: x1.5 XP on green stamina, premium outfits, mounts, houses, offline training."
+									"Chaos Pact: stamina x1.5, remote stash, +25 slots, Auto Seller, 5 Marks a day. Premium: premium outfits, mounts, houses, offline training."
 								],
 								[
 									"Pacto Completo (90 days)",
 									"1350",
 									"Bundle",
-									"Chaos Pact: +10% XP, stamina x1.5, remote stash, +25 slots, Auto Seller, 5 Marks a day. Premium: x1.5 XP on green stamina, premium outfits, mounts, houses, offline training."
+									"Chaos Pact: stamina x1.5, remote stash, +25 slots, Auto Seller, 5 Marks a day. Premium: premium outfits, mounts, houses, offline training."
 								],
 								[
 									"Pacto Completo (180 days)",
 									"2500",
 									"Bundle",
-									"Chaos Pact: +10% XP, stamina x1.5, remote stash, +25 slots, Auto Seller, 5 Marks a day. Premium: x1.5 XP on green stamina, premium outfits, mounts, houses, offline training."
+									"Chaos Pact: stamina x1.5, remote stash, +25 slots, Auto Seller, 5 Marks a day. Premium: premium outfits, mounts, houses, offline training."
 								]
 							],
 							"sprites": [{"item": 16101}, {"item": 16101}, {"item": 16101}]
@@ -52575,7 +52565,7 @@
 									"Chaos Pact (30 days)",
 									"299",
 									"Chaos Pact",
-									"30 days: +10% XP, stamina x1.5, remote stash, +25 slots, Auto Seller, cosmetics."
+									"30 days: stamina x1.5, remote stash, +25 slots, Auto Seller, cosmetics."
 								]
 							],
 							"sprites": [{"item": 16101}]
@@ -52802,37 +52792,6 @@
 				},
 				{
 					"id": "store:10",
-					"name": "XP Boosts",
-					"sub": "2 offers, 50-225 coins. Boost.",
-					"color": "#ff70c0",
-					"group": "category",
-					"sections": [
-						{"h": "Category", "p": ["2 offers, 50-225 Chaos Coins. Boost."]},
-						{
-							"h": "Offers",
-							"cols": ["Offer", "Coins", "Type", "What it is"],
-							"w": [24, 10, 16, 50],
-							"rows": [
-								[
-									"Double Experience Potion",
-									"50",
-									"Boost",
-									"1 hour of double experience per potion (Character > Character Info). Not for season characters. 4 per week. (4 a week, not for season characters)"
-								],
-								[
-									"5 Double Experience Potions",
-									"225",
-									"Boost",
-									"Five hours of double experience, one potion at a time. 2 per week. (2 a week, not for season characters)"
-								]
-							],
-							"sprites": [{"item": 28095}, {"item": 28095}]
-						}
-					],
-					"icon": "wiki/i/k-light-arrowup.png"
-				},
-				{
-					"id": "store:11",
 					"name": "Blessings",
 					"sub": "2 offers, 60-300 coins. Boost, Service.",
 					"color": "#ff70c0",
@@ -52863,50 +52822,7 @@
 					"icon": "wiki/i/k-holy-shield.png"
 				},
 				{
-					"id": "store:12",
-					"name": "World Buffs",
-					"sub": "4 offers, 250-300 coins. Boost.",
-					"color": "#ff70c0",
-					"group": "category",
-					"sections": [
-						{"h": "Category", "p": ["4 offers, 250-300 Chaos Coins. Boost."]},
-						{
-							"h": "Offers",
-							"cols": ["Offer", "Coins", "Type", "What it is"],
-							"w": [24, 10, 16, 50],
-							"rows": [
-								[
-									"World Experience",
-									"300",
-									"Boost",
-									"+25% experience for every standard (not season) character for 1 hour. Stacks up to 3 hours."
-								],
-								[
-									"World Loot",
-									"300",
-									"Boost",
-									"+25% Chaos loot and an extra loot roll for every standard (not season) character, 1 hour. Up to 3 hours."
-								],
-								[
-									"World Training",
-									"250",
-									"Boost",
-									"+25% skill and magic level training for every standard (not season) character for 1 hour. Up to 3 hours."
-								],
-								[
-									"World Hunt",
-									"300",
-									"Boost",
-									"Magic and rare monsters appear 50% more often everywhere, for everyone, for 1 hour. Up to 3 hours."
-								]
-							],
-							"sprites": [{"item": 7440}, {"item": 2148}, {"item": 7443}, {"item": 2153}]
-						}
-					],
-					"icon": "wiki/i/k-holy-burst.png"
-				},
-				{
-					"id": "store:13",
+					"id": "store:11",
 					"name": "Potions",
 					"sub": "18 offers, 15-189 coins. Consumable item.",
 					"color": "#ff70c0",
@@ -53047,7 +52963,7 @@
 					"icon": "wiki/i/k-blood-drop.png"
 				},
 				{
-					"id": "store:14",
+					"id": "store:12",
 					"name": "Runes",
 					"sub": "29 offers, 3-32 coins. Consumable item.",
 					"color": "#ff70c0",
@@ -53220,7 +53136,7 @@
 					"icon": "wiki/i/k-arcane-burst.png"
 				},
 				{
-					"id": "store:15",
+					"id": "store:13",
 					"name": "Training",
 					"sub": "18 offers, 25-450 coins. Consumable item.",
 					"color": "#ff70c0",
@@ -53366,7 +53282,7 @@
 					"icon": "wiki/i/k-steel-sword.png"
 				},
 				{
-					"id": "store:16",
+					"id": "store:14",
 					"name": "Everfull Potions",
 					"sub": "10 offers, 20-70 coins. Service.",
 					"color": "#ff70c0",
@@ -53456,13 +53372,13 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:17",
+					"id": "store:15",
 					"name": "Convenience",
-					"sub": "9 offers, 50-400 coins. Convenience.",
+					"sub": "8 offers, 50-250 coins. Convenience.",
 					"color": "#ff70c0",
 					"group": "category",
 					"sections": [
-						{"h": "Category", "p": ["9 offers, 50-400 Chaos Coins. Convenience."]},
+						{"h": "Category", "p": ["8 offers, 50-250 Chaos Coins. Convenience."]},
 						{
 							"h": "Offers",
 							"cols": ["Offer", "Coins", "Type", "What it is"],
@@ -53472,7 +53388,7 @@
 									"Loot Bag",
 									"250",
 									"Convenience",
-									"Bottomless, store-bound: the basics of your loot go in, 255 slots, no weight. The Auto Seller sells it. Legendary and better, set pieces, uniques and cards always fly to the ground. In an instance it takes them too."
+									"Store-bound, no weight: holds the loot when your backpack is full, 500 slots. The Auto Seller sells it. Legendary and better, set pieces, uniques and cards always fly to the ground."
 								],
 								[
 									"Orbs Pouch",
@@ -53506,15 +53422,9 @@
 								],
 								[
 									"Auto Seller",
-									"400",
+									"200",
 									"Convenience",
-									"Permanent: loot on your auto-sell list (Economy > Auto Seller) is sold at NPC prices, gold to your bank."
-								],
-								[
-									"Rarity Autoloot",
-									"300",
-									"Convenience",
-									"Permanent: autoloot by rarity in the Loot Filter, up to Rare: take good gear, leave junk. Legendary and better, set pieces, uniques and cards always fly to the ground."
+									"Permanent: sells the Loot Bag on a timer, by the rarity tiers you pick, at NPC prices, gold to your bank."
 								],
 								[
 									"Backpack of Holding",
@@ -53531,7 +53441,6 @@
 								{"item": 32096},
 								{"item": 32084},
 								{"item": 2160},
-								{"item": 2472},
 								{"item": 2365}
 							]
 						}
@@ -53539,7 +53448,7 @@
 					"icon": "wiki/i/top-autoloot.png"
 				},
 				{
-					"id": "store:18",
+					"id": "store:16",
 					"name": "Outfits",
 					"sub": "60 offers, 300-750 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -53979,7 +53888,7 @@
 					"icon": "wiki/i/k-arcane-hood.png"
 				},
 				{
-					"id": "store:19",
+					"id": "store:17",
 					"name": "Costumes",
 					"sub": "6 offers, 300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -54041,7 +53950,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:20",
+					"id": "store:18",
 					"name": "Outfit Addons",
 					"sub": "9 offers, 150 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -54124,7 +54033,7 @@
 					"icon": "wiki/i/k-holy-hood.png"
 				},
 				{
-					"id": "store:21",
+					"id": "store:19",
 					"name": "Mounts",
 					"sub": "125 offers, 350-690 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -54659,7 +54568,7 @@
 					"icon": "wiki/i/k-nature-paw.png"
 				},
 				{
-					"id": "store:22",
+					"id": "store:20",
 					"name": "Wings",
 					"sub": "101 offers, 200-350 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -54676,7 +54585,7 @@
 					"icon": "wiki/i/k-holy-arrowup.png"
 				},
 				{
-					"id": "store:23",
+					"id": "store:21",
 					"name": "Auras",
 					"sub": "24 offers, 150-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -54691,7 +54600,7 @@
 					"icon": "wiki/i/k-light-ring.png"
 				},
 				{
-					"id": "store:24",
+					"id": "store:22",
 					"name": "Head Accessories",
 					"sub": "88 offers, 150-200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -54706,7 +54615,7 @@
 					"icon": "wiki/i/k-holy-burst.png"
 				},
 				{
-					"id": "store:25",
+					"id": "store:23",
 					"name": "Capes",
 					"sub": "87 offers, 200-250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -54721,7 +54630,7 @@
 					"icon": "wiki/i/k-arcane-hood.png"
 				},
 				{
-					"id": "store:26",
+					"id": "store:24",
 					"name": "Outfit Shaders",
 					"sub": "22 offers, 120-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -54815,7 +54724,7 @@
 					"icon": "wiki/i/k-arcane-swirl.png"
 				},
 				{
-					"id": "store:27",
+					"id": "store:25",
 					"name": "Footprints",
 					"sub": "9 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -54898,7 +54807,7 @@
 					"icon": "wiki/i/k-ember-kick.png"
 				},
 				{
-					"id": "store:28",
+					"id": "store:26",
 					"name": "Outlines",
 					"sub": "9 offers, 250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -54981,7 +54890,7 @@
 					"icon": "wiki/i/k-light-shield.png"
 				},
 				{
-					"id": "store:29",
+					"id": "store:27",
 					"name": "Level-up Effects",
 					"sub": "5 offers, 150-250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55030,7 +54939,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:30",
+					"id": "store:28",
 					"name": "Rare Loot Effects",
 					"sub": "5 offers, 150-250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55079,7 +54988,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:31",
+					"id": "store:29",
 					"name": "Kill Effects",
 					"sub": "4 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55122,7 +55031,7 @@
 					"icon": "wiki/i/k-blood-skull.png"
 				},
 				{
-					"id": "store:32",
+					"id": "store:30",
 					"name": "Spell Effects",
 					"sub": "26 offers, 250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55324,7 +55233,7 @@
 					"icon": "wiki/i/k-fire-burst.png"
 				},
 				{
-					"id": "store:33",
+					"id": "store:31",
 					"name": "Loot Labels",
 					"sub": "4 offers, 150 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55367,7 +55276,7 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
-					"id": "store:34",
+					"id": "store:32",
 					"name": "Chat Colours",
 					"sub": "5 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55416,7 +55325,7 @@
 					"icon": "wiki/i/top-console.png"
 				},
 				{
-					"id": "store:35",
+					"id": "store:33",
 					"name": "Name Plates",
 					"sub": "13 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55527,7 +55436,7 @@
 					"icon": "wiki/i/k-steel-banner.png"
 				},
 				{
-					"id": "store:36",
+					"id": "store:34",
 					"name": "Pets",
 					"sub": "7 offers, 400 coins. Pet (small abilities).",
 					"color": "#ff70c0",
@@ -55596,7 +55505,7 @@
 					"icon": "wiki/i/k-nature-fang.png"
 				},
 				{
-					"id": "store:37",
+					"id": "store:35",
 					"name": "Appearances",
 					"sub": "9 offers, 300-400 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55679,7 +55588,7 @@
 					"icon": "wiki/i/k-arcane-twin.png"
 				},
 				{
-					"id": "store:38",
+					"id": "store:36",
 					"name": "Portal Styles",
 					"sub": "6 offers, 250-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55741,7 +55650,7 @@
 					"icon": "wiki/i/k-arcane-gate.png"
 				},
 				{
-					"id": "store:39",
+					"id": "store:37",
 					"name": "Hideout Decorations",
 					"sub": "9 offers, 80-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55824,7 +55733,7 @@
 					"icon": "wiki/i/k-ember-banner.png"
 				},
 				{
-					"id": "store:40",
+					"id": "store:38",
 					"name": "Themed Sets",
 					"sub": "12 offers, 250-350 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55926,43 +55835,6 @@
 						}
 					],
 					"icon": "wiki/i/top-vip.png"
-				},
-				{
-					"id": "store:41",
-					"name": "Crafting",
-					"sub": "3 offers, 20-30 coins. Crafting item.",
-					"color": "#ff70c0",
-					"group": "category",
-					"sections": [
-						{"h": "Category", "p": ["3 offers, 20-30 Chaos Coins. Crafting item."]},
-						{
-							"h": "Offers",
-							"cols": ["Offer", "Coins", "Type", "What it is"],
-							"w": [24, 10, 16, 50],
-							"rows": [
-								[
-									"10 Whetstones",
-									"20",
-									"Crafting item",
-									"Each Whetstone adds 1% quality to an item with modifiers (up to 20%, 30% from Divine rarity). 5 per week. (5 a week)"
-								],
-								[
-									"Orb of Excision",
-									"25",
-									"Crafting item",
-									"Removes the modifier you choose at the crafting bench. 3 per week. (3 a week)"
-								],
-								[
-									"Orb of Binding",
-									"30",
-									"Crafting item",
-									"Binds one modifier: the orbs that change modifiers leave it alone. 3 per week. (3 a week)"
-								]
-							],
-							"sprites": [{"item": 32256}, {"item": 32253}, {"item": 32252}]
-						}
-					],
-					"icon": "wiki/i/k-steel-hammer.png"
 				}
 			],
 			"banner": "wiki/hero/tab-store.webp",

@@ -32,7 +32,7 @@ require_once __DIR__ . '/pay/Db.php';
 
 /** bazaar_config.lua's plain numbers (comments stripped; the defaults below when the file is not readable). */
 function chaos_bazaar_config(): array {
-	$defaults = array('enabled' => true, 'feePct' => 8, 'minDays' => 1, 'maxDays' => 7, 'minPrice' => 100, 'maxPrice' => 1000000,
+	$defaults = array('enabled' => false, 'feePct' => 8, 'minDays' => 1, 'maxDays' => 7, 'minPrice' => 100, 'maxPrice' => 1000000,
 		'minStepPct' => 5, 'minStep' => 10, 'minLevel' => 50, 'maxActivePerAccount' => 2, 'maxBidsPerAccountHour' => 20,
 		'snipeMinutes' => 5, 'chargebackDays' => 180, 'adminGroup' => 5);
 	if (!function_exists('chaos_read_server_file')) {
@@ -416,6 +416,9 @@ final class ChaosBazaar {
 	/** Returns [ok, message]. A bid at or over the buyout buys the character at the buyout price. */
 	public function bid(int $accountId, int $listingId, int $amount, string $ip = ''): array {
 		$c = $this->cfg;
+		if (empty($c['enabled'])) {
+			return array(false, 'The Character Bazaar is closed.'); // O868: no character sales; open auctions are closed by settleDue
+		}
 		$l = $this->listing($listingId);
 		$now = $this->now();
 		if (!$l || $l['status'] !== 'active' || (int)$l['ends_at'] <= $now) {
@@ -518,8 +521,12 @@ final class ChaosBazaar {
 	}
 
 	// ------------------------------------------------------------------ end of an auction
-	/** Every active listing whose end has passed: expire or sell. Returns the number settled. */
+	/** Every active listing whose end has passed: expire or sell. Returns the number settled. A closed bazaar (O868) cancels
+	 * every open auction instead and gives every held bid back (closeAll). */
 	public function settleDue(): int {
+		if (empty($this->cfg['enabled'])) {
+			return $this->closeAll();
+		}
 		$n = 0;
 		foreach ($this->db->rows("SELECT `id` FROM `chaos_bazaar_listings` WHERE (`status` = 'active' AND `ends_at` <= ?) OR `status` = 'settling' ORDER BY `id` LIMIT 50;", [$this->now()]) as $r) {
 			$n += $this->settle((int)$r['id']) ? 1 : 0;
@@ -632,6 +639,30 @@ final class ChaosBazaar {
 				$this->log($listingId, (int)$b['account_id'], 0, 'refund', (string)(int)$b['escrow']);
 				$n++;
 			}
+		}
+		return $n;
+	}
+
+	/**
+	 * O868 (owner 2026-12-05: free to play, characters are not sold): the bazaar is closed (bazaar_config.lua enabled = false).
+	 * Every open listing (active or settling) is cancelled, every held bid goes back to its bidder (refundAll), the seller
+	 * and the leading bidder are told, and the character logs in again. A cancelled listing is never touched again, so a
+	 * second run finds nothing (idempotent). Returns the number of listings closed.
+	 */
+	public function closeAll(): int {
+		$n = 0;
+		foreach ($this->db->rows("SELECT * FROM `chaos_bazaar_listings` WHERE `status` IN ('active', 'settling') ORDER BY `id` LIMIT 200;") as $l) {
+			if ($this->db->exec("UPDATE `chaos_bazaar_listings` SET `status` = 'cancelled', `reason` = ?, `settled_at` = ? WHERE `id` = ? AND `status` = ?;",
+					['closed: no character sales', $this->now(), (int)$l['id'], $l['status']]) !== 1) {
+				continue;
+			}
+			$refunds = $this->refundAll((int)$l['id']);
+			$this->log((int)$l['id'], 0, (int)$l['player_id'], 'cancel', sprintf('bazaar closed (O868); %d bid(s) refunded', $refunds));
+			$this->notify((int)$l['seller_account_id'], 'auction cancelled', sprintf('The Character Bazaar is closed: characters are no longer sold. The auction of %s was cancelled and the character can log in again.', $l['player_name']));
+			if ((int)$l['bidder_account_id'] > 0) {
+				$this->notify((int)$l['bidder_account_id'], 'auction cancelled', sprintf('The Character Bazaar is closed: the auction of %s was cancelled. Your Chaos Coins are back on your account.', $l['player_name']));
+			}
+			$n++;
 		}
 		return $n;
 	}

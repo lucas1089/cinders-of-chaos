@@ -25,13 +25,23 @@ return {
 	-- no item of the store may sell to an NPC for more than this many gold per coin it cost (half a coin's gold: no coin -> gold loop)
 	maxSellGoldPerCoin = 500,
 
+	-- no power for coins (O868, owner 2026-12-05: "o jogo é gratuito"; only customization and quality of life are paid,
+	-- nothing pay-to-win). tools/store_model.lua --check refuses any offer, bundle part, Starter / Founder pack part or Pact
+	-- perk below. Until O868 the store sold the Double Experience Potion (14 h of x2 a week), the world buffs (xp / loot /
+	-- skill +25%, hunt +50%) and the Pact gave +10% experience; they are drops and prizes now, or gone.
 	boosts = {
-		xpPotion = {itemId = 28095, maxHoursPerWeek = 14},   -- 4 singles + 2 packs of 5, hours of x2 per account and week
-		xpPackMaxDiscountPct = 15,
-		worldBuffMaxBonus = {xp = 0.25, loot = 0.25, skill = 0.25, hunt = 0.5},
-		worldBuffMaxCapMinutes = 180,
-		worldBuffMaxSpreadPct = 25,                           -- the hourly prices of xp / loot / skill differ at most this much
-		xpCapMax = 4.0                                        -- xpcap_config.lua cap: every bonus together
+		forbiddenItems = {
+			[28095] = "the Double Experience Potion (experience)",
+			[32256] = "the Whetstone (gear power)",
+			[32253] = "the Orb of Excision (changes item stats)",
+			[32252] = "the Orb of Binding (changes item stats)"
+		},
+		forbidOrbsPouchItems = true,  -- and every crafting orb, gem shard and rune shard of pouches_config.lua orbIds
+		forbiddenServices = {worldBuff = "experience, loot or skill for the whole world"},
+		pactExpBonusMax = 0,          -- pact_config.lua perks.expBonus
+		petEconomyAbilities = {"goldFind", "itemFind"}, -- no pet species or ability may give gold or item find
+		exerciseCeilingPerHour = 50,  -- exercise weapons: coins per hunting hour saved at most (the potion's old price, O868)
+		xpCapMax = 4.0                -- xpcap_config.lua cap: every bonus the game itself gives, together
 	},
 
 	services = {
@@ -68,9 +78,10 @@ return {
 	-- it (checked with goldPerCoin), and a whole line (health, mana or spirit) costs at most maxLineCoins in all.
 	-- Nothing a tier gives is for sale to an NPC (no coin -> gold loop).
 	everfull = {maxLineCoins = 200},
-	-- the stash (O316): the free tab is 30 entries; Stash Slot Expansions (pact_config.lua store, stash_config.lua slots) grow it,
+	-- the stash (O316): the free tab is freeSlots entries (30 until O868, 75 since: free to play); Stash Slot Expansions (pact_config.lua store, stash_config.lua slots) grow it,
 	-- the affinity tabs (100 entries each) are bought one by one. tools/store_model.lua --check holds the prices to these.
 	stash = {
+		freeSlots = 75,                             -- O868: one free tab of 75 (stash_config.lua slots.free), never fewer
 		minCoinsPerSlot = 1, maxCoinsPerSlot = 3,   -- an expansion, per slot it adds
 		maxPackDiscountPct = 15,                    -- the pack of expansions against the same number bought singly
 		maxFullCapCoins = 1200,                     -- all expansions up to the cap bought singly

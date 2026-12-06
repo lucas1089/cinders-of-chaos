@@ -7,8 +7,14 @@
 --
 -- Nothing here creates power: a character changes owner with what it has, paid with Chaos Coins that already exist
 -- (the buyer's coins go to the seller, less the house fee, which leaves the economy).
+--
+-- O868 (owner 2026-12-05: free to play, only customization and quality of life are paid): characters are no longer sold.
+-- enabled = false closes the bazaar: the website lists and takes no bid (bazaar_lib.php), its clock cancels every open
+-- auction and gives every held bid back (ChaosBazaar::settleDue -> closeAll), the page says the bazaar is closed, the
+-- client menu and the site's sitemap no longer link it, and the game locks no character (bazaar.lua). The code stays,
+-- tested with the switch on.
 return {
-	enabled = true,
+	enabled = false,
 
 	-- the house fee in % of the final price, a coin sink (decided 2026-10-14, owner delegated, top of the approved 5-10
 	-- range; docs/PRICES.md)

@@ -336,8 +336,7 @@ local CATEGORY = {
 	["Depot Tabs"] = true, -- depot_config.lua: account room (service pactExtra, as Storage & Slots), while sold
 	["Themed Sets"] = true, -- chaos_theme_art.lua appearance sets (weekly rotation only): looks only
 	-- the Chaos shaders are in Outfit Shaders since 2026-10-21; Supplies is Potions, Boosts is XP Boosts and Blessings
-	["Starter"] = false, ["Crafting"] = false, ["Potions"] = false, ["XP Boosts"] = false, ["Blessings"] = false,
-	["World Buffs"] = false,
+	["Starter"] = false, ["Potions"] = false, ["Blessings"] = false, -- O868: Crafting, XP Boosts and World Buffs not sold
 	["Convenience"] = false, ["Everfull Potions"] = false, ["Training"] = false, ["Pets"] = false, ["Services"] = "mixed",
 	["Runes"] = false -- the rune packs: items
 }

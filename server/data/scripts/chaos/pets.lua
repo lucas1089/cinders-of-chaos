@@ -8,9 +8,9 @@
 -- from the owner's kills and has two small abilities (pets_config.lua `abilities`). Everything it does is done here:
 --   think (cfg.thinkMs)   leash, rest (protection zone, banned zone, other summons), Mend, Ward, Spark Aura
 --   kill event            pet XP; pet drops (rolled for every kill of the character, pet out or not)
---   onDropLoot 2          Gold Sniffer (more coins in the corpse)        } corpses the owner owns
+--   onDropLoot 2          Gold Sniffer (gone since O868: worth 0)          } corpses the owner owns
 --   onDropLoot 2.45       Fetch (coins of corpses near the pet -> bank)  } (hunt tracker reads at 1.9 / 2.4)
---   loot.lua              Treasure Sense: ChaosPets.itemFind(player) is added to the item find of the Chaos loot layer
+--   loot.lua              Treasure Sense (gone since O868: 0): ChaosPets.itemFind(player) is added to the item find of the Chaos loot layer
 --   healthchange          Ward: less damage from monsters while it lasts
 --   death                 the pet flees: dismissed, cfg.deathCooldown before it can be called again
 --   login / logout        rows loaded / saved; the pet that was out at logout comes back after the login

@@ -33,6 +33,8 @@ return {
 		-- one-time starter pack: 250 coins and 250 more for a little more than a small pack
 		{key = "starter", name = "Starter Coins", coins = 250, bonusCoins = 250, usdCents = 298, once = true, starter = true}
 	},
+	-- O868: once per payer (shop.lua payerOrderCount: chaos_pay_payers, the salted payer hash of the donation service), the
+	-- Starter pack's bonus too; without that table, once per account
 	firstPurchase = {bonusPct = 100, maxBonus = 1000},
 
 	-- Donations from the client store and the website (shop_payments.lua, website/README.md "Donations").

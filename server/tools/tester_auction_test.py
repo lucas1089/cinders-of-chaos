@@ -49,6 +49,7 @@ class Rng:
 # ---------------------------------------------------------------- the bazaar's numbers
 R = TA.bazaar_rules()
 eq(R['source'], 'data/scripts/chaos/bazaar_config.lua', 'the rules come from the server file')
+eq(R['enabled'], False, 'O868: the shipped bazaar is closed')
 eq((R['fee_pct'], R['min_price'], R['min_step'], R['min_step_pct'], R['min_level']), (10, 100, 10, 5, 50), 'bazaar_config numbers')
 eq(TA.bazaar_rules('/nonexistent/x.lua')['source'], TA.STOCK_BAZAAR['source'], 'a missing file: the stock numbers, named')
 with tempfile.TemporaryDirectory() as d:
@@ -425,8 +426,11 @@ BOTS = {}
 saved = {}
 real = {k: getattr(T, k) for k in ('bazaar_call', 'bazaar_cli', 'sql_rows_try', 'sql_try', 'spare_entries', 'load_state', 'save_state')}
 real_probe = T.TesterBot.auction_probe
+real_rules = TA.bazaar_rules
 asyncio.sleep = _yield
 try:
+    # the bots' bazaar run is tested with the bazaar open (the code stays for a bazaar that opens again; O868 closed it)
+    TA.bazaar_rules = lambda path=None: dict(real_rules(path) if path else real_rules(), enabled=True)
     T.ONLINE.clear()
     T.PARTY_BUSY.clear()
     probes = []
@@ -596,7 +600,17 @@ try:
     A.args.walk = True
     text = '\n'.join(TA.report_lines(res.d['auction']))
     ok('sold 1' in text and 'Bazaar and auctions (O815)' in text, 'the report section')
+    # O868: the bazaar closed: a bot runs no ring and no auction, and the report says why
+    TA.bazaar_rules = real_rules
+    res_closed = T.Results(3)
+    Bc = mk(9, 'Tester Iii', 'trader')
+    Bc.results = res_closed
+    eq(asyncio.run(Bc.auction_bazaar()), None, 'O868: no auction while the bazaar is closed')
+    hc = T.auction_hub(res_closed)
+    ok(hc.stats.get('site') is False and 'closed' in (hc.stats.get('site_why') or ''), 'O868: the run says the bazaar is closed')
+    ok(hc.ring_failed and not hc.ring, 'O868: no ring made')
 finally:
+    TA.bazaar_rules = real_rules
     asyncio.sleep = _real_sleep
     for k, v in real.items():
         setattr(T, k, v)

@@ -33,7 +33,7 @@ for _, s in ipairs(cfg.species) do
 		eq(cfg.store[src.store], s.key, "store map of " .. s.key)
 		-- no new power for coins: a store pet has one of the ability pairs of the first two store pets
 		local pair = table.concat(s.abilities, "+")
-		assert(pair == "mend+ward" or pair == "goldFind+itemFind", "store pet abilities " .. s.key .. ": " .. pair)
+		assert(pair == "mend+ward" or pair == "fetch+mend", "store pet abilities " .. s.key .. ": " .. pair)
 	end
 end
 -- the store pets and the boss pets (exclusives_config.lua drops; a boss pet never drops from monsters)
@@ -110,9 +110,16 @@ eq(K.killXp(nil, cfg), 0)
 eq(K.abilityValue("mend", 1, 100, cfg), 4)
 eq(K.abilityValue("mend", 50, 100, cfg), 7.9)
 eq(K.abilityValue("ward", 50, 100, cfg), 11.9)
-eq(K.abilityValue("goldFind", 1, 1, cfg), 2)
-eq(K.abilityValue("goldFind", 50, 1, cfg), 6.9)
-eq(K.abilityValue("itemFind", 50, 1, cfg), 5.9)
+-- O868: no economy stat on a pet: Gold Sniffer and Treasure Sense are gone, worth 0, and no species carries one
+eq(cfg.abilities.goldFind, nil, "O868: no gold find ability")
+eq(cfg.abilities.itemFind, nil, "O868: no item find ability")
+eq(K.abilityValue("goldFind", 50, 1, cfg), 0, "O868: gold find worth 0")
+eq(K.abilityValue("itemFind", 50, 1, cfg), 0, "O868: item find worth 0")
+for _, s in ipairs(cfg.species) do
+	for _, a in ipairs(s.abilities) do
+		assert(a ~= "goldFind" and a ~= "itemFind", "O868: an economy ability on " .. s.key)
+	end
+end
 eq(K.abilityValue("fetch", 1, 1, cfg), 3)
 eq(K.abilityValue("fetch", 50, 1, cfg), 5)
 eq(K.abilityValue("nope", 50, 1, cfg), 0)

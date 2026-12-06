@@ -50,7 +50,7 @@ return {
 	classSummons = {"War Wolf", "Risen Skeleton", "Lich Shade", "Bone Golem", "Cinder Effigy", "Reliquary Warden"},
 
 	-- where pets may go: "banned" = sent home and cannot be summoned there; "utility" = out, but only the utility
-	-- abilities (gold find, item find, fetch) work; anything else = everything works
+	-- ability (fetch) works; anything else = everything works
 	zones = {
 		arena = "banned", -- ranked PvP arena (ChaosArena.isInside)
 		siege = "banned", -- guild siege (ChaosSiege.isInside)
@@ -74,10 +74,9 @@ return {
 		-- owner level x levelFactor + L x petFactor, +/- spread (owner 300 / pet 50: ~275 every 2 s; owner 1000 / pet 50: ~450)
 		aura = {name = "Spark Aura", kind = "combat", levelFactor = 0.25, petFactor = 4, interval = 2, targets = 3, spread = 0.2,
 			desc = "Every 2 seconds, hits up to 3 monsters next to the pet for about %s damage of its element."},
-		goldFind = {name = "Gold Sniffer", kind = "utility", base = 2, perLevel = 0.1,
-			desc = "+%s%% gold coins in the corpses of your kills."},
-		itemFind = {name = "Treasure Sense", kind = "utility", base = 1, perLevel = 0.1,
-			desc = "+%s%% item find (extra rolls, rarity, uniques)."},
+		-- O868 (owner 2026-12-05: free to play, no economy stat on a pet): Gold Sniffer (+gold coins) and Treasure Sense (+item
+		-- find) are gone; every species that had one carries Mend, Ward or Fetch instead (below). pets.lua still asks for
+		-- "goldFind" / "itemFind" (loot.lua ChaosPets.itemFind): an ability not in this table is worth 0 (K.abilityValue).
 		fetch = {name = "Fetch", kind = "utility", base = 3, perLevel = 0.05,
 			desc = "Carries the gold coins of your kills within %s squares straight to your bank."}
 	},
@@ -91,8 +90,8 @@ return {
 	-- a drop from listed monsters needs only a kill that gives the owner experience; store = the store unlock key (shop_config.lua "Pets");
 	-- achievement = the achievement id (achievements_data.lua), account-wide like achievements; boss = the boss's name:
 	-- a rare personal boss drop, unlocked for the account by exclusives.lua (exclusives_config.lua) and given to each
-	-- of its characters). Store pets reuse the ability pairs of the first two store pets (Mend + Ward, Gold Sniffer +
-	-- Treasure Sense): no new power for coins.
+	-- of its characters). Store pets have Mend + Ward or Fetch + Mend (a heal and the gold carried to the bank): no
+	-- economy stat and no new power for coins (O868).
 	species = {
 		{key = "ember_whelp", name = "Ember Whelp", monster = "Ember Whelp", look = 272, element = "fire",
 			abilities = {"aura", "ward"},
@@ -103,7 +102,7 @@ return {
 			source = {drop = {chance = 1 / 2500, monsters = {"frost dragon", "frost dragon hatchling", "ice dragon", "elite ice dragon"}}},
 			how = "Rare drop from frost dragons (1 in 2,500 kills)."},
 		{key = "duskwing", name = "Duskwing", monster = "Duskwing", look = 122, element = "death",
-			abilities = {"fetch", "goldFind"},
+			abilities = {"fetch", "mend"},
 			source = {drop = {chance = 1 / 20000, tierMult = {magic = 2, rare = 4, legendary = 8, boss = 10}}},
 			how = "Very rare drop from any monster (1 in 20,000 kills; more often from magic, rare and legendary ones)."},
 		{key = "lantern_wisp", name = "Lantern Wisp", monster = "Lantern Wisp", look = 294, element = "holy",
@@ -111,7 +110,7 @@ return {
 			source = {store = "petLanternWisp"},
 			how = "Store (Pets): 400 Chaos Coins."},
 		{key = "hoarder_squirrel", name = "Hoarder Squirrel", monster = "Hoarder Squirrel", look = 274, element = "earth",
-			abilities = {"goldFind", "itemFind"},
+			abilities = {"fetch", "mend"},
 			source = {store = "petHoarderSquirrel"},
 			how = "Store (Pets): 400 Chaos Coins."},
 		{key = "ash_cat", name = "Ash Cat", monster = "Ash Cat", look = 276, element = "fire",
@@ -119,11 +118,11 @@ return {
 			source = {achievement = "bounty_25"},
 			how = "Achievement: Hired Blade (complete 25 bounty contracts)."},
 		{key = "gilded_goblin", name = "Gilded Goblin", monster = "Gilded Goblin", look = 61, element = "physical",
-			abilities = {"goldFind", "fetch"},
+			abilities = {"fetch", "ward"},
 			source = {achievement = "goblin_10"},
 			how = "Achievement: Greed Is Good (slay 10 Treasure Goblins)."},
 		{key = "riftling", name = "Riftling", monster = "Riftling", look = 232, element = "death",
-			abilities = {"itemFind", "aura"},
+			abilities = {"ward", "aura"},
 			source = {achievement = "rift_t5"},
 			how = "Achievement: Deeper Wounds (seal a tier 5 rift)."},
 		-- the second set of store pets (creature looks of the base pair)
@@ -132,7 +131,7 @@ return {
 			source = {store = "petEmberParrot"},
 			how = "Store (Pets): 400 Chaos Coins."},
 		{key = "rime_penguin", name = "Rime Penguin", monster = "Rime Penguin", look = 250, element = "ice",
-			abilities = {"goldFind", "itemFind"},
+			abilities = {"fetch", "mend"},
 			source = {store = "petRimePenguin"},
 			how = "Store (Pets): 400 Chaos Coins."},
 		{key = "ashen_hare", name = "Ashen Hare", monster = "Ashen Hare", look = 262, element = "holy",
@@ -140,7 +139,7 @@ return {
 			source = {store = "petAshenHare"},
 			how = "Store (Pets): 400 Chaos Coins."},
 		{key = "bog_frog", name = "Bog Frog", monster = "Pet Bog Frog", look = 224, element = "earth",
-			abilities = {"goldFind", "itemFind"},
+			abilities = {"fetch", "mend"},
 			source = {store = "petBogFrog"},
 			how = "Store (Pets): 400 Chaos Coins."},
 		{key = "dusk_moth", name = "Dusk Moth", monster = "Dusk Moth", look = duskMothLook, element = "death",
@@ -149,11 +148,11 @@ return {
 			how = "Store (Pets): 400 Chaos Coins."},
 		-- boss drops (exclusives_config.lua bosses; never sold)
 		{key = "rotling", name = "Rotling", monster = "Rotling", look = 314, element = "earth",
-			abilities = {"goldFind", "fetch"},
+			abilities = {"fetch", "aura"},
 			source = {boss = "The Rotmother"},
 			how = "Boss: The Rotmother (rare drop, whole account)."},
 		{key = "ashweaver", name = "Ashweaver Spiderling", monster = "Ashweaver Spiderling", look = 350, element = "death",
-			abilities = {"itemFind", "mend"},
+			abilities = {"ward", "mend"},
 			source = {boss = "the Ashen Sepulchre's wardens"},
 			how = "Boss: the Ashen Sepulchre's first four bosses (rare drop, whole account)."}
 	},
