@@ -28208,7 +28208,9 @@ before, except the three examples with the opt-in fields: highland_hunt, hollowg
   below, the footprint is mountain ground (the cliff face, not walkable) and the gravel pieces lie on the ring round it
   (the cliff foot, blocking, as the generator's rock edges are). One floor up, the footprint again with the ground that
   lay under it; its outer ring is mountain (the lip) and the gravel pieces lie inside the lip. The rest of the top is
-  walkable. A height 2 tier stands 5 tiles inside the lower footprint (`LEDGE` 4): mountain on the lower top, its own
+  walkable. O894: the cells the top hides on the floor below (one tile up and left of the footprint: under the north and
+  west lip) are mountain too, so the cliff foot runs round them and the lip's north and west edges meet the floor below
+  in view with the gravel edge, as the faces do on the south and east (see "Lip borders (O894)"). A height 2 tier stands 5 tiles inside the lower footprint (`LEDGE` 4): mountain on the lower top, its own
   lip one floor further up. Every border piece round a changed tile is laid again by our rule (`map_tile_rules.border_pieces`,
   every higher family, lower ones first), so a grass edge next to the cliff stays right.
 - **Ramps.** Our stair brush of O740: the stone stairs 3687 on the floor below lead up to the tile north of the stairs
@@ -28245,10 +28247,10 @@ before, except the three examples with the opt-in fields: highland_hunt, hollowg
   (walls and roofs, not cliffs); a plateau over z 8 or deeper stays at z 8 or deeper (a cave never rises into the
   ground floor), one at the surface stays at z 0 or deeper; zones of floor 1 only, never the boss room.
 - **Example.** `tools/areaplan/examples/highland_hunt.json` (Greyspur Heights, forest, 124 x 96, levels 80-180, seed
-  74411). Three ragged room zones of 34 x 28, 36 x 30 and 34 x 28. Measured (O745): the ridge plateau (height 1,
+  74411). Three ragged room zones of 34 x 28, 36 x 30 and 34 x 28. Measured (O894): the ridge plateau (height 1,
   footprint 248, 134 walkable on top, 2 ramps north, 60 steps from the entry), the crags plateau (height 2, footprint
-  326, 61 and 33 walkable, 4 ramps: 3 north and a west one to its upper tier, 108 steps), the tor plateau (height 2,
-  footprint 297, 57 and 24 walkable, 3 ramps north, 72 steps). Decoration on the tops: 22 pieces on the ridge (134
+  317, 41 and 29 walkable, 4 ramps: 3 north and a west one to its upper tier, 108 steps), the tor plateau (height 2,
+  footprint 292, 36 and 21 walkable, 2 ramps north, 72 steps); before O894 (O745) 326 with 61 and 33, 297 with 57 and 24. Decoration on the tops: 22 pieces on the ridge (134
   tiles), 10 on the crags (94), 10 on the tor (81), 5 of them blocking; before O745 only the floor detail pass reached
   them (23 pieces). 3085 walkable tiles on 3 floors, 50 monsters (7 spawn points on top), nothing out of reach, no QA
   error or warning, map tile audit and look audit clean. Seeds 74401-74420 all placed the three plateaus; 2 of them
@@ -28265,8 +28267,8 @@ before, except the three examples with the opt-in fields: highland_hunt, hollowg
   On the upper floors the lip ring takes the art lip set (12 pieces in the border order) in place of the gravel; the
   gravel stays at the cliff foot and at the foot of an upper tier. The lip pieces block; the stairs ground keeps no
   piece. QA: "the cliff face at X lost its piece P". The compile's border check takes the art lip set as the cliff's.
-  highland_hunt at pair 83: 124 visible face tiles (30 / 48 / 46 per plateau), 147 face pieces with the ends, 237 lip
-  pieces; the walk and spawn file match the default compile; no QA error or warning, map tile audit (it knows the 42
+  highland_hunt at pair 83 (O894): 122 visible face tiles, 142 face pieces with the ends, 234 lip pieces (before O894:
+  124, 147, 237); the walk and spawn file match the default compile; no QA error or warning, map tile audit (it knows the 42
   ids as border pieces of order 1, `audit_map_plans.cliff_ids`) and look audit clean. A cave plateau on
   deepgrudge_warrens takes the earth set with the same walk and QA lines.
 - **The sky island kit's cliffs (O885, pair 104).** A compile told pair 104 or more (client_pair.PAIR_SKY_KIT, the compile
@@ -28288,6 +28290,26 @@ before, except the three examples with the opt-in fields: highland_hunt, hollowg
   (`kit_cloud_lip` 50363-50374, `kit_goldpath_lip` 50375-50386: the O857 cloud and marble border shapes recoloured to the
   ramp of the kit ground, gen_sky_kit.py SHAPED) at pair 104 only. No foot shadow piece exists in the kit or our art, so none is laid.
   Below 104 or in any other biome nothing changes.
+- **Lip borders (O894, owner approved the new bytes).** Below pair 104 (no pair and pair 83, and any biome without the sky
+  kit at 104) a lip one floor up was drawn over the floor below with no edge on its north and west sides: the gravel of the
+  cliff foot lay on the tiles the top hides, so the lip's mountain met the grass in a straight cut (the owner saw it in a
+  "before" picture). Now `hidden_cliff` makes every cell a floor above hides one floor down (`under`: one tile up and left)
+  cliff ground, on the base floor and, for an upper tier, on the lower top (never a stairs cell). The cliff foot then runs
+  round them, so the tiles next to the lip in view carry the cliff's own 12 piece set (gravel, or the earth set in a cave),
+  and an upper tier's lip meets the lower top the same way. The foot is one row and one column wider on the north and
+  west: the lower top of a height 2 plateau keeps a walkable band one tile narrower there, and the base floor loses the row
+  past the foot (gravel blocks). The kit look at pair 104 (O885) keeps its bytes. The check counts every ground contact
+  in view (`area_plan_plateau.border_gaps`: each screen cell shows the tile of the highest floor over it, from the plan's
+  first floor; the compile returns its rules, family heights and building walls in `borders`): before O894 highland_hunt
+  358, cindervein_hollows 144 and rimewrath_steppe 383 contacts without a piece, the same at no pair, pair 83 and pair
+  104 (the forest and the cave take the O746 look there); after it 0 at all three. Every other plan and example had 0
+  before and after. Changed bytes: highland_hunt (3085 walkable tiles to 2959, crags 61 / 33 to 41 / 29, tor 57 / 24 to
+  36 / 21), cindervein_hollows (4221 to 4178; p2 165 tiles with 75 on top to 167 with 73) and rimewrath_steppe (5046 to
+  4959; p2 371 with 67 / 42 to 327 with 40 / 33, p3 361 with 66 / 42 to 351 with 49 / 37): a place or shape that fitted
+  before can be refused now, so a plateau can move or shrink. Monsters per plan, QA lines (none), the map tile audit
+  (orphan border rule included) and the look audit stay clean. No held checksum covers these three plans; river_hunt,
+  village_square and swamp_hunt keep theirs (no plateaus). `area_plan_plateau_test.py` holds 0 gaps for the three plans at
+  no pair, pair 83 and pair 104, `hidden_cliff` on a box and an upper tier, and the cliff ground under every outer lip tile.
 - **Not done.** Ramps on west and north facing edges (no stone stairs up east or south in the base items; the stock
   ramps of those headings are other art, not checked on a render). The cliff pieces of O746 are not in a built pair yet
   (pair 83 waits for its build and the owner) and not checked on a render. A plateau over floor 2 or deeper of a plan. Plateaus that touch the zone's own

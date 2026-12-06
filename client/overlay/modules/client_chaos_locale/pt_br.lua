@@ -7160,6 +7160,10 @@ ChaosLocaleStrings['pt-BR'] = {
   ["%s (%d of %d)"] = "%s (%d de %d)",
   ["Point at a card to preview it, click to pick it. A greyed card is not unlocked yet."] = "Aponte para um cartão para ver, clique para escolher. Um cartão apagado ainda não foi desbloqueado.",
   ["Show the outfit in the preview"] = "Mostrar a roupa na prévia",
+  -- game_outfitextras: the Random button (O897)
+  ["Rolls a look from everything you own"] = "Sorteia um visual com tudo o que você tem",
+  ["Right-click: keep it when you roll."] = "Clique direito: mantém no sorteio.",
+  ["Kept when you roll. Right-click to roll it again."] = "Mantido no sorteio. Clique direito para sortear de novo.",
   ["Wear it. Off: none of it is applied."] = "Usar. Desligado: nada disso é aplicado.",
   -- O461: equipment modifiers version 2 (the Codex texts of the new modifiers and rules, the tooltip help lines)
   ["Prefixes: damage and defence (skills, critical hits, weapon elements, block, dodge, reflect, thorns, penetration, ailments, maximum life and mana...)."] = "Prefixos: dano e defesa (skills, golpes críticos, elementos de arma, bloqueio, esquiva, reflexo, thorns, penetração, ailments, vida e mana máximas...).",

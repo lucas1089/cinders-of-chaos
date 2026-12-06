@@ -1010,7 +1010,10 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                 walk=walk, footprint=footprint, pz=pz, spawns=spawn_out, boss=boss_out, chests=chest_out, npcs=npc_out, links=link_out,
                 teleports=tele_out, exit=exit_out, arrival=arrival, zrect=zrect, origin=(ox, oy, oz), qa=qa,
                 stats=stats, plan_issues=issues, reach=reach,
-                borders=dict(transitions=transitions, unbordered=unbordered, family=fam_of,
+                borders=dict(transitions=transitions, unbordered=unbordered, family=fam_of, rules=rules,
+                             z={f: d['z'] for f, d in meta['families'].items()}, art_lip=art_lip,
+                             cliff=(pres['cliff']['family'] if pres else None), floors=plan['floors'],
+                             walled=set(bres['skip_border']) if bres else set(),
                              ids=set().union(*[set(v) for v in meta['sets'].values()]) if meta['sets'] else set()))
 
 
