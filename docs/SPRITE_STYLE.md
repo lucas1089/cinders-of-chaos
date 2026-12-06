@@ -3,6 +3,7 @@
 How a new sprite of ours should look, for anyone (agent or person) drawing 32 x 32 sprites for the client.
 Every number here was measured with `client/tools/sprites/style_check.py report` (run it again to refresh them).
 The checker `style_check.py check` tests a sprite against these rules.
+The measured craft of the owner's sprite library, per kind, with its own checker: docs/SPRITE_CRAFT.md (O887, `craft_check.py`).
 
 ## Reference art
 
