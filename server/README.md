@@ -3715,7 +3715,7 @@ docs/BUILDS.md. Computed numbers: `data/spells/README.md` "Build archetypes" (no
 | 82 | Stormstring (`arStormstring`) | Ranger line | bow and crossbow hits (`ChaosArchery.kindOfType`): 3 arcs of 40% of the hit, energy, to the nearest other enemies within 3 sqm in sight | that hit x0.9 |
 | 355 | Winter's Lattice (`arWinterLattice`) | Mystic, Necromancer lines | a monster dying within 2 s of an ice hit of yours bursts: 5% (O452, was 6%) of its maximum health (at most 12 x level) as ice on enemies within 2 sqm (at most 8); bursts that kill burst again | fire and energy dealt x0.7 |
 | 262 | Effigy Covenant (`arEffigy`) | Mystic, Necromancer lines | a spell cast that hits 2+ enemies (hits within 600 ms count as one cast) raises a Cinder Effigy on your tile (at most 2, the oldest goes; 12 s); every 2 s it hits the enemies within 3 sqm (as many as the cast hit) for 24% of the cast's average hit, of its main element (rebalanced 2026-10-18, a net gain of about +11% in a pack: server/data/spells/README.md "Effigy rebalance") | spells dealt x0.75 |
-| 106 | Sigil of Cinders (`arCinderSigil`) | Mystic, Templar lines | fire and holy spell hits ignite (15% of the hit over 4 s, a fire condition owned by you); a cast that hits one enemy brands it for 8 s: 5% of that hit every second on the enemies within 1 sqm of the bearer (a cast on the bearer keeps the pulse clock, O452); it jumps to the nearest enemy within 3 sqm when the bearer dies; an ignited monster that dies passes the burn to 2 within 2 sqm, 3 steps | damage that is not fire or holy x0.8 |
+| 106 | Sigil of Cinders (`arCinderSigil`) | Mystic, Templar lines | fire and holy spell hits ignite (15% of the hit over 4 s, a fire condition owned by you); a cast that hits one enemy brands it for 8 s: 5% of that hit every second on the enemies within 1 sqm of the bearer (a cast on the bearer keeps the pulse clock, O452); it jumps to the nearest enemy within 3 sqm when the bearer dies; an ignited monster that dies passes the burn to 2 within 2 sqm, 3 steps | damage that is not fire or holy x0.85 (x0.8 before O873) |
 | 362 | Aether Edge (`arAetherEdge`) | Monk, Templar lines | weapon and fist hits add 33% of the current energy shield as energy (a spell of yours; O452, was 6%); 6% as before when the holder also has Hollow Vessel (the Hollow Palm, owner decision 2026-11-09: unchanged) | maximum health 80% (`CONDITION_ATTRIBUTES`, sub id 71090, set and removed with the keystone) |
 | 253 | Reliquary Vow (`arReliquary`) | Templar line | a Reliquary Warden summon follows you outside protection zones (brought back past 7 sqm); every 2 s it heals you and the party within 3 sqm for 0.6% of their maximum health + 2 x your magic level, gives the other members +5% damage for 3 s, and deals 0.6 x level + 3 x magic level holy to enemies within 2 sqm | own damage x0.9 |
 | 105 | Snarewright's Creed (`arSnarewright`) | Ranger, Thief lines | traps +2, mines +3 at once; arming x0.5; snare hits x1.25 (`snares_config.lua` keystone; "Snares" below) | every other hit x0.85, damage over time and the snares' own hits spared (the spells' side sets storage 7100027 while a snare's hits are dealt) |
@@ -4824,7 +4824,50 @@ the characters. The same filters as the trends: active 7 days, level 100+, no st
 Counts only, no character. Website: `page?plugin=chaos&p=trends`, section "Diversidade de builds"; a most played share over 40%
 is marked. Tests: `tests/build_trends_test.lua`, `website/tests/chaos_trends_page_test.php`.
 
-**Next phases** (ROADMAP O873). Phase 2: items 3, 4 and 8. Phase 3: items 5, 6, 10 and 11.
+### Phase 2 (items 3, 4 and 8)
+
+**Element Forms (item 4).** Every attack spell has a third Form I choice: pick 3, `SHIFT:E`, the element Form. Its kind and
+numbers are those of the SHIFT conversion (a status of 4% over 3 s); E is another element than the spell's own, chosen so each
+class line reaches a second element. `forms.csv` has 133 more rows (729 in all); `spell_forms_core.lua` `F.maxPick = {3, 2}`
+(Form I 1-3, Form II 1-2). Pick 3 fits the two bits the packed state already had: no new storage. `chaos_spell_forms.lua`,
+`chaos_casting.lua` and Grave Nova read it like any conversion; `check_spell_fx.py` runs it. Client: a third Form I button
+(`form1c` in `game_spellranks`), the tooltip names the element. `check_spell_forms.py --elements` prints the elements of every
+class and fails a class with only one; `spell_upgrade_model.py --check` holds the twin rule across every pair of a tier.
+`tests/spell_forms_test.lua` and `ranklogic_test.lua` run in their loops.
+
+**Keystone viability (item 3)** (`tools/keystone_model.py`, `tools/keystone_numbers.lua`, `keystone_balance_config.lua`,
+`data/spells/keystone_model.csv`). Every keystone a class may hold (the node's class list and the variant of the class's keystone
+key) is a build at levels 500 and 1000 against the same class without it. The build is split into a weapon part
+(`class_dps_measured.csv` auto shares), a minion part (config) and the spells; its damage and toughness come from
+`class_dps_model.py` and `survival_model.py`. A formula per keystone moves the parts. Survival is the geometric mean of the burst
+ratio (pool against damage taken) and the sustain ratio (healing, with any healing price, against damage taken); Hollow Vessel and
+the auras count here. Value = mean(1 target, 5 targets) x survival^0.5; specialty = the best of the three.
+- Rule: value inside -15%..+10%, specialty under +40% (the owner's cap). A build over the band needs a named exception with a
+  reason; no exception may pass +25% (the top rule of item 8); an exception that is back inside the band fails as stale.
+- Kinds: model (444 rows), measured (34, the O452 rows of data/spells/README.md win over the formula), assumed (40, written in the
+  config with the reason), party (26, a keystone for the group costs the holder nothing but its own price).
+- Result in both modes: 544 builds, 477 of 518 inside the band, median +1%. The 41 outside are 21 named exceptions: the signature
+  keystones over +10% and under +25% (Executioner, Contagion, Pack Alpha, Grave Covenant, Reaper's Toll, Bone Colossus, Seventh
+  Palm, Radiant Rebuke), Open Hand on the Templar line (tuned so by O452) and on the Berserker (-51% / -56% measured, a trap no
+  Recommended build takes).
+- **Sigil of Cinders** (`arCinderSigil`): damage that is not fire or holy x0.80 -> x0.85. The casters sat under the band (Mystic
+  -15%, Illusionist -17%, Elementalist -16%); now -11%, -12% and -14%. The Templar line stays near 0 (+1%, +3%, -1%).
+- `--write` rewrites the csv (refused with `--today`); `--check` also fails a stale csv. `--detail`, `--class NAME`.
+  `keystone_model_test.py` holds the reader, the formulas on a synthetic build and the rules.
+
+**Season build report (item 8)** (`tools/season_balance_report.py`; admin app Painel > Relatório de equilíbrio > Builds da
+temporada; `chaos-ctl.sh season-builds [--pt] [--json] [--notes]`). Reads the newest snapshot of `chaos_build_trends` and
+`chaos_build_diversity` (counts only) and works bottom up, per class line:
+- a keystone under 5% of the line, by `keystone_model.csv`: +20% when the model rates it at -5% or lower, +15% under 0, +10% else;
+  none for one the model rates at +10% or more;
+- the spells no named rotation uses (`rotation_named.csv`), utility rows left out;
+- a build over 40% of a line is cut only when the model puts it above +25%; else it stays, marked as the top rule;
+- `--notes` adds a patch notes draft. It is only a suggestion: nothing in the game changes.
+The VPS has no Lua: the holdings are read from `passivetree_data.lua` in Python (held equal to `keystone_numbers.lua` by the test).
+Errors `no-table` and `database`. Tests: `season_balance_report_test.py`, `chaos_ctl_test.py test_season_builds`, Android
+`GameHealthInfoTest`.
+
+**Next phase** (ROADMAP O873). Phase 3: items 5, 6, 10 and 11.
 
 ## Passive tree: Auto build, class lanes, Primary / Secondary and stat help (2026-10)
 

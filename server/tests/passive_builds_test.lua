@@ -213,7 +213,7 @@ local deny = {
 -- class that may hold it.
 local roleAvoid = {
 	arOpenHand = deny.arOpenHand, arAetherEdge = deny.arAetherEdge, arHollowVessel = deny.arHollowVessel,
-	["elementalist:arCinderSigil"] = "Sigil of Cinders on an Elementalist: -2% on one and five targets for -20% of the other damage",
+	["elementalist:arCinderSigil"] = "Sigil of Cinders on an Elementalist: -11% to -14% (keystone_model.py, O873) for -15% of the other damage",
 	["ranger:arSnarewright"] = "Seeker Mine and Detonate Mines are not on the Ranger line spell list on this base (O455 gives them back): no mine role yet",
 	["deadeye:arSnarewright"] = "Seeker Mine and Detonate Mines are not on the Ranger line spell list on this base (O455 gives them back): no mine role yet",
 	["beastmaster:arSnarewright"] = "Seeker Mine and Detonate Mines are not on the Ranger line spell list on this base (O455 gives them back): no mine role yet",

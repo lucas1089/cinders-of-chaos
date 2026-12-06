@@ -724,6 +724,7 @@ def main():
     test_auto_update()
     test_cf_tunnel()
     test_failsafe()
+    test_season_builds()
     print('chaos_ctl_test: %d failures' % failures)
     return 1 if failures else 0
 
@@ -2145,6 +2146,78 @@ def test_health_balance():
             r = run(*args)
             check(r.returncode != 0, 'refuses %r' % (args,))
         check(calls() == '', 'a refused balance-report never reaches the database')
+
+
+SEASON_MYSQL = r"""#!/usr/bin/env bash
+echo "$(basename "$0") $*" >> "$STUB/calls"
+case " $* " in *" -e "*) q="$*" ;; *) q=$(cat); echo "STDIN: $q" >> "$STUB/calls" ;; esac
+case "${STUB_SB_FAIL:-}" in
+  table) echo "ERROR 1146 (42S02) at line 1: Table 'chaos.chaos_build_trends' doesn't exist" >&2; exit 1 ;;
+  db) echo "ERROR 2002 (HY000): Can't connect to local MySQL server" >&2; exit 1 ;;
+esac
+case "$q" in
+  *chaos_build_trends*) cat "$STUB/sb.tsv" ;;
+esac
+"""
+
+
+def test_season_builds():
+    """chaos-ctl.sh season-builds (O873 item 8, server/tools/season_balance_report.py); synthetic rows only. The script reads
+    the repository (keystone_model.csv, rotation_named.csv, passivetree_data.lua): CHAOS_REPO is the real checkout, read only"""
+    repo_root = os.path.dirname(os.path.dirname(HERE))
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        os.makedirs(stub)
+        for name, body in (('systemctl', SYSTEMCTL), ('mysql', SEASON_MYSQL)):
+            p = os.path.join(stub, name)
+            with open(p, 'w') as f:
+                f.write(body)
+            os.chmod(p, 0o755)
+        with open(os.path.join(stub, 'sb.tsv'), 'w') as f:
+            f.write('trend\t1765000000\t4\tksBulwark+ksCleavingArc\t60\t100\t600\n'
+                    'trend\t1765000000\t4\tarRampage\t40\t100\t400\n'
+                    'div\t1765000000\t4\t100\t9\t600\t1\t3\ndiv\t1765000000\t0\t100\t9\t600\t1\t3\n')
+        env_file = os.path.join(tmp, 'chaos.env')
+        with open(env_file, 'w') as f:
+            f.write('CHAOS_DB_USER=chaos\nCHAOS_DB_PASS=secret\n')
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_SERVER_DIR=os.path.join(tmp, 'server'), CHAOS_ENV=env_file, CHAOS_REPO=repo_root,
+                   CHAOS_MYSQL='mysql', CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'),
+                   CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'no.log'))
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR', 'CHAOS_DB_SOCKET', 'STUB_SB_FAIL'):
+            env.pop(k, None)
+
+        def run(*args, extra=None):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=dict(env, **(extra or {})), capture_output=True,
+                                  text=True, timeout=120)
+
+        def calls():
+            p = os.path.join(stub, 'calls')
+            return open(p).read() if os.path.exists(p) else ''
+
+        r = run('season-builds', '--pt', '--notes')
+        check(r.returncode == 0 and 'Equilíbrio de builds da temporada' in r.stdout and 'Keystones abaixo de 5%' in r.stdout,
+              'season-builds --pt: ' + r.stdout[:400] + r.stderr)
+        check('ksBulwark: 60% da linha' in r.stdout and 'Rascunho das notas do patch' in r.stdout, 'season-builds: shares, notes')
+        check('acima da meta de 40%' in r.stdout, 'season-builds: the top share over the 40% target')
+        q = calls()
+        check('chaos_build_trends' in q and 'chaos_build_diversity' in q, 'season-builds: one script, both tables')
+        for column in ('`name`', 'account', 'player_id', 'lastip', 'secret'):
+            check(column not in q, 'season-builds never reads or shows ' + column)
+        r = run('season-builds', '--json')
+        d = json.loads(r.stdout or '{}')
+        check(r.returncode == 0 and d.get('ok') and d['snapshot'] == 1765000000 and d['diversity'][0]['line'] == 'Warrior',
+              'season-builds --json')
+        r = run('season-builds', '--json', extra={'STUB_SB_FAIL': 'table'})
+        check(r.returncode == 1 and json.loads(r.stdout or '{}') == {'ok': False, 'error': 'no-table'},
+              'season-builds: no table: ' + r.stdout)
+        r = run('season-builds', '--pt', extra={'STUB_SB_FAIL': 'db'})
+        check(r.returncode == 1 and 'database' in r.stdout, 'season-builds: database down: ' + r.stdout)
+        os.unlink(os.path.join(stub, 'calls'))
+        for args in (('season-builds', '--bogus'), ('season-builds', '$(id)'), ('season-builds', '--pt', 'x;id')):
+            r = run(*args)
+            check(r.returncode != 0, 'refuses %r' % (args,))
+        check(calls() == '', 'a refused season-builds never reaches the database')
 
 
 def test_feedback():

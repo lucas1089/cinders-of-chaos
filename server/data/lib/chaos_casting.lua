@@ -76,14 +76,17 @@ local function send(player, action, data)
 end
 C.send = send
 
-local function effect(pos, fx)
+-- the cast effect; `id` (the one the start of the cast sent) is sent again as it is: the ticks run outside the cast's context, where a
+-- swap of the cast (an element Form, O873; a cosmetic skin) is not known. Returns the id it sent.
+local function effect(pos, fx, id)
 	if not fx or not pos then
-		return
+		return nil
 	end
-	local id = Fx and Fx(fx[1], fx[2]) or fx[2]
+	id = id or (Fx and Fx(fx[1], fx[2]) or fx[2])
 	if id then
 		pcall(function() Position(pos):sendMagicEffect(id) end)
 	end
+	return id
 end
 
 -- ---------------------------------------------------------------- pure parts
@@ -302,7 +305,7 @@ poll = function(pid, serial)
 	if step == "wait" then
 		if now - (cast.fxAt or 0) >= C.cfg.fxEveryMs then
 			cast.fxAt = now
-			effect(cast.pos, cast.spec.fx)
+			effect(cast.pos, cast.spec.fx, cast.fxId)
 		end
 		addEvent(poll, math.max(20, math.min(C.cfg.pollMs, cast.endMs - now)), pid, serial)
 		return
@@ -356,7 +359,19 @@ function C.begin(player, spec, ctx)
 	C.waiting = C.waiting or {}
 	C.waiting[cast.serial] = cast
 	C.stats.started = C.stats.started + 1
-	effect(cast.pos, spec.fx)
+	-- the start runs before the spell's cast context: an element Form (O873, ASCEND too) is read here from the player's picks
+	local convFx
+	local FM = rawget(_G, "ChaosSpellForms")
+	if spec.fx and spec.spellId and FM and FM.enabled and FM.active and FM.conversion and FM.plainFxId then
+		local ok, id = pcall(function()
+			if not FM.enabled() then
+				return nil
+			end
+			return FM.plainFxId(FM.conversion(FM.active(player, spec.spellId), FM.resistOf and FM.resistOf(player) or nil))
+		end)
+		convFx = ok and id or nil
+	end
+	cast.fxId = effect(cast.pos, spec.fx, convFx)
 	send(player, "start", {s = cast.serial, n = spec.name, ms = ms, id = spec.spellId})
 	for _, s in ipairs(spectators(player, cast.pos)) do
 		send(s, "other", {c = pid, n = spec.name, ms = ms})

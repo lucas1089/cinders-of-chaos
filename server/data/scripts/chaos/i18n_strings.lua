@@ -3654,8 +3654,8 @@ return {
 			"O Divine Verdict faz os Radiant Strikes julgarem, a Dawnchain encadeia luz sagrada. Preço: suas magias são 10% mais fracas.",
 		["Ember Brand"] =
 			"Marca de Brasa",
-		["Sigil of Cinders brands one target and burns its neighbours. Price: damage that is not fire or holy is 20% weaker."] =
-			"O Sigil of Cinders marca um alvo e queima os vizinhos. Preço: dano que não é de fogo nem sagrado é 20% mais fraco.",
+		["Sigil of Cinders brands one target and burns its neighbours. Price: damage that is not fire or holy is 15% weaker."] =
+			"O Sigil of Cinders marca um alvo e queima os vizinhos. Preço: dano que não é de fogo nem sagrado é 15% mais fraco.",
 		["Rebuker"] =
 			"Repreensor",
 		["Radiant Rebuke: a shield blocks one hit in five and answers with a holy nova. Price: weapon hits are 10% weaker."] =

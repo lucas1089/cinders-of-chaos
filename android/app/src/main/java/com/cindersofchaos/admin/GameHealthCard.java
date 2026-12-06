@@ -44,6 +44,7 @@ final class GameHealthCard {
     private final MaterialButton bLast;
     private final MaterialButton bTimerOn;
     private final MaterialButton bTimerOff;
+    private final MaterialButton bBuilds;
     private final MaterialButton bCopy;
     final TextView bSummary; // O798: the closed line of the folded card
     private final TextView bOut;
@@ -132,6 +133,12 @@ final class GameHealthCard {
         bTimerOff = ui.secondary("Desligar", R.drawable.ic_stop);
         bTimerOff.setOnClickListener(v -> balance(GameHealthInfo.balanceTimerArgs("off"), "Desligando…"));
         bb.addView(ui.evenRow(bTimerOn, bTimerOff), ui.gap(4));
+        bb.addView(ui.help("Builds da temporada: lê o retrato das builds do ranking e lista as keystones que menos de 5% "
+                + "da linha usa, os feitiços que nenhuma rotação usa e sugere +10 a 20% para elas. O topo só leva corte "
+                + "acima de +25% no modelo. Traz um rascunho das notas do patch. Nada muda no jogo."), ui.gap(8));
+        bBuilds = ui.secondary("Builds da temporada", R.drawable.ic_refresh);
+        bBuilds.setOnClickListener(v -> balance(GameHealthInfo.seasonBuildsArgs(), "Lendo as builds da temporada…"));
+        bb.addView(bBuilds, ui.gap(4));
         bCopy = ui.secondary("Copiar", R.drawable.ic_copy);
         bCopy.setEnabled(false);
         bCopy.setOnClickListener(v -> a.copy(bText, "Copiado: cole no Claude."));
@@ -299,6 +306,8 @@ final class GameHealthCard {
                 bCopy.setEnabled(false);
                 if (text.startsWith("Erro: no-table")) {
                     bSummary.setText("As tabelas da telemetria ainda não existem: rode o passo sql do install_all.py.");
+                } else if (text.startsWith("season-builds: no-table")) {
+                    bSummary.setText("O retrato das builds ainda não existe: o servidor cria a tabela ao iniciar.");
                 } else if (text.startsWith("no-report")) {
                     bSummary.setText("Ainda não há relatório salvo.");
                 } else {
@@ -320,7 +329,7 @@ final class GameHealthCard {
     }
 
     private void setBalanceEnabled(boolean on) {
-        for (MaterialButton m : new MaterialButton[] {bRun, bSeason, bDm, bLast, bTimerOn, bTimerOff}) {
+        for (MaterialButton m : new MaterialButton[] {bRun, bSeason, bDm, bLast, bTimerOn, bTimerOff, bBuilds}) {
             m.setEnabled(on);
         }
     }

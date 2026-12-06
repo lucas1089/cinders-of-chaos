@@ -388,6 +388,7 @@ pub static ACTIONS: &[Action] = &[
     act(Players, "Relatório de equilíbrio", "Ligar automático", "balance-report timer on").t(60).h("Todo dia: quando uma season termina, o relatório dela sai sozinho e vai por DM."),
     act(Players, "Relatório de equilíbrio", "Desligar automático", "balance-report timer off").t(60),
     act(Players, "Relatório de equilíbrio", "Estado do automático", "balance-report timer status").t(60),
+    act(Players, "Relatório de equilíbrio", "Builds da temporada", "season-builds --pt --notes").t(120).h("Keystones abaixo de 5% da linha, feitiços que nenhuma rotação usa, sugestões de +10 a 20% e um rascunho das notas do patch (O873)."),
     // ---- Ajustes do jogo
     act(Game, "Taxa de XP", "Ver", "xp-rate show").t(30),
     act(Game, "Taxa de XP", "Definir (vale no próximo reinício)", "xp-rate set {n}").p(XP_P).live(Live::Restart).t(30),

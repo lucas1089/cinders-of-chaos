@@ -270,7 +270,7 @@ all 62 that hold one; the last keystone of any build arrives by 73 points.
 |  | **Shield Wall** (tank) | none (kept tank role) | Shield, resistances and the Templar aura. | little damage. |
 |  | **Pyre Walker** (area) | Pyre Oath | Pyre Oath burns the pack around you. | your other damage is 25% weaker and you burn too. |
 | Inquisitor | **Judge** (area) | Divine Verdict, Dawnchain | Divine Verdict lets Radiant Strikes judge, Dawnchain chains holy light. | your spells are 10% weaker. |
-|  | **Ember Brand** (single) | Sigil of Cinders | Sigil of Cinders brands one target and burns its neighbours. | damage that is not fire or holy is 20% weaker. |
+|  | **Ember Brand** (single) | Sigil of Cinders | Sigil of Cinders brands one target and burns its neighbours. | damage that is not fire or holy is 15% weaker (O873). |
 |  | **Rebuker** (tank) | Radiant Rebuke | Radiant Rebuke: a shield blocks one hit in five and answers with a holy nova. | weapon hits are 10% weaker. |
 | Sentinel | **Bastion** (tank) | Bastion | Bastion widens your aura and covers the party. | little damage. |
 |  | **Reliquary Keeper** (support) | Reliquary Vow | A Reliquary Warden follows you: it heals and buffs the party and burns enemies. | your own damage is 10% weaker. |

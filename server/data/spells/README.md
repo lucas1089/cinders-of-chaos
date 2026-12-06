@@ -1924,6 +1924,8 @@ The aura check (Scarlet Glimmer, look 712) is in server/README.md "Exclusives".
 
 ### Weak keystones re-measured (O452, 2026-11-10)
 
+O873 note: Sigil of Cinders now costs x0.85 on damage that is not fire or holy (x0.80 when measured here). The keystone model (`server/tools/keystone_model.py`, `keystone_model.csv`) reads these O452 rows as measured; the measured Elementalist Sigil row is left out there, it was taken at x0.80.
+
 The build audit named five keystone choices that pay a price for no gain. Measured on the real local server, tuned where numbers or one rule could
 do it. Goal: against the same class and level with its default Recommended build (the first role of `passive_builds_config.lua`), a keystone build
 gains +8% to +25% in its specialty and keeps its price; never above +40%. Owner decisions of 2026-11-09 kept: the Hollow Palm stays as it is, a

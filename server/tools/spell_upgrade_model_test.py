@@ -206,7 +206,7 @@ for flags in (['--today'], [], ['--upgrades']):   # O709: no flag follows the sw
 band = SU.form_band_config()
 check(band['one'] == (-0.05, 0.08) and band['five'] == (-0.05, 0.12) and band['best'] == 0.08, 'the band of the design: %s' % (band,))
 rows = SU.form_rows()
-check(len(rows) == 596, '596 Form rows from the real planner: %d' % len(rows))
+check(len(rows) == 729, '729 Form rows from the real planner (596 and the 133 element Forms of O873): %d' % len(rows))
 check(SU.form_problems() == [], 'the committed Forms are in the band: %s' % SU.form_problems()[:3])
 by_kind = {}
 for r in rows:

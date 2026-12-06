@@ -38,7 +38,10 @@ def rows(spell=200, name='Bolt', role='damage', el='fire', kinds=('SPLIT', 'CHAI
     return out
 
 
-GOOD = rows() + rows(208, 'Mend', 'heal', '', ('RIPPLE', 'BLOOM', 'SECONDWIND', 'LINK'))
+# O873: an attack spell has a third Form I, the element Form (pick 3, a SHIFT); kept last so the indexes above stay
+SHIFT3 = {'id': '200', 'spell': 'Bolt', 'tier': 'I', 'pick': '3', 'role': 'damage', 'element': 'fire', 'kind': 'SHIFT:death',
+          'over': '', 'name_en': 'Death Shift', 'name_pt': 'Mudança de Morte'}
+GOOD = rows() + rows(208, 'Mend', 'heal', '', ('RIPPLE', 'BLOOM', 'SECONDWIND', 'LINK')) + [dict(SHIFT3)]
 
 
 def check(rs, spells=SPELLS, doc=None):
@@ -104,8 +107,26 @@ g = copy.deepcopy(GOOD)
 g[0]['role'] = 'heal'
 ok(any('the role is heal' in b for b in check(g)), 'a wrong role fails')
 
+# O873: the element Form
+g = copy.deepcopy(GOOD)[:-1]
+ok(any('no element Form' in b for b in check(g)), 'an attack spell with no pick 3 fails')
+g = copy.deepcopy(GOOD)
+g[-1]['kind'] = 'SPLIT'
+ok(any('the element Form is a SHIFT' in b for b in check(g)), 'a pick 3 that is no SHIFT fails')
+g[-1]['kind'] = 'SHIFT:fire'
+ok(any('own element' in b for b in check(g)), 'a pick 3 to the spell\'s own element fails')
+g = copy.deepcopy(GOOD)
+g[1]['kind'] = 'SHIFT:death'
+ok(any('pick 3 repeats' in b for b in check(g)), 'a pick 3 equal to another Form I fails')
+g = copy.deepcopy(GOOD) + [dict(SHIFT3, id='208', spell='Mend', role='heal', element='')]
+ok(any('Mend (208) I3: bad tier or pick' in b for b in check(g)), 'a heal spell has no pick 3')
+g = copy.deepcopy(GOOD) + [dict(SHIFT3, tier='II')]
+ok(any('II3: bad tier or pick' in b for b in check(g)), 'Form II has no pick 3')
+ok(C.element_problems([r for r in GOOD if r['pick'] != '3'], SPELLS) != [], 'a class with one element and no element Form fails')
+ok(C.element_problems(GOOD, SPELLS) == [], 'an element Form gives the class a second element')
+
 doc = {'Bolt': ('SPLIT', 'CHAIN', 'TWIN', 'SPREAD')}
-ok(check(GOOD, doc=doc) == [], 'a row equal to the doc passes')
+ok(check(GOOD, doc=doc) == [], 'a row equal to the doc passes (pick 3 is not in the doc)')
 doc = {'Bolt': ('SPLIT', 'CHAIN', 'TWIN', 'SIPHON')}
 ok(any('differs from docs 2.5' in b for b in check(GOOD, doc=doc)), 'a row that differs from the doc fails')
 doc = {'Nothing': ('SPLIT', 'CHAIN', 'TWIN', 'SIPHON')}

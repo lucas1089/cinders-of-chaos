@@ -172,9 +172,11 @@ ChaosArchetypesConfig = {
 	-- (the chain budget caps the work, at most spreadGenerations deep). Price: your damage that is not fire or holy
 	-- x otherDamage. Unique Brand of the Ashen Choir: pulses x (1 + uniquePulse). O452: a cast on the bearer that already
 	-- carries the sigil keeps the pulse clock (every cast used to start it over: one pulse in three casts).
+	-- O873 (keystone viability model, tools/keystone_model.py): otherDamage 0.80 -> 0.85. At 0.80 the Mystic, the
+	-- Elementalist and the Illusionist builds sat at -15% to -17% (a trap); at 0.85 -11% to -14%, the Templar line -1% to +2%.
 	arCinderSigil = {igniteShare = 0.15, igniteTicks = 4, igniteTickMs = 1000, durationMs = 8000, pulseMs = 1000,
 		pulseShare = 0.05, pulseRadius = 1, jumpRadius = 3, spreadTargets = 2, spreadRadius = 2, spreadGenerations = 3,
-		otherDamage = 0.80, uniquePulse = 0.25},
+		otherDamage = 0.85, uniquePulse = 0.25},
 
 	-- Aether Edge (Monk and Templar lines): your weapon and fist hits add share x your current energy shield as energy
 	-- damage. Price: your maximum health x maxHealth (a condition, sub id below). Unique Aetherbound Plate: share

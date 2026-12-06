@@ -2084,7 +2084,7 @@ function getTreeNodes()
 				"burns enemies within 1 sqm for 5% of that hit and",
 				"jumps on when its bearer dies; ignited monsters",
 				"spread the burn to 2 more when they die.",
-				"Damage that is not fire or holy is 20% less."
+				"Damage that is not fire or holy is 15% less."
 			},
 			classes = {"mystic", "elementalist", "illusionist", "templar", "inquisitor", "sentinel"},
 			inputs = {
