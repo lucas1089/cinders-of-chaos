@@ -207,6 +207,11 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0101 generate-here | File > Generate here: an area planner hunt compiled for the selection's box and imported there (O861). | None (feature) | n/a |
 | 0109 ui-polish | Spacing on the 4 px grid, one warning amber, quiet confidence text, window titles without the menu ellipsis, sentence case in our docks and dialogs (below, UI polish). | None (look) | n/a |
 | 0110 qml-load-fixes | New world and the scenario panel load in Qt 6.4: no `opened` property over Popup's FINAL one, no `onTextEdited` on a DmeTextField, no `checkable` on a DmeButton (below, UI polish). | None (fix) | n/a |
+| 0120 context-menu | The short right-click menu of the map: tile header, gear, Visible items, entries by context from one registry, EN / pt-BR (O882, below). | None (feature) | n/a |
+| 0121 magic-wand | Magic wand here (W): the connected area of the same ground selected (O882). | None (feature) | n/a |
+| 0122 wfc-hole-fill | WFC auto-complete on selection: the empty tiles filled from the ring, pink preview, Confirm / Variation / Cancel (O882). | None (feature) | n/a |
+| 0123 artisanal-borders | Beautiful, Beautify and Mountain artisanal borders of the selection (O882). | None (feature) | n/a |
+| 0124 auto-organize-panel | The Auto-organize selection panel: patterns, alignment pad, walkable trail, options (O882). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1232,6 +1237,61 @@ Patch 0110 fixes three QML load errors a Qt 6.4 render found. New world declared
 now `worldOpened`. Its name field used `onTextEdited`, which DmeTextField does not have: now `onTextChanged`. The
 scenario panel set `checkable` on a DmeButton, which has none. Checked: every `Cinders*.qml` dialog, panel and tool,
 and `ScenarioDialog.qml`, load and create with the `qml` runtime on stubs (0001-0110).
+
+## Context menu and layout tools (O882)
+
+Five patches, 0120-0124. The numbers 0111-0119 stay free for O881 (concepts and variations), which takes the numbers
+right after 0110. Both series touch `mapview.h`, `mapview_cinders_p.h`, `CMakeLists.txt` and `QmlFiles.cmake` next to
+the flood fill lines; whichever lands second rebases its patches on the other. O881's "Save concept..." joins the menu
+with one `r.add(...)` line in `mapview_cindersctxmenu.cpp` and one case in `MapWorkspace.cindersCtxRun`. The features
+come from a video and screenshots of another editor only: no code of another editor was read. Each patch has a pure
+core in `editor/core/` (no Qt) and a g++ test in `mapeditor/tools/`; CI step "Map editor context menu and layout tools
+(O882)" cuts the headers from the patches and runs the five tests with `-Werror` and the sanitizers. Text is English
+and pt-BR.
+
+- **Short right-click menu (0120, `cindersctxmenu.h`).** A right click opens a short menu. The header names the tile,
+  "Tile (x, y, z)", with a gear. With a selection: the hint "Left-drag to move", Copy (Ctrl+C), Cut (Ctrl+X), Rotate
+  90°, Borderize selection (Ctrl+B), Delete (Del). Without one: Select selection (C), Tile properties, Pick brush,
+  Select raw, Select raw (ground), Flood fill area here (Shift+F), Re-borderize around, Copy coordinate, Erase top
+  layer. Each row has an icon and its key on the right: the bound hotkey of its command, else the entry's hint. The
+  gear opens "Visible items": a checkbox per entry, grouped Selection and Tile & tools, the menu language (EN or
+  pt-BR), the magic wand's options, and Done. The hidden ids and the language stay in the settings group
+  `cindersContextMenu`. "All actions..." opens the full menu as before. Entries come from one registry with an order
+  per entry: a later patch adds its own, an entry added later shows by default, an id no longer known is dropped on the
+  next save. New hotkeys: "Selection tool" (C); "Fill enclosed area" gets Shift+F.
+- **Magic wand (0121, `cindersmagicwand.h`).** "Magic wand here" on the menu and the hotkey W select the connected area
+  of the same ground round the tile, north, south, east and west. "Same ground family" takes every item of the ground's
+  brush; "Include decoration on it" (on by default) takes tiles with decoration on that ground, off it closes the area
+  like another ground. Border pieces never stop it, walls and doors do. A window of 1024 tiles, at most 131072 tiles;
+  the status line says when it stopped. The key is W because F shows the creatures.
+- **WFC auto-complete over a hole (0122, `cindersholefill.h`).** "WFC auto-complete on selection" fills the empty tiles
+  in the box of the selection from the painted tiles up to 8 away, with the WFC core of 0042. The painted tiles that
+  touch the hole are fixed constraints, so the seam matches the ring; a ground pair seen in the sample is allowed in
+  all four directions. Ground variants and decoration come back in the sample's shares; a blocking stack never lands
+  beside another where the sample has none; house tiles are neither sample nor constraint. A pink preview first; a bar
+  on the map offers Confirm (one undo step, then the editor's border logic borders the hole and its ring), Variation (a
+  new seed) and Cancel. At most 256 x 256.
+- **Artisanal borders (0123, `cindersartisan.h`).** Three menu entries on the selection, one undo step, bordered again.
+  Beautiful: a seeded domain warp moves the edges, straight runs over 4 are broken by area-neutral notches, specks and
+  spurs go, each brush keeps its area within 3 %. Beautify: smoothing only (the majority filter of 0066, small patches
+  and spurs removed, the area balanced back). Mountain: Beautiful with a wider, slower noise and runs of at most 3, on
+  the rock brush (name with mountain, rock, cliff or cave; else the brush with the smallest area); rock under 2 tiles
+  thick is filled out. House tiles and doors stay; each run draws a new seed.
+- **Auto-organize panel (0124, `cindersorganize.h`).** "Auto-organize selection..." opens a panel. Patterns: Trail +
+  margin, Clearing / plaza, Symmetrical / wall. A 3x3 alignment pad pulls the decoration to a side, a corner or the
+  middle. "Generate walkable trail": axis auto / horizontal / vertical, curvature 0-100 %, a trail ground from our
+  brushes, width 1-3 and margin 0-3; the trail is routed by the road router of 0046 over walkable tiles only and joins
+  two opposite sides. Options: apply auto-border, fill empty tiles, randomize ground variants, preserve walls and
+  doodads, keep creatures on walkable tiles. Preview marks the trail orange, its margin pale and the moved decoration
+  green; Variation draws a new seed and previews; Apply is one undo step. Nothing outside the selection changes; house
+  tiles never do. The plain per tile tidy of 0022 stays on the full menu.
+
+**Left.** The hole fill takes the selection's box; a hole wider than 256 needs two runs. The trail joins two sides of
+the box, not two chosen points. The menu's language switch covers our menu only.
+
+**Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0124). The five core tests pass
+with `-Werror` and the sanitizers. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and `qmlformat`
+parses every changed QML file. Not built on Windows yet; not tried on a map yet.
 
 ## Findings without a patch yet
 

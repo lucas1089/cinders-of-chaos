@@ -1,0 +1,799 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 10:00:00 +0000
+Subject: [PATCH 1/1] Short right-click menu of the map, context aware and
+ customizable
+
+A right click on the map opens a short menu instead of the long one.
+Its header names the tile, "Tile (x, y, z)", with a gear button. With a
+selection it shows the hint "Left-drag to move" and the selection
+entries: Copy, Cut, Rotate 90 degrees, Borderize selection, Delete.
+Without one it shows the tile and tool entries: the selection tool,
+tile properties, pick brush, select raw, select raw of the ground,
+fill enclosed area here, re-borderize around, copy coordinate and erase
+top layer. Each row has an icon and its key on the right: the bound
+hotkey of its command, else the hint of the entry.
+
+The gear opens "Visible items": a checkbox per entry, grouped Selection
+and Tile & tools, the menu language (EN or pt-BR) and Done. The hidden
+ids and the language stay in the editor settings. "All actions..."
+opens the full menu of the editor as before.
+
+The entries come from one registry (editor/core/cindersctxmenu.h):
+a later patch adds its entries with one line in
+mapview_cindersctxmenu.cpp and a case in MapWorkspace.cindersCtxRun.
+An entry added later shows by default; an id the registry no longer
+has is dropped from the settings on the next save.
+
+New hotkeys: "Selection tool" on C; "Fill enclosed area" gets the
+default Shift+F.
+---
+ CMakeLists.txt                               |   2 +
+ cmake/QmlFiles.cmake                         |   1 +
+ editor/core/cindersctxmenu.h                 | 199 ++++++++++++++
+ editor/core/hotkeysettings.cpp               |   3 +-
+ editor/map/mapview.h                         |   8 +
+ editor/map/mapview_cinders_p.h               |   1 +
+ editor/map/mapview_cindersctxmenu.cpp        | 103 ++++++++
+ editor/qml/components/CindersContextMenu.qml | 260 +++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml        |   8 +
+ editor/qml/components/MapWorkspace.qml       |  53 +++-
+ 10 files changed, 636 insertions(+), 2 deletions(-)
+ create mode 100644 editor/core/cindersctxmenu.h
+ create mode 100644 editor/map/mapview_cindersctxmenu.cpp
+ create mode 100644 editor/qml/components/CindersContextMenu.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b80335c..792e868 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -224,6 +224,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderslocks.cpp
+     editor/map/mapview_cindersshowonly.cpp
+     editor/map/mapview_cindersfloodfill.cpp
++    editor/map/mapview_cindersctxmenu.cpp
+     editor/map/mapview_cindersvariety.cpp
+     editor/map/mapview_cinderswallfix.cpp
+     editor/map/mapview_cindersworld.cpp
+@@ -282,6 +283,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderslocks.h
+     editor/core/cindersshowonly.h
+     editor/core/cindersfloodfill.h
++    editor/core/cindersctxmenu.h
+     editor/core/cindersvariety.h
+     editor/core/cinderswallfix.h
+     editor/core/cindersworldgen.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 50efca4..b8dd561 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -102,6 +102,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersRoomLibraryPanel.qml
+     editor/qml/components/CindersLocksPanel.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
++    editor/qml/components/CindersContextMenu.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cindersctxmenu.h b/editor/core/cindersctxmenu.h
+new file mode 100644
+index 0000000..a74251c
+--- /dev/null
++++ b/editor/core/cindersctxmenu.h
+@@ -0,0 +1,199 @@
++#ifndef CINDERSCTXMENU_H
++#define CINDERSCTXMENU_H
++
++// The right-click menu of the map (Cinders of Chaos, O882): short, context aware and customizable.
++//
++// A small registry of entries. Each entry has an id, a group (Selection: shown when tiles are selected; Tile: shown
++// when none are), an English and a pt-BR text, an icon glyph, the hotkey command whose key it shows on the right (or
++// a fixed hint) and a place in the order. The base list holds what the editor can already do; a later patch adds its
++// own entry with Registry::add() (the editor calls it in MapView::cindersContextRegistry(), one line a patch), so the
++// menu grows without touching this list. The mapper hides entries with the gear of the menu ("Visible items"); the
++// hidden ids are kept in the editor settings as one comma list, so an entry added by a later release shows by default.
++//
++// Header only, plain C++17: no Qt. Tested by mapeditor/tools/ctxmenu_core_test.cpp (cut from the patch).
++//
++//  - Registry::base(): the entries of the base list, in order
++//  - Registry::add(): a new entry, or one that replaces the entry of the same id
++//  - Registry::shown(): the entries of a context (with or without a selection) that are not hidden, in order
++//  - Registry::grouped(): every entry by group, for the Visible items list
++//  - parseIds() / joinIds(): the hidden ids to and from the settings text (unknown ids are dropped on save)
++//  - header(): "Tile (x, y, z)" / "Piso (x, y, z)"; texts(): the fixed words of the menu in both languages
++
++#include <algorithm>
++#include <cstddef>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_ctxmenu {
++
++enum class Group { Selection = 0, Tile = 1 };
++
++struct Entry {
++    std::string id;       // a short key: the QML runs it by this ("copy", "magicWand")
++    Group group = Group::Tile;
++    std::string en, pt;   // the menu text in English and pt-BR
++    std::string icon;     // one glyph drawn on the left
++    std::string command;  // the hotkey command whose bound key is shown on the right ("" = none)
++    std::string hint;     // the key shown when the command has none bound (or no command)
++    int order = 0;        // place in its group, lower first; equal orders keep the order of adding
++    bool dots = false;    // the entry opens a dialog: "..." after the text
++};
++
++inline bool isPt(const std::string &lang) { return lang == "pt" || lang == "pt-BR" || lang == "pt_BR"; }
++
++inline std::string text(const Entry &e, const std::string &lang)
++{
++    const std::string &t = isPt(lang) && !e.pt.empty() ? e.pt : e.en;
++    return e.dots ? t + "\xE2\x80\xA6" : t;
++}
++
++inline std::string groupName(Group g, const std::string &lang)
++{
++    if (g == Group::Selection) return isPt(lang) ? "Sele\xC3\xA7\xC3\xA3o" : "Selection";
++    return isPt(lang) ? "Piso e ferramentas" : "Tile & tools";
++}
++
++struct Texts {
++    std::string visibleItems, done, dragHint, allActions, language, none;
++};
++
++inline Texts texts(const std::string &lang)
++{
++    if (isPt(lang))
++        return {"Itens vis\xC3\xADveis", "Pronto", "Arraste com o bot\xC3\xA3o esquerdo para mover",
++                "Todas as a\xC3\xA7\xC3\xB5" "es\xE2\x80\xA6", "Idioma", "Nenhum item vis\xC3\xADvel: use a engrenagem"};
++    return {"Visible items", "Done", "Left-drag to move", "All actions\xE2\x80\xA6", "Language",
++            "No visible item: use the gear"};
++}
++
++inline std::string header(int x, int y, int z, const std::string &lang)
++{
++    return std::string(isPt(lang) ? "Piso (" : "Tile (") + std::to_string(x) + ", " + std::to_string(y) + ", " +
++           std::to_string(z) + ")";
++}
++
++// the hidden ids of the settings text: "a,b , c" -> {a, b, c}; empty parts dropped, order kept, no repeats
++inline std::vector<std::string> parseIds(const std::string &textIn)
++{
++    std::vector<std::string> out;
++    std::string cur;
++    auto flush = [&]() {
++        size_t a = cur.find_first_not_of(" \t\r\n");
++        size_t b = cur.find_last_not_of(" \t\r\n");
++        if (a != std::string::npos) {
++            std::string id = cur.substr(a, b - a + 1);
++            if (std::find(out.begin(), out.end(), id) == out.end()) out.push_back(id);
++        }
++        cur.clear();
++    };
++    for (char c : textIn) {
++        if (c == ',') flush();
++        else cur += c;
++    }
++    flush();
++    return out;
++}
++
++class Registry {
++public:
++    // the base list: what the editor can do before the later patches add theirs
++    static Registry base()
++    {
++        Registry r;
++        const Group S = Group::Selection, T = Group::Tile;
++        // with a selection
++        r.add({"copy", S, "Copy", "Copiar", "\xE2\xA7\x89", "copy", "Ctrl+C", 10});
++        r.add({"cut", S, "Cut", "Recortar", "\xE2\x9C\x82", "cut", "Ctrl+X", 20});
++        r.add({"rotate90", S, "Rotate 90\xC2\xB0", "Girar 90\xC2\xB0", "\xE2\x86\xBB", "", "", 30});
++        r.add({"borderize", S, "Borderize selection", "Bordear sele\xC3\xA7\xC3\xA3o", "\xE2\x96\xA6",
++               "borderize_selection", "Ctrl+B", 40});
++        r.add({"delete", S, "Delete", "Apagar", "\xE2\x9C\x95", "delete_selected_top", "Del", 1000});
++        // without one
++        r.add({"selectTool", T, "Select selection", "Ferramenta de sele\xC3\xA7\xC3\xA3o", "\xE2\xAC\x9A",
++               "cinders_selection_tool", "C", 10});
++        r.add({"tileProperties", T, "Tile properties", "Propriedades do piso", "\xE2\x93\x98", "", "", 30, true});
++        r.add({"pickBrush", T, "Pick brush (eyedropper)", "Pegar pincel (conta-gotas)", "\xE2\x9C\x8E", "", "", 40});
++        r.add({"selectRaw", T, "Select raw", "Selecionar item cru", "\xE2\x97\x86", "", "", 50});
++        r.add({"selectRawGround", T, "Select raw (ground)", "Selecionar item cru (ch\xC3\xA3o)", "\xE2\x97\x87", "", "",
++               60});
++        r.add({"floodFill", T, "Flood fill area here", "Preencher \xC3\xA1rea aqui", "\xE2\x96\xA7",
++               "cinders_fill_enclosed", "Shift+F", 70});
++        r.add({"reborderAround", T, "Re-borderize around", "Bordear de novo em volta", "\xE2\x96\xA6", "", "", 80});
++        r.add({"copyCoord", T, "Copy coordinate", "Copiar coordenada", "\xE2\x8C\x96", "", "", 90});
++        r.add({"eraseTop", T, "Erase top layer", "Apagar camada de cima", "\xE2\x8C\xAB", "", "", 100});
++        return r;
++    }
++
++    // a new entry, or the entry of that id replaced (its place in the adding order kept)
++    void add(const Entry &e)
++    {
++        if (e.id.empty()) return;
++        for (Entry &x : entries_)
++            if (x.id == e.id) {
++                x = e;
++                return;
++            }
++        entries_.push_back(e);
++    }
++
++    bool has(const std::string &id) const { return find(id) != nullptr; }
++    const Entry *find(const std::string &id) const
++    {
++        for (const Entry &e : entries_)
++            if (e.id == id) return &e;
++        return nullptr;
++    }
++    const std::vector<Entry> &all() const { return entries_; }
++
++    // the entries of one group, by order (stable)
++    std::vector<Entry> group(Group g) const
++    {
++        std::vector<Entry> out;
++        for (const Entry &e : entries_)
++            if (e.group == g) out.push_back(e);
++        std::stable_sort(out.begin(), out.end(), [](const Entry &a, const Entry &b) { return a.order < b.order; });
++        return out;
++    }
++
++    // what the menu shows: the Selection group when tiles are selected, else the Tile group, less the hidden ids
++    std::vector<Entry> shown(bool hasSelection, const std::vector<std::string> &hidden) const
++    {
++        const std::set<std::string> off(hidden.begin(), hidden.end());
++        std::vector<Entry> out;
++        for (const Entry &e : group(hasSelection ? Group::Selection : Group::Tile))
++            if (!off.count(e.id)) out.push_back(e);
++        return out;
++    }
++
++    // the Visible items list: Selection first, then Tile & tools
++    std::vector<std::pair<Group, std::vector<Entry>>> grouped() const
++    {
++        return {{Group::Selection, group(Group::Selection)}, {Group::Tile, group(Group::Tile)}};
++    }
++
++    // the settings text of the hidden ids: only ids the registry knows, in registry order
++    std::string joinIds(const std::vector<std::string> &hidden) const
++    {
++        const std::set<std::string> off(hidden.begin(), hidden.end());
++        std::string out;
++        for (const Entry &e : entries_)
++            if (off.count(e.id)) out += (out.empty() ? "" : ",") + e.id;
++        return out;
++    }
++
++    // one entry turned on or off in the hidden list
++    std::vector<std::string> setVisible(std::vector<std::string> hidden, const std::string &id, bool visible) const
++    {
++        hidden.erase(std::remove(hidden.begin(), hidden.end(), id), hidden.end());
++        if (!visible && has(id)) hidden.push_back(id);
++        return hidden;
++    }
++
++private:
++    std::vector<Entry> entries_;
++};
++
++} // namespace cinders_ctxmenu
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 6dd8baa..bbbf927 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -143,7 +143,8 @@ const Command commands[] = {
+     {"cinders_region_locks", "Region locks", "View", "", "window"},
+     {"cinders_lock_selection", "Lock the selection", "Select", "", "editor"},
+     {"cinders_show_all", "Show everything (Show only off)", "View", "", "editor"},
+-    {"cinders_fill_enclosed", "Fill enclosed area", "Tools", "", "editor"},
++    {"cinders_fill_enclosed", "Fill enclosed area", "Tools", "Shift+F", "editor"},
++    {"cinders_selection_tool", "Selection tool", "Select", "C", "editor"},
+     {"cinders_select_enclosed", "Select enclosed area", "Tools", "", "editor"},
+     {"cinders_variety", "Variety pass", "Select", "", "editor"},
+     {"cinders_fix_walls", "Fix walls in selection", "Select", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 8a7fc96..59d6f62 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1227,6 +1227,14 @@ public:
+     // region of one ground round the tile filled with the palette's ground brush and bordered, one undo step, or
+     // selected; an open region is refused
+     Q_INVOKABLE QVariantMap cindersFillEnclosed(int x, int y, int z, bool selectOnly);
++    // Cinders of Chaos (O882): the short right-click menu (editor/core/cindersctxmenu.h, CindersContextMenu.qml): the
++    // entries of the context less the hidden ids, the Visible items list by group, the settings text after one entry is
++    // turned on or off, the fixed words, and the ground item of a tile for "Select raw (ground)"
++    Q_INVOKABLE QVariantList cindersContextEntries(bool hasSelection, const QString &hidden, const QString &lang) const;
++    Q_INVOKABLE QVariantList cindersContextGroups(const QString &hidden, const QString &lang) const;
++    Q_INVOKABLE QString cindersContextSetVisible(const QString &hidden, const QString &id, bool visible) const;
++    Q_INVOKABLE QVariantMap cindersContextTexts(int x, int y, int z, const QString &lang) const;
++    Q_INVOKABLE int cindersGroundAt(int x, int y, int z) const;
+     // Cinders of Chaos: "Variety pass (Passada de variedade)" (editor/core/cindersvariety.h): a seeded share of the
+     // selected grounds and decoration swapped for other variants of their brush, borders kept, one undo step
+     Q_INVOKABLE QVariantMap cindersVarietyPass(const QVariantMap &options);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 28c198f..fbc3116 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -55,6 +55,7 @@
+ #include "cinderslocks.h"
+ #include "cindersshowonly.h"
+ #include "cindersfloodfill.h"
++#include "cindersctxmenu.h"
+ #include "cindersvariety.h"
+ #include "cinderswallfix.h"
+ #include "cinderslockguard.h"
+diff --git a/editor/map/mapview_cindersctxmenu.cpp b/editor/map/mapview_cindersctxmenu.cpp
+new file mode 100644
+index 0000000..f7f8f6b
+--- /dev/null
++++ b/editor/map/mapview_cindersctxmenu.cpp
+@@ -0,0 +1,103 @@
++// Cinders of Chaos (O882): the entries of the short right-click menu of the map (CindersContextMenu.qml). The
++// registry is editor/core/cindersctxmenu.h; this file builds it (the base list, then one line per later patch that
++// adds an entry), hands the entries of a context to the menu with the key each shows on the right, and keeps the
++// hidden ids of the "Visible items" list in the settings text the menu stores.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QVariantMap>
++
++#include <algorithm>
++
++namespace ccm = cinders_ctxmenu;
++
++namespace {
++
++QVariantMap entryMap(const ccm::Entry &e, const std::string &lang)
++{
++    QVariantMap m;
++    m.insert(QStringLiteral("id"), QString::fromStdString(e.id));
++    m.insert(QStringLiteral("text"), QString::fromStdString(ccm::text(e, lang)));
++    m.insert(QStringLiteral("icon"), QString::fromStdString(e.icon));
++    m.insert(QStringLiteral("command"), QString::fromStdString(e.command));
++    m.insert(QStringLiteral("hint"), QString::fromStdString(e.hint));
++    m.insert(QStringLiteral("group"), e.group == ccm::Group::Selection ? QStringLiteral("selection") : QStringLiteral("tile"));
++    return m;
++}
++
++// the base list, then the entries of the later patches (each adds one line here, after the last)
++ccm::Registry cindersContextRegistry()
++{
++    ccm::Registry r = ccm::Registry::base();
++    return r;
++}
++
++} // namespace
++
++// the entries the menu shows now: with a selection the Selection group, else the Tile group, less the hidden ids
++QVariantList MapView::cindersContextEntries(bool hasSelection, const QString &hidden, const QString &lang) const
++{
++    const ccm::Registry r = cindersContextRegistry();
++    QVariantList out;
++    for (const ccm::Entry &e : r.shown(hasSelection, ccm::parseIds(hidden.toStdString())))
++        out.append(entryMap(e, lang.toStdString()));
++    return out;
++}
++
++// the Visible items list: [{title, entries: [{id, text, icon, visible}]}], Selection first
++QVariantList MapView::cindersContextGroups(const QString &hidden, const QString &lang) const
++{
++    const ccm::Registry r = cindersContextRegistry();
++    const std::vector<std::string> off = ccm::parseIds(hidden.toStdString());
++    const std::string l = lang.toStdString();
++    QVariantList out;
++    for (const auto &g : r.grouped()) {
++        QVariantList rows;
++        for (const ccm::Entry &e : g.second) {
++            QVariantMap m = entryMap(e, l);
++            m.insert(QStringLiteral("visible"), std::find(off.begin(), off.end(), e.id) == off.end());
++            rows.append(m);
++        }
++        QVariantMap group;
++        group.insert(QStringLiteral("title"), QString::fromStdString(ccm::groupName(g.first, l)));
++        group.insert(QStringLiteral("entries"), rows);
++        out.append(group);
++    }
++    return out;
++}
++
++// the settings text after one entry is turned on or off (unknown ids are dropped)
++QString MapView::cindersContextSetVisible(const QString &hidden, const QString &id, bool visible) const
++{
++    const ccm::Registry r = cindersContextRegistry();
++    return QString::fromStdString(r.joinIds(r.setVisible(ccm::parseIds(hidden.toStdString()), id.toStdString(), visible)));
++}
++
++// the fixed words of the menu: header, visibleItems, done, dragHint, allActions, language, none
++QVariantMap MapView::cindersContextTexts(int x, int y, int z, const QString &lang) const
++{
++    const std::string l = lang.toStdString();
++    const ccm::Texts t = ccm::texts(l);
++    QVariantMap m;
++    m.insert(QStringLiteral("header"), QString::fromStdString(ccm::header(x, y, z, l)));
++    m.insert(QStringLiteral("visibleItems"), QString::fromStdString(t.visibleItems));
++    m.insert(QStringLiteral("done"), QString::fromStdString(t.done));
++    m.insert(QStringLiteral("dragHint"), QString::fromStdString(t.dragHint));
++    m.insert(QStringLiteral("allActions"), QString::fromStdString(t.allActions));
++    m.insert(QStringLiteral("language"), QString::fromStdString(t.language));
++    m.insert(QStringLiteral("none"), QString::fromStdString(t.none));
++    return m;
++}
++
++// the ground item of a tile (0 = none), for "Select raw (ground)"
++int MapView::cindersGroundAt(int x, int y, int z) const
++{
++    if (!m_otbm || !m_otbm->isLoaded()) return 0;
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    const OtbmTile *tile = m_otbm->tileAt(x, y, z);
++    if (!tile || tile->items.empty()) return 0;
++    const OtbmMapItem &it = tile->items.front();
++    const bool ground = it.is_ground || (m_otb && m_otb->isClientGroundForServerId(it.server_id));
++    return ground ? it.server_id : 0;
++}
+diff --git a/editor/qml/components/CindersContextMenu.qml b/editor/qml/components/CindersContextMenu.qml
+new file mode 100644
+index 0000000..6ec5d91
+--- /dev/null
++++ b/editor/qml/components/CindersContextMenu.qml
+@@ -0,0 +1,260 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O882): the short right-click menu of the map. A header "Tile (x, y, z)" with a gear; with a
++// selection the selection entries and the hint "Left-drag to move", without one the tile and tool entries; each row an
++// icon, the text and the key on the right. The gear opens "Visible items": a checkbox per entry, grouped Selection and
++// Tile & tools, the menu language, and Done. The hidden ids and the language stay in the editor settings. "All
++// actions..." opens the full menu of the editor. The entries come from MapView.cindersContextEntries()
++// (editor/core/cindersctxmenu.h); the owner runs an entry by its id (MapWorkspace.cindersCtxRun).
++Popup {
++    id: menu
++    required property var mapCtrl
++    property int tileX: 0
++    property int tileY: 0
++    property int tileZ: 7
++    property bool editing: false
++    property var entries: []
++    property var groups: []
++    property var words: ({})
++    signal run(string id)
++    signal allActions()
++
++    modal: false
++    focus: true
++    padding: 4
++    width: 300
++    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
++
++    Settings {
++        id: saved
++        category: "cindersContextMenu"
++        property string hidden: ""
++        property string lang: "en"
++    }
++
++    background: Rectangle {
++        color: "#161b22"
++        border.color: "#30363d"
++        radius: 4
++    }
++
++    function refresh() {
++        const sel = mapCtrl.selectionCount > 0;
++        words = mapCtrl.cindersContextTexts(tileX, tileY, tileZ, saved.lang);
++        entries = mapCtrl.cindersContextEntries(sel, saved.hidden, saved.lang);
++        groups = mapCtrl.cindersContextGroups(saved.hidden, saved.lang);
++    }
++    function keyOf(entry) {
++        const bound = entry.command ? (Backend.hotkeys.bindings[entry.command] || "") : "";
++        return bound !== "" ? bound : entry.hint;
++    }
++    function openAt(px, py, tx, ty, tz) {
++        tileX = tx;
++        tileY = ty;
++        tileZ = tz;
++        editing = false;
++        refresh();
++        const host = parent;
++        x = Math.max(0, Math.min(px, (host ? host.width : 800) - width - 4));
++        y = Math.max(0, Math.min(py, (host ? host.height : 600) - implicitHeight - 4));
++        open();
++    }
++
++    contentItem: Column {
++        spacing: 2
++
++        // header: the tile and the gear
++        Item {
++            width: menu.width - 8
++            height: 28
++            Text {
++                anchors.left: parent.left
++                anchors.leftMargin: 8
++                anchors.verticalCenter: parent.verticalCenter
++                text: menu.editing ? menu.words.visibleItems || "" : menu.words.header || ""
++                color: "#c9d1d9"
++                font.bold: true
++            }
++            DmeButton {
++                objectName: "cindersContextGear"
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                width: 28
++                height: 24
++                text: "⚙"
++                onClicked: {
++                    menu.editing = !menu.editing;
++                    menu.refresh();
++                }
++            }
++        }
++        Rectangle { width: menu.width - 8; height: 1; color: "#30363d" }
++
++        // the entries
++        Column {
++            visible: !menu.editing
++            spacing: 0
++            Text {
++                visible: menu.mapCtrl.selectionCount > 0
++                width: menu.width - 8
++                leftPadding: 8
++                topPadding: 4
++                bottomPadding: 4
++                text: menu.words.dragHint || ""
++                color: "#8b949e"
++                font.pixelSize: 11
++            }
++            Text {
++                visible: menu.entries.length === 0
++                width: menu.width - 8
++                leftPadding: 8
++                topPadding: 4
++                bottomPadding: 4
++                text: menu.words.none || ""
++                color: "#8b949e"
++            }
++            Repeater {
++                model: menu.entries
++                delegate: Rectangle {
++                    required property var modelData
++                    width: menu.width - 8
++                    height: 26
++                    radius: 4
++                    color: rowMouse.containsMouse ? "#1f6feb" : "transparent"
++                    Text {
++                        id: glyph
++                        x: 8
++                        width: 20
++                        anchors.verticalCenter: parent.verticalCenter
++                        horizontalAlignment: Text.AlignHCenter
++                        text: modelData.icon
++                        color: "#c9d1d9"
++                    }
++                    Text {
++                        anchors.left: glyph.right
++                        anchors.leftMargin: 8
++                        anchors.right: keyText.left
++                        anchors.rightMargin: 8
++                        anchors.verticalCenter: parent.verticalCenter
++                        elide: Text.ElideRight
++                        text: modelData.text
++                        color: "#e6edf3"
++                    }
++                    Text {
++                        id: keyText
++                        anchors.right: parent.right
++                        anchors.rightMargin: 8
++                        anchors.verticalCenter: parent.verticalCenter
++                        text: menu.keyOf(modelData)
++                        color: "#8b949e"
++                        font.pixelSize: 11
++                    }
++                    MouseArea {
++                        id: rowMouse
++                        anchors.fill: parent
++                        hoverEnabled: true
++                        onClicked: {
++                            const id = modelData.id;
++                            menu.close();
++                            menu.run(id);
++                        }
++                    }
++                }
++            }
++            Rectangle { width: menu.width - 8; height: 1; color: "#30363d" }
++            Rectangle {
++                width: menu.width - 8
++                height: 26
++                radius: 4
++                color: allMouse.containsMouse ? "#1f6feb" : "transparent"
++                Text {
++                    x: 36
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: menu.words.allActions || ""
++                    color: "#8b949e"
++                }
++                MouseArea {
++                    id: allMouse
++                    anchors.fill: parent
++                    hoverEnabled: true
++                    onClicked: {
++                        menu.close();
++                        menu.allActions();
++                    }
++                }
++            }
++        }
++
++        // Visible items: a checkbox per entry by group, the language, Done
++        Column {
++            visible: menu.editing
++            spacing: 4
++            leftPadding: 8
++            Repeater {
++                model: menu.groups
++                delegate: Column {
++                    required property var modelData
++                    spacing: 0
++                    Text {
++                        topPadding: 4
++                        text: modelData.title
++                        color: "#8b949e"
++                        font.pixelSize: 11
++                        font.bold: true
++                    }
++                    Repeater {
++                        model: modelData.entries
++                        delegate: DmeCheckBox {
++                            required property var modelData
++                            text: modelData.icon + "  " + modelData.text
++                            checked: modelData.visible
++                            onClicked: {
++                                saved.hidden = menu.mapCtrl.cindersContextSetVisible(saved.hidden, modelData.id, !modelData.visible);
++                                menu.refresh();
++                            }
++                        }
++                    }
++                }
++            }
++            Row {
++                spacing: 8
++                topPadding: 4
++                Text {
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: menu.words.language || ""
++                    color: "#c9d1d9"
++                }
++                DmeButton {
++                    text: "EN"
++                    width: 44
++                    checked: saved.lang === "en"
++                    onClicked: {
++                        saved.lang = "en";
++                        menu.refresh();
++                    }
++                }
++                DmeButton {
++                    text: "pt-BR"
++                    width: 56
++                    checked: saved.lang === "pt-BR"
++                    onClicked: {
++                        saved.lang = "pt-BR";
++                        menu.refresh();
++                    }
++                }
++            }
++            DmeButton {
++                objectName: "cindersContextDone"
++                text: menu.words.done || "Done"
++                onClicked: {
++                    menu.editing = false;
++                    menu.refresh();
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a9f3608..a7f19a1 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -797,6 +797,14 @@ DmeMenuBar {
+             enabled: menuBar.mapView.selectionCount > 0 && menuBar.cindersLockSelection !== null && menuBar.cindersLockSelection !== undefined
+             onTriggered: menuBar.cindersLockSelection.open()
+         }
++        // Cinders of Chaos (O882): the selection tool by a key (C), as on the short right-click menu
++        Action {
++            id: hotkeyAction_cinders_selection_tool
++            shortcut: menuBar.commandShortcut("cinders_selection_tool")
++            text: "Selection tool (Ferramenta de seleção)"
++            enabled: Backend.otbmReader.loaded
++            onTriggered: menuBar.mapView.selectionMode = true
++        }
+         MenuSeparator {}
+         Action {
+             id: hotkeyAction_clear_selection
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index a8e00aa..44f3851 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -177,6 +177,49 @@ Item {
+ 
+         property var brushOptions: ({})
+         property point ctxScreen: Qt.point(0, 0) // Cinders of Chaos: where the right-click menu opened
++        // Cinders of Chaos (O882): runs an entry of the short right-click menu by its id; later patches add their cases
++        function cindersCtxRun(id) {
++            const c = mapArea.ctx;
++            switch (id) {
++            case "copy": mapView.copySelection(); break;
++            case "cut": mapView.cutSelection(); break;
++            case "rotate90": mapView.rotateSelection(1); break;
++            case "borderize": mapView.borderizeSelection(); break;
++            case "delete": mapView.deleteSelectedTop(); break;
++            case "selectTool": mapView.selectionMode = true; break;
++            case "tileProperties": workspace.propertiesDialog.open(); break;
++            case "pickBrush": {
++                const o = mapArea.brushOptions;
++                const pick = o.doodad || o.door || o.wall || o.carpet || o.table || o.collection || o.ground;
++                if (pick)
++                    workspace.paletteNavigator.selectContextBrush(pick);
++                else if (c.serverId > 0)
++                    workspace.paletteNavigator.selectRaw(c.serverId);
++                break;
++            }
++            case "selectRaw":
++                if (c.serverId > 0)
++                    workspace.paletteNavigator.selectRaw(c.serverId);
++                break;
++            case "selectRawGround": {
++                const g = mapView.cindersGroundAt(c.x, c.y, c.z);
++                if (g > 0)
++                    workspace.paletteNavigator.selectRaw(g);
++                break;
++            }
++            case "floodFill": {
++                const r = mapView.cindersFillEnclosed(c.x, c.y, c.z, false);
++                workspace.app.showToast(r.success ? r.log : r.error);
++                break;
++            }
++            case "reborderAround":
++                workspace.app.showToast("Borders laid again on " + mapView.reborderizeAround(c.x, c.y, 2) + " tiles.");
++                break;
++            case "copyCoord": workspace.copyPosition("plain"); break;
++            case "eraseTop": workspace.app.showToast("Erased " + mapView.eraseTopLayer() + " top items."); break;
++            default: break;
++            }
++        }
+         property var ctx: ({
+                 singleTile: false,
+                 hasSelectedItem: false,
+@@ -226,7 +269,7 @@ Item {
+                 mapArea.ctx = mapView.contextInfo();
+                 mapArea.brushOptions = ContextBrushes.options(mapArea.ctx, mapView,
+                     Backend.tilesetStore, Backend.brushStore);
+-                contextMenu.popup(x, y);
++                cindersContextMenu.openAt(x, y, mapArea.ctx.x, mapArea.ctx.y, mapArea.ctx.z);
+             }
+             onPropertiesRequested: {
+                 mapArea.ctx = mapView.contextInfo();
+@@ -279,6 +322,14 @@ Item {
+             githubUi: workspace.githubUi
+         }
+ 
++        // Cinders of Chaos (O882): the short right-click menu; "All actions..." opens the full menu below
++        CindersContextMenu {
++            id: cindersContextMenu
++            mapCtrl: mapView
++            onRun: id => mapArea.cindersCtxRun(id)
++            onAllActions: contextMenu.popup(mapArea.ctxScreen.x, mapArea.ctxScreen.y)
++        }
++
+         DmeMenu {
+             id: contextMenu
+             Action {

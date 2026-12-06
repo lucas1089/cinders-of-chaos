@@ -1632,6 +1632,21 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor context menu and layout tools (O882; the cores cut from mapeditor patches 0120-0124 with 0040, 0042, 0046 and 0066)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0042-wfc-core:cinderswfc.h 0046-path-brush-plan-export-core:cinderspath.h 0066-smooth-edges:cinderssmooth.h 0120-context-menu:cindersctxmenu.h 0121-magic-wand:cindersmagicwand.h 0122-wfc-hole-fill:cindersholefill.h 0123-artisanal-borders:cindersartisan.h 0124-auto-organize-panel:cindersorganize.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in ctxmenu magicwand holefill artisan organize; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

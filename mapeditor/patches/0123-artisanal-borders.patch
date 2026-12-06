@@ -1,0 +1,728 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 10:30:00 +0000
+Subject: [PATCH 1/1] Artisanal borders of the selection: beautiful, beautify,
+ mountain
+
+Three entries on the short right-click menu reshape the edges between
+ground brushes in the selection of the floor shown, then the editor's
+own border logic borders them again, in one undo step:
+
+- Beautiful artisanal borders: the edges move by seeded noise (a domain
+  warp), straight runs longer than 4 tiles are broken by small notches
+  that keep the area, specks and spurs are cleaned and each brush keeps
+  its area within 3 %.
+- Beautify artisanal borders: gentle, smoothing only: a majority
+  filter, small patches and spurs removed, the area balanced back.
+- Beautiful borders (mountain): Beautiful with a wider, slower noise
+  and runs of at most 3 for the edge of the rock ground (a brush whose
+  name says mountain, rock, cliff or cave; else the brush with the
+  smallest area). Rock thinner than 2 tiles is filled out.
+
+House tiles and tiles with a door stay. Each run draws a new seed, so
+running it again gives another shape. The core is
+editor/core/cindersartisan.h (with cinderssmooth.h of patch 0066).
+---
+ CMakeLists.txt                         |   2 +
+ editor/core/cindersartisan.h           | 474 +++++++++++++++++++++++++
+ editor/map/mapview.h                   |   3 +
+ editor/map/mapview_cinders_p.h         |   1 +
+ editor/map/mapview_cindersartisan.cpp  | 118 ++++++
+ editor/map/mapview_cindersctxmenu.cpp  |   3 +
+ editor/qml/components/MapWorkspace.qml |  10 +
+ 7 files changed, 611 insertions(+)
+ create mode 100644 editor/core/cindersartisan.h
+ create mode 100644 editor/map/mapview_cindersartisan.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 45e65a7..0ed0315 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -227,6 +227,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersctxmenu.cpp
+     editor/map/mapview_cindersmagicwand.cpp
+     editor/map/mapview_cindersholefill.cpp
++    editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersvariety.cpp
+     editor/map/mapview_cinderswallfix.cpp
+     editor/map/mapview_cindersworld.cpp
+@@ -288,6 +289,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersctxmenu.h
+     editor/core/cindersmagicwand.h
+     editor/core/cindersholefill.h
++    editor/core/cindersartisan.h
+     editor/core/cindersvariety.h
+     editor/core/cinderswallfix.h
+     editor/core/cindersworldgen.h
+diff --git a/editor/core/cindersartisan.h b/editor/core/cindersartisan.h
+new file mode 100644
+index 0000000..b7f79bd
+--- /dev/null
++++ b/editor/core/cindersartisan.h
+@@ -0,0 +1,474 @@
++#ifndef CINDERSARTISAN_H
++#define CINDERSARTISAN_H
++
++// Artisanal borders for the map editor (Cinders of Chaos, O882): a ground boundary inside a selection (grass against
++// dirt, rock against earth) reshaped into an organic, irregular line before the editor borders it again with our
++// border brushes.
++//
++// The editor hands in a label grid (a ground family index per cell, -1 for no ground), the mask (the selection) and
++// the fixed cells (houses, locked tiles, walls). Three modes:
++//  - Beautiful: the boundary is displaced by two seeded noise fields (each cell takes the label of a cell up to
++//    `amplitude` tiles away, a domain warp), small patches and one-tile spurs go, then the line is broken wherever
++//    it runs straight: a straight run of one boundary longer than `maxRun` tiles gets two notches of two tiles, one
++//    into each side, so the run splits and the area stays the same. Last, each label's area inside the mask is
++//    brought back within `areaTolerance` of what it was (cells on the boundary that fill a concave spot are moved
++//    first, so the shape stays smooth)
++//  - Beautify: the gentle pass, smoothing only: a majority round, patches and spurs gone, the area kept; no warp, no
++//    notches
++//  - Mountain: Beautiful for a rock or mountain edge (a wider, slower warp, maxRun 3) and the mountain label (the
++//    family the editor names) never one tile thin: a rock tile with rock on fewer than two sides, or only on two
++//    opposite sides, goes to the ground round it
++// Cells outside the mask, fixed cells and cells with no ground never change. The same grid and seed give the same
++// labels. Header only, plain C++17 (cinderstilecore.h, cinderssmooth.h): no Qt.
++// Tested by mapeditor/tools/artisan_core_test.cpp.
++
++#include "cinderssmooth.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_artisan {
++
++namespace ct = cinders_tile;
++
++enum class Mode { Beautify = 0, Beautiful = 1, Mountain = 2 };
++
++struct Options {
++    Mode mode = Mode::Beautiful;
++    double amplitude = 0;        // tiles of displacement, 0 = the mode's (Beautiful 3, Mountain 3.5)
++    double scale = 0;            // tiles over which the noise turns, 0 = the mode's (Beautiful 5, Mountain 7)
++    int maxRun = 0;              // longest straight boundary run kept, 0 = the mode's (4, Mountain 3)
++    double areaTolerance = 0.03; // each label's area inside the mask within this share of the input
++    int mountainLabel = -1;      // Mountain mode: the rock label (-1: the label with the highest z the editor gave)
++    uint32_t seed = 1;
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<int> labels;    // w * h, -1 = no ground
++    std::vector<uint8_t> mask;  // empty: every cell may change
++    std::vector<uint8_t> fixed; // empty: none fixed
++};
++
++struct Result {
++    std::vector<int> labels;
++    int changed = 0;
++    int longestRunBefore = 0, longestRunAfter = 0;
++    double areaDrift = 0;       // the largest |after - before| / before over the labels in the mask
++    std::map<int, int> areaBefore, areaAfter;
++    std::string error;
++};
++
++namespace detail {
++
++struct Ctx {
++    int w, h;
++    const std::vector<uint8_t> &mask, &fixed;
++    const std::vector<int> &input;
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    bool inMask(int x, int y) const { return in(x, y) && (mask.empty() || mask[static_cast<size_t>(y * w + x)]); }
++    bool free(int x, int y) const
++    {
++        if (!inMask(x, y)) return false;
++        const size_t i = static_cast<size_t>(y * w + x);
++        return (fixed.empty() || !fixed[i]) && input[i] >= 0;
++    }
++};
++
++inline const int DX4[4] = {0, 1, 0, -1};
++inline const int DY4[4] = {-1, 0, 1, 0};
++
++// a one-tile spur or notch: a free cell whose 4 neighbours hold 3 or 4 of one other label takes that label
++inline int spurs(const Ctx &c, std::vector<int> &lab)
++{
++    int total = 0;
++    for (int pass = 0; pass < 6; ++pass) {
++        int changed = 0;
++        for (int y = 0; y < c.h; ++y)
++            for (int x = 0; x < c.w; ++x) {
++                if (!c.free(x, y)) continue;
++                const int me = lab[static_cast<size_t>(y * c.w + x)];
++                std::map<int, int> count;
++                for (int k = 0; k < 4; ++k)
++                    if (c.in(x + DX4[k], y + DY4[k])) {
++                        const int o = lab[static_cast<size_t>((y + DY4[k]) * c.w + x + DX4[k])];
++                        if (o >= 0 && o != me) ++count[o];
++                    }
++                for (const auto &kv : count)
++                    if (kv.second >= 3) {
++                        lab[static_cast<size_t>(y * c.w + x)] = kv.first;
++                        ++changed;
++                        break;
++                    }
++            }
++        total += changed;
++        if (!changed) break;
++    }
++    return total;
++}
++
++// the mountain label never one tile thin
++inline int thinRock(const Ctx &c, std::vector<int> &lab, int rock)
++{
++    int total = 0;
++    for (int pass = 0; pass < 6; ++pass) {
++        int changed = 0;
++        for (int y = 0; y < c.h; ++y)
++            for (int x = 0; x < c.w; ++x) {
++                if (!c.free(x, y) || lab[static_cast<size_t>(y * c.w + x)] != rock) continue;
++                bool r[4];
++                int n = 0;
++                std::map<int, int> other;
++                for (int k = 0; k < 4; ++k) {
++                    const int nx = x + DX4[k], ny = y + DY4[k];
++                    const int o = c.in(nx, ny) ? lab[static_cast<size_t>(ny * c.w + nx)] : rock;
++                    r[k] = o == rock;
++                    n += r[k];
++                    if (!r[k] && o >= 0) ++other[o];
++                }
++                const bool thin = n <= 1 || (n == 2 && ((r[0] && r[2]) || (r[1] && r[3])));
++                if (!thin || other.empty()) continue;
++                int best = -1, bestN = -1;
++                for (const auto &kv : other)
++                    if (kv.second > bestN) {
++                        best = kv.first;
++                        bestN = kv.second;
++                    }
++                lab[static_cast<size_t>(y * c.w + x)] = best;
++                ++changed;
++            }
++        total += changed;
++        if (!changed) break;
++    }
++    return total;
++}
++
++// straight boundary runs inside the mask: horizontal edges (between rows y and y + 1) and vertical edges (between
++// columns x and x + 1) of one label pair, both cells in the mask; calls f(vertical, line, start, length, a, b) for
++// each maximal run, a the label on the north / west side
++template <typename F>
++inline void forEachRun(const Ctx &c, const std::vector<int> &lab, F f)
++{
++    for (int vertical = 0; vertical < 2; ++vertical) {
++        const int lines = vertical ? c.w - 1 : c.h - 1, along = vertical ? c.h : c.w;
++        for (int line = 0; line < lines; ++line) {
++            int start = -1, a0 = 0, b0 = 0;
++            for (int k = 0; k <= along; ++k) {
++                int a = -1, b = -1;
++                bool edge = false;
++                if (k < along) {
++                    const int x1 = vertical ? line : k, y1 = vertical ? k : line;
++                    const int x2 = vertical ? line + 1 : k, y2 = vertical ? k : line + 1;
++                    if (c.inMask(x1, y1) && c.inMask(x2, y2)) {
++                        a = lab[static_cast<size_t>(y1 * c.w + x1)];
++                        b = lab[static_cast<size_t>(y2 * c.w + x2)];
++                        edge = a >= 0 && b >= 0 && a != b;
++                    }
++                }
++                if (start >= 0 && (!edge || a != a0 || b != b0)) {
++                    f(vertical != 0, line, start, k - start, a0, b0);
++                    start = -1;
++                }
++                if (edge && start < 0) {
++                    start = k;
++                    a0 = a;
++                    b0 = b;
++                }
++            }
++        }
++    }
++}
++
++inline int longestRun(const Ctx &c, const std::vector<int> &lab)
++{
++    int best = 0;
++    forEachRun(c, lab, [&](bool, int, int, int len, int, int) { best = std::max(best, len); });
++    return best;
++}
++
++struct Notch {
++    bool vertical;
++    int line, start, len, a, b;
++};
++
++// two notches of two tiles in each run longer than maxRun: one into the north / west side (cells there take the
++// other label), one into the south / east side; area neutral. Returns the notches cut
++inline int breakRuns(const Ctx &c, std::vector<int> &lab, int maxRun, uint32_t seed)
++{
++    std::vector<Notch> runs;
++    forEachRun(c, lab, [&](bool v, int line, int start, int len, int a, int b) {
++        if (len > maxRun) runs.push_back({v, line, start, len, a, b});
++    });
++    int cut = 0;
++    for (const Notch &r : runs) {
++        auto cell = [&](int k, int side) -> std::pair<int, int> {
++            // side 0: the north / west cell of the edge at k, side 1: the south / east one
++            return r.vertical ? std::make_pair(r.line + side, r.start + k) : std::make_pair(r.start + k, r.line + side);
++        };
++        auto canSet = [&](int k, int side, int want) {
++            const auto p = cell(k, side);
++            return c.free(p.first, p.second) && lab[static_cast<size_t>(p.second * c.w + p.first)] == (side ? r.b : r.a) &&
++                   want >= 0;
++        };
++        // the first notch near a third of the run, the second near two thirds, a seeded shift of one tile
++        const int shift = static_cast<int>(ct::hash4(seed, r.line, r.start, r.vertical ? 0x51u : 0x15u) % 2);
++        int k1 = std::max(0, r.len / 2 - 2 - shift), k2 = std::min(r.len - 2, r.len / 2 + 1 - shift);
++        if (k2 < k1 + 3) k2 = std::min(r.len - 2, k1 + 3);
++        // which side each notch goes into: alternate by a hash so neighbouring runs do not all bulge one way
++        const int first = static_cast<int>(ct::hash4(seed, r.start, r.line, 0xa7u) % 2);
++        bool did = false;
++        if (k2 >= k1 + 2 && k2 + 1 < r.len + 1) {
++            const int s1 = first, s2 = 1 - first;
++            const int want1 = s1 ? r.a : r.b, want2 = s2 ? r.a : r.b;
++            if (canSet(k1, s1, want1) && canSet(k1 + 1, s1, want1) && canSet(k2, s2, want2) && canSet(k2 + 1, s2, want2)) {
++                for (int k : {k1, k1 + 1}) {
++                    const auto p = cell(k, s1);
++                    lab[static_cast<size_t>(p.second * c.w + p.first)] = want1;
++                }
++                for (int k : {k2, k2 + 1}) {
++                    const auto p = cell(k, s2);
++                    lab[static_cast<size_t>(p.second * c.w + p.first)] = want2;
++                }
++                did = true;
++            }
++        }
++        if (!did) {
++            // one notch where both cells of a side are free (the balance pass gives the area back)
++            const int mid = std::max(0, std::min(r.len - 2, r.len / 2 - 1));
++            for (int s : {first, 1 - first}) {
++                const int want = s ? r.a : r.b;
++                if (canSet(mid, s, want) && canSet(mid + 1, s, want)) {
++                    for (int k : {mid, mid + 1}) {
++                        const auto p = cell(k, s);
++                        lab[static_cast<size_t>(p.second * c.w + p.first)] = want;
++                    }
++                    did = true;
++                    break;
++                }
++            }
++        }
++        cut += did ? 1 : 0;
++    }
++    return cut;
++}
++
++inline std::map<int, int> areas(const Ctx &c, const std::vector<int> &lab)
++{
++    std::map<int, int> out;
++    for (int y = 0; y < c.h; ++y)
++        for (int x = 0; x < c.w; ++x)
++            if (c.inMask(x, y) && lab[static_cast<size_t>(y * c.w + x)] >= 0) ++out[lab[static_cast<size_t>(y * c.w + x)]];
++    return out;
++}
++
++inline int allowance(int before, double tol) { return std::max(1, static_cast<int>(std::floor(before * tol))); }
++
++// each label back within its allowance: a cell of a label with too much, on its boundary with a label that has too
++// little (else any other label it touches), takes that label; any such cell with 3 or more 8-neighbours of the
++// taker, picked by seeded noise, so the correction spreads along the whole line and the meander stays
++inline int balance(const Ctx &c, std::vector<int> &lab, const std::map<int, int> &before, double tol, uint32_t seed)
++{
++    int moved = 0;
++    for (int round = 0; round < 4096; ++round) {
++        const std::map<int, int> now = areas(c, lab);
++        int over = -1, overBy = 0;
++        for (const auto &kv : before) {
++            const auto it = now.find(kv.first);
++            const int d = (it == now.end() ? 0 : it->second) - kv.second;
++            if (std::abs(d) > allowance(kv.second, tol) && std::abs(d) > std::abs(overBy)) {
++                over = kv.first;
++                overBy = d;
++            }
++        }
++        if (over < 0) break;
++        // over > 0: move cells away from `over`; over < 0: move cells into `over`
++        const bool give = overBy > 0;
++        int bx = -1, by = -1, bTo = -1;
++        double bScore = -1e9;
++        for (int y = 0; y < c.h; ++y)
++            for (int x = 0; x < c.w; ++x) {
++                if (!c.free(x, y)) continue;
++                const int me = lab[static_cast<size_t>(y * c.w + x)];
++                if (give ? me != over : me == over) continue;
++                std::map<int, int> n8;
++                bool touches = false;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) {
++                        if ((!dx && !dy) || !c.in(x + dx, y + dy)) continue;
++                        const int o = lab[static_cast<size_t>((y + dy) * c.w + x + dx)];
++                        if (o >= 0 && o != me) {
++                            ++n8[o];
++                            if (dx == 0 || dy == 0) touches = true;
++                        }
++                    }
++                if (!touches) continue;
++                int to = -1;
++                double score = -1e9;
++                if (give) {
++                    for (const auto &kv : n8) {
++                        const auto bt = before.find(kv.first);
++                        const auto nt = now.find(kv.first);
++                        const int deficit = (bt == before.end() ? 0 : bt->second) - (nt == now.end() ? 0 : nt->second);
++                        if (kv.second < 3) continue; // a taker with fewer than 3 of the 8 neighbours would leave a spur
++                        const double s = (deficit > 0 ? 10.0 : 0.0) + ct::unit(seed, x, y, 0xba1u);
++                        if (s > score) {
++                            score = s;
++                            to = kv.first;
++                        }
++                    }
++                } else {
++                    const auto it = n8.find(over);
++                    if (it == n8.end()) continue;
++                    if (it->second < 3) continue;
++                    to = over;
++                    score = ct::unit(seed, x, y, 0xba1u);
++                }
++                if (to >= 0 && score > bScore) {
++                    bScore = score;
++                    bx = x;
++                    by = y;
++                    bTo = to;
++                }
++            }
++        if (bx < 0) break;
++        lab[static_cast<size_t>(by * c.w + bx)] = bTo;
++        ++moved;
++    }
++    return moved;
++}
++
++} // namespace detail
++
++inline Result reshape(const Input &in, const Options &o)
++{
++    Result r;
++    r.labels = in.labels;
++    const size_t n = static_cast<size_t>(std::max(0, in.w * in.h));
++    if (in.w <= 0 || in.h <= 0 || in.labels.size() != n || (!in.mask.empty() && in.mask.size() != n) ||
++        (!in.fixed.empty() && in.fixed.size() != n)) {
++        r.error = "bad input";
++        return r;
++    }
++    if (in.w > 1024 || in.h > 1024) {
++        r.error = "at most 1024 x 1024 tiles";
++        return r;
++    }
++    const detail::Ctx c{in.w, in.h, in.mask, in.fixed, in.labels};
++    const bool mountain = o.mode == Mode::Mountain;
++    const double amp = o.amplitude > 0 ? std::min(4.0, o.amplitude) : (mountain ? 3.5 : 3.0);
++    const double scale = o.scale > 0 ? std::max(1.0, o.scale) : (mountain ? 7.0 : 5.0);
++    const int maxRun = o.maxRun > 0 ? std::max(2, o.maxRun) : (mountain ? 3 : 4);
++    const uint32_t seed = o.seed ? o.seed : 1;
++    r.areaBefore = detail::areas(c, in.labels);
++    r.longestRunBefore = detail::longestRun(c, in.labels);
++    std::vector<int> lab = in.labels;
++
++    int rock = o.mountainLabel;
++    if (mountain && rock < 0) {
++        // no rock label named: the label with the smallest area in the mask
++        int best = -1;
++        for (const auto &kv : r.areaBefore)
++            if (best < 0 || kv.second < r.areaBefore.at(best)) best = kv.first;
++        rock = best;
++    }
++
++    if (o.mode == Mode::Beautify) {
++        cinders_smooth::Input si{in.w, in.h, lab, in.mask, in.fixed};
++        cinders_smooth::Options so;
++        so.iterations = 2;
++        so.minIsland = 3;
++        so.seed = seed;
++        cinders_smooth::Result sr = cinders_smooth::smooth(si, so);
++        if (sr.error.empty()) lab = sr.labels;
++        // smoothing never brings a ground where there was none
++        for (size_t i = 0; i < n; ++i)
++            if (in.labels[i] < 0) lab[i] = in.labels[i];
++        detail::spurs(c, lab);
++        detail::balance(c, lab, r.areaBefore, o.areaTolerance, seed);
++        detail::spurs(c, lab);
++    } else {
++        // 1. domain warp: each free cell takes the label of a free cell up to amp tiles away
++        const uint32_t sx = ct::saltOf("artisan-x"), sy = ct::saltOf("artisan-y");
++        std::vector<int> warped = lab;
++        for (int y = 0; y < in.h; ++y)
++            for (int x = 0; x < in.w; ++x) {
++                if (!c.free(x, y)) continue;
++                // a fine field and a slow one (2.5 x the scale): wiggles on a meander; value noise sits near its
++                // middle, so the sum is stretched and clamped to 2 x the amplitude
++                const double fx = (ct::fractal(seed, sx, x, y, scale) - 0.5) * 4.0 +
++                                  (ct::fractal(seed, sx + 1u, x, y, scale * 2.5) - 0.5) * 5.0;
++                const double fy = (ct::fractal(seed, sy, x, y, scale) - 0.5) * 4.0 +
++                                  (ct::fractal(seed, sy + 1u, x, y, scale * 2.5) - 0.5) * 5.0;
++                const double ox = std::max(-2.0 * amp, std::min(2.0 * amp, fx * amp));
++                const double oy = std::max(-2.0 * amp, std::min(2.0 * amp, fy * amp));
++                const int tx = x + static_cast<int>(std::lround(ox)), ty = y + static_cast<int>(std::lround(oy));
++                if (c.free(tx, ty)) warped[static_cast<size_t>(y * in.w + x)] = lab[static_cast<size_t>(ty * in.w + tx)];
++            }
++        lab = warped;
++        // 2. small patches and spurs go
++        auto patches = [&](int minSize) {
++            cinders_smooth::Input si{in.w, in.h, lab, in.mask, in.fixed};
++            cinders_smooth::Options so;
++            so.iterations = 0;
++            so.minIsland = minSize;
++            so.seed = seed;
++            const cinders_smooth::Result sr = cinders_smooth::smooth(si, so);
++            if (sr.error.empty()) lab = sr.labels;
++            for (size_t i = 0; i < n; ++i)
++                if (in.labels[i] < 0) lab[i] = in.labels[i];
++        };
++        patches(6);
++        detail::spurs(c, lab);
++        if (mountain) detail::thinRock(c, lab, rock);
++        // 3. area back, then the straight runs broken (area neutral), a few rounds
++        for (int round = 0; round < 12; ++round) {
++            detail::balance(c, lab, r.areaBefore, o.areaTolerance, seed + static_cast<uint32_t>(round));
++            const int cut = detail::breakRuns(c, lab, maxRun, seed + static_cast<uint32_t>(round) * 7u);
++            patches(6);
++            detail::spurs(c, lab);
++            if (mountain) detail::thinRock(c, lab, rock);
++            if (cut == 0 && detail::longestRun(c, lab) <= maxRun) break;
++        }
++        detail::balance(c, lab, r.areaBefore, o.areaTolerance, seed + 99u);
++        patches(6);
++    }
++    r.labels = lab;
++    for (size_t i = 0; i < n; ++i) r.changed += lab[i] != in.labels[i] ? 1 : 0;
++    r.areaAfter = detail::areas(c, lab);
++    r.longestRunAfter = detail::longestRun(c, lab);
++    for (const auto &kv : r.areaBefore) {
++        const auto it = r.areaAfter.find(kv.first);
++        const int after = it == r.areaAfter.end() ? 0 : it->second;
++        if (kv.second > 0) r.areaDrift = std::max(r.areaDrift, std::abs(after - kv.second) / static_cast<double>(kv.second));
++    }
++    return r;
++}
++
++inline ct::Label beautifulLabel() { return {"Beautiful artisanal borders", "Bordas artesanais bonitas"}; }
++inline ct::Label beautifyLabel() { return {"Beautify artisanal borders", "Embelezar bordas artesanais"}; }
++inline ct::Label mountainLabel() { return {"Beautiful borders (mountain)", "Bordas bonitas (montanha)"}; }
++
++inline std::string summary(const Result &r, Mode m, bool pt)
++{
++    const ct::Label l = m == Mode::Beautify ? beautifyLabel() : m == Mode::Mountain ? mountainLabel() : beautifulLabel();
++    std::string s = std::string(pt ? l.pt : l.en) + ": ";
++    s += pt ? std::to_string(r.changed) + " pisos mudaram, maior trecho reto " + std::to_string(r.longestRunBefore) +
++                  " -> " + std::to_string(r.longestRunAfter)
++            : std::to_string(r.changed) + " tiles changed, longest straight run " + std::to_string(r.longestRunBefore) +
++                  " -> " + std::to_string(r.longestRunAfter);
++    char buf[32];
++    std::snprintf(buf, sizeof buf, "%.1f", r.areaDrift * 100.0);
++    s += pt ? std::string(", \xC3\xA1rea dentro de ") + buf + "%" : std::string(", area within ") + buf + "%";
++    return s + ".";
++}
++
++} // namespace cinders_artisan
++
++#endif
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index ff7004f..17f24fd 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1244,6 +1244,9 @@ public:
+     Q_INVOKABLE QVariantMap cindersHoleFillConfirm();
+     Q_INVOKABLE void cindersHoleFillCancel();
+     Q_INVOKABLE QVariantMap cindersHoleFillTexts() const;
++    // Cinders of Chaos (O882): the artisanal borders of the selection (editor/core/cindersartisan.h): mode 0 Beautify,
++    // 1 Beautiful, 2 Mountain; one undo step, bordered again
++    Q_INVOKABLE QVariantMap cindersArtisanBorders(int mode, int seed);
+     // Cinders of Chaos: "Variety pass (Passada de variedade)" (editor/core/cindersvariety.h): a seeded share of the
+     // selected grounds and decoration swapped for other variants of their brush, borders kept, one undo step
+     Q_INVOKABLE QVariantMap cindersVarietyPass(const QVariantMap &options);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 731839f..ed44bed 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -58,6 +58,7 @@
+ #include "cindersctxmenu.h"
+ #include "cindersmagicwand.h"
+ #include "cindersholefill.h"
++#include "cindersartisan.h"
+ #include "cindersvariety.h"
+ #include "cinderswallfix.h"
+ #include "cinderslockguard.h"
+diff --git a/editor/map/mapview_cindersartisan.cpp b/editor/map/mapview_cindersartisan.cpp
+new file mode 100644
+index 0000000..ba295d1
+--- /dev/null
++++ b/editor/map/mapview_cindersartisan.cpp
+@@ -0,0 +1,118 @@
++// Cinders of Chaos (O882): the artisanal borders of the short right-click menu of the map, on the selection of the
++// floor shown. "Beautiful artisanal borders" moves the edges between ground brushes by seeded noise, breaks straight
++// runs longer than 4 tiles and keeps each brush's area within 3 %; "Beautify artisanal borders" only smooths them;
++// "Beautiful borders (mountain)" does the same as Beautiful for the edge of the rock or mountain ground (a brush whose
++// name says mountain, rock, cliff or cave; else the brush with the smallest area). House tiles and tiles with a door
++// stay. The changed tiles take a ground of their new brush and are bordered again by the editor's own border logic,
++// in one undo step. The rules are editor/core/cindersartisan.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QSet>
++#include <algorithm>
++
++namespace car = cinders_artisan;
++
++namespace {
++
++constexpr int kArtisanSide = 512;
++
++bool rockName(const std::string &name)
++{
++    for (const char *w : {"mountain", "rock", "cliff", "cave"})
++        if (name.find(w) != std::string::npos) return true;
++    return false;
++}
++
++} // namespace
++
++// mode: 0 Beautify, 1 Beautiful, 2 Mountain; seed: 1 and up. {success, error, changed, log}
++QVariantMap MapView::cindersArtisanBorders(int mode, int seed)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    car::Options o;
++    o.mode = mode <= 0 ? car::Mode::Beautify : mode >= 2 ? car::Mode::Mountain : car::Mode::Beautiful;
++    o.seed = static_cast<uint32_t>(std::max(1, seed));
++    const QString title = cindersBoth(o.mode == car::Mode::Beautify ? car::beautifyLabel()
++                                      : o.mode == car::Mode::Mountain ? car::mountainLabel()
++                                                                       : car::beautifulLabel());
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(title + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    QString error;
++    if (!cindersLoadGrounds(&error)) return fail(error);
++    const int z = m_navigationController.floor();
++    int sx0, sy0, sx1, sy1;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1)) return fail(QStringLiteral("select the grounds of this floor first (selecione os chãos)."));
++    const int x0 = std::max(0, sx0 - 1), y0 = std::max(0, sy0 - 1);
++    const int x1 = std::min(65535, sx1 + 1), y1 = std::min(65535, sy1 + 1);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kArtisanSide || h > kArtisanSide) return fail(QStringLiteral("at most %1 x %1 tiles (no máximo).").arg(kArtisanSide - 2));
++    CindersRuleState &st = cindersState();
++    const BrushStore *store = m_brushController.store();
++    car::Input in;
++    in.w = w;
++    in.h = h;
++    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
++    in.labels.assign(n, -1);
++    in.mask.assign(n, 0);
++    in.fixed.assign(n, 0);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            const size_t i = static_cast<size_t>(tile.y - y0) * w + (tile.x - x0);
++            if (!tile.items.empty() && itemCategory(tile.items[0].server_id) == 0) in.labels[i] = st.grounds.ofId(tile.items[0].server_id);
++            in.mask[i] = m_selectionController.selected().contains(selKey(tile.x, tile.y, z)) ? 1 : 0;
++            bool fixed = tile.is_house || in.labels[i] < 0;
++            for (const OtbmMapItem &item : tile.items)
++                if ((store && store->isDoorItem(item.server_id))
++                    || (m_otb && m_otb->groupForServerId(item.server_id) == static_cast<int>(OtbItemGroup::Door)))
++                    fixed = true;
++            in.fixed[i] = fixed ? 1 : 0;
++        });
++    }
++    if (o.mode == car::Mode::Mountain) {
++        for (size_t i = 0; i < n && o.mountainLabel < 0; ++i)
++            if (in.mask[i] && in.labels[i] >= 0 && rockName(st.grounds.grounds[static_cast<size_t>(in.labels[i])].name))
++                o.mountainLabel = in.labels[i];
++    }
++    const car::Result r = car::reshape(in, o);
++    if (!r.error.empty()) return fail(QString::fromStdString(r.error) + QStringLiteral("."));
++
++    int laid = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const size_t i = static_cast<size_t>(y) * w + x;
++                if (r.labels[i] == in.labels[i] || r.labels[i] < 0) continue;
++                const int id = st.grounds.pickId(r.labels[i], o.seed, x0 + x, y0 + y);
++                if (id <= 0) continue;
++                placeItemOnFloor(x0 + x, y0 + y, z, id);
++                ++laid;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(x0 + x + dx, y0 + y + dy));
++            }
++        cindersEndEdit(save, borderAt);
++    }
++    if (laid > 0) {
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    const QString log = QString::fromStdString(car::summary(r, o.mode, false)) + QStringLiteral(" (")
++                        + QString::fromStdString(car::summary(r, o.mode, true)) + QStringLiteral(")")
++                        + (laid > 0 ? QStringLiteral(" Ctrl+Z undoes.") : QString());
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("changed"), laid);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/map/mapview_cindersctxmenu.cpp b/editor/map/mapview_cindersctxmenu.cpp
+index 4159464..adfeb92 100644
+--- a/editor/map/mapview_cindersctxmenu.cpp
++++ b/editor/map/mapview_cindersctxmenu.cpp
+@@ -32,6 +32,9 @@ ccm::Registry cindersContextRegistry()
+     ccm::Registry r = ccm::Registry::base();
+     r.add({"magicWand", ccm::Group::Tile, "Magic wand here", "Varinha m\xC3\xA1gica aqui", "\xE2\x9C\xA8", "cinders_magic_wand", "W", 20}); // 0121
+     r.add({"wfcFill", ccm::Group::Selection, "WFC auto-complete on selection", "Auto-completar com WFC na sele\xC3\xA7\xC3\xA3o", "\xE2\x96\xA6", "", "", 60}); // 0122
++    r.add({"artisanBeautify", ccm::Group::Selection, "Beautify artisanal borders", "Embelezar bordas artesanais", "\xE2\x88\xBF", "", "", 45}); // 0123
++    r.add({"artisanBeautiful", ccm::Group::Selection, "Beautiful artisanal borders", "Bordas artesanais bonitas", "\xE2\x89\x8B", "", "", 46}); // 0123
++    r.add({"artisanMountain", ccm::Group::Selection, "Beautiful borders (mountain)", "Bordas bonitas (montanha)", "\xE2\x96\xB2", "", "", 47}); // 0123
+     return r;
+ }
+ 
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index a80ba3a..5a59668 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -177,6 +177,7 @@ Item {
+ 
+         property var brushOptions: ({})
+         property point ctxScreen: Qt.point(0, 0) // Cinders of Chaos: where the right-click menu opened
++        property int cindersArtisanSeed: 0 // O882: each run of an artisanal border draws a new seed; Ctrl+Z goes back
+         // Cinders of Chaos (O882): runs an entry of the short right-click menu by its id; later patches add their cases
+         function cindersCtxRun(id) {
+             const c = mapArea.ctx;
+@@ -218,6 +219,15 @@ Item {
+             case "copyCoord": workspace.copyPosition("plain"); break;
+             case "eraseTop": workspace.app.showToast("Erased " + mapView.eraseTopLayer() + " top items."); break;
+             case "wfcFill": cindersHoleFillBar.start(); break;
++            case "artisanBeautify":
++            case "artisanBeautiful":
++            case "artisanMountain": {
++                const mode = id === "artisanBeautify" ? 0 : id === "artisanMountain" ? 2 : 1;
++                mapArea.cindersArtisanSeed += 1;
++                const r = mapView.cindersArtisanBorders(mode, mapArea.cindersArtisanSeed);
++                workspace.app.showToast(r.success ? r.log : r.error);
++                break;
++            }
+             case "magicWand": {
+                 const r = mapView.cindersMagicWand(c.x, c.y, c.z);
+                 workspace.app.showToast(r.success ? r.log : r.error);

@@ -1,0 +1,749 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 10:20:00 +0000
+Subject: [PATCH 1/1] WFC auto-complete over a hole in the selection
+
+"WFC auto-complete on selection" on the short right-click menu fills
+the empty tiles in the box of the selection from the tiles round them.
+The painted tiles up to 8 tiles from the hole are the sample of the
+wave function collapse core (O837); the painted tiles that touch the
+hole are fixed, so the fill joins the ring. A pair of grounds seen side
+by side in the sample is allowed in all four directions. Ground
+variants come back in the sample's share; decoration comes back per
+ground in the sample's density, and a blocking stack never lands next
+to another where the sample has none. House tiles are neither sample
+nor constraint.
+
+The fill shows first as pink marks over the hole. A bar on the map
+offers Confirm (one undo step), Variation (a new seed) and Cancel. On
+confirm the editor's own border logic borders the hole and its ring,
+so the seam takes the border pieces of our rules. At most 256 x 256
+tiles. The core is editor/core/cindersholefill.h.
+---
+ CMakeLists.txt                               |   2 +
+ cmake/QmlFiles.cmake                         |   1 +
+ editor/core/cindersholefill.h                | 341 +++++++++++++++++++
+ editor/map/mapview.h                         |   6 +
+ editor/map/mapview_cinders_p.h               |   6 +
+ editor/map/mapview_cindersctxmenu.cpp        |   1 +
+ editor/map/mapview_cindersholefill.cpp       | 168 +++++++++
+ editor/qml/components/CindersHoleFillBar.qml |  71 ++++
+ editor/qml/components/MapWorkspace.qml       |  12 +
+ 9 files changed, 608 insertions(+)
+ create mode 100644 editor/core/cindersholefill.h
+ create mode 100644 editor/map/mapview_cindersholefill.cpp
+ create mode 100644 editor/qml/components/CindersHoleFillBar.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ee7a17a..45e65a7 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -226,6 +226,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersfloodfill.cpp
+     editor/map/mapview_cindersctxmenu.cpp
+     editor/map/mapview_cindersmagicwand.cpp
++    editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cindersvariety.cpp
+     editor/map/mapview_cinderswallfix.cpp
+     editor/map/mapview_cindersworld.cpp
+@@ -286,6 +287,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersfloodfill.h
+     editor/core/cindersctxmenu.h
+     editor/core/cindersmagicwand.h
++    editor/core/cindersholefill.h
+     editor/core/cindersvariety.h
+     editor/core/cinderswallfix.h
+     editor/core/cindersworldgen.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index b8dd561..b426e55 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -103,6 +103,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersLocksPanel.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
+     editor/qml/components/CindersContextMenu.qml
++    editor/qml/components/CindersHoleFillBar.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+diff --git a/editor/core/cindersholefill.h b/editor/core/cindersholefill.h
+new file mode 100644
+index 0000000..4bd5171
+--- /dev/null
++++ b/editor/core/cindersholefill.h
+@@ -0,0 +1,341 @@
++#ifndef CINDERSHOLEFILL_H
++#define CINDERSHOLEFILL_H
++
++// WFC auto-complete over a hole for the map editor (Cinders of Chaos, O882).
++//
++// The mapper erases a region (a black void) and drags a box over it. The empty tiles of the box are the hole; the
++// painted tiles round it are both the sample and the constraint:
++//  1. grounds: every painted tile within `sampleMargin` tiles of the hole is a sample cell, labelled by its ground
++//     family (a ground brush and its variants are one label; a ground the editor knows no family of is its own). The
++//     O837 WFC core (cinderswfc.h) learns which family stands next to which (in any direction), then fills the hole with the painted
++//     tiles that touch it (the ring) fixed, so every pair across the seam is a pair the sample has
++//  2. variants: each filled tile takes a ground id of its family by how often the sample uses each id
++//  3. decoration: each filled tile carries decoration with the share the sample's tiles of that family carry it, the
++//     stack picked by how often the sample has it (trees, stones and flowers in the same density); a blocking stack is
++//     never put next to another blocking stack the fill laid unless the sample has such neighbours
++// Border pieces are left out of the sample (the caller's keepItem): the editor borders the hole and its ring again
++// with our border brushes, so the seam gets the pieces the border rules give it. Only hole cells are written.
++// The same grid, hole and seed give the same plan.
++//
++// Header only, plain C++17 (cinderswfc.h, cinderstilecore.h): no Qt. Tested by mapeditor/tools/holefill_core_test.cpp.
++
++#include "cinderstilecore.h"
++#include "cinderswfc.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_holefill {
++
++namespace ct = cinders_tile;
++namespace cw = cinders_wfc;
++
++struct Input {
++    ct::Grid grid;              // the box and a margin round it; border pieces already left out of the items
++    std::vector<uint8_t> hole;  // w * h: the cells to fill (holeOf() finds the empty tiles of a box)
++    std::vector<uint8_t> keep;  // w * h, optional: painted cells that are neither sample nor constraint (a house)
++};
++
++struct Options {
++    uint32_t seed = 1;
++    int sampleMargin = 8;                       // how far from the hole a painted tile is a sample (2 .. 32)
++    std::function<int(int)> familyOf;           // ground id -> family index (-1 = unknown); null: every id alone
++    std::function<bool(int)> blocking;          // item id -> blocks the way (a tree, a stone); null: none
++};
++
++struct Plan {
++    int w = 0, h = 0;
++    ct::Grid tiles;                 // the fill: only hole cells have content
++    std::vector<uint8_t> laid;      // the cells the plan writes (the hole cells it filled)
++    int holeCells = 0, ringCells = 0, sampleCells = 0, labels = 0;
++    int decorated = 0;              // filled cells that got decoration
++    bool solved = false;            // every neighbour pair of the grounds is one the sample has
++    int disagreements = 0;          // pairs the fallback had to leave (0 when solved)
++    std::string error;
++    bool ok() const { return error.empty() && holeCells > 0; }
++};
++
++// the empty tiles (no ground, no item) of a box mask
++inline std::vector<uint8_t> holeOf(const ct::Grid &g, const std::vector<uint8_t> &box)
++{
++    std::vector<uint8_t> out(static_cast<size_t>(g.w * g.h), 0);
++    for (int i = 0; i < g.w * g.h; ++i)
++        if ((box.empty() || box[static_cast<size_t>(i)]) && g.t[static_cast<size_t>(i)].ground == 0 &&
++            g.t[static_cast<size_t>(i)].items.empty())
++            out[static_cast<size_t>(i)] = 1;
++    return out;
++}
++
++namespace detail {
++
++// a label key per ground: family index + 1, else 1000000 + the id (so the model reads it as a ground id)
++inline int familyCode(int ground, const std::function<int(int)> &familyOf)
++{
++    if (ground == 0) return 0;
++    const int f = familyOf ? familyOf(ground) : -1;
++    return f >= 0 ? f + 1 : 1000000 + ground;
++}
++
++// the Chebyshev distance of every cell to the nearest hole cell (multi-source breadth-first, 8 neighbours), capped
++inline std::vector<int> distanceToHole(const ct::Grid &g, const std::vector<uint8_t> &hole, int cap)
++{
++    const size_t n = static_cast<size_t>(g.w * g.h);
++    std::vector<int> dist(n, cap);
++    std::vector<int> queue;
++    for (size_t i = 0; i < n; ++i)
++        if (hole[i]) {
++            dist[i] = 0;
++            queue.push_back(static_cast<int>(i));
++        }
++    for (size_t head = 0; head < queue.size(); ++head) {
++        const int c = queue[head], x = c % g.w, y = c / g.w;
++        const int d = dist[static_cast<size_t>(c)];
++        if (d + 1 >= cap) continue;
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) {
++                if (!g.in(x + dx, y + dy)) continue;
++                const size_t o = static_cast<size_t>((y + dy) * g.w + x + dx);
++                if (dist[o] > d + 1) {
++                    dist[o] = d + 1;
++                    queue.push_back(static_cast<int>(o));
++                }
++            }
++    }
++    return dist;
++}
++
++// ground families meet the same way whichever side they face: a pair seen in one direction is allowed in all four
++// (a coast that runs north-south in the sample may run east-west round the hole)
++inline cw::Model isotropic(cw::Model m)
++{
++    const size_t L = static_cast<size_t>(m.size());
++    for (size_t a = 0; a < L; ++a)
++        for (size_t b = 0; b < L; ++b) {
++            uint8_t any = 0;
++            for (int d = 0; d < 4; ++d) any |= m.allow[d][a * L + b] | m.allow[d][b * L + a];
++            for (int d = 0; d < 4; ++d) m.allow[d][a * L + b] = any;
++        }
++    return m;
++}
++
++} // namespace detail
++
++inline Plan plan(const Input &in, const Options &opt = Options())
++{
++    Plan p;
++    const ct::Grid &g = in.grid;
++    p.w = g.w;
++    p.h = g.h;
++    p.tiles = ct::Grid(g.w, g.h);
++    p.laid.assign(static_cast<size_t>(g.w * g.h), 0);
++    const size_t n = static_cast<size_t>(g.w * g.h);
++    if (g.w <= 0 || g.h <= 0 || in.hole.size() != n || (!in.keep.empty() && in.keep.size() != n)) {
++        p.error = "bad input";
++        return p;
++    }
++    const int margin = std::max(2, std::min(32, opt.sampleMargin));
++    for (size_t i = 0; i < n; ++i) p.holeCells += in.hole[i] ? 1 : 0;
++    if (p.holeCells == 0) {
++        p.error = "no empty tile in the box";
++        return p;
++    }
++    if (p.holeCells > cw::MAX_CELLS) {
++        p.error = "the hole has more than " + std::to_string(cw::MAX_CELLS) + " tiles";
++        return p;
++    }
++    const std::vector<int> dist = detail::distanceToHole(g, in.hole, margin + 1);
++    // the family grid and the sample mask
++    ct::Grid fam(g.w, g.h);
++    std::vector<uint8_t> sample(n, 0);
++    for (size_t i = 0; i < n; ++i) {
++        if (in.hole[i]) continue;
++        const int code = detail::familyCode(g.t[i].ground, opt.familyOf);
++        fam.t[i].ground = code;
++        if (code != 0 && dist[i] <= margin && (in.keep.empty() || !in.keep[i])) {
++            sample[i] = 1;
++            ++p.sampleCells;
++        }
++    }
++    if (p.sampleCells == 0) {
++        p.error = "no painted tile round the hole to learn from";
++        return p;
++    }
++    const cw::Model model = detail::isotropic(cw::learn(fam, &sample));
++    if (!model.error.empty()) {
++        p.error = model.error;
++        return p;
++    }
++    p.labels = model.size();
++    // the cells of the solve: hole = fill, the painted 4-neighbours of the hole = fixed, the rest outside
++    std::vector<int> kind(n, cw::OUTSIDE);
++    for (int c = 0; c < g.w * g.h; ++c) {
++        const size_t i = static_cast<size_t>(c);
++        if (in.hole[i]) {
++            kind[i] = cw::FILL;
++            continue;
++        }
++        if (!sample[i]) continue;
++        const int x = c % g.w, y = c / g.w;
++        bool touches = false;
++        for (int d = 0; d < 4 && !touches; ++d) {
++            const int nx = x + cw::dx(d), ny = y + cw::dy(d);
++            touches = g.in(nx, ny) && in.hole[static_cast<size_t>(ny * g.w + nx)];
++        }
++        if (touches) {
++            kind[i] = cw::labelOf(model, fam.t[i]);
++            ++p.ringCells;
++        }
++    }
++    cw::Options wo;
++    wo.seed = opt.seed ? opt.seed : 1;
++    wo.restarts = 6;
++    const cw::Result solved = cw::solve(model, g.w, g.h, kind, wo);
++    if (!solved.error.empty()) {
++        p.error = solved.error;
++        return p;
++    }
++    p.solved = solved.solved;
++    p.disagreements = solved.disagreements;
++
++    // what the sample has per family: ground ids with counts, decoration stacks with counts, bare tiles
++    struct FamStats {
++        std::map<int, int> ids;
++        std::map<std::vector<int>, int> stacks;
++        int bare = 0, total = 0;
++        bool blockNextBlock = false; // the sample has two blocking stacks side by side on this family
++    };
++    std::map<int, FamStats> stats;
++    auto blocks = [&](const std::vector<int> &items) {
++        if (!opt.blocking) return false;
++        for (int id : items)
++            if (opt.blocking(id)) return true;
++        return false;
++    };
++    for (int c = 0; c < g.w * g.h; ++c) {
++        const size_t i = static_cast<size_t>(c);
++        if (!sample[i]) continue;
++        FamStats &s = stats[fam.t[i].ground];
++        ++s.total;
++        ++s.ids[g.t[i].ground];
++        if (g.t[i].items.empty()) ++s.bare;
++        else ++s.stacks[g.t[i].items];
++        if (blocks(g.t[i].items)) {
++            const int x = c % g.w, y = c / g.w;
++            for (int d = 1; d <= 2; ++d) {
++                const int nx = x + cw::dx(d), ny = y + cw::dy(d);
++                if (g.in(nx, ny) && sample[static_cast<size_t>(ny * g.w + nx)] &&
++                    blocks(g.t[static_cast<size_t>(ny * g.w + nx)].items))
++                    s.blockNextBlock = true;
++            }
++        }
++    }
++    // lay the hole: reading order, so a blocking stack sees the stacks laid west and north of it
++    for (int c = 0; c < g.w * g.h; ++c) {
++        const size_t i = static_cast<size_t>(c);
++        if (!in.hole[i]) continue;
++        const int label = solved.label[i];
++        if (label < 0) continue;
++        const int code = model.tiles[static_cast<size_t>(label)].ground;
++        const auto it = stats.find(code);
++        if (it == stats.end()) continue;
++        const FamStats &s = it->second;
++        const int x = c % g.w, y = c / g.w;
++        std::vector<int> ids, w;
++        for (const auto &kv : s.ids) {
++            ids.push_back(kv.first);
++            w.push_back(kv.second);
++        }
++        const int pick = ct::pickWeighted(w, ct::unit(wo.seed, x, y, 0x1d5u));
++        ct::Tile &t = p.tiles.at(x, y);
++        t.ground = ids[static_cast<size_t>(pick < 0 ? 0 : pick)];
++        p.laid[i] = 1;
++        // decoration: bare by the bare share, else a stack by its count
++        std::vector<int> sw{s.bare};
++        std::vector<const std::vector<int> *> sv{nullptr};
++        for (const auto &kv : s.stacks) {
++            sw.push_back(kv.second);
++            sv.push_back(&kv.first);
++        }
++        const int k = ct::pickWeighted(sw, ct::unit(wo.seed, x, y, 0xdec0u));
++        if (k > 0) {
++            const std::vector<int> &stack = *sv[static_cast<size_t>(k)];
++            bool crowded = false;
++            if (!s.blockNextBlock && blocks(stack)) {
++                for (int d : {cw::N, cw::W, cw::E, cw::S}) {
++                    const int nx = x + cw::dx(d), ny = y + cw::dy(d);
++                    if (!g.in(nx, ny)) continue;
++                    const size_t o = static_cast<size_t>(ny * g.w + nx);
++                    const std::vector<int> &other = in.hole[o] ? p.tiles.t[o].items : g.t[o].items;
++                    if (blocks(other)) crowded = true;
++                }
++            }
++            if (!crowded) {
++                t.items = stack;
++                ++p.decorated;
++            }
++        }
++    }
++    return p;
++}
++
++// neighbour pairs across the seam (a filled cell and a painted cell round it, 4 directions) whose families the
++// sample never had side by side; 0 for a seamless fill
++inline int seamMismatches(const Input &in, const Plan &p, const Options &opt = Options())
++{
++    const ct::Grid &g = in.grid;
++    const int margin = std::max(2, std::min(32, opt.sampleMargin));
++    // learn again exactly as plan() did, then read the pairs of the result
++    ct::Grid fam(g.w, g.h);
++    std::vector<uint8_t> sample(static_cast<size_t>(g.w * g.h), 0);
++    const std::vector<int> dist = detail::distanceToHole(g, in.hole, margin + 1);
++    for (int c = 0; c < g.w * g.h; ++c) {
++        const size_t i = static_cast<size_t>(c);
++        if (in.hole[i]) continue;
++        fam.t[i].ground = detail::familyCode(g.t[i].ground, opt.familyOf);
++        if (fam.t[i].ground == 0 || (!in.keep.empty() && in.keep[i])) continue;
++        sample[i] = dist[i] <= margin;
++    }
++    const cw::Model m = detail::isotropic(cw::learn(fam, &sample));
++    int bad = 0;
++    for (int c = 0; c < g.w * g.h; ++c) {
++        const size_t i = static_cast<size_t>(c);
++        if (!in.hole[i] || !p.laid[i]) continue;
++        const int x = c % g.w, y = c / g.w;
++        const int a = m.find("g" + std::to_string(detail::familyCode(p.tiles.t[i].ground, opt.familyOf)));
++        for (int d = 0; d < 4; ++d) {
++            const int nx = x + cw::dx(d), ny = y + cw::dy(d);
++            if (!g.in(nx, ny)) continue;
++            const size_t o = static_cast<size_t>(ny * g.w + nx);
++            if (in.hole[o] || g.t[o].ground == 0) continue;
++            const int b = m.find("g" + std::to_string(fam.t[o].ground));
++            if (a < 0 || b < 0 || !m.allowed(d, a, b)) ++bad;
++        }
++    }
++    return bad;
++}
++
++inline ct::Label menuLabel() { return {"WFC auto-complete on selection", "Auto-completar com WFC na sele\xC3\xA7\xC3\xA3o"}; }
++inline ct::Label confirmLabel() { return {"Confirm", "Confirmar"}; }
++inline ct::Label variationLabel() { return {"Variation", "Varia\xC3\xA7\xC3\xA3o"}; }
++inline ct::Label cancelLabel() { return {"Cancel", "Cancelar"}; }
++
++inline std::string summary(const Plan &p, bool pt)
++{
++    std::string s = pt ? std::to_string(p.holeCells) + " pisos vazios preenchidos a partir de " +
++                             std::to_string(p.sampleCells) + " pisos em volta"
++                       : std::to_string(p.holeCells) + " empty tiles filled from " + std::to_string(p.sampleCells) +
++                             " tiles round them";
++    s += pt ? ", " + std::to_string(p.decorated) + " com decora\xC3\xA7\xC3\xA3o" : ", " + std::to_string(p.decorated) + " with decoration";
++    if (!p.solved)
++        s += pt ? ", " + std::to_string(p.disagreements) + " vizinhos que a amostra n\xC3\xA3o tem"
++                : ", " + std::to_string(p.disagreements) + " neighbour pairs the sample never had";
++    return s + ".";
++}
++
++} // namespace cinders_holefill
++
++#endif
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 8f479bc..ff7004f 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1238,6 +1238,12 @@ public:
+     // Cinders of Chaos (O882): "Magic wand here" (editor/core/cindersmagicwand.h): the connected area of the same ground
+     // round the tile selected; the options are read from the settings of the short menu
+     Q_INVOKABLE QVariantMap cindersMagicWand(int x, int y, int z);
++    // Cinders of Chaos (O882): "WFC auto-complete on selection" (editor/core/cindersholefill.h): the empty tiles of the
++    // selection's box filled from the tiles round them, a pink preview first, then confirmed in one undo step
++    Q_INVOKABLE QVariantMap cindersHoleFillPreview(int seed);
++    Q_INVOKABLE QVariantMap cindersHoleFillConfirm();
++    Q_INVOKABLE void cindersHoleFillCancel();
++    Q_INVOKABLE QVariantMap cindersHoleFillTexts() const;
+     // Cinders of Chaos: "Variety pass (Passada de variedade)" (editor/core/cindersvariety.h): a seeded share of the
+     // selected grounds and decoration swapped for other variants of their brush, borders kept, one undo step
+     Q_INVOKABLE QVariantMap cindersVarietyPass(const QVariantMap &options);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index cc8f3db..731839f 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -57,6 +57,7 @@
+ #include "cindersfloodfill.h"
+ #include "cindersctxmenu.h"
+ #include "cindersmagicwand.h"
++#include "cindersholefill.h"
+ #include "cindersvariety.h"
+ #include "cinderswallfix.h"
+ #include "cinderslockguard.h"
+@@ -129,6 +130,11 @@ struct CindersRuleState {
+         std::vector<uint32_t> argb;
+     };
+     std::map<std::string, MarkLayer> marks;
++    // WFC auto-complete on selection (O882): the plan of the last preview, its map box corner and floor, its seed
++    bool holeReady = false;
++    cinders_holefill::Plan holePlan;
++    int holeX0 = 0, holeY0 = 0, holeZ = 7;
++    uint32_t holeSeed = 1;
+     // symmetry painting: the border sets, wall brushes and rotate cycles, read once
+     bool mirrorLoaded = false;
+     cinders_mirror::Mirror mirror;
+diff --git a/editor/map/mapview_cindersctxmenu.cpp b/editor/map/mapview_cindersctxmenu.cpp
+index c9cf1ae..4159464 100644
+--- a/editor/map/mapview_cindersctxmenu.cpp
++++ b/editor/map/mapview_cindersctxmenu.cpp
+@@ -31,6 +31,7 @@ ccm::Registry cindersContextRegistry()
+ {
+     ccm::Registry r = ccm::Registry::base();
+     r.add({"magicWand", ccm::Group::Tile, "Magic wand here", "Varinha m\xC3\xA1gica aqui", "\xE2\x9C\xA8", "cinders_magic_wand", "W", 20}); // 0121
++    r.add({"wfcFill", ccm::Group::Selection, "WFC auto-complete on selection", "Auto-completar com WFC na sele\xC3\xA7\xC3\xA3o", "\xE2\x96\xA6", "", "", 60}); // 0122
+     return r;
+ }
+ 
+diff --git a/editor/map/mapview_cindersholefill.cpp b/editor/map/mapview_cindersholefill.cpp
+new file mode 100644
+index 0000000..5877db9
+--- /dev/null
++++ b/editor/map/mapview_cindersholefill.cpp
+@@ -0,0 +1,168 @@
++// Cinders of Chaos (O882): "WFC auto-complete on selection (Auto-completar com WFC na seleção)" from the short
++// right-click menu of the map. The empty tiles in the box of the selection are the hole; the painted tiles round it
++// (up to 8 tiles away) are the sample, and the painted tiles that touch the hole are fixed constraints. The fill is
++// shown first as pink marks over the hole; the bar on the map confirms it in one undo step, asks for a variation (a new
++// seed) or cancels it. On confirm the grounds and their decoration are laid and the editor's own border logic borders
++// the hole and the ring round it, so the seam joins. The rules are editor/core/cindersholefill.h (the WFC core of
++// cinderswfc.h with the ring as constraints).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QSet>
++#include <algorithm>
++
++namespace chf = cinders_holefill;
++namespace ct = cinders_tile;
++
++namespace {
++
++constexpr int kHoleSide = 256;    // the box of the selection, at most
++constexpr int kMargin = 8;        // the sample round the hole
++constexpr uint32_t kPink = 0x80ff4fd8u;
++
++} // namespace
++
++// seed: the variation (1 and up). {success, error, tiles, log}; the plan waits for cindersHoleFillConfirm
++QVariantMap MapView::cindersHoleFillPreview(int seed)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = cindersBoth(chf::menuLabel());
++    CindersRuleState &st = cindersState();
++    auto fail = [&](const QString &why) {
++        st.holeReady = false;
++        cindersDropMarks("holefill");
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(title + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    QString error;
++    cindersLoadGrounds(&error); // the families are a help; without brushes.json every ground id stands alone
++    const int z = m_navigationController.floor();
++    int sx0, sy0, sx1, sy1;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1))
++        return fail(QStringLiteral("select the hole and the tiles round it on this floor first (selecione o buraco)."));
++    if (sx1 - sx0 + 1 > kHoleSide || sy1 - sy0 + 1 > kHoleSide)
++        return fail(QStringLiteral("at most %1 x %1 tiles (no máximo).").arg(kHoleSide));
++    const int x0 = std::max(0, sx0 - kMargin - 1), y0 = std::max(0, sy0 - kMargin - 1);
++    const int x1 = std::min(65535, sx1 + kMargin + 1), y1 = std::min(65535, sy1 + kMargin + 1);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++
++    chf::Input in;
++    in.grid = ct::Grid(w, h);
++    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
++    std::vector<uint8_t> box(n, 0);
++    in.keep.assign(n, 0);
++    const BrushStore *store = m_brushController.store();
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        cindersReadGrid(x0, y0, z, in.grid);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            const size_t i = static_cast<size_t>(tile.y - y0) * w + (tile.x - x0);
++            if (tile.is_house) in.keep[i] = 1;
++        });
++    }
++    // border pieces left out: the editor lays them again round the fill
++    for (ct::Tile &t : in.grid.t) {
++        if (!store) break;
++        t.items.erase(std::remove_if(t.items.begin(), t.items.end(), [&](int id) { return store->isManagedBorderItem(id); }),
++                      t.items.end());
++    }
++    for (int y = sy0; y <= sy1; ++y)
++        for (int x = sx0; x <= sx1; ++x) box[static_cast<size_t>(y - y0) * w + (x - x0)] = 1;
++    in.hole = chf::holeOf(in.grid, box);
++
++    chf::Options o;
++    o.seed = static_cast<uint32_t>(std::max(1, seed));
++    o.sampleMargin = kMargin;
++    if (st.groundsLoaded) o.familyOf = [&st](int id) { return st.grounds.ofId(id); };
++    o.blocking = [this](int id) {
++        const int cid = m_otb ? m_otb->clientIdForServerId(id) : 0;
++        const ClientItem *ci = m_dat && cid > 0 ? m_dat->itemByClientId(static_cast<uint16_t>(cid)) : nullptr;
++        return ci && ci->has(ClientProperty::Solid);
++    };
++    chf::Plan p = chf::plan(in, o);
++    if (!p.ok()) return fail(QString::fromStdString(p.error.empty() ? "no empty tile in the selection (nenhum piso vazio)" : p.error) + QStringLiteral("."));
++
++    std::vector<uint32_t> argb(n, 0);
++    for (size_t i = 0; i < n; ++i)
++        if (p.laid[i]) argb[i] = kPink;
++    cindersSetMarks("holefill", x0, y0, z, w, h, std::move(argb));
++    st.holePlan = std::move(p);
++    st.holeX0 = x0;
++    st.holeY0 = y0;
++    st.holeZ = z;
++    st.holeSeed = o.seed;
++    st.holeReady = true;
++    const QString log = title + QStringLiteral(" preview: ")
++                        + QString::fromStdString(chf::summary(st.holePlan, false)) + QStringLiteral(" (")
++                        + QString::fromStdString(chf::summary(st.holePlan, true)) + QStringLiteral(")");
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("tiles"), st.holePlan.holeCells);
++    result.insert(QStringLiteral("seed"), static_cast<int>(o.seed));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the plan of the last preview laid in one undo step, the hole and its ring bordered again
++QVariantMap MapView::cindersHoleFillConfirm()
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    CindersRuleState &st = cindersState();
++    const QString title = cindersBoth(chf::menuLabel());
++    if (!st.holeReady || !m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), title + QStringLiteral(": no preview to confirm (nada para confirmar)."));
++        return result;
++    }
++    cindersDropMarks("holefill");
++    const chf::Plan &p = st.holePlan;
++    int laid = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (int y = 0; y < p.h; ++y)
++            for (int x = 0; x < p.w; ++x) {
++                const size_t i = static_cast<size_t>(y) * p.w + x;
++                if (!p.laid[i] || p.tiles.t[i].ground <= 0) continue;
++                const int mx = st.holeX0 + x, my = st.holeY0 + y;
++                placeItemOnFloor(mx, my, st.holeZ, p.tiles.t[i].ground);
++                for (int id : p.tiles.t[i].items) placeItemOnFloor(mx, my, st.holeZ, id);
++                ++laid;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(mx + dx, my + dy));
++            }
++        cindersEndEdit(save, borderAt);
++    }
++    st.holeReady = false;
++    if (laid > 0) {
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    const QString log = title + QStringLiteral(": %1 tiles laid. Ctrl+Z undoes.").arg(laid);
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("tiles"), laid);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersHoleFillCancel()
++{
++    cindersState().holeReady = false;
++    cindersDropMarks("holefill");
++    setCindersStatus(cindersBoth(chf::menuLabel()) + QStringLiteral(": cancelled (cancelado)."));
++}
++
++// the words of the bar: title, confirm, variation, cancel (English, then pt-BR)
++QVariantMap MapView::cindersHoleFillTexts() const
++{
++    return {{QStringLiteral("title"), cindersBoth(chf::menuLabel())},
++            {QStringLiteral("confirm"), cindersBoth(chf::confirmLabel())},
++            {QStringLiteral("variation"), cindersBoth(chf::variationLabel())},
++            {QStringLiteral("cancel"), cindersBoth(chf::cancelLabel())}};
++}
+diff --git a/editor/qml/components/CindersHoleFillBar.qml b/editor/qml/components/CindersHoleFillBar.qml
+new file mode 100644
+index 0000000..eb79e0a
+--- /dev/null
++++ b/editor/qml/components/CindersHoleFillBar.qml
+@@ -0,0 +1,71 @@
++import QtQuick
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O882): the bar of "WFC auto-complete on selection" while its pink preview is on the map:
++// Confirm lays it in one undo step, Variation draws it again with a new seed, Cancel drops it. Esc cancels too.
++Rectangle {
++    id: bar
++    required property var mapCtrl
++    property int seed: 1
++    property var words: ({})
++    signal message(string text)
++
++    visible: false
++    width: row.implicitWidth + 16
++    height: row.implicitHeight + 12
++    radius: 4
++    color: "#161b22"
++    border.color: "#ff4fd8"
++
++    function start() {
++        words = mapCtrl.cindersHoleFillTexts();
++        seed = 1;
++        const r = mapCtrl.cindersHoleFillPreview(seed);
++        visible = r.success;
++        message(r.success ? r.log : r.error);
++    }
++    function vary() {
++        seed += 1;
++        const r = mapCtrl.cindersHoleFillPreview(seed);
++        visible = r.success;
++        message(r.success ? r.log : r.error);
++    }
++    function confirm() {
++        const r = mapCtrl.cindersHoleFillConfirm();
++        visible = false;
++        message(r.success ? r.log : r.error);
++    }
++    function cancel() {
++        mapCtrl.cindersHoleFillCancel();
++        visible = false;
++    }
++
++    Keys.onEscapePressed: bar.cancel()
++
++    Row {
++        id: row
++        anchors.centerIn: parent
++        spacing: 8
++        Text {
++            anchors.verticalCenter: parent.verticalCenter
++            text: (bar.words.title || "") + "  #" + bar.seed
++            color: "#e6edf3"
++        }
++        DmeButton {
++            objectName: "cindersHoleFillConfirm"
++            text: bar.words.confirm || "Confirm"
++            onClicked: bar.confirm()
++        }
++        DmeButton {
++            objectName: "cindersHoleFillVariation"
++            text: bar.words.variation || "Variation"
++            onClicked: bar.vary()
++        }
++        DmeButton {
++            objectName: "cindersHoleFillCancel"
++            text: bar.words.cancel || "Cancel"
++            onClicked: bar.cancel()
++        }
++    }
++}
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 661b580..a80ba3a 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -217,6 +217,7 @@ Item {
+                 break;
+             case "copyCoord": workspace.copyPosition("plain"); break;
+             case "eraseTop": workspace.app.showToast("Erased " + mapView.eraseTopLayer() + " top items."); break;
++            case "wfcFill": cindersHoleFillBar.start(); break;
+             case "magicWand": {
+                 const r = mapView.cindersMagicWand(c.x, c.y, c.z);
+                 workspace.app.showToast(r.success ? r.log : r.error);
+@@ -327,6 +328,17 @@ Item {
+             githubUi: workspace.githubUi
+         }
+ 
++        // Cinders of Chaos (O882): the bar of WFC auto-complete while its preview is on the map
++        CindersHoleFillBar {
++            id: cindersHoleFillBar
++            z: 6
++            mapCtrl: mapView
++            anchors.horizontalCenter: parent.horizontalCenter
++            anchors.top: parent.top
++            anchors.topMargin: 8
++            onMessage: text => workspace.app.showToast(text)
++        }
++
+         // Cinders of Chaos (O882): the short right-click menu; "All actions..." opens the full menu below
+         CindersContextMenu {
+             id: cindersContextMenu

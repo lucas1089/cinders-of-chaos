@@ -1,0 +1,1202 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 10:40:00 +0000
+Subject: [PATCH 1/1] Auto-organize panel: patterns, alignment pad, walkable
+ trail
+
+"Auto-organize selection..." on the short right-click menu opens a
+panel that lays out the selected tiles of the floor shown:
+
+- Patterns: Trail + margin (decoration kept off a clear band beside the
+  trail), Clearing / plaza (decoration pushed to the rim, an open
+  middle), Symmetrical / wall (decoration in mirrored pairs along the
+  rim).
+- A 3x3 alignment pad pulls the decoration toward a side or corner; the
+  middle gathers it in the centre; a second click turns it off.
+- "Generate walkable trail": axis auto / horizontal / vertical, a
+  curvature slider, a trail ground picked from our ground brushes, the
+  trail width (1-3) and its margin (0-3). The trail joins two opposite
+  sides, avoids walls, water and houses and is walkable end to end.
+- Options: apply auto-border, fill empty tiles, randomize ground
+  variants, preserve walls and doodads, keep creatures on walkable
+  tiles (a creature on a tile that turns blocked moves to the nearest
+  free walkable tile of the selection).
+
+Preview marks the trail in orange, its margin pale and the tiles whose
+decoration changes in green. Variation draws a new seed and previews
+again; Apply lays the plan in one undo step. Nothing outside the
+selection changes; house tiles never change. The core is
+editor/core/cindersorganize.h (with the road router of
+cinderspath.h, patch 0046); the plain per tile tidy of patch 0022
+stays on the full menu.
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   2 +
+ editor/core/cindersorganize.h                 | 534 ++++++++++++++++++
+ editor/map/mapview.h                          |   6 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersctxmenu.cpp         |   1 +
+ editor/map/mapview_cindersorganize.cpp        | 207 +++++++
+ editor/qml/EditorScene.qml                    |  17 +-
+ editor/qml/components/MapWorkspace.qml        |   2 +
+ editor/qml/dialogs/CindersOrganizeDialog.qml  | 234 ++++++++
+ .../qml/tools/CindersOrganizeDialogTool.qml   |  11 +
+ 11 files changed, 1016 insertions(+), 1 deletion(-)
+ create mode 100644 editor/core/cindersorganize.h
+ create mode 100644 editor/map/mapview_cindersorganize.cpp
+ create mode 100644 editor/qml/dialogs/CindersOrganizeDialog.qml
+ create mode 100644 editor/qml/tools/CindersOrganizeDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0ed0315..dd467df 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -228,6 +228,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersmagicwand.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cindersartisan.cpp
++    editor/map/mapview_cindersorganize.cpp
+     editor/map/mapview_cindersvariety.cpp
+     editor/map/mapview_cinderswallfix.cpp
+     editor/map/mapview_cindersworld.cpp
+@@ -290,6 +291,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersmagicwand.h
+     editor/core/cindersholefill.h
+     editor/core/cindersartisan.h
++    editor/core/cindersorganize.h
+     editor/core/cindersvariety.h
+     editor/core/cinderswallfix.h
+     editor/core/cindersworldgen.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index b426e55..6c31109 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -107,6 +107,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
++    editor/qml/dialogs/CindersOrganizeDialog.qml
+     editor/qml/dialogs/CindersVarietyDialog.qml
+     editor/qml/dialogs/CindersGenHereDialog.qml
+     editor/qml/dialogs/CindersTeleRoomDialog.qml
+@@ -228,6 +229,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSpawnFillDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
++    editor/qml/tools/CindersOrganizeDialogTool.qml
+     editor/qml/tools/CindersVarietyDialogTool.qml
+     editor/qml/tools/CindersGenHereDialogTool.qml
+     editor/qml/tools/CindersTeleRoomDialogTool.qml
+diff --git a/editor/core/cindersorganize.h b/editor/core/cindersorganize.h
+new file mode 100644
+index 0000000..8dd0ec4
+--- /dev/null
++++ b/editor/core/cindersorganize.h
+@@ -0,0 +1,534 @@
++#ifndef CINDERSORGANIZE_H
++#define CINDERSORGANIZE_H
++
++// Auto-organize panel of the map editor (Cinders of Chaos, O882): the decoration of a selection laid out again by a
++// game layout pattern, an alignment and an optional walkable trail. It extends "Auto-organize Selection" of O824
++// (cindersselection.h), which puts the items of each tile in the editor's stack order: this core moves whole
++// decoration stacks between tiles, and the editor then runs organizeStack() on every tile it wrote.
++//
++//  - patterns: Trail + margin (a clear walkable trail across the selection, a margin of `margin` tiles kept clear
++//    beside it, the decoration pushed to the sides), Clearing / plaza (an open middle, the decoration on the rim),
++//    Symmetrical / wall (decoration in mirrored pairs across the long axis, on a rhythm of every other row, toward
++//    the two long sides)
++//  - alignment: a 3 x 3 pad pushes the decoration toward a side, a corner or the centre
++//  - trail: axis automatic (the long side), horizontal or vertical; curvature 0-1 bends it through three seeded
++//    control points; a trail ground (0 keeps the ground); width 1-3. The trail is routed by the O837 road brush core
++//    (cinderspath.h) over walkable tiles, so it is walkable end to end
++//  - options: fill empty tiles (the selection's most common ground, or a named one), randomize ground variants (the
++//    editor hands in the variants of each ground family with their chances), preserve walls and doodads (doodads the
++//    editor marks keep their tile; walls and doors never move), keep creatures on walkable tiles (a creature whose tile
++//    gets blocking decoration or loses its ground walks to the nearest free walkable tile of the selection)
++// Every decoration stack of the selection is kept: none is deleted, none is copied. Only cells of the mask change.
++// The same input and seed give the same plan; a new seed is a new variation.
++//
++// Header only, plain C++17 (cinderspath.h, cinderstilecore.h): no Qt. Tested by mapeditor/tools/organize_core_test.cpp.
++
++#include "cinderspath.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_organize {
++
++namespace ct = cinders_tile;
++namespace cp = cinders_path;
++
++enum class Pattern { TrailMargin = 0, Clearing = 1, Symmetric = 2 };
++enum class Axis { Auto = 0, Horizontal = 1, Vertical = 2 };
++
++struct Cell {
++    int ground = 0;            // the ground id, 0 = none
++    int family = -1;           // its ground family (for the variants), -1 = none
++    bool walkable = true;      // the ground can be walked (water, lava, a chasm: false)
++    std::vector<int> decor;    // the movable decoration stack, bottom first (no border piece, wall or door)
++    bool decorBlocks = false;  // that stack blocks the way (a tree, a big stone)
++    bool keepDoodad = false;   // the stack is a doodad that "preserve walls and doodads" keeps in place
++    bool wall = false;         // a wall or a door stands here: never moved, never decorated, not walkable
++    bool house = false;        // a house tile: never changed
++    bool creature = false;     // a creature stands here
++};
++
++struct Options {
++    Pattern pattern = Pattern::TrailMargin;
++    bool align = false;        // the pad is used
++    int alignX = 0, alignY = 0; // -1, 0 or 1 each; (0, 0) with align on = toward the centre
++    double alignStrength = 0.8;
++    bool trail = true;         // generate a walkable trail
++    Axis axis = Axis::Auto;
++    double curvature = 0.5;    // 0 straight .. 1 strongly bent
++    int trailGround = 0;       // ground id of the trail, 0 = keep the ground
++    int trailWidth = 2;        // 1 .. 3
++    int margin = 1;            // tiles kept clear beside the trail (0 .. 3)
++    bool fillEmpty = false;
++    int fillGround = 0;        // 0 = the most common ground of the selection
++    bool randomizeVariants = false;
++    bool preserveWalls = true;
++    bool keepCreatures = true;
++    uint32_t seed = 1;
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<Cell> cells;       // w * h
++    std::vector<uint8_t> mask;     // w * h: the selection (empty = every cell)
++    std::map<int, std::vector<std::pair<int, int>>> variants; // ground family -> [id, chance]
++};
++
++struct Move {
++    int fromX = 0, fromY = 0, toX = 0, toY = 0;
++};
++
++struct Plan {
++    int w = 0, h = 0;
++    std::vector<int> ground;               // the ground id of every cell after the plan
++    std::vector<std::vector<int>> decor;   // the movable decoration of every cell after the plan
++    std::vector<uint8_t> trail, margin;    // the trail cells and the clear margin beside it
++    std::vector<uint8_t> changed;          // cells whose ground or decoration the plan changes
++    std::vector<Move> creatureMoves;
++    cp::Pt trailStart, trailEnd;
++    int pieces = 0;         // decoration stacks laid out
++    int moved = 0;          // stacks that changed tile
++    int kept = 0;           // stacks kept in place (preserved doodads)
++    int filled = 0;         // empty tiles given a ground
++    int variantsChanged = 0;
++    std::string error;
++    bool ok() const { return error.empty(); }
++};
++
++namespace detail {
++
++struct Box {
++    int x0 = 0, y0 = 0, x1 = -1, y1 = -1;
++    bool empty() const { return x1 < x0; }
++    double cx() const { return (x0 + x1) / 2.0; }
++    double cy() const { return (y0 + y1) / 2.0; }
++};
++
++// the 4-joined cells of a trail from one end to the other, only over trail cells
++inline bool trailJoins(const std::vector<uint8_t> &trail, int w, int h, cp::Pt a, cp::Pt b)
++{
++    if (a.x < 0 || b.x < 0 || !trail[static_cast<size_t>(a.y * w + a.x)] || !trail[static_cast<size_t>(b.y * w + b.x)])
++        return false;
++    std::vector<uint8_t> seen(trail.size(), 0);
++    std::vector<int> q{a.y * w + a.x};
++    seen[static_cast<size_t>(q[0])] = 1;
++    for (size_t head = 0; head < q.size(); ++head) {
++        const int c = q[head], x = c % w, y = c / w;
++        if (x == b.x && y == b.y) return true;
++        const int nb[4][2] = {{x + 1, y}, {x - 1, y}, {x, y + 1}, {x, y - 1}};
++        for (const auto &p : nb) {
++            if (p[0] < 0 || p[1] < 0 || p[0] >= w || p[1] >= h) continue;
++            const size_t o = static_cast<size_t>(p[1] * w + p[0]);
++            if (seen[o] || !trail[o]) continue;
++            seen[o] = 1;
++            q.push_back(static_cast<int>(o));
++        }
++    }
++    return false;
++}
++
++} // namespace detail
++
++inline bool trailWalkable(const Plan &p) { return detail::trailJoins(p.trail, p.w, p.h, p.trailStart, p.trailEnd); }
++
++inline Plan organize(const Input &in, const Options &opt)
++{
++    Plan p;
++    p.w = in.w;
++    p.h = in.h;
++    const size_t n = static_cast<size_t>(std::max(0, in.w * in.h));
++    if (in.w <= 0 || in.h <= 0 || in.cells.size() != n || (!in.mask.empty() && in.mask.size() != n)) {
++        p.error = "bad input";
++        return p;
++    }
++    if (in.w > 512 || in.h > 512) {
++        p.error = "at most 512 x 512 tiles";
++        return p;
++    }
++    p.ground.resize(n);
++    p.decor.resize(n);
++    p.trail.assign(n, 0);
++    p.margin.assign(n, 0);
++    p.changed.assign(n, 0);
++    p.trailStart = p.trailEnd = {-1, -1};
++    for (size_t i = 0; i < n; ++i) {
++        p.ground[i] = in.cells[i].ground;
++        p.decor[i] = in.cells[i].decor;
++    }
++    auto inMask = [&](int x, int y) {
++        return x >= 0 && y >= 0 && x < in.w && y < in.h && (in.mask.empty() || in.mask[static_cast<size_t>(y * in.w + x)]);
++    };
++    auto freeCell = [&](int x, int y) {
++        if (!inMask(x, y)) return false;
++        const Cell &c = in.cells[static_cast<size_t>(y * in.w + x)];
++        return !c.house && !c.wall;
++    };
++    detail::Box box;
++    box.x0 = in.w;
++    box.y0 = in.h;
++    for (int y = 0; y < in.h; ++y)
++        for (int x = 0; x < in.w; ++x)
++            if (inMask(x, y)) {
++                box.x0 = std::min(box.x0, x);
++                box.y0 = std::min(box.y0, y);
++                box.x1 = std::max(box.x1, x);
++                box.y1 = std::max(box.y1, y);
++            }
++    if (box.empty()) {
++        p.error = "empty selection";
++        return p;
++    }
++    const uint32_t seed = opt.seed ? opt.seed : 1;
++
++    // 1. fill empty tiles
++    if (opt.fillEmpty) {
++        int fill = opt.fillGround;
++        if (fill <= 0) {
++            std::map<int, int> count;
++            for (int y = box.y0; y <= box.y1; ++y)
++                for (int x = box.x0; x <= box.x1; ++x)
++                    if (inMask(x, y) && in.cells[static_cast<size_t>(y * in.w + x)].ground)
++                        ++count[in.cells[static_cast<size_t>(y * in.w + x)].ground];
++            int best = 0;
++            for (const auto &kv : count)
++                if (best == 0 || kv.second > count[best]) best = kv.first;
++            fill = best;
++        }
++        for (int y = box.y0; y <= box.y1 && fill > 0; ++y)
++            for (int x = box.x0; x <= box.x1; ++x) {
++                const size_t i = static_cast<size_t>(y * in.w + x);
++                if (freeCell(x, y) && p.ground[i] == 0) {
++                    p.ground[i] = fill;
++                    ++p.filled;
++                }
++            }
++    }
++    auto walkable = [&](int x, int y) {
++        if (!freeCell(x, y)) return false;
++        const size_t i = static_cast<size_t>(y * in.w + x);
++        if (p.ground[i] == 0) return false;
++        // a filled tile takes the fill ground, which is walkable; an existing ground says itself
++        return in.cells[i].ground == 0 ? true : in.cells[i].walkable;
++    };
++    // the stacks that stay: preserved doodads
++    std::vector<uint8_t> occupied(n, 0);
++    for (int y = box.y0; y <= box.y1; ++y)
++        for (int x = box.x0; x <= box.x1; ++x) {
++            const size_t i = static_cast<size_t>(y * in.w + x);
++            if (!freeCell(x, y)) continue;
++            if (opt.preserveWalls && in.cells[i].keepDoodad && !in.cells[i].decor.empty()) {
++                occupied[i] = 1;
++                ++p.kept;
++            }
++        }
++
++    // 2. the trail
++    const bool horizontal = opt.axis == Axis::Horizontal ||
++                            (opt.axis == Axis::Auto && (box.x1 - box.x0) >= (box.y1 - box.y0));
++    std::vector<double> trailDist(n, 1e9);
++    if (opt.trail) {
++        cp::CostGrid g(in.w, in.h, 0);
++        for (int y = box.y0; y <= box.y1; ++y)
++            for (int x = box.x0; x <= box.x1; ++x)
++                if (walkable(x, y) && !occupied[static_cast<size_t>(y * in.w + x)]) g.set(x, y, 1);
++        const int along0 = horizontal ? box.x0 : box.y0, along1 = horizontal ? box.x1 : box.y1;
++        const int cross0 = horizontal ? box.y0 : box.x0, cross1 = horizontal ? box.y1 : box.x1;
++        const double mid = (cross0 + cross1) / 2.0;
++        // the walkable cell of a line `along` nearest to the cross position `want`
++        auto snap = [&](int along, double want) -> cp::Pt {
++            cp::Pt best{-1, -1};
++            double bd = 1e9;
++            for (int c = cross0; c <= cross1; ++c) {
++                const int x = horizontal ? along : c, y = horizontal ? c : along;
++                if (!g.at(x, y)) continue;
++                const double d = std::fabs(c - want);
++                if (d < bd) {
++                    bd = d;
++                    best = {x, y};
++                }
++            }
++            return best;
++        };
++        // the first line from an end that has a walkable cell
++        cp::Pt a{-1, -1}, b{-1, -1};
++        for (int k = along0; k <= along1 && a.x < 0; ++k) a = snap(k, mid);
++        for (int k = along1; k >= along0 && b.x < 0; --k) b = snap(k, mid);
++        if (a.x < 0 || b.x < 0 || a == b) {
++            p.error = "no walkable way across the selection";
++            return p;
++        }
++        std::vector<cp::Pt> points{a};
++        const double half = std::max(0.0, (cross1 - cross0) / 2.0 - opt.trailWidth);
++        const double curve = std::max(0.0, std::min(1.0, opt.curvature));
++        const double phase = ct::unit(seed, 17, 31, 0x7a11u) * 6.2831853;
++        for (int k = 1; k <= 3; ++k) {
++            const int along = along0 + (along1 - along0) * k / 4;
++            const double wave = std::sin(phase + k * 2.1) * 0.7 + (ct::unit(seed, k, 3, 0x7a12u) - 0.5) * 0.6;
++            const cp::Pt c = snap(along, mid + wave * half * curve);
++            if (c.x >= 0 && c != points.back()) points.push_back(c);
++        }
++        points.push_back(b);
++        cp::RouteOptions ro;
++        ro.turnPenalty = curve > 0.5 ? 1 : 2;
++        cp::Route route = cp::route(g, points, ro);
++        if (!route.ok) route = cp::route(g, {a, b}, ro);
++        if (!route.ok) {
++            p.error = "no walkable way across the selection";
++            return p;
++        }
++        const std::vector<cp::Pt> walk = curve < 0.15 ? cp::smooth(g, route.tiles) : route.tiles;
++        for (const cp::Pt &t : cp::widen(g, walk, opt.trailWidth)) p.trail[static_cast<size_t>(t.y * in.w + t.x)] = 1;
++        p.trailStart = a;
++        p.trailEnd = b;
++        // distance to the trail (Chebyshev), for the margin and the Trail + margin score
++        std::vector<int> q;
++        for (size_t i = 0; i < n; ++i)
++            if (p.trail[i]) {
++                trailDist[i] = 0;
++                q.push_back(static_cast<int>(i));
++            }
++        for (size_t head = 0; head < q.size(); ++head) {
++            const int c = q[head], x = c % in.w, y = c / in.w;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) {
++                    const int nx = x + dx, ny = y + dy;
++                    if (nx < 0 || ny < 0 || nx >= in.w || ny >= in.h) continue;
++                    const size_t o = static_cast<size_t>(ny * in.w + nx);
++                    if (trailDist[o] > trailDist[static_cast<size_t>(c)] + 1) {
++                        trailDist[o] = trailDist[static_cast<size_t>(c)] + 1;
++                        q.push_back(static_cast<int>(o));
++                    }
++                }
++        }
++        const int margin = std::max(0, std::min(3, opt.margin));
++        for (size_t i = 0; i < n; ++i)
++            if (!p.trail[i] && trailDist[i] <= margin && inMask(static_cast<int>(i) % in.w, static_cast<int>(i) / in.w))
++                p.margin[i] = 1;
++        if (opt.trailGround > 0)
++            for (size_t i = 0; i < n; ++i)
++                if (p.trail[i]) p.ground[i] = opt.trailGround;
++    }
++
++    // 3. the stacks to lay out and the cells that may take one
++    struct Piece {
++        std::vector<int> stack;
++        bool blocks;
++        int x, y;
++    };
++    std::vector<Piece> pieces;
++    for (int y = box.y0; y <= box.y1; ++y)
++        for (int x = box.x0; x <= box.x1; ++x) {
++            const size_t i = static_cast<size_t>(y * in.w + x);
++            if (!freeCell(x, y) || occupied[i] || in.cells[i].decor.empty()) continue;
++            pieces.push_back({in.cells[i].decor, in.cells[i].decorBlocks, x, y});
++            p.decor[i].clear();
++        }
++    p.pieces = static_cast<int>(pieces.size());
++    const double hw = std::max(1.0, (box.x1 - box.x0) / 2.0), hh = std::max(1.0, (box.y1 - box.y0) / 2.0);
++    const double crossHalf = horizontal ? hh : hw;
++    std::vector<std::pair<double, int>> scored;
++    for (int y = box.y0; y <= box.y1; ++y)
++        for (int x = box.x0; x <= box.x1; ++x) {
++            const size_t i = static_cast<size_t>(y * in.w + x);
++            if (!walkable(x, y) || occupied[i] || p.trail[i] || p.margin[i]) continue;
++            const double nx = (x - box.cx()) / hw, ny = (y - box.cy()) / hh; // -1 .. 1
++            const double r = std::min(1.5, std::sqrt(nx * nx + ny * ny));
++            double s = 0;
++            switch (opt.pattern) {
++            case Pattern::TrailMargin:
++                s = opt.trail ? std::min(1.0, trailDist[i] / std::max(1.0, crossHalf)) : std::fabs(horizontal ? ny : nx);
++                break;
++            case Pattern::Clearing:
++                s = r < 0.55 ? r - 2.0 : r; // the open middle is taken last
++                break;
++            case Pattern::Symmetric:
++                s = std::fabs(horizontal ? ny : nx) + (((horizontal ? x - box.x0 : y - box.y0) % 2) == 0 ? 0.35 : 0.0);
++                break;
++            }
++            if (opt.align) {
++                if (opt.alignX == 0 && opt.alignY == 0) s += opt.alignStrength * (1.0 - std::min(1.0, r));
++                else {
++                    const double len = std::sqrt(double(opt.alignX * opt.alignX + opt.alignY * opt.alignY));
++                    s += opt.alignStrength * (opt.alignX * nx + opt.alignY * ny) / len;
++                }
++            }
++            s += 0.12 * ct::unit(seed, x, y, 0x0a9au);
++            scored.emplace_back(s, static_cast<int>(i));
++        }
++    std::stable_sort(scored.begin(), scored.end(), [](const std::pair<double, int> &a, const std::pair<double, int> &b) {
++        return a.first > b.first;
++    });
++
++    // 4. the target cells: the best scores; Symmetric takes mirrored pairs
++    std::vector<int> targets;
++    std::vector<uint8_t> taken(n, 0);
++    const size_t want = pieces.size();
++    if (opt.pattern == Pattern::Symmetric) {
++        std::vector<uint8_t> ok(n, 0);
++        for (const auto &sc : scored) ok[static_cast<size_t>(sc.second)] = 1;
++        for (const auto &sc : scored) {
++            if (targets.size() >= want) break;
++            const int c = sc.second, x = c % in.w, y = c / in.w;
++            const int mx = horizontal ? x : box.x0 + box.x1 - x, my = horizontal ? box.y0 + box.y1 - y : y;
++            const int m = my * in.w + mx;
++            if (taken[static_cast<size_t>(c)]) continue;
++            if (m == c) {
++                if ((want - targets.size()) % 2 == 1) { // a cell on the axis takes the odd stack
++                    taken[static_cast<size_t>(c)] = 1;
++                    targets.push_back(c);
++                }
++                continue;
++            }
++            if (mx < 0 || my < 0 || mx >= in.w || my >= in.h || !ok[static_cast<size_t>(m)] || taken[static_cast<size_t>(m)]) continue;
++            if (want - targets.size() < 2) continue;
++            taken[static_cast<size_t>(c)] = taken[static_cast<size_t>(m)] = 1;
++            targets.push_back(c);
++            targets.push_back(m);
++        }
++    }
++    for (const auto &sc : scored) {
++        if (targets.size() >= want) break;
++        if (taken[static_cast<size_t>(sc.second)]) continue;
++        taken[static_cast<size_t>(sc.second)] = 1;
++        targets.push_back(sc.second);
++    }
++    // still short (a crowded selection): the margin, then any free walkable cell off the trail
++    for (int pass = 0; pass < 2 && targets.size() < want; ++pass)
++        for (int y = box.y0; y <= box.y1 && targets.size() < want; ++y)
++            for (int x = box.x0; x <= box.x1 && targets.size() < want; ++x) {
++                const size_t i = static_cast<size_t>(y * in.w + x);
++                if (taken[i] || occupied[i] || p.trail[i] || !freeCell(x, y)) continue;
++                if (pass == 0 && !(walkable(x, y) && p.margin[i])) continue;
++                if (pass == 1 && p.ground[i] == 0) continue;
++                taken[i] = 1;
++                targets.push_back(static_cast<int>(i));
++            }
++    if (targets.size() < want) {
++        p.error = "not enough room for the decoration: " + std::to_string(want) + " stacks, " +
++                  std::to_string(targets.size()) + " free tiles";
++        return p;
++    }
++
++    // 5. pieces onto targets. Symmetric: equal stacks side by side so a mirrored pair carries the same decoration;
++    // the others: reading order onto reading order, so the decoration keeps its rough arrangement
++    if (opt.pattern == Pattern::Symmetric) {
++        std::stable_sort(pieces.begin(), pieces.end(), [](const Piece &a, const Piece &b) { return a.stack < b.stack; });
++    } else {
++        std::sort(targets.begin(), targets.end(), [&](int a, int b) {
++            const int ay = a / in.w, ax = a % in.w, by = b / in.w, bx = b % in.w;
++            return horizontal ? (ax != bx ? ax < bx : ay < by) : (ay != by ? ay < by : ax < bx);
++        });
++        std::stable_sort(pieces.begin(), pieces.end(), [&](const Piece &a, const Piece &b) {
++            return horizontal ? (a.x != b.x ? a.x < b.x : a.y < b.y) : (a.y != b.y ? a.y < b.y : a.x < b.x);
++        });
++    }
++    std::vector<uint8_t> blocked(n, 0);
++    for (size_t i = 0; i < n; ++i) blocked[i] = occupied[i] && in.cells[i].decorBlocks;
++    for (size_t k = 0; k < pieces.size(); ++k) {
++        const size_t t = static_cast<size_t>(targets[k]);
++        p.decor[t] = pieces[k].stack;
++        blocked[t] = pieces[k].blocks;
++        if (static_cast<int>(t) != pieces[k].y * in.w + pieces[k].x) ++p.moved;
++    }
++
++    // 6. ground variants
++    if (opt.randomizeVariants)
++        for (int y = box.y0; y <= box.y1; ++y)
++            for (int x = box.x0; x <= box.x1; ++x) {
++                const size_t i = static_cast<size_t>(y * in.w + x);
++                if (!freeCell(x, y) || p.ground[i] == 0) continue;
++                int fam = in.cells[i].family;
++                if (p.ground[i] != in.cells[i].ground) {
++                    fam = -1; // a trail or fill ground: its family is the one whose variants hold it
++                    for (const auto &kv : in.variants)
++                        for (const auto &v : kv.second)
++                            if (v.first == p.ground[i]) fam = kv.first;
++                }
++                const auto it = in.variants.find(fam);
++                if (it == in.variants.end() || it->second.size() < 2) continue;
++                std::vector<int> w;
++                for (const auto &v : it->second) w.push_back(v.second);
++                const int k = ct::pickWeighted(w, ct::unit(seed, x, y, 0x5a7au));
++                const int id = it->second[static_cast<size_t>(k < 0 ? 0 : k)].first;
++                if (id != p.ground[i]) {
++                    p.ground[i] = id;
++                    ++p.variantsChanged;
++                }
++            }
++
++    // 7. creatures off blocked or lost tiles
++    if (opt.keepCreatures) {
++        std::vector<uint8_t> crowd(n, 0);
++        for (size_t i = 0; i < n; ++i) crowd[i] = in.cells[i].creature;
++        for (int y = box.y0; y <= box.y1; ++y)
++            for (int x = box.x0; x <= box.x1; ++x) {
++                const size_t i = static_cast<size_t>(y * in.w + x);
++                if (!inMask(x, y) || !in.cells[i].creature) continue;
++                if (walkable(x, y) && !blocked[i]) continue;
++                // the nearest free walkable cell with no blocking decoration and no creature
++                std::vector<uint8_t> seen(n, 0);
++                std::vector<int> q{static_cast<int>(i)};
++                seen[i] = 1;
++                int found = -1;
++                for (size_t head = 0; head < q.size() && found < 0; ++head) {
++                    const int c = q[head], cx = c % in.w, cy = c / in.w;
++                    const int nb[4][2] = {{cx + 1, cy}, {cx - 1, cy}, {cx, cy + 1}, {cx, cy - 1}};
++                    for (const auto &pp : nb) {
++                        if (!inMask(pp[0], pp[1])) continue;
++                        const size_t o = static_cast<size_t>(pp[1] * in.w + pp[0]);
++                        if (seen[o]) continue;
++                        seen[o] = 1;
++                        if (walkable(pp[0], pp[1]) && !blocked[o] && !crowd[o]) {
++                            found = static_cast<int>(o);
++                            break;
++                        }
++                        q.push_back(static_cast<int>(o));
++                    }
++                }
++                if (found < 0) continue;
++                crowd[i] = 0;
++                crowd[static_cast<size_t>(found)] = 1;
++                p.creatureMoves.push_back({x, y, found % in.w, found / in.w});
++            }
++    }
++
++    for (size_t i = 0; i < n; ++i)
++        p.changed[i] = p.ground[i] != in.cells[i].ground || p.decor[i] != in.cells[i].decor;
++    return p;
++}
++
++inline ct::Label panelLabel() { return {"Auto-organize selection", "Auto-organizar sele\xC3\xA7\xC3\xA3o"}; }
++inline ct::Label patternLabel(Pattern p)
++{
++    switch (p) {
++    case Pattern::TrailMargin: return {"Trail + margin", "Trilha + margem"};
++    case Pattern::Clearing: return {"Clearing / plaza", "Clareira / pra\xC3\xA7" "a"};
++    case Pattern::Symmetric: return {"Symmetrical / wall", "Sim\xC3\xA9trico / parede"};
++    }
++    return {"", ""};
++}
++
++inline std::string summary(const Plan &p, bool pt)
++{
++    std::string s = pt ? std::to_string(p.pieces) + " decora\xC3\xA7\xC3\xB5" "es arrumadas, " + std::to_string(p.moved) + " mudaram de piso"
++                       : std::to_string(p.pieces) + " decoration stacks laid out, " + std::to_string(p.moved) + " moved";
++    if (p.kept) s += pt ? ", " + std::to_string(p.kept) + " mantidas" : ", " + std::to_string(p.kept) + " kept";
++    int trail = 0;
++    for (uint8_t t : p.trail) trail += t;
++    if (trail) s += pt ? ", trilha de " + std::to_string(trail) + " pisos" : ", a trail of " + std::to_string(trail) + " tiles";
++    if (p.filled) s += pt ? ", " + std::to_string(p.filled) + " pisos vazios preenchidos" : ", " + std::to_string(p.filled) + " empty tiles filled";
++    if (!p.creatureMoves.empty())
++        s += pt ? ", " + std::to_string(p.creatureMoves.size()) + " criaturas movidas"
++                : ", " + std::to_string(p.creatureMoves.size()) + " creatures moved";
++    return s + ".";
++}
++
++} // namespace cinders_organize
++
++#endif
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 17f24fd..38f82f8 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1247,6 +1247,12 @@ public:
+     // Cinders of Chaos (O882): the artisanal borders of the selection (editor/core/cindersartisan.h): mode 0 Beautify,
+     // 1 Beautiful, 2 Mountain; one undo step, bordered again
+     Q_INVOKABLE QVariantMap cindersArtisanBorders(int mode, int seed);
++    // Cinders of Chaos (O882): the panel "Auto-organize selection" (editor/core/cindersorganize.h): pattern, alignment
++    // pad, walkable trail and options; preview marks or one undo step
++    Q_INVOKABLE QVariantMap cindersOrganize(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearOrganize();
++    Q_INVOKABLE QStringList cindersOrganizeGrounds();
++    Q_INVOKABLE QVariantMap cindersOrganizeTexts() const;
+     // Cinders of Chaos: "Variety pass (Passada de variedade)" (editor/core/cindersvariety.h): a seeded share of the
+     // selected grounds and decoration swapped for other variants of their brush, borders kept, one undo step
+     Q_INVOKABLE QVariantMap cindersVarietyPass(const QVariantMap &options);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index ed44bed..6b0d454 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -59,6 +59,7 @@
+ #include "cindersmagicwand.h"
+ #include "cindersholefill.h"
+ #include "cindersartisan.h"
++#include "cindersorganize.h"
+ #include "cindersvariety.h"
+ #include "cinderswallfix.h"
+ #include "cinderslockguard.h"
+diff --git a/editor/map/mapview_cindersctxmenu.cpp b/editor/map/mapview_cindersctxmenu.cpp
+index adfeb92..6ead30a 100644
+--- a/editor/map/mapview_cindersctxmenu.cpp
++++ b/editor/map/mapview_cindersctxmenu.cpp
+@@ -35,6 +35,7 @@ ccm::Registry cindersContextRegistry()
+     r.add({"artisanBeautify", ccm::Group::Selection, "Beautify artisanal borders", "Embelezar bordas artesanais", "\xE2\x88\xBF", "", "", 45}); // 0123
+     r.add({"artisanBeautiful", ccm::Group::Selection, "Beautiful artisanal borders", "Bordas artesanais bonitas", "\xE2\x89\x8B", "", "", 46}); // 0123
+     r.add({"artisanMountain", ccm::Group::Selection, "Beautiful borders (mountain)", "Bordas bonitas (montanha)", "\xE2\x96\xB2", "", "", 47}); // 0123
++    r.add({"organize", ccm::Group::Selection, "Auto-organize selection", "Auto-organizar sele\xC3\xA7\xC3\xA3o", "\xE2\x96\xA4", "", "", 70, true}); // 0124
+     return r;
+ }
+ 
+diff --git a/editor/map/mapview_cindersorganize.cpp b/editor/map/mapview_cindersorganize.cpp
+new file mode 100644
+index 0000000..5aae487
+--- /dev/null
++++ b/editor/map/mapview_cindersorganize.cpp
+@@ -0,0 +1,207 @@
++// Cinders of Chaos (O882): the panel "Auto-organize selection (Auto-organizar seleção)" from the short right-click
++// menu of the map. The selected tiles of the floor shown are laid out by a pattern (Trail + margin, Clearing / plaza,
++// Symmetrical / wall), pulled toward a side by the 3x3 alignment pad, with a walkable trail across them (axis,
++// curvature, trail ground), and the options: apply auto-border, fill empty tiles, randomize ground variants, preserve
++// walls and doodads, keep creatures on walkable tiles. Preview marks the trail (orange), the margin beside it (pale)
++// and the tiles whose decoration changes (green); Variation draws a new seed in the panel; Apply lays the plan in one
++// undo step. Nothing outside the selection changes. The rules are editor/core/cindersorganize.h; the plain per tile
++// tidy of 0022 stays on the full menu.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QSet>
++#include <algorithm>
++
++namespace cog = cinders_organize;
++
++namespace {
++
++constexpr int kOrganizeSide = 256;
++constexpr uint32_t kTrail = 0xa0ff9a2eu;
++constexpr uint32_t kMargin = 0x60ffd9a8u;
++constexpr uint32_t kDecor = 0x9044d16au;
++
++} // namespace
++
++// the ground brush names for the trail and fill pickers ("" first: keep the ground / the most common one)
++QStringList MapView::cindersOrganizeGrounds()
++{
++    QStringList out{QString()};
++    QString error;
++    if (!cindersLoadGrounds(&error)) return out;
++    for (const auto &g : cindersState().grounds.grounds) out.append(QString::fromStdString(g.name));
++    return out;
++}
++
++// options: preview, pattern (0-2), align, alignX, alignY (-1..1), trail, axis (0 auto, 1 horizontal, 2 vertical),
++// curvature (0-100), trailGround, fillGround (brush names), trailWidth (1-3), margin (0-3), autoBorder, fillEmpty,
++// randomizeVariants, preserveWalls, keepCreatures, seed. {success, error, log, changed}
++QVariantMap MapView::cindersOrganize(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = cindersBoth(cog::panelLabel());
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(title + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    QString error;
++    const bool grounds = cindersLoadGrounds(&error);
++    const int z = m_navigationController.floor();
++    int x0, y0, x1, y1;
++    if (!cindersSelectionBox(z, x0, y0, x1, y1)) return fail(QStringLiteral("select an area of this floor first (selecione uma área)."));
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kOrganizeSide || h > kOrganizeSide) return fail(QStringLiteral("at most %1 x %1 tiles (no máximo).").arg(kOrganizeSide));
++    CindersRuleState &st = cindersState();
++    const BrushStore *store = m_brushController.store();
++    auto solid = [this](int id) {
++        const int cid = m_otb ? m_otb->clientIdForServerId(id) : 0;
++        const ClientItem *ci = m_dat && cid > 0 ? m_dat->itemByClientId(static_cast<uint16_t>(cid)) : nullptr;
++        return ci && ci->has(ClientProperty::Solid);
++    };
++    auto groundOf = [&](const QString &name) {
++        if (!grounds || name.isEmpty()) return 0;
++        const int g = st.grounds.find(name.toStdString());
++        return g >= 0 ? st.grounds.grounds[static_cast<size_t>(g)].lookId() : 0;
++    };
++
++    cog::Input in;
++    in.w = w;
++    in.h = h;
++    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
++    in.cells.assign(n, cog::Cell());
++    in.mask.assign(n, 0);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            const size_t i = static_cast<size_t>(tile.y - y0) * w + (tile.x - x0);
++            cog::Cell &c = in.cells[i];
++            c.house = tile.is_house;
++            c.creature = !tile.creature_name.isEmpty();
++            for (size_t k = 0; k < tile.items.size(); ++k) {
++                const int id = tile.items[k].server_id;
++                if (k == 0 && itemCategory(id) == 0) {
++                    c.ground = id;
++                    c.family = grounds ? st.grounds.ofId(id) : -1;
++                    c.walkable = !solid(id);
++                    continue;
++                }
++                if (store && store->isManagedBorderItem(id)) continue;
++                if ((store && (store->isWallBrushItem(id) || store->isDoorItem(id)))
++                    || (m_otb && m_otb->groupForServerId(id) == static_cast<int>(OtbItemGroup::Door))) {
++                    c.wall = true;
++                    continue;
++                }
++                c.decor.push_back(id);
++                if (solid(id)) c.decorBlocks = true;
++                if (store && store->isDoodadBrushItem(id)) c.keepDoodad = true;
++            }
++        });
++    }
++    for (quint64 key : m_selectionController.selected())
++        if (selZ(key) == z) in.mask[static_cast<size_t>(selY(key) - y0) * w + (selX(key) - x0)] = 1;
++    if (grounds)
++        for (size_t g = 0; g < st.grounds.grounds.size(); ++g) in.variants[static_cast<int>(g)] = st.grounds.grounds[g].ids;
++
++    cog::Options o;
++    o.pattern = static_cast<cog::Pattern>(std::clamp(options.value(QStringLiteral("pattern"), 0).toInt(), 0, 2));
++    o.align = options.value(QStringLiteral("align"), false).toBool();
++    o.alignX = std::clamp(options.value(QStringLiteral("alignX"), 0).toInt(), -1, 1);
++    o.alignY = std::clamp(options.value(QStringLiteral("alignY"), 0).toInt(), -1, 1);
++    o.trail = options.value(QStringLiteral("trail"), true).toBool();
++    o.axis = static_cast<cog::Axis>(std::clamp(options.value(QStringLiteral("axis"), 0).toInt(), 0, 2));
++    o.curvature = std::clamp(options.value(QStringLiteral("curvature"), 50).toInt(), 0, 100) / 100.0;
++    o.trailGround = groundOf(options.value(QStringLiteral("trailGround")).toString());
++    o.trailWidth = std::clamp(options.value(QStringLiteral("trailWidth"), 2).toInt(), 1, 3);
++    o.margin = std::clamp(options.value(QStringLiteral("margin"), 1).toInt(), 0, 3);
++    o.fillEmpty = options.value(QStringLiteral("fillEmpty"), false).toBool();
++    o.fillGround = groundOf(options.value(QStringLiteral("fillGround")).toString());
++    o.randomizeVariants = options.value(QStringLiteral("randomizeVariants"), false).toBool();
++    o.preserveWalls = options.value(QStringLiteral("preserveWalls"), true).toBool();
++    o.keepCreatures = options.value(QStringLiteral("keepCreatures"), true).toBool();
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const bool autoBorder = options.value(QStringLiteral("autoBorder"), true).toBool();
++    const bool preview = options.value(QStringLiteral("preview"), false).toBool();
++
++    const cog::Plan p = cog::organize(in, o);
++    if (!p.ok()) return fail(QString::fromStdString(p.error) + QStringLiteral("."));
++    int changed = 0;
++    for (uint8_t c : p.changed) changed += c;
++
++    if (preview) {
++        std::vector<uint32_t> argb(n, 0);
++        for (size_t i = 0; i < n; ++i) {
++            if (p.trail[i]) argb[i] = kTrail;
++            else if (p.margin[i]) argb[i] = kMargin;
++            else if (p.decor[i] != in.cells[i].decor && !p.decor[i].empty()) argb[i] = kDecor;
++        }
++        cindersSetMarks("organize", x0, y0, z, w, h, std::move(argb));
++    } else {
++        cindersDropMarks("organize");
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const size_t i = static_cast<size_t>(y) * w + x;
++                if (!p.changed[i] || !in.mask[i]) continue;
++                const int mx = x0 + x, my = y0 + y;
++                if (p.ground[i] > 0 && p.ground[i] != in.cells[i].ground) placeItemOnFloor(mx, my, z, p.ground[i]);
++                if (p.decor[i] != in.cells[i].decor) {
++                    // the old movable stack off the tile, top first, then the new one on
++                    if (const OtbmTile *tile = m_otbm->tileAt(mx, my, z)) {
++                        std::vector<int> drop;
++                        for (size_t k = 1; k < tile->items.size(); ++k)
++                            if (std::find(in.cells[i].decor.begin(), in.cells[i].decor.end(), tile->items[k].server_id)
++                                != in.cells[i].decor.end())
++                                drop.push_back(static_cast<int>(k));
++                        for (auto it = drop.rbegin(); it != drop.rend(); ++it) m_otbm->removeItemAt(mx, my, z, *it);
++                    }
++                    for (int id : p.decor[i]) placeItemOnFloor(mx, my, z, id);
++                }
++                onTileEdited(mx, my, z);
++                if (autoBorder)
++                    for (int dy = -1; dy <= 1; ++dy)
++                        for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(mx + dx, my + dy));
++            }
++        for (const cog::Move &mv : p.creatureMoves) {
++            const OtbmTile *from = m_otbm->tileAt(x0 + mv.fromX, y0 + mv.fromY, z);
++            if (!from || from->creature_name.isEmpty()) continue;
++            const QString name = from->creature_name;
++            const int spawn = from->creature_spawntime, dir = from->creature_direction;
++            const bool npc = from->creature_is_npc;
++            m_otbm->clearCreatureAt(x0 + mv.fromX, y0 + mv.fromY, z);
++            m_otbm->setCreatureAt(x0 + mv.toX, y0 + mv.toY, z, name, spawn, npc, dir);
++        }
++        cindersEndEdit(save, borderAt);
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    const QString log = title + QString::fromLatin1(preview ? " preview: " : ": ") + QString::fromStdString(cog::summary(p, false))
++                        + QStringLiteral(" (") + QString::fromStdString(cog::summary(p, true)) + QStringLiteral(")")
++                        + (preview ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("changed"), changed);
++    result.insert(QStringLiteral("walkable"), !o.trail || cog::trailWalkable(p));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearOrganize()
++{
++    cindersDropMarks("organize");
++}
++
++// the words of the panel, English then pt-BR: title and the three patterns
++QVariantMap MapView::cindersOrganizeTexts() const
++{
++    return {{QStringLiteral("title"), cindersBoth(cog::panelLabel())},
++            {QStringLiteral("trailMargin"), cindersBoth(cog::patternLabel(cog::Pattern::TrailMargin))},
++            {QStringLiteral("clearing"), cindersBoth(cog::patternLabel(cog::Pattern::Clearing))},
++            {QStringLiteral("symmetric"), cindersBoth(cog::patternLabel(cog::Pattern::Symmetric))}};
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 8fc72aa..6f75b62 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersTeleRoomLoader: cindersTeleRoomLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersOrganizeLoader: cindersOrganizeLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersTeleRoomLoader: cindersTeleRoomLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -1488,6 +1488,7 @@ DmeWindow {
+         onCindersSpawnFillRequested: cindersSpawnFillDialog.open()
+         onCindersPlateauRequested: cindersPlateauDialog.open()
+         onCindersSmoothRequested: cindersSmoothDialog.open()
++        onCindersOrganizeRequested: cindersOrganizeDialog.open()
+         onCindersRoomSaveRequested: cindersRoomSave.open()
+         onCindersVarietyRequested: cindersVarietyDialog.open()
+         onCindersGenHereRequested: cindersGenHereDialog.open()
+@@ -1836,6 +1837,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O882): the panel Auto-organize selection of the short right-click menu
++    QtObject {
++        id: cindersOrganizeDialog
++        function open() {
++            if (!cindersOrganizeLoader.ensureLoaded()) return false;
++            cindersOrganizeLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersOrganizeLoader
++        toolSource: Qt.resolvedUrl("tools/CindersOrganizeDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos: the walls of the selection laid again with joins of other brushes, doors turned after a confirm
+     QtObject {
+         id: cindersWallFixDialog
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 5a59668..c1bc8cf 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -27,6 +27,7 @@ Item {
+     signal cindersAddDecorRequested()
+     signal cindersLightFillRequested()
+     signal cindersSmoothRequested()
++    signal cindersOrganizeRequested() // O882: the panel Auto-organize selection
+     signal cindersRoomSaveRequested()
+     signal cindersVarietyRequested()
+     signal cindersGenHereRequested()
+@@ -219,6 +220,7 @@ Item {
+             case "copyCoord": workspace.copyPosition("plain"); break;
+             case "eraseTop": workspace.app.showToast("Erased " + mapView.eraseTopLayer() + " top items."); break;
+             case "wfcFill": cindersHoleFillBar.start(); break;
++            case "organize": workspace.cindersOrganizeRequested(); break;
+             case "artisanBeautify":
+             case "artisanBeautiful":
+             case "artisanMountain": {
+diff --git a/editor/qml/dialogs/CindersOrganizeDialog.qml b/editor/qml/dialogs/CindersOrganizeDialog.qml
+new file mode 100644
+index 0000000..cfe0625
+--- /dev/null
++++ b/editor/qml/dialogs/CindersOrganizeDialog.qml
+@@ -0,0 +1,234 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O882): the panel "Auto-organize selection" of the short right-click menu
++// (editor/core/cindersorganize.h). A pattern (Trail + margin, Clearing / plaza, Symmetrical / wall), the 3x3 alignment
++// pad, "Generate walkable trail" with its axis, curvature and ground, and the options. Preview marks the trail, its
++// margin and the decoration that moves; Variation draws a new seed and previews again; Apply lays it in one undo step.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string logText: ""
++    property var words: ({})
++    property var groundNames: [""]
++
++    title: words.title || "Auto-organize selection"
++    width: 480
++    height: 560
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersOrganize"
++        property int pattern: 0
++        property bool align: false
++        property int alignX: 0
++        property int alignY: 0
++        property bool trail: true
++        property int axis: 0
++        property int curvature: 50
++        property string trailGround: ""
++        property int trailWidth: 2
++        property int margin: 1
++        property bool autoBorder: true
++        property bool fillEmpty: false
++        property string fillGround: ""
++        property bool randomizeVariants: false
++        property bool preserveWalls: true
++        property bool keepCreatures: true
++        property int seed: 1
++    }
++
++    function refreshLists() {
++        words = mapCtrl.cindersOrganizeTexts();
++        groundNames = mapCtrl.cindersOrganizeGrounds();
++    }
++    function run(preview) {
++        const r = mapCtrl.cindersOrganize({
++            preview: preview,
++            pattern: saved.pattern,
++            align: saved.align,
++            alignX: saved.alignX,
++            alignY: saved.alignY,
++            trail: saved.trail,
++            axis: saved.axis,
++            curvature: saved.curvature,
++            trailGround: saved.trailGround,
++            trailWidth: saved.trailWidth,
++            margin: saved.margin,
++            autoBorder: saved.autoBorder,
++            fillEmpty: saved.fillEmpty,
++            fillGround: saved.fillGround,
++            randomizeVariants: saved.randomizeVariants,
++            preserveWalls: saved.preserveWalls,
++            keepCreatures: saved.keepCreatures,
++            seed: saved.seed
++        });
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && (!r.success || !preview))
++            appCtrl.showToast(r.success ? r.changed + " tiles changed" : logText);
++    }
++
++    onOpened: {
++        refreshLists();
++        run(true);
++    }
++    onClosed: mapCtrl.cindersClearOrganize()
++
++    component Check: DmeCheckBox {
++        property string key: ""
++        checked: saved[key]
++        onClicked: saved[key] = !saved[key]
++    }
++
++    contentItem: Column {
++        spacing: 8
++        padding: 12
++
++        // the pattern
++        Row {
++            spacing: 6
++            Repeater {
++                model: [dialog.words.trailMargin || "Trail + margin", dialog.words.clearing || "Clearing / plaza", dialog.words.symmetric || "Symmetrical / wall"]
++                delegate: DmeButton {
++                    required property var modelData
++                    required property int index
++                    text: modelData
++                    checked: saved.pattern === index
++                    onClicked: saved.pattern = index
++                }
++            }
++        }
++        // the 3x3 alignment pad
++        Row {
++            spacing: 12
++            Grid {
++                columns: 3
++                spacing: 2
++                Repeater {
++                    model: 9
++                    delegate: DmeButton {
++                        required property int index
++                        width: 26
++                        height: 22
++                        readonly property int ax: index % 3 - 1
++                        readonly property int ay: Math.floor(index / 3) - 1
++                        text: saved.align && saved.alignX === ax && saved.alignY === ay ? "●" : "○"
++                        checked: saved.align && saved.alignX === ax && saved.alignY === ay
++                        onClicked: {
++                            if (saved.align && saved.alignX === ax && saved.alignY === ay) {
++                                saved.align = false;
++                            } else {
++                                saved.align = true;
++                                saved.alignX = ax;
++                                saved.alignY = ay;
++                            }
++                        }
++                    }
++                }
++            }
++            Text {
++                width: 300
++                anchors.verticalCenter: parent.verticalCenter
++                wrapMode: Text.WordWrap
++                color: "#8b949e"
++                font.pixelSize: 11
++                text: "Alignment (Alinhamento): the decoration gathers toward the side picked; the centre gathers it in the middle. Click again to turn it off."
++            }
++        }
++        // the trail
++        Check { key: "trail"; text: "Generate walkable trail (Gerar trilha caminhável)" }
++        Row {
++            spacing: 6
++            enabled: saved.trail
++            Text { anchors.verticalCenter: parent.verticalCenter; text: "Axis (Eixo)"; color: "#c9d1d9"; width: 110 }
++            Repeater {
++                model: ["Auto", "Horizontal", "Vertical"]
++                delegate: DmeButton {
++                    required property var modelData
++                    required property int index
++                    text: modelData
++                    checked: saved.axis === index
++                    onClicked: saved.axis = index
++                }
++            }
++        }
++        Row {
++            spacing: 6
++            enabled: saved.trail
++            Text { anchors.verticalCenter: parent.verticalCenter; text: "Curvature (Curvatura)"; color: "#c9d1d9"; width: 110 }
++            Slider {
++                width: 220
++                from: 0
++                to: 100
++                stepSize: 5
++                value: saved.curvature
++                onMoved: saved.curvature = value
++            }
++            Text { anchors.verticalCenter: parent.verticalCenter; text: saved.curvature + "%"; color: "#8b949e" }
++        }
++        Row {
++            spacing: 6
++            enabled: saved.trail
++            Text { anchors.verticalCenter: parent.verticalCenter; text: "Trail ground (Chão da trilha)"; color: "#c9d1d9"; width: 110 }
++            DmeComboBox {
++                width: 300
++                model: dialog.groundNames.map(n => n === "" ? "keep (manter)" : n)
++                currentIndex: Math.max(0, dialog.groundNames.indexOf(saved.trailGround))
++                onActivated: i => saved.trailGround = dialog.groundNames[i]
++            }
++        }
++        Row {
++            spacing: 6
++            enabled: saved.trail
++            Text { anchors.verticalCenter: parent.verticalCenter; text: "Width / margin"; color: "#c9d1d9"; width: 110 }
++            DmeSpinBox { width: 70; from: 1; to: 3; value: saved.trailWidth; onValueModified: saved.trailWidth = value }
++            DmeSpinBox { width: 70; from: 0; to: 3; value: saved.margin; onValueModified: saved.margin = value }
++        }
++        // the options
++        Check { key: "autoBorder"; text: "Apply auto-border (Aplicar borda automática)" }
++        Check { key: "fillEmpty"; text: "Fill empty tiles (Preencher pisos vazios)" }
++        Check { key: "randomizeVariants"; text: "Randomize ground variants (Variar o chão)" }
++        Check { key: "preserveWalls"; text: "Preserve walls and doodads (Manter paredes e enfeites)" }
++        Check { key: "keepCreatures"; text: "Keep creatures on walkable tiles (Criaturas em piso caminhável)" }
++        Row {
++            spacing: 8
++            DmeButton {
++                text: "Preview (Prévia)"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                objectName: "cindersOrganizeVariation"
++                text: "Variation (Variação)"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: {
++                    saved.seed = 1 + Math.floor(Math.random() * 999998);
++                    dialog.run(true);
++                }
++            }
++            DmeButton {
++                objectName: "cindersOrganizeApply"
++                text: "Apply (Aplicar)"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(false)
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 450
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersOrganizeDialogTool.qml b/editor/qml/tools/CindersOrganizeDialogTool.qml
+new file mode 100644
+index 0000000..bd6675a
+--- /dev/null
++++ b/editor/qml/tools/CindersOrganizeDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersOrganizeDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersOrganizeLoader.active = false)
++}

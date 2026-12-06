@@ -1,0 +1,432 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 10:10:00 +0000
+Subject: [PATCH 1/1] Magic wand: select the connected area of the same ground
+
+"Magic wand here" on the short right-click menu (Tile & tools) and
+the hotkey W select the area round the tile with the same ground: the
+same ground item, north, south, east and west. Two options in the
+Visible items view of the menu: "Same ground family" takes every item
+of the ground's brush, "Include decoration on it" (on by default)
+takes a tile with decoration on that ground too; off, decoration closes
+the area like another ground. Border pieces never stop the wand, walls
+and doors do. The search stays in a window of 1024 tiles and stops at
+131072 tiles; the status line says when it did.
+
+The default key is W because F already shows the creatures. The core
+is editor/core/cindersmagicwand.h.
+---
+ CMakeLists.txt                               |   2 +
+ editor/core/cindersmagicwand.h               | 143 +++++++++++++++++++
+ editor/core/hotkeysettings.cpp               |   1 +
+ editor/map/mapview.h                         |   3 +
+ editor/map/mapview_cinders_p.h               |   1 +
+ editor/map/mapview_cindersctxmenu.cpp        |   7 +
+ editor/map/mapview_cindersmagicwand.cpp      |  89 ++++++++++++
+ editor/qml/components/CindersContextMenu.qml |  20 +++
+ editor/qml/components/MainMenuBar.qml        |   8 ++
+ editor/qml/components/MapWorkspace.qml       |   5 +
+ 10 files changed, 279 insertions(+)
+ create mode 100644 editor/core/cindersmagicwand.h
+ create mode 100644 editor/map/mapview_cindersmagicwand.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 792e868..ee7a17a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -225,6 +225,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersshowonly.cpp
+     editor/map/mapview_cindersfloodfill.cpp
+     editor/map/mapview_cindersctxmenu.cpp
++    editor/map/mapview_cindersmagicwand.cpp
+     editor/map/mapview_cindersvariety.cpp
+     editor/map/mapview_cinderswallfix.cpp
+     editor/map/mapview_cindersworld.cpp
+@@ -284,6 +285,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersshowonly.h
+     editor/core/cindersfloodfill.h
+     editor/core/cindersctxmenu.h
++    editor/core/cindersmagicwand.h
+     editor/core/cindersvariety.h
+     editor/core/cinderswallfix.h
+     editor/core/cindersworldgen.h
+diff --git a/editor/core/cindersmagicwand.h b/editor/core/cindersmagicwand.h
+new file mode 100644
+index 0000000..2f9f02a
+--- /dev/null
++++ b/editor/core/cindersmagicwand.h
+@@ -0,0 +1,143 @@
++#ifndef CINDERSMAGICWAND_H
++#define CINDERSMAGICWAND_H
++
++// Magic wand for the map editor (Cinders of Chaos, O882): select the connected area of the same ground round a tile.
++//
++// From the clicked tile the wand walks north, south, east and west over tiles whose ground matches the clicked one:
++//  - the same ground item (default), or any item of the same ground family (sameFamily: a ground brush's variants,
++//    the editor passes the family index of each ground)
++//  - includeDecoration on (default): a tile with decoration on that ground belongs to the area too; off: only bare
++//    ground tiles are taken and decoration closes the area like another ground
++// Walls, doors and border pieces never stop it: a border piece lies on the lower ground, so the wand looks at the
++// ground under it; a wall or a door closes the area (block). The search stays inside a window of kMaxSide tiles round
++// the click and stops at kMaxTiles tiles: the area found so far is kept and `capped` says so.
++//
++// Header only, plain C++17: no Qt. Tested by mapeditor/tools/magicwand_core_test.cpp (cut from the patch).
++
++#include <algorithm>
++#include <cstdint>
++#include <functional>
++#include <string>
++#include <unordered_set>
++#include <utility>
++#include <vector>
++
++namespace cinders_magicwand {
++
++constexpr int kMaxSide = 1024;      // the window round the click, in tiles
++constexpr size_t kMaxTiles = 131072;
++
++struct Cell {
++    int ground = 0;        // the ground item id, 0 = no ground
++    int family = -1;       // the ground brush family of that item, -1 = none known
++    bool decoration = false; // an item on the ground that is not a border piece, wall or door
++    bool block = false;    // a wall or a door
++};
++
++struct Options {
++    bool sameFamily = false;
++    bool includeDecoration = true;
++};
++
++struct Result {
++    std::vector<std::pair<int, int>> tiles; // row by row
++    int ground = 0, family = -1;
++    int decorated = 0;     // tiles of the area that carry decoration
++    bool capped = false;   // the window or the tile limit was reached
++    std::string error;     // why nothing was selected
++    bool ok() const { return error.empty() && !tiles.empty(); }
++};
++
++inline bool matches(const Cell &start, const Cell &c, const Options &o)
++{
++    if (c.block || c.ground == 0) return false;
++    if (!o.includeDecoration && c.decoration) return false;
++    if (o.sameFamily && start.family >= 0) return c.family == start.family;
++    return c.ground == start.ground;
++}
++
++// cellAt(x, y) reads the map; (x, y) is the clicked tile
++inline Result select(int x, int y, const std::function<Cell(int, int)> &cellAt, const Options &o = Options())
++{
++    Result r;
++    const Cell start = cellAt(x, y);
++    if (start.ground == 0) {
++        r.error = "no ground";
++        return r;
++    }
++    if (start.block) {
++        r.error = "blocked";
++        return r;
++    }
++    if (!o.includeDecoration && start.decoration) {
++        r.error = "decorated";
++        return r;
++    }
++    r.ground = start.ground;
++    r.family = start.family;
++    const int half = kMaxSide / 2;
++    auto key = [](int a, int b) { return (static_cast<uint64_t>(static_cast<uint32_t>(a)) << 32) | static_cast<uint32_t>(b); };
++    std::unordered_set<uint64_t> seen;
++    std::vector<std::pair<int, int>> queue{{x, y}};
++    seen.insert(key(x, y));
++    for (size_t head = 0; head < queue.size(); ++head) {
++        const auto [cx, cy] = queue[head];
++        if (r.tiles.size() >= kMaxTiles) {
++            r.capped = true;
++            break;
++        }
++        const Cell c = cellAt(cx, cy);
++        r.tiles.emplace_back(cx, cy);
++        if (c.decoration) ++r.decorated;
++        static const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
++        for (int k = 0; k < 4; ++k) {
++            const int nx = cx + DX[k], ny = cy + DY[k];
++            if (nx < 0 || ny < 0 || nx > 65535 || ny > 65535) continue;
++            if (nx < x - half || nx > x + half || ny < y - half || ny > y + half) {
++                r.capped = true;
++                continue;
++            }
++            if (seen.count(key(nx, ny))) continue;
++            const Cell n = cellAt(nx, ny);
++            if (!matches(start, n, o)) continue;
++            seen.insert(key(nx, ny));
++            queue.emplace_back(nx, ny);
++        }
++    }
++    std::sort(r.tiles.begin(), r.tiles.end(), [](const std::pair<int, int> &a, const std::pair<int, int> &b) {
++        return a.second != b.second ? a.second < b.second : a.first < b.first;
++    });
++    return r;
++}
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label menuLabel() { return {"Magic wand here", "Varinha m\xC3\xA1gica aqui"}; }
++inline Label familyLabel() { return {"Same ground family", "Mesma fam\xC3\xADlia de ch\xC3\xA3o"}; }
++inline Label decorLabel() { return {"Include decoration on it", "Incluir a decora\xC3\xA7\xC3\xA3o em cima"}; }
++
++inline std::string whyText(const std::string &why, bool pt)
++{
++    if (why == "no ground") return pt ? "o piso n\xC3\xA3o tem ch\xC3\xA3o" : "the tile has no ground";
++    if (why == "blocked") return pt ? "o piso tem parede ou porta" : "the tile has a wall or a door";
++    if (why == "decorated")
++        return pt ? "o piso tem decora\xC3\xA7\xC3\xA3o (ligue Incluir a decora\xC3\xA7\xC3\xA3o)"
++                  : "the tile has decoration (turn on Include decoration)";
++    return why;
++}
++
++inline std::string summary(const Result &r, bool pt)
++{
++    std::string s = pt ? std::to_string(r.tiles.size()) + " pisos selecionados"
++                       : std::to_string(r.tiles.size()) + " tiles selected";
++    if (r.decorated) s += pt ? ", " + std::to_string(r.decorated) + " com decora\xC3\xA7\xC3\xA3o"
++                             : ", " + std::to_string(r.decorated) + " with decoration";
++    if (r.capped) s += pt ? " (limite atingido)" : " (limit reached)";
++    return s + ".";
++}
++
++} // namespace cinders_magicwand
++
++#endif
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index bbbf927..e7c33b2 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -145,6 +145,7 @@ const Command commands[] = {
+     {"cinders_show_all", "Show everything (Show only off)", "View", "", "editor"},
+     {"cinders_fill_enclosed", "Fill enclosed area", "Tools", "Shift+F", "editor"},
+     {"cinders_selection_tool", "Selection tool", "Select", "C", "editor"},
++    {"cinders_magic_wand", "Magic wand here", "Select", "W", "editor"},
+     {"cinders_select_enclosed", "Select enclosed area", "Tools", "", "editor"},
+     {"cinders_variety", "Variety pass", "Select", "", "editor"},
+     {"cinders_fix_walls", "Fix walls in selection", "Select", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 59d6f62..8f479bc 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1235,6 +1235,9 @@ public:
+     Q_INVOKABLE QString cindersContextSetVisible(const QString &hidden, const QString &id, bool visible) const;
+     Q_INVOKABLE QVariantMap cindersContextTexts(int x, int y, int z, const QString &lang) const;
+     Q_INVOKABLE int cindersGroundAt(int x, int y, int z) const;
++    // Cinders of Chaos (O882): "Magic wand here" (editor/core/cindersmagicwand.h): the connected area of the same ground
++    // round the tile selected; the options are read from the settings of the short menu
++    Q_INVOKABLE QVariantMap cindersMagicWand(int x, int y, int z);
+     // Cinders of Chaos: "Variety pass (Passada de variedade)" (editor/core/cindersvariety.h): a seeded share of the
+     // selected grounds and decoration swapped for other variants of their brush, borders kept, one undo step
+     Q_INVOKABLE QVariantMap cindersVarietyPass(const QVariantMap &options);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index fbc3116..cc8f3db 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -56,6 +56,7 @@
+ #include "cindersshowonly.h"
+ #include "cindersfloodfill.h"
+ #include "cindersctxmenu.h"
++#include "cindersmagicwand.h"
+ #include "cindersvariety.h"
+ #include "cinderswallfix.h"
+ #include "cinderslockguard.h"
+diff --git a/editor/map/mapview_cindersctxmenu.cpp b/editor/map/mapview_cindersctxmenu.cpp
+index f7f8f6b..c9cf1ae 100644
+--- a/editor/map/mapview_cindersctxmenu.cpp
++++ b/editor/map/mapview_cindersctxmenu.cpp
+@@ -30,6 +30,7 @@ QVariantMap entryMap(const ccm::Entry &e, const std::string &lang)
+ ccm::Registry cindersContextRegistry()
+ {
+     ccm::Registry r = ccm::Registry::base();
++    r.add({"magicWand", ccm::Group::Tile, "Magic wand here", "Varinha m\xC3\xA1gica aqui", "\xE2\x9C\xA8", "cinders_magic_wand", "W", 20}); // 0121
+     return r;
+ }
+ 
+@@ -87,6 +88,12 @@ QVariantMap MapView::cindersContextTexts(int x, int y, int z, const QString &lan
+     m.insert(QStringLiteral("allActions"), QString::fromStdString(t.allActions));
+     m.insert(QStringLiteral("language"), QString::fromStdString(t.language));
+     m.insert(QStringLiteral("none"), QString::fromStdString(t.none));
++    // 0121: the magic wand's options in the Visible items view
++    const bool pt = ccm::isPt(l);
++    const auto pick = [pt](const cinders_magicwand::Label &w) { return QString::fromUtf8(pt ? w.pt : w.en); };
++    m.insert(QStringLiteral("wand"), pick(cinders_magicwand::menuLabel()));
++    m.insert(QStringLiteral("wandFamily"), pick(cinders_magicwand::familyLabel()));
++    m.insert(QStringLiteral("wandDecor"), pick(cinders_magicwand::decorLabel()));
+     return m;
+ }
+ 
+diff --git a/editor/map/mapview_cindersmagicwand.cpp b/editor/map/mapview_cindersmagicwand.cpp
+new file mode 100644
+index 0000000..b8e77f4
+--- /dev/null
++++ b/editor/map/mapview_cindersmagicwand.cpp
+@@ -0,0 +1,89 @@
++// Cinders of Chaos (O882): "Magic wand here (Varinha mágica aqui)", from the short right-click menu of the map and
++// the hotkey W at the tile under the cursor. The connected area of the same ground round the tile is selected: the
++// same ground item, or with "Same ground family" any item of the same ground brush; with "Include decoration on it"
++// (default) a tile with decoration on that ground is taken too. Border pieces never stop it, walls and doors do. The
++// two options are kept in the settings group of the short menu (cindersContextMenu/wandFamily, wandDecor), set in its
++// Visible items view. The rules are editor/core/cindersmagicwand.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QHash>
++#include <QSettings>
++
++namespace cmw = cinders_magicwand;
++
++namespace {
++
++QString both(const std::string &en, const std::string &pt)
++{
++    return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")");
++}
++
++} // namespace
++
++// x, y, z: the clicked tile. {success, error, tiles, log}
++QVariantMap MapView::cindersMagicWand(int x, int y, int z)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const cmw::Label l = cmw::menuLabel();
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(both(l.en, l.pt) + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    const QSettings settings;
++    cmw::Options o;
++    o.sameFamily = settings.value(QStringLiteral("cindersContextMenu/wandFamily"), false).toBool();
++    o.includeDecoration = settings.value(QStringLiteral("cindersContextMenu/wandDecor"), true).toBool();
++
++    const BrushStore *bs = m_brushController.store();
++    QHash<QString, int> families;
++    cmw::Result r;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        r = cmw::select(x, y, [&](int cx, int cy) {
++            cmw::Cell c;
++            const OtbmTile *tile = m_otbm->tileAt(cx, cy, z);
++            if (!tile) return c;
++            for (size_t i = 0; i < tile->items.size(); ++i) {
++                const OtbmMapItem &it = tile->items[i];
++                const bool ground = it.is_ground || (m_otb && m_otb->isClientGroundForServerId(it.server_id));
++                if (i == 0 && ground) {
++                    c.ground = it.server_id;
++                    if (bs) {
++                        const QString brush = bs->groundBrushForServerId(it.server_id);
++                        if (!brush.isEmpty()) {
++                            auto f = families.find(brush);
++                            if (f == families.end()) f = families.insert(brush, static_cast<int>(families.size()));
++                            c.family = f.value();
++                        }
++                    }
++                    continue;
++                }
++                if (bs && bs->isManagedBorderItem(it.server_id)) continue;
++                if (bs && (bs->isWallBrushItem(it.server_id) || bs->isDoorItem(it.server_id))) {
++                    c.block = true;
++                    break;
++                }
++                c.decoration = true;
++            }
++            return c;
++        }, o);
++    }
++    if (!r.ok()) return fail(both(cmw::whyText(r.error, false), cmw::whyText(r.error, true)) + QStringLiteral("."));
++
++    m_selectionController.selected().clear();
++    m_selectionController.entities.clear();
++    for (const auto &[tx, ty] : r.tiles) m_selectionController.selected().insert(selKey(tx, ty, z));
++    notifySelectionChanged();
++    emit contentUpdated();
++    update();
++    const QString log = both(l.en, l.pt) + QStringLiteral(": ") + both(cmw::summary(r, false), cmw::summary(r, true));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("tiles"), static_cast<int>(r.tiles.size()));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/qml/components/CindersContextMenu.qml b/editor/qml/components/CindersContextMenu.qml
+index 6ec5d91..d9d1733 100644
+--- a/editor/qml/components/CindersContextMenu.qml
++++ b/editor/qml/components/CindersContextMenu.qml
+@@ -34,6 +34,8 @@ Popup {
+         category: "cindersContextMenu"
+         property string hidden: ""
+         property string lang: "en"
++        property bool wandFamily: false // magic wand (0121): same ground family
++        property bool wandDecor: true // magic wand (0121): include decoration on it
+     }
+ 
+     background: Rectangle {
+@@ -220,6 +222,24 @@ Popup {
+                     }
+                 }
+             }
++            // the magic wand's options (0121)
++            Text {
++                topPadding: 4
++                text: menu.words.wand || ""
++                color: "#8b949e"
++                font.pixelSize: 11
++                font.bold: true
++            }
++            DmeCheckBox {
++                text: menu.words.wandFamily || ""
++                checked: saved.wandFamily
++                onClicked: saved.wandFamily = !saved.wandFamily
++            }
++            DmeCheckBox {
++                text: menu.words.wandDecor || ""
++                checked: saved.wandDecor
++                onClicked: saved.wandDecor = !saved.wandDecor
++            }
+             Row {
+                 spacing: 8
+                 topPadding: 4
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a7f19a1..87cddd2 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -805,6 +805,14 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded
+             onTriggered: menuBar.mapView.selectionMode = true
+         }
++        // Cinders of Chaos (O882): the magic wand at the tile under the cursor (W)
++        Action {
++            id: hotkeyAction_cinders_magic_wand
++            shortcut: menuBar.commandShortcut("cinders_magic_wand")
++            text: "Magic wand here (Varinha mágica aqui)"
++            enabled: Backend.otbmReader.loaded
++            onTriggered: menuBar.mapView.cindersMagicWand(menuBar.mapView.hoverX, menuBar.mapView.hoverY, menuBar.mapView.floor)
++        }
+         MenuSeparator {}
+         Action {
+             id: hotkeyAction_clear_selection
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 44f3851..661b580 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -217,6 +217,11 @@ Item {
+                 break;
+             case "copyCoord": workspace.copyPosition("plain"); break;
+             case "eraseTop": workspace.app.showToast("Erased " + mapView.eraseTopLayer() + " top items."); break;
++            case "magicWand": {
++                const r = mapView.cindersMagicWand(c.x, c.y, c.z);
++                workspace.app.showToast(r.success ? r.log : r.error);
++                break;
++            }
+             default: break;
+             }
+         }
