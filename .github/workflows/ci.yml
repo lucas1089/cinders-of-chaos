@@ -533,6 +533,8 @@ jobs:
           # the item pack icons of pair 100 (O866): synthetic packs of both layouts built into a synthetic pair and read back, the GIF fallback, the shared icons once, the refusals, the committed table, sums, wire rows and ids file (no pack picture in git)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_item_packs_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_item_packs.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_slash_fx_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_slash_fx.py check
           python3 -I client/tools/sprites/donor_pick_test.py
 
       - name: Launcher and desktop admin art (gen_launcher_art.py, gen_admin_art.py; pinned Pillow and numpy)
@@ -3390,6 +3392,11 @@ jobs:
       - name: Item pack icons sit at their ids (gen_item_packs.py live, pair 100, O866; flags, phases, durations and sums of the table, pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_item_packs.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Slash effects sit at their ids (gen_slash_fx.py live, pair 101, O878; phases, durations and sums of the table, pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_slash_fx.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Every effect and missile of the pair has an HD effects row (gen_hd_fx.py live, O801)

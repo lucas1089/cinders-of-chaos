@@ -202,6 +202,10 @@ ask for credit (appreciated, not required). Listed here as thanks.
   - Author: an independent pixel art seller (21 packs bought by the owner, 2026-12-05)
   - Licence: purchased; use and edits in our game allowed, commercial or not; no resale, redistribution or sharing of the sprites, edited or not; no claim of authorship; never machine-learning training data
   - Used for: since pair 100 (O866, owner 2026-12-05) 535 animated item icons as new items: staffs, swords, bows, axes, crossbows, maces, packs, spellbooks, tools, armour, legs, shields, boots, hats, helmets, necklaces, rings and four matching sets; the art is not in the repository, only in the sprite pair
+- **Slashes & Impacts FX Pack**
+  - Author: TeraRush (itch.io)
+  - Licence: purchased (LICENSE.txt v1.0 of the pack); any number of our own games, free or commercial; edited, recoloured, resized, cropped, combined and retimed; shipped inside the game files players download; never resold, shared or given away as assets on their own, edited or not, nor in another pack, template, tool or asset store; never in NFTs or AI training datasets; no claim of the original artwork; credit appreciated, not required ("FX by TeraRush")
+  - Used for: since pair 101 (O878, owner 2026-12-06, client/tools/sprites/gen_slash_fx.py) 63 of its 64 melee effects as the hit of the melee auto attack, by weapon family and element: halved to game size, slashes and thrusts in four headings, 141 effects; the art is not in the repository, only in the sprite pair
 - **BANE - HD Status Effect VFX**
   - Licence: purchased; commercial use, modified, recoloured and retimed; no credit needed; no redistribution of the image files, no asset store, never AI training data; every frame comes from a procedural generator program whose code was written with AI help (no image-generation model, no stock art)
   - Used for: the status layer of pair 73 (O597): start, loop and end of 14 statuses drawn on a creature (burn, freeze, shock, poison, curse, root, soak, stun, confusion, haste, blessing, regeneration, shield, fury), scaled to game size; the art is only in the sprite pair, not in the repository
