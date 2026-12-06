@@ -36,7 +36,8 @@ GoalBoardRow < UIWidget
 
   ChaosLabelDim
     id: count
-    anchors.verticalCenter: bar.verticalCenter
+    anchors.top: why.bottom
+    margin-top: 3
     anchors.right: go.left
     margin-right: 6
     width: 70
