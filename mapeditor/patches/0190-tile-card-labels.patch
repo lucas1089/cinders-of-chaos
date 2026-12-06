@@ -1,0 +1,537 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 18:00:00 +0000
+Subject: [PATCH 1/1] Tile card, item labels, selection size
+
+The tile card, item labels and the selection's size on the map:
+
+- Hovering a tile with a container shows a card: each container with
+  its id and slots used / slots (items.xml containerSize, read now by
+  ItemsXmlReader), else its item count; its contents with stack counts,
+  "Empty container", "+N more items", "+N more container on tile" and
+  the position. A tile with no container shows "ID 4608 . deep water".
+- View > "Item labels (Rotulos dos itens)", off by default: names and
+  counts of loose items over them ("Gold coin 14x").
+- View > "Selection size": the selection's box size at its corner
+  ("29 x 21 SQM"). View > "Tile card" turns the card off.
+---
+ CMakeLists.txt                                 |   2 +
+ cmake/QmlFiles.cmake                           |   1 +
+ editor/map/mapview.h                           |  12 ++
+ editor/map/mapview_cinderstilecard.cpp         | 131 ++++++++++++++++++++
+ editor/qml/components/CindersTileInfoLayer.qml | 147 +++++++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml          |  28 +++++
+ editor/qml/components/MapWorkspace.qml         |   8 ++
+ libs/otformats/itemsxmlreader.cpp              |  11 ++
+ libs/otformats/itemsxmlreader.h                |   3 +
+ libs/otformats/otbreader.cpp                   |  12 ++
+ libs/otformats/otbreader.h                     |   2 +
+ 11 files changed, 357 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7f9ed85..4096f07 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -238,6 +238,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderslinkhunts.cpp
+     editor/map/mapview_cindersconcept.cpp
+     editor/map/mapview_cindersvariants.cpp
++    editor/map/mapview_cinderstilecard.cpp
+     editor/map/mapview_cindersscenewords.cpp
+     editor/map/mapview_cindersshape.cpp
+     editor/map/mapview_cindersmore.cpp
+@@ -310,6 +311,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderslinkhunts.h
+     editor/core/cindersconcept.h
+     editor/core/cindersvariants.h
++    editor/core/cinderstilecard.h
+     editor/core/cindersconceptstore.h
+     editor/core/cindershouseprompt.h
+     editor/core/cindersmonsterword.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 3a5f0ba..ed63b55 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -102,6 +102,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersRoomLibraryPanel.qml
+     editor/qml/components/CindersConceptBar.qml
+     editor/qml/components/CindersVariantBar.qml
++    editor/qml/components/CindersTileInfoLayer.qml
+     editor/qml/components/CindersLocksPanel.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
+     editor/qml/components/CindersContextMenu.qml
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 240f168..b320da5 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -106,6 +106,8 @@ class MapView : public QQuickItem
+     Q_PROPERTY(int cindersLightStrengthStyle READ cindersLightStrengthStyle WRITE setCindersLightStrengthStyle NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersAnimateCreatures READ cindersAnimateCreatures WRITE setCindersAnimateCreatures NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
++    // Cinders of Chaos (O902): the tile card on hover (1), item labels on the ground (2), the selection's size (4)
++    Q_PROPERTY(int cindersTileInfo READ cindersTileInfo WRITE setCindersTileInfo NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersLiveMonsters READ cindersLiveMonsters WRITE setCindersLiveMonsters NOTIFY cindersViewChanged)
+     // Cinders of Chaos: View > "Show only (Mostrar só)" (editor/core/cindersshowonly.h): the kinds drawn, as text
+     // ("all", or "ground,walls"...); the others are not drawn, nothing on the map changes
+@@ -560,6 +562,15 @@ public:
+     bool cindersAnimateCreatures() const { return m_cindersAnimateCreatures; }
+     void setCindersAnimateCreatures(bool on);
+     bool cindersCreatureNames() const { return m_cindersCreatureNames; }
++    int cindersTileInfo() const { return m_cindersTileInfo; }
++    void setCindersTileInfo(int flags);
++    // Cinders of Chaos (O902, editor/core/cinderstilecard.h): the card of the hovered tile ({lines: [{kind, text, id}],
++    // label, x, y, z}), the labels of loose items in a box of the floor shown ([{x, y, slot, text}]), the size of the
++    // selection's box ("29 x 21 SQM", "" without a selection) and the View menu texts
++    Q_INVOKABLE QVariantMap cindersTileCard(int x, int y) const;
++    Q_INVOKABLE QVariantList cindersGroundLabels(int x0, int y0, int x1, int y1) const;
++    Q_INVOKABLE QVariantMap cindersSelectionSize();
++    Q_INVOKABLE QVariantMap cindersTileInfoTexts() const;
+     void setCindersCreatureNames(bool on);
+     QString cindersShowOnly() const;
+     void setCindersShowOnly(const QString &text);
+@@ -1932,6 +1943,7 @@ private:
+     int m_cindersLightStrengthStyle = 0;
+     bool m_cindersAnimateCreatures = false;
+     bool m_cindersCreatureNames = false;
++    int m_cindersTileInfo = 0;
+     // Show only: the kinds drawn (cinders_showonly::Kind bits, 0xFF all)
+     uint32_t m_cindersShowMask = 0xFFu;
+     bool cindersShowFiltering() const;
+diff --git a/editor/map/mapview_cinderstilecard.cpp b/editor/map/mapview_cinderstilecard.cpp
+new file mode 100644
+index 0000000..2a09378
+--- /dev/null
++++ b/editor/map/mapview_cinderstilecard.cpp
+@@ -0,0 +1,131 @@
++// Cinders of Chaos (O902): the tile card, the item labels and the selection's size on the map. Hovering a tile with
++// a container shows its card (each container with slots used / slots from items.xml containerSize, its contents with
++// stack counts, "Empty container", "+1 more container on tile", the position); a tile with no container shows
++// "ID 4608 · deep water". View > "Item labels" (off by default) puts the names and counts of loose items over
++// them ("Gold coin 14x"). A selection shows its box size ("29 x 21 SQM"). The rules are editor/core/cinderstilecard.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cinderstilecard.h"
++
++#include <algorithm>
++
++namespace ctc = cinders_tilecard;
++
++namespace {
++
++constexpr int kLabelTiles = 4096; // tiles read for the labels of one view
++constexpr int kLabelLimit = 400;  // labels sent to the view
++constexpr int kDepth = 3;         // container levels read for the card
++
++ctc::Item cardItem(const OtbmMapItem &item, const OtbReader *otb, int depth)
++{
++    ctc::Item out;
++    out.id = item.server_id;
++    out.count = item.count;
++    if (otb) {
++        out.name = otb->nameForServerId(item.server_id).toStdString();
++        out.capacity = otb->containerSizeForServerId(item.server_id);
++        out.pickupable = otb->isPickupableForServerId(item.server_id);
++        out.container = otb->groupForServerId(item.server_id) == static_cast<int>(OtbItemGroup::Container);
++    }
++    const auto *children = item.children();
++    if (children && !children->empty()) {
++        out.container = true;
++        if (depth > 0)
++            for (const OtbmMapItem &child : *children) out.children.push_back(cardItem(child, otb, depth - 1));
++    }
++    return out;
++}
++
++} // namespace
++
++void MapView::setCindersTileInfo(int flags)
++{
++    flags &= 7;
++    if (flags == m_cindersTileInfo) return;
++    m_cindersTileInfo = flags;
++    emit cindersViewChanged();
++}
++
++QVariantMap MapView::cindersTileCard(int x, int y) const
++{
++    QVariantMap out{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded() || x < 0 || y < 0 || x > 65535 || y > 65535) return out;
++    const int z = m_navigationController.floor();
++    std::vector<ctc::Item> stack;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const OtbmTile *tile = m_otbm->tileAt(x, y, z);
++        if (!tile || tile->items.empty()) return out;
++        for (const OtbmMapItem &item : tile->items) stack.push_back(cardItem(item, m_otb, kDepth));
++    }
++    ctc::Options en, pt;
++    pt.pt = true;
++    const std::vector<ctc::Line> lines = ctc::card(stack, x, y, z, en);
++    const std::vector<ctc::Line> linesPt = ctc::card(stack, x, y, z, pt);
++    QVariantList rows;
++    for (size_t i = 0; i < lines.size(); ++i) {
++        static const char *kinds[] = {"container", "content", "empty", "more", "moreContainers", "position"};
++        QString text = QString::fromStdString(lines[i].text);
++        // the lines whose words differ get the pt-BR words beside them
++        if (i < linesPt.size() && linesPt[i].text != lines[i].text && lines[i].kind != ctc::LineKind::Container
++            && lines[i].kind != ctc::LineKind::Content)
++            text += QStringLiteral(" (") + QString::fromStdString(linesPt[i].text) + QStringLiteral(")");
++        rows.append(QVariantMap{{QStringLiteral("kind"), QString::fromLatin1(kinds[static_cast<int>(lines[i].kind)])},
++                                {QStringLiteral("text"), text},
++                                {QStringLiteral("id"), lines[i].id}});
++    }
++    out.insert(QStringLiteral("success"), true);
++    out.insert(QStringLiteral("lines"), rows);
++    out.insert(QStringLiteral("label"), QString::fromStdString(ctc::hoverLabel(stack.back().id, stack.back().name)));
++    out.insert(QStringLiteral("x"), x);
++    out.insert(QStringLiteral("y"), y);
++    out.insert(QStringLiteral("z"), z);
++    return out;
++}
++
++QVariantList MapView::cindersGroundLabels(int x0, int y0, int x1, int y1) const
++{
++    QVariantList out;
++    if (!m_otbm || !m_otbm->isLoaded()) return out;
++    x0 = std::clamp(x0, 0, 65535);
++    y0 = std::clamp(y0, 0, 65535);
++    x1 = std::clamp(x1, 0, 65535);
++    y1 = std::clamp(y1, 0, 65535);
++    if (x1 < x0 || y1 < y0 || static_cast<qint64>(x1 - x0 + 1) * (y1 - y0 + 1) > kLabelTiles) return out;
++    const int z = m_navigationController.floor();
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++        if (out.size() >= kLabelLimit || tile.items.size() < 2) return;
++        std::vector<ctc::Item> stack;
++        for (const OtbmMapItem &item : tile.items) stack.push_back(cardItem(item, m_otb, 0));
++        int slot = 0;
++        for (const ctc::GroundLabel &l : ctc::groundLabels(stack))
++            out.append(QVariantMap{{QStringLiteral("x"), tile.x}, {QStringLiteral("y"), tile.y}, {QStringLiteral("slot"), slot++},
++                                   {QStringLiteral("text"), QString::fromStdString(l.text)}});
++    });
++    return out;
++}
++
++QVariantMap MapView::cindersSelectionSize()
++{
++    const int z = m_navigationController.floor();
++    int x0, y0, x1, y1;
++    if (m_selectionController.selected().size() < 2 || !cindersSelectionBox(z, x0, y0, x1, y1))
++        return {{QStringLiteral("success"), false}};
++    return {{QStringLiteral("success"), true},
++            {QStringLiteral("x"), x0},
++            {QStringLiteral("y"), y0},
++            {QStringLiteral("w"), x1 - x0 + 1},
++            {QStringLiteral("h"), y1 - y0 + 1},
++            {QStringLiteral("text"), QString::fromStdString(ctc::sizeLabel(x1 - x0 + 1, y1 - y0 + 1))}};
++}
++
++QVariantMap MapView::cindersTileInfoTexts() const
++{
++    auto both = [](const char *en, const char *pt) { return QString::fromUtf8(en) + QStringLiteral(" (") + QString::fromUtf8(pt) + QStringLiteral(")"); };
++    return {{QStringLiteral("card"), both(ctc::cardMenu(false), ctc::cardMenu(true))},
++            {QStringLiteral("labels"), both(ctc::labelsMenu(false), ctc::labelsMenu(true))},
++            {QStringLiteral("size"), both(ctc::sizeMenu(false), ctc::sizeMenu(true))}};
++}
+diff --git a/editor/qml/components/CindersTileInfoLayer.qml b/editor/qml/components/CindersTileInfoLayer.qml
+new file mode 100644
+index 0000000..7247d87
+--- /dev/null
++++ b/editor/qml/components/CindersTileInfoLayer.qml
+@@ -0,0 +1,147 @@
++import QtQuick
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O902): the tile card on hover (containers with slots and contents, or "ID 4608 · deep water"),
++// item labels with counts over loose items on the ground (View > Item labels, off by default) and the selection's
++// box size ("29 x 21 SQM"). Flags of mapView.cindersTileInfo: 1 card, 2 labels, 4 size. Nothing here takes a click.
++Item {
++    id: layer
++    required property var mapView
++    readonly property int flags: mapView ? mapView.cindersTileInfo : 0
++    readonly property real tileSize: mapView ? Math.max(1, mapView.tileSize) : 32
++    property real originX: 0
++    property real originY: 0
++    property var card: ({success: false})
++    property var labels: []
++    property var size: ({success: false})
++    property bool labelsPending: true
++
++    function syncOrigin() {
++        if (!mapView) return;
++        originX = mapView.renderOriginX();
++        originY = mapView.renderOriginY();
++    }
++    function refreshCard() {
++        if (!mapView || (flags & 1) === 0 || mapView.hoverX < 0 || mapView.hoverY < 0) {
++            card = {success: false};
++            return;
++        }
++        card = mapView.cindersTileCard(mapView.hoverX, mapView.hoverY);
++    }
++    function refreshLabels() {
++        labelsPending = false;
++        if (!mapView || (flags & 2) === 0 || tileSize < 16) {
++            if (labels.length > 0) labels = [];
++            return;
++        }
++        syncOrigin();
++        const x0 = Math.floor(originX) - 1, y0 = Math.floor(originY) - 1;
++        labels = mapView.cindersGroundLabels(x0, y0, x0 + Math.ceil(width / tileSize) + 2, y0 + Math.ceil(height / tileSize) + 2);
++    }
++    function refreshSize() {
++        size = mapView && (flags & 4) !== 0 && mapView.selectionCount > 1 ? mapView.cindersSelectionSize() : {success: false};
++    }
++
++    onFlagsChanged: { refreshCard(); refreshLabels(); refreshSize(); }
++    onTileSizeChanged: { syncOrigin(); labelsPending = true; }
++    onWidthChanged: labelsPending = true
++    onHeightChanged: labelsPending = true
++    Component.onCompleted: { syncOrigin(); refreshLabels(); refreshSize(); }
++
++    Connections {
++        target: layer.mapView
++        function onHoverChanged() { layer.syncOrigin(); layer.refreshCard(); }
++        function onContentUpdated() { layer.syncOrigin(); layer.labelsPending = true; if (layer.card.success) layer.refreshCard(); }
++        function onFloorChanged() { layer.labelsPending = true; layer.refreshCard(); layer.refreshSize(); }
++        function onSelectionChanged() { layer.refreshSize(); }
++    }
++    Timer {
++        interval: 150
++        repeat: true
++        running: (layer.flags & 2) !== 0
++        onTriggered: if (layer.labelsPending) layer.refreshLabels()
++    }
++
++    // labels of loose items: a small dark plate over the tile, a second kind one line higher
++    Repeater {
++        model: layer.labels
++        delegate: Rectangle {
++            required property var modelData
++            readonly property real cx: (modelData.x + 0.5 - layer.originX) * layer.tileSize
++            readonly property real labelTop: (modelData.y - layer.originY) * layer.tileSize - (modelData.slot + 1) * (labelText.implicitHeight + 2)
++            x: Math.round(cx - width / 2)
++            y: Math.round(labelTop)
++            width: labelText.implicitWidth + 6
++            height: labelText.implicitHeight + 1
++            radius: 2
++            color: "#c0101418"
++            Text {
++                id: labelText
++                anchors.centerIn: parent
++                text: modelData.text
++                color: "#e6edf3"
++                font.pixelSize: 10
++            }
++        }
++    }
++
++    // the selection's size at its box's top left corner
++    Rectangle {
++        visible: !!layer.size.success
++        x: Math.round(((layer.size.x || 0) - layer.originX) * layer.tileSize)
++        y: Math.round(((layer.size.y || 0) - layer.originY) * layer.tileSize) - height - 2
++        width: sizeText.implicitWidth + 8
++        height: sizeText.implicitHeight + 2
++        radius: 4
++        color: "#d0161b22"
++        border.color: "#58a6ff"
++        Text {
++            id: sizeText
++            anchors.centerIn: parent
++            text: layer.size.text || ""
++            color: "#58a6ff"
++            font.pixelSize: 11
++        }
++    }
++
++    // the card of the hovered tile, right of it and kept inside the view
++    Rectangle {
++        id: cardBox
++        readonly property bool hasLines: !!(layer.card.lines && layer.card.lines.length > 0)
++        visible: !!layer.card.success
++        readonly property real wantX: ((layer.card.x || 0) + 1 - layer.originX) * layer.tileSize + 8
++        readonly property real wantY: ((layer.card.y || 0) - layer.originY) * layer.tileSize
++        x: Math.max(4, Math.min(layer.width - width - 4, wantX))
++        y: Math.max(4, Math.min(layer.height - height - 4, wantY))
++        width: cardColumn.implicitWidth + 12
++        height: cardColumn.implicitHeight + 8
++        radius: 4
++        color: "#e6161b22"
++        border.color: hasLines ? "#d29922" : "#30363d"
++        Column {
++            id: cardColumn
++            anchors.centerIn: parent
++            spacing: 1
++            Text {
++                visible: !cardBox.hasLines
++                text: layer.card.label || ""
++                color: "#c9d1d9"
++                font.pixelSize: 11
++            }
++            Repeater {
++                model: cardBox.hasLines ? layer.card.lines : []
++                delegate: Text {
++                    required property var modelData
++                    leftPadding: modelData.kind === "content" || modelData.kind === "empty" || modelData.kind === "more" ? 10 : 0
++                    text: modelData.text
++                    font.pixelSize: 11
++                    font.bold: modelData.kind === "container"
++                    font.italic: modelData.kind === "empty"
++                    color: modelData.kind === "container" ? "#e3b341"
++                         : modelData.kind === "position" || modelData.kind === "moreContainers" ? "#8b949e" : "#c9d1d9"
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 4dedf21..6134266 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -137,6 +137,15 @@ DmeMenuBar {
+         property real spawnHeatHigh: 8
+         property int lightStrengthStyle: 0
+         property string showOnly: "all"
++        // O902: the tile card on hover and the selection's size (on), item labels on the ground (off)
++        property bool tileCard: true
++        property bool itemLabels: false
++        property bool selectionSize: true
++    }
++    Binding {
++        target: menuBar.mapView
++        property: "cindersTileInfo"
++        value: (cindersViewSettings.tileCard ? 1 : 0) | (cindersViewSettings.itemLabels ? 2 : 0) | (cindersViewSettings.selectionSize ? 4 : 0)
+     }
+     // Cinders of Chaos: View > Show only (Mostrar só), the kinds drawn
+     Binding {
+@@ -1908,6 +1917,25 @@ DmeMenuBar {
+             checked: cindersViewSettings.creatureNames
+             onTriggered: cindersViewSettings.creatureNames = !cindersViewSettings.creatureNames
+         }
++        // O902: the tile card on hover, item labels with counts on the ground, the selection's size
++        Action {
++            text: menuBar.mapView.cindersTileInfoTexts().card
++            checkable: true
++            checked: cindersViewSettings.tileCard
++            onTriggered: cindersViewSettings.tileCard = !cindersViewSettings.tileCard
++        }
++        Action {
++            text: menuBar.mapView.cindersTileInfoTexts().labels
++            checkable: true
++            checked: cindersViewSettings.itemLabels
++            onTriggered: cindersViewSettings.itemLabels = !cindersViewSettings.itemLabels
++        }
++        Action {
++            text: menuBar.mapView.cindersTileInfoTexts().size
++            checkable: true
++            checked: cindersViewSettings.selectionSize
++            onTriggered: cindersViewSettings.selectionSize = !cindersViewSettings.selectionSize
++        }
+         // O884 follow-up: the monsters of the in-game preview walk inside their spawn's radius, no combat
+         Action {
+             text: menuBar.mapView.cindersRuleLabel("liveMonsters")
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 40a778e..6b31ffb 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -356,6 +356,14 @@ Item {
+             settings: workspace.settings
+         }
+ 
++        // Cinders of Chaos (O902): the tile card on hover, item labels on the ground, the selection's size
++        CindersTileInfoLayer {
++            objectName: "cindersTileInfoLayer"
++            anchors.fill: parent
++            z: 5.5
++            mapView: workspace.mapView
++        }
++
+         IngamePreviewPanel {
+             dockHost:workspace.previewDockHost
+             mapView: mapView
+diff --git a/libs/otformats/itemsxmlreader.cpp b/libs/otformats/itemsxmlreader.cpp
+index a29043d..d74f2c6 100644
+--- a/libs/otformats/itemsxmlreader.cpp
++++ b/libs/otformats/itemsxmlreader.cpp
+@@ -89,6 +89,11 @@ bool ItemsXmlReader::loadFile(const QString &path)
+                     const int direction = directions.indexOf(value);
+                     if (direction >= 0)
+                         for (int id : currentIds) m_items[id].floorChangeFlags |= 1u << (8 + direction);
++                } else if (key == QLatin1String("containersize")) {
++                    // Cinders of Chaos (O902): the slots of a container for the tile card (editor/core/cinderstilecard.h)
++                    const int size = a.value(QLatin1String("value")).toInt();
++                    if (size > 0 && size <= 1000)
++                        for (int id : currentIds) m_items[id].containerSize = size;
+                 } else if (key == QLatin1String("decayto")) {
+                     // Cinders of Chaos: the decay chain of the palette card (editor/core/cindersdecay.h)
+                     const int decayTo = a.value(QLatin1String("value")).toInt();
+@@ -161,3 +166,9 @@ int ItemsXmlReader::decayDurationForServerId(int serverId) const
+     auto it = m_items.constFind(serverId);
+     return it == m_items.cend() ? 0 : it->duration;
+ }
++
++int ItemsXmlReader::containerSizeForServerId(int serverId) const
++{
++    auto it = m_items.constFind(serverId);
++    return it == m_items.cend() ? 0 : it->containerSize;
++}
+diff --git a/libs/otformats/itemsxmlreader.h b/libs/otformats/itemsxmlreader.h
+index 188c16f..c14b67f 100644
+--- a/libs/otformats/itemsxmlreader.h
++++ b/libs/otformats/itemsxmlreader.h
+@@ -34,6 +34,8 @@ public:
+     // Cinders of Chaos: the attributes decayTo (0: none or disappears) and duration (seconds, 0: none given)
+     int decayToForServerId(int serverId) const;
+     int decayDurationForServerId(int serverId) const;
++    // Cinders of Chaos (O902): the attribute containerSize, the slots of a container (0: none given)
++    int containerSizeForServerId(int serverId) const;
+ 
+ signals:
+     void loadedChanged();
+@@ -48,6 +50,7 @@ private:
+         uint32_t floorChangeFlags = 0;
+         int decayTo = 0;
+         int duration = 0;
++        int containerSize = 0;
+     };
+ 
+     QHash<int, Entry> m_items;
+diff --git a/libs/otformats/otbreader.cpp b/libs/otformats/otbreader.cpp
+index aa8e4d0..7b76046 100644
+--- a/libs/otformats/otbreader.cpp
++++ b/libs/otformats/otbreader.cpp
+@@ -490,6 +490,18 @@ int OtbReader::decayDurationForServerId(int serverId) const
+     return m_itemsXml ? m_itemsXml->decayDurationForServerId(serverId) : 0;
+ }
+ 
++int OtbReader::containerSizeForServerId(int serverId) const
++{
++    return m_itemsXml ? m_itemsXml->containerSizeForServerId(serverId) : 0;
++}
++
++bool OtbReader::isPickupableForServerId(int serverId) const
++{
++    const auto it = m_serverIdToRow.constFind(static_cast<uint16_t>(serverId));
++    if (it == m_serverIdToRow.cend()) return false;
++    return m_items[static_cast<size_t>(it.value())].is_pickupable;
++}
++
+ QString OtbReader::typeForServerId(int serverId) const
+ {
+     return m_itemsXml ? m_itemsXml->typeForServerId(serverId) : QString();
+diff --git a/libs/otformats/otbreader.h b/libs/otformats/otbreader.h
+index 5a0308d..b3830f5 100644
+--- a/libs/otformats/otbreader.h
++++ b/libs/otformats/otbreader.h
+@@ -132,6 +132,8 @@ public:
+     Q_INVOKABLE int rotateToForServerId(int serverId) const;
+     int decayToForServerId(int serverId) const;       // Cinders of Chaos: items.xml decayTo, 0 when none
+     int decayDurationForServerId(int serverId) const; // items.xml duration in seconds, 0 when none
++    int containerSizeForServerId(int serverId) const; // Cinders of Chaos (O902): items.xml containerSize, 0 when none
++    bool isPickupableForServerId(int serverId) const; // Cinders of Chaos (O902): the items.otb pickupable flag
+     QString typeForServerId(int serverId) const;      // Cinders of Chaos: items.xml type ("door", "bed"...), empty when none
+     Q_INVOKABLE QVariantMap detailsAt(int row) const;
+     Q_INVOKABLE QVariantMap findItems(const QVariantMap &query) const;
