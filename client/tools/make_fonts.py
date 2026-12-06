@@ -9,6 +9,8 @@ usage:
           [--max-overhang 1] [--mono] [--pixel-accents] [--embolden 1] [--cross-outline] [--letter-spacing -1]
           [--font-name verdana-9px --otfont-out DIR --cell 13,13 --baseline 9 --height 13 --y-offset 0 --line 9]
   python3 -I client/tools/make_fonts.py --atlas-check CLIENT_DATA_FONTS_DIR [EXTRA_DIR ...]
+  python3 -I client/tools/make_fonts.py --atlas-check client/overlay/data/fonts --base-list client/tools/base_fonts.csv
+  python3 -I client/tools/make_fonts.py --write-base-list BASE_CLIENT/data/fonts client/tools/base_fonts.csv
 
 Glyphs are white (the client tints a font with the widget's colour), with an optional dark outline and a baked drop
 shadow. --outline N grows the glyph by N whole pixels (a square 3x3 step per pixel). --border R draws an antialiased
@@ -46,7 +48,12 @@ built without BIG_FONTS). Each sheet takes a power-of-two square slot of max(wid
 allocator) and the client stops with "[Atlas] Out of space for new fonts" (fatal) when none is left. --atlas-check
 replays that allocator over the .otfont files of the given folders in load order (client_styles imports data/fonts
 recursively, sorted; a font whose name is loaded already is skipped, FontManager::importFont) and prints the slots, what is left and whether everything fits; exit 1 when it does not. The
-sheet layout here picks the column count that gives the smallest slot. Rendering needs Pillow, the check does not."""
+sheet layout here picks the column count that gives the smallest slot. Base patch 0236 (O898) gives the half-size
+squares of a slot that the sheet leaves empty back to the atlas (a 352 x 210 sheet frees the lower half of its 512
+square; slot_spare is the rule, chaosfontslot.h the engine's). --base-list runs the check without the base tree: the
+base client's fonts come from client/tools/base_fonts.csv (paths, names, sheet sizes, no picture) and the overlay's
+data/fonts is copied over them like assemble_client.sh does (make_fonts_test.py ShippedAtlasTest, so CI catches a
+font set that does not fit). Rendering needs Pillow, the check does not."""
 import argparse, math, os, re, struct, sys
 
 SLOTS = [32, 64, 128, 256, 512, 1024, 2048]
@@ -116,8 +123,28 @@ def parse_otfont(text):
     return out
 
 
+def slot_spare(slot, width, height, x, y):
+    """the half-size squares of a slot at (x, y) that a width x height sheet leaves empty, in the order base patch 0236
+    gives them back to the atlas (chaos::fontSlotSpare of src/framework/graphics/chaosfontslot.h): top right when the
+    sheet is no wider than half the slot, bottom left when it is no taller, and bottom right in both cases"""
+    half = slot // 2
+    if half < SLOTS[0] or width <= 0 or height <= 0:
+        return []
+    wide, tall = width > half, height > half
+    if wide and tall:
+        return []
+    out = []
+    if not wide:
+        out.append((x + half, y))
+    if not tall:
+        out.append((x, y + half))
+    out.append((x + half, y + half))
+    return out
+
+
 class Atlas:
-    """the client's font atlas (framework/graphics/atlas.cpp, location 1): a buddy allocator over one 2048 square"""
+    """the client's font atlas (framework/graphics/atlas.cpp, location 1): a buddy allocator over one 2048 square.
+    With base patch 0236 (O898) a sheet gives back the half-size squares of its slot it does not touch (slot_spare)"""
 
     def __init__(self, size=ATLAS):
         self.free = {s: [] for s in SLOTS}
@@ -143,6 +170,8 @@ class Atlas:
             return None
         pos = self.free[slot].pop(0)
         self.used.append((label, slot, pos))
+        for spare in slot_spare(slot, width, height, pos[0], pos[1]):
+            self.free[slot // 2].append(spare)
         return pos
 
     def free_area(self):
@@ -550,6 +579,73 @@ def atlas_check(folders, quiet=False):
     return ok
 
 
+def base_font_rows(fonts_dir):
+    """the facts of a base client's data/fonts the atlas check needs, without its pictures: one row per .otfont
+    (path under data/fonts, font name, texture path under data/fonts or '' when absolute or missing, sheet width and
+    height), sorted by path"""
+    rows = []
+    for root, dirs, files in os.walk(fonts_dir):
+        for n in files:
+            p = os.path.join(root, n)
+            rel = os.path.relpath(p, fonts_dir).replace(os.sep, '/')
+            if n.endswith('.otfont'):
+                info = parse_otfont(open(p, encoding='latin-1').read())
+                tex = texture_path(p, info['texture'] or '')
+                size = png_size(tex) if tex and os.path.exists(tex) else None
+                trel = os.path.relpath(tex, fonts_dir).replace(os.sep, '/') if size else ''
+                rows.append((rel, info['name'] or '', trel, size[0] if size else 0, size[1] if size else 0))
+    return sorted(rows)
+
+
+def write_base_list(fonts_dir, out):
+    import csv
+    with open(out, 'w', newline='', encoding='utf-8') as f:
+        f.write('# The base client\'s data/fonts as the font atlas check sees it (O898): no picture, only the names and the\n'
+                '# sheet sizes. Written by: python3 -I client/tools/make_fonts.py --write-base-list BASE/data/fonts THIS_FILE\n')
+        w = csv.writer(f, lineterminator='\n')
+        w.writerow(('path', 'name', 'texture', 'width', 'height'))
+        for r in base_font_rows(fonts_dir):
+            w.writerow(r)
+
+
+def read_base_list(path):
+    import csv
+    with open(path, encoding='utf-8') as f:
+        lines = [ln for ln in f if not ln.startswith('#')]
+    return [(r['path'], r['name'], r['texture'], int(r['width']), int(r['height'])) for r in csv.DictReader(lines)]
+
+
+def png_stub(width, height):
+    """the first bytes of a PNG of that size: enough for png_size"""
+    import zlib
+    ihdr = struct.pack('>II5B', width, height, 8, 6, 0, 0, 0)
+    return (b'\x89PNG\r\n\x1a\n' + struct.pack('>I', 13) + b'IHDR' + ihdr +
+            struct.pack('>I', zlib.crc32(b'IHDR' + ihdr) & 0xffffffff))
+
+
+def atlas_check_with_base(base_list, overlay_fonts, quiet=False):
+    """the atlas check of an assembled client without the base tree: the base fonts of `base_list` (read_base_list)
+    laid out in a temporary data/fonts, the overlay's data/fonts copied over them (assemble_client.sh: cp -a), checked"""
+    import shutil, tempfile
+    d = tempfile.mkdtemp()
+    try:
+        fonts = os.path.join(d, 'fonts')
+        for rel, name, tex, w, h in read_base_list(base_list):
+            p = os.path.join(fonts, *rel.split('/'))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            t = '/missing'
+            if tex:
+                tp = os.path.join(fonts, *tex.split('/'))
+                os.makedirs(os.path.dirname(tp), exist_ok=True)
+                open(tp, 'wb').write(png_stub(w, h))
+                t = os.path.relpath(tp, os.path.dirname(p)).replace(os.sep, '/')
+            open(p, 'w', encoding='latin-1').write('Font\n  name: %s\n  texture: %s\n' % (name, t))
+        shutil.copytree(overlay_fonts, fonts, dirs_exist_ok=True)
+        return atlas_check([fonts], quiet=quiet)
+    finally:
+        shutil.rmtree(d)
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('font', nargs='?')
@@ -589,7 +685,17 @@ def main(argv):
     ap.add_argument('--line', type=int, help='with --cell: the line advance (height + spacing height)')
     ap.add_argument('--comment', default='', help='comment lines at the top of the .otfont')
     ap.add_argument('--atlas-check', nargs='+', metavar='DIR')
+    ap.add_argument('--base-list', metavar='CSV', help='with --atlas-check OVERLAY_FONTS_DIR: the base fonts of this list '
+                    'under the overlay ones (client/tools/base_fonts.csv; no base tree needed)')
+    ap.add_argument('--write-base-list', nargs=2, metavar=('BASE_FONTS_DIR', 'CSV'))
     a = ap.parse_args(argv)
+    if a.write_base_list:
+        write_base_list(*a.write_base_list)
+        return 0
+    if a.atlas_check and a.base_list:
+        if len(a.atlas_check) != 1:
+            ap.error('--base-list takes one overlay fonts folder')
+        return 0 if atlas_check_with_base(a.base_list, a.atlas_check[0]) else 1
     if a.atlas_check:
         return 0 if atlas_check(a.atlas_check) else 1
     if not a.font or not a.name:
