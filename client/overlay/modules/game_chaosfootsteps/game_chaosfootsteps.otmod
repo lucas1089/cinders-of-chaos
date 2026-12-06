@@ -1,0 +1,10 @@
+Module
+  name: game_chaosfootsteps
+  description: Footsteps (O892) - a step sound by the ground under the walker (stone, wood, grass, dirt, sand, snow, water, mud, metal, marble, cloud, lava rock), quieter for other players and creatures with a distance fade and a voice cap, none while mounted or flying; settings in System > Sound
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ footsteplogic, footstep_grounds, chaosfootsteps ]
+  autoload: true
+  autoload-priority: 1004
+  @onLoad: init()
+  @onUnload: terminate()

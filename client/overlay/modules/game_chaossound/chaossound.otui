@@ -9,8 +9,8 @@ ChaosSoundCheck < ChaosCheckBox
 
 ChaosSoundWindow < ChaosMainWindow
   id: chaosSoundWindow
-  size: 420 566
-  // phone interface is 540 high: the checks sit closer together
+  size: 420 600
+  // phone interface is 540 high: the checks and the music, ambience and footstep rows sit closer together
   $mobile:
     height: 536
   !text: tr('Game Sound')
@@ -87,6 +87,8 @@ ChaosSoundWindow < ChaosMainWindow
     id: musicEnabled
     anchors.top: volumeLabel.bottom
     margin-top: 22
+    $mobile:
+      margin-top: 10
     !text: tr('Region music')
     !tooltip: tr('A music track for where you are: town, hunting grounds, dungeons and rifts, boss fights, arenas and the login screen. It changes with a soft cross-fade.')
 
@@ -130,6 +132,8 @@ ChaosSoundWindow < ChaosMainWindow
     anchors.right: none
     width: 140
     margin-top: 22
+    $mobile:
+      margin-top: 10
     !text: tr('Ambience')
     !tooltip: tr('A quiet loop of the place under the music: wind and drips in caves and crypts, birds in forests, frogs in swamps, the hum of a town, the sea on a shore, lava, snow, desert and sky.')
 
@@ -146,6 +150,37 @@ ChaosSoundWindow < ChaosMainWindow
     anchors.verticalCenter: ambienceEnabled.verticalCenter
     anchors.left: ambienceEnabled.right
     anchors.right: ambienceVolumeValue.left
+    margin-left: 8
+    margin-right: 8
+    minimum: 0
+    maximum: 100
+    step: 5
+
+  // footsteps (game_chaosfootsteps, O892): chaossound.lua reads and writes its settings
+  ChaosSoundCheck
+    id: footstepsEnabled
+    anchors.top: ambienceEnabled.bottom
+    anchors.right: none
+    width: 140
+    margin-top: 14
+    $mobile:
+      margin-top: 6
+    !text: tr('Footsteps')
+    !tooltip: tr('A step sound by the ground under you: stone, wood, grass, dirt, sand, snow, water, mud, metal, marble, clouds and lava rock. Other players and creatures near you step more quietly. No steps while mounted or flying.')
+
+  ChaosLabel
+    id: footstepsVolumeValue
+    anchors.verticalCenter: footstepsEnabled.verticalCenter
+    anchors.right: parent.right
+    width: 44
+    text-align: right
+
+  HorizontalScrollBar
+    id: footstepsVolume
+    !tooltip: tr('Footsteps volume')
+    anchors.verticalCenter: footstepsEnabled.verticalCenter
+    anchors.left: footstepsEnabled.right
+    anchors.right: footstepsVolumeValue.left
     margin-left: 8
     margin-right: 8
     minimum: 0

@@ -372,7 +372,9 @@ Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mo
 chests, crates, drawers, coffins, levers, animals): one Freesound recording each whose page states Creative Commons 0,
 cut, set to mono and to -16 LUFS by `client/tools/gen_world_sfx.py` (`client/tools/world_sfx_sources.csv`). Monster sounds
 (O891: attack, hurt, death and idle of each monster family): the same way, one Freesound recording each whose page states
-Creative Commons 0, by `client/tools/gen_monster_sfx.py` (`client/tools/monster_sfx_sources.csv`). The biome ambience loops
+Creative Commons 0, by `client/tools/gen_monster_sfx.py` (`client/tools/monster_sfx_sources.csv`). Footsteps (O892: two or
+three steps of each ground class): the same way, one Freesound recording each whose page states Creative Commons 0, by
+`client/tools/gen_footstep_sfx.py` (`client/tools/footstep_sfx_sources.csv`). The biome ambience loops
 (O891, game_chaosambience) are our own work, synthesised by `client/tools/gen_ambience.py`: no recording.
 
 - **Impact Sounds**
@@ -755,6 +757,186 @@ Creative Commons 0, by `client/tools/gen_monster_sfx.py` (`client/tools/monster_
   - Licence: Creative Commons Zero 1.0 (CC0)
   - Used for: monster sound slime_idle
   - Source: https://freesound.org/people/e_r_r_1012/sounds/837146/
+- **FX_005_footstep_stone_l.wav**
+  - Author: d00121058 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep stone_1
+  - Source: https://freesound.org/people/d00121058/sounds/390764/
+- **Footstep on Stone 3**
+  - Author: sgossner (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep stone_2
+  - Source: https://freesound.org/people/sgossner/sounds/197780/
+- **Hiking Boot Footsteps on Stone**
+  - Author: Fission9 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep stone_3
+  - Source: https://freesound.org/people/Fission9/sounds/521590/
+- **Footstep_Wood_Toe_1.wav**
+  - Author: GiocoSound (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep wood_1
+  - Source: https://freesound.org/people/GiocoSound/sounds/421153/
+- **WoodType_1_Footstep_MensDressShoe_.wav**
+  - Author: monte32 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep wood_2
+  - Source: https://freesound.org/people/monte32/sounds/405115/
+- **Hiking Boot Footsteps on Wooden Planks**
+  - Author: Fission9 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep wood_3
+  - Source: https://freesound.org/people/Fission9/sounds/521589/
+- **Footstep_Grass_5.wav**
+  - Author: GiocoSound (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep grass_1
+  - Source: https://freesound.org/people/GiocoSound/sounds/421135/
+- **Grassy Footstep 4**
+  - Author: OwlStorm (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep grass_2
+  - Source: https://freesound.org/people/OwlStorm/sounds/151235/
+- **FX_001_footstep_grass_l.wav**
+  - Author: d00121058 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep grass_3
+  - Source: https://freesound.org/people/d00121058/sounds/390760/
+- **dirt/gravel footstep 4**
+  - Author: Yoyodaman234 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep dirt_1
+  - Source: https://freesound.org/people/Yoyodaman234/sounds/223153/
+- **Step On Dirt**
+  - Author: LilMati (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep dirt_2
+  - Source: https://freesound.org/people/LilMati/sounds/370367/
+- **Footsteps_6_Dirt_shoe.wav**
+  - Author: monte32 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep dirt_3
+  - Source: https://freesound.org/people/monte32/sounds/353799/
+- **sand_step.ogg**
+  - Author: pgi (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep sand_1
+  - Source: https://freesound.org/people/pgi/sounds/211457/
+- **STEP SAND 02.mp3**
+  - Author: wyronroberth (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep sand_2
+  - Source: https://freesound.org/people/wyronroberth/sounds/516252/
+- **steps in sand.wav**
+  - Author: BeroundSound (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep sand_3
+  - Source: https://freesound.org/people/BeroundSound/sounds/693590/
+- **Footstep in the snow_02 [RAW]**
+  - Author: cabled_mess (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep snow_1
+  - Source: https://freesound.org/people/cabled_mess/sounds/384422/
+- **Snow Step 2.wav**
+  - Author: morganpurkis (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep snow_2
+  - Source: https://freesound.org/people/morganpurkis/sounds/369778/
+- **Steps_Fine_Snow_Or_Sand_Strong_29**
+  - Author: BlondPanda (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep snow_3
+  - Source: https://freesound.org/people/BlondPanda/sounds/778568/
+- **Step into water puddle / wade**
+  - Author: Breviceps (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep water_1
+  - Source: https://freesound.org/people/Breviceps/sounds/450621/
+- **Small Puddle Splash**
+  - Author: Robo9418 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep water_2
+  - Source: https://freesound.org/people/Robo9418/sounds/841834/
+- **water step.wav**
+  - Author: nathanaelj83 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep water_3
+  - Source: https://freesound.org/people/nathanaelj83/sounds/145242/
+- **Footsteps_Mud_Single_03.wav**
+  - Author: BenDrain (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep mud_1
+  - Source: https://freesound.org/people/BenDrain/sounds/488082/
+- **Footsteps_Mud_Single_01.wav**
+  - Author: BenDrain (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep mud_2
+  - Source: https://freesound.org/people/BenDrain/sounds/488077/
+- **Footsteps_Mud_02.wav**
+  - Author: BenDrain (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep mud_3
+  - Source: https://freesound.org/people/BenDrain/sounds/488069/
+- **footstep_metal.ogg**
+  - Author: raceynovel (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep metal_1
+  - Source: https://freesound.org/people/raceynovel/sounds/398554/
+- **MetalStep_base.mp3**
+  - Author: SergioMoreta (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep metal_2
+  - Source: https://freesound.org/people/SergioMoreta/sounds/626182/
+- **metal footstep**
+  - Author: atleastrelatively (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep metal_3
+  - Source: https://freesound.org/people/atleastrelatively/sounds/816413/
+- **FX_007_footstep_tile_l.wav**
+  - Author: d00121058 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep marble_1
+  - Source: https://freesound.org/people/d00121058/sounds/390762/
+- **Hard Female Footstep (2)**
+  - Author: OwlStorm (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep marble_2
+  - Source: https://freesound.org/people/OwlStorm/sounds/151238/
+- **Footsteps On Tile**
+  - Author: IENBA (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep marble_3
+  - Source: https://freesound.org/people/IENBA/sounds/834027/
+- **FootstepsCarpet.wav**
+  - Author: MindlessTrails (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep cloud_1
+  - Source: https://freesound.org/people/MindlessTrails/sounds/509534/
+- **Footsteps on carpet.wav**
+  - Author: theshuggie (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep cloud_2
+  - Source: https://freesound.org/people/theshuggie/sounds/371017/
+- **Footsteps on carpet 2.wav**
+  - Author: theshuggie (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep cloud_3
+  - Source: https://freesound.org/people/theshuggie/sounds/371018/
+- **Right Gravel Footstep 5**
+  - Author: Ali_6868 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep lavarock_1
+  - Source: https://freesound.org/people/Ali_6868/sounds/384880/
+- **Hiking Boot Footsteps on Gravel**
+  - Author: Fission9 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep lavarock_2
+  - Source: https://freesound.org/people/Fission9/sounds/521588/
+- **Footsteps Gravel 3.wav**
+  - Author: HenKonen (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: footstep lavarock_3
+  - Source: https://freesound.org/people/HenKonen/sounds/682131/
 
 ## Engine and libraries {pt-BR: Motor e bibliotecas}
 

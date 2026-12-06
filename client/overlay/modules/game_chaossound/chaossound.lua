@@ -499,6 +499,41 @@ local function onAmbienceChange()
   updatingUi = false
 end
 
+-- ---------------------------------------------------------------- footsteps (game_chaosfootsteps, O892): its settings live there
+local FOOTSTEP_IDS = { 'footstepsEnabled', 'footstepsVolume', 'footstepsVolumeValue' }
+
+local function footsteps()
+  local fs = modules.game_chaosfootsteps
+  return fs and type(fs.getSettings) == 'function' and type(fs.setSettings) == 'function' and fs or nil
+end
+
+local function refreshFootsteps()
+  if not window or not window.footstepsEnabled then return end
+  local fs = footsteps()
+  local st = fs and fs.getSettings() or nil
+  if not st then
+    for _, id in ipairs(FOOTSTEP_IDS) do window[id]:setEnabled(false) end
+    return
+  end
+  window.footstepsEnabled:setEnabled(true)
+  window.footstepsEnabled:setChecked(st.enabled)
+  window.footstepsVolume:setValue(st.volume)
+  window.footstepsVolumeValue:setText(tostring(st.volume) .. '%')
+  for _, id in ipairs({ 'footstepsVolume', 'footstepsVolumeValue' }) do
+    window[id]:setEnabled(st.enabled)
+  end
+end
+
+local function onFootstepsChange()
+  if updatingUi or not window then return end
+  local fs = footsteps()
+  if not fs then return end
+  fs.setSettings({ enabled = window.footstepsEnabled:isChecked(), volume = window.footstepsVolume:getValue() })
+  updatingUi = true
+  refreshFootsteps()
+  updatingUi = false
+end
+
 local function refreshWindow()
   if not window then return end
   updatingUi = true
@@ -514,6 +549,7 @@ local function refreshWindow()
   combo:setEnabled(settings.enabled)
   refreshMusic()
   refreshAmbience()
+  refreshFootsteps()
   updatingUi = false
 end
 
@@ -619,6 +655,10 @@ function init()
     if window.ambienceEnabled then
       window.ambienceEnabled.onCheckChange = safe('ambience', onAmbienceChange)
       window.ambienceVolume.onValueChange = safe('ambience', onAmbienceChange)
+    end
+    if window.footstepsEnabled then
+      window.footstepsEnabled.onCheckChange = safe('footsteps', onFootstepsChange)
+      window.footstepsVolume.onValueChange = safe('footsteps', onFootstepsChange)
     end
   else
     g_logger.warning('[chaossound] settings window not loaded: ' .. tostring(ui))

@@ -5376,6 +5376,10 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Ambience"] = "Ambiente",
   ["A quiet loop of the place under the music: wind and drips in caves and crypts, birds in forests, frogs in swamps, the hum of a town, the sea on a shore, lava, snow, desert and sky."] = "Um som baixo do lugar por baixo da música: vento e gotas em cavernas e criptas, pássaros nas florestas, sapos nos pântanos, o burburinho de uma cidade, o mar numa praia, lava, neve, deserto e céu.",
   ["Ambience volume"] = "Volume do ambiente",
+  -- game_chaossound/chaossound.otui: the footsteps of game_chaosfootsteps (O892)
+  ["Footsteps"] = "Passos",
+  ["A step sound by the ground under you: stone, wood, grass, dirt, sand, snow, water, mud, metal, marble, clouds and lava rock. Other players and creatures near you step more quietly. No steps while mounted or flying."] = "Um som de passo pelo chão sob você: pedra, madeira, grama, terra, areia, neve, água, lama, metal, mármore, nuvens e rocha de lava. Outros jogadores e criaturas perto de você pisam mais baixo. Sem passos montado ou voando.",
+  ["Footsteps volume"] = "Volume dos passos",
   -- client_chaos_topbar/topbar_unlocks.lua, topbarunlockslogic.lua (O259: the top menu reveals systems by level) and the
   -- option of base patch 0154
   ["Go"] = "Ir",
