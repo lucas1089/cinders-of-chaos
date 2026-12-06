@@ -94,6 +94,16 @@ THEMES = {
                           fallback_ground=407,
                           city='sky_heaven', hunts=['sky_heaven', 'sky_heaven_hall', 'sky_ruin', 'sky_rift'],
                           sewer='sky_heaven_hall', link='sky_rift', hall='sky_heaven_hall', quest='sky_heaven_hall',
+                          road='heaven_gold'),
+                     # O885: from pair 104 the sky island kit; heaven and the ruined heaven take the kit through their
+                     # themes (areaplan_build.lua clientpair=104: the cloud rim over the kit void, the kit grounds, the ruined
+                     # props, cloud rafts) and the sky isle joins the hunts
+                     dict(pair=104, biome='sky_heaven', families=['heaven_marble', 'heaven_temple', 'heaven_holy',
+                                                                   'heaven_light', 'heaven_cloud', 'heaven_gold', 'kit_void',
+                                                                   'kit_marble', 'kit_grass', 'kit_olive'],
+                          fallback_ground=407,
+                          city='sky_heaven', hunts=['sky_heaven', 'sky_heaven_hall', 'sky_ruin', 'sky_isle', 'sky_rift'],
+                          sewer='sky_heaven_hall', link='sky_rift', hall='sky_heaven_hall', quest='sky_heaven_hall',
                           road='heaven_gold')]),
     'hell': dict(city='waste', hunts=['lava', 'waste', 'cave', 'abyss', 'catacomb'], sewer='catacomb', link='lava',
                  water=0.0, plateaus=0.35, hall='hall', quest='catacomb', road='rockfloor',
@@ -574,7 +584,7 @@ def audit_cfg(client_pair=None):
         _audit_tables['tables'] = A.load_tables()
     cfg = _audit_tables['cfg']
     parts = []
-    for name in ('sky', 'realms'):
+    for name in ('sky', 'realms', 'skykit'):
         P = cfg.get(name)
         if P and client_pair is not None and client_pair >= max(P['pair'], cfg['sky']['pair']):
             parts.append(name)
@@ -587,6 +597,9 @@ def audit_cfg(client_pair=None):
             for part in ('families', 'borders', 'pieces', 'walls', 'themes'):
                 for k, d in (cfg[name].get(part) or {}).items():
                     c2[part].setdefault(k, d)
+            for over, adds in (cfg[name].get('borderAdds') or {}).items():   # O885: the kit's cloud rim over the kit void
+                if over in c2['borders']:
+                    c2['borders'][over] = dict(adds, **c2['borders'][over])
         _audit_tables[key] = c2
     return _audit_tables[key]
 

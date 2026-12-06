@@ -236,10 +236,10 @@ def lua_block(text, name, start=0):
 
 
 def after_sky(text, start=0):
-    """the place after the pair-gated `sky` block (O857), `realms` block (O863) and `nature` block (O880) of
+    """the place after the pair-gated `sky` block (O857), `realms` block (O863), `nature` block (O880) and `skykit` block (O885) of
     areagen_config.lua, whose own families and themes tables are not the planner's; `start` when there are none"""
     pos = start
-    for name in ('sky', 'realms', 'nature'):
+    for name in ('sky', 'realms', 'nature', 'skykit'):
         try:
             block, bpos = lua_block(text, name, pos)
         except ValueError:

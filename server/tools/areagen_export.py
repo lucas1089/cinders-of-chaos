@@ -22,7 +22,7 @@ check    every item id the palettes can use (stock and, with --dark, the dark ti
          id with an entry in Tibia.dat, the right kind (grounds are grounds, border pieces are borders, wall pieces
          walls, obstacles and lights block, lights give light, the hole changes the floor, the portal is a
          teleport). Exit code 1 on a problem. With --pair N the pair-gated blocks of the config whose pair is N or lower
-         (sky O857, realms O863, nature O880) join the palettes, as areagen_core.lua merges them for their themes.
+         (sky O857, realms O863, nature O880, skykit O885) join the palettes, as areagen_core.lua merges them for their themes.
 preview  OUT_DIR/<id>_z<z>.jpg per floor drawn with the client sprites (tools/map/render.py, scaled), OUT_DIR/<id>_map.png
          in minimap colours with the spawns (red), the boss (magenta), holes (blue), ladders (cyan), the arrival
          (green) and the exit (white), and with --sheet OUT_DIR/contact_sheet.jpg of all of them.
@@ -225,7 +225,7 @@ dofile("data/lib/chaos_dark_tiles.lua")
 local cfg = dofile("data/scripts/chaos/areagen_config.lua")
 local dark = arg[1] == "dark"
 local pair = tonumber(PAIR) or 0
-for _, b in ipairs({"sky", "realms", "nature"}) do
+for _, b in ipairs({"sky", "realms", "nature", "skykit"}) do
   local P = cfg[b]
   if P and P.pair <= pair then
     for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
@@ -246,7 +246,12 @@ local function theme(t)
   for _, row in ipairs(t.obstacles and t.obstacles.items or {}) do put(row[1], "obstacle") end
   for _, row in ipairs(t.lights and t.lights.items or {}) do put(row[1], "light") end
   for _, row in ipairs(t.props and t.props.items or {}) do put(row[1], "obstacle") end
+  for _, row in ipairs(t.rafts and t.rafts.items or {}) do put(row[1], "obstacle") end
+  for _, k in ipairs({"addObstacles", "addProps", "addLights"}) do
+    for _, row in ipairs(t[k] or {}) do put(row[1], k == "addLights" and "light" or "obstacle") end
+  end
 end
+for _, ov in pairs((cfg.skykit and cfg.skykit.pair <= pair and cfg.skykit.overlays) or {}) do theme(ov) end
 local function themeAll(t)
   theme(t)
   for _, k in pairs(t.byKind or {}) do theme(k) end

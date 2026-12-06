@@ -121,6 +121,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                46032-46235, server ids 50032-50235) in items.otb / items.xml for the area generator's themes swamp_bog and
                lava_field and the map editor; the animated ones get FLAG_ANIMATION from data/items/item_wire_nature.csv (README
                "Library nature (O880)"; waits for config.lua chaosClientPair >= 103)
+  skykit       tools/install_sky_kit.py          the 131 pieces of a purchased sky island kit recoloured to the ruined heaven
+               (grounds, the sky void, three 19 piece edge sets, marble cliffs, props, ruined props and cloud rafts; O885; client
+               pair 104, client ids 46232-46362, server ids 50232-50362) in items.otb / items.xml for the area generator's sky
+               themes and the map editor; the animated ones get FLAG_ANIMATION from data/items/item_wire_skykit.csv (README "Sky
+               island kit (O885)"; waits for config.lua chaosClientPair >= 104)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -626,6 +631,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                (data/items/item_wire_runes.csv, client_pair.PAIR_RUNE_POTION; README "Animated runes and potions (pair 95)", O846)
   naturewire   tools/install_idle_loops.py       the same for the 109 animated library nature pieces of pair 103
                (data/items/item_wire_nature.csv, client_pair.PAIR_LIBRARY_NATURE; README "Library nature (O880)")
+  skykitwire   tools/install_idle_loops.py       the same for the 18 animated sky island kit pieces of pair 104
+               (data/items/item_wire_skykit.csv, client_pair.PAIR_SKY_KIT; README "Sky island kit (O885)")
   equiprules   tools/install_equip_rules.py      data/lib/chaos_equip_rules.lua: the level, magic level and class list each item is
                held to, read from the installed movements.xml and weapons.xml; the item tooltip names those classes (O490, README
                "Equip rules in the tooltip (O490)"; nothing about who can wear what changes; after every step that writes
@@ -1091,6 +1098,15 @@ def step_librarynature(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('itempacks') + 1, 'librarynature')  # right after the item packs (client ids 46032-46235 appended to pair 103)
+
+
+def step_skykit(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 104) is in the tool; its warning reaches the report
+    args = [tool('install_sky_kit.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_sky_kit.py'))
+
+
+STEPS.insert(STEPS.index('librarynature') + 1, 'skykit')  # right after the library nature (client ids 46232-46362 appended to pair 104)
 
 
 def step_ownerdecor(server, data, ctx):
@@ -2304,6 +2320,16 @@ def step_naturewire(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('runepotionwire') + 1, 'naturewire')  # after itemwire: the animated library nature pieces of pair 103
+
+
+def step_skykitwire(server, data, ctx):
+    # the same tool on the sky island kit table of pair 104 (O885); below chaosClientPair 104 no phase byte
+    table = os.path.join(os.path.dirname(HERE), 'data', 'items', 'item_wire_skykit.csv')
+    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_SKY_KIT'] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_idle_loops.py'))
+
+
+STEPS.insert(STEPS.index('naturewire') + 1, 'skykitwire')  # after naturewire: the animated sky island kit pieces of pair 104
 
 
 def step_equiprules(server, data, ctx):

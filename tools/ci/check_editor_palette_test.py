@@ -46,10 +46,25 @@ class T(unittest.TestCase):
                 json.dump(brushes, f)
             with open(os.path.join(d, 'cinders_tilesets.json'), 'w') as f:
                 json.dump(tilesets, f)
-            return c.check(d, os.path.join(d, 'a.csv'), nature=nature)
+            return c.check(d, os.path.join(d, 'a.csv'), nature=nature, skykit=None)
 
     def test_good(self):
         self.assertEqual(self.run_check(*good()), [])
+
+    def test_committed_files_with_the_sky_kit(self):
+        # the real files and tables: the kit cliff (kind cliff) fills only the slots of cinders_kit_cliff (O885)
+        self.assertEqual(c.check(), [])
+        with open(os.path.join(c.CINDERS, 'cinders_brushes.json')) as f:
+            b = json.load(f)
+        with open(os.path.join(c.CINDERS, 'cinders_tilesets.json')) as f:
+            t = json.load(f)
+        b['borders']['cinders_kit_cloud_rim'][1] = b['borders']['cinders_kit_cliff'][8]   # cse: the inner corner, one id
+        with tempfile.TemporaryDirectory() as d:
+            for name, obj in (('cinders_brushes.json', b), ('cinders_tilesets.json', t)):
+                with open(os.path.join(d, name), 'w') as f:
+                    json.dump(obj, f)
+            probs = c.check(d)
+        self.assertTrue(any('cinders_kit_cloud_rim slot 1' in p and 'cliff' in p for p in probs), probs)
 
     def test_dead_border_id(self):
         b, t = good()

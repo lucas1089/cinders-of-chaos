@@ -42238,6 +42238,58 @@ tochas da biblioteca"; client/MANIFEST.md "Library nature (O880)"): 200 items ap
   `tools/check_item_wire_test.py`, `tests/areagen_nature_test.lua` (server loop), `tools/gen_editor_brushes_test.py`,
   `tools/ci/check_editor_palette_test.py`.
 
+## Sky island kit (O885) (`install_sky_kit.py` step `skykit`, step `skykitwire`, areagen_config.lua `skykit`, client pair 104)
+
+A purchased 32 px sky island kit, recoloured by code to the ruined heaven of O857 (client/MANIFEST.md "Sky island kit
+(O885)", the pack in docs/CREDITS.md): 131 items appended to pair 104 after the 46,231 items of pair 103, client ids 46232 to
+46362, server ids 50232 to 50362 (client id + 4000). No picture, no pack name and no file of the kit is in git: the table
+`client/tools/sprites/art_import/sky_kit.csv` and its sums hold the choice. The kit never goes to a web service or a
+generator and is never used for training.
+
+- **Items.** Grounds 50232-50236 (marble terrace, meander path, grass, olive floor, cloud), the void 50237 (it blocks), the
+  cloud rim 50238-50256, the grass edge 50257-50275, the olive edge 50276-50294 (12 planner pieces and 7 extra each), cliff
+  pieces 50295-50314, props 50315-50348 (altar 50315 and lantern 50326 lit, the fountain 50329, banners, light bridges, the
+  thread, ferrymen 50337-50344, dock bells 50345-50348), ruined props 50349-50360 made by code (cracked, snapped and scorched
+  columns, toppled and cracked statues, ruined steps, burnt trees), cloud rafts 50361 (3 x 2 cells) and 50362 (2 x 2).
+- **Install.** Step `skykit` (`tools/install_sky_kit.py`, right after `librarynature`) writes the items.otb nodes (ground,
+  void, border = ONTOP order 1, solid = SOLID | PATH, flat = walkable; light from the table) and an items.xml block between
+  markers (names "sky isle ..."; decor, not loot). Behind `client_pair.PAIR_SKY_KIT` = 104: below it the step warns and
+  writes nothing. Idempotent; a taken id stops it.
+- **Animation.** Step `skykitwire` (after `naturewire`) runs `install_idle_loops.py --table data/items/item_wire_skykit.csv
+  --gate PAIR_SKY_KIT`: the 18 animated nodes get FLAG_ANIMATION. `check_item_wire.py --table-check` holds the table
+  (`--skykit`; pending on a pair without the things).
+- **Area generator.** areagen_config.lua `skykit` (pair 104): families kit_void (z 35, blocks), kit_marble, kit_cloud,
+  kit_goldpath, kit_olive, kit_grass; the cloud rim over the void for every kit floor, the grass and olive edges over any lower
+  ground; `borderAdds` give the O857 / O863 floors the cloud rim over the kit void (added in a copy of their border tables,
+  never in place of a rule they have). Theme `sky_isle` (biome sky_isle and sky_isle_cave in areaplan_build.lua): the marble
+  terrace under the cloud rim over the void, grass, olive, path and cloud patches, ruined props and two cliff blocks in the
+  way, lanterns and the altar for light, the fountain, urns, banners and a dock bell as props, cloud rafts moored at the edges.
+  `overlays`: at pair 104 the themes `sky_ruin` and `sky_heaven` take the kit void as their rock, kit ground patches, kit and
+  ruined props in the way and as props (a dock bell), lanterns for heaven, and cloud rafts (spaced 9, 3 per 1000 walkable
+  tiles). areagen_core.lua `themeOf` builds the overlaid theme fresh each time (cfg.themes is never changed); `skyPart`
+  merges the kit parts only for a def of sky_isle (asserts `opts.clientPair` >= 104) or for sky_ruin / sky_heaven at 104.
+  Below 104 every plan keeps its bytes (tests/areagen_skykit_test.lua checks sky_ruin and sky_heaven at 103 against their own
+  checksums). `placeRafts`: one raft item on a rock tile, its cells all rock, none next to a walkable tile, one within two
+  tiles of the floor. `areagen_export.py check ... --pair 104` also lists the overlay and raft ids.
+- **World generator.** world_gen.py at pair 104: heaven and the ruined heaven take the kit through their themes, sky_isle
+  joins the Sky continent's hunts; the audit config merges `skykit` and its `borderAdds`. Older pairs keep their bytes.
+- **Map editor.** gen_editor_brushes.py writes a ground brush per kit family (z from the config), the cloud rim and the grass
+  and olive edges as border sets (the 7 extra pieces in the palette only), and the kit cliff as the inner border of the kit
+  marble toward the void: the marble tile at the edge takes the south or east face, the corners and a top piece on the sides an
+  oblique view does not show; the void tile under it the cloud rim. Palettes "Cinders sky kit", "Cinders sky kit objects",
+  "Cinders sky kit cliff", "Cinders sky kit border pieces"; `check_editor_palette.py` holds them (the cliff pieces fill only
+  the set cinders_kit_cliff).
+- **Follow-ups.** The kit cliffs are raised blocks of one level: the area generator uses two of them as blocks in the way
+  only. A plateau rim drawn with them (in place of the O744 cliff and the sky void face) needs the plateau code to lay them
+  over two floors. The Realm War Frontier sky skin (O864) stays as built: both skins spend the same random numbers, and kit
+  props and rafts on the sky side only would break that shared rule.
+- **Owner steps.** The items come with pair 104 (built here, not on windows-assets; pairs 101 to 103 first). Once a client
+  with pair 104 is published: admin app Comandos > "Par do cliente" > Gravar 104 (fallback `chaos-ctl.sh client-pair set
+  104`), then the update installs both steps.
+- **Tests.** `client/tools/sprites/gen_sky_kit_test.py`, `tools/install_sky_kit_test.py`, `tools/check_item_wire_test.py`,
+  `tests/areagen_skykit_test.lua` (server loop), `tools/gen_editor_brushes_test.py`, `tools/ci/check_editor_palette_test.py`,
+  `tools/world_gen_test.py`.
+
 ## Christmas event (O795) (`xmas_event.lua`, `xmas_event_core.lua`, `xmas_event_config.lua`, table `chaos_xmas_gifts`)
 
 A playable Christmas on top of the decor of O792, in the same window: open exactly while the decor is wanted

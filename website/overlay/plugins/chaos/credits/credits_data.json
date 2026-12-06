@@ -173,6 +173,12 @@
      "use": "grounds, borders and map objects"
     },
     {
+     "name": "God Valley Kit (Olympus Sky Island Tileset and Props)",
+     "author": "WsT",
+     "licence": "purchased; unlimited personal and commercial use, modified or not, no attribution needed (credit appreciated); no resale, redistribution, sublicensing or sharing of the assets, even modified, alone or in another pack, template or generator; never machine-learning training data; provided as is",
+     "use": "since pair 104 (O885, client/tools/sprites/gen_sky_kit.py) the sky isle of the ruined heaven: 131 items recoloured by code to our palettes (five grounds, the dusk void, the cloud rim and two edge sets, 20 cliff pieces, 34 props, 12 ruined props and two cloud rafts made by code from its pieces); the art is not in the repository, only in the sprite pair"
+    },
+    {
      "name": "MutterPixel Studio animated VFX",
      "author": "MutterPixel Studio",
      "licence": "purchased; use in games, modified or recoloured; no resale or sharing of the files; never AI training data",
