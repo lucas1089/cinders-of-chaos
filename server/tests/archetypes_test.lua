@@ -67,7 +67,7 @@ near(A.typeFactor({arCinderSigil = true}, "physical", {source = "sigil"}), 1, "s
 -- Pyre Oath
 eq(A.pyreAura(6000), 240, "aura 4% of 6000")
 eq(A.pyreAura(6000, true), 288, "aura with the mantle")
-eq(A.pyreBurn(6000, 5000, 0), 150, "burn 2.5%")
+eq(A.pyreBurn(6000, 5000, 0), 144, "burn 2.4%")
 eq(A.pyreBurn(6000, 100, 0), 99, "never lethal")
 eq(A.pyreBurn(6000, 1, 0), 0, "at 1 health no burn")
 eq(A.pyreBurn(6000, 50, 60), 109, "the shield counts")
@@ -478,7 +478,7 @@ if fh then
 		check(all:find(text, 1, true) ~= nil, id .. " tooltip says '" .. text .. "': " .. all)
 	end
 	local function pct(v) return math.floor(v * 100 + 0.5) .. "%" end
-	has(108, C.arPyreOath.radius .. " sqm"); has(108, pct(C.arPyreOath.auraShare)); has(108, "2.5%")
+	has(108, C.arPyreOath.radius .. " sqm"); has(108, pct(C.arPyreOath.auraShare)); has(108, "2.4%")
 	has(108, pct(C.arPyreOath.regen)); has(108, pct(1 - C.arPyreOath.ownDamage) .. " less")
 	has(81, pct(C.arSanguine.share)); has(81, pct(C.arSanguine.capPerSecond)); has(81, pct(1 - C.arSanguine.healingTaken) .. " less")
 	has(77, pct(C.arThornbound.share)); has(77, pct(C.arThornbound.ownCap)); has(77, pct(C.arThornbound.pvpCap))
@@ -1060,9 +1060,9 @@ for _, d in ipairs(dealt) do
 	if d.selfBurn then burnSelf = d.amount end
 	if d.target == pm:getId() then aura = aura + 1; check(d.amount == 240 and d.source == "pyre" and d.type == COMBAT_FIREDAMAGE, "aura 4%") end
 end
-eq(burnSelf, 150, "burns 2.5%")
+eq(burnSelf, 144, "burns 2.4%")
 eq(aura, 1, "only the enemy in reach")
-eq(jug.c.hp, 5000 + 120 - 150, "regenerated 2%, burnt 2.5%")
+eq(jug.c.hp, 5000 + 120 - 144, "regenerated 2%, burnt 2.4%")
 -- O548: no engine hit effect on the aura's fire hits (src-patch 0045 override 0 while the tick deals), restored after, errors too
 do
 	dofile("data/lib/chaos_pack29_fx.lua")
