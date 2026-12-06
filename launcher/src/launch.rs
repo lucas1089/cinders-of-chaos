@@ -15,6 +15,17 @@ pub fn ticket_for(cfg: &Config, package: Option<u64>) -> Option<String> {
 /// the environment variable `CINDERS_TICKET` (and only to it: a ticket in this process's own environment is removed first,
 /// so a game can never inherit one that was not made for it).
 pub fn start(cfg: &Config, game: &str, ticket: Option<&str>) -> Result<(), Error> {
+    start_with(cfg, game, ticket, None)
+}
+
+/// `start` with the provider of an "Entrar com ..." button (O903): the game reads `CINDERS_SOCIAL` and starts that login
+/// itself. None removes the variable, so a game never inherits one the launcher did not mean.
+pub fn start_with(
+    cfg: &Config,
+    game: &str,
+    ticket: Option<&str>,
+    social: Option<crate::sociallogin::Provider>,
+) -> Result<(), Error> {
     if !is_plain_name(game) {
         return Err(Error::NoGame(game.to_string()));
     }
@@ -26,6 +37,10 @@ pub fn start(cfg: &Config, game: &str, ticket: Option<&str>) -> Result<(), Error
     match ticket {
         Some(t) => c.env(crate::ticket::ENV, t),
         None => c.env_remove(crate::ticket::ENV),
+    };
+    match social {
+        Some(p) => c.env(crate::sociallogin::ENV, p.key()),
+        None => c.env_remove(crate::sociallogin::ENV),
     };
     c.args(&cfg.args)
         .current_dir(&cfg.dir)

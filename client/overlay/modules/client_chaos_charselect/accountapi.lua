@@ -65,7 +65,10 @@ function Api.ensureLogin(cb)
   pending[#pending + 1] = cb
   if busy then return end
   local account, password = G and G.account, G and G.password
-  if type(account) ~= 'string' or account == '' or type(password) ~= 'string' or password == '' then
+  -- a login of the Google / Discord button (O903) holds a one-time game token, never the password: the website token
+  -- came with it (Api.adopt) and cannot be renewed with the marker
+  local social = type(password) == 'string' and password:sub(1, 11) == 'chaos-sso1:'
+  if social or type(account) ~= 'string' or account == '' or type(password) ~= 'string' or password == '' then
     finishLogin(false, tr('Log in again to use the website features.'))
     return
   end
@@ -114,6 +117,16 @@ function Api.create(form, cb)
       end
     end)
   end)
+end
+
+-- the website token handed over by the Google / Discord login (client_chaos_sociallogin, O903): the poll answer
+-- carries it, so the character select works without the password the player never typed
+function Api.adopt(apiToken, expiresIn)
+  if type(apiToken) ~= 'string' or not apiToken:match('^%x+$') or #apiToken ~= 64 then return false end
+  token = apiToken
+  tokenExpires = os.time() + math.max(60, math.min(tonumber(expiresIn) or 1500, 7200))
+  state = nil
+  return true
 end
 
 -- back to the login screen: the token ends here and on the website

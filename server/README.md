@@ -43622,3 +43622,105 @@ picking effects for spells is later work.
 **Switch.** Pair 106 is the live pair of the repository (`PAIR_ASSETS` 106; its archive goes to windows-assets). Nothing is
 sent until the server sets `chaosClientPair` 106: admin app Comandos > "Par do cliente" > Gravar 106 (`chaos-ctl.sh client-pair
 set 106`) after a client package with pair 106. Not seen in a client.
+
+## Login with Google or Discord (O903) (`website/overlay/chaos_oauth.php`, `plugins/chaos/oauth_lib.php`, `pages/sociallogin.php`; src-patch 0099; tables `chaos_account_oauth`, `chaos_oauth_requests`, `chaos_login_tokens`; client `client_chaos_sociallogin`; launcher `src/sociallogin.rs`; chaos-ctl.sh `oauth-status` / `oauth-set` / `oauth-test`)
+
+A player logs in to the game with his Google or Discord account. Passwords keep working exactly as before; the social
+login is one more way in, off until the owner saves the keys of a provider.
+
+**Flow.**
+1. The launcher (`chaos_oauth.php?a=providers`, next to its feed) and the game's login window (the same list, JSON
+   action `providers`) show a button "Entrar com Google" / "Entrar com Discord" only for a provider that is on. The
+   launcher button starts the game with `CINDERS_SOCIAL=google|discord`; the game then does the rest itself.
+2. The game asks the website for a request (`begin`): a request id, a poll secret (the site keeps only its SHA-256),
+   a short code `XXXX-XXXX` and the address of the code page. It opens that address in the SYSTEM browser
+   (`g_platform.openUrl`, never an embedded view) and shows the code in a box with Cancel.
+3. The code page asks "is this the code shown in your game?". Continue is a POST with the session's CSRF token: the
+   site keeps a random state, a PKCE verifier (S256) and for Google a nonce in the PHP session and sends the browser
+   to the provider. The redirect URI is fixed: `SITE/chaos_oauth.php`, nothing of the request in it.
+4. The callback checks the state (equal, once, at most 10 minutes old), exchanges the code on the server with the
+   client secret and the verifier, and reads the provider's stable user id: Google `sub` of the id_token (issuer,
+   audience, expiry and nonce checked; the token comes straight from Google over TLS), Discord `id` of `/users/@me`.
+   That id is looked up in `chaos_account_oauth`. Linked: the request is done. Not linked: the page offers a NEW
+   account (POST, CSRF, Terms box, the register limit per address), or tells the player to log in with the password
+   and link from the account page. An account is NEVER linked because its e-mail matches.
+5. The game polls (`poll`, every few seconds, the secret in the HTTPS body only). When done, once: the account name,
+   `chaos-sso1:` + a one-time login token, and a token of the client account API (character select).
+6. The game logs in with the token in the password field. Engine patch 0099 checks a marked password against
+   `chaos_login_tokens` only: the account login claims an unused token younger than 60 s once (used_at and a random
+   claim read back), the game entry that follows takes the same token for 30 minutes. The field is emptied after the
+   login, the "remember password" and auto-login boxes are off for it.
+
+Why polling and not a loopback redirect: the client's Lua has an HTTPS client but no listening socket on Windows,
+Linux or Android. Polling with a secret that never sits in a URL works on all three with no engine change.
+
+**Security review** (each point has a test: `website/tests/chaos_oauth_test.php` unless named).
+- Account takeover by e-mail: never a link by e-mail; a provider id links to at most one account, an account has at most
+  one link per provider; linking needs the account's own logged-in session (test: same e-mail, no link).
+- Login CSRF and a stranger's request link (device-code phishing): the code is shown in the player's own game and
+  confirmed on the page; Continue, create, unlink and set password are POSTs with the session CSRF token (tests).
+- State and PKCE: random state, S256 verifier, single use (the flow leaves the session at the callback), 10 minutes;
+  Google nonce checked in the id_token; a wrong `iss`, `aud`, an expired token or another nonce is refused (tests).
+- Token theft: the login token is 32 random bytes, only its SHA-256 is stored, 60 s unused, single use at the account
+  login, game entry window 30 minutes (header test `server/tools/chaosoauthlogin_test.cpp`, patch test
+  `server/tools/oauth_login_patch_test.py`); the poll answers the token once (a second poll gets 404).
+- Guessing: an unknown request and a wrong poll secret give the same 404; begin is limited per address (10 in 10
+  minutes), poll per address (90 a minute); failed token logins count as failed logins of patch 0047 (20 per address,
+  50 per account in 10 minutes). The authenticator token (`accounts.secret`) is still asked in the game; the site
+  login by provider is refused for an account with an authenticator.
+- Open redirect: the endpoint only redirects to its own page, `myaccount.php` or the provider's fixed authorize
+  address (`chaos_oauth_redirect_ok`).
+- Leaks: every answer `Cache-Control: no-store` and `Referrer-Policy: no-referrer` (the code never goes to another
+  site in a Referer); errors log the class name only, never the request. Banned accounts get no token.
+- Secrets: the client ids and secrets live only in `/etc/chaos/oauth.env` (mode 640 root:www-data, outside the web
+  root), never in git or the client. chaos-ctl.sh takes them on stdin only, never prints them, and `oauth-test` hands
+  them to curl as config lines on stdin (`server/deploy/chaos_ctl_test.py` test_oauth). The admin app makes the
+  window secure while a secret field holds text.
+- The clean-address 301 would drop the callback's query: `chaos_oauth.php` is a machine endpoint (`.htaccess`,
+  `setup/router.php`, the nginx map, `seo_lib.php`, `chaos_clean_url`, `Disallow` in robots.txt;
+  `chaos_site_security_test.php`).
+
+**Discord role bonus: not done.** Reading a member's roles needs either a bot token in the guild or the
+`guilds.members.read` scope and a call per login, plus a rule for losing the role later. Not simple and not safe to
+bolt on now. The login asks `identify email` (Discord) and `openid email` (Google): the e-mail is only the
+address of a NEW account (a verified one, and only when no account uses it); it never chooses an account.
+
+**What is verified here and what is not.** Verified by tests: the engine header (SHA-256 vector, marker, rows, SQL)
+and the patch shape, the whole website flow with a fake provider (state, PKCE, nonce, id_token checks, linking rules,
+poll once, limits, redirects, CSRF), the client logic (`sociallogin_core_test.lua`), the launcher (providers, the env
+var at start), chaos-ctl.sh and the admin app texts. Not verified: a real login against Google and Discord, the
+engine patch applied to the real TFS tree and built (no source tree here: `SRC_TREE=DIR python3 -I
+server/tools/oauth_login_patch_test.py` dry-runs it), and the system browser opening from the real client.
+
+### Setup do dono (pt-BR)
+
+O login com Google e Discord fica desligado até você salvar as chaves de um provedor. As chaves nunca vão para o git
+nem para o cliente: ficam só na VPS, em `/etc/chaos/oauth.env`.
+
+1. **Atualize o site e o servidor** com esta versão (o site precisa da página `chaos_oauth.php`; o servidor precisa
+   do patch 0099 recompilado: app > Painel > Recompilar engine).
+2. **Veja o endereço de retorno.** No app: aba Comandos > Ações rápidas > Discord e pagamentos > cartão **Login com
+   Google e Discord** > **Estado**. O cartão mostra o endereço de retorno (`https://SEU-SITE/chaos_oauth.php`) com
+   Copiar e, para o Google, a origem autorizada. Se faltar o endereço do site, salve-o no campo "Endereço do site".
+   No terminal da VPS: `chaos-ctl.sh oauth-status`.
+3. **Google.** Em console.cloud.google.com: crie um projeto, abra APIs e serviços > Tela de permissão OAuth (tipo
+   Externo, nome do jogo, e-mail de suporte; escopos `openid` bastam) e publique. Depois Credenciais > Criar
+   credenciais > ID do cliente OAuth > Aplicativo da Web. Em "Origens JavaScript autorizadas" cole a origem do passo 2;
+   em "URIs de redirecionamento autorizados" cole o endereço de retorno. Copie o ID do cliente e a chave secreta.
+4. **Discord.** Em discord.com/developers/applications: New Application, abra OAuth2, em Redirects cole o endereço de
+   retorno e salve. Copie o Client ID e, em Reset Secret, o Client Secret.
+5. **Salve as chaves.** No app, no mesmo cartão: cole o Client ID e o Client Secret do Google e toque em **Salvar
+   Google**; faça o mesmo com o Discord. No terminal: `echo "CLIENT_ID CLIENT_SECRET" | chaos-ctl.sh oauth-set google`
+   (e `oauth-set discord`). Nunca coloque o segredo na linha de comando de outro programa.
+6. **Teste.** No app: **Testar**. Ele manda um código inventado ao Google e ao Discord (a resposta `invalid_grant`
+   quer dizer que as chaves estão certas) e confere se o site já mostra os botões. No terminal: `chaos-ctl.sh
+   oauth-test`. Depois abra o launcher ou o jogo: os botões "Entrar com Google" e "Entrar com Discord" aparecem.
+7. **Desligar** um provedor: no app, **Desligar Google** ou **Desligar Discord** (apaga as chaves e o botão some). No
+   terminal: `echo | chaos-ctl.sh oauth-set google`.
+
+O cartão é novo: o app instalado precisa da versão nova (Config > Atualização do app). O app de desktop tem as mesmas
+ações em VPS e manutenção > Login com Google e Discord.
+
+Para o jogador: quem entra pela primeira vez com Google ou Discord ganha uma conta nova; quem já tem conta entra com a
+senha no site, abre a página Login com Google e Discord e liga a conta. Uma conta criada pelo login social pode ganhar
+uma senha na mesma página.

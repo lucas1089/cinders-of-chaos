@@ -1,0 +1,256 @@
+# Game login with a one-time token of the website's Google / Discord login (O903, server/README.md "Login with Google or
+# Discord (O903)"). The website runs the OAuth 2.0 code flow (PKCE, state) with Google or Discord, links the provider's
+# user id to a game account and hands the client a random token whose SHA-256 it keeps in chaos_login_tokens
+# (server/sql/chaos_account_oauth.sql). The client sends "chaos-sso1:" + the token in the password field.
+#   * src/chaosoauthlogin.h (new, header only, Crypto++ SHA-256; server/tools/chaosoauthlogin_test.cpp tests it): the
+#     marker, the token's form, the constant-time compare, the row rules and the SQL.
+#   * IOLoginData::loginserverAuthentication (character list) and gameworldAuthentication (entering the world) call
+#     checkAccountCredential instead of checkAccountPassword (patch 0014): a marked password is checked against the
+#     token rows only (never as a password); any other password goes to checkAccountPassword as before.
+#   * the account login claims an unused, unexpired token once (used_at, a random claim read back: two logins with one
+#     token cannot both win); the game entry that follows takes the same token while game_until (GAME_WINDOW, 30 minutes,
+#     moved on at each entry) has not passed. The authenticator token (accounts.secret) is still asked as before.
+#   * failed tries are failed logins for the limits of patch 0047 (20 per IP, 50 per account in 10 minutes).
+# No config key, no other file. Applies after 0001-0098 (it touches only lines of 0014 and 0029 in iologindata.cpp):
+#   patch -p1 < 0099-oauth-login-token.patch, then rebuild.
+--- a/src/iologindata.cpp
++++ b/src/iologindata.cpp
+@@ -117,6 +117,53 @@ static Database& loginDatabase()
+ 	return own ? *own : Database::getInstance();
+ }
+ 
++// Chaos (patch 0099): login with a one-time token of the website's Google / Discord login (O903,
++// src/chaosoauthlogin.h, server/README.md "Login with Google or Discord (O903)"). A password field that starts with
++// "chaos-sso1:" is checked against chaos_login_tokens of the account, never as a password; any other is a password.
++#include "chaosoauthlogin.h"
++
++static bool checkAccountCredential(Database& db, uint32_t accountId, const std::string& password, const std::string& stored, ChaosOAuthLogin::Stage stage)
++{
++	if (!ChaosOAuthLogin::isMarked(password)) {
++		return checkAccountPassword(db, accountId, password, stored);
++	}
++	const std::string token = ChaosOAuthLogin::tokenOf(password);
++	if (token.empty()) {
++		return false;
++	}
++	const std::string tokenHash = ChaosOAuthLogin::sha256Hex(token);
++	const int64_t now = static_cast<int64_t>(std::time(nullptr));
++	std::vector<ChaosOAuthLogin::Row> rows;
++	DBResult_ptr result = db.storeQuery(ChaosOAuthLogin::selectSql(stage, accountId, now));
++	if (result) {
++		do {
++			ChaosOAuthLogin::Row row;
++			row.id = result->getNumber<uint64_t>("id");
++			row.hash = result->getString("token_hash");
++			row.expiresAt = result->getNumber<int64_t>("expires_at");
++			row.usedAt = result->getNumber<int64_t>("used_at");
++			row.gameUntil = result->getNumber<int64_t>("game_until");
++			rows.push_back(std::move(row));
++		} while (result->next());
++	}
++	const int index = ChaosOAuthLogin::pick(stage, rows, tokenHash, now);
++	if (index < 0) {
++		return false;
++	}
++	const uint64_t rowId = rows[index].id;
++	if (stage == ChaosOAuthLogin::Stage::Game) {
++		db.executeQuery(ChaosOAuthLogin::refreshSql(rowId, now));
++		return true;
++	}
++	// single use: only the login that reads back its own claim number goes on
++	const uint64_t claim = ChaosOAuthLogin::newClaim();
++	if (!db.executeQuery(ChaosOAuthLogin::claimSql(rowId, now, claim))) {
++		return false;
++	}
++	result = db.storeQuery(ChaosOAuthLogin::claimCheckSql(rowId));
++	return result && result->getNumber<uint64_t>("claim") == claim;
++}
++
+ bool IOLoginData::loginserverAuthentication(Database& db, const std::string& name, const std::string& password, Account& account)
+ {
+ 	DBResult_ptr result = db.storeQuery(fmt::format("SELECT `id`, `name`, `password`, `secret`, `type`, `premium_ends_at` FROM `accounts` WHERE `name` = {:s}", db.escapeString(name)));
+@@ -125,7 +172,7 @@ bool IOLoginData::loginserverAuthentication(Database& db, const std::string& name, cons
+ 		return false;
+ 	}
+ 
+-	if (!checkAccountPassword(db, result->getNumber<uint32_t>("id"), password, result->getString("password"))) {
++	if (!checkAccountCredential(db, result->getNumber<uint32_t>("id"), password, result->getString("password"), ChaosOAuthLogin::Stage::Login)) {
+ 		return false;
+ 	}
+ 
+@@ -168,7 +215,7 @@ uint32_t IOLoginData::gameworldAuthentication(Database& db, const std::string& accountName
+ 	}
+ 
+ 	uint32_t accountId = result->getNumber<uint32_t>("id");
+-	if (!checkAccountPassword(db, accountId, password, result->getString("password"))) {
++	if (!checkAccountCredential(db, accountId, password, result->getString("password"), ChaosOAuthLogin::Stage::Game)) {
+ 		return 0;
+ 	}
+ 
+new file mode 100644
+--- /dev/null
++++ b/src/chaosoauthlogin.h
+@@ -0,0 +1,163 @@
++// Chaos (patch 0099): game login with a one-time token from the website's Google / Discord login (O903, server/README.md
++// "Login with Google or Discord (O903)"). Header only, no engine types (Crypto++ for SHA-256, the library the engine
++// already links), so server/tools/chaosoauthlogin_test.cpp builds it alone.
++//
++// The website (website/overlay/plugins/chaos/oauth_lib.php) writes a row of chaos_login_tokens for the account: the
++// SHA-256 (hex) of a random 64 hex digit token, expires_at about 60 s ahead, used_at 0. The client puts
++// "chaos-sso1:" + token in the password field.
++//   * Login stage (account login, character list): a row of the account with used_at 0 and expires_at not passed whose
++//     hash equals the token's (constant time, every row compared) is claimed once: used_at, game_until = now +
++//     GAME_WINDOW and a random claim number are written only where used_at is still 0, then read back; only the login
++//     that reads its own claim number goes on (two logins with one token: one wins).
++//   * Game stage (entering the world with a character of the list): the same token opens the game while game_until has
++//     not passed (the 10.98 client sends the account password again at this step); each entry moves game_until on.
++//   * A password without the marker is a normal password (PBKDF2, patch 0014). A marked one never falls back to it.
++//   * Failed tries count in the failed-login limits of patch 0047 like a wrong password.
++
++#ifndef FS_CHAOSOAUTHLOGIN_H_CHAOS
++#define FS_CHAOSOAUTHLOGIN_H_CHAOS
++
++#include <cryptopp/sha.h>
++
++#include <cstddef>
++#include <cstdint>
++#include <ctime>
++#include <random>
++#include <string>
++#include <vector>
++
++namespace ChaosOAuthLogin {
++
++constexpr const char* MARKER = "chaos-sso1:";
++constexpr std::size_t MARKER_LEN = 11;
++constexpr std::size_t TOKEN_HEX = 64;
++// seconds a used token keeps opening the game after the character list (sliding: each game entry moves it on)
++constexpr int64_t GAME_WINDOW = 1800;
++// rows of one account read per try (the website keeps a few at most)
++constexpr int MAX_ROWS = 20;
++
++enum class Stage { Login, Game };
++
++// true when the password field carries a login token (well formed or not)
++inline bool isMarked(const std::string& password)
++{
++	return password.size() >= MARKER_LEN && password.compare(0, MARKER_LEN, MARKER) == 0;
++}
++
++// the token of a marked password: exactly 64 lowercase hex digits after the marker, else ""
++inline std::string tokenOf(const std::string& password)
++{
++	if (!isMarked(password) || password.size() != MARKER_LEN + TOKEN_HEX) {
++		return std::string();
++	}
++	for (std::size_t i = MARKER_LEN; i < password.size(); ++i) {
++		const char c = password[i];
++		if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
++			return std::string();
++		}
++	}
++	return password.substr(MARKER_LEN);
++}
++
++// SHA-256 of the text, 64 lowercase hex digits (the website stores hash('sha256', $token) of the hex token)
++inline std::string sha256Hex(const std::string& text)
++{
++	CryptoPP::byte digest[CryptoPP::SHA256::DIGESTSIZE];
++	CryptoPP::SHA256().CalculateDigest(digest, reinterpret_cast<const CryptoPP::byte*>(text.data()), text.size());
++	static const char* hex = "0123456789abcdef";
++	std::string out;
++	out.reserve(2 * CryptoPP::SHA256::DIGESTSIZE);
++	for (CryptoPP::byte b : digest) {
++		out.push_back(hex[b >> 4]);
++		out.push_back(hex[b & 15]);
++	}
++	return out;
++}
++
++// constant-time equality of two hashes of the same length (the length itself is public: always 64)
++inline bool equalHex(const std::string& a, const std::string& b)
++{
++	if (a.size() != b.size() || a.empty()) {
++		return false;
++	}
++	unsigned char diff = 0;
++	for (std::size_t i = 0; i < a.size(); ++i) {
++		diff |= static_cast<unsigned char>(a[i] ^ b[i]);
++	}
++	return diff == 0;
++}
++
++struct Row {
++	uint64_t id = 0;
++	std::string hash;
++	int64_t expiresAt = 0;
++	int64_t usedAt = 0;
++	int64_t gameUntil = 0;
++};
++
++// the row may open this stage now (the SQL filters the same way; this is the second look)
++inline bool usable(Stage stage, const Row& row, int64_t now)
++{
++	if (stage == Stage::Login) {
++		return row.usedAt == 0 && row.expiresAt >= now;
++	}
++	return row.usedAt > 0 && row.gameUntil >= now;
++}
++
++// index of the row whose hash is the token's and that may open the stage, or -1; every row is compared
++inline int pick(Stage stage, const std::vector<Row>& rows, const std::string& tokenHash, int64_t now)
++{
++	int found = -1;
++	for (std::size_t i = 0; i < rows.size(); ++i) {
++		const bool same = equalHex(rows[i].hash, tokenHash);
++		if (same && usable(stage, rows[i], now) && found < 0) {
++			found = static_cast<int>(i);
++		}
++	}
++	return found;
++}
++
++inline std::string selectSql(Stage stage, uint32_t accountId, int64_t now)
++{
++	const std::string when = stage == Stage::Login
++		? "`used_at` = 0 AND `expires_at` >= " + std::to_string(now)
++		: "`used_at` > 0 AND `game_until` >= " + std::to_string(now);
++	return "SELECT `id`, `token_hash`, `expires_at`, `used_at`, `game_until` FROM `chaos_login_tokens` WHERE `account_id` = "
++		+ std::to_string(accountId) + " AND " + when + " ORDER BY `id` DESC LIMIT " + std::to_string(MAX_ROWS);
++}
++
++// claims an unused row (login stage); only one UPDATE can find used_at = 0
++inline std::string claimSql(uint64_t rowId, int64_t now, uint64_t claim)
++{
++	return "UPDATE `chaos_login_tokens` SET `used_at` = " + std::to_string(now) + ", `game_until` = "
++		+ std::to_string(now + GAME_WINDOW) + ", `claim` = " + std::to_string(claim) + " WHERE `id` = "
++		+ std::to_string(rowId) + " AND `used_at` = 0";
++}
++
++inline std::string claimCheckSql(uint64_t rowId)
++{
++	return "SELECT `claim` FROM `chaos_login_tokens` WHERE `id` = " + std::to_string(rowId);
++}
++
++// the game stage moves the window on
++inline std::string refreshSql(uint64_t rowId, int64_t now)
++{
++	return "UPDATE `chaos_login_tokens` SET `game_until` = " + std::to_string(now + GAME_WINDOW) + " WHERE `id` = "
++		+ std::to_string(rowId) + " AND `used_at` > 0";
++}
++
++// a random claim number, never 0 (0 is the column's default)
++inline uint64_t newClaim()
++{
++	std::random_device rd;
++	uint64_t v = 0;
++	while (v == 0) {
++		v = (static_cast<uint64_t>(rd()) << 32) ^ static_cast<uint64_t>(rd());
++		v &= 0x7fffffffffffffffULL; // fits a signed BIGINT too
++	}
++	return v;
++}
++
++} // namespace ChaosOAuthLogin
++
++#endif

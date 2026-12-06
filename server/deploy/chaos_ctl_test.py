@@ -43,6 +43,11 @@ old line only, CHAOS_SITE_URL filled from the site env, empty input removes a li
 with shell characters) refused; enable installs the units and the logrotate file, disable stops the timer; test reports
 the HTTP code per channel; status shows yes/no and the last 4 id digits, masks a token in log and queue lines.
 
+Login with Google or Discord (oauth-status / -set / -test, O903): the client id and secret only on stdin ("ID SECRET" or
+two lines), checked per provider, never echoed, never on a command line (curl gets them as config lines on its stdin);
+oauth.env created mode 640, lines replaced in place; status shows yes/no, the redirect URI from the site address; test
+reads invalid_grant as "the keys are right", invalid_client as wrong, and checks the site's provider list.
+
 Donations (pay-status / -set / -test / -enable / -disable, O413): a value only on stdin, one line, checked per NAME
 (providers from a fixed list, never mock; https site URL; tokens by charset and length), never echoed; payments.env made
 from the example (mode 640), the line replaced in place, the payer salt made once; status shows yes/no and the webhook
@@ -711,6 +716,7 @@ def main():
     test_discord()
     test_discord_bot()
     test_pay()
+    test_oauth()
     test_engine_build()
     test_github_private()
     test_pair_key()
@@ -5652,6 +5658,137 @@ def test_cf_tunnel():
               'cf-tunnel-firewall on: the gateways firewall is kept')
         for bad in (('cf-tunnel-firewall', 'off'), ('cf-tunnel-firewall', 'on', 'x')):
             check(run(*bad).returncode != 0, 'cf-tunnel-firewall refuses %r' % (bad,))
+
+
+def test_oauth():
+    """oauth-status | oauth-set | oauth-test (login with Google or Discord, O903)"""
+    gid = '123456789012-abcdefghijklmnop.apps.googleusercontent.com'
+    gsec = 'GOCSPX-abcdefghijklmnopqrstuv'
+    did = '112233445566778899'
+    dsec = 'abcdefghijklmnopqrstuvwxyz012345'
+    secrets = (gsec, dsec)
+    curl = """#!/usr/bin/env bash
+echo "curl $*" >> "$STUB/calls"
+in=""
+case " $* " in *" -K - "*) in=$(cat) ;; esac
+printf '%s\\n--\\n' "$in" >> "$STUB/curl.stdin"
+out=""
+args="$*"
+while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+case "$in" in
+  *googleapis*) [ -n "$out" ] && printf '{"error":"%s"}' "${STUB_G:-invalid_grant}" > "$out"; printf 400 ;;
+  *discord.com*) [ -n "$out" ] && printf '{"error":"%s"}' "${STUB_D:-invalid_grant}" > "$out"; printf 400 ;;
+  *) case "$args" in *a=providers*) printf '%s' "$STUB_SITE" ;; esac ;;
+esac
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        site = os.path.join(tmp, 'site')
+        os.makedirs(stub)
+        os.makedirs(os.path.join(site, 'plugins', 'chaos'))
+        p = os.path.join(stub, 'curl')
+        with open(p, 'w') as f:
+            f.write(curl)
+        os.chmod(p, 0o755)
+        site_env = os.path.join(tmp, 'site.env')
+        with open(site_env, 'w') as f:
+            f.write('CHAOS_SITE_URL=https://example.org/\n')
+        oenv = os.path.join(tmp, 'etc', 'oauth.env')
+        user = subprocess.run(['id', '-un'], capture_output=True, text=True).stdout.strip()
+        group = subprocess.run(['id', '-gn'], capture_output=True, text=True).stdout.strip()
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_SERVER_DIR=os.path.join(tmp, 'server'), CHAOS_ENV=os.path.join(tmp, 'chaos.env'),
+                   CHAOS_REPO=os.path.join(tmp, 'repo'), CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'),
+                   CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'no.log'),
+                   CHAOS_OAUTH_ENV=oenv, CHAOS_OAUTH_USER=user, CHAOS_OAUTH_GROUP=group,
+                   CHAOS_SITE_ENV=site_env, CHAOS_SITE_DIR=site,
+                   STUB_SITE='{"ok":true,"providers":[{"key":"google","name":"Google"},{"key":"discord","name":"Discord"}]}')
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR', 'CHAOS_DB_SOCKET', 'CHAOS_BACKUP_DIR'):
+            env.pop(k, None)
+        seen = []
+
+        def run(*args, stdin=None, extra=None):
+            r = subprocess.run(['bash', SCRIPT] + list(args), env=dict(env, **(extra or {})), input=stdin,
+                               capture_output=True, text=True)
+            seen.append(r.stdout + r.stderr)
+            return r
+
+        def kv(out):
+            return dict(l.split('=', 1) for l in out.splitlines() if '=' in l)
+
+        def text():
+            return open(oenv).read()
+
+        # nothing saved yet
+        r = run('oauth-status')
+        k = kv(r.stdout)
+        check(r.returncode == 0 and k.get('google') == 'off' and k.get('discord') == 'off' and k.get('env_file') == 'missing',
+              'oauth-status empty: ' + r.stdout + r.stderr)
+        check(k.get('redirect_uri') == 'https://example.org/chaos_oauth.php' and k.get('google_origin') == 'https://example.org',
+              'oauth-status: the one redirect URI from the site settings: ' + r.stdout)
+        check(k.get('site_installed') == 'no', 'oauth-status: the site files are not there')
+        r = run('oauth-test')
+        check(r.returncode != 0, 'oauth-test without a settings file fails')
+
+        # refusals: nothing is written
+        for prov, bad in (('google', 'evil.example.com ' + gsec), ('google', gid + ' short'), ('google', gid),
+                          ('discord', '12345 ' + dsec), ('discord', did + ' bad$(id)secretxxxxxxxxxxxxxx'),
+                          ('discord', did + ' ' + dsec + ' extra'), ('google', gid + '\n' + gsec + '\nCHAOS_X=1'),
+                          ('site', 'http://example.org'), ('site', 'https://example.org/?a=1')):
+            r = run('oauth-set', prov, stdin=bad + '\n')
+            check(r.returncode != 0, 'oauth-set refuses %s %r' % (prov, bad))
+            check(not os.path.exists(oenv), 'oauth-set: a refused value writes nothing: %r' % bad)
+            check(gsec not in r.stdout + r.stderr and dsec not in r.stdout + r.stderr, 'oauth-set: no secret echoed')
+        for bad in ('facebook', 'x;id', ''):
+            check(run('oauth-set', bad, stdin=gid + ' ' + gsec + '\n').returncode != 0, 'oauth-set refuses the provider %r' % bad)
+        check(run('oauth-set', 'google', gid).returncode != 0 and not os.path.exists(oenv), 'oauth-set: a value on the command line is no input')
+
+        # saves: one line, then two lines
+        r = run('oauth-set', 'google', stdin=gid + ' ' + gsec + '\n')
+        check(r.returncode == 0 and 'google saved' in r.stdout and 'created' in r.stdout, 'oauth-set google: ' + r.stdout + r.stderr)
+        check(stat.S_IMODE(os.stat(oenv).st_mode) == 0o640, 'oauth.env is mode 640: %o' % os.stat(oenv).st_mode)
+        check('CHAOS_OAUTH_GOOGLE_CLIENT_ID=' + gid + '\n' in text() and 'CHAOS_OAUTH_GOOGLE_CLIENT_SECRET=' + gsec + '\n' in text(),
+              'oauth-set google: both lines written')
+        r = run('oauth-set', 'discord', stdin=did + '\n' + dsec + '\n')
+        check(r.returncode == 0 and 'discord saved' in r.stdout, 'oauth-set discord on two lines: ' + r.stdout + r.stderr)
+        r = run('oauth-set', 'google', stdin=gid + ' ' + gsec + '\n')
+        check(text().count('CHAOS_OAUTH_GOOGLE_CLIENT_ID=') == 1, 'oauth-set again replaces the line in place')
+        r = run('oauth-set', 'site', stdin='https://www.example.org/\n')
+        check(r.returncode == 0 and 'CHAOS_OAUTH_SITE_URL=https://www.example.org\n' in text(), 'oauth-set site: ' + r.stdout + r.stderr)
+
+        open(os.path.join(site, 'chaos_oauth.php'), 'w').close()
+        open(os.path.join(site, 'plugins', 'chaos', 'oauth_lib.php'), 'w').close()
+        r = run('oauth-status')
+        k = kv(r.stdout)
+        check(k.get('google') == 'on' and k.get('discord') == 'on' and k.get('set_google_secret') == 'yes'
+              and k.get('set_discord_id') == 'yes', 'oauth-status after the saves: ' + r.stdout)
+        check(k.get('redirect_uri') == 'https://www.example.org/chaos_oauth.php', 'oauth-status: the saved site address wins')
+        check(k.get('env_file') == '640 %s:%s' % (user, group) and k.get('env_ok') == 'yes', 'oauth-status: env file')
+        check(k.get('site_installed') == 'yes', 'oauth-status: the site files are there')
+
+        # test: invalid_grant = ok; the secret only on curl's stdin
+        r = run('oauth-test')
+        k = kv(r.stdout)
+        check(r.returncode == 0 and k.get('google', '').endswith(' ok (the id and the secret are known)')
+              and k.get('discord', '').startswith('400 ok') and k.get('site') == 'ok providers=google,discord',
+              'oauth-test ok: ' + r.stdout + r.stderr)
+        calls = open(os.path.join(stub, 'calls')).read()
+        cin = open(os.path.join(stub, 'curl.stdin')).read()
+        check(not any(s in calls for s in secrets) and gid not in calls, 'oauth-test: no key on a command line')
+        check('client_secret=' + gsec in cin and 'client_secret=' + dsec in cin
+              and 'redirect_uri=https://www.example.org/chaos_oauth.php' in cin, 'oauth-test: the keys went to curl on stdin')
+        r = run('oauth-test', extra={'STUB_D': 'invalid_client'})
+        check(r.returncode != 0 and 'discord=400 fail invalid_client' in r.stdout, 'oauth-test: a wrong secret fails: ' + r.stdout)
+        r = run('oauth-test', extra={'STUB_SITE': '{"ok":true,"providers":[{"key":"google"}]}'})
+        check(r.returncode != 0 and 'site=fail providers=google' in r.stdout, 'oauth-test: the site must list every provider with keys')
+
+        # an empty line empties a provider
+        r = run('oauth-set', 'discord', stdin='\n')
+        check(r.returncode == 0 and 'discord emptied' in r.stdout and 'CHAOS_OAUTH_DISCORD_CLIENT_ID=\n' in text(),
+              'oauth-set discord empty: ' + r.stdout + r.stderr)
+        check(kv(run('oauth-status').stdout).get('discord') == 'off', 'an emptied provider is off')
+        for out in seen:
+            check(not any(s in out for s in secrets), 'no secret in any output')
 
 
 def test_failsafe():

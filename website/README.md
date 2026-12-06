@@ -200,7 +200,7 @@ hardened on both servers:
   sent, so there is no loop. POST and every other method are never redirected (a form posting to `register.php` still
   works, and a POST to `/register` reaches `register.php` through the internal rewrite), nor the machine endpoints the
   game client and the payment providers call by their `.php` address: `chaos_client_api.php`,
-  `chaos_pay_webhook.php`, `chaos_outfit.php`, `chaos_launcher_feed.php`, everything under `updates/` and the client services path
+  `chaos_pay_webhook.php`, `chaos_outfit.php`, `chaos_launcher_feed.php`, `chaos_oauth.php` (O903: the provider callback must keep its query), everything under `updates/` and the client services path
   (`/clientservices`, docs/LAUNCH.md). Only top-level names of letters, digits, `_` and `-` are matched, so no folder,
   dot file or denied file is reached through these rules. Our pages, menus, mails and the game's notices link the
   clean form (`plugins/chaos/lib.php` `chaos_clean_url`); setup turns the `.php` menu entries into the clean form once,
@@ -244,7 +244,7 @@ limit_req_zone $binary_remote_addr zone=chaos_forms:10m rate=30r/m;
 map "$request_method:$request_uri" $chaos_clean_url {
     default "";
     "~^(GET|HEAD):/index\.php(?<chaos_iq>\?.*)?$" "/$chaos_iq";
-    "~^(GET|HEAD):/(?!(chaos_client_api|chaos_pay_webhook|chaos_outfit|chaos_launcher_feed)\.php)(?<chaos_page>[A-Za-z0-9_-]+)\.php(?<chaos_q>\?.*)?$" "/$chaos_page$chaos_q";
+    "~^(GET|HEAD):/(?!(chaos_client_api|chaos_pay_webhook|chaos_outfit|chaos_launcher_feed|chaos_oauth)\.php)(?<chaos_page>[A-Za-z0-9_-]+)\.php(?<chaos_q>\?.*)?$" "/$chaos_page$chaos_q";
 }
 
 server {
@@ -1672,6 +1672,30 @@ All three are in the menu The World, the sitemap and the SEO descriptions.
 - Test: `php website/tests/chaos_streamer_kit_test.php` checks sizes, transparency, the circle-safe icon, the OBS page rules, the guide
   tokens and numbers, the page, the manifest and where the files live.
 - Staff: set `discord/icon-circle-512.png` as the server icon in Discord, under Server Settings > Overview.
+
+
+## Login with Google or Discord (O903)
+
+`chaos_oauth.php` (site root) and `plugins/chaos/oauth_lib.php`; the page `page?plugin=chaos&p=sociallogin`
+(`pages/sociallogin.php`). The whole design, the security review and the owner setup in pt-BR: server/README.md "Login
+with Google or Discord (O903)".
+
+- **Endpoint.** POST JSON `{"action": "providers" | "begin" | "poll"}` (the game client), GET `?a=providers` (the
+  launcher), POST `a=go` (form, CSRF: to the provider), GET `?code=&state=` (the provider's callback; this address with
+  no query is the one redirect URI of both providers). Every answer `no-store` and `Referrer-Policy: no-referrer`.
+- **Page.** Code check ("is this the code in your game?"), a new account for a provider user with no link (Terms box,
+  the register limit), the links of the logged-in account with Link / Unlink, a password for an account the social
+  login made, and "Entrar com Google / Discord" for the site itself (not for an account with an authenticator).
+- **Tables** (`install.sql`, `server/sql/chaos_account_oauth.sql`): `chaos_account_oauth` (provider, provider id,
+  account; unique both ways per provider), `chaos_oauth_requests` (client requests: poll secret hash, code, status,
+  10 minutes), `chaos_login_tokens` (SHA-256 of the one-time game token, 60 s, used once; src-patch 0099 reads it).
+- **Settings.** `/etc/chaos/oauth.env` (`CHAOS_OAUTH_ENV`; mode 640 root:www-data, outside the web root, written by
+  chaos-ctl.sh `oauth-set`): `CHAOS_OAUTH_GOOGLE_CLIENT_ID`, `_SECRET`, `CHAOS_OAUTH_DISCORD_CLIENT_ID`, `_SECRET`,
+  `CHAOS_OAUTH_SITE_URL` (empty: `CHAOS_SITE_URL`). A provider without both values is off and has no button anywhere.
+  `$config['chaos_oauth']` may change `token_seconds` (30-300), `begin_per_ip`, `poll_per_ip_minute`.
+- **Machine endpoint.** No clean-address redirect (`.htaccess`, `setup/router.php`, the nginx `map`, `seo_lib.php`,
+  `chaos_clean_url`), `Disallow` in robots.txt for the endpoint and the page.
+- **Tests.** `tests/chaos_oauth_test.php` (the flow on SQLite with a fake provider, every point of the security review).
 
 ## Languages
 The donation (`coins`), Character Bazaar, creator, leaderboards / records, fair play, calendar and creator program pages speak Portuguese (Brazil) or

@@ -358,6 +358,7 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   Mercado Pago, o token OAuth do PayPal do ambiente salvo e uma chamada sem assinatura a cada webhook (401 = certo).
   Ativar instala o `chaos-payworker.service` do repositório com os caminhos reais. Passo a passo: docs/PAYMENTS.md. O app
   precisa ser recompilado para ter o cartão.
+- **Login com Google e Discord** (`oauth-status`, `oauth-set PROVEDOR`, `oauth-test`, O903; aba Comandos > Ações rápidas > Discord e pagamentos > cartão Login com Google e Discord; no desktop, VPS e manutenção > Login com Google e Discord): Client ID e Client Secret do Google e do Discord com Salvar e Desligar, o endereço do site, o endereço de retorno com Copiar (o mesmo para o Google e o Discord) e a origem do Google, Testar e Estado. As chaves vão pela entrada do comando ("ID SECRET"), nunca na linha de comando nem em log, e ficam só em `/etc/chaos/oauth.env` (modo 640, root:www-data). O app confere o formato antes de enviar e deixa a janela segura enquanto o campo do segredo tem texto; o Estado diz só sim ou não. Testar só lê: um código inventado no Google e no Discord (invalid_grant = chaves certas) e a lista de provedores do site. Passo a passo: server/README.md "Login with Google or Discord (O903)". O app precisa da versão nova para ter o cartão.
 - **Saúde e espaço** (`health`, `cleanup [--yes]`, `backups`): servidor, banco, serviços web (nginx, apache, php-fpm),
   disco e memória. Limpar mostra a lista e pede confirmação antes de apagar: pastas de trabalho de atualizações e
   publicações em `/var/tmp` com mais de um dia, pastas `srvNN` lá, `tfs.antes-*` além dos 2 mais novos,
@@ -577,6 +578,7 @@ acima).
 | `minievent-status` | AR > Jogadores > Mini-eventos > Estado (O829) |
 | `discord-*`, `discord-bot *` | AR > Discord e pagamentos > Discord / Bot do Discord (webhooks, Instalar, os valores e o patch automático em Mais) |
 | `pay-*` | AR > Discord e pagamentos > Pagamentos (doações) (chaves, Sandbox / Live, categoria, webhooks e Desativar em Mais) |
+| `oauth-status`, `oauth-set PROVEDOR` (chaves no stdin), `oauth-test` | AR > Discord e pagamentos > Login com Google e Discord > Estado / Salvar Google / Salvar Discord / Salvar endereço / Testar (O903; endereço de retorno e Desligar em Mais; precisa do APK novo) |
 | `health`, `cleanup`, `backups`, `timezone [set]` | AR > Sistema (VPS) > Saúde e espaço (Limpar sobras e Ajustar para São Paulo em Mais) |
 | `failsafe-status`, `failsafe-install`, `failsafe-set autoRollback on / off` | AR > Sistema (VPS) > Failsafe (volta sozinho) > Estado / Instalar ou atualizar / Ligar volta automática / Desligar volta automática (O830; Instalar e Ligar em Mais; precisa do APK novo) |
 | `cf-tunnel-setup HOST` (token no stdin), `cf-tunnel-status`, `cf-tunnel-firewall [status / on]`, `wsbridge status / start / stop / build` | AR > Sistema (VPS) > Túnel Cloudflare > Configurar / Ver / Fechar portas / Ligar ponte / Desligar ponte / Recompilar ponte (O826; precisa do APK novo) |

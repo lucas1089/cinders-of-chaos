@@ -452,6 +452,19 @@
 #                               page is there and refuses it). Secrets go to curl on its stdin; exit 1 when one fails
 #   pay-enable | pay-disable    installs chaos-payworker.service (and the logrotate file) from the repo when missing or
 #                               different, daemon-reload, enable --now (disable --now) chaos-payworker
+#   oauth-status                login with Google or Discord (O903; server/README.md "Login with Google or Discord (O903)"),
+#                               key=value lines: google=on|off, discord=on|off, set_google_id / set_google_secret /
+#                               set_discord_id / set_discord_secret=yes|no (never a value), site_url, redirect_uri (the
+#                               one address to paste in both consoles: SITE/chaos_oauth.php), google_origin, env_file (mode
+#                               owner), env_ok, site_installed
+#   oauth-set PROVIDER          PROVIDER google | discord: the client id and the client secret on stdin, one line "ID SECRET"
+#                               or two lines (id, then secret), checked per provider, never printed, never on a command line;
+#                               an empty line empties both. PROVIDER site: the site's https address (CHAOS_OAUTH_SITE_URL;
+#                               empty: CHAOS_SITE_URL of the site settings). Into /etc/chaos/oauth.env (CHAOS_OAUTH_ENV;
+#                               mode 640 root:www-data, the web server reads it; created when missing)
+#   oauth-test                  for each provider with keys: its token endpoint with a made-up code (the secret to curl on
+#                               stdin): invalid_grant = the id and the secret are right (google=ok | fail invalid_client),
+#                               then GET SITE/chaos_oauth.php?a=providers (site=200 ok providers=...); exit 1 when one fails
 #   discord-bot [status]        the Discord bot for bug reports and patch notes (server/deploy/discord_bot/, README.md pt-BR;
 #                               server/README.md "Discord bot"): key=value lines (installed, user, unit state, env_file mode,
 #                               set_NAME=yes|no for each required setting, never a value, db size), "@log" the last lines
@@ -544,6 +557,7 @@
 # CHAOS_DEPLOY_STATE /var/lib/chaos/deploy/state (chaos_update.sh), CHAOS_SYSTEMD_DIR.
 # For the bot map (O727): CHAOS_BOTLIVE_DIR $CHAOS_SERVER_DIR/data/chaos_botlive (the bots' state files the site reads),
 # CHAOS_BOTMAP_STATE /var/lib/chaos/botmap (the token of the tile folder), CHAOS_SITE_DIR, CHAOS_SITE_ENV.
+# For oauth-*: CHAOS_OAUTH_ENV /etc/chaos/oauth.env, CHAOS_OAUTH_USER root, CHAOS_OAUTH_GROUP www-data, CHAOS_SITE_ENV.
 # For pay-*: CHAOS_PAY_ENV /etc/chaos/payments.env, CHAOS_PAY_USER root, CHAOS_PAY_GROUP www-data (the file's owner and
 # group), CHAOS_PAYWORKER_LOG /var/log/chaos/payworker.log, CHAOS_SITE_DIR /var/www/chaos, CHAOS_SITE_ENV.
 # They come from /etc/chaos/ctl.conf (server/deploy/ctl.conf.example): simple KEY=VALUE lines, only those keys, read
@@ -574,7 +588,8 @@ CHAOS_DISCORD_ENV CHAOS_DISCORD_LOG CHAOS_DISCORD_USER CHAOS_DISCORD_GROUP CHAOS
 CHAOS_SERVER_USER_STATE CHAOS_SERVER_USER_LOG CHAOS_BOT_USER CHAOS_BOT_ENV CHAOS_BOT_DIR CHAOS_BOT_DATA CHAOS_BOT_LOG \
 CHAOS_BOT_PYTHON CHAOS_BALANCE_DIR CHAOS_PAY_ENV CHAOS_PAY_USER CHAOS_PAY_GROUP CHAOS_PAYWORKER_LOG \
 CHAOS_ENGINE_TOKEN_FILE CHAOS_GITHUB_TOKEN_FILE CHAOS_BOTLIVE_DIR CHAOS_BOTMAP_STATE CHAOS_AUTOUPDATE_STATE \
-CHAOS_CF_ENV CHAOS_CF_STATE CHAOS_CF_WEB_PORTS CHAOS_FAILSAFE_CONF CHAOS_WATCHDOG_STATE CHAOS_DEPLOY_STATE "
+CHAOS_CF_ENV CHAOS_CF_STATE CHAOS_CF_WEB_PORTS CHAOS_FAILSAFE_CONF CHAOS_WATCHDOG_STATE CHAOS_DEPLOY_STATE \
+CHAOS_OAUTH_ENV CHAOS_OAUTH_USER CHAOS_OAUTH_GROUP "
 declare -A CFG=()
 # KEY=VALUE, optional "" or '' around the value, # comments; a value is a path or a unit name (no spaces, no $ or `)
 read_conf() {
@@ -1294,6 +1309,82 @@ pay_unit_text() {
   sed -e "s#/var/www/chaos#$site#g; s#/etc/chaos/payments.env#$PENV#g; s#/var/log/chaos/payworker.log#$PWLOG#g" \
       -e "s#^ReadWritePaths=/var/log/chaos\$#ReadWritePaths=$(dirname "$PWLOG")#" \
       "$REPO/server/deploy/$PUNIT.service"
+}
+
+# ---- Login with Google or Discord (oauth-* commands, O903; server/README.md "Login with Google or Discord (O903)"):
+# the client ids and secrets in $OENV, mode 640 root:www-data (the website reads them; never the repository, the web root
+# or the game client). Values come in on stdin only and are never printed.
+OENV=$(setting CHAOS_OAUTH_ENV /etc/chaos/oauth.env)
+OUSER=$(setting CHAOS_OAUTH_USER root)
+OGROUP=$(setting CHAOS_OAUTH_GROUP www-data)
+# the patterns of the website (plugins/chaos/oauth_lib.php chaos_oauth_meta) and of the admin app (OAuthInfo.java)
+oauth_value_ok() {
+  case $1 in
+    CHAOS_OAUTH_GOOGLE_CLIENT_ID) [[ $2 =~ ^[0-9]{4,30}-[a-z0-9]{8,64}\.apps\.googleusercontent\.com$ ]] ;;
+    CHAOS_OAUTH_GOOGLE_CLIENT_SECRET) [[ $2 =~ ^[A-Za-z0-9_-]{20,100}$ ]] ;;
+    CHAOS_OAUTH_DISCORD_CLIENT_ID) [[ $2 =~ ^[0-9]{15,22}$ ]] ;;
+    CHAOS_OAUTH_DISCORD_CLIENT_SECRET) [[ $2 =~ ^[A-Za-z0-9_-]{24,64}$ ]] ;;
+    CHAOS_OAUTH_SITE_URL) [[ $2 =~ ^https://[A-Za-z0-9]([A-Za-z0-9.-]{0,250}[A-Za-z0-9])?(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]{0,200})?$ ]] ;;
+    *) return 1 ;;
+  esac
+}
+# the value of KEY in $OENV (the last line wins; quotes removed); only ever kept in a variable, never printed
+oauth_get() {
+  local v
+  v=$(sed -n "s/^[[:space:]]*\(export[[:space:]]\+\)\?$1[[:space:]]*=[[:space:]]*//p" "$OENV" 2>/dev/null | tail -n 1)
+  v=${v%$'\r'}
+  v=${v%"${v##*[![:space:]]}"}
+  if [[ $v =~ ^\"(.*)\"$ ]] || [[ $v =~ ^\'(.*)\'$ ]]; then v=${BASH_REMATCH[1]}; else v=${v%%[[:space:]]#*}; fi
+  printf '%s' "$v"
+}
+oauth_has() { [ -n "$(oauth_get "$1")" ]; }
+# the site's public address (CHAOS_OAUTH_SITE_URL, else CHAOS_SITE_URL of the site settings), without the last /
+oauth_site() {
+  local s senv
+  s=$(oauth_get CHAOS_OAUTH_SITE_URL)
+  if [ -z "$s" ]; then
+    senv=$(setting CHAOS_SITE_ENV /etc/chaos/site.env)
+    s=$(sed -n 's/^CHAOS_SITE_URL=\([^ #]*\).*/\1/p' "$senv" 2>/dev/null | tail -n 1)
+  fi
+  s=${s%$'\r'}
+  s=${s%/}
+  [[ $s =~ ^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]] && printf '%s' "$s"
+  return 0
+}
+# KEY=VALUE replaces the first KEY= line of $OENV in place, later KEY= lines go, or it is appended (printf is a
+# builtin: the value is never on a command line)
+oauth_write() {
+  local key=$1 val=$2 real tmp line seen=0
+  real=$(readlink -m -- "$OENV") || return 1
+  tmp=$(mktemp "$real.XXXXXX") || return 1
+  chmod 0640 "$tmp"
+  {
+    while IFS= read -r line || [ -n "$line" ]; do
+      if [[ $line == "$key="* ]]; then
+        [ "$seen" -eq 1 ] || printf '%s=%s\n' "$key" "$val"
+        seen=1
+      else
+        printf '%s\n' "$line"
+      fi
+    done < "$real"
+    [ "$seen" -eq 1 ] || printf '%s=%s\n' "$key" "$val"
+  } > "$tmp" || { rm -f "$tmp"; return 1; }
+  chown "$OUSER:$OGROUP" -- "$tmp" 2>/dev/null || chown --reference="$real" -- "$tmp" 2>/dev/null || true
+  mv -f -- "$tmp" "$real" || { rm -f "$tmp"; return 1; }
+}
+# $OENV exists, mode 640, owner $OUSER:$OGROUP
+oauth_prepare_env() {
+  local real
+  real=$(readlink -m -- "$OENV") || return 1
+  if [ ! -e "$real" ]; then
+    install -d -m 0755 "$(dirname "$real")" || return 1
+    install -m 640 -o "$OUSER" -g "$OGROUP" /dev/null "$real" 2>/dev/null || install -m 640 /dev/null "$real" || return 1
+    printf '# Login with Google or Discord (O903): written by chaos-ctl.sh oauth-set; mode 640 root:www-data.\n' > "$real" || return 1
+    echo "settings file: created $OENV (mode 640 $OUSER:$OGROUP)"
+  fi
+  chmod 0640 "$real" 2>/dev/null || return 1
+  chown "$OUSER:$OGROUP" -- "$real" 2>/dev/null || true
+  return 0
 }
 
 # ---- tester bots (server/README.md "Tester bots")
@@ -4624,6 +4715,144 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         [ "$(pay_get CHAOS_PAY_PAYPAL_PROVIDER)" = paypal ] && pon="${pon:+$pon }paypal"
         echo "pay-enable: $PUNIT is on (unit installed: $([ "$pchanged" -eq 1 ] && echo updated || echo already), methods on: ${pon:-none})"
         [ -n "$pon" ] || echo "note: no method on yet (pay-set CHAOS_PAY_PIX_PROVIDER mercadopago, CHAOS_PAY_PAYPAL_PROVIDER paypal)"
+        ;;
+    esac
+    ;;
+  oauth-status|oauth-set|oauth-test)
+    # Login with Google or Discord (O903). The client ids and secrets live only in $OENV (mode 640, root:www-data); they
+    # come in on stdin (oauth-set), are never put on a command line and never printed (status says yes/no).
+    case $cmd in
+      oauth-status)
+        [ $# -eq 0 ] || die "oauth-status (no arguments)"
+        for op in google discord; do
+          OP=${op^^}
+          oid=$(oauth_get "CHAOS_OAUTH_${OP}_CLIENT_ID")
+          osec=$(oauth_get "CHAOS_OAUTH_${OP}_CLIENT_SECRET")
+          if oauth_value_ok "CHAOS_OAUTH_${OP}_CLIENT_ID" "$oid" && oauth_value_ok "CHAOS_OAUTH_${OP}_CLIENT_SECRET" "$osec"; then
+            echo "$op=on"
+          else
+            echo "$op=off"
+          fi
+          if [ -n "$oid" ]; then echo "set_${op}_id=yes"; else echo "set_${op}_id=no"; fi
+          if [ -n "$osec" ]; then echo "set_${op}_secret=yes"; else echo "set_${op}_secret=no"; fi
+          unset oid osec
+        done
+        osite=$(oauth_site)
+        echo "site_url=$osite"
+        if [[ $osite == https://* ]]; then
+          echo "redirect_uri=$osite/chaos_oauth.php"
+          echo "google_origin=$(printf '%s' "$osite" | sed -E 's#^(https://[^/]+).*#\1#')"
+        else
+          echo "redirect_uri="
+          echo "google_origin="
+          echo "note=the site address must be https (oauth-set site, or CHAOS_SITE_URL of the site settings)"
+        fi
+        if [ -e "$OENV" ]; then
+          ometa=$(stat -L -c '%a %U:%G' "$OENV" 2>/dev/null)
+          echo "env_file=$ometa"
+          if [ "$ometa" = "640 $OUSER:$OGROUP" ]; then echo env_ok=yes; else echo env_ok=no; fi
+        else
+          echo "env_file=missing"
+          echo "env_ok=no"
+        fi
+        osd=$(setting CHAOS_SITE_DIR /var/www/chaos)
+        if [ -f "$osd/chaos_oauth.php" ] && [ -f "$osd/plugins/chaos/oauth_lib.php" ]; then echo site_installed=yes; else echo site_installed=no; fi
+        ;;
+      oauth-set)
+        oprov=${1:-}
+        { [ $# -eq 1 ] && [[ $oprov =~ ^(google|discord|site)$ ]]; } \
+          || die "oauth-set PROVIDER (google | discord: \"ID SECRET\" or two lines on stdin; site: the https address; empty empties)"
+        oa=""
+        IFS= read -r -t 30 -n 400 oa; orc=$?
+        [ "$orc" -le 128 ] || die "no value on stdin (timed out)"
+        oa=${oa%$'\r'}
+        oa=${oa#"${oa%%[![:space:]]*}"}
+        oa=${oa%"${oa##*[![:space:]]}"}
+        ob=""
+        if [ "$oprov" != site ] && [ -n "$oa" ] && [[ $oa != *[[:space:]]* ]]; then
+          # the secret on a second line
+          IFS= read -r -t 5 -n 400 ob || true
+          ob=${ob%$'\r'}
+          ob=${ob#"${ob%%[![:space:]]*}"}
+          ob=${ob%"${ob##*[![:space:]]}"}
+        elif [[ $oa == *[[:space:]]* ]]; then
+          read -r oa ob ox <<< "$oa"
+          [ -z "${ox:-}" ] || { unset oa ob ox; die "two values only (ID SECRET); nothing changed"; }
+        fi
+        # nothing more: no third line can ride along
+        ox=""
+        if IFS= read -r -t 1 -n 1 ox && [ -n "$ox" ]; then unset oa ob; die "too many lines on stdin; nothing changed"; fi
+        if [ "$oprov" = site ]; then
+          if [ -n "$oa" ] && ! oauth_value_ok CHAOS_OAUTH_SITE_URL "$oa"; then die "that is not an https site address; nothing changed"; fi
+          oauth_prepare_env || die "cannot prepare $OENV"
+          exec 9<"$(dirname -- "$(readlink -m -- "$OENV")")" || die "cannot lock $OENV"
+          flock -w 10 9 || die "another oauth-set is running; try again"
+          oauth_write CHAOS_OAUTH_SITE_URL "${oa%/}" || die "cannot write $OENV"
+          if [ -n "$oa" ]; then echo "oauth-set: site address saved"; else echo "oauth-set: site address emptied (CHAOS_SITE_URL is used)"; fi
+          exit 0
+        fi
+        OP=${oprov^^}
+        if [ -n "$oa" ]; then
+          if ! oauth_value_ok "CHAOS_OAUTH_${OP}_CLIENT_ID" "$oa"; then unset oa ob; die "that client id does not look like a $oprov client id; nothing changed"; fi
+          if ! oauth_value_ok "CHAOS_OAUTH_${OP}_CLIENT_SECRET" "$ob"; then unset oa ob; die "that client secret does not look like a $oprov client secret; nothing changed"; fi
+        fi
+        oauth_prepare_env || die "cannot prepare $OENV"
+        exec 9<"$(dirname -- "$(readlink -m -- "$OENV")")" || die "cannot lock $OENV"
+        flock -w 10 9 || die "another oauth-set is running; try again"
+        oauth_write "CHAOS_OAUTH_${OP}_CLIENT_ID" "$oa" || { unset oa ob; die "cannot write $OENV"; }
+        oauth_write "CHAOS_OAUTH_${OP}_CLIENT_SECRET" "$ob" || { unset oa ob; die "cannot write $OENV"; }
+        if [ -n "$oa" ]; then
+          echo "oauth-set: $oprov saved (id ${#oa} characters, secret ${#ob} characters); the site reads it on the next request"
+        else
+          echo "oauth-set: $oprov emptied (its button is hidden now)"
+        fi
+        unset oa ob
+        ;;
+      oauth-test)
+        [ $# -eq 0 ] || die "oauth-test (no arguments)"
+        command -v curl >/dev/null 2>&1 || die "curl-not-found: install curl"
+        [ -r "$OENV" ] || die "no settings file $OENV (oauth-set PROVIDER creates it)"
+        osite=$(oauth_site)
+        [[ $osite == https://* ]] || die "no https site address (oauth-set site, or CHAOS_SITE_URL of the site settings)"
+        ofail=0; odone=0; oon=""
+        obody=$(mktemp) || die "mktemp failed"
+        for op in google discord; do
+          OP=${op^^}
+          oid=$(oauth_get "CHAOS_OAUTH_${OP}_CLIENT_ID")
+          osec=$(oauth_get "CHAOS_OAUTH_${OP}_CLIENT_SECRET")
+          if ! oauth_value_ok "CHAOS_OAUTH_${OP}_CLIENT_ID" "$oid" || ! oauth_value_ok "CHAOS_OAUTH_${OP}_CLIENT_SECRET" "$osec"; then
+            unset osec
+            echo "$op=not-configured"
+            continue
+          fi
+          odone=$((odone + 1))
+          oon="${oon:+$oon,}$op"
+          if [ "$op" = google ]; then ourl=https://oauth2.googleapis.com/token; else ourl=https://discord.com/api/oauth2/token; fi
+          # a made-up code: the provider answers invalid_grant when it knows the client and its secret, invalid_client
+          # when not. The secret goes to curl on stdin (a config file), never on a command line
+          : > "$obody"
+          ocode=$(printf 'url = "%s"\ndata = "grant_type=authorization_code&code=chaos-ctl-test"\ndata-urlencode = "redirect_uri=%s/chaos_oauth.php"\ndata = "client_id=%s"\ndata = "client_secret=%s"\n' \
+              "$ourl" "$osite" "$oid" "$osec" \
+            | curl -K - -sS -o "$obody" -w '%{http_code}' --max-time 20 -H 'Accept: application/json' 2>/dev/null) || ocode=${ocode:-000}
+          unset osec
+          if grep -q 'invalid_grant' "$obody" 2>/dev/null; then
+            echo "$op=$ocode ok (the id and the secret are known)"
+          elif grep -q 'invalid_client\|unauthorized_client' "$obody" 2>/dev/null; then
+            echo "$op=$ocode fail invalid_client (wrong id or secret)"; ofail=1
+          else
+            echo "$op=${ocode:-000} fail"; ofail=1
+          fi
+        done
+        rm -f "$obody"
+        [ "$odone" -gt 0 ] || { echo "nothing to test: no keys saved (oauth-set google | discord)"; exit 1; }
+        ores=$(curl -sS --max-time 20 "$osite/chaos_oauth.php?a=providers" 2>/dev/null) || ores=""
+        olist=$(printf '%s' "$ores" | grep -o '"key":"[a-z]*"' | sed 's/"key":"\([a-z]*\)"/\1/' | paste -sd, -)
+        if [ -n "$ores" ] && [ "$olist" = "$oon" ]; then
+          echo "site=ok providers=$olist"
+        else
+          echo "site=fail providers=${olist:-none} (expected $oon: is the site updated, and can the web server read $OENV?)"; ofail=1
+        fi
+        [ "$ofail" -eq 0 ] || exit 1
         ;;
     esac
     ;;

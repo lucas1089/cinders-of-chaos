@@ -1,0 +1,13 @@
+Module
+  name: client_chaos_sociallogin
+  description: Cinders of Chaos login with Google or Discord (O903): the provider buttons on the sign-in panel, the website login in the system browser, the code check and the one-time game login token
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ sociallogin_core, sociallogin ]
+  dependencies:
+    - client_chaos_login
+    - client_chaos_charselect
+  autoload: true
+  autoload-priority: 1120
+  @onLoad: init()
+  @onUnload: terminate()

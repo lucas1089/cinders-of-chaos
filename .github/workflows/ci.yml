@@ -698,6 +698,18 @@ jobs:
           g++ -std=c++17 -fsanitize=address,undefined -I "$d" server/tools/chaospairkey_server_test.cpp -lcryptopp -o "$d/chaospairkey_server_asan"
           "$d/chaospairkey_server_asan"
 
+      - name: "Game login with a one-time Google / Discord token (C++ on Crypto++; header from server src-patch 0099, O903)"
+        if: env.CI_ALL == 'true'
+        run: |
+          sudo apt-get install -y -qq libcrypto++-dev
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/chaosoauthlogin\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            server/src-patches/0099-oauth-login-token.patch > "$d/chaosoauthlogin.h"
+          g++ -std=c++17 -Wall -Wextra -I "$d" server/tools/chaosoauthlogin_test.cpp -lcryptopp -o "$d/chaosoauthlogin_test"
+          "$d/chaosoauthlogin_test"
+          g++ -std=c++17 -fsanitize=address,undefined -I "$d" server/tools/chaosoauthlogin_test.cpp -lcryptopp -o "$d/chaosoauthlogin_asan"
+          "$d/chaosoauthlogin_asan"
+
       - name: RmlUi layer input logic (C++; routing between OTUI and RmlUi, touch scroll, repaint signature; O334)
         if: env.CI_ALL == 'true'
         run: |
@@ -2326,6 +2338,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/pair_key_patch_test.py
 
+      - name: Login with Google or Discord, engine patch (src-patch 0099, O903)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/oauth_login_patch_test.py
+
       - name: Base raids with unknown monsters (patch_base_raids.py, install_all step baseraids)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_raids_test.py
@@ -2875,6 +2891,8 @@ jobs:
           java -cp /tmp/appjava com.cindersofchaos.admin.GameHealthInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/PayInfo.java android/app/src/test/java/com/cindersofchaos/admin/PayInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.PayInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/OAuthInfo.java android/app/src/test/java/com/cindersofchaos/admin/OAuthInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.OAuthInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/RealmSwapInfo.java android/app/src/test/java/com/cindersofchaos/admin/RealmSwapInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.RealmSwapInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/EngineBuildInfo.java android/app/src/test/java/com/cindersofchaos/admin/EngineBuildInfoTest.java

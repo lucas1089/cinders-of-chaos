@@ -87,6 +87,14 @@ pub fn retry(l: Lang) -> &'static str {
     }
 }
 
+/// The launcher's social login buttons (O903): `Entrar com Google` / `Sign in with Google`.
+pub fn sign_in_with(provider: &str, l: Lang) -> String {
+    match l {
+        Lang::Pt => format!("Entrar com {provider}"),
+        Lang::En => format!("Sign in with {provider}"),
+    }
+}
+
 pub fn play_anyway(l: Lang) -> &'static str {
     match l {
         Lang::Pt => "Jogar assim mesmo",

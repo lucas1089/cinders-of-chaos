@@ -263,7 +263,7 @@ check(substr_count($js, 'textContent') > 10, 'it uses textContent');
 
 // ---- wiring
 $ht = file_get_contents(__DIR__ . '/../overlay/.htaccess');
-check(strpos($ht, 'chaos_launcher_feed|chaos_botmap)') !== false, '.htaccess: the endpoint is not redirected to a clean address');
+check(strpos($ht, 'chaos_launcher_feed|chaos_botmap|chaos_oauth)') !== false, '.htaccess: the endpoint is not redirected to a clean address');
 check(strpos(file_get_contents(__DIR__ . '/../setup/router.php'), "'chaos_botmap'") !== false, 'router.php: the same');
 check(strpos(file_get_contents(__DIR__ . '/../setup/write_seo_files.php'), 'Disallow: /chaos_botmap.php') !== false
 	&& strpos(file_get_contents(__DIR__ . '/../setup/write_seo_files.php'), 'Disallow: /botmap-') !== false, 'robots.txt keeps the endpoint and the tile folder out');

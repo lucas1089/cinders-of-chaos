@@ -446,6 +446,31 @@ local function layoutPanel()
   if gb then gb:setVisible(false) end
 end
 
+-- ---------------------------------------------------------------- the social login row (O903)
+-- client_chaos_sociallogin hands the providers the website has switched on: { { key = 'google', name = 'Google' }, ... }.
+-- An empty list (or none on the site) keeps the panel as it was; otherwise one button a provider in a row under the
+-- "forgot password" link and the panel 34 pixels taller. onPick(key) runs on a click.
+local SOCIAL_ROW_H = 34
+local socialButtons = {}
+function ChaosLogin.setSocial(list, onPick)
+  for _, b in ipairs(socialButtons) do
+    if alive(b) then b:destroy() end
+  end
+  socialButtons = {}
+  if not alive(enterGame) then return end
+  local n = type(list) == 'table' and math.min(#list, 3) or 0
+  PANEL_H = 180 + (n > 0 and SOCIAL_ROW_H or 0)
+  enterGame:setHeight(PANEL_H)
+  local X0, GAP = 28, 10
+  local wd = n > 0 and math.floor((PANEL_W - 2 * X0 - (n - 1) * GAP) / n) or 0
+  for i = 1, n do
+    local p = list[i]
+    socialButtons[#socialButtons + 1] = makeButton('ChaosLoginButton', tr('Sign in with %s', p.name),
+      X0 + (i - 1) * (wd + GAP), 178, wd, 26, function() if onPick then onPick(p.key) end end, 'chaosSocial' .. p.key)
+  end
+  relayout()
+end
+
 -- ---------------------------------------------------------------- corners
 local function moveToBackground(w, parentWidget)
   moved[#moved + 1] = { w, w:getParent() }

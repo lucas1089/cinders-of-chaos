@@ -172,7 +172,7 @@ function ht_request(string $ht, array $fs, string $method, string $target): stri
 }
 $fs = array(
 	'files' => array('index.php', 'highscores.php', 'page.php', 'characterprofile.php', 'register.php', 'guilds.php', 'chaos_client_api.php',
-		'chaos_pay_webhook.php', 'chaos_outfit.php', 'config.local.php', '.env.php', '.env', '.git/config', 'tests/x.php', 'special/x.php', 'install/index.php',
+		'chaos_pay_webhook.php', 'chaos_outfit.php', 'chaos_oauth.php', 'config.local.php', '.env.php', '.env', '.git/config', 'tests/x.php', 'special/x.php', 'install/index.php',
 		'SQL/a.sql', 'engine/backups/x.php', 'updates/live/manifest.json', 'updates/x.php', 'admin/index.php', 'layouts/chaos/a.css'),
 	'dirs' => array('.git', 'tests', 'special', 'install', 'SQL', 'engine', 'engine/backups', 'updates', 'updates/live', 'admin', 'layouts', 'layouts/chaos'),
 );
@@ -195,6 +195,7 @@ $cases = array(
 	// the machine endpoints keep their .php address
 	array('GET', '/chaos_client_api.php', 'run chaos_client_api.php'),
 	array('POST', '/chaos_client_api.php', 'run chaos_client_api.php'),
+	array('GET', '/chaos_oauth.php?code=x&state=y', 'run chaos_oauth.php?code=x&state=y'),
 	array('GET', '/chaos_pay_webhook.php?psp=paypal', 'run chaos_pay_webhook.php?psp=paypal'),
 	array('POST', '/chaos_pay_webhook.php?psp=mercadopago', 'run chaos_pay_webhook.php?psp=mercadopago'),
 	array('GET', '/chaos_outfit.php?id=128', 'run chaos_outfit.php?id=128'),
@@ -270,7 +271,7 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/
 	if (preg_match('/\.(php|js)$/', $f->getFilename())) {
 		$src = (string)file_get_contents($f->getPathname());
 		// href / action / Location / site URL to a top-level .php page (the machine endpoints excepted)
-		if (preg_match_all('~(?:href=|action=|Location: |\$site \. \'/|\$base \. \'/|siteUrl \. \'/|rtrim\(\$siteUrl, \'/\'\) \. \'/)["\']?/?(?!chaos_client_api|chaos_pay_webhook|chaos_outfit)[a-z_]+\.php\b~', $src, $lm)) {
+		if (preg_match_all('~(?:href=|action=|Location: |\$site \. \'/|\$base \. \'/|siteUrl \. \'/|rtrim\(\$siteUrl, \'/\'\) \. \'/)["\']?/?(?!chaos_client_api|chaos_pay_webhook|chaos_outfit|chaos_oauth\.php)[a-z_]+\.php\b~', $src, $lm)) {
 			foreach ($lm[0] as $l) {
 				$links[] = substr($f->getPathname(), strlen($root) + 1) . ': ' . $l;
 			}
@@ -291,7 +292,7 @@ check(strpos($menuPatch, "+++ b/engine/function/menus.php") !== false && strpos(
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/overlay', FilesystemIterator::SKIP_DOTS)) as $f) {
 	if (substr($f->getFilename(), -4) === '.php' && preg_match_all('~<form[^>]*method="post"[^>]*>~i', (string)file_get_contents($f->getPathname()), $fm)) {
 		foreach ($fm[0] as $form) {
-			check(preg_match('~action="/?[a-z_]+\.php~', $form) === 0, 'POST form to a clean address: ' . $form);
+			check(preg_match('~action="/?(?!chaos_oauth\.php)[a-z_]+\.php~', $form) === 0, 'POST form to a clean address: ' . $form);
 		}
 	}
 }

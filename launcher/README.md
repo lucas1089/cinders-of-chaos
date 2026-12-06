@@ -200,6 +200,10 @@ pouco o visual pra não ficar igual": the layout is our own, built from the game
 - Look at it without Windows: build with the default features and run under `xvfb-run` (needs `libxkbcommon-x11-0` and Mesa), then take the
   root window with ImageMagick `import -window root shot.png`.
 
+## Login with Google or Discord (O903)
+
+`src/sociallogin.rs`: the launcher asks `chaos_oauth.php?a=providers` next to its feed (https only, 8 s, 16 KiB) and shows "Entrar com Google" / "Entrar com Discord" under the rail for the providers the site lists (none when the site has no keys or does not answer; main client only, live when the install is ready). A click starts the game like Play, with `CINDERS_SOCIAL=google|discord` beside the start ticket; the game (`client_chaos_sociallogin`) runs the browser login itself. The launcher never sees a password, a token or a provider secret. Tests: `sociallogin.rs` (endpoint, parse, quiet failure, the keys held equal to the Lua core), `tests/launch_ticket.rs` (the variable at start), `layout.rs` (button rectangles). Design: server/README.md "Login with Google or Discord (O903)".
+
 ## Files
 
 - `launcher.json` (beside the exe, written by `client/tools/set_launcher_config.py` from the `Services.update`
