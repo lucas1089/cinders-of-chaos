@@ -64,11 +64,15 @@ pal = ax.palette_ids(False)
 ok((36495, 'border') in pal and (36489, 'border') in pal, 'the sand beach shore pieces are palette ids')
 ok((36456, 'ground_block') in pal and (36457, 'ground') in pal, 'the deep water blocks, the ford is walkable ground')
 sys.path.insert(0, os.path.join(ax.ROOT, 'client', 'tools', 'sprites'))
-import check_pair_test as cpt  # noqa: E402
-from datspr import Dat  # noqa: E402
-syn = Dat(cpt.dat_bytes([cpt.entry(b'', [cpt.group([1])]), cpt.entry(b'', [cpt.group([0, 0], phases=2)]),
-                         cpt.entry(b'', [cpt.group([0, 3], phases=2)])], [], [], []))
-ok([ax.draws_nothing(t) for t in syn.items] == [False, True, False], 'draws_nothing: only the all-zero item')
+try:  # the dat reader needs numpy and Pillow: the checks job has neither, the art job (fx venv) runs this part
+    import check_pair_test as cpt  # noqa: E402
+    from datspr import Dat  # noqa: E402
+except ImportError as e:
+    print('areagen export: draws_nothing on a synthetic pair skipped (%s); the fx venv runs it' % e)
+else:
+    syn = Dat(cpt.dat_bytes([cpt.entry(b'', [cpt.group([1])]), cpt.entry(b'', [cpt.group([0, 0], phases=2)]),
+                             cpt.entry(b'', [cpt.group([0, 3], phases=2)])], [], [], []))
+    ok([ax.draws_nothing(t) for t in syn.items] == [False, True, False], 'draws_nothing: only the all-zero item')
 
 print('areagen export: %d checks, %d failed' % (checks, fails))
 sys.exit(1 if fails else 0)

@@ -185,6 +185,7 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_lootburst_art_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_realmwar_art.py --check   # Realm War zone particles of game_realmwar (O864)
           /tmp/fxenv/bin/python -I client/tools/gen_realmwar_art_test.py
+          /tmp/fxenv/bin/python -I server/tools/areagen_export_test.py   # the draws_nothing part reads a synthetic pair (numpy, Pillow; O879)
           /tmp/fxenv/bin/python -I client/tools/gen_pyre_art.py --check   # Pyre Oath ember ring and burn strips of game_chestaura (O518)
           /tmp/fxenv/bin/python -I client/tools/gen_lootlabel_art.py --check   # loot label plates and labelplates.lua (O562)
           /tmp/fxenv/bin/python -I client/tools/gen_toast_art.py --check  # toast icons of game_chaosnotify, Pact hourglass included (O317)
