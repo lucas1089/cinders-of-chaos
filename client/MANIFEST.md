@@ -9723,7 +9723,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 107 (O906; 2026-12-06, built here; `PAIR_ASSETS` 107, not on windows-assets yet)
+## Pair 107 (O906; 2026-12-06, built here; `PAIR_ASSETS` 107, on windows-assets 3ded57c9)
 - **What it holds**: pair 106 (dat b884ff2993dbc92f4fc572c105acc269) + the 72 items 46502-46573 of "Void lips (O906)", the 115
   ruined heaven pieces 45264-45378 redrawn in place in their craft form, and the awakened kit (effects 5354-5441, missiles 43, 47,
   52, 147-151) at 100 / 83 ms a phase. Nothing else changed.
@@ -9733,7 +9733,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `build_pair107.py live P107/Tibia.dat P107/Tibia.spr`: OK (the three live checks).
 - **Pair 107**: dat md5 f74a77062a88ed78abebb1f0c0c87dbd (16,547,863 bytes), spr md5 cc08b4a846a193021d621fc54878e570
   (2,027,697,878 bytes). The built pair lies in /var/tmp/p107 on the build machine.
-- **windows-assets**: not pushed. The archive is made as for pair 106 (tar, xz -9, split 99614720) when the owner takes it.
+- **windows-assets**: 3ded57c9 (tar of Tibia.dat and Tibia.spr, xz -9, split 99614720: three parts, 223 MB).
 - **Switch on**: `PAIR_ASSETS` 107, its dat md5 and `PAIR_VOID_LIP` = 107 in `server/tools/client_pair.py`. Tables regenerated
   (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
   `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 107', `PAIR_OUTFITS` 3761 (unchanged).
