@@ -52,6 +52,10 @@ function SR.check()
 		SR.stopping = true
 		log(name .. " found: stop requested")
 		pcall(Game.broadcastMessage, cfg.message, MESSAGE_STATUS_WARNING)
+		-- O889: the clients count the grace time down and hold still for its last seconds (server_save.lua)
+		if ChaosServerSave and ChaosServerSave.announce then
+			pcall(ChaosServerSave.announce, math.floor((cfg.graceMs or 0) / 1000), "stop")
+		end
 		if (cfg.graceMs or 0) > 0 then
 			addEvent(shutdown, cfg.graceMs)
 		else

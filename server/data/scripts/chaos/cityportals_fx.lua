@@ -52,6 +52,10 @@ function X.labelPulse()
 			if it and it:getActionId() == p.aid then
 				local title = X.titleOf(p.aid, p)
 				ChaosCombatFx.label(pos, function(player)
+					-- O889: a client that draws the place labels (game_placemarks) gets no orange text
+					if ChaosPlaceMarks and ChaosPlaceMarks.drawsLabels and ChaosPlaceMarks.drawsLabels(player) then
+						return nil
+					end
 					return C.labelOf(cfg, p.kind, function(s) return Chaos.t(player, s) end, title)
 				end, cfg.labelColor or 198)
 				n = n + 1
@@ -69,6 +73,24 @@ function labels.onThink(interval)
 	end
 	return true
 end
+-- O889: the labels of the standing portals in both languages for the client's own place labels (place_marks.lua)
+function X.placeLabels()
+	local cfg = C.cfg()
+	local out = {}
+	for _, p in pairs(X.placed) do
+		local k = cfg.kinds[p.kind]
+		if k and k.label then
+			local title = X.titleOf(p.aid, p)
+			local en = C.labelOf(cfg, p.kind, nil, title)
+			local pt = C.labelOf(cfg, p.kind, function(s)
+				return ChaosI18n and ChaosI18n.text and ChaosI18n.text("pt-BR", s) or s
+			end, title)
+			out[#out + 1] = {pos = {x = p.x, y = p.y, z = p.z}, en = en, pt = pt}
+		end
+	end
+	return out
+end
+
 labels:interval(C.cfg().labelMs or 3000)
 labels:register()
 

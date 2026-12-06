@@ -26,7 +26,15 @@ function X.pulse()
 	X.cache = X.cache or X.list()
 	local n = 0
 	for _, l in ipairs(X.cache) do
-		if ChaosCombatFx.label({x = l.x, y = l.y, z = l.z}, l.text, X.config.color) then
+		local text = l.text
+		-- O889: a client that draws the place labels (game_placemarks) gets no orange text
+		local function forViewer(player)
+			if ChaosPlaceMarks and ChaosPlaceMarks.drawsLabels and ChaosPlaceMarks.drawsLabels(player) then
+				return nil
+			end
+			return text
+		end
+		if ChaosCombatFx.label({x = l.x, y = l.y, z = l.z}, forViewer, X.config.color) then
 			n = n + 1
 		end
 	end

@@ -8078,5 +8078,32 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Protanopia (red)"] = "Protanopia (vermelho)",
   ["Tritanopia (blue)"] = "Tritanopia (azul)",
   ["Shorter hit flashes, no screen shake, still loot beams, plain deaths."] = "Flashes de golpe mais curtos, sem tremor de tela, feixes de saque parados, mortes simples.",
+  -- O889: tidy, save countdown, session recap, the options of base patch 0234
+  ["Tidy: stack items, put empty bags into one bag"] = "Arrumar: empilhar os itens e guardar as bolsas vazias numa bolsa só",
+  ["Server save in %s"] = "Salvamento do servidor em %s",
+  ["Server restart in %s"] = "Reinício do servidor em %s",
+  ["Server save in %s. Finish your fight and stand in a safe place."] = "Salvamento do servidor em %s. Termine a luta e fique num lugar seguro.",
+  ["Server save in 30 seconds. Walking stops in the last seconds."] = "Salvamento do servidor em 30 segundos. Andar fica parado nos últimos segundos.",
+  ["The server restarts in %s. Finish your fight and stand in a safe place."] = "O servidor reinicia em %s. Termine a luta e fique num lugar seguro.",
+  ["The server is saving"] = "O servidor está salvando",
+  ["The server is restarting"] = "O servidor está reiniciando",
+  ["Walking is paused for %d seconds"] = "Andar fica parado por %d segundos",
+  ["Please wait, the game comes back by itself"] = "Aguarde, o jogo volta sozinho",
+  ["Welcome back"] = "Bem-vindo de volta",
+  ["Welcome back."] = "Bem-vindo de volta.",
+  ["You were away for %s."] = "Você ficou fora por %s.",
+  ["Your last hunt"] = "Sua última hunt",
+  ["While you were away"] = "Enquanto você esteve fora",
+  ["Time hunted"] = "Tempo de hunt",
+  ["Most killed"] = "Mais abatido",
+  ["Best drop"] = "Melhor drop",
+  ["Show at login"] = "Mostrar ao entrar",
+  ["Show this summary when you log in again (also in Options > Interface)"] = "Mostrar este resumo quando você entrar de novo (também em Opções > Interface)",
+  ["Place labels and marks"] = "Nomes dos lugares e marcas",
+  ["When checked, the names of the places over teleports and portals are\nshown on the map, and a small mark over NPCs (shop, quest, travel, bank)\nand over the depot, mailbox, forge and roulette."] =
+    "Marcado, os nomes dos lugares aparecem no mapa sobre teleportes e portais,\ne uma pequena marca sobre os NPCs (loja, quest, viagem, banco)\ne sobre o depot, a caixa de correio, a forja e a roleta.",
+  ["Session recap at login"] = "Resumo da sessão ao entrar",
+  ["When checked, a small window at login shows your last hunt (time,\nexperience, loot value, kills) and what was sold on the market while\nyou were away."] =
+    "Marcado, uma pequena janela ao entrar mostra sua última hunt (tempo,\nexperiência, valor do loot, abates) e o que foi vendido no mercado\nenquanto você esteve fora.",
 }
 return ChaosLocaleStrings['pt-BR']

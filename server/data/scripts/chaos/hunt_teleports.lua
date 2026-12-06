@@ -92,6 +92,17 @@ function HT.ports()
 	return H.ports(cfg, HT.idx)
 end
 
+-- O889: the labels in both languages for the client's own place labels (place_marks.lua)
+function HT.placeLabels()
+	return H.placeLabels(cfg, HT.idx)
+end
+
+-- O889: a player whose client draws the place labels (game_placemarks) gets no monster-say label
+local function clientLabels(player)
+	local X = ChaosPlaceMarks
+	return X ~= nil and X.drawsLabels ~= nil and X.drawsLabels(player) == true
+end
+
 -- display monsters (the two in the closed cells beside each teleport): found by their spot, since the spawn file's
 -- chaoshunt attribute is not visible to Lua. Other systems ask HT.isDisplaySpot(position) in their onSpawn (the
 -- monster is not placed yet there) or HT.isDisplay(monster) later.
@@ -293,7 +304,9 @@ function float.onThink()
 		for _, entry in ipairs(list) do
 			local pos = P(entry.teleport)
 			for _, spec in ipairs(Game.getSpectators(pos, false, true, r, r, r, r) or {}) do
-				spec:say(H.label(cfg, entry, langOf(spec)), TALKTYPE_MONSTER_SAY, false, spec, pos)
+				if not clientLabels(spec) then
+					spec:say(H.label(cfg, entry, langOf(spec)), TALKTYPE_MONSTER_SAY, false, spec, pos)
+				end
 			end
 		end
 	end
@@ -302,7 +315,9 @@ function float.onThink()
 		if ret.pos then
 			local pos = P(ret.pos)
 			for _, spec in ipairs(Game.getSpectators(pos, false, true, r, r, r, r) or {}) do
-				spec:say(H.returnLabel(cfg, langOf(spec)), TALKTYPE_MONSTER_SAY, false, spec, pos)
+				if not clientLabels(spec) then
+					spec:say(H.returnLabel(cfg, langOf(spec)), TALKTYPE_MONSTER_SAY, false, spec, pos)
+				end
 			end
 		end
 	end
@@ -315,7 +330,7 @@ function float.onThink()
 				seen[key] = true
 				local pos = P(l.pos)
 				for _, spec in ipairs(Game.getSpectators(pos, false, true, r, r, r, r) or {}) do
-					for _, ll in ipairs(H.floorLabels(cfg, HT.idx, langOf(spec))) do
+					for _, ll in ipairs(clientLabels(spec) and {} or H.floorLabels(cfg, HT.idx, langOf(spec))) do
 						if H.key(ll.pos) == key then
 							spec:say(ll.text, TALKTYPE_MONSTER_SAY, false, spec, pos)
 						end
@@ -332,7 +347,7 @@ function float.onThink()
 			if a[1] then
 				local pos = P(a[1])
 				for _, spec in ipairs(Game.getSpectators(pos, false, true, a[2], a[2], a[3], a[3]) or {}) do
-					local l = H.questLabels(cfg, HT.idx, langOf(spec))[i]
+					local l = not clientLabels(spec) and H.questLabels(cfg, HT.idx, langOf(spec))[i]
 					if l then
 						spec:say(l.text, TALKTYPE_MONSTER_SAY, false, spec, pos)
 					end

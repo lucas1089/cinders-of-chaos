@@ -4,13 +4,14 @@
   "game_chestaura",
   "game_levelwings",
   "game_monkchi",
-  "game_npctradewindow"
+  "game_npctradewindow",
+  "game_savewatch"
  ],
  "counts": {
   "closed": 15,
-  "opcode": 83,
+  "opcode": 87,
   "out": 25,
-  "passive": 124,
+  "passive": 125,
   "place": 15,
   "staff": 23
  },
@@ -9555,6 +9556,25 @@
     "conquest"
    ]
   },
+  "containerTidy": {
+   "actions": [
+    "peek"
+   ],
+   "client": [
+    "game_containertidy"
+   ],
+   "dataKeys": [],
+   "files": [
+    "container_tidy.lua"
+   ],
+   "opcode": 162,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "container_tidy"
+   ]
+  },
   "cosmetics": {
    "actions": [
     "open",
@@ -11063,6 +11083,25 @@
     "pets"
    ]
   },
+  "placeMarks": {
+   "actions": [
+    "hello"
+   ],
+   "client": [
+    "game_placemarks"
+   ],
+   "dataKeys": [],
+   "files": [
+    "place_marks.lua"
+   ],
+   "opcode": 129,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "place_marks"
+   ]
+  },
   "pouches": {
    "actions": [
     "set",
@@ -11424,6 +11463,25 @@
    },
    "systems": [
     "seasonpass"
+   ]
+  },
+  "sessionRecap": {
+   "actions": [
+    "hello"
+   ],
+   "client": [
+    "game_recap"
+   ],
+   "dataKeys": [],
+   "files": [
+    "session_recap.lua"
+   ],
+   "opcode": 177,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "session_recap"
    ]
   },
   "shop": {
@@ -11866,6 +11924,25 @@
    "skipWhy": {},
    "systems": [
     "weeklychest"
+   ]
+  },
+  "worldSound": {
+   "actions": [
+    "hello"
+   ],
+   "client": [
+    "game_chaossound"
+   ],
+   "dataKeys": [],
+   "files": [
+    "worldsound.lua"
+   ],
+   "opcode": 124,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "worldsound"
    ]
   }
  },
@@ -12448,6 +12525,16 @@
    "talkactions": [
     "/conquest"
    ]
+  },
+  "container_tidy": {
+   "files": [
+    "container_tidy.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "containerTidy"
+   ],
+   "talkactions": []
   },
   "content_rewards": {
    "files": [
@@ -13713,6 +13800,16 @@
    ],
    "why": "staff command only (/pinnacle); testers are never staff"
   },
+  "place_marks": {
+   "files": [
+    "place_marks.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "placeMarks"
+   ],
+   "talkactions": []
+  },
   "player_defence": {
    "files": [
     "player_defence.lua"
@@ -14117,6 +14214,15 @@
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
+  "server_save": {
+   "files": [
+    "server_save.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
   "service_npcs": {
    "files": [
     "service_npcs.lua",
@@ -14125,6 +14231,16 @@
    "kind": "place",
    "opcodes": [],
    "place": "shop",
+   "talkactions": []
+  },
+  "session_recap": {
+   "files": [
+    "session_recap.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "sessionRecap"
+   ],
    "talkactions": []
   },
   "shadow_mute": {
@@ -14790,6 +14906,17 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "worldsound": {
+   "files": [
+    "chaos_constants.lua",
+    "worldsound.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "worldSound"
+   ],
+   "talkactions": []
   },
   "wrapchain": {
    "files": [],

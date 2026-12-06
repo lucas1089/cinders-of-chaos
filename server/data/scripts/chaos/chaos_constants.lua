@@ -2581,6 +2581,19 @@ ChaosOpcodes.statusVfx = 165
 ChaosOpcodes.spellRanks = 168
 Chaos.tables.spellRanks = "chaos_spell_ranks"
 Chaos.storage.spellRanks = 7107000
+-- Quality of life (O889; server/README.md "Place labels and marks (O889)", "Container tidy (O889)", "Server save countdown
+-- (O889)", "Session recap (O889)"). 161, 162, 175 and 177 are free in the reference server, the base client's ExtendedIds,
+-- every Chaos script and every client module (README "Opcode collision check"; tests/qol_opcodes_test.lua). No storage.
+--   placeMarks 129     place_marks.lua: client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (game_placemarks)
+--   containerTidy 162  container_tidy.lua: client -> server `peek {cid}`, server -> client `bags {cid, e}` (game_containertidy)
+--   serverSave 175     server_save.lua: server -> client `save {in, lock, kind}` / `locked {s}` / `clear {}` (game_savewatch)
+--   sessionRecap 177   session_recap.lua: client -> server `hello {on}`, server -> client `recap {...}` (game_recap);
+--                      table chaos_session_recap (server/sql/chaos_session_recap.sql)
+ChaosOpcodes.placeMarks = 129
+ChaosOpcodes.containerTidy = 162
+ChaosOpcodes.serverSave = 175
+ChaosOpcodes.sessionRecap = 177
+Chaos.tables.sessionRecap = "chaos_session_recap"
 -- Line spell quests (spellquest.lua, spellquest_core.lua, spellquest_config.lua; server/README.md "Line spell quests"): three
 -- quests per class line, 10 storages each from 7101040 (7101040 - 7101069). Quest n (1..3) base = spellQuest + 10 x (n - 1):
 -- +0 step (0 none, 1 hunt, 2 trial open, 3 done), +1 counted kills, +2 fragments, +3 pity counter, +4 trial attempts,
