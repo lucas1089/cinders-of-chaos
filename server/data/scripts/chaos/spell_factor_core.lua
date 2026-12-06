@@ -41,6 +41,54 @@ function F.forVocation(vocId, cfg, level)
 	return v or 1
 end
 
+-- a {level, factor} curve: flat below the first point, linear between points, the last value above it (a plain number is flat)
+local function curveAt(pts, level)
+	if type(pts) == "number" then
+		return pts
+	end
+	if type(pts) ~= "table" or #pts == 0 then
+		return 1
+	end
+	level = tonumber(level) or pts[#pts][1]
+	if level <= pts[1][1] then
+		return pts[1][2]
+	end
+	for i = 2, #pts do
+		local a, b = pts[i - 1], pts[i]
+		if level <= b[1] then
+			return a[2] + (b[2] - a[2]) * (level - a[1]) / (b[1] - a[1])
+		end
+	end
+	return pts[#pts][2]
+end
+F.curveAt = curveAt
+
+-- O873 (owner 2026-12-05: "Quero que a nossa tenha muitas builds, uma diversidade legal"): the spell factor. One spell of one
+-- vocation deals x this on top of the class factor (spell_factor_config.lua `bySpell`: spell id -> {[vocation id] = number or
+-- {level, factor} curve}); 1 for a spell or vocation not listed and without a spell id (a hit outside every cast context).
+-- server/tools/rotation_sim.py --spells reads the same table: it lifts the attack spells that no rotation could be built on.
+function F.spellFor(spellId, vocId, level, cfg)
+	cfg = cfg or ChaosSpellFactorConfig
+	local row = spellId and cfg and cfg.bySpell and cfg.bySpell[tonumber(spellId) or -1]
+	local pts = row and row[tonumber(vocId) or -1]
+	if not pts then
+		return 1
+	end
+	return curveAt(pts, level)
+end
+
+-- the spell factor of one damage value: the scope of F.factor (ORIGIN_SPELL damage, not healing, not a proc, not guarded) and
+-- the spell of the cast context (`spellId`, nil outside one)
+function F.bySpell(vocId, origin, combatType, spellOrigin, healingType, procActive, cfg, level, spellId)
+	if procActive or F.depth > 0 or not spellId then
+		return 1
+	end
+	if spellOrigin == nil or origin ~= spellOrigin or not combatType or combatType == 0 or combatType == healingType then
+		return 1
+	end
+	return F.spellFor(spellId, vocId, level, cfg)
+end
+
 -- O430 (2026-11-06, owner: balance the classes far from the median DPS): the extra target factor. A spell cast that hits
 -- several targets deals its damage to the first target at the class factor above and to every other target of the same cast
 -- at the class factor x the extra target factor (spell_factor_config.lua `extra`: {level, factor} points like byLevel,

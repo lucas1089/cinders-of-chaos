@@ -27,6 +27,7 @@ public final class GameHealthInfoTest {
         expect(GameHealthInfo.balanceTimerArgs("on").equals("balance-report timer on")
                 && GameHealthInfo.balanceTimerArgs("x; id").equals("balance-report timer status"), "timer args");
         expect(GameHealthInfo.balanceLastArgs().equals("balance-report last"), "last args");
+        expect(GameHealthInfo.seasonBuildsArgs().equals("season-builds --pt --notes"), "season builds args (O873)");
 
         String out = "ok=1\ndays=7\nnow=1791001800\nsince=1790398800\nonline_mean=11.7\nonline_peak=25\n"
                 + "online_peak_at=03/11 14h\nonline_busiest_hour=14\nonline_quietest_hour=5\nonline_sampled_hours=3\n"

@@ -380,7 +380,7 @@ ChaosPassiveBuildsConfig = {
 			{id = "judge", name = "Judge", kind = "area", targets = {661, 624}, fill = "hybrid",
 				text = "Divine Verdict lets Radiant Strikes judge, Dawnchain chains holy light. Price: your spells are 10% weaker."},
 			{id = "ember_brand", name = "Ember Brand", kind = "single", targets = {106}, fill = "hybrid",
-				text = "Sigil of Cinders brands one target and burns its neighbours. Price: damage that is not fire or holy is 20% weaker."},
+				text = "Sigil of Cinders brands one target and burns its neighbours. Price: damage that is not fire or holy is 15% weaker."},
 			{id = "rebuker", name = "Rebuker", kind = "tank", targets = {621}, fill = "defense",
 				text = "Radiant Rebuke: a shield blocks one hit in five and answers with a holy nova. Price: weapon hits are 10% weaker."}
 		},

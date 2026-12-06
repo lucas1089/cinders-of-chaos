@@ -146,7 +146,7 @@ function Gen.build(rows, all, cfg)
 		local parts = {}
 		for tier = 1, 2 do
 			local picks = {}
-			for pick = 1, 2 do
+			for pick = 1, #s[tier] do -- O873: Form I of an attack spell has a third pick, the element Form
 				local sp = s[tier][pick]
 				local en, pt = sp.nameEn, sp.namePt
 				need(en, pt)

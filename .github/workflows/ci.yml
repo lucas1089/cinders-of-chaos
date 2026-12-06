@@ -2285,6 +2285,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/balance_report_test.py
 
+      - name: Bottom-up build report of the season (season_balance_report_test.py; keystones under 5% of a line, spells no rotation uses, buffs of 10-20%, the top only above +25%, holdings read without Lua, texts; chaos-ctl.sh season-builds in chaos_ctl_test.py; O873)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/season_balance_report_test.py
+
       - name: Tester bots coverage table up to date, scenarios never out of scope
         if: env.CI_ALL == 'true'
         run: |
@@ -2962,6 +2966,10 @@ jobs:
           python3 -I server/tools/rotation_sim_test.py
           python3 -I server/tools/rotation_sim.py --check
           python3 -I server/tools/rotation_sim.py --ladder --check  # attack cooldowns 2, 4, 6 s ... per class
+          # build diversity (O873): every attack spell at 0.60 of its class's best by role or tagged utility in spell_viability.csv,
+          # 6+ anchors a class at 500 / 1000; 3+ named rotations a class (--check above, rotation_named.csv)
+          python3 -I server/tools/rotation_sim.py --spells --check
+          python3 -I server/tools/rotation_sim.py --variants --check
           # every attack spell of the kit and of every class is known to Auto setup, area / single rule from its shape (O157)
           python3 -I tools/ci/check_rotation_kit.py
           python3 -I tools/ci/check_rotation_kit_test.py
@@ -3085,7 +3093,13 @@ jobs:
       - name: Every attack and heal spell of every class has its Forms (O686 phase 4; check_spell_forms.py and its test, forms.csv, spell_forms_core.lua; the Form band is in spell_upgrade_model.py --check below)
         run: |
           python3 -I tools/ci/check_spell_forms.py
+          python3 -I tools/ci/check_spell_forms.py --elements
           python3 -I tools/ci/check_spell_forms_test.py
+      - name: Keystone viability (O873; keystone_model.py --check in both modes and its test, keystone_numbers.lua, keystone_balance_config.lua, data/spells/keystone_model.csv)
+        run: |
+          python3 -I server/tools/keystone_model.py --check
+          python3 -I server/tools/keystone_model.py --check --today
+          python3 -I server/tools/keystone_model_test.py
       - name: Spell awakening names and signatures (O686 phase 7; gen_awakened.py and its test hold data/spells/awakened.csv for every spell with Forms, the design's four examples, every signature inside its band by the Lua value; the Seal rates against the three models are in spell_upgrade_model.py --check below)
         run: |
           python3 -I server/tools/gen_awakened.py --check

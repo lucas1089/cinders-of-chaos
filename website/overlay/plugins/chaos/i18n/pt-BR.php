@@ -514,6 +514,15 @@ return array(
 	'No week has been scored yet. The podium appears after the Monday reset.' => 'Nenhuma semana foi pontuada ainda. O pódio aparece depois do reset de segunda-feira.',
 	// trending builds (trends.php, O409)
 	'Trending builds' => 'Builds em alta',
+	// build diversity (O873)
+	'Build diversity' => 'Diversidade de builds',
+	'How many builds each class plays. A build here is the spells a character ranked highest, the element they deal and the keystones. The fewer builds hold half of a class, the more alike its characters play. Our goal: no build holds more than two fifths of its class.' => 'Quantas builds cada classe joga. Uma build aqui é o conjunto das magias que o personagem mais evoluiu, o elemento delas e os keystones. Quanto menos builds somam metade de uma classe, mais parecido os personagens jogam. Nossa meta: nenhuma build com mais de dois quintos da classe.',
+	'Characters' => 'Personagens',
+	'Builds' => 'Builds',
+	'Most played build' => 'Build mais jogada',
+	'Builds for 50%' => 'Builds para 50%',
+	'Builds for 80%' => 'Builds para 80%',
+	'All classes (ladder)' => 'Todas as classes (ranking)',
 	'The most played builds of every class this week: keystones, share of the class and the full build code.' => 'As builds mais jogadas de cada classe nesta semana: keystones, fatia da classe e o código completo da build.',
 	'What every class plays: the passive trees of the characters active in the last 7 days (level 100 and up), grouped by the keystones they took. A build appears once at least 3 characters play it. No names are shown.' => 'O que cada classe joga: as árvores passivas dos personagens ativos nos últimos 7 dias (nível 100 ou mais), agrupadas pelas keystones escolhidas. Uma build aparece quando pelo menos 3 personagens a jogam. Nenhum nome é mostrado.',
 	'No snapshot yet. The server counts the builds once a day.' => 'Ainda não há retrato. O servidor conta as builds uma vez por dia.',

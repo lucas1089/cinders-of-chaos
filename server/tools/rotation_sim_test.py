@@ -194,7 +194,7 @@ check(R.quest_factor('Soulflay Wave', 'Necromancer', curve[0][0] - 100) == curve
       R.quest_factor('Soulflay Wave', 'Necromancer', curve[-1][0] + 500) == curve[-1][1] and
       abs(R.quest_factor('Soulflay Wave', 'Necromancer', (curve[0][0] + curve[1][0]) / 2) - (curve[0][1] + curve[1][1]) / 2) < 1e-9,
       'a factor curve is flat outside its points and linear between them')
-check(R.quest_factor('Soulflay Wave', 'Lich', 900) == sc['Soulflay Wave']['Lich'] and R.quest_factor('Keepfall', 'Mystic', 900) == 1.0,
+check(R.quest_factor('Funeral of Kings', 'Lich', 900) == sc['Funeral of Kings']['Lich'] and R.quest_factor('Keepfall', 'Mystic', 900) == 1.0,
       'a number is the factor at every level, a class that lacks the spell has 1')
 for cls, _, _ in R.CLASSES:
     q1, q3 = R.quest_gain(spells, model, cls, 1200)
@@ -206,18 +206,19 @@ check(abs(u['ult1'] - (1000 - 2 * 100) / 40.0) < 1e-9, 'the ultimate adds (hit -
 check(R.with_ultimates(None, []) is None, 'no set, no ultimate')
 
 # the class spell factor (spell_factor_config.lua): read from the server's table, applied to every spell of the class
-check(R.spell_factors() == {1: 0.99, 3: 0.93, 4: 0.99, 5: 0.64, 7: 1.01, 8: 1.05, 10: 0.74, 11: 0.94, 12: 1.14, 13: 1.15, 14: 1.06, 15: 1.07, 17: 0.9,
-                            18: 0.79, 19: 1.0, 20: 0.67, 21: 0.88, 22: 0.66, 23: 0.61, 24: 0.76, 25: 0.62},
+check(R.spell_factors() == {1: 0.99, 3: 0.692, 4: 0.99, 5: 0.665, 7: 0.642, 8: 1.05, 10: 0.734, 11: 0.762, 12: 0.867, 13: 0.866, 14: 0.99,
+                            15: 1.079, 17: 0.786, 18: 0.781, 19: 0.896, 20: 0.67, 21: 0.76, 22: 0.656, 23: 0.589, 24: 0.732, 25: 0.598},
       'the class spell factors (the end of each curve) of spell_factor_config.lua')
-check(R.spell_factor('Mystic') == 0.99 and R.spell_factor('Templar') == 0.61, 'every class has a factor since O176 (the Mystic and the Elementalist got a curve)')
-check(R.spell_factor('Thief', 300) == 0.99 and R.spell_factor('Ninja', 300) == 0.88 and R.spell_factor('Samurai', 1000) == 1.15,
+check(R.spell_factor('Mystic') == 0.99 and R.spell_factor('Templar') == 0.589, 'every class has a factor since O176 (the Mystic and the Elementalist got a curve)')
+check(R.spell_factor('Thief', 300) == 0.897 and R.spell_factor('Ninja', 300) == 0.677 and R.spell_factor('Samurai', 1000) == 0.866,
       'the Thief line has a curve since C2 (2026-10-24)')
-check(R.spell_factor('Templar', 300) == 0.57 and R.spell_factor('Templar', 5000) == 0.61, 'the level curve (O136)')
-check(abs(R.spell_factor('Templar', 35) - 0.8055555555555556) < 1e-9 and R.spell_factor('Templar', 1) == 0.6, 'the curve is linear between points')
+check(R.spell_factor('Templar', 300) == 0.528 and R.spell_factor('Templar', 5000) == 0.589, 'the level curve (O136)')
+check(abs(R.spell_factor('Templar', 35) - (0.533 + 5 / 9.0 * (0.862 - 0.533))) < 1e-9 and R.spell_factor('Templar', 1) == 0.532,
+      'the curve is linear between points')
 smite = [s for s in spells if s['name'] == 'Radiant Smite']
 t = R.prepare(smite, model, 'Templar', 300)[0].dmg
 w = R.evaluate(model[smite[0]['words']]['dmg'], R.stats('Templar', 300))
-check(abs(t - 0.57 * w) < 1e-6, 'Templar 300: Radiant Smite x0.57 in the simulation (%.1f, %.1f)' % (t, w))
+check(abs(t - 0.528 * w) < 1e-6, 'Templar 300: Radiant Smite x0.528 in the simulation (%.1f, %.1f)' % (t, w))
 
 # the rotation variants (O446): single, pack and mines next to the default, which never moves
 check(R.mine_classes(spells) == ['Ranger', 'Deadeye', 'Beastmaster', 'Thief', 'Ninja', 'Samurai'],
@@ -275,6 +276,65 @@ check(1.8 < grown_all / base_all < 2.3, 'a Warrior at 1000 deals x1.8 to x2.3 wi
 check(R.analyse(spells, model, 'Warrior', 1000)['all']['dps1'] == base_all, 'the switch is off again after the block')
 base_nec = R.analyse(spells, model, 'Necromancer', 1000)['all']['dps1']
 check(abs(caster / base_nec - 2.20) < 0.01, 'a caster line gets W on its Chaos spells (x2.20 at 1000): %.3f' % (caster / base_nec))
+
+# ---------------------------------------------------------------- O873: build diversity
+# the class factors pinned to the ones before O873, bySpell off inside, both back after
+now_mystic, now_by = R.spell_factor('Elementalist'), R.BY_SPELL
+with R.pinned_class_factors():
+    check(R.BY_SPELL is False, 'the pin turns bySpell off')
+    check(R.spell_factor('Mystic') == 0.99 and R.spell_factor('Elementalist') == 0.64,
+          'the pin reads spell_factor_before_o873.lua (Mystic 0.99, Elementalist 0.64)')
+check(R.spell_factor('Elementalist') == now_mystic and now_mystic == 0.665 and R.BY_SPELL == now_by, 'the factors and bySpell are back after the pin')
+
+
+class _S:
+    def __init__(self, i):
+        self.id = i
+
+
+def _set(ids, d1, d5, element='fire', mine=False):
+    return {'rot': [_S(i) for i in ids], 'd1': d1, 'd5': d5, 'element': element, 'mine': mine}
+
+
+dflt = _set((1, 2, 3, 4, 5), 100.0, 100.0)
+sets = [dflt,
+        _set((1, 2, 3, 4, 6), 115.0, 80.0),               # single: +15% one target, -20% groups
+        _set((1, 2, 3, 4, 7), 80.0, 115.0),               # pack
+        _set((1, 2, 8, 9, 10), 95.0, 92.0, 'ice'),        # alt: another element, 0.94 of the score
+        _set((1, 2, 3, 9, 10), 99.0, 99.0, 'fire'),       # same element, shares 3 spells
+        _set((11, 12, 13, 14, 15), 70.0, 60.0, 'earth')]  # under ALT_MIN_SHARE
+found, both = R.choose_variants(sets, 100.0, 100.0, False, default=dflt)
+check([x.id for x in found['single']['rot']] == [1, 2, 3, 4, 6], 'single: the best one target set with its price')
+check([x.id for x in found['pack']['rot']] == [1, 2, 3, 4, 7], 'pack: the best groups set with its price')
+check(found['alt'] is not None and found['alt']['element'] == 'ice' and found['alt']['kind'] == 'element',
+      'alt: another element first, kind element')
+check('alt2' not in found or found['alt2'] is None, 'no alt2 when single, pack and alt make 4 rotations')
+check(both is None, 'no set better on both counts')
+# with no single and no pack the alt2 fills the third rotation
+found2, _ = R.choose_variants([dflt, sets[3], sets[4]], 100.0, 100.0, False, default=dflt)
+check(found2['alt']['element'] == 'ice', 'alt: the ice set')
+check(found2.get('alt2') is not None and [x.id for x in found2['alt2']['rot']] == [1, 2, 3, 9, 10] and found2['alt2']['kind'] == 'anchor',
+      'alt2: the set on other anchors, kind anchor')
+# the band caps hold a variant under the class band
+found3, _ = R.choose_variants(sets, 100.0, 100.0, False, default=dflt, caps=(1.10, 1.10, 0.0, 0.0))
+check(found3['single'] is None and found3['pack'] is None, 'a cap of +10% keeps out the +15% sets')
+found4, _ = R.choose_variants(sets, 100.0, 100.0, False, default=dflt, caps=(9, 9, 0.96, 0.0))
+check(found4['alt'] is None or found4['alt']['d1'] >= 96.0, 'the low cap keeps an alt over its floor on one target')
+caps = R.band_caps('Warrior', 500)
+check(len(caps) == 4 and caps[0] > 1.0 and caps[1] > 1.0 and caps[2] < 1.0 and caps[3] < 1.0,
+      'band caps of the Warrior at 500: above and below the default (%s)' % (caps,))
+check(R.band_caps('Warrior', 500) is caps, 'the caps are kept')
+# the named rotations of the csv: 3+ a class at 500 and 1000, the best and the before rows
+named = R.read_named()
+check(named and list(named[0].keys()) == R.NAMED_HEADER, 'rotation_named.csv has its header')
+for cls, _, _ in R.CLASSES:
+    for lv in R.ROTATION_COUNT_LEVELS:
+        rows = [r for r in named if r['class'] == cls and int(r['level']) == lv]
+        n = len([r for r in rows if r['rotation'] in R.NAMED])
+        check(n >= R.ROTATION_COUNT, '%s %d: %d named rotations in the csv' % (cls, lv, n))
+        check(len([r for r in rows if r['rotation'] == 'best']) == 1 and len([r for r in rows if r['rotation'] == 'before']) == 1,
+              '%s %d: one best and one before row' % (cls, lv))
+check(R.named_text(named) == open(R.NAMED_CSV, encoding='utf-8').read(), 'named_text writes the file back byte for byte')
 
 if fails:
     for f in fails:

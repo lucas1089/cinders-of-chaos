@@ -209,6 +209,8 @@ Form I, shape, rank 10:
 | ECHO | area spells: a second hit at 55% after 1 s on the same place |
 | SHIFT:E | the spell changes element to E, with a status of that element |
 
+O873 note: every attack spell also has a third Form I choice, pick 3, a SHIFT:E to an element its class line lacks (forms.csv, 133 rows). The kind and numbers are the SHIFT row above. Form I has three choices, Form II two.
+
 Form II, capstone, rank 20:
 
 | Kind | What it does |

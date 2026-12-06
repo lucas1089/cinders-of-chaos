@@ -1924,6 +1924,8 @@ The aura check (Scarlet Glimmer, look 712) is in server/README.md "Exclusives".
 
 ### Weak keystones re-measured (O452, 2026-11-10)
 
+O873 note: Sigil of Cinders now costs x0.85 on damage that is not fire or holy (x0.80 when measured here). The keystone model (`server/tools/keystone_model.py`, `keystone_model.csv`) reads these O452 rows as measured; the measured Elementalist Sigil row is left out there, it was taken at x0.80.
+
 The build audit named five keystone choices that pay a price for no gain. Measured on the real local server, tuned where numbers or one rule could
 do it. Goal: against the same class and level with its default Recommended build (the first role of `passive_builds_config.lua`), a keystone build
 gains +8% to +25% in its specialty and keeps its price; never above +40%. Owner decisions of 2026-11-09 kept: the Hollow Palm stays as it is, a
@@ -5469,3 +5471,23 @@ the local test server: an idle Demon of 10,000,000 health next to a bot of level
 (71 of the tier 111): Juggernaut 3,985 (0.66), Warrior 3,453 (0.57), Mystic 362 control 1,910. After (`spell_scaling_config.lua` `weaponElement` 1): 4,571 (0.75),
 3,869 (0.64), 1,898. Spells of the Juggernaut 2,060 to 2,580 a second. Without the Demon's 25% the Juggernaut is 6,095 against the median 6,065 and the model's 6,653.
 Cause and method: server/README.md "Weapon element in the spell attack (O679)".
+
+## Build diversity (O873, owner 2026-12-05; computed, not measured)
+
+Owner: "Quero que a nossa tenha muitas builds, uma diversidade legal." Every number below is the simulator's (`rotation_sim.py`):
+the standing dummies, no tree, no gear, no auto attack. Nothing was run live.
+
+- **Viability** (`rotation_sim.py --spells`, `--spells --check` in CI). At 100 / 500 / 1000 each attack spell deals, on its own
+  cooldown, at least 0.60 of the class's best spell on 1 target or on 5 targets, or `spell_viability.csv` tags it utility with a
+  reason. A class holds 6+ such spells at 500 and 1000. Viable attack spells at 1000, all classes: 128 before, 209 after (the
+  table per class: server/README.md "Build diversity (O873)").
+- **The lift**: `spell_factor_config.lua` `bySpell[spell id][vocation]`, a level curve of factors 1.00 to 2.71 on 60 spells. The
+  class curves `byLevel` were refit so each class keeps its best-set score. `class_dps_measured.csv` is not re-measured: the class
+  model computes the round steps with the factors of before (`spell_factor_before_o873.lua`, `rotation_sim.pinned_class_factors`),
+  so every balance model keeps its numbers.
+- **Named rotations**: `rotation_named.csv` (`rotation_sim.py --write`, run twice after a factor change) holds per class at
+  100 / 500 / 1000 the default, single, pack, alt and alt2 sets with their damage per second on 1 and 5 targets, the `best` set and
+  the `before` snapshot. `class_dps_model.py` moves the spell part of the class's model number by rotation / default and holds each
+  named rotation inside the band on its count (an alt at most 40% under the median on its weaker count).
+- **The default rows moved**: the lifted spells change some default sets, so `rotation_default_digest.txt` was written again
+  (`--write-digest`). The variant rules hold as before (`--variants --check`).

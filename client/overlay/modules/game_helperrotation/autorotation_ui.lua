@@ -234,7 +234,7 @@ function U.setAutoUpdate(on)
   savePrefs(p)
 end
 
--- the rotation variant this character chose (O446): 'default', 'single', 'pack' or 'mines'; kept per character with the
+-- the rotation variant this character chose (O446): 'default', 'single', 'pack', 'alt', 'alt2' (O873) or 'mines'; kept per character with the
 -- other choices of this node, the default until the player picks one
 function U.getVariant()
   return A.variantName(prefs().variant)

@@ -552,14 +552,15 @@ def form_problems(rows=None, band=None):
             bad.append('%s: %+.1f%% in the situation it is for (%s), at most %+.0f%%' % (where, sit * 100, r['situation'], b['best'] * 100))
         if g1 < b['utilityBelow'] and g5 < b['utilityBelow'] and not r['utility']:
             bad.append('%s: %+.1f%% on one and %+.1f%% on five and no utility named (spell_forms_core.lua `utility`)' % (where, g1 * 100, g5 * 100))
-    # a Form is not better than its twin on both counts (unless the twin names a utility)
+    # a Form is not better than its twin on both counts (unless the twin names a utility); O873: Form I of an attack spell has three
+    # picks (the element Form is pick 3), every two of them are twins
     by = {}
     for r in rows:
         by.setdefault((r['id'], r['tier']), []).append(r)
-    for (sid, tier), pair in sorted(by.items()):
-        if len(pair) != 2:
+    for (sid, tier), group in sorted(by.items()):
+        if len(group) < 2:
             continue
-        for a, c in ((pair[0], pair[1]), (pair[1], pair[0])):
+        for a, c in [(x, y) for x in group for y in group if x is not y]:
             if a['g1'] - c['g1'] > b['twinGap'] and a['g5'] - c['g5'] > b['twinGap'] and not c['utility']:
                 bad.append('%s (%d) Form %s: %s (%+.1f%% / %+.1f%%) beats its twin %s (%+.1f%% / %+.1f%%) on both counts' % (
                     a['name'], sid, 'I' if tier == 1 else 'II', a['kind'], (a['g1'] - 1) * 100, (a['g5'] - 1) * 100, c['kind'],

@@ -3941,6 +3941,12 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Mines: throws Seeker Mine every 6 s and lets its fuse set it off, with the best attack spells around it. For builds that lay mines. The burst comes up to 9 s late and a pack that keeps moving costs a third of the mine damage."] = "Minas: lança a Seeker Mine a cada 6 s e deixa o pavio detoná-la, com as melhores magias de ataque ao redor. Para builds que plantam minas. A explosão vem até 9 s depois e um grupo que não para custa um terço do dano da mina.",
   ["Default: the balanced list, good on one target and on groups."] = "Padrão: a lista equilibrada, boa em um alvo e em grupos.",
   ["Rotation variant: %s."] = "Variante da rotação: %s.",
+  -- Auto rotation alternatives (O873): the third and fourth named rotations
+  ["Alternative"] = "Alternativa",
+  ["Alternative 2"] = "Alternativa 2",
+  ["%s: bosses %+d%%, groups %+d%%"] = "%s: chefes %+d%%, grupos %+d%%",
+  ["Other spells: bosses %+d%%, groups %+d%%"] = "Outras magias: chefes %+d%%, grupos %+d%%",
+  ["Alternative: another build of your class, on another element or on other spells, close to the default in damage. Use it to play your class another way or for monsters that resist your element."] = "Alternativa: outra build da sua classe, em outro elemento ou com outras magias, perto da padrão em dano. Use para jogar sua classe de outro jeito ou contra monstros que resistem ao seu elemento.",
   ["Timers: %d buffs."] = "Timers: %d buffs.",
   -- base game_helper window (mods/game_helper, base patch 0105: the compact window): the sidebar, the Tools tab, the
   -- Settings tab and the Alarm Settings window
@@ -4750,7 +4756,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Mystic, Necromancer and Templar lines: your vigils reserve 30% less, reach 3 sqm farther and give your party members 20% more of every effect. Your own damage is 10% less."] = "Linhas Mystic, Necromancer e Templar: suas vigils reservam 30% menos, alcançam 3 sqm a mais e dão 20% a mais de cada efeito aos membros do seu grupo. Seu próprio dano é 10% menor.",
   ["Warrior, Monk and Templar lines: your vigils reserve maximum health instead of mana, at 60% of their share. They work on you alone, 50% stronger. No effect next to Hollow Vessel."] = "Linhas Warrior, Monk e Templar: suas vigils reservam vida máxima em vez de mana, com 60% da parte delas. Funcionam só em você, 50% mais fortes. Sem efeito ao lado do Hollow Vessel.",
   ["Ranger and Thief lines: 2 more traps and 3 more mines may be out at once; they arm in 50% of the time and hit 25% harder. Your other hits (weapon, spells; not damage over time) are 15% less."] = "Linhas Ranger e Thief: 2 armadilhas e 3 minas a mais podem estar ativas ao mesmo tempo; elas armam em 50% do tempo e acertam 25% mais forte. Seus outros golpes (arma, magias; não dano ao longo do tempo) são 15% menores.",
-  ["Mystic and Templar lines: fire and holy spell hits ignite (15% of the hit over 4 s). A spell that hits one enemy brands it for 8 s: every second the sigil burns enemies within 1 sqm for 5% of that hit and jumps on when its bearer dies; ignited monsters spread the burn to 2 more when they die. Damage that is not fire or holy is 20% less."] = "Linhas Mystic e Templar: golpes de magia de fogo e sagrado incendeiam (15% do golpe em 4 s). Uma magia que acerta um só inimigo o marca por 8 s: a cada segundo o sigilo queima inimigos a até 1 sqm com 5% desse golpe e salta adiante quando o portador morre; monstros incendiados espalham a queimadura para mais 2 quando morrem. Dano que não é de fogo nem sagrado é 20% menor.",
+  ["Mystic and Templar lines: fire and holy spell hits ignite (15% of the hit over 4 s). A spell that hits one enemy brands it for 8 s: every second the sigil burns enemies within 1 sqm for 5% of that hit and jumps on when its bearer dies; ignited monsters spread the burn to 2 more when they die. Damage that is not fire or holy is 15% less."] = "Linhas Mystic e Templar: golpes de magia de fogo e sagrado incendeiam (15% do golpe em 4 s). Uma magia que acerta um só inimigo o marca por 8 s: a cada segundo o sigilo queima inimigos a até 1 sqm com 5% desse golpe e salta adiante quando o portador morre; monstros incendiados espalham a queimadura para mais 2 quando morrem. Dano que não é de fogo nem sagrado é 15% menor.",
   ["Thief line: a monster that dies with your poison on it spreads it to 3 monsters within 2 sqm (5 ticks of its last tick). Spread poison spreads again, up to 4 deep. Your weapon hits deal 10% less."] = "Linha Thief: um monstro que morre com o seu veneno espalha-o para 3 monstros a até 2 sqm (5 ticks do último tick). Veneno espalhado se espalha de novo, até 4 de profundidade. Seus golpes de arma causam 10% menos.",
   ["Warrior and Templar lines. Out of a protection zone and in a fight, enemies within 2 sqm take 4% of your maximum health as fire damage every second. You burn for 2.5% of your maximum health a second (never lethal; your fire absorbs count) and regenerate 2% of it a second. Your other damage is 25% less."] = "Linhas Warrior e Templar. Fora de uma zona de proteção e em luta, inimigos a até 2 sqm sofrem 4% da sua vida máxima como dano de fogo por segundo. Você queima 2,5% da sua vida máxima por segundo (nunca letal; suas absorções de fogo contam) e regenera 2% dela por segundo. Seu outro dano é 25% menor.",
   ["Every line but the Monk's. With no weapon in your hands (a shield is fine) your fists hit with the Monk's fist attack (40 + level / 40, at most 60) and your best melee skill, +36% damage. The Thief line's strike spells keep their weapon attack."] = "Todas as linhas menos a do Monk. Sem arma nas mãos (escudo pode), seus punhos acertam com o ataque de punho do Monk (40 + nível / 40, no máximo 60) e sua melhor habilidade corpo a corpo, +36% de dano. Os golpes de feitiço da linha Thief mantêm o ataque da arma.",
@@ -7676,6 +7682,11 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Fire Ascension"] = "Ascensão de Fogo",
   ["Weakest Ascension"] = "Ascensão de Elo Fraco",
   ["Ice Shift"] = "Mudança de Gelo",
+  ["Fire Shift"] = "Mudança de Fogo",
+  ["Energy Shift"] = "Mudança de Energia",
+  ["Death Shift"] = "Mudança de Morte",
+  -- O873: the element Form button of the Upgrades tab (game_spellranks)
+  ["The element Form: a third Form I that changes the element of the spell."] = "A Forma de elemento: uma terceira Forma I que muda o elemento da magia.",
   -- spell combos (O686 phase 6): the name over the target, server/data/scripts/chaos/spell_combos_config.lua rows (tests/spell_combos_test.lua holds them equal)
   ["Steam Burst"] = "Explosão de Vapor",
   ["Thermal Shock"] = "Choque Térmico",

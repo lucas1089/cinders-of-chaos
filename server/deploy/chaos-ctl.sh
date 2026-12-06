@@ -61,6 +61,11 @@
 #   balance-report timer on|off|status
 #                               installs (from the repo) and enables chaos-balance.service / .timer, disables it, or
 #                               key=value lines (timer_installed, timer_enabled, timer_active, dir) and "@saved" names
+#   season-builds [--pt] [--json] [--notes]
+#                               the bottom-up season balance of builds (O873, server/README.md "Build diversity (O873)"):
+#                               keystones under 5% of their line in the newest build snapshot with a +10..+20% suggestion,
+#                               the most played ones (touched only above +25% in tools/keystone_model.py), attack spells
+#                               no named rotation uses, builds per line; --notes adds a patch notes draft. Read-only
 #   broadcast TEXT              a message to everyone online     (remote.cmd, server/README.md "Remote admin commands")
 #   kick NAME | open | close    kick one character / let players log in / close the server for login
 #   catalog ACTOR               the admin panel's catalog (all actions and their parameters) for the admin character ACTOR
@@ -1819,6 +1824,34 @@ case $cmd in
         fi
         ;;
     esac
+    ;;
+  season-builds)
+    # the bottom-up season balance of builds (O873 item 8, server/tools/season_balance_report.py): keystones under 5% of
+    # their line (the newest chaos_build_trends snapshot) with a +10..+20% suggestion, the most played ones (touched only
+    # above +25% in the keystone model), the attack spells no named rotation uses, the diversity per line. Read-only on
+    # the database: the SQL comes from the script and holds no argument; counts and shares only.
+    spy="$REPO/server/tools/season_balance_report.py"
+    [ -r "$spy" ] || die "no $spy"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    SARGS=()
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --pt) SARGS+=(--pt) ;;
+        --json) SARGS+=(--json) ;;
+        --notes) SARGS+=(--notes) ;;
+        *) die "season-builds [--pt] [--json] [--notes]" ;;
+      esac
+      shift
+    done
+    ssql=$(python3 -I "$spy" sql) || die "the query could not be built"
+    sbrc=0
+    srows=$(mysql_q - <<< "$ssql" 2>&1) || sbrc=$?
+    if [ "$sbrc" -ne 0 ]; then
+      case $srows in *"doesn't exist"*) serr=no-table ;; *) serr=database ;; esac
+      python3 -I "$spy" report ${SARGS[@]+"${SARGS[@]}"} --error "$serr"
+      exit 1
+    fi
+    printf '%s\n' "$srows" | python3 -I "$spy" report ${SARGS[@]+"${SARGS[@]}"}
     ;;
   feedback)
     # players' bug reports and suggestions (chaos_reports, reason bug) as plain text for the owner and for Claude.

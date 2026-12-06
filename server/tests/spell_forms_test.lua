@@ -312,7 +312,12 @@ do
 	ok(F.decide(st, 2, 2, cfg).free, "the first Form II pick is free")
 	ok(F.decide(st, 1, 1, cfg).noop, "the same pick again is a no-op")
 	eq(F.decide(st, 3, 1, cfg).why, "tier", "bad tier")
-	eq(F.decide(st, 1, 3, cfg).why, "pick", "bad pick")
+	eq(F.decide(st, 1, 4, cfg).why, "pick", "bad pick")
+	-- O873: Form I has a third pick (the element Form), Form II two; a fraction is no pick
+	eq(F.decide(st, 1, 3, cfg).why, "paid", "Form I pick 3 is a pick")
+	eq(F.decide(st, 2, 3, cfg).why, "pick", "Form II has no pick 3")
+	eq(F.decide(st, 1, 1.5, cfg).why, "pick", "a fraction is no pick")
+	eq(F.decide(st, 1, "2", cfg).why, "pick", "a text is no pick")
 	d = F.decide(st, 1, 2, cfg)
 	ok(d.ok and not d.free and d.price == 150000, "a change at level 1000 costs 150,000 gold")
 	st.level = 20
@@ -361,7 +366,29 @@ do
 		end
 	end
 	eq(n, 149, "149 spells have Forms")
-	eq(rowsN, 596, "596 rows")
+	eq(rowsN, 596, "596 rows of picks 1 and 2")
+	-- O873: every attack spell has a third Form I, the element Form (a SHIFT to another element); a heal spell and Form II have none
+	local third = 0
+	for _, s in pairs(rows or {}) do
+		local sp = s[1][3]
+		if s.heal then
+			ok(sp == nil, s.name .. ": a heal spell has no element Form")
+		else
+			ok(sp and sp.kind == "SHIFT" and sp.element and sp.element ~= s.element, s.name .. ": the element Form is a SHIFT to another element")
+			ok(sp and sp.row.kind ~= s[1][1].row.kind and sp.row.kind ~= s[1][2].row.kind, s.name .. ": the element Form is a third kind")
+			if sp then
+				third = third + 1
+				local g1, g5 = F.gain(sp, 1, 1), F.gain(sp, 5, 1)
+				ok(g1 >= 0.95 - 1e-9 and g1 <= 1.08 + 1e-9 and g5 >= 0.95 - 1e-9 and g5 <= 1.12 + 1e-9, s.name .. ": the element Form in band")
+			end
+		end
+		ok(s[2][3] == nil, s.name .. ": Form II has no pick 3")
+	end
+	eq(third, 133, "133 attack spells have an element Form")
+	ok(not FormsLib.parse("id,spell,tier,pick,role,element,kind,over,name_en,name_pt\n9,X,II,3,damage,fire,SHIFT:ice,,A,B\n"),
+		"a Form II pick 3 does not parse")
+	ok(not FormsLib.parse("id,spell,tier,pick,role,element,kind,over,name_en,name_pt\n9,X,I,4,damage,fire,SHIFT:ice,,A,B\n"),
+		"a Form I pick 4 does not parse")
 	-- every row sits in the model band (docs/SPELL_UPGRADES.md 2.1): one target -5..+8%, five targets -5..+12%
 	for id, s in pairs(rows or {}) do
 		for tier = 1, 2 do
@@ -530,7 +557,7 @@ end
 FE.setTable({
 	[200] = {id = 200, name = "Bolt", heal = false, element = "fire", [1] = {row(1, 1, "SPLIT"), row(1, 2, "SHIFT:ice")},
 		[2] = {row(2, 1, "TWIN"), row(2, 2, "ASCEND:holy")}},
-	[201] = {id = 201, name = "Wave", heal = false, element = "ice", [1] = {row(1, 1, "REND"), row(1, 2, "CHAIN")},
+	[201] = {id = 201, name = "Wave", heal = false, element = "ice", [1] = {row(1, 1, "REND"), row(1, 2, "CHAIN"), row(1, 3, "SHIFT:fire")},
 		[2] = {row(2, 1, "SIPHON"), row(2, 2, "AFTERMATH")}},
 	[208] = {id = 208, name = "Mend", heal = true, [1] = {row(1, 1, "RIPPLE"), row(1, 2, "WARD")},
 		[2] = {row(2, 1, "SECONDWIND"), row(2, 2, "LINK")}},
@@ -910,6 +937,15 @@ do
 	-- unknown spell, bad input
 	ok(not FE.pick(p, 999, 1, 1).ok, "an unknown spell")
 	ok(not FE.pick(p, 200, 1, 7).ok, "a bad pick")
+	-- O873: the element Form (Form I pick 3) is picked like the others when the spell has it, refused when it has not
+	ok(not FE.pick(p, 200, 1, 3).ok, "O873: no element Form on a spell without one")
+	setPacked(p, 201, 10, 0, 0)
+	r = FE.pick(p, 201, 1, 3)
+	ok(r.ok and r.f1 == 3 and r.why == "first", "O873: the element Form is picked, the first pick free")
+	eq(select(2, P.unpack(p:getStorageValue(k.rankBase + 201))), 3, "O873: pick 3 is stored in bits 5-6")
+	local act = FE.active(p, 201)
+	ok(#act == 1 and act[1].kind == "SHIFT" and act[1].element == "fire", "O873: the element Form acts")
+	ok(not FE.pick(p, 201, 2, 3).ok, "O873: Form II has no pick 3")
 	-- the message
 	sent = {}
 	ok(FE.receive(p, {action = "pick", data = {spell = 200, tier = 1, pick = 1}}), "the message is answered")

@@ -125,6 +125,18 @@ SpellUpgrades < UIWidget
     font: verdana-11px-rounded
     color: #e8b84a
 
+  // O873: the element Form, Form I pick 3 of an attack spell, on the title row (its sentence is the tooltip)
+  SpellFormButton
+    id: form1c
+    anchors.top: form1Title.top
+    anchors.right: parent.right
+    margin-top: -3
+    width: 130
+    height: 18
+    visible: false
+    $mobile:
+      height: 18
+
   SpellFormButton
     id: form1a
     anchors.top: form1Title.bottom

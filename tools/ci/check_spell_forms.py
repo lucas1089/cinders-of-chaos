@@ -2,22 +2,24 @@
 """Every attack and heal spell of every class has its Forms (O686 phase 4, docs/SPELL_UPGRADES.md section 2).
 
 server/data/spells/forms.csv has one row per spell id, tier (I at rank 10, II at rank 20) and pick (1, 2): two Form I and two Form II
-for every attack and healing spell of server/data/spells/chaos/spells_chaos.xml and stock_spells.csv, once for the spell however
+for every attack and healing spell (O873: and a third Form I, pick 3, on every attack spell: the element Form SHIFT:E) of server/data/spells/chaos/spells_chaos.xml and stock_spells.csv, once for the spell however
 many classes share it. Columns: id, spell, tier, pick, role (damage | heal), element (the spell's own, empty when it has none),
 kind, over (overrides `key=number;key=number` of the kind's numbers in server/data/scripts/chaos/spell_forms_core.lua),
 name_en, name_pt.
 
 Checks:
- - every attack / healing spell with a class has exactly the four rows, no row for another spell, the name and the role match;
+ - every attack / healing spell with a class has exactly the four rows (an attack spell five: Form I pick 3 is a SHIFT, O873), no row for another spell, the name and the role match;
  - every kind is legal for its tier and role (the lists are read from spell_forms_core.lua: no second copy to drift), the two kinds of a
    tier differ, a conversion (SHIFT:E, ASCEND:E) names an element other than the spell's own, ASCEND:weakest only on tier II;
  - every override key exists in the kind's numbers;
  - an English and a pt-BR name on every row;
  - the element column equals the one of the client spell list (spelldata.lua) when it has one;
- - the Form tables of docs/SPELL_UPGRADES.md 2.5 (the rows the design wrote) are in the csv word for word.
+ - the Form tables of docs/SPELL_UPGRADES.md 2.5 (the rows the design wrote) are in the csv word for word (picks 1 and 2);
+ - O873: every class line has a second element by its element Forms: at least two elements among the spells' own and their pick 3 shifts.
 
     python3 -I tools/ci/check_spell_forms.py            # the check (CI)
     python3 -I tools/ci/check_spell_forms.py --table    # rows per class
+    python3 -I tools/ci/check_spell_forms.py --elements # the elements of every class: the spells' own and the element Forms (O873)
 """
 import csv
 import os
@@ -140,7 +142,7 @@ def problems(rows, spells, elements, lists, numbers, doc=None):
                 bad.append('%s: the name is %s' % (where, r['spell']))
             if r['role'] != ('heal' if heal else 'damage'):
                 bad.append('%s: the role is %s' % (where, r['role']))
-            if r['tier'] not in ('I', 'II') or r['pick'] not in ('1', '2'):
+            if r['tier'] not in ('I', 'II') or r['pick'] not in (('1', '2', '3') if r['tier'] == 'I' and not heal else ('1', '2')):
                 bad.append('%s: bad tier or pick' % where)
                 continue
             key = (r['tier'], r['pick'])
@@ -172,6 +174,14 @@ def problems(rows, spells, elements, lists, numbers, doc=None):
                 bad.append('%s (%d): Form %s needs picks 1 and 2' % (s['name'], sid, tier))
             elif a['kind'] == b['kind']:
                 bad.append('%s (%d): the two Form %s are both %s' % (s['name'], sid, tier, a['kind']))
+        if not heal:
+            c = seen.get(('I', '3'))
+            if not c:
+                bad.append('%s (%d): no element Form (Form I pick 3, O873)' % (s['name'], sid))
+            elif not c['kind'].startswith('SHIFT:'):
+                bad.append('%s (%d): Form I pick 3 is %s, the element Form is a SHIFT (O873)' % (s['name'], sid, c['kind']))
+            elif c['kind'] in (seen.get(('I', '1'), {}).get('kind'), seen.get(('I', '2'), {}).get('kind')):
+                bad.append('%s (%d): Form I pick 3 repeats %s' % (s['name'], sid, c['kind']))
     if doc:
         names = {s['name']: sid for sid, s in spells.items()}
         for name, kinds in sorted(doc.items()):
@@ -179,10 +189,37 @@ def problems(rows, spells, elements, lists, numbers, doc=None):
             if sid is None:
                 bad.append('docs 2.5 names %s: not a spell of a class' % name)
                 continue
-            have = {(r['tier'], r['pick']): r['kind'] for r in by_spell.get(sid, [])}
+            have = {(r['tier'], r['pick']): r['kind'] for r in by_spell.get(sid, []) if r['pick'] in ('1', '2')}
             want = {('I', '1'): kinds[0], ('I', '2'): kinds[1], ('II', '1'): kinds[2], ('II', '2'): kinds[3]}
             if have != want:
                 bad.append('%s: forms.csv %s differs from docs 2.5 %s' % (name, [have.get(k) for k in sorted(want)], [want[k] for k in sorted(want)]))
+    return bad
+
+
+def class_elements(rows, spells):
+    """{class: (own elements, element Form elements)} of the attack spells of every class (O873: a second element per class)"""
+    own, shift = {c: set() for c, _, _ in R.CLASSES}, {c: set() for c, _, _ in R.CLASSES}
+    for r in rows:
+        s = spells.get(int(r['id']))
+        if not s or s['group'] != 'attack':
+            continue
+        for v in s['vocations']:
+            if v not in own:
+                continue
+            if r['element']:
+                own[v].add(r['element'])
+            if r['tier'] == 'I' and r['pick'] == '3':
+                shift[v].add(parse_kind(r['kind'])[1])
+    return {c: (own[c], shift[c]) for c in own}
+
+
+def element_problems(rows, spells):
+    bad = []
+    for cls, (own, shift) in sorted(class_elements(rows, spells).items()):
+        if not own and not shift:
+            continue
+        if len(own | shift) < 2 or not (shift - own) and len(own) < 2:
+            bad.append('%s: one element only (%s); an element Form gives a class a second one (O873)' % (cls, ', '.join(sorted(own | shift))))
     return bad
 
 
@@ -204,7 +241,10 @@ def main(argv):
         n = per_class(spells)
         for cls, line, _ in R.CLASSES:
             print('%-13s %-12s %3d spells %4d Form rows' % (cls, line, n[cls], 4 * n[cls]))
-    bad = problems(rows, spells, spell_elements(), lists, numbers, doc_rows())
+    if '--elements' in argv:
+        for cls, (own, shift) in class_elements(rows, spells).items():
+            print('%-13s own %-36s element Forms %s' % (cls, ', '.join(sorted(own)), ', '.join(sorted(shift))))
+    bad = problems(rows, spells, spell_elements(), lists, numbers, doc_rows()) + element_problems(rows, spells)
     for b in bad:
         print('FAIL', b)
     if bad:

@@ -155,10 +155,70 @@ function BT.characters(now)
 	return chars
 end
 
+-- ---------------------------------------------------------------- build diversity (O873)
+-- the packed spell states of the characters: {[player id] = {[spell id] = value}} (the spell ranks block Chaos.storage.spellRanks + id)
+function BT.spellStates(ids)
+	local dv = C().diversity or {}
+	local base = Chaos.storage and Chaos.storage.spellRanks
+	local out, chunk = {}, dv.storageChunk or 500
+	if not base then
+		return out
+	end
+	for i = 1, #ids, chunk do
+		local part = {}
+		for k = i, math.min(#ids, i + chunk - 1) do
+			part[#part + 1] = string.format("%d", ids[k])
+		end
+		local rows = Chaos.select(string.format("SELECT `player_id`, `key`, `value` FROM `player_storage` WHERE `player_id` IN (%s) " ..
+			"AND `key` >= %d AND `key` < %d AND `value` > 0", table.concat(part, ","), base, base + 500),
+			{{"player_id", "n"}, {"key", "n"}, {"value", "n"}})
+		for _, r in ipairs(rows) do
+			local s = out[r.player_id] or {}
+			out[r.player_id] = s
+			s[r.key - base] = r.value
+		end
+	end
+	return out
+end
+
+-- the build of every counted character (rotation + element + keystones) and the counts per class and on the ladder (class 0)
+function BT.diversity(chars, now)
+	local cfg, dv = C(), C().diversity
+	if not dv then
+		return 0
+	end
+	local ids = {}
+	for i, ch in ipairs(chars) do
+		ids[i] = ch.id
+	end
+	local states = BT.spellStates(ids)
+	local SF = ChaosSpellForms
+	local forms = SF and SF.table and SF.table() or {}
+	local rc = (ChaosSpellRanksConfig and ChaosSpellRanksConfig.forms) or {}
+	local opts = {n = dv.rotationSpells or 5, rank1 = rc.rank1, rank2 = rc.rank2}
+	local list = {}
+	for _, ch in ipairs(chars) do
+		list[#list + 1] = {class = ch.class, key = K.buildKey(K.rotation(states[ch.id], forms, opts), ch.flags)}
+	end
+	local counts = K.diversity(list)
+	db.query(K.diversitySchemaSql(dv.table))
+	local rows = 0
+	for class, d in pairs(counts) do
+		db.query(string.format("INSERT INTO `%s` (`snapshot`, `class_base`, `class_name`, `total`, `builds`, `top_share`, `n50`, " ..
+			"`n80`) VALUES (%d, %d, %s, %d, %d, %d, %d, %d) ON DUPLICATE KEY UPDATE `total` = VALUES(`total`)", dv.table, now, class,
+			db.escapeString(class == 0 and "" or groupName(class)), d.total, d.builds, d.topShare, d.n50, d.n80))
+		rows = rows + 1
+	end
+	db.asyncQuery(string.format("DELETE FROM `%s` WHERE `snapshot` < %d", dv.table, now - (cfg.keepDays or 30) * 86400))
+	return rows
+end
+
 function BT.snapshot(now)
 	local cfg = C()
 	now = now or os.time()
-	local grouped = K.group(BT.characters(now), cfg)
+	local chars = BT.characters(now)
+	try("diversity", BT.diversity, chars, now)
+	local grouped = K.group(chars, cfg)
 	db.query(K.schemaSql(cfg.table))
 	local rows = 0
 	for base, cl in pairs(grouped) do
@@ -262,6 +322,9 @@ end
 local startup = GlobalEvent("ChaosBuildTrendsStartup")
 function startup.onStartup()
 	try("table", function() db.query(K.schemaSql(C().table)) end)
+	if C().diversity then
+		try("diversity table", function() db.query(K.diversitySchemaSql(C().diversity.table)) end)
+	end
 	addEvent(function()
 		try("check", check)
 	end, (C().startDelaySeconds or 120) * 1000)

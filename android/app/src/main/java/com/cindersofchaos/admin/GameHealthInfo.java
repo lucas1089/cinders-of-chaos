@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Saúde do jogo (O397) and Relatório de equilíbrio (O398): the command lines of the cards and the reading of
+ * Saúde do jogo (O397), Relatório de equilíbrio (O398) and Builds da temporada (O873): the command lines of the cards and the reading of
  * chaos-ctl.sh game-health --kv (key=value lines of server/tools/game_health.py). Pure Java, no Android classes, tested
  * by GameHealthInfoTest on a plain JVM. Counts of 1 to 4 characters come as "<5" (SMALL here).
  * server/README.md "Game health panel (O397)", "Season balance report (O398)".
@@ -108,6 +108,11 @@ final class GameHealthInfo {
     /** The daily timer that writes the report when a season ends: on, off or status. */
     static String balanceTimerArgs(String what) {
         return "balance-report timer " + (what.equals("on") || what.equals("off") ? what : "status");
+    }
+
+    /** The bottom-up build report of the season (O873): keystones under 5%, unused spells, notes draft in Portuguese. */
+    static String seasonBuildsArgs() {
+        return "season-builds --pt --notes";
     }
 
     static long count(String s) {

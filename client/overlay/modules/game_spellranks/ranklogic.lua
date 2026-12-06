@@ -1,11 +1,11 @@
 -- Pure logic of the spell upgrades client (O686 phase 5): no UI calls, tested by ranklogic_test.lua (client loop).
 -- Server: server/data/scripts/chaos/spell_ranks.lua and spell_forms.lua, extended opcode 168 (JSON {action, data}).
 --   client -> server  open {}                     (the state and the Form picks; rate limited by the server to one per 2 s)
---                     pick {spell, tier, pick}    (tier 1 or 2, pick 1 or 2)
+--                     pick {spell, tier, pick}    (tier 1 or 2, pick 1 or 2; O873: Form I pick 3, the element Form)
 --   server -> client  state {on, v, s = [[spell id, rank, SP into the rank, SP the next rank costs (0 at the top)], ...],
 --                            ms = {f1, f2, aw, sl, nx}}   (O752 spell path milestones, server spell_milestones_core.lua M.wire:
 --                            the level gates of the Form tiers, the awakening and its slots, and the next milestone of the class)
---                     forms {v, f = [[spell id, Form I pick, Form II pick], ...]}   (picks 0 / 1 / 2, only spells with a pick)
+--                     forms {v, f = [[spell id, Form I pick, Form II pick], ...]}   (picks 0 / 1 / 2, Form I also 3, only spells with a pick)
 --                     pick {ok, why, price, spell, tier, pick, f1, f2}
 --                     rank {...}  one spell changed (same entry as a state row, or {s = [...]}); sent at a rank-up since phase 6
 --                     combo {id, n, x, y, z}  a spell combo fired (combologic.lua)
@@ -180,7 +180,8 @@ function L.cleanForms(data)
     if type(row) == 'table' then
       local id = int(row[1], nil)
       if id and id > 0 then
-        out[id] = { f1 = math.max(0, math.min(2, int(row[2], 0))), f2 = math.max(0, math.min(2, int(row[3], 0))) }
+        -- O873: Form I has a third pick (the element Form of an attack spell)
+        out[id] = { f1 = math.max(0, math.min(3, int(row[2], 0))), f2 = math.max(0, math.min(2, int(row[3], 0))) }
       end
     end
   end
@@ -298,7 +299,8 @@ function L.pickRules(data)
   }
 end
 
--- the spell's Forms: {heal, element, tiers = {[1] = {{kind, name, text}, {..}}, [2] = {..}}} or nil (a spell with no Forms)
+-- the spell's Forms: {heal, element, tiers = {[1] = {{kind, name, text}, {..}}, [2] = {..}}} or nil (a spell with no Forms);
+-- O873: tiers[1][3] is the element Form of an attack spell when the data has it
 function L.formsFor(data, id)
   id = int(id, nil)
   local spell = id and type(data) == 'table' and type(data.spells) == 'table' and data.spells[id] or nil
@@ -308,7 +310,7 @@ function L.formsFor(data, id)
     local list = {}
     local row = spell.forms[tier]
     if type(row) ~= 'table' then return nil end
-    for pick = 1, 2 do
+    for pick = 1, (tier == 1 and type(row[3]) == 'table') and 3 or 2 do
       local f = row[pick]
       if type(f) ~= 'table' then return nil end
       local kind = L.baseKind(f[1])

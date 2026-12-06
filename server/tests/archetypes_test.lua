@@ -60,7 +60,7 @@ near(A.hitFactor({arVigils = true}, {origin = "spell"}), 0.9, "covenant of vigil
 near(A.hitFactor({arIronTithe = true, arHollowVessel = true}, {origin = "melee"}), 1, "tithe and hollow: no damage price")
 near(A.typeFactor({arWinterLattice = true}, "fire"), 0.7, "lattice: fire")
 near(A.typeFactor({arWinterLattice = true}, "ice"), 1, "lattice: ice")
-near(A.typeFactor({arCinderSigil = true}, "physical"), 0.8, "sigil: physical")
+near(A.typeFactor({arCinderSigil = true}, "physical"), 0.85, "sigil: physical (O873: 0.80 -> 0.85)")
 near(A.typeFactor({arCinderSigil = true}, "holy"), 1, "sigil: holy")
 near(A.typeFactor({arCinderSigil = true}, "physical", {source = "sigil"}), 1, "sigil's own")
 
@@ -1000,7 +1000,7 @@ setTree(inq, {arCinderSigil = 1})
 local s1 = mk("monster", {hp = 90000, pos = P(601, 600)})
 local s2 = mk("monster", {hp = 90000, pos = P(602, 600)})
 eq(hitBy(inq, s1, 1000, COMBAT_FIREDAMAGE, ORIGIN_SPELL), 1000, "fire is free")
-eq(hitBy(inq, s2, 1000, COMBAT_PHYSICALDAMAGE, ORIGIN_MELEE), 800, "physical 80%")
+eq(hitBy(inq, s2, 1000, COMBAT_PHYSICALDAMAGE, ORIGIN_MELEE), 850, "physical 85% (O873)")
 runEvents()
 local ign = 0
 for _, ca in ipairs(conditionsAdded) do if ca.cond.type == CONDITION_FIRE then ign = ign + 1; eq(ca.cond.value, -37, "ignite tick") end end

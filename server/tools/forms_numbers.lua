@@ -53,7 +53,7 @@ for _, id in ipairs(ids) do
 	local s = rows[id]
 	local t = s.heal and 1 or math.max(1, math.min(5, math.floor((t5[id] or 1) + 0.5)))
 	for tier = 1, 2 do
-		for pick = 1, 2 do
+		for pick = 1, 3 do -- O873: Form I pick 3, the element Form
 			local spec = s[tier][pick]
 			if spec then
 				print(string.format("%d\t%d\t%d\t%s\t%.4f\t%.4f\t%s\t%d", id, tier, pick, spec.row.kind, F.gain(spec, 1, 1),
