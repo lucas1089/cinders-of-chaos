@@ -1273,7 +1273,7 @@ and pt-BR.
   new seed) and Cancel. At most 256 x 256.
 - **Artisanal borders (0123, `cindersartisan.h`).** Three menu entries on the selection, one undo step, bordered again.
   Beautiful: a seeded domain warp moves the edges, straight runs over 4 are broken by area-neutral notches, specks and
-  spurs go, each brush keeps its area within 3 %. Beautify: smoothing only (the majority filter of 0066, small patches
+  spurs and thin stubs go, each brush keeps its area within 3 %. Beautify: smoothing only (the majority filter of 0066, small patches
   and spurs removed, the area balanced back). Mountain: Beautiful with a wider, slower noise and runs of at most 3, on
   the rock brush (name with mountain, rock, cliff or cave; else the brush with the smallest area); rock under 2 tiles
   thick is filled out. House tiles and doors stay; each run draws a new seed.
@@ -1281,7 +1281,7 @@ and pt-BR.
   margin, Clearing / plaza, Symmetrical / wall. A 3x3 alignment pad pulls the decoration to a side, a corner or the
   middle. "Generate walkable trail": axis auto / horizontal / vertical, curvature 0-100 %, a trail ground from our
   brushes, width 1-3 and margin 0-3; the trail is routed by the road router of 0046 over walkable tiles only and joins
-  two opposite sides. Options: apply auto-border, fill empty tiles, randomize ground variants, preserve walls and
+  two opposite sides. It follows a seeded smooth wave; the curvature sets how far the wave swings. Options: apply auto-border, fill empty tiles, randomize ground variants, preserve walls and
   doodads, keep creatures on walkable tiles. Preview marks the trail orange, its margin pale and the moved decoration
   green; Variation draws a new seed and previews; Apply is one undo step. Nothing outside the selection changes; house
   tiles never do. The plain per tile tidy of 0022 stays on the full menu.

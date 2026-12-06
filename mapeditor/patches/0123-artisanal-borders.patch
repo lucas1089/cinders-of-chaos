@@ -24,13 +24,13 @@ running it again gives another shape. The core is
 editor/core/cindersartisan.h (with cinderssmooth.h of patch 0066).
 ---
  CMakeLists.txt                         |   2 +
- editor/core/cindersartisan.h           | 474 +++++++++++++++++++++++++
+ editor/core/cindersartisan.h           | 523 +++++++++++++++++++++++++
  editor/map/mapview.h                   |   3 +
  editor/map/mapview_cinders_p.h         |   1 +
  editor/map/mapview_cindersartisan.cpp  | 118 ++++++
  editor/map/mapview_cindersctxmenu.cpp  |   3 +
  editor/qml/components/MapWorkspace.qml |  10 +
- 7 files changed, 611 insertions(+)
+ 7 files changed, 660 insertions(+)
  create mode 100644 editor/core/cindersartisan.h
  create mode 100644 editor/map/mapview_cindersartisan.cpp
 
@@ -56,10 +56,10 @@ index 45e65a7..0ed0315 100644
      editor/core/cindersworldgen.h
 diff --git a/editor/core/cindersartisan.h b/editor/core/cindersartisan.h
 new file mode 100644
-index 0000000..b7f79bd
+index 0000000..a34d020
 --- /dev/null
 +++ b/editor/core/cindersartisan.h
-@@ -0,0 +1,474 @@
+@@ -0,0 +1,523 @@
 +#ifndef CINDERSARTISAN_H
 +#define CINDERSARTISAN_H
 +
@@ -169,6 +169,53 @@ index 0000000..b7f79bd
 +                        ++changed;
 +                        break;
 +                    }
++            }
++        total += changed;
++        if (!changed) break;
++    }
++    return total;
++}
++
++// the tip of a stub: a free cell whose run of its label across is at most 2, closed on both ends by one other label,
++// with another label beyond it on one side and a run of at most 3 behind it on the other (the stub is 2 or more deep).
++// It takes the label round it. A bump one tile deep (what breakRuns cuts) stays.
++inline int stubs(const Ctx &c, std::vector<int> &lab)
++{
++    auto L = [&](int x, int y) { return c.in(x, y) ? lab[static_cast<size_t>(y * c.w + x)] : -2; };
++    // the run of label `me` through (x, y) along (dx, dy) and the labels just past its two ends
++    auto run = [&](int x, int y, int dx, int dy, int me, int &endA, int &endB) {
++        int a = 0, b = 0;
++        while (L(x - (a + 1) * dx, y - (a + 1) * dy) == me) ++a;
++        while (L(x + (b + 1) * dx, y + (b + 1) * dy) == me) ++b;
++        endA = L(x - (a + 1) * dx, y - (a + 1) * dy);
++        endB = L(x + (b + 1) * dx, y + (b + 1) * dy);
++        return a + b + 1;
++    };
++    int total = 0;
++    for (int pass = 0; pass < 4; ++pass) {
++        int changed = 0;
++        for (int y = 0; y < c.h; ++y)
++            for (int x = 0; x < c.w; ++x) {
++                if (!c.free(x, y)) continue;
++                const int me = L(x, y);
++                if (me < 0) continue;
++                for (int dir = 0; dir < 2; ++dir) {
++                    const int dx = dir == 0 ? 1 : 0, dy = dir == 0 ? 0 : 1; // the run across
++                    const int ex = dy, ey = dx;                              // the stub's length
++                    int a, b;
++                    if (run(x, y, dx, dy, me, a, b) > 2 || a < 0 || a != b) continue;
++                    bool tip = false;
++                    for (int side : {-1, 1}) {
++                        if (L(x + side * ex, y + side * ey) != a) continue;
++                        const int bx = x - side * ex, by = y - side * ey;
++                        int a2, b2;
++                        if (L(bx, by) == me && run(bx, by, dx, dy, me, a2, b2) <= 3) tip = true;
++                    }
++                    if (!tip) continue;
++                    lab[static_cast<size_t>(y * c.w + x)] = a;
++                    ++changed;
++                    break;
++                }
 +            }
 +        total += changed;
 +        if (!changed) break;
@@ -488,6 +535,7 @@ index 0000000..b7f79bd
 +        };
 +        patches(6);
 +        detail::spurs(c, lab);
++        detail::stubs(c, lab);
 +        if (mountain) detail::thinRock(c, lab, rock);
 +        // 3. area back, then the straight runs broken (area neutral), a few rounds
 +        for (int round = 0; round < 12; ++round) {
@@ -495,6 +543,7 @@ index 0000000..b7f79bd
 +            const int cut = detail::breakRuns(c, lab, maxRun, seed + static_cast<uint32_t>(round) * 7u);
 +            patches(6);
 +            detail::spurs(c, lab);
++            detail::stubs(c, lab);
 +            if (mountain) detail::thinRock(c, lab, rock);
 +            if (cut == 0 && detail::longestRun(c, lab) <= maxRun) break;
 +        }
