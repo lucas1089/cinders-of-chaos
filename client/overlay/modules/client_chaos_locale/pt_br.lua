@@ -2462,6 +2462,10 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Unlocks at level 1000"] = "Desbloqueia no nível 1000",
   -- game_passivetree/passivetree.lua
   ["%s points"] = "%s pontos",
+  ["Tree %d/%d"] = "Árvore %d/%d",
+  ["When the tree is full, a boss point becomes a Paragon point."] = "Quando a árvore está cheia, um ponto de chefe vira um ponto Paragon.",
+  ["The passive tree holds at most %d points. Every point past it becomes a Paragon point."] = "A árvore passiva tem no máximo %d pontos. Cada ponto além disso vira um ponto Paragon.",
+  ["Points past the cap so far: %d (in the Paragon window)."] = "Pontos além do limite até agora: %d (na janela Paragon).",
   ["---------------- CURRENT BONUSES ----------------"] = "---------------- BÔNUS ATUAIS ----------------",
   ["---------------- PLANNED (%d) ----------------"] = "---------------- PLANEJADOS (%d) ----------------",
   ["---------------- PARAGON ----------------"] = "---------------- PARAGON ----------------",

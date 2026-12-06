@@ -44,7 +44,7 @@ function sb_texts(array $d): array {
 $d = chaos_starter_data();
 check(count($d['classes']) === 21, 'the 21 classes (' . count($d['classes']) . ')');
 check($d['format'] === 'CB6', 'the code format is the game\'s tree code, version 6');
-check(array_column($d['cuts'], 'points') === array(23, 73, 123, 248) && array_column($d['cuts'], 'level') === array(100, 300, 500, 1000), 'the four cuts: 23, 73, 123 and 248 points are levels 100, 300, 500 and 1000');
+check(array_column($d['cuts'], 'points') === array(46, 96, 141, 250) && array_column($d['cuts'], 'level') === array(100, 300, 500, 1045), 'the four cuts (O899 bands and cap): 46, 96, 141 and 250 points are levels 100, 300, 500 and 1045');
 $ids = array();
 $builds = 0;
 foreach ($d['classes'] as $c) {
@@ -64,7 +64,7 @@ foreach ($d['classes'] as $c) {
 		check(count($b['keystones']) <= 3, "{$b['id']}: at most 3 keystones");
 		$last = 0;
 		foreach ($b['keystones'] as $k) {
-			check($k['name'] !== '' && $k['point'] > $last && $k['point'] <= 248, "{$b['id']}: {$k['name']} arrives at point {$k['point']}, in the order of the build");
+			check($k['name'] !== '' && $k['point'] > $last && $k['point'] <= 250, "{$b['id']}: {$k['name']} arrives at point {$k['point']}, in the order of the build");
 			$last = $k['point'];
 		}
 		check(isset($b['cards']['set']) || isset($b['cards']['none']), "{$b['id']}: a card line");
@@ -128,11 +128,11 @@ check(chaos_starter_data('/no/such/file.json')['classes'] === array(), 'a missin
 $en = chaos_render_page('starterbuilds', 'en');
 $ptp = chaos_render_page('starterbuilds', 'pt-BR');
 foreach (array('Starter builds', 'Three Recommended builds for every class', 'Import codes', 'How it plays', 'Slayer', 'Cleaving Arc</strong>, point 25',
-	'23 points, level 100', '248 points, level 1000', 'Heavy armour', 'Read more') as $w) {
+	'46 points, level 100', '250 points, level 1045', 'Heavy armour', 'Read more') as $w) {
 	check(strpos($en, $w) !== false, "page en says: $w");
 }
 foreach (array('Builds iniciais', 'Três builds recomendadas para cada classe', 'Códigos de importação', 'Como se joga', 'Slayer', 'Cleaving Arc</strong>, ponto 25',
-	'23 pontos, nível 100', 'Armadura pesada', 'Leia mais', 'Português') as $w) {
+	'46 pontos, nível 100', 'Armadura pesada', 'Leia mais', 'Português') as $w) {
 	if ($w === 'Português') { check(strpos($en, $w) !== false, 'the en page links to Portuguese'); continue; }
 	check(strpos($ptp, $w) !== false, "page pt-BR says: $w");
 }

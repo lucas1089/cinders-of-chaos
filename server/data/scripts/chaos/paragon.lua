@@ -2,7 +2,9 @@
 --
 -- Rules (numbers in Chaos.paragon, chaos_constants.lua):
 --   * points = (level - startLevel) x pointsPerLevel up to slowFrom, then 1 per levelsPerPointSlow levels (O135), so from
---     level 1001 on (the tree budget ends at level 1000)
+--     level 1001 on
+--   * O899: the passive tree holds at most Chaos.passive.cap points; every tree point past it (levels, boss first kills,
+--     quest points) is a Paragon point, `exchange.ratio` each (P.fromTree)
 --   * four categories of two small stats each; a stat takes at most maxPoints, its cap is perPoint x maxPoints
 --   * allocations only go up; taking points back is a reset: level x Chaos.passive.resetCostPerLevel gold (the tree's
 --     rule), or the store's Passive Tree Reset service (shop_services.lua), which resets the tree and Paragon for free
@@ -103,7 +105,9 @@ end
 -- ---------------------------------------------------------------- pure part (server/tests/paragon_test.lua)
 -- `converted`: free passive tree points exchanged for Paragon points (Chaos.storage.paragonConverted, cfg.exchange.ratio each)
 -- `legacy`: points kept from the old 1-per-level track (Chaos.storage.paragonLegacy, P.legacyPoints)
-function P.totalPoints(level, converted, legacy)
+-- `fromTree`: passive tree points past the tree's cap (O899: passivetree_core.lua budget overflow, plus the points the
+-- tree cap migration kept of the old point rule, Chaos.storage.treeCapLegacy), `ratio` Paragon points each like the exchange
+function P.totalPoints(level, converted, legacy, fromTree)
 	level = level or 0
 	local first = math.max(0, math.min(level, cfg.slowFrom or math.huge) - cfg.startLevel) * (cfg.pointsPerLevel or 1)
 	local slow = 0
@@ -111,7 +115,7 @@ function P.totalPoints(level, converted, legacy)
 		slow = (level - cfg.slowFrom) / (cfg.levelsPerPointSlow or 1)
 	end
 	return math.floor(first + slow) + math.max(0, math.floor(converted or 0)) * ((cfg.exchange or {}).ratio or 1)
-		+ math.max(0, math.floor(legacy or 0))
+		+ math.max(0, math.floor(legacy or 0)) + math.max(0, math.floor(fromTree or 0)) * ((cfg.exchange or {}).ratio or 1)
 end
 
 -- Before O135 (2026-10-23) the track gave 1 point per level above startLevel without the slow part. The cut took points
@@ -295,9 +299,23 @@ function P.grantLegacy(player)
 	return n
 end
 
--- the Paragon points a player owns (levels + exchanged tree points + the old track's points); `level` defaults to the player's
+-- passive tree points that are Paragon points (O899): the points past the tree's cap at `level` and the points the cap
+-- migration kept of the old point rule; 0 without the tree module
+function P.fromTree(player, level)
+	local T = ChaosPassiveTree and ChaosPassiveTree.internal
+	local overflow = 0
+	if T and T.budget then
+		local _, over = T.budget(player, level)
+		overflow = over or 0
+	end
+	local key = Chaos.storage.treeCapLegacy
+	return overflow + (key and math.max(0, player:getStorageValue(key)) or 0)
+end
+
+-- the Paragon points a player owns (levels + exchanged tree points + the old track's points + the tree points past the
+-- cap); `level` defaults to the player's
 function P.pointsOf(player, level)
-	return P.totalPoints(level or player:getLevel(), P.converted(player), P.legacy(player))
+	return P.totalPoints(level or player:getLevel(), P.converted(player), P.legacy(player), P.fromTree(player, level))
 end
 
 -- free passive tree points (owned minus the nodes of the active preset), 0 without the tree module
@@ -443,7 +461,15 @@ P.actions = {
 			return
 		end
 		local gained = n * ((cfg.exchange or {}).ratio or 1)
-		player:setStorageValue(Chaos.storage.paragonConverted, P.converted(player) + n)
+		-- O899: past the tree's cap the converted storage first takes in the points over it (they are Paragon points
+		-- already), so the exchange always moves n points (passivetree_core.lua exchangeStorage)
+		local add = n
+		local T0 = ChaosPassiveTree and ChaosPassiveTree.internal
+		if T0 and T0.budget and T0.core and T0.core.exchangeStorage then
+			local _, _, raw, converted = T0.budget(player)
+			add = T0.core.exchangeStorage(n, raw, converted, Chaos.passive)
+		end
+		player:setStorageValue(Chaos.storage.paragonConverted, P.converted(player) + add)
 		local T = ChaosPassiveTree and ChaosPassiveTree.internal
 		if T and T.sendPoints then
 			T.sendPoints(player)

@@ -20,9 +20,9 @@
 -- Lua 5.1 / LuaJIT and Lua 5.3.
 
 ChaosPassiveBuildsConfig = {
-	-- the points the generator spends: what a character owns at level 1000 from levels alone ((1000 - 8) / 4), the
-	-- end of the tree budget (Chaos.passive). Boss points and quest points come on top.
-	maxPoints = 248,
+	-- the points the generator spends: the cap of the tree budget (Chaos.passive.cap, O899), reached near level 1000.
+	-- A character with fewer points takes the first N of a build.
+	maxPoints = 250,
 	-- a theme is offered to a class when its build takes at least this many nodes that score for the theme (a theme
 	-- can set its own `minNodes`)
 	minNodes = 12,

@@ -12796,7 +12796,7 @@ async def gear_tree(io, g, build=TREE_BUILD):
 # the RECOMMENDED level of that tier (`warn.levels`: the guardian's biggest hit stays under 60 % of the pool from there). A level 700 character
 # opens tier 8 and is told to be 760. A person reads the warning and takes a lower key; the bot does the same: the highest tier whose
 # recommended level it has reached, tier 1 when none.
-RIFT_WARN_LEVELS = (180, 240, 290, 420, 520, 640, 740, 760, 860, 990, 990, 990, 990, 1000, 1025)
+RIFT_WARN_LEVELS = (180, 225, 260, 420, 520, 640, 735, 760, 860, 990, 990, 990, 990, 1000, 1025)
 
 
 def rift_tier_for(level):

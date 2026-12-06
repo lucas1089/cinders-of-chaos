@@ -207,6 +207,10 @@ Chaos.storage = {
 	-- the fix (paragon.lua P.grantLegacy), -1 = not yet; the O135 cut wiped allocations through the login refund
 	paragonLegacy = 7102501,
 	paragonConverted = 7102500, -- free passive tree points the character exchanged for Paragon points (paragon.lua, O146); 7102500 - 7102509 reserved
+	-- O899 tree cap: the migration of the character ran (passivetree.lua migrateCap), -1 = not yet, else the version
+	treeCapMigrated = 7102502,
+	-- O899: the Paragon points the migration kept of the old point rule (the old levels gave more above level 860)
+	treeCapLegacy = 7102503,
 	passiveLane = 7100029, -- the vocation id whose class lane the saved passive tree was made under, -1 = not recorded (passivetree.lua laneKey: the plain nodes keep that lane, O305)
 	archetypeFlags = 7100024, -- the build archetype keystones held, a bit each (archetypes_config.lua storage)
 	vigils = 7100025, -- the vigils switched on, a bit each (vigils_config.lua storage)
@@ -574,8 +578,21 @@ Chaos.daily = {
 Chaos.passive = {
 	rootNode = 1,
 	startLevel = 8, -- level 8 has no points; points are counted from here
-	levelsPerPoint = 4, -- 1 point every 4 levels: ~248 at level 1000 for 618 nodes, so a build has to choose
-	-- past the tree budget: the Paragon track (Chaos.paragon below, paragon.lua)
+	-- O899 (owner 2026-12-06 "Pode implementar"): the points of the levels come in bands, quick early and slower later.
+	-- A band runs from its fromLevel to the next band's fromLevel (the last one has no end); levelsPerPoint levels give
+	-- 1 point inside it. 46 points at level 100, 121 at level 400, then 1 per 5 levels (passivetree_core.lua levelPoints).
+	bands = {
+		{fromLevel = 8, levelsPerPoint = 2},
+		{fromLevel = 100, levelsPerPoint = 4},
+		{fromLevel = 400, levelsPerPoint = 5}
+	},
+	-- the whole tree budget (levels + passiveExtraPoints + boss points) holds at most `cap` points (618 nodes, so a build
+	-- has to choose). A point past it is a Paragon point (Chaos.paragon below, paragon.lua; the exchange ratio): the cap is
+	-- reached at level 990 with all 10 boss points, at level 1040 with none (the tutorial point counted).
+	cap = 250,
+	-- the rule before O899 (1 point every 4 levels from level 8, no cap): read once per character by the migration
+	-- (passivetree.lua migrateCap), which keeps every point the old rule gave as a tree or a Paragon point
+	legacy = {startLevel = 8, levelsPerPoint = 4},
 	maxPresets = 6,
 	resetCostPerLevel = 250 -- gold per level; the client text promises "level x 250"
 }
@@ -584,7 +601,8 @@ Chaos.passive = {
 -- perPoint x maxPoints. Paragon bonuses are added on top of the passive tree's by passivetree_effects.lua.
 -- The reset costs level x Chaos.passive.resetCostPerLevel gold, like the tree's.
 Chaos.paragon = {
-	startLevel = 1000, -- the level where the tree budget (about 248 points) ends; points from level 1001 on
+	startLevel = 1000, -- the level near the tree's cap (Chaos.passive.cap, 250 points); points from level 1001 on
+	-- O899: tree points past the cap (levels, boss first kills) are Paragon points too, `exchange.ratio` each (paragon.lua)
 	pointsPerLevel = 1,
 	-- O135 (smooth progression): the track used to be maxed at level 1282 (282 points), leaving 900 levels of nothing.
 	-- 1 point per level up to slowFrom, then 1 point every levelsPerPointSlow levels: maxed at level 2192
@@ -633,8 +651,9 @@ Chaos.paragon = {
 		}
 	},
 	-- O146: free passive tree points have nothing to buy once the nodes the class cares about are taken, and they keep
-	-- coming (1 per 4 levels). The Paragon window exchanges them: `ratio` Paragon points for each tree point, for good
+	-- coming. The Paragon window exchanges them: `ratio` Paragon points for each tree point, for good
 	-- (paragonConverted storage; the tree's point total drops by the same count). From the Paragon unlock level.
+	-- O899: the same ratio turns the tree points past Chaos.passive.cap into Paragon points (passivetree_core.lua budget).
 	exchange = {ratio = 1}
 }
 

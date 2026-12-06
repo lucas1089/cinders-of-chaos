@@ -36,10 +36,10 @@ Um caminho passo a passo para quem está começando: onde caçar em cada faixa d
 => @temple | Salão de teleportes | O grande teleporte roxo 5 passos ao norte do templo leva ao salão de caçadas.
 => @level | Placas de nível | Cada teleporte tem uma placa: "Nome, levels X-Y". O andar 7 é dos níveis 1-560.
 => @reward | Primeiro contrato | Adventure > Bounty Board: aceite um contrato já no nível 8.
-=> @level | Primeiro ponto | Seu primeiro ponto passivo chega no nível 12.
+=> @level | Primeiro ponto | Seu primeiro ponto passivo chega no nível {{tree.firstLevel}}.
 
 - **Onde caçar.** Na primeira hora, dicas marcam no minimapa as 3 caçadas mais perto do seu nível. Bons começos no salão: Rat (1-6), Orc (5-15), Minotaur (5-15), Cave Rat (5-20), Dwarf Guard (10-25), Haunted Treeling (10-30), Stalker (15-30), Saltkin Mantassin (25-55), Frost Dragon Hatchling (25-75) e Fire Elemental (20-80). Caçadas pequenas e rápidas, feitas para jogar sozinho: Thistlewood Hollow (6-12), Copperdelve Mine (11-17), Ashgrave Barrow (18-26) e Murkreed Fen (24-34).
-- **Árvore passiva.** Você ganha 1 ponto a cada {{tree.levelsPerPoint}} níveis acima do nível {{tree.startLevel}}. Gaste em Character > Passive Tree. Veja o guia da [Árvore passiva](wiki:guide:tree).
+- **Árvore passiva.** Você ganha 1 ponto a cada {{tree.band1}} níveis acima do nível {{tree.startLevel}} até o nível {{tree.band2From}}, depois a cada {{tree.band2}} níveis até o nível {{tree.band3From}} e a cada {{tree.band3}} níveis depois disso. Gaste em Character > Passive Tree. Veja o guia da [Árvore passiva](wiki:guide:tree).
 - **Monstros com nível.** Monstros mágicos (azuis), raros (amarelos) e lendários (laranja) soltam equipamento melhor. Use o que for melhor que o seu.
 - **Combate em bando.** Abates seguidos, cada um até 3 s depois do anterior, dão bônus de experiência: +10% com 4 abates, +20% com 6, +30% com 8 e +40% com 9.
 - **Bounty Board.** Até {{bounty.maxActive}} contratos ao mesmo tempo; o quadro troca todo dia às 06:00. Com {{bounty.weeklyNeed}} contratos numa semana você ganha o baú semanal.
@@ -105,7 +105,7 @@ Um caminho passo a passo para quem está começando: onde caçar em cada faixa d
 - **Raide.** {{raid.name}} no nível {{raid.minLevel}}, para {{raid.minPlayers}} a {{raid.maxPlayers}} jogadores, em Adventure > Raid: Ashen Sepulchre.
 ::: end
 - **Objetivos do nível 800:** um chefe de raide, um Omen, o Hollow Vault, 50 chefes de bolso. No 900: um Ascended Omen, a raide completa, fenda tier 10.
-- **Nível {{paragon.startLevel}}.** Começa o Paragon, na janela da Árvore passiva: 1 ponto por nível em atributos pequenos. Você terá {{tree.points1000}} pontos passivos.
+- **Nível {{paragon.startLevel}}.** Começa o Paragon, na janela da Árvore passiva: 1 ponto por nível em atributos pequenos. Você terá cerca de {{tree.points1000}} pontos passivos; a árvore tem no máximo {{tree.cap}}, e cada ponto além disso vira um ponto de Paragon.
 
 ## Para qualquer faixa
 

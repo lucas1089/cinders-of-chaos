@@ -932,6 +932,12 @@ eq(LO.dropNodes(player, {[9] = true}), 3, "node 9 and the two behind it")
 eq(DB[g][3].tree, "2", "slot 3 keeps the first")
 eq(DB[g][4].tree, "3,32", "a loadout without them is not touched")
 eq(LO.dropNodes(player, {}), 0, "nothing to drop")
+-- O899 tree cap: a loadout over the new budget is cut, farthest from the start first, the rest stays connected
+DB[g][3].tree = table.concat(path, ",")
+eq(LO.trimNodes(player, 3), 2, "two over a budget of 3")
+eq(DB[g][3].tree, "2,9,11", "the end of the chain went first")
+eq(DB[g][4].tree, "3,32", "a loadout under the budget is not touched")
+eq(LO.trimNodes(player, 3), 0, "a second run takes nothing")
 DB[g] = savedRows
 
 -- unknown actions and bad slots are ignored or refused

@@ -834,8 +834,8 @@ return {
 
 		-- New players: the welcome, the kit, the level gifts and the tutorial island (newplayer.lua, newplayer_core.lua, newplayer_tutorial.lua, newplayer_config.lua)
 		["Welcome to Cinders of Chaos"] = "Bem-vindo a Cinders of Chaos",
-		["Welcome, %s the %s.\n\nYour starter kit is in your backpack. Next steps:\n- Character > Spellbook (Alt+S): every spell of your class and what it does.\n- The passive tree (top menu, Character): a point every 4 levels past level 8.\n- Adventure > Bounty Board: daily contracts that pay gold and Orbs of Upheaval.\n- The store (top menu, Economy): temple scrolls, stamina and services.\n- Cinderhold is the main city: the great purple teleport north of its temple leads to the teleport room, a portal to a hunt of every level.\n- The top menu holds every game window: dungeons, the tower, dailies, bank and stash.\n\n%s"] =
-			"Bem-vindo, %s, o %s.\n\nSeu kit inicial está na sua mochila. Próximos passos:\n- Character > Spellbook (Alt+S): todas as magias da sua classe e o que cada uma faz.\n- A árvore passiva (menu do topo, Character): um ponto a cada 4 níveis acima do nível 8.\n- Adventure > Bounty Board: contratos diários que pagam ouro e Orbs of Upheaval.\n- A loja (menu do topo, Economy): pergaminhos do templo, stamina e serviços.\n- Cinderhold é a cidade principal: o grande teleporte roxo ao norte do templo leva à sala de teleportes, um portal para uma caçada de cada nível.\n- O menu do topo tem todas as janelas do jogo: dungeons, a torre, as diárias, o banco e o stash.\n\n%s",
+		["Welcome, %s the %s.\n\nYour starter kit is in your backpack. Next steps:\n- Character > Spellbook (Alt+S): every spell of your class and what it does.\n- The passive tree (top menu, Character): a point every 2 levels past level 8, slower later.\n- Adventure > Bounty Board: daily contracts that pay gold and Orbs of Upheaval.\n- The store (top menu, Economy): temple scrolls, stamina and services.\n- Cinderhold is the main city: the great purple teleport north of its temple leads to the teleport room, a portal to a hunt of every level.\n- The top menu holds every game window: dungeons, the tower, dailies, bank and stash.\n\n%s"] =
+			"Bem-vindo, %s, o %s.\n\nSeu kit inicial está na sua mochila. Próximos passos:\n- Character > Spellbook (Alt+S): todas as magias da sua classe e o que cada uma faz.\n- A árvore passiva (menu do topo, Character): um ponto a cada 2 níveis acima do nível 8, mais devagar depois.\n- Adventure > Bounty Board: contratos diários que pagam ouro e Orbs of Upheaval.\n- A loja (menu do topo, Economy): pergaminhos do templo, stamina e serviços.\n- Cinderhold é a cidade principal: o grande teleporte roxo ao norte do templo leva à sala de teleportes, um portal para uma caçada de cada nível.\n- O menu do topo tem todas as janelas do jogo: dungeons, a torre, as diárias, o banco e o stash.\n\n%s",
 		["Welcome to Cinders of Chaos! Your kit is in your backpack. Everything else is in the menu at the top."] =
 			"Bem-vindo a Cinders of Chaos! Seu kit está na sua mochila. Todo o resto está no menu do topo.",
 		["A gift waits for you at level %s."] = "Um presente espera por você no nível %s.",
@@ -879,8 +879,8 @@ return {
 			". Sua classe aprende a primeira magia no nível 20 (Shuriken Toss).",
 		[" and say \"%s\""] = " e diga \"%s\"",
 		["Station 3: The passive tree"] = "Estação 3: A árvore passiva",
-		["Every 4 levels past level 8 you get a passive point. Spend them in the passive tree (top menu, Character > Passive Tree): start next to the centre and walk outwards. Big nodes are notables; the keystones at the far ends change how your class plays.\n\nTask: you get one free point now. Open the tree, click a node next to the centre and press Apply Plan."] =
-			"A cada 4 níveis acima do nível 8 você ganha um ponto passivo. Gaste na árvore passiva (menu do topo, Character > Passive Tree): comece perto do centro e vá para fora. Nós grandes são notáveis; as keystones nas pontas mudam como sua classe joga.\n\nTarefa: você ganha um ponto grátis agora. Abra a árvore, clique num nó perto do centro e aperte Apply Plan.",
+		["Every 2 levels past level 8 you get a passive point (slower from level 100). Spend them in the passive tree (top menu, Character > Passive Tree): start next to the centre and walk outwards. Big nodes are notables; the keystones at the far ends change how your class plays.\n\nTask: you get one free point now. Open the tree, click a node next to the centre and press Apply Plan."] =
+			"A cada 2 níveis acima do nível 8 você ganha um ponto passivo (mais devagar a partir do nível 100). Gaste na árvore passiva (menu do topo, Character > Passive Tree): comece perto do centro e vá para fora. Nós grandes são notáveis; as keystones nas pontas mudam como sua classe joga.\n\nTarefa: você ganha um ponto grátis agora. Abra a árvore, clique num nó perto do centro e aperte Apply Plan.",
 		["Station 3: spend your free passive point (Apply Plan)."] =
 			"Estação 3: gaste seu ponto passivo grátis (Apply Plan).",
 		["Station 4: Orbs and crafting"] = "Estação 4: Orbes e crafting",
@@ -2433,6 +2433,10 @@ return {
 		["Your passive tree keeps the %s lane: every node you hold gives what it gave. A reset of the tree (or Auto build, Reset and apply) moves it to the %s lane."] =
 			"Sua árvore passiva mantém a linha de %s: cada nó que você tem dá o que dava. Um reset da árvore (ou Auto build, Resetar e aplicar) a muda para a linha de %s.",
 		["First kill of %s: +1 passive point! %s."] = "Primeira morte de %s: +1 ponto passivo! %s.",
+		["First kill of %s: +1 Paragon point (the passive tree is full at %d points)! %s."] =
+			"Primeira morte de %s: +1 ponto Paragon (a árvore passiva está cheia com %d pontos)! %s.",
+		["The passive tree now holds at most %d points. Your tree has %d; %d nodes were refunded for free and %d points became Paragon points."] =
+			"A árvore passiva agora tem no máximo %d pontos. A sua tem %d; %d nós foram devolvidos de graça e %d pontos viraram pontos Paragon.",
 		["Boss passive points: +%d for bosses you had already slain (%s). %s."] =
 			"Pontos passivos de boss: +%d por bosses que você já tinha matado (%s). %s.",
 		["%s%s - %s. Use it with a piece of gear that has a free socket to socket it. %s"] =

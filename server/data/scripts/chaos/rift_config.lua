@@ -194,7 +194,9 @@ return {
 		-- the key modifiers that raise a monster's or the guardian's hit (Part A: x1.4 to x2.5 on one hit); a warning to a key
 		-- with one adds a sentence about it (the model's worst case reads the same list)
 		hot = {"brutality", "dread", "keen", "emberbrand", "frostbrand", "stormbrand", "searing", "flaying"},
-		levels = {180, 240, 290, 420, 520, 640, 740, 760, 860, 990, 990, 990, 990, 1000, 1025}
+		-- O899 (2026-12-06): the tree point bands give more points below level 860, so the median class holds more health at
+		-- tiers 2, 3 and 7: 240 -> 225, 290 -> 260, 740 -> 735 (the rule, regenerated)
+		levels = {180, 225, 260, 420, 520, 640, 735, 760, 860, 990, 990, 990, 990, 1000, 1025}
 	},
 	-- monster tiers inside a rift (percent per monster, before the Elites modifier; x (1 + perTier x tier))
 	elite ={magic = 10, rare = 3, legendary = 0.6, perTier = 0.05},

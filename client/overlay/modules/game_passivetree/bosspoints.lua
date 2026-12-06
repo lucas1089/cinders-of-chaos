@@ -14,6 +14,7 @@ local function tooltipOf(data)
   local lines = {
     tr('First kill of each major boss: +1 passive point (kept through resets).'),
     tr('They are already in the points counter above: spend them on any node of the tree.'),
+    tr('When the tree is full, a boss point becomes a Paragon point.'),
     tr('Where to get them:'),
     tr('- World bosses: the event every 6 hours (portals by the temples, level 300).'),
     tr('- Pocket bosses: a private copy any time, Adventure > Boss Spawns (daily charges).'),
