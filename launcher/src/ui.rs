@@ -9,6 +9,7 @@ use cinders_launcher::i18n::{self, Error, Lang, Status, Ui};
 use cinders_launcher::install::{Event, Options, Outcome};
 use cinders_launcher::layout::{self, R};
 use cinders_launcher::net::Curl;
+use cinders_launcher::sociallogin::{self, Provider};
 use cinders_launcher::{choice, fmt, images, launch};
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Rounding, Sense, Stroke, TextureHandle, Vec2};
 use std::collections::HashMap;
@@ -37,6 +38,8 @@ struct Actions {
     pick: Option<Client>,
     lang: Option<Lang>,
     open: Option<String>,
+    /// An "Entrar com ..." button (O903): play, and the game starts that login.
+    social: Option<Provider>,
     toggle_close_on_play: bool,
     open_folder: bool,
     verify: bool,
@@ -66,6 +69,9 @@ pub struct App {
     cards: Vec<Card>,
     carousel: Carousel,
     feed_rx: Option<Receiver<Panel>>,
+    /// The providers the website has on (O903); empty: no social button.
+    social: Vec<Provider>,
+    social_rx: Option<Receiver<Vec<Provider>>>,
     img_tx: Sender<(String, Option<images::Rgba>)>,
     img_rx: Receiver<(String, Option<images::Rgba>)>,
     pics: HashMap<String, Option<TextureHandle>>,
@@ -116,6 +122,8 @@ impl App {
             cards: Vec::new(),
             carousel: Carousel::new(0, 0.0),
             feed_rx: None,
+            social: Vec::new(),
+            social_rx: None,
             img_tx,
             img_rx,
             pics: HashMap::new(),
@@ -130,6 +138,7 @@ impl App {
             cfg,
         };
         app.start_feed();
+        app.start_social();
         app.start();
         app
     }
@@ -150,6 +159,16 @@ impl App {
         let (cfg, lang) = (self.cfg.clone(), self.lang);
         std::thread::spawn(move || {
             let _ = tx.send(feed::load(&Curl, &cfg, lang));
+        });
+    }
+
+    /// The social login buttons: which providers the website has on, asked once on a thread of its own (O903).
+    fn start_social(&mut self) {
+        let (tx, rx) = channel();
+        self.social_rx = Some(rx);
+        let feed = self.cfg.feed.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(sociallogin::load(&Curl, feed.as_deref()));
         });
     }
 
@@ -218,7 +237,7 @@ impl App {
         });
     }
 
-    fn play(&mut self, ctx: &egui::Context, game: &str) {
+    fn play(&mut self, ctx: &egui::Context, game: &str, social: Option<Provider>) {
         self.warm_stop.store(true, Ordering::Relaxed); // the game reads the files itself now
                                                        // the main client wants a start ticket for the build this run applied (else the last saved one); Unity is exempt
         let package = match &self.phase {
@@ -228,7 +247,9 @@ impl App {
         let ticket = (self.client == Client::Main)
             .then(|| launch::ticket_for(&self.active(), package))
             .flatten();
-        match launch::start(&self.active(), game, ticket.as_deref()) {
+        // the social login is the main client's (the Unity client has its own login)
+        let social = social.filter(|_| self.client == Client::Main);
+        match launch::start_with(&self.active(), game, ticket.as_deref(), social) {
             Ok(()) => {
                 if self.settings.close_on_play {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -516,6 +537,62 @@ impl App {
             );
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 act.open = Some(url);
+            }
+        }
+
+        // "Entrar com Google / Discord" (O903): live once the game is ready, like Play; the main client only
+        if self.client == Client::Main && !self.detail {
+            let ready = matches!(self.phase, Phase::Ready(_));
+            for (i, prov) in self.social.iter().copied().take(l.social.len()).enumerate() {
+                let rect = cv.rect(l.social[i]);
+                let live = ready && !modal;
+                let resp = ui.interact(
+                    rect,
+                    egui::Id::new(("social", prov.key())),
+                    if live { Sense::click() } else { Sense::hover() },
+                );
+                let hot = resp.hovered() && live;
+                theme::button_plate(
+                    &p,
+                    &self.art,
+                    rect,
+                    cv.k,
+                    if hot {
+                        Color32::from_rgb(255, 240, 225)
+                    } else if live {
+                        Color32::WHITE
+                    } else {
+                        Color32::from_gray(140)
+                    },
+                );
+                if prov == Provider::Discord {
+                    theme::ico_discord(
+                        &p,
+                        Pos2::new(rect.min.x + cv.px(22.0), rect.center().y),
+                        cv.px(8.0),
+                        theme::GOLD,
+                    );
+                } else {
+                    theme::ico_globe(
+                        &p,
+                        Pos2::new(rect.min.x + cv.px(22.0), rect.center().y),
+                        cv.px(8.0),
+                        theme::GOLD,
+                    );
+                }
+                p.text(
+                    Pos2::new(rect.center().x + cv.px(10.0), rect.center().y),
+                    Align2::CENTER_CENTER,
+                    i18n::sign_in_with(prov.name(), lang),
+                    cv.font(14.0),
+                    if live { theme::TEXT } else { theme::MUTED },
+                );
+                if live && resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    if let Phase::Ready(o) = &self.phase {
+                        act.play = Some(o.game.clone());
+                        act.social = Some(prov);
+                    }
+                }
             }
         }
 
@@ -1456,9 +1533,15 @@ impl eframe::App for App {
             self.start();
         }
         if let Some(g) = act.play {
-            self.play(ctx, &g);
+            self.play(ctx, &g, act.social);
         }
-        if self.feed_rx.is_some() {
+        if let Some(rx) = &self.social_rx {
+            if let Ok(list) = rx.try_recv() {
+                self.social = list;
+                self.social_rx = None;
+            }
+        }
+        if self.feed_rx.is_some() || self.social_rx.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
     }

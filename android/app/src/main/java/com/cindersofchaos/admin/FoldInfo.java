@@ -65,6 +65,7 @@ final class FoldInfo {
             {"Discord (anúncios do jogo)", "integracoes"},
             {"Bot do Discord (bugs e patch notes)", "integracoes"},
             {"Pagamentos (doações)", "integracoes"},
+            {"Login com Google e Discord", "integracoes"},
             {"Saúde e espaço", "sistema"},
             {"Failsafe (volta sozinho)", "sistema"},
             {"VPS", "sistema"},

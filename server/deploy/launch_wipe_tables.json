@@ -48,6 +48,10 @@
    "action": "wipe",
    "reason": "account-wide extras bought with beta coins (BETA.md section 3)"
   },
+  "chaos_account_oauth": {
+   "action": "keep",
+   "reason": "Google / Discord links of accounts (O903); accounts survive the wipe, so do their links"
+  },
   "chaos_achievement_stats": {
    "action": "wipe",
    "reason": "achievements and counters of beta characters"
@@ -455,6 +459,10 @@
    "action": "wipe",
    "reason": "loadouts of beta characters"
   },
+  "chaos_login_tokens": {
+   "action": "keep",
+   "reason": "one-time game login tokens of the social login (O903), account level and short lived"
+  },
   "chaos_market_deliveries": {
    "action": "wipe",
    "reason": "market offers, orders, prices and history of the beta economy"
@@ -514,6 +522,10 @@
   "chaos_nemesis": {
    "action": "wipe",
    "reason": "nemeses of beta characters"
+  },
+  "chaos_oauth_requests": {
+   "action": "keep",
+   "reason": "social login requests of the client (O903), short lived, no game state"
   },
   "chaos_orbx_deliveries": {
    "action": "wipe",

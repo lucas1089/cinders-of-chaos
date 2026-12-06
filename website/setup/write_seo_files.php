@@ -92,6 +92,8 @@ if ($what === 'robots') {
 		. "Disallow: /chaos_outfit.php\n"
 		. "Disallow: /chaos_launcher_feed.php\n"
 		. "Disallow: /chaos_botmap.php\n"
+		. "Disallow: /chaos_oauth.php\n"
+		. "Disallow: /page?plugin=chaos&p=sociallogin\n"
 		. "Disallow: /botmap-\n"
 		. "Disallow: /page?plugin=chaos&p=accept\n"
 		. "Disallow: /page?plugin=chaos&p=reports\n"

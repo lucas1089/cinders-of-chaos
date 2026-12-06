@@ -242,7 +242,8 @@ function chaos_legal_xhr_endpoints(): array {
 
 /**
  * Requests that pass without the acceptance: the accept page itself, the legal texts, logging in and out, account
- * creation and recovery, the donation webhook, and the background endpoints of chaos_legal_xhr_endpoints().
+ * creation and recovery, the donation webhook, the Google / Discord login (chaos_oauth.php and its page, O903: a
+ * redirect there would lose the provider's callback), and the background endpoints of chaos_legal_xhr_endpoints().
  */
 function chaos_legal_gate_exempt(string $script, array $get, array $server = array()): bool {
 	$path = strtolower(str_replace('\\', '/', $script));
@@ -253,10 +254,10 @@ function chaos_legal_gate_exempt(string $script, array $get, array $server = arr
 		}
 	}
 	$script = strtolower(basename($script));
-	if (in_array($script, array('login.php', 'logout.php', 'register.php', 'recovery.php', 'chaos_pay_webhook.php'), true)) {
+	if (in_array($script, array('login.php', 'logout.php', 'register.php', 'recovery.php', 'chaos_pay_webhook.php', 'chaos_oauth.php'), true)) {
 		return true;
 	}
-	if ($script === 'page.php' && (string)($get['plugin'] ?? '') === 'chaos' && in_array((string)($get['p'] ?? ''), array('accept', 'legal'), true)) {
+	if ($script === 'page.php' && (string)($get['plugin'] ?? '') === 'chaos' && in_array((string)($get['p'] ?? ''), array('accept', 'legal', 'sociallogin'), true)) {
 		return true;
 	}
 	return false;

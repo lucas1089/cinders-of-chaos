@@ -260,6 +260,7 @@ final class CommandsTab {
         buildDiscord();
         buildDiscordBot();
         buildPayments();
+        buildOAuth();
         buildHealth();
         buildFailsafe();
         buildLaunchCheck();
@@ -1272,6 +1273,188 @@ final class CommandsTab {
                 String url = PayInfo.webhook(f.raw, psp[i]);
                 hooks[i].setText(url.isEmpty() ? "Sem endereço do site: salve o endereço do site acima." : url);
             }
+        });
+    }
+
+    // login with Google or Discord (O903, chaos-ctl.sh oauth-status / oauth-set / oauth-test; server/README.md
+    // "Login with Google or Discord (O903)")
+    private void buildOAuth() {
+        MaterialCardView c = ui.titledCard("Login com Google e Discord");
+        LinearLayout b = Ui.body(c);
+        TextView now = ui.text(OAuthInfo.summary(""));
+        b.addView(now);
+        b.addView(ui.help("Os jogadores entram no jogo com a conta Google ou Discord. Ordem: toque em Estado, copie o "
+                + "endereço de retorno abaixo e cole no Google Cloud e no Discord Developer Portal, cole aqui o Client ID e o "
+                + "Client Secret de cada um, toque em Salvar e depois em Testar. O botão de cada provedor aparece no "
+                + "launcher, no jogo e no site só quando as duas chaves estão salvas. As chaves vão pelo SSH, ficam só na "
+                + "VPS (/etc/chaos/oauth.env, modo 640) e o app não as mostra de volta. Passo a passo: server/README.md "
+                + "\"Login with Google or Discord (O903)\"."), ui.gap(4));
+        final TextView redirect = ui.text("Toque em Estado para ver o endereço");
+        final TextView origin = ui.text("");
+        Runnable refresh = () -> oauthStatus(now, redirect, origin, false);
+        final List<View> setup = new ArrayList<>();
+        String[][] prov = {{"google", "Google", OAuthInfo.GOOGLE_ID, OAuthInfo.GOOGLE_SECRET},
+            {"discord", "Discord", OAuthInfo.DISCORD_ID, OAuthInfo.DISCORD_SECRET}};
+        for (String[] p : prov) {
+            final String key = p[0];
+            final String name = p[1];
+            TextInputLayout id = ui.field(name + ": Client ID", "Cole o Client ID.", "",
+                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            TextInputLayout sec = ui.field(name + ": Client Secret (senha)", "Cole o Client Secret.", "",
+                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            final android.widget.EditText pe = sec.getEditText();
+            if (pe != null) {
+                // the window is FLAG_SECURE while the secret field is in focus or holds text
+                final String skey = "oauth-" + key;
+                pe.setOnFocusChangeListener((v, focus) -> a.secret(skey, focus || pe.length() > 0));
+                pe.addTextChangedListener(new TextWatcher() {
+                    @Override
+                    public void beforeTextChanged(CharSequence s, int st, int cnt, int af) {
+                    }
+
+                    @Override
+                    public void onTextChanged(CharSequence s, int st, int bf, int cnt) {
+                    }
+
+                    @Override
+                    public void afterTextChanged(Editable ed) {
+                        a.secret(skey, pe.hasFocus() || ed.length() > 0);
+                    }
+                });
+            }
+            MaterialButton save = ui.secondary("Salvar " + name, 0);
+            save.setOnClickListener(v -> {
+                String i = Ui.value(id).trim();
+                String s = Ui.value(sec).trim();
+                id.setError(null);
+                sec.setError(null);
+                if (i.isEmpty() || s.isEmpty()) {
+                    (i.isEmpty() ? id : sec).setError("Cole o Client ID e o Client Secret juntos.");
+                    return;
+                }
+                if (!OAuthInfo.valid(p[2], i)) {
+                    id.setError(OAuthInfo.hint(p[2]));
+                    return;
+                }
+                if (!OAuthInfo.valid(p[3], s)) {
+                    sec.setError(OAuthInfo.hint(p[3]));
+                    return;
+                }
+                oauthSet(key, name, OAuthInfo.payload(key, i, s), new TextInputLayout[] {id, sec}, refresh);
+            });
+            MaterialButton clear = ui.danger("Desligar " + name, 0);
+            clear.setOnClickListener(v -> a.confirm("Desligar o login com " + name + "?", "As chaves salvas na VPS são "
+                    + "apagadas e o botão some do launcher, do jogo e do site. Quem já ligou a conta continua entrando com a "
+                    + "senha.", "Desligar", true, () -> oauthSet(key, name, "", null, refresh)));
+            b.addView(id, ui.gap(8));
+            b.addView(sec, ui.gap(4));
+            b.addView(ui.evenRow(save, clear), ui.gap(2));
+            setup.add(id);
+            setup.add(sec);
+            setup.add((View) save.getParent());
+        }
+        TextInputLayout site = ui.field("Endereço do site (vazio: o do site.env)", "https://seu-site.com", "",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        MaterialButton saveSite = ui.secondary("Salvar endereço", 0);
+        saveSite.setOnClickListener(v -> {
+            String value = Ui.value(site).trim();
+            if (!OAuthInfo.validSite(value)) {
+                site.setError(OAuthInfo.hint(OAuthInfo.SITE));
+                return;
+            }
+            site.setError(null);
+            oauthSet("site", "Endereço do site", value, new TextInputLayout[] {site}, refresh);
+        });
+        b.addView(site, ui.gap(8));
+        b.addView(saveSite, ui.gap(2));
+        setup.add(site);
+        setup.add(saveSite);
+        TextView redirectLabel = ui.hint("Endereço de retorno (Google: URIs de redirecionamento; Discord: OAuth2 > Redirects):");
+        b.addView(redirectLabel, ui.gap(12));
+        redirect.setTextIsSelectable(true);
+        b.addView(redirect);
+        MaterialButton copy = ui.flat("Copiar", R.drawable.ic_copy);
+        copy.setOnClickListener(v -> {
+            String url = redirect.getText().toString();
+            if (!url.startsWith("https://")) {
+                a.snack("Toque em Estado primeiro (e salve o endereço do site se faltar).", false);
+                return;
+            }
+            a.copy(url, "Endereço de retorno: copiado.");
+        });
+        b.addView(copy, ui.gap(2));
+        TextView originLabel = ui.hint("Google: origem JavaScript autorizada:");
+        b.addView(originLabel, ui.gap(8));
+        origin.setTextIsSelectable(true);
+        b.addView(origin);
+        setup.add(redirectLabel);
+        setup.add(redirect);
+        setup.add(copy);
+        setup.add(originLabel);
+        setup.add(origin);
+        MaterialButton test = ui.secondary("Testar", 0);
+        test.setOnClickListener(v -> {
+            if (!a.store.configured()) {
+                a.snack("Configure o servidor na aba Config.", false);
+                return;
+            }
+            result.running("Login social: teste");
+            a.ctlAction("oauth-test", 90, f -> {
+                result.show("Login social: teste", f);
+                a.snack(OAuthInfo.testSummary(f.raw), f.ok);
+                refresh.run();
+            });
+        });
+        MaterialButton status = ui.secondary("Estado", R.drawable.ic_refresh);
+        status.setOnClickListener(v -> oauthStatus(now, redirect, origin, true));
+        b.addView(ui.evenRow(test, status), ui.gap(12));
+        b.addView(ui.help("Testar só lê: manda um código inventado ao Google e ao Discord (resposta invalid_grant = as chaves "
+                + "estão certas) e confere se o site mostra os botões. Ninguém entra e nada é criado."), ui.gap(2));
+        add(c, R.drawable.ic_key).mirror(now).more(setup.toArray(new View[0]));
+    }
+
+    private void oauthSet(String provider, String label, String value, TextInputLayout[] clear, Runnable refresh) {
+        if (!a.store.configured()) {
+            a.snack("Configure o servidor na aba Config.", false);
+            return;
+        }
+        if (value == null) {
+            a.snack(label + ": valor recusado.", false);
+            return;
+        }
+        result.running("Login social: " + label);
+        // the id and the secret are the command's stdin: never on its command line
+        a.ctlAction("oauth-set " + provider, 40, value + "\n", f -> {
+            result.show("Login social: " + label, f);
+            a.snack(label + ": " + (f.ok ? (value.isEmpty() ? "apagado" : "salvo") : f.title), f.ok);
+            if (f.ok) {
+                if (clear != null) {
+                    for (TextInputLayout l : clear) {
+                        Ui.setValue(l, "");
+                    }
+                }
+                refresh.run();
+            }
+        });
+    }
+
+    /** oauth-status: the summary, the redirect address and the Google origin. */
+    private void oauthStatus(TextView now, TextView redirect, TextView origin, boolean showResult) {
+        if (!a.store.configured()) {
+            a.snack("Configure o servidor na aba Config.", false);
+            return;
+        }
+        a.ctlAction("oauth-status", 40, f -> {
+            if (showResult || !f.ok) {
+                result.show("Login social", f);
+            }
+            if (!f.ok) {
+                return;
+            }
+            now.setText(OAuthInfo.summary(f.raw));
+            String url = OAuthInfo.redirect(f.raw);
+            redirect.setText(url.isEmpty() ? "Sem endereço do site: salve o endereço do site acima." : url);
+            origin.setText(OAuthInfo.origin(f.raw));
         });
     }
 

@@ -340,6 +340,13 @@ const PAY_SET_P: &[Param] = &[
     ),
     secret("value", "Valor (vazio apaga)"),
 ];
+const OAUTH_SET_P: &[Param] = &[
+    choice("provider", "Provedor", &["google", "discord", "site"]),
+    secret(
+        "value",
+        "Client ID e Client Secret separados por espaço (vazio desliga); site: o endereço https",
+    ),
+];
 const NP_DAYS_P: &[Param] = &[int("days", "Últimos dias", 1, 3650, "30")];
 const GH_DAYS_P: &[Param] = &[int("days", "Últimos dias", 1, 90, "7")];
 const BAL_DAYS_P: &[Param] = &[int("days", "Últimos dias", 1, 730, "30")];
@@ -528,6 +535,9 @@ pub static ACTIONS: &[Action] = &[
     act(Machine, "Pagamentos (doações)", "Testar", "pay-test").t(120).h("Só lê: confere as chaves no Mercado Pago e no PayPal e se a página de aviso responde 401. Nenhuma cobrança."),
     act(Machine, "Pagamentos (doações)", "Ativar worker", "pay-enable").t(90),
     act(Machine, "Pagamentos (doações)", "Desativar worker", "pay-disable").ask().t(60).h("Doações novas esperam a cobrança até ativar de novo."),
+    act(Machine, "Login com Google e Discord", "Estado", "oauth-status").t(60).h("Ligado ou não por provedor, o que está salvo (sim ou não, nunca o valor) e o endereço de retorno para colar no Google Cloud e no Discord Developer Portal. server/README.md \"Login with Google or Discord (O903)\""),
+    act(Machine, "Login com Google e Discord", "Guardar chaves", "oauth-set {provider}").p(OAUTH_SET_P).t(60).h("As chaves vão pelo stdin e só ficam na VPS (/etc/chaos/oauth.env, modo 640). O botão do provedor aparece no launcher, no jogo e no site quando as duas estão salvas."),
+    act(Machine, "Login com Google e Discord", "Testar", "oauth-test").t(90).h("Só lê: um código inventado ao Google e ao Discord (invalid_grant = chaves certas) e a lista de provedores do site. Ninguém entra."),
     // ---- Logs
     act(Logs, "Console", "Últimas linhas", "logs {n}").p(N_P).t(40),
     act(Logs, "Erros", "Desde o último início", "errors {n}").p(N_P).t(40),

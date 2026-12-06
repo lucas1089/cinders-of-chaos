@@ -61,6 +61,8 @@ pub struct Layout {
     pub play: R,
     /// The open card's reading panel, over the logo and the strip.
     pub detail: R,
+    /// "Entrar com Google" / "Entrar com Discord" (O903), right of the logo; only the providers the site has on.
+    pub social: [R; 2],
 }
 
 pub fn layout() -> Layout {
@@ -93,6 +95,7 @@ pub fn layout() -> Layout {
         stats: R::new(56.0, 744.0, 820.0, 24.0),
         play: R::new(930.0, 676.0, 296.0, 88.0),
         detail: R::new(32.0, 72.0, 1216.0, 568.0),
+        social: [R::new(1032.0, 352.0, 216.0, 36.0), R::new(1032.0, 396.0, 216.0, 36.0)],
     }
 }
 
@@ -135,6 +138,7 @@ mod tests {
         ];
         all.extend(l.rail);
         all.extend(l.cards);
+        all.extend(l.social);
         for r in all {
             assert!(r.inside(&l.canvas), "{r:?}");
         }
@@ -168,7 +172,15 @@ mod tests {
         ];
         mid.extend(l.rail);
         mid.extend(l.cards);
+        mid.extend(l.social);
         none_overlap(&mid);
+        // the social buttons sit in the open space right of the logo, under the title bar
+        for r in l.social {
+            assert!(
+                r.x >= l.logo.right() && r.y >= l.title_bar.bottom() && r.right() <= l.title_bar.right(),
+                "{r:?}"
+            );
+        }
         // the bar's parts
         let parts = [l.status, l.chip, l.progress, l.stats, l.play];
         none_overlap(&parts);

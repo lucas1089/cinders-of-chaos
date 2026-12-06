@@ -151,3 +151,37 @@ fn play_local_needs_no_manifest_and_no_network() {
     let _ = std::fs::remove_dir_all(&empty);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn a_social_button_names_its_provider_and_nothing_else_leaks() {
+    use cinders_launcher::sociallogin::{Provider, ENV};
+    let d = std::env::temp_dir().join(format!("cinders-launch-social-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let script = "#!/bin/sh\nprintf '%s\\n' \"${CINDERS_SOCIAL:-none}\" > \"$(dirname \"$0\")/seen.txt\"\n";
+    let exe = d.join("Chaos.exe");
+    std::fs::write(&exe, script).unwrap();
+    std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let cfg = Config::bare(&d);
+    let go = |p: Option<Provider>| {
+        let _ = std::fs::remove_file(d.join("seen.txt"));
+        let t0 = Instant::now();
+        loop {
+            match launch::start_with(&cfg, "Chaos.exe", None, p) {
+                Ok(()) => break,
+                Err(e) if format!("{e:?}").contains("Text file busy") && t0.elapsed() < Duration::from_secs(5) => {
+                    std::thread::sleep(Duration::from_millis(20))
+                }
+                Err(e) => panic!("start: {e:?}"),
+            }
+        }
+        seen(&d)
+    };
+    assert_eq!(go(Some(Provider::Discord)), "discord");
+    assert_eq!(go(Some(Provider::Google)), "google");
+    // the plain Play button: none, even when this process has one of its own
+    std::env::set_var(ENV, "google");
+    assert_eq!(go(None), "none");
+    std::env::remove_var(ENV);
+    let _ = std::fs::remove_dir_all(&d);
+}

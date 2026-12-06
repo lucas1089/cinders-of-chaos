@@ -8139,5 +8139,18 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_spellbook spell preview (O890)
   ["Grid"] = "Grade",
   ["Switch between the spell playing on a small stage and its plain area grid."] = "Alterna entre a magia tocando num pequeno palco e a grade simples da área.",
+  -- client_chaos_sociallogin (O903); the error texts are run-time keys of sociallogin_core.lua errorText
+  ["Login with Google or Discord"] = "Entrar com Google ou Discord",
+  ["Sign in with %s"] = "Entrar com %s",
+  ["Your browser opened the website. Check that it shows this code, then sign in there:"] = "O seu navegador abriu o site. Confira se ele mostra este código e entre por lá:",
+  ["The game logs in by itself when you are done."] = "O jogo entra sozinho quando você terminar.",
+  ["This login is not available."] = "Este login não está disponível.",
+  ["Too many logins started. Wait a few minutes."] = "Logins demais foram iniciados. Espere alguns minutos.",
+  ["This login was not found. Start again."] = "Este login não foi encontrado. Comece de novo.",
+  ["The login took too long. Start again."] = "O login demorou demais. Comece de novo.",
+  ["The login was cancelled or refused in the browser."] = "O login foi cancelado ou recusado no navegador.",
+  ["Your account is banned."] = "A sua conta está banida.",
+  ["The website gave an answer the game does not understand. Try again later."] = "O site deu uma resposta que o jogo não entende. Tente mais tarde.",
+  ["The website could not be reached. Try again later."] = "Não foi possível falar com o site. Tente mais tarde.",
 }
 return ChaosLocaleStrings['pt-BR']
