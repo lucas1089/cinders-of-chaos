@@ -80,6 +80,7 @@ C.CARDS = {
   ['Task Tracker'] = { 'list', 'Task progress on screen' },
   ['Quest Tracker'] = { 'scroll', 'Quest progress on screen' },
   ['Goal Tracker'] = { 'trophy', 'Goal progress on screen' },
+  ['Goal Board'] = { 'compass', 'Your next goals in one place' },
   -- Adventure > War
   ['Arena'] = { 'columns', 'Ranked player duels' },
   ['Battleground'] = { 'swords', 'Team against team' },
@@ -123,6 +124,7 @@ C.CARDS = {
   ['Drop Feed'] = { 'scroll', 'Loot messages on screen' },
   ['Buff Bar'] = { 'bars', 'Show or hide the buff bar' },
   ['New Window Look'] = { 'dividers', 'Switch the window style' },
+  ['Accessibility'] = { 'sliders', 'Colours, text size, flashes' },
   -- System > Library
   ['Chronicle'] = { 'book', 'The story and the fallen' },
   ['Patch Notes'] = { 'scroll', 'What changed each week' },

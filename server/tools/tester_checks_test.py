@@ -6231,13 +6231,11 @@ class LootExplosion(unittest.TestCase):
 
 
 class LootExplosionPouch(unittest.TestCase):
-    """O749 / O869: with the Loot Bag carried (default routes: Rare explodes) and with the Rare row on Autoloot, the Legendary flies, the basics
-    are taken"""
+    """O749 (owner 2026-11-24, "Híbrido"): with the Loot Bag carried and with the Rarity Autoloot on, the Legendary flies, the basics are taken"""
 
-    POUCH = {'mode': 'pouch', 'leg': 'ground', 'rare': 'ground', 'com': 'pouch', 'pouch': True, 'pouchFree': 400, 'bpFree': 10, 'unlocked': True,
-             'rareRoute': 'explode'}
+    POUCH = {'mode': 'pouch', 'leg': 'ground', 'rare': 'pouch', 'com': 'pouch', 'pouch': True, 'pouchFree': 400, 'bpFree': 10, 'unlocked': False}
     RARITY = {'mode': 'rarity', 'leg': 'ground', 'rare': 'backpack', 'com': 'ground', 'pouch': False, 'pouchFree': 0, 'bpFree': 10,
-              'unlocked': True, 'rareRoute': 'loot'}
+              'unlocked': True, 'lootFrom': 4}
 
     def go(self, pouch=None, rarity=None):
         io = FakeIO(answers={'explode pouch': dict(self.POUCH, **(pouch or {})), 'explode rarity': dict(self.RARITY, **(rarity or {}))})
@@ -6248,7 +6246,6 @@ class LootExplosionPouch(unittest.TestCase):
         r, io = self.go()
         self.assertEqual(r.status, TX.PASS, r.detail)
         self.assertIn('the Legendary flew, the Common went to the pouch', r.detail)
-        self.assertIn('Rare row on Autoloot', r.detail)
         self.assertIn('the Rare went to the backpack', r.detail)
         self.assertIn('hunt', io.moves, 'the kill is made on open ground')
 
@@ -6265,14 +6262,14 @@ class LootExplosionPouch(unittest.TestCase):
         r, _ = self.go(pouch={'com': 'ground', 'pouchFree': 0})
         self.assertEqual(r.status, TX.SKIP, 'a full Loot Bag is not the rule')
         r, _ = self.go(rarity={'rare': 'ground'})
-        self.assertEqual(r.status, TX.FAIL, 'the Rare row on Autoloot left the Rare with room')
+        self.assertEqual(r.status, TX.FAIL, 'the Rarity Autoloot left the Rare with room')
         r, _ = self.go(rarity={'rare': 'ground', 'bpFree': 0})
         self.assertEqual(r.status, TX.SKIP)
 
-    def test_the_default_routes_let_the_rare_fly(self):
-        r, _ = self.go(pouch={'rare': 'pouch'})
+    def test_the_floor_is_capped(self):
+        r, _ = self.go(rarity={'lootFrom': 5})
         self.assertEqual(r.status, TX.FAIL, r.detail)
-        self.assertIn('the Rare explodes', r.detail)
+        self.assertIn('up to Rare', r.detail)
 
     def test_skips_say_why(self):
         r, _ = self.go(pouch={'err': 'no loot explosion or pouches (an engine before O749)'})
@@ -6282,8 +6279,8 @@ class LootExplosionPouch(unittest.TestCase):
         self.assertEqual(r.status, TX.SKIP, 'a cap kept it in the bag')
         r, _ = self.go(pouch={'pouch': False})
         self.assertEqual(r.status, TX.SKIP)
-        r, _ = self.go(rarity={'rareRoute': 'explode'})
-        self.assertEqual(r.status, TX.SKIP, 'the Rare row was not on Autoloot')
+        r, _ = self.go(rarity={'unlocked': False})
+        self.assertEqual(r.status, TX.SKIP)
         io = FakeIO()
         self.assertEqual(run(TX.check_loot_explosion_pouch(io, 'Tester Own', 'Ninja', 300)).status, TX.SKIP, 'old helper: no answer')
 

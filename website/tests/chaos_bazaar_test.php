@@ -33,6 +33,7 @@ $schema = array(
 	"CREATE TABLE chaos_shop_coins (account_id INT PRIMARY KEY, coins INT NOT NULL DEFAULT 0)",
 	"CREATE TABLE chaos_season_players (player_id INT PRIMARY KEY, account_id INT, season INT, joined_at INT, migrated_at INT DEFAULT 0)",
 	"CREATE TABLE chaos_season_modes (player_id INT PRIMARY KEY, season INT, ssf INT DEFAULT 0, hc INT DEFAULT 0, chosen_at INT, reset_at INT DEFAULT 0)",
+	"CREATE TABLE chaos_ssf_race (player_id INT PRIMARY KEY, joined_at INT DEFAULT 0, left_at INT DEFAULT 0, best_level INT DEFAULT 0, best_at INT DEFAULT 0)",
 	"CREATE TABLE chaos_reports (id INTEGER PRIMARY KEY, target_name TEXT, reason TEXT, status TEXT)",
 	"CREATE TABLE chaos_coin_orders (id INTEGER PRIMARY KEY, account_id INT, status TEXT)",
 	"CREATE TABLE chaos_coin_payments (order_id INT PRIMARY KEY, reversal TEXT DEFAULT '', reversal_at INT DEFAULT 0)",
@@ -59,13 +60,15 @@ $pdo->exec("INSERT INTO players (id, name, account_id, level, group_id) VALUES
 	(10, 'Ashen Vale', 1, 200, 1), (11, 'Online Oren', 1, 150, 1), (12, 'Leader Lysa', 1, 150, 1), (13, 'Vice Varn', 1, 150, 1),
 	(14, 'Season Sera', 1, 150, 1), (15, 'Hardcore Hal', 1, 150, 1), (16, 'Selffound Sil', 1, 150, 1), (17, 'Reported Rik', 1, 150, 1),
 	(18, 'Lowly Lem', 1, 10, 1), (19, 'Gamemaster Gil', 1, 150, 3), (20, 'Bidder Bo', 2, 100, 1), (30, 'Rival Ru', 3, 100, 1),
-	(40, 'Banned Ben', 4, 200, 1), (50, 'Charged Cy', 5, 200, 1), (21, 'Second Sale', 1, 120, 1), (22, 'Third Sale', 1, 120, 1)");
+	(40, 'Banned Ben', 4, 200, 1), (50, 'Charged Cy', 5, 200, 1), (21, 'Second Sale', 1, 120, 1), (22, 'Third Sale', 1, 120, 1),
+	(90, 'Racer Rae', 1, 150, 1), (91, 'Quitter Quin', 1, 150, 1)");
 $pdo->exec("INSERT INTO players_online VALUES (11)");
 $pdo->exec("INSERT INTO guilds (id, name, ownerid) VALUES (1, 'Embers', 12)");
 $pdo->exec("INSERT INTO guild_ranks (id, guild_id, name, level) VALUES (1, 1, 'Leader', 3), (2, 1, 'Vice', 2), (3, 1, 'Member', 1)");
 $pdo->exec("INSERT INTO guild_membership (player_id, guild_id, rank_id) VALUES (12, 1, 1), (13, 1, 2), (10, 1, 3)");
 $pdo->exec("INSERT INTO chaos_season_players VALUES (14, 1, 1, 100, 0)");
 $pdo->exec("INSERT INTO chaos_season_modes (player_id, season, ssf, hc, chosen_at, reset_at) VALUES (15, 1, 0, 1, 100, 0), (16, 1, 1, 0, 100, 0)");
+$pdo->exec("INSERT INTO chaos_ssf_race VALUES (90, 100, 0, 150, 100), (91, 100, 200, 150, 100)"); // O876: a racer, one that left
 $pdo->exec("INSERT INTO chaos_reports (target_name, reason, status) VALUES ('Reported Rik', 'botting', 'open'), ('Ashen Vale', 'bug', 'open')");
 $pdo->exec("INSERT INTO account_bans VALUES (4, 0)");
 $pdo->exec("INSERT INTO chaos_coin_orders VALUES (1, 5, 'credited')");
@@ -94,6 +97,7 @@ check($bz->fee(3) === 1, 'at least one coin');
 $blocked = array(
 	11 => 'Log the character out', 12 => 'guild leader', 13 => 'guild leader', 14 => 'Season characters', 15 => 'Hardcore and Self-Found',
 	16 => 'Hardcore and Self-Found', 17 => 'open player report', 18 => 'level', 19 => 'Staff characters', 20 => 'not on your account',
+	90 => 'Self-Found race',
 );
 foreach ($blocked as $pid => $needle) {
 	[$ok, $msg] = $bz->listCharacter(1, $pid, 500, 0, 3);

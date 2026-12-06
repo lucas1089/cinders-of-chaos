@@ -20,6 +20,13 @@
 --   K.reward(cfg, boss)                   -> {tokens, chaos, divine, exalted}
 --   K.titleList(cfg, boss, firstMask, deathless, seasonTag) -> the titles a boss's rows give (titles.lua form)
 --   K.clockText(seconds)                  -> "m:ss"
+--   O876, the Uber fights:
+--   K.uberOn(cfg)                         -> true when the Uber fights are open (cfg.uber.enabled)
+--   K.sigilRoll(cfg, pityKills, rand)     -> drop, newCount: an Uber Sigil at a normal kill (a roll, or the bad-luck count reached)
+--   K.addSigil(cfg, count)                -> newCount, added (the cap)
+--   K.uberHealth(boss, players)           -> the health of the Uber fight
+--   K.uberDamage(cfg, players)            -> the factor of the boss's hits in the Uber fight
+--   K.uberReward(cfg, boss, firstKill)    -> {title, cosmetic}: cosmetic only, the title at the character's first Uber kill
 -- Reasons (why) are {key, args...}: key an English string.format pattern the engine translates (Chaos.t).
 
 ChaosPinnacleCore = ChaosPinnacleCore or {}
@@ -221,6 +228,15 @@ function K.enterError(info)
 	if (info.cooldown or 0) > 0 then
 		return T("Wait %d seconds before you open another.", info.cooldown)
 	end
+	if info.uber then -- O876: an Uber fight takes one Uber Sigil of the boss, not a set
+		if not info.uberOn then
+			return T("The Uber fights are closed for now.")
+		end
+		if (info.sigils or 0) < 1 then
+			return T("You hold no %s. A kill of %s may drop one.", boss.uber and boss.uber.sigil or "Uber Sigil", boss.name)
+		end
+		return nil
+	end
 	if not K.setReady(info.have or {}) then
 		local names = {}
 		for _, kind in ipairs(K.missing(info.have or {})) do
@@ -307,6 +323,53 @@ end
 function K.clockText(secs)
 	secs = max(0, floor((secs or 0) + 0.5))
 	return string.format("%d:%02d", floor(secs / 60), secs % 60)
+end
+
+-- ======================================================================== O876: the Uber fights
+function K.uberOn(cfg)
+	return cfg and cfg.enabled and cfg.uber and cfg.uber.enabled and true or false
+end
+
+-- an Uber Sigil for one player at one normal kill: `chance` percent, sure on the kill `pity` without one. pityKills = normal kills since the
+-- last sigil, this kill not counted. Returns drop, newCount
+function K.sigilRoll(cfg, pityKills, rand)
+	local s = cfg.uber.sigil
+	pityKills = max(0, floor(tonumber(pityKills) or 0))
+	if pityKills + 1 >= (s.pity or 25) or roll(s.chance, rand) then
+		return true, 0
+	end
+	return false, pityKills + 1
+end
+
+function K.addSigil(cfg, count)
+	count = max(0, floor(tonumber(count) or 0))
+	local cap = cfg.uber.sigil.cap or 3
+	if count >= cap then
+		return count, false
+	end
+	return count + 1, true
+end
+
+function K.uberHealth(boss, players)
+	players = max(1, players or 1)
+	local u = boss.uber or {}
+	return floor((u.health or boss.health) * (1 + (u.perExtra or boss.perExtra or 0) * (players - 1)) + 0.5)
+end
+
+-- the Uber title of one boss (titles.lua form), shown once the character has an Uber kill of it
+function K.uberTitle(cfg, boss, at)
+	local t = cfg.titles
+	return {key = "pinnacle:" .. boss.key .. ":uber", text = (string.format(cfg.uber.title, boss.short)):sub(1, 24), color = t.color,
+		frame = t.frame, at = at or 0}
+end
+
+function K.uberDamage(cfg, players)
+	return K.scale(cfg.uber.damage, players)
+end
+
+-- the Uber reward: a title (at the character's first Uber kill of this boss) and the boss's cosmetic (the account keeps it once). Nothing else
+function K.uberReward(cfg, boss, firstKill)
+	return {title = firstKill and string.format(cfg.uber.title, boss.short) or nil, cosmetic = boss.uber and boss.uber.cosmetic or nil}
 end
 
 -- the marker of a run in progress (the boss index + 1, 0 none)

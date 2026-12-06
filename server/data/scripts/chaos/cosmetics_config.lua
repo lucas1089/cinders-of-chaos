@@ -523,6 +523,15 @@ local config = {
 			name = "Vigil Ascent", desc = "A seal of candlelight blooms under you when you gain a level. Login streak: 60 days."},
 
 		-- the Chaos Pact (VIP) perks (pact_config.lua perks): the chat colour while active, one cosmetic a month
+		-- O876: the first kill of each Uber pinnacle boss (pinnacle_config.lua bosses[].uber.cosmetic); never sold
+		{id = 316, key = "chat_uber_malgrath", kind = "chatcolor", icon = 2216, source = "pinnacle", boss = "Uber Malgrath", color = "#3fd0c8",
+			name = "Drowned Crown Name", desc = "Your name in chat shows the deep teal of the Drowned Crown for everyone."},
+		{id = 317, key = "chat_uber_vhoss", kind = "chatcolor", icon = 2196, source = "pinnacle", boss = "Uber Vhoss", color = "#c070ff",
+			name = "Seventh Hex Name", desc = "Your name in chat shows the violet of the Seventh Hex for everyone."},
+		{id = 318, key = "chat_uber_talath", kind = "chatcolor", icon = 5461, source = "pinnacle", boss = "Uber Talath", color = "#bfe8ff",
+			name = "Unthawed Name", desc = "Your name in chat shows the pale ice of the Unthawed for everyone."},
+		{id = 319, key = "chat_uber_varkhul", kind = "chatcolor", icon = 7708, source = "pinnacle", boss = "Uber Varkhul", color = "#ff5030",
+			name = "Last Verdict Name", desc = "Your name in chat burns the red of the Last Verdict for everyone."},
 		{id = 315, key = "chat_pactbound", kind = "chatcolor", icon = 16101, source = "pact", pact = "While the Chaos Pact is active",
 			color = "#e0664a", name = "Pactbound Name", desc = "Your name in chat burns Pact red for everyone while your Chaos Pact lasts."},
 		{id = 130, key = "kill_pact_ember", kind = "killfx", icon = 16101, source = "pact", pact = "Chaos Pact, November 2026",

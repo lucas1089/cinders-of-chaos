@@ -19,6 +19,13 @@ L.ELEMENT_COLORS = {
   physical = '#b0a090', fire = '#e0662a', earth = '#5aa03a', energy = '#b050d0', ice = '#5ac8e8', holy = '#e8d070',
   death = '#7a4a8a', drown = '#3a7ab0', lifedrain = '#c04a4a', manadrain = '#4a60c0',
 }
+-- the colour of an element, through the Accessibility palettes (client_chaos_access, O876)
+function L.elementColor(el)
+  local c = L.ELEMENT_COLORS[el] or '#6b6258'
+  local acc = rawget(_G, 'ChaosAccess')
+  if type(acc) == 'table' and acc.element then c = acc.element(el, c) end
+  return c
+end
 L.DEFAULTS = { auto = true, keep = false, tab = 'src', closeAfter = 15 }
 L.CLOSE_AFTER = { 5, 10, 15, 30, 60 }
 
@@ -230,7 +237,7 @@ function L.elementRows(state)
     local v = values[i]
     out[#out + 1] = {
       name = tr(names[e[1]] or tostring(e[1])), element = e[1], total = v, pct = shares[i],
-      frac = total > 0 and v / total or 0, color = L.ELEMENT_COLORS[e[1]] or '#6b6258',
+      frac = total > 0 and v / total or 0, color = L.elementColor(e[1]),
     }
   end
   return out

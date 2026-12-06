@@ -1,9 +1,7 @@
 -- Store unlocks that work on monster loot (bought in the store, see shop_services.lua / shop_config.lua):
 --
--- O869 (lean loot chain): the kill sale is a loot filter action ("sell", free for everyone, A.sellItems below); this file keeps
---   the list (an id on it is sold by the filter), the Loot Bag sale and its timer (store unlock, rarity tiers).
--- Auto Seller (storage Chaos.storage.shopAutoSeller; 1 bought, 2 lent by an active Chaos Pact): before O869, items on the
---   character's auto-sell list were taken out of the corpses the character owns and sold at once at the NPC price
+-- Auto Seller (storage Chaos.storage.shopAutoSeller; 1 bought, 2 lent by an active Chaos Pact): items on the
+--   character's auto-sell list are taken out of the corpses the character owns and sold at once at the NPC price
 --   (ChaosItemPrices.sellPrice(item, count), chaos_item_prices.lua: a rolled copy of a higher rarity or item level sells
 --   for more; else the plain table sell_prices.lua, written by tools/gen_item_prices.py); the gold goes into the bank.
 --   The list is separate from the autoloot list, so an item does not need an autoloot slot. Items with a rarity are
@@ -27,7 +25,8 @@
 --   registry of characters that have it on (A.auto), at most AK.MAX_PER_TICK sales per tick. No scan of the online list.
 -- (The Bottomless Loot Pouch unlock that used to live here is retired: pouches.lua.)
 --
--- No EventCallback.onDropLoot of its own since O869: the loot filter's snapshot (2.5) calls A.sellItems.
+-- An EventCallback.onDropLoot, around the callbacks that already exist (lower index runs first):
+--   0 stock loot, 1 Chaos loot layer (loot.lua), 2 AUTO SELLER, 2.7 store pouches (pouches.lua), 3 base autoloot.
 
 if not ChaosRarity then
 	dofile("data/lib/chaos_rarity.lua")
@@ -132,45 +131,45 @@ local function itemInfo(item)
 end
 A.itemInfo = itemInfo
 
--- ------------------------------------------------------------------------ the kill sale (O869: a loot filter action)
--- The Auto Seller's own onDropLoot step (index 2, the list and the rarity tiers, behind the store unlock) is gone: the loot
--- filter decides per item (lootfilter.lua snapshot, 2.5) and an item whose action is "sell" is sold here, for everyone.
--- The Auto Seller list still counts there: an id on it is sold (ChaosLootFilter.decide onSellList). The rarity tiers of the
--- window keep their job for the Loot Bag sale (A.sellBag) only.
--- A.listSet(player): the ids of the list. A.sellable(item): may this item be sold at all (an NPC buys it, not protected by a
--- pouch, not store-bound, not a container, not locked, unique or named). A.sellItems(owner, items): sells the items,
--- the gold to the bank, one chat line; returns the gold and the items that were not sold (they stay where they are).
-A.listSet = listSet
-local ALL_TIERS = {common = true, uncommon = true, magic = true, rare = true, legendary = true, divine = true}
-
-local function priceOf(item)
-	local count = item:getCount()
-	return ChaosItemPrices and ChaosItemPrices.sellPrice(item, count) or services().sellPrice(item:getId(), count, PRICES)
-end
-
-function A.sellable(item)
-	if not item or item:getType():isContainer() or storeBound(item) then
-		return false
+-- ------------------------------------------------------------------------ auto seller (index 2)
+local function autoSell(monster, corpse)
+	if not corpse:getType():isContainer() then
+		return
 	end
-	if ChaosPouches and ChaosPouches.neverSell and ChaosPouches.neverSell(item:getId(), item) then
-		return false
+	local owner = Player(corpse:getCorpseOwner())
+	if not owner or owner:getStorageValue(ST.shopAutoSeller) < 1 or owner:getStorageValue(ST.autosellPaused) == 1 then
+		return
 	end
-	if services().sellBlocked(itemInfo(item), ALL_TIERS) then
-		return false
+	local set = listSet(owner)
+	if next(set) == nil then
+		return
 	end
-	return priceOf(item) > 0
-end
-
-function A.sellItems(owner, items)
-	local sold, total, left = {}, 0, {}
-	for _, item in ipairs(items or {}) do
-		local gold = A.sellable(item) and priceOf(item) or 0
-		local count, name = item:getCount(), item:getType():getName()
-		if gold > 0 and item:remove() then
-			total = total + gold
-			sold[#sold + 1] = (count > 1 and (count .. "x ") or "") .. name
-		else
-			left[#left + 1] = item
+	local allowRarity = AK.unpackTiers(owner:getStorageValue(ST.autosellRarity))
+	local sold, total, kept, keptLocked = {}, 0, 0, 0
+	for _, item in ipairs(corpse:getItems()) do
+		local id = item:getId()
+		local protected = ChaosPouches and ChaosPouches.neverSell and ChaosPouches.neverSell(id, item)
+		-- O749: Legendary and up, a set piece, a unique, a card always fly (loot_explosion_config.lua alwaysExplode): never sold here
+		local flies = set[id] and ChaosLootExplosion ~= nil and ChaosLootExplosion.mustExplodeItem ~= nil
+			and ChaosLootExplosion.mustExplodeItem(item, corpse)
+		if set[id] and not protected and not flies and not item:getType():isContainer() and not storeBound(item) then
+			local count = item:getCount()
+			-- a rolled copy's own price (rarity, item level: chaos_item_prices.lua), else the plain table
+			local gold = ChaosItemPrices and ChaosItemPrices.sellPrice(item, count) or services().sellPrice(id, count, PRICES)
+			if gold > 0 then
+				local blocked = services().sellBlocked(itemInfo(item), allowRarity)
+				if blocked == "locked" then
+					keptLocked = keptLocked + 1
+				elseif blocked then
+					kept = kept + 1 -- a rarity the player keeps, a unique or a custom name
+				else
+					local name = item:getType():getName()
+					if item:remove() then
+						total = total + gold
+						sold[#sold + 1] = (count > 1 and (count .. "x ") or "") .. name
+					end
+				end
+			end
 		end
 	end
 	if total > 0 then
@@ -179,8 +178,23 @@ function A.sellItems(owner, items)
 		owner:sendTextMessage(MESSAGE_LOOT or MESSAGE_INFO_DESCR, Chaos.t(owner, "Auto seller: sold %s for %d gold (to your bank).",
 			table.concat(sold, ", "), total))
 	end
-	return total, left
+	if kept > 0 then
+		owner:sendTextMessage(MESSAGE_LOOT or MESSAGE_INFO_DESCR,
+			Chaos.t(owner, "Auto seller: kept an item of a rarity you keep, a unique or a named item (Economy > Auto Seller)."))
+	end
+	if keptLocked > 0 then
+		owner:sendTextMessage(MESSAGE_LOOT or MESSAGE_INFO_DESCR, Chaos.t(owner, "Auto seller: kept a locked item."))
+	end
 end
+
+local sellCb = EventCallback
+sellCb.onDropLoot = function(self, corpse)
+	local ok, err = pcall(autoSell, self, corpse)
+	if not ok then
+		print("[Chaos autosell] onDropLoot failed: " .. tostring(err))
+	end
+end
+sellCb:register(2)
 
 -- ------------------------------------------------------------------------ item lookup (the window's list)
 local function lookup(text)

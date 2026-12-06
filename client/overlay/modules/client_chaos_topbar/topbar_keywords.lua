@@ -80,6 +80,7 @@ K.WORDS = {
   ['Task Tracker'] = 'tasks tracker rastreador tarefas',
   ['Quest Tracker'] = 'quest tracker rastreador missoes',
   ['Goal Tracker'] = 'goal achievement tracker rastreador metas',
+  ['Goal Board'] = 'goal next pinnacle rift waystone set quadro metas proximas',
   -- Adventure > War
   ['Arena'] = 'pvp duel ranked duelo',
   ['Battleground'] = 'pvp team match campo de batalha',
@@ -123,6 +124,7 @@ K.WORDS = {
   ['Drop Feed'] = 'loot messages screen feed mensagens saque',
   ['Buff Bar'] = 'buffs conditions icons status bar barra efeitos',
   ['New Window Look'] = 'style skin theme window aparencia tema janela',
+  ['Accessibility'] = 'accessibility colourblind colorblind font flash shake acessibilidade daltonismo fonte tremor',
   -- System > Library
   ['Chronicle'] = 'story fallen history lore cronica historia',
   ['Patch Notes'] = 'changes update news changelog novidades atualizacao',

@@ -1,7 +1,7 @@
 -- Keeper of the Pinnacle (O667; server/data/scripts/chaos/pinnacle.lua, pinnacle_config.lua, pinnacle_core.lua; server/README.md "Pinnacle
 -- bosses (O667)"). Runs in the NPC's own Lua state: it reads the fragment storages (read-only) and opens the modal window of the bosses;
 -- the answers (Open, Focus) are handled and checked again by pinnacle.lua in the main state. Keywords: pinnacle, fragment, set, boss,
--- open, focus.
+-- open, focus, uber, sigil (O876: the Uber fights, button Uber).
 local keywordHandler = KeywordHandler:new()
 local npcHandler = NpcHandler:new(keywordHandler)
 NpcSystem.parseParameters(npcHandler)
@@ -49,7 +49,12 @@ local function bossLine(cid, player, i, boss, focus)
 	for kind = 1, 4 do
 		parts[#parts + 1] = string.format("%s %d", boss.fragments[kind], math.max(0, have[kind] or 0))
 	end
-	return t(cid, "%s (from level %d)%s: %s", boss.name, boss.minLevel, focus == i and t(cid, " [focus]") or "", table.concat(parts, ", "))
+	local line = t(cid, "%s (from level %d)%s: %s", boss.name, boss.minLevel, focus == i and t(cid, " [focus]") or "", table.concat(parts, ", "))
+	if K.uberOn(cfg) and boss.uber then -- O876: the Uber Sigils held
+		local n = math.max(0, tonumber(player:getStorageValue(cfg.storage.base + cfg.storage.sigil + i - 1)) or 0)
+		line = line .. t(cid, "; %s: %d", boss.uber.sigil, n)
+	end
+	return line
 end
 
 local function openWindow(cid, player)
@@ -65,12 +70,18 @@ local function openWindow(cid, player)
 	local s = cfg.fragments.sources
 	local text = t(cid, "Four Ascended bosses wait on the pinnacle. Each opens with a whole set of four fragments, one of each kind. A waystone map of tier %d or higher, a rift of tier %d and an Omen guardian each drop one kind; any of the three may drop the keystone.\n\n%s\n\nOpen spends a set and takes your party within reach along. Focus makes your fragments drop for the chosen boss.",
 		s.waystone.minTier, s.rift.minTier, table.concat(lines, "\n"))
+	if K.uberOn(cfg) then -- O876
+		text = text .. t(cid, "\n\nUber spends one Uber Sigil of the chosen boss for its harder fight. A normal kill may drop one; the Uber reward is a title and a chat colour.")
+	end
 	local w = ModalWindow(cfg.modal.list, t(cid, "The Pinnacle"), text)
 	for i, name in ipairs(names) do
 		w:addChoice(i, name)
 	end
 	w:addButton(1, t(cid, "Open"))
 	w:addButton(2, t(cid, "Focus"))
+	if K.uberOn(cfg) then
+		w:addButton(4, t(cid, "Uber"))
+	end
 	w:addButton(3, t(cid, "Close"))
 	w:setDefaultEnterButton(1)
 	w:setDefaultEscapeButton(3)
@@ -87,7 +98,7 @@ local function creatureSayCallback(cid, type, msg)
 		return false
 	end
 	local text = msg:lower()
-	if not has(text, "pinnacle", "fragment", "set", "boss", "open", "focus", "ascended", "key") then
+	if not has(text, "pinnacle", "fragment", "set", "boss", "open", "focus", "ascended", "key", "uber", "sigil") then
 		return false
 	end
 	if not cfg.enabled then

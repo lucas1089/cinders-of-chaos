@@ -1,0 +1,104 @@
+// Goal Board window (game_goalboard, O876). Styles from client_chaos_theme (styles.otui).
+
+GoalBoardRow < UIWidget
+  height: 58
+  phantom: true
+
+  ChaosLabel
+    id: title
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: go.left
+    margin-left: 6
+    margin-right: 6
+    height: 16
+    text-align: left
+
+  ChaosLabelDim
+    id: why
+    anchors.top: title.bottom
+    anchors.left: parent.left
+    anchors.right: go.left
+    margin-left: 14
+    margin-right: 6
+    height: 16
+    text-align: left
+
+  ChaosProgressBar
+    id: bar
+    anchors.top: why.bottom
+    anchors.left: parent.left
+    anchors.right: count.left
+    margin-left: 14
+    margin-right: 6
+    margin-top: 4
+    height: 12
+
+  ChaosLabelDim
+    id: count
+    anchors.verticalCenter: bar.verticalCenter
+    anchors.right: go.left
+    margin-right: 6
+    width: 70
+    height: 14
+    text-align: right
+
+  ChaosButton
+    id: go
+    anchors.verticalCenter: parent.verticalCenter
+    anchors.right: parent.right
+    margin-right: 6
+    width: 56
+    !text: tr('Go')
+
+ChaosMainWindow
+  id: goalBoardWindow
+  size: 460 420
+  !text: tr('Goal Board')
+  @onEscape: modules.game_goalboard.hide()
+
+  ChaosLabelDim
+    id: head
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 16
+    text-align: center
+    !text: tr('Your next goals, from what you hold now.')
+
+  UIWidget
+    id: rows
+    anchors.top: head.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    height: 300
+    phantom: true
+    layout:
+      type: verticalBox
+
+  ChaosLabelDim
+    id: empty
+    anchors.top: head.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 40
+    height: 40
+    text-wrap: true
+    text-align: center
+
+  ChaosButton
+    id: refreshButton
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    width: 80
+    !text: tr('Refresh')
+    @onClick: modules.game_goalboard.refresh()
+
+  ChaosButton
+    id: closeButton
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    width: 80
+    !text: tr('Close')
+    @onClick: modules.game_goalboard.hide()

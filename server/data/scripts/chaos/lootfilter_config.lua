@@ -2,17 +2,14 @@
 -- The engine also loads this file as a script because it lives under data/scripts; it only returns a table.
 ChaosLootFilterConfig = {
 	-- EventCallback.onDropLoot indexes (lower runs first). Existing: 0 stock loot + "Loot of" text, 1 Chaos loot layer,
-	-- 2.6 gold to the bank (autoloot.lua), 2.7 store pouches (pouches.lua), 3 base autoloot list. Ours go between them; O869 (the lean
-	-- loot chain, server/README.md "Lean loot chain (O869)"): the filter decides every item once, at the snapshot.
-	snapshotIndex = 2.5, -- snapshot of the corpse, one action per item (lootfilter_core.lua F.decide): "sell" sold now, "hide" /
-	                     -- "show" / "explode" held back from the auto steps until finishIndex
-	pickupIndex = 3.5,   -- autoloot: every "loot" item the pouches and the list did not take goes into the backpack (no room: it stays)
+	-- 2 auto seller, 2.7 store pouches (pouches.lua), 3 base autoloot. Ours go between them, see README "Loot filter".
+	snapshotIndex = 2.5, -- snapshot of the corpse + hold back autoloot-list items below the Rarity Autoloot minimum
+	pickupIndex = 3.5,   -- Rarity Autoloot: pick up rarity gear / uniques that are not on the autoloot list
 	finishIndex = 4.5,   -- put the held items back, send the loot row, the rare-drop lines, start the rays
 
 	-- rule counters and sounds (player storages inside the loot filter's reserved 7100500 - 7100509)
 	soundStorage = 7100501,    -- sound per rule, volume, mute, hunt tracker flag (lootfilter_core.lua F.packSound)
 	totalStorageBase = 7100502, -- + rule index - 1 (F.RULES order: unique, power, rarity, tier, orb): drops counted in total
-	routeStorage = 7100507,     -- O869: the action of every item row (lootfilter_core.lua F.packRoutes); unset = F.ROUTE_DEFAULTS
 
 	-- loot channel
 	historySize = 50,         -- kills remembered per character (older ones are dropped and greyed on the client)

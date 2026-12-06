@@ -259,6 +259,39 @@ def main():
         eq(abs(today['bots5'] - a['bots5']) < 1e-6 and a['bots5'] < c['bots5'] < b['bots5'], True, o['boss']['name'] + ': option a is the committed state (O699), the others rise in health')
     near(opts[0]['options'][0][1]['bots5'], 77, 1, 'Malgrath today: the measured 79 s x the better factor')
 
+    # O876: the Uber band. The committed Uber numbers hold the plan, and each drift is caught
+    for r in PM.uber_rows():
+        b = r['boss']
+        near(PM.uber_kill_seconds(b, bal, 1, r['heal']), bal['uber']['seconds']['solo'], 0.03 * bal['uber']['seconds']['solo'],
+             b['name'] + ': the median class kills the Uber fight alone in 600 s')
+        near(PM.uber_kill_seconds(b, bal, bal['players'], r['heal']), bal['uber']['seconds']['party'], 0.03 * bal['uber']['seconds']['party'],
+             b['name'] + ': five kill it in 420 s')
+        eq(r['pressure'] > r['normal'], True, b['name'] + ': the Uber fight presses harder than the normal one')
+        eq(b['uber']['health'] > b['health'], True, b['name'] + ': more health than the normal fight')
+    near(PM.uber_damage(cfg, 1), cfg['uber']['damage']['solo'], 1e-9, 'the Uber damage alone')
+    near(PM.uber_damage(cfg, 100), cfg['uber']['damage']['max'], 1e-9, 'the Uber damage curve stops at its max')
+    near(PM.uber_sigil_kills({'uber': {'sigil': {'chance': 100, 'pity': 25}}}), 1.0, 1e-9, 'a sure sigil is one kill')
+    near(PM.uber_sigil_kills({'uber': {'sigil': {'chance': 5, 'pity': 1}}}), 1.0, 1e-9, 'a pity of one is one kill')
+    hp = copy.deepcopy(base)
+    hp['cfg']['bosses'][1]['uber']['health'] = int(hp['cfg']['bosses'][1]['uber']['health'] * 1.2)
+    code, text = check_out(hp)
+    eq(code, 1, 'an Uber health 20% off is caught')
+    eq('Uber Vhoss: health' in text, True, 'and named: ' + text)
+    soft = copy.deepcopy(base)
+    soft['cfg']['uber']['damage']['solo'] = 1.0
+    code, text = check_out(soft)
+    eq(code, 1, 'an Uber fight that hits no harder is caught')
+    rare = copy.deepcopy(base)
+    rare['cfg']['uber']['sigil']['chance'] = 50
+    code, text = check_out(rare)
+    eq(code, 1, 'a sigil that comes too often is caught')
+    eq('an Uber Sigil takes' in text, True, 'and named')
+    loot = copy.deepcopy(base)
+    loot['cfg']['bosses'][0]['uber']['tokens'] = 10
+    code, text = check_out(loot)
+    eq(code, 1, 'an Uber reward that is not cosmetic is caught')
+    eq('a title and a cosmetic only' in text, True, 'and named')
+
     print('pinnacle_model_test: %d checks ok' % CHECKS)
     return 0
 

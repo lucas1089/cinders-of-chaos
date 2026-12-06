@@ -6766,8 +6766,8 @@ end
 -- "!tester explode pouch | rarity" (owner 2026-11-24, "Híbrido"): a real kill (a Demon next to the bot, hit down by the bot on the engine's death path, so
 -- the whole onDropLoot chain runs: the auto seller, the pouches, the base autoloot, the Rarity Autoloot, the explosion) with three marked swords put
 -- into its loot bag at index 1.5 (after the loot layer, before every auto step): a Legendary, a Rare and a Common. `pouch`: the bot carries a Loot Bag
--- with its default rules (everything) and the default loot filter routes (O869: Rare explodes, Common is autolooted). `rarity`: the loot filter's
--- Rare row set to Autoloot (O869, the lean loot chain: the Rarity Autoloot store unlock of before is free and part of the filter). 4 s later the answer says where each sword is: ground (it flew, owned by the bot), pouch, backpack, bag (still in
+-- with its default rules (everything), the Rarity Autoloot locked for the kill. `rarity`: the Rarity Autoloot unlocked with a Legendary floor asked
+-- (the server makes it Rare, O749). 4 s later the answer says where each sword is: ground (it flew, owned by the bot), pouch, backpack, bag (still in
 -- the loot bag) or gone; then the marked swords are removed and the bot's state is put back (the Loot Bag made for the run, the unlock, the rules,
 -- the loot filter settings). TEST ONLY, a tester only, as every command of this file.
 T.o749 = T.o749 or {} -- player id -> {done = bool}: the next kill of this bot gets the three swords
@@ -6861,14 +6861,12 @@ function T.o749Run(player, mode, done)
 	local ST = Chaos.storage
 	local pcfg = ChaosPouchesConfig
 	local PO = ChaosPouches
-	local LF = ChaosLootFilter
-	local lcfg = ChaosLootFilterConfig
-	if not (ChaosLootExplosion and ChaosLootExplosion.mustExplodeItem and PO and PO.create and pcfg and ST and LF and LF.packRoutes
-		and lcfg and lcfg.routeStorage) then
-		return done({err = "no loot explosion, pouches or loot filter routes (an engine before O869)"})
+	if not (ChaosLootExplosion and ChaosLootExplosion.mustExplodeItem and PO and PO.create and pcfg and ST and ST.shopRarityAutoloot) then
+		return done({err = "no loot explosion or pouches (an engine before O749)"})
 	end
+	local LF = ChaosLootFilter
 	local pid = player:getId()
-	local saved = {routes = player:getStorageValue(lcfg.routeStorage), filter = player:getStorageValue(ST.lootFilter),
+	local saved = {unlock = player:getStorageValue(ST.shopRarityAutoloot), filter = player:getStorageValue(ST.lootFilter),
 		rules = player:getStorageValue(pcfg.storage.lootRules)}
 	local made
 	if mode == "pouch" then
@@ -6879,17 +6877,20 @@ function T.o749Run(player, mode, done)
 			end
 		end
 		player:setStorageValue(pcfg.storage.lootRules, -1) -- the defaults: everything
-		player:setStorageValue(lcfg.routeStorage, -1) -- the default routes: Rare explodes, Common is autolooted
+		player:setStorageValue(ST.shopRarityAutoloot, 0)
 	else
-		-- O869: the Rare row to Autoloot (free for everyone, the old Rarity Autoloot)
-		player:setStorageValue(lcfg.routeStorage, LF.packRoutes({rare = "loot"}))
+		player:setStorageValue(ST.shopRarityAutoloot, 1)
+		if LF and LF.pack and LF.sanitize then
+			-- a Legendary floor asked, as a player who chose it before O749 had: the server makes it Rare (lootfilter_core.lua F.LOOT_FROM_MAX)
+			player:setStorageValue(ST.lootFilter, LF.pack(LF.sanitize({lootFrom = 5, lootMin = 0})))
+		end
 	end
 	local function restore()
 		local p = Player(pid)
 		if not p then
 			return
 		end
-		p:setStorageValue(lcfg.routeStorage, saved.routes)
+		p:setStorageValue(ST.shopRarityAutoloot, saved.unlock)
 		p:setStorageValue(ST.lootFilter, saved.filter)
 		p:setStorageValue(pcfg.storage.lootRules, saved.rules)
 		if made then
@@ -6897,8 +6898,10 @@ function T.o749Run(player, mode, done)
 		end
 	end
 	local out = {mode = mode}
-	local okR, routes = pcall(LF.unpackRoutes, player:getStorageValue(lcfg.routeStorage))
-	out.rareRoute = okR and routes and routes.rare or nil -- "explode" for pouch (the default), "loot" for rarity
+	if LF and LF.unpack then
+		local okS, s = pcall(LF.unpack, player:getStorageValue(ST.lootFilter))
+		out.lootFrom = okS and s and s.lootFrom or nil
+	end
 	local tile = Tile(player:getPosition())
 	if tile and tile:hasFlag(TILESTATE_PROTECTIONZONE) then
 		local street = outsidePz(player:getPosition(), KILL_STREET)
@@ -6953,7 +6956,7 @@ function T.o749Run(player, mode, done)
 			out.pouchFree = pouch and (pouch:getCapacity() - pouch:getSize()) or 0
 			local bp = p2:getSlotItem(CONST_SLOT_BACKPACK)
 			out.bpFree = bp and bp:isContainer() and (bp:getCapacity() - bp:getSize()) or 0
-			out.unlocked = true -- O869: the whole filter is free (kept for an old check)
+			out.unlocked = p2:getStorageValue(ST.shopRarityAutoloot) > 0
 			restore()
 			done(out)
 		end, 3500)

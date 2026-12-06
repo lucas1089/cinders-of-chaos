@@ -372,8 +372,11 @@ function onExplode(data)
     dropBurst(bursts[1])
     table.remove(bursts, 1)
   end
+  local flashPlan = LBL.flashes(parsed)
+  local acc = rawget(_G, 'ChaosAccess') -- Reduced flash (client_chaos_access, O876): no flash, the items still fly
+  if type(acc) == 'table' and acc.burstFlashes then flashPlan = acc.burstFlashes(flashPlan) end
   bursts[#bursts + 1] = {
-    t0 = nowMs(), data = parsed, runs = {}, fx = {}, counts = {}, byFlight = {}, flashPlan = LBL.flashes(parsed),
+    t0 = nowMs(), data = parsed, runs = {}, fx = {}, counts = {}, byFlight = {}, flashPlan = flashPlan,
   }
   local tw, th = tileSize()
   local b = bursts[#bursts]

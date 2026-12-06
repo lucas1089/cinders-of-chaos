@@ -89,6 +89,8 @@ end
 
 function L.elementColor(el)
   local e = L.ELEMENTS[el or 'other'] or L.ELEMENTS.other
+  local acc = rawget(_G, 'ChaosAccess') -- the Accessibility palettes (client_chaos_access, O876)
+  if type(acc) == 'table' and acc.element then return acc.element(el, e.color) end
   return e.color
 end
 

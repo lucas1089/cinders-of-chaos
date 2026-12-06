@@ -66,6 +66,11 @@ F.STYLES = {
   ['#e8d890'] = { key = 'chat_lantern', fx = 'shimmer', cols = { '#d8c070', '#ffffe0' }, speed = 0.30, span = 10 },
   ['#f2d27a'] = { key = 'chat_collector', fx = 'flow', cols = { '#f2d27a', '#fff6d8', '#c8a040', '#7fe0d0' }, speed = 0.30, span = 12 },
   ['#e0664a'] = { key = 'chat_pactbound', fx = 'pulse', cols = { '#b02a1c', '#ff9a70' }, speed = 0.65, span = 6 },
+  -- the Uber pinnacle names (O876, cosmetics_config.lua source "pinnacle")
+  ['#3fd0c8'] = { key = 'chat_uber_malgrath', fx = 'wave', cols = { '#1c8c88', '#9ff8f0' }, speed = 0.40, span = 9 },
+  ['#c070ff'] = { key = 'chat_uber_vhoss', fx = 'sparkle', cols = { '#8040c8', '#f0d0ff' }, speed = 0.45, span = 8 },
+  ['#bfe8ff'] = { key = 'chat_uber_talath', fx = 'shimmer', cols = { '#9cc8e8', '#ffffff' }, speed = 0.25, span = 16 },
+  ['#ff5030'] = { key = 'chat_uber_varkhul', fx = 'flow', cols = { '#c02010', '#ff7040', '#ffc060' }, speed = 0.60, span = 8 },
 }
 
 local cache = {}
